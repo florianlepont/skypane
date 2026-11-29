@@ -27,6 +27,7 @@ import contextlib
 import os
 import sqlite3
 import sys
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,9 @@ from typing import Literal
 
 # Every connection to either database waits this long for a lock.
 BUSY_TIMEOUT_MS = 5000
+
+# Pause between two attempts of `enable_wal`, in seconds.
+WAL_RETRY_S = 0.02
 
 EXIT_CURRENT = 0
 EXIT_UNREADABLE = 2
@@ -68,6 +72,27 @@ class Policy:
 def set_busy_timeout(conn: sqlite3.Connection) -> None:
     """Make every wait for a lock on `conn` last `BUSY_TIMEOUT_MS`."""
     conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+
+
+def enable_wal(conn: sqlite3.Connection) -> None:
+    """Switch `conn`'s database file to WAL, waiting out a locked file.
+
+    The busy timeout does not cover this statement on a file that another
+    process is still creating: the switch holds a read lock and then has to
+    upgrade it, and SQLite answers busy at once in that case (it skips the
+    busy handler there to avoid a deadlock). So the statement is repeated
+    after a short wait, for the same `BUSY_TIMEOUT_MS` as every other lock
+    wait; then the last error is raised. Any other error is raised at once.
+    """
+    deadline = time.monotonic() + BUSY_TIMEOUT_MS / 1000
+    while True:
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc) or time.monotonic() >= deadline:
+                raise
+            time.sleep(WAL_RETRY_S)
 
 
 def read_user_version(conn: sqlite3.Connection) -> int:
