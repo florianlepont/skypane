@@ -72,15 +72,16 @@ def _seen(row, view):
 
 def _retired_day(row, now):
     """The day a retired frame was retired as "12 Oct" (the year is added when
-    it is not the current one), on the Paris clock; "" without a stored date."""
+    it is not the current one), on the request's clock (Paris by default); "" without a
+    stored date."""
     if row.retired_at is None:
         return ""
     try:
-        local = datetime.datetime.fromtimestamp(row.retired_at, ui_time.LOCAL_TZ)
+        local = datetime.datetime.fromtimestamp(row.retired_at, ui_time.display_zone())
     except (OverflowError, OSError, ValueError):
         return ""
     day = "%d %s" % (local.day, ui_time.month_abbr(local.month))
-    if local.year != now.astimezone(ui_time.LOCAL_TZ).year:
+    if local.year != now.astimezone(ui_time.display_zone()).year:
         day += " %d" % local.year
     return day
 

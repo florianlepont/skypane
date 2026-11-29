@@ -16,7 +16,7 @@ import sqlite3
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 
-from companion import airline_display, history_cache, history_query
+from companion import airline_display, history_cache, history_query, prefs
 from companion.pages import airline_sheet
 from server import history_db
 from server.plane import illustrations
@@ -171,17 +171,25 @@ def _type_counts(events):
         for row in events if row.get("aircraft_type") and str(row["aircraft_type"]).strip())
 
 
+def _zone_name():
+    """The request's zone, named for a cache key: the first and last day of an
+    entry are cut in it, so one cached collection must not serve another zone."""
+    zone = prefs.current_zone()
+    return getattr(zone, "key", None)
+
+
 def _entry(slug, name, picture_key, curated, rows, now, type_counts):
     if not rows:
         return AirlineEntry(slug, name, picture_key, curated)
+    tz = prefs.current_zone()
     first_ts = rows[-1]["ts"]
     last_ts = rows[0]["ts"]
     types = _ranked_types(rows)
     return AirlineEntry(
         slug, name, picture_key, curated,
         times_seen=len(rows), first_ts=first_ts, last_ts=last_ts,
-        first_day=history_db.paris_day_or_none(first_ts),
-        last_day=history_db.paris_day_or_none(last_ts),
+        first_day=history_db.paris_day_or_none(first_ts, tz),
+        last_day=history_db.paris_day_or_none(last_ts, tz),
         types=types, callsigns=_recent_callsigns(rows),
         rarity=rarity_for(len(rows)), is_new=_is_new(first_ts, now),
         type_rarities=tuple((code, rarity_for(type_counts[code])) for code in types),
@@ -270,7 +278,7 @@ def collection_across(state_dirs, now, overrides=None):
     with contextlib.ExitStack() as stack:
         conns = _open_all(state_dirs, stack)
         built = history_cache.cached_many(
-            conns, ("collection", _overrides_digest(overrides)),
+            conns, ("collection", _overrides_digest(overrides), _zone_name()),
             lambda: collection_from_events(_merged_sightings(conns), now, overrides))
     return _refresh_new(built, now)
 
@@ -278,6 +286,6 @@ def collection_across(state_dirs, now, overrides=None):
 def airline_collection(conn, now, overrides=None):
     """`collection_from_events` over the connection's `runway_events`."""
     built = history_cache.cached(
-        conn, ("collection", _overrides_digest(overrides)),
+        conn, ("collection", _overrides_digest(overrides), _zone_name()),
         lambda: collection_from_events(_sightings(conn), now, overrides))
     return _refresh_new(built, now)

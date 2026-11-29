@@ -332,7 +332,7 @@ def lightbox_caption_text(iso):
     parsed = layout.parse_iso(iso)
     if parsed is None:
         return i18n.t(LIGHTBOX_CAPTION_TEMPLATE) % iso
-    local = parsed.astimezone(layout.LOCAL_TZ) if parsed.tzinfo else parsed
+    local = parsed.astimezone(layout.display_zone()) if parsed.tzinfo else parsed
     month_abbr = layout._MONTH_ABBR_FR if prefs.current_lang() == "fr" else layout._MONTH_ABBR
     when = "%d %s %s" % (
         local.day, month_abbr[local.month - 1], layout.local_clock_text(parsed, None))
@@ -579,10 +579,10 @@ def _row_facts(row, index):
 
 
 def paris_day(raw_ts):
-    """The Europe/Paris calendar date a stored timestamp falls on, or
-    `None` (never raising) for a falsy or unparseable value.
-    `layout.LOCAL_TZ` is the same zone `layout.local_clock_text()`
-    converts to; a naive datetime is taken as UTC, since that's what
+    """The calendar date a stored timestamp falls on in the frame's zone
+    (Europe/Paris by default), or `None` (never raising) for a falsy or
+    unparseable value. `layout.display_zone()` is the same zone
+    `layout.local_clock_text()` converts to; a naive datetime is taken as UTC, since that's what
     `history_db.utc_now_iso()` produces.
     """
     parsed = layout.parse_iso(raw_ts)
@@ -591,7 +591,7 @@ def paris_day(raw_ts):
     try:
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(layout.LOCAL_TZ).date()
+        return parsed.astimezone(layout.display_zone()).date()
     except (ValueError, OverflowError, OSError):
         return None
 
@@ -787,8 +787,8 @@ def _history_table_html(formatted_rows, now=None, anchor_index=None, dated=True,
         i18n.t(_PICTURE_HEADER_TEXT))
     header_cells += "".join("<th>%s</th>" % escape_html(i18n.t(h)) for h in _HEADERS)
 
-    # `today` is the page's reference instant as a Europe/Paris calendar
-    # date, so "Today"/"Yesterday" mean what a reader in Paris means.
+    # `today` is the page's reference instant as a calendar date in the
+    # frame's zone, so "Today"/"Yesterday" mean what a reader at the frame means.
     today = paris_day(now)
     current_day = None
 

@@ -158,7 +158,8 @@ def _freshness_charging(ctx):
 
 
 def _freshness_paris_date(now):
-    """The Europe/Paris calendar date `now` falls on, or `None` when
+    """The calendar date `now` falls on in the frame's zone (Europe/Paris by
+    default), or `None` when
     `now` fails to parse - the day the next-wake
     "today"/"tomorrow" qualifiers are relative to. A naive `now` (never produced by
     `history_db.utc_now_iso()` in practice) is taken as UTC first,
@@ -171,7 +172,7 @@ def _freshness_paris_date(now):
         return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=ZoneInfo("UTC"))
-    return parsed.astimezone(layout.LOCAL_TZ).date().isoformat()
+    return parsed.astimezone(layout.display_zone()).date().isoformat()
 
 
 # The health_signals() fields every freshness token folds in unchanged -

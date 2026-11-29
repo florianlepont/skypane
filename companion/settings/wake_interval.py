@@ -242,7 +242,7 @@ def wake_battery_rows(state_dir, now=None):
     try:
         with history_db.open_db(state_dir) as conn:
             return history_db.daily_battery_averages(
-                conn, since=_wake_battery_cutoff_iso(now))
+                conn, since=_wake_battery_cutoff_iso(now), tz=layout.display_zone())
     except Exception:
         return ()
 

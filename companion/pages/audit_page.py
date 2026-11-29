@@ -17,7 +17,7 @@ import datetime
 from typing import NamedTuple
 
 from companion import i18n, ui_filter, ui_time
-from companion.ui_base import LOCAL_TZ, escape_html, icon_html
+from companion.ui_base import escape_html, icon_html
 from companion.ui_base import lazy_ui_components as _ui
 
 PAGE_SIZE = 50
@@ -219,9 +219,10 @@ def _when_html(event, now):
 
 
 def _exact_date_text(event):
-    """"D Mon YYYY, HH:MM" in Europe/Paris, in the request's language."""
+    """"D Mon YYYY, HH:MM" in the request's zone (Europe/Paris by default), in
+    the request's language."""
     local = datetime.datetime.fromtimestamp(event.ts, datetime.timezone.utc).astimezone(
-        LOCAL_TZ)
+        ui_time.display_zone())
     return "%d %s %d, %s" % (
         local.day, ui_time.month_abbr(local.month), local.year, local.strftime("%H:%M"))
 
