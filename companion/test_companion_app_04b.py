@@ -249,7 +249,7 @@ def test_the_header_has_no_account_toggle_in_either_language(app04b_server, sess
 
 
 # ==========================================================================
-# 11-04 / wake-interval environment pre-fill and its below-floor case
+# Wake-interval environment pre-fill and its below-floor case
 # ==========================================================================
 
 
@@ -352,7 +352,7 @@ def test_nav_page_titles_icon_route_standing_contract_guard():
 
 def test_logout_clears_cookie_and_a_replayed_or_absent_cookie_is_refused_afterward(make_app_server):
     """POST /logout clears the session cookie (Max-Age=0); replaying the exact session cookie
-    after Sign out is rejected (A-33: revoked server-side, not just cleared client-side); GET
+    after Sign out is rejected (revoked server-side, not just cleared client-side); GET
     /logout no longer accepts the request ; and
     a tab request after logout with no cookie presented is refused again"""
     server = make_app_server(fake_providers=True)
@@ -804,7 +804,7 @@ def test_illustration_upload_round_trip_replaces_served_bytes(make_app_server):
 
     # A traversal-shaped declared filename in the part header: the same
     # request that proves the happy path also proves the filename is
-    # never read (T-v26-02-01).
+    # never read.
     body, content_type = cah.encode_multipart(
         vueling_bytes, filename="../../../etc/passwd", field_name="illustration")
     body, content_type = with_csrf_part(session_cookie, body, content_type)

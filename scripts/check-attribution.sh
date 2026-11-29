@@ -5,7 +5,7 @@
 # in at least one VENDOR.md under server/assets/ — and every font family
 # present in server/assets/fonts/ must have its own vendored OFL licence
 # text sitting alongside it. This is the check that would have caught the
-# Inter-OFL.txt gap (04-03, L2) on the day it happened, rather than at the
+# Inter-OFL.txt gap on the day it happened, rather than at the
 # next manual audit.
 #
 # Usage:

@@ -1,17 +1,16 @@
-# ADS-B Aggregator Validation (Phase 1 spike)
+# ADS-B Aggregator Validation (initial spike)
 
 Answers one question, empirically: can a free public ADS-B aggregator see
 aircraft at the low-altitude, near-ground segment of Orly runway 3 — not
-just cruise-altitude overflights? See `01-CONTEXT.md` (D-01 through D-04)
-and `01-RESEARCH.md` (Pitfall 3) for why this is the actual test and not a
+just cruise-altitude overflights? The point is that this is the actual test and not a
 reading of general "Paris has dense feeder coverage" claims.
 
 This track is deliberately unwired from the device firmware and the stub
 server in `stub-server/`. Nothing here is polled by, or affects, the
-wake/poll/backoff loop those tools exercise — it validates groundwork for
-`PLANE-03`, which is delivered in Phase 2.
+wake/poll/backoff loop those tools exercise — it validated the groundwork for
+the plane view, which was delivered afterwards.
 
-**Per D-03: this directory's findings are the source of truth on the
+**This directory's findings are the source of truth on the
 plane-detection data source. `PROJECT.md` and `REQUIREMENTS.md` still read
 as if local ADS-B hardware is primary and the aggregator is a documented
 fallback — that framing is only rewritten after `RESULTS.md`'s
@@ -96,7 +95,7 @@ above over the sampled window — not "coverage looked decent" but
 specific, pre-committed numbers. `RESULTS.md` records the numbers this
 project actually observed, which window they came from, what the resulting
 recommendation was, and what — if anything — that recommendation requires
-doing next (`## Downstream Actions`, including whether the `D-02` local
+doing next (`## Downstream Actions`, including whether the local
 RTL-SDR fallback needs to be invoked).
 
 A single sampled window is evidence about *that window*, not a permanent

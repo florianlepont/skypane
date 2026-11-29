@@ -212,7 +212,7 @@
     zone.addEventListener("drop", function (evt) {
       evt.preventDefault();
       zone.removeAttribute("data-upload-drop-active");
-      // 25-01's value-controls.js refuses an untrusted event for its
+      // value-controls.js refuses an untrusted event for its
       // own control and this one has the same exposure: a script
       // running in this document can dispatch a drop carrying a
       // DataTransfer it built itself. Refusing it keeps the only way

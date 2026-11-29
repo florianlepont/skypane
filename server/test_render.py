@@ -107,7 +107,7 @@ TEST_LONG_ROUTE = {
 
 
 # The full surface server/plane/render/__init__.py re-exports, so the
-# package split (39-08) keeps `import server.plane.render` exposing every
+# package split keeps `import server.plane.render` exposing every
 # name any caller or test in this repo reaches through `render.` -
 # derived from `grep -rhoE "\brender\.[A-Za-z_][A-Za-z_0-9]*" server
 # companion firmware test-support` plus every other public/private name
@@ -186,7 +186,7 @@ _RENDER_PACKAGE_SURFACE = (
 
 
 def test_package_exposes_every_name_callers_and_tests_use():
-    """server.plane.render (the render/ package, post-39-08 split) still carries every name any caller or test in this repo reaches through `render.` - the full historical surface, both public and test-visible private"""
+    """server.plane.render (the render/ package, after the split) still carries every name any caller or test in this repo reaches through `render.` - the full historical surface, both public and test-visible private"""
     missing = [name for name in _RENDER_PACKAGE_SURFACE if not hasattr(render, name)]
     if missing:
         pytest.fail("server.plane.render is missing %d expected attribute(s): %r" % (len(missing), missing))

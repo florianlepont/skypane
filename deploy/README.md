@@ -1,12 +1,11 @@
 # deploy — SkyPane VPS deployment
 
-Turns the render pipeline built in 02-01 through 02-04 into an always-on,
+Turns the render pipeline built earlier into an always-on,
 internet-reachable server: an OVH VPS-1 running Ubuntu 26.04 LTS, Caddy
 terminating TLS in front of `stub-server/byos_server.py`, and a systemd
-timer driving `server/poll_loop.py` every 30 seconds. This closes ROADMAP
-Phase 2 success criterion 4 — the device polls this real server over HTTPS
-instead of a laptop-local stub. Phase 37 hardened the operational side of
-this same box: an atomic, self-verifying deploy (`activate.sh`), nightly
+timer driving `server/poll_loop.py` every 30 seconds. The device polls this real server over HTTPS
+instead of a laptop-local stub. The operational side of
+this same box is hardened: an atomic, self-verifying deploy (`activate.sh`), nightly
 off-box backups, systemd sandboxing, and SSH hardening.
 
 **Provider note:** the deployment target is OVH VPS-1 (2 vCPU / 4 GB RAM
@@ -18,7 +17,7 @@ this README's prose and the one-time human steps are provider-specific.
 **SSH login note:** production logs in as the non-root `ubuntu` user with
 passwordless sudo — current Ubuntu cloud images (including this VPS's
 26.04 image) disable direct root SSH login by default, and this project's
-own SSH hardening (`deploy/harden_sshd.sh`, SEC-08) sets
+own SSH hardening (`deploy/harden_sshd.sh`) sets
 `PermitRootLogin no` explicitly on top of that once applied. Every example
 below uses `ubuntu@<vps-ip>`; a direct root login will simply be refused
 after the SSH hardening step has run.
@@ -35,7 +34,7 @@ after the SSH hardening step has run.
 | `Caddyfile` | Template for SkyPane's own Caddy site file, `/etc/caddy/sites/skypane.caddy` (site blocks only, imported by the shared host Caddyfile — see "Caddy layout" below). Reverse-proxies the public hostname to `127.0.0.1:8642` (device protocol) and a second hostname to `127.0.0.1:8643` (companion interface; `config-<public-host>` by default, or its own domain), both with Caddy's automatic Let's Encrypt HTTPS and HSTS |
 | `render_caddyfile.sh` | The one anchored, hostname-validated renderer `activate.sh` uses to turn `Caddyfile` into `/etc/caddy/sites/skypane.caddy` |
 | `provision.sh` | Idempotent first-run setup on a fresh Ubuntu VPS: service user, packages, root-owned venv and `releases/`, `/etc/caddy/sites/`, the `skypane-backup` user/directories, ufw, SSH hardening |
-| `harden_sshd.sh` | Writes and validates the `/etc/ssh/sshd_config.d/00-skypane.conf` drop-in (SEC-08); called by `provision.sh`, never with its failure swallowed |
+| `harden_sshd.sh` | Writes and validates the `/etc/ssh/sshd_config.d/00-skypane.conf` drop-in; called by `provision.sh`, never with its failure swallowed |
 | `deploy.sh` | Ships exactly one git SHA's committed tree (`git archive \| ssh`) to the VPS and runs that release's own `activate.sh` there |
 | `activate.sh` | Runs on the VPS as root: stages the release, installs units and SkyPane's Caddy site file (never the shared host Caddyfile), swaps `current` atomically, restarts services, probes every unit and both HTTP(S) surfaces, and rolls back automatically on any failure |
 | `backup/skypane_backup.py` | The nightly snapshot job itself (runs as `skypane`, invoked by `skypane-backup.service`) |
@@ -213,7 +212,7 @@ leaves the VPS. Create it directly there, root-owned and mode 600 —
 systemd reads `EnvironmentFile=` as root, before dropping privileges to
 each unit's own `User=`, and no service process reads this file directly
 as the `skypane` user (confirmed by grepping every `os.environ` read in
-this codebase — SEC-07, D-19):
+this codebase):
 
 ```bash
 ssh ubuntu@<vps-ip>
@@ -962,8 +961,7 @@ else that cannot be regenerated from an **include list** — device
 tokens, device/colour/calendar/manual-resolution config, the airline
 name overrides, default aircraft types, AI-suggestion cache and the migration markers, the calendar
 secret, uploaded illustration overrides (and the `illustration_conflicts/` archive and its marker, while they exist), the `retired-legacy/` quarantine directory, the poll enrichment cache, and
-`gallery/` (the last ~25 rendered panels — kept for the visual history,
-per D-24). Regenerable or short-lived files (`panel.bin`, theme and frame preview caches, the shared route
+`gallery/` (the last ~25 rendered panels — kept for the visual history). Regenerable or short-lived files (`panel.bin`, theme and frame preview caches, the shared route
 cache, the ADS-B request ledger, the check-interval experiment file, Caddy's access log) are excluded. An unlisted top-level file in `state/` is
 logged as drift rather than silently skipped or silently included. Each
 run writes a checksummed `skypane-state-<UTC timestamp>.tar.gz` and keeps
@@ -973,7 +971,7 @@ the newest 14 on the VPS.
 `ARCHITECTURE.md` lists every store with its owner and whether it is archived.
 Deliberately outside the archive: `skypane.env`, the firmware signing key, the
 Caddy configuration and certificates, and the `caddy-access.log` files. The
-security review of these files is the Phase 66 audit (`66-AUDIT.md`).
+security review of these files is the security audit (`66-AUDIT.md`).
 
 **Per-device directories.** Devices beyond the live frame live in
 `<state_dir>/devices/<id>/` (id: `d_` plus 8 lowercase hex characters) with
@@ -1434,7 +1432,7 @@ itself was unreadable by the process that needs to read it. Caddy's
 default file mode is owner-only (`caddy` user), while `server/poll_loop.py`
 runs as the `skypane` user — and separately, nothing in production ever
 called `history_db.ingest_caddy_battery_log()` at all (built and
-unit-tested in plan 06-01, never wired to a caller). Both are fixed: the
+unit-tested, never wired to a caller). Both are fixed: the
 log's `mode 660` directive plus `provision.sh`'s `caddy` → `skypane` group
 membership and setgid on `state/` make it group-writable *and*
 group-readable regardless of which of the two users last touched it, and
@@ -1455,7 +1453,7 @@ ssh ubuntu@<vps-ip> journalctl -u caddy -f               # follow TLS/proxy acti
 ssh ubuntu@<vps-ip> journalctl -u skypane-poll | grep -o 'unknown_prefix=[A-Z]\{3\}' | sort | uniq -c | sort -rn
 
 # The same question, answered from the durable record instead - survives
-# past journald's retention window (quick task 260827-oz9). Streams
+# past journald's retention window. Streams
 # poll_state.json off the VPS and reads its unresolved_prefixes key,
 # sorted by count (most-recurring first); count is per poll cycle, not per
 # distinct flight. Uses python3, not jq - the VPS is provisioned with a

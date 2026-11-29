@@ -12,37 +12,37 @@
   background with no ground, sky, vignette, halo, scenery, or extra aircraft.
   The generic fallback additionally prohibits all airline identities, logos,
   and livery colours.
-- **Selected aircraft types (Phase 3 baseline, 8 files):**
+- **Selected aircraft types (original baseline, 8 files):**
   - `air-france.png` — Airbus A320
   - `iberia-airlines.png` — Airbus A320
   - `tap-portugal.png` — Airbus A321neo
   - `air-algerie.png` — Boeing 737-800
-  - `air-corsica.png` (renamed from `ccm-airlines.png`, 260827-kih) — Airbus A320 (Air Corsica; adsbdb still resolves the pre-2013-rebrand name "CCM Airlines")
+  - `air-corsica.png` (renamed from `ccm-airlines.png`) — Airbus A320 (Air Corsica; adsbdb still resolves the pre-2013-rebrand name "CCM Airlines")
   - `vueling-airlines.png` — Airbus A320
   - `transavia-france.png` — Boeing 737-800
   - `generic-fallback.png` — unbranded generic narrow-body jet
-- **Local modifications / validation (Phase 3 baseline):** TAP and Air
+- **Local modifications / validation (original baseline):** TAP and Air
   Algérie were regenerated after a visual check identified an opaque
   vignette in earlier drafts. The final eight files are all native RGBA
   PNGs, at least 1200px wide, and passed
   `server/plane/illustrations.py --validate`. All source profiles were
   visually confirmed nose-left before hand-off.
-- **Phase 3.1 expansion (D-19 accuracy upgrade, 2026-08-27):** aircraft
+- **Accuracy expansion (2026-08-27):** aircraft
   type is no longer a free "plausible for that carrier" choice — it is now
   dictated by the filename itself (an unsuffixed `{airline}.png` is the
   carrier's numerically dominant type; a `{airline}-{shape}.png` file is a
   named secondary variant). The full per-file type table, including every
-  Phase 3.1 airline primary, secondary-variant, and neutral-shape file, is
+  airline primary, secondary-variant, and neutral-shape file, is
   now maintained in `illustrations/VENDOR.md`'s "Per-file digests" section
   rather than duplicated here — that file is the authoritative record from
-  this phase forward. This directory-level summary is retained only for
-  the Phase 3 baseline above.
-- **New category — neutral shape fallbacks (D-07, 7 files):**
+  now on. This directory-level summary is retained only for
+  the original baseline above.
+- **New category — neutral shape fallbacks (7 files):**
   `generic-a320.png`, `generic-b737.png`, `generic-atr72.png`,
   `generic-beechcraft1900d.png`, `generic-embraer.png`, `generic-a330.png`,
   `generic-a350.png` — shown when the airline itself is unrecognized but
-  the detected ICAO type classifies to one of the seven D-03 base shapes.
-  These are distinct from `generic-fallback.png` (the pre-existing D-08
+  the detected ICAO type classifies to one of seven base shapes.
+  These are distinct from `generic-fallback.png` (the pre-existing
   universal fallback, used only when neither the airline nor the shape
   resolves): the neutral shape files are a correct-shape-but-no-brand
   middle tier, `generic-fallback.png` is the last-resort catch-all. None of
@@ -76,8 +76,7 @@
 
 1. `plane-takeoff.svg` / `plane-landing.svg` — copied byte-for-byte from
    the pinned release tag; retained only for provenance, not loaded at
-   runtime (no SVG parser is a runtime dependency of this project, per
-   02-RESEARCH.md's "Don't Hand-Roll" table).
+   runtime (no SVG parser is a runtime dependency of this project).
 2. `plane-takeoff.png` / `plane-landing.png` — pre-rasterized once at
    vendor time from the corresponding SVG (`stroke="currentColor"`
    replaced with `stroke="#ffffff"`, rendered onto an opaque black
@@ -85,7 +84,7 @@
    on a black field. `server/plane/render.py`'s `load_binary_mask()` loads
    this file with `Image.open(...).convert("L")`, resizes it to the target
    glyph size, and hard-thresholds it back to a strictly binary mask
-   before compositing (02-RESEARCH.md Architecture Pattern 2) — the PNG
+   before compositing — the PNG
    itself is not required to be pre-thresholded, only high-contrast enough
    for that threshold step to recover a clean glyph shape. Rasterized with
    `cairosvg` 2.9.0 (a vendor-time-only tool, not added to
@@ -106,18 +105,17 @@
   freesvg.org's own attribution convention for OpenClipart-sourced
   uploads. No attribution is legally required, but the source URL and
   SVG ID are recorded here for provenance.
-- **Locked selection (02-UI-SPEC.md Design System, binding):** chosen over
+- **Locked selection (binding):** chosen over
   OpenClipart SVG ID 18321 and SVG ID 37085 as the only CC0 candidate
   reading as a modern commercial jet in profile without per-airline
   livery detail. Do not substitute a different asset without updating
-  02-UI-SPEC.md first.
+  the UI spec first.
 
 ### Local modifications
 
 1. `aircraft-silhouette.svg` — copied byte-for-byte from the freesvg.org
    download endpoint; retained only for provenance, not loaded at runtime
-   (no SVG parser is a runtime dependency of this project, per
-   02-RESEARCH.md's "Don't Hand-Roll" table). The source artwork is a
+   (no SVG parser is a runtime dependency of this project). The source artwork is a
    detailed 3/4-aerial-view line-art drawing (a single compound SVG
    `<path>` using an even-odd fill rule to trace outline strokes,
    panel/window detail, and shading — not already a flat solid
@@ -129,7 +127,7 @@
    `load_binary_mask()`-compatible convention as the Lucide glyphs. Unlike
    the Lucide glyphs, this source is not already a flat shape, so a
    cleanup pass was required beyond straight rasterization, per
-   02-UI-SPEC.md's Design System executor note ("clean up stray anchor
+   the UI spec's executor note ("clean up stray anchor
    points and over-fine detail... so the silhouette reads as one clean
    solid jet in profile"):
    - Rasterized at 3600px width for antialiasing headroom, thresholded to
@@ -153,7 +151,7 @@
    - Verified at simulated render size (~579x260, the actual in-panel
      target box) that the cleaned shape still reads as one solid,
      unfragmented jet silhouette after the render pipeline's own
-     resize-then-threshold step (02-RESEARCH.md Pattern 2).
+     resize-then-threshold step.
    - **Source nose orientation: LEFT.** The source artwork's cockpit/nose
      section renders on the left side of the canvas, tail assembly on the
      right. `server/plane/render.py` must mirror
@@ -168,7 +166,7 @@
      rendered width is well under 900px. This does not change the shape,
      only which UI-SPEC dimension governs the final scale.
 
-### Independent-design note (carried from 02-UI-SPEC.md Revision 2, informational)
+### Independent-design note (informational)
 
 flightportrait's public `flightportrait/frame` GitHub repository contains
 only device firmware and the minimal reference protocol server

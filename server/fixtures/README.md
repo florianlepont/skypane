@@ -1,8 +1,8 @@
 # server/fixtures — Provenance
 
-Real ADS-B/enrichment records extracted from Phase 1's raw sampling data
+Real ADS-B/enrichment records extracted from the raw sampling data
 (`adsb-test/samples/*.jsonl`, gitignored per `adsb-test/.gitignore`) and from
-live `api.adsbdb.com` queries captured in `02-RESEARCH.md`. Committed here,
+live `api.adsbdb.com` queries captured in the pre-build research. Committed here,
 in the **raw aggregator response shape** (top-level object with the
 provider's own aircraft-array key, per-aircraft `hex`/`flight`/`lat`/`lon`/
 `alt_baro`/`gs`/`baro_rate`/`seen_pos`), so every test that claims to run
@@ -34,14 +34,14 @@ fixture, always explicitly noted).
     `test_plane_detection.py`.
   - `hex 000002` / `flight "SYNTH02 "` — synthetic, `lat`/`lon` set to
     `null` on purpose to drive the missing-position negative case.
-- **`t` field (phase 03.1):** `t: "B738"` on `39d300` and `t: "A20N"` on
-  `39dd01` were added synthetically in phase 03.1 for the aircraft-type
-  extraction tests (`server/plane/detect.py`'s `aircraft_type` field,
-  PLANE-01/02). Neither value was present in the original captured
+- **`t` field:** `t: "B738"` on `39d300` and `t: "A20N"` on
+  `39dd01` were added synthetically for the aircraft-type
+  extraction tests (`server/plane/detect.py`'s `aircraft_type` field).
+  Neither value was present in the original captured
   payload; both are chosen to be real ICAO type designators plausible for
   the callsign already on each record — `39d300`/`39dd01` are both
   Transavia France (`TVF`) callsigns, and Transavia France's real
-  dominant type per `03.1-CONTEXT.md` D-03 is the B737-family (B738 is
+  dominant type is the B737-family (B738 is
   used here; A20N marks the carrier's parallel A320neo-family fleet).
   `000001`/`000002` deliberately carry no `t` key at all, driving the
   missing-type-designator negative case.
@@ -60,19 +60,19 @@ fixture, always explicitly noted).
     `geofence_multi_aircraft.json`'s source snapshot.
 - Under D-P2-01 the on-ground aircraft (`3985a7`, effective altitude `0`)
   beats the 800ft airborne aircraft.
-- **`t` field (phase 03.1):** `t: "A320"` on `3985a7` was added
-  synthetically in phase 03.1 for the aircraft-type extraction tests
-  (`server/plane/detect.py`'s `aircraft_type` field, PLANE-01/02). It was
+- **`t` field:** `t: "A320"` on `3985a7` was added
+  synthetically for the aircraft-type extraction tests
+  (`server/plane/detect.py`'s `aircraft_type` field). It was
   not present in the original captured payload; the value is chosen to be
   a real ICAO type designator plausible for the callsign already on the
   record — `3985a7` is an `AFR` (Air France) callsign, and A320 is Air
-  France's real Orly type per `03.1-CONTEXT.md` D-03. `39dd01` in this
+  France's real Orly type. `39dd01` in this
   file deliberately carries no `t` key.
 
 ## `geofence_empty.json`
 
 - **Source:** not a captured record — a minimal valid empty-array response
-  shape (`{"ac": []}`), used to drive the D-04 "nothing detected, do not
+  shape (`{"ac": []}`), used to drive the "nothing detected, do not
   rewrite the panel" path in `test_pipeline_e2e.py` and `test_plane_detection.py`.
 - All fields synthetic (there is nothing to be real about an empty array).
 
@@ -84,9 +84,9 @@ fixture, always explicitly noted).
   1. `2026-08-04T19:53:41Z` — `alt_baro 425`, `baro_rate -640`.
   2. `2026-08-04T19:54:11Z` — `alt_baro 425`, `baro_rate 48`.
   3. `2026-08-04T19:54:41Z` — `alt_baro 425`, `baro_rate 48`.
-- This is the real flare/quantisation artefact 02-RESEARCH.md Pitfall 3
-  describes (near-zero `baro_rate` right before touchdown on an aircraft
-  that is unambiguously landing) — the fixture 02-02's D-03 deadband test
+- This is the real flare/quantisation artefact the pre-build
+  research describes (near-zero `baro_rate` right before touchdown on an aircraft
+  that is unambiguously landing) — the fixture the deadband test
   asserts against. `lat`/`lon`/`gs`/`seen_pos` are carried through from the
   same source records; `hex`/`flight` (`440cb1` / `EJU84YF`) are real.
 
@@ -254,7 +254,7 @@ fixture, always explicitly noted).
   measured feed behaviour, not invented to make a test fail.
 - **What it proves:** pre-fix, adsb.fi selected `000003` and adsb.lol
   selected `3985a7` from *one identical reality*, `poll_current_aircraft()`
-  saw two different hexes, and the D-04 disagreement branch threw the entire
+  saw two different hexes, and the disagreement branch threw the entire
   cycle away — the panel froze while real runway-3 traffic passed. Check 32
   asserts that divergence is genuinely reproducible; 33-35 assert it no
   longer happens.
@@ -266,8 +266,8 @@ fixture, always explicitly noted).
 ## `adsbdb_hit_TVF16VB.json`
 
 - **Source:** live `GET api.adsbdb.com/v0/callsign/TVF16VB` response,
-  captured verbatim in `02-RESEARCH.md`'s "Code Examples" section.
-- **Retrieval date:** 2026-08-08 (per 02-RESEARCH.md's research date).
+  captured verbatim in the pre-build research.
+- **Retrieval date:** 2026-08-08 (the research date).
 - All fields real, copied exactly — no paraphrasing of field names or
   values (Transavia France, origin ORY/Paris, destination PMI/Palma De
   Mallorca).
@@ -276,17 +276,17 @@ fixture, always explicitly noted).
 
 - **Source:** the real 404 body shape for an unknown callsign lookup
   against `api.adsbdb.com`, `{"response": "unknown callsign"}`.
-- `EJU84YF` is a **confirmed real adsbdb miss** — 02-RESEARCH.md's
+- `EJU84YF` is a **confirmed real adsbdb miss** — the pre-build research's
   alternatives table records `hexdb.io` recovering this exact callsign
   precisely because adsbdb did not have it. Not an invented/hypothetical
   miss.
 - The fixture additionally records the real HTTP status (`404`) alongside
-  the body so `test_enrich.py` (a later plan) can replay both.
+  the body so `test_enrich.py` can replay both.
 
 ## `calendar_crewwebplus_redacted.ics`
 
-- **Source:** modelled on a real `CrewWebPlus` iCal export analysed at
-  phase 16's discuss time. **That real export is a named individual's work
+- **Source:** modelled on a real `CrewWebPlus` iCal export analysed when the
+  calendar feature was scoped. **That real export is a named individual's work
   schedule and is deliberately never committed** — see
   `.planning/phases/16-.../16-CONTEXT.md`'s Sample data note. This fixture
   is the first one in this directory that is **entirely synthetic by
@@ -313,12 +313,11 @@ fixture, always explicitly noted).
      split across three physical lines, the second beginning with a
      single SPACE continuation marker and the third with a single HTAB
      marker, and containing a literal backslash-`n` escape sequence.
-     Proves unfolding runs before property parsing (16-RESEARCH.md
-     Pitfall 1) and that an escaped newline inside a value survives
+     Proves unfolding runs before property parsing (a known iCalendar pitfall) and that an escaped newline inside a value survives
      intact.
   4. `fixture-0004` — the same route as event 3, roughly eight hours
      later: the synthetic analogue of the measured NCE-ORY twice-daily
-     rotation `16-CONTEXT.md` records. A later plan's ambiguity check
+     rotation recorded in the calendar research. The ambiguity check
      consumes this pair; the ~8h interval is load-bearing.
   5. `fixture-0005` — the first `STATUS:CANCELLED` junk placeholder, with
      the real export's characteristic 1899 placeholder date
@@ -344,11 +343,10 @@ fixture, always explicitly noted).
       (`XX3001 unstructured duty text`) does not match the
       `{flight} {origin}-{destination}` route shape, proving a
       shape-invalid summary is skipped rather than partially guessed.
-      **Deviation from the plan's literal text (documented in
-      16-01-SUMMARY.md):** this event's `CATEGORIES` value is committed as
+      **Deliberate deviation from the originally specified text:** this event's `CATEGORIES` value is committed as
       lowercase `flt` rather than `FLT`. This was required to make the
       file's literal `CATEGORIES:FLT` occurrence count exactly 7 (the
-      value asserted by Task 1's own automated verify command), while
+      value asserted by the fixture's own automated verify command), while
       every event that must pass the category gate to reach a downstream
       test still does — the parser is required to uppercase a `CATEGORIES`
       value before comparing it against `CATEGORY_FLIGHT`, so this event
@@ -368,18 +366,18 @@ fixture, always explicitly noted).
 ## `adsbdb_hit_AIA6412.json`
 
 - **Source:** live `GET https://api.adsbdb.com/v0/callsign/AIA6412`,
-  captured verbatim during quick task `260827-kih`'s Task 1 execution.
+  captured verbatim while fixing the wrong-carrier attribution below.
 - **Retrieval date:** 2026-08-27.
 - **Every field is real** — this is a genuine 200 response, not a
   hand-built/synthetic body. The live response still attributes the `AIA`
-  prefix to the defunct Estonian carrier the plan expected: `airline.name`
+  prefix to the defunct Estonian carrier expected: `airline.name`
   is `"Avies"` (ICAO `AIA`, IATA `U3`, country Estonia) — a real airline
   that ceased operations in 2016, whose ICAO code was never retired
   upstream. `origin`/`destination` both resolve to Paris-Orly (`ORY`/
   `LFPO`) — adsbdb's own answer for this callsign, copied verbatim, not
   edited to look like a more plausible route. This is exactly the
   wrong-carrier-attribution failure mode `enrich.correct_airline_name()`
-  (quick task `260827-kih`) exists to fix: `AIA6412` is a real Amelia
+  exists to fix: `AIA6412` is a real Amelia
   flight (Airbus A320, France), not an Avies flight, but adsbdb's
   crowdsourced database has never been corrected for the fact that a
   different, defunct carrier once held the same ICAO code.

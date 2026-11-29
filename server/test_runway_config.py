@@ -77,13 +77,13 @@ def test_no_prior_state_inside_deadband_returns_none():
 
 
 def test_synthetic_climb_threshold_departs():
-    """SYNTHETIC (A-02-02-01, no real departure observed): +200 seeded None -> departing (inclusive boundary)."""
+    """SYNTHETIC (no real departure observed): +200 seeded None -> departing (inclusive boundary)."""
     state = infer(200, None)
     assert state == "departing", "SYNTHETIC boundary case: +200 did not classify as departing: got %r" % (state,)
 
 
 def test_synthetic_just_below_climb_threshold_holds():
-    """SYNTHETIC (A-02-02-01, no real departure observed): +199 holds last confirmed state (just inside deadband)."""
+    """SYNTHETIC (no real departure observed): +199 holds last confirmed state (just inside deadband)."""
     state = infer(199, "arriving")
     assert state == "arriving", "SYNTHETIC boundary case: +199 did not hold the prior confirmed state: got %r" % (state,)
 
@@ -128,7 +128,7 @@ def test_dict_vertical_rate_holds_last_confirmed_state_and_never_raises():
 
 
 def test_synthetic_large_climb_departs():
-    """SYNTHETIC (A-02-02-01, no real departure observed): +2400 large climb -> departing."""
+    """SYNTHETIC (no real departure observed): +2400 large climb -> departing."""
     state = infer(2400, None)
     assert state == "departing", "SYNTHETIC case: +2400 large climb did not classify as departing: got %r" % (state,)
 

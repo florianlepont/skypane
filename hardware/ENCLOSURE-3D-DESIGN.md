@@ -10,7 +10,7 @@ reported remain design values, not measured. The parts were sliced by the owner 
 
 Hand-over of the owner's design work of 2026-11-16, done in a separate
 conversation ("Choix imprimante 3D Bambu Lab") and not yet verified against the
-real parts. It feeds SEED-014 (enclosure and administrator tool, milestone
+real parts. It feeds the enclosure and administrator tool work (milestone
 v1.4). Every number below is a design value or an estimate unless it says
 "measured". The parts were sliced by the owner on 2026-11-19; nothing has been printed.
 

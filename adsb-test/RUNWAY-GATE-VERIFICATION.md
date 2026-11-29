@@ -1,7 +1,7 @@
-# Runway Gate Live-Capture Verification (Plan 06-12, Task 1)
+# Runway Gate Live-Capture Verification (live capture)
 
-Closes 06-RESEARCH.md's Assumption A1 and Pitfall 7 for the two runways
-Phase 6 newly made trackable (06-24, 02-20), and re-confirms runway 3's
+Closes the open assumption about the two runways
+that were newly made trackable (06-24, 02-20), and re-confirms runway 3's
 already-validated gate against fresh live traffic. Uses the shipped
 `server/plane/detect.py --runway <id> --json` exactly as the production
 poll loop invokes it — no bespoke script, no hand-computed geometry.
@@ -14,7 +14,7 @@ poll loop invokes it — no bespoke script, no hand-computed geometry.
 | End (UTC) | 2026-08-28T06:59:32Z |
 | Duration | ~90 min 26s |
 | Provider | Production default order (`adsbfi` then `adsblol` — no `--provider` override) |
-| Cadence | 30s per cycle, all three runway ids polled every cycle (matches `adsb-test/RESULTS.md`'s Phase 1 methodology) |
+| Cadence | 30s per cycle, all three runway ids polled every cycle (matches `adsb-test/RESULTS.md`'s methodology) |
 | Geofence | `adsb-test/runway3.json` (unmodified during the capture) |
 | Total polls | 480 (160 cycles × 3 runway ids) |
 | Polls with a selection | 95 (83 on runway 3, 0 on 06-24, 12 on 02-20) |
@@ -69,8 +69,8 @@ aircraft types and airlines. No change to `runway3.json`'s `3` entry.
 
 **Zero selections in 160 polls over 90 minutes.**
 
-Orly's runway configuration is wind-dependent (06-RESEARCH.md, this
-plan's own instructions anticipate exactly this outcome), and 06-24 sits
+Orly's runway configuration is wind-dependent (the plan
+anticipated exactly this outcome), and 06-24 sits
 only 12° off runway 3's heading — both facts consistent with the airport
 simply not routing traffic onto 06-24 during this specific window, not
 with a gate defect. No aircraft was ever observed with a `cross_track_m`

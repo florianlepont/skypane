@@ -1,7 +1,7 @@
-# Aircraft Illustration Hand-off Specification (D-09)
+# Aircraft Illustration Hand-off Specification
 
 This environment has no image-generation tool (verified via ToolSearch, not
-assumed, and re-verified in Phase 3.1). The per-airline aircraft illustrations
+assumed, and re-verified later). The per-airline aircraft illustrations
 that give SkyPane's panel its "l'illustration de l'avion et de son covering"
 centrepiece must be generated externally (ChatGPT, Midjourney, or an
 equivalent AI image tool) and dropped into this directory using **exactly**
@@ -9,29 +9,28 @@ the filenames below — they are derived from live-resolved `airline_name`
 strings, not guessed, so a misspelled or differently-cased filename will
 simply never be selected by the render pipeline.
 
-**Phase 3.1 scaled this hand-off for real per-flight aircraft-type accuracy.**
-Phase 3 shipped 8 files, one representative type per covered airline. Phase
-3.1 extends that to the full, live-verified 24-airline D-03 table plus 7
-neutral shape fallbacks — 34 target files in total, each one's aircraft type
-now dictated by its filename rather than chosen freely. Quick task
-`260827-jz6` (2026-08-27) added two further carriers, taking the plan from
-34 to 36 files. Quick task `260827-kih` (2026-08-27) added Amelia (primary +
-Embraer secondary), taking the plan from 36 to 38 files — see the Naming
-rules section below for why three already-vendored files were also renamed
-in that same session, with zero effect on the total file count. Quick task
-`260827-lgt` (2026-08-27) added two further carriers with art — HOP! Air
-France (primary + ATR72 secondary) and KlasJet (primary) — plus one carrier
-that deliberately reuses existing art with zero new files (Wizz Air Malta),
-taking the plan from 38 to 41 files. A parallel, independent session running
-the same day delivered real vendored artwork for every one of those 41
-files' outstanding entries directly to `main`, plus two further Air Caraïbes
-secondary variants (A350-1000, ATR72) this document did not previously
-track — taking the registry to **43 target files total**, reconciled here
-rather than duplicated. Quick task `260921-v9c` (2026-09-21) added nine more
-primaries — carriers the developer personally observed at Orly that
-session, all delivered with real art on arrival, nothing left outstanding —
-taking the registry to **52 target files total**, the current authoritative
-count.
+**This hand-off was scaled for real per-flight aircraft-type accuracy.**
+The first delivery shipped 8 files, one representative type per covered
+airline. It was then extended to the full, live-verified 24-airline table
+plus 7 neutral shape fallbacks — 34 target files in total, each one's
+aircraft type now dictated by its filename rather than chosen freely. A
+2026-08-27 update added two further carriers, taking the plan from 34 to 36
+files. A later update the same day added Amelia (primary + Embraer
+secondary), taking the plan from 36 to 38 files — see the Naming rules
+section below for why three already-vendored files were also renamed in that
+same session, with zero effect on the total file count. A third update that
+day added two further carriers with art — HOP! Air France (primary + ATR72
+secondary) and KlasJet (primary) — plus one carrier that deliberately reuses
+existing art with zero new files (Wizz Air Malta), taking the plan from 38 to
+41 files. A parallel, independent session running the same day delivered real
+vendored artwork for every one of those 41 files' outstanding entries
+directly to `main`, plus two further Air Caraïbes secondary variants
+(A350-1000, ATR72) this document did not previously track — taking the
+registry to **43 target files total**, reconciled here rather than
+duplicated. A 2026-09-21 update added nine more primaries — carriers the
+developer personally observed at Orly that session, all delivered with real
+art on arrival, nothing left outstanding — taking the registry to **52
+target files total**, the current authoritative count.
 
 Read this file in full before generating anything. Run these two commands at
 any time for the authoritative machine-reported state:
@@ -44,7 +43,7 @@ server/.venv/bin/python3 server/plane/illustrations.py --outstanding   # what is
 **Delivery may be incremental.** The outstanding-mode list shrinks as you
 deliver batches; the automated test suite and `--validate` stay green
 throughout, because `required_filenames()` only enforces files that already
-exist on disk plus the pre-Phase-3.1 baseline. Nothing in the target set is
+exist on disk plus the original 8-file baseline. Nothing in the target set is
 ever silently dropped — whatever remains outstanding when you stop is
 recorded by name in `VENDOR.md`.
 
@@ -53,15 +52,15 @@ recorded by name in `VENDOR.md`.
 **Airline primary files (36)**
 
 One unsuffixed file per airline — the carrier's numerically dominant aircraft
-type per `03.1-CONTEXT.md`'s D-03 table. An asterisk `*` marks a file already
-vendored from Phase 3 — do not regenerate these.
+type per the live-verified airline table. An asterisk `*` marks a file already
+vendored in the original delivery — do not regenerate these.
 
 ```
 air-france.png            *  already vendored
 iberia-airlines.png       *  already vendored
 tap-portugal.png          *  already vendored
 air-algerie.png           *  already vendored
-air-corsica.png           *  already vendored (renamed from ccm-airlines.png, 260827-kih — see Naming rules)
+air-corsica.png           *  already vendored (renamed from ccm-airlines.png — see Naming rules)
 vueling-airlines.png      *  already vendored
 transavia-france.png      *  already vendored
 easyjet.png
@@ -73,55 +72,55 @@ royal-air-maroc.png
 lot-polish-airlines.png
 air-caraibes.png
 french-bee.png
-asl-airlines-france.png       *  already vendored (renamed from europe-airpost.png, 260827-kih — see Naming rules)
+asl-airlines-france.png       *  already vendored (renamed from europe-airpost.png — see Naming rules)
 tunisair.png
 pegasus-airlines.png
 chalair-aviation.png
 twin-jet.png
-corsair.png                   *  already vendored (renamed from corsairfly.png, 260827-kih — see Naming rules)
+corsair.png                   *  already vendored (renamed from corsairfly.png — see Naming rules)
 km-malta-airlines.png         see Coverage caveat
 tuifly-belgium.png            see Naming rules — this is the one approved current-brand override
-amelia.png                    see Naming rules and Coverage caveat — new target, 260827-kih
+amelia.png                    see Naming rules and Coverage caveat — new target
 air-france-hop.png            see Coverage caveat — Embraer primary, MEDIUM confidence on the split
 klasjet.png                   see Coverage caveat — lower-confidence entry
-la-compagnie.png              *  already vendored (260921-v9c, QT-v9c-D-02) — Airbus A321neo LR, supersedes Phase 3.1's [UNRESOLVED] verdict
-qatar-amiri-flight.png        *  already vendored (260921-v9c) — Qatar's state/VIP operator, Airbus A320
-south-korea-government.png    *  already vendored (260921-v9c) — ROKAF presidential fleet, Boeing 747-8i
-royal-jordanian.png           *  already vendored (260921-v9c) — Jordan's flag carrier, Boeing 787-8 Dreamliner
-french-air-force.png          *  already vendored (260921-v9c, QT-v9c-D-04, renamed from french-air-force-a330.png — see Naming rules) — COTAM, Airbus A330 MRTT Phénix
-saudi-royal-aviation.png      *  already vendored (260921-v9c) — Saudi state/royal VIP operator, Boeing 777-300ER
-saudia.png                    *  already vendored (260921-v9c) — Saudi Arabia's flag carrier, Boeing 777-300ER
-gendarmerie-nationale.png     *  already vendored (260921-v9c, QT-v9c-D-05) — French gendarmerie's aviation branch, Eurocopter/Airbus EC145
-iraqi-government.png          *  already vendored (260921-v9c, QT-v9c-D-05) — Iraqi PM's Office aircraft, Boeing 737
+la-compagnie.png              *  already vendored — Airbus A321neo LR, supersedes the earlier [UNRESOLVED] verdict
+qatar-amiri-flight.png        *  already vendored — Qatar's state/VIP operator, Airbus A320
+south-korea-government.png    *  already vendored — ROKAF presidential fleet, Boeing 747-8i
+royal-jordanian.png           *  already vendored — Jordan's flag carrier, Boeing 787-8 Dreamliner
+french-air-force.png          *  already vendored (renamed from french-air-force-a330.png — see Naming rules) — COTAM, Airbus A330 MRTT Phénix
+saudi-royal-aviation.png      *  already vendored — Saudi state/royal VIP operator, Boeing 777-300ER
+saudia.png                    *  already vendored — Saudi Arabia's flag carrier, Boeing 777-300ER
+gendarmerie-nationale.png     *  already vendored — French gendarmerie's aviation branch, Eurocopter/Airbus EC145
+iraqi-government.png          *  already vendored — Iraqi PM's Office aircraft, Boeing 737
 ```
 
 **Airline secondary-variant files (8)**
 
 One `{airline-slug}-{shape-slug}.png` file per mixed-fleet airline whose
 minority type is common enough at Orly to warrant its own illustration
-(P-04). All five are new except the renamed ATR72 slug; the two Air
+(the minority-type rule). All five are new except the renamed ATR72 slug; the two Air
 Caraïbes long-haul/regional variants below were delivered directly to
 `main` by a parallel 2026-08-27 livery-audit session and are already
 vendored — this list previously omitted them even after the intro
 paragraph's total was reconciled to include them (fixed in passing by
-quick task `260921-v9c`, 2026-09-21).
+a 2026-09-21 update).
 
 ```
-air-corsica-atr72.png         *  already vendored (renamed from ccm-airlines-atr72.png, 260827-kih) — Air Corsica's ATR72-600 (mixed fleet with the A320 primary)
-transavia-france-a320.png     Transavia's A320neo/A321neo (fleet-transition secondary, D-05)
+air-corsica-atr72.png         *  already vendored (renamed from ccm-airlines-atr72.png) — Air Corsica's ATR72-600 (mixed fleet with the A320 primary)
+transavia-france-a320.png     Transavia's A320neo/A321neo (fleet-transition secondary)
 royal-air-maroc-embraer.png   Royal Air Maroc's Embraer E190 (minority alongside the B737 primary)
 air-caraibes-a330.png         Air Caraïbes' A330-300/200 (minority alongside the A350 primary)
-amelia-erj145.png            Amelia's Embraer E145 (minority alongside the A320 primary, 260827-kih)
-air-france-hop-atr72.png      Air France Hop's minority ATR turboprop, alongside the Embraer primary (260827-lgt, MEDIUM-confidence split)
+amelia-erj145.png            Amelia's Embraer E145 (minority alongside the A320 primary)
+air-france-hop-atr72.png      Air France Hop's minority ATR turboprop, alongside the Embraer primary (MEDIUM-confidence split)
 air-caraibes-a350-1000.png    *  already vendored (parallel 2026-08-27 livery-audit session) — Air Caraïbes' long-haul A350-1000 secondary
 air-caraibes-atr72.png        *  already vendored (parallel 2026-08-27 livery-audit session) — Air Caraïbes' regional ATR72 secondary
 ```
 
 **Neutral shape fallbacks + universal fallback (8)**
 
-The D-07 tier: shown when the airline itself is unrecognized but the
-detected ICAO type classifies to one of the seven D-03 base shapes. All
-seven are new. `generic-fallback.png` is the pre-existing D-08 universal
+The neutral-shape tier: shown when the airline itself is unrecognized but the
+detected ICAO type classifies to one of the seven base shapes. All
+seven are new. `generic-fallback.png` is the pre-existing universal
 fallback and is already vendored — unchanged, still used only when neither
 the airline nor the shape resolves to anything on disk.
 
@@ -138,7 +137,7 @@ generic-fallback.png      *  already vendored — universal fallback, unchanged
 
 ## Naming rules
 
-**SUPERSEDED (quick task `260827-kih`, 2026-08-27, QT-kih-D-06).** A
+**SUPERSEDED (2026-08-27, by the developer's decision).** A
 filename is now derived from the carrier's **real current name**, run
 through `illustrations.py`'s `normalise_airline_key()` slug function. Where
 the route API (`adsbdb`) disagrees — because its crowdsourced database
@@ -149,16 +148,16 @@ an ICAO prefix to a *different*, defunct carrier that once held it —
 seam inside `lookup_route()`, before either the selection key or the
 caption text is computed.
 
-**The rule this supersedes, for the record:** through Phase 3.1 and quick
-task `260827-hyy`, a filename was derived from the *literal* `airline_name`
+**The rule this supersedes, for the record:** through the earlier
+delivery and the airline-from-callsign change, a filename was derived from the *literal* `airline_name`
 string `adsbdb` actually resolved — never from the current public brand
 name, and never hand-typed — because no correction mechanism existed and
 mirroring `adsbdb` verbatim was the only way to keep
 `select_illustration()`'s lookup working. That rule superseded here was
-correct given the machinery available then: Phase 3.1 P-01/D-04,
-`03.1-LIVE-RESOLUTION.md`'s Step B/C naming verdicts, and quick task
-`260827-hyy`'s D-01 all rested on it, on this exact date
-(`260827-kih`, 2026-08-27), by the developer's own decision (QT-kih-D-06).
+correct given the machinery available then: the original naming rule,
+the live-resolution research's naming verdicts, and the
+airline-from-callsign change all rested on it, until this exact date
+(2026-08-27), when the developer decided otherwise.
 **The hazard the old rule warned about is unchanged and still real** — a
 filename and a selection key that drift apart silently lose selection, with
 no error anywhere, no log line, no failing test. What changed is that
@@ -166,11 +165,11 @@ no error anywhere, no log line, no failing test. What changed is that
 drifting, not manual filename discipline alone.
 
 **Three files were renamed accordingly (`git mv`, history preserved,
-QT-kih-D-04 — digests carried over verbatim, bytes unchanged):**
+digests carried over verbatim, bytes unchanged):**
 
 - **`ccm-airlines.png` → `air-corsica.png`** (plus its secondary variant,
-  `ccm-airlines-atr72.png` → `air-corsica-atr72.png`). `03.1-LIVE-RESOLUTION.md`'s
-  Step B confirmed the real, currently-flying callsign `CCM21AW` still
+  `ccm-airlines-atr72.png` → `air-corsica-atr72.png`). The live-resolution
+  research confirmed the real, currently-flying callsign `CCM21AW` still
   resolves via `adsbdb` to `"CCM Airlines"`, verbatim — CCM Airlines
   rebranded to Air Corsica in 2013, and `adsbdb` was never updated.
 - **`europe-airpost.png` → `asl-airlines-france.png`**. `adsbdb` resolves the
@@ -189,14 +188,14 @@ evidence behind each correction.
 
 ### `tuifly-belgium.png` — the one deliberate exception, deliberately NOT extended
 
-Quick task `260827-jz6` (2026-08-27) introduced the **one deliberate
+A 2026-08-27 update introduced the **one deliberate
 exception** to the (now-superseded) old naming rule — the opposite
 direction from every other entry above at the time. The ICAO prefix is
 `JAF`. A real `JAF7521` callsign **does** resolve via `adsbdb`,
 live-verified that session (`curl https://api.adsbdb.com/v0/callsign/
 JAF7521`), returning the pre-2016 legacy brand name `"Jetairfly"`. The
 developer chose the current brand name, `"TUIfly Belgium"`, anyway —
-deliberately, with the tradeoff already in hand (QT-jz6-D-02), not as an
+deliberately, with the tradeoff already in hand, not as an
 oversight.
 
 **Accepted consequence, in selection terms:** a real TUIfly Belgium flight
@@ -208,7 +207,7 @@ airline-only fallback path (`enrich.airline_from_callsign()`) renders
 correctly identify the real carrier — the divergence is only which of two
 correctly-shaped illustrations is shown, never a wrong-carrier claim.
 
-**Quick task `260827-kih` (2026-08-27, QT-kih-D-07) considered extending the
+**A later 2026-08-27 update considered extending the
 new correction seam to `JAF` too — the seam could trivially cover this exact
 same failure mode — and the developer explicitly chose NOT to, this
 session.** TUIfly Belgium's entry above is left completely unchanged: no
@@ -216,21 +215,21 @@ session.** TUIfly Belgium's entry above is left completely unchanged: no
 none should be added as tidy-up by a future reader. **This is a recorded
 decision, not an inconsistency to "fix."** KM Malta Airlines is unaffected
 for a different reason entirely — `adsbdb` has no record of that carrier
-under any callsign at all (a confirmed permanent miss, QT-jz6-D-01), so
+under any callsign at all (a confirmed permanent miss), so
 there is no stale string for a correction to reconcile.
 
 **Suffix rule.** An unsuffixed file (`{airline-slug}.png`) is the carrier's
 numerically dominant type — the one most real flights of that airline will
 actually show. A shape-suffixed file (`{airline-slug}-{shape-slug}.png`) is
 a secondary variant, only generated for airlines with a genuinely mixed
-fleet significant enough at Orly to matter (D-03/P-04). One illustration
+fleet significant enough at Orly to matter. One illustration
 covers a whole family: ceo, neo, and XLR sub-variants of the same base type
 (e.g. A320/A320neo, A321/A321neo/A321XLR) share a single file — do not
 generate separate art per sub-variant.
 
-### `french-air-force.png` — a delivered-filename rename, QT-v9c-D-04
+### `french-air-force.png` — a delivered-filename rename
 
-Quick task `260921-v9c` (2026-09-21) delivered a file the developer named
+A 2026-09-21 update delivered a file the developer named
 `french-air-force-a330.png`. It is vendored in this directory under the
 **unsuffixed primary name** `french-air-force.png` instead — a deliberate
 rename, not a filing mistake. `companion/pages/airlines_page.py`'s
@@ -242,16 +241,16 @@ image. A shape-only "French Air Force" target (e.g.
 unsuffixed primary) would therefore render a 404 image in the companion
 gallery and fail `companion/test_status_pages.py`'s
 `target_filenames()`-membership assertion. Filed as the primary instead,
-Tier 2 (D-06, "brand identity wins over exact type precision") returns this
+Tier 2 ("brand identity wins over exact type precision") returns this
 identical file for a real COTAM A330 flight that an `a330`-suffixed Tier 1
 match would have returned anyway, and additionally covers COTAM's other
 observed types instead of dropping them to the generic silhouette — this is
 strictly more coverage, one fewer file, zero duplicated bytes, at the cost
 of the filename no longer literally matching the aircraft type it depicts.
-See `VENDOR.md`'s "Quick task 260921-v9c" section for the delivered
+See `VENDOR.md`'s "Nine new targets, developer-observed evidence class" section for the delivered
 filename's own provenance record — this is a rename to a different
 filename, not a renamed-with-`git mv`, bytes-preserved case like the three
-Phase-3.1 renames above (this file never had a prior committed history
+renames above (this file never had a prior committed history
 under the delivered name).
 
 ## Verdict tokens
@@ -268,19 +267,19 @@ defined once here rather than re-explained per row:
 | `[VERIFIED-CALLSIGN-STALE-NAME-OVERRIDDEN]` | A real callsign resolves live, but to a stale pre-rebrand name the developer chose not to mirror — the target uses the current brand name instead. |
 | `[CITED: ...]` | Sourced from a named prior planning document, not independently re-verified this session. |
 | `[UNCONFIRMED-PREFIX]` | The ICAO prefix is corroborated by reference sources but was never live-confirmed against `adsbdb` — weaker than a confirmed miss. |
-| `[DEVELOPER-OBSERVED]` | **New, quick task `260921-v9c` (2026-09-21).** Observed by the developer at Orly on 2026-09-21 from photographs/screenshots reviewed offline; no `adsbdb` transcript and no fixture exists for any prefix carrying this token. This is the same evidence class as the `KLJ` row's 2026-09-02 confirmation, and materially weaker than every other token above — none of them makes a claim this token's evidence can support. |
+| `[DEVELOPER-OBSERVED]` | **New (2026-09-21).** Observed by the developer at Orly on 2026-09-21 from photographs/screenshots reviewed offline; no `adsbdb` transcript and no fixture exists for any prefix carrying this token. This is the same evidence class as the `KLJ` row's 2026-09-02 confirmation, and materially weaker than every other token above — none of them makes a claim this token's evidence can support. |
 
 ## Requirements — every file, no exceptions
 
 | Property | Requirement |
 |---|---|
 | **File format** | PNG with a real **alpha** (transparency) channel. The area around the aircraft must be genuinely transparent - never a white or solid-colour background. A generator that "removes the background" by painting it white does **not** satisfy this; the validator (`--validate`) checks for a real alpha channel that is not fully opaque everywhere. |
-| **nose orientation** | **nose pointing LEFT in every single file, no exceptions.** This is the one requirement no code can check - it is the panel's single, fixed orientation (D-24 dropped per-state mirroring entirely, so there is no "source" convention flipped per state anymore, just one orientation, always). You must confirm this by eye, per file, before reporting back. |
+| **nose orientation** | **nose pointing LEFT in every single file, no exceptions.** This is the one requirement no code can check - it is the panel's single, fixed orientation (per-state mirroring was dropped entirely, so there is no "source" convention flipped per state anymore, just one orientation, always). You must confirm this by eye, per file, before reporting back. |
 | **Aspect ratio** | Roughly landscape - wider than tall. |
 | **Minimum resolution** | At least **1200px** wide (downscale headroom against the panel's ~900px display cap). |
 | **Colour content** | The airline's **real brand livery colours** - not grayscale or tonal art. Ask for the airline's actual identifiable brand colours. The seven neutral shape files and `generic-fallback.png` are the exception: neutral metallic/grey tones, no airline identity, so they cannot read as an accidental impersonation of an uncovered carrier. |
-| **Aircraft type (D-19 / Phase 3.1 accuracy upgrade)** | **No longer a free "plausible for that carrier" choice — it is dictated by the filename.** An unsuffixed airline file must show that carrier's numerically dominant type per `03.1-CONTEXT.md`'s D-03 table (see the per-file prompts below for the exact type). A shape-suffixed file must show exactly that shape. This is a correctness requirement now, not a style preference, because `select_illustration()`'s two-key lookup and the caption text (`{airline} · {type}`) both depend on the right art existing under the right name. |
-| **Neutral shape files — no airline identity** | The seven `generic-{shape}.png` files must carry **no airline identity, no livery colours, no tail markings, and no logo shapes of any kind** — neutral brushed-metal/grey tones only. These files are shown precisely when the carrier could not be identified (D-07); any brand cue on them would misattribute a real, unidentified flight to a specific airline it may not even be. |
+| **Aircraft type (accuracy upgrade)** | **No longer a free "plausible for that carrier" choice — it is dictated by the filename.** An unsuffixed airline file must show that carrier's numerically dominant type per the live-verified airline table (see the per-file prompts below for the exact type). A shape-suffixed file must show exactly that shape. This is a correctness requirement now, not a style preference, because `select_illustration()`'s two-key lookup and the caption text (`{airline} · {type}`) both depend on the right art existing under the right name. |
+| **Neutral shape files — no airline identity** | The seven `generic-{shape}.png` files must carry **no airline identity, no livery colours, no tail markings, and no logo shapes of any kind** — neutral brushed-metal/grey tones only. These files are shown precisely when the carrier could not be identified; any brand cue on them would misattribute a real, unidentified flight to a specific airline it may not even be. |
 | **No readable text anywhere on the aircraft** | No fuselage titles, no tail wordmarks, no registration codes, no readable lettering of any kind painted on the airframe - color blocks and non-text emblems/logo shapes are fine, but nothing a human reads as words. |
 | **Framing / transparent margin** | **Not constrained — do not trim, crop, or pad a delivered file to "tighten" it.** How much empty space surrounds the aircraft inside its canvas is free to vary from file to file. The renderer measures each illustration's real opaque-pixel bounding box and lays text out against that, so framing has no effect on spacing. See the note below before "fixing" a file that looks loosely framed. |
 
@@ -316,10 +315,10 @@ Two consequences for anyone delivering art:
 
 **Project decision (2026-08-26):** this no-text requirement is explicitly
 **waived** for the generated airline illustrations at the user's request, and
-the waiver applies to this phase's newly generated files too, not only the
+the waiver applies to the newer generated files too, not only the
 original eight. The current files may retain their carrier wordmarks and
-markings. This is safe because D-24 (same date) dropped all per-state
-mirroring — with no `Image.FLIP_LEFT_RIGHT` call anywhere in the render
+markings. This is safe because all per-state
+mirroring was dropped the same date — with no `Image.FLIP_LEFT_RIGHT` call anywhere in the render
 path, fuselage text never runs backwards in either state, so the original
 concern behind the waived requirement no longer applies. The waiver does
 **not** extend to the seven neutral shape files, which must carry no
@@ -329,38 +328,37 @@ separate, unwaived constraint.
 ## Coverage caveat — what is excluded and why
 
 Illustration selection depends transitively on `adsbdb`'s crowdsourced
-callsign-to-airline coverage. `03.1-LIVE-RESOLUTION.md` re-verified this
-phase's coverage boundary live:
+callsign-to-airline coverage. The live-resolution research re-verified this
+coverage boundary live:
 
 - **easyJet (`EZY`, UK AOC) resolves and gets a file (`easyjet.png`).** This
-  is new since Phase 3 — the UK-AOC prefix was re-confirmed live this
+  is new since the original delivery — the UK-AOC prefix was re-confirmed live this
   session (`EZY63GN` → `"easyJet"`).
 - **easyJet Europe (`EJU`, Austrian AOC) shares `easyjet.png` with `EZY` —
   no separate file is requested for it**, because `EJU` and `EZY` are the
-  same brand and quick task `260827-hyy`'s
+  same brand and
   `enrich.airline_from_callsign()` resolves `EJU` straight to `"easyJet"`
   via the ICAO-prefix table, reaching the existing `easyjet.png` with zero
-  new art needed. (Corrected 2026-08-27, quick task `260827-jz6`: the prior
+  new art needed. (Corrected 2026-08-27: the prior
   wording here said no file was requested because the airline name was
-  never available for `EJU` — that was true before `260827-hyy` shipped and
+  never available for `EJU` — that was true before `enrich.airline_from_callsign()` shipped and
   is no longer the reason.)
 - **KM Malta Airlines (`KMM`) is now a target (`km-malta-airlines.png`).**
   It is still a confirmed permanent `adsbdb` miss — live-verified
   2026-08-27, `curl https://api.adsbdb.com/v0/callsign/KMM466` returns
-  `"unknown callsign"`. The reason that no longer excludes it: quick task
-  `260827-hyy`'s `enrich.airline_from_callsign()` resolves the carrier
+  `"unknown callsign"`. The reason that no longer excludes it:
+  `enrich.airline_from_callsign()` resolves the carrier
   straight from the ICAO prefix `KMM`, so an `adsbdb` miss no longer costs
-  the airline identity the way it did in Phase 3.
+  the airline identity the way it did originally.
 - **TUIfly Belgium (`JAF`) is a new target (`tuifly-belgium.png`),
-  added by quick task `260827-jz6`.** Winter Orly↔Morocco charter service.
+  added 2026-08-27.** Winter Orly↔Morocco charter service.
   See the Naming rules section's "the one deliberate exception" subsection
   above for the full record of its deliberate current-brand-name exception,
-  and of quick task `260827-kih`'s decision not to extend the new
+  and of the later decision not to extend the new
   correction seam to cover it.
 - **Amelia (`AIA`) is now a target (`amelia.png` primary + `amelia-erj145.png`
-  secondary), added by quick task `260827-kih` (2026-08-27).** Through Phase
-  3.1, this carrier was excluded as "Amelia International" —
-  `03.1-LIVE-RESOLUTION.md` marked it `[UNRESOLVED]` because neither the
+  secondary), added 2026-08-27.** Until then, this carrier was excluded as "Amelia International" —
+  the live-resolution research marked it `[UNRESOLVED]` because neither the
   guessed candidate ICAO code (`AMB`) nor a code corroborated by two
   independent external sources (`AEH`, per airhex.com and French Wikipedia)
   resolved to Amelia in `adsbdb` — a real, live flight under the `AEH` code
@@ -382,12 +380,11 @@ phase's coverage boundary live:
   airline list), not "Amelia International". Primary shows an Airbus A320;
   secondary shows an Embraer E145 (chosen over the E190 because the E145 is
   the type on Amelia's real Orly-relevant Pau service, per
-  `03.1-CONTEXT.md`'s D-03 fleet research) — livery detail is **moderate
+  the fleet research) — livery detail is **moderate
   confidence**, flagged in its prompt below for eye-check against a real
   photo before generating.
 - **Air France Hop (`HOP`) is a new target (`air-france-hop.png` primary +
-  `air-france-hop-atr72.png` secondary), added by quick task `260827-lgt`
-  (2026-08-27).** This is the **first** carrier this project has added
+  `air-france-hop-atr72.png` secondary), added 2026-08-27.** This is the **first** carrier this project has added
   where `adsbdb`'s own resolution is already correct and current — cite
   the live evidence: 2026-08-27, `curl https://api.adsbdb.com/v0/callsign/
   HOP4001` returns a real route (Nantes–Lyon) with `airline_name`
@@ -399,12 +396,12 @@ phase's coverage boundary live:
   regional fleet. Livery target: the post-2019 Air France mainline
   white/blue scheme with small `HOP` titling — **not** the pre-2019
   standalone brightly-coloured HOP! scheme. The Embraer primary / ATR72
-  secondary split (QT-lgt-D-04) is a **MEDIUM-confidence** judgment on
+  secondary split is a **MEDIUM-confidence** judgment on
   relative fleet size, not a live-verified count; reversing it is a
-  one-token change in `_ILLUSTRATION_TARGETS`, and either way D-06's Tier
-  2 means a HOP flight of the non-primary type still gets HOP-branded art.
+  one-token change in `_ILLUSTRATION_TARGETS`, and either way the brand-identity tier
+  means a HOP flight of the non-primary type still gets HOP-branded art.
 - **Wizz Air Malta (`WMT`) shares `wizz-air.png` with `WZZ` — no separate
-  file is requested**, added by quick task `260827-lgt` (2026-08-27). Place
+  file is requested**, added 2026-08-27. Place
   this alongside the existing `EJU`/`EZY` easyJet bullet above — that is
   the precedent this row follows exactly. `WMT` is a genuinely separate
   legal entity and AOC (Malta), holding IATA `W4` since its 2022
@@ -413,13 +410,12 @@ phase's coverage boundary live:
   illustration fidelity, so it gets its own prefix-table row in
   `enrich.py` and **zero** new artwork. Accepted consequence: the caption
   renders `Wizz Air`, not `Wizz Air Malta` — the same accepted consequence
-  the `EJU` row already carries. QT-lgt-D-02: **Wizz Air UK (`WUK`) is out
+  the `EJU` row already carries. **Wizz Air UK (`WUK`) is out
   of scope, was never researched, and must not be added as tidy-up.** Note
   in passing: the Paris Aéroport list's `Wizz Air Hungary Ltd / W4`
   labelling is very likely an airport-side error, since `W4` belongs to
   the Malta AOC today.
-- **KlasJet (`KLJ`) is a new target (`klasjet.png`), added by quick task
-  `260827-lgt` (2026-08-27), carrying materially lower confidence than
+- **KlasJet (`KLJ`) is a new target (`klasjet.png`), added 2026-08-27, carrying materially lower confidence than
   every other entry in this document.** This bullet must not be read like
   the others. The prefix is corroborated by lookup sources but was
   **never live-confirmed** — roughly 25 `adsbdb` queries across plausible
@@ -432,9 +428,8 @@ phase's coverage boundary live:
   project's detections at Orly. The developer chose to include it anyway,
   with that uncertainty in hand. Remediation pointer: re-verify this row
   first if a `KLJ` flight is ever observed with a surprising caption.
-- **La Compagnie was excluded from this target set through quick task
-  `260921-v9c` (2026-09-21); status changed by that same session.**
-  `03.1-LIVE-RESOLUTION.md` marked it `[UNRESOLVED]`: its real-world ICAO
+- **La Compagnie was excluded from this target set through 2026-09-21; status changed that day.**
+  the live-resolution research marked it `[UNRESOLVED]`: its real-world ICAO
   code (`DJT`) is independently confirmed via Wikipedia, but `adsbdb`'s own
   database resolves that exact code to an unrelated US airline ("Denver
   Jet"), and no real La Compagnie callsign was available at that time to
@@ -443,10 +438,10 @@ phase's coverage boundary live:
   (`[DEVELOPER-OBSERVED]` evidence class, weaker than a curl transcript but
   the blocker the old verdict named), clearing this exclusion. `La
   Compagnie` is now a real target — `la-compagnie.png`, primary, Airbus
-  A321neo LR — see `VENDOR.md`'s "Quick task 260921-v9c" section for the
+  A321neo LR — see `VENDOR.md`'s "Nine new targets, developer-observed evidence class" section for the
   full record.
 
-**Eight further carriers added by quick task `260921-v9c` (2026-09-21),
+**Eight further carriers added 2026-09-21,
 all developer-observed at Orly that session (`[DEVELOPER-OBSERVED]`
 evidence class — see the Verdict tokens section above), each a standing
 decision recorded here so a later reader does not re-litigate or
@@ -454,14 +449,14 @@ decision recorded here so a later reader does not re-litigate or
 
 - **`CAJ` (Air Caraïbes Atlantique) and `TFV` reuse existing keys with zero
   new files.** `CAJ` maps to the existing `"Air Caraïbes"` target
-  (QT-v9c-D-01) — the same brand-consolidation precedent as `WMT` → `"Wizz
+  — the same brand-consolidation precedent as `WMT` → `"Wizz
   Air"` and `EJU` → `"easyJet"` above. `TFV` maps to the existing
-  `"Transavia France"` target (QT-v9c-D-03) as a defensive alias for a
+  `"Transavia France"` target as a defensive alias for a
   probable `TFV60HA`/`TVF` transposition, not a confirmed second ICAO
   code — a future reader with real evidence should delete this row rather
   than defend it.
 - **`FGN` (Gendarmerie Nationale) and `IPF` (Iraqi Government) are included
-  as state operators with their own artwork (QT-v9c-D-05).** Both were
+  as state operators with their own artwork.** Both were
   initially scoped out as "not real airlines"; the developer reversed that
   decision on 2026-09-21. Neither is a commercial airline — FGN is the
   aviation branch of the French national gendarmerie, IPF is the Iraqi
@@ -478,7 +473,7 @@ decision recorded here so a later reader does not re-litigate or
   differently, that is when the row gets added, with the transcript — not
   before.
 - **`DEF`, `QEM` and a tenth delivered file, `saudi-special-flight.png`,
-  are deliberately out of scope (QT-v9c-D-06) — do not add any of them as
+  are deliberately out of scope — do not add any of them as
   tidy-up.** `DEF` was a privately-registered Cirrus SR22T (tail D-EFGM),
   not an operator. `QEM` was flagged by the developer as NOT Qatar Amiri
   Flight's official prefix — the aircraft actually observed under that
@@ -490,10 +485,10 @@ decision recorded here so a later reader does not re-litigate or
   anywhere, deferred to a future session.
 
 Transavia France (`TVF`, the numerically dominant prefix in raw traffic)
-resolves in only 2 of 20 real lookups per Phase 3's live test, so its
+resolves in only 2 of 20 real lookups in the original live test, so its
 illustration — even now split into a primary B737 file and a secondary
 A320neo variant — will still rarely display. It remains in the target set
-at the user's request, unchanged from Phase 3.
+at the user's request, unchanged since the original delivery.
 
 ## After generating the files
 
@@ -580,7 +575,7 @@ aircraft. Clean flat illustration style, crisp hard edges, vintage aviation
 poster plate.
 ```
 
-### 5. `air-corsica.png` (already vendored, renamed from `ccm-airlines.png` — 260827-kih, see Naming rules)
+### 5. `air-corsica.png` (already vendored, renamed from `ccm-airlines.png`, see Naming rules)
 ```
 Side-profile editorial illustration of an Airbus A320 in Air Corsica
 (CCM Airlines) livery — white fuselage, the Corsican Moor's Head emblem on
@@ -696,7 +691,7 @@ aircraft. Clean flat illustration style, crisp hard edges, vintage aviation
 poster plate.
 ```
 
-### 17. `asl-airlines-france.png` (already vendored, renamed from `europe-airpost.png` — 260827-kih, see Naming rules)
+### 17. `asl-airlines-france.png` (already vendored, renamed from `europe-airpost.png`, see Naming rules)
 ```
 Side-profile editorial illustration of a Boeing 737-800 in Europe Airpost
 (ASL Airlines France) livery — white/light-grey fuselage, blue tail and
@@ -744,7 +739,7 @@ no shadow, nothing behind the aircraft. Clean flat illustration style,
 crisp hard edges, vintage aviation poster plate.
 ```
 
-### 22. `corsair.png` (already vendored, renamed from `corsairfly.png` — 260827-kih, see Naming rules)
+### 22. `corsair.png` (already vendored, renamed from `corsairfly.png`, see Naming rules)
 ```
 Side-profile editorial illustration of an Airbus A330-900neo (Corsair
 International's single-type widebody fleet) in Corsair livery — white
@@ -777,7 +772,7 @@ sky, no shadow, nothing behind the aircraft. Clean flat illustration style,
 crisp hard edges, vintage aviation poster plate.
 ```
 
-### 25. `amelia.png` (primary — Amelia's Airbus A320, 260827-kih)
+### 25. `amelia.png` (primary — Amelia's Airbus A320)
 ```
 Side-profile editorial illustration of an Airbus A320 in Amelia livery —
 white fuselage, blue tail, lowercase "amelia" wordmark. nose pointing LEFT.
@@ -800,7 +795,7 @@ emerald fuselage ribbons** — not a blue tail with a lowercase wordmark. See
 regeneration of `amelia.png` or `amelia-erj145.png` should use the
 corrected description, not the original prompt text above.
 
-### 26. `air-france-hop.png` (primary — Air France Hop's Embraer E190, 260827-lgt, MEDIUM confidence on primary/secondary split)
+### 26. `air-france-hop.png` (primary — Air France Hop's Embraer E190, MEDIUM confidence on primary/secondary split)
 ```
 Side-profile editorial illustration of an Embraer E190 in the post-2019
 Air France regional livery — white fuselage, Air France dark-blue tail,
@@ -814,7 +809,7 @@ no shadow, nothing behind the aircraft. Clean flat illustration style,
 crisp hard edges, vintage aviation poster plate.
 ```
 
-### 27. `klasjet.png` (primary — KlasJet's Boeing 737-800, 260827-lgt, lower-confidence entry)
+### 27. `klasjet.png` (primary — KlasJet's Boeing 737-800, lower-confidence entry)
 ```
 Side-profile editorial illustration of a Boeing 737-800 in KlasJet
 livery — white fuselage with an abstract light-blue/yellow tail design.
@@ -828,14 +823,14 @@ entries — check it against a real photo of a KlasJet aircraft before
 generating.
 
 OPEN QUESTION FOR THE DEVELOPER TO RESOLVE AT GENERATION TIME
-(QT-lgt-D-08): KlasJet's fleet mixes 737-300/500/800 with Boeing Business
+KlasJet's fleet mixes 737-300/500/800 with Boeing Business
 Jets (BBJ). A BBJ/VIP-configured airframe would not visually match a
 standard 737-800 plate. The 737-800 was chosen here as the most
 plausible scheduled-passenger-shaped option, but the developer should
 make the final call before generating.
 ```
 
-### 28. `air-corsica-atr72.png` (already vendored, renamed from `ccm-airlines-atr72.png` — 260827-kih, secondary variant, Air Corsica's ATR72-600)
+### 28. `air-corsica-atr72.png` (already vendored, renamed from `ccm-airlines-atr72.png`, secondary variant, Air Corsica's ATR72-600)
 ```
 Side-profile editorial illustration of an ATR 72-600 turboprop in Air
 Corsica (CCM Airlines) livery — matching `air-corsica.png`'s blue/white
@@ -846,7 +841,7 @@ behind the aircraft. Clean flat illustration style, crisp hard edges,
 vintage aviation poster plate.
 ```
 
-### 29. `transavia-france-a320.png` (secondary variant — Transavia's fleet-transition A320neo, D-05)
+### 29. `transavia-france-a320.png` (secondary variant — Transavia's fleet-transition A320neo)
 ```
 Side-profile editorial illustration of an Airbus A320neo in Transavia
 France livery — matching `transavia-france.png`'s dark green tail and green
@@ -876,7 +871,7 @@ no shadow, nothing behind the aircraft. Clean flat illustration style,
 crisp hard edges, vintage aviation poster plate.
 ```
 
-### 32. `amelia-erj145.png` (secondary variant — Amelia's minority Embraer E145, 260827-kih)
+### 32. `amelia-erj145.png` (secondary variant — Amelia's minority Embraer E145)
 ```
 Side-profile editorial illustration of an Embraer E145 in Amelia livery —
 matching `amelia.png`'s white fuselage and blue tail, on the regional-jet
@@ -892,7 +887,7 @@ established practice for unverified livery detail (see `amelia.png`'s
 prompt below for the same note).
 ```
 
-### 33. `air-france-hop-atr72.png` (secondary variant — Air France Hop's minority ATR 72-600, 260827-lgt, MEDIUM confidence on primary/secondary split)
+### 33. `air-france-hop-atr72.png` (secondary variant — Air France Hop's minority ATR 72-600, MEDIUM confidence on primary/secondary split)
 ```
 Side-profile editorial illustration of an ATR 72-600 in the same Air
 France regional livery, matching `air-france-hop.png`'s colours on the
@@ -902,7 +897,7 @@ sky, no shadow, nothing behind the aircraft. Clean flat illustration
 style, crisp hard edges, vintage aviation poster plate.
 ```
 
-### 34. `generic-a320.png` (D-07 neutral shape fallback — NO airline identity)
+### 34. `generic-a320.png` (neutral shape fallback — NO airline identity)
 ```
 Side-profile editorial illustration of a generic Airbus-A320-family-shaped
 narrow-body commercial jet — NO airline identity, no livery colours, no
@@ -912,7 +907,7 @@ channel) — no ground, no sky, no shadow, nothing behind the aircraft. Clean
 flat illustration style, crisp hard edges, vintage aviation poster plate.
 ```
 
-### 35. `generic-b737.png` (D-07 neutral shape fallback — NO airline identity)
+### 35. `generic-b737.png` (neutral shape fallback — NO airline identity)
 ```
 Side-profile editorial illustration of a generic Boeing-737-family-shaped
 narrow-body commercial jet — NO airline identity, no livery colours, no
@@ -922,7 +917,7 @@ channel) — no ground, no sky, no shadow, nothing behind the aircraft. Clean
 flat illustration style, crisp hard edges, vintage aviation poster plate.
 ```
 
-### 36. `generic-atr72.png` (D-07 neutral shape fallback — NO airline identity)
+### 36. `generic-atr72.png` (neutral shape fallback — NO airline identity)
 ```
 Side-profile editorial illustration of a generic ATR-72-shaped turboprop
 airliner — NO airline identity, no livery colours, no tail markings, no
@@ -932,7 +927,7 @@ ground, no sky, no shadow, nothing behind the aircraft. Clean flat
 illustration style, crisp hard edges, vintage aviation poster plate.
 ```
 
-### 37. `generic-beechcraft1900d.png` (D-07 neutral shape fallback — NO airline identity)
+### 37. `generic-beechcraft1900d.png` (neutral shape fallback — NO airline identity)
 ```
 Side-profile editorial illustration of a generic Beechcraft-1900D-shaped
 small twin turboprop commuter aircraft — NO airline identity, no livery
@@ -943,7 +938,7 @@ aircraft. Clean flat illustration style, crisp hard edges, vintage aviation
 poster plate.
 ```
 
-### 38. `generic-embraer.png` (D-07 neutral shape fallback — NO airline identity)
+### 38. `generic-embraer.png` (neutral shape fallback — NO airline identity)
 ```
 Side-profile editorial illustration of a generic Embraer-E-Jet-shaped
 regional jet — NO airline identity, no livery colours, no tail markings, no
@@ -953,7 +948,7 @@ ground, no sky, no shadow, nothing behind the aircraft. Clean flat
 illustration style, crisp hard edges, vintage aviation poster plate.
 ```
 
-### 39. `generic-a330.png` (D-07 neutral shape fallback — NO airline identity)
+### 39. `generic-a330.png` (neutral shape fallback — NO airline identity)
 ```
 Side-profile editorial illustration of a generic Airbus-A330-family-shaped
 widebody commercial jet — NO airline identity, no livery colours, no tail
@@ -963,7 +958,7 @@ channel) — no ground, no sky, no shadow, nothing behind the aircraft. Clean
 flat illustration style, crisp hard edges, vintage aviation poster plate.
 ```
 
-### 40. `generic-a350.png` (D-07 neutral shape fallback — NO airline identity)
+### 40. `generic-a350.png` (neutral shape fallback — NO airline identity)
 ```
 Side-profile editorial illustration of a generic Airbus-A350-family-shaped
 widebody commercial jet — NO airline identity, no livery colours, no tail
@@ -973,7 +968,7 @@ channel) — no ground, no sky, no shadow, nothing behind the aircraft. Clean
 flat illustration style, crisp hard edges, vintage aviation poster plate.
 ```
 
-### 41. `generic-fallback.png` (already vendored — D-08 universal fallback, unchanged)
+### 41. `generic-fallback.png` (already vendored — universal fallback, unchanged)
 ```
 Side-profile editorial illustration of a generic narrow-body commercial jet
 airliner (no specific airline identity) in neutral brushed-metal/grey tones

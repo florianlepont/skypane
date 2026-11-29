@@ -386,8 +386,7 @@ def test_refresh_loop_retries_with_backoff_and_says_so_neutrally(freshness_js, c
 def test_resolve_context_hidden_guard_present_after_base_rule(css_text):
     """style.css declares .resolve-context[hidden] { display: none; } after the base rule —
     without it, an author display declaration beats the UA [hidden] rule and every ordinary
-    illustration's resolve-context block renders empty instead of hidden (
-    Task 2)"""
+    illustration's resolve-context block renders empty instead of hidden """
     guard_rules = rules_with_selector(css_text, ".resolve-context[hidden]")
     assert len(guard_rules) == 1, (
         "expected exactly one .resolve-context[hidden] guard — .resolve-context declares "
@@ -843,7 +842,7 @@ def test_health_omits_refresh_loop_markers(tmp_path):
 def test_freshness_js_breathes_only_from_the_loops_own_state(freshness_js, css_text):
     """freshness.js DERIVES the breathing class from its own interval handle and state badge in
     one function, called from exactly the four places its state already changes, carries no
-    status vocabulary, leaves 22-15's retry ladder/ceiling/in-flight guard/targeted swap
+    status vocabulary, leaves the retry ladder/ceiling/in-flight guard/targeted swap
     untouched, and agrees with both the Python hook and the CSS rule"""
     # A dot that breathes while the page is not actually
     # listening is a lie the user has no way to check. The mitigation is
@@ -883,7 +882,7 @@ def test_freshness_js_breathes_only_from_the_loops_own_state(freshness_js, css_t
         assert verdict not in js, (
             "freshness.js must carry no status vocabulary — a browser that lost its connection is "
             "not a device fault, found %r" % (verdict,))
-    # 22-15's own work, byte-for-byte present: the ladder, its ceiling and
+    # The existing work, byte-for-byte present: the ladder, its ceiling and
     # the in-flight guard are NOT re-implemented here.
     for untouched in ("RETRY_BASE_MS", "RETRY_CEILING_MS = 600000",
                       "function failAndRetry()", "inFlight", "isEqualNode"):

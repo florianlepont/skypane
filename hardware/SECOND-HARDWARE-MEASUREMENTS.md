@@ -169,7 +169,7 @@ These are real full wakes (Wi-Fi, TLS, download, draw), not the bench program of
 
 ## Closing note, 2026-11-29 (owner decision)
 
-The owner closed Phase 64 criterion 7 by decision on 2026-11-29, not by completing the
+The owner closed the second-hardware validation's battery criterion by decision on 2026-11-29, not by completing the
 measurements of this sheet. This note adds no number.
 
 - Measured on the unit: full refresh, flash size, the BUSY waits after init and after
@@ -183,7 +183,7 @@ measurements of this sheet. This note adds no number.
 - Item 7 (ADC enable pin): indirect evidence only, accepted by the owner on 2026-11-21.
 - Not measured and not claimed: battery levels 2 and 3, the discharge profile, the sleep
   and refresh currents, and `FP_MIN_REFRESH_SPACING_S` (not set). They are carried to
-  SEED-019 and the Phase 47.1 energy model. The method for later is the telemetry that
+  the battery follow-up and the energy-instrumentation model. The method for later is the telemetry that
   delivered frames send back (`battery_mv` at every wake, stored per device in
   `device_health`), plus one multimeter comparison on a reference frame; the pair
   4.12 V / 4098 mV is the recorded reference point.

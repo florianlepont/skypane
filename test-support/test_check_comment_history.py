@@ -657,8 +657,8 @@ def test_check_flags_planted_id_in_temp_git_repo(scratch_repo):
 
 def test_check_no_args_scans_every_tracked_file(scratch_repo):
     """`check` with no `--paths` scans every tracked code file, with no
-    exceptions list to skip past (the pending mechanism was removed in
-    35-22 once every group had been purged)."""
+    exceptions list to skip past (the pending mechanism was removed once
+    every group had been purged)."""
     _write(scratch_repo / "any.py", "x = 1  # see D-06\n")
     subprocess.run(["git", "add", "-A"], cwd=scratch_repo, check=True)
     subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=scratch_repo, check=True)

@@ -20,7 +20,7 @@
   copyright line above, constitutes that required notice for this
   repository's copy.
 
-  **Correction (2026-08-26, 04-03):** this entry previously claimed the
+  **Correction (2026-08-26):** this entry previously claimed the
   full OFL 1.1 text was "vendored alongside the upstream release archive's
   own `LICENSE.txt`" — no such file existed in this directory at the time,
   even though `Inter-Regular.ttf`/`Inter-Bold.ttf` remained committed and
@@ -36,11 +36,11 @@ directory. Only the static Regular (400) and Bold (700) weights were
 extracted; the variable font, the web-font (woff/woff2) builds, and the
 rest of the release archive were not vendored.
 
-### Supersession (Phase 3, 03-01)
+### Supersession (Inter)
 
-As of Phase 3, `Inter-Regular.ttf` / `Inter-Bold.ttf` are no longer referenced
-by `server/plane/render.py`'s active font-role constants (D-15 replaces
-Inter with Zilla Slab, see the entry below). The files
+`Inter-Regular.ttf` / `Inter-Bold.ttf` are no longer referenced
+by `server/plane/render.py`'s active font-role constants (Zilla Slab
+replaced Inter, see the entry below). The files
 stay vendored in this repository for provenance — same "retained for
 provenance, not loaded at runtime" treatment `server/assets/icons/VENDOR.md`
 already gives its superseded SVG sources — and are **not deleted**.
@@ -48,7 +48,7 @@ Retention does not reduce the OFL 1.1 obligation: the licence attaches to
 distribution of the font files, not to whether they are loaded at
 runtime, and these two TTFs are still committed and shipped with every
 clone of this repository. That is exactly why `Inter-OFL.txt`'s absence
-(corrected above, 04-03) was a real gap and not a moot one.
+(corrected above) was a real gap and not a moot one.
 
 ## `ZillaSlab-SemiBold.ttf` / `ZillaSlab-Bold.ttf`
 
@@ -58,7 +58,7 @@ clone of this repository. That is exactly why `Inter-OFL.txt`'s absence
   touching `ofl/zillaslab` at retrieval time, resolved via
   `https://api.github.com/repos/google/fonts/commits?path=ofl/zillaslab&per_page=1`),
   retrieved 2026-08-26. Downloaded from that immutable commit SHA, never
-  from a branch ref (T-03-01-01 mitigation — a branch name is a mutable
+  from a branch ref (a branch name is a mutable
   pointer an upstream compromise or force-push could repoint; a pinned
   SHA plus a recorded digest makes any later substitution detectable).
 - **Upstream paths:** `ofl/zillaslab/ZillaSlab-SemiBold.ttf`,
@@ -81,8 +81,7 @@ clone of this repository. That is exactly why `Inter-OFL.txt`'s absence
   `PIL.ImageFont.truetype()` without raising and report family name
   `Zilla Slab` (weights `SemiBold` / `Bold` respectively) via
   `getname()`; the two files have distinct sizes and distinct sha256
-  digests, ruling out a silent same-file redirect (T-03-01-02
-  mitigation).
+  digests, ruling out a silent same-file redirect.
 
 ### Local modifications
 
@@ -90,15 +89,15 @@ None — copied byte-for-byte from the pinned commit's `ofl/zillaslab/`
 directory. Only the static **SemiBold (600)** and **Bold (700)** cuts
 were vendored; `ZillaSlab-Regular.ttf`, `ZillaSlab-Light.ttf`,
 `ZillaSlab-Medium.ttf`, and every italic cut in that directory were
-deliberately **not** vendored. This is a hard rule (D-15,
-`03-CONTEXT.md`/`03-UI-SPEC.md`), not a style preference: the Regular
+deliberately **not** vendored. This is a hard rule,
+not a style preference: the Regular
 and Light cuts thin out stroke width in exactly the way this panel's
 e-ink hairline-legibility risk describes — a slab serif was chosen
 specifically because its serifs are structurally as thick as the
 letter's main strokes, and a thin cut would reintroduce the same
 hairline risk a high-contrast display serif was already rejected for.
 
-### Supersession (Phase 3, later in the same session — D-20/D-27)
+### Supersession (Zilla Slab)
 
 Zilla Slab is **no longer referenced** by `server/plane/render.py`'s active
 font-role constants. After seeing a real rendered preview, the developer
@@ -139,40 +138,39 @@ entry below) — files stay vendored here for provenance, same
 None — copied byte-for-byte from the pinned commit's `ofl/ptserif/`
 directory.
 
-### Known risk — Regular weight is active (D-27, deliberate, flagged)
+### Known risk — Regular weight is active (deliberate, flagged)
 
 Unlike the Zilla Slab entry above (which hard-banned Regular/Light cuts
 for e-ink hairline-legibility reasons), **`PTSerif-Regular.ttf` IS the
-active weight** for every text role after D-27 — the developer explicitly
+active weight** for every text role at that point — the developer explicitly
 asked for a thinner look after seeing the Bold-only render and accepted
 this tradeoff after being shown the risk. PT Serif's Regular cut has
 visibly thinner strokes than the slab-serif Bold/SemiBold cuts this
 project previously restricted itself to. **This has not yet been verified
 on real Spectra 6 glass** — it is confirmed only on-screen (developer
-judgment via generated preview PNGs). Wave 4's on-glass checkpoint must
+judgment via generated preview PNGs). The on-glass checkpoint must
 explicitly re-verify legibility at this weight before treating it as
 final; if strokes prove illegible on the real panel, the documented
 fallback is `PTSerif-Bold.ttf` (already vendored here) for at least the
 smallest text roles.
 
-**Correction (2026-08-31, Phase 8, D-06/D-07):** the paragraph above is no
-longer accurate on either count. First, Phase 7's on-glass checkpoint (the
-"Wave 4" session this note deferred to) ran and found `PTSerif-Regular.ttf`
+**Correction (2026-08-31):** the paragraph above is no
+longer accurate on either count. First, the on-glass checkpoint this note deferred to ran and found `PTSerif-Regular.ttf`
 genuinely legible at every role, on real glass, both before and after the
 text-backing-plate fix — `hardware/BRINGUP-LOG.md`'s "PT Serif Regular
 legibility" entry records "tout est parfait" across every size tested,
-down to the smallest (16px, since grown to 20px by D-11). The risk this
+down to the smallest (16px, since grown to 20px). The risk this
 paragraph flagged did not materialise. Second, and unrelated to that
-finding, Phase 8 switched every active-state role to `PTSerif-Bold.ttf`
-anyway — not because Regular failed, but because D-05 removed the
+finding, the active-state roles were switched every active-state role to `PTSerif-Bold.ttf`
+anyway — not because Regular failed, but because the
 text-backing-plate rectangle that had been carrying the legibility job
-against the dithered state background, and the heavier Bold stroke is
+against the dithered state background was removed, and the heavier Bold stroke is
 what replaces it. See the Supersession subsection immediately below for
 the full record.
 
-### Supersession (Phase 8 — D-06/D-07)
+### Supersession (PT Serif Regular to Bold)
 
-As of Phase 8, `PTSerif-Regular.ttf` is no longer referenced by any
+`PTSerif-Regular.ttf` is no longer referenced by any
 active-state font-role constant in `server/plane/render.py`:
 `STATE_LABEL_FONT`, `TOP_TAG_FONT`, `MAIN_LINE1_FONT`, `MAIN_LINE2_FONT`,
 `PREVIOUS_LINE1_FONT` and `PREVIOUS_LINE2_FONT` all moved to
@@ -180,14 +178,13 @@ active-state font-role constant in `server/plane/render.py`:
 `draw_main_text_block()` and `draw_previous_text_block()` that previously
 read the Regular path directly. `EMPTY_BODY_FONT` is the one remaining
 active reference to `PTSerif-Regular.ttf` — the empty state's copy is
-explicitly out of scope for this phase, so the file is not fully
+explicitly out of scope for that change, so the file is not fully
 unreferenced.
 
 **Why.** Unlike the Zilla Slab supersession above, which was a pure taste
 change, this one is functional. The solid backing-plate rectangle
-`_paint_text_backing()` painted behind every text run (added Phase 7,
-07-01, to fight the dithered background's White speckle behind
-white-ink text) was removed on visual grounds this same phase (D-05) — the
+`_paint_text_backing()` painted behind every text run (added to fight the dithered background's White speckle behind
+white-ink text) was removed on visual grounds in the same change — the
 developer wanted it gone, no replacement box, outline or shadow. A
 stroke outline (1/2/3px widths) and an offset drop-shadow were both built
 in the spike and both read as legible, and both were rejected by the
@@ -197,7 +194,7 @@ the same time as an alternative to PT Serif Bold, and again not chosen —
 the developer kept PT Serif for typographic consistency with the rest of
 the panel, not because Zilla Slab tested worse. All of this was judged on
 preview PNGs (`.planning/spikes/001-panel-theme-colours/README.md`);
-plan 08-06's on-glass session is where the new weight meets real ink.
+the on-glass session is where the new weight meets real ink.
 
 **Disposition.** Both `PTSerif-Regular.ttf` and `PTSerif-Bold.ttf` stay
 vendored, with their pinned upstream commit, per-file sha256 digests and
@@ -205,10 +202,10 @@ licence record intact — the same "retained for provenance, not deleted"
 treatment this file already gives the Inter and Zilla Slab entries above.
 No font file, digest, commit SHA or licence text changed.
 
-**Correction (2026-08-31, Phase 8 08-06, code-review follow-up): the
-"no longer referenced" claim above no longer holds.** Plan 08-06's
+**Correction (2026-08-31, code-review follow-up): the
+"no longer referenced" claim above no longer holds.** The
 blocking on-glass session found uniform Bold "très agressif" on real ink,
-most visibly on the new White default, and reopened D-06 mid-session with
+most visibly on the new White default, and reopened that decision mid-session with
 the developer's explicit instruction: font weight became a per-theme
 `server.device_config.THEMES` registry field (`"regular"` or `"bold"`)
 rather than a blanket value, resolved via `_role_font()`/
@@ -217,7 +214,7 @@ active-state role for 7 of the 11 registered themes (white, black,
 yellow, yellow_light, red, green, blue — every flat/undithered theme plus
 the one deliberate dithered exception, Yellow Light); `PTSerif-Bold.ttf`
 remains active on the other 4 (grey, red_light, green_light, blue_light).
-See `hardware/BRINGUP-LOG.md`'s Phase 8 on-glass entry, Step B, for the
+See `hardware/BRINGUP-LOG.md`'s on-glass entry for this change, Step B, for the
 full on-glass record. `EMPTY_BODY_FONT` is unchanged by this correction —
 still Regular, still out of scope.
 
