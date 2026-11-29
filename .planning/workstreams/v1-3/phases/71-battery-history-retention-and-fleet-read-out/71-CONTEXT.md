@@ -32,6 +32,10 @@ Server only. Bound the `device_health` table of every frame (the live frame's `h
 - **D-10:** The read-out is a protected export route (next to `companion/export_api.py`) that streams rows with no 100,000 cap and filters by frame, hardware type or date range; each row is returned exactly once. The admin console lists frames with their hardware type and links to it.
 - **D-11:** The clean cut-off date of the live frame is stored in `fleet.db` after the owner approves it from the `server/repair_live_battery_history.py` report, with an audit-log entry. It is the default start of the live frame's read-out. Nothing is deleted before it.
 
+- **D-12:** The live frame's roll-up and prune wait until the owner has recorded the clean cut-off date (D-11). Other frames are rolled up and pruned from the first night. Rolling up contaminated rows would freeze another frame's readings into hourly aggregates irreversibly.
+- **D-13:** The hourly roll-up also keeps the per-wake `X-Wake-Stats` energy columns (mean and max per hour), so Phases 75 and 78 keep their energy history beyond 90 days.
+- **D-14:** Archive-before-wipe also covers reassign (it wipes history on every handover) and `devices remove` (archive without wipe, for every layout). The fleet read-out is a session-authenticated admin route (no bearer twin unless Phase 78 needs one). A guard keeps raw retention at least as long as the 90-day battery chart window and the Phase 47.1 baseline window.
+
 ### Claude's Discretion
 - Exact batch size, nightly time (after the 03:15 UTC backup is a reasonable default), archive file naming and retention of archives, streaming vs cursor paging mechanism, roll-up table and column names, how existing files are converted to incremental vacuum.
 
