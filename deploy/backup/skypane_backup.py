@@ -123,6 +123,22 @@ DEVICE_SNAPSHOT_DBS = ("history.db",)
 ARCHIVE_RE = re.compile(r"^skypane-state-(\d{8}T\d{6}Z)\.tar\.gz$")
 
 
+def _keep_count(text):
+    """argparse type for --keep: an integer of at least 1.
+
+    Pruning slices the sorted archive names with `names[:-keep]`; 0 would
+    keep every archive and a negative value would delete the newest ones,
+    including the archive just written, so both are refused up front.
+    """
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("invalid integer value: %r" % text) from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("the number of archives to keep must be at least 1, got %d" % value)
+    return value
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -137,9 +153,9 @@ def build_parser():
     )
     parser.add_argument(
         "--keep",
-        type=int,
+        type=_keep_count,
         default=DEFAULT_KEEP,
-        help="Number of newest archives to retain locally (default: %d)." % DEFAULT_KEEP,
+        help="Number of newest archives to retain locally, at least 1 (default: %d)." % DEFAULT_KEEP,
     )
     return parser
 
