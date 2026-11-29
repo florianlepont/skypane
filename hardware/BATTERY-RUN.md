@@ -67,7 +67,7 @@ not run out of battery earlier than it promised.
 
 **Physical preconditions this amendment does not touch.** This
 amendment moves the observation channel only. Three things about the
-pack itself remain exactly as required, performed in 05-01's Task 2:
+pack itself remain exactly as required, performed during the first battery run:
 the pack is fully charged before the run starts, its polarity is
 re-checked against `hardware/BOM.md` immediately before connection, and
 it must have a confirmed integrated protection circuit — this run

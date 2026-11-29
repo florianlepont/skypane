@@ -424,7 +424,7 @@ rendered and re-confirmed on glass ("parfait").
 
 **Step D — the previous card's alignment and caption size.** "Tout est
 bon" — no outlier illustration was flagged during this session; plan
-08-05's own six-airframe spot-check (narrowbody x2, turboprop, small twin,
+The illustration plan's own six-airframe spot-check (narrowbody x2, turboprop, small twin,
 regional jet, widebody) had already found no outlier and a 5–12px padding
 spread with no re-tuning needed, so none was specifically re-tested here.
 
