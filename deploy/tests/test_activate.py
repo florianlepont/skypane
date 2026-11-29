@@ -8,9 +8,14 @@ behavior line in the PLAN's <behavior> block, plus the shared-host
 Caddy layout: SkyPane only ever writes its own site file under
 /etc/caddy/sites/, never the host Caddyfile.
 """
+import contextlib
 import hashlib
+import io
 import os
 import shutil
+import sqlite3
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -177,6 +182,127 @@ def test_probe_fails_and_rolls_back_when_the_device_server_cannot_read_fleet_db(
     after = fake_root.call_log.read_text().splitlines()[start:]
     restarts = [ln for ln in after if ln == "systemctl restart skypane-byos.service"]
     assert len(restarts) == 2, "one forward restart and one rollback restart"
+
+
+def _failed_second_deploy(fake_root, fake_release, run_activate, **overrides):
+    """Deploy a first release, then a second whose fleet check fails; return
+    the second deploy's result and the first release's `current` target."""
+    fake_release("c1ee011")
+    assert run_activate("c1ee011").returncode == 0
+    previous = os.readlink(fake_root.current_link)
+    fake_release("c1ee012")
+    result = run_activate(
+        "c1ee012", FAKE_FLEET_CHECK_RC="1", FAKE_FLEET_CHECK_LINE="fleet.db fault FleetDbTooNew",
+        PROBE_TIMEOUT_S="2", **overrides,
+    )
+    assert result.returncode == 1, result.stderr
+    assert os.readlink(fake_root.current_link) == previous
+    return result, previous
+
+
+def test_a_rollback_says_when_fleet_db_is_newer_than_the_previous_release(
+    fake_root, fake_release, run_activate
+):
+    result, previous = _failed_second_deploy(
+        fake_root, fake_release, run_activate,
+        FAKE_REPORT_LINE="fleet.db newer current=99 target=5 pending=0",
+    )
+    assert "fleet.db is newer than %s" % previous in result.stderr
+    assert "refuses every frame until fleet.db is restored from the nightly backup" in result.stderr
+    assert "deploy/README.md" in result.stderr
+
+
+def test_a_rollback_stays_quiet_when_fleet_db_is_current_for_the_previous_release(
+    fake_root, fake_release, run_activate
+):
+    result, _ = _failed_second_deploy(fake_root, fake_release, run_activate)
+    assert "newer" not in result.stderr
+    assert "could not check" not in result.stderr
+
+
+def test_a_rollback_says_when_the_newer_database_check_could_not_be_made(
+    fake_root, fake_release, run_activate
+):
+    result, previous = _failed_second_deploy(
+        fake_root, fake_release, run_activate, FAKE_REPORT_LINE="", FAKE_REPORT_RC="2",
+    )
+    assert "could not check whether fleet.db is newer than %s" % previous in result.stderr
+
+
+def _logged_argv(fake_root, marker):
+    """The argv after `--` of the one logged runuser call that holds marker."""
+    lines = [
+        ln for ln in fake_root.call_log.read_text().splitlines()
+        if ln.startswith("runuser -u skypane -- ") and marker in ln
+    ]
+    assert len(lines) == 1, lines
+    return lines[0][len("runuser -u skypane -- "):].split(" ")
+
+
+def _deploy_and_log(fake_root, fake_release, run_activate):
+    fake_release("c1ee021")
+    result = run_activate("c1ee021")
+    assert result.returncode == 0, result.stderr
+
+
+def _migrate_fleet_db(state_dir):
+    from server import fleet_migrate
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert fleet_migrate.main(["--state-dir", str(state_dir), "--owner-email", "owner@example.org"]) == 0
+
+
+def _stamp_fleet_db_newer(state_dir):
+    conn = sqlite3.connect(str(state_dir / "fleet.db"))
+    try:
+        conn.execute("PRAGMA user_version = 99")
+    finally:
+        conn.close()
+
+
+def _run_real_check_argv(fake_root):
+    """The fleet check argv activate.sh logged, with only the interpreter and
+    the release path of byos_server.py mapped to this checkout's real ones."""
+    argv = _logged_argv(fake_root, "byos_server.py --check-fleet")
+    assert argv[0] == str(fake_root.venv_dir / "bin" / "python3")
+    assert argv[1] == str(fake_root.current_link / "stub-server" / "byos_server.py")
+    assert argv[2:] == ["--check-fleet", "--state-dir", str(fake_root.state_dir)]
+    argv[0] = sys.executable
+    argv[1] = str(_REPO_ROOT / "stub-server" / "byos_server.py")
+    return subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
+
+
+def test_the_fleet_check_argv_activate_logs_passes_on_a_migrated_fleet_db(
+    fake_root, fake_release, run_activate
+):
+    _deploy_and_log(fake_root, fake_release, run_activate)
+    _migrate_fleet_db(fake_root.state_dir)
+    result = _run_real_check_argv(fake_root)
+    assert (result.returncode, result.stdout) == (0, "fleet.db ok\n")
+
+
+def test_the_fleet_check_argv_activate_logs_fails_on_a_newer_fleet_db(
+    fake_root, fake_release, run_activate
+):
+    _deploy_and_log(fake_root, fake_release, run_activate)
+    _migrate_fleet_db(fake_root.state_dir)
+    _stamp_fleet_db_newer(fake_root.state_dir)
+    result = _run_real_check_argv(fake_root)
+    assert (result.returncode, result.stdout) == (1, "fleet.db fault FleetDbTooNew\n")
+
+
+def test_the_report_argv_activate_runs_after_a_rollback_sees_a_newer_fleet_db(
+    fake_root, fake_release, run_activate
+):
+    _failed_second_deploy(fake_root, fake_release, run_activate)
+    argv = _logged_argv(fake_root, "-m server.sqlite_migrations report")
+    assert argv[0] == str(fake_root.venv_dir / "bin" / "python3")
+    assert argv[1:] == ["-m", "server.sqlite_migrations", "report", "--state-dir", str(fake_root.state_dir)]
+    _migrate_fleet_db(fake_root.state_dir)
+    _stamp_fleet_db_newer(fake_root.state_dir)
+    argv[0] = sys.executable
+    result = subprocess.run(argv, cwd=_REPO_ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert result.stdout.splitlines()[0].startswith("fleet.db newer ")
 
 
 def test_caddy_validate_failure_blocks_swap(fake_root, fake_release, run_activate):

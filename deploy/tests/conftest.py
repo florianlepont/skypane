@@ -123,6 +123,22 @@ def _write_fake_smoke_script(path):
     path.chmod(0o755)
 
 
+def _write_fake_migration_report(path):
+    """A stand-in for server/sqlite_migrations.py: it prints
+    FAKE_REPORT_LINE (default `fleet.db ok current=5 target=5 pending=0`,
+    nothing when set empty) and exits FAKE_REPORT_RC (default 0).
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "import os\n"
+        "import sys\n"
+        "_line = os.environ.get('FAKE_REPORT_LINE', 'fleet.db ok current=5 target=5 pending=0')\n"
+        "if _line:\n"
+        "    print(_line)\n"
+        "sys.exit(int(os.environ.get('FAKE_REPORT_RC', '0')))\n"
+    )
+
+
 def _write_fake_byos_server(path):
     """A stand-in for stub-server/byos_server.py: like the smoke script it
     accepts `--help`, and its `--check-fleet` mode prints
@@ -381,6 +397,7 @@ def fake_release(fake_root):
             incoming / "server" / "firmware_cli.py", fake_root.call_log, fake_root.current_link)
         _write_fake_fleet_migrate(
             incoming / "server" / "fleet_migrate.py", fake_root.call_log, fake_root.current_link)
+        _write_fake_migration_report(incoming / "server" / "sqlite_migrations.py")
         (incoming / "server" / "requirements.txt").write_text("stubpkg==1.0.0\n")
         (incoming / "adsb-test").mkdir(parents=True, exist_ok=True)
         (incoming / "adsb-test" / "runway3.json").write_text("{}\n")

@@ -13,9 +13,9 @@
 # migration (all before the swap, any failure aborts) -> render SkyPane's own Caddy site file and validate the whole host config
 # with it in place -> install units and swap `current` atomically
 # (ln -sfn + mv -T) -> restart services and reload Caddy only if the site
-# file actually changed -> probe every unit and both
-# HTTP(S) surfaces. Any failure rolls the swap back to the previous
-# release (if one exists) and always exits non-zero, so a bad deploy
+# file actually changed -> probe every unit, both HTTP(S) surfaces and the
+# device server's own view of fleet.db. Any failure rolls the swap back to
+# the previous release (if one exists) and always exits non-zero, so a bad deploy
 # leaves a red CI job and the previously-working release still serving
 # traffic.
 #
@@ -409,11 +409,50 @@ probe_once() {
     return 0
 }
 
+# The unauthenticated display request is answered 401 before the device
+# server looks at fleet.db, so the probe above cannot tell a healthy release
+# from one that refuses every frame because fleet.db is newer than it,
+# unreadable or not migrated. The release's own read-only check mode runs
+# the device server's fleet.db view as the service user and prints one
+# status line; a non-zero exit fails the probe.
+probe_fleet() {
+    local _out _rc=0
+    _out="$(runuser -u skypane -- "${VENV}/bin/python3" "${CURRENT_LINK}/stub-server/byos_server.py" \
+        --check-fleet --state-dir "${STATE_DIR}" 2>&1)" || _rc=$?
+    if [ "${_rc}" -ne 0 ]; then
+        _out="$(printf '%s' "${_out}" | tail -n1 | tr -cd '[:print:]')"
+        FAILED_PROBE="fleet:${_out:-no output (exit ${_rc})}"
+        return 1
+    fi
+    return 0
+}
+
+# After a rollback the previous release may be locked out of a fleet.db that
+# the new release migrated. Its own read-only report says so; the exit code
+# of the report is not read because pending steps of another database also
+# make it non-zero.
+warn_if_fleet_db_is_newer() {
+    local _report _line
+    _report="$( cd "${PREV_RELEASE_DIR}" \
+        && runuser -u skypane -- "${VENV}/bin/python3" -m server.sqlite_migrations report \
+            --state-dir "${STATE_DIR}" 2>/dev/null )" || :
+    _line="$(printf '%s\n' "${_report}" | grep -m1 '^fleet\.db ' || :)"
+    case "${_line}" in
+        "fleet.db newer"*)
+            echo "activate.sh: fleet.db is newer than ${PREV_TARGET}: the previous release now live refuses every frame until fleet.db is restored from the nightly backup (see deploy/README.md)" >&2
+            ;;
+        "")
+            echo "activate.sh: could not check whether fleet.db is newer than ${PREV_TARGET} (its migration report did not run)" >&2
+            ;;
+        *) ;;
+    esac
+}
+
 echo "==> Probing (timeout ${PROBE_TIMEOUT_S}s)"
 PROBE_OK=0
 _start_ts="$(date +%s)"
 while :; do
-    if probe_once; then
+    if probe_once && probe_fleet; then
         PROBE_OK=1
         break
     fi
@@ -461,6 +500,7 @@ if [ "${PROBE_OK}" != "1" ]; then
     systemctl restart skypane-poll.timer || :
 
     probe_once || :
+    warn_if_fleet_db_is_newer
     echo "activate.sh: rollback complete, last probe status: ${FAILED_PROBE:-ok}" >&2
     exit 1
 fi
