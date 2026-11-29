@@ -898,7 +898,7 @@ def test_runway_ids_agree_across_device_config_and_geofence():
 
 
 def test_default_config_byte_identity(tmp_path):
-    """a default config against the FLIGHT1 fixture reproduces the pinned pre-06-10 panel.bin digest"""
+    """a default config against the FLIGHT1 fixture reproduces the pinned earlier panel.bin digest"""
     # Linux (CI + the production VPS) is authoritative here, so a
     # mismatch fails there; elsewhere it degrades to an
     # informational note - see _digest_verdict().

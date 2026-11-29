@@ -162,7 +162,7 @@ def test_classify_aircraft_type_falsy_and_non_string_returns_none():
 
 
 def test_classify_aircraft_type_hostile_inputs_never_raise():
-    """classify_aircraft_type() returns None (never raises) for hostile path-separator/parent-dir inputs (T-03.1-03-01)"""
+    """classify_aircraft_type() returns None (never raises) for hostile path-separator/parent-dir inputs"""
     hostile = ("../../etc/passwd", "..\\..\\windows", "a/b/c", "..", "/etc/passwd")
     for value in hostile:
         got = ill.classify_aircraft_type(value)
@@ -326,7 +326,7 @@ def test_select_illustration_tier4_when_shape_classifies_but_no_generic_file(tmp
 
 
 def test_select_illustration_hostile_battery_never_raises_and_stays_confined(tmp_path, monkeypatch):
-    """select_illustration() never raises for a hostile aircraft_type x malformed-route matrix, and no returned path escapes ILLUSTRATION_DIR (T-03.1-03-01)"""
+    """select_illustration() never raises for a hostile aircraft_type x malformed-route matrix, and no returned path escapes ILLUSTRATION_DIR"""
     monkeypatch.setattr(ill, "ILLUSTRATION_DIR", str(tmp_path))
     _make_fixture_png(tmp_path / ill.GENERIC_FALLBACK_FILENAME)
     hostile_types = (

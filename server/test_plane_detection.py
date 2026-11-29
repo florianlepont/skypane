@@ -239,7 +239,7 @@ def test_no_type_key_yields_none(geofence):
 
 
 def test_malformed_type_values_never_raise(geofence):
-    """select_runway3_aircraft: malformed type values all yield aircraft_type None without raising (T-03.1-02-01 / ASVS V5)"""
+    """select_runway3_aircraft: malformed type values all yield aircraft_type None without raising (ASVS V5)"""
     fixture = load_fixture("geofence_multi_aircraft.json")
     winner_record = next(ac for ac in fixture["ac"] if ac["hex"] == "39d300")
     malformed_values = ["", "   ", 738, ["A320"], "../../etc/passwd"]
