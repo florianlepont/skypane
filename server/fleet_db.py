@@ -423,7 +423,7 @@ def connect(
         # Checked before the journal mode is touched so a too-new file is
         # never written.
         _refuse_if_too_new(conn)
-        conn.execute("PRAGMA journal_mode=WAL")
+        sqlite_migrations.enable_wal(conn)
         migrate_schema(conn)
     except BaseException:
         conn.close()

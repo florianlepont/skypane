@@ -533,6 +533,38 @@ def test_history_zero_size_file_is_rebuilt_even_when_marked_ready(tmp_path):
         conn.close()
 
 
+def test_history_file_left_at_version_zero_is_repaired_by_the_next_open(
+        tmp_path, capsys):
+    frame_dir = tmp_path / "devices" / "d_0000abcd"
+    frame_dir.mkdir(parents=True)
+    path = history_db.history_db_path(str(frame_dir))
+    history_db.connect(str(frame_dir)).close()
+    inode = os.stat(path).st_ino
+
+    # What an older release left in the same file: no version-1 objects and
+    # the stamp at 0. The file keeps its inode, so this process still has it
+    # marked as prepared.
+    older = sqlite3.connect(path)
+    older.execute("DROP TABLE route_lookups")
+    older.execute("PRAGMA user_version = 0")
+    older.close()
+    assert os.stat(path).st_ino == inode
+
+    conn = history_db.connect(str(frame_dir))
+    try:
+        assert os.stat(path).st_ino == inode
+        assert _version(conn) == history_db.HISTORY_SCHEMA_VERSION
+        assert "route_lookups" in _tables(conn)
+    finally:
+        conn.close()
+
+    _code, lines = _report(tmp_path, capsys)
+    line = next(
+        item for item in lines
+        if item.startswith("devices/d_0000abcd/history.db "))
+    assert line.startswith("devices/d_0000abcd/history.db ok")
+
+
 def test_history_init_schema_on_unversioned_complete_file_stamps_the_current_version(tmp_path):
     conn = _history_conn(tmp_path)
     conn.execute("PRAGMA user_version = 0")
@@ -566,6 +598,71 @@ def test_history_two_threads_opening_a_fresh_file_both_succeed(tmp_path):
     check = _history_conn(tmp_path)
     assert _tables(check) == HISTORY_TABLES
     check.close()
+
+
+def test_history_first_open_waits_for_a_writer_on_the_brand_new_file(
+        tmp_path, monkeypatch):
+    """A writer holds the lock of a brand-new history.db when a second
+    opener switches it to WAL. SQLite answers busy at once to that switch
+    (the busy timeout does not apply to it), so the opener has to wait and
+    retry itself. The holder is released by the opener's first wait, which
+    forces the interleaving without any real sleep."""
+    path = history_db.history_db_path(str(tmp_path))
+    holder = sqlite3.connect(path, isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    waits = []
+
+    def release_on_first_wait(seconds):
+        if not waits:
+            holder.execute("ROLLBACK")
+        waits.append(seconds)
+
+    monkeypatch.setattr(time, "sleep", release_on_first_wait)
+    try:
+        conn = history_db.connect(str(tmp_path))
+    finally:
+        holder.close()
+    try:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert _version(conn) == history_db.HISTORY_SCHEMA_VERSION
+        assert _tables(conn) == HISTORY_TABLES
+    finally:
+        conn.close()
+    assert waits
+
+
+def test_fleet_first_open_waits_for_a_writer_on_the_brand_new_file(
+        tmp_path, monkeypatch):
+    """A writer holds the lock of a brand-new fleet.db when a second opener
+    switches it to WAL. SQLite answers busy at once to that switch (the busy
+    timeout does not apply to it), so the opener has to wait and retry
+    itself. The holder is released by the opener's first wait, which forces
+    the interleaving without any real sleep."""
+    path = fleet_db.fleet_db_path(str(tmp_path))
+    os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
+    holder = sqlite3.connect(path, isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    waits = []
+
+    def release_on_first_wait(seconds):
+        if not waits:
+            holder.execute("ROLLBACK")
+        waits.append(seconds)
+
+    monkeypatch.setattr(time, "sleep", release_on_first_wait)
+    try:
+        conn = fleet_db.connect(str(tmp_path))
+    finally:
+        holder.close()
+    try:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert _version(conn) == sqlite_migrations.target_version(
+            fleet_db.FLEET_STEPS)
+        assert _tables(conn) == FLEET_TABLES
+    finally:
+        conn.close()
+    assert os.stat(path).st_mode & 0o777 == 0o600
+    assert waits
 
 
 def test_history_two_schema_runs_racing_on_separate_connections(tmp_path):

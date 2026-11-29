@@ -13,7 +13,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import companion.test_status_pages_helpers as shp
-from companion import draw, layout, prefs
+from companion import draw, health_sections, layout, prefs, ui_time
 from companion.pages import health_page
 import health_page_composition
 import companion.wake as wake
@@ -302,15 +302,28 @@ def test_battery_unit_control_is_localised(tmp_path):
     assert 'aria-label="Unité du graphique de batterie"' in rendered
 
 
-def test_battery_trend_timestamps_show_concise_format(tmp_path):
+def _pin_every_render_clock(monkeypatch, instant):
+    """Pin each clock the Battery Trend render can fall back on to `instant`,
+    so no assertion below depends on the wall clock."""
+    monkeypatch.setattr(history_db, "utc_now_iso", lambda: shp.iso(instant))
+
+    class _FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instant.astimezone(tz) if tz else instant
+
+    monkeypatch.setattr(health_sections, "datetime", _FrozenDatetime)
+
+
+def _check_battery_trend_timestamps(tmp_path, monkeypatch, base):
     """Battery Trend's Timestamp column shows the concise format (full ISO
     demoted to title), matching the Device/pipeline rows, and _battery_section()
-    stays single-argument"""
+    stays single-argument. `base` is the page's own render instant."""
     # _battery_section() must stay callable with exactly one positional
     # argument, matching the real call site inside render() — proven by
     # calling it with just one argument, not by inspecting its signature.
     health_page._battery_section([])
-    base = shp.now()
+    _pin_every_render_clock(monkeypatch, base)
     readings = [
         (shp.iso(base - timedelta(minutes=2)), 4200),
         (shp.iso(base - timedelta(minutes=1)), 4190),
@@ -323,7 +336,25 @@ def test_battery_trend_timestamps_show_concise_format(tmp_path):
         assert rendered.count(expected_span) >= 1, (
             "expected concise_timestamp_html()'s own byte-identical span for %r "
             "in the rendered Battery Trend table" % ts)
-    assert " ago)" in rendered
+        age = ui_time.relative_time_html(ts, shp.iso(base))
+        assert age.endswith(" ago</time>"), "a past reading reads as an age, got %r" % age
+        assert "(%s)</span>" % age in rendered, (
+            "expected the reading's own relative age %r in parentheses at the end "
+            "of its timestamp span in the rendered Battery Trend table" % age)
+
+
+def test_battery_trend_timestamps_show_concise_format(tmp_path, monkeypatch):
+    """the concise Battery Trend timestamps at midday on a fixed day"""
+    _check_battery_trend_timestamps(
+        tmp_path, monkeypatch, datetime(2026, 11, 28, 12, 0, 0, tzinfo=timezone.utc))
+
+
+def test_battery_trend_timestamps_hold_in_the_first_minutes_after_paris_midnight(
+        tmp_path, monkeypatch):
+    """the same check at 00:01 in Paris, when the oldest reading falls on the
+    previous local day and so reads as a dated timestamp"""
+    _check_battery_trend_timestamps(
+        tmp_path, monkeypatch, datetime(2026, 11, 28, 23, 1, 0, tzinfo=timezone.utc))
 
 
 def test_battery_trend_ages_read_against_the_page_now_not_the_wall_clock(tmp_path, monkeypatch):

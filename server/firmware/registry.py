@@ -321,6 +321,22 @@ def _normalise_schedule(value):
         "id": schedule_id, "version": version, "sha256": sha256,
         "scheduled_at": scheduled_at, "state": state, "attempts": attempts,
         "failed_at": failed_at, "last_result": last_result,
+        "installed_by": _normalise_installed_by(value.get("installed_by")),
+    }
+
+
+def _normalise_installed_by(value):
+    """The per-frame record of who installed the current schedule: device
+    id to the ISO time its installed result was reconciled. Anything that
+    is not a mapping of strings to strings is dropped, so a malformed
+    record can only ever shrink the set of frames the schedule waits for
+    to nothing, never make it serve an offer the offer rule refuses.
+    """
+    if not isinstance(value, dict):
+        return {}
+    return {
+        device_id: at for device_id, at in value.items()
+        if isinstance(device_id, str) and isinstance(at, str)
     }
 
 
@@ -579,9 +595,11 @@ def _find_release(registry, version):
     return None
 
 
-def _newest_event_for_schedule(schedule_id, device_report):
+def _newest_event_for_schedule(schedule_id, device_report, ignore_devices=()):
     newest = None
-    for device_entry in device_report.get("devices", {}).values():
+    for device_id, device_entry in device_report.get("devices", {}).items():
+        if device_id in ignore_devices:
+            continue
         for event in device_entry.get("events", []):
             if event.get("schedule_id") != schedule_id:
                 continue
@@ -590,16 +608,26 @@ def _newest_event_for_schedule(schedule_id, device_report):
     return newest
 
 
+def _installed_devices(schedule):
+    """Ids of the frames already recorded as having installed `schedule`."""
+    installed_by = schedule.get("installed_by") if schedule is not None else None
+    return installed_by if isinstance(installed_by, dict) else {}
+
+
 def acknowledged(schedule, device_report):
-    """The single rule for "the device has started": the newest
-    event recorded for this schedule id, across every device. An
-    "offered" event, or any "result" whose token is not
-    "deferred-battery", means the device has started -- no event at
-    all, or a newest "deferred-battery" refusal, means it has not.
+    """The single rule for "a device has started": the newest event
+    recorded for this schedule id, across every device that has not
+    already installed it. An "offered" event, or any "result" whose
+    token is not "deferred-battery", means a device has started -- no
+    event at all, or a newest "deferred-battery" refusal, means none has.
+    A frame that has installed the schedule is finished with it and no
+    longer holds it, so the schedule can still be cancelled or replaced
+    while no other frame has started.
     """
     if schedule is None:
         return False
-    newest = _newest_event_for_schedule(schedule.get("id"), device_report)
+    newest = _newest_event_for_schedule(
+        schedule.get("id"), device_report, _installed_devices(schedule))
     if newest is None:
         return False
     if newest.get("kind") == "offered":
@@ -848,6 +876,7 @@ def schedule_release(state_dir, version, running_version, now=None,
             "attempts": 0,
             "failed_at": None,
             "last_result": None,
+            "installed_by": {},
         }
         _save_registry(state_dir, registry, hardware_type)
         return "scheduled"
@@ -940,11 +969,12 @@ def compute_offer(registry, device_entry, battery_low_active, base_url):
 
 
 def _collect_events(device_report, min_seq, hardware_type=hardware.LEGACY_KEY):
-    """(seq, event, reporting device's fw_version) for every event with
-    seq > min_seq across every device of `hardware_type`, oldest first.
+    """(seq, event, reporting device's fw_version, device id) for every
+    event with seq > min_seq across every device of `hardware_type`,
+    oldest first.
     """
     collected = []
-    for device_entry in device_report.get("devices", {}).values():
+    for device_id, device_entry in device_report.get("devices", {}).items():
         if _entry_type(device_entry) != hardware_type:
             continue
         fw_version = device_entry.get("fw_version")
@@ -952,21 +982,39 @@ def _collect_events(device_report, min_seq, hardware_type=hardware.LEGACY_KEY):
             seq = event.get("seq")
             if not isinstance(seq, int) or isinstance(seq, bool) or seq <= min_seq:
                 continue
-            collected.append((seq, event, fw_version))
+            collected.append((seq, event, fw_version, device_id))
     collected.sort(key=lambda item: item[0])
     return collected
+
+
+def _a_frame_is_still_due(registry, device_report, hardware_type):
+    """True when some frame of `hardware_type` that has not installed the
+    current schedule would still be offered it. The offer rule itself
+    decides, so a frame below the floor, one whose attempts are used up
+    and one already on the target release are never waited for.
+    """
+    installed = _installed_devices(registry.get("schedule"))
+    for device_id, device_entry in device_report.get("devices", {}).items():
+        if device_id in installed or _entry_type(device_entry) != hardware_type:
+            continue
+        if compute_offer(registry, device_entry, False, "") is not None:
+            return True
+    return False
 
 
 def reconcile(registry, device_report, now):
     """Turn every unreconciled device report event into a registry
     update and a list of install/failure outcomes. Deep-copies `registry` -- neither
     input is ever mutated. Only "result" events for the *current*
-    schedule's id move attempts or clear the schedule; a "result" for
+    schedule's id move attempts; a "result" for
     any other schedule id still refreshes last_outcome for "installed"/
-    "rollback" but never touches attempts. reconciled_seq always
-    advances to the highest seq seen, offered events included,
-    so a replay with unchanged input produces no new outcome and
-    no change.
+    "rollback" but never touches attempts. An "installed" result is
+    recorded per frame in the schedule's `installed_by`, and the schedule
+    is cleared only once no other frame of the type is still due for it,
+    so a release scheduled for a hardware type reaches every frame of
+    that type. reconciled_seq always advances to the highest seq seen,
+    offered events included, so a replay with unchanged input produces
+    no new outcome and no change.
     """
     new_registry = copy.deepcopy(registry)
     outcomes = []
@@ -974,7 +1022,9 @@ def reconcile(registry, device_report, now):
     highest_seq = reconciled_seq
     doc_type = _document_type(new_registry)
 
-    for seq, event, device_fw_version in _collect_events(device_report, reconciled_seq, doc_type):
+    installed_seen = False
+
+    for seq, event, device_fw_version, device_id in _collect_events(device_report, reconciled_seq, doc_type):
         if seq > highest_seq:
             highest_seq = seq
         if event.get("kind") != "result":
@@ -989,10 +1039,14 @@ def reconcile(registry, device_report, now):
             if token in ("trial", "deferred-battery"):
                 continue
             if token == "installed":
+                installed_by = schedule.setdefault("installed_by", {})
+                if device_id in installed_by:
+                    continue
+                installed_by[device_id] = now
+                installed_seen = True
                 release = _find_release(new_registry, schedule["version"])
                 if release is not None:
                     release["installed_at"].append(now)
-                new_registry["schedule"] = None
                 new_registry["last_outcome"] = {
                     "kind": "installed", "version": schedule["version"],
                     "back_on": None, "at": now,
@@ -1031,6 +1085,11 @@ def reconcile(registry, device_report, now):
                 }
 
     new_registry["reconciled_seq"] = highest_seq
+    # Decided once the whole batch is applied and reconciled_seq has
+    # moved: every installed result of the batch is counted, and the
+    # due check no longer counts failures that are already in `attempts`.
+    if installed_seen and not _a_frame_is_still_due(new_registry, device_report, doc_type):
+        new_registry["schedule"] = None
     return new_registry, outcomes
 
 
@@ -1209,7 +1268,8 @@ def update_view(registry, device_report, now):
     if schedule is not None and schedule.get("state") == "scheduled":
         if acknowledged(schedule, device_report):
             state = "in_progress"
-            state_at = _newest_event_for_schedule(schedule.get("id"), device_report)
+            state_at = _newest_event_for_schedule(
+                schedule.get("id"), device_report, _installed_devices(schedule))
             state_at = state_at.get("at") if state_at else None
         else:
             state = "scheduled"

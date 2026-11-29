@@ -16,6 +16,11 @@ display whatever panel image you serve.
 
     python3 byos_server.py --image path/to/panel.bin [--port 8642]
         [--sleep 3600] [--state-dir DIR] [--image-url-scheme http|https]
+    python3 byos_server.py --check-fleet [--state-dir DIR]
+
+The second form starts no server: it prints one line (fleet.db ok, absent
+or fault and the error class) and exits 0 only when this release can serve
+frames from fleet.db. The deploy script runs it after every swap.
 
 The image must be exactly 960,000 bytes in the PROTOCOL.md §1 format
 (the calibration patterns in first-flash/bins/ work); swap the file on
@@ -57,8 +62,10 @@ frame. See stub-server/VENDOR.md for the local changes from upstream
 FlightPortrait.
 """
 import argparse
+import contextlib
 import hashlib
 import hmac
+import io
 import json
 import os
 import re
@@ -1701,10 +1708,36 @@ class Handler(BaseHTTPRequestHandler):
         print("%s %s" % (getattr(self, "command", None), getattr(self, "path", "")))
 
 
+def check_fleet(state_dir):
+    """Read-only check behind --check-fleet: print one status line and
+    return the exit code, 0 only when the device server can serve frames.
+
+    It runs `_fleet_view`, the exact view every frame request uses, so it
+    fails exactly when frames would be refused. Like every `_fleet_view`
+    call it records the same status the running server writes to
+    fleet_status.json. The line holds a status word (`ok`, `absent`, or
+    `fault` and the error class name), never a row, a token or a MAC.
+    """
+    with contextlib.redirect_stdout(io.StringIO()):
+        view = _fleet_view(state_dir)
+    if view is not None:
+        print("fleet.db %s" % fleet_db.STATUS_OK)
+        return 0
+    status, detail = _fleet_status_cache.get(
+        state_dir, (fleet_db.STATUS_ABSENT, ""))
+    print(("fleet.db %s %s" % (status, detail)).rstrip())
+    return 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--image", required=True,
-                    help="960,000-byte panel image to serve")
+    ap.add_argument("--image", default=None,
+                    help="960,000-byte panel image to serve (required "
+                         "unless --check-fleet)")
+    ap.add_argument("--check-fleet", action="store_true",
+                    help="print one line saying whether this release can "
+                         "read fleet.db, exit 0 only when it can serve "
+                         "frames from it, and do not start the server")
     ap.add_argument("--port", type=int, default=8642)
     ap.add_argument("--bind", default="0.0.0.0",
                     help="address to listen on (default: 0.0.0.0, for the "
@@ -1732,10 +1765,14 @@ def main():
                     help="seconds before a connected-but-stalled client's "
                          "socket is closed (default: %(default)s)")
     args = ap.parse_args()
-    if not os.path.exists(args.image):
-        sys.exit("no such image: %s" % args.image)
     if args.state_dir is None:
         args.state_dir = os.path.dirname(os.path.abspath(__file__))
+    if args.check_fleet:
+        sys.exit(check_fleet(args.state_dir))
+    if args.image is None:
+        ap.error("the following arguments are required: --image")
+    if not os.path.exists(args.image):
+        sys.exit("no such image: %s" % args.image)
     if args.secret:
         # Accepted-and-ignored rather than removed outright, so a systemd
         # unit still passing the old flag (mid-migration) starts cleanly

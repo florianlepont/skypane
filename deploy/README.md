@@ -37,7 +37,7 @@ after the SSH hardening step has run.
 | `provision.sh` | Idempotent first-run setup on a fresh Ubuntu VPS: service user, packages, root-owned venv and `releases/`, `/etc/caddy/sites/`, the `skypane-backup` user/directories, ufw, SSH hardening |
 | `harden_sshd.sh` | Writes and validates the `/etc/ssh/sshd_config.d/00-skypane.conf` drop-in; called by `provision.sh`, never with its failure swallowed |
 | `deploy.sh` | Ships exactly one git SHA's committed tree (`git archive \| ssh`) to the VPS and runs that release's own `activate.sh` there |
-| `activate.sh` | Runs on the VPS as root: stages the release, installs units and SkyPane's Caddy site file (never the shared host Caddyfile), swaps `current` atomically, restarts services, probes every unit and both HTTP(S) surfaces, and rolls back automatically on any failure |
+| `activate.sh` | Runs on the VPS as root: stages the release, installs units and SkyPane's Caddy site file (never the shared host Caddyfile), swaps `current` atomically, restarts services, probes every unit, both HTTP(S) surfaces and the device server's own read of `fleet.db`, and rolls back automatically on any failure (saying so when `fleet.db` is then newer than the previous release) |
 | `backup/skypane_backup.py` | The nightly snapshot job itself (runs as `skypane`, invoked by `skypane-backup.service`) |
 | `backup/backup_gate.py` | The forced-command gate (`list` / `get NAME` / `ack NAME`) installed for the `skypane-backup` SSH key |
 | `backup/install-backup-key.sh` | Installs the Mac's pull key into `skypane-backup`'s `authorized_keys` with the forced command |
@@ -580,12 +580,27 @@ files, never `state/`, `.venv/` or `skypane.env`) into
 - Probes every unit's `systemctl is-active` state plus a loopback and an
   HTTPS-through-Caddy request for both the device and companion
   endpoints (checking for the `Strict-Transport-Security` header too).
+  The device endpoint answers 401 to a request without credentials
+  before it looks at `fleet.db`, so that request cannot tell a healthy
+  release from one that refuses every frame. The probe therefore also
+  runs the new release's `stub-server/byos_server.py --check-fleet` as
+  `skypane`: a read-only mode that starts no server, prints one status
+  line (`fleet.db ok`, `fleet.db absent`, or `fleet.db fault` and the
+  error class, for example `FleetDbTooNew`) and exits 0 only when the
+  device server can serve frames from `fleet.db`. A non-zero exit fails
+  the probe like any other failure.
   If any probe fails within 30 seconds, it automatically swaps `current`
   back to the previous release, reinstalls that release's units, restores
   the previous `sites/skypane.caddy` (the host Caddyfile is never
   touched), restarts and re-probes, prints the failing unit's last 50
   journal lines, and exits non-zero — so a bad deploy never leaves the
-  broken code running, and the CI job goes red.
+  broken code running, and the CI job goes red. The rollback does not
+  undo the database migration, so it then runs the previous release's
+  read-only `python3 -m server.sqlite_migrations report` as `skypane` and,
+  when the `fleet.db` line reads `newer`, prints that `fleet.db` is newer
+  than that release and that it refuses every frame until `fleet.db` is
+  restored from the nightly backup (see "Schema v5 and rollback"); when
+  the report cannot run it says the check could not be made.
 - Prunes old releases, keeping the 5 most recent (`current` and the
   previous release are never pruned, even if that leaves more than 5).
 - Before any of the above, checks that `deploy/provision.sh` has already
@@ -1302,6 +1317,11 @@ the legacy identity files it would fall back to are retired. The recovery
 is the nightly backup: restore the last archive taken before the deploy
 (a schema 4 file) with the previous release, accepting the loss of what was
 written since. A backup taken at schema 5 needs this release or later.
+
+An automatic rollback after this step leaves that previous release live
+but locked out of `fleet.db`. The deploy log then says so on stderr
+(`fleet.db is newer than releases/<sha>`), and the same condition shows in
+Health as a fleet fault. Restore as described above.
 
 ### Schema v4 and rollback
 

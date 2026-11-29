@@ -123,6 +123,43 @@ def _write_fake_smoke_script(path):
     path.chmod(0o755)
 
 
+def _write_fake_migration_report(path):
+    """A stand-in for server/sqlite_migrations.py: it prints
+    FAKE_REPORT_LINE (default `fleet.db ok current=5 target=5 pending=0`,
+    nothing when set empty) and exits FAKE_REPORT_RC (default 0).
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "import os\n"
+        "import sys\n"
+        "_line = os.environ.get('FAKE_REPORT_LINE', 'fleet.db ok current=5 target=5 pending=0')\n"
+        "if _line:\n"
+        "    print(_line)\n"
+        "sys.exit(int(os.environ.get('FAKE_REPORT_RC', '0')))\n"
+    )
+
+
+def _write_fake_byos_server(path):
+    """A stand-in for stub-server/byos_server.py: like the smoke script it
+    accepts `--help`, and its `--check-fleet` mode prints
+    FAKE_FLEET_CHECK_LINE (default `fleet.db ok`) and exits
+    FAKE_FLEET_CHECK_RC (default 0), the way the real read-only check does.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "#!/usr/bin/env python3\n"
+        "import os\n"
+        "import sys\n"
+        'if "--help" in sys.argv[1:]:\n'
+        '    sys.exit(int(os.environ.get("FAKE_SMOKE_RC", "0")))\n'
+        'if "--check-fleet" in sys.argv[1:]:\n'
+        '    print(os.environ.get("FAKE_FLEET_CHECK_LINE", "fleet.db ok"))\n'
+        '    sys.exit(int(os.environ.get("FAKE_FLEET_CHECK_RC", "0")))\n'
+        "sys.exit(0)\n"
+    )
+    path.chmod(0o755)
+
+
 def _write_stub(bindir, name, log_path, body):
     """Write an executable Python stub at bindir/name. Stubs are written
     in Python (not POSIX sh) so the same script logic can parse argv,
@@ -355,12 +392,13 @@ def fake_release(fake_root):
         )
         _write_fake_smoke_script(incoming / "server" / "poll_loop.py")
         _write_fake_smoke_script(incoming / "companion" / "app.py")
-        _write_fake_smoke_script(incoming / "stub-server" / "byos_server.py")
+        _write_fake_byos_server(incoming / "stub-server" / "byos_server.py")
         _write_fake_smoke_script(incoming / "server" / "history_maintenance.py")
         _write_fake_firmware_cli(
             incoming / "server" / "firmware_cli.py", fake_root.call_log, fake_root.current_link)
         _write_fake_fleet_migrate(
             incoming / "server" / "fleet_migrate.py", fake_root.call_log, fake_root.current_link)
+        _write_fake_migration_report(incoming / "server" / "sqlite_migrations.py")
         (incoming / "server" / "requirements.txt").write_text("stubpkg==1.0.0\n")
         (incoming / "adsb-test").mkdir(parents=True, exist_ok=True)
         (incoming / "adsb-test" / "runway3.json").write_text("{}\n")

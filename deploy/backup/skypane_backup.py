@@ -20,6 +20,7 @@ import fnmatch
 import hashlib
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import tarfile
@@ -128,6 +129,22 @@ DEVICE_SNAPSHOT_DBS = ("history.db",)
 ARCHIVE_RE = re.compile(r"^skypane-state-(\d{8}T\d{6}Z)\.tar\.gz$")
 
 
+def _keep_count(text):
+    """argparse type for --keep: an integer of at least 1.
+
+    Pruning slices the sorted archive names with `names[:-keep]`; 0 would
+    keep every archive and a negative value would delete the newest ones,
+    including the archive just written, so both are refused up front.
+    """
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("invalid integer value: %r" % text) from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("the number of archives to keep must be at least 1, got %d" % value)
+    return value
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -142,9 +159,9 @@ def build_parser():
     )
     parser.add_argument(
         "--keep",
-        type=int,
+        type=_keep_count,
         default=DEFAULT_KEEP,
-        help="Number of newest archives to retain locally (default: %d)." % DEFAULT_KEEP,
+        help="Number of newest archives to retain locally, at least 1 (default: %d)." % DEFAULT_KEEP,
     )
     return parser
 
@@ -282,8 +299,10 @@ def _prune(archive_dir, keep):
                 pass
     kept = set(names) - set(stale)
     # Second, independent pass: any .sha256 whose archive is gone (pruned
-    # just above, or already missing before this run started) and any
-    # leftover .partial-* from a previous, interrupted run.
+    # just above, or already missing before this run started), any leftover
+    # .partial-* from a previous, interrupted run, and the .tmp-* snapshot
+    # directory such a run left behind, which holds copies of the databases.
+    # Only a real directory is swept, never a symlink or a regular file.
     for entry in list(os.listdir(archive_dir)):
         if entry.endswith(".sha256"):
             base = entry[: -len(".sha256")]
@@ -297,6 +316,10 @@ def _prune(archive_dir, keep):
                 os.remove(os.path.join(archive_dir, entry))
             except OSError:
                 pass
+        elif entry.startswith(".tmp-"):
+            path = os.path.join(archive_dir, entry)
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path, ignore_errors=True)
 
 
 def backup(state_dir, archive_dir, keep):

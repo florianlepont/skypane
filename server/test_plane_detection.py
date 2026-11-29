@@ -420,6 +420,46 @@ def test_missing_track_does_not_disqualify(geofence):
     )
 
 
+def _airborne_on_axis_record(geofence, hex_id, alt_baro, fraction=0.5):
+    """An airborne record on the runway-3 centreline, aligned with its track."""
+    record = _on_axis_record(geofence, "3", fraction, hex_id)
+    record["alt_baro"] = alt_baro
+    return record
+
+
+def test_runway_selection_skips_a_record_with_minus_infinite_altitude(geofence):
+    """a provider record whose altitude parses to minus infinity never wins the runway selection"""
+    # `json.loads` accepts the bare token -Infinity, so a broken feed can
+    # deliver it. Read as "below every ceiling" it would sort lowest and
+    # outrank the real aircraft.
+    broken = json.loads('{"alt_baro": -Infinity}')["alt_baro"]
+    assert broken == float("-inf"), "premise broken: the feed value no longer parses to -inf"
+    real = _airborne_on_axis_record(geofence, "aaaa01", 800, fraction=0.3)
+    malformed = _airborne_on_axis_record(geofence, "aaaa02", broken, fraction=0.6)
+
+    winner = detect.select_aircraft_for_runway([malformed, real], geofence)
+    assert winner is not None and winner["hex"] == "aaaa01", (
+        "expected the 800 ft record to win, got %r" % (winner and (winner["hex"], winner["altitude_ft"]),)
+    )
+    assert detect.select_aircraft_for_runway([malformed], geofence) is None, (
+        "a record at minus infinity was selected on its own"
+    )
+
+
+def test_runway_selection_keeps_ignoring_other_non_finite_altitudes(geofence):
+    """NaN and plus infinity stay out of the selection, and a finite record next to them is still picked"""
+    real = _airborne_on_axis_record(geofence, "aaaa01", 800, fraction=0.3)
+    for label, value in (("NaN", float("nan")), ("+Infinity", float("inf"))):
+        odd = _airborne_on_axis_record(geofence, "aaaa03", value, fraction=0.6)
+        assert detect.select_aircraft_for_runway([odd], geofence) is None, (
+            "a record at %s was selected on its own" % label
+        )
+        winner = detect.select_aircraft_for_runway([odd, real], geofence)
+        assert winner is not None and winner["hex"] == "aaaa01", (
+            "with a %s record present expected the 800 ft record, got %r" % (label, winner and winner["hex"])
+        )
+
+
 # ---------------------------------------------------------------
 # Provider default order (2026-08-27 airplanes.live free-tier withdrawal)
 # ---------------------------------------------------------------

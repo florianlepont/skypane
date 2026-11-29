@@ -742,6 +742,265 @@ def test_reconcile_installed_appends_installed_at_and_reports_the_outcome():
     assert outcomes == [("installed", NEXT_VERSION, None)]
 
 
+FRAME_A = "aa:bb:cc:dd:ee:01"
+FRAME_B = "aa:bb:cc:dd:ee:02"
+OFFER_BASE_URL = "https://example.test"
+
+
+def _installed_event(seq, schedule_id="sched1", at=NOW):
+    return {
+        "seq": seq, "at": at, "kind": "result", "schedule_id": schedule_id,
+        "token": "installed", "version": NEXT_VERSION,
+    }
+
+
+def _two_frame_report(a_events, b_events=(), a_fw=NEXT_VERSION, b_fw=RUNNING_VERSION):
+    """A device report of two legacy-type frames: A (normally already on
+    the scheduled release) and B (normally still on the old one)."""
+    events = list(a_events) + list(b_events)
+    return {
+        "schema": 1, "next_seq": max((e["seq"] for e in events), default=0) + 1,
+        "devices": {
+            FRAME_A: {"fw_version": a_fw, "reported_at": NOW, "events": list(a_events)},
+            FRAME_B: {"fw_version": b_fw, "reported_at": NOW, "events": list(b_events)},
+        },
+    }
+
+
+def test_reconcile_keeps_the_schedule_for_a_second_frame_still_on_the_old_release():
+    registry = _schedule_doc()
+    report = _two_frame_report([_installed_event(1)])
+    frame_b = report["devices"][FRAME_B]
+    offer = registry_mod.compute_offer(registry, frame_b, False, OFFER_BASE_URL)
+    assert offer is not None and offer["version"] == NEXT_VERSION
+
+    new_registry, outcomes = registry_mod.reconcile(registry, report, LATER)
+
+    assert outcomes == [("installed", NEXT_VERSION, None)]
+    assert new_registry["releases"][0]["installed_at"] == [LATER]
+    assert new_registry["last_outcome"] == {
+        "kind": "installed", "version": NEXT_VERSION, "back_on": None, "at": LATER,
+    }
+    still_offered = registry_mod.compute_offer(new_registry, frame_b, False, OFFER_BASE_URL)
+    assert still_offered is not None and still_offered["version"] == NEXT_VERSION
+
+
+def test_reconcile_records_which_frame_installed_the_schedule():
+    registry = _schedule_doc()
+    report = _two_frame_report([_installed_event(1)])
+    new_registry, _ = registry_mod.reconcile(registry, report, LATER)
+    assert new_registry["schedule"]["installed_by"] == {FRAME_A: LATER}
+    assert new_registry["schedule"]["id"] == "sched1"
+    assert new_registry["reconciled_seq"] == 1
+
+
+def test_reconcile_clears_the_schedule_when_the_second_frame_installs_too():
+    registry = _schedule_doc()
+    first_report = _two_frame_report([_installed_event(1)])
+    after_a, outcomes_a = registry_mod.reconcile(registry, first_report, NOW)
+    assert after_a["schedule"] is not None
+
+    second_report = _two_frame_report(
+        [_installed_event(1)], [_installed_event(2, at=LATER)], b_fw=NEXT_VERSION)
+    after_b, outcomes_b = registry_mod.reconcile(after_a, second_report, LATER)
+
+    assert after_b["schedule"] is None
+    assert after_b["releases"][0]["installed_at"] == [NOW, LATER]
+    assert outcomes_a + outcomes_b == [
+        ("installed", NEXT_VERSION, None), ("installed", NEXT_VERSION, None)]
+    assert after_b["last_outcome"] == {
+        "kind": "installed", "version": NEXT_VERSION, "back_on": None, "at": LATER}
+
+
+def test_reconcile_counts_every_installed_result_of_one_batch():
+    registry = _schedule_doc()
+    report = _two_frame_report(
+        [_installed_event(1)], [_installed_event(2)], b_fw=NEXT_VERSION)
+    new_registry, outcomes = registry_mod.reconcile(registry, report, LATER)
+    assert new_registry["schedule"] is None
+    assert new_registry["releases"][0]["installed_at"] == [LATER, LATER]
+    assert len(outcomes) == 2
+
+
+def test_reconcile_replay_after_a_partial_install_changes_nothing():
+    registry = _schedule_doc()
+    report = _two_frame_report([_installed_event(1)])
+    once, outcomes = registry_mod.reconcile(registry, report, NOW)
+    assert outcomes
+    again, replayed = registry_mod.reconcile(once, report, LATER)
+    assert replayed == []
+    assert again == once
+
+
+def test_reconcile_ignores_a_repeated_installed_result_of_the_same_frame():
+    registry = _schedule_doc()
+    registry["schedule"]["installed_by"] = {FRAME_A: NOW}
+    report = _two_frame_report([_installed_event(2, at=LATER)])
+    new_registry, outcomes = registry_mod.reconcile(registry, report, LATER)
+    assert outcomes == []
+    assert new_registry["releases"][0]["installed_at"] == []
+    assert new_registry["schedule"]["installed_by"] == {FRAME_A: NOW}
+
+
+def test_reconcile_does_not_wait_for_a_frame_of_another_hardware_type():
+    registry = _schedule_doc()
+    report = _two_frame_report([_installed_event(1)])
+    report["devices"][FRAME_B]["hardware_type"] = TYPE_B
+    new_registry, outcomes = registry_mod.reconcile(registry, report, LATER)
+    assert new_registry["schedule"] is None
+    assert outcomes == [("installed", NEXT_VERSION, None)]
+
+
+def test_reconcile_does_not_wait_for_a_frame_the_offer_rule_refuses():
+    below_floor = _schedule_doc()
+    below_floor["floor_version"] = "fw-v1.0.5"
+    report = _two_frame_report([_installed_event(1)], b_fw="fw-v1.0.1")
+    cleared, _ = registry_mod.reconcile(below_floor, report, LATER)
+    assert cleared["schedule"] is None
+
+    spent = _schedule_doc(attempts=registry_mod.MAX_ATTEMPTS - 1)
+    failing = {"seq": 2, "at": NOW, "kind": "result", "schedule_id": "sched1",
+               "token": "fail-hash", "version": NEXT_VERSION}
+    report = _two_frame_report([_installed_event(1)], [failing])
+    after, outcomes = registry_mod.reconcile(spent, report, LATER)
+    assert after["schedule"] is None
+    assert ("failed", NEXT_VERSION, RUNNING_VERSION) in outcomes
+
+    on_target = _two_frame_report([_installed_event(1)], b_fw=NEXT_VERSION)
+    done, _ = registry_mod.reconcile(_schedule_doc(), on_target, LATER)
+    assert done["schedule"] is None
+
+
+def test_reconcile_still_counts_failures_of_the_second_frame_after_the_first_installed():
+    registry = _schedule_doc()
+    first = _two_frame_report([_installed_event(1)])
+    after_a, _ = registry_mod.reconcile(registry, first, NOW)
+    failing = [
+        {"seq": seq, "at": NOW, "kind": "result", "schedule_id": "sched1",
+         "token": "fail-download", "version": NEXT_VERSION}
+        for seq in (2, 3, 4)
+    ]
+    report = _two_frame_report([_installed_event(1)], failing)
+    after_b, outcomes = registry_mod.reconcile(after_a, report, LATER)
+    assert after_b["schedule"]["state"] == "failed"
+    assert after_b["schedule"]["attempts"] == registry_mod.MAX_ATTEMPTS
+    assert outcomes == [("failed", NEXT_VERSION, RUNNING_VERSION)]
+    assert registry_mod.compute_offer(
+        after_b, report["devices"][FRAME_B], False, OFFER_BASE_URL) is None
+
+
+def test_a_schedule_without_the_installed_record_loads_with_an_empty_one(tmp_path):
+    doc = _schedule_doc()
+    assert "installed_by" not in doc["schedule"]
+    _write_registry_json(tmp_path, doc)
+    loaded = registry_mod.load_registry(str(tmp_path))
+    assert loaded["schedule"]["installed_by"] == {}
+    report = _two_frame_report([_installed_event(1)], a_fw=RUNNING_VERSION)
+    new_registry, _ = registry_mod.reconcile(loaded, report, LATER)
+    assert new_registry["schedule"] is not None
+
+
+def test_a_malformed_installed_record_is_dropped_on_load(tmp_path):
+    for bad in ("x", ["a"], 7, None, {FRAME_A: 5}, {"1": None}):
+        doc = _schedule_doc()
+        doc["schedule"]["installed_by"] = bad
+        _write_registry_json(tmp_path, doc)
+        loaded = registry_mod.load_registry(str(tmp_path))
+        assert loaded["schedule"]["installed_by"] == {}
+    doc = _schedule_doc()
+    doc["schedule"]["installed_by"] = {FRAME_A: NOW, FRAME_B: 3}
+    _write_registry_json(tmp_path, doc)
+    loaded = registry_mod.load_registry(str(tmp_path))
+    assert loaded["schedule"]["installed_by"] == {FRAME_A: NOW}
+
+
+def test_scheduling_a_release_starts_with_an_empty_installed_record(tmp_path):
+    _publish(tmp_path)
+    assert registry_mod.schedule_release(
+        str(tmp_path), NEXT_VERSION, RUNNING_VERSION, now=NOW) == "scheduled"
+    assert registry_mod.load_registry(str(tmp_path))["schedule"]["installed_by"] == {}
+
+
+def test_the_installed_record_survives_a_save_and_load(tmp_path):
+    _publish(tmp_path)
+    registry_mod.schedule_release(str(tmp_path), NEXT_VERSION, RUNNING_VERSION, now=NOW)
+    schedule_id = registry_mod.load_registry(str(tmp_path))["schedule"]["id"]
+    _write_device_report(tmp_path, _two_frame_report([_installed_event(1, schedule_id)]))
+    assert registry_mod.apply_reconcile(str(tmp_path), now=LATER) == [
+        ("installed", NEXT_VERSION, None)]
+    schedule = registry_mod.load_registry(str(tmp_path))["schedule"]
+    assert schedule["id"] == schedule_id
+    assert schedule["installed_by"] == {FRAME_A: LATER}
+
+
+def _write_device_report(tmp_path, report):
+    import json
+    os.makedirs(registry_mod.firmware_dir(str(tmp_path)), exist_ok=True)
+    with open(registry_mod.device_report_path(str(tmp_path)), "w") as fh:
+        json.dump(report, fh)
+
+
+def test_acknowledged_ignores_the_frames_that_already_installed():
+    schedule = {"id": "sched1", "installed_by": {FRAME_A: NOW}}
+    report = _two_frame_report([_installed_event(1)])
+    assert registry_mod.acknowledged(schedule, report) is False
+    deferred = {"seq": 2, "at": NOW, "kind": "result", "schedule_id": "sched1",
+                "token": "deferred-battery", "version": NEXT_VERSION}
+    report = _two_frame_report([_installed_event(1)], [deferred])
+    assert registry_mod.acknowledged(schedule, report) is False
+
+
+def test_acknowledged_still_sees_a_frame_that_has_started():
+    schedule = {"id": "sched1", "installed_by": {FRAME_A: NOW}}
+    offered = {"seq": 2, "at": NOW, "kind": "offered", "schedule_id": "sched1",
+               "token": None, "version": NEXT_VERSION}
+    report = _two_frame_report([_installed_event(1)], [offered])
+    assert registry_mod.acknowledged(schedule, report) is True
+
+
+def test_the_owner_can_cancel_after_one_frame_installed_and_no_other_started(tmp_path):
+    doc = _schedule_doc()
+    doc["schedule"]["installed_by"] = {FRAME_A: NOW}
+    _write_registry_json(tmp_path, doc)
+    _write_device_report(tmp_path, _two_frame_report([_installed_event(1)]))
+    assert registry_mod.cancel_schedule(str(tmp_path)) == "cancelled"
+    assert registry_mod.load_registry(str(tmp_path))["schedule"] is None
+
+
+def test_the_owner_cannot_cancel_once_the_second_frame_has_started(tmp_path):
+    doc = _schedule_doc()
+    doc["schedule"]["installed_by"] = {FRAME_A: NOW}
+    _write_registry_json(tmp_path, doc)
+    offered = {"seq": 2, "at": NOW, "kind": "offered", "schedule_id": "sched1",
+               "token": None, "version": NEXT_VERSION}
+    _write_device_report(tmp_path, _two_frame_report([_installed_event(1)], [offered]))
+    assert registry_mod.cancel_schedule(str(tmp_path)) == "not_cancellable"
+    assert registry_mod.load_registry(str(tmp_path))["schedule"] is not None
+
+
+def test_the_owner_can_replace_the_schedule_after_one_frame_installed(tmp_path):
+    _publish(tmp_path)
+    _publish(tmp_path, version="fw-v1.2.0")
+    registry_mod.schedule_release(str(tmp_path), NEXT_VERSION, RUNNING_VERSION, now=NOW)
+    schedule_id = registry_mod.load_registry(str(tmp_path))["schedule"]["id"]
+    _write_device_report(tmp_path, _two_frame_report([_installed_event(1, schedule_id)]))
+    registry_mod.apply_reconcile(str(tmp_path), now=LATER)
+    assert registry_mod.schedule_release(
+        str(tmp_path), "fw-v1.2.0", RUNNING_VERSION, now=LATER) == "scheduled"
+    replaced = registry_mod.load_registry(str(tmp_path))["schedule"]
+    assert replaced["version"] == "fw-v1.2.0"
+    assert replaced["installed_by"] == {}
+
+
+def test_update_view_keeps_a_partly_installed_schedule_cancellable():
+    registry = _schedule_doc()
+    after_a, _ = registry_mod.reconcile(registry, _two_frame_report([_installed_event(1)]), NOW)
+    view = registry_mod.update_view(after_a, _two_frame_report([_installed_event(1)]), LATER)
+    assert view["state"] == "scheduled"
+    assert view["cancellable"] is True
+    assert view["target_version"] == NEXT_VERSION
+
+
 def test_reconcile_trial_and_deferred_battery_never_count():
     registry = _schedule_doc()
     device_report = _make_device_report([
