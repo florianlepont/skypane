@@ -1454,6 +1454,46 @@ writes to another frame's database. Steps, run on the VPS:
    The rows go in one transaction; a second run prints `nothing to do`.
    A restore of the backup from step 1 undoes it.
 
+### Recording the clean cut-off date
+
+The live frame's readings from before the fix mix two frames. The dry run
+above reports, per frame, the first and last matching reading
+(`first=` and `last=`), one overall span line, and under "other frames' own
+history starts" a line `<frame id>: own_first=<time>` for every other frame
+(`own_first=none` when its history is empty). Live rows between another
+frame's own-history start and the cut-off are a grey zone even when no row
+matches exactly: they stay raw, and the fleet read-out marks them
+`clean: false`.
+
+The cut-off is an instant, not a date: UTC, to the second, written
+`YYYY-MM-DDTHH:MM:SSZ` (or with `+00:00` for the `Z`). It is the first instant
+from which the live history holds only the live frame's own readings, so it
+must be later than the last matching reading. The instant you choose, its
+source, the report counts and the grey zone are written into
+`hardware/BATTERY-MODEL.md`; this README keeps placeholders only.
+
+Steps, run on the VPS:
+
+1. Take a backup first and keep its name (as in step 1 above).
+2. Run the dry run again and read the report: the span of matching rows and
+   every `own_first=` line.
+3. Record the instant, with the same command form as the steps above:
+
+   ```bash
+   sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/repair_live_battery_history.py --state-dir /opt/skypane/state --record-clean-since YYYY-MM-DDTHH:MM:SSZ'
+   ```
+
+The tool refuses, writes nothing and exits 2 when the instant is malformed,
+lies in the future, or is not later than the last matching reading. A second
+run with the same instant prints `unchanged`. The instant is stored in
+`fleet.db` (no schema change, so the previous release still opens the file)
+and in the Activity log, with the previous value when one was replaced.
+
+Nothing before the instant is ever deleted or rolled up. Until it is
+recorded, the nightly history maintenance leaves the live frame's history
+untouched, and once it is recorded the fleet read-out of the live frame
+starts at that instant by default.
+
 ## Reading logs
 
 ```bash

@@ -256,3 +256,16 @@ def test_ci_paths_section_states_what_skips_and_what_never_does():
     assert "ci_sha" in text
     assert "Lint, test, coverage, attribution" in text
     assert "docs-only tip" not in text
+
+
+def test_readme_documents_recording_the_clean_cut_off_date():
+    text = _text()
+    heading = "### Recording the clean cut-off date"
+    assert heading in text
+    start = text.index(heading)
+    end = text.find("\n## ", start)
+    section = text[start:end if end != -1 else len(text)]
+    for needle in ("--record-clean-since", "-I server/repair_live_battery_history.py",
+                   "sudo -u skypane", "own_first="):
+        assert needle in section, needle
+    assert section.index("backup") < section.index("--record-clean-since")
