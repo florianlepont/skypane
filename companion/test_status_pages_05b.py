@@ -105,7 +105,7 @@ def _rendered_pages_with_search_inputs(tmp_path):
 def test_relative_time_html_wraps_the_one_ladder_in_both_languages():
     """layout.relative_time_html() renders a <time datetime=... data-relative> element whose
     own text EQUALS layout.relative_age_text()'s output for all four buckets in BOTH
-    languages, and whose instant names the same moment that text describes (23-03, D14)"""
+    languages, and whose instant names the same moment that text describes"""
     ages = (30, 180, 7200, 90000)
     base = datetime(2026, 9, 13, 12, 0, tzinfo=timezone.utc)
     now_iso = shp.iso(base)
@@ -138,7 +138,7 @@ def test_relative_time_html_wraps_the_one_ladder_in_both_languages():
 def test_relative_time_html_degrades_without_an_invented_instant():
     """layout.relative_time_html() degrades to escaped plain text — never a raise, never a
     <time> element carrying an empty or invented instant — for a falsy, None, unparseable or
-    mismatched timestamp (23-03)"""
+    mismatched timestamp"""
     now_iso = "2026-09-13T12:00:00+00:00"
     for ts, label in (("", "a falsy timestamp"), (None, "a None timestamp"),
                       ("not-a-date", "an unparseable timestamp")):
@@ -158,7 +158,7 @@ def test_relative_time_html_degrades_without_an_invented_instant():
 def test_future_form_shares_the_past_ladders_own_buckets():
     """layout.relative_future_text() reads the SAME s/m/h/d bucket boundaries the past ladder
     reads (asserted at and around all three), is never negative, is never the past form, and
-    clamps an already-elapsed instant to the zero bucket, in both languages (23-03)"""
+    clamps an already-elapsed instant to the zero bucket, in both languages"""
     boundaries = (0, 1, 59, 60, 61, 3599, 3600, 3601, 86399, 86400, 86401, 900000)
     quantity_re = re.compile("(\\d+)\\u00a0(\\S+)")
     try:
@@ -208,7 +208,7 @@ def test_future_form_shares_the_past_ladders_own_buckets():
 def test_relative_time_html_reads_a_future_instant_forwards():
     """layout.relative_time_html() reads a FUTURE instant through the future form and a past
     one through the past form — one function, both directions, bounded and non-negative one
-    second either side of now, in both languages (23-03, for 23-06's countdown)"""
+    second either side of now, in both languages"""
     base = datetime(2026, 9, 13, 12, 0, tzinfo=timezone.utc)
     now_iso = shp.iso(base)
     try:
@@ -234,7 +234,7 @@ def test_relative_time_html_reads_a_future_instant_forwards():
 def test_concise_timestamp_htmls_relative_half_is_now_an_element():
     """layout.concise_timestamp_html()'s parenthesised relative half is now a
     <time data-relative> element, its text unchanged, with its outer mono span, its title,
-    its absolute-first ordering and its no-raw-ISO rule all untouched (23-03)"""
+    its absolute-first ordering and its no-raw-ISO rule all untouched"""
     now_iso = "2026-09-12T12:00:00+00:00"
     ts = "2026-09-11T22:30:00+00:00"  # 00:30 Paris the NEXT day (CEST)
     rendered = layout.concise_timestamp_html(ts, now_iso)
@@ -498,8 +498,7 @@ def test_gallery_filter_clear_controls_are_real_buttons(tmp_path):
 
 def test_gallery_filter_label_for_matches_input_id(tmp_path):
     """the gallery filter label's for attribute equals the search input's id, and that id is
-    the hyphen-free value Task 1 pins (superseding the now-stale
-    06. §7.2 row)"""
+    the hyphen-free value the page uses"""
     rendered = airlines_page.render(shp.ctx(str(tmp_path)))
     assert airlines_page._FILTER_INPUT_ID == "airlines_gallery_filter_input", (
         "expected the hyphen-free input id pinned by quick task 260921-p2w Task 1, got %r"
@@ -715,8 +714,7 @@ def test_mobile_button_override_block_and_source_order(css_text):
     """the mobile-only button override exists as a @media (max-width: 959.98px) block,
     declares a bare `button` rule with height: 36px and font-size: 14px, sits AFTER the base
     `button` rule in source order (the mechanism that lets it win at equal specificity), and
-    the base rule's own desktop values (height: 30px, font-size: 13px) are untouched
-    (06.6.4.1.1-03 D-18b)"""
+    the base rule's own desktop values (height: 30px, font-size: 13px) are untouched"""
     at_rule = "@media (max-width: 959.98px)"
     rules = css_rules(css_text)
     candidates = [

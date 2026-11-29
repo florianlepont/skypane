@@ -570,7 +570,7 @@ def test_no_stats_heading_derives_from_window_constant_not_hard_coded():
 
 
 # ==========================================================================
-# Health still gains no form/state-changing control (phase 13)
+# Health still gains no form/state-changing control
 # ==========================================================================
 
 
@@ -610,7 +610,7 @@ _HEALTH_RENDER_STATES = {
 def test_health_still_has_no_form_and_no_button_in_any_state(tmp_path, state_name):
     """companion/pages/health_page.py's render() emits zero <form> and zero <button> elements in
     every seeded state (normal, anomaly, source-fault, empty) — Health still gains no
-    state-changing (form-submitting) control (phase 13, ; rewritten from a
+    state-changing (form-submitting) control (rewritten from a
     health_page.py source-text grep onto the parsed rendered output, by
      — the legacy check's own "exactly one '<button' occurrence" was a docstring
     mention in the SOURCE, never rendered markup: health_page_composition.render() returns a content

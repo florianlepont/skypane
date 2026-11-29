@@ -95,7 +95,7 @@ def _home_seeded_ctx(tmp, now, flight_ts):
     }
 
 
-# --- panel-lookup.js's date-math ban (B5, Task 1) --------
+# --- panel-lookup.js's date-math ban --------
 
 _PANEL_LOOKUP_FORBIDDEN_DATE_TOKENS = (
     r"\bnew\s+Date\(", r"\bDate\.now\b", r"\btoISOString\b", r"\btoLocaleDateString\b",
@@ -108,8 +108,7 @@ def test_panel_lookup_js_does_no_date_math_of_any_kind(panel_lookup_js):
     """companion/static/panel-lookup.js contains no date-parsing or date-formatting API at all
     (new Date/Date.now/toISOString/toLocale*/getHours/getMinutes/getTime/Intl.DateTimeFormat)
     and assigns the first-seen/last-seen attribute values straight to textContent — the
-    property that keeps Paris-local rule enforceable server-side (B5,
-    Task 1)"""
+    property that keeps Paris-local rule enforceable server-side"""
     from companion_markup import strip_js_comments_and_strings
 
     stripped = strip_js_comments_and_strings(panel_lookup_js)
@@ -248,7 +247,7 @@ def test_airlines_filter_bar_has_no_manual_resolution_control(tmp_path, served_c
 def test_airlines_grid_is_two_fixed_columns_below_960px(served_css):
     """below 960px .illustration-grid takes a FIXED repeat(2, minmax(0, 1fr)) template — two
     cards per row with a zero column minimum — while the desktop auto-fill idiom above 960px
-    is left untouched (X7, Task 2)"""
+    is left untouched"""
     declaration = declarations_for(
         served_css, ".illustration-grid", at_rules=("@media (max-width: 959.98px)",))
     assert declaration, (
@@ -784,7 +783,7 @@ def test_flights_catalog_keys_all_present_in_merged_catalog():
 
 def test_home_recent_flight_age_is_an_element_reading_exactly_as_before(tmp_path):
     """Home's detection age (in the flight card) is a <time data-relative> element carrying the
-    ROW's own instant, reading what the ladder reads in both languages (23-03, D14)"""
+    ROW's own instant, reading what the ladder reads in both languages"""
     now = "2026-08-27T12:00:00+00:00"
     flight_ts = "2026-08-27T11:50:00+00:00"
     for lang in ("en", "fr"):
