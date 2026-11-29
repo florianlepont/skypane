@@ -197,8 +197,8 @@ def horizon_for(conn: sqlite3.Connection, now: datetime) -> str | None:
     if newest is None:
         return None
     reference = min(now, newest)
-    return history_db.utc_hour_start(
-        reference - timedelta(days=history_db.RAW_RETENTION_DAYS))
+    return str(history_db.utc_hour_start(
+        reference - timedelta(days=history_db.RAW_RETENTION_DAYS)))
 
 
 def _row_hour(ts: Any, horizon: str) -> tuple[datetime | None, str | None]:
