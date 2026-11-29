@@ -671,7 +671,7 @@ Plans: 6 plans in 5 waves
   4. The second type is available in production through a switch of its own that does not expose the simulated types, lifted only on the owner's written confirmation; the tests that pin the gate off are changed on purpose and say why.
   5. A second-type frame enrolled in production receives a real signed update over https from the production channel and reports it; its result is recorded in its own type's registry by the production poll, not only by the live frame's cycle; a frame that fails the update stays on its previous firmware.
   6. The companion follows the frame's hardware profile wherever it shows a picture or a battery number: theme and frame previews have the frame's shape and crop, the landscape hold screens of the classic layout carry the battery-low and source-fault marks, and battery percentages use the frame's own curve.
-  7. The 7.3 inch panel's firmware assumptions are settled with measured values where a measurement exists: the full refresh time (measured on the unit, #420), the driver's busy waits, and the LED and button pins (measured on the unit on 2026-11-17: the repository values are confirmed), with the wake-stage blit budget, the minimum refresh spacing and its explanation, and the battery sense and ADC enable still to settle. The battery profile stays provisional: Phase 58 closed without a valid discharge sample, so no battery value was measured. Battery values come from the frame's use in production (the wake history in `device_health`); this phase records them when they exist (capture method in `hardware/SECOND-HARDWARE-BATTERY.md`) and they are carried to SEED-019 (v1.3). Nothing is estimated or copied from the live frame in the meantime.
+  7. The 7.3 inch panel's firmware assumptions are settled with measured values where a measurement exists: the full refresh time (measured on the unit, #420), the driver's busy waits, and the LED and button pins (measured on the unit on 2026-11-17: the repository values are confirmed), with the wake-stage blit budget, the minimum refresh spacing and its explanation, and the battery sense and ADC enable still to settle. The battery profile stays provisional: Phase 58 closed without a valid discharge sample, so no battery value was measured. Battery values come from the frame's use in production (the wake history in `device_health`); this phase records them when they exist (capture method in `hardware/SECOND-HARDWARE-BATTERY.md`) and they are carried to SEED-019 (v1.3). Nothing is estimated or copied from the live frame in the meantime. **Status, 2026-11-29: closed by owner decision (partly measured); see `64-VERIFICATION.md`.**
   8. The documents describe both boards: the release and signing process per type, the deploy README, the vendoring notes and provisioning, with `firmware/provision.sh` refusing the live frame as `flash-second.sh` does. No file of Phase 47 or 47.1 is touched.
   9. The owner can pair, administer and manage a second-type frame in the companion as they manage the live frame: on a real second-type frame in production, as an administrator and as an invited user, they pair it, assign it, change its layout, display on or off, quiet hours and detection, read its health and battery, schedule an update, retire it and re-activate it, and each of these works. The owner validates this walk-through on the deployed companion, in English and French, as Phase 61 was validated. This is where the pages the audit did not walk through are checked.
 **Not in this phase**: a 180 degree or 90 degree turn of the frame and the photo mode (seed for v1.4), and battery numbers: they stay provisional until measured from production use and are carried to SEED-019 (v1.3).
@@ -681,19 +681,19 @@ Plans: 6 plans in 5 waves
 **Plans:** 15 plans in 6 waves
 
 Plans:
-- [ ] 64-01-PLAN.md - dedicated production switch (closed by default) and its pin tests
-- [ ] 64-02-PLAN.md - CI build of the second board, board-aware built check, size gate
-- [ ] 64-03-PLAN.md - typed live-frame guard in provision.sh
-- [ ] 64-04-PLAN.md - profile-aware theme and frame previews
-- [ ] 64-05-PLAN.md - battery curve per frame at three companion call sites
-- [ ] 64-06-PLAN.md - warning marks on landscape hold screens
-- [ ] 64-07-PLAN.md - second-profile wake budget, texts and host tests
-- [ ] 64-08-PLAN.md - import-dir skip semantics, switch-independent manifest tool
-- [ ] 64-09-PLAN.md - typed asset download in ci.yml, switch forwarding in activate.sh
-- [ ] 64-10-PLAN.md - type-level reconcile in the fleet run
-- [ ] 64-11-PLAN.md - documents for both boards
+- [x] 64-01-PLAN.md - dedicated production switch (closed by default) and its pin tests
+- [x] 64-02-PLAN.md - CI build of the second board, board-aware built check, size gate
+- [x] 64-03-PLAN.md - typed live-frame guard in provision.sh
+- [x] 64-04-PLAN.md - profile-aware theme and frame previews
+- [x] 64-05-PLAN.md - battery curve per frame at three companion call sites
+- [x] 64-06-PLAN.md - warning marks on landscape hold screens
+- [x] 64-07-PLAN.md - second-profile wake budget, texts and host tests
+- [x] 64-08-PLAN.md - import-dir skip semantics, switch-independent manifest tool
+- [x] 64-09-PLAN.md - typed asset download in ci.yml, switch forwarding in activate.sh
+- [x] 64-10-PLAN.md - type-level reconcile in the fleet run
+- [x] 64-11-PLAN.md - documents for both boards
 - [ ] 64-12-PLAN.md - owner-measured firmware values (checkpoint)
-- [ ] 64-13-PLAN.md - firmware-release.yml typed second board (blocked on the live-frame release)
+- [x] 64-13-PLAN.md - firmware-release.yml typed second board (blocked on the live-frame release)
 - [ ] 64-14-PLAN.md - owner lift, first typed release, real OTA (checkpoints)
 - [ ] 64-15-PLAN.md - owner EN/FR walk-through (checkpoints)
 
