@@ -63,7 +63,7 @@ def _audit_rows(conn):
     return [dict(r) for r in conn.execute("SELECT * FROM audit_log ORDER BY id")]
 
 
-# ---- Task 1: register --------------------------------------------------
+# ---- register --------------------------------------------------
 
 
 def test_register_normalises_and_audits(conn):
@@ -103,7 +103,7 @@ def test_register_duplicate_mac_pending_or_device(conn, owner):
         fleet_ops.register_frame(conn, MAC2, SECRET, HW, ACTOR)
 
 
-# ---- Task 1: claim ------------------------------------------------------
+# ---- claim ------------------------------------------------------
 
 
 def test_claim_creates_device_dir_and_audit(conn, root, owner):
@@ -242,7 +242,7 @@ def test_pairing_dir_validates_id(root):
         fleet_ops.pairing_dir(root, "../etc")
 
 
-# ---- Task 2: reassign, retire, re-activate -----------------------------
+# ---- reassign, retire, re-activate -----------------------------
 
 OTHER_FILES = (
     "calendar_url.secret", "history.db", "poll_state.json",
