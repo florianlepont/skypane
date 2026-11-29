@@ -26,7 +26,7 @@ names, response shapes, telemetry printing) is untouched:
    so `stub-server/test_poll_cycle.py` can point the state file at its own
    temporary directory. This isolates the harness's issued tokens from the
    `byos_state.json` the long-running instance used by the hardware bring-up
-   plans (01-05, 01-06, 01-07) depends on, so a test run never rewrites state
+   runs depend on, so a test run never rewrites state
    a real device is relying on.
 
    Concretely: `STATE_PATH` (a module-level constant upstream) became a

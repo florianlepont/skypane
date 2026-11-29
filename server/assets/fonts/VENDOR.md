@@ -20,7 +20,7 @@
   copyright line above, constitutes that required notice for this
   repository's copy.
 
-  **Correction (2026-08-26, 04-03):** this entry previously claimed the
+  **Correction (2026-08-26):** this entry previously claimed the
   full OFL 1.1 text was "vendored alongside the upstream release archive's
   own `LICENSE.txt`" — no such file existed in this directory at the time,
   even though `Inter-Regular.ttf`/`Inter-Bold.ttf` remained committed and
