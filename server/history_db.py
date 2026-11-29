@@ -1012,7 +1012,9 @@ def check_in_gaps(conn, since=None):
     check-ins, oldest-first: `{"ts": <later ts>, "from_ts": <earlier ts>,
     "gap_s": <int or None if undatable>, "day": <Europe/Paris "YYYY-MM-DD"
     of ts, or None>}`. `since`, when given, restricts to `ts >= since`
-    (display window, never a retention bound).
+    (display window, never a retention bound). Gaps are computed over the
+    raw window only: readings older than `RAW_RETENTION_DAYS` are rolled up
+    into hourly rows, which carry no check-in instants.
 
     No `battery_mv` filter, deliberately: a NULL-battery row is still a
     real check-in whose `X-Battery-Mv` header was absent or unparseable,
@@ -1067,12 +1069,40 @@ def check_in_gaps(conn, since=None):
     return gaps
 
 
+def _hourly_battery_rows(conn, since):
+    """`(hour_start, battery_sum_mv, battery_count)` of the rolled-up hours
+    with at least one numeric reading, from `since` on when given. A file
+    that never gained `device_health_hourly` yields nothing.
+    """
+    sql = (
+        "SELECT hour_start, battery_sum_mv, battery_count "
+        "FROM device_health_hourly WHERE battery_count > 0"
+    )
+    params = ()
+    if since is not None:
+        sql += " AND hour_start >= ?"
+        params = (since,)
+    try:
+        return conn.execute(sql, params).fetchall()
+    except sqlite3.OperationalError as exc:
+        if "no such table" not in str(exc):
+            raise
+        return []
+
+
 def daily_battery_averages(conn, since=None):
     """One row per Europe/Paris calendar day with at least one numeric
     battery reading, newest first: `{"ts": "YYYY-MM-DD", "battery_mv":
     <mean, int>, "reading_count": <int>}`. Keyed `ts`, not `day`, so
     these rows are structurally interchangeable with
     `recent_device_health()`'s for `battery_sparkline_svg()`.
+
+    The result covers the raw readings and the hourly roll-ups of
+    `device_health_hourly`. A UTC hour never straddles a Paris day, so
+    adding an hour's sum and count to its Paris day gives the same mean
+    whether the day's readings are raw or rolled up; for the roll-ups
+    `since` is compared with the hour's start, so an hour-aligned `since`
+    gives an exact answer.
 
     Bucketing happens in Python via `paris_day_or_none()`, not SQL:
     there's no SQL fixed-offset modifier that's DST-correct for
@@ -1101,6 +1131,13 @@ def daily_battery_averages(conn, since=None):
             continue
         total, count = buckets.get(day, (0, 0))
         buckets[day] = (total + row["battery_mv"], count + 1)
+
+    for hour in _hourly_battery_rows(conn, since):
+        day = paris_day_or_none(hour["hour_start"])
+        if day is None:
+            continue
+        total, count = buckets.get(day, (0, 0))
+        buckets[day] = (total + hour["battery_sum_mv"], count + hour["battery_count"])
 
     return [
         {
