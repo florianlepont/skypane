@@ -7,7 +7,7 @@ import pytest
 
 from companion import health_signals, prefs
 from companion import page_context
-from companion.pages import history_page, home_page
+from companion.pages import health_page, history_page, home_page
 from companion_markup import parse_html
 from server import device_config, history_db
 
@@ -109,3 +109,17 @@ def test_the_zone_of_one_request_does_not_shape_the_next(tmp_path):
     prefs.set_request_prefs(lang="en")
     assert set(_flights_times(paris)) == {"2026-11-28T20:30:00+01:00"}
     assert _stats(paris).timeline["day"] == "2026-11-28"
+
+
+def test_a_frame_west_of_utc_buckets_a_reading_on_the_day_before_paris(tmp_path):
+    """02:00 UTC on 27 November is still the evening of the 26th in Martinique
+    (UTC-4), and the chart's day label names that day, not the one Paris reads"""
+    state_dir = str(tmp_path)
+    device_config.save_device_config(state_dir, timezone="America/Martinique")
+    with history_db.open_db(state_dir) as conn:
+        history_db.record_device_health(
+            conn, "2026-11-27T02:00:00+00:00", battery_mv=4000)
+    ctx = {"state_dir": state_dir, "now": NOW,
+           "device_config": device_config.load_device_config(state_dir)}
+    assert _battery_days(ctx) == ["2026-11-26"]
+    assert health_page._axis_day_label("2026-11-26") == "26 Nov"

@@ -369,11 +369,11 @@ def _info_html():
 
 
 def _this_month(now):
-    """`(year, month)` of the Paris date `now` falls on, or None."""
+    """`(year, month)` of the date `now` falls on in the frame's zone, or None."""
     parsed = layout.parse_iso(now)
     if parsed is None:
         return None
-    local = parsed.astimezone(layout.LOCAL_TZ)
+    local = parsed.astimezone(layout.display_zone())
     return local.year, local.month
 
 

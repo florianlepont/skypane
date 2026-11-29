@@ -926,23 +926,24 @@ def instant_or_none(ts):
     return parsed
 
 
-def paris_day_or_none(ts):
-    """A stored `device_health.ts` string's Europe/Paris calendar `date`,
-    or `None` if it doesn't parse - e.g. `2026-09-02T01:30:00+02:00`
-    buckets to `2026-09-02` in Paris, not `2026-09-01` in UTC.
+def paris_day_or_none(ts, tz=None):
+    """A stored `device_health.ts` string's calendar `date` in `tz` (a
+    `tzinfo`; Europe/Paris when `None`), or `None` if it doesn't parse - e.g.
+    `2026-09-02T01:30:00+02:00` buckets to `2026-09-02` in Paris, not
+    `2026-09-01` in UTC.
     """
     parsed = instant_or_none(ts)
     if parsed is None:
         return None
-    return parsed.astimezone(ZoneInfo("Europe/Paris")).date()
+    return parsed.astimezone(tz or ZoneInfo(_FALLBACK_TIMEZONE)).date()
 
 
-def check_in_gaps(conn, since=None):
+def check_in_gaps(conn, since=None, tz=None):
     """The observed intervals between consecutive `device_health`
     check-ins, oldest-first: `{"ts": <later ts>, "from_ts": <earlier ts>,
-    "gap_s": <int or None if undatable>, "day": <Europe/Paris "YYYY-MM-DD"
-    of ts, or None>}`. `since`, when given, restricts to `ts >= since`
-    (display window, never a retention bound).
+    "gap_s": <int or None if undatable>, "day": <"YYYY-MM-DD" of ts in `tz`
+    (Europe/Paris when `None`), or None>}`. `since`, when given, restricts to
+    `ts >= since` (display window, never a retention bound).
 
     No `battery_mv` filter, deliberately: a NULL-battery row is still a
     real check-in whose `X-Battery-Mv` header was absent or unparseable,
@@ -987,7 +988,7 @@ def check_in_gaps(conn, since=None):
         else:
             delta = (end - start).total_seconds()
             gap_s = int(round(delta)) if delta >= 0 else None
-        day = paris_day_or_none(later["ts"])
+        day = paris_day_or_none(later["ts"], tz)
         gaps.append({
             "ts": later["ts"],
             "from_ts": earlier["ts"],
@@ -997,16 +998,16 @@ def check_in_gaps(conn, since=None):
     return gaps
 
 
-def daily_battery_averages(conn, since=None):
-    """One row per Europe/Paris calendar day with at least one numeric
-    battery reading, newest first: `{"ts": "YYYY-MM-DD", "battery_mv":
-    <mean, int>, "reading_count": <int>}`. Keyed `ts`, not `day`, so
+def daily_battery_averages(conn, since=None, tz=None):
+    """One row per calendar day in `tz` (Europe/Paris when `None`) with at
+    least one numeric battery reading, newest first: `{"ts": "YYYY-MM-DD",
+    "battery_mv": <mean, int>, "reading_count": <int>}`. Keyed `ts`, not `day`, so
     these rows are structurally interchangeable with
     `recent_device_health()`'s for `battery_sparkline_svg()`.
 
     Bucketing happens in Python via `paris_day_or_none()`, not SQL:
-    there's no SQL fixed-offset modifier that's DST-correct for
-    Europe/Paris, but `ZoneInfo` resolves the fold correctly across both
+    there's no SQL fixed-offset modifier that's DST-correct for a zone with
+    daylight saving, but `ZoneInfo` resolves the fold correctly across both
     transitions. A row whose `ts` doesn't parse forms no bucket, rather
     than a phantom NULL-keyed day. The `battery_mv IS NOT NULL` filter
     stays in SQL so a day with only NULL-battery rows forms no bucket
@@ -1026,7 +1027,7 @@ def daily_battery_averages(conn, since=None):
 
     buckets = {}
     for row in rows:
-        day = paris_day_or_none(row["ts"])
+        day = paris_day_or_none(row["ts"], tz)
         if day is None:
             continue
         total, count = buckets.get(day, (0, 0))

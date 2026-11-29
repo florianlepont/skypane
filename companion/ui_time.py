@@ -16,6 +16,13 @@ import companion.i18n as i18n
 import companion.prefs as prefs
 from companion.ui_base import LOCAL_TZ, _MONTH_ABBR, _MONTH_ABBR_FR, escape_html, icon_html
 
+
+def display_zone():
+    """The zone this request renders clocks and days in: the frame's own zone
+    when the page context set one, Europe/Paris otherwise."""
+    return prefs.current_zone() or LOCAL_TZ
+
+
 # Shared "absolute + relative" timestamp helpers, promoted from
 # health_page.py's own private copies since one page module may not
 # import another. Consumed by every page module that renders a stored
@@ -305,12 +312,13 @@ DURATION_ATTRS = (
 
 
 def _machine_instant(parsed):
-    """`parsed` as a machine-readable Europe/Paris ISO-8601 instant at
-    seconds precision, or "" when it cannot be produced.
+    """`parsed` as a machine-readable ISO-8601 instant in the frame's zone
+    (Europe/Paris by default) at seconds precision, or "" when it cannot be
+    produced.
 
     The value `relative_time_html()` puts in a `datetime` attribute —
     never the raw stored string: it carries the same instant converted
-    onto the one timezone this app speaks, offset included, so the
+    onto the one timezone this request speaks, offset included, so the
     script reading it is unambiguous.
 
     A naive datetime is taken as UTC, matching `local_clock_text()`'s own
@@ -321,7 +329,7 @@ def _machine_instant(parsed):
     try:
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=ZoneInfo("UTC"))
-        return parsed.astimezone(LOCAL_TZ).isoformat(timespec="seconds")
+        return parsed.astimezone(display_zone()).isoformat(timespec="seconds")
     except (ValueError, OverflowError, AttributeError):
         return ""
 
@@ -466,25 +474,24 @@ def month_abbr(month, lang=None):
 
 
 def local_clock_text(parsed, now_parsed=None, lang=None):
-    """`parsed` (aware or naive) rendered on LOCAL_TZ: "HH:MM" when it falls
-    on the same local day as `now_parsed` (or when no `now` is supplied),
-    otherwise "D Mon HH:MM". A naive datetime is taken as UTC. Never
-    raises.
+    """`parsed` (aware or naive) rendered in the frame's zone (Europe/Paris by
+    default): "HH:MM" when it falls on the same local day as `now_parsed` (or
+    when no `now` is supplied), otherwise "D Mon HH:MM". A naive datetime is
+    taken as UTC. Never raises.
 
     `lang` defaults to `None`, resolved to prefs.current_lang(): under a
     French request the month abbreviation comes from _MONTH_ABBR_FR
-    instead; the clock itself stays 24-hour Europe/Paris in both
-    languages.
+    instead; the clock itself stays 24-hour in both languages.
     """
     try:
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=ZoneInfo("UTC"))
-        local = parsed.astimezone(LOCAL_TZ)
+        local = parsed.astimezone(display_zone())
         clock = local.strftime("%H:%M")
         if now_parsed is not None:
             if now_parsed.tzinfo is None:
                 now_parsed = now_parsed.replace(tzinfo=ZoneInfo("UTC"))
-            if now_parsed.astimezone(LOCAL_TZ).date() == local.date():
+            if now_parsed.astimezone(display_zone()).date() == local.date():
                 return clock
             if lang is None:
                 lang = prefs.current_lang()
@@ -512,7 +519,7 @@ FULL_TIMESTAMP_SENTINEL_NOW = datetime(1970, 1, 1, tzinfo=ZoneInfo("UTC"))
 
 
 def full_local_timestamp_text(ts):
-    """`"D Mon HH:MM"` in Europe/Paris: the full local timestamp used for
+    """`"D Mon HH:MM"` in the frame's zone: the full local timestamp used for
     `title`/`aria-label`/`data-when` attributes on a stored instant.
 
     Falls back to the raw `ts` string, never raising, if it fails to parse.

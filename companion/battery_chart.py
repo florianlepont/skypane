@@ -182,7 +182,7 @@ _FULL_TIMESTAMP_SENTINEL_NOW = layout.FULL_TIMESTAMP_SENTINEL_NOW
 
 
 def _full_local_timestamp_text(ts):
-    """"D Mon HH:MM" in Europe/Paris — see
+    """"D Mon HH:MM" in the frame's zone (Europe/Paris by default) — see
     `layout.full_local_timestamp_text()`, of which this is the delegate.
     """
     return layout.full_local_timestamp_text(ts)
@@ -190,18 +190,18 @@ def _full_local_timestamp_text(ts):
 
 def _as_paris(parsed):
     """A naive datetime is taken as UTC (matching
-    `history_db.utc_now_iso()`'s output), then converted to
-    Europe/Paris. Shared by every helper below that renders a battery
+    `history_db.utc_now_iso()`'s output), then converted to the frame's
+    zone (Europe/Paris by default). Shared by every helper below that renders a battery
     timestamp, so there is exactly one place a stored `ts` crosses into
     local wall-clock time.
     """
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=ZoneInfo("UTC"))
-    return parsed.astimezone(layout.LOCAL_TZ)
+    return parsed.astimezone(layout.display_zone())
 
 
 def _axis_clock_label(ts):
-    """"HH:MM" Europe/Paris clock text for a battery-chart X-axis label.
+    """"HH:MM" clock text in the frame's zone for a battery-chart X-axis label.
     Built through `layout.local_clock_text()` with no `now_parsed`,
     which keeps this a bare clock rather than the day-qualified form.
     Falls back to the raw `ts` string, never raising, when it fails to
@@ -213,7 +213,7 @@ def _axis_clock_label(ts):
 
 def _axis_day_label(ts):
     """"D Mon" X-axis label for the chart's daily mode, for a `ts` that
-    names a whole Europe/Paris calendar day: `_axis_clock_label()` would
+    names a whole calendar day: `_axis_clock_label()` would
     parse it fine but print "00:00" for every day, hence this sibling.
     Uses `layout.month_abbr()`, not `strftime`'s locale-dependent
     directive. Falls back to the raw `ts` string when it fails to parse.
@@ -221,7 +221,9 @@ def _axis_day_label(ts):
     parsed = layout.parse_iso(ts)
     if parsed is None:
         return ts or ""
-    local = _as_paris(parsed)
+    # A bare "YYYY-MM-DD" is a day bucket already cut in the frame's zone;
+    # reading it as midnight UTC would name the day before in a zone west of UTC.
+    local = parsed if (parsed.tzinfo is None and len(ts) == 10) else _as_paris(parsed)
     return "%d %s" % (local.day, layout.month_abbr(local.month))
 
 
