@@ -64,9 +64,9 @@ Runs in parallel with v1.1 Phase 47 (open, untouched). Phase numbering continues
 
 ### Second Hardware in Production
 
-- [ ] **HW2-03**: The second board is built in production by CI and published by the release pipeline as a signed image with a per-type manifest, the production deploy imports it, and it is offered, installed and reported over the air on a second-type frame in production, with the result recorded in its own registry and the live frame's release path unchanged.
-- [ ] **HW2-04**: The second type is available in production through its own switch, lifted only on the owner's written confirmation, and every companion view that shows a picture or a battery number follows the frame's hardware profile. The owner can pair, administer and manage a second-type frame in the companion as they manage the live frame, validated on a real frame in production as an administrator and as an invited user.
-- [ ] **HW2-05**: The second panel's firmware assumptions (wake-stage budget, refresh spacing, battery sense and pins) are settled with measured values, and the documents describe both boards, with provisioning guarded against the live frame.
+- [x] **HW2-03**: The second board is built in production by CI and published by the release pipeline as a signed image with a per-type manifest, the production deploy imports it, and it is offered, installed and reported over the air on a second-type frame in production, with the result recorded in its own registry and the live frame's release path unchanged.
+- [x] **HW2-04**: The second type is available in production through its own switch, lifted only on the owner's written confirmation, and every companion view that shows a picture or a battery number follows the frame's hardware profile. The owner can pair, administer and manage a second-type frame in the companion as they manage the live frame, validated on a real frame in production as an administrator and as an invited user.
+- [x] **HW2-05**: The second panel's firmware assumptions (wake-stage budget, refresh spacing, battery sense and pins) are settled with measured values, and the documents describe both boards, with provisioning guarded against the live frame. (Reserve, 2026-11-29: closed by owner decision, partly measured: refresh time, busy waits after init and power-off, LED, keys and the full-wake timings were measured or observed; the battery sense has one multimeter level only, the ADC enable pin rests on indirect evidence, the battery levels near 3.9 V and 3.7 V, the discharge profile, the currents and `FP_MIN_REFRESH_SPACING_S` are not measured and are carried to SEED-019; see `64-VERIFICATION.md`.)
 
 ### Companion UX
 
@@ -185,9 +185,9 @@ Coverage: 47/47 v1.2 requirements mapped, each to exactly one phase.
 | OTA-04 | Phase 57 | Complete |
 | HW2-01 | Phase 58 | Complete |
 | HW2-02 | Phase 58 | Complete, with one exception accepted by the owner on 2026-11-15: the battery sample and rebuilt model were not obtained, the model stays provisional (see 58-04-SUMMARY.md) |
-| HW2-03 | Phase 64 | Pending |
-| HW2-04 | Phase 64 | Pending |
-| HW2-05 | Phase 64 | Pending |
+| HW2-03 | Phase 64 | Complete |
+| HW2-04 | Phase 64 | Complete |
+| HW2-05 | Phase 64 | Complete (closed by owner decision, partly measured; see the reserve above) |
 | TRK-01 | Phase 65 | Complete |
 | TRK-02 | Phase 65 | Complete (Orly 06/24 not in use, left untested by the owner's decision of 2026-11-18) |
 | BAT-01 | SEED-019 (v1.3) | Moved out of Phase 65 on 2026-11-15 |
