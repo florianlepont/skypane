@@ -27,6 +27,8 @@ homes.
 - SEED-018: the firmware update policy (automatic by default, "ask me",
   administrator override, all frames together).
 - SEED-019: battery discharge and curve validation for both frames.
+- SEED-024: a lighter CI runner on the owner's Mac (measure fewer or smaller
+  virtual machines and other tools before the Mac runners are switched on).
 - SEED-011 and SEED-012 are no longer in this milestone: both are done (see
   below).
 
