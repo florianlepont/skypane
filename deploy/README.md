@@ -1410,9 +1410,10 @@ throttle apply. `flights`, `poll-cycles` and `status` still refuse `device`
 with 400.
 
 **Administrator read-out.** Signed in as an administrator (no token), the
-companion also serves `GET /fleet/export/battery-history`, linked from the
-System view and from a frame's Battery page. Optional parameters, each at most
-once: `frame=<device id>` or `type=<hardware type key>` (not both), and
+companion also serves `GET /fleet/export/battery-history`. A frame's Battery
+page links to it for that frame; the whole fleet and one hardware type are read
+by writing the address in the browser, with no `frame` or with `type=`. Optional
+parameters, each at most once: `frame=<device id>` or `type=<hardware type key>` (not both), and
 `since=` and `until=` as UTC times written `YYYY-MM-DDTHH:MM:SSZ` (`since`
 inclusive, `until` exclusive). The answer is NDJSON with no row cap: `hourly`
 lines (rolled-up hours) and `raw` lines per frame, an `error` line for a

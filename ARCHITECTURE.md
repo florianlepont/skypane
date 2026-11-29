@@ -667,7 +667,8 @@ console writes an audit row for administrative actions
 (`companion/audit.py`, table `audit_log`). The administrator read-out of
 battery history, `GET /fleet/export/battery-history` (`companion/console_export.py`),
 streams every frame's hourly and raw rows as NDJSON, filtered by frame,
-hardware type and UTC range, and audits each accepted read.
+hardware type and UTC range, and audits each accepted read. A frame's Battery
+page links to its own download; a fleet-wide or per-type read is made by URL.
 
 **Hardware profiles.** `server/hardware.py` is a committed registry of
 hardware types: resolution, palette, layout family (portrait or landscape),
