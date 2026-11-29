@@ -180,7 +180,7 @@ def _add_state_arguments(parser):
 
 def build_parser():
     """Assemble the CLI's option groups in their historical order, so
-    `--help` output stays byte-identical to before the 39-08 split.
+    `--help` output stays byte-identical to before the package split.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     _add_flight_arguments(parser)

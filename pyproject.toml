@@ -23,13 +23,13 @@ select = ["E4", "E7", "E9", "F"]
 # server/themes.py, stub-server/byos_server.py), needed so
 # `server/.venv/bin/python3 server/poll_loop.py` (server/README.md's own
 # invocation) resolves its `server.*` imports when run as a direct script.
-# Refreshed 39-13 with `server/.venv/bin/ruff check --isolated --select
+# Refreshed with `server/.venv/bin/ruff check --isolated --select
 # E402 .` (isolated ignores this project's own ignore, so it lists only
 # the real remaining sites): server/poll_loop.py's own two post-bootstrap
 # imports carry an inline `# noqa: E402` each rather than relying on this
 # project-wide suppression, so it is no longer part of this list.
-# server/plane/render/'s own bootstrap was dropped in the 39-08 package
-# split - `python3 -m server.plane.render` needs none, since `-m` already
+# server/plane/render/'s own bootstrap was dropped when the package
+# was split - `python3 -m server.plane.render` needs none, since `-m` already
 # puts the repo root (the invocation's cwd) on sys.path.
 ignore = ["E402"]
 
