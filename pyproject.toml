@@ -195,6 +195,9 @@ files = [
     "server/plane/render/landscape_common.py",
     "server/polling/http_fetch.py",
     "server/device_config.py",
+    "server/history_maintenance.py",
+    "server/history_export.py",
+    "server/history_archive.py",
 ]
 
 # mypy's own `strict` preset is a global-only switch; these per-flag
@@ -246,6 +249,9 @@ module = [
     "server.plane.render.giant.geometry_landscape",
     "server.polling.http_fetch",
     "server.device_config",
+    "server.history_maintenance",
+    "server.history_export",
+    "server.history_archive",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true

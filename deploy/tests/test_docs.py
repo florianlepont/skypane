@@ -269,3 +269,18 @@ def test_readme_documents_recording_the_clean_cut_off_date():
                    "sudo -u skypane", "own_first="):
         assert needle in section, needle
     assert section.index("backup") < section.index("--record-clean-since")
+
+
+def _history_maintenance_section():
+    text = _text()
+    start = text.index("## History maintenance")
+    return text[start:text.index("\n## ", start + 1)]
+
+
+def test_history_maintenance_runbook_orders_dry_run_before_enable():
+    section = _history_maintenance_section()
+    dry_run = section.index("--dry-run")
+    enable = section.index("systemctl enable --now skypane-history-maintenance.timer")
+    assert dry_run < enable
+    assert "sudo -u skypane" in section
+    assert "-I server/history_maintenance.py" in section

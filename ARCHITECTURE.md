@@ -301,6 +301,14 @@ Fleet data:
 - `server/history_db.py`: `history.db`. `server/sqlite_migrations.py`: the
   one schema-step mechanism both databases use, and its read-only `report`
   command.
+- Battery history retention: `server/history_maintenance.py` (the nightly
+  job: rolls raw `device_health` rows older than 90 days into
+  `device_health_hourly`, converts a file once to incremental auto-vacuum,
+  returns freed pages, checkpoints the log; `--dry-run` reports only),
+  `server/history_archive.py` (a gzip of a consistent copy of a frame's
+  `history.db` under `history-archive/`, written before a frame's history is
+  wiped or orphaned) and `server/history_export.py` (the administrator
+  read-out, streaming hourly and raw rows as NDJSON).
 - `server/hardware.py`: hardware profiles. `server/firmware/` (`registry.py`,
   `image.py`, `cli.py`): OTA.
 - `server/pairing/` (`pairings.py`, `code.py`, `image.py`): the pairing flow
@@ -656,7 +664,10 @@ actions exclude co-managers. Every route is declared once, with its access
 class, in `companion/routes.py`. Invitations create the Auth0 database user
 through the Management API client in `companion/auth0_management.py`. The
 console writes an audit row for administrative actions
-(`companion/audit.py`, table `audit_log`).
+(`companion/audit.py`, table `audit_log`). The administrator read-out of
+battery history, `GET /fleet/export/battery-history` (`companion/console_export.py`),
+streams every frame's hourly and raw rows as NDJSON, filtered by frame,
+hardware type and UTC range, and audits each accepted read.
 
 **Hardware profiles.** `server/hardware.py` is a committed registry of
 hardware types: resolution, palette, layout family (portrait or landscape),
@@ -717,7 +728,7 @@ see `deploy/README.md` for the full runbook). The host is referred to here
 only as `<public-host>` for the device protocol and `<companion-host>` for the
 configuration interface, never by a real address.
 
-**Six systemd units** run the system (`deploy/*.service`, `deploy/*.timer`):
+**Eight systemd units** run the system (`deploy/*.service`, `deploy/*.timer`):
 
 - **`skypane-byos.service`** runs `stub-server/byos_server.py` as a dedicated
   `skypane` user, `Restart=always`. It binds to `127.0.0.1` (`--bind`), its
@@ -735,6 +746,12 @@ configuration interface, never by a real address.
   `stub-server/byos_server.py` and has no route that runs a poll cycle.
 - **`skypane-backup.service` / `skypane-backup.timer`**: a nightly oneshot
   (03:15 UTC) running `deploy/backup/skypane_backup.py`.
+- **`skypane-history-maintenance.service` / `skypane-history-maintenance.timer`**:
+  a nightly oneshot (04:00 UTC, after the backup) running
+  `server/history_maintenance.py`, with no network and write access to the
+  state root only. `activate.sh` installs and smoke-tests it on every deploy
+  but never enables it: the owner enables the timer once, after a dry run
+  (`deploy/README.md`, "History maintenance").
 
 **Caddy** terminates TLS (automatic Let's Encrypt) for both hostnames and
 reverse-proxies each to its loopback port. The host's `/etc/caddy/Caddyfile`
@@ -826,7 +843,8 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | Store | Where | Writers | Readers | Backed up | Notes |
 |-------|-------|---------|---------|-----------|-------|
 | `fleet.db` (SQLite, WAL, mode 0600, `user_version` 5) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames); device server (token and enrolment-secret writes); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (read-only per request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
-| `history.db` (SQLite, WAL, `user_version` 1) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file); companion for the few runway-event rows written by `companion/airline_fleet_world.py` | companion (Health, History, Home, export); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
+| `history.db` (SQLite, WAL, `user_version` 2) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file); companion for the few runway-event rows written by `companion/airline_fleet_world.py`; the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
+| `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate, reassign of a non-live frame) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
 | `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock |
 | Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
 | Migration markers: `airline_default_types_migration.json`, `airline_default_types_set_migration.json`; older markers `airline_registry_migration.json`, `illustration_migration.json` | root | `server/plane/fleet_default_types.py` and `fleet_set_defaults.py` (run by `server/fleet_migrate.py`); nothing writes the two older markers any more | the same two modules; `server/retire_legacy_state.py` reads the two older markers | yes | idempotency markers: restore them together with the data they guard; the two older ones only matter while a per-frame copy still exists |
@@ -863,7 +881,11 @@ is deliberate and is the policy, not separate code.
   repaired), and `user_version` is only ever raised. A newer file is kept,
   not refused. The reason is concurrency: the poll oneshot and the companion
   can both open a fresh or older file at the same moment, so the upgrade has
-  to be safe to run twice in parallel.
+  to be safe to run twice in parallel. Step 2 creates `device_health_hourly`
+  (one row per UTC hour of a frame's rolled-up readings); the next
+  `history.db` step will be step 3. A new file is created with incremental
+  auto-vacuum, so deleted raw rows can be handed back to the disk; an older
+  file is converted once by the nightly job.
 
 The 5000 ms busy timeout (`BUSY_TIMEOUT_MS`), the WAL pragma and the
 `user_version` read are shared too. The unification changed no schema, no
@@ -872,7 +894,7 @@ are ordinary steps of this mechanism: step 5 of `fleet.db`
 (`sessions-user-principal-only`, `server/fleet_db.py`) rebuilds `sessions`
 so that `principal` can only be `'user'` and `user_id` is `NOT NULL`, and
 deletes any `legacy-admin` rows (all expired; the count is printed).
-`history.db` stays at `user_version` 1.
+`history.db` is at `user_version` 2.
 
 The module also has a read-only command, `python3 -m server.sqlite_migrations
 report --state-dir <state-root>`. It prints one line per database
@@ -929,7 +951,7 @@ the current release no longer keeps in step. Recovery is the nightly backup
    cycle, read only by `history_db` itself for de-duplication. It accrues
    data that no screen uses yet; a test pins that no companion file reads
    it. Revisit only if the link between battery life and wake interval is
-   dropped. `history.db` has no schema 2.
+   dropped.
 5. **`legacy-admin` principal: retired by schema 5.** `fleet.db` step 5
    rebuilds `sessions` so that `principal` allows only `'user'`, and removes
    `PRINCIPAL_LEGACY_ADMIN` from the code. The shared-password sign-in no
@@ -986,7 +1008,9 @@ Its lists are an allow-list: an entry that is neither included nor in
   list while they exist. The per-device lists no longer name the three
   per-frame registry files or `illustration_overrides/`: a copy still
   present in a `devices/<id>/` directory is reported as drift until it is
-  quarantined, and then archived under `retired-legacy/`.
+  quarantined, and then archived under `retired-legacy/`. `history-archive/`
+  (the archives written before a frame's history is wiped) is included and
+  kept indefinitely.
 - **Excluded by design:** the environment file, the firmware signing key and
   the Caddy configuration and certificates are not under the state root and
   are never archived; regenerable or short-lived state (last row of the

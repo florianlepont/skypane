@@ -31,6 +31,7 @@ after the SSH hardening step has run.
 | `skypane-poll.service` / `skypane-poll.timer` | A `Type=oneshot` unit invoking `server/poll_loop.py --once`, fired every 30s by the timer |
 | `skypane-companion.service` | Runs `companion/app.py` as the `skypane` user, bound to loopback — the companion configuration web interface |
 | `skypane-backup.service` / `.timer` | Nightly (03:15 UTC) oneshot snapshot of `/opt/skypane/state` into `/var/lib/skypane-backup/archives` — see "Backups" below |
+| `skypane-history-maintenance.service` / `.timer` | Nightly (04:00 UTC) oneshot that rolls every frame's old battery readings up into hourly rows and prunes them; installed by every deploy, enabled once by the owner — see "History maintenance" below |
 | `Caddyfile` | Template for SkyPane's own Caddy site file, `/etc/caddy/sites/skypane.caddy` (site blocks only, imported by the shared host Caddyfile — see "Caddy layout" below). Reverse-proxies the public hostname to `127.0.0.1:8642` (device protocol) and a second hostname to `127.0.0.1:8643` (companion interface; `config-<public-host>` by default, or its own domain), both with Caddy's automatic Let's Encrypt HTTPS and HSTS |
 | `render_caddyfile.sh` | The one anchored, hostname-validated renderer `activate.sh` uses to turn `Caddyfile` into `/etc/caddy/sites/skypane.caddy` |
 | `provision.sh` | Idempotent first-run setup on a fresh Ubuntu VPS: service user, packages, root-owned venv and `releases/`, `/etc/caddy/sites/`, the `skypane-backup` user/directories, ufw, SSH hardening |
@@ -524,6 +525,21 @@ messages are kept in memory and reset when the companion restarts.
 Disabling a user (console or `$FLEET users disable`) removes the co-managers
 of the frames they own, audited once per user; re-enabling does not restore
 them.
+
+**Battery history archives.** Re-activating a frame, reassigning a frame that
+is not the live frame, and `$FLEET devices remove` each first write the
+frame's battery history to
+`<state>/history-archive/<id>-<UTC time>-<reason>-<suffix>.sqlite.gz` (a gzip
+of a consistent SQLite copy; `<reason>` is `reactivate`, `reassign` or
+`remove`) and record an Activity row. If the archive cannot be written the
+action is refused and nothing changes: no data is wiped, no row is removed.
+A frame with no history file writes no archive. Archives are kept
+indefinitely, are never read by the application, and ride in every nightly
+backup. To look inside one, restore it from a backup if needed, then
+`gunzip -k <file>.sqlite.gz` and `sqlite3 <file>.sqlite .tables`. One gap is
+accepted: when an active frame is reassigned, a reading that arrives between
+the archive and the move-aside of its directory is in neither the archive nor
+the new owner's data.
 
 ## Ship the code
 
@@ -1035,6 +1051,72 @@ The companion's System view reads that marker and shows "last off-box
 backup N ago", turning into a warning once the archive's own snapshot
 timestamp is more than 3 days old, or if no pull has ever happened.
 
+## History maintenance
+
+`skypane-history-maintenance.service` is a hardened oneshot (no network,
+write access to `/opt/skypane/state` only) that `skypane-history-maintenance.timer`
+starts at 04:00 UTC each night, after the 03:15 UTC backup. It runs
+`server/history_maintenance.py` from the current release and bounds every
+frame's battery history, one file at a time:
+
+- rolls raw `device_health` rows older than 90 days into one hourly row per
+  UTC hour, and deletes only rows it has rolled up (a reading is counted in
+  its hour or still raw, never lost, never twice);
+- converts each populated history file once to incremental auto-vacuum (a
+  one-time `VACUUM`, only when the disk has at least 2.5 times the file's
+  size free; otherwise it prints `converted=skipped-space` and tries again
+  another night);
+- hands the freed pages back to the disk and truncates the write-ahead log.
+
+The live frame's own file is left untouched until the clean cut-off date is
+recorded (see "Recording the clean cut-off date" under "Battery history
+source"), and nothing before that date is ever rolled up. Every other frame's
+file is bounded from the first night.
+
+`activate.sh` installs both unit files and smoke-tests the script on every
+deploy, but it never enables or starts the timer: the owner does that once,
+after a dry run. A deploy only restarts the timer when it is already running,
+so a changed unit takes effect.
+
+First-time order, on the VPS:
+
+1. Take a backup and keep its name (see "Backups").
+2. Record the clean cut-off date (see "Recording the clean cut-off date").
+3. Dry run, which changes no file:
+
+   ```bash
+   sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/history_maintenance.py --state-dir /opt/skypane/state --dry-run'
+   ```
+
+   Read the first line (the SQLite version and the free bytes: a file still
+   to be converted needs 2.5 times its own size free), the `live gate:` line
+   (open with the recorded instant, or closed), and one line per file with
+   its `auto_vacuum`, `freelist`, `bytes`, `to_roll_hours` and
+   `to_delete_rows`. The last line is `done files=<n> failed=0 skipped=<n>`.
+4. Enable the timer once:
+   `sudo systemctl enable --now skypane-history-maintenance.timer`
+5. Next morning, `journalctl -u skypane-history-maintenance.service` shows
+   one line per file (`<label> rolled=... hours=... left=... auto_vacuum=...
+   converted=... freed_pages=... checkpoint=...`) and `done files=<n>
+   failed=0`.
+
+To run it by hand, use the command of step 3 without `--dry-run`. It stops
+starting new files after `--max-seconds` (default 600) and names the files
+left for the next run. Exit codes: 0 when every file ran, 1 when at least one
+file failed (the others still ran; the line names the file and the error
+class, never a reading), 2 when `--state-dir` is not a directory. To stop it,
+`sudo systemctl disable --now skypane-history-maintenance.timer`; nothing is
+undone, and the next run picks up where history stands.
+
+The archives written before a wipe are described under "Pairing, retiring and
+re-activating a frame". An administrator reads the rolled-up and raw history
+as described under "Read-only battery-history export".
+
+Rolling back to a release from before this job reinstalls that release's unit
+files and leaves this unit installed. If the timer is enabled, it then fails
+each night (the script is not found) until the next deploy; it is noisy and
+harmless.
+
 ## Restore
 
 **Rehearsal (do this once, on the Mac, into a scratch directory — never
@@ -1326,6 +1408,23 @@ when that frame has no readable `history.db` yet. The same bearer token, a
 session cookie that never grants access, and the same failed-attempt
 throttle apply. `flights`, `poll-cycles` and `status` still refuse `device`
 with 400.
+
+**Administrator read-out.** Signed in as an administrator (no token), the
+companion also serves `GET /fleet/export/battery-history`, linked from the
+System view and from a frame's Battery page. Optional parameters, each at most
+once: `frame=<device id>` or `type=<hardware type key>` (not both), and
+`since=` and `until=` as UTC times written `YYYY-MM-DDTHH:MM:SSZ` (`since`
+inclusive, `until` exclusive). The answer is NDJSON with no row cap: `hourly`
+lines (rolled-up hours) and `raw` lines per frame, an `error` line for a
+frame that could not be read (the others still follow), and a final `end`
+line with the row, frame and error counts. Each data line carries a `clean`
+flag: true for every frame except the live one, which is true from its clean
+cut-off instant on, false before it, and null while no instant is recorded.
+Without `since`, the live frame starts at its clean cut-off instant. Each
+accepted read writes one Activity row naming its scope (the frame, the type
+or the fleet, and the bounds), never a reading. The bearer-token route above
+keeps serving raw rows only, so after the first nightly run it covers the
+last 90 days.
 
 ### Debugging exports
 
