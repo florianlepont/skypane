@@ -106,7 +106,7 @@ what the unit would do if it were given one: that device-side behaviour is not t
 by choice, and the server's separation is what protects it.
 
 The SIGNING.md table shows a pass (2026-11-14). The unit has no role in the production
-fleet (no production registry entry); that belongs to Phase 64.
+fleet (no production registry entry); that belongs to the later fleet work.
 
 ## Battery readings seen (2026-11-14)
 
@@ -135,7 +135,7 @@ session.
 
 A discharge run started on 2026-11-15 at 09:08 (first reading 4064 mV). USB plugs and bench
 server stops interrupted it and no log was kept, so no sample is valid and no battery value
-was measured. The owner accepted the provisional model on 2026-11-15 and closed Phase 58;
+was measured. The owner accepted the provisional model on 2026-11-15 and closed the second-hardware evaluation;
 see `SECOND-HARDWARE-BATTERY.md`.
 
 ## Pairing test on the panel (2026-11-14)
