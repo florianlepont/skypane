@@ -87,9 +87,14 @@ _RUNWAY_EVENT_INSERT_SQL = (
 
 # `PRAGMA user_version` of history.db. 0 is a database created before the
 # route-directory counters; 1 has the `route_lookups` table and the
-# `runway_events.route_directory` column. `init_schema()` raises the stamp
-# once the steps for it are done and never lowers it.
-HISTORY_SCHEMA_VERSION = 1
+# `runway_events.route_directory` column; 2 adds the `device_health_hourly`
+# table. `init_schema()` raises the stamp once the steps for it are done and
+# never lowers it.
+HISTORY_SCHEMA_VERSION = 2
+
+# Raw `device_health` readings are kept this many days before the nightly job
+# rolls them up into `device_health_hourly`.
+RAW_RETENTION_DAYS = 90
 
 # The route directories `route_lookups` counts, and what a lookup can end in.
 ROUTE_DIRECTORIES = ("vrs", "adsbdb")
@@ -100,11 +105,24 @@ ROUTE_LOOKUP_RETENTION_DAYS = 14
 
 _DEVICE_HEALTH_OLD_COLUMNS = ("ts", "battery_mv", "fw_version", "boot_reason", "rssi")
 
+# Every stored `device_health` column after `id`, in storage order (the raw
+# export order).
+DEVICE_HEALTH_COLUMNS = _DEVICE_HEALTH_OLD_COLUMNS + WAKE_COLUMNS
+
+# The numeric wake timing columns whose per-hour count, sum and maximum the
+# hourly roll-up keeps. The sequence counters and the text outcome are not
+# aggregated.
+HOURLY_WAKE_COLUMNS = (
+    "boot_ms", "wifi_ms", "wifi_attempts", "prev_awake_ms", "prev_request_ms",
+    "prev_download_ms", "prev_draw_ms", "prev_spi_ms", "prev_tls_ms",
+    "prev_redraw",
+)
+
 _DEVICE_HEALTH_INSERT_SQL = (
     "INSERT OR IGNORE INTO device_health ("
-    + ", ".join(_DEVICE_HEALTH_OLD_COLUMNS + WAKE_COLUMNS)
+    + ", ".join(DEVICE_HEALTH_COLUMNS)
     + ") VALUES ("
-    + ", ".join("?" * (len(_DEVICE_HEALTH_OLD_COLUMNS) + len(WAKE_COLUMNS)))
+    + ", ".join("?" * len(DEVICE_HEALTH_COLUMNS))
     + ")"
 )
 
@@ -125,6 +143,20 @@ def utc_now_iso():
     consistently.
     """
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def utc_text(moment):
+    """An aware datetime as `YYYY-MM-DDTHH:MM:SS+00:00`, the spelling stored
+    in `device_health.ts`, so comparing it with `ts` as text is inclusive at
+    the boundary (see `_stored_since`).
+    """
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+
+
+def utc_hour_start(moment):
+    """`utc_text` of the UTC hour that contains `moment`."""
+    return utc_text(moment.astimezone(timezone.utc).replace(
+        minute=0, second=0, microsecond=0))
 
 
 def history_db_path(state_dir):
@@ -270,6 +302,44 @@ _HISTORY_TABLES = (
 )
 
 
+def _hourly_columns_sql():
+    """Column definitions of `device_health_hourly`. The names come from
+    `HOURLY_WAKE_COLUMNS`, never from input."""
+    parts = [
+        # The UTC hour in `utc_text` form.
+        "hour_start TEXT PRIMARY KEY",
+        # Every raw row of the hour, and those with a numeric battery reading.
+        "row_count INTEGER NOT NULL",
+        "battery_count INTEGER NOT NULL",
+        "battery_min_mv INTEGER",
+        "battery_max_mv INTEGER",
+        "battery_sum_mv INTEGER",
+        "battery_last_mv INTEGER",
+        # `ts` of the last numeric reading; `fw_version` is the last non-null.
+        "last_ts TEXT",
+        "fw_version TEXT",
+    ]
+    for name in HOURLY_WAKE_COLUMNS:
+        parts.append("%s_n INTEGER NOT NULL DEFAULT 0" % name)
+        parts.append("%s_sum INTEGER" % name)
+        parts.append("%s_max INTEGER" % name)
+    return ", ".join(parts)
+
+
+def _create_device_health_hourly(conn):
+    """One row per UTC hour of rolled-up raw readings; idempotent."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS device_health_hourly ("
+        + _hourly_columns_sql() + ") WITHOUT ROWID")
+
+
+def _hourly_table_impact(conn):
+    present = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' "
+        "AND name='device_health_hourly'").fetchone()
+    return "creates-tables:%d" % (0 if present else 1)
+
+
 def _initial_schema_impact(conn):
     """What `_create_initial_schema` would still change in `conn`'s file, as
     counts (read-only, used by the schema report)."""
@@ -291,8 +361,10 @@ def _initial_schema_impact(conn):
 
 HISTORY_STEPS = (
     sqlite_migrations.Step(
-        HISTORY_SCHEMA_VERSION, "initial-schema", _create_initial_schema,
-        _initial_schema_impact),
+        1, "initial-schema", _create_initial_schema, _initial_schema_impact),
+    sqlite_migrations.Step(
+        2, "device-health-hourly", _create_device_health_hourly,
+        _hourly_table_impact),
 )
 
 # Idempotent and race-tolerant: the companion and the poll oneshot can open

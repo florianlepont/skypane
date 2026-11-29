@@ -2,7 +2,7 @@
 """The admin console's route paths, route aggregator and navigation entries.
 
 Each console page and action lives in its own module (`console_pairing`,
-`console_lifecycle`, `console_users`) exporting a
+`console_lifecycle`, `console_users`, `console_export`) exporting a
 `ROUTES` tuple; `ROUTES` here is their concatenation and `companion/routes.py`
 appends it to the one route table. The route modules must build their
 `Route` entries from `companion.route_types`, never from `companion.routes`
@@ -13,7 +13,8 @@ Navigation links are derived from the live route table, so a link exists
 only while its GET page does.
 """
 from companion import (
-    console_components, console_lifecycle, console_pairing, console_users, i18n)
+    console_components, console_export, console_lifecycle, console_pairing,
+    console_users, i18n)
 from companion.ui_base import (
     AIRLINE_EDITOR_LABEL, AIRLINE_EDITOR_ROUTE)
 
@@ -43,6 +44,7 @@ ROUTES = (
     + console_lifecycle.ROUTES
     + console_users.ROUTES
     + console_components.ROUTES
+    + console_export.ROUTES
 )
 
 ADMINISTRATION_LABEL = i18n.msg("nav.administration", "Admin")
