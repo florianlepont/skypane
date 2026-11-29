@@ -42,3 +42,7 @@ None. One note for the owner: `firmware/main/epd7in3e.c` prints no per-stage
 timing lines and the native USB console vanishes during deep sleep, so the sheet
 points to the BUSY line (GPIO4) on a logic analyser, a stopwatch, or a throwaway
 instrumented build kept out of the repository. No firmware change was made for this.
+
+## Closing note, 2026-11-29
+
+Criterion 7 was closed by owner decision on 2026-11-29. Task 3 (apply measured values) was not run, and no firmware value was changed. See `64-VERIFICATION.md`. The frontmatter status above is the status at the time of writing and is kept.

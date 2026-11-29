@@ -46,7 +46,7 @@ Criterion 9 is therefore closed in the records (see `64-VERIFICATION.md`), partl
 Still open (not covered by the walk-through):
 
 - Landscape hold marks on a real frame: waived by the owner as not practical, see row 13.
-- Criterion 7 measurements (busy waits, battery sense, ADC enable, LED, buttons, wake-stage blit and wake budget), and the other open points listed in `64-VERIFICATION.md`.
+- Criterion 7 measurements (busy waits, battery sense, ADC enable, LED, buttons, wake-stage blit and wake budget), and the other open points listed in `64-VERIFICATION.md`. Criterion 7 was closed by owner decision on 2026-11-29 (partly measured; see `64-VERIFICATION.md`); the 59.2 s draw stays an open observation outside the closure.
 
 UX changes that came out of the owner's reviews after the walk-through (merged 2026-11-16):
 
