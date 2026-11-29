@@ -173,19 +173,25 @@ def _atomic_write(path, data, mode=None):
     directory = os.path.dirname(path) or "."
     prefix = "." + os.path.basename(path) + "."
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=prefix, suffix=".tmp")
+    file_owns_fd = False
     try:
         os.fchmod(fd, mode if mode is not None else _DEFAULT_FILE_MODE)
-        with os.fdopen(fd, "wb") as fh:
+        out = os.fdopen(fd, "wb")
+        file_owns_fd = True
+        with out as fh:
             fh.write(payload)
             fh.flush()
             os.fsync(fh.fileno())
     except BaseException:
-        # os.fdopen's own `with` already closed fd if it got that far;
-        # closing it again raises, which the failed write should not mask.
-        try:
-            os.close(fd)
-        except OSError:
-            pass
+        # Once os.fdopen returned, the file object closes fd on every exit
+        # of its `with`. Closing the number again could close a descriptor
+        # another thread opened in between and was handed the same number,
+        # so only a failure before that point closes fd here.
+        if not file_owns_fd:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         try:
             os.unlink(tmp)
         except FileNotFoundError:

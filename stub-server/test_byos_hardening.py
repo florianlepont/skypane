@@ -356,6 +356,31 @@ def test_failed_write_never_closes_a_descriptor_another_open_reused(
     assert _temp_leftovers(str(tmp_path)) == []
 
 
+def test_failure_before_the_file_object_exists_still_closes_the_descriptor_once(
+        write_fn, tmp_path, monkeypatch):
+    """When setting the mode fails, no file object owns the temporary
+    descriptor yet: it is closed exactly once, the temporary file is removed
+    and no descriptor leaks."""
+    seen = {}
+
+    def failing_fchmod(fd, mode):
+        seen["temp_fd"] = fd
+        raise OSError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(os, "fchmod", failing_fchmod)
+    open_before = sorted(os.listdir("/dev/fd"))
+    target = tmp_path / "state.json"
+    with pytest.raises(OSError) as excinfo:
+        write_fn(str(target), "payload")
+    assert excinfo.value.errno == errno.EPERM
+    with pytest.raises(OSError) as closed:
+        os.fstat(seen["temp_fd"])
+    assert closed.value.errno == errno.EBADF
+    assert sorted(os.listdir("/dev/fd")) == open_before
+    assert not target.exists()
+    assert _temp_leftovers(str(tmp_path)) == []
+
+
 def test_atomic_write_parity_concurrent_threads_write_one_complete_payload(write_fn, tmp_path):
     """8 threads x 50 writes to the same path leave exactly one complete payload and no
     leftover temp file, for both implementations - the fixed-name bug this replaces would
