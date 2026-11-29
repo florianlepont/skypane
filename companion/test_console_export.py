@@ -111,7 +111,7 @@ def test_a_frame_without_history_downloads_only_the_end_line(server):
 
     assert status == 200
     assert [json.loads(line) for line in body.decode("utf-8").splitlines()] == [
-        {"kind": "end", "rows": 0}]
+        {"kind": "end", "rows": 0, "frames": 1, "errors": 0}]
 
 
 @pytest.mark.parametrize("query", [
