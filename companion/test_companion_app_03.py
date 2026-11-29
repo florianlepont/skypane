@@ -698,7 +698,7 @@ def test_relative_time_html_countdown_keyword_is_marked_and_neutral():
     """layout.relative_time_html(countdown=True) marks the element, keeps the future form while
     the instant is ahead, reads the translated waiting wording once it has passed — never an age
     and never a warn/error/alert token — and the default rendering is byte-identical to the
-    element 23-03 shipped"""
+    element shipped earlier"""
     now = "2026-08-01T12:00:00+00:00"
     soon = "2026-08-01T12:04:00+00:00"
     gone = "2026-08-01T11:58:00+00:00"
@@ -1269,8 +1269,8 @@ _NO_JS_CONTROL_REGISTRY = (
         "form_assoc": "attribute",
         "render": lambda: config_page.quiet_hours_group("23:00", "07:00"),
     },
-    # Task 2 : the retired theme-carousel pagers row is DELETED OUTRIGHT,
-    # not repointed — see companion/test_companion_app.py's own (still-legacy, pre-33-16) history
+    # The retired theme-carousel pagers row is DELETED OUTRIGHT,
+    # not repointed — see companion/test_companion_app.py's own (still-legacy) history
     # for the argument. Kept out of this registry rather than repointed at markup that introduces
     # no `layout.JS_GATE_CLASS`-wrapped element at all.
     {
