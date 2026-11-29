@@ -172,6 +172,12 @@ def test_doc_mode_skips_planning_path_and_finding_id():
     assert {n for n, _s, _m in cch.find_pattern_hits(text)} == {"planning-path", "finding-id"}
 
 
+def test_doc_mode_allows_a_pointer_with_a_plan_file_name():
+    text = "see `.planning/phases/01-x/01-05-SUMMARY.md` for the record"
+    assert cch.find_pattern_hits(text, doc=True) == []
+    assert cch.find_pattern_hits("see 01-05-SUMMARY.md here", doc=True) != []
+
+
 def test_doc_mode_still_flags_history_ids():
     text = "decided in Phase 12 under D-07 (plan 12-03)"
     names = {n for n, _s, _m in cch.find_pattern_hits(text, doc=True)}

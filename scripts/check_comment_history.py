@@ -76,6 +76,10 @@ PATTERNS = [
 # the planning directory, and a vendor part number is not a finding id.
 DOC_SKIPPED_PATTERNS = {"planning-path", "finding-id"}
 
+# A pointer to a file under the planning directory (the whole path, so the
+# plan-file name inside it is not read as a history id either).
+_PLANNING_POINTER = re.compile(r"\.planning/[^\s`)>\]]*")
+
 
 def find_pattern_hits(text, doc=False):
     """Return every (pattern_name, start_offset, matched_text) in a text blob.
@@ -83,10 +87,15 @@ def find_pattern_hits(text, doc=False):
     `doc=True` applies the Markdown subset (DOC_SKIPPED_PATTERNS are left out).
     """
     hits = []
+    pointers = (
+        [m.span() for m in _PLANNING_POINTER.finditer(text)] if doc else []
+    )
     for name, pattern in PATTERNS:
         if doc and name in DOC_SKIPPED_PATTERNS:
             continue
         for m in pattern.finditer(text):
+            if any(a <= m.start() < b for a, b in pointers):
+                continue
             hits.append((name, m.start(), m.group(0)))
     hits.sort(key=lambda h: h[1])
     return hits
