@@ -1,8 +1,8 @@
 # server — SkyPane plane-view server
 
 The always-on backend that turns real ADS-B traffic over Orly runway 3 into
-the 960,000-byte Spectra 6 panel image the device downloads and displays
-(PLANE-01/02/03). `stub-server/byos_server.py` implements the device-facing
+the 960,000-byte Spectra 6 panel image the device downloads and displays.
+`stub-server/byos_server.py` implements the device-facing
 protocol (it is the production device server, `skypane-byos.service`); the
 modules in this directory feed it a freshly rendered panel on a schedule.
 [`ARCHITECTURE.md`](../ARCHITECTURE.md) describes the whole data flow, the
@@ -46,7 +46,7 @@ Or run the whole suite (server, stub-server, companion) the way CI does:
 
 ## Poll cadence
 
-`server/poll_loop.py` runs on a **30-second** cadence, matching Phase 1's
+`server/poll_loop.py` runs on a **30-second** cadence, matching the
 validated sampler interval (`adsb-test/RESULTS.md`) and comfortably inside
 both aggregators' 1 req/s limit given one call per cycle. It is invoked as a
 systemd-timer oneshot script (`skypane-poll.timer`, see `deploy/`).

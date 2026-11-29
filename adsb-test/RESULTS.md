@@ -1,7 +1,6 @@
 # ADS-B Aggregator Viability Results
 
-Recorded verdict for the D-02 local-RTL-SDR-fallback decision (see
-`01-CONTEXT.md` D-01 through D-04 and `01-RESEARCH.md` Pitfall 3). This is a
+Recorded verdict for the local-RTL-SDR-fallback decision. This is a
 reading of a pre-committed test — the viability threshold in
 `analyze_samples.py` was fixed before any real sampling data was read.
 
@@ -128,9 +127,9 @@ and touchdown. The only condition either provider failed was update cadence
 (airplaneslive) for each provider's best-tracked aircraft, against the
 15-second threshold fixed before sampling. This shortfall is judged
 immaterial to the actual product: the device display refreshes on a
-multi-minute wake/poll cycle (DEVICE-03), not per-second, so an aggregator
+multi-minute wake/poll cycle, not per-second, so an aggregator
 feed that updates every 20-40 seconds is far faster than the display's own
-refresh cadence needs. No local RTL-SDR hardware is being ordered; D-02's
+refresh cadence needs. No local RTL-SDR hardware is being ordered; the
 fallback is not invoked.
 
 ## Downstream Actions
@@ -142,11 +141,11 @@ fallback is not invoked.
   (vs. 1 for adsbfi) over this window, so it is the preferred primary;
   adsb.fi is a viable secondary/backup given the near-total 37/38 hex
   overlap between the two.
-- Phase 2 builds the plane view against the chosen aggregator behind a
+- The plane view is built against the chosen aggregator behind a
   single data-source module, so swapping providers (or adding the other as
   a fallback) later stays cheap and does not require touching the rest of
   the plane-view pipeline.
-- Per **D-03**, PROJECT.md's "Key Decisions" table entry for local ADS-B and
+- PROJECT.md's "Key Decisions" table entry for local ADS-B and
   REQUIREMENTS.md's "Out of Scope" row for the ADS-B aggregator API both
   need rewriting to reflect the validated reality — aggregator-as-primary,
   not "documented fallback only". These are listed here as explicit
