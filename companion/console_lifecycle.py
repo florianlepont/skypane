@@ -42,6 +42,7 @@ FLASH_NOT_FOUND = "lifecycle.not_found"
 FLASH_OWNER_UNAVAILABLE = "lifecycle.owner_unavailable"
 FLASH_SAME_OWNER = "lifecycle.same_owner"
 FLASH_FAILED = "lifecycle.failed"
+FLASH_ARCHIVE_FAILED = "lifecycle.archive_failed"
 
 console_flash.register_flash(
     FLASH_REASSIGNED, "success",
@@ -96,6 +97,13 @@ console_flash.register_flash(
     i18n.msg(
         "admin_lifecycle.flash_action_failed_detail",
         "The frame could not be changed. Its data was kept. See the audit log."))
+console_flash.register_flash(
+    FLASH_ARCHIVE_FAILED, "error",
+    i18n.msg("admin_lifecycle.flash_archive_failed", "History not archived"),
+    i18n.msg(
+        "admin_lifecycle.flash_archive_failed_detail",
+        "Nothing was changed: the frame's battery history could not be archived. "
+        "See the activity log."))
 
 
 # ---- guards -----------------------------------------------------------------
@@ -186,6 +194,8 @@ def handle_reactivate(h, m):
         return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
     except fleet_ops.FrameBusy:
         return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_BUSY))
+    except fleet_ops.ArchiveFailed:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_ARCHIVE_FAILED))
     except _OPERATION_ERRORS as exc:
         return _failed(conn, h, fleet_ops.ACTION_REACTIVATE, "pending", pending_id, exc)
     finally:
@@ -228,6 +238,8 @@ def handle_reassign(h, m):
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_OWNER_UNAVAILABLE))
         except fleet_ops.FrameBusy:
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_BUSY))
+        except fleet_ops.ArchiveFailed:
+            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_ARCHIVE_FAILED))
         except _OPERATION_ERRORS as exc:
             return _failed(conn, h, fleet_ops.ACTION_REASSIGN, "device", device_id, exc)
         device = fleet_db.get_device(conn, device_id)

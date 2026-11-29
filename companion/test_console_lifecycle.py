@@ -12,7 +12,7 @@ import fleet_console_support as fx
 import provisioned_fleet as pf
 from companion import auth, console_lifecycle, console_routes, device_scope, prefs
 from companion_app_server import http_request
-from server import device_dirs, fleet_db, history_db, state_store
+from server import device_dirs, fleet_db, history_archive, history_db, state_store
 
 
 @pytest.fixture(autouse=True)
@@ -337,6 +337,119 @@ def test_a_reassign_with_a_foreign_state_path_is_refused_and_audited(rig):
     last = fx.audit_rows(server.state_dir, "device.reassign")[-1]
     assert last["outcome"] == "failed"
     assert json.loads(last["detail"]) == {"reason": "refused"}
+
+
+# --- history archive refusal ------------------------------------------------
+
+
+def _block_archive_directory(state_dir):
+    """A file where the archive directory belongs: every archive fails."""
+    with open(os.path.join(state_dir, history_archive.ARCHIVE_DIRNAME), "w") as fh:
+        fh.write("a file where the archive directory belongs")
+
+
+def _retired_directory_with_history(state_dir, pending_id):
+    pending = _pending_row(state_dir, pending_id)
+    directory = device_dirs.resolve_state_dir(state_dir, pending["previous_state_path"])
+    os.makedirs(directory, exist_ok=True)
+    with history_db.open_db(directory):
+        pass
+    return directory
+
+
+def _tree_bytes(directory):
+    """File bytes under a frame directory, minus the poll lock the busy guard
+    creates."""
+    out = {}
+    for name in _files(directory) - {"poll.lock"}:
+        with open(os.path.join(directory, name), "rb") as fh:
+            out[name] = fh.read()
+    return out
+
+
+def _archive_refusal_texts(server, cookie, headers, lang=None):
+    if lang:
+        cookie += "; %s=%s" % (auth.UI_LANG_COOKIE_NAME, lang)
+    return html.unescape(_flash_page(server, cookie, headers))
+
+
+def test_archive_refusal_on_reactivate_changes_nothing_and_says_so(rig):
+    server, fleet, cookie = rig
+    directory = _retired_directory_with_history(server.state_dir, fleet.retired)
+    _block_archive_directory(server.state_dir)
+    before_dir = _tree_bytes(directory)
+    before_pending = _pending_row(server.state_dir, fleet.retired)
+    before_audit = fx.audit_rows(server.state_dir)
+    status, headers, _ = _frame_post(server, cookie, fleet.retired, "reactivate")
+    assert status == 303 and headers["Location"] == "/fleet"
+    page = _archive_refusal_texts(server, cookie, headers)
+    assert "History not archived" in page
+    assert "Nothing was changed" in page
+    assert "Action failed" not in page and "Frame re-activated" not in page
+    assert _tree_bytes(directory) == before_dir
+    assert _pending_row(server.state_dir, fleet.retired) == before_pending
+    new = _only_new_audit_rows(fx.audit_rows(server.state_dir), before_audit)
+    assert [(r["action"], r["outcome"]) for r in new] == [("device.history_archive", "failed")]
+
+
+def test_archive_refusal_on_reassign_changes_nothing_and_says_so(rig):
+    server, fleet, cookie = rig
+    directory = _dirty(server.state_dir, fleet.a1)
+    _block_archive_directory(server.state_dir)
+    before_dir = _tree_bytes(directory)
+    before_row = _device_row(server.state_dir, fleet.a1)
+    before_audit = fx.audit_rows(server.state_dir)
+    status, headers, _ = _frame_post(
+        server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
+    assert status == 303 and headers["Location"] == "/fleet"
+    page = _archive_refusal_texts(server, cookie, headers)
+    assert "History not archived" in page and "Nothing was changed" in page
+    assert "Frame reassigned" not in page and "Action failed" not in page
+    assert _tree_bytes(directory) == before_dir
+    assert _device_row(server.state_dir, fleet.a1) == before_row
+    new = _only_new_audit_rows(fx.audit_rows(server.state_dir), before_audit)
+    assert [(r["action"], r["outcome"]) for r in new] == [("device.history_archive", "failed")]
+
+
+def test_the_archive_refusal_text_is_fixed_and_leaks_no_path(rig):
+    server, fleet, cookie = rig
+    _dirty(server.state_dir, fleet.a1)
+    _block_archive_directory(server.state_dir)
+    _status, headers, _ = _frame_post(
+        server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
+    page = _archive_refusal_texts(server, cookie, headers)
+    assert history_archive.ARCHIVE_DIRNAME not in page
+    assert str(server.state_dir) not in page
+
+
+@pytest.mark.parametrize("action", ["reactivate", "reassign"])
+def test_the_archive_refusal_is_in_french(rig, action):
+    server, fleet, cookie = rig
+    _dirty(server.state_dir, fleet.a1)
+    _retired_directory_with_history(server.state_dir, fleet.retired)
+    _block_archive_directory(server.state_dir)
+    if action == "reactivate":
+        _status, headers, _ = _frame_post(server, cookie, fleet.retired, action)
+    else:
+        _status, headers, _ = _frame_post(
+            server, cookie, fleet.a1, action, owner_user_id=str(fleet.b_id))
+    page = _archive_refusal_texts(server, cookie, headers, lang="fr")
+    assert "Historique non archivé" in page
+    assert "Rien n’a été modifié\u00a0:" in page
+    assert "History not archived" not in page
+
+
+def test_a_usable_archive_directory_still_reactivates_and_reassigns(rig):
+    server, fleet, cookie = rig
+    _retired_directory_with_history(server.state_dir, fleet.retired)
+    _dirty(server.state_dir, fleet.a1)
+    _status, headers, _ = _frame_post(server, cookie, fleet.retired, "reactivate")
+    assert "Frame re-activated" in _flash_page(server, cookie, headers)
+    _status, headers, _ = _frame_post(
+        server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
+    assert "Frame reassigned" in _flash_page(server, cookie, headers)
+    assert [r["outcome"] for r in fx.audit_rows(server.state_dir, "device.history_archive")] == [
+        "ok", "ok"]
 
 
 # --- guards -----------------------------------------------------------------

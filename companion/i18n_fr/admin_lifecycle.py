@@ -37,6 +37,10 @@ MESSAGES = {
     "admin_lifecycle.flash_action_failed_detail":
         "Le cadre n’a pas pu être modifié. Ses données ont été conservées. "
         "Consultez le journal d’audit.",
+    "admin_lifecycle.flash_archive_failed": "Historique non archivé",
+    "admin_lifecycle.flash_archive_failed_detail":
+        "Rien n’a été modifié\u00a0: l’historique de batterie du cadre n’a pas pu "
+        "être archivé. Consultez l’activité.",
     "admin_lifecycle.when": "Quand",
     "admin_lifecycle.who": "Qui",
     "admin_lifecycle.action": "Action",
