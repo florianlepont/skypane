@@ -21,7 +21,9 @@ the same thread inside it one lazily-opened connection, closed only once
 the outermost scope exits; outside any scope `open_db()` keeps its own
 open-per-call behaviour. Every connection sets `PRAGMA busy_timeout=5000`;
 `PRAGMA journal_mode=WAL` and the schema run once per process for a given
-database file identity, not once per connection. A concurrent
+database file identity, not once per connection, and again whenever the
+stamp of a known identity reads below the current schema version (an older
+copy restored in place). A concurrent
 poll-oneshot write and a companion read still just wait briefly on a lock
 instead of raising "database is locked".
 """
@@ -324,9 +326,10 @@ class _HistoryConnection(sqlite3.Connection):
 # Database file identities (`os.path.realpath(path)`, `st_dev`, `st_ino`)
 # that have already had `init_schema()` run in this process - avoids
 # re-running its table- and index-creation statements on every connection,
-# since they are idempotent but not free. Guarded by a lock: the
-# companion's request threads and a poll-oneshot's own connect can race
-# here.
+# since they are idempotent but not free. `connect()` still reads the stamp
+# of a known identity, so a file put back at an older stamp under the same
+# inode is repaired too. Guarded by a lock: the companion's request threads
+# and a poll-oneshot's own connect can race here.
 _SCHEMA_READY = set()
 _SCHEMA_LOCK = threading.Lock()
 
@@ -334,9 +337,9 @@ _SCHEMA_LOCK = threading.Lock()
 def connect(state_dir, timeout=5.0):
     """Open (creating if needed) `<state_dir>/history.db`, apply the
     busy_timeout pragma (every connection), and the WAL pragma + schema
-    (once per process for this database file's identity - see
-    `_SCHEMA_READY` below). Callers must close it - see `open_db()` for a
-    wrapper that does.
+    (once per process for this database file's identity, and again when its
+    stamp reads below the current version - see `_SCHEMA_READY` below).
+    Callers must close it - see `open_db()` for a wrapper that does.
     """
     os.makedirs(state_dir, exist_ok=True)
     path = history_db_path(state_dir)
@@ -354,7 +357,12 @@ def connect(state_dir, timeout=5.0):
         # deleted-and-recreated history.db coincidentally reusing a
         # retired inode number. `PRAGMA journal_mode=WAL` is persisted in
         # the file itself, so setting it once per key is enough too.
-        if key not in _SCHEMA_READY or stat_result.st_size == 0:
+        # A known, non-empty file whose stamp reads below the current
+        # version (an older copy restored under the same inode) is repaired
+        # the same way; a newer stamp is kept as it is.
+        if (key not in _SCHEMA_READY or stat_result.st_size == 0
+                or sqlite_migrations.read_user_version(conn)
+                < HISTORY_SCHEMA_VERSION):
             sqlite_migrations.enable_wal(conn)
             init_schema(conn)
             _SCHEMA_READY.add(key)

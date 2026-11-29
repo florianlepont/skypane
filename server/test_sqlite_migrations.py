@@ -452,6 +452,38 @@ def test_history_zero_size_file_is_rebuilt_even_when_marked_ready(tmp_path):
         conn.close()
 
 
+def test_history_file_left_at_version_zero_is_repaired_by_the_next_open(
+        tmp_path, capsys):
+    frame_dir = tmp_path / "devices" / "d_0000abcd"
+    frame_dir.mkdir(parents=True)
+    path = history_db.history_db_path(str(frame_dir))
+    history_db.connect(str(frame_dir)).close()
+    inode = os.stat(path).st_ino
+
+    # What an older release left in the same file: no version-1 objects and
+    # the stamp at 0. The file keeps its inode, so this process still has it
+    # marked as prepared.
+    older = sqlite3.connect(path)
+    older.execute("DROP TABLE route_lookups")
+    older.execute("PRAGMA user_version = 0")
+    older.close()
+    assert os.stat(path).st_ino == inode
+
+    conn = history_db.connect(str(frame_dir))
+    try:
+        assert os.stat(path).st_ino == inode
+        assert _version(conn) == history_db.HISTORY_SCHEMA_VERSION
+        assert "route_lookups" in _tables(conn)
+    finally:
+        conn.close()
+
+    _code, lines = _report(tmp_path, capsys)
+    line = next(
+        item for item in lines
+        if item.startswith("devices/d_0000abcd/history.db "))
+    assert line.startswith("devices/d_0000abcd/history.db ok")
+
+
 def test_history_init_schema_on_unversioned_complete_file_stamps_one(tmp_path):
     conn = _history_conn(tmp_path)
     conn.execute("PRAGMA user_version = 0")
