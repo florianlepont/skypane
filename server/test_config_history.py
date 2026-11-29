@@ -1451,8 +1451,8 @@ def test_the_verdict_vocabulary_is_observed_never_honoured():
                 pytest.fail("%s uses the word %r, which this data cannot support" % (rel, banned))
 
 
-def test_every_create_table_is_guarded_and_there_are_exactly_six():
-    """every CREATE TABLE in history_db.py is guarded by IF NOT EXISTS and there are exactly six - wake_epochs is the whole migration story for its phase, poll_cycles is the bounded per-cycle trace"""
+def test_every_create_table_is_guarded_and_there_are_exactly_seven():
+    """every CREATE TABLE in history_db.py is guarded by IF NOT EXISTS and there are exactly seven - wake_epochs is the whole migration story for its phase, poll_cycles is the bounded per-cycle trace, device_health_hourly holds the rolled-up readings"""
     src_path = os.path.join(REPO_ROOT, "server", "history_db.py")
     with open(src_path) as fh:
         src = fh.read()
@@ -1461,9 +1461,10 @@ def test_every_create_table_is_guarded_and_there_are_exactly_six():
     if guarded != total:
         pytest.fail("%d of history_db.py's %d CREATE TABLE statements are not guarded by IF NOT EXISTS - "
             "an unguarded one raises on the second connection" % (total - guarded, total))
-    if total != 6:
-        pytest.fail("expected exactly six CREATE TABLE IF NOT EXISTS statements (runway_events, "
-            "device_health, meta, wake_epochs, poll_cycles, route_lookups), found %d" % (total,))
+    if total != 7:
+        pytest.fail("expected exactly seven CREATE TABLE IF NOT EXISTS statements (runway_events, "
+            "device_health, meta, wake_epochs, poll_cycles, route_lookups, device_health_hourly), "
+            "found %d" % (total,))
 
 
 def test_an_old_schema_database_gains_wake_epochs_without_losing_a_row(tmp_path):

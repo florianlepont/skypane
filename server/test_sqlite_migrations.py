@@ -34,8 +34,12 @@ FLEET_TABLES = {
 }
 HISTORY_TABLES = {
     "runway_events", "device_health", "meta", "wake_epochs", "poll_cycles",
-    "route_lookups",
+    "route_lookups", "device_health_hourly",
 }
+# Version the history database ends at: it follows the steps, so a later
+# step does not make this file drift.
+HISTORY_VERSION = history_db.HISTORY_SCHEMA_VERSION
+HISTORY_OK = "ok current=%d target=%d pending=0" % (HISTORY_VERSION, HISTORY_VERSION)
 
 
 def _digest(path):
@@ -345,14 +349,19 @@ def _make_old_history(path):
     raw.close()
 
 
-def test_history_target_version_is_one():
-    assert history_db.HISTORY_SCHEMA_VERSION == 1
+def test_history_steps_are_contiguous_and_the_constant_follows_them():
+    versions = [step.version for step in history_db.HISTORY_STEPS]
+    assert versions == list(range(1, len(versions) + 1))
+    names = [step.name for step in history_db.HISTORY_STEPS]
+    assert len(set(names)) == len(names)
+    assert history_db.HISTORY_SCHEMA_VERSION == sqlite_migrations.target_version(
+        history_db.HISTORY_STEPS)
 
 
-def test_history_fresh_file_ends_at_one_with_all_tables(tmp_path):
+def test_history_fresh_file_ends_at_the_current_version_with_all_tables(tmp_path):
     conn = _history_conn(tmp_path)
     try:
-        assert _version(conn) == 1
+        assert _version(conn) == HISTORY_VERSION
         assert _tables(conn) == HISTORY_TABLES
         assert {"gallery_name", "route_directory"} <= _columns(conn, "runway_events")
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
@@ -360,12 +369,84 @@ def test_history_fresh_file_ends_at_one_with_all_tables(tmp_path):
         conn.close()
 
 
+def test_history_new_file_is_incremental_auto_vacuum_in_wal_mode(tmp_path):
+    conn = _history_conn(tmp_path)
+    try:
+        assert conn.execute("PRAGMA auto_vacuum").fetchone()[0] == 2
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert _version(conn) == HISTORY_VERSION
+        assert "device_health_hourly" in _tables(conn)
+    finally:
+        conn.close()
+
+
+def test_history_file_at_version_one_reports_step_two_then_gains_the_hourly_table(tmp_path):
+    conn = _history_conn(tmp_path)
+    conn.execute(
+        "INSERT INTO device_health (ts, battery_mv) VALUES ('2026-01-01T00:00:00+00:00', 3900)")
+    conn.commit()
+    conn.close()
+    path = history_db.history_db_path(str(tmp_path))
+    raw = sqlite3.connect(path)
+    raw.execute("DROP TABLE device_health_hourly")
+    raw.execute("PRAGMA user_version = 1")
+    raw.commit()
+    raw.close()
+
+    line, code = sqlite_migrations.report_line(
+        "history.db", path, history_db.HISTORY_STEPS, history_db.HISTORY_POLICY)
+
+    assert code == sqlite_migrations.EXIT_PENDING
+    assert line == (
+        "history.db pending current=1 target=%d pending=1 "
+        "step=2:device-health-hourly:creates-tables:1" % HISTORY_VERSION)
+    history_db._SCHEMA_READY.clear()
+    again = _history_conn(tmp_path)
+    try:
+        assert _version(again) == HISTORY_VERSION
+        assert "device_health_hourly" in _tables(again)
+        assert again.execute("SELECT COUNT(*) FROM device_health").fetchone()[0] == 1
+    finally:
+        again.close()
+
+
+def test_history_two_processes_opening_one_new_file_both_succeed(tmp_path):
+    script = textwrap.dedent(
+        """
+        import sys, time
+        sys.path.insert(0, sys.argv[1])
+        import server.history_db as history_db
+        while time.time() < float(sys.argv[3]):
+            pass
+        conn = history_db.connect(sys.argv[2])
+        print(conn.execute("PRAGMA user_version").fetchone()[0])
+        conn.close()
+        """
+    )
+    start = str(time.time() + 1.5)
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-c", script, REPO_ROOT, str(tmp_path), start],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for _ in range(2)
+    ]
+    results = [p.communicate(timeout=60) + (p.returncode,) for p in procs]
+    assert [r[2] for r in results] == [0, 0], results
+    assert [r[0].strip() for r in results] == [str(HISTORY_VERSION)] * 2
+    check = _history_conn(tmp_path)
+    try:
+        assert _tables(check) == HISTORY_TABLES
+        assert check.execute("PRAGMA auto_vacuum").fetchone()[0] == 2
+    finally:
+        check.close()
+
+
 def test_history_old_file_gains_route_lookups_and_columns_keeping_rows(tmp_path):
     path = history_db.history_db_path(str(tmp_path))
     _make_old_history(path)
     conn = _history_conn(tmp_path)
     try:
-        assert _version(conn) == 1
+        assert _version(conn) == HISTORY_VERSION
         assert _tables(conn) == HISTORY_TABLES
         events = _columns(conn, "runway_events")
         assert {"gallery_name", "route_directory"} <= events
@@ -385,7 +466,7 @@ def test_history_current_file_reopen_in_new_process_state_changes_no_byte(tmp_pa
     first = _digest(path)
     history_db._SCHEMA_READY.clear()
     again = _history_conn(tmp_path)
-    assert _version(again) == 1
+    assert _version(again) == HISTORY_VERSION
     again.close()
     assert _digest(path) == first
 
@@ -401,7 +482,7 @@ def test_history_init_schema_twice_is_idempotent(tmp_path):
         conn.close()
 
 
-@pytest.mark.parametrize("stamp", [7, 2])
+@pytest.mark.parametrize("stamp", [HISTORY_VERSION + 5, HISTORY_VERSION + 1])
 def test_history_newer_stamp_is_kept_and_not_refused(tmp_path, stamp):
     _history_conn(tmp_path).close()
     path = history_db.history_db_path(str(tmp_path))
@@ -426,13 +507,13 @@ def test_history_stamped_current_but_missing_table_is_repaired(tmp_path):
     raw = sqlite3.connect(path)
     raw.execute("DROP TABLE route_lookups")
     raw.commit()
-    assert _version(raw) == 1
+    assert _version(raw) == HISTORY_VERSION
     raw.close()
     history_db._SCHEMA_READY.clear()
     conn = _history_conn(tmp_path)
     try:
         assert "route_lookups" in _tables(conn)
-        assert _version(conn) == 1
+        assert _version(conn) == HISTORY_VERSION
     finally:
         conn.close()
 
@@ -446,18 +527,18 @@ def test_history_zero_size_file_is_rebuilt_even_when_marked_ready(tmp_path):
             os.remove(path + suffix)
     conn = _history_conn(tmp_path)
     try:
-        assert _version(conn) == 1
+        assert _version(conn) == HISTORY_VERSION
         assert _tables(conn) == HISTORY_TABLES
     finally:
         conn.close()
 
 
-def test_history_init_schema_on_unversioned_complete_file_stamps_one(tmp_path):
+def test_history_init_schema_on_unversioned_complete_file_stamps_the_current_version(tmp_path):
     conn = _history_conn(tmp_path)
     conn.execute("PRAGMA user_version = 0")
     history_db.init_schema(conn)
     try:
-        assert _version(conn) == 1
+        assert _version(conn) == HISTORY_VERSION
     finally:
         conn.close()
 
@@ -481,7 +562,7 @@ def test_history_two_threads_opening_a_fresh_file_both_succeed(tmp_path):
     for t in threads:
         t.join()
     assert errors == []
-    assert versions == [1, 1]
+    assert versions == [HISTORY_VERSION] * 2
     check = _history_conn(tmp_path)
     assert _tables(check) == HISTORY_TABLES
     check.close()
@@ -511,7 +592,7 @@ def test_history_two_schema_runs_racing_on_separate_connections(tmp_path):
         t.join()
     assert errors == []
     check = sqlite3.connect(path)
-    assert _version(check) == 1
+    assert _version(check) == HISTORY_VERSION
     assert _tables(check) == HISTORY_TABLES
     assert {"gallery_name", "route_directory"} <= _columns(check, "runway_events")
     check.close()
@@ -548,7 +629,7 @@ def test_history_two_processes_completing_one_old_file_both_succeed(tmp_path):
     ]
     results = [p.communicate(timeout=60) + (p.returncode,) for p in procs]
     assert [r[2] for r in results] == [0, 0], results
-    assert [r[0].strip() for r in results] == ["1", "1"]
+    assert [r[0].strip() for r in results] == [str(HISTORY_VERSION)] * 2
     check = _history_conn(tmp_path)
     assert _tables(check) == HISTORY_TABLES
     assert {"gallery_name", "route_directory"} <= _columns(check, "runway_events")
@@ -618,8 +699,8 @@ def test_report_current_files_exit_zero_and_one_line_each(tmp_path, capsys):
     assert code == 0
     assert lines == [
         "fleet.db ok current=5 target=5 pending=0",
-        "history.db ok current=1 target=1 pending=0",
-        "devices/%s/history.db ok current=1 target=1 pending=0" % DEVICE_ID,
+        "history.db " + HISTORY_OK,
+        "devices/%s/history.db " % DEVICE_ID + HISTORY_OK,
     ]
     assert _tree_state(tmp_path) == before
 
@@ -661,9 +742,11 @@ def test_report_never_prints_row_contents(tmp_path, capsys):
     assert FAKE_HASH not in text
     # The old-shape fixture lacks four tables, the wake columns and two more.
     assert lines[1] == (
-        "history.db pending current=0 target=1 pending=1 "
-        "step=1:initial-schema:creates-tables:4,adds-columns:%d"
-        % (len(history_db._WAKE_COLUMN_TYPES) + 2))
+        "history.db pending current=0 target=%d pending=%d "
+        "step=1:initial-schema:creates-tables:4,adds-columns:%d "
+        "step=2:device-health-hourly:creates-tables:1"
+        % (HISTORY_VERSION, len(history_db.HISTORY_STEPS),
+           len(history_db._WAKE_COLUMN_TYPES) + 2))
 
 
 def test_report_newer_fleet_is_flagged_not_pending(tmp_path, capsys):
@@ -705,7 +788,7 @@ def test_report_reads_a_live_wal_database_without_writing(tmp_path, capsys):
     finally:
         holder.close()
     assert code == 0
-    assert "history.db ok current=1 target=1 pending=0" in lines
+    assert "history.db " + HISTORY_OK in lines
     assert FAKE_TOKEN not in "\n".join(lines)
     assert after == before
 

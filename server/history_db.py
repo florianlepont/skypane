@@ -427,6 +427,12 @@ def connect(state_dir, timeout=5.0):
         # retired inode number. `PRAGMA journal_mode=WAL` is persisted in
         # the file itself, so setting it once per key is enough too.
         if key not in _SCHEMA_READY or stat_result.st_size == 0:
+            if stat_result.st_size == 0:
+                # Incremental auto-vacuum is fixed in the file header when the
+                # first page is written, which the WAL pragma below does, so
+                # it must be set first. A populated file keeps its mode until
+                # the maintenance job converts it.
+                conn.execute("PRAGMA auto_vacuum=INCREMENTAL")
             conn.execute("PRAGMA journal_mode=WAL")
             init_schema(conn)
             _SCHEMA_READY.add(key)

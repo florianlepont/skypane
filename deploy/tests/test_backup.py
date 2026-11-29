@@ -1039,7 +1039,9 @@ class TestRestoreThenMigrate:
         assert code == 3
         assert lines[0].startswith("fleet.db pending current=2 target=5 pending=3 step=3:")
         assert lines[1] == "history.db absent"
-        assert lines[2].startswith("devices/%s/history.db pending current=0 target=1" % _DEV)
+        assert lines[2].startswith(
+            "devices/%s/history.db pending current=0 target=%d pending=%d step=1:"
+            % (_DEV, history_db.HISTORY_SCHEMA_VERSION, len(history_db.HISTORY_STEPS)))
         assert self._tree(restored) == before
 
         fleet_db.connect(str(restored)).close()
@@ -1047,7 +1049,8 @@ class TestRestoreThenMigrate:
         lines, code = sqlite_migrations.report(str(restored))
         assert code == 0
         assert lines[0] == "fleet.db ok current=5 target=5 pending=0"
-        assert lines[2] == "devices/%s/history.db ok current=1 target=1 pending=0" % _DEV
+        assert lines[2] == "devices/%s/history.db ok current=%d target=%d pending=0" % (
+            _DEV, history_db.HISTORY_SCHEMA_VERSION, history_db.HISTORY_SCHEMA_VERSION)
 
         conn = fleet_db.connect_readonly(str(restored))
         assert fleet_db.meta_get(conn, "probe") == "kept"
