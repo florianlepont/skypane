@@ -582,8 +582,7 @@ table.airlines-table {
   grid-area: thumb;
 }
 
-.airlines-subrow .airlines-cell--art > .airlines-state-line,
-.airlines-subrow .airlines-cell--art > .airlines-uses {
+.airlines-subrow .airlines-cell--art > .airlines-state-line {
   grid-area: state;
   margin: 0;
   font-size: var(--font-caption-size);
@@ -870,10 +869,6 @@ table.airlines-table {
 .airlines-art label.row-menu__item:focus-within {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
-}
-
-.airlines-uses {
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
 /* A type that has no picture of its own shows the airline's, dimmed. */
@@ -1557,11 +1552,6 @@ body:has([data-filter-chip]:checked:not([value=""]):not([value="missing"])) .air
 
   .airlines-subrow .airlines-cell--art {
     display: table-cell;
-  }
-
-  .airlines-subrow .airlines-cell--art > .airlines-uses {
-    margin: 0;
-    font-size: var(--font-label-size);
   }
 
   /* The table has a column of views: the card's copy is not drawn. */

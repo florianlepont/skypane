@@ -79,15 +79,12 @@
 
 /* Console forms (the fleet forms): a text input or
  * select never grows past its card, whatever its longest option or value. */
-.fleet-form input,
-.fleet-form select,
 .fleet-confirm__form input,
 .fleet-confirm__form select {
   max-width: 100%;
   box-sizing: border-box;
 }
 
-.fleet-form > p,
 .fleet-confirm__form > p {
   min-width: 0;
 }
