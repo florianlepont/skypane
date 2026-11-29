@@ -41,7 +41,7 @@ Phase 47 measures the live frame on the live VPS. This milestone must not modify
 - [x] **Phase 56: Per-Hardware Rendering, Battery Profiles, Health and Credits** - Rendering and health follow the hardware profile; credits page published. (closed 2026-10-31; 11/11 plans, criteria 1-3 verified, merged in #257. Owner follow-ups, not gaps: send the adsb.fi / adsb.lol contact draft once the fleet exceeds 10 users, non-blocking landscape preview follow-up)
 - [x] **Phase 57: Combined Legacy-Frame Firmware Release** - One OTA release gives the live frame the new image reader and 401 recovery. Gated on Phase 47 and on the OTA signing bench check passing on a non-live unit. (code merged in #391, CI green; EE04 bench B1-B9 done 2026-11-14/15 with limits; release `fw-v1.1.0` published and installed on the live frame 2026-11-15, owner reports everything ok; see 57-VERIFICATION.md)
 - [x] **Phase 58: Second Hardware (Shortlist, Spike, Purchase, Validate)** - A second hardware type chosen after a driver spike and validated on a real unit. (closed 2026-11-15 by the owner with the battery model left provisional: no valid discharge sample; carried to Phase 64 and SEED-019, v1.3)
-- [ ] **Phase 59: Comment-History Debt** - The comment-history guard debt is cleared or only shrinks.
+- [x] **Phase 59: Comment-History Debt** - The comment-history guard debt is cleared or only shrinks. (completed 2026-11-29: 643 history IDs the guard could not see were reworded in #682 to #689, then the guard was tightened for code and Markdown in #690; see 59-VERIFICATION.md)
 - [x] **Phase 60: Device Co-Management** - A frame keeps one primary owner and gains co-managers whom the owner or an admin can add. (9 plans, merged (#276, #277, #279, #282) and deployed by CI 2026-11-02; production checks reported done by the owner, see 60-HANDOFF.md)
 - [x] **Phase 61: Companion UX and UI Overhaul (Admin and Users)** - Navigation, page structure, the admin console, the user view and the sign-in and invitation flows are reworked from observed friction and validated by the owner on a phone and a desktop, in English and French. (added 2026-11-02 at the owner's request; Phase 59 stays last)
 - [x] **Phase 62: Plane Screen Redesign (giant-lettering design)** - The flight screens and the generic status screens use the giant-lettering design in portrait and landscape, from the validated design brief. (added 2026-11-08 at the owner's request; Phase 59 stays last; 13 of 13 plans done; the owner confirmed the real-panel check and kept layout B as the default, 2026-11-10)
@@ -440,7 +440,17 @@ Plans:
   1. `scripts/check_comment_history.py check` passes in CI, or its baseline is strictly smaller than before v1.2.
   2. The check output measured before Phase 48 is recorded, and no v1.2 phase raised it.
 
-**Plans**: TBD
+**Plans**: 9 plans
+Plans:
+- [x] 59-01-PLAN.md — Companion app tests, JS and CSS (#682)
+- [x] 59-02-PLAN.md — Companion status, view and update tests (#684)
+- [x] 59-03-PLAN.md — Server tests (#683)
+- [x] 59-04-PLAN.md — Server sources, scripts and config (#685)
+- [x] 59-05-PLAN.md — Top-level and component docs (#686)
+- [x] 59-06-PLAN.md — Hardware docs (#687, #688)
+- [x] 59-07-PLAN.md — Asset, vendor and fixture docs (#689)
+- [x] 59-08-PLAN.md — Guard tightening, code and Markdown (#690)
+- [x] 59-09-PLAN.md — Verification and bookkeeping
 
 ### Phase 60: Device Co-Management
 
@@ -966,7 +976,7 @@ Plans:
 | 56. Per-Hardware Rendering, Battery Profiles, Health and Credits | v1.2 | 11/11 | Complete, merged (#257) and deployed 2026-10-31; verification passed, two owner follow-ups open (see 56-VERIFICATION.md) | 2026-10-31 |
 | 57. Combined Legacy-Frame Firmware Release | v1.2 | 6/6 | Complete: code merged (#391); EE04 bench B1-B9 done with stated limits; `fw-v1.1.0` released and installed on the live frame by the owner; verification passed | 2026-11-15 |
 | 58. Second Hardware | v1.2 | 5/5 | Complete, closed by the owner with the battery model provisional (no valid discharge sample; real battery data carried to Phase 64 and SEED-019, v1.3) | 2026-11-15 |
-| 59. Comment-History Debt | v1.2 | 0/0 | Not started | - |
+| 59. Comment-History Debt | v1.2 | 9/9 | Complete: 643 hidden history IDs reworded (#682 to #689) and the guard tightened for code and Markdown (#690); see 59-VERIFICATION.md | 2026-11-29 |
 | 60. Device Co-Management | v1.2 | 9/9 | Complete: merged (#276, #277, #279, #282) and deployed 2026-11-02; production checks reported done by the owner (see 60-HANDOFF.md) | 2026-11-02 |
 | 61. Companion UX and UI Overhaul (Admin and Users) | v1.2 | Complete | Complete (owner validated on the deployed companion, 2026-11-13; follow-up plans 61-100 to 61-129 recorded in the validation ledger) | 2026-11-13 |
 | 62. Plane Screen Redesign (giant-lettering design) | v1.2 | 13/13 | Complete | 2026-11-10 |
