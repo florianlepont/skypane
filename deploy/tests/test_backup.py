@@ -382,6 +382,32 @@ class TestErrorHandling:
         assert "Traceback" not in out
 
 
+# Runs a backup of the given state that blocks inside the first database
+# snapshot: it tells the parent through a pipe that the copy is written, then
+# waits on a second pipe whose write end only the parent holds.
+_BLOCKED_SNAPSHOT_CHILD = """
+import importlib.util
+import os
+import sys
+
+module_path, state_dir, archive_dir, ready_fd, hold_fd = sys.argv[1:6]
+spec = importlib.util.spec_from_file_location("skypane_backup", module_path)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+real_snapshot_db = module.snapshot_db
+
+
+def snapshot_then_wait(src_path, dst_path):
+    real_snapshot_db(src_path, dst_path)
+    os.write(int(ready_fd), b"x")
+    os.read(int(hold_fd), 1)
+
+
+module.snapshot_db = snapshot_then_wait
+sys.exit(module.main(["--state-dir", state_dir, "--archive-dir", archive_dir, "--keep", "14"]))
+"""
+
+
 class TestFailureAndCleanupPaths:
     def test_symlink_inside_included_dir_is_never_archived(self, tmp_path):
         state_dir = tmp_path / "state"
@@ -416,6 +442,76 @@ class TestFailureAndCleanupPaths:
         (archive_dir / "unrelated.txt").write_text("x")
         skypane_backup._prune(str(archive_dir), keep=3)
         assert sorted(os.listdir(archive_dir)) == ["unrelated.txt"]
+
+    def test_a_killed_run_leaves_a_snapshot_directory_the_next_run_removes(self, tmp_path):
+        state_dir = tmp_path / "state"
+        archive_dir = tmp_path / "archives"
+        _seed_minimal_state(state_dir)
+        history_db.connect(str(state_dir)).close()
+
+        ready_r, ready_w = os.pipe()
+        hold_r, hold_w = os.pipe()
+        child = subprocess.Popen(
+            [
+                sys.executable, "-c", _BLOCKED_SNAPSHOT_CHILD,
+                str(_MODULE_PATH), str(state_dir), str(archive_dir), str(ready_w), str(hold_r),
+            ],
+            pass_fds=(ready_w, hold_r),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        os.close(ready_w)
+        os.close(hold_r)
+        try:
+            # One byte arrives only once the child sits inside the snapshot
+            # with the first database copy written; end of file means it died.
+            assert os.read(ready_r, 1) == b"x", child.communicate()[1].decode()
+            child.kill()
+            child.wait()
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            child.stderr.close()
+            os.close(ready_r)
+            os.close(hold_w)
+
+        (leftover,) = [p for p in archive_dir.iterdir() if p.name.startswith(".tmp-")]
+        assert leftover.is_dir()
+        assert (leftover / "history.db").is_file()
+
+        assert skypane_backup.main([
+            "--state-dir", str(state_dir), "--archive-dir", str(archive_dir), "--keep", "14",
+        ]) == 0
+        assert len(_archive_names(archive_dir)) == 1
+        assert [
+            p.name for p in archive_dir.iterdir() if p.name.startswith((".tmp-", ".partial-"))
+        ] == []
+
+    def test_prune_sweeps_only_real_snapshot_directories(self, tmp_path):
+        archive_dir = tmp_path / "archives"
+        archive_dir.mkdir()
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        (outside / "keep.txt").write_text("x")
+        stale = archive_dir / ".tmp-abandoned"
+        stale.mkdir()
+        (stale / "history.db").write_text("x")
+        (stale / "nested").mkdir()
+        (stale / "nested" / "fleet.db").write_text("x")
+        os.symlink(outside, archive_dir / ".tmp-link")
+        (archive_dir / ".tmp-file").write_text("x")
+        (archive_dir / "unrelated.txt").write_text("x")
+        archive = "skypane-state-20260102T000000Z.tar.gz"
+        (archive_dir / archive).write_bytes(b"fake")
+        (archive_dir / (archive + ".sha256")).write_text("deadbeef  %s\n" % archive)
+
+        skypane_backup._prune(str(archive_dir), keep=3)
+
+        assert sorted(os.listdir(archive_dir)) == sorted(
+            [".tmp-file", ".tmp-link", "unrelated.txt", archive, archive + ".sha256"]
+        )
+        assert (outside / "keep.txt").read_text() == "x"
 
     def test_main_reports_unexpected_errors_as_one_line(self, tmp_path, monkeypatch, capsys):
         def boom(*_args):
