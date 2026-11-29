@@ -128,7 +128,7 @@ and touchdown. The only condition either provider failed was update cadence
 15-second threshold fixed before sampling. This shortfall is judged
 immaterial to the actual product: the device display refreshes on a
 multi-minute wake/poll cycle, not per-second, so an aggregator
-feed that updates every 20-40 seconds is far faster than the display's own
+feed that updates every 20 to 40 seconds is far faster than the display's own
 refresh cadence needs. No local RTL-SDR hardware is being ordered; the
 fallback is not invoked.
 

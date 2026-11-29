@@ -1,6 +1,6 @@
 # deploy — SkyPane VPS deployment
 
-Turns the render pipeline built in 02-01 through 02-04 into an always-on,
+Turns the render pipeline built earlier into an always-on,
 internet-reachable server: an OVH VPS-1 running Ubuntu 26.04 LTS, Caddy
 terminating TLS in front of `stub-server/byos_server.py`, and a systemd
 timer driving `server/poll_loop.py` every 30 seconds. The device polls this real server over HTTPS

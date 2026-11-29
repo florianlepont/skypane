@@ -211,13 +211,13 @@ document.
 
 - **Used in shipped code:** **No.** This project's v1 ships a single
   plane-only view; the RER (Orly-Ville) view PRIM was researched for is
-  explicitly deferred to v2 (`.planning/REQUIREMENTS.md`, RER-01/02/03,
+  explicitly deferred to v2 (`.planning/REQUIREMENTS.md`, the transit-information requirements,
   "Deferred 2026-08-11 — user-requested scope reduction so v1 ships
   single-view (plane-only)").
 - **Verification:** a case-insensitive, word-bounded grep for `prim`,
   `iledefrance`, and `aerodatabox` across every git-tracked `.py` file
   under `server/` and `stub-server/` returns zero matches (re-verified
-  2026-09-28, after Phases 32-40 added many more source and test files
+  2026-09-28, after later work added many more source and test files
   that use "prim" only as a substring of unrelated words like "primary"
   or "priming" — a plain substring grep now finds those false positives,
   so the check must be word-bounded and restricted to tracked files, not
