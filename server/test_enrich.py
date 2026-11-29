@@ -637,7 +637,7 @@ def test_correction_table_agrees_with_prefix_table_and_targets():
 
 
 def test_correction_seam_never_raises_battery():
-    """correct_airline_name()/apply_airline_name_correction() never raise for a hostile callsign x airline_name/route battery (None, int, empty string, bare prefix, path-separator payload, non-dict route, a route whose .get() raises), and never return a value derived from the arguments other than the unchanged airline_name ."""
+    """correct_airline_name()/apply_airline_name_correction() never raise for a hostile callsign x airline_name/route battery (None, int, empty string, bare prefix, path-separator payload, non-dict route, a route whose .get() raises), and never return a value derived from the arguments other than the unchanged airline_name."""
     # Hostile/malformed callsigns: None, an int, an empty string, a bare
     # 3-letter string with no flight suffix, and a path-separator payload -
     # none of these can ever reach _AIRLINE_NAME_CORRECTIONS, so
