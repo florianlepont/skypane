@@ -94,12 +94,49 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| UPD-01 | Phase 73 | Pending |
+| UPD-02 | Phase 73 | Pending |
+| UPD-03 | Phase 73 | Pending |
+| UPD-04 | Phase 73 | Pending |
+| UPD-05 | Phase 73 | Pending |
+| UPD-06 | Phase 73 | Pending |
+| UPD-07 | Phase 73 | Pending |
+| UPD-08 | Phase 73 | Pending |
+| DIAG-01 | Phase 72 | Pending |
+| DIAG-02 | Phase 75 | Pending |
+| DIAG-03 | Phase 72 | Pending |
+| DIAG-04 | Phase 72 | Pending |
+| DIAG-05 | Phase 75 | Pending |
+| WIFI-01 | Phase 76 | Pending |
+| WIFI-02 | Phase 76 | Pending |
+| WIFI-03 | Phase 76 | Pending |
+| WIFI-04 | Phase 76 | Pending |
+| WIFI-05 | Phase 76 | Pending |
+| WIFI-06 | Phase 76 | Pending |
+| WIFI-07 | Phase 76 | Pending |
+| WIZ-01 | Phase 77 | Pending |
+| WIZ-02 | Phase 77 | Pending |
+| WIZ-03 | Phase 77 | Pending |
+| TOOL-01 | Phase 74 | Pending |
+| TOOL-02 | Phase 74 | Pending |
+| TOOL-03 | Phase 74 | Pending |
+| TOOL-04 | Phase 74 | Pending |
+| TOOL-05 | Phase 74 | Pending |
+| TOOL-06 | Phase 74 | Pending |
+| TOOL-07 | Phase 74 | Pending |
+| TOOL-08 | Phase 74 | Pending |
+| BAT-01 | Phase 71 | Pending |
+| BAT-02 | Phase 71 | Pending |
+| BAT-03 | Phase 71 | Pending |
+| BAT-04 | Phase 78 | Pending |
+| BAT-05 | Phase 78 | Pending |
+| BAT-06 | Phase 78 | Pending |
 
 **Coverage:**
 - v1.3 requirements: 37 total
-- Mapped to phases: 0
-- Unmapped: 37
+- Mapped to phases: 37
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-11-29 after milestone start*
+*Last updated: 2026-11-29 after roadmap creation (Phases 71–78)*

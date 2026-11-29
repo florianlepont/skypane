@@ -1,0 +1,226 @@
+# Roadmap: SkyPane
+
+## Milestones
+
+- [x] **v1.0 — MVP** — shipped and archived on 2026-09-30 (see the root `.planning/milestones/`).
+- [ ] **v1.1 — Battery and Companion!** — Phases 44–47.2, tracked in the root `.planning/ROADMAP.md`. Phase 47.1 (wake-energy instrumentation and the baseline of the live frame) is open and is not touched by this roadmap.
+- [ ] **v1.2 — Fleet platform** — Phases 48–70, workstream `v1-2`. Phase 67.1 (second audit) is still to come there; Phase 70.1 belongs to v1.4.
+- [ ] **v1.3 — Ready to give** — Phases 71–78 (this workstream, `v1-3`). A frame can be prepared, handed to a relative and run in another home: update policy, remote diagnostics, Wi-Fi setup without a cable, a getting-started wizard, frame preparation from the admin console and battery validation.
+- [ ] **v1.4 — Photo** — planned, opened later (SEED-013 items 1, 2, 3 and 5, SEED-016, SEED-023 with Phase 70.1).
+
+## Overview
+
+V1.3 turns frames that only the owner can set up into frames that relatives can receive. Server and companion changes deploy at once; firmware reaches the frames only over the air, in homes the owner cannot visit. So the order is: the server halves first (battery history retention, diagnostics reception and the privacy disclosure), then the fleet-aware update policy as the safety net, then two firmware releases with one risk class each (observability first, Wi-Fi setup second), then the wizard that composes the real hand-over journey, and battery validation last because it needs fleet data and the owner's bench time. Frame preparation from the admin console is an independent track that runs alongside the server phases.
+
+There is no new server or companion runtime dependency. The only new vendored library is Project Nayuki `qrcodegen` (MIT), for the on-panel setup QR and the identity label. ESP-IDF stays on 5.3.1 for this milestone.
+
+Research: `.planning/workstreams/v1-3/research/SUMMARY.md` (with `STACK.md`, `FEATURES.md`, `ARCHITECTURE.md`, `PITFALLS.md`).
+
+## Owner decisions (2026-11-29)
+
+These are fixed for the milestone; they are not reopened at discuss-phase.
+
+- **Updates are automatic for every frame, the live one included** (UPD-01). The safety net is an administrator-promoted "recommended" release per hardware type (automatic frames follow only that release), a pause switch per release and type, and a breaker that pauses a release on its own after early failures. No staged rollout, no test groups, no soak delay before automatic offers (SOAK-01 is v2).
+- **Two firmware releases, observability first.** Phase 75 carries only observability; Phase 76 carries only Wi-Fi setup. Each release runs on the owner's EE04 first, then on the live frame, and is promoted to recommended only after that.
+- **Frame preparation (flashing, provisioning, registration) is done from the admin console** (TOOL-01 to TOOL-08). The earlier research had deferred browser flashing and proposed a script on the owner's machine; whether flashing over USB from the browser is feasible is the first research question of Phase 74.
+- Settled by the requirements: a per-session setup passphrase shown on the panel (WIFI-01); a label with no secret and no pairing code (TOOL-05); telemetry carries the Wi-Fi channel and reason code, never an SSID, BSSID or location (DIAG-02); a critical release never overrides the low-battery rule or quiet hours (UPD-04); a new network is committed only after one successful check-in (WIFI-02); the battery profile stays per hardware type (per-frame calibration CAL-01 is v2); export tokens scoped to frames or types are v2 (TOK-01).
+
+The other open decisions listed in the research summary are settled at the discuss step of the phase they belong to; each phase below names its own.
+
+## Phase 47.1 coordination (v1.1, open)
+
+Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated instrumentation release, then a baseline window of at least 14 days at one interval (plans 47.1-08 and 47.1-09). This milestone must not modify, block or disturb it. The rules are those of the v1.2 roadmap's Phase 47 coordination, adapted:
+
+- **May proceed now** (no production effect): all design, code, tests and CI work in Phases 71–78, bench work on the EE04 or a spare board, and the owner's reference measurements on non-live units.
+- **Must wait until the Phase 47.1 baseline window is recorded (47.1-09), or until the owner explicitly releases it:**
+  - Any production deploy that changes the live frame's poll responses, offers, wake cadence, stored telemetry or battery history: Phases 71 (the prune and roll-up of the live frame's history), 72 (`X-Diag` handling on the display path) and 73 (the update policy) ship to production only after this gate. Companion-only deploys of other phases may go earlier if the owner allows it. `stub-server/test_phase47_freeze.py` is the guard that a deploy cannot change what Phase 47.1 measures; it is amended only with the owner's agreement, as 47.1-03 did.
+  - Any v1.3 firmware on the live frame (Phases 75 and 76). No firmware change reaches the live frame before this gate, and never before the same release has run on the owner's EE04.
+  - The full discharge of the live frame's new pack (BAT-06, Phase 78), which must not overlap the baseline window. Phase 47.2's WAKE-04 waits for the same pack's discharge data, so it is one physical run, recorded once and referenced by both.
+- Every deploy before then, if the owner allows it, must run the previous release correctly on post-migration state (forward-only, expand-only).
+- Every phase keeps `stub-server/test_phase47_freeze.py` and every golden hash of the legacy render green.
+
+**v1.2 Phase 67.1 (second audit)** is still to come in its own workstream. A v1.3 phase that edits files a 67.1 fix touches is sequenced after that fix, not run at the same time.
+
+## Phases
+
+**Phase Numbering:**
+
+- Integer phases are planned milestone work, continuing from v1.2 (Phase 70). Phase 70.1 belongs to v1.4 and is not used here.
+- Decimal phases are urgent insertions created only when needed.
+
+- [ ] **Phase 71: Battery History Retention and Fleet Read-Out** - Every frame's battery history, the live one included, is bounded, archived before a wipe and readable for the whole fleet from a recorded clean date.
+- [ ] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
+- [ ] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly.
+- [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
+- [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
+- [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
+- [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
+- [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
+
+## Phase Details
+
+### Phase 71: Battery History Retention and Fleet Read-Out
+
+**Goal**: The battery history of every frame, the live one included, stays within a set size, survives a frame being removed or re-activated, and can be read out by an administrator for the whole fleet from a recorded clean starting date.
+**Depends on**: Nothing in v1.3 (server only). Can run alongside Phases 72 and 74; Phases 71 and 72 both add `history.db` schema steps, so their migrations are ordered one after the other. Its production deploy waits for the Phase 47.1 gate, because it prunes and rolls up the live frame's history.
+**Requirements**: BAT-01, BAT-02, BAT-03
+**Success Criteria** (what must be TRUE):
+
+  1. Each frame's `device_health` keeps raw rows for the window the owner chose (at least one full discharge and the whole Phase 47.1 baseline window) and an hourly roll-up beyond it; the live frame's history at the state root is rolled up and pruned like every `devices/<id>/` frame, and no hour of readings disappears in the prune.
+  2. Re-activating or removing a frame first archives its history (the archive exists, is covered by the nightly backup and the action is in the audit log) and only then wipes it; this holds for the live frame's layout and for a `devices/<id>/` frame.
+  3. An administrator can list the frames with their hardware type and export the battery history of one frame, one hardware type or a date range, paged or streamed, and gets every row exactly once beyond the old 100,000-row cap.
+  4. The clean cut-off date of the live frame's battery history (rows before the PR #691 fix mixed two frames) is recorded with the owner's approval from the `server/repair_live_battery_history.py` report, and the read-out can start from that date.
+
+**Open decisions** (settled at discuss-phase): the raw-retention window; when and where pruning runs (batched nightly job, incremental vacuum); archive format, location and backup coverage; the cut-off date itself (owner, from the repair report).
+**Not in this phase**: export tokens scoped to frames or hardware types (TOK-01, v2); any change to a displayed battery curve.
+**Must not break**: `stub-server/test_phase47_freeze.py`, the live frame's battery display, and the rows the Phase 47.1 baseline reads.
+**Research**: standard patterns (stdlib `sqlite3` roll-ups, `VACUUM INTO`, the existing `poll_cycles` pruning).
+**Plans**: TBD
+
+### Phase 72: Diagnostics Server and Privacy Disclosure
+
+**Goal**: The server is ready to receive and show what a frame reports about its own health, and every owner can read in plain words what a frame reports and who sees it, before any frame sends it and before any frame leaves the owner's home.
+**Depends on**: Nothing in v1.3 (server and companion only). Can run alongside Phases 71 and 74. It comes before Phase 73 and does not overlap it in time, because both edit the display path of `stub-server/byos_server.py`. Its production deploy waits for the Phase 47.1 gate.
+**Requirements**: DIAG-01, DIAG-03, DIAG-04
+**Success Criteria** (what must be TRUE):
+
+  1. A display request carrying a valid `X-Diag` header has its fields stored for that frame; a header that is too long, malformed or carries a field outside the allow-list (an SSID, for example) is dropped and counted, and that wake's `X-Wake-Stats` is still stored exactly as before.
+  2. An administrator sees a diagnostics card for each frame: crash cause, free-heap high-water marks, Wi-Fi disconnect reason and channel, recent failed wakes and panel fault codes, or "not reported by this firmware" for a frame that does not send the header yet.
+  3. Owners and co-managers see a plain-language state of their frame, in English and French, with no raw codes and no administrator concept.
+  4. A page "what your frame reports and who sees it" in English and French and a `COMPLIANCE.md` section list every reported field, how long it is kept and who sees it, state that no SSID, BSSID, password or location is ever sent, and are published before any frame leaves the owner's home.
+
+**Open decisions** (settled at discuss-phase): the field allow-list and byte bound of `X-Diag`; how long diagnostics are kept; whether the disclosure page is public or behind sign-in; the owner's legal reading (CNIL or equivalent guidance on telemetry about other households) before the first frame leaves home (research summary, open decision 16).
+**Must not break**: `X-Wake-Stats` v=1 parsing, `stub-server/test_phase47_freeze.py`, golden hashes, the route x role x owner matrix.
+**Research**: standard patterns.
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 73: Fleet-Aware Update Policy and Release Safety
+
+**Goal**: Every frame updates itself automatically, as the owner decided, and an administrator keeps the brakes: a recommended release per hardware type, a pause switch, a critical override and a breaker that stops a bad release on its own, with several frames of one type handled correctly.
+**Depends on**: Phase 72 (shared display path in `stub-server/byos_server.py`). It is the safety net for Phases 75 and 76, which are the first releases to travel through it. Its production deploy waits for the Phase 47.1 gate.
+**Requirements**: UPD-01, UPD-02, UPD-03, UPD-04, UPD-05, UPD-06, UPD-07, UPD-08
+**Success Criteria** (what must be TRUE):
+
+  1. An owner sets a frame's update mode to automatic (the default, the live frame included) or ask me on the frame's page; in ask-me mode an "update available" card shows the release notes in English and French and lets the owner accept the release or postpone it for a bounded time; the frame's page shows the installed version and the result of the last installation, and a failed installation is shown to the owner while the frame keeps its previous firmware.
+  2. Automatic frames are offered only the release an administrator set as recommended for their hardware type; on the day the policy ships no frame, the live one included, starts an installation the owner did not choose, because no type's recommended release is newer than what its frames run until an administrator promotes one.
+  3. An administrator can pause a release for one hardware type at any time, even after frames have acknowledged it, and it is no longer offered; a release marked critical is offered to ask-me frames too, but never to a frame on low battery or inside its quiet hours.
+  4. With two or more frames of one type, the first completed installation no longer cancels the offer for the others, one frame's repeated failures no longer fail the whole type, and a release with too many early failures or rollbacks across frames pauses itself and the administrator sees why.
+
+**Open decisions** (settled at discuss-phase): where the per-frame update settings live (`device_config.json` or `fleet.db`, research summary 5); the postpone ceiling (about 30 days suggested); when an automatic install runs inside the allowed hours (next wake or a calm state, research summary 3); the low-battery margin for installs (sourced from `hardware/BATTERY-MODEL.md`); the breaker thresholds; the initial recommended release of each type.
+**Not in this phase**: staged rollout or test groups, a soak delay before automatic offers (SOAK-01, v2), update e-mail or push notifications, permanent refusal of updates.
+**Must not break**: the v1.2 per-type integrity checks (no mismatched manifest served, no older build offered), the `fp_ota_decide()` trial rules, `stub-server/test_phase47_freeze.py`, the live frame's release path.
+**Research**: deeper research needed (registry redesign: persistent per-type target, per-device attempts, a pure offer function and its offer-table test).
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 74: Frame Preparation from the Admin Console
+
+**Goal**: An administrator turns a blank frame into a registered, labelled frame from the admin console in one guided flow, without a secret ever leaking and without any risk to the live frame.
+**Depends on**: Nothing in v1.3 for its code (it uses the v1.2 release registry, pairing and fleet operations); can run alongside Phases 71 to 73. Bench sessions on the EE04 or a spare board only. The full hand-over of a frame prepared with no network is proven in Phase 77, once Phase 76 has shipped Wi-Fi setup.
+**Requirements**: TOOL-01, TOOL-02, TOOL-03, TOOL-04, TOOL-05, TOOL-06, TOOL-07, TOOL-08
+**Success Criteria** (what must be TRUE):
+
+  1. From the admin console, an administrator picks a hardware type and a firmware release, and one guided flow flashes a frame connected over USB, provisions it and registers it; the console then shows whether the frame has reached the server for the first time.
+  2. The enrolment secret is generated and written to the frame without ever being stored in clear on the server, in the repository or in logs; the server holds only its hash, and a search of the server logs, the browser-to-server traffic and the repository after a preparation finds no secret.
+  3. The flow refuses the live frame, and refuses a MAC address that is already registered unless the administrator explicitly chooses replacement; a flash that fails at any step leaves no registered or half-registered device.
+  4. The console produces an identity label (stable id, hardware type, QR code to the pairing page) that carries no secret and no pairing code; an administrator can prepare several frames in a row, confirming each by its MAC address, and each frame's battery pack identity is recorded.
+  5. Tests run the real flashing and provisioning commands with their real arguments and the real browser-to-server contract, not stubs, and one recorded hardware session on the EE04 (never the live frame) is kept in `hardware/BRINGUP-LOG.md`.
+
+**Open decisions** (settled at discuss-phase, after the phase research): whether flashing over USB from the browser is feasible and safe. The server has no USB port, no Docker and no signing key, so the research must show how the console flow reaches the USB port (Web Serial works only in desktop Chrome and Edge and needs JavaScript, where every companion page otherwise works with scripts blocked), gets the signed image, and builds the provisioning data with the secret on the administrator's machine; if it is not feasible, the owner chooses the fallback that keeps the flow in the console. Also: which bytes are flashed (a published signed app image plus bootloader and partition table, or a local build and signature); how a frame prepared before Phase 76 ships gets its first network without the Wi-Fi password being typed into the console or reaching the server; how the label is printed.
+**Not in this phase**: per-frame visible-window calibration (CAL-01, v2); a flashing tool for customers; the enclosure of the 13.3-inch frame (SEED-022).
+**Must not break**: the live-frame guards of `firmware/provision.sh` and `firmware/flash-second.sh` (moved into the flow, never weakened), the pairing-code rules (hashed server-side, 1800 s lifetime), the route x role x owner matrix.
+**Research**: deeper research needed (browser flashing feasibility, which bytes are flashed, secret handling in the browser).
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 75: Firmware Release 1 (Frame Observability)
+
+**Goal**: Each frame tells the administrator why it crashed, ran short of memory, lost Wi-Fi or failed a wake, at a measured and accepted energy cost, in a release that changes nothing else and is the first to travel through the new update policy.
+**Depends on**: Phase 72 (the server accepts `X-Diag` before any frame sends it), Phase 73 (the release goes through the recommended pointer, the pause and the breaker). On the live frame: the Phase 47.1 gate.
+**Requirements**: DIAG-02, DIAG-05
+**Success Criteria** (what must be TRUE):
+
+  1. After the release, the diagnostics card of each of the owner's frames shows its crash cause, free-heap high-water marks, Wi-Fi disconnect reason and channel, the ring of recent failed wakes and panel fault codes; a panic, a watchdog reset and a brownout provoked on a bench frame each appear with the right cause after the restart.
+  2. No header sent by a frame of either hardware type carries an SSID, a BSSID, a password or a location, checked on captured headers.
+  3. The energy cost of the new telemetry is measured before and after on the owner's frames (awake and Wi-Fi time, median and 95th percentile, at least 48 hours on each side, Phase 47.1 method) and stays within the bound the owner agreed before the release.
+  4. The release carries only observability: it runs first on the owner's EE04, then on the live frame, and is promoted to recommended only after both; a frame updated to it still wakes on its cadence, joins its network and displays a correct image, its `X-Wake-Stats` is unchanged, and a frame whose update fails keeps its previous firmware.
+
+**Open decisions** (settled at discuss-phase): crash program-counter capture (`--wrap=esp_panic_handler`, bench-only proof) or a stage breadcrumb only (research summary 9); the failed-wake ring in `nvs` or in RTC memory (research summary 10); the energy bound (DIAG-05); how long the owner lets it run on his two frames before promoting it.
+**Not in this phase**: Wi-Fi setup (Phase 76), on-request log upload (LOG-01, v2), full core dumps, any partition-table change.
+**Must not break**: NVS key names, the `secret` partition, `X-Wake-Stats` v=1, golden hashes and `stub-server/test_phase47_freeze.py`, the OTA slot size gate (90 percent of 0x250000).
+**Research**: deeper research needed (crash-cause capture in IDF 5.3.1, RTC_NOINIT survival across panic, watchdog and brownout on the ESP32-S3, header energy).
+**Plans**: TBD
+
+### Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)
+
+**Goal**: Someone with only a phone can put a frame on their home network, and a frame that loses its network neither drains its battery nor forgets the network that worked, in a release that carries only this change.
+**Depends on**: Phase 75 (observability is in the field first, so a Wi-Fi fault in this release is visible, and the update path N to N+1 to N+2 is tested), Phase 73. On the live frame: the Phase 47.1 gate.
+**Requirements**: WIFI-01, WIFI-02, WIFI-03, WIFI-04, WIFI-05, WIFI-06, WIFI-07
+**Success Criteria** (what must be TRUE):
+
+  1. A frame with no usable network shows instructions, a QR code and a temporary passphrase on its panel and opens a temporary access point; from a phone the user joins it, enters the home network, and the frame then reaches the server; the Wi-Fi password never reaches the server (checked on captured traffic and server logs). This works from an iPhone and two Android phones, recorded as a test matrix.
+  2. A new network replaces the working one only after one successful check-in; a wrong password or an unreachable network leaves the frame on its last known-good network.
+  3. Setup mode opens only for an unprovisioned frame or after Wi-Fi association failures (never after server or TLS errors), within a bounded total budget of windows, so a router outage simulated on the bench does not drain the battery; a moved frame can be put into setup mode deliberately with the gesture chosen and bench-tested in the phase.
+  4. After setup, the setup screen is replaced by the normal image, on both the 13.3-inch and the 7.3-inch panel.
+  5. Frames updated to this release keep working on their provisioned network with no action from anyone, and the application never writes the `secret` partition; the release runs first on the EE04, then on the live frame, and is promoted to recommended only after both owner frames have run it.
+
+**Open decisions** (settled at discuss-phase, some from bench measurement): the entry thresholds and the total budget of setup windows (research summary 14); the window length; the deliberate entry gesture (WIFI-04); the access-point current, measured with the Phase 47.1 method; QR version and digit font; image-size headroom.
+**Not in this phase**: Bluetooth provisioning (BLE-01, v2), memory of several networks beyond the last known-good one (NET-01, v2), a permanently available setup access point, credentials typed into the companion or the server.
+**Must not break**: the NVS key names and the `skypane` namespace, the `secret` partition (read-only for the application), radio and panel never powered together, golden hashes and `stub-server/test_phase47_freeze.py`, the OTA slot size gate.
+**Research**: deeper research needed (captive-portal behaviour on current iOS and Android and with Private DNS, on-device QR and font, entry thresholds, setup wake budget, image size headroom).
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 77: Getting-Started Wizard and Gift Frames
+
+**Goal**: A relative who receives a frame gets from the box to the first plane on the wall without the owner's help, and the owner can prepare a frame as a gift before shipping it.
+**Depends on**: Phase 74 (frame preparation and label), Phase 76 (Wi-Fi setup; the Wi-Fi step shows only for frames whose firmware has it).
+**Requirements**: WIZ-01, WIZ-02, WIZ-03
+**Success Criteria** (what must be TRUE):
+
+  1. A new owner follows resumable steps (Wi-Fi guidance, pair, name, location or runway, first image); each step's state comes from the frame's real state, so leaving and coming back resumes at the right step, and the Wi-Fi step appears only for a frame whose firmware has setup mode.
+  2. An administrator can prepare a gift frame: pair it and invite the recipient before shipping, and the recipient's wizard starts at the steps that remain.
+  3. The wizard works in English and French and at phone width, and follows the user's role: an ordinary owner or co-manager meets no administrator concept.
+  4. In an owner-run rehearsal, a frame prepared from the console with no network is handed to a test recipient who, with a phone and the wizard only, puts it on their network and sees its first image.
+
+**Open decisions** (settled at discuss-phase): the step list and its order; the bounded fast first-contact cadence while the wizard waits for a sleeping frame; what each role sees.
+**Not in this phase**: the photo-mode steps (mode, orientation, first photos), which belong to v1.4; the step registry only has to accept them later without a rewrite.
+**Must not break**: the pairing page and its rules, the access matrix, the design system (`sketch-findings-skypane`).
+**Research**: standard patterns (existing settings forms and the existing two-step pairing page).
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 78: Battery Reference and Validation per Hardware Type
+
+**Goal**: The battery percentage each owner sees rests on measured references for their frame's type and on a full discharge of the live frame's new pack, and nothing about the displayed curve changes without the owner's sign-off.
+**Depends on**: Phase 71 (fleet read-out and the clean cut-off date), Phase 74 (pack identity per frame). The reference measurements on the owner's bench can start earlier. The live frame's full discharge waits for the end of the Phase 47.1 baseline window.
+**Requirements**: BAT-04, BAT-05, BAT-06
+**Success Criteria** (what must be TRUE):
+
+  1. For each hardware type, reference points (multimeter or fuel gauge) and the cell identity are recorded, and the server applies a per-unit correction to the readings of frames of that type.
+  2. The percentage shown in the companion for each frame follows its type's profile, values not yet measured stay marked provisional, and no curve change is made without the owner's written sign-off (the golden hashes and the live frame's battery display stay unchanged otherwise).
+  3. The owner has fully discharged the live frame's new pack, and the analysis, read from the clean cut-off date, filtered to that frame and stating its censoring and uncertainty, is recorded; it is the same run that Phase 47.2's WAKE-04 waits for.
+
+**Open decisions** (settled at discuss-phase): the measurement plan (instrument, points and cells per type); censoring and sampling rules for the discharge analysis; when the discharge runs; whether a curve change is proposed to the owner.
+**Not in this phase**: per-frame calibration (CAL-01, v2), a machine-learned state of charge.
+**Must not break**: the golden hashes, `stub-server/test_phase47_freeze.py`, the live frame's displayed percentage until the owner signs off.
+**Research**: deeper research needed (measurement plan).
+**Plans**: TBD
+**UI hint**: yes
+
+## Progress
+
+**Execution Order:**
+Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` schema steps; 74 touches no firmware behaviour). Phase 73 follows 72. Phase 75 follows 72 and 73; Phase 76 follows 75. Phase 77 follows 74 and 76. Phase 78 follows 71 and 74, with the live frame's discharge after the Phase 47.1 baseline window.
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 71. Battery History Retention and Fleet Read-Out | v1.3 | 0/TBD | Not started | - |
+| 72. Diagnostics Server and Privacy Disclosure | v1.3 | 0/TBD | Not started | - |
+| 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 0/TBD | Not started | - |
+| 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
+| 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
+| 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
+| 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
+| 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
