@@ -1,0 +1,105 @@
+# Requirements: SkyPane
+
+**Defined:** 2026-11-29
+**Milestone:** v1.3 Ready to give
+**Core Value:** Glancing at the frame tells you, in real time, which plane is taking off or landing right now — while also being a satisfying ambient piece on the wall.
+
+Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1 to come). Phase numbering continues from Phase 71. Research: `.planning/workstreams/v1-3/research/SUMMARY.md`. Owner decisions of 2026-11-29: automatic updates for every frame including the live one; pause + breaker + admin-promoted "recommended" pointer as the safety net; two firmware releases, observability first; frame preparation (flashing, provisioning, registration) is done from the admin console.
+
+## v1.3 Requirements
+
+### Update policy (SEED-018)
+
+- [ ] **UPD-01**: An owner can set a frame's update mode to automatic (the default, for every frame including the live one) or ask me.
+- [ ] **UPD-02**: In ask-me mode the owner sees an "update available" card with release notes in English and French and can accept it or postpone it for a bounded time.
+- [ ] **UPD-03**: An administrator can pause a release per hardware type at any time, including after frames have acknowledged it; a paused release is no longer offered.
+- [ ] **UPD-04**: An administrator can mark a release critical; it overrides a frame's mode but never the low-battery rule or quiet hours.
+- [ ] **UPD-05**: A release pauses itself after too many early failures or rollbacks across frames, and one frame's failures no longer fail the whole hardware type.
+- [ ] **UPD-06**: An administrator sets a recommended release per hardware type, and automatic frames follow only that release.
+- [ ] **UPD-07**: The installed version and the result of the last installation are visible on the frame's page; a failed installation leaves the previous firmware in place and is shown to the owner.
+- [ ] **UPD-08**: With several frames of one hardware type, the first completed installation no longer cancels the offer for the others.
+
+### Remote diagnostics (SEED-017)
+
+- [ ] **DIAG-01**: The server accepts a separate, bounded `X-Diag` header; an invalid header is dropped without affecting `X-Wake-Stats`.
+- [ ] **DIAG-02**: A frame reports its crash cause, free-heap high-water marks, Wi-Fi disconnect reason and channel, a ring of recent failed wakes, and panel fault codes — never an SSID, BSSID, password or location.
+- [ ] **DIAG-03**: An administrator sees a per-frame diagnostics card; owners and co-managers see a plain-language state.
+- [ ] **DIAG-04**: A page "what your frame reports and who sees it" (English and French) and a `COMPLIANCE.md` section exist before any frame leaves the owner's home.
+- [ ] **DIAG-05**: The energy cost of the new telemetry is measured before and after on the owner's frames and stays within an agreed bound.
+
+### Wi-Fi setup without a cable (SEED-013 item 6)
+
+- [ ] **WIFI-01**: A frame with no usable network shows instructions, a QR code and a temporary passphrase on its panel and opens a temporary access point; the user enters the home network from a phone; the Wi-Fi password is never sent to the server.
+- [ ] **WIFI-02**: A new network replaces a working one only after one successful check-in; the last known-good network is kept.
+- [ ] **WIFI-03**: Entering setup mode is rate-limited (unprovisioned or Wi-Fi association failures only, with a total budget of windows), so a router outage cannot drain the battery.
+- [ ] **WIFI-04**: A moved frame can be put into setup mode deliberately; the gesture is chosen and bench-tested in the phase.
+- [ ] **WIFI-05**: The setup screen is replaced after use, on both panel sizes.
+- [ ] **WIFI-06**: Setup works from an iPhone and two Android phones, recorded as a test matrix.
+- [ ] **WIFI-07**: Existing frames keep working on their provisioned network, and the application never writes the `secret` partition.
+
+### Getting-started wizard (SEED-013 item 4)
+
+- [ ] **WIZ-01**: A new owner follows resumable steps (Wi-Fi guidance, pair, name, location or runway, first image), derived from the frame's state.
+- [ ] **WIZ-02**: An administrator can prepare a gift frame: pair it and invite the recipient before shipping.
+- [ ] **WIZ-03**: The wizard is in English and French and follows the user's role.
+
+### Frame preparation from the console (SEED-014)
+
+- [ ] **TOOL-01**: An administrator prepares a new frame from the admin console: picks the hardware type and a firmware release, and one guided flow flashes the frame over USB, provisions it and registers it.
+- [ ] **TOOL-02**: The enrolment secret is generated and written to the frame without ever being stored in clear on the server, in the repository or in logs; the server keeps only its hash.
+- [ ] **TOOL-03**: The flow refuses the live frame and a MAC that is already registered unless replacement is explicit, and is transactional: a failed flash leaves no half-registered device.
+- [ ] **TOOL-04**: The console shows whether the frame has reached the server for the first time.
+- [ ] **TOOL-05**: The console produces an identity label (stable id, hardware type, QR to the pairing page) that never carries a secret or a pairing code.
+- [ ] **TOOL-06**: An administrator can prepare several frames in a row, confirming each by its MAC address.
+- [ ] **TOOL-07**: The battery pack identity is recorded per frame during preparation.
+- [ ] **TOOL-08**: Tests exercise the real commands and the real browser-to-server contract, not stubs.
+
+### Battery validation (SEED-019)
+
+- [ ] **BAT-01**: `device_health` has a retention policy (hourly roll-up kept, raw rows kept for a set window), history is archived before a frame is removed or re-activated, and the live frame's history is included.
+- [ ] **BAT-02**: An administrator can list frames with their hardware type and read battery history through a filtered, paged or streamed export beyond the 100,000-row cap.
+- [ ] **BAT-03**: The clean cut-off date of the live frame's battery history (before the PR #691 contamination fix) is recorded.
+- [ ] **BAT-04**: Reference points (multimeter or fuel gauge) and cell identity are recorded per hardware type, with a per-unit correction applied server-side.
+- [ ] **BAT-05**: The percentage in the companion matches the frame's profile for each type; no curve change without the owner's sign-off; unmeasured values stay marked provisional.
+- [ ] **BAT-06**: The live frame's new pack is discharged fully by the owner and the result is analysed.
+
+## v2 Requirements
+
+Deferred; tracked but not in the current roadmap.
+
+- **BLE-01**: Bluetooth Wi-Fi provisioning.
+- **LOG-01**: On-request upload of a bounded frame log.
+- **TOK-01**: Export tokens scoped to frames or hardware types.
+- **CAL-01**: Per-frame visible-window calibration at setup (a per-type profile stays for now).
+- **SOAK-01**: A delay before automatic offers beyond the recommended-pointer step.
+- **NET-01**: Memory of several Wi-Fi networks beyond last-known-good.
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Credentials typed into the companion or the server | The Wi-Fi password stays between phone and frame |
+| A permanently available setup access point | Security and battery |
+| Permanent refusal of updates | Fragments the fleet's firmware versions |
+| Staged rollout with test groups | Owner decision: all frames together; the safety net is pause, breaker and the recommended pointer |
+| Update e-mail or push notifications | In-app notices only |
+| SSID, BSSID or location in telemetry | Privacy; a BSSID geolocates a home |
+| Full core dumps | They can hold secrets; the partition table cannot change over the air |
+| Third-party telemetry services | Owner keeps the data on his own VPS |
+| Changing the displayed battery curve without sign-off | Owner decision |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+
+**Coverage:**
+- v1.3 requirements: 37 total
+- Mapped to phases: 0
+- Unmapped: 37
+
+---
+*Requirements defined: 2026-11-29*
+*Last updated: 2026-11-29 after milestone start*
