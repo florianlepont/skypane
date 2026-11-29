@@ -255,12 +255,22 @@ def _fail_the_ok_audit(monkeypatch, action):
 
 
 def _without_lock_files(files):
-    """The poll-cycle lock file is created by the busy guard itself."""
-    return {k: v for k, v in files.items() if not k.endswith("poll.lock")}
+    """The poll-cycle lock file is created by the busy guard itself, and the
+    history archive is the deliberate copy taken before a wipe."""
+    return {
+        k: v for k, v in files.items()
+        if not k.endswith("poll.lock") and not k.startswith("history-archive/")
+    }
 
 
 def _only_new_audit_rows(rows, before):
     return [r for r in rows if r["id"] not in {b["id"] for b in before}]
+
+
+def _without_archive_rows(rows):
+    """The audit rows of the lifecycle action itself, minus the archive rows
+    that precede it."""
+    return [r for r in rows if r["action"] != "device.history_archive"]
 
 
 def test_a_failed_reassign_restores_everything_and_flashes_instead_of_a_500(
@@ -279,6 +289,8 @@ def test_a_failed_reassign_restores_everything_and_flashes_instead_of_a_500(
     assert after_tables["devices"] == tables["devices"]
     assert "calendar_secret.json" in _files(directory)
     new = _only_new_audit_rows(fx.audit_rows(server.state_dir), before_audit)
+    assert [r["outcome"] for r in new if r["action"] == "device.history_archive"] == ["ok"]
+    new = _without_archive_rows(new)
     assert [(r["action"], r["outcome"]) for r in new] == [("device.reassign", "failed")]
     assert json.loads(new[0]["detail"]) == {"reason": "storage_error"}
     assert not [n for n in os.listdir(os.path.dirname(directory)) if n.startswith(".wipe-")]
@@ -303,6 +315,7 @@ def test_a_failed_reactivate_restores_everything_and_flashes_instead_of_a_500(
     assert _without_lock_files(after_files) == _without_lock_files(files)
     assert after_tables["pending_devices"] == tables["pending_devices"]
     new = _only_new_audit_rows(fx.audit_rows(server.state_dir), before_audit)
+    new = _without_archive_rows(new)
     assert [(r["action"], r["outcome"]) for r in new] == [("device.reactivate", "failed")]
 
 

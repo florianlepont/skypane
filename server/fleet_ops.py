@@ -3,8 +3,8 @@
 
 Leaf module shared by the console handlers and the CLI so each operation is
 testable without HTTP. It imports only `fleet_db`, `device_dirs`,
-`pairing_code` and `hardware`; the poll loop's lock is injected as a
-`busy_guard`.
+`pairing_code`, `hardware` and `history_archive`; the poll loop's lock is
+injected as a `busy_guard`.
 
 Security invariants:
 - A claim is one BEGIN IMMEDIATE transaction that deletes the pending row,
@@ -18,6 +18,8 @@ Security invariants:
   the database back and moves the directory back, so nothing is lost or
   half-wiped; the new owner always starts from a fresh provisioned directory.
 - The live frame (state path ".") is never wiped, retired or re-provisioned.
+- A frame's `history.db` is archived and audited before anything wipes it; when
+  the archive cannot be written the operation is refused with nothing changed.
 """
 from __future__ import annotations
 
@@ -39,7 +41,9 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from server import device_dirs, fleet_db, hardware, pairing_code  # noqa: E402
+from server import (  # noqa: E402
+    device_dirs, fleet_db, hardware, history_archive, pairing_code,
+)
 
 PAIRING_DIRNAME = "pairing"
 
@@ -49,7 +53,8 @@ _ASIDE_PREFIX = ".wipe-"
 FAIL_REFUSED = "refused"
 FAIL_INVALID_PATH = "invalid_path"
 FAIL_STORAGE = "storage_error"
-FAILURE_REASONS = (FAIL_REFUSED, FAIL_INVALID_PATH, FAIL_STORAGE)
+FAIL_ARCHIVE = "archive_failed"
+FAILURE_REASONS = (FAIL_REFUSED, FAIL_INVALID_PATH, FAIL_STORAGE, FAIL_ARCHIVE)
 _ID_ATTEMPTS = 8
 
 ACTION_REGISTER = "frame.register"
@@ -57,6 +62,7 @@ ACTION_CLAIM = "pairing.claim"
 ACTION_REASSIGN = "device.reassign"
 ACTION_RETIRE = "device.retire"
 ACTION_REACTIVATE = "device.reactivate"
+ACTION_HISTORY_ARCHIVE = "device.history_archive"
 ACTION_CO_MANAGER_ADD = fleet_db.ACTION_CO_MANAGER_ADD
 ACTION_CO_MANAGER_REMOVE = fleet_db.ACTION_CO_MANAGER_REMOVE
 
@@ -99,6 +105,10 @@ class NotFound(OpsError):
 
 class DuplicateFrame(OpsError):
     """The MAC is already registered or pending."""
+
+
+class ArchiveFailed(OpsError):
+    """The frame's history could not be archived, so nothing was changed."""
 
 
 class ClaimResult(NamedTuple):
@@ -427,6 +437,43 @@ def _transaction_keeping_directory(
         _discard_aside(pair)
 
 
+def archive_history_or_refuse(
+    conn: sqlite3.Connection,
+    root: str,
+    state_path: str,
+    device_id: str,
+    reason: str,
+    actor: fleet_db.AuditActor,
+) -> None:
+    """Archive the frame's history and audit it, or refuse with `ArchiveFailed`.
+
+    Call it before the operation changes anything. The audit row is written in
+    its own short transaction after the archive file is published, so a file
+    that exists is always audited even if the operation later rolls back. A
+    frame with no `history.db` is audited with `archived: false`.
+    """
+    try:
+        result = history_archive.archive_history(root, state_path, device_id, reason)
+    except (history_archive.ArchiveError, sqlite3.Error, OSError) as exc:
+        _LOG.warning("history archive failed (%s): %s", reason, exc.__class__.__name__)
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        _audit_standalone(
+            conn, actor, ACTION_HISTORY_ARCHIVE, "device", device_id, "failed",
+            {"reason": FAIL_ARCHIVE, "via": reason},
+        )
+        raise ArchiveFailed("history archive failed: nothing was changed") from exc
+    detail: dict[str, object] = {"reason": reason, "archived": False}
+    if result is not None:
+        detail = {
+            "reason": reason, "file": result.file_name,
+            "bytes": result.bytes, "rows": result.rows,
+        }
+    _audit_standalone(
+        conn, actor, ACTION_HISTORY_ARCHIVE, "device", device_id, "ok", detail
+    )
+
+
 def _directory_for(state_path: str | None, root: str) -> str | None:
     """The directory a wiping operation touches, None for none or the live frame."""
     if state_path is None or state_path == device_dirs.LIVE_STATE_PATH:
@@ -460,6 +507,10 @@ def reassign_frame(
     _require_canonical_path(str(first["state_path"]), device_id)
     moved: list[tuple[str, str] | None] = []
     with _guarded(busy_guard, _directory_for(str(first["state_path"]), root)):
+        if first["state_path"] != device_dirs.LIVE_STATE_PATH:
+            archive_history_or_refuse(
+                conn, root, str(first["state_path"]), device_id, "reassign", actor
+            )
         with _transaction_keeping_directory(conn, moved):
             dev = fleet_db.get_device(conn, device_id)
             if dev is None or dev["state_path"] != first["state_path"]:
@@ -561,6 +612,11 @@ def reactivate_frame(
     directory = _directory_for(None if previous is None else str(previous), root)
     moved: list[tuple[str, str] | None] = []
     with _guarded(busy_guard, directory):
+        if directory is not None:
+            archive_history_or_refuse(
+                conn, root, str(previous), str(first["previous_device_id"]),
+                "reactivate", actor,
+            )
         with _transaction_keeping_directory(conn, moved):
             row = fleet_db.get_pending(conn, pending_id)
             if row is None or row["status"] != fleet_db.PENDING_STATUS_RETIRED:
