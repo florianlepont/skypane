@@ -85,7 +85,7 @@ below the 300 EUR project ceiling.
 - Stock (EUR store): board China warehouse 62, US 0, Germany 0; panel China warehouse 33, Germany warehouse 39, US 0.
 - Delivery to France: cost and estimate UNCONFIRMED (computed at checkout; the page's delivery-date field is filled by script and was empty). Page says "ships to most countries" / "ships to European Union only" for some warehouses. History only (own order of 2026-08-05 in `BOM.md`, not today): "Direct Group Shipping, Duty Included, 7-15 working days, from China warehouse".
 - Extras to reach a complete device: battery (3.7 V LiPo, JST 2.0 mm) and USB-C cable; see "Battery and cable sources".
-- Vendor driver/library: page names none for the panel. Seeed wiki links on the EE02 page (not opened for this table): `epaper_ee04`, `EE04_with_esphome_advanced`, `EE04_with_hmi` (plan 58-02 reads these).
+- Vendor driver/library: page names none for the panel. Seeed wiki links on the EE02 page (not opened for this table): `epaper_ee04`, `EE04_with_esphome_advanced`, `EE04_with_hmi` (the spike reads these).
 
 ## 2. Waveshare ESP32-S3-PhotoPainter 7.3" E6
 
@@ -163,7 +163,7 @@ mono and smaller panels, which are not 7.3" colour). No further candidates found
 
 ## Spike candidates
 
-For plan 58-02, cheapest landed cost first, at most five, purchasable for France
+For the spike, cheapest landed cost first, at most five, purchasable for France
 as far as the pages show:
 
 1. Seeed XIAO ePaper EE04 (board + 7.3" panel)

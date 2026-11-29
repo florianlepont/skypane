@@ -1,6 +1,6 @@
 # Two-Run Battery Model and Operating Decision
 
-Status: evidence complete. Owner decisions recorded (2026-10-12 and 2026-10-22): interval 300 s, provisional while waiting for a replacement pack; pack: replace, Soldered 333290, ordered and not yet received or checked. On 2026-10-23 the owner read the interval back on the live Device page as 900 s (the value set for the 900 s test), accepted 300 s as the provisional operating interval, and accepted the Soldered 333290 replacement (physical checks on receipt). Whether the standing draw is near 7 mA or near zero is open and is settled by the sleep-current measurement (VAL-03).
+Status: evidence complete. Owner decisions recorded (2026-10-12 and 2026-10-22): interval 300 s, provisional while waiting for a replacement pack; pack: replace, Soldered 333290, ordered and not yet received or checked. On 2026-10-23 the owner read the interval back on the live Device page as 900 s (the value set for the 900 s test), accepted 300 s as the provisional operating interval, and accepted the Soldered 333290 replacement (physical checks on receipt). Whether the standing draw is near 7 mA or near zero is open and is settled by the sleep-current measurement (the sleep-current check).
 
 Every figure in this document is copied from `hardware/logs/battery-model.json`, the machine output of `hardware/logtools.py battery-model`, except the sections "Six-month target", "Chosen replacement pack", "Evidence from the parked phase" and "Percentage calibration at the top of the curve" at the end, which contain plain arithmetic written by Claude and labelled as such. Nothing else was typed, rounded or recomputed by hand. This document does not choose the interval and does not choose the pack. Those choices are yours, in the last section.
 
@@ -55,7 +55,7 @@ Central fit (basis: raw cut, observed run-two polls, equal wake energy, equal us
 | Wake energy | 0.3378 mAh per wake (derived; capacity rated, not measured) |
 | Standing draw | 7.3045 mA (derived; capacity rated, not measured) |
 
-The standing figure is whatever consumption is not proportional to the number of wakes. It is not a measured hardware current. No comparison with any datasheet or typical current is made here. Whether it matches a real current is for the owner to verify with a measurement (see the Phase 47 recommendation below).
+The standing figure is whatever consumption is not proportional to the number of wakes. It is not a measured hardware current. No comparison with any datasheet or typical current is made here. Whether it matches a real current is for the owner to verify with a measurement (see the battery-interval validation recommendation below).
 
 ## Expected autonomy to the BATTERY EMPTY park
 
@@ -139,7 +139,7 @@ How the usable-charge ratio (d) moves the result, with k at 1.0:
 - Image-download energy and display-refresh energy are not measured by the baseline hash-skip workload of either run.
 - The share of wakes that download an image and refresh the panel is not recorded and changes with the interval, so every figure is an estimate to be confirmed on the real frame.
 
-The interval you choose is therefore an estimate. It is to be confirmed on the real frame in Phase 47.
+The interval you choose is therefore an estimate. It is to be confirmed on the real frame in the battery-interval validation.
 
 ## Extrapolation warning
 
@@ -151,9 +151,9 @@ Quiet hours were off in run two. Production has them on, 23:30 to 06:00 (restore
 
 Also not modelled: the share of wakes that refresh the panel, temperature, and pack ageing.
 
-## Recommendation for Phase 47
+## Recommendation for the battery-interval validation
 
-The sleep-current measurement that Phase 47 needs is written step by step in `hardware/SLEEP-CURRENT.md`. Three places a lower average current could come from, none of them measured yet, so no order of importance is claimed: (1) the standing draw between wakes (7.3045 mA in the central fit, but the section "Evidence from the parked phase" suggests it may be close to zero; the sleep-current measurement decides); (2) the awake time of a wake (14.0 s in run two, 27.8 s in run one); (3) the number of panel refreshes. Hash-skip already avoids redrawing an unchanged image.
+The sleep-current measurement that the battery-interval validation needs is written step by step in `hardware/SLEEP-CURRENT.md`. Three places a lower average current could come from, none of them measured yet, so no order of importance is claimed: (1) the standing draw between wakes (7.3045 mA in the central fit, but the section "Evidence from the parked phase" suggests it may be close to zero; the sleep-current measurement decides); (2) the awake time of a wake (14.0 s in run two, 27.8 s in run one); (3) the number of panel refreshes. Hash-skip already avoids redrawing an unchanged image.
 
 This is a suggestion for the next phase, not scope here. To test the equal-wake-energy assumption, record the real-frame validation at the chosen interval for long enough to give a third cadence point. If practical, also take one measured wake-current trace. Either one narrows the open upper side of the table.
 
@@ -166,7 +166,7 @@ Your two triggers for replacing the pack are: autonomy at the chosen interval is
 | 1S chemistry and nominal voltage | LiPo pack, 3.7 V nominal, one cell | hardware/BOM.md, Required Now | documented |
 | Protection circuit | The listing says protected. Not independently checked. | hardware/BOM.md, Required Now | owner to verify |
 | Connector and polarity | JST-PH 2.0 mm, 2-pin. Board: negative pin nearest the USB-C port. Pack: red is positive, black is negative. | hardware/BOM.md, Battery Connector Verification | documented; multimeter check before any first connection |
-| Fit | No enclosure exists yet | hardware/BOM.md, Deliberately Not In Phase 1 | owner to verify dimensions |
+| Fit | No enclosure exists yet | hardware/BOM.md, Deliberately Not In The Initial Bench Setup | owner to verify dimensions |
 | Charge time | About 2 h 50 min to the voltage plateau, observed once in run one. Charger current is not documented. | hardware/BATTERY-RUN.md, Run Conditions | owner to verify |
 | Budget (context only) | Total EUR 207.08 against the EUR 300 ceiling, headroom EUR 92.92 | hardware/BOM.md, Budget Ceiling Check | documented |
 | Voltage calibration (context only) | `BATTERY_DISCHARGE_CURVE`: 14 knots, 2946 mV = 0 %, 4112 mV = 100 %. The 3300 mV BATTERY EMPTY park sits at 6 % on that curve (printed by `server/.venv/bin/python3 -c "from server import device_policy as d; print(d.battery_percent(3300))"`). | server/device_policy.py | documented |
@@ -204,9 +204,9 @@ Automated proof, in `stub-server/test_wake_interval_delivery.py`:
 
 `server/test_pipeline_e2e.py` also checks the exact value after recovery from the park.
 
-One known difference, flagged in the plan 02 summary and not fixed: `server/wake.py` does not clamp a hand-edited out-of-range `wake_interval_s`, while the frame-facing path falls back to the server default. The companion form cannot save such a value, so this affects only hand-edited files and the companion's countdown.
+One known difference, flagged in an earlier review and not fixed: `server/wake.py` does not clamp a hand-edited out-of-range `wake_interval_s`, while the frame-facing path falls back to the server default. The companion form cannot save such a value, so this affects only hand-edited files and the companion's countdown.
 
-Your procedure: open the live companion Device page, type the chosen value in seconds, save, reload, and read the stored value back. Confirming that the real frame obeys it belongs to Phase 47.
+Your procedure: open the live companion Device page, type the chosen value in seconds, save, reload, and read the stored value back. Confirming that the real frame obeys it belongs to the battery-interval validation.
 
 ## Owner decision
 
@@ -225,7 +225,7 @@ Recorded from the owner's chat reply of 2026-10-12, in the owner's own words (Fr
 
 ### Update, 2026-11-11 (owner-reported in chat)
 
-The owner chose 900 s as the final wake interval of Phase 47. Figures below are arithmetic by Claude on rated capacities and the old-pack test, not copied from the model JSON; the record and its sources are in `hardware/FIELD-VALIDATION.md`.
+The owner chose 900 s as the final wake interval of the battery-interval validation. Figures below are arithmetic by Claude on rated capacities and the old-pack test, not copied from the model JSON; the record and its sources are in `hardware/FIELD-VALIDATION.md`.
 
 | Field | Value |
 |---|---|
@@ -234,7 +234,7 @@ The owner chose 900 s as the final wake interval of Phase 47. Figures below are 
 | Freshness | The median gap measured on the real frame at 900 s is 934 s. |
 | Pack row | Soldered 333290 received and connected on 2026-11-11 at 22:55 Paris time (owner-reported), accepted with one open item on 2026-11-12 (first charge unverified, resting reading about 4145 mV): see `hardware/PACK-ACCEPTANCE.md`. |
 | Applied on the live Device page | Reported by the owner on 2026-11-11 without a read-back value; the export shows a gap of 933 s at 17:17 Paris time. |
-| Standing draw near 7 mA or lower | Open: see the finding of VAL-03 in `hardware/FIELD-VALIDATION.md` (about 1.29 mA average at 3600 s, which bounds the standing draw above). |
+| Standing draw near 7 mA or lower | Open: see the finding of the sleep-current check in `hardware/FIELD-VALIDATION.md` (about 1.29 mA average at 3600 s, which bounds the standing draw above). |
 
 Consequence to keep in view: the interval was chosen for the current pack. The autonomy figures scale with usable charge, so after the new pack is fitted the interval choice should be looked at again with the new pack's capacity.
 
@@ -264,7 +264,7 @@ Owner goal, 2026-10-12: about six months between charges ("je cherche 6 mois"). 
 
 What six months needs, in plain words: a bigger pack and a long interval, and, if the central fit is right, a much lower standing draw (roughly 1 mA or less). The model does not say what consumes the standing draw, and the section "Evidence from the parked phase" suggests there may be little of it; in that case the interval matters most.
 
-The measurement that settles it: the frame's current while asleep, read with a meter in series with the battery (a range that reads milliamps down to microamps), with the display idle. One reading says whether the standing draw is near 7 mA, which would need hardware or firmware work, or near or below 1 mA, which makes six months plausible with a long interval. This extends the Phase 47 recommendation above.
+The measurement that settles it: the frame's current while asleep, read with a meter in series with the battery (a range that reads milliamps down to microamps), with the display idle. One reading says whether the standing draw is near 7 mA, which would need hardware or firmware work, or near or below 1 mA, which makes six months plausible with a long interval. This extends the recommendation above.
 
 Trade-off to accept: at six months the interval is likely an hour or more, which does not tell you whether you will catch the next train. The owner has said autonomy wins when the two conflict.
 
@@ -324,4 +324,4 @@ The owner noticed that in past data the battery never shows 100 %. This section 
 3. **What is not established.** A Li-Po charged to 4.2 V normally rests near 4.15 to 4.2 V, and this pack rests near 4.03 to 4.06 V. Either the frame reads about 100 mV or more low, or the charger on the board stops below 4.2 V. The firmware only doubles the calibrated ADC reading (`firmware/main/battery_math.c`); there is no per-board trim. Only the pack's real voltage, read with a meter across its connector, can tell the two cases apart.
 4. **What it touches.** The percentage shown to the owner is a few points too low at the top of the charge. The BATTERY EMPTY park is set in millivolts (3300 mV) and is not affected. Estimates that turn a voltage fall into charge through the curve, such as `logtools.py sleep-trend`, are sensitive to it: between the 3982 mV and 4000 mV knots the curve climbs from 79 % to 90 %, so a few millivolts of error there move the result a lot (the tool prints the sensitivity). A raw fall in millivolts per day does not depend on the curve and should be quoted next to any converted figure.
 5. **Decision recorded.** Leave the curve unchanged for now. The replacement pack (10000 mAh) will have its own resting voltages, so the curve is to be corrected once, for the new pack, after the pack's resting voltage after a full charge and unplugging has been recorded and compared with a meter reading across its connector (optional comparison in `hardware/PACK-ACCEPTANCE.md`). Until then the percentage is a rough guide at the top of the charge.
-6. **Run-one comparison (analysis by Claude, 2026-10-28).** The curve's top segment, 4000 to 4112 mV, was not calibrated against a discharge, and run one shows it understates the charge per millivolt there. From run one's server log (median-of-9 smoothing, counted from the first reading below 4060 mV at 2026-09-02T12:58:50Z) the smoothed reading first reaches 4008 mV after 5.4 h, 4000 mV after 20.9 h and 3982 mV after 55.7 h. At about 10.1 mA that is about 154 mAh over 8 mV and about 507 mAh over 26 mV, about 19 mAh per mV, against about 2.7 mAh per mV (0.09 % per mV on 3000 mAh) from the curve. So `sleep-trend` now gives no band when an end point is above 4000 mV; the comparison and its consequence for VAL-03 are in `hardware/FIELD-VALIDATION.md`.
+6. **Run-one comparison (analysis by Claude, 2026-10-28).** The curve's top segment, 4000 to 4112 mV, was not calibrated against a discharge, and run one shows it understates the charge per millivolt there. From run one's server log (median-of-9 smoothing, counted from the first reading below 4060 mV at 2026-09-02T12:58:50Z) the smoothed reading first reaches 4008 mV after 5.4 h, 4000 mV after 20.9 h and 3982 mV after 55.7 h. At about 10.1 mA that is about 154 mAh over 8 mV and about 507 mAh over 26 mV, about 19 mAh per mV, against about 2.7 mAh per mV (0.09 % per mV on 3000 mAh) from the curve. So `sleep-trend` now gives no band when an end point is above 4000 mV; the comparison and its consequence for the sleep-current check are in `hardware/FIELD-VALIDATION.md`.

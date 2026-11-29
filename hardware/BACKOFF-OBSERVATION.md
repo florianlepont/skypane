@@ -1,12 +1,12 @@
-# DEVICE-03 Backoff Hardware Observation — Verdict
+# Backoff Hardware Observation — Verdict
 
 ## Verdict
 
-**ROADMAP success criterion 2 is MET: with the stub server unreachable, the
+**The roadmap's backoff success criterion is MET: with the stub server unreachable, the
 real device backs off exponentially instead of retrying at a fixed
 interval, and its place on that curve survives a total loss of power.**
 
-- **Date:** 2026-08-25 (Task 1/2) and 2026-08-26 (Task 3, this document)
+- **Date:** 2026-08-25 (first two sessions) and 2026-08-26 (third session, this document)
 - **Firmware version reported by the device:** `0.1.0-p1` (`app_init: App
   version: 0.1.0-p1`, confirmed live in `hardware/logs/backoff-powercycle.log.gz`)
 - **Checker command run against the full merged evidence** (the tracked
@@ -26,15 +26,15 @@ interval, and its place on that curve survives a total loss of power.**
   failing sub-checks are each individually diagnosed and explained — none
   of the three represent the device failing to persist or reset its
   failure counter correctly. Two are direct, expected consequences of the
-  deliberate overnight capture pause between Task 2 and Task 3 (recorded
-  as a decision in `01-07-SUMMARY.md`'s partial write-up). The third is a
+  deliberate overnight capture pause between the second and third sessions (recorded
+  as a decision in the partial write-up). The third is a
   serial-capture tooling limitation specific to this board's marginal USB
   connection on a cold power-on, independently corroborated below by (a) a
   mathematically decisive wall-clock timing argument and (b) the device's
   own HTTP telemetry header from a completely separate data channel.
 
-The persistence property itself — the thing DEVICE-03 and this plan's
-`must_haves.truths` actually care about — is proven by direct observation:
+The persistence property itself — the thing the backoff requirement and this validation's
+acceptance conditions actually care about — is proven by direct observation:
 the NVS-held failure counter continued (`backoff_n=7`, then `8`) across
 three real, physical power interruptions performed with no battery
 attached, and never once reset to 0 the way it would have if it lived in
@@ -51,7 +51,7 @@ from the previous row's wake timestamp where both are known.
 
 | # | Wake reason | Boot count | Failing step | backoff_n | Armed sleep_s | ~Human | Wall-clock gap from prior wake | Source |
 |---|---|---|---|---|---|---|---|---|
-| 1 | rtc | 35 | http | 0 | 300 | 5 min | — (first failure after the Task 2 baseline success) | backoff-run.log |
+| 1 | rtc | 35 | http | 0 | 300 | 5 min | — (first failure after the second-session baseline success) | backoff-run.log |
 | 2 | rtc | 36 | http | 1 | 600 | 10 min | 303s (~ armed 300s) | backoff-run.log |
 | 3 | rtc | 37 | http | 2 | 1200 | 20 min | 602s (~ armed 600s) | backoff-run.log |
 | 4 | rtc | 38 | http | 3 | 2400 | 40 min | 1198s (~ armed 1200s) | backoff-run.log |
@@ -68,9 +68,9 @@ failure reports `backoff_n=0 sleep_s=300` — the curve restarted at the
 base interval because a success reset it, not because the counter is a
 monotonic ratchet that never comes back down.
 
-**Note on the two unobserved rows between Task 2 and Task 3:** the
+**Note on the two unobserved rows between the second and third sessions:** the
 capture loop and `caffeinate` wrapper were deliberately stopped overnight
-(recorded in `01-07-SUMMARY.md`'s key-decisions and `.planning/STATE.md`'s
+(recorded in the project's key decisions and `.planning/STATE.md`'s
 Session Continuity section) — this was an explicit, planned pause, not a
 lost session. The device was left running unattended with the stub server
 still down, so it continued walking the curve on its own with nobody
@@ -86,10 +86,10 @@ continuous capture. This is disclosed in `## Checker Output` below.
 
 **How power was removed:** USB was physically unplugged from the board
 three separate times this session, each time with the battery pack
-confirmed not connected (unchanged since plan 01-06), each time held
-unplugged for at least the plan's required window (≥30s for the first two
+confirmed not connected (unchanged since the first-light session), each time held
+unplugged for at least the required window (≥30s for the first two
 persistence-critical cycles; ~10s for the third, recovery-forcing cycle,
-per the plan's own step 7 allowance since that one only needed to force an
+per the procedure's own allowance since that one only needed to force an
 early wake, not re-prove persistence from scratch).
 
 **What each power cycle showed:**
@@ -97,7 +97,7 @@ early wake, not re-prove persistence from scratch).
 1. **First cycle** (result: row 6, `backoff_n=7 sleep_s=21600`). Before
    this cycle, NVS held a failure counter that — per the sequence-gap
    analysis above — had reached 6 through unattended overnight
-   continuation of the exact curve Task 2 proved. After the power cycle,
+   continuation of the exact curve the second session proved. After the power cycle,
    the very next poll reported `backoff_n=7`: **non-zero, and exactly the
    next value the curve predicts.** If the counter had lived in RTC memory
    instead of NVS, this power cycle — a total loss of power to the RTC
@@ -134,7 +134,7 @@ early wake, not re-prove persistence from scratch).
 **What this proves:** across three real, physical, no-battery power
 interruptions, the NVS-persisted failure counter never once reset to 0.
 It continued exactly where it left off every time. This is the specific
-property T-01-07-01 in this plan's threat register exists to verify: a
+property this validation's threat register exists to verify: a
 counter that lived in RTC memory would pass a pure-doubling observation
 perfectly and still fail in the field, because RTC memory does not
 survive a brownout or a battery disconnect. This run rules that out by
@@ -152,20 +152,20 @@ re-download it did not need.
 
 ## Capture-Timing Limitation (why `wake reason=power-on` is not literally in the log)
 
-The plan's own must-haves and Task 3's automated `<verify>` block expect
+The validation's own acceptance conditions and the third session's automated verify step expect
 `hardware/logs/backoff-powercycle.log.gz` (tracked gzipped since the
-Phase 41 repository-hygiene pass; decompressed content unchanged) to
+the repository-hygiene pass; decompressed content unchanged) to
 literally contain the string `wake reason=power-on`. **It does not**, and
 this is disclosed here rather than worked around. What follows is the
 diagnosis, not an excuse.
 
-The reconnect-tolerant capture technique (proven in Task 2, reused here)
+The reconnect-tolerant capture technique (proven in the second session, reused here)
 polls for `/dev/cu.usbmodem*` and attaches the instant the path appears.
-For Task 2's ~80-minute run, every one of its five wakes was an **RTC**
+For the second session's ~80-minute run, every one of its five wakes was an **RTC**
 wake (the device sleeping and waking on its own timer, USB Serial/JTAG
 power-cycling only briefly) — and all five `wake reason=rtc` lines were
 captured cleanly (`hardware/logs/backoff-run.log`, verified by
-`grep -c "wake reason=" ` returning 5/5). Task 3's recovery wake (row 9
+`grep -c "wake reason=" ` returning 5/5). The third session's recovery wake (row 9
 above) is also an RTC wake and was captured cleanly, including its
 `wake reason=rtc boot_count=45` line.
 
@@ -193,8 +193,8 @@ noticed:
   WiFi-association preamble print on every other observed boot).
 
 **Conclusion:** on this specific board's USB connection — already
-documented as "quite marginal all session" across Tasks 1 and 2 of this
-plan, needing frequent physical reseating — a genuine cold power-on
+documented as "quite marginal all session" across the first two sessions of this
+validation, needing frequent physical reseating — a genuine cold power-on
 requires the host to fully re-enumerate the USB Serial/JTAG interface
 from scratch (bus detection, descriptor negotiation, driver match, device
 node creation), and on this connection that reliably takes longer than
@@ -225,7 +225,7 @@ single log line — it fell inside the deliberate overnight capture pause
 arithmetic either side of it (`4 → 7` after three natural continuations)
 is only consistent if it occurred. **The cap value itself, 21600 seconds
 at `n≥7`, WAS directly observed on real hardware in this run** (rows 6
-and 7 above) — this goes beyond what this plan originally expected to
+and 7 above) — this goes beyond what this validation originally expected to
 need, since reaching the cap by waiting was estimated to take over ten
 and a half hours of cumulative sleep. It happened here because the device
 was left running unattended overnight and the deliberate power cycles
@@ -249,7 +249,7 @@ captured logs concatenated in order:
 $ python3 hardware/logtools.py check-backoff hardware/logs/backoff-run.log <(gunzip -c hardware/logs/backoff-powercycle.log.gz) --min-steps 6 --expect-persist --expect-reset
 ```
 (`hardware/logs/backoff-powercycle.log.gz` is decompressed on the fly above,
-tracked gzipped since the Phase 41 repository-hygiene pass. The transcript
+tracked gzipped since the repository-hygiene pass. The transcript
 below is the original, unedited output from the 2026-08-26 session, run
 against the log before it was compressed, and is left as recorded.)
 ```
@@ -277,8 +277,8 @@ backoff: 5/8 checks pass
   interval. Because three of this session's wakes are missing their
   `wake` line entirely (the capture-timing limitation documented above),
   the check ends up comparing `wake reason=rtc boot_count=39` (00:18:34,
-  the last wake Task 2 captured) directly against
-  `wake reason=rtc boot_count=45` (07:41:37, Task 3's recovery-reset
+  the last wake the second session captured) directly against
+  `wake reason=rtc boot_count=45` (07:41:37, the third session's recovery-reset
   wake) as if they were consecutive, when in reality five wakes (two
   unobserved overnight, three from this morning's power cycles) happened
   in between. Not a real timing anomaly — a byproduct of the same missing
@@ -288,7 +288,7 @@ backoff: 5/8 checks pass
   in `## Capture-Timing Limitation` above. The property this check exists
   to verify is nonetheless proven — see `## Power-Cycle Persistence`.
 
-`selftest` (fixture proof from Task 1, unchanged, re-confirmed before
+`selftest` (fixture proof from the first session, unchanged, re-confirmed before
 trusting the checker against this real data):
 
 ```
@@ -315,14 +315,14 @@ PASS backoff-rtc-reset.log (rejected, as required)
   their armed interval — e.g. row 5's 2387s actual gap against a 2400s
   armed interval is 0.5% low, well inside the checker's default 15%
   tolerance. No anomalous drift.
-- **Anomaly for 01-08 to plan around:** this session's dominant
+- **Anomaly for the next session to plan around:** this session's dominant
   operational fact is the marginal USB connection's cold-power-on
   re-enumeration delay (`## Capture-Timing Limitation`), not RTC drift.
-  01-08's much longer unattended run does not need to unplug USB at all
+  The much longer unattended battery run does not need to unplug USB at all
   (it is a battery-drain observation, not a power-loss test), so this
   specific limitation should not recur there — but the same underlying
   cable/connector marginality that causes it is worth having a spare,
-  known-good USB-C data cable on hand for, per this plan's and
+  known-good USB-C data cable on hand for, per this validation's and
   `hardware/BOM.md`'s existing warnings about charge-only cables and flaky
   connections.
 - **A tooling mistake worth flagging:** the stub server invocation used
@@ -339,20 +339,19 @@ PASS backoff-rtc-reset.log (rejected, as required)
   session's own tooling discipline, not silently corrected after the
   fact.
 - **Secret scan on `hardware/logs/backoff-powercycle.log.gz`** (tracked
-  gzipped since the Phase 41 repository-hygiene pass — same bytes once
+  gzipped since the the repository-hygiene pass — same bytes once
   decompressed)**:** the bearer
   token, Wi-Fi password (`INK_WIFI_PASS`), setup secret
   (`INK_SETUP_SECRET`), and API base URL (`INK_API_BASE`) from
   `firmware/main/secrets.h` are all absent. The Wi-Fi SSID
   (`INK_WIFI_SSID`, "<wifi-ssid>") is present once, via ESP-IDF's
   own `wifi` component debug line — the identical, already-documented,
-  already-accepted finding from `01-07-SUMMARY.md`'s Task 2 deviation
+  already-accepted finding from the second session's deviation
   write-up (not part of this project's five-line Log Line Contract, not a
-  credential, and the same finding already exists unremarked in plan
-  01-06's `hardware/logs/first-light.log`). Not redacted, for the same
+  credential, and the same finding already exists unremarked in the
+  first-light session's `hardware/logs/first-light.log`). Not redacted, for the same
   reason given there: an edited log is no longer the raw evidence this
-  plan's own must-haves require.
+  validation's own acceptance conditions require.
 
 ---
-*Observation recorded 2026-08-26, plan `01-foundation-hardware-bring-up-ads-b-validation`
-plan 07, Task 3 of 3.*
+*Observation recorded 2026-08-26, third and last session of the backoff validation.*
