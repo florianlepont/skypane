@@ -53,7 +53,7 @@ Phase 47 measures the live frame on the live VPS. This milestone must not modify
 - [x] **Phase 70: Private Repository and CI (Free Plan, Self-Hosted or Reduced CI)** - The whole repository becomes private without losing the owner-controlled production deploy and firmware signing, and the CI fits the private-repository limits. (added 2026-11-24 at the owner's decision: everything private; runs before Phase 66) Completed 2026-11-27 for criteria 1 to 4: the pipeline is ready and measured; criteria 5 and 6 (the switch itself and the checks after it) are carried by Phase 70.1.
 - [x] **Phase 70.1: Private Repository Switch and Post-Switch Verification** - Moved to milestone v1.4 on 2026-11-27 at the owner's request (SEED-023): it is no longer part of v1.2 and does not block the close of v1.2. The repository stays public, with CI on hosted runners, until the close of v1.4.
 - [x] **Phase 66: Security Audit** - The whole platform (server, companion, device protocol, firmware update path, deploy and secrets) is audited, and every finding is fixed or recorded with the owner's decision. (added 2026-11-15 at the owner's request; completed 2026-11-27, audit approved by the owner; no high or critical finding, three medium findings fixed and in use)
-- [ ] **Phase 67: Project and Code Optimisation for a Clean, Industrial Result** - The repository, the code, the tests and the documents are cleaned and made consistent so the project can be maintained and handed over like an industrial product. (added 2026-11-15 at the owner's request; Phase 59 stays last)
+- [x] **Phase 67: Project and Code Optimisation for a Clean, Industrial Result** - The repository, the code, the tests and the documents are cleaned and made consistent so the project can be maintained and handed over like an industrial product. (added 2026-11-15 at the owner's request; Phase 59 stays last)
 - [x] **Phase 69: Rear Enclosure for the 7.3 Inch Frame (Design, Print, Fit)** - The four printed parts (tray, lid with wall hooks, loose stand plate, centring shim) are designed, printed, fitted into an IKEA RÖDALM 13 x 18 cm frame with the second-hardware frame, and validated on the wall and on furniture. (added 2026-11-18 at the owner's request as an owner-driven parallel track, physical part of SEED-014; the administrator flashing tool stays in v1.3)
 
 ## Phase Details
@@ -922,33 +922,33 @@ Plans:
 **Not in this phase**: new features, the comment-history debt (Phase 59, which follows), and anything that changes the firmware image of the live frame.
 **Open decisions** (for discuss-phase): which areas to clean first by value, how much structural change is acceptable before the next milestone, and whether to raise the coverage floor.
 
-**Plans:** 1/16 plans executed
+**Plans:** 25/25 plans executed
 Plans:
 - [x] 67-01-PLAN.md - Baseline record and executed-test floor ratchet
-- [ ] 67-02-PLAN.md - Persistent state map in ARCHITECTURE.md
-- [ ] 67-03-PLAN.md - Backup drift-guard test and unreferenced leftover constants
-- [ ] 67-04-PLAN.md - Flaky picture-lightbox browser test fix (CI repetition checkpoint)
-- [ ] 67-05-PLAN.md - ARCHITECTURE.md claim-by-claim rewrite and CLAUDE.md pointer
-- [ ] 67-06-PLAN.md - Delete nine zero-reference functions
-- [ ] 67-07-PLAN.md - Server-side duplicated helpers
-- [ ] 67-08-PLAN.md - Companion-side duplicated helpers
-- [ ] 67-09-PLAN.md - Type coverage (mypy list, two annotated modules)
-- [ ] 67-10-PLAN.md - Function-size gate widened (companion, deploy, scripts)
-- [ ] 67-11-PLAN.md - README drift fixes and owner decision list
-- [ ] 67-12-PLAN.md - Owner checkpoint: branches, planning notes, overrides
-- [ ] 67-24-PLAN.md - Delete functions only tests call, with their tests, after owner review (D-14)
-- [ ] 67-13-PLAN.md - Module move 1: firmware group with shims
-- [ ] 67-14-PLAN.md - Module move 2: polling-support group with shims
-- [ ] 67-15-PLAN.md - Module move 3: pairing group with shims
-- [ ] 67-17-PLAN.md - Unify the SQLite migration mechanism of fleet.db and history.db (D-12)
-- [ ] 67-18-PLAN.md - Owner gate: rollback period over, retirement items, read-only checks (D-12)
-- [ ] 67-19-PLAN.md - Retire the identity mirror (devices.json, byos_state.json) with an owner-run quarantine command
-- [ ] 67-20-PLAN.md - Retire per-device registry and artwork copies and their merge code
-- [ ] 67-21-PLAN.md - Retire the legacy-admin session principal (fleet.db schema 5)
-- [ ] 67-22-PLAN.md - Remove leftovers: META_LAST_POLL_TRIGGER, location helpers, wake_epochs (history schema 2)
-- [ ] 67-23-PLAN.md - Documentation and owner runbook for the retirement deploy
-- [ ] 67-25-PLAN.md - SPDX AGPL-3.0-only headers on all Python files plus a CI rule (D-14)
-- [ ] 67-16-PLAN.md - After record and coverage-floor ratchet (runs last)
+- [x] 67-02-PLAN.md - Persistent state map in ARCHITECTURE.md
+- [x] 67-03-PLAN.md - Backup drift-guard test and unreferenced leftover constants
+- [x] 67-04-PLAN.md - Flaky picture-lightbox browser test fix (CI repetition checkpoint)
+- [x] 67-05-PLAN.md - ARCHITECTURE.md claim-by-claim rewrite and CLAUDE.md pointer
+- [x] 67-06-PLAN.md - Delete nine zero-reference functions
+- [x] 67-07-PLAN.md - Server-side duplicated helpers
+- [x] 67-08-PLAN.md - Companion-side duplicated helpers
+- [x] 67-09-PLAN.md - Type coverage (mypy list, two annotated modules)
+- [x] 67-10-PLAN.md - Function-size gate widened (companion, deploy, scripts)
+- [x] 67-11-PLAN.md - README drift fixes and owner decision list
+- [x] 67-12-PLAN.md - Owner checkpoint: branches, planning notes, overrides
+- [x] 67-24-PLAN.md - Delete functions only tests call, with their tests, after owner review (D-14)
+- [x] 67-13-PLAN.md - Module move 1: firmware group with shims
+- [x] 67-14-PLAN.md - Module move 2: polling-support group with shims
+- [x] 67-15-PLAN.md - Module move 3: pairing group with shims
+- [x] 67-17-PLAN.md - Unify the SQLite migration mechanism of fleet.db and history.db (D-12)
+- [x] 67-18-PLAN.md - Owner gate: rollback period over, retirement items, read-only checks (D-12)
+- [x] 67-19-PLAN.md - Retire the identity mirror (devices.json, byos_state.json) with an owner-run quarantine command
+- [x] 67-20-PLAN.md - Retire per-device registry and artwork copies and their merge code
+- [x] 67-21-PLAN.md - Retire the legacy-admin session principal (fleet.db schema 5)
+- [x] 67-22-PLAN.md - Remove leftovers: META_LAST_POLL_TRIGGER, location helpers, wake_epochs (history schema 2)
+- [x] 67-23-PLAN.md - Documentation and owner runbook for the retirement deploy
+- [x] 67-25-PLAN.md - SPDX AGPL-3.0-only headers on all Python files plus a CI rule (D-14)
+- [x] 67-16-PLAN.md - After record and coverage-floor ratchet (runs last)
 
 
 ## Progress
@@ -978,5 +978,5 @@ Plans:
 | 70. Private Repository and CI (Free Plan, Self-Hosted or Reduced CI) | v1.2 | 10/11 | Complete for criteria 1 to 4, closed 2026-11-27 (`70-VERIFICATION.md`): manual deploy, signing on the Mac, CI measured and decided (hosted runners while public, the Mac after the switch), inventory handled; criteria 5 and 6 moved to Phase 70.1 | 2026-11-27 |
 | 70.1. Private Repository Switch and Post-Switch Verification | v1.4 | - | Moved to milestone v1.4 on 2026-11-27 (SEED-023); not part of v1.2, does not block its close | - |
 | 66. Security Audit | v1.2 | 8/8 | Complete | 2026-11-27 |
-| 67. Project and Code Optimisation for a Clean, Industrial Result | v1.2 | 1/16 | In Progress|  |
+| 67. Project and Code Optimisation for a Clean, Industrial Result | v1.2 | 25/25 | Complete, closed 2026-11-29 (`67-VERIFICATION.md`): 5 of 5 criteria met; code and CI on `main`; deployed to production on 2026-11-29 with the legacy files quarantined (schema 5); Phase 67.1 (second audit) follows | 2026-11-29 |
 | 69. Rear Enclosure for the 7.3 Inch Frame (Design, Print, Fit) | v1.2 | 8/8 | Complete, closed 2026-11-26: parts printed and assembled by the owner and checked (`69-VERIFICATION.md`); Wi-Fi decided from the bare and assembled histories; image reframed to the mat window (PR 614, deployed, owner tested the assembled frame); assembly note and BOM written; hardware improvements go to SEED-022 | 2026-11-26 |
