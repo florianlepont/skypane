@@ -88,6 +88,12 @@ ACTION_LABELS = {
         "admin_lifecycle.action_device_co_manager_add", "Co-manager added"),
     "device.co_manager_remove": i18n.msg(
         "admin_lifecycle.action_device_co_manager_remove", "Co-manager removed"),
+    "device.history_archive": i18n.msg(
+        "admin_lifecycle.action_device_history_archive", "History archived"),
+    "device.history_export": i18n.msg(
+        "admin_lifecycle.action_device_history_export", "Battery history downloaded"),
+    "device.battery_clean_since": i18n.msg(
+        "admin_lifecycle.action_device_battery_clean_since", "Clean battery date recorded"),
     "user.invite": i18n.msg("admin_lifecycle.action_user_invite", "User invited"),
     "user.invitation": i18n.msg(
         "admin_lifecycle.action_user_invitation", "Invitation link"),

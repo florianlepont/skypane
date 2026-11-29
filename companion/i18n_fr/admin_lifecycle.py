@@ -82,6 +82,10 @@ MESSAGES = {
     "admin_lifecycle.action_airline_rename_manual": "Compagnie renommée",
     "admin_lifecycle.action_airline_artwork_delete": "Illustration de compagnie supprimée",
     "admin_lifecycle.action_airline_default_type": "Type d’appareil par défaut modifié",
+    "admin_lifecycle.action_device_history_archive": "Historique archivé",
+    "admin_lifecycle.action_device_history_export": "Historique de batterie téléchargé",
+    "admin_lifecycle.action_device_battery_clean_since":
+        "Date de début propre enregistrée",
     "admin_lifecycle.action_user_invite": "Utilisateur invité",
     "admin_lifecycle.action_user_invitation": "Lien d’invitation",
     "admin_lifecycle.action_user_role": "Rôle modifié",
