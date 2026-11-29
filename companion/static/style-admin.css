@@ -2315,7 +2315,10 @@ dialog.access-sheet .modal__actions {
   gap: var(--space-md);
 }
 
+/* A term holding a frame name or a long label wraps instead of widening the page. */
 .sys-card__facts dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
@@ -2323,6 +2326,12 @@ dialog.access-sheet .modal__actions {
   margin: 0;
   text-align: right;
   white-space: nowrap;
+}
+
+.sys-card__facts .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .sys-card__note {

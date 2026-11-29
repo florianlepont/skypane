@@ -24,6 +24,8 @@ Selection is read from the query only to pick one of the rows the request
 scope already lists; a value matching none shows the list, so no request text
 reaches a path, a query or a filesystem call.
 """
+from urllib.parse import urlencode
+
 from companion import device_scope, i18n
 from companion.pages import co_managers_card, fleet_tiles
 from companion.ui_base import escape_html, icon_html
@@ -70,6 +72,8 @@ _SECTIONS_LABEL = i18n.msg("admin_fleet.tabs_label", "Frame sections")
 _BACK_TO_FRAME = i18n.msg("admin_fleet.back_to_frame", "Back to %s")
 _BATTERY_HEADING = i18n.msg("health.row_battery", "Battery")
 _VERSIONS_HEADING = i18n.msg("update.version_history", "Versions")
+_BATTERY_DOWNLOAD = i18n.msg(
+    "admin_fleet.battery_history_download", "Download the battery history")
 SYSTEM_HEADING = _SYSTEM_HEADING
 SYSTEM_SUB = i18n.msg(
     "admin_fleet.system_sub",
@@ -258,7 +262,22 @@ def battery_html(ctx, device):
             '<section class="group-block fleet-block" id="%sbattery" aria-label="%s">'
             '<div class="fleet-cards"><ul class="group fleet-group">%s</ul></div></section>' % (
                 fleet_tiles.SECTION_ID_PREFIX, _t(_BATTERY_HEADING), card))
-    return '<div class="fleet-blocks fleet-blocks--detail">%s</div>' % blocks
+    return '<div class="fleet-blocks fleet-blocks--detail">%s</div>%s' % (
+        blocks, _battery_download_html(device))
+
+
+def _battery_download_html(device):
+    """The link under the Battery card that downloads this frame's battery
+    history; empty for a principal who may not read the history of the
+    platform (the route is for administrators)."""
+    # Imported here: these modules import this one through the page chain.
+    from companion import console_export, user_view
+    if not user_view.platform_visible():
+        return ""
+    href = "%s?%s" % (
+        console_export.BATTERY_HISTORY_EXPORT_ROUTE, urlencode({"frame": device.id}))
+    return '<p class="fleet-system-footer"><a class="text-link" href="%s">%s</a></p>' % (
+        _esc(href), _t(_BATTERY_DOWNLOAD))
 
 
 def versions_html(ctx, device):

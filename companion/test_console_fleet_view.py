@@ -181,9 +181,11 @@ def test_the_system_view_shows_the_platform_wide_blocks(fleet):
     server, _seed, cookie = fleet
     status, _headers, page = fx.get(server, cookie, "/fleet?view=system")
     assert status == 200
-    # One glass group per topic: flight data, sources, identification and the two route topics.
+    # One glass group per topic: flight data, sources, identification, the two route
+    # topics and the battery history.
     assert _blocks(page) == [
-        "Flight data", "Data sources", "Identification", "Route directories", "Answered by"]
+        "Flight data", "Data sources", "Identification", "Route directories", "Answered by",
+        "Battery history"]
     assert '<h1 class="page-title">System</h1>' in page
     # System is a page of its own: no frames list, no frame switch, no Add button.
     for absent in ("fleet-split", "fleet-list", "fleet-switch", "fleet-add-button"):
