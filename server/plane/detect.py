@@ -464,10 +464,13 @@ def filter_in_geofence(aircraft, geofence, runway_id=DEFAULT_RUNWAY_ID):
         on_ground = isinstance(alt_baro, str)
         if on_ground:
             below_ceiling = True  # on the ground is trivially at/below any altitude ceiling
-        elif isinstance(alt_baro, (int, float)):
+        elif isinstance(alt_baro, (int, float)) and math.isfinite(alt_baro):
             below_ceiling = alt_baro <= ceiling_ft
         else:
-            below_ceiling = False  # unknown/missing altitude - don't claim it's below ceiling
+            # Unknown, missing or non-finite altitude: don't claim it's below
+            # the ceiling. A broken feed can parse "-Infinity", which would
+            # otherwise read as below every ceiling and outrank real traffic.
+            below_ceiling = False
 
         along_m, cross_m = along_cross_track_m(lat, lon, geofence, axis=axis)
         deviation_deg = track_axis_deviation_deg(ac.get("track"), geofence, axis=axis)
