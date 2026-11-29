@@ -35,7 +35,7 @@ _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from server import device_dirs, fleet_db, hardware, history_db, sqlite_migrations  # noqa: E402
+from server import device_dirs, fleet_db, history_db, sqlite_migrations  # noqa: E402
 
 DEFAULT_CHUNK_ROWS = 2000
 
@@ -55,9 +55,6 @@ class ExportFrame(NamedTuple):
     hardware_type: str
     state_dir: str
     live: bool
-    hardware_label: str = ""
-    name: str = ""  # for the console list; never written to a line
-    retired: bool = False
 
 
 class Selection(NamedTuple):
@@ -75,14 +72,8 @@ class _Bounds(NamedTuple):
     clean_text: str | None
 
 
-def _label_for(hardware_type: str) -> str:
-    profile = hardware.REGISTRY.get(hardware_type)
-    return hardware_type if profile is None else profile.label
-
-
 def _export_frame(
     root: str, frame_id: str, state_path: str, hardware_type: str,
-    name: str, retired: bool,
 ) -> ExportFrame | None:
     """The frame for one stored row, or None when its id or path is not the
     canonical one or the directory cannot be resolved."""
@@ -95,17 +86,15 @@ def _export_frame(
         directory = device_dirs.resolve_state_dir(root, state_path)
     except ValueError:
         return None
-    return ExportFrame(
-        frame_id, hardware_type, directory, live,
-        _label_for(hardware_type), name, retired)
+    return ExportFrame(frame_id, hardware_type, directory, live)
 
 
 def _retired_rows(conn: sqlite3.Connection, registered: set[str]) -> list[sqlite3.Row]:
     """The newest retired row of each frame id whose data is kept and that
     is not registered again."""
     rows = conn.execute(
-        "SELECT previous_device_id, previous_state_path, previous_name, "
-        "hardware_type FROM pending_devices "
+        "SELECT previous_device_id, previous_state_path, hardware_type "
+        "FROM pending_devices "
         "WHERE status = ? AND previous_device_id IS NOT NULL "
         "AND previous_state_path IS NOT NULL "
         "ORDER BY retired_at DESC, id DESC",
@@ -136,12 +125,11 @@ def list_export_frames(root: str) -> list[ExportFrame]:
         conn.close()
     frames = [
         _export_frame(root, str(row["id"]), str(row["state_path"]),
-                      str(row["hardware_type"]), str(row["name"] or ""), False)
+                      str(row["hardware_type"]))
         for row in devices]
     frames += [
         _export_frame(root, str(row["previous_device_id"]),
-                      str(row["previous_state_path"]), str(row["hardware_type"]),
-                      str(row["previous_name"] or ""), True)
+                      str(row["previous_state_path"]), str(row["hardware_type"]))
         for row in retired]
     return sorted((f for f in frames if f is not None), key=lambda f: f.frame_id)
 

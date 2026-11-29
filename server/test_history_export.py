@@ -130,11 +130,8 @@ def test_the_frame_list_is_ordered_and_carries_no_identity(fleet):
     by_id = {f.frame_id: f for f in frames}
     assert by_id[fleet.live].live is True
     assert by_id[fleet.second].live is False
-    assert by_id[fleet.gone].retired is True
-    assert by_id[fleet.second].retired is False
-    assert by_id[fleet.second].hardware_label == hardware.REGISTRY[hardware.LEGACY_KEY].label
+    assert by_id[fleet.gone].live is False
     assert by_id[fleet.other_type].hardware_type == hardware.EVALUATION_KEY
-    assert by_id[fleet.second].name == "Second"
     flat = json.dumps([list(f) for f in frames])
     assert "aa:bb:cc" not in flat and "example.test" not in flat and _SECRET not in flat
 
@@ -161,7 +158,7 @@ def test_a_retired_frame_registered_again_is_listed_once(fleet):
     listed = [f for f in history_export.list_export_frames(fleet.root)
               if f.frame_id == fleet.second]
 
-    assert len(listed) == 1 and listed[0].retired is False
+    assert len(listed) == 1
 
 
 def test_a_row_with_a_foreign_state_path_is_left_out(fleet):
