@@ -45,7 +45,7 @@ _RANGE_WORDS = ("pages", "page", "lines", "line", "rows", "steps", "between", "f
 _BARE_PLAN_ID = (
     "".join(r"(?<!\b%s )" % w for w in _RANGE_WORDS)
     + r"(?<![\w:.\-/$#])(?:pre-)?(?!(?:06-24|02-20)\b)\d{2}-\d{2}(?:'s)?"
-    r"(?![\w:%/]|-\w|\.\d|\)/|\s?(?:%|s\b|ms\b|px\b|mA\b|min\b|h\b))"
+    r"(?![\w:%/]|-\w|\.\d|\)/|\s?(?:%|s(?:econds?)?\b|ms\b|px\b|mA\b|min(?:utes?)?\b|h(?:ours?)?\b|days?\b))"
 )
 
 PATTERNS = [
