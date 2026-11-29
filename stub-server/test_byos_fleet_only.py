@@ -10,6 +10,8 @@ with synthetic MACs, secrets and tokens.
 """
 import json
 import os
+import sqlite3
+import subprocess
 import sys
 
 import pytest
@@ -34,6 +36,7 @@ PENDING_MAC = "aa:bb:cc:dd:ee:22"
 PENDING_SECRET = "6" * 64
 UNKNOWN_MAC = "aa:bb:cc:dd:ee:99"
 ACTOR = fleet_db.AuditActor(None, "cli", None)
+BYOS_SERVER = os.path.join(HERE, "byos_server.py")
 
 
 @pytest.fixture(autouse=True)
@@ -224,3 +227,69 @@ def test_unreadable_fleet_db_refuses_even_with_valid_legacy_files(fleet, servers
         assert value not in log
     after = {n: open(os.path.join(fleet.state_dir, n), "rb").read() for n in LEGACY_FILES}
     assert after == before
+
+
+# ---- the read-only check the deploy probe runs ----------------------------
+
+
+def _check_fleet(state_dir):
+    """Run the real byos_server.py in its check mode: no --image, no port."""
+    return subprocess.run(
+        [sys.executable, BYOS_SERVER, "--check-fleet", "--state-dir", state_dir],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+
+
+def _stamp_newer_than_the_release(state_dir):
+    conn = sqlite3.connect(fleet_db.fleet_db_path(state_dir))
+    try:
+        conn.execute("PRAGMA user_version = 99")
+    finally:
+        conn.close()
+
+
+def test_check_fleet_says_ok_for_a_migrated_database(fleet):
+    result = _check_fleet(fleet.state_dir)
+    assert (result.returncode, result.stdout) == (0, "fleet.db ok\n")
+    assert result.stderr == ""
+
+
+def test_check_fleet_names_a_database_newer_than_the_release(fleet):
+    _stamp_newer_than_the_release(fleet.state_dir)
+    result = _check_fleet(fleet.state_dir)
+    assert (result.returncode, result.stdout) == (1, "fleet.db fault FleetDbTooNew\n")
+
+
+@pytest.mark.parametrize("damage", [_remove_fleet_db, _unmarked_fleet_db])
+def test_check_fleet_says_absent_without_a_migrated_database(fleet, damage):
+    damage(fleet.state_dir)
+    result = _check_fleet(fleet.state_dir)
+    assert (result.returncode, result.stdout) == (1, "fleet.db absent\n")
+
+
+def test_check_fleet_names_a_corrupt_database_by_error_class_only(fleet):
+    _corrupt_fleet_db(fleet.state_dir)
+    result = _check_fleet(fleet.state_dir)
+    assert result.returncode == 1
+    lines = result.stdout.splitlines()
+    assert len(lines) == 1 and lines[0].startswith("fleet.db fault ")
+
+
+def test_check_fleet_prints_no_row_and_records_the_same_status_as_the_server(fleet):
+    result = _check_fleet(fleet.state_dir)
+    for value in (fleet.mac, fleet.secret_hex, fleet.token, secret_hash(fleet.secret_hex)):
+        assert value not in result.stdout + result.stderr
+    assert fleet_db.read_status(fleet.state_dir)["state"] == "ok"
+    _stamp_newer_than_the_release(fleet.state_dir)
+    assert _check_fleet(fleet.state_dir).returncode == 1
+    status = fleet_db.read_status(fleet.state_dir)
+    assert (status["state"], status["detail"]) == ("fault", "FleetDbTooNew")
+
+
+def test_the_server_still_requires_an_image_without_the_check_mode(fleet):
+    result = subprocess.run(
+        [sys.executable, BYOS_SERVER, "--state-dir", fleet.state_dir],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert result.returncode == 2
+    assert "--image" in result.stderr
