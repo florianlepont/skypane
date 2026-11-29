@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """The live frame's history.db never receives readings from the access log."""
 import json
 import os

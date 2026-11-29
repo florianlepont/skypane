@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """The owner-run repair of mixed live battery history."""
 import os
 
