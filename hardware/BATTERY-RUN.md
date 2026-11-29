@@ -93,6 +93,12 @@ Three properties make this the right channel:
 **Retention.** `device_health` is keep-forever by design
 (`server/history_db.py:18`) and is never pruned.
 
+*Note (2026-11-29).* From this release, raw `device_health` rows older than
+90 days are rolled up hourly by the nightly maintenance job into
+`device_health_hourly`, and the raw rows are then deleted; the hourly rows are
+kept. The paragraph above is kept as the record of the earlier policy. The
+frame's history export lists the hourly rows and the raw rows.
+
 **Idempotence.** `record_device_health()` inserts with `INSERT OR
 IGNORE` against a `UNIQUE(ts, battery_mv)` constraint, so a repeated
 request within one second cannot double-count.

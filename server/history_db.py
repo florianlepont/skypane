@@ -16,6 +16,13 @@ retention doesn't turn into unbounded per-cycle row growth. The one
 per-cycle trace, `poll_cycles`, only records cycles that saw, queued,
 dropped or drew an aircraft and is pruned to `POLL_CYCLE_RETENTION_DAYS`.
 
+Battery retention: `device_health` readings are kept raw for
+`RAW_RETENTION_DAYS`, then the nightly maintenance job rolls them up hourly
+into `device_health_hourly`, which keeps the roll-ups indefinitely. The
+readers that need old days (`daily_battery_averages`) add the roll-ups; the
+readers of a display window shorter than the raw window never see a
+difference.
+
 Concurrency: `connection_scope(state_dir)` gives every `open_db()` call on
 the same thread inside it one lazily-opened connection, closed only once
 the outermost scope exits; outside any scope `open_db()` keeps its own
@@ -95,6 +102,11 @@ HISTORY_SCHEMA_VERSION = 2
 # Raw `device_health` readings are kept this many days before the nightly job
 # rolls them up into `device_health_hourly`.
 RAW_RETENTION_DAYS = 90
+
+# The wake-energy baseline needs a window of at least 14 days at one check-in
+# interval and probably a second window at another interval
+# (`hardware/WAKE-ENERGY.md`), so the raw readings must cover both.
+ENERGY_BASELINE_WINDOW_DAYS = 28
 
 # The route directories `route_lookups` counts, and what a lookup can end in.
 ROUTE_DIRECTORIES = ("vrs", "adsbdb")
