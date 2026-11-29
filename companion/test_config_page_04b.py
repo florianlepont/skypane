@@ -340,7 +340,7 @@ def test_handle_post_scope_carries_out_of_scope_checkboxes_forward(tmp_path):
         "expected led_enabled carried forward and theme persisted, got %r" % (cfg,))
     # Device-page save: no display/quiet fields -> both stay True. The LED's control is a
     # role="switch" posting to /quick/led, so an absent led_enabled here means "leave alone",
-    # same as display_enabled's own absence has meant since 22-05.
+    # same as display_enabled's own absence has always meant.
     key = config_page.handle_post({"scope": "device", "tracked_runway": "06-24"}, {"state_dir": tmp})
     assert device_config.load_device_config(tmp)["tracked_runway"] == "3", (
         "expected a posted tracked_runway to be ignored")

@@ -971,7 +971,7 @@ _WRAPPER_RE = re.compile(
 
 
 def test_the_two_handles_are_gated_and_hold_no_value_of_their_own(value_controls_js, served_css):
-    """the quiet dial's two handles are real <button type="button"> sliders INSIDE 25-01's
+    """the quiet dial's two handles are real <button type="button"> sliders INSIDE the
     .js gate and nowhere else (every element carrying the wrapper attribute carries the
     gate class itself, and every element carrying the handle attribute is inside a
     wrapper); each carries role/aria-valuemin/aria-valuemax/aria-valuenow and an
