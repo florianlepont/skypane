@@ -582,3 +582,166 @@ def test_assign_wipes_a_non_live_frame_and_keeps_the_live_one(sd):
     finally:
         conn.close()
     assert len(rows) == 2 and {r["actor_label"] for r in rows} == {"cli"}
+
+
+# ---- history archive through the real command line ----------------------
+
+ARCHIVE_DIRNAME = "history-archive"
+
+
+def cli(sd, *argv):
+    """Run the script as an operator does: a real process with real argv."""
+    return subprocess.run(
+        [sys.executable, CLI_PATH, "--state-dir", sd, *argv],
+        capture_output=True, text=True)
+
+
+def seed_history(directory, rows=3):
+    from server import history_db
+
+    conn = history_db.connect(directory)
+    for i in range(rows):
+        history_db.record_device_health(
+            conn, "2026-11-0%dT10:00:00Z" % (i + 1), battery_mv=3700 + i)
+    conn.close()
+
+
+def archive_files(sd):
+    directory = os.path.join(sd, ARCHIVE_DIRNAME)
+    return sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+
+
+def block_archive_directory(sd):
+    with open(os.path.join(sd, ARCHIVE_DIRNAME), "w") as fh:
+        fh.write("a file where the archive directory belongs")
+
+
+def archive_audit_rows(sd):
+    conn = fleet_db.connect_readonly(sd)
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT actor_label, outcome, target_id, detail FROM audit_log "
+            "WHERE action = 'device.history_archive' ORDER BY id")]
+    finally:
+        conn.close()
+
+
+def tree_bytes(directory):
+    out = {}
+    for base, _dirs, names in os.walk(directory):
+        for name in names:
+            path = os.path.join(base, name)
+            out[os.path.relpath(path, directory)] = read(path)
+    return out
+
+
+def two_frames(sd):
+    """A live frame and a frame with its own directory, both with a history."""
+    add_owner(sd)
+    assert add_device(sd) == 0
+    assert add_device(sd, OTHER_MAC, SECRET2, "--state-path", "auto") == 0
+    rows = {r["mac"]: r for r in db_rows(sd)}
+    directory = os.path.join(sd, "devices", rows[OTHER_MAC]["id"])
+    seed_history(directory)
+    seed_history(sd, rows=5)
+    return rows[MAC]["id"], rows[OTHER_MAC]["id"], directory
+
+
+def test_remove_archives_a_non_live_history_and_keeps_the_directory(sd):
+    _live_id, auto_id, directory = two_frames(sd)
+    before = tree_bytes(directory)
+    done = cli(sd, "devices", "remove", "--mac", OTHER_MAC)
+    assert done.returncode == 0, done.stderr
+    assert [r["mac"] for r in db_rows(sd)] == [MAC]
+    assert tree_bytes(directory) == before
+    [name] = archive_files(sd)
+    assert name.startswith(auto_id + "-") and "-remove-" in name
+    [row] = archive_audit_rows(sd)
+    assert (row["actor_label"], row["outcome"], row["target_id"]) == ("cli", "ok", auto_id)
+    assert '"rows": 3' in row["detail"]
+
+
+def test_remove_archives_the_live_frames_root_history(sd):
+    live_id, _auto_id, _directory = two_frames(sd)
+    done = cli(sd, "devices", "remove", "--mac", MAC)
+    assert done.returncode == 0, done.stderr
+    assert [r["mac"] for r in db_rows(sd)] == [OTHER_MAC]
+    assert os.path.isfile(os.path.join(sd, "history.db"))
+    [name] = archive_files(sd)
+    assert name.startswith(live_id + "-")
+    [row] = archive_audit_rows(sd)
+    assert '"rows": 5' in row["detail"]
+
+
+def test_remove_of_a_retired_frame_archives_its_previous_history(sd):
+    _live_id, auto_id, directory = two_frames(sd)
+    assert run(sd, "devices", "retire", "--id", auto_id) == 0
+    assert archive_files(sd) == []
+    done = cli(sd, "devices", "remove", "--mac", OTHER_MAC)
+    assert done.returncode == 0, done.stderr
+    assert pending_rows(sd) == []
+    assert os.path.isfile(os.path.join(directory, "history.db"))
+    [name] = archive_files(sd)
+    assert name.startswith(auto_id + "-") and "-remove-" in name
+
+
+def test_remove_of_a_frame_without_history_is_audited_as_not_archived(sd):
+    add_owner(sd)
+    assert add_device(sd) == 0
+    done = cli(sd, "devices", "remove", "--mac", MAC)
+    assert done.returncode == 0, done.stderr
+    assert archive_files(sd) == []
+    [row] = archive_audit_rows(sd)
+    assert row["outcome"] == "ok" and '"archived": false' in row["detail"]
+
+
+def test_archive_failure_refuses_remove_with_exit_2(sd):
+    _live_id, _auto_id, directory = two_frames(sd)
+    block_archive_directory(sd)
+    rows, files = db_rows(sd), tree_bytes(directory)
+    done = cli(sd, "devices", "remove", "--mac", OTHER_MAC)
+    assert done.returncode == 2
+    assert "history archive failed" in done.stderr
+    assert db_rows(sd) == rows and tree_bytes(directory) == files
+    [row] = archive_audit_rows(sd)
+    assert row["outcome"] == "failed" and "archive_failed" in row["detail"]
+
+
+def test_archive_failure_refuses_reactivate_with_exit_2(sd):
+    _live_id, auto_id, directory = two_frames(sd)
+    assert run(sd, "devices", "retire", "--id", auto_id) == 0
+    block_archive_directory(sd)
+    pending, files = pending_rows(sd), tree_bytes(directory)
+    done = cli(sd, "devices", "reactivate", "--id", pending[0]["id"])
+    assert done.returncode == 2
+    assert "history archive failed" in done.stderr
+    assert pending_rows(sd) == pending and tree_bytes(directory) == files
+    assert pending_rows(sd)[0]["status"] == "retired"
+
+
+def test_archive_failure_refuses_assign_with_exit_2(sd):
+    _live_id, _auto_id, directory = two_frames(sd)
+    add_owner(sd, "second@example.com", "user")
+    block_archive_directory(sd)
+    rows, files = db_rows(sd), tree_bytes(directory)
+    done = cli(sd, "devices", "assign", "--mac", OTHER_MAC,
+               "--owner-email", "second@example.com")
+    assert done.returncode == 2
+    assert "history archive failed" in done.stderr
+    assert db_rows(sd) == rows and tree_bytes(directory) == files
+
+
+def test_reactivate_and_assign_archive_through_the_real_cli(sd):
+    _live_id, auto_id, directory = two_frames(sd)
+    add_owner(sd, "second@example.com", "user")
+    done = cli(sd, "devices", "assign", "--mac", OTHER_MAC,
+               "--owner-email", "second@example.com")
+    assert done.returncode == 0, done.stderr
+    assert not os.path.exists(os.path.join(directory, "history.db"))
+    seed_history(directory)
+    assert run(sd, "devices", "retire", "--id", auto_id) == 0
+    done = cli(sd, "devices", "reactivate", "--id", pending_rows(sd)[0]["id"])
+    assert done.returncode == 0, done.stderr
+    names = archive_files(sd)
+    assert len(names) == 2
+    assert any("-reassign-" in n for n in names) and any("-reactivate-" in n for n in names)
