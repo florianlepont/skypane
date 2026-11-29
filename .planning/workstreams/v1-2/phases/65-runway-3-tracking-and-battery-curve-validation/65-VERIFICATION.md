@@ -1,7 +1,7 @@
 ---
 phase: 65-runway-3-tracking-and-battery-curve-validation
 verified: 2026-11-18T08:00:00Z
-status: complete
+status: passed
 score: 4/4 criteria met; Orly 06/24 left untested by the owner's decision
 verdict: complete; the one runway not observed is recorded, and the owner chose not to test it
 re_verification: false
