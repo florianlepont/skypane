@@ -425,8 +425,13 @@ examples.
    sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -m server.sqlite_migrations report --state-dir /opt/skypane/state'
    ```
 
-   Good: `fleet.db ok current=5 target=5 pending=0`, exit status 0. Then the
-   quarantine, dry run first. It lists the legacy files and per-frame copies
+   Good: `fleet.db ok current=5 target=5 pending=0`, exit status 0. A
+   per-frame `devices/<id>/history.db` can stay `pending` (exit status 3) for
+   a frame the poll never opens (a directory not listed in `fleet.db`, or a
+   frame whose hardware the poll cannot render). A `history.db` takes its
+   stamp when the current release first opens it, nothing is refused, so
+   this is expected and harmless; the line turns `ok` once the poll opens it.
+   Then the quarantine, dry run first. It lists the legacy files and per-frame copies
    it finds, with counts and sizes only, and changes nothing:
 
    ```bash
