@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Fleet platform
 current_plan: 11
-status: Phase 67 closed 2026-11-29; production deploy and owner runbook pending
+status: Phase 67 closed 2026-11-29 and deployed
 stopped_at: Phase 67 closed
 last_updated: "2026-11-27T14:14:54.708Z"
 last_activity: 2026-11-27
@@ -26,7 +26,7 @@ progress:
 
 Phase: 66 (security-audit) — complete and verified
 Next: Phase 67.1
-Status: Phase 67 closed 2026-11-29 (67-VERIFICATION.md); production deploy and owner runbook pending; Phase 67.1 and Phase 59 follow
+Status: Phase 67 closed 2026-11-29 (67-VERIFICATION.md); deployed to production the same day; Phase 67.1 and Phase 59 follow
 Last activity: 2026-11-27
 
 Progress: [████████░░] 84%

@@ -2,11 +2,11 @@
 phase: 67-project-and-code-optimisation
 verified: 2026-11-29T00:00:00Z
 status: passed
-score: 5/5 criteria met; the production deploy and the owner runbook are owner actions outside the criteria
-verdict: complete in code and CI; production still runs a release older than plan 17
+score: 5/5 criteria met; deployed to production on 2026-11-29 with the owner runbook applied
+verdict: complete in code, CI and production
 re_verification: false
 open_points_owner_action:
-  - "Deploy a release that contains this phase with the manual `Deploy to production` workflow, following the owner runbook 'Retiring the legacy files' in deploy/README.md (backup check, deploy, report, quarantine dry run and apply, verify)"
+  - "Open observation, not blocking: the per-frame history database of one frame stays at version 0 after the deploy; the runbook note explains the cases the code proves"
   - "Phase 67.1 (second audit) decides whether the coverage floor (96) rises further at its end"
 ---
 
@@ -32,7 +32,11 @@ QUAL-01 met.
 - Flaky picture-lightbox browser test: fixed in plan 04 (and two further waits in #663, #665); no skip.
 - Databases and persistent state: one shared migration module (plan 17), fleet-only device identity, legacy files retired with an owner-run quarantine tool, `fleet.db` schema 5, `history.db` schema 2; documented in `ARCHITECTURE.md`.
 
+## Production
+Deployed by the owner on 2026-11-29 (workflow run 46242505820, commit 98216516, success) after the read-only checks and a state archive taken before the change. Result: `fleet.db` at schema 5, quarantine of the legacy files applied, services active, a frame receives its image. The archive is the way back to the state before schema 5 as long as the owner keeps it. No commit after that deploy changes code (only documents).
+
 ## What is written down, not done
-- Production runs a release older than plan 17 (R21). The deploy stays manual and owner-run; until then the retirement of the legacy files has not happened in production.
+- The per-frame history database that stays at version 0 (see the front matter); not blocking.
 - Largest files (`poll_cycle.py`, `byos_server.py`, `fleet_db.py`) are unchanged in size; Phase 67.1 takes a second look.
 - Annotation coverage of `companion` (1.0 %) and `stub-server` (0 %) did not move.
+- Small leftovers listed in `67-AFTER.md` (`LocationInUse`, a few helpers in `companion/`, the race when a brand new `history.db` is opened).
