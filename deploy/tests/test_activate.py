@@ -153,6 +153,32 @@ def test_rollback_on_http_probe_failure_and_missing_hsts(fake_root, fake_release
     assert os.readlink(fake_root.current_link) == "releases/5555555"
 
 
+def test_probe_fails_and_rolls_back_when_the_device_server_cannot_read_fleet_db(
+    fake_root, fake_release, run_activate
+):
+    # Every HTTP stub still answers the codes the probe expects (401 for the
+    # unauthenticated display request), yet the new release's device server
+    # cannot read fleet.db and would refuse every frame.
+    fake_release("c1ee001")
+    assert run_activate("c1ee001").returncode == 0
+    start = len(fake_root.call_log.read_text().splitlines())
+
+    fake_release("c1ee002")
+    r2 = run_activate(
+        "c1ee002",
+        FAKE_FLEET_CHECK_RC="1",
+        FAKE_FLEET_CHECK_LINE="fleet.db fault FleetDbTooNew",
+        PROBE_TIMEOUT_S="2",
+    )
+
+    assert r2.returncode == 1, r2.stderr
+    assert "probe failed: fleet:fleet.db fault FleetDbTooNew" in r2.stderr
+    assert os.readlink(fake_root.current_link) == "releases/c1ee001"
+    after = fake_root.call_log.read_text().splitlines()[start:]
+    restarts = [ln for ln in after if ln == "systemctl restart skypane-byos.service"]
+    assert len(restarts) == 2, "one forward restart and one rollback restart"
+
+
 def test_caddy_validate_failure_blocks_swap(fake_root, fake_release, run_activate):
     fake_release("8888888")
     r = run_activate("8888888", FAKE_CADDY_RC="1")
