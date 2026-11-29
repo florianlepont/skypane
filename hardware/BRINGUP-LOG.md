@@ -2,7 +2,7 @@
 
 This log records the physical assembly, first flash, and first-light
 verification of the XIAO ESP32-S3 Plus + EE02 driver board + 13.3" Spectra 6
-panel, per plan `01-06-PLAN.md`.
+panel, per the first bring-up plan.
 
 ## Arrival
 
@@ -50,7 +50,7 @@ was re-run and the newly appeared entry was identified as the board:
 /dev/cu.usbmodem1301
 ```
 
-This exact path — no wildcard — is what `firmware/flash.sh` (Task 2) is
+This exact path — no wildcard — is what `firmware/flash.sh` (the flash step) is
 invoked against. This connection has been observed to be flaky across
 sessions (dropped once already), so the path is re-verified with a fresh
 `ls /dev/cu.*` immediately before every flash attempt rather than trusted
@@ -60,20 +60,20 @@ from this log alone.
 
 The battery pack (Kubii "Batterie 3000mAh Li-Po", JST-PH 2.0mm 2-pin) is
 physically present and has **not** been connected to the board. Per this
-plan's own instructions ("Do not plug it in during this task; plan 01-08
-does that"), no connection is made in this plan — first bring-up runs on
+plan's own instructions ("Do not plug it in during this task; the
+first-battery-connection plan does that"), no connection is made in this plan — first bring-up runs on
 USB power only, exactly as designed.
 
 **Polarity check status:** the visual polarity check against the board's
 silkscreen (JST connector, negative pin nearest the USB-C port per
 `hardware/BOM.md`'s `## Battery Connector Verification` section) has
-**not yet been performed**. This plan's acceptance criteria for Task 1
-only requires the battery to be "recorded as present and not yet
+**not yet been performed**. This plan's acceptance criteria for the arrival step
+only require the battery to be "recorded as present and not yet
 connected" — it does not require the polarity check to happen in this
 plan, and the plan's own how-to-verify text assigns the actual connection
-event to plan 01-08, not this one. The polarity check is therefore
-explicitly deferred and tracked here as a **blocking prerequisite for plan
-01-08**: before 01-08 connects the battery for the first time, the
+event to the first-battery-connection plan, not this one. The polarity check is therefore
+explicitly deferred and tracked here as a **blocking prerequisite for the
+first-battery-connection plan**: before it connects the battery for the first time, the
 JST housing orientation must be visually confirmed against the board's
 silkscreen marking (and per BOM.md's own fallback, checked with a
 multimeter if there is any doubt), since a reversed-polarity connection
@@ -84,7 +84,7 @@ destroys the board and is not recoverable.
 **Status: VERIFIED — 2026-08-25**
 
 The EE02 board profile's eight panel pin values, vendored verbatim from
-upstream in plan 01-05 (`firmware/sdkconfig.ee02.defaults`), are now
+upstream in the board-profile plan (`firmware/sdkconfig.ee02.defaults`), are now
 confirmed against real hardware for the first time — closing the concern
 STATE.md tracked about the Spectra 6 dual-controller driver having no
 confirmed off-the-shelf ESP-IDF library. The USB Serial/JTAG console
@@ -129,7 +129,7 @@ with no corrections needed.
 
 ## Panel Observations
 
-Input to Phase 2's rendering work, measured against the actual 13.3"
+Input to the rendering work, measured against the actual 13.3"
 Spectra 6 panel on this board:
 
 - **Full-refresh duration:** measured twice from two independent live
@@ -148,32 +148,32 @@ Spectra 6 panel on this board:
 - **Ghosting/artefacts:** none observed after the refresh settles — no
   visible remnant of a prior image, no banding or streaking within a
   band.
-- **Practical implication for Phase 2:** a ~31.5s refresh means any
-  Phase 2 rendering-cadence decision should budget for the panel being
+- **Practical implication for rendering:** a ~31.5s refresh means any
+  rendering-cadence decision should budget for the panel being
   visibly "in progress" (redrawing) for roughly half a minute after each
   poll that changes the image — not instantaneous, and worth accounting
   for in any UX expectations around how quickly the frame reflects a
   changed flight/train state.
 
-### Phase 7 On-Glass Verification (2026-08-28, plan 07-01)
+### First On-Glass Design Verification (2026-08-28)
 
-**This is the first time the shipped Phase 3 design (PT Serif Regular
+**This is the first time the shipped poster design (PT Serif Regular
 typography, flat single-color state background, per-airline dithered
 illustrations, two-flight composition) has been judged against the real
 13.3" Spectra 6 panel rather than a monitor preview.** Everything below was
 driven from the production render CLI's new `--airline`/`--city`/`--out`
-flags (07-01 Task 1) against the live production host, with `inkframe-poll.timer`
+flags against the live production host, with `inkframe-poll.timer`
 (operationally `skypane-poll.timer` on the actual VPS — see the naming-drift
 note at the end of this entry) stopped for the session and restarted at the
 end.
 
-**D-13 calibration method (full account, for anyone weighing how much
-these numbers are worth).** Both of D-13's authoritative colorimetric
-sources were read in full during Phase 3 and publish no colorimetric data
+**Palette calibration method (full account, for anyone weighing how much
+these numbers are worth).** Both of the authoritative colorimetric
+sources were read in full during the poster-design work and publish no colorimetric data
 for the Spectra 6 panel — a confirmed negative result, not an unexplored
 gap. The starting `PALETTE_RGB` values were therefore a LOW-confidence
 community estimate gathered by eye against a different branded product.
-This Phase 7 pass is an informal visual side-by-side against the real
+This on-glass pass is an informal visual side-by-side against the real
 panel: no colorimeter, no instrumentation — the developer compared the
 monitor-rendered `--calibration-preview` swatches and full-panel renders
 directly against the physical glass by eye and verbal description, plus one
@@ -189,15 +189,15 @@ either, so neither triple changed this session. Yellow stays
 
 **Blue and Green — CHANGED, not left unchanged (deviation from this
 plan's own original acceptance criterion, developer-approved live — see
-07-01-SUMMARY.md's Deviations section for the full Rule 4 write-up).**
-D-21 had only ever confirmed Blue/Green against in-chat monitor mockups,
+the plan summary's Deviations section for the full write-up).**
+The earlier palette decision had only ever confirmed Blue/Green against in-chat monitor mockups,
 never real glass; this session was the first real-glass check of that
 decision. The developer reported, with a real photo of the six-band
 calibration panel as evidence, that both inks rendered "beaucoup plus
 terne et sombre" (much duller/darker) than the on-screen preview. Two
 darkening passes were made, each re-confirmed against the real panel:
 
-| Ink | D-21 (locked, monitor-only) | Pass 1 | Pass 2 (final, "c'est parfait") |
+| Ink | Earlier palette (locked, monitor-only) | Pass 1 | Pass 2 (final, "c'est parfait") |
 |---|---|---|---|
 | Blue (index 4) | (110, 180, 225) | (70, 125, 185) | **(45, 95, 155)** |
 | Green (index 5) | (140, 195, 130) | (80, 140, 95) | **(50, 105, 65)** |
@@ -206,9 +206,9 @@ darkening passes were made, each re-confirmed against the real panel:
 with this session's rationale recorded in that file's own comment block.
 
 **Background field lightening — a second, separate real-glass finding,
-not part of the original D-13 calibration scope.** Independently of the
+not part of the original palette-calibration scope.** Independently of the
 calibration-swatch mismatch above, the developer found the flat single-index
-background field (`panel_format.new_canvas(bg_idx)`, D-21) reads far darker
+background field (`panel_format.new_canvas(bg_idx)`) reads far darker
 again at full-panel coverage than the same ink does in a thin calibration
 band — simultaneous contrast makes a large solid field of dark ink read
 darker than a swatch of the same ink surrounded by other colours. Since
@@ -237,11 +237,11 @@ lighter. Threaded through `draw_top_labels()`, `draw_main_text_block()`,
 confirmed "parfait" on both departing and arriving after this fix.
 
 **PT Serif Regular legibility — fresh finding, does NOT derive from
-02-05-SUMMARY.md.** 02-05's "clearly legible" finding covered Inter glyphs
+the earlier Inter-on-flat-field summary.** That summary's "clearly legible" finding covered Inter glyphs
 on a flat single-index saturated field with no dithering anywhere on the
 panel — a structurally different render (Inter → Zilla Slab → PT Serif
 Regular across three fonts, and the composition itself is now a two-flight
-poster 02-05 never anticipated). This session's own fresh observation: "tout
+poster that earlier check never anticipated). This session's own fresh observation: "tout
 est parfait" (everything perfect) across every typographic role tested —
 the state label (20px), the top tag (18px), the main text block's two lines
 (44px/floor 28px and 22px/floor 16px), and specifically the previous card's
@@ -258,7 +258,7 @@ line by the physical bezel.
 **State distinction (colour + label only, no nose-direction cue) —
 confirmed clear.** Departing (blue field + "DEPARTING" label) and arriving
 (green field + "ARRIVING" label) both read clearly using only background
-colour and label text, with no nose-direction cue (D-24 dropped mirroring
+colour and label text, with no nose-direction cue (mirroring was dropped
 entirely).
 
 **Two-flight composition — confirmed "parfait."** The previous card reads
@@ -271,61 +271,61 @@ intentional.
 lettering (e.g. "AIRFRANCE") is readable at both rendered scales — roughly
 992px for the main illustration and roughly 565px for the previous card.
 
-**Forced departure/arrival (D-02) — visual path confirmed, threshold
+**Forced departure/arrival — visual path confirmed, threshold
 still open.** Departing renders blue-toned with the `DEPARTING` label;
 arriving renders green-toned with the `ARRIVING` label, confirmed across
 repeated renders this session. This closes only the *visual* DEPARTING
 path — the real +200 ft/min vertical-rate threshold remains unvalidated
 against real sensor data and stays open until a genuine departure is
-observed in production (A-02-02-01, carried forward — see
-07-01-SUMMARY.md).
+observed in production (carried forward — see
+the plan summary).
 
-**Long-name stress test (D-04) — confirmed "c'est parfait."** Forced via
+**Long-name stress test — confirmed "c'est parfait."** Forced via
 `--state arriving --callsign AFR56XX --airline "Compagnie Nationale Royale
 Air Maroc Express" --city "Santiago de Compostela–Rosalía de Castro"`: no
 clipping, no bezel overrun, no mid-word wrap, shrunken text still readable.
 The developer did not name a specific smallest-still-readable point size
 beyond confirming it works, so none is invented here.
 
-**Desk-distance composition judgment (D-03) — provisional, not a
+**Desk-distance composition judgment — provisional, not a
 wall-mounted verdict.** Stepped back to roughly wall-viewing distance from
 the desk where the frame currently sits: the aircraft still reads as a
 passenger jet and the whole composition reads as ambient art, not a data
 dump. **The frame is on a desk, not yet wall-mounted** — this judgment is
-explicitly provisional per D-03 and does not block phase closure; the
+explicitly provisional and does not block closing the phase; the
 wall-mounted re-check of ROADMAP criteria 1 and 4 remains open (carried
-forward — see 07-01-SUMMARY.md).
+forward — see the plan summary).
 
 **Teardown — confirmed, not just enabled.** `sudo systemctl start
 skypane-poll.timer` was run, `is-active` returned `active`, and a real
 poll cycle appeared afterward in the journal: a genuine detection
 (hex=39cea9, callsign=TVF64HM), then a second cycle where one provider
 (adsb.lol) timed out but the pipeline gracefully held the previous state —
-normal multi-provider resilience (D-04's disagreement/timeout handling),
+normal multi-provider resilience (the disagreement/timeout handling),
 not a bug. Live detection is confirmed resumed, not just the unit enabled.
 
 **Documentation-drift note (observation, not a blocker).** At session
 start, the actual production systemd units were found to be
 `skypane-poll.timer`/`skypane-byos.service`/`skypane-companion.service`
 under `/opt/skypane/...` — not `inkframe-poll.timer`/`/opt/inkframe/...` as
-this plan's own Task 2 example commands say throughout. The project was
+this plan's own flash-step example commands say throughout. The project was
 renamed InkFrame → SkyPane and the VPS was mid-migration when this plan's
 text was drafted. Every command actually run this session used the real
 `skypane-*` names and `/opt/skypane/...` paths; the plan file's own stale
 example commands were left as-is since correcting them was out of scope for
 this task.
 
-### Phase 8 On-Glass Verification (2026-08-31, plan 08-06)
+### Theme Registry On-Glass Verification (2026-08-31)
 
-**This session put every visual and textual change Phase 8 made — the new
+**This session put every visual and textual change the theme-registry work made — the new
 White default, PT Serif Bold replacing the removed text-backing-plate, the
 four-tier content ladder, the previous card's 20px nudge, and (well beyond
-D-13's stated minimum of one) essentially the full 11-entry theme registry —
+the stated minimum of one) essentially the full 11-entry theme registry —
 in front of the real deployed Spectra 6 panel for the first time.** Driven
 interactively over SSH against the live production VPS
 (`ubuntu@92.222.92.167`), with `skypane-poll.timer` stopped for each forced
-render and restarted at the end, per the same method Phase 7 established.
-Method note, same standard as the Phase 7 entry above: these are
+render and restarted at the end, per the same method the first on-glass design verification established.
+Method note, same standard as that entry above: these are
 uninstrumented visual judgments made by one person, on one panel, under
 whatever lighting the room had — not measurement-grade, and not claimed to
 be.
@@ -338,11 +338,11 @@ now share the same background colour — the developer confirmed this
 explicitly rather than it being assumed.
 
 **Step B — PT Serif Bold legibility with no backing plate. Not derived from
-Phase 7's finding, which judged Regular weight with a plate present.** The
+the first on-glass finding, which judged Regular weight with a plate present.** The
 initial universal-Bold render read, in the developer's words, "très
 agressif" on real ink — most visible on the White default, where Bold's
 extra weight against the highest-contrast combination the panel can produce
-felt heavier than intended. This reopened D-05/D-06 with the developer's
+felt heavier than intended. This reopened the earlier font-weight decisions with the developer's
 explicit instruction and was resolved by decoupling font weight from a
 single blanket value into a new per-theme `weight` registry field
 (`"regular"` or `"bold"`): every flat, undithered theme (White, Black,
@@ -369,12 +369,12 @@ correction scope) done with the developer's own recorded words as the
 in-session-correction-scope's own precedent requires.
 
 **Step E — the coloured themes, on dithered ink for the first time. All six
-Spectra 6 inks shown, none skipped** — well past D-13's stated minimum of
+Spectra 6 inks shown, none skipped** — well past the stated minimum of
 one:
 - **Black (pure, flat)** — "parfait comme ça ! on valide." A real bug was
   caught and fixed here: the flat Black render initially showed visible
   grey, not black. Root cause: `dither.dithered_state_background()`'s fixed
-  40%-toward-white blend (tuned for Phase 7's Blue/Green finding) was being
+  40%-toward-white blend (tuned for the first on-glass Blue/Green finding) was being
   applied unconditionally to every non-white theme, including ones that
   should render flat. Fixed by making flat-vs-dithered a per-theme registry
   bool (`dithered`) rather than a blanket behaviour. Re-confirmed against
@@ -455,28 +455,28 @@ resumed, not just the unit enabled.
 reinstatement of any plate, outline or shadow was requested or applied.
 
 **Open items carried forward, not closed by this session:**
-- A-02-02-01's real +200ft/min departure threshold remains unvalidated
+- The real +200ft/min departure threshold remains unvalidated
   against real sensor data (visual departing/arriving path only) — every
-  real detection observed so far across Phase 7 and Phase 8 has still been
+  real detection observed so far across the first two on-glass sessions has still been
   an arrival.
-- The digest re-pin this phase required three rounds (08-05, then again
+- The digest re-pin this work required three rounds (an earlier plan, then again
   here) as rendering code kept changing through the on-glass session
   itself; the final pinned value in `server/test_poll_loop.py` was read
   from a real CI run (PR #22, reopened, run 33399696789), not recomputed
   locally, per that file's own standing rule.
-- DEVICE-05's unattended multi-day battery discharge run is still deferred
-  to end-of-project, unrelated to this phase.
-- The wall-mounted re-check Phase 7 left open (D-03, ROADMAP criteria 1/4)
+- The unattended multi-day battery discharge run is still deferred
+  to end-of-project, unrelated to this work.
+- The wall-mounted re-check the first on-glass session left open (ROADMAP criteria 1/4)
   is **now closed by this session's Step G** — the frame was observed
   wall-mounted, not on a desk.
-- ROADMAP Phase 7 success criterion 7 (additional selectable CFG-01 theme
+- The ROADMAP success criterion 7 for the first on-glass phase (additional selectable theme
   variants beyond the single corrected "sky" default) is **now discharged,
   and dramatically exceeded** — the criterion envisioned "2-3 alternate
-  Blue/Green theme variants"; this phase instead shipped 11 fully separate,
+  Blue/Green theme variants"; this work instead shipped 11 fully separate,
   individually-validated single-colour themes spanning the whole Spectra 6
   palette.
 
-### Phase 9 On-Glass Verification (2026-09-02, plan 09-04)
+### Diagonal-Band Theme On-Glass Verification (2026-09-02)
 
 **This session put every visual and textual decision spike
 `003-diagonal-band-theme` made — the diagonal band's 5 colour/treatment
@@ -486,8 +486,8 @@ Spectra 6 panel for the first time.** The spike's own README says
 explicitly that none of it had been near real ink before this session.
 Driven interactively over SSH against the live production VPS
 (`ubuntu@92.222.92.167`), with `skypane-poll.timer` stopped for each forced
-render and restarted at the end, per the same method Phase 7/8 established.
-Method note, same standard as the Phase 7/8 entries above: these are
+render and restarted at the end, per the same method the two earlier on-glass sessions established.
+Method note, same standard as the entries above: these are
 uninstrumented visual judgments made by one person, on one panel, under
 whatever lighting the room had — not measurement-grade, and not claimed to
 be.
@@ -529,7 +529,7 @@ text never visibly collided with the band.
 **Step D — the whole composition, at distance.** "C'est parfait" — the
 panel still reads as ambient art at typical viewing distance. **The
 frame's mounting state (desk vs. wall) was not asked about this session**
-— unlike Phase 8's Step G, this is an open gap in this entry, not a
+— unlike the theme-registry session's Step G, this is an open gap in this entry, not a
 confirmed fact; do not assume wall-mounted from this line alone.
 
 **A third, unplanned finding, caught by the developer stress-testing long
@@ -537,7 +537,7 @@ real-world names, not part of the original Step A–E script:** the three
 band text roles (flight number, tracked route line, airline·type line)
 had no shrink-to-fit at all, unlike every other active-state text role —
 confirmed missing by reading the code, not assumed. A long-name render
-(reusing Phase 7's own "Compagnie Nationale Royale Air Maroc Express" /
+(reusing the first on-glass session's own "Compagnie Nationale Royale Air Maroc Express" /
 "Santiago de Compostela–Rosalía de Castro" stress fixture) overflowed
 visibly. Root-caused to two distinct bugs, both fixed and re-confirmed on
 glass:
@@ -600,7 +600,7 @@ enabled.
 **Open items carried forward, not closed by this session:**
 - The frame's mounting state (desk vs. wall) was not asked about this
   session — Step D's "reads as ambient art" verdict carries no wall-mounted
-  claim, unlike Phase 8's Step G.
+  claim, unlike the theme-registry session's Step G.
 - The CLI's manual `--callsign` test path has no way to force an
   `aircraft_type` value (no `--aircraft-type` flag exists), so the
   airline·type line's " · {type}" suffix could not be exercised on real
@@ -618,9 +618,9 @@ enabled.
   not exhaustively checked against every French/European airport
   `api.adsbdb.com` might return a compound municipality for.
 
-### Phase 12 On-Glass Verification (2026-09-05 → 06, plan 12-06)
+### Display-Off On-Glass Verification (2026-09-05 → 06)
 
-**This session put Phase 12's new DISPLAY OFF render state on the real
+**This session put the new DISPLAY OFF render state on the real
 deployed Spectra 6 panel for the first time, walked the full operator loop
 (off from the companion Settings page → dark frame → back on) with the
 poll timer live, and — because the developer read the shipped screen on
@@ -636,7 +636,7 @@ by one person, on one panel, under the room's own lighting — not
 measurement-grade. Timings below are journal timestamps, quoted as such.
 
 **Step A — the three hold screens, side by side, and what they became.**
-The screen as plan 12-02 shipped it (flat White, 72px Bold `DISPLAY OFF`,
+The screen as it first shipped (flat White, 72px Bold `DISPLAY OFF`,
 the quiet-hours shape) went up first. Developer, on the panel: *"c'est
 parfait ! mais ça manque peut-être d'un retour à la ligne après le 'page.'
 Et un petit logo sleep aussi au dessus du texte"*. Both applied in
@@ -656,7 +656,7 @@ theme's on-glass-validated recipe, white ink) — keeping the power ring.
 That blend went up and was judged on the three points named in advance:
 
 1. **The dimmed field itself** — reads as a soft even grey on the ink, not
-   the grain the preview shows (Phase 7's finding about dithered fields,
+   the grain the preview shows (the first on-glass finding about dithered fields,
    reconfirmed): *validé*.
 2. **Regular white body text at 40px on a dithered field** — the first
    time this project put Regular white on dither (the Grey theme only ever
@@ -675,20 +675,20 @@ onto the same composition's white variant with a runway glyph (a first
 draft with solid threshold bars read as a battery at glyph size and was
 replaced by threshold "piano keys" before going up). On glass the
 developer asked for the body to break before "The display" (*"sauf à la
-ligne"*) and then for the Phase 2 em dash to go (*"tu as laissé le tiret
+ligne"*) and then for the original em dash to go (*"tu as laissé le tiret
 moche, remplace par un point"*) — the session's only change to locked
 copy — and accepted that final fix from the preview alone by explicit
 choice (*"pas besoin de retester, tu valides direct"*).
 
-**What this settled.** The distinguishability question `12-UI-SPEC.md`
+**What this settled.** The distinguishability question the UI spec
 flagged — three White/Black centred-text hold screens — was answered by
 construction, not wording: **dark means the frame is resting on purpose
 (DISPLAY OFF, QUIET HOURS), white means it is working (the empty state,
 the flight boards)**, all three now one composition, the two dark ones
-told apart by glyph. This revises `12-CONTEXT.md` D-03's "same shape as
-quiet hours" default by choice, on glass, not through the UI-SPEC's
-escalation ladder; recorded in `12-CONTEXT.md`, `12-UI-SPEC.md` and
-`10-UI-SPEC.md`. Tests 120, 129 and 64 retargeted to pin the new fields
+told apart by glyph. This revises the "same shape as
+quiet hours" default of the phase context by choice, on glass, not through the UI spec's
+escalation ladder; recorded in that phase's context and UI spec and
+in the earlier UI spec. Tests 120, 129 and 64 retargeted to pin the new fields
 and the tracked label, not relaxed. Code: `4885206`, `84f3a62`,
 `ab4a3ec`, `24e2ef3`.
 
@@ -715,14 +715,14 @@ timeline:
   once, on the first 30s cycle after the click.
 - 21:35:13 — the frame's next wake; fetched the entry render
   (`53ee1f29…`) at 21:35:15, on the glass ≈21:35:47. **Off latency ≈ 3
-  min 07 s from the click** (D-02's "within about 5 minutes").
+  min 07 s from the click** (the "within about 5 minutes" target).
 - **Silent hold, overnight:** the developer went to bed with the display
   off. Between the entry fetch (21:35:16) and the exit (05:27:51 next
   morning) the frame checked in **93 times and fetched 0 images**, at a
-  steady **304 s** cadence (D-01's 300 s pin plus wake overhead — note the
+  steady **304 s** cadence (the 300 s pin plus wake overhead — note the
   configured `SKYPANE_SLEEP_S` was already 300, so the pin did not
   *change* the cadence here, it held it); the server ran **920 hold
-  cycles**, every one `entered=False panel_changed=False`. That is D-07 in
+  cycles**, every one `entered=False panel_changed=False`. That is the no-repaint hold rule in
   production for 7 h 52 min: not one repaint. Battery 3918 mV at both
   ends.
 - 05:27:35 — a check-in. The developer re-enabled the display ~16 s
@@ -741,8 +741,8 @@ toggle off, open a quiet-hours window and confirm no repaint at its start
 nor at its end — was not run. `quiet_hours_enabled` stayed `false` all
 night, so the overnight hold, long as it was, never exercised the two
 mechanisms together. Stated here so it is not mistaken for covered: this
-is the D-05/D-07 overlap, and its only evidence remains 12-03's and
-12-04's tests with their executed negative controls.
+is the overlap between the quiet-hours sleep rule and the hold rule, and its only evidence remains the earlier plans'
+tests with their executed negative controls.
 
 **Step F — teardown, an acceptance criterion.** `display_enabled: true`
 (the developer's own re-enable), `skypane-poll.timer` active, real poll
@@ -751,9 +751,9 @@ was left on live detection, showing a real departure — exactly the state
 it was in before the session, timer included.
 
 **Not verified this session, stated plainly:**
-- **D-05's sleep axis** — `max(300, quiet_hours_remaining)` — did not run
+- **The quiet-hours sleep axis** — `max(300, quiet_hours_remaining)` — did not run
   on real hardware: `quiet_hours_enabled` was `false` overnight, so the
-  two mechanisms never overlapped. It remains covered by 12-03's tests and
+  two mechanisms never overlapped. It remains covered by the earlier plan's tests and
   their executed negative control only.
 - The QUIET HOURS screen's own operator loop (window entry/exit with the
   new composition) was not walked; only its forced render was judged.
@@ -767,7 +767,7 @@ it was in before the session, timer included.
 
 ## Flashing Tooling
 
-`esptool` was installed via Homebrew (not pip), keeping Phase 1's
+`esptool` was installed via Homebrew (not pip), keeping the first bring-up's
 zero-pip-install property intact:
 
 ```
@@ -815,7 +815,7 @@ specific hardware fact. Logged here under Rule 3 (auto-fixed blocking
 issue) rather than as a `firmware/VENDOR.md` divergence, since no
 vendored file's content changed.
 
-## Flash Attempt (Task 2)
+## Flash Attempt
 
 **Working command** (device at `/dev/cu.usbmodem1301`):
 
@@ -948,7 +948,7 @@ The real blit (GPIO configure -> panel power-on -> refresh) took from
 t=+11976ms to t=+43516ms, roughly **31.5 seconds** — comfortably inside
 `epd13in3e.c`'s 60-second `DRF` busy-wait timeout, and a first real
 measurement of this panel's full-refresh duration (see
-`## Panel Observations` in Task 3's section below). No brownout, no
+`## Panel Observations` in the first-light verification section below). No brownout, no
 panic, across this or the two-earlier-download boot recorded in the
 stub server's log.
 
@@ -956,7 +956,7 @@ stub server's log.
 after this capture (`make_test_panel.py --pattern palette`, hash
 `62360cd7...`, matching the original), and the device was woken again
 (another `firmware/flash.sh` reflash) so the panel redraws the correct
-six-band image before the Task 3 human visual check — the quadrants
+six-band image before the human visual check — the quadrants
 image was a diagnostic-only detour and never the intended first-light
 picture.
 
@@ -1002,20 +1002,20 @@ after:**
   toggles once per wake. Re-source the pin later; no urgency.
 - **Dark while awake, lit while asleep** — polarity is inverted, which is
   the one outcome that actually costs battery (an LED left lit through
-  deep sleep would cost DEVICE-05 an order of magnitude of battery life).
+  deep sleep would cost the battery-life target an order of magnitude of battery life).
   Set `CONFIG_FP_LED_ACTIVE_LOW=n` in `firmware/sdkconfig.ee02.defaults`
   and reflash. Outcome 3 above is the one that matters most and must be
-  treated as a defect fixed before any DEVICE-05 discharge run.
+  treated as a defect fixed before any battery discharge run.
 - **A panel artefact appears** — the pin is claimed by something on the
   EE02 driver board after all. Change `CONFIG_FP_PIN_LED` to an
   unclaimed value, or drop the feature; do not leave it driving a shared
   line.
 
-## ADC Battery-Sense Bring-Up (Phase 5, DEVICE-04)
+## ADC Battery-Sense Bring-Up
 
 **Status: CONFIRMED — 2026-08-28**
 
-Plan `05-03` Task 3's whole open question was narrow: `05-RESEARCH.md` rated
+The battery-sense plan's whole open question was narrow: its research rated
 the EE02's factory battery-sense circuit MEDIUM-HIGH confidence, because the
 Seeed EE0x driver-board cookbook's applicability banner names EE02 by name
 but its worked example says "EE04". This section closes that out on the
@@ -1034,8 +1034,8 @@ fp_batt: battery mv=4156 pin_mv=2078
 `2078 * 2 = 4156` — the sense pin reads *exactly* half the reported pack
 voltage, which is precisely what a working 2:1 factory divider produces.
 **This confirms the EE02 shares the same factory battery-sense circuit the
-EE0x cookbook documents for the EE04 worked example** — Assumption A1 in
-`05-RESEARCH.md` is closed as TRUE, at HIGH confidence, on this exact board.
+EE0x cookbook documents for the EE04 worked example** — the research's key assumption
+is closed as TRUE, at HIGH confidence, on this exact board.
 No polarity inversion, no wrong settle delay, and no divider-ratio mismatch
 were observed — `battery_math.c`'s `FP_BATTERY_DIVIDER_NUM`/`_DEN` constants
 needed no correction, and `battery.c`'s enable-line polarity and
@@ -1045,7 +1045,7 @@ The same console capture also carried the normal wake cycle, unaffected by
 the two newly driven GPIOs: `poll ok sleep_s=30 hash_skip=1` and
 `sleep enter sleep_s=30` both appeared exactly as they do without this
 change, and the panel showed no garbling and no stuck refresh. This is the
-practical proof `T-05-03-02`'s pin-collision guard was checking for on
+practical proof the pin-collision guard was checking for on
 paper — on real glass, the battery-sense GPIOs (`CONFIG_FP_PIN_BATTERY_ADC`
 = GPIO1, `CONFIG_FP_PIN_BATTERY_ADC_EN` = GPIO6) collide with nothing the
 panel or the keys already own.
@@ -1066,9 +1066,9 @@ recorded here as skipped, not as a failure.
 **Step 3 — the icon on real glass.** Confirmed twice, at two different
 icon sizes, via direct authorized server-side injection into the live
 production server's `battery_state.json` (`battery_mv=3400`, below the
-3500mV D-01 threshold) rather than draining the real pack or crafting a
+3500mV low-battery threshold) rather than draining the real pack or crafting a
 synthetic device HTTP request — this exercises the exact same server-side
-hysteresis and render code path plan `05-02` built, end to end, with a real
+hysteresis and render code path the battery-icon plan built, end to end, with a real
 device fetching the result on its own next poll.
 
 1. **First pass, original (pre-shrink) icon geometry.** Server logs showed
@@ -1082,7 +1082,7 @@ device fetching the result on its own next poll.
    the hysteresis (`battery_low=False`, confirmed both in server logs and
    by the developer watching the icon vanish).
 2. **Feedback and correction.** The developer's read on pass 1 was that the
-   icon was too large. A separate quick task (`260828-0qo`, already
+   icon was too large. A separate quick task (the icon-size fix, already
    committed and already deployed to the same production server before this
    checkpoint's Step 3 was considered complete) reduced every icon geometry
    constant by 30% (`round(original * 0.7)`): the bounding box moved from
@@ -1105,27 +1105,27 @@ in both passes.
 **No production code change resulted from Step 1** — the polarity, settle
 delay, and divider ratio in `battery.c`/`battery_math.c` all worked
 correctly on the very first flash, so `battery.c`, `battery_math.c`, and
-`test_battery_math.c` are unchanged from what Task 2 already committed. The
+`test_battery_math.c` are unchanged from what the firmware step already committed. The
 only production code change to land from this bring-up session is the
-already-separately-committed icon-size quick task (`260828-0qo`), which is
+already-separately-committed icon-size quick task, which is
 outside this task's own file scope.
 
 **No soldering, no external component, and no hardware modification** was
 involved anywhere in this bring-up — every step above was firmware
 flashing, console reading, and a forced server-side value, exactly as
-`05-RESEARCH.md`'s corrected hardware paragraph and this plan's own "What
+the research's corrected hardware paragraph and this plan's own "What
 this plan explicitly does NOT do" section required. `hardware/BOM.md` gains
 no new line item.
 
 ---
-*Log opened: 2026-08-25, Task 1 of plan 01-06. Task 2 flash+verify
+*Log opened: 2026-08-25, first bring-up plan, first task. Flash+verify
 recorded 2026-08-25 21:38 UTC; first-boot capture diagnosed and resolved
 2026-08-25 22:1x UTC (see `## First-Boot Capture: Diagnosis (resolved)`
 above) — root cause was the device's own correct deep-sleep USB
 power-off, not a fault. User LED Bring-Up section (GPIO21) opened
-2026-08-27, plan `260827-wo4` Task 4, pre-registered before the board is
-flashed for this feature. ADC Battery-Sense Bring-Up section (Phase 5,
-DEVICE-04) recorded 2026-08-28, plan `05-03` Task 3 — sense circuit
+2026-08-27, quick task, pre-registered before the board is
+flashed for this feature. ADC Battery-Sense Bring-Up section
+recorded 2026-08-28, battery-sense plan — sense circuit
 confirmed on the first flash attempt, no code correction needed; icon
 confirmed on real glass across two passes (original and 30%-shrunk
 geometry).*
