@@ -36,31 +36,66 @@ _ARTIFACT_SUFFIXES = (
     "UI-SPEC", "PATTERNS", "VALIDATION", "UAT",
 )
 
+# A standalone phase-plan id (two digits, a dash, two digits). The look-arounds keep it from
+# matching times (23:00-07:00), dates (2026-09-01), ranges with a unit
+# (30-60s, 12-30 s, 60-65 %), a range after pages, lines or rows, arithmetic
+# ((36-20)/2) and the two Orly runway
+# designators (06-24, 02-20), which are runway names, not plan ids.
+_RANGE_WORDS = ("pages", "page", "lines", "line", "rows", "steps", "between", "from")
+_BARE_PLAN_ID = (
+    "".join(r"(?<!\b%s )" % w for w in _RANGE_WORDS)
+    + r"(?<![\w:.\-/$#])(?:pre-)?(?!(?:06-24|02-20)\b)\d{2}-\d{2}(?:'s)?"
+    r"(?![\w:%/]|-\w|\.\d|\)/|\s?(?:%|s(?:econds?)?\b|ms\b|px\b|mA\b|min(?:utes?)?\b|h(?:ours?)?\b|days?\b))"
+)
+
 PATTERNS = [
     ("plan-artifact", re.compile(
         r"\b\d{1,3}(?:\.\d+){0,2}(?:-\d{1,2}[a-z]?)?-"
         r"(?:" + "|".join(_ARTIFACT_SUFFIXES) + r")(?:\.md)?\b"
     )),
-    ("d-id", re.compile(r"\bD-(?:A\d{1,2}|\d{2}-\d{2}|\d{1,3})\b")),
+    ("d-id", re.compile(r"\bD-(?:A\d{1,2}|\d{2}-\d{2}|\d{1,3}[a-z]?)\b")),
     ("prefix-id", re.compile(
         r"\b(?:" + "|".join(ALLOWLISTED_PREFIXES) + r")-\d{1,3}\b"
     )),
-    ("threat-id", re.compile(r"\bT-\d{2}(?:-\d{2}){1,3}\b")),
+    ("threat-id", re.compile(
+        r"\bT-(?:\d{2}(?:\.\d+)?(?:-\d{2}){1,3}|v\d+(?:-\d{2}){2}|[a-z]{2,4}-\d{2})\b"
+    )),
+    ("finding-id", re.compile(r"\b(?:UF|[AS])-\d{2}(?:-\d{2})*\b")),
+    ("ui-spec-id", re.compile(r"\b\d{2}(?:\.\d+){2,}-\d{2}\b")),
     ("quick-task", re.compile(r"\b\d{6}-[a-z0-9]{3}\b")),
     ("phase-word", re.compile(r"\bPhase \d+\b")),
     ("planning-path", re.compile(r"\.planning/")),
     ("bare-plan-id", re.compile(
         r"\b(?:plan|Plan) \d{1,3}-\d{2}[a-z]?\b"
         r"|\b\d{1,3}-\d{2}[a-z]?\b(?= Task)"
+        r"|" + _BARE_PLAN_ID
     )),
 ]
 
+# Patterns that do not apply to Markdown: documents may point at a file under
+# the planning directory, and a vendor part number is not a finding id.
+DOC_SKIPPED_PATTERNS = {"planning-path", "finding-id"}
 
-def find_pattern_hits(text):
-    """Return every (pattern_name, start_offset, matched_text) in a text blob."""
+# A pointer to a file under the planning directory (the whole path, so the
+# plan-file name inside it is not read as a history id either).
+_PLANNING_POINTER = re.compile(r"\.planning/[^\s`)>\]]*")
+
+
+def find_pattern_hits(text, doc=False):
+    """Return every (pattern_name, start_offset, matched_text) in a text blob.
+
+    `doc=True` applies the Markdown subset (DOC_SKIPPED_PATTERNS are left out).
+    """
     hits = []
+    pointers = (
+        [m.span() for m in _PLANNING_POINTER.finditer(text)] if doc else []
+    )
     for name, pattern in PATTERNS:
+        if doc and name in DOC_SKIPPED_PATTERNS:
+            continue
         for m in pattern.finditer(text):
+            if any(a <= m.start() < b for a, b in pointers):
+                continue
             hits.append((name, m.start(), m.group(0)))
     hits.sort(key=lambda h: h[1])
     return hits
@@ -501,6 +536,26 @@ def extractor_for_path(path):
     return None
 
 
+def is_markdown(path):
+    return path.endswith(".md")
+
+
+def extract_markdown(source):
+    """One (line, text) span per prose line of a Markdown document.
+
+    Fenced code blocks are skipped: they hold quoted command output and raw
+    log data, which are records and not prose."""
+    spans = []
+    in_fence = False
+    for idx, line in enumerate(source.split("\n"), start=1):
+        if line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if not in_fence and line.strip():
+            spans.append((idx, line))
+    return spans
+
+
 _EXCLUDED_BASENAMES = {"LICENSE", "NOTICE"}
 
 
@@ -508,15 +563,13 @@ def is_excluded(path):
     p = path.replace(os.sep, "/")
     if p.startswith(".planning/") or p.startswith(".claude/"):
         return True
-    if p.endswith(".md"):
-        return True
     if os.path.basename(p) in _EXCLUDED_BASENAMES:
         return True
     if p.startswith("server/fixtures/") or p.startswith("hardware/fixtures/") or p.startswith("hardware/logs/"):
         return True
     if re.match(r"^server/requirements.*\.txt$", p):
         return True
-    if extractor_for_path(p) is None:
+    if extractor_for_path(p) is None and not is_markdown(p):
         return True
     return False
 
@@ -543,13 +596,14 @@ def check(paths=None, root="."):
         full = os.path.join(root, rel)
         if not os.path.isfile(full):
             continue
-        extractor = extractor_for_path(rel)
+        doc = is_markdown(rel)
+        extractor = extract_markdown if doc else extractor_for_path(rel)
         if extractor is None:
             continue
         with open(full, encoding="utf-8", errors="replace") as fh:
             source = fh.read()
         for start_line, text in extractor(source):
-            for name, mstart, matched in find_pattern_hits(text):
+            for name, mstart, matched in find_pattern_hits(text, doc=doc):
                 line_no = start_line + text[:mstart].count("\n")
                 hits.append((rel, line_no, name, matched))
     return hits
