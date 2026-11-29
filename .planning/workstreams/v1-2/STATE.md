@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: Fleet platform
 current_plan: 11
-status: Phase 67 closed 2026-11-29 and deployed
-stopped_at: Phase 67 closed
-last_updated: "2026-11-27T14:14:54.708Z"
+status: Phase 59 closed 2026-11-29
+stopped_at: Phase 59 closed; Phase 67.1 (second audit) follows
+last_updated: 2026-11-29T11:37:41.905Z
 last_activity: 2026-11-27
 progress:
   total_phases: 25
@@ -20,14 +20,14 @@ progress:
 ## Project Reference
 
 **Core Value:** Glancing at the frame tells you, in real time, which plane is taking off or landing right now — while also being a satisfying ambient piece on the wall.
-**Current focus:** Phase 67.1 — second audit (Phase 67 closed 2026-11-29)
+**Current focus:** Phase 67.1 — second audit (Phases 67 and 59 closed 2026-11-29)
 
 ## Current Position
 
 Phase: 66 (security-audit) — complete and verified
 Next: Phase 67.1
-Status: Phase 67 closed 2026-11-29 (67-VERIFICATION.md); deployed to production the same day; Phase 67.1 and Phase 59 follow
-Last activity: 2026-11-27
+Status: Phase 59 closed 2026-11-29 (59-VERIFICATION.md): comment-history debt cleared, guard tightened for code and Markdown; Phase 67.1 follows
+Last activity: 2026-11-29
 
 Progress: [████████░░] 84%
 

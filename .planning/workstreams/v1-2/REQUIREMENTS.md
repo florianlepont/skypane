@@ -128,7 +128,7 @@ Runs in parallel with v1.1 Phase 47 (open, untouched). Phase numbering continues
 
 ### Debt
 
-- [ ] **DEBT-01**: The comment-history guard debt is cleared (or its baseline only shrinks), and no v1.2 phase adds violations.
+- [x] **DEBT-01**: The comment-history guard debt is cleared (or its baseline only shrinks), and no v1.2 phase adds violations.
 
 ## Future Requirements
 
@@ -205,7 +205,7 @@ Coverage: 47/47 v1.2 requirements mapped, each to exactly one phase.
 | UX-02 | Phase 61 | Complete |
 | UX-03 | Phase 61 | Complete |
 | UX-04 | Phase 61 | Complete |
-| DEBT-01 | Phase 59 | Pending |
+| DEBT-01 | Phase 59 | Complete |
 | PSR-01 | Phase 62 | Complete |
 | PSR-02 | Phase 62 | Complete |
 | PSR-03 | Phase 62 | Complete |
