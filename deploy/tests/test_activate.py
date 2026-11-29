@@ -779,3 +779,69 @@ def test_env_file_content_is_never_evaluated_by_the_switch_parser(
         f"SKYPANE_ENABLE_SECOND_HARDWARE=$(touch {marker})")
     assert seen is None
     assert not marker.exists()
+
+
+def _deploy_ok(fake_release, run_activate, sha):
+    fake_release(sha)
+    result = run_activate(sha)
+    assert result.returncode == 0, result.stderr
+
+
+def test_history_maintenance_smoke_failure_blocks_swap(fake_root, fake_release, run_activate):
+    _deploy_ok(fake_release, run_activate, "aa00001")
+    incoming = fake_release("aa00002")
+    (incoming / "server" / "history_maintenance.py").write_text("import sys\nsys.exit(1)\n")
+
+    result = run_activate("aa00002")
+
+    assert result.returncode != 0
+    assert "smoke check failed" in result.stderr
+    assert os.readlink(fake_root.current_link) == "releases/aa00001"
+
+
+def test_history_maintenance_units_are_installed(fake_root, fake_release, run_activate):
+    _deploy_ok(fake_release, run_activate, "bb00001")
+
+    for name in ("skypane-history-maintenance.service", "skypane-history-maintenance.timer"):
+        assert (fake_root.unit_dir / name).is_file(), name
+
+
+def test_history_maintenance_timer_is_never_enabled_or_started(
+    fake_root, fake_release, run_activate
+):
+    _deploy_ok(fake_release, run_activate, "cc00001")
+    _deploy_ok(fake_release, run_activate, "cc00002")
+    _deploy_ok(fake_release, run_activate, "cc00002")
+
+    log = fake_root.call_log.read_text().splitlines()
+    for line in log:
+        if line.startswith(("systemctl enable", "systemctl start", "systemctl restart")):
+            assert "skypane-history-maintenance" not in line, line
+
+
+def test_history_maintenance_timer_is_restarted_only_if_running_after_a_reload(
+    fake_root, fake_release, run_activate
+):
+    _deploy_ok(fake_release, run_activate, "dd00001")
+
+    log = fake_root.call_log.read_text()
+    reload_idx = log.index("systemctl daemon-reload")
+    try_idx = log.index("systemctl try-restart skypane-history-maintenance.timer")
+    assert reload_idx < try_idx
+
+
+def test_history_maintenance_journal_is_printed_on_a_failed_probe(
+    fake_root, fake_release, run_activate
+):
+    _deploy_ok(fake_release, run_activate, "ee00001")
+    fake_release("ee00002")
+
+    result = run_activate(
+        "ee00002", FAKE_INACTIVE="skypane-companion.service", PROBE_TIMEOUT_S="1"
+    )
+
+    assert result.returncode != 0
+    assert any(
+        line.startswith("journalctl") and "skypane-history-maintenance.service" in line
+        for line in fake_root.call_log.read_text().splitlines()
+    )
