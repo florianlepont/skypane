@@ -75,48 +75,6 @@ class _Bounds(NamedTuple):
     clean_text: str | None
 
 
-def _stored_frame(conn: sqlite3.Connection, frame_id: str) -> tuple[str, str] | None:
-    """(state path, hardware type) of a registered frame, else of a retired
-    one whose data is kept, else None."""
-    row = fleet_db.get_device(conn, frame_id)
-    if row is not None:
-        return str(row["state_path"]), str(row["hardware_type"])
-    retired = conn.execute(
-        "SELECT previous_state_path, hardware_type FROM pending_devices "
-        "WHERE previous_device_id = ? AND status = ? ORDER BY retired_at DESC LIMIT 1",
-        (frame_id, fleet_db.PENDING_STATUS_RETIRED)).fetchone()
-    if retired is None or retired["previous_state_path"] is None:
-        return None
-    return str(retired["previous_state_path"]), str(retired["hardware_type"])
-
-
-def resolve_frame(root: str, frame_id: str) -> ExportFrame | None:
-    """The frame `frame_id` (already format-checked) with its history
-    directory, or None when fleet.db does not know it or its stored path is
-    not the canonical one for it. A retired frame stays readable while its
-    data is kept. Raises sqlite3.Error when fleet.db is unreadable."""
-    try:
-        conn = fleet_db.connect_readonly(root)
-    except fleet_db.FleetDbAbsent:
-        return None
-    try:
-        conn.row_factory = sqlite3.Row
-        stored = _stored_frame(conn, frame_id)
-    finally:
-        conn.close()
-    if stored is None:
-        return None
-    state_path, hardware_type = stored
-    if state_path != device_dirs.LIVE_STATE_PATH and state_path != device_dirs.state_path_for(frame_id):
-        return None
-    try:
-        directory = device_dirs.resolve_state_dir(root, state_path)
-    except ValueError:
-        return None
-    return ExportFrame(frame_id, hardware_type, directory,
-                       state_path == device_dirs.LIVE_STATE_PATH)
-
-
 def _label_for(hardware_type: str) -> str:
     profile = hardware.REGISTRY.get(hardware_type)
     return hardware_type if profile is None else profile.label
