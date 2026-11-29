@@ -67,15 +67,9 @@ DRAWING_RING_VALUE_CLASS = "drawing-ring-value"
 DRAWING_ARC_TRACK_CLASS = "drawing-arc-track"
 DRAWING_ARC_VALUE_CLASS = "drawing-arc-value"
 
-# The check-in regularity grid's cells: a base class plus four state
-# modifiers — the fourth ("no observation") is a different kind of
-# statement from the three verdicts. The modifiers set `color` only, so
-# the same four classes paint an SVG cell and an HTML legend swatch.
+# The class the removed check-in regularity grid's cells carried. No
+# drawing emits it any more; pages are asserted not to draw it.
 DRAWING_CELL_CLASS = "drawing-cell"
-DRAWING_CELL_ON_CADENCE_CLASS = "drawing-cell--on-cadence"
-DRAWING_CELL_LATE_CLASS = "drawing-cell--late"
-DRAWING_CELL_MISSING_CLASS = "drawing-cell--missing"
-DRAWING_CELL_NONE_CLASS = "drawing-cell--none"
 
 # Status colouring for a drawing whose marks carry an ok/warn/error
 # verdict; these set `color`, so every currentColor shape beneath them
@@ -137,11 +131,6 @@ DRAWING_CLASSES = (
     DRAWING_ARC_TRACK_CLASS,
     DRAWING_ARC_VALUE_CLASS,
     DRAWING_ARC_TICK_CLASS,
-    DRAWING_CELL_CLASS,
-    DRAWING_CELL_ON_CADENCE_CLASS,
-    DRAWING_CELL_LATE_CLASS,
-    DRAWING_CELL_MISSING_CLASS,
-    DRAWING_CELL_NONE_CLASS,
     DRAWING_STATUS_OK_CLASS,
     DRAWING_STATUS_WARN_CLASS,
     DRAWING_STATUS_ERROR_CLASS,
@@ -762,94 +751,6 @@ def _day_band_mark_percents(day_start, day_seconds, instants):
             continue
         kept.append(percent)
     return kept, len(supplied) - len(kept)
-
-
-# --- the check-in regularity grid: one cell, one bucket ---------------
-# Unit scheme, not percentage: a cell is an aspect-locked mark, and
-# percentage geometry would letterbox it. The fourth state (no
-# observation) is the drawing's subject: a bucket the record says
-# nothing about must not read as either verdict.
-
-# The width, in CSS pixels, a drawing has inside a Health card at the
-# 360px contract floor. Measured in a real browser (test_browser_ux.py
-# re-derives it from the card's live clientWidth): 278.00px, the same
-# number the day band above measures on Home by a different route.
-CARD_DRAWING_WIDTH_PX = 278
-
-# The smallest square a cell may be drawn at: the WCAG 2.5.8 (AA) target
-# size. Applicable here because a cell carries a <title> and is a
-# pointer target — a target nobody can hit is a tooltip nobody can read.
-CELL_MIN_SIZE_PX = 24
-
-# Clear ground between two cells, so two adjacent verdicts of different
-# colours read as separate rather than one block. 3 is the smallest
-# value that survives the fractional cell size below without a rounding
-# artefact closing the gap.
-CELL_GAP_PX = 3
-
-# Ten cells is the most one row can hold at the 360px floor while every
-# cell clears CELL_MIN_SIZE_PX ((278 - 3*9) / 10 = 25.10px; 11 cells
-# would be 22.55px, under the floor). grid_columns() below computes this
-# rather than hard-coding it, so a narrower card reduces columns on its
-# own.
-
-# The row count is what bounds the element count: columns are bounded by
-# width, rows are not, so a caller handing over a year of buckets would
-# emit a year of rects. Six rows of ten (60 cells) is what GRID_MAX_ROWS
-# allows; anything past that is reported to the caller, not drawn.
-GRID_MAX_ROWS = 6
-
-# The four cell states, keyed on wake.classify_check_in_gap()'s own
-# CHECK_IN_* values — re-typed here since this module is stdlib-only and
-# may not import the server package. test_status_pages.py asserts this
-# table's keys match that function's four values exactly.
-CELL_STATE_CLASSES = {
-    "on_cadence": DRAWING_CELL_ON_CADENCE_CLASS,
-    "late": DRAWING_CELL_LATE_CLASS,
-    "missing": DRAWING_CELL_MISSING_CLASS,
-    "unknown": DRAWING_CELL_NONE_CLASS,
-}
-
-
-def cell_class(state):
-    """The cell modifier for one wake.classify_check_in_gap() verdict.
-    Never raises.
-
-    An unrecognised state falls to the no-observation class, never to a
-    real verdict: a cell always paints something, and only the
-    no-observation class claims nothing about the device.
-    """
-    return CELL_STATE_CLASSES.get(state, DRAWING_CELL_NONE_CLASS)
-
-
-def grid_columns(width=CARD_DRAWING_WIDTH_PX):
-    """The most cells one row of a `width`-pixel grid can hold while
-    every cell stays at least CELL_MIN_SIZE_PX square. At least 1. Never
-    raises.
-
-    Solves (width - gap*(c-1))/c >= min for c and floors the result.
-    """
-    if not is_number(width) or width <= 0:
-        width = CARD_DRAWING_WIDTH_PX
-    return max(1, int((width + CELL_GAP_PX) // (CELL_MIN_SIZE_PX + CELL_GAP_PX)))
-
-
-def grid_cell_size(width=CARD_DRAWING_WIDTH_PX, columns=None):
-    """The side of one square cell, in CSS pixels, for a `columns`-wide
-    grid inside `width`. Never raises.
-
-    Deliberately fractional: rounding down to whole pixels would leave
-    the canvas narrower than its card, so the HTML label row beneath
-    (sized from the card) would drift out from under the last column.
-    """
-    if not is_number(width) or width <= 0:
-        width = CARD_DRAWING_WIDTH_PX
-    if columns is None:
-        columns = grid_columns(width)
-    if not is_number(columns) or columns < 1:
-        columns = 1
-    columns = int(columns)
-    return (width - CELL_GAP_PX * (columns - 1)) / float(columns)
 
 
 # --- internals --------------------------------------------------------
