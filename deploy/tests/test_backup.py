@@ -9,11 +9,15 @@ import hashlib
 import importlib.util
 import os
 import stat
+import subprocess
+import sys
 import tarfile
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 from server import fleet_db, history_db
 
@@ -305,6 +309,65 @@ class TestRetention:
             assert not (archive_dir / name).exists()
             assert not (archive_dir / (name + ".sha256")).exists()
         assert not (archive_dir / "skypane-state-20260801T000000Z.tar.gz.sha256").exists()
+
+
+def _seed_three_archives(archive_dir):
+    archive_dir.mkdir()
+    base = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    names = []
+    for i in range(3):
+        ts = (base + timedelta(days=i)).strftime("%Y%m%dT%H%M%SZ")
+        name = "skypane-state-%s.tar.gz" % ts
+        (archive_dir / name).write_bytes(b"fake")
+        (archive_dir / (name + ".sha256")).write_text("deadbeef  %s\n" % name)
+        names.append(name)
+    return names
+
+
+def _run_script(state_dir, archive_dir, keep):
+    return subprocess.run(
+        [
+            sys.executable,
+            str(_MODULE_PATH),
+            "--state-dir",
+            str(state_dir),
+            "--archive-dir",
+            str(archive_dir),
+            "--keep",
+            keep,
+        ],
+        capture_output=True,
+        text=True,
+    )
+
+
+class TestKeepValidation:
+    @pytest.mark.parametrize("value", ["0", "-1", "-5"])
+    def test_keep_below_one_is_refused_and_no_archive_is_touched(self, tmp_path, value):
+        state_dir = tmp_path / "state"
+        archive_dir = tmp_path / "archives"
+        _seed_minimal_state(state_dir)
+        _seed_three_archives(archive_dir)
+        before = sorted(p.name for p in archive_dir.iterdir())
+
+        result = _run_script(state_dir, archive_dir, value)
+
+        assert result.returncode == 2
+        assert "--keep" in result.stderr
+        assert sorted(p.name for p in archive_dir.iterdir()) == before
+
+    def test_keep_1_retains_only_the_newest_archive(self, tmp_path):
+        state_dir = tmp_path / "state"
+        archive_dir = tmp_path / "archives"
+        _seed_minimal_state(state_dir)
+        seeded = _seed_three_archives(archive_dir)
+
+        result = _run_script(state_dir, archive_dir, "1")
+
+        assert result.returncode == 0
+        remaining = _archive_names(archive_dir)
+        assert len(remaining) == 1
+        assert remaining[0] not in seeded
 
 
 class TestErrorHandling:
