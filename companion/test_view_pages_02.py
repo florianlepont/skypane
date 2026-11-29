@@ -98,7 +98,7 @@ _LIGHTBOX_AIRLINES_ONLY_TOKENS = (
 # future wave introducing a fourth rendered-but-not-yet-scripted token.
 _LIGHTBOX_RENDER_ONLY_TOKENS = ()
 
-# The eleven data-view-panel-* attribute name literals 14-02 added to
+# The eleven data-view-panel-* attribute name literals added to
 # the vocabulary, built from the same airlines_page constants already
 # threaded into _LIGHTBOX_AIRLINES_ONLY_TOKENS above, never a second
 # hand-copied list.
@@ -198,7 +198,7 @@ def test_desktop_copy_reveal_stylesheet_contract(served_css):
 
 def test_copy_button_script_propagates_execcommand_success(app):
     """copy-button.js propagates fallbackCopy()'s real document.execCommand(...) result
-    instead of discarding it, and stays ES5-safe/sink-free (A-37)"""
+    instead of discarding it, and stays ES5-safe/sink-free"""
     src = served_asset(app, "/static/copy-button.js")
     assert "return document.execCommand" in src, (
         "expected fallbackCopy() to return document.execCommand(...)'s result")
@@ -418,7 +418,7 @@ def test_view_panel_trigger_reuses_the_small_grey_secondary_treatment(tmp_path):
 
 
 # ======================================================================
-# Section 1c: 06.6.4. Task 2 - server-side nearest-render lookup,
+# Section 1c: server-side nearest-render lookup,
 # per-row View-panel buttons, and the shared lightbox .
 # ======================================================================
 
@@ -689,7 +689,7 @@ def test_panel_lookup_location_search_read_once_outside_click_only_function(pane
 
 
 def test_panel_lookup_eleven_new_attrs_present_in_source(panel_lookup_js):
-    """every one of the eleven new data-view-panel-* attribute name literals 14-02 added to the
+    """every one of the eleven new data-view-panel-* attribute name literals added to the
     vocabulary appears at least once in panel-lookup.js's own source"""
     missing = [name for name in _NEW_VIEW_PANEL_ATTR_NAMES if name not in panel_lookup_js]
     assert not missing, (

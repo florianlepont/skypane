@@ -469,7 +469,7 @@ def test_parser_empty_payload_returns_none():
 
 
 # ==========================================================================
-# 11-04: env_wake_interval_default() / page_context() threading ( 's
+# env_wake_interval_default() / page_context() threading (the
 # SKYPANE_SLEEP_S pre-fill). Pure in-process checks.
 # ==========================================================================
 
@@ -664,7 +664,7 @@ def test_theme_preview_bytes_stable_across_calls():
 
 def test_theme_preview_cache_path_rejects_unsafe_and_falsy_inputs(tmp_path):
     """cache_path() returns None for a traversal-shaped id, an unknown id, and a falsy
-    state_dir (boundary guard, T-v26-01-01 discipline)"""
+    state_dir (boundary guard)"""
     state_dir = str(tmp_path)
     assert theme_preview.cache_path(state_dir, "../../etc/passwd") is None, (
         "expected None for a traversal-shaped theme id")

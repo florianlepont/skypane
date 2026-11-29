@@ -624,7 +624,7 @@ def test_style_css_carries_theme_status_runway_row_and_settings_checkbox_selecto
 
 
 # ======================================================================
-# Section 8: 06.6.4.1.1-05 - the theme-chip grid's markup contract.
+# Section 8: the theme-chip grid's markup contract.
 # ======================================================================
 
 def test_theme_chip_preview_src_points_at_the_real_route_prefix_for_every_theme():

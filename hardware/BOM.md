@@ -1,6 +1,6 @@
-# SkyPane — Phase 1 Bill of Materials
+# SkyPane — Initial Bench Bill of Materials
 
-This BOM covers only what Phase 1 needs on the bench: no enclosure, no solar, no RTL-SDR.
+This BOM covers only what the initial bench setup needs: no enclosure, no solar, no RTL-SDR.
 
 ## Required Now
 
@@ -11,11 +11,11 @@ This BOM covers only what Phase 1 needs on the bench: no enclosure, no solar, no
 | LiPo battery pack, 3.7V, JST-PH 2.0mm 2-pin, protected | "Batterie 3000mAh Li-Po" | Kubii (French EU distributor) | https://www.kubii.com/fr/alimentations-protections/4913-batterie-3000mah-li-po-3272496324541.html | €7.13 HT (€8.55 TTC incl. 20% French VAT), looked up 2026-08-04 | 1 | €7.13 (excl. VAT) |
 | USB-C data cable (USB 3, carries data — not power-only) | "Cable USB 3 Type-C vers USB-A" | Kubii (French EU distributor) | https://www.kubii.com/fr/hub-cables-adaptateurs/4093-cable-usb-3-type-c-vers-usb-a-3272496315709.html | €5.79 HT (€6.95 TTC incl. 20% French VAT), looked up 2026-08-04 | 1 | €5.79 (excl. VAT) |
 
-**Which path is being ordered:** the EE02 **bundle** (board + panel bought together as one bundle SKU on the same product page), not the two sub-items bought separately — there is no separate/cheaper path on Seeed's site; the "bundle" *is* the sum of the two selectable components (board `E-6639` @ €12.99 + panel `E-6569` @ €129.99), confirmed directly in the page's bundle pricing config at execution time. D-05 locks this exact kit; no substitution.
+**Which path is being ordered:** the EE02 **bundle** (board + panel bought together as one bundle SKU on the same product page), not the two sub-items bought separately — there is no separate/cheaper path on Seeed's site; the "bundle" *is* the sum of the two selectable components (board `E-6639` @ €12.99 + panel `E-6569` @ €129.99), confirmed directly in the page's bundle pricing config at execution time. This exact kit is locked; no substitution.
 
 **Live-lookup notes (2026-08-04, direct fetch of the Seeed product page, not recalled from CLAUDE.md):**
 - CLAUDE.md's indicative USD figures ($14.90 board / $149 panel / $163.90 total) are confirmed still current as of this lookup — no drift found.
-- **Stock/lead-time flag:** at lookup time the driver board shows 82 units in the China warehouse (in stock now). The 13.3" panel shows **0 units in stock** in the China, US, and Germany warehouses, with an incoming batch of 287 units arriving 2026-08-10 and a further 50 arriving 2026-09-01. This means the panel side of the order is expected to ship on backorder against that incoming batch — directly relevant to RESEARCH.md's Assumption A4 (lead time reported anywhere from 5–10 business days to 4–6 weeks). **Confirm the live ship date at checkout in Task 2** — do not assume same-day dispatch.
+- **Stock/lead-time flag:** at lookup time the driver board shows 82 units in the China warehouse (in stock now). The 13.3" panel shows **0 units in stock** in the China, US, and Germany warehouses, with an incoming batch of 287 units arriving 2026-08-10 and a further 50 arriving 2026-09-01. This means the panel side of the order is expected to ship on backorder against that incoming batch — directly relevant to the pre-order lead-time assumption (lead time reported anywhere from 5–10 business days to 4–6 weeks). **Confirm the live ship date at checkout** — do not assume same-day dispatch.
 
 ## Battery Connector Verification
 
@@ -34,7 +34,7 @@ Source: https://www.kubii.com/fr/alimentations-protections/4913-batterie-3000mah
 
 ## Budget Ceiling Check
 
-PROJECT.md's constraint: **Hardware ≤ €300 total (display + compute)**. Per this plan's instructions, the battery pack and USB-C cable — while technically accessories, not "display + compute" — are counted **inside** the €300 ceiling below, to keep the number conservative.
+PROJECT.md's constraint: **Hardware ≤ €300 total (display + compute)**. By design, the battery pack and USB-C cable — while technically accessories, not "display + compute" — are counted **inside** the €300 ceiling below, to keep the number conservative.
 
 | Line | Amount |
 |---|---|
@@ -49,32 +49,32 @@ PROJECT.md's constraint: **Hardware ≤ €300 total (display + compute)**. Per 
 | **Total** | **€142.98 + €28.60 + €15.50 + €15.00 + €5.00 = €207.08** |
 | **Headroom vs EUR 300 ceiling** | **€300.00 − €207.08 = €92.92 headroom (positive — within budget)** |
 
-The total clears the €300 display+compute ceiling with meaningful headroom (~€93), even counting the battery and cable inside the ceiling and using a conservative (excl.-VAT-then-add-20%) treatment of the Seeed kit price. Shipping/customs figures are estimates pending the live checkout total in Task 2 — if the actual checkout total differs materially from this estimate, note it in the `## Unblock Date` section of Task 2 rather than silently revising this table.
+The total clears the €300 display+compute ceiling with meaningful headroom (~€93), even counting the battery and cable inside the ceiling and using a conservative (excl.-VAT-then-add-20%) treatment of the Seeed kit price. Shipping/customs figures are estimates pending the live checkout total — if the actual checkout total differs materially from this estimate, note it in the `## Unblock Date` section rather than silently revising this table.
 
-## Separate Budget Line — Conditional, Not Ordered Now (D-04)
+## Separate Budget Line — Conditional, Not Ordered Now
 
-Per D-02, this hardware is ordered **only if** plan 01-04's aggregator-API validation comes back insufficient for near-ground reception at runway 3. Per D-04, its cost is tracked on this separate line and **does not count against the €300 display+compute ceiling** above. **Nothing in this section is being purchased during this plan.**
+This hardware is ordered **only if** the aggregator-API validation comes back insufficient for near-ground reception at runway 3. Its cost is tracked on this separate line and **does not count against the €300 display+compute ceiling** above. **Nothing in this section is being purchased at this time.**
 
 | Item | Indicative price | Notes |
 |---|---|---|
-| RTL-SDR Blog V4 dongle | ~€35 | Indicative only — not looked up live this plan, per RESEARCH.md's own framing of this hardware as conditional/deferred. Confirm live price if/when D-02's fallback is actually triggered. |
+| RTL-SDR Blog V4 dongle | ~€35 | Indicative only — not looked up live, since this hardware is conditional/deferred. Confirm live price if/when the fallback is actually triggered. |
 | 1090 MHz ADS-B antenna | ~€20 | Indicative only, same caveat. |
 | Raspberry Pi (if a permanent local receiver is later wanted, beyond just proving reception) | ~€70 | Only needed if the fallback becomes a permanent pipeline (readsb/dump1090 forwarding to the VPS), not for the initial reception test. |
 | microSD card (for the Pi, if used) | ~€10 | Same conditional scope as the Pi line. |
-| **Indicative subtotal (dongle + antenna only, reception test)** | **~€55** | This is the minimum spend if D-02's fallback triggers but a permanent receiver is not yet warranted. |
-| **Indicative subtotal (full permanent pipeline)** | **~€135** | Matches RESEARCH.md's Assumptions Log A3 range (~€75-100) in order of magnitude; the higher figure here includes the Pi, which A3's estimate also implicitly assumes. |
+| **Indicative subtotal (dongle + antenna only, reception test)** | **~€55** | This is the minimum spend if the fallback triggers but a permanent receiver is not yet warranted. |
+| **Indicative subtotal (full permanent pipeline)** | **~€135** | Matches the pre-order estimate range (~€75-100) in order of magnitude; the higher figure here includes the Pi, which that estimate also implicitly assumes. |
 
-## Deliberately Not In Phase 1
+## Deliberately Not In The Initial Bench Setup
 
-- **Enclosure** — no confirmed public EE02 enclosure design exists yet (per RESEARCH.md); the panel sits bare on the bench for Phase 1 validation.
+- **Enclosure** — no confirmed public EE02 enclosure design exists yet (per the pre-build research); the panel sits bare on the bench for the initial validation.
 - **Solar** — out of scope for v1 per PROJECT.md's constraints.
 - **Wall power** — battery-only by constraint; wall power is never used, even on the bench, once battery testing starts.
-- **USB inline power meter** — rejected by D-07 in favor of the simpler time-to-depletion measurement method (no extra hardware/technical setup required).
-- **reTerminal E1004** (all-in-one alternative, $279.90 / ~€258 per CLAUDE.md) — considered and rejected under D-05; listed here only as the priced-but-rejected comparison point, not as something to order.
+- **USB inline power meter** — rejected in favor of the simpler time-to-depletion measurement method (no extra hardware/technical setup required).
+- **reTerminal E1004** (all-in-one alternative, $279.90 / ~€258 per CLAUDE.md) — considered and rejected; listed here only as the priced-but-rejected comparison point, not as something to order.
 
 ## Enclosure for the 7.3 inch frame
 
-Added with Phase 69. Prices come from the order history and the store pages the
+Added with the 7.3 inch frame work. Prices come from the order history and the store pages the
 owner showed on 2026-11-26 (screenshots, read by the assistant); an entry marked
 "not reported" has no price here and none is estimated. Order numbers are not
 recorded. Prices are the ones displayed, VAT included.
@@ -104,16 +104,16 @@ No printer purchase is recorded.
 - The Seeed order's checkout-stated shipping method was "Direct Group Shipping — Duty Included — (7-15 working days), Shipping From China Warehouse." Converting that working-day range from the 2026-08-05 order date gives an estimated calendar delivery window of **2026-08-14 to 2026-08-26** (recorded as a range, since the vendor quoted working days rather than a fixed date). The BOM's own live-lookup note above flagged the panel as 0-in-stock at lookup time with an incoming restock batch expected 2026-08-10 — this working-day estimate may already price in that restock, but that is not independently confirmed, so treat 2026-08-26 as the conservative end of the window for planning purposes.
 - **Actual lead time vs. estimate:** both orders arrived within their estimated windows. The Seeed EE02 kit (estimated 2026-08-14 to 2026-08-26) arrived by the week of 2026-08-17 to 2026-08-23 — ahead of the conservative end of that window, so the 0-in-stock/restock flag noted at order time did not materialize into a delivery slip. The Kubii battery+cable order (estimated 2026-08-08) also arrived within the same week-of-2026-08-17 window as the developer recalls it — later than its own point estimate, though the developer did not track the two orders' arrival separately, so this is not confirmed as a genuine slip versus simply imprecise recollection. Full traceability, per `hardware/BRINGUP-LOG.md`.
 
-Task 2 has filled in this table now that the orders are placed. `hardware/BRINGUP-LOG.md` records the full unboxing/assembly detail; this table carries only the arrival dates and lead-time comparison.
+This table has been filled in now that the orders are placed. `hardware/BRINGUP-LOG.md` records the full unboxing/assembly detail; this table carries only the arrival dates and lead-time comparison.
 
 ## Unblock Date
 
 **Unblock date: 2026-08-26** — the later of the two estimated delivery dates (the EE02 kit's 2026-08-14 to 2026-08-26 window; the Kubii battery + cable order's 2026-08-08 is earlier and not the constraint). Physical hardware in hand is not guaranteed before the end of that window, so 2026-08-26 is the conservative planning date.
 
-**Plans gated by this date:**
-- **01-06** (first light / hardware bring-up) — needs the physical EE02 board and panel to flash firmware and drive the display; cannot start before the kit arrives.
-- **01-07** (backoff validation on real hardware) — needs the physical device running to validate the wake/poll/backoff loop against a live battery and network conditions; cannot start before both the kit and the battery pack arrive.
+**Work gated by this date:**
+- **First light** (hardware bring-up) — needs the physical EE02 board and panel to flash firmware and drive the display; cannot start before the kit arrives.
+- **Backoff validation** (on real hardware) — needs the physical device running to validate the wake/poll/backoff loop against a live battery and network conditions; cannot start before both the kit and the battery pack arrive.
 
-**Correction to the plan's original assumption:** the plan text for this task named 01-05, 01-06, and 01-07 as the three hardware-gated plans. That is no longer accurate for 01-05 — plan 01-05 (device firmware: wake loop, log line contract, vendored network stack, EE02 board profile) has already been completed and committed (see `.planning/phases/01-foundation-hardware-bring-up-ads-b-validation/01-05-SUMMARY.md`). 01-05 only required a containerized ESP-IDF build (`espressif/idf:v5.3.1`) and host-side tests — it never depended on physical hardware arriving, so it is not gated by this Unblock Date. Only 01-06 and 01-07 remain blocked on physical hardware.
+**Correction to the original assumption:** the original plan named three hardware-gated work items: device firmware, first light and backoff validation. That is no longer accurate for the device firmware (wake loop, log line contract, vendored network stack, EE02 board profile): it has already been completed and committed (see `.planning/phases/01-foundation-hardware-bring-up-ads-b-validation/01-05-SUMMARY.md`). The firmware only required a containerized ESP-IDF build (`espressif/idf:v5.3.1`) and host-side tests — it never depended on physical hardware arriving, so it is not gated by this Unblock Date. Only first light and backoff validation remain blocked on physical hardware.
 
 If the actual Seeed checkout total or shipping estimate differs materially from what `## Budget Ceiling Check` assumed, that would be noted here — no material difference was reported by the developer for this order.

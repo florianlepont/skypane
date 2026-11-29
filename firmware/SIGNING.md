@@ -155,9 +155,9 @@ both boards from one tag and publishes the typed pair
 assets. Releases `fw-v1.2.0` and `fw-v1.2.1` carry both. The second
 board runs on a real unit: the owner's EE04 was cable-flashed with
 `fw-v1.2.0`, was updated over the air to `fw-v1.2.1` on 2026-11-15, and
-runs it in production. Evidence: `64-OWNER-VALIDATION.md` and
-`64-VERIFICATION.md` of Phase 64 (owner reports and production journal),
-and `hardware/SECOND-HARDWARE-VALIDATION.md`.
+runs it in production. Evidence: the second-hardware owner validation and verification
+records (owner reports and production journal), and
+`hardware/SECOND-HARDWARE-VALIDATION.md`.
 
 ## One-time key generation (human only)
 
@@ -486,7 +486,7 @@ used for a real release.
   and the project name are the only device-side guards between two types.
 
 Legacy-only earlier evidence (not a pass of the bench run below): on the live EE02 frame, a wrong-key image and a tampered
-image were refused on the device during the Phase 42 hardware session
+image were refused on the device during the OTA hardware session
 (`hardware/logs/phase42/H42-09a-*` and `H42-09b-*`, summarised in
 `hardware/BRINGUP-LOG.md`). That evidence predates the per-type registry and
 concerns the legacy type only. It does not cover a second hardware type, and
@@ -552,7 +552,7 @@ decision, and is shown on the server side only (see
 `hardware/SECOND-HARDWARE-VALIDATION.md`). The result is for one unit on one date and for
 dev-profile images signed with throwaway keys.
 
-The condition for the Phase 57 release gating, a pass recorded in this table, is met
+The condition for the release gating, a pass recorded in this table, is met
 for the signature procedure. Whether the two open checks must also pass first is the
 owner's call. The second hardware type takes no fleet role (pairing, a production
 registry entry) until the owner confirms the remaining checks of the phase.

@@ -216,7 +216,7 @@ def test_page_shell_marks_only_the_active_sub960_nav_link():
                 "expected a non-active link (%r) to not carry aria-current" % route)
 
 
-# --- 06.6.4.1.1-04 : flash banner moves below page_header() ---
+# --- flash banner moves below page_header() ---
 
 
 def test_flash_banner_spliced_below_page_header_marker_never_leaks():
@@ -321,9 +321,9 @@ def test_sidebar_nav_escapes_hostile_active():
 
 def test_nav_tabs_shrunk_to_four_settled_order():
     """layout.NAV_TABS holds exactly 6 entries, in order home/flights/detection/display/airlines/update"""
-    # 06.6.4.1-08 : NAV_TABS shrinks from five entries to four -
-    # Preview is retired, its whole content absorbed into History
-    # (06.6.4.1-05). Order matters: every nav renderer walks NAV_TABS in
+    # NAV_TABS shrinks from five entries to four -
+    # Preview is retired, its whole content absorbed into History.
+    # Order matters: every nav renderer walks NAV_TABS in
     # this exact order. : seven tabs in two groups - the everyday
     # four, then the three under the "Advanced" label (Update joined
     # Health/Device) - flattened in that order.
@@ -368,7 +368,7 @@ def test_sidebar_and_tab_bar_render_exactly_six_links_one_active_each():
 def test_eye_glyph_survives_nav_shrink():
     """the eye glyph (icon-nav-preview) is still a whitelist member and icon_html() returns
     non-empty markup for it, even though its nav-slug mapping was removed"""
-    # 06.6.4.1-08 : "icon-nav-preview" (the eye glyph) stays in the
+    # "icon-nav-preview" (the eye glyph) stays in the
     # ICON_IDS whitelist even though NAV_ICON_IDS no longer maps a
     # "preview" slug to it - companion/pages/history_page.py's View-panel
     # trigger is its sole remaining consumer.
@@ -429,7 +429,7 @@ def test_page_shell_renders_dashboard_shell_with_sidebar_and_dropdown_theme():
         '<main class="page-content dashboard-main" id="main-content" tabindex="-1" data-page-open>',
     ):
         assert needle in rendered, "expected %r in the rendered shell" % needle
-    # 06.6.1-05: two nav landmarks now exist - sidebar_nav() and the
+    # Two nav landmarks now exist - sidebar_nav() and the
     # tab bar - deliberately sharing the
     # same "Primary navigation" aria-label; CSS alone decides which is
     # visible at a given width, so both are always in the DOM.

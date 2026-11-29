@@ -103,7 +103,7 @@ from .match import (  # noqa: F401
     match_calendar_theme,
 )
 
-# --- SSRF gate aliases (Task 1 of this plan) --------------------------------
+# --- SSRF gate aliases --------------------------------
 #
 # Identity, not copies: server.net.safe_fetch owns the one SSRF gate.
 # Kept under this package's historical names since

@@ -126,7 +126,7 @@ def test_23_06_home_declares_the_regions_it_actually_renders(tmp_path):
     registry = layout.REFRESH_SWAP_SELECTORS_BY_PAGE
     assert layout.REFRESH_PAGE_HOME in registry
     assert layout.REFRESH_PAGE_DISPLAY in registry
-    # NOT a closed set: 23-08 adds Flights, and this check must not be the
+    # NOT a closed set: the Flights page adds one, and this check must not be the
     # thing that has to change for it to.
     missing = []
     for selector in registry[layout.REFRESH_PAGE_HOME]:
@@ -222,8 +222,8 @@ def test_23_06_the_picture_fades_only_when_the_picture_changed(
         "the fade class is declared and never applied — a constant that agrees with the "
         "stylesheet and is not consumed proves nothing")
     # The SERVER never renders it: the motion belongs to the loop that
-    # knows a new picture arrived, exactly like the breathing dot 23-05
-    # shipped.
+    # knows a new picture arrived, exactly like the breathing dot
+    # does.
     rendered = home_page.render(_home_ctx(str(tmp_path), shp.iso(shp.now())))
     assert "is-fading-in" not in rendered, (
         "expected the server to render no fade class at all — a picture that fades in on "

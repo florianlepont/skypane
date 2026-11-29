@@ -1,4 +1,4 @@
-# Field validation record (VAL-01, VAL-02, VAL-03)
+# Field validation record (check-in cadence, operating decision, sleep current)
 
 This is the single evidence record for the integrated field validation. It is a skeleton: later plans fill the sections below. No result is stated yet.
 
@@ -12,11 +12,11 @@ This is the single evidence record for the integrated field validation. It is a 
 
 ## Status
 
-| Requirement | Subject | Status |
+| Check | Subject | Status |
 |---|---|---|
-| VAL-01 | Healthy check-in behaviour at the selected cadence; battery-critical and display-off overrides still win | validated on 2026-11-11 (900 s cadence PASS, display-off PASS on the real frame, park override from run-two history), see the two sections below |
-| VAL-02 | Final field operating decision, conditional pack change and its validation status | recorded, pack validation open: interval 900 s chosen by the owner on 2026-11-11; the replacement pack is received with checks pending (`hardware/PACK-ACCEPTANCE.md`) |
-| VAL-03 | Sleep current against the six-month target of about 1 mA average or less | open on purpose (outcome (c)): about 1.29 mA average at 3600 s from the voltage trend (rated capacity, rough curve), the tool's band is not applicable; the multimeter route stays optional. See "Final reading of the 3600 s test, 2026-11-11" below |
+| Check-in cadence | Healthy check-in behaviour at the selected cadence; battery-critical and display-off overrides still win | validated on 2026-11-11 (900 s cadence PASS, display-off PASS on the real frame, park override from run-two history), see the two sections below |
+| Operating decision | Final field operating decision, conditional pack change and its validation status | recorded, pack validation open: interval 900 s chosen by the owner on 2026-11-11; the replacement pack is received with checks pending (`hardware/PACK-ACCEPTANCE.md`) |
+| Sleep current | Sleep current against the six-month target of about 1 mA average or less | open on purpose (outcome (c)): about 1.29 mA average at 3600 s from the voltage trend (rated capacity, rough curve), the tool's band is not applicable; the multimeter route stays optional. See "Final reading of the 3600 s test, 2026-11-11" below |
 
 ## Overrides: battery-critical park
 
@@ -53,7 +53,7 @@ What it does not show: that the park would still win at the final chosen interva
 
 ### Automated precedence tests (server-side, not the real frame)
 
-Label: server-side automated test, not the real frame. Re-run in this plan from the worktree: `pytest stub-server/test_wake_interval_delivery.py server/test_pipeline_e2e.py` gave 60 passed.
+Label: server-side automated test, not the real frame. Re-run from the worktree: `pytest stub-server/test_wake_interval_delivery.py server/test_pipeline_e2e.py` gave 60 passed.
 
 - `stub-server/test_wake_interval_delivery.py::test_safety_pins_win_over_saved_interval` (cases at saved intervals 300, 900 and 1800 s): the park pins 3600 s, display-off pins 300 s, park beats display-off (`display-off-and-latched`), and a recovery reading (`latched-recovering`) restores the saved interval.
 - `stub-server/test_wake_interval_delivery.py::test_quiet_hours_never_shortens_saved_interval`: quiet hours never shorten a saved interval.
@@ -74,15 +74,15 @@ Printed lines: first gap set aside 934 s (the old 900 s interval from T-1 to T1,
 
 Because the normal interval was 900 s, a 300 s cadence cannot come from the normal setting: the display-off override is seen to take precedence on the real frame. One export row at 17:43:22 Paris time carries no battery reading and no other field, three seconds after the 17:43:19 check-in; it is ignored by the tool and its cause is not known.
 
-Status: PASS, not a pass of the whole of VAL-01 by itself.
+Status: PASS, not a pass of the whole check-in cadence validation by itself.
 
-## Sleep current from the voltage trend (VAL-03)
+## Sleep current from the voltage trend
 
 Status: open. The finding (a) recorded on 2026-10-28 is withdrawn; see "Withdrawn finding" below.
 
 Scope: this covers only the 900 s test on the current 3000 mAh pack. It says nothing about the replacement 10000 mAh pack, which has not been in the frame. The multimeter-in-series procedure (`hardware/SLEEP-CURRENT.md`) stays optional; the owner declined it between 2026-10-12 and 2026-10-23 and it is still not required.
 
-Closing rule: outcomes (a) and (b) settle the question and the row would read `settled by the voltage trend`; outcome (c) satisfies neither closing form of VAL-03 (neither a located excess draw nor an explicit statement that the measurement settles the question), so the row stays `open`. The outcome is chosen only from the `band:` key the tool printed, with the fixed mapping `at_or_below_allowance` and `between_allowance_and_favourable` give (a), `between_favourable_and_central` and `not_applicable` give (c), `above_central` gives (b). The corrected tool prints `not_applicable` whenever an end-point median is above 4000 mV, so such a run gives (c).
+Closing rule: outcomes (a) and (b) settle the question and the row would read `settled by the voltage trend`; outcome (c) satisfies neither closing form of the sleep-current check (neither a located excess draw nor an explicit statement that the measurement settles the question), so the row stays `open`. The outcome is chosen only from the `band:` key the tool printed, with the fixed mapping `at_or_below_allowance` and `between_allowance_and_favourable` give (a), `between_favourable_and_central` and `not_applicable` give (c), `above_central` gives (b). The corrected tool prints `not_applicable` whenever an end-point median is above 4000 mV, so such a run gives (c).
 
 ### Withdrawn finding
 
@@ -140,7 +140,7 @@ Facts first. The test went on after 2026-10-28: the first reading at or below 39
 
 The export was fetched through the read-only export route of the companion (`hardware/logs/oldpack-test-export-2026-11-01.jsonl`, 620 lines to 2026-11-01T17:02:08Z, sha256 `26300f53...e2288`, unmodified; its first 395 lines are identical to the 2026-10-28 export). The verbatim tool output for the window 2026-10-28T12:00Z onward is in `hardware/logs/oldpack-test-trend-900s-2026-10-28-to-31-output.txt` with its JSON next to it. Read it with care: the tool labels it unreliable because the start point (4006 mV) is above 4000 mV, so its band is `not_applicable`, and the window of that file ends on 2026-11-01 and therefore spans both cadences, so its 5.29 mA is a mixed figure, not an estimate at one interval. A run on the export fetched on 2026-10-31 (not committed; the tool has no end-of-window option, so it cannot be repeated on this file) covered only the 900 s part, 4006 mV to 3966 mV over 59.1 h, and printed 6.80 mA, also marked unreliable for the same reason; it is quoted here only as an order of magnitude.
 
-What this changes in the record: the 0.39 mA figure stays withdrawn, the favourable hypothesis (1.95 mA at 900 s) is not supported by the interim readings, and the order of magnitude at 900 s is several mA, between 5 and 10 on the two rough methods (the tool's curve conversion and the run-one comparison). Nothing here separates the standing draw from the wake cost; that needs two cadences, which is the point of the switch to 3600 s. VAL-03 stays `open`.
+What this changes in the record: the 0.39 mA figure stays withdrawn, the favourable hypothesis (1.95 mA at 900 s) is not supported by the interim readings, and the order of magnitude at 900 s is several mA, between 5 and 10 on the two rough methods (the tool's curve conversion and the run-one comparison). Nothing here separates the standing draw from the wake cost; that needs two cadences, which is the point of the switch to 3600 s. The sleep-current check stays `open`.
 
 ### Two-cadence analysis, 2026-11-03
 
@@ -161,7 +161,7 @@ What the two cadences show, by reading of Claude (arithmetic and judgement, not 
 
 Consequences, arithmetic by Claude, rated capacities, no self-discharge or ageing: at about 1 mA a 3000 mAh pack lasts about 125 days and a 10000 mAh pack about 415 days; the 180-day allowance for 10000 mAh is 2.31 mA. At 900 s the several-mA figure does not reach six months on any pack in this range. Six months with the new pack is therefore plausible at hourly wakes and not at 900 s or shorter; the intermediate intervals are not measured.
 
-VAL-03 stays `open`. This is a second measurement on the old pack with a rough curve and 64 hours at 3600 s; the figure at 3600 s will tighten with more days of data and has not been measured on the new pack at all. The multimeter route stays optional.
+The sleep-current check stays `open`. This is a second measurement on the old pack with a rough curve and 64 hours at 3600 s; the figure at 3600 s will tighten with more days of data and has not been measured on the new pack at all. The multimeter route stays optional.
 
 ### Quiet hours differ between the studies (added 2026-11-05)
 
@@ -182,7 +182,7 @@ Effect on the figures. The average currents (8.63 mA at 900 s, 0.99 mA at 3600 s
 | Run one (300 s, quiet hours off) | about 1.0 | about 1.0 |
 | Run two (60 s, quiet hours off) | about 0.49 | about 0.49 |
 
-Reading. The higher counted-wake cost at 900 s widens the gap with run one and run two instead of narrowing it, so quiet hours do not explain why the cost of a wake is not constant. Limits: the 49.5 h window used for the counts is not the 40.5 h edge-median window of the tool; the currents are rough; the runs do not share a firmware (run one predates the Phase 34 work). The daytime-only mean at 900 s is higher than 8.63 mA because about 6.5 h of each day are spent asleep; it is not computed here.
+Reading. The higher counted-wake cost at 900 s widens the gap with run one and run two instead of narrowing it, so quiet hours do not explain why the cost of a wake is not constant. Limits: the 49.5 h window used for the counts is not the 40.5 h edge-median window of the tool; the currents are rough; the runs do not share a firmware (run one predates the firmware hardening work). The daytime-only mean at 900 s is higher than 8.63 mA because about 6.5 h of each day are spent asleep; it is not computed here.
 
 ### Final reading of the 3600 s test, 2026-11-11
 
@@ -192,7 +192,7 @@ Label: arithmetic by Claude with `hardware/logtools.py sleep-trend` on an export
 - Average current from 2026-11-01 17:00 UTC to the last reading (233.5 h between end points, 3948 to 3892 mV): 1.29 mA, sensitivity 0.15 mA per 10 mV at the start end point and 0.30 mA at the end one. The later 119.5 h alone also gives 1.29 mA, with a wider sensitivity (about 0.5 mA per 10 mV), so the two windows agree.
 - Cost per counted wake, standing draw included: about 1.28 mAh.
 - Consequence (rated capacities, no self-discharge or ageing): about 97 days on the 3000 mAh pack and about 323 days on a 10000 mAh pack at 3600 s, against the 180-day allowance of 2.31 mA for 10000 mAh. This is the only interval measured that clears six months; intervals between 900 s and 3600 s were not measured.
-- What it does not establish: the new pack was not measured; the 1.29 mA includes this display's redraw cost, so it does not carry over to a smaller screen; the model with one fixed cost per wake still does not fit the 900 s and 3600 s results together (see the two-cadence analysis). Separating the standing draw from the wake energy needs the awake time per wake that Phase 47.1 records.
+- What it does not establish: the new pack was not measured; the 1.29 mA includes this display's redraw cost, so it does not carry over to a smaller screen; the model with one fixed cost per wake still does not fit the 900 s and 3600 s results together (see the two-cadence analysis). Separating the standing draw from the wake energy needs the awake time per wake that the energy instrumentation firmware records.
 
 Owner-reported (2026-11-11): the same small pack is likely to be reused on later frames with much smaller screens. That use is not covered by any figure in this document.
 
@@ -203,11 +203,11 @@ Owner-reported (2026-11-11): the same small pack is likely to be reused on later
 - Rest-voltage creep after a full charge lowers the apparent draw early in a run (a printed bias).
 - Only the 900 s and 3600 s tests on the current 3000 mAh pack are covered. Nothing here concerns the new pack.
 
-## Healthy check-in cadence at the final interval (VAL-01)
+## Healthy check-in cadence at the final interval
 
 Label: real frame, owner export. Interval: 900 s, the final interval chosen by the owner on 2026-11-11.
 
-No new 24 h trial was run after the interval was applied. The cadence is judged on the earlier 900 s test of the old pack, from 2026-10-23 to 2026-10-31 12:02 Paris time (about 8 days on the real frame at 900 s, owner-reported start and end), read from `hardware/logs/val01-final-interval-export.jsonl` (sha256 `c9e29a9115561c30220782023c07d4c1d88c0e4487dd7c1096da45f4da961018`, committed as received). This is a deviation from plan 47-05, which asks for 24 h after the application; the data of the test were judged equivalent by Claude and the owner was told on 2026-11-11.
+No new 24 h trial was run after the interval was applied. The cadence is judged on the earlier 900 s test of the old pack, from 2026-10-23 to 2026-10-31 12:02 Paris time (about 8 days on the real frame at 900 s, owner-reported start and end), read from `hardware/logs/val01-final-interval-export.jsonl` (sha256 `c9e29a9115561c30220782023c07d4c1d88c0e4487dd7c1096da45f4da961018`, committed as received). This is a deviation from the validation plan, which asks for 24 h after the application; the data of the test were judged equivalent by Claude and the owner was told on 2026-11-11.
 
 Command, output saved verbatim in `hardware/logs/val01-final-interval-cadence.txt`:
 
@@ -215,13 +215,13 @@ Command, output saved verbatim in `hardware/logs/val01-final-interval-cadence.tx
 
 Printed lines: 16 quiet-hours gaps set aside; 555 judged gaps; min / median / max gap 301 / 934 / 1253 s; median 934 s, 1.038 times the expected 900 s; gaps within expected to 1.5 times expected 95.7%; gaps above 3 times the expected: 0; `cadence verdict: PASS`.
 
-Two-sided check of plan 47-05: the median is not below the expected interval, so there is no fast-side failure. It is above expected plus 20 s (934 s against 920 s); that is not a failure, it is judged by the printed verdict. The smallest gap of 301 s is the moment the interval changed from 300 s to 900 s at the start of the test, and it is included in the judged gaps.
+Two-sided check of the validation plan: the median is not below the expected interval, so there is no fast-side failure. It is above expected plus 20 s (934 s against 920 s); that is not a failure, it is judged by the printed verdict. The smallest gap of 301 s is the moment the interval changed from 300 s to 900 s at the start of the test, and it is included in the judged gaps.
 
 Battery-critical park: evidence from the run-two history and the automated precedence tests, recorded in the section "Overrides: battery-critical park" above; nothing new was run on the real frame.
 
 Status: PASS at 900 s, with the deviation named above.
 
-## Final decision and pack status (VAL-02)
+## Final decision and pack status
 
 Owner-reported, 2026-11-11 (chat): final wake interval 900 s ("900 s", chosen from the options 3600 s, 900 s, 300 s, other). Claude recommended 3600 s as the only interval measured to clear six months; the owner chose 900 s. The owner also reported having set the frame to 900 s on the live Device page; no read-back value was reported, and the cadence of 933 s observed at 17:17 Paris time in the export confirms the frame runs at about 15 minutes.
 
@@ -236,6 +236,6 @@ Pack status: ACCEPTED WITH OPEN ITEM (`hardware/PACK-ACCEPTANCE.md`; check 4, th
 - Pack acceptance: the polarity match with the board, the free area, and the first charge. Nothing is connected until they pass.
 - The interval after the new pack is fitted (900 s is kept on the old pack, owner-reported 2026-11-11, and reaches the park in about one to two weeks, arithmetic).
 - The six-month target is not met at 900 s (about 48 days on 10000 mAh, estimate); it is met only at 3600 s in the estimates. The owner chose 900 s.
-- VAL-03: open on purpose; the multimeter measurement stays optional (declined 2026-10-23).
-- A third controlled discharge on the new pack (deferred), and a measurement with the instrumentation firmware of Phase 47.1, which will separate the standing draw from the wake energy.
+- Sleep current: open on purpose; the multimeter measurement stays optional (declined 2026-10-23).
+- A third controlled discharge on the new pack (deferred), and a measurement with the energy instrumentation firmware, which will separate the standing draw from the wake energy.
 - The cause of the row without data at 17:43:22 on 2026-11-11 and of the rows without battery reading in the exports.

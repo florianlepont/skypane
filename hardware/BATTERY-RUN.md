@@ -1,6 +1,6 @@
-# SkyPane — Phase 1 Battery Discharge Run (DEVICE-05)
+# SkyPane — First Battery Discharge Run
 
-This file is the recorded DEVICE-05 verdict for the SkyPane device: whether
+This file is the recorded battery-life verdict for the SkyPane device: whether
 it completes many consecutive wake, poll and sleep cycles on battery power
 alone, and the measured mAh-per-cycle figure that follows from that run.
 
@@ -10,12 +10,12 @@ Written by Task 1, **before the battery pack was ever connected to the
 board** — this is the point of writing it now rather than after the run:
 a threshold chosen once the answer is known is not a threshold.
 
-**Method (D-07):** Charge the pack fully, connect it, take the USB cable
+**Method:** Charge the pack fully, connect it, take the USB cable
 out, let the device run its normal wake/poll/sleep cycle completely
 untouched, check in on it once a day, and note how long it runs. The user
 explicitly rejected an inline USB power meter as unnecessary extra
 hardware/technical setup — this run adds no instrumentation beyond what
-D-07 specifies.
+this method specifies.
 
 **Pack rated capacity:** 3000 mAh — transcribed from `hardware/BOM.md`
 (`## Required Now`, "LiPo battery pack, 3.7V, JST-PH 2.0mm 2-pin,
@@ -52,9 +52,9 @@ defaults, pre-registered here so they cannot be tuned after the fact):
 **Ceiling:** 21 days. After 21 elapsed days the developer may end the run
 even if the device is still alive.
 
-**The exact division being performed, per D-07:** rated capacity (mAh)
+**The exact division being performed:** rated capacity (mAh)
 ÷ counted cycles = milliamp-hours per cycle. The cycle count itself is
-reconciled three ways in Task 3 (nominal from elapsed span, observed
+reconciled three ways in the reconciliation step (nominal from elapsed span, observed
 polls in the server log, and the device's own NVS boot-counter delta).
 
 **Both possible outcomes are results, and neither is a failure.** A run
@@ -67,7 +67,7 @@ not run out of battery earlier than it promised.
 
 **Physical preconditions this amendment does not touch.** This
 amendment moves the observation channel only. Three things about the
-pack itself remain exactly as required, performed in 05-01's Task 2:
+pack itself remain exactly as required, performed during the first battery run:
 the pack is fully charged before the run starts, its polarity is
 re-checked against `hardware/BOM.md` immediately before connection, and
 it must have a confirmed integrated protection circuit — this run
@@ -90,8 +90,8 @@ change network, or be closed for the entire run.
 
 Three properties make this the right channel:
 
-**Retention.** `device_health` is keep-forever by design (D-13,
-`server/history_db.py:18`) and is never pruned.
+**Retention.** `device_health` is keep-forever by design
+(`server/history_db.py:18`) and is never pruned.
 
 **Idempotence.** `record_device_health()` inserts with `INSERT OR
 IGNORE` against a `UNIQUE(ts, battery_mv)` constraint, so a repeated
@@ -211,7 +211,7 @@ check-ins at all still yields a complete, gateable record.
 
 **What did not change:** the four validity thresholds (0.95 coverage, 3
 maximum gap intervals, 100 mV minimum drop, 3400 mV depletion cutoff),
-the 21-day ceiling, the exact D-07 division, and every physical
+the 21-day ceiling, the exact division, and every physical
 handling step for the pack — full charge, polarity re-check, protection
 circuit confirmation, and the reading of `boot_count=` off the wake
 line before the cable comes out.
@@ -294,7 +294,7 @@ Task 2 analysis.*
   cable was pulled on 2026-09-02) was never captured — see `## Cycle
   Count Reconciliation` below, which proceeds on the two witnesses
   available (nominal from elapsed span, observed polls in
-  `device_health`) rather than the three D-07 originally specified. This
+  `device_health`) rather than the three originally specified. This
   reading does confirm one thing worth recording: the NVS boot counter
   survived a full depletion to 2946 mV intact, with no corruption or
   reset to zero.
@@ -350,7 +350,7 @@ maximum gap across the entire 12.34-day run is 665 s — comfortably
 inside the 900 s (3-interval) ceiling. Nothing here looks like dropped
 telemetry; it looks like ~28 s of real, consistent per-cycle overhead
 that the checker's nominal formula does not model. `--interval-s 300`
-is left exactly as pre-registered (D-07's value, not a fitted one) —
+is left exactly as pre-registered (the pre-registered value, not a fitted one) —
 the fix, if any, belongs in a future revision of `check-battery`'s
 nominal formula, not in this run's inputs.
 
@@ -359,13 +359,13 @@ nominal formula, not in this run's inputs.
 | Witness | Count | Source |
 |---|---|---|
 | Nominal (elapsed / interval_s) | 3554.02 | `1,066,206 s / 300 s` |
-| Observed (server log) | **3252** | `device_health` rows via `from-history-db`; this is what `mAh/cycle` divides by, per D-07 |
-| Device NVS boot-counter delta | **not computable** | `boot_count_end=9337` was read 2026-09-24, but `boot_count_start` was never read (Task 2 gap, disclosed above) — the counter is cumulative across the device's whole lifetime, not scoped to this run, so a single endpoint cannot be diffed into a cycle count |
+| Observed (server log) | **3252** | `device_health` rows via `from-history-db`; this is what `mAh/cycle` divides by, per the pre-registered method |
+| Device NVS boot-counter delta | **not computable** | `boot_count_end=9337` was read 2026-09-24, but `boot_count_start` was never read (a gap in the earlier step, disclosed above) — the counter is cumulative across the device's whole lifetime, not scoped to this run, so a single endpoint cannot be diffed into a cycle count |
 
 Coverage (observed/nominal) is **0.915** — diagnosed above as real
 per-cycle wake overhead inflating the true average interval to ~328 s,
 not as lost polls. The headline division uses the **observed** count
-(3252), matching D-07's instruction to divide by the actually-counted
+(3252), matching the method's instruction to divide by the actually-counted
 cycles rather than a theoretical one. Ordinarily this run would also
 reconcile against the device's own boot-counter delta as a third,
 independent witness; that check cannot be performed this run because
@@ -437,10 +437,10 @@ should resolve before either buying a bigger pack or committing to a
 specific field wake interval (see the follow-up findings below).
 
 **No inline current instrumentation.** This run was performed with
-D-07's deliberately simple method — a full charge, a disconnected
+the deliberately simple method — a full charge, a disconnected
 cable, and arithmetic — by explicit user decision. Nothing here
 resolves the instantaneous deep-sleep current in isolation, which
-`01-RESEARCH.md`'s own Common Pitfalls #2 already flagged as
+the pre-build research's own Common Pitfalls #2 already flagged as
 unpredictable from datasheets alone.
 
 Reproduced projection band, for the record (see `## Checker Output`
@@ -519,8 +519,8 @@ projection band (days) for candidate wake intervals - lower bound assumes all dr
 - **Clean-recovery-without-reflash confirmation:** confirmed — the
   device reconnected to Wi-Fi and resumed normal polling (subsequent
   wake cycles observed serving `poll ok sleep_s=3600 hash_skip=1`, its
-  now-configured production wake interval per Phase 25's web-configurable
-  setting) with no reflash of any kind.
+  now-configured production wake interval per the web-configurable
+  wake-interval setting) with no reflash of any kind.
 - **Anomalies from the check-in table:** none beyond the coverage
   figure already diagnosed above; no restart, outage, or interruption
   was otherwise flagged by either the developer's own checks or the
@@ -528,7 +528,7 @@ projection band (days) for candidate wake intervals - lower bound assumes all dr
 
 ## Calibration & Follow-Up Findings
 
-*Not part of the pre-registered D-07 protocol — captured here because
+*Not part of the pre-registered protocol — captured here because
 this run is the first real Spectra-6-hardware discharge curve this
 project has ever produced, and it bears directly on three things this
 project has been carrying as open questions. Each is planted as a seed
@@ -544,10 +544,11 @@ between. This run's own data: the pack's real charge plateau was
 polling successfully all the way to **2946 mV**, well past the
 assumed "0%" point at 3300 mV — for roughly the final 24 hours of the
 run, the estimate would have already been pinned at 0% while the
-device was still very much alive. See `SEED-006` for recalibrating both
+device was still very much alive. See the recalibration seed under `.planning/seeds/`
+for recalibrating both
 constants against this run's real curve.
 
-**Outcome (2026-09-23, quick 260923-gaf):** The estimate is now a
+**Outcome (2026-09-23, quick task):** The estimate is now a
 piecewise millivolt-to-percent table (14 knots) built from this
 section's own Discharge Trend rows. Percent is the share of this run's
 runtime still ahead, with the 4000 mV plateau merged at its midpoint
@@ -573,8 +574,8 @@ run measured 12.34 days at the 300 s test cadence. The current
 production default, `SKYPANE_SLEEP_S = 30` (a development/testing
 value, never intended as a real battery-only field cadence), would
 extrapolate to roughly a single day of battery life if ever run as-is
-on the pack alone — nowhere near viable, and now that Phase 11 made
-the wake interval web-configurable, choosing a realistic field value is
+on the pack alone — nowhere near viable, and now that the wake interval is
+made web-configurable, choosing a realistic field value is
 a free lever available right now. But the wide projection band
 (12.34-148.08 days at 3600 s, depending entirely on the unresolved
 per-wake-vs-standing-leakage split noted under `## What This Figure
@@ -588,7 +589,7 @@ shorter discharge run at a different candidate interval (e.g. 3600 s)
 would resolve the split and turn both the battery-capacity and the
 solar questions into informed decisions instead of guesses.
 
-## Follow-up: BATTERY EMPTY park (quick task 260923-fr4)
+## Follow-up: BATTERY EMPTY park
 
 This run ended with the panel frozen mid-transition: the device went
 silent at **2946 mV**, 17 minutes after the 2960 mV reading immediately
@@ -609,19 +610,19 @@ This is **unverified on glass** until the next real depletion run: no
 device has yet reached 3300 mV against this code, so the park's timing,
 the screen's legibility at the panel's actual e-ink refresh rate, and the
 one-hour parked check-in cadence are all confirmed only by the harnesses
-listed in `260923-fr4-SUMMARY.md`, not by a physical device.
+listed in that quick task's summary, not by a physical device.
 
 ## Run 2 Protocol (pre-registered)
 
 Status: CONFIRMED by the owner 2026-10-05, including section 4a (the
 reference interval for the continuity gates, confirmed the same day as option
 3) and the comparability limitations recorded under "Known limitations
-carried to Phase 46".
+carried to the two-run model".
 
 This section is written before the pack is connected and before any run-two
 measurement exists. Nothing below is a result; every number is labelled a
 prediction or an input. The cadence (60 s), ceiling (21 days), park-window
-rule (D-10), baseline rule (D-07) and restore rule (D-09) were confirmed by
+rule, baseline rule and restore rule were confirmed by
 the owner on 2026-10-05. Run one's sections above are unchanged.
 
 **Confirmed values:** cadence 60 s; ceiling 21 days; thresholds 0.95 / 3 /
@@ -636,24 +637,24 @@ the frozen reference interval of section 4a, not against the bare 60 s.
 ### 1. Purpose and comparability
 
 Same Kubii 3000 mAh 1S pack, same firmware family and server poll workload
-as run one (D-01). Only the effective wake cadence differs. That is what lets
-Phase 46 fit per-wake energy against standing deep-sleep consumption from two
+as run one. Only the effective wake cadence differs. That is what lets
+the two-run model fit per-wake energy against standing deep-sleep consumption from two
 runs. The owner chose 60 s because the real field interval is close to 60 s
 or even 30 s: the second run should sit in the wake-dominated regime near real
 use, not far from it. 30 s is out of scope (the Device setting's minimum is
 60 s; lowering it is a production cadence change).
 
-Two comparability caveats, stated now so they are not discovered in Phase 46.
+Two comparability caveats, stated now so they are not discovered in the two-run model fit.
 Both come from `hardware/PHASE34-HARDWARE-SESSION.md`, not from run two:
 
-- Run one predates the Phase 34 firmware work (2026-09-25). The no-change
+- Run one predates the firmware timing work (2026-09-25). The no-change
   wake dropped from about 6.3 s to about 1.65 s against the VPS, so the
   per-wake energy of run two's firmware is not guaranteed to equal run one's.
   The fit separates the two runs' energies only if per-wake energy is the
-  same in both; the report records the firmware version so Phase 46 can see
+  same in both; the report records the firmware version so the two-run model fit can see
   the difference.
 - The wake workload is not purely hash-skip. Run one's section above says the
-  image never changed, but the Phase 34 session attributes run one's 28 s
+  image never changed, but the firmware timing session attributes run one's 28 s
   overhead to about 60 % refresh wakes (panel draw about 31.5 s, 37 to 52 s
   awake) and 40 % no-change wakes. The two statements disagree and this
   protocol does not resolve them. The refresh share of run two shifts both the
@@ -662,7 +663,7 @@ Both come from `hardware/PHASE34-HARDWARE-SESSION.md`, not from run two:
   60 s plus about 2 s, refresh gaps near 60 s plus about 40 s) is the only
   evidence of it; the Results section reports that distribution.
 
-### 2. Cadence (D-04, D-05)
+### 2. Cadence
 
 Configured wake interval: **60 s** (the Device setting's minimum, 5x faster
 than run one), set through the companion Device wake-interval setting with no
@@ -695,13 +696,13 @@ left out of the run export, which starts at the disconnect.
 **The effective cadence is not 60 s.** The firmware starts its sleep timer
 after the work, so the poll-to-poll gap is `sleep_s` plus the awake time. Run
 one measured a 328.0 s mean gap on a 300 s setting (about 28 s of overhead).
-At 60 s the same overhead gives about 88 s; the Phase 34 timings give 62 s if
+At 60 s the same overhead gives about 88 s; the firmware timing session's measurements give 62 s if
 every wake is a no-change wake and about 100 s if every wake refreshes the
 panel. The effective cadence is therefore recorded as the mean poll-to-poll
 gap measured from the raw export, and every per-day and per-cycle figure uses
 it, never 60 s.
 
-### 3. Ceiling (D-06)
+### 3. Ceiling
 
 **21 days**, as in run one. A run still alive at the ceiling is a valid bound
 result. Under every hypothesis in section 8 the pack is expected to deplete
@@ -710,7 +711,7 @@ safety bound, not an expected end. The ceiling check allows one interval
 (60 s) of overshoot, so the owner records `end_time_utc` and bounds the
 export with it if the run is ended at the ceiling.
 
-### 4. Thresholds (D-03)
+### 4. Thresholds
 
 Run one's values, unchanged:
 
@@ -740,7 +741,7 @@ in the run. It is written as `reference_interval_s` in
 `hardware/logs/battery-run2-params.json` and in the `## Run 2 Start Record`,
 in a commit made **before any continuity verdict is computed**. Nothing but
 the denominator and the gap unit moves: the thresholds stay exactly 0.95
-coverage, 3 intervals for the largest gap, 100 mV and 3400 mV (D-03). The
+coverage, 3 intervals for the largest gap, 100 mV and 3400 mV. The
 coverage against the configured 60 s is still reported, as an informational
 figure that drives no verdict.
 
@@ -842,13 +843,13 @@ below the frozen value raises coverage above 1.0 and cannot fail it. A
 failure caused by drift is reported as a FAIL with that diagnosis; the value
 is not re-frozen.
 
-### Known limitations carried to Phase 46
+### Known limitations carried to the two-run model
 
 Accepted by the owner on 2026-10-05, as known limitations rather than
-problems to be removed; Phase 46 must carry both into the two-run model, not
+problems to be removed; the two-run model fit must carry both into the two-run model, not
 hide them:
 
-1. **Firmware differs between the runs.** Run two uses post-Phase-34
+1. **Firmware differs between the runs.** Run two uses post-timing-work
    firmware; run one predates it (section 1, first caveat). Per-wake energy
    is not guaranteed to be equal in the two runs, and the fit separates
    per-wake energy from standing consumption only if it is.
@@ -864,7 +865,7 @@ hide them:
    a model fit must not assume a third one exists. The firmware is not
    changed to report it (section 9).
 
-### 5. Park window rule (D-10, confirmed)
+### 5. Park window rule (confirmed)
 
 The BATTERY EMPTY park at 3300 mV (`park_mv`) changes the real cadence to
 hourly. Continuity and coverage are judged on the normal-cadence window,
@@ -872,7 +873,7 @@ which ends at the first reading at or below 3300 mV. The full window,
 including parked polls, is also reported as informational figures. The
 boot-counter witness covers the full run and is compared with the
 full-window observed count; nominal is compared with observed on the
-normal-cadence window only. Run one had no park, so Phase 46 must compare
+normal-cadence window only. Run one had no park, so the two-run model fit must compare
 like windows.
 
 ### 6. Pre-run conditions that would silently override the cadence
@@ -888,7 +889,7 @@ like windows.
   field, not typing a number.
 - Nothing else on the Device page or the server is changed during the run.
 
-### 7. Baseline (D-07)
+### 7. Baseline
 
 Firmware version and server revision are recorded at start. The firmware is
 frozen for the run; if firmware changes mid-run the run is invalid and
@@ -925,10 +926,10 @@ at 62 s), against about 263 in run one, which scales the boot-counter and row
 counts in section 9. The model also assumes per-wake energy equal to run
 one's (caveats in section 1); if the firmware or refresh share differs, a
 wake-dominated outcome is expected to differ from 3250 cycles and that
-difference is itself information for Phase 46, not a protocol failure. The
-model is not fitted here; that is Phase 46 (BAT-03).
+difference is itself information for the two-run model fit, not a protocol failure. The
+model is not fitted here; that is the next step.
 
-### 9. Cycle-count reconciliation (D-08)
+### 9. Cycle-count reconciliation
 
 Three witnesses: nominal from the elapsed span over the reference interval
 (`reference_interval_s`, frozen as in section 4a; the configured `interval_s`
@@ -947,7 +948,7 @@ server log. A boot count may still be recorded if the owner happens to read
 it, never otherwise.
 
 Why the firmware is not changed to report `boot_count` in the poll headers:
-that would change the frozen firmware baseline (D-07: a different
+that would change the frozen firmware baseline (a different
 `fw_version`, so the run would no longer be on the firmware this protocol
 freezes), require flashing
 the board over USB from a computer, and need a server change as well, since
@@ -980,14 +981,14 @@ documented. The owner confirms the assumption on the first charge: if the
 battery reading does not rise to the plateau on the chosen charger, use
 another source before connecting the study.
 
-### 11. Restore production (D-09)
+### 11. Restore production
 
 After the run the production wake interval is restored to
 `production_interval_before_s` through the Device setting (or by clearing the
 field if it was "Uses server default"), and the restored value is recorded as
 `production_interval_restored_s`.
 
-### 12. Observation channel (D-03)
+### 12. Observation channel
 
 history.db `device_health`, read with the run-one read-only remote query
 bounded by the disconnect time (and by `end_time_utc` for a ceiling end),
@@ -1144,7 +1145,7 @@ Every figure in this section is copied from the output of
 `hardware/logs/battery-run2-report.json`. Facts that did not come from the
 tool are marked **(owner-reported)** or **(diagnosis, not from the report)**.
 No two-run model and no interval or pack decision is written here; that is
-Phase 46 (BAT-03).
+the next step, the two-run model fit.
 
 ### How the run ended
 
@@ -1221,7 +1222,7 @@ The thresholds were not changed and no gate was retuned.
 
 Energy figures printed by the tool for the normal window (observed poll count
 as the basis): 0.488 mAh per cycle, 569.5 mAh per day. They are recorded for
-Phase 46 and not interpreted here.
+the two-run model fit and not interpreted here.
 
 ### Diagnosis of the two failed gates
 
@@ -1235,14 +1236,14 @@ Phase 46 and not interpreted here.
   416-418 s), spread over the run at a few per day. Two discrete values and
   no longer outage point to an occasional slow wake on the frame side rather
   than a Wi-Fi or server outage; the cause is not established from this data.
-  This is a hypothesis for Phase 46, not a finding.
+  This is a hypothesis for the two-run model fit, not a finding.
 
 ### What this does not establish
 
 The run ended at the park, so no zero-percent time is available. The
-post-Phase-34 firmware, the refresh share and the missing boot witness are the
-limits listed under "Known limitations carried to Phase 46". Whether the
-predictions of section 8 held is left to Phase 46, which compares like windows
+post-timing-work firmware, the refresh share and the missing boot witness are the
+limits listed under "Known limitations carried to the two-run model". Whether the
+predictions of section 8 held is left to the two-run model fit, which compares like windows
 (section 5).
 
 The two-run model and the operating decision built on these results are in [BATTERY-MODEL.md](BATTERY-MODEL.md).

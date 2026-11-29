@@ -29,7 +29,7 @@ or payment call was made. Trial code lives only in `firmware/spike-7in3/`.
 
 ## Verdict table
 
-Verdict rule (D-07): PASS only if the controller is identified, the init and
+Verdict rule: PASS only if the controller is identified, the init and
 refresh sequence is found, and the pin map is known. FAIL otherwise.
 
 | Rank | Candidate | Controller | Init + refresh sequence found | Pin map | Source licence | Verdict |
@@ -40,8 +40,7 @@ refresh sequence is found, and the pin map is known. FAIL otherwise.
 | 4 | Seeed reTerminal E1002 | ED2208 (Seeed_GFX2: "GDEP073E01 / ED2208") | yes (same driver as rank 1) | yes (E1001/E1002 V1.2 schematic note) | MIT (Seeed_GFX2) | **PASS** |
 | 5 | Good Display GDEP073E01 bare panel | ED2208 (stated by Seeed_GFX2 for part GDEP073E01); Good Display page unreadable | yes, via Seeed_GFX2 and Waveshare sequences for the same 800x480 part | none of its own: a bare FPC panel takes the pin map of whichever driver board is used (EE04 map above would apply) | Good Display datasheet/demo not read; reuse via Seeed MIT code | **PASS (secondary evidence only)**; vendor page, price and seller unconfirmed |
 
-No candidate FAILed the paper spike. The ranking is unchanged (cost first,
-D-06). The two things that separate the candidates are code licence and fit
+No candidate FAILed the paper spike. The ranking is unchanged (cost first). The two things that separate the candidates are code licence and fit
 with the existing firmware, not controller identification.
 
 ## Candidate 1: Seeed XIAO ePaper EE04 + 7.3" Spectra 6
@@ -279,7 +278,7 @@ code was copied from the Waveshare reference.
   `git status` shows only new files under `firmware/spike-7in3/` plus this
   document. Nothing was flashed.
 
-## Recommendation (cost first, D-06)
+## Recommendation (cost first)
 
 Recommended: **Seeed XIAO ePaper EE04 (board + 7.3" panel)**, cheapest
 candidate that passed: at least 78.73 EUR TTC (delivery excluded), 98.73 EUR
@@ -321,7 +320,7 @@ published ESP-IDF code is unlicensed and for IDF 5.5.2/6.1.
 
 ## Time spent
 
-- Session clock at the end of Task 2: 21:52 UTC, started 21:42 UTC, so about
+- Session clock at the end of the spike: 21:52 UTC, started 21:42 UTC, so about
   10 minutes elapsed of the 1-day box. Most of it was spent finding readable
   raw paths (the GitHub API and HTML were denied) and on the image pull and
   first build. No candidate was left unfinished.

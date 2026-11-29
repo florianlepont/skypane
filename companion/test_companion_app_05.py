@@ -951,7 +951,7 @@ def test_calendar_disconnect_route_unauthenticated_redirects_to_login(app_server
 
 
 # ==========================================================================
-# Task 2 (D-14c): the calendar connect action's own
+# The calendar connect action's own
 # dedicated POST /settings/calendar/connect route — never through
 # config_page.handle_post()'s scope/in_scope machinery 
 # session-gated like every other state-changing route.
@@ -995,7 +995,7 @@ def test_calendar_connect_route_valid_url_persists_syncs_once_and_leaves_other_s
 
 def test_calendar_connect_route_invalid_url_rejects_and_persists_nothing(app_server_in_process):
     """an empty calendar_url on POST /settings/calendar/connect 303-redirects with the
-    calendar_connect_invalid flash key and persists nothing (D-14c)"""
+    calendar_connect_invalid flash key and persists nothing"""
     server = app_server_in_process
     session = login(server)
     status, headers, _b = http_request(
@@ -1026,7 +1026,7 @@ def test_calendar_sync_bypasses_the_throttle_via_min_interval_zero(app_server_in
     and still reports success; the wiring half spies on refresh_calendar_registry() itself to pin
     that config_page.handle_post()'s own call site passes min_interval_s=0 explicitly - not
     omitted, which a call-shape spy is the only thing that can actually distinguish here, since
-    save_calendar_url() (17-01) already resets last_attempt_at to None on every set before this
+    save_calendar_url() already resets last_attempt_at to None on every set before this
     handler's own refresh call runs"""
     server = app_server_in_process
     session = login(server)

@@ -6,11 +6,11 @@ A throwaway local stub implementing the three device endpoints from the
 flightportrait device protocol (`POST /device/v1/setup`, `GET
 /device/v1/display`, `POST /device/v1/log`, plus `GET /img/<sha>.bin`),
 vendored from `flightportrait/frame` at a pinned commit (see
-`stub-server/VENDOR.md`). It exists to validate the Phase 1 device loop
+`stub-server/VENDOR.md`). It exists to validate the device loop
 before any hardware has arrived.
 
-Per **D-09**, this never runs on the Hetzner VPS. It is a local-only
-developer tool. Phase 2 replaces it with the real rendering server, deployed
+This never runs on the Hetzner VPS. It is a local-only
+developer tool. The real rendering server replaces it, deployed
 on the real cloud host.
 
 ## Generate a panel image
@@ -31,7 +31,7 @@ deterministic — running the same pattern twice produces the same file.
 ## Run the server
 
 Serve the palette image on port 8642 with a sleep value of 300 (used by
-plan 01-06's repeatability run and plan 01-07's battery run, so a battery
+the repeatability and battery runs, so a battery
 depletion result arrives in days rather than months):
 
 ```bash
@@ -51,7 +51,7 @@ obeys on its next `esp_deep_sleep_start()`. A smaller value means shorter,
 more frequent wake cycles, which is exactly what a repeatability or battery
 test needs to see many cycles quickly.
 
-The DEVICE-05 discharge run itself is now served by `skypane-byos.service`
+The discharge run itself is now served by `skypane-byos.service`
 on the VPS rather than by a locally-run stub — see `deploy/README.md`.
 
 ## Enrol a device
@@ -109,7 +109,7 @@ therefore serves plain HTTP and needs no certificate.
 
 **Accepted consequence:** the bearer token travels in cleartext on the
 local network. **Hard boundary:** this applies only to this throwaway
-Phase 1 stub. The Phase 2 VPS uses real HTTPS; the ESP-TLS and public CA
+stub. The production VPS uses real HTTPS; the ESP-TLS and public CA
 bundle code path stays compiled into the firmware and reachable the whole
 time, so that later move is a configuration change, not a code change.
 
@@ -139,8 +139,8 @@ long-lived server from the section above is still up on its own port.
 
 Every poll to `GET /device/v1/display` and `POST /device/v1/log` prints the
 device's `X-Battery-Mv`, `X-Rssi`, `X-Fw-Version` and `X-Boot-Reason`
-telemetry headers to stdout. Plan 01-07 consumes this stdout stream as its
-battery measurement channel. The same telemetry reaches journald when this
+telemetry headers to stdout. The battery run consumes this stdout stream as its
+measurement channel. The same telemetry reaches journald when this
 file runs under systemd (`deploy/skypane-byos.service`), and
 `hardware/logtools.py from-journal` converts that journald record into the
 format `check-battery` reads. For any long run, redirect the server's output

@@ -1,8 +1,8 @@
-# Sleep-current measurement (Phase 47)
+# Sleep-current measurement (battery-interval validation)
 
 Purpose: read the current the frame draws while it sleeps between two wakes, with a multimeter. This is the number that decides whether a six-month autonomy is realistic (`hardware/BATTERY-MODEL.md`, "Six-month target").
 
-Status: procedure only, and optional (the owner declined it on 2026-10-23). No reading has been taken. The route used instead is the battery-voltage trend of the long-interval tests on the real frame, recorded in `hardware/FIELD-VALIDATION.md` (VAL-03, open on purpose). Nothing in this file is a measurement.
+Status: procedure only, and optional (the owner declined it on 2026-10-23). No reading has been taken. The route used instead is the battery-voltage trend of the long-interval tests on the real frame, recorded in `hardware/FIELD-VALIDATION.md` (the sleep-current check, open on purpose). Nothing in this file is a measurement.
 
 ## What the reading will tell you
 
@@ -57,7 +57,7 @@ The reading is the sleep draw only. Each wake adds to the average on top of it.
 | Anything unexpected | |
 | Interval restored to | |
 
-Send the table back; the project records it as the result of VAL-03 and compares it with the table above.
+Send the table back; the project records it as the result of the sleep-current check and compares it with the table above.
 
 ## Not covered
 
