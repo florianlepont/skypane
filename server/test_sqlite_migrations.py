@@ -487,6 +487,37 @@ def test_history_two_threads_opening_a_fresh_file_both_succeed(tmp_path):
     check.close()
 
 
+def test_history_first_open_waits_for_a_writer_on_the_brand_new_file(
+        tmp_path, monkeypatch):
+    """A writer holds the lock of a brand-new history.db when a second
+    opener switches it to WAL. SQLite answers busy at once to that switch
+    (the busy timeout does not apply to it), so the opener has to wait and
+    retry itself. The holder is released by the opener's first wait, which
+    forces the interleaving without any real sleep."""
+    path = history_db.history_db_path(str(tmp_path))
+    holder = sqlite3.connect(path, isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    waits = []
+
+    def release_on_first_wait(seconds):
+        if not waits:
+            holder.execute("ROLLBACK")
+        waits.append(seconds)
+
+    monkeypatch.setattr(time, "sleep", release_on_first_wait)
+    try:
+        conn = history_db.connect(str(tmp_path))
+    finally:
+        holder.close()
+    try:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert _version(conn) == history_db.HISTORY_SCHEMA_VERSION
+        assert _tables(conn) == HISTORY_TABLES
+    finally:
+        conn.close()
+    assert waits
+
+
 def test_history_two_schema_runs_racing_on_separate_connections(tmp_path):
     path = history_db.history_db_path(str(tmp_path))
     _make_old_history(path)

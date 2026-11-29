@@ -355,7 +355,7 @@ def connect(state_dir, timeout=5.0):
         # retired inode number. `PRAGMA journal_mode=WAL` is persisted in
         # the file itself, so setting it once per key is enough too.
         if key not in _SCHEMA_READY or stat_result.st_size == 0:
-            conn.execute("PRAGMA journal_mode=WAL")
+            sqlite_migrations.enable_wal(conn)
             init_schema(conn)
             _SCHEMA_READY.add(key)
     return conn
