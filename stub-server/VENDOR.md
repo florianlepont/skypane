@@ -38,11 +38,10 @@ names, response shapes, telemetry printing) is untouched:
 
 2. **Added an `--image-url-scheme` flag.** Upstream hardcodes the scheme
    of the `image_url` field returned by `GET /device/v1/display` to the
-   literal `"http://"`, built from the request's `Host` header. Phase 2
-   of this project deploys this script behind Caddy, which terminates
+   literal `"http://"`, built from the request's `Host` header. The
+   production deployment of this project runs this script behind Caddy, which terminates
    TLS in front of it (`docs/PROTOCOL.md`'s deployment guidance and
-   `.planning/phases/02-plane-view-end-to-end-slice/02-RESEARCH.md`'s
-   Common Pitfall 2 both flag that an unconditional `http://` here means
+   the pre-build research both flag that an unconditional `http://` here means
    the frame's metadata poll travels over TLS but its 960,000-byte panel
    download — and the telemetry headers riding on that request — travel
    in plaintext, a silent downgrade). This repository adds an
@@ -50,10 +49,10 @@ names, response shapes, telemetry printing) is untouched:
    selects the scheme used to build `image_url` in that response.
 
    The default is **`http`**, unchanged from upstream's effective
-   behaviour, deliberately — not `https` — because Phase 1 plans
-   01-06/01-07/01-08 still drive a real device against this script
+   behaviour, deliberately — not `https` — because early
+   bring-up still drives a real device against this script
    running locally, unproxied, on the LAN, and an unconditional `https`
-   default would break that flow the moment hardware exists. The Phase 2
+   default would break that flow the moment hardware exists. The production
    systemd unit (`deploy/skypane-byos.service`) passes
    `--image-url-scheme https` explicitly for the Caddy-fronted
    production deployment, closing the downgrade gap where it actually
@@ -67,7 +66,7 @@ names, response shapes, telemetry printing) is untouched:
    other field in the response are byte-identical to before this change
    for any given scheme.
 
-3. **Added DEVICE-04 `X-Battery-Mv` validation/persistence** (plan 05-02).
+3. **Added `X-Battery-Mv` validation/persistence.**
    Upstream's `log_telemetry()` already echoes the `X-Battery-Mv` header to
    stdout, but never validates or persists it — nothing downstream ever
    read a real battery reading. This repository adds `parse_battery_mv()`
@@ -88,12 +87,12 @@ names, response shapes, telemetry printing) is untouched:
    statement was touched by this change.
 
 4. **Added a read-only `led_enabled` lookup against the shared
-   `device_config.json` document** (phase 06.2). Upstream has no concept of
+   `device_config.json` document.** Upstream has no concept of
    a per-device bring-up-LED setting at all; this repository's own
-   pre-06.2 state hardcoded the `GET /device/v1/display` response's
+   earlier state hardcoded the `GET /device/v1/display` response's
    `led_enabled` field to the literal `True`, with a comment documenting
-   that there was no store, endpoint, or web control behind it (DEVICE-05).
-   Phase 06.2 closed that gap on the companion side — `companion/app.py`'s
+   that there was no store, endpoint, or web control behind it.
+   A later change closed that gap on the companion side — `companion/app.py`'s
    Config page now writes a genuine, user-settable `led_enabled` value via
    `server/device_config.py`'s `save_device_config()` — and this change is
    this vendored file's read half of that same feature.
@@ -125,7 +124,7 @@ names, response shapes, telemetry printing) is untouched:
    No other endpoint, response field, status code, or telemetry print
    statement was touched by this change.
 
-5. **Added a quiet-hours-aware `sleep_s` extension** (Phase 10, D-01).
+5. **Added a quiet-hours-aware `sleep_s` extension.**
    Upstream's `GET /device/v1/display` response always returns the raw
    `--sleep` CLI value as `sleep_s`. This repository now computes that
    field via `quiet_hours_sleep_s(self.args.sleep, self.args.state_dir)`:
@@ -149,14 +148,14 @@ names, response shapes, telemetry printing) is untouched:
    `quiet_hours_sleep_s(base_sleep_s, state_dir, now=None)` (returns
    `base_sleep_s` unchanged when no window is active, otherwise
    `max(base_sleep_s, remaining)` - never shorter than the base value,
-   per D-01's Claude's-Discretion resolution).
+   as decided when the extension was designed).
 
    `seconds_until_quiet_hours_end()` - the window-end arithmetic
    `quiet_hours_sleep_s()` calls - was originally a deliberate
    byte-for-byte DUPLICATE of `server/device_config.py`'s function of
-   the same name (landed by plan 10-01), kept duplicated rather than
+   the same name (landed earlier), kept duplicated rather than
    imported because this file had no `sys.path` bootstrap to make a
-   `server.*` import resolve at all. **Local modification 11 (phase 39)
+   `server.*` import resolve at all. **Local modification 11
    retired that duplicate**: this file now binds `seconds_until_quiet_hours_end`
    directly to `server/device_policy.py`'s function of the same name, and
    the byte-for-byte drift guard in `stub-server/test_poll_cycle.py`
@@ -174,10 +173,10 @@ names, response shapes, telemetry printing) is untouched:
    status code, or telemetry print statement was touched by this change.
 
 6. **Added a read-only `wake_interval_s` lookup against the shared
-   `device_config.json` document** (Phase 11, D-01/D-03). Upstream has no
+   `device_config.json` document.** Upstream has no
    concept of a per-device configurable wake interval at all; this
-   repository's Phase 10 state fed the fixed `--sleep` CLI value directly
-   into `quiet_hours_sleep_s()` as its `base_sleep_s` argument. Phase 11
+   repository previously fed the fixed `--sleep` CLI value directly
+   into `quiet_hours_sleep_s()` as its `base_sleep_s` argument. A later change
    closes that gap on the companion side — `companion/pages/config_page.py`'s
    Settings page now writes a genuine, user-settable `wake_interval_s`
    value via `server/device_config.py`'s `save_device_config()` — and this
@@ -215,7 +214,7 @@ names, response shapes, telemetry printing) is untouched:
    statement was touched by this change.
 
 7. **Added a display-off `sleep_s` pin composed inside the quiet-hours
-   extension** (Phase 12, D-01/D-05). Prior to this repository's Phase 12 state,
+   extension.** Previously,
    `sleep_s` was always derived from the configured (or default) wake interval,
    extended by quiet hours when a window was active — there was no concept of a
    manually-toggled "display off" state at all. The companion Settings page now
@@ -249,8 +248,8 @@ names, response shapes, telemetry printing) is untouched:
    `quiet_hours_sleep_s()`'s existing, completely unmodified
    `max(base_sleep_s, remaining)` operates on, producing
    `max(300, quiet_hours_remaining)`: the longer of the two always wins, so an
-   active quiet-hours window is never shortened by the display toggle (D-05's
-   sleep axis), with zero change to the Phase 10 function itself. Inverted —
+   active quiet-hours window is never shortened by the display toggle (the
+   sleep axis), with zero change to the quiet-hours function itself. Inverted —
    `display_off_sleep_s()` wrapping `quiet_hours_sleep_s()` — an active
    quiet-hours window's remaining time would be overwritten by a flat 300s and
    the device would wake all night with the display off, defeating quiet
@@ -270,8 +269,8 @@ names, response shapes, telemetry printing) is untouched:
    statement was touched by this change.
 
 8. **Added a BATTERY EMPTY `sleep_s` pin composed between the display-off pin
-   and the quiet-hours extension** (quick task 260923-fr4,
-   battery-empty-screen-before-the-pack-die). Prior to this quick task,
+   and the quiet-hours extension** (the
+   battery-empty screen shown before the pack dies). Before it,
    nothing here knew about `server/poll_loop.py`'s own new BATTERY EMPTY hold
    (its own `apply_battery_critical_hysteresis()`, latched into
    `poll_state.json`'s `battery_critical_active` key once the reported pack
@@ -340,7 +339,7 @@ names, response shapes, telemetry printing) is untouched:
    At the time, this file did not import `server.wake` or `server.poll_loop`
    to read or validate the latch — the read logic above was a small,
    self-contained, independent reimplementation of just the read half of
-   `server.wake.read_battery_critical()`. **Local modification 11 (phase 39)**
+   `server.wake.read_battery_critical()`. **Local modification 11**
    replaced that reimplementation with a direct binding to
    `server/state_store.py`'s own `read_battery_critical()`, the one shared
    reader `server/poll_loop.py`'s writer and this file's own poll now agree
@@ -392,7 +391,7 @@ names, response shapes, telemetry printing) is untouched:
 
 11. **Adopted the shared `server/device_policy.py` and `server/state_store.py`
     modules for quiet hours, the battery-critical rule, and the wake/sleep
-    constants** (phase 39, ARC-05). This retires local modifications 5, 6
+    constants** (a shared-policy refactor). This retires local modifications 5, 6
     and 8's "duplicate rather than import" framing: this file now inserts
     the repo root onto `sys.path` (`os.path.dirname(os.path.dirname(os.path.abspath(__file__)))`,
     the same shape `server/poll_loop.py` and `server/state_store.py` use)
@@ -415,7 +414,7 @@ names, response shapes, telemetry printing) is untouched:
     constants that module still keeps a separate copy of.
 
     **One behaviour changed, deliberately, at the developer's explicit
-    direction (D-4).** With quiet hours enabled and an invalid stored
+    direction.** With quiet hours enabled and an invalid stored
     start or end time, this file previously treated quiet hours as
     disabled (local modification 5's own fail-open contract) and kept
     serving fresh data on the normal cadence. It now falls back to the
@@ -510,8 +509,8 @@ names, response shapes, telemetry printing) is untouched:
 flags, the bearer-token issuance and check logic once a setup request
 has passed the registry gate, the
 `X-Fw-Version`/`X-Boot-Reason`/`X-Rssi`/`X-Battery-Mv` telemetry stdout
-print (`log_telemetry()` — this is the measurement channel plan 01-07
-depends on and was not reformatted, suppressed, or removed), and the
+print (`log_telemetry()` — this is the measurement channel the bring-up
+measurements depend on and was not reformatted, suppressed, or removed), and the
 960,000-byte panel-size check.
 
 ### Disagreements with PROTOCOL.md
@@ -543,7 +542,7 @@ reference simulator, per `docs/PROTOCOL.md`'s own text).
 A future re-pin of `byos_server.py` to a newer upstream commit is a
 deliberate, reviewable act: diff the new upstream file against the version
 recorded here, re-apply all **twelve** local modifications (`--state-dir`,
-`--image-url-scheme`, the DEVICE-04 `X-Battery-Mv` validation/persistence,
+`--image-url-scheme`, the `X-Battery-Mv` validation/persistence,
 the LED read, the quiet-hours `sleep_s` extension, the wake-interval
 read, the display-off `sleep_s` pin, the BATTERY EMPTY `sleep_s` pin,
 the per-device enrolment registry, `--bind`, the repo-root
