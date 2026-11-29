@@ -242,17 +242,12 @@ frame). Console label "Airline editor", bar label "Editor".
   its purpose line, "The server behind every frame. Visible to administrators."), no frames list, no
   chips, no Add button. A warnings banner (a card with pills and the sentence), then **compact
   tiles** (2 columns on a phone, 3 from 960px, 44px, the chevron at the end of the label row):
-  Server, Data sources, Identification, Route directories, Answered by, Battery history, Off-box
-  backup (left out with its block when no backup marker is configured). Each tile is a link to its block below on
+  Server, Data sources, Identification, Route directories, Answered by, Off-box backup (left out
+  with its block when no backup marker is configured). Each tile is a link to its block below on
   the same page; then one glass group per topic. The two route topics show each directory (VRS
   standing data, adsbdb) as its own card: role in the small line, name in bold, "Reachable" / "Not
   reachable" / "No request yet" at the right, last answer and lookups of the last 24 hours; and
-  "Answered by" with the share of flights each directory answered over 7 days. "Battery history"
-  (neutral tile, headline "N frames", muted line "Live frame clean from <instant to the minute,
-  UTC>" or "no clean cut-off yet") lists every frame in id order as a facts row (name, mono id,
-  hardware type, "Retired" when retired) with a 44px "Download" link at the right (its accessible
-  name says which frame), then one row per hardware type present and one "Whole fleet" row, each
-  with its Download link; the terms wrap, so nothing scrolls sideways at 360px. The page footer
+  "Answered by" with the share of flights each directory answered over 7 days. The page footer
   links to `/components`.
 
 ## Users (`pages/users_page.py`, `style-admin.css`)

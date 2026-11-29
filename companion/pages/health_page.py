@@ -813,7 +813,7 @@ def _platform_parts(ctx, state, now):
     platform."""
     if not user_view.platform_visible():
         return {"system_tiles": (), "system_cards": [], "source_fault_html": ""}
-    from companion.pages import battery_history_card, route_sources_card, system_cards
+    from companion.pages import route_sources_card, system_cards
     state_dir = ctx.state_dir
     # Registry (filesystem/JSON) and stats (SQLite) stay independent
     # reads. Reuses state["registry_rows"] when already computed.
@@ -828,14 +828,11 @@ def _platform_parts(ctx, state, now):
     registry_rows = [row for row in registry_rows if row[0] not in named_prefixes]
     route_data = _safe_query(
         state_dir, lambda conn: route_sources_card.read(conn, now))
-    battery_data = battery_history_card.read(ctx.root_state_dir)
     return {
         "system_tiles": _system_tiles(
-            state, stats, registry_rows, now,
-            (*route_sources_card.tiles(route_data), *battery_history_card.tiles(battery_data))),
+            state, stats, registry_rows, now, route_sources_card.tiles(route_data)),
         "system_cards": system_cards.topics(
-            state, stats, registry_rows, now,
-            (*route_sources_card.topics(route_data, now), *battery_history_card.topics(battery_data))),
+            state, stats, registry_rows, now, route_sources_card.topics(route_data, now)),
         "source_fault_html": _source_fault_block(state["source_fault_raw"])}
 
 
