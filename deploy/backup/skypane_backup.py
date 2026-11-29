@@ -20,6 +20,7 @@ import fnmatch
 import hashlib
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import tarfile
@@ -293,8 +294,10 @@ def _prune(archive_dir, keep):
                 pass
     kept = set(names) - set(stale)
     # Second, independent pass: any .sha256 whose archive is gone (pruned
-    # just above, or already missing before this run started) and any
-    # leftover .partial-* from a previous, interrupted run.
+    # just above, or already missing before this run started), any leftover
+    # .partial-* from a previous, interrupted run, and the .tmp-* snapshot
+    # directory such a run left behind, which holds copies of the databases.
+    # Only a real directory is swept, never a symlink or a regular file.
     for entry in list(os.listdir(archive_dir)):
         if entry.endswith(".sha256"):
             base = entry[: -len(".sha256")]
@@ -308,6 +311,10 @@ def _prune(archive_dir, keep):
                 os.remove(os.path.join(archive_dir, entry))
             except OSError:
                 pass
+        elif entry.startswith(".tmp-"):
+            path = os.path.join(archive_dir, entry)
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path, ignore_errors=True)
 
 
 def backup(state_dir, archive_dir, keep):
