@@ -61,7 +61,6 @@ MESSAGES = {
         "https:// ou webcal://.",
     "calendar_group.that_link_doesn_t_answer_nothing_was_changed":
         "Ce lien ne répond pas. Rien n’a été modifié.",
-    "calendar_group.close": "Fermer",
     "calendar_group.disconnect": "Déconnecter",
     "calendar_group.disconnect_provider": "Déconnecter %s ?",
     "calendar_group.the_link_and_the_flights_it_supplied_are_deleted":

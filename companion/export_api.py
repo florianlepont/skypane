@@ -50,7 +50,6 @@ EXPORT_ROUTE = "/api/export/battery-history"
 FLIGHTS_ROUTE = "/api/export/flights"
 POLL_CYCLES_ROUTE = "/api/export/poll-cycles"
 STATUS_ROUTE = "/api/export/status"
-EXPORT_ROUTES = (EXPORT_ROUTE, FLIGHTS_ROUTE, POLL_CYCLES_ROUTE, STATUS_ROUTE)
 TOKEN_ENV_VAR = "SKYPANE_EXPORT_TOKEN"
 MIN_TOKEN_CHARS = 32
 

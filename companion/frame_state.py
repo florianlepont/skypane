@@ -97,11 +97,6 @@ def resolve_state(next_wake_iso, effective_interval_s, hold_reason, now):
     return STATE_DUE
 
 
-# An overdue frame becomes "long overdue" this many wake intervals after
-# its expected wake, the point where the owner should go and look.
-LONG_OVERDUE_INTERVALS = 3
-
-
 def headline_template(state):
     """The headline template for `state`. STATE_UNKNOWN degrades to
     HEADLINE_DUE, like any unrecognised state. Never raises.

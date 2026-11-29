@@ -20,8 +20,6 @@ import statistics
 import subprocess
 import sys
 
-CHECK_NAME = "Lint, test, coverage, attribution"
-
 
 def fetch_jobs(run_id, repo):
     """Returns the list of job objects of one run (REST, paginated)."""

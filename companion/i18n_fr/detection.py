@@ -17,17 +17,6 @@ companion/pages/place_page.py and translated below.
 MESSAGES = {
     "detection.detection": "Détection",
 
-    "detection.current_setting": "Réglage actuel",
-    "detection.following": "Suivi",
-    "detection.text_on_the_frame": "Texte sur le cadre",
-    "detection.when_nothing_is_in_range": "Quand rien n’est à portée",
-    "detection.summary_runway": "Piste %(runway)s à %(airport)s",
-    "detection.summary_runway_detail":
-        "Décollages et atterrissages, dans les deux sens.",
-    "detection.summary_position":
-        "Avions à moins de %(radius)d km de %(location)s",
-    "detection.summary_position_detail":
-        "En vol, le plus bas d’abord.",
     "detection.legacy_runway_pill": "Piste %(number)s",
     "detection.pill_runway": "%(airport)s \u00b7 piste %(runway)s",
     "detection.pill_position": "%(location)s \u00b7 rayon %(radius)d km",

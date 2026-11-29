@@ -46,7 +46,6 @@ ADD_SPECIAL_LOOK_LABEL = NEW_SPECIAL_LOOK_HEADING
 RULE_CREATE_BUTTON_TEXT = i18n.msg("look.create_look", "Create look")
 RULE_EDIT_BUTTON_TEXT = i18n.msg("rules.edit", "Edit")
 RULE_EDIT_ARIA = i18n.msg("rules.edit_rule_aria", "Edit the special look for %s")
-SPECIAL_LOOKS_BACK_LABEL = SPECIAL_LOOKS_HEADING
 SPECIAL_LOOKS_EMPTY_HEADING = i18n.msg(
     "display.special_looks_none", "No special looks yet.")
 RULE_LOOK_LABEL = i18n.msg("look.look", "Look")
@@ -55,7 +54,6 @@ RULE_LOOK_LABEL = i18n.msg("look.look", "Look")
 # per-flight rules feature.
 RULE_KIND_FIELD_LABEL = i18n.msg("display.match_by", "Applies to")
 RULE_VALUE_FIELD_LABEL = i18n.msg("display.value", "Value")
-RULE_CANCEL_TEXT = i18n.msg("display.cancel", "Cancel")
 # The plain-language segment labels, used by both the add form's
 # segment text and the rule-row kind badge, so the two can never
 # disagree.
