@@ -67,13 +67,6 @@ def build_parser():
         default=None,
         help="Path to the geofence JSON (default: adsb-test/runway3.json).",
     )
-    parser.add_argument(
-        "--caddy-log",
-        default=None,
-        help="Path to Caddy's durable device-protocol access log "
-             "(SKYPANE_CADDY_ACCESS_LOG in skypane.env), tailed every cycle "
-             "for CFG-03's X-Battery-Mv telemetry. Omit to skip ingestion.",
-    )
     return parser
 
 
@@ -107,7 +100,7 @@ def _report(result: FleetResult) -> int:
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        result = run_fleet(args.state_dir, args.geofence, args.caddy_log, runner=run_once)
+        result = run_fleet(args.state_dir, args.geofence, runner=run_once)
     except Exception as exc:
         # A failed run must leave the previously served panels intact and
         # never crash-loop the systemd timer silently.

@@ -426,7 +426,7 @@ def _write_trace(conn, now_iso, trace):
     history_db.prune_poll_cycles(conn, now_iso)
 
 
-def _record_history(state_dir, flight, confirmed_state, route_source, route, tracked_runway_id, source_fault, record_event, now_iso, caddy_log=None, wake_interval_s=_NO_WAKE_EPOCH, detected=False, gallery_name=None, trace=None, unshown_rows=(), route_lookups=(), route_directory=None):
+def _record_history(state_dir, flight, confirmed_state, route_source, route, tracked_runway_id, source_fault, record_event, now_iso, wake_interval_s=_NO_WAKE_EPOCH, detected=False, gallery_name=None, trace=None, unshown_rows=(), route_lookups=(), route_directory=None):
     """Write this cycle's durable signals into `history.db` in one
     connection and one transaction: every write below runs inside one
     `history_db.write_batch(conn)`, committed once as this function
@@ -436,25 +436,20 @@ def _record_history(state_dir, flight, confirmed_state, route_source, route, tra
     caught and logged, never allowed to fail the poll cycle - history is
     an accessory to the panel, not a dependency of it.
 
-    The Caddy-log ingest is ACCESSORY rather than core, and is isolated in
-    its own SAVEPOINT via `_run_isolated_write()` so a fault in it can
-    never roll back the pipeline heartbeat or the runway-event insert
-    staged just above it in the same outer batch (one `INSERT OR IGNORE`
-    per log line - a malformed row, `SQLITE_FULL`, or a corrupt page
-    reached only by that table could otherwise stop
-    `META_LAST_PIPELINE_RUN` from advancing, making the Health page report
-    "stale" while the pipeline runs fine). The Caddy log itself - up to 10
-    MiB - is also tailed BEFORE this function's own `write_batch()` even
-    opens (`history_db.read_caddy_battery_log()`, a plain meta SELECT
-    plus file I/O, no writer), so that read never holds the write lock a
-    companion writer would otherwise wait on via `busy_timeout`.
+    Writes that are accessory rather than core (the poll trace, the unshown
+    events, the route lookups) each run in their own SAVEPOINT via
+    `_run_isolated_write()`, so a fault in one can never roll back the
+    pipeline heartbeat or the runway-event insert staged in the same outer
+    batch (a malformed row, `SQLITE_FULL`, or a corrupt page reached only
+    by one table could otherwise stop `META_LAST_PIPELINE_RUN` from
+    advancing, making the Health page report "stale" while the pipeline
+    runs fine).
 
     `record_event` gates the one thing not written every cycle: a
     `runway_events` row, on a real transition only. The pipeline-run
     timestamp, source-fault flag, and last-detection timestamp go to the
     fixed-size `meta` table every cycle regardless, so they never grow
-    the database. `caddy_log`, when given, ingests new Caddy access-log
-    lines. `wake_interval_s` records a `wake_epochs` row only when it
+    the database. `wake_interval_s` records a `wake_epochs` row only when it
     differs from the newest one stored.
 
     `detected` covers the one case `flight is not None` alone misses: a
@@ -470,21 +465,15 @@ def _record_history(state_dir, flight, confirmed_state, route_source, route, tra
 
     `trace`, when given, is this cycle's `poll_cycles` row (see
     `_cycle_trace()`), and `unshown_rows` the aircraft dropped from the
-    display queue this cycle (see `_unshown_event_rows()`); like the Caddy
-    ingest each is written in its own SAVEPOINT, so a fault in it never rolls
-    back the heartbeat or the event. `route_lookups`, the requests the cycle
+    display queue this cycle (see `_unshown_event_rows()`); each is written
+    in its own SAVEPOINT, so a fault in it never rolls back the heartbeat or
+    the event. `route_lookups`, the requests the cycle
     made to the route directories, are written the same way as counters, and
     `route_directory` is stored with the runway event.
     """
     route = route if isinstance(route, dict) else {}
     try:
         with history_db.open_db(state_dir) as conn:
-            caddy_result = None
-            if caddy_log:
-                try:
-                    caddy_result = history_db.read_caddy_battery_log(conn, caddy_log)
-                except (sqlite3.Error, OSError) as exc:
-                    print("poll_loop: caddy log read failed: %s: %s" % (type(exc).__name__, exc))
             with history_db.write_batch(conn):
                 if record_event and isinstance(flight, dict):
                     history_db.record_runway_event(
@@ -507,11 +496,6 @@ def _record_history(state_dir, flight, confirmed_state, route_source, route, tra
                 history_db.set_meta(conn, history_db.META_SOURCE_FAULT, str(source_fault))
                 if flight is not None or detected:
                     history_db.set_meta(conn, history_db.META_LAST_DETECTION, now_iso)
-                if caddy_result is not None:
-                    readings, new_offset = caddy_result
-                    _run_isolated_write(
-                        conn, "caddy_ingest",
-                        lambda: history_db.apply_caddy_battery_log(conn, readings, new_offset))
                 if wake_interval_s is not _NO_WAKE_EPOCH:
                     history_db.record_wake_epoch(conn, now_iso, wake_interval_s)
                 if trace is not None:
@@ -604,7 +588,6 @@ class CycleContext:
     state_dir: str
     snapshot: dict | None
     geofence: str | None
-    caddy_log: object | None
     # Shared fetch result for this device's zone, the shared adsbdb
     # transport and the directory that holds the request ledger.
     zone_fetch: object | None = None
@@ -739,7 +722,7 @@ def _redraw_blocked(ctx):
     return not check_interval.redraw_due(last, ctx.now, ctx.device_cfg["wake_interval_s"])
 
 
-def load_cycle_context(snapshot, state_dir, geofence, caddy_log, zone_fetch=None, route_transport=None, ledger_root=None, profile=None, location=None):
+def load_cycle_context(snapshot, state_dir, geofence, zone_fetch=None, route_transport=None, ledger_root=None, profile=None, location=None):
     """Everything a cycle needs before the hold decision can be made:
     ensures `state_dir` exists, loads the manual-resolution and
     colour-rule registries from THIS cycle's state_dir (once per cycle,
@@ -808,7 +791,7 @@ def load_cycle_context(snapshot, state_dir, geofence, caddy_log, zone_fetch=None
     display_enabled = device_cfg["display_enabled"]
 
     return CycleContext(
-        state_dir=state_dir, snapshot=snapshot, geofence=geofence, caddy_log=caddy_log,
+        state_dir=state_dir, snapshot=snapshot, geofence=geofence,
         zone_fetch=zone_fetch, route_transport=route_transport, ledger_root=ledger_root,
         location=location, spec=spec,
         device_cfg=device_cfg, theme_id=theme_id, tracked_runway_id=tracked_runway_id,
@@ -934,7 +917,7 @@ def run_hold_cycle(ctx):
     # make the companion Health page raise a false staleness anomaly.
     _record_history(
         ctx.state_dir, None, None, None, None, ctx.tracked_runway_id,
-        ctx.source_fault, False, ctx.now_iso, caddy_log=ctx.caddy_log,
+        ctx.source_fault, False, ctx.now_iso,
         wake_interval_s=ctx.effective_wake_interval_s,
     )
 
@@ -993,7 +976,7 @@ def run_no_location_cycle(ctx):
     publish_canvas(ctx, canvas)
     _record_history(
         ctx.state_dir, None, None, None, None, ctx.tracked_runway_id,
-        ctx.source_fault, False, ctx.now_iso, caddy_log=ctx.caddy_log,
+        ctx.source_fault, False, ctx.now_iso,
         wake_interval_s=ctx.effective_wake_interval_s,
     )
     state_store.persist_poll_state_if_changed(ctx.state_dir, poll_state, ctx.poll_state_baseline)
@@ -1662,14 +1645,14 @@ def record(ctx):
         _record_history(
             ctx.state_dir, ctx.current_flight, ctx.confirmed_state, ctx.route_source, ctx.route,
             ctx.tracked_runway_id, ctx.source_fault, ctx.event_recorded, ctx.now_iso,
-            caddy_log=ctx.caddy_log, wake_interval_s=ctx.effective_wake_interval_s,
+            wake_interval_s=ctx.effective_wake_interval_s,
             gallery_name=ctx.gallery_name, route_directory=ctx.route_directory, **extras,
         )
     elif ctx.branch == "held":
         _record_history(
             ctx.state_dir, None, None, None, None,
             ctx.tracked_runway_id, ctx.source_fault, False, ctx.now_iso,
-            caddy_log=ctx.caddy_log, wake_interval_s=ctx.effective_wake_interval_s,
+            wake_interval_s=ctx.effective_wake_interval_s,
             # This cycle's own raw detection (`ctx.flight`), not what
             # reached the display (`ctx.current_flight`, unchanged here) -
             # a distinct aircraft that only got queued is still a real
@@ -1680,7 +1663,7 @@ def record(ctx):
         _record_history(
             ctx.state_dir, None, None, None, None,
             ctx.tracked_runway_id, ctx.source_fault, False, ctx.now_iso,
-            caddy_log=ctx.caddy_log, wake_interval_s=ctx.effective_wake_interval_s, **extras,
+            wake_interval_s=ctx.effective_wake_interval_s, **extras,
         )
 
 
@@ -1753,7 +1736,7 @@ def cycle_result(ctx):
     }
 
 
-def run_once(snapshot=None, state_dir=None, geofence=None, caddy_log=None, lock_timeout_s=None, reconcile_firmware=True, zone_fetch=None, route_transport=None, ledger_root=None, profile=None, location=None):
+def run_once(snapshot=None, state_dir=None, geofence=None, lock_timeout_s=None, reconcile_firmware=True, zone_fetch=None, route_transport=None, ledger_root=None, profile=None, location=None):
     """One poll cycle: detect -> infer -> enrich -> render -> publish
     (atomic panel/gallery write) -> record (history.db), as a sequence of
     named steps over one `CycleContext`, serialised across every process
@@ -1817,7 +1800,7 @@ def run_once(snapshot=None, state_dir=None, geofence=None, caddy_log=None, lock_
     with poll_cycle_lock(state_dir, lock_timeout_s):
         with history_db.connection_scope(state_dir):
             ctx = load_cycle_context(
-                snapshot, state_dir, geofence, caddy_log, zone_fetch=zone_fetch,
+                snapshot, state_dir, geofence, zone_fetch=zone_fetch,
                 route_transport=route_transport, ledger_root=ledger_root, profile=profile,
                 location=location)
             # Before the hold decision, so a battery-hold, quiet-hours or

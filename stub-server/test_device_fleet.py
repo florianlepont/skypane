@@ -491,10 +491,24 @@ def test_health_row_lands_in_the_devices_own_history(served):
     assert not os.path.exists(os.path.join(fleet.live.state_dir, "history.db"))
 
 
-def test_live_poll_writes_no_health_row(served):
+def test_live_poll_writes_its_own_health_row(served):
     fleet, server = served
-    poll(server, fleet.live)
-    assert not os.path.exists(os.path.join(fleet.live.state_dir, "history.db"))
+    poll(server, fleet.live, {"X-Battery-Mv": "4002"})
+    rows = health_rows(fleet.live.state_dir)
+    assert [r["battery_mv"] for r in rows] == [4002]
+    assert rows[0]["fw_version"] == "1.0.0"
+    assert rows[0]["boot_reason"] == "timer"
+    assert not os.path.exists(os.path.join(fleet.dev_a.state_dir, "history.db"))
+
+
+def test_two_frames_keep_their_own_battery_history(served):
+    fleet, server = served
+    poll(server, fleet.live, {"X-Battery-Mv": "4002"})
+    poll(server, fleet.dev_a, {"X-Battery-Mv": "3974"})
+    poll(server, fleet.live, {"X-Battery-Mv": "4001"})
+    poll(server, fleet.dev_a, {"X-Battery-Mv": "3973"})
+    assert sorted(r["battery_mv"] for r in health_rows(fleet.live.state_dir)) == [4001, 4002]
+    assert sorted(r["battery_mv"] for r in health_rows(fleet.dev_a.state_dir)) == [3973, 3974]
 
 
 def test_health_write_failure_never_changes_the_response(served):

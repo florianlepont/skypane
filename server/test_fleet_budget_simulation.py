@@ -191,7 +191,7 @@ def run_cycle(fleet_root, clock, recorder, mapping, **kwargs):
     ledger = request_budget.RequestLedger(
         fleet_root.root, clock=clock.time, sleep=clock.sleep)
     return fleet_cycle.run_fleet(
-        fleet_root.root, None, None,
+        fleet_root.root, None,
         clock=clock.time, monotonic=clock.time, sleep=clock.sleep, ledger=ledger,
         runner=recorder.runner, fetcher=recorder.fetcher,
         resolver=make_resolver(mapping), route_transport=object(),

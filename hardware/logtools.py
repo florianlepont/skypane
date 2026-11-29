@@ -804,7 +804,7 @@ def cmd_from_history_db(args):
     JSON but not an object; it has no non-empty string `ts`; or its
     `battery_mv` cannot be coerced to int, including null or absent -
     a real production shape, not a hypothetical one:
-    tail_caddy_battery_log() yields battery_mv=None whenever the header
+    the device server stores battery_mv=NULL whenever the header
     is absent or non-integer, and such a row carries no measurement at
     all. Extra keys the query did not ask for (e.g. `id`) are ignored
     rather than rendered into the message. A single

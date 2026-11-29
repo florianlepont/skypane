@@ -1419,26 +1419,40 @@ curl -sI https://<companion-host>/ | head -1
 curl -sI --connect-timeout 3 http://<vps-ip>:8643/   # expect: refused or timeout
 ```
 
-### Assumption A3 (Caddy log field nesting) — confirmed 2026-08-28
+### Battery history source
 
-`server/history_db.py`'s battery-log tailer assumes Caddy's JSON access log
-nests request headers at `request.headers.<Header-Name>` (a list of
-strings). Confirmed against a real captured line on the live host
-(`request.headers` includes `"X-Battery-Mv":["4010"]` exactly as read) —
-no correction needed to the extraction logic.
+A frame's `device_health` rows are written by the device server
+(`stub-server/byos_server.py`) while it answers `/device/v1/display`, into
+the history database of the frame that sent the request: the state root for
+the live frame, `devices/<id>/` for every other frame. Nothing reads Caddy's
+access log for battery telemetry: the log is kept as an operational record
+only, and the poll timer no longer takes a `--caddy-log` argument.
 
-What *did* need fixing, found during this same live pass: the log file
-itself was unreadable by the process that needs to read it. Caddy's
-default file mode is owner-only (`caddy` user), while `server/poll_loop.py`
-runs as the `skypane` user — and separately, nothing in production ever
-called `history_db.ingest_caddy_battery_log()` at all (built and
-unit-tested, never wired to a caller). Both are fixed: the
-log's `mode 660` directive plus `provision.sh`'s `caddy` → `skypane` group
-membership and setgid on `state/` make it group-writable *and*
-group-readable regardless of which of the two users last touched it, and
-`server/poll_loop.py --caddy-log` now ingests on every cycle. Verified live:
-real `device_health` rows with plausible millivolt values are landing in
-the deployed database.
+**Cleaning battery readings that an earlier release mixed in.** Before this
+change, the live frame's `history.db` also received every other frame's
+display requests from the access log. Those rows are still there: the live
+`device_health` table holds readings with the same `ts` and `battery_mv` as a
+row in another frame's own `devices/<id>/history.db`. The tool below finds
+them and, only with `--apply`, deletes them from the live table. It never
+writes to another frame's database. Steps, run on the VPS:
+
+1. Take a backup and keep its name (`skypane-backup.service` writes a
+   checksummed archive; see "Backups" above).
+2. Dry run, which opens every database read-only and changes nothing:
+
+   ```bash
+   sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/repair_live_battery_history.py --state-dir /opt/skypane/state'
+   ```
+
+   It prints the number of matching live rows, per frame id.
+3. If the count is what you expect, run it again with `--apply`:
+
+   ```bash
+   sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/repair_live_battery_history.py --state-dir /opt/skypane/state --apply'
+   ```
+
+   The rows go in one transaction; a second run prints `nothing to do`.
+   A restore of the backup from step 1 undoes it.
 
 ## Reading logs
 

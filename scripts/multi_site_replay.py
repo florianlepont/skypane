@@ -138,7 +138,7 @@ def _run_cycles(out_root, cycles, clock_now, fetcher, routes, out):
         clock_now["t"] = cycle["epoch"]
         fetcher.cycle = cycle
         result = fleet_cycle.run_fleet(
-            out_root, None, None, clock=lambda: clock_now["t"], monotonic=lambda: clock_now["t"],
+            out_root, None, clock=lambda: clock_now["t"], monotonic=lambda: clock_now["t"],
             sleep=lambda seconds: None, fetcher=fetcher, route_transport=routes, runner=None)
         done += 1
         out(multi_site_run._summary(done, cycle["epoch"], result))

@@ -145,7 +145,7 @@ def run_session(
                 break
             started_mono, started_wall = mono(), wall()
             result = fleet_cycle.run_fleet(
-                root, None, None, clock=clock, monotonic=monotonic, sleep=sleep,
+                root, None, clock=clock, monotonic=monotonic, sleep=sleep,
                 runner=runner, fetcher=recorder)
             done += 1
             out(_summary(done, started_wall, result))

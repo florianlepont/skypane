@@ -16,26 +16,19 @@
     header Strict-Transport-Security "max-age=31536000"
 
     # Durable per-request access log (not stdout, which is journald-bound
-    # and rotates on its own schedule). The device's battery voltage
-    # arrives as the X-Battery-Mv header; byos_server.py persists only
-    # the latest reading (battery_state.json), so this file is the only
-    # durable per-request record.
+    # and rotates on its own schedule), kept for operators. No SkyPane
+    # process reads it: battery readings are recorded by byos_server.py
+    # into each frame's own history database.
     #
     # Caddy's header redaction covers only Cookie/Set-Cookie/Authorization/
-    # Proxy-Authorization, so telemetry headers appear here; the tailer
-    # (server/history_db.py) reads an explicit allowlist (X-Fw-Version,
-    # X-Boot-Reason, X-Rssi, X-Battery-Mv, X-Wake-Stats), never
-    # the full header map, so a redaction change cannot leak a credential.
+    # Proxy-Authorization, so telemetry headers appear here.
     log {
         output file /opt/skypane/state/caddy-access.log {
-            # mode 660: caddy (owner) writes; server/poll_loop.py (user
-            # skypane) reads every 30s via --caddy-log. provision.sh sets
-            # setgid on state/ and adds caddy to group skypane, so 660
-            # (not 640) lets caddy append via group membership too.
+            # mode 660: caddy (owner) writes. provision.sh sets setgid on
+            # state/ and adds caddy to group skypane, so 660 (not 640)
+            # lets caddy append via group membership too.
             mode 660
-            # roll_size/roll_keep bound growth; the tailer resets its
-            # stored offset when the file is shorter than that offset, so
-            # rotation neither loses nor double-counts readings.
+            # roll_size/roll_keep bound growth.
             roll_size 10MiB
             roll_keep 5
         }

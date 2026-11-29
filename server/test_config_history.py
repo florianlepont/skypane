@@ -16,7 +16,6 @@ import sqlite3
 import sys
 
 import pytest
-from skypane_history_helpers import ingest_caddy_battery_log
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -35,21 +34,6 @@ import server.wake as wake  # noqa: E402
 _GAP_T0 = "2026-09-02T10:00:00+00:00"
 _GAP_T1 = "2026-09-02T10:30:00+00:00"
 _GAP_T2 = "2026-09-02T11:00:00+00:00"
-
-
-def _caddy_log_line(uri, ts, headers):
-    """One Caddy JSON access-log line, in the assumed shape: the request's
-    header map nests under `request.headers`, each value a list of
-    strings.
-    """
-    entry = {
-        "ts": ts,
-        "logger": "http.log.access",
-        "msg": "handled request",
-        "request": {"method": "GET", "uri": uri, "headers": headers},
-        "status": 200,
-    }
-    return json.dumps(entry)
 
 
 def test_missing_state_dir_yields_defaults(tmp_path):
@@ -1096,35 +1080,6 @@ def test_meta_get_set_overwrites_not_duplicates(tmp_path):
             pytest.fail("expected exactly one meta row for key 'k', found %d" % (count,))
 
 
-def test_ingest_caddy_battery_log_is_idempotent(tmp_path):
-    """ingest_caddy_battery_log() inserts exactly 2 rows from a mixed fixture, and 0 more on an unchanged re-run"""
-    tmpdir = tmp_path
-    log_path = os.path.join(tmpdir, "caddy-access.log")
-    lines = [
-        _caddy_log_line("/device/v1/display", 1798000000.0, {"X-Battery-Mv": ["3700"], "X-Fw-Version": ["1.0.0"]}),
-        _caddy_log_line("/device/v1/display", 1798000030.0, {"X-Battery-Mv": ["3690"]}),
-        _caddy_log_line("/img/deadbeef.bin", 1798000010.0, {"X-Battery-Mv": ["9999"]}),
-        "not json at all {",
-    ]
-    with open(log_path, "w") as fh:
-        fh.write("\n".join(lines) + "\n")
-
-    with history_db.open_db(tmpdir) as conn:
-        first_count = ingest_caddy_battery_log(conn, log_path)
-        rows_after_first = history_db.recent_device_health(conn, limit=10)
-        second_count = ingest_caddy_battery_log(conn, log_path)
-        rows_after_second = history_db.recent_device_health(conn, limit=10)
-
-    if first_count != 2:
-        pytest.fail("first ingest inserted %d rows, expected 2" % (first_count,))
-    if len(rows_after_first) != 2:
-        pytest.fail("expected 2 device_health rows after first ingest, found %d" % (len(rows_after_first),))
-    if second_count != 0:
-        pytest.fail("second ingest over an unchanged file inserted %d rows, expected 0" % (second_count,))
-    if len(rows_after_second) != 2:
-        pytest.fail("row count changed after a no-op second ingest: %d" % (len(rows_after_second),))
-
-
 def test_daily_battery_averages_groups_excludes_and_bounds_correctly(tmp_path):
     """daily_battery_averages() groups by Europe/Paris calendar day, rounds the mean, orders newest-first, honours since=, and excludes NULL-battery and unparseable-timestamp rows"""
     tmpdir = tmp_path
@@ -1308,9 +1263,8 @@ def test_check_in_gaps_counts_a_null_battery_row_as_a_real_check_in(tmp_path):
 def test_check_in_gaps_reports_an_undatable_span_as_unknown_not_merged(tmp_path):
     """check_in_gaps() reports the spans an undatable ts bounds as UNKNOWN rather than merging them into one false long interval"""
     # `ts` is TEXT NOT NULL but otherwise unvalidated, and
-    # tail_caddy_battery_log() stores whatever string sits in a Caddy
-    # access-log entry's own `ts` field - so an unparseable value can
-    # reach this column. Dropping such a row and moving on would merge
+    # `ts` is unvalidated TEXT, so an unparseable value can reach this
+    # column (rows written by earlier releases took it from a log line). Dropping such a row and moving on would merge
     # the two intervals either side into one long, false interval.
     tmpdir = tmp_path
     with history_db.open_db(tmpdir) as conn:
@@ -1536,7 +1490,7 @@ def test_an_old_schema_database_gains_wake_epochs_without_losing_a_row(tmp_path)
         )
         old.execute(
             "INSERT INTO meta (key, value, updated_at) VALUES (?, ?, ?)",
-            (history_db.META_CADDY_LOG_OFFSET, "4096", "2026-09-02T10:00:01+00:00"),
+            ("some_key", "4096", "2026-09-02T10:00:01+00:00"),
         )
         old.commit()
     finally:
@@ -1553,7 +1507,7 @@ def test_an_old_schema_database_gains_wake_epochs_without_losing_a_row(tmp_path)
         rows = history_db.recent_device_health(conn)
         if len(rows) != 1 or rows[0]["battery_mv"] != 4200 or rows[0]["fw_version"] != "1.2.3":
             pytest.fail("the pre-existing device_health row did not survive intact: %r" % (rows,))
-        if history_db.get_meta(conn, history_db.META_CADDY_LOG_OFFSET) != "4096":
+        if history_db.get_meta(conn, "some_key") != "4096":
             pytest.fail("the pre-existing meta row did not survive intact")
         if conn.execute("SELECT COUNT(*) FROM wake_epochs").fetchone()[0] != 0:
             pytest.fail("merely opening a database must not write a wake_epochs row")

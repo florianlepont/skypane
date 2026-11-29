@@ -348,11 +348,10 @@ def _last_run(device: FleetDevice) -> float:
 class _FleetRun:
     """One run's collaborators and the steps that serve zones and devices."""
 
-    def __init__(self, state_root, geofence_path, caddy_log, deadline_s, clock,
+    def __init__(self, state_root, geofence_path, deadline_s, clock,
                  monotonic, ledger, runner, fetcher, route_transport):
         self.root = state_root
         self.geofence_path = geofence_path
-        self.caddy_log = caddy_log
         self.clock = clock
         self.monotonic = monotonic
         self.ledger = ledger
@@ -378,7 +377,6 @@ class _FleetRun:
             self.runner(
                 state_dir=device.state_dir,
                 geofence=self.geofence_path,
-                caddy_log=self.caddy_log if device.is_live else None,
                 zone_fetch=fetched,
                 route_transport=self.route_transport,
                 ledger_root=self.root,
@@ -475,7 +473,6 @@ def _reconcile_other_types(state_root: str) -> None:
 def run_fleet(
     state_root: str,
     geofence_path: str | None,
-    caddy_log: str | None,
     *,
     start_deadline_s: float | None = None,
     clock: Callable[[], float] | None = None,
@@ -500,7 +497,7 @@ def run_fleet(
         ledger = request_budget.RequestLedger(state_root, clock=clock, sleep=sleep)
     deadline = FLEET_START_DEADLINE_S if start_deadline_s is None else start_deadline_s
     run = _FleetRun(
-        state_root, geofence_path, caddy_log, deadline, wall,
+        state_root, geofence_path, deadline, wall,
         monotonic if monotonic is not None else time.monotonic,
         ledger,
         runner if runner is not None else poll_cycle.run_once,

@@ -94,7 +94,7 @@ class Fleet:
 
     def run(self):
         return fleet_cycle.run_fleet(
-            self.root, GEOFENCE, None, ledger=FakeLedger(), fetcher=self.fetcher,
+            self.root, GEOFENCE, ledger=FakeLedger(), fetcher=self.fetcher,
             route_transport=None, environ={hardware.SIM_ENV_VAR: "1"})
 
     def config_bytes(self):
