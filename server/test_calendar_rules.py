@@ -696,7 +696,7 @@ def test_registry_history_before_window_still_surfaces_window_entries(tmp_path):
 
 
 def test_resolve_retention_now_never_erases_a_populated_registry(tmp_path):
-    """UF-16-05 closure: _resolve_retention_now() resolves None, a bool, a non-numeric value, NaN/+-Infinity, and a finite-but-absurd value (1e300) all to a real convertible clock, so none of them can erase a populated registry through load_calendar_registry()"""
+    """Closure: _resolve_retention_now() resolves None, a bool, a non-numeric value, NaN/+-Infinity, and a finite-but-absurd value (1e300) all to a real convertible clock, so none of them can erase a populated registry through load_calendar_registry()"""
     import time
     # The genuine wall clock, not the fixture's fixed 2026-09-01 `now` -
     # every bad value below is expected to resolve to time.time(), so
