@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The System page's tiles (Server, Data sources, Identification, the two route topics, Off-box backup), served by the
+"""The System page's tiles (Server, Data sources, Identification, the two route topics, Battery history, Off-box backup), served by the
 real app and read as markup."""
 import datetime
 import html
@@ -64,18 +64,18 @@ def _tiles(page):
     return found
 
 
-def test_six_tiles_state_their_topic_and_link_to_its_block(app_server_in_process, tmp_path, monkeypatch):
+def test_seven_tiles_state_their_topic_and_link_to_its_block(app_server_in_process, tmp_path, monkeypatch):
     server = app_server_in_process
     page = _page(server, _seed(server, tmp_path, monkeypatch))
     tiles = _tiles(page)
     assert [t[0] for t in tiles] == [
         "Server", "Data sources", "Identification", "Route directories", "Answered by",
-        "Off-box backup"]
+        "Battery history", "Off-box backup"]
     assert [t[3] for t in tiles] == [
         "#system-topic-flight-data", "#system-topic-sources", "#system-topic-identification",
         "#system-topic-route-directories", "#system-topic-route-answers",
-        "#system-topic-backup"]
-    server_tile, sources, _ident, directories, answers, backup = tiles
+        "#system-topic-battery-history", "#system-topic-backup"]
+    server_tile, sources, _ident, directories, answers, _battery, backup = tiles
     assert directories[1] == "No request yet" and directories[4] == "off"
     assert answers[1] == "No route from a directory in the last 7 days" and answers[4] == "off"
     assert server_tile[1] == "Running on schedule" and server_tile[2].startswith("Last run")
@@ -94,7 +94,8 @@ def test_the_backup_tile_is_left_out_with_its_block_when_no_marker_is_configured
     server = app_server_in_process
     page = _page(server, _seed(server, tmp_path, monkeypatch, disagree=False, backup=False))
     assert [t[0] for t in _tiles(page)] == [
-        "Server", "Data sources", "Identification", "Route directories", "Answered by"]
+        "Server", "Data sources", "Identification", "Route directories", "Answered by",
+        "Battery history"]
     assert 'id="system-topic-backup"' not in page
     assert _tiles(page)[1][1] == "Sources agree"
 
@@ -112,7 +113,7 @@ def test_french_labels(app_server_in_process, tmp_path, monkeypatch):
     page = _page(server, _seed(server, tmp_path, monkeypatch), "fr")
     assert [t[0] for t in _tiles(page)] == [
         "Serveur", "Sources de données", "Identification", "Annuaires de routes",
-        "Répondu par", "Sauvegarde hors serveur"]
+        "Répondu par", "Historique de batterie", "Sauvegarde hors serveur"]
     assert "Détails" in page and "Le serveur derrière chaque cadre." in page
 
 
@@ -136,9 +137,10 @@ def test_section_labels_are_visible_and_each_card_has_a_header_and_right_aligned
     assert set(cards) == {"flight-data", "sources", "identification", "backup"}
     assert "Last run" in cards["flight-data"][1] and "Last detection" in cards["flight-data"][1]
     assert "Last off-box backup" in cards["backup"][1]
-    # The two route directory topics add three cards (VRS, adsbdb, answered by).
-    assert page.count('class="sys-card__head"') == 7
-    assert page.count('<dl class="sys-card__facts">') == 2
+    # The two route directory topics add three cards (VRS, adsbdb, answered by)
+    # and the Battery history topic one, with its two lists (frames, downloads).
+    assert page.count('class="sys-card__head"') == 8
+    assert page.count('<dl class="sys-card__facts">') == 4
 
 
 def test_sources_outcomes_are_three_rows_with_one_short_sentence(

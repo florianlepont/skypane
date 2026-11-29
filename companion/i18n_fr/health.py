@@ -178,6 +178,23 @@ MESSAGES = {
     "health.row_next_wake": "Prochain réveil",
     "health.row_last_run": "Dernière exécution",
     "health.tile_server": "Serveur",
+    # System view: the Battery history topic (frames and download links).
+    "health.tile_battery_history": "Historique de batterie",
+    "health.battery_history_frames": "%d cadres",
+    "health.battery_history_frame": "1 cadre",
+    "health.battery_history_clean_from": "Cadre actif propre depuis le %s",
+    "health.battery_history_no_clean":
+        "Cadre actif : pas encore d’instant de coupure",
+    "health.battery_history_download": "Télécharger",
+    "health.battery_history_download_frame":
+        "Télécharger l’historique de batterie de %s",
+    "health.battery_history_download_type":
+        "Télécharger l’historique de batterie de tous les cadres %s",
+    "health.battery_history_download_all":
+        "Télécharger l’historique de batterie de toute la flotte",
+    "health.battery_history_type": "Tous les cadres %s",
+    "health.battery_history_all": "Toute la flotte",
+    "health.battery_history_retired": "Retiré",
     # Real U+00A0 between each figure and its unit or sign.
     "health.row_battery_value": "%d\u00a0%% · %d\u00a0mV",
     "health.row_no_disagreement": "Aucun désaccord",
