@@ -139,7 +139,7 @@ def _classes_inside_svg(markup, opening_class):
 def test_home_recent_flights_use_display_airline_name_matching_flights(tmp_path):
     """a recent-flight row whose stored airline is an alias ("CCM Airlines") renders the SAME
     display name ("Air Corsica") Flights shows via display_airline_name(), never the raw
-    upstream string (X4)"""
+    upstream string"""
     with history_db.open_db(tmp_path) as conn:
         history_db.record_runway_event(
             conn, ts="2026-08-27T11:50:00+00:00", hex="3c6444", callsign="CCM123",
@@ -307,7 +307,7 @@ def test_battery_percent_moved_out_of_home_page():
         "expected home_page.battery_percent to be gone after the D-01 move")
 
 
-# --- Task 1 : the day band's own time domain -----
+# --- the day band's own time domain -----
 
 def test_day_band_time_scale_places_by_when_not_by_index():
     """draw.percent_time() is a TIME scale and not the index scale beside it: midnight/midday/
@@ -717,7 +717,7 @@ def test_breaking_a_shared_emitter_breaks_health_and_leaves_home_untouched(tmp_p
     assert home_page.render(home_ctx) == home_before, "Home did not return to its pre-mutation markup"
 
 
-# --- Task 3 (S-02): the "Next wake ≈ HH:MM" figure ---
+# --- the "Next wake ≈ HH:MM" figure ---
 
 def test_wake_next_wake_at_iso_contract():
     """wake.next_wake_at_iso()/next_wake_status() return None/(None, None, None) for a
@@ -825,7 +825,7 @@ def test_wake_next_wake_at_iso_contract():
         "hold_reason=None, got %r" % (status_off,))
 
 
-# --- Task 2 : the one frame-state resolution and
+# --- the one frame-state resolution and
 # the one delay sentence -------------------------------------------------
 
 def test_frame_state_resolve_state_contract():
@@ -1041,7 +1041,7 @@ def test_both_dialogs_arrive_through_one_starting_style_entrance(tmp_path, serve
     `allow-discrete` deliberately absent so close() ends the dialog outright rather than
     leaving an invisible click-swallowing sheet over the page, and with
     ::backdrop unanimated because the global reduced-motion override cannot reach it
-    (D3)"""
+   """
     entrance_rules = [
         rule for rule in rules_with_selector(served_css, ".lightbox[open]")
         if rule.at_rules == ("@starting-style",)

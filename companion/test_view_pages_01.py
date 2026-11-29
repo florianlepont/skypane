@@ -212,7 +212,7 @@ def test_technical_details_are_not_rendered(tmp_path):
 
 
 def test_scroller_focusable_and_named(tmp_path):
-    """the .data-table-wrap scroller is focusable (tabindex="0") and carries a non-empty aria-label naming what it scrolls (A-36)"""
+    """the .data-table-wrap scroller is focusable (tabindex="0") and carries a non-empty aria-label naming what it scrolls"""
     vp.seed_runway_events(tmp_path, [
         {"ts": "2026-08-27T10:00:00+00:00", "hex": "scr01", "callsign": "SCROLL1"},
     ])
@@ -354,7 +354,7 @@ def test_timestamp_column_absolute_and_relative(tmp_path):
 
 
 def test_history_timestamps_carry_a_relative_time_element(tmp_path):
-    """History's Timestamp cells carry layout.concise_timestamp_html()'s new <time data-relative> element through data_table()'s raw_columns — as real markup, never double-escaped — with its text and its instant both intact (23-03, D14)"""
+    """History's Timestamp cells carry layout.concise_timestamp_html()'s new <time data-relative> element through data_table()'s raw_columns — as real markup, never double-escaped — with its text and its instant both intact"""
     seeded_ts = "2026-08-28T13:58:02+00:00"
     three_min_later = "2026-08-28T14:01:02+00:00"
     vp.seed_runway_events(tmp_path, [

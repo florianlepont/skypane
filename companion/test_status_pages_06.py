@@ -307,7 +307,7 @@ def test_replace_zone_markup_and_styling_contract(css_text, tmp_path):
 
 
 # =============================================================================
-# Task 1 (D19): THE DROP ZONE, OVER TWO UPLOAD
+# THE DROP ZONE, OVER TWO UPLOAD
 # FORMS THAT DID NOT CHANGE.
 # =============================================================================
 
@@ -944,8 +944,7 @@ def test_manual_section_supersession_symbols_retired_and_chip_still_renders(tmp_
 def test_retired_management_table_symbols_are_gone():
     """importing companion.pages.airlines_page raises no error, and the
     module exposes none of the six retired management-table rendering
-    functions or eight now-orphaned copy/class constants (
-    Task 2 item 3)"""
+    functions or eight now-orphaned copy/class constants"""
     for name in (
             "_manual_resolution_table_html", "_manual_resolution_cards_html",
             "_manual_resolution_row_html", "_manual_resolutions_section_html",
@@ -963,7 +962,7 @@ def test_manual_section_seed_helper_end_to_end(tmp_path):
     manual_resolutions.add_entry() alone; both seeded airline names render
     on the Airlines page, and _manual_resolution_rows() reports
     superseded=True for exactly the static-table prefix (AFR) and False
-    for the novel one (XQZ) (phase 14 Task 3)"""
+    for the novel one (XQZ)"""
     tmp = str(tmp_path)
     shp.seed_manual_resolutions(tmp, [
         ("AFR", "Legacy Air France Ops"),
@@ -1026,8 +1025,7 @@ def test_phase14_task2_new_css_selectors_exhaustive(css_text):
     exactly one declaration block (never duplicated), none of the new/
     extended rule bodies declares a new custom property, and
     .manual-resolution__status--superseded is gone now that has
-    retired it (phase 14 Task 2, retargeted in place by 14-06
-    Task 2).
+    retired it.
 
     Dropped in place (rubric C): the legacy check also asserted that the
     served stylesheet's own header COMMENT (the exhaustive accent-
@@ -1100,7 +1098,7 @@ def test_phase14_task2_new_css_selectors_exhaustive(css_text):
 
 
 # =============================================================================
-# Task 1 (X2): the Frame strip reads the one
+# the Frame strip reads the one
 # frame_state.resolve_state() result instead of re-deriving lateness.
 # =============================================================================
 
@@ -1108,7 +1106,7 @@ def test_frame_strip_nightly_regression_held_is_neutral_never_warn():
     """the nightly regression (quiet hours 23:00-07:00, check-in 22:58,
     clock 02:00 Europe/Paris): the Frame strip renders the held copy with
     the neutral dot--off and zero warn/error tokens anywhere, including no
-    'Update overdue'/'Mise à jour en retard' (X2)"""
+    'Update overdue'/'Mise à jour en retard'"""
     paris = timezone(timedelta(hours=1))
     qh_config = {
         "wake_interval_s": 900, "display_enabled": True,
@@ -1135,7 +1133,7 @@ def test_frame_strip_due_is_identical_inside_and_outside_the_grace_window():
     grace window is invisible (§3.3 rule 3) - with the
     countdown present in both renderings, marked, pointed at the same
     instant, and neither rendering carrying a warn/late/overdue token
-    anywhere (retargeted in place by Task 2, which added the
+    anywhere (the
     one element in that cell that is a function of `now` by construction)"""
     device_cfg = {"wake_interval_s": 900, "display_enabled": True}
     checkin_iso = "2026-08-27T11:00:00+00:00"
@@ -1268,7 +1266,7 @@ def test_frame_strip_both_switch_forms_carry_data_quick_switch_exactly_twice():
 
 
 # =============================================================================
-# Task 2 (B13, C2, C6, T9, C5): the strip's CSS - stretch
+# the strip's CSS - stretch
 # cells, quiet strip buttons, the demoted headline, the repaired tile
 # hover, and the one time-value role.
 # =============================================================================
@@ -1342,7 +1340,7 @@ def test_time_value_role_defined_once(css_text):
 
 
 # =============================================================================
-# Task 1 (X9, §3.1): the bottom tab
+# the bottom tab
 # bar's own geometry, surface, active idiom and page clearance, read
 # structurally from the served stylesheet.
 # =============================================================================

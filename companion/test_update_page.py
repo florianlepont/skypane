@@ -119,7 +119,7 @@ def test_scheduled_sentence_swaps_to_quiet_hours_wording_when_held():
 
 
 # ==========================================================================
-# Task 2: the Update page body (Status and Version history cards)
+# the Update page body (Status and Version history cards)
 # ==========================================================================
 
 
@@ -733,7 +733,7 @@ def test_get_fleet_end_to_end_renders_the_scheduled_state(module_app_server_fact
     assert tile and i18n.t(update_page.CTA_SCHEDULED_TEXT) in tile.group(0)
 
 # ==========================================================================
-# Task 1: navigation entry, icon and French nav label
+# navigation entry, icon and French nav label
 # ==========================================================================
 
 

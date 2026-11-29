@@ -39,7 +39,7 @@ def battery_trend_js(_module_server):
     return served_asset(_module_server, "/static/battery-trend.js")
 
 
-# --- shared helper for the row-anatomy sweep (used from Task 2 onward) ----
+# --- shared helper for the row-anatomy sweep ----
 
 def _system_tile(rendered, key):
     """The System tile's `(data-state, headline)` pair."""
