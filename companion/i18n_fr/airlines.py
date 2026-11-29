@@ -101,8 +101,6 @@ MESSAGES = {
         "intégré « %s » l’emporte.",
 
     # --- The "Unidentified airlines" gap strip and its cards --------
-    "airlines.resolve_prefix_example_callsign":
-        "Identifier le préfixe %s — exemple d’indicatif %s",
     "airlines.other_unresolved_prefixes": "%d autres préfixes non résolus — ",
     "airlines.see_the_full_list": "voir la liste complète",
 
@@ -153,9 +151,6 @@ MESSAGES = {
     "airlines.drop_one_image_at_a_time": "Déposez une seule image à la fois.",
     "airlines.that_image_is_larger_than_the_mb_limit":
         "Cette image dépasse la limite de %d Mo.",
-
-    # --- The airline sheet (an airline row) ---------------------------
-    "airlines.edit_airline": "Modifier %s",
 
     # --- The Airline collection page ----------------------------------
     "airlines.collection_next_goal": "encore %d pour le badge %d",

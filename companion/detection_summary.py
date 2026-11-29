@@ -11,14 +11,6 @@ from companion import i18n, prefs
 from companion.pages import detection_page
 from server import airports, detection
 
-SUMMARY_RUNWAY_VALUE = i18n.msg(
-    "detection.summary_runway", "Runway %(runway)s at %(airport)s")
-SUMMARY_RUNWAY_DETAIL = i18n.msg(
-    "detection.summary_runway_detail", "Departures and arrivals, in both directions.")
-SUMMARY_POSITION_VALUE = i18n.msg(
-    "detection.summary_position", "Aircraft within %(radius)d km of %(location)s")
-SUMMARY_POSITION_DETAIL = i18n.msg(
-    "detection.summary_position_detail", "In the air, lowest first.")
 LEGACY_PILL = i18n.msg("detection.legacy_runway_pill", "Runway %(number)s")
 
 PILL_RUNWAY = i18n.msg("detection.pill_runway", "%(airport)s \u00b7 runway %(runway)s")
@@ -34,10 +26,6 @@ def display_id_for(icao, designator):
     runway has one, else "ICAO:designator"."""
     legacy = _LEGACY_BY_RUNWAY.get((icao, designator))
     return legacy if legacy is not None else detection.runway_display_id(icao, designator)
-
-
-def airport_label(airport):
-    return "%s (%s)" % (airport.name, airport.iata or airport.icao)
 
 
 def coords_text(lat, lon):

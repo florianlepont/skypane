@@ -45,10 +45,6 @@ LocationScope = collections.namedtuple(
     "rows other_owner device_location_id device_location_name may_edit",
     defaults=((), False, None, None, True))
 
-SUMMARY_TITLE = i18n.msg("detection.current_setting", "Current setting")
-SUMMARY_FOLLOWING = i18n.msg("detection.following", "Following")
-SUMMARY_TAG = i18n.msg("detection.text_on_the_frame", "Text on the frame")
-SUMMARY_EMPTY = i18n.msg("detection.when_nothing_is_in_range", "When nothing is in range")
 FAIL_SAFE_TOAST = i18n.msg(
     "detection.fail_safe_toast",
     "No usable location — the frame keeps following Orly runway 3 until you "

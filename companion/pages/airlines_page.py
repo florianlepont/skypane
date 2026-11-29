@@ -65,10 +65,8 @@ UPLOAD_CONSTRAINTS = (
 DIALOG_CANCEL_TEXT = i18n.msg("airlines.cancel", "Cancel")
 DIALOG_UPLOAD_TEXT = i18n.msg("airlines.table_upload", "Upload")
 
-# A row's accessible name: ACTION_LABEL_TEMPLATE takes the action (or the
-# edit wording and the airline) then the airline's types / name.
-EDIT_AIRLINE_TEXT = i18n.msg("airlines.edit_airline", "Edit %s")
-ADD_ACTION_TEXT = i18n.msg("airlines.add_artwork", "Add artwork")
+# A row's accessible name: ACTION_LABEL_TEMPLATE takes the action then the
+# airline's types / name.
 ACTION_LABEL_TEMPLATE = i18n.msg("airlines.action_for", "%s: %s")
 
 # Reuses History's shared <dialog> lightbox and panel-lookup.js's click
@@ -324,8 +322,6 @@ MANUAL_DATALIST_ID = "known-airlines"
 # Names the shared manual-name delete form's button after its outcome.
 DELETE_BUTTON_TEXT = i18n.msg("airlines.delete_manual_name", "Delete my name")
 
-GAP_CARD_ARIA_TEMPLATE = i18n.msg(
-    "airlines.resolve_prefix_example_callsign", "Resolve prefix %s — example callsign %s")
 MANUAL_DELETE_CAPTION = i18n.msg(
     "airlines.deleting_removes_the_name_you_gave_this_prefix",
     "Flights with this prefix become unidentified again. Your artwork stays.")

@@ -75,7 +75,6 @@ FLASH_FRAME_REMOVE_LIVE_TEXT = i18n.msg(
 
 _HEADING = i18n.msg("co_managers.heading", "Co-managers")
 _DIALOG_TITLE = i18n.msg("co_managers.dialog_title", "Manage access")
-MENU_LABEL = i18n.msg("co_managers.menu_label", "Manage access")
 _DONE = i18n.msg("co_managers.done", "Done")
 _CANCEL = i18n.msg("co_managers.cancel", "Cancel")
 # Same id and English as the Rename frame page's action.

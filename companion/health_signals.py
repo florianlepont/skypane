@@ -466,13 +466,6 @@ def _battery_low(trend_rows, curve=None):
     return latest is not None and battery.is_low(latest[0], curve)
 
 
-def battery_dropped(trend_rows):
-    """True when the readings show an abnormal drop (`battery_status()`)."""
-    if trend_rows is _DB_UNAVAILABLE or not trend_rows:
-        return False
-    return battery_status(trend_rows) != "ok"
-
-
 def _battery_state(trend_rows, daily_rows=None, curve=None, curve_known=True):
     """The Battery row's verdict alone, with no markup built: `"warn"` for
     an abnormal drop (`battery_status()`) or a latest reading under the

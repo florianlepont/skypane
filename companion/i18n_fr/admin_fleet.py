@@ -67,9 +67,6 @@ MESSAGES = {
     "admin_fleet.pair_frame": "Associer le cadre",
     "admin_fleet.admin_suffix": "(administrateur)",
     "admin_fleet.code_not_recognised": "Code non reconnu",
-    "admin_fleet.the_code_is_wrong_expired_or_already_used":
-        "Le code est erroné, expiré ou déjà utilisé. Un nouveau code apparaît "
-        "sur le cadre dans les 35 minutes.",
     "admin_fleet.check_the_code_and_try_again": "Vérifiez le code et réessayez.",
     "admin_fleet.too_many_attempts": "Trop de tentatives",
     "admin_fleet.wait_a_few_minutes_before_trying_again":

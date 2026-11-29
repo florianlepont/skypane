@@ -10,7 +10,6 @@ companion/pages/co_managers_card.py; this module only carries the French.
 MESSAGES = {
     "co_managers.heading": "Cogestionnaires",
     "co_managers.dialog_title": "Gérer l’accès",
-    "co_managers.menu_label": "Gérer l’accès",
     "co_managers.done": "Terminé",
     "co_managers.cancel": "Annuler",
     "co_managers.leave_title": "Quitter ce cadre ?",
