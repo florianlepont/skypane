@@ -1024,10 +1024,11 @@ def _parse_rssi_header(raw):
 
 
 def _record_device_health(device_state_dir, headers, battery_mv):
-    """Best-effort device_health row in a non-live device's own history
-    database. A failure never changes the poll's response. An absent or
-    malformed X-Wake-Stats header stores NULL wake columns; the header is
-    stored, never logged.
+    """Best-effort device_health row in the requesting frame's own history
+    database (`device_state_dir` is the state root for the live frame). A
+    failure never changes the poll's response. An absent or malformed
+    X-Wake-Stats header stores NULL wake columns; the header is stored,
+    never logged.
     """
     boot_reason = headers.get("X-Boot-Reason")
     if not isinstance(boot_reason, str) or not _FW_VERSION_HEADER_RE.match(boot_reason):
@@ -1621,7 +1622,7 @@ class Handler(BaseHTTPRequestHandler):
             image_path = "/img/%s.bin" % digest
         else:
             image_path = "/img/%s/%s.bin" % (ctx.device_id, digest)
-            _record_device_health(ctx.state_dir, self.headers, battery_mv)
+        _record_device_health(ctx.state_dir, self.headers, battery_mv)
         return self.send_json(200, {
             "image_url": "%s://%s%s" % (
                 self.args.image_url_scheme, host, image_path),

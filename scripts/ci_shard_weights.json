@@ -407,7 +407,6 @@
  "server/test_airline_suggest.py": 3,
  "server/test_airports_catalogue.py": 1,
  "server/test_atomic_io.py": 1,
- "server/test_caddy_tail.py": 1,
  "server/test_calendar_rules.py": 1,
  "server/test_check_interval.py": 2,
  "server/test_check_interval_redraw.py": 40,

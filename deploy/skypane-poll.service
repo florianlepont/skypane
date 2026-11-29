@@ -36,8 +36,7 @@ WorkingDirectory=/opt/skypane
 ExecStart=/opt/skypane/venv/bin/python3 /opt/skypane/current/server/poll_loop.py \
     --once \
     --state-dir ${SKYPANE_STATE_DIR} \
-    --geofence /opt/skypane/current/adsb-test/runway3.json \
-    --caddy-log ${SKYPANE_CADDY_ACCESS_LOG}
+    --geofence /opt/skypane/current/adsb-test/runway3.json
 
 # Hardening: same posture as skypane-byos.service/skypane-companion.service
 # (see their own comments) -- release-layout code path only, ReadWritePaths

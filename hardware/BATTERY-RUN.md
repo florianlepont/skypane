@@ -79,15 +79,10 @@ pack.
 
 The primary observation channel for this run is `history.db`'s
 `device_health` table at `/opt/skypane/state/history.db` on the VPS.
-`skypane-poll.timer` runs `poll_cycle.run_once()` every 30 seconds, which
-reads Caddy's log via `history_db.read_caddy_battery_log()` and applies
-readings via `history_db.apply_caddy_battery_log()`. It tails Caddy's
-durable rolled JSON access log (`SKYPANE_CADDY_ACCESS_LOG`,
-`/opt/skypane/state/caddy-access.log`) and inserts every `X-Battery-Mv`
-reading via `record_device_health()`. This has been running in
-production since Phase 6's plan 06-11, and this protocol neither starts
-it nor configures it — there is no setup step for the observation
-channel at all.
+The device server (`stub-server/byos_server.py`) writes one row per
+`/device/v1/display` request through `record_device_health()`, into the
+history database of the frame that sent the request (the state root for the
+live frame). There is no setup step for the observation channel at all.
 
 The developer's machine plays no part in the run either way. It is not
 the device's peer, nothing on it must stay awake, and it may sleep,
@@ -99,11 +94,11 @@ Three properties make this the right channel:
 `server/history_db.py:18`) and is never pruned.
 
 **Idempotence.** `record_device_health()` inserts with `INSERT OR
-IGNORE` against a `UNIQUE(ts, battery_mv)` constraint, so re-reading an
-overlapping range cannot double-count.
+IGNORE` against a `UNIQUE(ts, battery_mv)` constraint, so a repeated
+request within one second cannot double-count.
 
-**Continuity.** Ingestion runs on the server's own 30-second cadence,
-independent of whatever sleep interval the device is on.
+**Continuity.** A row is written for every display request the device
+makes, whatever sleep interval it is on.
 
 The daily record is produced by a two-part pipeline. The remote half
 opens the database read-only through Python's standard-library
@@ -201,7 +196,7 @@ tailing journald for `skypane-byos.service` to reading `history.db`'s
 `device_health` table. The reason is three mechanisms, not a
 preference: keep-forever retention against journald's bounded window,
 `INSERT OR IGNORE` idempotence against the duplicate-poll hazard, and
-continuous 30-second ingestion independent of the device's own poll
+a row for every display request, independent of the device's own poll
 cadence — on a pipeline that is already running in production with no
 setup step.
 
@@ -999,8 +994,8 @@ bounded by the disconnect time (and by `end_time_utc` for a ceiling end),
 then, once, about 48 hours in, `hardware/logtools.py reference-interval` on
 the export so far (section 4a), then `hardware/logtools.py run-report`,
 which produces the raw-export hash, separate continuity / voltage-validity / baseline verdicts and the three-way
-reconciliation. At 60 s the channel is unchanged: the poll timer ingests the
-Caddy log every 30 s regardless of the device cadence, `device_health` is
+reconciliation. At 60 s the channel is unchanged: the device server records every
+request regardless of the device cadence, `device_health` is
 keep-forever (at most about 30000 rows over 21 days, a few MB), and the
 provider calls of the poll loop are on its own 30 s timer, not the device's.
 

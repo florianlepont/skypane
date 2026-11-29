@@ -283,7 +283,7 @@ def _resolver(mapping):
 def _run(root, rec, ledger=None, **kwargs):
     kwargs.setdefault("resolver", _resolver({}))
     return fleet_cycle.run_fleet(
-        root, GEOFENCE, "caddy.log", ledger=ledger or FakeLedger(),
+        root, GEOFENCE, ledger=ledger or FakeLedger(),
         runner=rec.runner, fetcher=rec.fetcher, route_transport="transport",
         environ={}, **kwargs)
 
@@ -398,7 +398,7 @@ def test_zone_whose_devices_were_all_deferred_is_not_marked(monkeypatch, tmp_pat
     rec = Recorder()
     ledger = FakeLedger()
     fleet_result = fleet_cycle.run_fleet(
-        root, GEOFENCE, None, ledger=ledger, runner=rec.runner, fetcher=slow_fetcher,
+        root, GEOFENCE, ledger=ledger, runner=rec.runner, fetcher=slow_fetcher,
         route_transport="t", monotonic=clock.time, environ={},
         resolver=_resolver({"a": ZONE_B}))
     assert fleet_result.count("deferred") == 1
@@ -425,7 +425,7 @@ def test_busy_device_is_counted_and_skipped(monkeypatch, tmp_path):
         return inner(**kwargs)
 
     result = fleet_cycle.run_fleet(
-        root, GEOFENCE, None, ledger=FakeLedger(), runner=runner, fetcher=rec.fetcher,
+        root, GEOFENCE, ledger=FakeLedger(), runner=runner, fetcher=rec.fetcher,
         route_transport="t", environ={}, resolver=_resolver({}))
     assert result.count("busy") == 1
     assert result.count("ok") == 2
@@ -441,14 +441,14 @@ def test_failed_zone_does_not_touch_other_zones(monkeypatch, tmp_path):
     assert _unstamped(received[os.path.basename(root)]) == ANSWERED
 
 
-def test_live_runs_with_reconcile_and_caddy_log_only(monkeypatch, tmp_path):
+def test_only_the_live_frame_runs_with_reconcile(monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, ["a"])
     rec = Recorder()
     _run(root, rec)
     by_name = dict(rec.runs)
     live = by_name[os.path.basename(root)]
-    assert live["reconcile_firmware"] is True and live["caddy_log"] == "caddy.log"
-    assert by_name["a"]["reconcile_firmware"] is False and by_name["a"]["caddy_log"] is None
+    assert live["reconcile_firmware"] is True
+    assert by_name["a"]["reconcile_firmware"] is False
     assert {kw["route_transport"] for _, kw in rec.runs} == {"transport"}
 
 
@@ -491,7 +491,7 @@ def test_real_cycle_reports_source_fault_only_for_the_failed_zone(fleet, tmp_pat
         return ANSWERED
 
     result = fleet_cycle.run_fleet(
-        str(tmp_path), GEOFENCE, None, ledger=FakeLedger(), runner=runner, fetcher=fetcher,
+        str(tmp_path), GEOFENCE, ledger=FakeLedger(), runner=runner, fetcher=fetcher,
         route_transport=None, environ=_env(),
         resolver=_resolver({fleet.dev_a.id: ZONE_B}))
     assert result.count("ok") == 3
@@ -506,7 +506,7 @@ def test_real_cycles_update_every_device_and_match_a_direct_live_run(fleet, tmp_
     shutil.copytree(root, copy)
     before = {fleet.dev_a.id: _panel(fleet.dev_a.state_dir), fleet.dev_b.id: _panel(fleet.dev_b.state_dir)}
     result = fleet_cycle.run_fleet(
-        root, GEOFENCE, None, ledger=FakeLedger(), fetcher=lambda *a, **k: ANSWERED,
+        root, GEOFENCE, ledger=FakeLedger(), fetcher=lambda *a, **k: ANSWERED,
         route_transport=None, environ=_env())
     assert result.count("ok") == 3
     assert _panel(fleet.dev_a.state_dir) != before[fleet.dev_a.id]
@@ -537,7 +537,7 @@ def test_overlapping_runs_never_space_requests_closer_than_the_budget(monkeypatc
 
     def one_run():
         fleet_cycle.run_fleet(
-            root, GEOFENCE, None, clock=clock.time, sleep=clock.sleep, runner=rec.runner,
+            root, GEOFENCE, clock=clock.time, sleep=clock.sleep, runner=rec.runner,
             route_transport="t", environ={}, resolver=_resolver({}))
 
     threads = [threading.Thread(target=one_run) for _ in range(2)]
@@ -568,7 +568,7 @@ def test_only_non_live_devices_cycle_through_their_profile(monkeypatch, tmp_path
     monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root_, now=None: devices)
     rec = Recorder()
     fleet_cycle.run_fleet(
-        root, GEOFENCE, "caddy.log", ledger=FakeLedger(), runner=rec.runner,
+        root, GEOFENCE, ledger=FakeLedger(), runner=rec.runner,
         fetcher=rec.fetcher, route_transport="transport",
         environ={"SKYPANE_SIM_HARDWARE": "1"}, resolver=_resolver({}))
     live = [kw for _, kw in rec.runs if kw["state_dir"] == root]
@@ -636,7 +636,7 @@ def test_shared_airport_zone_is_fetched_once_and_each_device_keeps_its_runway(
         return base_runner(**kwargs)
 
     fleet_cycle.run_fleet(
-        root, GEOFENCE, None, ledger=FakeLedger(), runner=runner,
+        root, GEOFENCE, ledger=FakeLedger(), runner=runner,
         fetcher=rec.fetcher, route_transport="transport", environ={})
     assert len(rec.fetches) == 2
     assert seen["a"] == "LFPG:08L/26R"
@@ -682,7 +682,7 @@ def test_run_fleet_renders_set_location_screen_without_any_fetch(monkeypatch, tm
     rec = Recorder()
     live_zone = detection.spec_for({"tracked_runway": "3"}, legacy_geofence_path=GEOFENCE).zone
     result = fleet_cycle.run_fleet(
-        root, GEOFENCE, None, ledger=FakeLedger(), runner=rec.runner,
+        root, GEOFENCE, ledger=FakeLedger(), runner=rec.runner,
         fetcher=rec.fetcher, route_transport="transport", environ={})
     assert [f[0] for f in rec.fetches] == [(live_zone.lat, live_zone.lon, live_zone.radius_nm)]
     runs = dict(rec.runs)
@@ -707,7 +707,7 @@ def test_real_cycle_shows_set_location_and_leaves_the_live_frame_alone(monkeypat
 
     monkeypatch.setattr(poll_cycle.render, "build_canvas", spy)
     fleet_cycle.run_fleet(
-        root, GEOFENCE, None, ledger=FakeLedger(), runner=poll_cycle.run_once,
+        root, GEOFENCE, ledger=FakeLedger(), runner=poll_cycle.run_once,
         fetcher=rec.fetcher, route_transport="transport", environ={})
     assert len(rec.fetches) == 1
     assert ("nowhere", detection.NO_LOCATION_DISPLAY_ID) in drawn
@@ -739,7 +739,7 @@ def test_setting_changed_after_planning_is_not_gated_against_the_old_zone(monkey
 
     def run(chosen_resolver):
         return fleet_cycle.run_fleet(
-            root, GEOFENCE, None, ledger=FakeLedger(), runner=poll_cycle.run_once,
+            root, GEOFENCE, ledger=FakeLedger(), runner=poll_cycle.run_once,
             fetcher=rec.fetcher, route_transport="transport", environ={},
             resolver=chosen_resolver)
 
@@ -849,7 +849,7 @@ def test_run_fleet_records_second_type_result_even_when_the_live_cycle_raises(mo
 
     rec = Recorder()
     fleet_cycle.run_fleet(
-        root, GEOFENCE, "caddy.log", ledger=FakeLedger(), runner=boom,
+        root, GEOFENCE, ledger=FakeLedger(), runner=boom,
         fetcher=rec.fetcher, route_transport="transport", environ={},
         resolver=_resolver({}))
     doc = firmware_registry.load_registry(root, key)

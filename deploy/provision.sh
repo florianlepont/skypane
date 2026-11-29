@@ -80,11 +80,10 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | \
 apt-get update -qq
 apt-get install -y caddy
 
-echo "==> Granting caddy read access to the durable access log (CFG-03)"
-# server/poll_loop.py (user skypane) tails caddy-access.log for
-# X-Battery-Mv telemetry; caddy (user caddy) writes it via Caddyfile's
+echo "==> Granting caddy write access to the durable access log"
+# caddy (user caddy) writes caddy-access.log in STATE_DIR via Caddyfile's
 # `mode 660`. Caddy has no group= option, so adding caddy to group
-# skypane plus setgid on STATE_DIR is what lets skypane's group-read bit apply.
+# skypane plus setgid on STATE_DIR is what lets the group bits apply.
 usermod -aG "${APP_USER}" caddy
 chmod g+ws "${STATE_DIR}"
 

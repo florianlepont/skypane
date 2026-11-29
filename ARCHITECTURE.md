@@ -741,8 +741,8 @@ reverse-proxies each to its loopback port. The host's `/etc/caddy/Caddyfile`
 is shared with other sites and is never written by SkyPane; SkyPane owns one
 site file, `/etc/caddy/sites/skypane.caddy`, rendered by `activate.sh`
 (`deploy/render_caddyfile.sh`, `deploy/Caddyfile`). Caddy's JSON access log on
-the device-protocol site block is the durable source the poll process tails
-for the `X-Battery-Mv` history.
+the device-protocol site block is an operator record only: no SkyPane process
+reads it.
 
 **Who writes what.** The companion owns the writes of `fleet.db` (users,
 roles, sessions, audit rows, co-managers, pairing and frame lifecycle), the
@@ -752,8 +752,9 @@ runway-event rows of `history.db` that `companion/airline_fleet_world.py`
 produces. The poll process writes `panel.bin`, `poll_state.json`, `history.db`
 and the gallery. The device server writes the bearer-token and
 enrolment-secret columns of `fleet.db`, `battery_state.json` (the single
-latest `X-Battery-Mv`, overwritten every poll; the battery *history* comes
-from the Caddy log) and `device_report.json` in that same directory. The full table, with
+latest `X-Battery-Mv`, overwritten every poll), one `device_health` row per
+display request into the requesting frame's own `history.db` (the battery
+*history*), and `device_report.json` in that same directory. The full table, with
 readers and backup coverage, is under "Persistent state" below.
 
 **Device authentication** is per device, not a single shared secret.
@@ -825,7 +826,7 @@ these stores is the Phase 66 audit (`66-AUDIT.md`) and is not repeated here.
 | Store | Where | Writers | Readers | Backed up | Notes |
 |-------|-------|---------|---------|-----------|-------|
 | `fleet.db` (SQLite, WAL, mode 0600, `user_version` 5) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames); device server (token and enrolment-secret writes); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (read-only per request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
-| `history.db` (SQLite, WAL, `user_version` 1) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta, battery readings tailed from the Caddy log); companion for the few runway-event rows written by `companion/airline_fleet_world.py` | companion (Health, History, Home, export); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
+| `history.db` (SQLite, WAL, `user_version` 1) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file); companion for the few runway-event rows written by `companion/airline_fleet_world.py` | companion (Health, History, Home, export); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
 | `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock |
 | Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
 | Migration markers: `airline_default_types_migration.json`, `airline_default_types_set_migration.json`; older markers `airline_registry_migration.json`, `illustration_migration.json` | root | `server/plane/fleet_default_types.py` and `fleet_set_defaults.py` (run by `server/fleet_migrate.py`); nothing writes the two older markers any more | the same two modules; `server/retire_legacy_state.py` reads the two older markers | yes | idempotency markers: restore them together with the data they guard; the two older ones only matter while a per-frame copy still exists |
@@ -990,11 +991,7 @@ Its lists are an allow-list: an entry that is neither included nor in
   the Caddy configuration and certificates are not under the state root and
   are never archived; regenerable or short-lived state (last row of the
   table above) is skipped because the next poll rebuilds it or it expires.
-- **Two noted gaps.** `history.db.meta.caddy_log_offset` is archived while
-  `caddy-access*.log*` is not. After a restore the stored offset can differ
-  from the fresh log; the tailer resets to 0 when the file is smaller than
-  the offset, and re-reading a range is harmless because battery readings
-  are unique on timestamp and value. `check_interval_experiment.json` is not
+- **One noted gap.** `check_interval_experiment.json` is not
   archived; it expires within 72 hours and is re-created with
   `python3 -m server.check_interval set`.
 

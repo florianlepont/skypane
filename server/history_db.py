@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 """SQLite history store behind the health trend, the flight log, and
-resolution statistics, plus the Caddy access-log tailer that is the only
-permitted path to device battery telemetry.
+resolution statistics. Device battery telemetry is written only by the
+device server, one row per display request, into the requesting frame's
+own database.
 
 Leaf module: stdlib only, must never import `device_config`,
 `server.plane.detect`, `server.plane.render`, or `server.poll_loop`.
@@ -25,7 +26,6 @@ poll-oneshot write and a companion read still just wait briefly on a lock
 instead of raising "database is locked".
 """
 import contextlib
-import json
 import os
 import pathlib
 import re
@@ -42,7 +42,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from server import sqlite_migrations  # noqa: E402
-from server.wake_stats import WAKE_COLUMNS, parse_wake_stats  # noqa: E402
+from server.wake_stats import WAKE_COLUMNS  # noqa: E402
 
 HISTORY_DB_FILENAME = "history.db"
 
@@ -50,7 +50,6 @@ HISTORY_DB_FILENAME = "history.db"
 META_LAST_PIPELINE_RUN = "last_pipeline_run"
 META_LAST_DETECTION = "last_detection"
 META_SOURCE_FAULT = "source_fault"
-META_CADDY_LOG_OFFSET = "caddy_log_offset"
 
 # Prefix for one meta key per ADS-B provider name (e.g.
 # "provider_last_call:adsbfi"), holding that provider's own last-call
@@ -113,24 +112,12 @@ _META_UPSERT_SQL = (
     "INSERT OR REPLACE INTO meta (key, value, updated_at) VALUES (?, ?, ?)"
 )
 
-# The only header names ever extracted from a Caddy access-log line -
-# indexed one at a time, the header map never copied wholesale, so a
-# future Caddy config that stops redacting Authorization/Cookie can't
-# leak a credential into history.db. X-Wake-Stats is stored only through
-# `parse_wake_stats`, never as raw text.
-_TELEMETRY_HEADER_ALLOWLIST = (
-    "X-Fw-Version", "X-Boot-Reason", "X-Rssi", "X-Battery-Mv", "X-Wake-Stats",
-)
-
 # Wake columns added to `device_health` after the first release; every one
 # is nullable, only `prev_outcome` is text.
 _WAKE_COLUMN_TYPES = {
     column: ("TEXT" if column == "prev_outcome" else "INTEGER")
     for column in WAKE_COLUMNS
 }
-
-DEVICE_DISPLAY_URI = "/device/v1/display"
-
 
 def utc_now_iso():
     """Timezone-aware UTC ISO-8601 string at seconds precision, matching
@@ -919,9 +906,8 @@ def instant_or_none(ts):
     `datetime`, or `None` if it doesn't parse. A naive `ts` is taken as
     UTC. The one parse path in this module - `paris_day_or_none()` and
     `check_in_gaps()` both go through it, so a day-bucketing and an
-    interval-dating decision can never disagree. `ts` is attacker-
-    influenceable (see `tail_caddy_battery_log()`); every caller handles
-    `None`.
+    interval-dating decision can never disagree. `ts` is unvalidated
+    TEXT; every caller handles `None`.
     """
     try:
         parsed = datetime.fromisoformat(ts)
@@ -955,10 +941,9 @@ def check_in_gaps(conn, since=None):
     and filtering it out (as `daily_battery_averages()` does) would merge
     its neighbouring intervals into one long false gap.
 
-    Ordered by ingest (`id`), not `ts`, since `ts` is attacker-
-    influenceable (`tail_caddy_battery_log()`) and `id` is assigned in
-    true ingest order - a hostile timestamp can only make its own span
-    undatable, never reorder the series.
+    Ordered by ingest (`id`), not `ts`, since `ts` is unvalidated TEXT and
+    `id` is assigned in true ingest order - an unparseable timestamp can
+    only make its own span undatable, never reorder the series.
 
     `gap_s = None` whenever either bound doesn't parse, or the later
     bound parses earlier than the earlier one (out-of-order timestamp,
@@ -1199,160 +1184,3 @@ def get_meta(conn, key):
 def set_meta(conn, key, value):
     conn.execute(_META_UPSERT_SQL, (key, value, utc_now_iso()))
     _commit(conn)
-
-
-# --- Caddy battery-log tailer -----------------------------------------------
-#
-# The JSON nesting of Caddy's logged request headers below
-# (`request.headers.<Header-Name>` as a list of strings) is taken from
-# Caddy's own documentation. A nesting mismatch degrades to "zero
-# readings ingested", never an exception.
-
-
-def tail_caddy_battery_log(log_path, offset):
-    """Read `log_path` from byte `offset`, one COMPLETE Caddy JSON
-    access-log line at a time (a line without a trailing `\\n` - a
-    rotation can catch Caddy mid-write - is never parsed, and is not
-    counted into the returned offset, so the next tail re-reads it once
-    it is complete); return `(readings, new_offset)`.
-
-    Read in binary and decoded per line with `errors="replace"`, so
-    invalid-UTF-8 bytes can never raise here, and every offset - `offset`
-    itself and the returned `new_offset` - is an exact BYTE count, safe
-    to `seek()` back to even mid-multi-byte-character in a header value.
-
-    A line that fails to parse as JSON, or whose URI isn't
-    `DEVICE_DISPLAY_URI`, is skipped silently (but still counted into
-    `new_offset` - it was a complete line, just not one this tailer
-    keeps). Battery is coerced to `int`, `None` on failure. `ts` is used
-    as-is if a string; if a float/int epoch, converted via
-    `datetime.fromtimestamp()` - an out-of-range value (`OverflowError`,
-    `OSError`, or non-finite per `ValueError`, e.g. the JSON `NaN` token)
-    skips the line entirely rather than raising or storing a garbage
-    timestamp; otherwise `utc_now_iso()`. A missing/unreadable file
-    returns `([], offset)`.
-    """
-    readings = []
-    consumed_through = offset
-    try:
-        with open(log_path, "rb") as fh:
-            fh.seek(offset)
-            for raw_line in fh:
-                if not raw_line.endswith(b"\n"):
-                    # Partial last line (Caddy still mid-write, or a
-                    # rotation caught it mid-line) - leave both the
-                    # reading and the offset behind for the next tail.
-                    break
-                consumed_through += len(raw_line)
-                line = raw_line.decode("utf-8", errors="replace").strip()
-                if not line:
-                    continue
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(entry, dict):
-                    continue
-                request = entry.get("request")
-                if not isinstance(request, dict):
-                    continue
-                if request.get("uri") != DEVICE_DISPLAY_URI:
-                    continue
-                headers = request.get("headers")
-                if not isinstance(headers, dict):
-                    headers = {}
-                extracted = {}
-                for name in _TELEMETRY_HEADER_ALLOWLIST:
-                    values = headers.get(name)
-                    if isinstance(values, list) and values:
-                        extracted[name] = values[0]
-                wake_stats = None
-                if "X-Wake-Stats" in extracted:
-                    wake_stats = parse_wake_stats(extracted["X-Wake-Stats"])
-
-                battery_mv = None
-                battery_raw = extracted.get("X-Battery-Mv")
-                if battery_raw is not None:
-                    try:
-                        battery_mv = int(battery_raw)
-                    except (TypeError, ValueError):
-                        battery_mv = None
-
-                ts_raw = entry.get("ts")
-                if isinstance(ts_raw, str):
-                    ts = ts_raw
-                elif isinstance(ts_raw, (int, float)) and not isinstance(ts_raw, bool):
-                    try:
-                        ts = datetime.fromtimestamp(ts_raw, tz=timezone.utc).isoformat(timespec="seconds")
-                    except (OverflowError, OSError, ValueError):
-                        continue  # out-of-range or non-finite epoch ts - skip this line
-                else:
-                    ts = utc_now_iso()
-
-                readings.append({
-                    "ts": ts,
-                    "battery_mv": battery_mv,
-                    "fw_version": extracted.get("X-Fw-Version"),
-                    "boot_reason": extracted.get("X-Boot-Reason"),
-                    "rssi": extracted.get("X-Rssi"),
-                    "wake_stats": wake_stats,
-                })
-    except OSError:
-        return [], offset
-    return readings, consumed_through
-
-
-def read_caddy_battery_log(conn, log_path):
-    """The read-only half of the Caddy-log tailer: resolve the stored
-    offset (a non-integer, negative, or empty stored value resets to 0
-    rather than raising; reset to 0 if the file shrank, i.e. rotated) and
-    tail the file from there. Returns `(readings, new_offset)`, or `None`
-    for a missing log file.
-
-    Deliberately reads `META_CADDY_LOG_OFFSET` via a plain `get_meta()`
-    SELECT and touches no writer - a caller may run this BEFORE opening a
-    `write_batch()`, so tailing up to a 10 MiB file never happens while
-    the write lock is held (a companion writer would otherwise wait on
-    `busy_timeout` for that whole read). `apply_caddy_battery_log()` is
-    this function's write-side counterpart.
-    """
-    if not os.path.exists(log_path):
-        return None
-
-    stored_offset = get_meta(conn, META_CADDY_LOG_OFFSET)
-    try:
-        offset = int(stored_offset) if stored_offset else 0
-    except (TypeError, ValueError):
-        offset = 0
-    if offset < 0:
-        offset = 0
-
-    try:
-        file_size = os.path.getsize(log_path)
-    except OSError:
-        return None
-    if file_size < offset:
-        offset = 0  # Caddy rotated the log out from under us.
-
-    return tail_caddy_battery_log(log_path, offset)
-
-
-def apply_caddy_battery_log(conn, readings, new_offset):
-    """The write half of the Caddy-log tailer: insert every reading from
-    `read_caddy_battery_log()`'s result and store the new offset. Returns
-    rows actually inserted (a re-tail of an already-seen range is
-    silently ignored by `UNIQUE(ts, battery_mv)`).
-    """
-    inserted = 0
-    for reading in readings:
-        inserted += record_device_health(
-            conn,
-            reading["ts"],
-            battery_mv=reading["battery_mv"],
-            fw_version=reading["fw_version"],
-            boot_reason=reading["boot_reason"],
-            rssi=reading["rssi"],
-            wake_stats=reading.get("wake_stats"),
-        )
-    set_meta(conn, META_CADDY_LOG_OFFSET, str(new_offset))
-    return inserted

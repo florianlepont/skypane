@@ -65,7 +65,7 @@ def test_decide_hold_display_off_outranks_quiet_hours():
 
 def _ctx(state_dir, now_iso="2026-09-27T12:00:00+00:00"):
     return poll_cycle.CycleContext(
-        state_dir=state_dir, snapshot=None, geofence=None, caddy_log=None, now_iso=now_iso)
+        state_dir=state_dir, snapshot=None, geofence=None, now_iso=now_iso)
 
 
 def _gallery_pngs(state_dir):

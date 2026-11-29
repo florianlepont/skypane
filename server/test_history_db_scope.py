@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-from skypane_history_helpers import ingest_caddy_battery_log
 #!/usr/bin/env python3
 """Contract tests for server/history_db.py's connection scope, schema-once
 file identity, and write batching -- the machinery that lets a whole
@@ -7,7 +6,6 @@ companion request or poll cycle share one connection and one COMMIT,
 without changing any existing open_db()/connect() caller's signature or
 behaviour outside a scope/batch.
 """
-import json
 import os
 import sqlite3
 import sys
@@ -282,35 +280,15 @@ def test_set_meta_outside_batch_is_visible_from_a_second_connection_immediately(
             assert history_db.get_meta(conn2, "immediate-key") == "immediate-value"
 
 
-def _caddy_log_line(uri, ts, headers):
-    """One Caddy JSON access-log line, matching
-    server/test_caddy_tail.py's own helper of the same name."""
-    entry = {
-        "ts": ts,
-        "logger": "http.log.access",
-        "msg": "handled request",
-        "request": {"method": "GET", "uri": uri, "headers": headers},
-        "status": 200,
-    }
-    return json.dumps(entry)
-
-
-def test_ingest_caddy_battery_log_inside_write_batch_commits_once(tmp_path):
+def test_record_device_health_inside_write_batch_commits_once(tmp_path):
     state_dir = str(tmp_path)
-    os.makedirs(state_dir, exist_ok=True)
-    log_path = os.path.join(state_dir, "caddy-access.log")
-    lines = [
-        _caddy_log_line("/device/v1/display", "2026-09-26T00:00:00Z", {"X-Battery-Mv": ["3700"]}),
-        _caddy_log_line("/device/v1/display", "2026-09-26T00:01:00Z", {"X-Battery-Mv": ["3690"]}),
-    ]
-    with open(log_path, "w") as fh:
-        fh.write("\n".join(lines) + "\n")
-
     with efficiency_probe.count_db() as counts:
         with history_db.open_db(state_dir) as conn:
             with history_db.write_batch(conn):
-                inserted = ingest_caddy_battery_log(conn, log_path)
-    assert inserted == 2
+                history_db.record_device_health(
+                    conn, "2026-09-26T00:00:00+00:00", battery_mv=3700)
+                history_db.record_device_health(
+                    conn, "2026-09-26T00:01:00+00:00", battery_mv=3690)
     assert counts.commits == 1
 
 
