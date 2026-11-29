@@ -123,6 +123,81 @@ def test_bare_plan_id_pattern_positive(text):
     assert "bare-plan-id" in _hit_names(text), "did not flag %r" % text
 
 
+TIGHTENED_POSITIVES = [
+    ("d-id", "# decision D-14c applies", "D-14c"),
+    ("ui-spec-id", "# see 06.6.4.1.1-04 for the banner", "06.6.4.1.1-04"),
+    ("threat-id", "# boundary guard, T-v26-01-01 discipline", "T-v26-01-01"),
+    ("threat-id", "# hostile inputs (T-03.1-03-01)", "T-03.1-03-01"),
+    ("threat-id", "# never read (T-kih-01)", "T-kih-01"),
+    ("finding-id", "# revoked server-side (A-33)", "A-33"),
+    ("finding-id", "# the next wake figure (S-02)", "S-02"),
+    ("finding-id", "# closure of UF-16-05", "UF-16-05"),
+    ("finding-id", "# SYNTHETIC (A-02-02-01)", "A-02-02-01"),
+    ("bare-plan-id", "# 25-01's value-controls.js refuses", "25-01's"),
+    ("bare-plan-id", "# since 22-05 the flag is absent", "22-05"),
+    ("bare-plan-id", "# the pinned pre-06-10 digest", "pre-06-10"),
+    ("bare-plan-id", "# element 23-03 shipped", "23-03"),
+]
+
+
+@pytest.mark.parametrize("name,text,matched", TIGHTENED_POSITIVES)
+def test_tightened_pattern_positive(name, text, matched):
+    assert (name, matched) in _hits(text), "did not flag %r in %r" % (matched, text)
+
+
+TIGHTENED_NEGATIVES = [
+    "# the 23:00-07:00 quiet window",
+    "# between 02:00-03:00 local time",
+    "# on 2026-09-01 the fixture starts",
+    "# refresh takes ~12-30 s",
+    "# the 30-60s band",
+    "# 60-65 % of the viewport",
+    "# (36-20)/2 = 8 centres the pill",
+    "# runway_id='06-24' and runway 02-20 are Orly designators",
+    "# see pages 10-20 of the datasheet",
+    "# lines 12-30 are generated",
+    "# the antenna part A-01",
+]
+
+
+@pytest.mark.parametrize("text", TIGHTENED_NEGATIVES)
+def test_tightened_negative_not_flagged(text):
+    code_hits = [h for h in _hits(text) if h[0] != "finding-id"]
+    assert code_hits == [], "false positive on %r: %r" % (text, code_hits)
+
+
+def test_doc_mode_skips_planning_path_and_finding_id():
+    text = "see .planning/PROJECT.md and the antenna A-01 part"
+    assert {n for n, _s, _m in cch.find_pattern_hits(text, doc=True)} == set()
+    assert {n for n, _s, _m in cch.find_pattern_hits(text)} == {"planning-path", "finding-id"}
+
+
+def test_doc_mode_still_flags_history_ids():
+    text = "decided in Phase 12 under D-07 (plan 12-03)"
+    names = {n for n, _s, _m in cch.find_pattern_hits(text, doc=True)}
+    assert {"phase-word", "d-id", "bare-plan-id"} <= names
+
+
+def test_markdown_extraction_skips_fenced_blocks():
+    source = "intro Phase 3\n```\nraw log Phase 4\n```\noutro\n"
+    spans = cch.extract_markdown(source)
+    assert spans == [(1, "intro Phase 3"), (5, "outro")]
+
+
+def test_check_scans_markdown_outside_planning(scratch_repo):
+    _write(scratch_repo / "NOTES.md", "A note about Phase 12.\n")
+    (scratch_repo / ".planning").mkdir()
+    _write(scratch_repo / ".planning" / "STATE.md", "Phase 12 is current.\n")
+    subprocess.run(["git", "add", "-A"], cwd=scratch_repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=scratch_repo, check=True)
+    result = subprocess.run(
+        [sys.executable, TOOL_PATH, "check"], cwd=scratch_repo, capture_output=True, text=True
+    )
+    assert result.returncode != 0
+    assert "NOTES.md" in result.stdout
+    assert ".planning/STATE.md" not in result.stdout
+
+
 # ---------------------------------------------------------------------------
 # Negatives: legitimate technical text that must never be flagged, and IDs
 # that only appear where the guard must not look (string literals, JS
