@@ -5,13 +5,22 @@ offline exposure scores.
 """
 
 import configparser
+import shlex
 import shutil
+import sqlite3
 import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from server import history_db  # noqa: E402
+
 _DEPLOY = _REPO_ROOT / "deploy"
 
 _UNITS = [
@@ -19,6 +28,7 @@ _UNITS = [
     "skypane-companion.service",
     "skypane-poll.service",
     "skypane-backup.service",
+    "skypane-history-maintenance.service",
 ]
 
 # The directive set every one of the four units must carry. Values are
@@ -110,6 +120,7 @@ def test_common_directive_set_present(unit):
         ("skypane-companion.service", "AF_INET AF_INET6 AF_UNIX"),
         ("skypane-poll.service", "AF_INET AF_INET6 AF_UNIX"),
         ("skypane-backup.service", "AF_UNIX"),
+        ("skypane-history-maintenance.service", "AF_UNIX"),
     ],
 )
 def test_restrict_address_families(unit, expected):
@@ -138,7 +149,13 @@ def test_companion_and_poll_have_no_ip_filter(unit):
 
 @pytest.mark.parametrize(
     "unit",
-    ["skypane-byos.service", "skypane-companion.service", "skypane-poll.service", "skypane-backup.service"],
+    [
+        "skypane-byos.service",
+        "skypane-companion.service",
+        "skypane-poll.service",
+        "skypane-backup.service",
+        "skypane-history-maintenance.service",
+    ],
 )
 def test_execstart_uses_release_layout_path(unit):
     cmd = _execstart_full_command(unit)
@@ -209,6 +226,94 @@ def test_backup_timer_shape():
     assert timer["RandomizedDelaySec"] == "10m"
     assert timer["Unit"] == "skypane-backup.service"
     assert cp["Install"]["WantedBy"] == "timers.target"
+
+
+def test_history_maintenance_service_shape():
+    cp = _parse_unit("skypane-history-maintenance.service")
+    service = cp["Service"]
+    assert service["Type"] == "oneshot"
+    assert service["User"] == "skypane"
+    assert service["Group"] == "skypane"
+    assert service["PrivateNetwork"] == "true"
+    assert service["TimeoutStartSec"] == "900"
+    assert service["ReadWritePaths"] == "/opt/skypane/state"
+    assert cp["Unit"]["After"] == "skypane-backup.service"
+    assert "Install" not in cp
+    assert _execstart_full_command("skypane-history-maintenance.service") == (
+        "/opt/skypane/venv/bin/python3 /opt/skypane/current/server/history_maintenance.py"
+        " --state-dir /opt/skypane/state"
+    )
+
+
+def test_history_maintenance_timer_shape():
+    cp = _parse_unit("skypane-history-maintenance.timer")
+    timer = cp["Timer"]
+    assert timer["OnCalendar"] == "*-*-* 04:00:00 UTC"
+    assert timer["Persistent"] == "true"
+    assert timer["RandomizedDelaySec"] == "10m"
+    assert timer["Unit"] == "skypane-history-maintenance.service"
+    assert cp["Install"]["WantedBy"] == "timers.target"
+
+
+def _release_argv(unit_name, state_dir):
+    """The unit's own ExecStart with the production paths mapped to this
+    checkout, the test interpreter and a scratch state directory."""
+    command = _execstart_full_command(unit_name)
+    command = command.replace("/opt/skypane/venv/bin/python3", shlex.quote(sys.executable))
+    command = command.replace("/opt/skypane/current", shlex.quote(str(_REPO_ROOT)))
+    command = command.replace("/opt/skypane/state", shlex.quote(str(state_dir)))
+    return shlex.split(command)
+
+
+def _seed_old_readings(state_dir, device_id):
+    """A frame whose history holds readings far older than the raw horizon
+    and one fresh reading."""
+    directory = state_dir / "devices" / device_id
+    directory.mkdir(parents=True)
+    now = datetime.now(timezone.utc)
+    old = now - timedelta(days=200)
+    conn = history_db.connect(str(directory))
+    for minutes in (0, 20, 40):
+        conn.execute(
+            "INSERT INTO device_health (ts, battery_mv) VALUES (?, ?)",
+            ((old + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%S+00:00"), 3900),
+        )
+    conn.execute(
+        "INSERT INTO device_health (ts, battery_mv) VALUES (?, ?)",
+        (now.strftime("%Y-%m-%dT%H:%M:%S+00:00"), 3800),
+    )
+    conn.commit()
+    conn.close()
+    return directory / "history.db"
+
+
+def test_history_maintenance_real_execstart_rolls_up_a_seeded_frame(tmp_path):
+    history = _seed_old_readings(tmp_path, "d_aaaaaaaa")
+
+    result = subprocess.run(
+        _release_argv("skypane-history-maintenance.service", tmp_path),
+        cwd=tmp_path, capture_output=True, text=True, timeout=120,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "done files=1 failed=0" in result.stdout
+    conn = sqlite3.connect(str(history))
+    try:
+        raw = conn.execute("SELECT count(*) FROM device_health").fetchone()[0]
+        rolled = conn.execute("SELECT sum(row_count) FROM device_health_hourly").fetchone()[0]
+    finally:
+        conn.close()
+    assert (raw, rolled) == (1, 3)
+
+
+def test_history_maintenance_help_smoke_runs_from_an_unrelated_directory(tmp_path):
+    # The command activate.sh runs against a release before the swap.
+    result = subprocess.run(
+        [sys.executable, str(_REPO_ROOT / "server" / "history_maintenance.py"), "--help"],
+        cwd=tmp_path, capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--state-dir" in result.stdout
 
 
 @pytest.mark.parametrize("unit", _UNITS)
