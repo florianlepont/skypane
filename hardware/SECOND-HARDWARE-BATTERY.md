@@ -1,7 +1,7 @@
 # Second hardware: battery measurement
 
 Status: **not measured; Phase 58 closed with the model provisional (2026-11-15).** This file holds the method and will hold the raw sample
-and the derived values. No number below is a measurement of a cell. The legacy
+and the derived values. **Update 2026-11-29:** still not measured. Phase 64 was closed by owner decision with one battery-sense level only (2026-11-18); levels 2 and 3, the discharge profile and the currents are carried to SEED-019 and the Phase 47.1 energy model. The method for later is the telemetry that delivered frames send back (`battery_mv` at every wake, stored per device in `device_health`), plus one multimeter comparison on a reference frame (reference point: multimeter 4.12 V, frame 4098 mV, 2026-11-18). The bench method below stays as written but is no longer planned by Phase 64. No number below is a measurement of a cell. The legacy
 frame's measurement files (`BATTERY-MODEL.md`, `BATTERY-RUN.md`, `SLEEP-CURRENT.md`,
 `logtools.py`) are read-only for this work and are not rewritten.
 

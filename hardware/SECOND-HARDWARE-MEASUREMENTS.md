@@ -166,3 +166,27 @@ These are real full wakes (Wi-Fi, TLS, download, draw), not the bench program of
   decision, not a measurement: row 7 has no `measured` status.
 - Still not measured: battery sense levels 2 and 3 (item 6), the discharge profile
   (item 10) and currents.
+
+## Closing note, 2026-11-29 (owner decision)
+
+The owner closed Phase 64 criterion 7 by decision on 2026-11-29, not by completing the
+measurements of this sheet. This note adds no number.
+
+- Measured on the unit: full refresh, flash size, the BUSY waits after init and after
+  power-off, the LED pin and the three key pins (notes of 2026-11-15 and 2026-11-17).
+- Observed from production: full wakes (notes of 2026-11-21).
+- Battery sense (item 6): one level only (2026-11-18, 4.12 V on the multimeter against
+  4098 mV on the frame, -0.5 %). The levels near 3.9 V and 3.7 V were not taken; the
+  status of the row stays provisional. The cell sits in the flat zone of the LiPo curve
+  (about 3974 mV on 2026-11-29, falling 2 to 4 mV per day), so reaching those levels would
+  take weeks.
+- Item 7 (ADC enable pin): indirect evidence only, accepted by the owner on 2026-11-21.
+- Not measured and not claimed: battery levels 2 and 3, the discharge profile, the sleep
+  and refresh currents, and `FP_MIN_REFRESH_SPACING_S` (not set). They are carried to
+  SEED-019 and the Phase 47.1 energy model. The method for later is the telemetry that
+  delivered frames send back (`battery_mv` at every wake, stored per device in
+  `device_health`), plus one multimeter comparison on a reference frame; the pair
+  4.12 V / 4098 mV is the recorded reference point.
+- Open observation, not part of the closure: the 59.213 s draw of 2026-11-18 12:12 UTC,
+  about 1 s short of the 60 s `BUSY_TIMEOUT_MS`, cause unknown. Raising the timeout would
+  be a firmware decision for a new release and is not decided here.

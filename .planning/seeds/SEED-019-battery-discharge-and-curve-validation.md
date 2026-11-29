@@ -31,6 +31,10 @@ The percentage shown on the frame and in the companion rests on a curve calibrat
 - Capacities are vendor ratings, never measured.
 - Recorded telemetry: `GET /api/export/battery-history` (2026-11-01 to 11-15 held 2 865 readings, 3886 to 4180 mV, packs not told apart).
 
+## Handover from Phase 64, 2026-11-29
+
+Phase 64 criterion 7 was closed by owner decision on 2026-11-29. The battery refinement method is now fleet telemetry: the `battery_mv` that delivered frames send at every wake, stored per device in `device_health`, instead of more manual bench tests. Phase 64 hands over, not measured and not claimed: battery sense levels 2 and 3 (about 3.9 V and 3.7 V; only one level, 4.12 V multimeter against 4098 mV, was taken on 2026-11-18), the EE04 discharge profile, the sleep and refresh currents, and `FP_MIN_REFRESH_SPACING_S`. The wake-energy side stays with the Phase 47.1 energy model. A multimeter comparison on a reference frame remains possible later.
+
 ## Must not break
 
 Golden hashes of the legacy render, `stub-server/test_phase47_freeze.py`, and the live frame's battery display until a corrected curve is agreed with the owner. Do not edit Phase 47, 47.1 or 58 files.
