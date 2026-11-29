@@ -4,11 +4,15 @@
 lost at any batch size, atomic batches, a repeat run that changes nothing,
 stragglers merged, and rows that must stay raw.
 """
+import collections
 import io
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -583,3 +587,214 @@ def test_cli_dry_run_creates_no_file(tmp_path):
     assert result.returncode == 0, result.stderr
     assert _names(tmp_path) == names
     assert _hourly_hours(tmp_path) == []
+
+
+# ---- conversion, reclaim, checkpoint, concurrent writer ----
+
+
+def _make_plain(directory):
+    """Turn a history file into a populated file at auto_vacuum 0, the shape
+    every file had before the roll-up existed."""
+    conn = sqlite3.connect(str(directory / "history.db"), isolation_level=None)
+    conn.execute("PRAGMA auto_vacuum=NONE")
+    conn.execute("VACUUM")
+    mode = conn.execute("PRAGMA auto_vacuum").fetchone()[0]
+    conn.close()
+    assert mode == 0
+
+
+def _pragma(directory, name):
+    conn = sqlite3.connect(str(directory / "history.db"))
+    try:
+        return conn.execute(f"PRAGMA {name}").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def _bulk(directory, start, count, step=timedelta(hours=1), battery=3600):
+    """`count` raw rows from `start` every `step`, in one transaction."""
+    conn = history_db.connect(str(directory))
+    rows = [(_text(start + index * step), battery + index % 300) for index in range(count)]
+    conn.executemany("INSERT INTO device_health (ts, battery_mv) VALUES (?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def test_auto_vacuum_conversion_keeps_every_row_and_the_wal_mode(tmp_path):
+    original = tmp_path / "plain"
+    original.mkdir()
+    _bulk(original, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
+    _make_plain(original)
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    shutil.copy(original / "history.db", copy / "history.db")
+    history_maintenance.rollup_file(str(copy), NOW)
+    expected = _tables(copy)
+    _seed_fleet_db(original, "2025-12-01T00:00:00Z")
+    version = _pragma(original, "user_version")
+    assert _pragma(original, "auto_vacuum") == 0
+
+    code, text = _run(original)
+
+    assert code == 0
+    assert _pragma(original, "auto_vacuum") == 2
+    assert _tables(original) == expected
+    assert _pragma(original, "integrity_check") == "ok"
+    assert _pragma(original, "user_version") == version
+    assert _pragma(original, "journal_mode") == "wal"
+    line = next(row for row in text.splitlines() if row.startswith("history.db "))
+    assert "auto_vacuum=2 converted=yes" in line and "convert_seconds=" in line
+    code, text = _run(original)
+    assert "auto_vacuum=2 converted=no" in text
+
+
+def test_a_conversion_without_room_is_skipped_and_not_a_failure(tmp_path, monkeypatch):
+    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
+    _make_plain(tmp_path)
+    _seed_fleet_db(tmp_path, CUT_OFF)
+    footprint = history_maintenance._file_footprint(str(tmp_path))
+    usage = collections.namedtuple("usage", "total used free")
+    monkeypatch.setattr(
+        shutil, "disk_usage", lambda _path: usage(10**12, 0, int(2.5 * footprint) - 1))
+
+    code, text = _run(tmp_path)
+
+    assert code == 0
+    assert "auto_vacuum=0 converted=skipped-space" in text
+    assert _pragma(tmp_path, "auto_vacuum") == 0
+    assert len(_tables(tmp_path)[1]) > 0  # the roll-up itself still ran
+
+
+def test_a_conversion_with_exactly_enough_room_goes_ahead(tmp_path, monkeypatch):
+    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
+    _make_plain(tmp_path)
+    _seed_fleet_db(tmp_path, CUT_OFF)
+    usage = collections.namedtuple("usage", "total used free")
+    monkeypatch.setattr(shutil, "disk_usage", lambda _path: usage(10**12, 0, 10**12))
+
+    code, text = _run(tmp_path)
+
+    assert code == 0 and "converted=yes" in text
+    assert _pragma(tmp_path, "auto_vacuum") == 2
+
+
+def test_reclaim_returns_the_pruned_pages_and_shrinks_the_file(tmp_path):
+    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 40000, step=timedelta(minutes=5))
+    _seed_fleet_db(tmp_path, "2025-12-01T00:00:00Z")
+    before = os.path.getsize(tmp_path / "history.db")
+    assert _pragma(tmp_path, "auto_vacuum") == 2
+
+    code, text = _run(tmp_path)
+
+    assert code == 0
+    assert _pragma(tmp_path, "freelist_count") == 0
+    after = os.path.getsize(tmp_path / "history.db")
+    assert after < before * 0.8
+    assert not os.path.exists(str(tmp_path / "history.db") + "-wal") or \
+        os.path.getsize(str(tmp_path / "history.db") + "-wal") == 0
+    freed = int(next(part for part in text.split() if part.startswith("freed_pages=")).split("=")[1])
+    assert freed > 0 and "checkpoint=ok" in text
+
+
+def test_reclaim_reads_each_incremental_vacuum_cursor_to_the_end(tmp_path):
+    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 40000, step=timedelta(minutes=5))
+    conn = history_db.connect(str(tmp_path))
+    conn.execute("DELETE FROM device_health")
+    conn.commit()
+    conn.close()
+    conn = history_maintenance._open_writable(str(tmp_path))
+    free_before = conn.execute("PRAGMA freelist_count").fetchone()[0]
+    assert free_before > 200
+    statements = []
+    conn.set_trace_callback(statements.append)
+
+    freed = history_maintenance._drain_freelist(conn, time.monotonic() + 60, free_before + 10)
+
+    assert freed == free_before
+    assert conn.execute("PRAGMA freelist_count").fetchone()[0] == 0
+    assert [sql for sql in statements if "incremental_vacuum" in sql] == [
+        f"PRAGMA incremental_vacuum({free_before + 10})"]
+    conn.close()
+
+
+def test_reclaim_steps_free_about_the_step_size(tmp_path):
+    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 40000, step=timedelta(minutes=5))
+    conn = history_db.connect(str(tmp_path))
+    conn.execute("DELETE FROM device_health")
+    conn.commit()
+    conn.close()
+    conn = history_maintenance._open_writable(str(tmp_path))
+    free_before = conn.execute("PRAGMA freelist_count").fetchone()[0]
+
+    conn.execute("PRAGMA incremental_vacuum(50)").fetchall()
+
+    assert conn.execute("PRAGMA freelist_count").fetchone()[0] == free_before - 50
+    conn.close()
+
+
+def test_a_busy_checkpoint_is_reported_as_deferred_not_failed(tmp_path, monkeypatch):
+    monkeypatch.setattr(sqlite_migrations_module(), "BUSY_TIMEOUT_MS", 50)
+    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
+    _seed_fleet_db(tmp_path, "2025-12-01T00:00:00Z")
+    reader = sqlite3.connect(str(tmp_path / "history.db"), isolation_level=None)
+    reader.execute("BEGIN")
+    reader.execute("SELECT count(*) FROM device_health").fetchone()
+    try:
+        code, text = _run(tmp_path)
+    finally:
+        reader.close()
+
+    assert code == 0
+    assert "checkpoint=deferred" in text
+    assert "failed=0" in text
+
+
+def sqlite_migrations_module():
+    import server.sqlite_migrations as sqlite_migrations
+    return sqlite_migrations
+
+
+def test_concurrent_writer_loses_no_row_and_never_waits_over_a_second(tmp_path):
+    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 60000, step=timedelta(minutes=3))
+    _make_plain(tmp_path)
+    _seed_fleet_db(tmp_path, "2025-12-01T00:00:00Z")
+    stop = threading.Event()
+    waits, errors, written = [], [], []
+
+    def writer():
+        try:
+            conn = history_db.connect(str(tmp_path))
+            index = 0
+            while not stop.is_set():
+                began = time.monotonic()
+                stamp = _text(datetime(2026, 5, 30, tzinfo=timezone.utc) + timedelta(seconds=index))
+                conn.execute(
+                    "INSERT INTO device_health (ts, battery_mv) VALUES (?, ?)", (stamp, 5000 + index))
+                conn.commit()
+                waits.append(time.monotonic() - began)
+                written.append(5000 + index)
+                index += 1
+                time.sleep(0.01)
+            conn.close()
+        except Exception as exc:  # reported through the assertions below
+            errors.append(exc)
+
+    thread = threading.Thread(target=writer)
+    thread.start()
+    time.sleep(0.05)
+    try:
+        code = history_maintenance.run(
+            str(tmp_path), NOW, out=io.StringIO(), batch_rows=2000)
+    finally:
+        stop.set()
+        thread.join()
+
+    assert code == 0 and not errors
+    assert written
+    assert max(waits) < 1.0
+    conn = sqlite3.connect(str(tmp_path / "history.db"))
+    stored = {row[0] for row in conn.execute(
+        "SELECT battery_mv FROM device_health WHERE battery_mv >= 5000")}
+    conn.close()
+    assert stored == set(written)
+    assert _pragma(tmp_path, "auto_vacuum") == 2

@@ -36,7 +36,7 @@ _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from server import device_dirs, fleet_db, history_db  # noqa: E402
+from server import device_dirs, fleet_db, history_db, sqlite_migrations  # noqa: E402
 
 DEFAULT_BATCH_ROWS = 5000
 # Pause between batches so a waiting writer takes the lock first.
@@ -426,11 +426,126 @@ def _live_gate_line(allowed: bool, since: datetime | None) -> str:
     return "live gate: closed, no clean cut-off instant recorded"
 
 
+_CONNECT_TIMEOUT_S = 5.0
+# `auto_vacuum` values: 0 none, 2 incremental (1 full is never set here).
+_AUTO_VACUUM_INCREMENTAL = 2
+# Free pages returned per `incremental_vacuum` step.
+_VACUUM_STEP_PAGES = 2000
+# A full `VACUUM` rewrites the file beside the original, and the write-ahead
+# log can add to it; refuse to start without this many times their size free.
+_CONVERT_SPACE_FACTOR = 2.5
+# The one-time conversion holds the write lock for the whole copy.
+_CONVERT_BUSY_TIMEOUT_MS = 30000
+
+
+class _Reclaim(NamedTuple):
+    auto_vacuum: int
+    converted: str  # "yes", "no" or "skipped-space"
+    convert_seconds: float
+    freed_pages: int
+    checkpoint: str  # "ok" or "deferred"
+
+
+def _open_writable(state_dir: str) -> sqlite3.Connection:
+    """A plain writable handle for the maintenance pragmas: no schema work,
+    autocommit, the shared busy timeout."""
+    path = history_db.history_db_path(state_dir)
+    conn = sqlite3.connect(path, timeout=_CONNECT_TIMEOUT_S, isolation_level=None)
+    sqlite_migrations.set_busy_timeout(conn)
+    return conn
+
+
+def _auto_vacuum_mode(conn: sqlite3.Connection) -> int:
+    return int(conn.execute("PRAGMA auto_vacuum").fetchone()[0])
+
+
+def _file_footprint(state_dir: str) -> int:
+    """Bytes of the main file plus its write-ahead log."""
+    path = history_db.history_db_path(state_dir)
+    total = 0
+    for name in (path, path + "-wal"):
+        try:
+            total += os.path.getsize(name)
+        except OSError:
+            pass
+    return total
+
+
+def _convert_to_incremental(state_dir: str, conn: sqlite3.Connection) -> bool:
+    """Switch a file to incremental auto-vacuum with one `VACUUM`. False
+    (nothing done) when the disk lacks room for the rewrite. The mode is
+    only taken from a fresh connection afterwards, never from the pragma
+    just set, which reads back the pending value."""
+    free = shutil.disk_usage(state_dir).free
+    if free < _CONVERT_SPACE_FACTOR * _file_footprint(state_dir):
+        return False
+    conn.execute(f"PRAGMA busy_timeout={_CONVERT_BUSY_TIMEOUT_MS}")
+    try:
+        conn.execute("PRAGMA auto_vacuum=INCREMENTAL")
+        conn.execute("VACUUM")
+    finally:
+        sqlite_migrations.set_busy_timeout(conn)
+    check = _open_writable(state_dir)
+    try:
+        if _auto_vacuum_mode(check) != _AUTO_VACUUM_INCREMENTAL:
+            raise sqlite3.DatabaseError("auto_vacuum was not applied")
+    finally:
+        check.close()
+    return True
+
+
+def _drain_freelist(conn: sqlite3.Connection, deadline: float, step: int) -> int:
+    """Hand free pages back to the file system `step` at a time while any
+    remain and time is left. Returns the pages freed. Each step's cursor is
+    read to the end: SQLite frees one page per row fetched."""
+    freed = 0
+    while time.monotonic() < deadline:
+        before = int(conn.execute("PRAGMA freelist_count").fetchone()[0])
+        if before == 0:
+            break
+        conn.execute(f"PRAGMA incremental_vacuum({step})").fetchall()
+        after = int(conn.execute("PRAGMA freelist_count").fetchone()[0])
+        if after >= before:
+            break
+        freed += before - after
+    return freed
+
+
+def reclaim_file(state_dir: str, deadline: float) -> _Reclaim:
+    """After the roll-up: convert a populated non-incremental file once, give
+    the freed pages back, then truncate the write-ahead log. A checkpoint a
+    reader holds up is reported as deferred, not as a failure."""
+    conn = _open_writable(state_dir)
+    try:
+        mode = _auto_vacuum_mode(conn)
+        converted, seconds = "no", 0.0
+        if mode == 0:
+            began = time.monotonic()
+            converted = "yes" if _convert_to_incremental(state_dir, conn) else "skipped-space"
+            seconds = time.monotonic() - began
+            if converted == "yes":
+                mode = _AUTO_VACUUM_INCREMENTAL
+        freed = 0
+        if mode == _AUTO_VACUUM_INCREMENTAL:
+            freed = _drain_freelist(conn, deadline, _VACUUM_STEP_PAGES)
+        busy = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+    finally:
+        conn.close()
+    return _Reclaim(mode, converted, seconds, freed, "deferred" if busy else "ok")
+
+
 def _process_file(
     directory: str, now: datetime, deadline: float, since: datetime | None, batch_rows: int
 ) -> str:
     stats = rollup_file(directory, now, batch_rows, deadline, clean_since=since)
-    return f"rolled={stats.rows_rolled} hours={stats.hours_written} left={stats.rows_left}"
+    reclaim = reclaim_file(directory, deadline)
+    line = (
+        f"rolled={stats.rows_rolled} hours={stats.hours_written} left={stats.rows_left} "
+        f"auto_vacuum={reclaim.auto_vacuum} converted={reclaim.converted} "
+        f"freed_pages={reclaim.freed_pages} checkpoint={reclaim.checkpoint}")
+    if reclaim.converted == "yes":
+        line += f" convert_seconds={reclaim.convert_seconds:.2f}"
+    return line
 
 
 class _Totals:
