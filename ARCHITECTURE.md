@@ -420,7 +420,7 @@ left unknown (the bare callsign, no `to`/`from` clause); only when
 state rather than an error path.
 
 That third outcome — neither adsbdb nor the prefix table resolving
-anything — now leaves a durable trace (quick task 260827-oz9): the
+anything — now leaves a durable trace: the
 callsign's 3-letter ICAO prefix is accumulated into `poll_state.json`
 alongside the enrichment cache, under an `unresolved_prefixes` key carrying
 an occurrence count, a first-seen and last-seen timestamp, and a recent
@@ -595,7 +595,7 @@ from the same persisted latch before computing its own staleness
 threshold.
 
 **NO CONNECTION — the fourth hold screen, drawn by the device, not the
-server (DEVICE-06, quick task `260924-u7n`).** The three hold screens
+server.** The three hold screens
 above share one property that breaks down exactly when it matters most:
 they are all server-rendered, so they need a successful poll to ever
 reach the panel. If the device cannot reach the server at all, the
@@ -629,7 +629,7 @@ diverge.
 
 The project grew from one frame at one runway into a small invited fleet.
 This section names the pieces that make that work and the module that owns
-each. The access and at-rest review of these pieces is the Phase 66 audit
+each. The access and at-rest review of these pieces is the security audit
 (`66-AUDIT.md`); nothing here restates or extends its security conclusions.
 
 **Frames, locations and detection modes.** Every frame is a row in
@@ -818,7 +818,7 @@ by every frame) and the **live frame's own directory** (its `state_path` is
 `<id>` is `d_` plus eight lowercase hex digits (`server/device_dirs.py`,
 the only code that turns a stored `state_path` into a directory). The
 section was checked against the code; the access and at-rest review of
-these stores is the Phase 66 audit (`66-AUDIT.md`) and is not repeated here.
+these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 
 ### Stores and owners
 

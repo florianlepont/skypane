@@ -8,7 +8,7 @@ It uses the same per-source shape `server/assets/fonts/VENDOR.md` and
 source, upstream link, the date the terms were checked, what the terms
 require, and a verdict.
 
-Thirteen sources are covered, not the three originally scoped by D-14 —
+Thirteen sources are covered, not the three originally scoped —
 `server/plane/enrich.py` reaches a fourth aggregator in production
 (adsbdb.com) that predates this document, `server/plane/detect.py` gained
 a fifth (adsb.lol, 2026-08-27) as a second default ADS-B source, the
@@ -52,7 +52,7 @@ document.
   non-commercial use only, and its operators ask to be contacted for
   commercial or higher-rate needs (source: the README of
   github.com/adsbfi/opendata, checked 2026-10-30). A multi-zone contact
-  draft is recorded in the Phase 56 directory as the document
+  draft is recorded in the credits work as the document
   `56-PROVIDER-CONTACT.md`; its status is "deferred": the owner will send it once the fleet has more
   than 10 registered users.
 - **Credits:** the credits are generated from `companion/credits.json` and
@@ -145,7 +145,7 @@ document.
 - **Upstream:** https://www.adsbdb.com
 - **Terms checked:** 2026-08-26 — adsbdb is documented (in
   `server/plane/enrich.py`'s own module docstring, informed by
-  02-RESEARCH.md) as a free, unauthenticated, crowdsourced service with no
+  the original research) as a free, unauthenticated, crowdsourced service with no
   documented rate limit.
 - **What the terms require:** no explicit attribution or redistribution
   clause was found published for this API; it is treated as an
@@ -166,12 +166,12 @@ document.
   bounded by entry count (`CACHE_MAX_ENTRIES = 300`) and evicts
   least-recently-used first (`trim_cache()`). This keeps request volume
   low without letting a stale answer — for example a callsign whose
-  operator changed — survive forever (02-RESEARCH.md: tens to low
+  operator changed — survive forever (the original research: tens to low
   hundreds of enrichment calls/day for this airport's traffic,
   live-verified at a 52.6% real-world hit rate).
 - **Cache TTL review:** the thirty-day positive cache TTL is unchanged by
   the fleet work (the shared cache reuses `enrich.py`'s TTLs) and is
-  flagged for review in the credits phase (Phase 56).
+  flagged for review in the credits work.
 - **Verdict:** used within the bounds of what a free, unauthenticated,
   crowdsourced lookup service reasonably expects — low request volume,
   no redistribution of its dataset, self-identifying `User-Agent` string
@@ -211,13 +211,13 @@ document.
 
 - **Used in shipped code:** **No.** This project's v1 ships a single
   plane-only view; the RER (Orly-Ville) view PRIM was researched for is
-  explicitly deferred to v2 (`.planning/REQUIREMENTS.md`, RER-01/02/03,
+  explicitly deferred to v2 (`.planning/REQUIREMENTS.md`, the transit-information requirements,
   "Deferred 2026-08-11 — user-requested scope reduction so v1 ships
   single-view (plane-only)").
 - **Verification:** a case-insensitive, word-bounded grep for `prim`,
   `iledefrance`, and `aerodatabox` across every git-tracked `.py` file
   under `server/` and `stub-server/` returns zero matches (re-verified
-  2026-09-28, after Phases 32-40 added many more source and test files
+  2026-09-28, after later work added many more source and test files
   that use "prim" only as a substring of unrelated words like "primary"
   or "priming" — a plain substring grep now finds those false positives,
   so the check must be word-bounded and restricted to tracked files, not
@@ -232,7 +232,7 @@ document.
   repository, because nothing in shipped code calls the platform.
 - **Status:** not used, terms not applicable to v1. **Must be revisited
   when v2 planning starts** — do not assume this "not applicable"
-  determination still holds once RER-01/02/03 are picked back up; PRIM's
+  determination still holds once the deferred transit-information work is picked back up; PRIM's
   SIRI Lite quota figures are themselves only community-sourced as of
   this writing (see `.planning/STATE.md` Blockers/Concerns) and should be
   re-verified against the live PRIM account dashboard at that time.
@@ -346,7 +346,7 @@ document.
   prefetch or offline feature, and show the attribution. No other page,
   script or stylesheet requests this host. The tile URL is meant to live in
   one constant so another provider can replace it.
-- **How the attribution is shown (owner decision, plan 61-50):** the map has
+- **How the attribution is shown (owner decision):** the map has
   no strip of text over it. A discreet round "i" button sits on the map (always
   on screen, 44 px target, `aria-expanded`) and opens a popover whose first line
   is the link "© OpenStreetMap contributors" to
@@ -548,7 +548,7 @@ is relaxed.
 | airplanes.live | Present in code, not queried by default | Resolved (2026-08-27 reply + same-day live 403) | None — demoted to explicit `--provider` opt-in only |
 | adsbdb.com | Yes | Confirmed (no explicit terms published; used within reasonable bounds) | None |
 | OurAirports | Yes, build-time only | Confirmed (public domain) | None |
-| PRIM / Île-de-France Mobilités | No | Not applicable (unused in v1) | Revisit at v2 planning, when RER-01/02/03 are picked back up |
+| PRIM / Île-de-France Mobilités | No | Not applicable (unused in v1) | Revisit at v2 planning, when the deferred transit-information work is picked back up |
 | AeroDataBox | No | Not applicable (unused) | None |
 | VRS Standing Data | Yes, asked before adsbdb for routes | Confirmed (CC0, README read 2026-11-18) | None |
 | OpenSky Network | No | Read 2026-11-17: operational REST API use needs a written licence | None — not used; reopen only with a written licence |
