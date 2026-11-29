@@ -745,7 +745,7 @@ def test_tier1_override_precedence_and_tier_isolation(tmp_path, monkeypatch):
 
 
 def test_override_hostile_key_confinement(tmp_path, monkeypatch):
-    """override_path_for_key() returns None for a battery of hostile keys, and select_illustration() with a state_dir never returns a path outside ILLUSTRATION_DIR or the override directory, across a hostile aircraft_type x malformed-route matrix (T-v26-01-01)"""
+    """override_path_for_key() returns None for a battery of hostile keys, and select_illustration() with a state_dir never returns a path outside ILLUSTRATION_DIR or the override directory, across a hostile aircraft_type x malformed-route matrix"""
     fixture_dir = tmp_path / "vendored"
     fixture_dir.mkdir()
     state_dir = tmp_path / "state"
