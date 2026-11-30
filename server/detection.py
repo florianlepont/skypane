@@ -29,7 +29,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from server import airports, device_config, fleet_zones
+from server import airports, device_config, device_policy, fleet_zones
 from server.plane import detect
 
 # Setting this environment variable to "1" puts the legacy ids back on the
@@ -202,12 +202,7 @@ def inside_france(lat: float, lon: float) -> bool:
     )
 
 
-def _is_number(value: Any) -> bool:
-    return (
-        not isinstance(value, bool)
-        and isinstance(value, (int, float))
-        and math.isfinite(value)
-    )
+_is_number = device_policy.is_finite_number
 
 
 def validate_position(lat: Any, lon: Any, radius_km: Any) -> tuple[float, float, int]:

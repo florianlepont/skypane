@@ -20,7 +20,8 @@ It is inactive (every consumer behaves exactly as without the file) when:
 * no valid `wake_interval_s` is saved in device_config.json (the fallback
   sleep is not a redraw period the owner chose);
 * `check_interval_s` is not shorter than `wake_interval_s`;
-* the last battery reading is unknown or at or below 3700 mV.
+* the last battery reading is unknown, not a finite number, or at or below
+  3700 mV.
 
 Operate it with `python3 -m server.check_interval set|status|clear`.
 """
@@ -47,8 +48,14 @@ def _is_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _is_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+def _is_finite_number(value: object) -> bool:
+    """A number the experiment can compare: a finite float, or an int of any
+    size (an int is always finite; the shared check converts to float and
+    raises on one beyond the float range). Never a bool, NaN or infinity.
+    """
+    if isinstance(value, int):
+        return not isinstance(value, bool)
+    return device_policy.is_finite_number(value)
 
 
 def experiment_path(state_dir: str) -> str:
@@ -93,7 +100,7 @@ def active_check_interval_s(
         return None
     if wake_interval_s <= check:
         return None
-    if not _is_number(battery_mv) or not isinstance(battery_mv, (int, float)):
+    if not _is_finite_number(battery_mv) or not isinstance(battery_mv, (int, float)):
         return None
     if battery_mv <= device_policy.CHECK_INTERVAL_BATTERY_FLOOR_MV:
         return None
@@ -101,10 +108,11 @@ def active_check_interval_s(
 
 
 def redraw_due(last_redraw_at: object, now: float, wake_interval_s: float) -> bool:
-    """Whether the flight image may change now: no previous redraw, a clock
-    stepped backwards, or at least `wake_interval_s` since the last one.
+    """Whether the flight image may change now: no previous redraw (a missing
+    or non-finite stamp counts as none), a clock stepped backwards, or at
+    least `wake_interval_s` since the last one.
     """
-    if not _is_number(last_redraw_at) or not isinstance(last_redraw_at, (int, float)):
+    if not _is_finite_number(last_redraw_at) or not isinstance(last_redraw_at, (int, float)):
         return True
     if now < last_redraw_at:
         return True
@@ -122,7 +130,7 @@ def write_experiment(
         raise ValueError(
             "check_interval_s must be an integer of at least %d"
             % device_policy.CHECK_INTERVAL_MIN_S)
-    if not _is_number(duration_s) or not 0 < duration_s <= device_policy.CHECK_INTERVAL_MAX_DURATION_S:
+    if not _is_finite_number(duration_s) or not 0 < duration_s <= device_policy.CHECK_INTERVAL_MAX_DURATION_S:
         raise ValueError(
             "duration must be positive and at most %d hours"
             % (device_policy.CHECK_INTERVAL_MAX_DURATION_S // 3600))
