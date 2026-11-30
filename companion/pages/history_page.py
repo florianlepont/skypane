@@ -13,12 +13,12 @@ matching `data_table()`'s CSS classes and escaping every cell through
 `escape_html()`.
 """
 import re
-import sqlite3
 from urllib.parse import urlencode
 from datetime import datetime, timezone
 
 import companion.device_scope as device_scope
 import companion.flight_card as flight_card
+import companion.health_signals as health_signals
 import companion.history_query as history_query
 import companion.illustration_normalize as illustration_normalize
 import companion.i18n as i18n
@@ -138,8 +138,11 @@ CELL_SEPARATOR_CLASS = "cell-inline-sep"
 # call site and a middle dot at another.
 CELL_SEPARATOR_TEXT = "·"
 
-_DB_UNAVAILABLE = object()  # Same sentinel discipline as health_page.py:
-# distinguishes "query raised" from "query succeeded, legitimately empty".
+# The one marker and the one guarded read shared with the Health page: it
+# distinguishes "query raised a database error" from "query succeeded,
+# legitimately empty".
+_DB_UNAVAILABLE = health_signals._DB_UNAVAILABLE
+_safe_query = health_signals._safe_query
 
 # Driven client-side by list-filter.js's shared data-filter-* attribute
 # contract. No hyphen in this id: WebKit/Safari renders a contacts
@@ -422,14 +425,6 @@ def _lightbox_html():
         "</dialog>"
     ) % (LIGHTBOX_DIALOG_ID, escape_html(i18n.t(LIGHTBOX_ARIA_LABEL)),
          _VIEW_PANEL_CLOSE_ATTR, escape_html(i18n.t(_CLOSE_TEXT)))
-
-
-def _safe_query(state_dir, fn):
-    try:
-        with history_db.open_db(state_dir) as conn:
-            return fn(conn)
-    except (sqlite3.Error, OSError):
-        return _DB_UNAVAILABLE
 
 
 def more_pages(raw):
