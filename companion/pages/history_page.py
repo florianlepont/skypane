@@ -15,6 +15,7 @@ matching `data_table()`'s CSS classes and escaping every cell through
 import re
 from urllib.parse import urlencode
 from datetime import datetime, timezone
+from typing import Any
 
 import companion.device_scope as device_scope
 import companion.flight_card as flight_card
@@ -947,7 +948,7 @@ def _history_cards_html(formatted_rows, now=None, anchor_index=None, dated=True,
     if not formatted_rows:
         return ""
     today = paris_day(now)
-    days = []
+    days: list[tuple[Any, Any, list[str]]] = []
     current_day = None
     current_key = None
     for index, row in enumerate(formatted_rows, first):

@@ -24,6 +24,7 @@ reaches the markup only through `escape_html`.
 import os
 import time
 from dataclasses import dataclass, field
+from typing import Any
 
 import companion.airline_display as airline_display
 import companion.device_scope as device_scope
@@ -514,7 +515,7 @@ def _sub_rows(entry, row, builtin_name, shapes):
     no slot)."""
     key = row["key"]
     pictures = row["pictures"]
-    groups = {}
+    groups: dict[str, dict[str, Any]] = {}
 
     def group_of(code, picture):
         designator = code.strip().upper()
