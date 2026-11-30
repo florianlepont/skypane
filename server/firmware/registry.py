@@ -45,6 +45,9 @@ from datetime import datetime, timezone
 
 from server import atomic_io, hardware
 from server.firmware import image as firmware_image
+from server.firmware.offer import (  # noqa: F401
+    _newest_release_published_at,
+)
 
 # --- Storage layout --------------------------------------------------------
 
@@ -1176,11 +1179,6 @@ def _most_recent_device_entry(device_report, hardware_type=hardware.LEGACY_KEY):
             best = device_entry
             best_reported_at = reported_at
     return best
-
-
-def _newest_release_published_at(registry):
-    published_ats = [r.get("published_at") for r in registry.get("releases", []) if r.get("published_at")]
-    return max(published_ats) if published_ats else None
 
 
 def _direction_from_running(version, running_version):
