@@ -30,7 +30,7 @@ import json
 import re
 import time
 
-from server import http_fetch
+from server.polling import http_fetch
 from server.plane import name_overrides, runway_config
 from server.plane.airline_prefixes import (  # noqa: F401
     _AIRLINE_PREFIX_SHAPE_RE,

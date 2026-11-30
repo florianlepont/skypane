@@ -99,9 +99,12 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.append(_SCRIPT_DIR)
 
 from server import (
-    device_dirs, firmware_registry, fleet_db, fleet_ops, hardware,
-    history_db, image_container, pairing_code, pairing_image, state_store,
+    device_dirs, fleet_db, fleet_ops, hardware,
+    history_db, image_container, state_store,
 )
+from server.firmware import registry as firmware_registry
+from server.pairing import code as pairing_code
+from server.pairing import image as pairing_image
 from server.atomic_io import atomic_write as _atomic_write
 from server.panel_format import HEIGHT, WIDTH
 from server.wake_stats import parse_wake_stats

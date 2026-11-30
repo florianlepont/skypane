@@ -24,7 +24,8 @@ from companion import (
     i18n, route_types, throttle, wake)
 from companion.pages import co_managers_card, fleet_page
 from server import (
-    device_config, device_dirs, fleet_db, fleet_ops, hardware, pairing_code, state_store)
+    device_config, device_dirs, fleet_db, fleet_ops, hardware, state_store)
+from server.pairing import code as pairing_code
 
 # Same literals as companion/console_routes.py and the Add a frame page (both
 # import this module, so they cannot be imported here); a test pins that they

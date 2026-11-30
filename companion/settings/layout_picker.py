@@ -20,7 +20,8 @@ from companion import device_scope, i18n
 from companion import theme_preview
 from companion.layout import escape_html
 import companion.layout as layout
-from server import device_config, pairings, screen_layouts
+from server import device_config, screen_layouts
+from server.pairing import pairings
 
 from companion.settings import look
 from companion.settings.form import (

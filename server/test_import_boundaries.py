@@ -287,3 +287,74 @@ def test_entry_module_answers_help_with_dash_m_from_the_repository_root(module):
     assert result.returncode == 0, result.stdout + result.stderr
     assert "usage" in result.stdout.lower(), (
         "expected %s --help to print a usage text, got %r" % (module, result.stdout))
+
+
+# The eleven flat module paths that are only aliases of the moved modules.
+_LEGACY_ALIAS_MODULES = (
+    "firmware_cli", "firmware_image", "firmware_registry", "request_budget",
+    "zone_fetch", "http_fetch", "fleet_zones", "fleet_cycle", "pairings",
+    "pairing_code", "pairing_image",
+)
+
+# Loads every production module of `server` and `companion`, every device
+# server and fleet CLI file under stub-server and every tool under scripts by
+# its file path (never as __main__), then reports which alias names that left
+# in sys.modules.
+_LOAD_PRODUCTION_CODE = """
+import importlib, importlib.util, json, os, pkgutil, sys
+import companion, server
+
+aliases = {"server." + name for name in json.loads(sys.argv[1])}
+failed = []
+
+# Fixture worlds that live next to the companion code but are built on the
+# test-support helpers, which still use the alias names.
+test_worlds = {"companion.airline_fleet_world"}
+
+def _skip(name):
+    last = name.rsplit(".", 1)[-1]
+    return (last.startswith("test_") or last == "conftest"
+            or name in aliases or name in test_worlds)
+
+for package in (server, companion):
+    for info in pkgutil.walk_packages(
+            package.__path__, package.__name__ + ".", onerror=lambda name: None):
+        if _skip(info.name):
+            continue
+        try:
+            importlib.import_module(info.name)
+        except Exception as exc:
+            failed.append(info.name + ": " + repr(exc))
+
+for directory in ("stub-server", "scripts"):
+    for entry in sorted(os.listdir(directory)):
+        if not entry.endswith(".py") or entry.startswith("test_") or entry == "conftest.py":
+            continue
+        spec = importlib.util.spec_from_file_location(
+            "loaded_" + entry[:-3].replace("-", "_"), os.path.join(directory, entry))
+        module = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(module)
+        except Exception as exc:
+            failed.append(directory + "/" + entry + ": " + repr(exc))
+
+print(json.dumps({
+    "failed": failed,
+    "loaded_aliases": sorted(name for name in aliases if name in sys.modules),
+}))
+"""
+
+
+def test_production_code_imports_no_legacy_alias_module():
+    """Loading all production code of `server`, `companion`, `stub-server`
+    and `scripts` in a fresh interpreter never loads one of the eleven alias
+    modules, so retiring an alias changes the alias and its tests only."""
+    result = subprocess.run(
+        [sys.executable, "-c", _LOAD_PRODUCTION_CODE, json.dumps(_LEGACY_ALIAS_MODULES)],
+        env=child_env(), cwd=REPO_ROOT, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
+    outcome = json.loads(result.stdout.strip().splitlines()[-1])
+    assert outcome["failed"] == [], outcome["failed"]
+    assert outcome["loaded_aliases"] == [], (
+        "production code still imports legacy alias modules: %s"
+        % ", ".join(outcome["loaded_aliases"]))

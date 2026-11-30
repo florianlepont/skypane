@@ -29,7 +29,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from server import airports, device_config, device_policy, fleet_zones
+from server import airports, device_config, device_policy
+from server.polling import fleet_zones
 from server.display_labels import (  # noqa: F401
     _FALLBACK_ID,
     NO_LOCATION_DISPLAY_ID,

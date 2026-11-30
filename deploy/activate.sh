@@ -253,7 +253,7 @@ if [ -d "${FIRMWARE_RELEASES_DIR}" ]; then
         IMPORT_ENV=(env SKYPANE_ENABLE_SECOND_HARDWARE=1)
     fi
     ( cd "${RELEASE_DIR}" \
-        && runuser -u skypane -- "${IMPORT_ENV[@]}" "${VENV}/bin/python3" -m server.firmware_cli \
+        && runuser -u skypane -- "${IMPORT_ENV[@]}" "${VENV}/bin/python3" -m server.firmware.cli \
             --state-dir "${STATE_DIR}" import-dir "${FIRMWARE_RELEASES_DIR}" ) || IMPORT_RC=$?
     rm -rf "${FIRMWARE_RELEASES_DIR}"
     if [ "${IMPORT_RC}" -ne 0 ]; then

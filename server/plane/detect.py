@@ -59,7 +59,7 @@ if __name__ == "__main__":
     if _REPO_ROOT not in sys.path:
         sys.path.insert(0, _REPO_ROOT)
 
-from server import http_fetch
+from server.polling import http_fetch
 from server.plane.runway_geometry import (  # noqa: F401
     DEFAULT_AXIS_TOLERANCE_DEG,
     DEFAULT_CORRIDOR_EXTENSION_M,

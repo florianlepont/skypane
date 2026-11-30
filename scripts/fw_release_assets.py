@@ -18,7 +18,7 @@ import re
 import sys
 from collections.abc import Iterable
 
-# Same shape as server.firmware_cli._TYPE_KEY_RE.
+# Same shape as server.firmware.cli._TYPE_KEY_RE.
 _TYPE_KEY_RE = re.compile(r"\A[a-z0-9-]{1,64}\Z")
 _TAG_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 _MANIFEST_RE = re.compile(r"\Arelease-([^\n]*)\.json\Z")

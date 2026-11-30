@@ -27,8 +27,9 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts import multi_site_run, multi_site_setup  # noqa: E402
-from server import fleet_cycle, history_db, poll_cycle, zone_fetch  # noqa: E402
+from server import history_db, poll_cycle  # noqa: E402
 from server.plane import enrich  # noqa: E402
+from server.polling import fleet_cycle, zone_fetch  # noqa: E402
 
 # Records of one fleet cycle are written within a few seconds of each other.
 CYCLE_GAP_S = 10.0
@@ -95,7 +96,7 @@ class _CycleFetcher:
         self.cycle = None
 
     def __call__(self, ledger, lat, lon, radius_nm, **kwargs):
-        from server import fleet_zones
+        from server.polling import fleet_zones
         key = fleet_zones.Zone(lat, lon, radius_nm).key
         record = (self.cycle or {}).get("zones", {}).get(key)
         if record is None:

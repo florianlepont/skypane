@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from PIL import Image, ImageDraw
 
-from server.pairings import Pairing
+from server.pairing.pairings import Pairing
 from server.plane.render import landscape_card, landscape_common, style
 from server.plane.render.giant import fonts, lettering, split
 from server.plane.render.giant.compose import (

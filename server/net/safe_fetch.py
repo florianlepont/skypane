@@ -18,7 +18,7 @@ from __future__ import annotations
 import socket
 from urllib.parse import urlparse
 
-from server import http_fetch
+from server.polling import http_fetch
 
 # Self-identification for the calendar feed's outbound call, matching
 # detect.py's/enrich.py's own USER_AGENT convention.

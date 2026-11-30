@@ -4,7 +4,7 @@ release to install), the full release list as compact one-line rows, and
 the Install/Cancel action markup.
 
 The running version, the update state, a rollback warning and the
-release list are driven entirely by `server.firmware_registry.
+release list are driven entirely by `server.firmware.registry.
 update_view()` (`update_page()`/`render()`). `update_install_confirm_page()`
 is the real, server-side install-confirmation gate -- `companion/app.py`'s
 `_handle_update_install_post()`/`_handle_update_cancel_post()` are the
@@ -21,9 +21,9 @@ from companion import ui_components, ui_segmented
 from companion.layout import csrf_field, escape_html
 import companion.page_context as page_context
 import companion.wake as wake
-from server import firmware_registry
 from server import hardware
 from server import history_db
+from server.firmware import registry as firmware_registry
 
 # Named here once, so the per-row/Cancel forms below, companion/app.py's
 # POST handlers and this module's own tests share one definition rather
@@ -809,7 +809,7 @@ def update_page(ctx, view, next_wake_text, wake_held=False, type_choice=None, em
     (when the last outcome was a rollback), the card (running version and
     its install time, or the newer release to install, or the schedule in
     flight) and the Versions list holding every release, in that order.
-    `view` is `server.firmware_registry.update_view()`'s own return
+    `view` is `server.firmware.registry.update_view()`'s own return
     value; `next_wake_text` is the caller's own formatted clock string
     (or "" when no next-wake time could be computed); `wake_held`
     selects the quiet-hours wording for that sentence. `type_choice` (a

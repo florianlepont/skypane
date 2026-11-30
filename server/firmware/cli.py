@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Deploy-time operator CLI for server/firmware/registry.py.
 
-Run as `python3 -m server.firmware_cli` from a directory that has
+Run as `python3 -m server.firmware.cli` from a directory that has
 `server/` importable (the release directory a deploy stages, exactly
 like every other `-m server.*` invocation in this project). Publishes
 release images into the registry so byos, the poll loop and the
 companion's Update page can serve/track them -- this CLI never
 schedules or offers anything itself, it only calls
-server.firmware_registry.publish_release().
+server.firmware.registry.publish_release().
 
 Subcommands:
   import-dir <dir>                   every <dir>/<tag>/{skypane-<tag>.bin,
@@ -459,7 +459,7 @@ def cmd_check_image(args):
 
 def build_parser():
     ap = argparse.ArgumentParser(
-        prog="firmware_cli", description="Publish firmware releases into server.firmware_registry.")
+        prog="firmware_cli", description="Publish firmware releases into server.firmware.registry.")
     ap.add_argument("--state-dir", default=DEFAULT_STATE_DIR,
                      help="registry state directory (default: %s)" % DEFAULT_STATE_DIR)
     # --state-dir is also accepted after the subcommand, so both

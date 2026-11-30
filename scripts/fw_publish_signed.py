@@ -273,7 +273,7 @@ def scratch_import(worktree, tag, stage_dir, state_dir):
     scratch = os.path.join(state_dir, "scratch-state")
     os.makedirs(scratch, exist_ok=True)
     env = dict(os.environ, PYTHONPATH=worktree)
-    base = [sys.executable, "-m", "server.firmware_cli", "--state-dir", scratch]
+    base = [sys.executable, "-m", "server.firmware.cli", "--state-dir", scratch]
     run(base + ["import-dir", imports], cwd=worktree, env=env)
     listing = run(base + ["list"], cwd=worktree, env=env).stdout
     print("Scratch import succeeded:\n%s" % listing.rstrip())

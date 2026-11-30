@@ -29,7 +29,8 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts import multi_site_setup  # noqa: E402
-from server import fleet_cycle, fleet_zones, hardware, state_store, zone_fetch  # noqa: E402
+from server import hardware, state_store  # noqa: E402
+from server.polling import fleet_cycle, fleet_zones, zone_fetch  # noqa: E402
 
 MIN_INTERVAL_S = 30.0
 PAYLOADS_DIRNAME = "payloads"

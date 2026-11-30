@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """scripts/fw_release_manifest.py -- generates the release manifest
-`server.firmware_registry.publish_release` expects (version,
+`server.firmware.registry.publish_release` expects (version,
 hardware_type, build, sha256, size, released_at, commit, notes), plus an
 optional Markdown release body for the GitHub Release text. Every field
 comes from git and the image file itself: there is no hand-written text
@@ -8,7 +8,7 @@ anywhere in the output. Stdlib only, argument lists to subprocess only
 -- never a raw shell string.
 
 The image is parsed and checked against the declared hardware type with
-the same server.firmware_image validator the registry uses, so a
+the same server.firmware.image validator the registry uses, so a
 wrong-type, mis-versioned or unsigned image fails here, before anything
 is published. Run it from the repository root with PYTHONPATH=. so the
 `server` package is importable; it needs no third-party package.
@@ -24,15 +24,17 @@ import re
 import subprocess
 import sys
 
-from server import firmware_image, firmware_registry, hardware
+from server import hardware
+from server.firmware import image as firmware_image
+from server.firmware import registry as firmware_registry
 
 # A CI-tagged release, e.g. "fw-v1.3.0" -- the same shape
-# server.firmware_registry.RELEASE_TAG_RE requires.
+# server.firmware.registry.RELEASE_TAG_RE requires.
 RELEASE_TAG_RE = re.compile(
     r"\Afw-v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\Z"
 )
 
-# Matches server.firmware_registry's own release-note limits: at most
+# Matches server.firmware.registry's own release-note limits: at most
 # 60 notes, each truncated to 200 characters.
 MAX_NOTES = 60
 NOTE_MAX_LEN = 200

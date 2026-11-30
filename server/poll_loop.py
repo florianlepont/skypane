@@ -43,7 +43,7 @@ _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from server.fleet_cycle import FleetResult, run_fleet  # noqa: E402
+from server.polling.fleet_cycle import FleetResult, run_fleet  # noqa: E402
 from server.poll_cycle import run_once  # noqa: E402
 from server.state_store import DEFAULT_STATE_DIR  # noqa: E402
 
