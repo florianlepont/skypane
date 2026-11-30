@@ -10,9 +10,9 @@ day section labels; and no inline style attribute anywhere in the list.
 import pytest
 
 import companion.test_view_pages_helpers as vp
-from companion import auth
+from companion import auth, layout
 from companion.pages import history_page
-from companion_app_server import get, login
+from companion_app_server import get, http_request, login
 from companion_markup import parse_html
 
 _GALLERY_BY_CALLSIGN = {
@@ -337,3 +337,143 @@ def test_a_folded_repeat_pass_keeps_the_picture_of_its_first_sighting():
     own = dict(newest, gallery_name="second.png")
     assert flight_card.fold_repeated_passes([own, oldest])[0]["gallery_name"] == "second.png"
     assert newest["gallery_name"] == ""
+
+
+# The display-preference cookie the page script writes from the screen width
+# and the server reads: the two words it may hold. Any other value serves the
+# page with both lists, as a first visit does.
+_LAYOUT_COOKIE = "sp_flights_layout"
+_LAYOUT_VALUES = ("cards", "table")
+_LIST_CLASS = {"cards": "history-cards", "table": "data-table-wrap"}
+
+
+@pytest.fixture(scope="module")
+def many(module_app_server_factory):
+    return module_app_server_factory(
+        seed=lambda d: vp.seed_runway_events(d, _fifty_events(60)))
+
+
+def _request(server, path, layout_value=None, extra_headers=None):
+    cookie = login(server)
+    if layout_value is not None:
+        cookie += "; %s=%s" % (_LAYOUT_COOKIE, layout_value)
+    status, headers, body = http_request(
+        server.base_url() + path, cookie=cookie, extra_headers=extra_headers)
+    return status, headers, body.decode("utf-8")
+
+
+def _identity_counts(markup):
+    """How many times the page carries each flight's row identity."""
+    counts = {}
+    for node in parse_html(markup).select("[%s]" % layout.REFRESH_ROW_ID_ATTR):
+        identity = node.attrs[layout.REFRESH_ROW_ID_ATTR]
+        counts[identity] = counts.get(identity, 0) + 1
+    return counts
+
+
+def _assert_each_served(markup, times, flights):
+    counts = _identity_counts(markup)
+    assert len(counts) == flights
+    for identity, number in counts.items():
+        assert number == times, "%s served %d times" % (identity, number)
+
+
+@pytest.mark.parametrize("layout_value", _LAYOUT_VALUES)
+def test_flights_page_serves_each_flight_once(pictured, layout_value):
+    """with the display preference cookie set to one presentation, the page carries each
+    flight once (its row identity once), in that presentation's list alone"""
+    status, _, markup = _request(pictured, "/flights", layout_value)
+    assert status == 200
+    _assert_each_served(markup, 1, len(_FLIGHTS))
+    doc = parse_html(markup)
+    for name, list_class in _LIST_CLASS.items():
+        assert len(doc.select("." + list_class)) == (1 if name == layout_value else 0), name
+
+
+@pytest.mark.parametrize("value", [
+    None, "", "both", "CARDS", "tableau", "cartes", "x" * 300, "cards,table"])
+def test_a_page_without_a_usable_display_preference_serves_both_lists(pictured, value):
+    """a first visit, an empty value or any word outside the two allowed ones serves the page
+    as before (both lists, each flight twice), and the value is never written into the page"""
+    status, _, markup = _request(pictured, "/flights", value)
+    assert status == 200
+    _assert_each_served(markup, 2, len(_FLIGHTS))
+    doc = parse_html(markup)
+    assert len(doc.select(".history-cards")) == 1 and len(doc.select(".data-table-wrap")) == 1
+    if value:
+        assert value not in markup
+
+
+@pytest.mark.parametrize("layout_value", _LAYOUT_VALUES)
+def test_the_load_more_block_follows_the_chosen_presentation(many, layout_value):
+    """a long history under one presentation has one Load more link, landing on the anchor
+    of the list that is served, and the page after it carries that anchor once"""
+    status, _, markup = _request(many, "/flights", layout_value)
+    assert status == 200
+    doc = parse_html(markup)
+    links = doc.select("a[data-flights-more]")
+    assert [link.attrs["class"] for link in links] == [
+        "history-more__link history-more__link--" + layout_value]
+    anchor = links[0].attrs["href"].partition("#")[2]
+    assert anchor
+    status, _, next_markup = _request(many, "/flights?more=1", layout_value)
+    assert status == 200
+    assert len(parse_html(next_markup).select("#" + anchor)) == 1
+
+
+def test_the_load_more_block_keeps_both_links_when_both_lists_are_served(many):
+    """with both lists served the block carries one link for each, as before"""
+    _, _, markup = _request(many, "/flights")
+    assert [link.attrs["class"] for link in parse_html(markup).select("a[data-flights-more]")] == [
+        "history-more__link history-more__link--cards",
+        "history-more__link history-more__link--table"]
+
+
+@pytest.mark.parametrize("layout_value", _LAYOUT_VALUES)
+@pytest.mark.parametrize("path,flights", [
+    ("/flights?part=list", 50), ("/flights?part=new&more=1", 11)])
+def test_the_list_fragments_follow_the_chosen_presentation(many, layout_value, path, flights):
+    """the list fragment and the Load more fragment carry each flight once under one
+    presentation, in that presentation's list alone"""
+    status, _, markup = _request(many, path, layout_value)
+    assert status == 200
+    _assert_each_served(markup, 1, flights)
+    doc = parse_html(markup)
+    assert bool(doc.select(".history-cards")) == (layout_value == "cards")
+    assert bool(doc.select("tr[data-flight-row]")) == (layout_value == "table")
+
+
+@pytest.mark.parametrize("path", ["/flights?part=list", "/flights?part=new&more=1"])
+def test_the_list_fragments_serve_both_lists_without_a_display_preference(many, path):
+    """the fragments keep serving both lists when the browser has told nothing"""
+    _, _, markup = _request(many, path)
+    counts = _identity_counts(markup)
+    assert counts and set(counts.values()) == {2}
+
+
+def test_the_page_token_follows_the_presentation_so_a_tick_never_gets_a_stale_304(pictured):
+    """the change token of the page differs for each presentation: a freshness tick that
+    carries the token of the page served to a visit with no preference still gets the page
+    (not a 304) once the cookie names a presentation"""
+    tokens = {}
+    for value in (None,) + _LAYOUT_VALUES:
+        status, headers, _ = _request(pictured, "/flights", value)
+        assert status == 200
+        tokens[value] = headers["ETag"]
+    assert len(set(tokens.values())) == 3
+    for value in _LAYOUT_VALUES:
+        status, _, body = _request(
+            pictured, "/flights", value,
+            extra_headers={"X-Requested-With": "freshness", "If-None-Match": tokens[None]})
+        assert status == 200 and body
+        status, _, body = _request(
+            pictured, "/flights", value,
+            extra_headers={"X-Requested-With": "freshness", "If-None-Match": tokens[value]})
+        assert status == 304 and not body
+
+
+def test_one_list_makes_the_page_lighter(many):
+    """a page carrying one list is clearly smaller than the one carrying both"""
+    both = len(_request(many, "/flights")[2])
+    for value in _LAYOUT_VALUES:
+        assert len(_request(many, "/flights", value)[2]) < both * 0.7, value
