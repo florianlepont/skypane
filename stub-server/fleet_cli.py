@@ -294,6 +294,14 @@ def _remove_pending(args, conn, mac):
     row = fleet_db.get_pending_by_mac(conn, mac)
     if row is None:
         return False
+    if (row["status"] == fleet_db.PENDING_STATUS_RETIRED
+            and row["previous_state_path"] is not None
+            and row["previous_device_id"] is not None):
+        # The retired frame's directory stays on disk, but its history is
+        # archived before the row that names it goes.
+        fleet_ops.archive_history_or_refuse(
+            conn, args.state_dir, str(row["previous_state_path"]),
+            str(row["previous_device_id"]), "remove", CLI_ACTOR)
     with fleet_db.transaction(conn):
         fleet_db.delete_pending(conn, str(row["id"]))
     shutil.rmtree(
@@ -303,12 +311,19 @@ def _remove_pending(args, conn, mac):
 
 
 def cmd_devices_remove(args):
+    """Unregister a frame. Its history is archived first, for the live layout
+    and for devices/<id>; its directory is never deleted."""
     mac = _mac_or_none(args.mac)
     if mac is None:
         return _fail("not a MAC address: %r" % (args.mac,))
     conn = _open(args)
+    device = fleet_db.get_device_by_mac(conn, mac)
+    if device is not None:
+        fleet_ops.archive_history_or_refuse(
+            conn, args.state_dir, str(device["state_path"]), str(device["id"]),
+            "remove", CLI_ACTOR)
     with fleet_db.transaction(conn):
-        found = fleet_db.remove_device(conn, mac)
+        found = fleet_db.remove_device(conn, mac, CLI_ACTOR)
     if not found and not _remove_pending(args, conn, mac):
         return _fail("%s is not registered" % mac, 1)
     print("removed %s" % mac)

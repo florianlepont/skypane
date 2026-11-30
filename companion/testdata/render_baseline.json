@@ -370,6 +370,10 @@
    "location": "/login?next=%2Ffleet",
    "status": 303
   },
+  "GET /fleet/export/battery-history": {
+   "location": "/login?next=%2Ffleet%2Fexport%2Fbattery-history",
+   "status": 303
+  },
   "GET /flights": {
    "location": "/login?next=%2Fflights",
    "status": 303

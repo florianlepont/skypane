@@ -1012,6 +1012,57 @@ class TestTransientStateFiles:
         assert not any(m.rsplit("/", 1)[-1] in self.NAMES or "frame_previews" in m for m in members)
 
 
+class TestHistoryArchiveBackup:
+    ARCHIVE = "history-archive"
+    FINAL = "d_1a2b3c4d-20261129T123005Z-remove-0a1b2c3d.sqlite.gz"
+
+    def _seed(self, state_dir):
+        directory = state_dir / self.ARCHIVE
+        directory.mkdir()
+        (directory / self.FINAL).write_bytes(b"\x1f\x8b gzip bytes " * 50)
+        (directory / (self.FINAL + ".tmp")).write_bytes(b"half written")
+        (directory / "d_1a2b3c4d-20261129T123005Z-remove-ffffffff.sqlite.tmp").write_bytes(b"plain")
+        return directory
+
+    def test_archives_reach_the_backup_without_drift_and_partials_do_not(self, tmp_path, capsys):
+        state_dir = tmp_path / "state"
+        _seed_minimal_state(state_dir)
+        self._seed(state_dir)
+
+        rc, archive_dir = _run_backup(tmp_path)
+        assert rc == 0
+        members = _members(archive_dir / _archive_names(archive_dir)[0])
+        assert "%s/%s" % (self.ARCHIVE, self.FINAL) in members
+        assert not [m for m in members if m.endswith(".tmp")]
+        assert "not in include list" not in capsys.readouterr().out
+
+    def test_restore_gives_back_the_archive_byte_identical(self, tmp_path):
+        state_dir = tmp_path / "state"
+        _seed_minimal_state(state_dir)
+        directory = self._seed(state_dir)
+
+        rc, archive_dir = _run_backup(tmp_path)
+        assert rc == 0
+        restored = tmp_path / "restored"
+        restored.mkdir()
+        with tarfile.open(archive_dir / _archive_names(archive_dir)[0], "r:gz") as tar:
+            tar.extractall(restored, filter="data")
+        assert (restored / self.ARCHIVE / self.FINAL).read_bytes() == (directory / self.FINAL).read_bytes()
+
+    def test_a_symlink_inside_the_archive_directory_is_never_archived(self, tmp_path):
+        state_dir = tmp_path / "state"
+        _seed_minimal_state(state_dir)
+        directory = self._seed(state_dir)
+        outside = tmp_path / "outside.sqlite.gz"
+        outside.write_bytes(b"secret")
+        os.symlink(outside, directory / "link.sqlite.gz")
+
+        rc, archive_dir = _run_backup(tmp_path)
+        assert rc == 0
+        members = _members(archive_dir / _archive_names(archive_dir)[0])
+        assert "%s/link.sqlite.gz" % self.ARCHIVE not in members
+
+
 class TestArtworkMergeBackup:
     def test_fleet_artwork_directories_and_marker_reach_the_archive_without_drift(self, tmp_path, capsys):
         state_dir = tmp_path / "state"
@@ -1198,7 +1249,9 @@ class TestRestoreThenMigrate:
         assert code == 3
         assert lines[0].startswith("fleet.db pending current=2 target=5 pending=3 step=3:")
         assert lines[1] == "history.db absent"
-        assert lines[2].startswith("devices/%s/history.db pending current=0 target=1" % _DEV)
+        assert lines[2].startswith(
+            "devices/%s/history.db pending current=0 target=%d pending=%d step=1:"
+            % (_DEV, history_db.HISTORY_SCHEMA_VERSION, len(history_db.HISTORY_STEPS)))
         assert self._tree(restored) == before
 
         fleet_db.connect(str(restored)).close()
@@ -1206,7 +1259,8 @@ class TestRestoreThenMigrate:
         lines, code = sqlite_migrations.report(str(restored))
         assert code == 0
         assert lines[0] == "fleet.db ok current=5 target=5 pending=0"
-        assert lines[2] == "devices/%s/history.db ok current=1 target=1 pending=0" % _DEV
+        assert lines[2] == "devices/%s/history.db ok current=%d target=%d pending=0" % (
+            _DEV, history_db.HISTORY_SCHEMA_VERSION, history_db.HISTORY_SCHEMA_VERSION)
 
         conn = fleet_db.connect_readonly(str(restored))
         assert fleet_db.meta_get(conn, "probe") == "kept"

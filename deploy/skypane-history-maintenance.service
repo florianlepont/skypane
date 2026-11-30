@@ -1,0 +1,51 @@
+[Unit]
+Description=SkyPane nightly battery history roll-up, prune and space reclaim (server/history_maintenance.py)
+# Triggered by skypane-history-maintenance.timer at 04:00 UTC, after the
+# 03:15 UTC backup. Rolls every frame's old raw battery readings up into
+# hourly rows, hands freed pages back to the disk and truncates the write-ahead
+# log. It works in small transactions so the device server's own writes win
+# the lock, and it needs no network.
+After=skypane-backup.service
+
+[Service]
+Type=oneshot
+User=skypane
+Group=skypane
+WorkingDirectory=/opt/skypane
+ExecStart=/opt/skypane/venv/bin/python3 /opt/skypane/current/server/history_maintenance.py --state-dir /opt/skypane/state
+# A run stops starting new files after 10 minutes; the extra headroom lets
+# the file in progress finish.
+TimeoutStartSec=900
+
+# Hardening: same posture as the other units (skypane-byos.service's
+# comment). No network (PrivateNetwork=true, AF_UNIX only for sqlite3's
+# local NSS use). Writes to state/ only: the history files, their
+# write-ahead logs and the temporary space a one-time conversion needs.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/skypane/state
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=true
+DevicePolicy=closed
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0027

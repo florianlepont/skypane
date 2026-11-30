@@ -1,0 +1,14 @@
+[Unit]
+Description=Run skypane-history-maintenance.service nightly
+
+[Timer]
+# 04:00 UTC is after the 03:15 UTC backup and its 10-minute jitter, and
+# inside the live frame's quiet hours. Persistent=true catches up a run
+# that was skipped while the box was down on the next boot.
+OnCalendar=*-*-* 04:00:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+Unit=skypane-history-maintenance.service
+
+[Install]
+WantedBy=timers.target

@@ -198,7 +198,10 @@ def offbox_backup_status(now):
 def battery_trend_rows(conn):
     """The most recent `BATTERY_TREND_LIMIT` `device_health` rows, newest
     first. The LIMIT is a display choice for readability, not a
-    retention policy: history is kept forever, nothing is deleted here.
+    retention policy: raw readings are kept `history_db.RAW_RETENTION_DAYS`
+    days and then rolled up hourly, and the chart window
+    (`BATTERY_TREND_WINDOW_DAYS`) stays inside the raw window, which
+    `companion/test_battery_retention_window.py` pins.
     """
     return history_db.recent_device_health(conn, limit=BATTERY_TREND_LIMIT)
 

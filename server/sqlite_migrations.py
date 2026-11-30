@@ -74,8 +74,13 @@ def set_busy_timeout(conn: sqlite3.Connection) -> None:
     conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
 
 
-def enable_wal(conn: sqlite3.Connection) -> None:
+def enable_wal(conn: sqlite3.Connection, *, incremental_vacuum: bool = False) -> None:
     """Switch `conn`'s database file to WAL, waiting out a locked file.
+
+    With `incremental_vacuum`, the incremental auto-vacuum mode is set first
+    inside the same wait: it is fixed in the file header when the first page
+    is written, which the WAL switch does, and it is just as exposed to a
+    file another process is still creating.
 
     The busy timeout does not cover this statement on a file that another
     process is still creating: the switch holds a read lock and then has to
@@ -85,14 +90,25 @@ def enable_wal(conn: sqlite3.Connection) -> None:
     wait; then the last error is raised. Any other error is raised at once.
     """
     deadline = time.monotonic() + BUSY_TIMEOUT_MS / 1000
-    while True:
-        try:
-            conn.execute("PRAGMA journal_mode=WAL")
-            return
-        except sqlite3.OperationalError as exc:
-            if "locked" not in str(exc) or time.monotonic() >= deadline:
-                raise
-            time.sleep(WAL_RETRY_S)
+    if incremental_vacuum:
+        # The auto-vacuum pragma honours the busy handler, so with the
+        # timeout set it would sit out the whole wait on its first try and
+        # leave none for the retries below.
+        conn.execute("PRAGMA busy_timeout=0")
+    try:
+        while True:
+            try:
+                if incremental_vacuum:
+                    conn.execute("PRAGMA auto_vacuum=INCREMENTAL")
+                conn.execute("PRAGMA journal_mode=WAL")
+                return
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(WAL_RETRY_S)
+    finally:
+        if incremental_vacuum:
+            set_busy_timeout(conn)
 
 
 def read_user_version(conn: sqlite3.Connection) -> int:

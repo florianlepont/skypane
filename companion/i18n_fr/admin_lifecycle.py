@@ -37,6 +37,10 @@ MESSAGES = {
     "admin_lifecycle.flash_action_failed_detail":
         "Le cadre n’a pas pu être modifié. Ses données ont été conservées. "
         "Consultez le journal d’audit.",
+    "admin_lifecycle.flash_archive_failed": "Historique non archivé",
+    "admin_lifecycle.flash_archive_failed_detail":
+        "Rien n’a été modifié\u00a0: l’historique de batterie du cadre n’a pas pu "
+        "être archivé. Consultez l’activité.",
     "admin_lifecycle.when": "Quand",
     "admin_lifecycle.who": "Qui",
     "admin_lifecycle.action": "Action",
@@ -78,6 +82,10 @@ MESSAGES = {
     "admin_lifecycle.action_airline_rename_manual": "Compagnie renommée",
     "admin_lifecycle.action_airline_artwork_delete": "Illustration de compagnie supprimée",
     "admin_lifecycle.action_airline_default_type": "Type d’appareil par défaut modifié",
+    "admin_lifecycle.action_device_history_archive": "Historique archivé",
+    "admin_lifecycle.action_device_history_export": "Historique de batterie téléchargé",
+    "admin_lifecycle.action_device_battery_clean_since":
+        "Date de début propre enregistrée",
     "admin_lifecycle.action_user_invite": "Utilisateur invité",
     "admin_lifecycle.action_user_invitation": "Lien d’invitation",
     "admin_lifecycle.action_user_role": "Rôle modifié",

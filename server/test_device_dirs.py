@@ -205,3 +205,61 @@ def test_fleet_root_never_touches_the_filesystem(tmp_path):
     missing = str(tmp_path / "gone" / "devices" / DEV)
     assert device_dirs.fleet_root_for(missing) == str(tmp_path / "gone")
     assert not (tmp_path / "gone").exists()
+
+
+def _history(directory):
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, "history.db")
+    with open(path, "wb") as fh:
+        fh.write(b"")
+    return path
+
+
+def test_history_state_dirs_lists_the_root_first_then_frames_in_id_order(tmp_path):
+    root = str(tmp_path)
+    _history(root)
+    _history(os.path.join(root, "devices", "d_bbbbbbbb"))
+    _history(os.path.join(root, "devices", "d_aaaaaaaa"))
+    assert device_dirs.history_state_dirs(root) == [
+        ("history.db", root),
+        ("devices/d_aaaaaaaa/history.db", os.path.join(root, "devices", "d_aaaaaaaa")),
+        ("devices/d_bbbbbbbb/history.db", os.path.join(root, "devices", "d_bbbbbbbb")),
+    ]
+
+
+def test_history_state_dirs_skips_what_is_not_a_real_frame_history(tmp_path):
+    root = str(tmp_path)
+    devices = os.path.join(root, "devices")
+    _history(os.path.join(devices, "d_aaaaaaaa"))
+    _history(os.path.join(devices, "not-an-id"))
+    _history(os.path.join(devices, "d_BBBBBBBB"))
+    os.makedirs(os.path.join(devices, "d_cccccccc"))  # no history file
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _history(str(outside))
+    os.symlink(str(outside), os.path.join(devices, "d_dddddddd"))
+    os.makedirs(os.path.join(devices, "d_eeeeeeee"))
+    os.symlink(str(outside / "history.db"), os.path.join(devices, "d_eeeeeeee", "history.db"))
+    assert [label for label, _ in device_dirs.history_state_dirs(root)] == [
+        "devices/d_aaaaaaaa/history.db"]
+
+
+def test_history_state_dirs_never_follows_a_symlinked_devices_dir(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    real = tmp_path / "elsewhere"
+    _history(str(real / "d_aaaaaaaa"))
+    os.symlink(str(real), str(root / "devices"))
+    assert device_dirs.history_state_dirs(str(root)) == []
+
+
+def test_history_state_dirs_skips_a_symlinked_root_history(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    target = _history(str(tmp_path / "other"))
+    os.symlink(target, str(root / "history.db"))
+    assert device_dirs.history_state_dirs(str(root)) == []
+
+
+def test_history_state_dirs_of_an_empty_root(tmp_path):
+    assert device_dirs.history_state_dirs(str(tmp_path)) == []
