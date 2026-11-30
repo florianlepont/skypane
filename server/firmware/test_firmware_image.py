@@ -16,7 +16,7 @@ from skypane_fw_image import CORRUPTIONS, build_image, default_modulus
 TARGET = hardware.get_profile(hardware.LEGACY_KEY).firmware
 VERSION = "fw-v1.2.3"
 COMMITTED_PEM = (
-    pathlib.Path(__file__).resolve().parent.parent
+    pathlib.Path(__file__).resolve().parent.parent.parent
     / "firmware" / "signing" / "skypane-signing-pubkey.pem"
 )
 

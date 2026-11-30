@@ -766,7 +766,9 @@ def test_scanned_files_are_every_companion_test_module_but_the_guard():
 # The directories pytest collects tests from, each scanned for the
 # pre-pytest runner shape (G8): an EXPECTED_CHECK_COUNT counter, a
 # module-level check()/main(), or an `if __name__ == "__main__"` runner.
-_RUNNER_SCAN_DIRS = ("server", "stub-server", "test-support", "companion", "deploy/tests")
+_RUNNER_SCAN_DIRS = (
+    "server", "server/firmware", "server/polling", "server/pairing", "stub-server", "test-support", "companion",
+    "deploy/tests")
 
 
 def _test_files_under(reldir):

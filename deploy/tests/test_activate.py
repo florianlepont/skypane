@@ -39,7 +39,7 @@ def _add_firmware_releases(incoming, *tags):
     release.json} the way deploy.sh's own second tar stream would --
     content is irrelevant here since the fake_release fixture's
     server/firmware/cli.py stand-in only logs its own invocation, never
-    reads either file (server/test_firmware_cli.py proves the real
+    reads either file (server/firmware/test_firmware_cli.py proves the real
     import behaviour).
     """
     base = incoming / "firmware-releases"

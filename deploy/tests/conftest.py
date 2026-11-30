@@ -53,7 +53,7 @@ def _write_fake_firmware_cli(path, log_path, current_link, argv_log):
     `current=...`, `<none>` if the symlink does not exist yet -- proof
     that the import ran before the swap, not merely before the post-swap
     restart), and to control its exit code -- server/firmware/cli.py's
-    own real import behaviour is proven by server/test_firmware_cli.py,
+    own real import behaviour is proven by server/firmware/test_firmware_cli.py,
     not re-tested here. Every call also appends one JSON line (module name
     and argv) to `argv_log`, the record the real-argv replay test reads.
     """

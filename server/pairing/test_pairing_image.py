@@ -16,7 +16,7 @@ from server import hardware, panel_format, visible_window
 from server.pairing import image as pairing_image
 from server.plane.render.giant import status
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 FAKE_CODE = "ABCD2345"
 LEGAL_NIBBLES = {
     panel_format.BLACK,

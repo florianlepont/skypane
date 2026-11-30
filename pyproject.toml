@@ -96,6 +96,9 @@ omit = [
     # subprocess started outside the repository root would otherwise record
     # every test file as an unexecuted 0% source file.
     "*/server/test_*.py",
+    "*/server/firmware/test_*.py",
+    "*/server/polling/test_*.py",
+    "*/server/pairing/test_*.py",
     "*/stub-server/test_*.py",
     "*/companion/test_*.py",
 ]

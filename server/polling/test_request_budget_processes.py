@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPACING_S = 0.15
 # Each worker prints the instant the ledger itself stamped the request, so the
 # gaps are not skewed by scheduling delays between stamping and printing.

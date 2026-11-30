@@ -16,6 +16,7 @@ import pytest
 from server.firmware import image as firmware_image
 from server.firmware import registry as registry_mod
 from server import hardware
+import skypane_registry_workers
 from skypane_fw_image import build_image, other_modulus
 
 RUNNING_VERSION = "fw-v1.0.0"
@@ -492,31 +493,6 @@ def test_cancel_schedule_none_when_nothing_scheduled(tmp_path):
 
 # --- concurrency: no lost update -------------------------------------------
 
-def _publish_worker(state_dir, count):
-    for i in range(count):
-        version = "fw-v2.%d.0" % i
-        image = build_image(version)
-        image_path = os.path.join(state_dir, "src-%d.bin" % i)
-        with open(image_path, "wb") as fh:
-            fh.write(image)
-        manifest = {
-            "version": version,
-            "sha256": hashlib.sha256(image).hexdigest(),
-            "size": len(image),
-            "released_at": "2026-09-28",
-            "commit": "b" * 40,
-            "notes": [],
-            "hardware_type": hardware.LEGACY_KEY,
-        }
-        registry_mod.publish_release(state_dir, manifest, image_path)
-
-
-def _schedule_worker(state_dir, count):
-    versions = ["fw-v1.1.0", "fw-v1.2.0"]
-    for i in range(count):
-        registry_mod.schedule_release(state_dir, versions[i % 2], RUNNING_VERSION)
-
-
 def test_concurrent_publish_and_schedule_loses_no_update(tmp_path):
     state_dir = str(tmp_path)
     for seed_version in ("fw-v1.1.0", "fw-v1.2.0"):
@@ -536,8 +512,9 @@ def test_concurrent_publish_and_schedule_loses_no_update(tmp_path):
         registry_mod.publish_release(state_dir, manifest, image_path)
 
     count = 50
-    p1 = multiprocessing.Process(target=_publish_worker, args=(state_dir, count))
-    p2 = multiprocessing.Process(target=_schedule_worker, args=(state_dir, count))
+    p1 = multiprocessing.Process(target=skypane_registry_workers.publish_worker, args=(state_dir, count))
+    p2 = multiprocessing.Process(target=skypane_registry_workers.schedule_worker,
+                                 args=(state_dir, count, RUNNING_VERSION))
     p1.start()
     p2.start()
     p1.join(timeout=60)
@@ -1810,7 +1787,7 @@ def test_legacy_size_bound_is_unchanged(tmp_path):
 
 def _committed_modulus():
     return firmware_image.load_public_key_modulus(
-        os.path.join(os.path.dirname(__file__), "..", hardware.COMMITTED_SIGNING_PUBKEY))
+        os.path.join(os.path.dirname(__file__), "..", "..", hardware.COMMITTED_SIGNING_PUBKEY))
 
 
 def test_signing_policy_is_strict_for_every_type(sim_on):
