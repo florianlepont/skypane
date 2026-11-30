@@ -6,6 +6,7 @@ battery-empty hold and the display switch. Everything is asserted on served
 markup (a direct render for the state matrix, a real server for the POST round
 trips)."""
 import re
+import sqlite3
 from datetime import datetime, timedelta
 
 import pytest
@@ -179,6 +180,33 @@ def _seed_battery(tmp_path, mv):
     with history_db.open_db(str(tmp_path)) as conn:
         history_db.record_device_health(
             conn, NOW, battery_mv=mv, fw_version="1.0.0", boot_reason="wake", rssi="-60")
+
+
+def _raising(error):
+    def read(*_args, **_kwargs):
+        raise error
+    return read
+
+
+@pytest.mark.parametrize("reader", ["home_day_timeline", "recent_device_health"])
+def test_a_defect_in_a_home_read_is_not_swallowed(tmp_path, monkeypatch, reader):
+    """a read that fails for a reason other than the database lets the error out, so the page
+    shows an error instead of an empty section that hides the defect"""
+    _seed_battery(tmp_path, 3900)
+    monkeypatch.setattr(history_db, reader, _raising(ValueError("defect")))
+    with pytest.raises(ValueError):
+        _render(tmp_path)
+
+
+@pytest.mark.parametrize("reader", ["home_day_timeline", "recent_device_health"])
+def test_a_database_error_in_a_home_read_still_serves_the_page(tmp_path, monkeypatch, reader):
+    """a locked or unreadable database leaves the page served, its statistics card at zero"""
+    _seed_battery(tmp_path, 3900)
+    monkeypatch.setattr(
+        history_db, reader, _raising(sqlite3.OperationalError("database is locked")))
+    tree = _tree(tmp_path)
+    assert tree.select_one(".home-stats__big").text() == "0"
+    assert tree.select_one(".home-battery-pill")
 
 
 @pytest.mark.parametrize("mv,level,word", [
