@@ -36,7 +36,7 @@ if _REPO_ROOT not in sys.path:
 
 from companion import (  # noqa: E402
     access, audit, auth, console_flash, console_routes, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, illustration_normalize, layout, legacy_pages,
-    login_page, next_route as next_route_check, page_cache, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, routes, server_error, sign_in,
+    login_page, next_route as next_route_check, page_cache, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in,
     sign_in_config, static_files, theme_preview, user_view)
 from companion.pages import (  # noqa: E402
     # airlines_page is unused by this module's own code; kept so
@@ -370,7 +370,7 @@ class Handler(
         device_dispatch.DeviceDispatchMixin, preview_images.PreviewImagesMixin,
         sign_in.SignInMixin, export_api.ExportMixin,
         post_actions.SettingsActionsMixin, server_error.ErrorPageMixin,
-        BaseHTTPRequestHandler):
+        response_helpers.ResponseMixin, BaseHTTPRequestHandler):
     server_version = "skypane-companion"
     referrer_policy = "same-origin"  # a one-time page sets "no-referrer"
     # (body, over_cap) of the upload being handled; see upload_form.read_upload().
@@ -466,20 +466,6 @@ class Handler(
         self.end_headers()
         if not unchanged:
             self.wfile.write(payload)
-
-    def send_no_content(self):
-        """204 with no body and no Location — the fetch half of a
-        /quick/* route's content negotiation. No Location, deliberately:
-        `fetch()` follows a same-origin redirect silently by default, so
-        a 303 would read as success to a client whose session just
-        expired. companion/static/freshness.js sets `redirect: "manual"`
-        to match.
-        """
-        self.send_response(204)
-        self.send_header("Content-Length", "0")
-        self.send_header("Cache-Control", "no-store")
-        self._send_hardening_headers()
-        self.end_headers()
 
     def _wants_no_content(self):
         """Whether this request identified itself as a fetch rather than
