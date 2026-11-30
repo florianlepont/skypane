@@ -7,9 +7,17 @@ stdin -- so this test exercises deploy.sh's actual git archive/ssh
 transport, not a mock of it.
 """
 import os
+import signal
 import subprocess
+import sys
 import tarfile
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
+
+from companion_app_server import default_auth0_env, pick_free_port
+from skypane_test_support import child_env
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _DEPLOY_SH = _REPO_ROOT / "deploy" / "deploy.sh"
@@ -241,3 +249,187 @@ def test_firmware_dir_set_but_not_a_directory_exits_1_before_any_ssh_call(tmp_pa
     assert "SKYPANE_FIRMWARE_DIR" in result.stderr
     calls = [line for line in log_path.read_text().splitlines() if line.strip()]
     assert calls == []
+
+
+# --- the release archive carries no test suite --------------------------------
+
+# The trees deploy.sh archives, as the pathspec names them.
+_SHIPPED_ROOTS = ("server", "stub-server", "companion", "deploy")
+# Data directories only the tests read; nothing in production opens them.
+_TEST_ONLY_DATA_DIRS = ("server/fixtures/", "companion/testdata/")
+
+
+def _is_test_only(name):
+    """Whether a path is part of the test suite or its test-only data."""
+    parts = name.split("/")
+    base = parts[-1]
+    return (
+        (base.startswith("test_") and base.endswith(".py"))
+        or base == "conftest.py"
+        or "tests" in parts[:-1]
+        or name.startswith(_TEST_ONLY_DATA_DIRS)
+    )
+
+
+def _archive_files(tmp_path):
+    """The regular files of the code archive the real deploy.sh streams."""
+    result, _, tar_capture = _run_deploy(tmp_path)
+    assert result.returncode == 0, result.stderr
+    with tarfile.open(str(tar_capture), "r:") as tar:
+        return {m.name for m in tar.getmembers() if m.isfile()}
+
+
+def _tracked_production_files():
+    """Every tracked file under the shipped trees at HEAD that is not part of
+    the test suite and not under server/state/."""
+    listing = subprocess.run(
+        ["git", "-C", str(_REPO_ROOT), "ls-tree", "-r", "--name-only", "-z", "HEAD", "--", *_SHIPPED_ROOTS],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return {
+        n for n in listing.split("\0")
+        if n and not n.startswith("server/state/") and not _is_test_only(n)
+    }
+
+
+def test_archive_ships_no_test_module_conftest_or_test_data(tmp_path):
+    shipped = _archive_files(tmp_path)
+
+    leaked = sorted(n for n in shipped if _is_test_only(n))
+    assert leaked == [], "%d test-suite files in the release, first: %s" % (len(leaked), leaked[:5])
+
+    production = _tracked_production_files()
+    assert production, "no production file found at HEAD"
+    missing = sorted(production - shipped)
+    assert missing == [], "production files missing from the release: %s" % missing[:5]
+    assert "adsb-test/runway3.json" in shipped
+    assert "firmware/signing/skypane-signing-pubkey.pem" in shipped
+
+
+# --- the stripped release still passes what activate.sh runs on it --------------
+
+_SERVER_START_DEADLINE_S = 30.0
+_FIRST_MIGRATION_OWNER = "owner@example.test"
+
+
+def _extract_release(tmp_path):
+    """Extract the code archive the real deploy.sh streams into its own tree."""
+    _archive_files(tmp_path)
+    release = tmp_path / "release"
+    release.mkdir()
+    with tarfile.open(str(tmp_path / "captured.tar"), "r:") as tar:
+        tar.extractall(release, filter="data")
+    return release
+
+
+def _run_in_release(release, argv):
+    """Run argv from the release root like activate.sh does, and return the
+    finished process."""
+    return subprocess.run(
+        argv, cwd=str(release), env=child_env(), capture_output=True, text=True,
+        timeout=120, check=False,
+    )
+
+
+def _assert_pre_swap_steps_pass(release, state_dir):
+    """The byte-compile, the six smoke commands and the fleet.db steps of
+    activate.sh, with its argv, on the extracted release."""
+    py = sys.executable
+    steps = [
+        [py, "-m", "compileall", "-q", str(release)],
+        [py, str(release / "companion" / "app.py"), "--help"],
+        [py, str(release / "server" / "poll_loop.py"), "--help"],
+        [py, str(release / "stub-server" / "byos_server.py"), "--help"],
+        [py, str(release / "deploy" / "backup" / "skypane_backup.py"), "--help"],
+        [py, str(release / "server" / "history_maintenance.py"), "--help"],
+        [py, "-m", "server.fleet_migrate", "--help"],
+        [py, "-m", "server.fleet_migrate", "--state-dir", str(state_dir),
+         "--owner-email", _FIRST_MIGRATION_OWNER, "--dry-run"],
+        [py, "-m", "server.fleet_migrate", "--state-dir", str(state_dir),
+         "--owner-email", _FIRST_MIGRATION_OWNER],
+        [py, str(release / "stub-server" / "byos_server.py"), "--check-fleet",
+         "--state-dir", str(state_dir)],
+    ]
+    for argv in steps:
+        done = _run_in_release(release, argv)
+        assert done.returncode == 0, (argv, done.stdout, done.stderr)
+
+
+def _start_release_servers(release, state_dir, ports, logs):
+    """The device server and the companion, started from the release tree with
+    the argv of their unit files, on loopback ports; returns the two processes."""
+    py = sys.executable
+    panel = state_dir / "panel.bin"
+    panel.write_bytes(bytes(960000))
+    byos = [py, str(release / "stub-server" / "byos_server.py"), "--image", str(panel),
+            "--bind", "127.0.0.1", "--port", str(ports[0]), "--sleep", "3600",
+            "--state-dir", str(state_dir), "--image-url-scheme", "https"]
+    companion = [py, str(release / "companion" / "app.py"), "--port", str(ports[1]),
+                 "--state-dir", str(state_dir),
+                 "--geofence", str(release / "adsb-test" / "runway3.json"),
+                 "--bind", "127.0.0.1"]
+    env = child_env(os.environ)
+    env.update(default_auth0_env())
+    procs = []
+    for argv, log in zip((byos, companion), logs):
+        with open(log, "w") as out:
+            procs.append(subprocess.Popen(
+                argv, cwd=str(release), env=env, stdout=out,
+                stderr=subprocess.STDOUT, start_new_session=True))
+    return procs
+
+
+def _status_of(url):
+    """The HTTP status of a GET, or None while nothing answers yet."""
+    try:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            return resp.status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+    except OSError:
+        return None
+
+
+def _wait_for_status(url, procs, logs):
+    """Poll url until it answers, failing fast when a server process died."""
+    deadline = time.monotonic() + _SERVER_START_DEADLINE_S
+    while time.monotonic() < deadline:
+        status = _status_of(url)
+        if status is not None:
+            return status
+        for proc, log in zip(procs, logs):
+            assert proc.poll() is None, "server exited early: %s" % Path(log).read_text()
+        time.sleep(0.1)
+    raise AssertionError("no answer from %s" % url)
+
+
+def _stop(procs):
+    for proc in procs:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGTERM)
+    for proc in procs:
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait(timeout=10)
+
+
+def test_archive_without_tests_passes_the_activate_smoke_and_loopback_probes(tmp_path):
+    release = _extract_release(tmp_path)
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    _assert_pre_swap_steps_pass(release, state_dir)
+
+    ports = (pick_free_port(), pick_free_port())
+    logs = (tmp_path / "byos.log", tmp_path / "companion.log")
+    procs = _start_release_servers(release, state_dir, ports, logs)
+    try:
+        device = _wait_for_status("http://127.0.0.1:%d/device/v1/display" % ports[0], procs, logs)
+        sign_in = _wait_for_status("http://127.0.0.1:%d/login" % ports[1], procs, logs)
+    finally:
+        _stop(procs)
+    assert device == 401
+    assert sign_in == 200
