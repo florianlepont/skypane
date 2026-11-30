@@ -65,10 +65,6 @@ ORLY_TIMEZONE = "Europe/Paris"
 LIVE_DEVICE_NAME = "Orly frame"
 LIVE_STATE_PATH = "."
 
-_MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
-# byos accepts and lowercases MACs of any case, so token keys are shape-checked
-# case-insensitively here; only the canonical lowercase key can match a device.
-_TOKEN_KEY_RE = re.compile(r"\A[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}\Z")
 _SHA256_RE =re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -140,7 +136,7 @@ def _read_registry(state_dir: str) -> dict[str, str]:
         raise LegacyStateError(f"{name} has the wrong shape")
     out: dict[str, str] = {}
     for mac, entry in doc["devices"].items():
-        if not isinstance(mac, str) or not _MAC_RE.match(mac):
+        if not isinstance(mac, str) or not fleet_db.is_mac(mac):
             raise LegacyStateError(f"{name} holds a malformed MAC")
         digest = entry.get("secret_sha256") if isinstance(entry, dict) else None
         if not isinstance(digest, str) or not _SHA256_RE.match(digest):
@@ -160,7 +156,10 @@ def _read_tokens(state_dir: str, known: dict[str, str]) -> tuple[dict[str, str],
     out: dict[str, str] = {}
     skipped = 0
     for mac, token in doc["tokens"].items():
-        if not isinstance(mac, str) or not _TOKEN_KEY_RE.match(mac):
+        # byos accepts and lowercases MACs of any case, so token keys are
+        # shape-checked case-insensitively; only the canonical lowercase key
+        # can match a device.
+        if not isinstance(mac, str) or not fleet_db.is_mac(mac.lower()):
             raise LegacyStateError(f"{name} holds a malformed MAC")
         if not isinstance(token, str) or not token:
             raise LegacyStateError(f"{name} holds a malformed token for {mac}")

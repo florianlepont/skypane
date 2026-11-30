@@ -61,8 +61,10 @@ STATUS_FAULT = "fault"
 
 ROLES = ("admin", "user")
 
-# Stored MAC form: lowercase, colon separated.
-_MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
+# The one MAC form every module checks against: six lowercase hex byte pairs
+# joined by colons. Test it with `is_mac` (a full match): `re.match` with a `$`
+# anchor would also pass a value that ends in a newline.
+MAC_RE = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+$")
 # Leading characters of a secret hash shown in listings; never the full hash.
@@ -1076,8 +1078,16 @@ def _private_to_frame(
 # ---- devices ---------------------------------------------------------
 
 
+def is_mac(value: str) -> bool:
+    """True when the whole of `value` is one lowercase MAC, aa:bb:cc:dd:ee:ff.
+
+    A caller that accepts either letter case passes the lowercased value.
+    """
+    return MAC_RE.fullmatch(value) is not None
+
+
 def _check_mac(mac: str) -> None:
-    if not _MAC_RE.match(mac):
+    if not is_mac(mac):
         raise ValueError(f"invalid MAC (lowercase aa:bb:cc:dd:ee:ff): {mac!r}")
 
 
