@@ -232,13 +232,13 @@ def read_live_macs(root: str) -> frozenset[str] | None:
 
 
 def record_live_macs(root: str, macs: frozenset[str] | set[str]) -> None:
-    """Merge `macs` into the live-frame record. The file is rewritten only
-    when its content changes; an unreadable existing record is replaced.
-    Raises OSError when the write fails.
+    """Replace the live-frame record with `macs`, the live set as it is now:
+    a MAC that is no longer live leaves the record at this write. The file
+    is rewritten only when its content changes; an unreadable existing
+    record is replaced. Raises OSError when the write fails.
     """
-    existing = read_live_macs(root)
-    merged = frozenset(macs) | (existing or frozenset())
-    if existing == merged:
+    wanted = frozenset(macs)
+    if read_live_macs(root) == wanted:
         return
-    data = json.dumps({"macs": sorted(merged)}, indent=2) + "\n"
+    data = json.dumps({"macs": sorted(wanted)}, indent=2) + "\n"
     atomic_io.atomic_write(os.path.join(root, LIVE_MACS_FILENAME), data.encode("utf-8"))
