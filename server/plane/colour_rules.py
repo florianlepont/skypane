@@ -60,7 +60,7 @@ ARRIVING_STATE = "arriving"
 # file smuggling a crafted key into a live comparison.
 _CALLSIGN_RULE_RE = re.compile(r"^[A-Z0-9]{2,8}$")  # mirrors enrich.normalise_callsign()
 _HEX_RULE_RE = re.compile(r"^[0-9A-F]{6}$")  # live ADS-B hex arrives lowercase
-_PREFIX_RE = re.compile(r"^[A-Z]{3}$")  # mirrors manual_resolutions.normalise_prefix()
+_PREFIX_RE = re.compile(r"^[A-Z]{3}$")  # shared with manual_resolutions.normalise_prefix()
 
 # Result constants for add_rule(). Not flash keys - companion/app.py maps
 # them onto its own vocabulary. ADD_OK_NEW/ADD_OK_REPLACED split lets the

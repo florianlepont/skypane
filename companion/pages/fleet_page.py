@@ -13,7 +13,9 @@ import datetime
 from typing import NamedTuple
 
 from companion import device_scope, frame_status, i18n, ui_modal
-from companion.ui_base import escape_html, icon_html, validation_attrs
+from companion.ui_base import escape_html as _esc
+from companion.ui_base import escaped_message as _t
+from companion.ui_base import icon_html, validation_attrs
 from companion.ui_base import lazy_console_routes as _routes
 from companion.ui_base import lazy_ui_components as _ui
 
@@ -180,14 +182,6 @@ def sort_rows(rows):
         rows, key=lambda row: (
             _KIND_ORDER[row.kind], _problem_rank(row), row.name.casefold(),
             row.frame_id))
-
-
-def _esc(value):
-    return escape_html(value)
-
-
-def _t(message):
-    return _esc(i18n.t(message))
 
 
 def _slug(prefix, frame_id):

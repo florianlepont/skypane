@@ -15,6 +15,8 @@ from typing import NamedTuple
 
 from companion import i18n, layout, ui_components
 from companion.pages import fleet_page, frame_name_page
+from companion.ui_base import escape_html as _esc
+from companion.ui_base import escaped_message as _t
 from companion.ui_base import icon_html, validation_attrs
 
 PAIR_FRAME_ROUTE = "/pair-frame"
@@ -72,14 +74,6 @@ class PairView(NamedTuple):
     owner_error: str = ""
     name_value: str = ""
     name_error: str = ""
-
-
-def _esc(value):
-    return layout.escape_html(value)
-
-
-def _t(message):
-    return _esc(i18n.t(message))
 
 
 def primary_link_html():

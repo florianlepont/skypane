@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Behaviour tests for stub-server/byos_server.py's hardening work:
 
-- `_atomic_write`, byos's local same-directory-mkstemp atomic writer,
-  proven to share `server/atomic_io.py`'s observable contract by a test
-  parametrised over both callables, plus its writer `save_battery_state`.
+- `_atomic_write`, the device server's name for `server/atomic_io.py`'s
+  same-directory-mkstemp atomic writer, proven by the tests below, plus
+  its writer `save_battery_state`.
 - Content-addressed `img/<sha256>.bin` publishing, so the device always
   downloads the bytes it was told about.
 - Request hardening: bounded/validated `Content-Length`, a socket timeout
@@ -229,23 +229,19 @@ def byos_module():
     return load_byos_module()
 
 
-@pytest.fixture(params=["server.atomic_io.atomic_write", "byos._atomic_write"])
-def write_fn(request, byos_module):
-    """Parametrises every parity test below over both atomic-write
-    implementations, so a single test body proves the same observable
-    contract for each.
+@pytest.fixture(params=["server.atomic_io.atomic_write"])
+def write_fn(request):
+    """The shared atomic writer the device server binds as `_atomic_write`;
+    every writer test below runs against it.
     """
-    if request.param == "server.atomic_io.atomic_write":
-        return atomic_io.atomic_write
-    return byos_module._atomic_write
+    return atomic_io.atomic_write
 
 
-# --- _atomic_write parity and byos's three writers ------------------------
+# --- the atomic writer and byos's three writers ------------------------
 
 
 def test_atomic_write_parity_str_and_bytes_round_trip(write_fn, tmp_path):
-    """Both atomic_write and byos._atomic_write round-trip str (UTF-8-encoded)
-    and bytes payloads identically"""
+    """atomic_write round-trips str (UTF-8-encoded) and bytes payloads"""
     path = tmp_path / "state.json"
     write_fn(str(path), "hello")
     assert path.read_bytes() == b"hello"
@@ -260,7 +256,7 @@ def test_atomic_write_parity_str_and_bytes_round_trip(write_fn, tmp_path):
 
 
 def test_atomic_write_parity_default_mode_matches_umask(write_fn, tmp_path):
-    """Both implementations default to 0o666 & ~umask, matching open(path, 'w')"""
+    """The default mode is 0o666 & ~umask, matching open(path, 'w')"""
     old = os.umask(0)
     os.umask(old)
     expected = 0o666 & ~old
@@ -270,7 +266,7 @@ def test_atomic_write_parity_default_mode_matches_umask(write_fn, tmp_path):
 
 
 def test_atomic_write_parity_explicit_mode_gives_0600(write_fn, tmp_path):
-    """Both implementations honour an explicit mode=0o600"""
+    """An explicit mode=0o600 is honoured"""
     path = tmp_path / "secret.json"
     write_fn(str(path), "s3cr3t", mode=0o600)
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
@@ -279,7 +275,7 @@ def test_atomic_write_parity_explicit_mode_gives_0600(write_fn, tmp_path):
 def test_atomic_write_parity_os_replace_failure_leaves_original_and_no_temp(
         write_fn, tmp_path, monkeypatch):
     """A forced os.replace failure leaves the pre-existing content untouched and no '*.tmp'
-    leftover, for both implementations"""
+    leftover"""
     path = tmp_path / "state.json"
     write_fn(str(path), "original")
 
@@ -383,7 +379,7 @@ def test_failure_before_the_file_object_exists_still_closes_the_descriptor_once(
 
 def test_atomic_write_parity_concurrent_threads_write_one_complete_payload(write_fn, tmp_path):
     """8 threads x 50 writes to the same path leave exactly one complete payload and no
-    leftover temp file, for both implementations - the fixed-name bug this replaces would
+    leftover temp file - the fixed-name bug this replaces would
     otherwise let two threads collide on the same temp file"""
     path = tmp_path / "shared.bin"
     payloads = {}

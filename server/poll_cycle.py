@@ -159,13 +159,10 @@ def now_s() -> float:
     return time.time()
 
 
-def _as_timestamp(value: object) -> float | None:
-    """A persisted timestamp as a float, or None if missing/not a real
-    number (bools rejected explicitly). Never raises.
-    """
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value)
+# A persisted timestamp as a float, or None if missing or not a real number
+# (bools rejected explicitly); never raises. The one definition is the
+# runway rules' number reader.
+_as_timestamp = runway_config._number
 
 
 def normalise_pending(value: object) -> list[_Record]:

@@ -35,6 +35,7 @@ from server import (  # noqa: E402
     device_config,
     device_dirs,
     fleet_db,
+    fleet_migrate,
     hardware,
     state_store,
 )
@@ -126,11 +127,9 @@ def _new_secret_hash():
     return hashlib.sha256(secrets.token_bytes(16)).hexdigest()
 
 
-def _owner_id(conn, email):
-    row = fleet_db.get_user_by_email(conn, email)
-    if row is not None:
-        return int(row["id"])
-    return fleet_db.add_user(conn, email, "admin")
+# The user's id by e-mail, created as an administrator when unknown: the
+# fleet migration's own helper.
+_owner_id = fleet_migrate._ensure_owner
 
 
 def _ensure_live_row(conn, owner_id):

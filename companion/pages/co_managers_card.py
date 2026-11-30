@@ -14,7 +14,9 @@ carry the host page path as `return_to` so the dialog reopens after a change.
 from typing import NamedTuple
 
 from companion import i18n
-from companion.ui_base import escape_html, validation_attrs
+from companion.ui_base import escape_html as _esc
+from companion.ui_base import escaped_message as _t
+from companion.ui_base import validation_attrs
 
 ADD_ROUTE = "/co-managers/add"
 REMOVE_ROUTE = "/co-managers/remove"
@@ -157,14 +159,6 @@ def leave_dialog_id(device_id):
 
 def remove_frame_dialog_id(device_id):
     return dialog_id("dlg-remove-frame", device_id)
-
-
-def _esc(value):
-    return escape_html(value)
-
-
-def _t(message):
-    return _esc(i18n.t(message))
 
 
 def _csrf_field():

@@ -6,8 +6,8 @@
 # SkyPane; the changes are listed in stub-server/VENDOR.md. Full licence
 # text: firmware/LICENSE.
 """Minimal bring-your-own-server for FlightPortrait frames. Stdlib only,
-plus the stdlib-only shared modules server.device_policy, server.state_store
-and server.firmware_registry.
+plus the stdlib-only shared modules server.atomic_io, server.device_policy,
+server.state_store and server.firmware_registry.
 
 Implements the three device endpoints from docs/PROTOCOL.md well enough
 to run a stock frame: point the frame at this host during BLE
@@ -73,7 +73,6 @@ import secrets
 import sqlite3
 import stat
 import sys
-import tempfile
 import threading
 import time
 from collections import namedtuple
@@ -95,6 +94,7 @@ from server import (
     check_interval, device_dirs, device_policy, firmware_registry, fleet_db, fleet_ops, hardware,
     history_db, image_container, pairing_code, pairing_image, state_store,
 )
+from server.atomic_io import atomic_write as _atomic_write
 from server.panel_format import HEIGHT, WIDTH
 from server.wake_stats import parse_wake_stats
 
@@ -118,97 +118,6 @@ WAKE_INTERVAL_MAX_S = device_policy.WAKE_INTERVAL_MAX_S
 DISPLAY_OFF_SLEEP_S = device_policy.DISPLAY_OFF_SLEEP_S
 BATTERY_CRITICAL_SLEEP_S = device_policy.BATTERY_CRITICAL_SLEEP_S
 BATTERY_CRITICAL_RECOVER_MV = device_policy.BATTERY_CRITICAL_RECOVER_MV
-
-
-def _read_umask():
-    """Return the process umask without racing another thread's
-    umask-sensitive open() the way os.umask(0)/os.umask(old) read-then-
-    restore would. Mirrors server/atomic_io.py's helper of the same name
-    byte-for-byte in intent (a local copy - see _atomic_write below for
-    why); a behaviour-parity test in test_byos_hardening.py pins the two
-    to the same observable default mode.
-    """
-    try:
-        with open("/proc/self/status") as fh:
-            for line in fh:
-                if line.startswith("Umask:"):
-                    return int(line.split(":", 1)[1].strip(), 8)
-    except OSError:
-        pass
-    old = os.umask(0)
-    os.umask(old)
-    return old
-
-
-# open(path, "w") on a fresh path has always produced 0o666 & ~umask; this
-# is _atomic_write's default so migrating a caller from open() to
-# _atomic_write() does not silently change its file's mode.
-_DEFAULT_FILE_MODE = 0o666 & ~_read_umask()
-
-
-def _atomic_write(path, data, mode=None):
-    """Write `data` (bytes, or str encoded as UTF-8) to `path` via a
-    same-directory unique-name temp file, fsync, then os.replace -
-    never a partial write, never a stray temp file left behind on any
-    failure. This is a local copy of server/atomic_io.py's atomic_write()
-    with the same observable contract (unique temp name, requested mode
-    set on the temp file's descriptor before any byte is written, never
-    chmod'ed after the rename, fsynced before the rename, temp removed
-    and the exception re-raised on any failure) - kept as a local copy
-    for the files byos alone owns (img/*.bin), independent of the shared server.device_policy and
-    server.state_store modules this file now imports for quiet-hours,
-    battery-critical policy and the poll_state.json latch read; a
-    behaviour-parity test in test_byos_hardening.py pins this copy and
-    server/atomic_io.py's to the same contract instead of a source-text
-    drift guard.
-    """
-    if isinstance(data, str):
-        payload = data.encode("utf-8")
-    elif isinstance(data, bytes):
-        payload = data
-    else:
-        raise TypeError(
-            "byos_server._atomic_write: data must be bytes or str, got %s"
-            % type(data).__name__)
-
-    directory = os.path.dirname(path) or "."
-    prefix = "." + os.path.basename(path) + "."
-    fd, tmp = tempfile.mkstemp(dir=directory, prefix=prefix, suffix=".tmp")
-    file_owns_fd = False
-    try:
-        os.fchmod(fd, mode if mode is not None else _DEFAULT_FILE_MODE)
-        out = os.fdopen(fd, "wb")
-        file_owns_fd = True
-        with out as fh:
-            fh.write(payload)
-            fh.flush()
-            os.fsync(fh.fileno())
-    except BaseException:
-        # Once os.fdopen returned, the file object closes fd on every exit
-        # of its `with`. Closing the number again could close a descriptor
-        # another thread opened in between and was handed the same number,
-        # so only a failure before that point closes fd here.
-        if not file_owns_fd:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
-        try:
-            os.unlink(tmp)
-        except FileNotFoundError:
-            pass
-        raise
-
-    committed = False
-    try:
-        os.replace(tmp, path)
-        committed = True
-    finally:
-        if not committed:
-            try:
-                os.unlink(tmp)
-            except FileNotFoundError:
-                pass
 
 
 # --- Per-device enrolment registry -----------------------------------
@@ -371,7 +280,7 @@ def _enrol(state_dir, body):
 
 
 def device_config_path(state_dir):
-    return os.path.join(state_dir, "device_config.json")
+    return os.path.join(state_dir, device_dirs.CONFIG_FILENAME)
 
 
 def read_led_enabled(state_dir):

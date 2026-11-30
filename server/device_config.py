@@ -8,8 +8,8 @@ Separate file (`device_config.json`) from `poll_state.json`: a second
 writer touching poll_state.json would race server/poll_loop.py's own
 read-modify-write cycle every 30s.
 
-Leaf module: stdlib plus `server.atomic_io`, `server.device_policy` and
-`server.themes` only; must never import `server.plane.detect`,
+Leaf module: stdlib plus `server.atomic_io`, `server.device_dirs`,
+`server.device_policy` and `server.themes` only; must never import `server.plane.detect`,
 `server.plane.render`, or `server.poll_loop`.
 
 Theme registry and its presentation accessors live in `server.themes`;
@@ -39,7 +39,7 @@ _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from server import atomic_io, device_policy, screen_layouts
+from server import atomic_io, device_dirs, device_policy, screen_layouts
 from server.device_policy import (  # noqa: F401
     BATTERY_CRITICAL_SLEEP_S,
     DEFAULT_QUIET_HOURS_END,
@@ -128,7 +128,7 @@ RUNWAYS = {
 
 RUNWAY_IDS = tuple(RUNWAYS)
 
-DEVICE_CONFIG_FILENAME = "device_config.json"
+DEVICE_CONFIG_FILENAME = device_dirs.CONFIG_FILENAME
 
 # Lock file name for the cross-process guard around save_device_config()'s
 # load-merge-write; joined with state_dir, never a fixed absolute path.
