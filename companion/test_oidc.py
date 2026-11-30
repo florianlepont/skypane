@@ -181,18 +181,18 @@ def mutate(**changes):
     mutate(exp=True),
     mutate(exp="9999999999"),
     mutate(exp=KeyError),
-    mutate(exp=float("nan")),
-    mutate(exp=float("inf")),
     mutate(iat=NOW + 61),
     mutate(iat=True),
-    mutate(iat=float("nan")),
-    mutate(iat=float("inf")),
     mutate(nonce="different"),
     mutate(nonce=KeyError),
     mutate(sub=KeyError),
     mutate(sub=""),
     mutate(sub="x" * 256),
     mutate(sub=42),
+    mutate(exp=float("nan")),
+    mutate(exp=float("inf")),
+    mutate(iat=float("nan")),
+    mutate(iat=float("inf")),
 ])
 def test_bad_claims_rejected(token):
     with pytest.raises(oidc.SignInError) as err:
