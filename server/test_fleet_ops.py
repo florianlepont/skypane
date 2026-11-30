@@ -14,15 +14,8 @@ import pytest
 import skypane_live_state as live
 
 import server.fleet_db as fleet_db
-from server import (
-    device_dirs,
-    fleet_ops,
-    hardware,
-    history_archive,
-    history_db,
-    pairing_code,
-    panel_format,
-)
+from server import device_dirs, fleet_ops, hardware, history_archive, history_db, panel_format
+from server.pairing import code as pairing_code
 
 SECRET = "ab" * 32
 MAC = "aa:bb:cc:dd:ee:01"

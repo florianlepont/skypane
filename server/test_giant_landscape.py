@@ -4,7 +4,7 @@ import pytest
 
 import server.hardware as hardware
 from server import panel_format as pf
-from server.pairings import PAIRINGS
+from server.pairing.pairings import PAIRINGS
 from server.plane.render import giant, layout
 from server.plane.render.giant import compose, compose_landscape, split
 from server.plane.render.giant.field import field_pattern, ink_index

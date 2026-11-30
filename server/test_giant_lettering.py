@@ -4,7 +4,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from server import panel_format as pf
-from server.pairings import PAIRINGS
+from server.pairing.pairings import PAIRINGS
 from server.plane.render import layout
 from server.plane.render.giant import field, lettering, palette_check
 

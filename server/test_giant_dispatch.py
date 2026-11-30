@@ -10,7 +10,7 @@ import server.plane.render as render
 import server.plane.colour_rules as colour_rules
 import server.poll_cycle as poll_cycle
 from server import device_config, panel_format as pf, screen_layouts
-from server.pairings import pairing_for_theme
+from server.pairing.pairings import pairing_for_theme
 from server.plane.render import layout
 from server.plane.render.giant.field import ink_index
 from server.plane.render.giant.palette_check import assert_giant_palette

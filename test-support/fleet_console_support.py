@@ -9,7 +9,8 @@ import time
 
 from companion_app_server import (
     http_request, http_request_full, session_cookie_for_state_dir, with_csrf)
-from server import fleet_db, fleet_ops, hardware, pairing_code
+from server import fleet_db, fleet_ops, hardware
+from server.pairing import code as pairing_code
 
 ADMIN_EMAIL = "admin@example.test"
 OWNER_EMAIL = "owner@example.test"

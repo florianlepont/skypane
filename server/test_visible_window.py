@@ -5,7 +5,8 @@ import dataclasses
 import pytest
 from PIL import Image
 
-from server import hardware, pairing_image, visible_window
+from server import hardware, visible_window
+from server.pairing import image as pairing_image
 from server import panel_format as pf
 from server.plane.render import layout
 

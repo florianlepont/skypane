@@ -12,7 +12,8 @@ import pytest
 
 from PIL import Image
 
-from server import hardware, pairing_image, panel_format, visible_window
+from server import hardware, panel_format, visible_window
+from server.pairing import image as pairing_image
 from server.plane.render.giant import status
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -69,7 +70,8 @@ def test_determinism_and_golden(legacy: hardware.HardwareProfile) -> None:
     script = (
         "import sys, hashlib\n"
         f"sys.path.insert(0, {str(REPO_ROOT)!r})\n"
-        "from server import hardware, pairing_image\n"
+        "from server import hardware\n"
+        "from server.pairing import image as pairing_image\n"
         f"p = hardware.get_profile({hardware.LEGACY_KEY!r})\n"
         f"print(hashlib.sha256(pairing_image.render_pairing_image(p, {FAKE_CODE!r})).hexdigest())\n"
         "print(hashlib.sha256(pairing_image.render_retired_image(p)).hexdigest())\n"

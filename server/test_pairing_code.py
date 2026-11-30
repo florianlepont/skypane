@@ -13,7 +13,7 @@ import tempfile
 import pytest
 from skypane_test_support import REPO_ROOT, child_env
 
-from server import pairing_code
+from server.pairing import code as pairing_code
 
 FAKE_CODE = "ABCD2345"
 

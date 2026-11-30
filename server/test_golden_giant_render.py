@@ -26,7 +26,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from server import hardware, panel_format as pf, screen_layouts  # noqa: E402
-from server.pairings import PAIRINGS  # noqa: E402
+from server.pairing.pairings import PAIRINGS  # noqa: E402
 from server.plane.render import giant, layout  # noqa: E402
 from server.plane.render.giant import status  # noqa: E402
 from server.plane.render.giant.field import ink_index  # noqa: E402

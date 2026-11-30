@@ -22,10 +22,8 @@ import byos_server  # noqa: E402
 from skypane_frame_server import FrameServer  # noqa: E402
 from skypane_live_state import seed_live_like_state, snapshot_dir  # noqa: E402
 
-from server import (  # noqa: E402
-    fleet_db, fleet_migrate, fleet_ops, hardware, image_container,
-    pairing_code,
-)
+from server import fleet_db, fleet_migrate, fleet_ops, hardware, image_container  # noqa: E402
+from server.pairing import code as pairing_code  # noqa: E402
 
 OWNER_EMAIL = "owner@example.com"
 PENDING_MAC = "aa:bb:cc:00:11:22"

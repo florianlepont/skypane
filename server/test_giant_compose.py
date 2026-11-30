@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from server import panel_format as pf
-from server.pairings import PAIRINGS
+from server.pairing.pairings import PAIRINGS
 from server.plane import illustrations
 from server.plane.render.giant import aircraft, compose
 from server.plane.render.giant import build_canvas as giant_canvas

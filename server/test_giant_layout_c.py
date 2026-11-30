@@ -3,7 +3,7 @@
 import pytest
 
 from server import panel_format as pf
-from server.pairings import PAIRINGS
+from server.pairing.pairings import PAIRINGS
 from server.plane import illustrations
 from server.plane.render import giant
 from server.plane.render.giant import aircraft, compose, compose_c

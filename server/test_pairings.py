@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Behaviour tests for server/pairings.py: the theme-to-pairing mapping."""
+"""Behaviour tests for server/pairing/pairings.py: the theme-to-pairing mapping."""
+import os
+import subprocess
+import sys
+import tempfile
+
 import pytest
 
 from server import panel_format
-from server.pairings import PAIRING_FOR_THEME, PAIRINGS, pairing_for_theme
+from server.pairing.pairings import PAIRING_FOR_THEME, PAIRINGS, pairing_for_theme
 from server.themes import DEFAULT_THEME_ID, THEMES
+from skypane_test_support import REPO_ROOT, child_env
 
 
 def test_mapping_covers_every_theme_exactly():
@@ -68,3 +74,17 @@ def test_inks_are_panel_palette_names():
     for pairing in PAIRINGS.values():
         for name in (pairing.field_ink, pairing.lettering_ink):
             assert isinstance(getattr(panel_format, "IDX_" + name.upper(), None), int)
+
+
+def test_import_pairing_modules_from_foreign_cwd():
+    with tempfile.TemporaryDirectory() as cwd:
+        env = child_env()
+        env["PYTHONPATH"] = os.pathsep.join(
+            [REPO_ROOT, env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+        result = subprocess.run(
+            [sys.executable, "-c",
+             "import server.pairing.pairings\n"
+             "import server.pairing.image\n"
+             "import server.pairing.code\n"],
+            env=env, cwd=cwd, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr

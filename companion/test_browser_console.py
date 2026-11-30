@@ -19,7 +19,8 @@ from companion.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _in_both_themes, _login,
     _set_ui_theme)
 from companion_app_server import served_asset
-from server import fleet_db, fleet_ops, hardware, pairing_code
+from server import fleet_db, fleet_ops, hardware
+from server.pairing import code as pairing_code
 
 pytestmark = pytest.mark.browser
 
