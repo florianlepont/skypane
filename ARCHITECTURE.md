@@ -581,9 +581,12 @@ other frames use `/img/<device id>/<sha>.bin`), and `POST /device/v1/log`
 through its MAC and bearer token against `fleet.db` (see "Device
 authentication" below); a registered but unclaimed (pending) or retired frame
 is served its pairing or retired screen from `<state>/pairing/<pending id>/`.
-The server is a pure reader of the panel files the poll process writes: it
-never calls an upstream API itself, so a device poll's response time is
-decoupled from aggregator or `adsbdb` latency entirely. It shares device
+The server reads the panel files the poll process writes and never calls an
+upstream API itself, so a device poll's response time is decoupled from
+aggregator or `adsbdb` latency entirely. What it writes is listed under "Who
+writes what" below: the published copies in `img/`, `battery_state.json`, the
+pairing panels, `firmware/device_report.json`, one `device_health` row per
+display request and a few `fleet.db` columns. It shares device
 policy with the poll cycle through `server/device_policy.py` (quiet hours,
 the battery-critical rule, the sleep/wake constants) and
 `server/state_store.py` (the `poll_state.json` latch reader), both
@@ -812,18 +815,28 @@ site file, `/etc/caddy/sites/skypane.caddy`, rendered by `activate.sh`
 the device-protocol site block is an operator record only: no SkyPane process
 reads it.
 
-**Who writes what.** The companion owns the writes of `fleet.db` (users,
-roles, sessions, audit rows, co-managers, pairing and frame lifecycle), the
-per-frame `device_config.json`, the fleet registries and the uploaded
-artwork. It reads the state the poll process writes and writes the
-runway-event rows of `history.db` that `companion/airline_fleet_world.py`
-produces. The poll process writes `panel.bin`, `poll_state.json`, `history.db`
-and the gallery. The device server writes the bearer-token and
-enrolment-secret columns of `fleet.db`, `battery_state.json` (the single
-latest `X-Battery-Mv`, overwritten every poll), one `device_health` row per
-display request into the requesting frame's own `history.db` (the battery
-*history*), and `device_report.json` in that same directory. The full table, with
-readers and backup coverage, is under "Persistent state" below.
+**Who writes what.** Four processes write `fleet.db`. The companion writes
+users, roles, sessions, audit rows, co-managers, pairing and frame lifecycle,
+including the enrolment-secret hash of a frame it registers. The device
+server writes the bearer tokens of registered and pending frames, a pending
+frame's pairing-code hash with its audit row, and a pending frame's last-seen,
+battery and firmware fields; it never writes an enrolment secret.
+`stub-server/fleet_cli.py` writes frames, tokens and enrolment secrets from the
+command line, and the deploy step `server/fleet_migrate.py` creates and
+migrates the file. The companion also writes the per-frame `device_config.json`,
+the fleet registries and the uploaded artwork, and reads the state the poll
+process writes; it writes no `history.db` rows. (`companion/airline_fleet_world.py`
+is not a production writer: it is the shared world of the role-split Airlines
+tests, imported only by tests. The release archive includes the file and
+nothing in production imports it.) The poll process writes `panel.bin`,
+`poll_state.json`, `history.db`, the gallery, the `calendar_rules.json` registry
+and the device-report reconciliation of `firmware/registry.json`. The device
+server writes the panel copies it serves under `img/`, the pairing panels
+under `pairing/`, `battery_state.json` (the single latest `X-Battery-Mv`,
+overwritten every poll), one `device_health` row per display request into the
+requesting frame's own `history.db` (the battery *history*), and
+`firmware/device_report.json` in the state root. The full table, with readers
+and backup coverage, is under "Persistent state" below.
 
 **Device authentication** is per device, not a single shared secret.
 `stub-server/byos_server.py` gates `/device/v1/setup` against the per-device
@@ -906,16 +919,16 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 
 | Store | Where | Writers | Readers | Backed up | Notes |
 |-------|-------|---------|---------|-----------|-------|
-| `fleet.db` (SQLite, WAL, mode 0600, `user_version` 5) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames); device server (token and enrolment-secret writes); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (read-only per request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
-| `history.db` (SQLite, WAL, `user_version` 2) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file); companion for the few runway-event rows written by `companion/airline_fleet_world.py`; the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
+| `fleet.db` (SQLite, WAL, mode 0600, `user_version` 5) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames, the enrolment-secret hash of a frame it registers); device server (device and pending bearer tokens, the pairing-code hash with its audit row, a pending frame's last-seen, battery and firmware fields; no enrolment secret); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (every request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
+| `history.db` (SQLite, WAL, `user_version` 2) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate, reassign of a non-live frame) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
 | `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py` |
-| Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
+| Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion; poll process (`calendar_rules.json`, rewritten each cycle through `refresh_calendar_registry`) | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
 | Migration markers: `airline_default_types_migration.json`, `airline_default_types_set_migration.json`; older markers `airline_registry_migration.json`, `illustration_migration.json` | root | `server/plane/fleet_default_types.py` and `fleet_set_defaults.py` (run by `server/fleet_migrate.py`); nothing writes the two older markers any more | the same two modules; `server/retire_legacy_state.py` reads the two older markers | yes | idempotency markers: restore them together with the data they guard; the two older ones only matter while a per-frame copy still exists |
 | `devices.json`, `byos_state.json` (retired) | root, until quarantined | nothing: the release neither reads nor writes them | `server/fleet_migrate.py` (one-time import) and `server/retire_legacy_state.py` only | yes while present | retired identity files; the owner-run `python3 -m server.retire_legacy_state` moves them into `retired-legacy/<UTC date>/`, see "Duplicated or overlapping data" |
 | `retired-legacy/<UTC date>/` | root | `server/retire_legacy_state.py --apply` (rename only, never deletes) | nobody (kept for recovery) | yes | the quarantine directory: the retired identity files at its top and any per-frame copies under `devices/<id>/` |
 | `live_frame_macs.json` | root | `server/device_dirs.py` | device server | yes | the one record of which frame is the live one that survives an unreadable `fleet.db` (only used in the short window where `fleet.db` stops answering after a request was authenticated); rewritten with the current live set at each claim and each auto-directory add, so a MAC that is no longer live leaves it at the next such write |
-| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; device server (`device_report.json` only) | device server; companion Update page | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers |
+| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; companion Update page (schedule and cancel of a release in `registry.json`); poll process (reconcile of the device reports into `registry.json`); device server (`device_report.json` only) | device server; companion Update page; poll process | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers |
 | `illustration_overrides/`, `illustration_conflicts/`, `gallery/` | root (gallery also per frame) | companion (overrides); poll process (gallery) | poll process, companion | yes (root) | read and written at the fleet root for every frame; a per-frame override directory is no longer read or backed up, and is moved into `retired-legacy/` by `server/retire_legacy_state.py`; no code writes `illustration_conflicts/` any more, it is archived while it exists |
 | Regenerable or short-lived: `panel.bin`, `fleet_status.json`, `request_ledger.json`, `adsbdb_shared_cache.json*`, `check_interval_experiment.json`, `pairing/`, `img/`, `theme_previews/`, `frame_previews/`, `*.lock`, `caddy-access*.log*` | root and per frame | various | various | no, by design | rebuilt by the next poll, or expire within hours |
 
@@ -943,9 +956,10 @@ is deliberate and is the policy, not separate code.
   "duplicate column name" race. All of them run on every first open of a file
   identity in a process (so a file stamped current that lost a table is
   repaired), and `user_version` is only ever raised. A newer file is kept,
-  not refused. The reason is concurrency: the poll oneshot and the companion
-  can both open a fresh or older file at the same moment, so the upgrade has
-  to be safe to run twice in parallel. Step 2 creates `device_health_hourly`
+  not refused. The reason is concurrency: the poll oneshot, the companion and
+  the device server (on the display request that records a frame's
+  `device_health` row) can each open a fresh or older file at the same moment,
+  so the upgrade has to be safe to run in parallel. Step 2 creates `device_health_hourly`
   (one row per UTC hour of a frame's rolled-up readings); the next
   `history.db` step will be step 3. A new file is created with incremental
   auto-vacuum, so deleted raw rows can be handed back to the disk; an older

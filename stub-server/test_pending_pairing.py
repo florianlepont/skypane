@@ -157,6 +157,18 @@ def test_pending_display_serves_pairing_image(world):
     assert row["code_hash"] is not None and row["code_expires_at"] is not None
 
 
+def test_pending_display_records_last_seen_battery_and_firmware(world):
+    world.enrol()
+    before = world.row()
+    assert before["last_seen_at"] is None and before["battery_mv"] is None
+    status, _ = world.poll()
+    assert status == 200
+    row = world.row()
+    assert row["last_seen_at"] is not None
+    assert row["battery_mv"] == 3900
+    assert row["fw_version"] == "1.0.0"
+
+
 def test_code_is_stable_then_rotates_after_expiry(world):
     world.enrol()
     _, first = world.poll()
