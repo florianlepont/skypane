@@ -20,13 +20,6 @@
   width: auto;
 }
 
-.settings-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-
 /* A wrapping flex line, not a grid row: a grid's auto time-track always
  * resolves to its own max-content width regardless of the callsign's
  * needs, starving the callsign to a sliver in French. Flex lets the
@@ -1113,10 +1106,6 @@ button.rule-suggestion-chip {
 
 .personalisation-card--list a.calendar-manage--primary:hover {
   background: color-mix(in srgb, var(--color-text) 4.5%, transparent);
-}
-
-.personalisation-switch .personalisation-card__current {
-  margin: 0;
 }
 
 .look-pick__grid {

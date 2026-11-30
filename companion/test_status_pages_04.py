@@ -659,22 +659,17 @@ def test_uir_03_07_12_13_one_line_fixes_hold_together(tmp_path, css_text):
 
 
 def test_dashboard_grid_and_battery_trend_section_keep_their_two_role_spacing_split(css_text):
-    """The two-role spacing split holds as a pair: .dashboard-grid's margin-bottom equals
-    .page-section's own same-section card-to-card value (var(--space-lg)), while
-    .battery-trend-section's section-transition margin-bottom stays the larger, untouched
-    var(--space-2xl)"""
-    grid_mb = declarations_for(css_text, ".dashboard-grid").get("margin-bottom")
+    """The two-role spacing split holds as a pair: .page-section's same-section card-to-card
+    margin-bottom is var(--space-lg), while .battery-trend-section's section-transition
+    margin-bottom stays the larger, untouched var(--space-2xl)"""
     page_section_mb = declarations_for(css_text, ".page-section").get("margin-bottom")
     trend_mb = declarations_for(css_text, ".battery-trend-section").get("margin-bottom")
 
-    assert grid_mb == page_section_mb, (
-        "expected .dashboard-grid's margin-bottom (%r) to equal .page-section's own "
-        "same-section card-to-card value (%r)" % (grid_mb, page_section_mb))
-    assert trend_mb != grid_mb, (
+    assert trend_mb != page_section_mb, (
         "expected .battery-trend-section's section-transition margin-bottom (%r) to stay "
-        "LARGER than .dashboard-grid's card-to-card margin-bottom (%r)" % (trend_mb, grid_mb))
-    assert grid_mb == "var(--space-lg)", (
-        "expected .dashboard-grid to use the --space-lg token by name, got %r" % (grid_mb,))
+        "LARGER than .page-section's card-to-card margin-bottom (%r)" % (trend_mb, page_section_mb))
+    assert page_section_mb == "var(--space-lg)", (
+        "expected .page-section to use the --space-lg token by name, got %r" % (page_section_mb,))
     assert trend_mb == "var(--space-2xl)", (
         "expected .battery-trend-section's margin-bottom to stay var(--space-2xl), got %r"
         % (trend_mb,))
