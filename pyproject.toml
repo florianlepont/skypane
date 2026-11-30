@@ -182,11 +182,9 @@ files = [
     "server/plane/render/giant/icons.py",
     "server/plane/render/giant/status.py",
     "server/plane/render/giant/__init__.py",
-    # Added under the global settings only, not the strict override below:
-    # the pure helpers (decide_hold, advance_is_due, normalise_pending,
-    # enqueue_pending, pop_fresh_pending) and CycleContext are fully
-    # annotated, but the orchestration steps over CycleContext stay
-    # partially annotated.
+    # The poll cycle: every function, the pure pacing helpers and the
+    # CycleContext steps alike, is annotated and checked with the strict
+    # override below.
     "server/poll_cycle.py",
     "companion/auth0_management.py",
     "server/plane/airline_suggest.py",
@@ -252,6 +250,20 @@ module = [
     "server.history_maintenance",
     "server.history_export",
     "server.history_archive",
+    "server.plane.fleet_registries",
+    "server.plane.fleet_set_defaults",
+    "server.pairing.image",
+    "server.plane.render.giant",
+    "server.plane.render.giant.fonts",
+    "server.plane.render.giant.split",
+    "server.plane.render.giant.aircraft",
+    "server.plane.render.giant.field",
+    "server.plane.render.giant.compose",
+    "server.plane.render.giant.compose_landscape",
+    "server.plane.render.giant.icons",
+    "server.plane.render.giant.status",
+    "server.poll_cycle",
+    "server.polling.fleet_cycle",
 ]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true

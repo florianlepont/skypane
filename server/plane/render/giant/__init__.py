@@ -3,7 +3,7 @@
 Anton, with the aircraft placed over it. `build_canvas` is the entry point
 the layout dispatcher calls.
 """
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 from PIL import Image
 
@@ -16,7 +16,7 @@ PORTRAIT_COMPOSERS = {**compose.COMPOSERS, "c": compose_c.compose_c}
 LANDSCAPE_COMPOSERS = compose_landscape.COMPOSERS
 
 
-def _table(size: Tuple[int, int]):
+def _table(size: Tuple[int, int]) -> Dict[str, compose.Composer]:
     return PORTRAIT_COMPOSERS if size[0] < size[1] else LANDSCAPE_COMPOSERS
 
 

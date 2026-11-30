@@ -6,7 +6,7 @@ its width fills the box, then hard-thresholded. A soft mask would blend
 palette index integers on a "P" canvas into illegal colours, so no mask in
 this module is ever anything but 0 or 255.
 """
-from typing import Optional, Sequence, Tuple
+from typing import Optional, Sequence, Tuple, cast
 
 from PIL import Image, ImageChops, ImageDraw
 
@@ -38,8 +38,9 @@ def _render_big(text: str) -> Tuple[Image.Image, int]:
     font = fonts.anton(fonts.SUPERSAMPLE_PX)
     left, top, right, _bottom = font.getbbox(text, anchor="ls")
     cap = fonts.cap_height(fonts.SUPERSAMPLE_PX)
-    above = max(-top, cap)
-    wide = Image.new("L", (right + _PAD_PX, above), 0)
+    # Ink extents of the basic text layout are whole pixels.
+    above = cast("int", max(-top, cap))
+    wide = Image.new("L", (cast("int", right) + _PAD_PX, above), 0)
     ImageDraw.Draw(wide).text((0, above), text, font=font, fill=255, anchor="ls")
     ink = wide.getbbox()
     if ink is None:

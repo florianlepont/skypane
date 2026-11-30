@@ -32,7 +32,8 @@ def field_pattern(pairing: Pairing, size: Tuple[int, int] = (pf.WIDTH, pf.HEIGHT
     idx = ink_index(pairing.field_ink)
     if pairing.field_lighten is None:
         return _flat(idx, size)
-    return dither.dithered_state_background(idx, pairing.field_lighten, size)
+    background: Image.Image = dither.dithered_state_background(idx, pairing.field_lighten, size)
+    return background
 
 
 @lru_cache(maxsize=8)

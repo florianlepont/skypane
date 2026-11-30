@@ -195,7 +195,9 @@ def _paint_status_marks(canvas: Image.Image, pairing: Pairing, source_fault: boo
 
 def _aircraft_path(flight: object, route: object, state_dir: Optional[str]) -> Optional[str]:
     aircraft_type = flight.get("aircraft_type") if isinstance(flight, dict) else None
-    return illustrations.select_illustration(route, aircraft_type, state_dir=state_dir)
+    path: Optional[str] = illustrations.select_illustration(
+        route, aircraft_type, state_dir=state_dir)
+    return path
 
 
 def _paint_whole(canvas: Image.Image, path: Optional[str],
