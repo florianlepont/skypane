@@ -524,6 +524,7 @@ Nothing is measured; every number below is a design value.
   in rather than from the later load. The owner asked to keep the 2.7 mm throat, so it
   stays; if the new lugs also break during snap-in, widen the throat to about 3.0 mm and
   rely on the crush ribs for the hold.
+- Owner report of 2026-11-30: the reinforced design was printed, tested and approved (details not stated; see the test print log). The strength values above stay design values, not measured.
 - To reprint: the lid only (`print/skypane_lid.stl`, or the updated project
   `print/skypane_print_project.3mf`). The tray and shim part and the leg are unchanged.
 - Not checked, because nothing is printed: whether the new lugs survive the snap-in of
