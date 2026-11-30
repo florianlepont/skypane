@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The Airlines resolve dialog used from another page (Health).
 
-The dialog, its data-view-panel-* trigger vocabulary and the two-step flow (name, then artwork)
-are owned by `companion/pages/airlines_page.py` and `companion/static/panel-lookup.js`. This
-module adds only what a second page needs: the same dialog with a hidden `return` field on the
-name form, and the allow-list that says where a finished flow returns to. Stdlib plus the
-companion modules below.
+The dialog and the data-view-panel-* vocabulary are built by `companion/pages/resolve_forms.py`
+and read by `companion/static/panel-lookup.js`; the Airlines route a finished flow lands on is
+owned by `companion/pages/airlines_page.py`. This module adds only what a second page needs: the
+same dialog with a hidden `return` field on the name form, and the allow-list that says where a
+finished flow returns to. Stdlib plus the companion modules below.
 """
 from companion.pages import airlines_page as ap
+from companion.pages import resolve_forms
 
 # Where a finished resolve flow lands. The value travels as a hidden form field (name step) or a
 # query parameter (artwork step) and is only ever looked up in `_RETURN_ROUTES`; a value outside
@@ -36,5 +37,5 @@ def with_query(route, query):
 def dialog_html():
     """The shared dialog for a page other than Airlines: the markup Airlines emits, plus the
     hidden return field on its name form, empty until a trigger fills it."""
-    return ap._lightbox_html(
+    return resolve_forms._lightbox_html(
         name_form_hidden_html='<input type="hidden" name="%s" value="">' % RETURN_FIELD)

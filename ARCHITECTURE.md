@@ -343,7 +343,9 @@ sleep-interval policy and device configuration readers are in
 and token-to-device context in `stub-server/byos_identity.py`),
 `stub-server/fleet_cli.py` (the operator CLI),
 `companion/app.py` (configuration web app; its single route table is
-`companion/routes.py`, its pages are in `companion/pages/` and its form
+`companion/routes.py`, its pages are in `companion/pages/` (the resolve
+and lightbox forms that the Airlines page and the Health page's resolve
+dialog share are in `companion/pages/resolve_forms.py`) and its form
 handlers in `companion/settings/`; the request handler's response
 mechanics are in `companion/response_helpers.py` and its static file and
 image serving in `companion/static_serving.py`, both mixins of its
