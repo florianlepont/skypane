@@ -12,9 +12,8 @@ without a row in the access matrix fails the default-deny completeness test.
 Navigation links are derived from the live route table, so a link exists
 only while its GET page does.
 """
-from companion import (
-    console_components, console_export, console_lifecycle, console_pairing,
-    console_users, i18n)
+from companion import i18n
+from companion.console import components as console_components, export as console_export, lifecycle as console_lifecycle, pairing as console_pairing, users as console_users
 from companion.ui.base import (
     AIRLINE_EDITOR_LABEL, AIRLINE_EDITOR_ROUTE)
 

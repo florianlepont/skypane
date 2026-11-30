@@ -17,12 +17,13 @@ import json
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
-from companion import audit, console_flash, device_scope, i18n, route_types
-from companion.console_pairing import owner_choice as _owner_choice
+from companion import audit, device_scope, i18n, route_types
+from companion.console import flash as console_flash
+from companion.console.pairing import owner_choice as _owner_choice
 from companion.pages import audit_page, fleet_page
 from server import device_dirs, fleet_db, fleet_ops
 
-# Same literals as companion/console_routes.py (which imports this module, so
+# Same literals as companion/console/routes.py (which imports this module, so
 # it cannot be imported at module level); a test pins that the two agree.
 FRAME_ACTION_PREFIX = "/fleet/frames/"
 RETIRE_SUFFIX = "/retire"
@@ -324,7 +325,7 @@ def build_audit_view(state_dir, category, requested_page):
 
 
 def handle_audit_get(h, m):
-    from companion import console_routes
+    from companion.console import routes as console_routes
     category = _category(_query_value(h, audit_page.CATEGORY_QUERY))
     page = _page_number(_query_value(h, audit_page.PAGE_QUERY))
     return h._console_page(

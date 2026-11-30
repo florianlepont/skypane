@@ -33,10 +33,8 @@ _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from companion import (  # noqa: E402
-    access, audit, auth, console_flash, console_routes, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, layout, legacy_pages,
-    login_page, next_route as next_route_check, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in,
-    sign_in_config, static_files, static_serving, theme_preview, user_view)
+from companion import access, audit, auth, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, layout, legacy_pages, login_page, next_route as next_route_check, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in, sign_in_config, static_files, static_serving, theme_preview, user_view  # noqa: E402
+from companion.console import flash as console_flash, routes as console_routes  # noqa: E402
 # Defined beside the code that reads them; kept importable from this module
 # for the tests and callers that name them here.
 from companion.response_helpers import (  # noqa: E402

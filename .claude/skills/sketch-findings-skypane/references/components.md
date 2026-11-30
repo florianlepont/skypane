@@ -17,7 +17,7 @@ status, linking with the Details mark, wide, and `compact` as on the System page
 bar's message wraps in the catalogue (in a page it is one line with an ellipsis), and a switch
 placed straight in a row keeps its width. `companion/test_browser_components_fit.py` checks
 both, English and French, at 360 and 1280px. It is linked from the System page footer
-(`console_fleet_view.py`). To add a component or state: add the helper, add a family or
+(`console/fleet_view.py`). To add a component or state: add the helper, add a family or
 state to `CATALOGUE` with French strings in `companion/i18n_fr/components.py`, run the
 browser test. Tokens: `tokens-and-theming.md`.
 

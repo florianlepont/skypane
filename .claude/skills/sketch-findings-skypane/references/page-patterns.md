@@ -170,7 +170,7 @@ frame). Console label "Airline editor", bar label "Editor".
   name or picture reopens its dialog on that row.
 - Artwork has no "Revert to default" and no separate Customise: one upload entry per type.
 
-## Fleet (administrator: `console_fleet_view.py`, `fleet_page.py`, `pages/fleet_*.py`, `style-admin.css`)
+## Fleet (administrator: `console/fleet_view.py`, `fleet_page.py`, `pages/fleet_*.py`, `style-admin.css`)
 
 - **List** (`/fleet`): the page opens on the list of frames, never on the first frame; from 1200px the pane beside
   the list is a neutral "Select a frame" state (icon, short heading, one muted line, no frame data, no

@@ -416,7 +416,8 @@ def _switcher_status_row(device, now):
     empty), so one frame shows one status word everywhere."""
     # Imported on use: console_pairing loads the Console view modules.
     import datetime
-    from companion import battery, console_pairing, page_context
+    from companion import battery, page_context
+    from companion.console import pairing as console_pairing
     from server import state_store
     millivolts = state_store.load_battery_state(device.state_dir)
     state, screen_off, critical = console_pairing.frame_signals(

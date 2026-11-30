@@ -2,7 +2,7 @@
 """The user-scope pairing routes: any signed-in person adds their own frame
 with the code shown on the frame.
 
-Security invariants (the shared ones live in companion/console_pairing.py):
+Security invariants (the shared ones live in companion/console/pairing.py):
 - The owner of the new frame is the signed-in person, except that an
   administrator may choose any other active user. Only an administrator's
   form has an Owner field, and a submitted owner is read only when the
@@ -27,9 +27,8 @@ Security invariants (the shared ones live in companion/console_pairing.py):
 """
 from urllib.parse import parse_qs
 
-from companion import (
-    access, console_flash, console_pairing, frame_rename, i18n, layout, pair_code_cookie,
-    prefs, route_types)
+from companion import access, frame_rename, i18n, layout, pair_code_cookie, prefs, route_types
+from companion.console import flash as console_flash, pairing as console_pairing
 from companion.pages import fleet_page, frame_name_page, pair_frame_page
 from server import fleet_ops
 

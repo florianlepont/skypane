@@ -8,7 +8,8 @@ import re
 import pytest
 
 from access_matrix_support import seed_matrix_fleet
-from companion import app, console_flash, console_routes, i18n, layout, prefs, routes
+from companion import app, i18n, layout, prefs, routes
+from companion.console import flash as console_flash, routes as console_routes
 from companion_app_server import http_request, http_request_full, set_cookie_headers
 from server import fleet_db, fleet_sessions
 

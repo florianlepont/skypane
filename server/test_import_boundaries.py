@@ -182,7 +182,7 @@ _CYCLE_MEMBER_MODULES = (
     "server.fleet_db_migrations",
     "server.history_db",
     "server.sqlite_migrations",
-    "companion.console_fleet_view",
+    "companion.console.fleet_view",
     "companion.pages.fleet_frames_list",
     "companion.preload_assets",
     "companion.ui.shell",

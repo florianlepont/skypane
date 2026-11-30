@@ -28,7 +28,8 @@ import sqlite3
 import unicodedata
 import urllib.parse
 
-from companion import access, audit, console_flash, device_scope
+from companion import access, audit, device_scope
+from companion.console import flash as console_flash
 from companion.pages import co_managers_card as card
 from server import fleet_db, fleet_ops
 

@@ -304,7 +304,7 @@ def _table_html(view):
 
 def audit_href(category, page):
     """`/audit` with the non-default query values only."""
-    from companion import console_routes
+    from companion.console import routes as console_routes
     params = []
     if category != "all":
         params.append("%s=%s" % (CATEGORY_QUERY, category))

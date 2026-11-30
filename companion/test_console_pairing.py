@@ -9,7 +9,8 @@ import threading
 import pytest
 
 import fleet_console_support as fx
-from companion import console_pairing, console_routes, prefs, routes, throttle
+from companion import prefs, routes, throttle
+from companion.console import pairing as console_pairing, routes as console_routes
 from companion.pages import pair_frame_page
 from companion_app_server import http_request
 from server import fleet_db, hardware

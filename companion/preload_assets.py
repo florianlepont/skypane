@@ -74,7 +74,7 @@ CORE_STYLE = "/static/style.css"
 def _console_scripts(route):
     """The scripts a Console page loads, which its handler (not the tab
     table) names. The Fleet page lists the union of its two views."""
-    from companion import console_fleet_view, console_users, console_routes
+    from companion.console import fleet_view as console_fleet_view, users as console_users, routes as console_routes
     if route == console_routes.FLEET_ROUTE:
         return (console_fleet_view.page_scripts(False)
                 + console_fleet_view.page_scripts(True))

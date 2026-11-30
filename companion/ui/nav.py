@@ -11,7 +11,7 @@ ui_components or ui_shell.
 from typing import NamedTuple
 from urllib.parse import parse_qs
 
-import companion.console_routes as console_routes
+import companion.console.routes as console_routes
 import companion.device_scope as device_scope
 import companion.i18n as i18n
 import companion.prefs as prefs

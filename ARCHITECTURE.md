@@ -717,7 +717,7 @@ class, in `companion/routes.py`. Invitations create the Auth0 database user
 through the Management API client in `companion/auth0_management.py`. The
 console writes an audit row for administrative actions
 (`companion/audit.py`, table `audit_log`). The administrator read-out of
-battery history, `GET /fleet/export/battery-history` (`companion/console_export.py`),
+battery history, `GET /fleet/export/battery-history` (`companion/console/export.py`),
 streams every frame's hourly and raw rows as NDJSON, filtered by frame,
 hardware type and UTC range, and audits each accepted read. A frame's Battery
 page links to its own download; a fleet-wide or per-type read is made by URL.
@@ -742,7 +742,7 @@ and wrong, expired and used codes give the same refusal. In-memory
 failure-count lockouts bound guessing (`companion/throttle.py`). A
 retired frame shows a FRAME RETIRED screen. Registration by MAC or enrolment
 secret stays under the administrator-only Fleet routes
-(`companion/console_pairing.py`).
+(`companion/console/pairing.py`).
 
 **OTA.** `server/firmware/registry.py` is the one definition of what has
 been published, what is scheduled for each hardware type and what the last
@@ -1043,7 +1043,7 @@ the current release no longer keeps in step. Recovery is the nightly backup
    `DEVICE_CONFIG_FILENAME` in `server/device_config.py`). The MAC pattern
    is defined once, as `MAC_RE` with the full-match check `is_mac` in
    `server/fleet_db.py`; `server/fleet_ops.py`, `server/fleet_migrate.py`,
-   `companion/console_pairing.py` and `stub-server/byos_server.py` use it,
+   `companion/console/pairing.py` and `stub-server/byos_server.py` use it,
    the sites that accept either letter case lowercasing first, and none
    accepts a trailing newline. The backup script duplicates the device-id
    pattern on purpose, so it runs without the `server` package.

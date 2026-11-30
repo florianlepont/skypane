@@ -17,7 +17,8 @@ import os
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import access, auth, battery, co_managers, console_pairing, device_scope, flash, i18n, layout, login_page, oidc, prefs
+from companion import access, auth, battery, co_managers, device_scope, flash, i18n, layout, login_page, oidc, prefs
+from companion.console import pairing as console_pairing
 from companion.ui import shell as ui_shell
 from companion.pages import account_page, co_managers_card, frame_name_page
 from server import fleet_db, fleet_sessions, hardware, state_store

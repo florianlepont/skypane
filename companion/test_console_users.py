@@ -11,7 +11,8 @@ import urllib.parse
 import pytest
 
 import fleet_console_support as fx
-from companion import auth, console_routes, console_users, prefs
+from companion import auth, prefs
+from companion.console import routes as console_routes, users as console_users
 from companion_app_server import http_request, login_via_auth0, served_stylesheet
 from companion_markup import declarations_for
 from server import fleet_db, hardware
@@ -554,7 +555,7 @@ def test_the_last_active_admin_cannot_be_demoted_or_disabled_by_another_actor(ri
 
 
 def console_flash_key(value):
-    from companion import console_flash
+    from companion.console import flash as console_flash
     return console_flash._decode(value)["k"]
 
 

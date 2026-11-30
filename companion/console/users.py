@@ -27,12 +27,13 @@ import re
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import audit, auth0_management, console_flash, i18n, route_types, static_files
+from companion import audit, auth0_management, i18n, route_types, static_files
+from companion.console import flash as console_flash
 from companion.ui import base as ui_base
 from companion.pages import users_page
 from server import fleet_db, fleet_sessions
 
-# Same literals as companion/console_routes.py (which imports this module, so
+# Same literals as companion/console/routes.py (which imports this module, so
 # it cannot be imported at module level); a test pins that the two agree.
 USERS_PATH = "/users"
 USERS_INVITE_PATH = "/users/invite"
@@ -188,7 +189,7 @@ PAGE_SCRIPTS = (
 
 
 def _render(h, status=200, **invite_state):
-    from companion import console_routes
+    from companion.console import routes as console_routes
     return h._console_page(
         console_routes.USERS_ROUTE, None,
         lambda: users_page.render(_view(h, **invite_state)),

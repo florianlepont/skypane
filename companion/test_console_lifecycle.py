@@ -10,7 +10,8 @@ import pytest
 
 import fleet_console_support as fx
 import provisioned_fleet as pf
-from companion import auth, console_lifecycle, console_routes, device_scope, prefs
+from companion import auth, device_scope, prefs
+from companion.console import lifecycle as console_lifecycle, routes as console_routes
 from companion_app_server import http_request
 from server import device_dirs, fleet_db, history_archive, history_db, state_store
 

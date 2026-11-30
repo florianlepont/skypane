@@ -19,15 +19,14 @@ import hashlib
 import re
 import sqlite3
 
-from companion import (
-    audit, co_managers, console_fleet_view, console_flash, device_scope, frame_state,
-    i18n, route_types, throttle, wake)
+from companion import audit, co_managers, device_scope, frame_state, i18n, route_types, throttle, wake
+from companion.console import fleet_view as console_fleet_view, flash as console_flash
 from companion.pages import co_managers_card, fleet_page
 from server import (
     device_config, device_dirs, fleet_db, fleet_ops, hardware, state_store)
 from server.pairing import code as pairing_code
 
-# Same literals as companion/console_routes.py and the Add a frame page (both
+# Same literals as companion/console/routes.py and the Add a frame page (both
 # import this module, so they cannot be imported here); a test pins that they
 # agree.
 FLEET_PATH = "/fleet"
@@ -242,7 +241,7 @@ def _is_system(query):
 
 
 def _render(h, status=200, query=None, **state):
-    from companion import console_routes
+    from companion.console import routes as console_routes
     system = _is_system(query or {})
     return h._console_page(
         console_routes.FLEET_ROUTE,

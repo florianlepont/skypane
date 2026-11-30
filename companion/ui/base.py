@@ -1243,9 +1243,9 @@ def lazy_ui_components():
 
 
 def lazy_console_routes():
-    # Imported on use: companion.console_routes imports the route modules,
+    # Imported on use: companion.console.routes imports the route modules,
     # which import the pages.
-    from companion import console_routes
+    from companion.console import routes as console_routes
     return console_routes
 
 

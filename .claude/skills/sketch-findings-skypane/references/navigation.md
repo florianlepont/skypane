@@ -1,7 +1,7 @@
 # Navigation
 
 Code: `companion/ui/nav.py` (bars, More panel, sidebar, space switch), `ui/base.py` (routes,
-labels), `ui/shell.py` (shell, sidebar footer, foreign-frame marker), `console_routes.py`
+labels), `ui/shell.py` (shell, sidebar footer, foreign-frame marker), `console/routes.py`
 (Console entries), `static/motion.js` (sliding pill, active-tab tap), `static/modal.js` (More
 panel behaviour), `companion/i18n_fr/nav.py` (French). Below 960px the bottom tab bar is the
 navigation; from 960px the glass sidebar is. Exactly one is in the accessibility tree (CSS hides
@@ -126,7 +126,7 @@ A new page picks its name and, only if it must fit the bar, a short word. French
   the same PR.
 - Every nav entry carries `aria-current="page"` when current; the More `<summary>` is current on
   pages no cell owns.
-- Router stability: `console_routes.CONSOLE_NAV_ENTRIES` still lists Health, Device and Releases
+- Router stability: `console.routes.CONSOLE_NAV_ENTRIES` still lists Health, Device and Releases
   for routing; the renderer filters them out of the bars.
 - Opening a page from the Console More sheet leaves the bar where a direct load puts it and the
   scroll at the top (tested at 390px, both languages).

@@ -264,7 +264,8 @@ def _battery_download_html(device):
     history; empty for a principal who may not read the history of the
     platform (the route is for administrators)."""
     # Imported here: these modules import this one through the page chain.
-    from companion import console_export, user_view
+    from companion import user_view
+    from companion.console import export as console_export
     if not user_view.platform_visible():
         return ""
     href = "%s?%s" % (

@@ -7,7 +7,8 @@ import re
 import pytest
 
 import fleet_console_support as fx
-from companion import console_routes, prefs
+from companion import prefs
+from companion.console import routes as console_routes
 from server import fleet_db
 
 

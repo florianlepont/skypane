@@ -4,7 +4,8 @@ tap-target size, the page has no section chip row or sideways scroll on a small
 phone, and the sidebar shows the Admin group."""
 import pytest
 
-from companion import console_routes, routes
+from companion import routes
+from companion.console import routes as console_routes
 from companion.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow,
     _login)
