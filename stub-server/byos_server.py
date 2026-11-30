@@ -126,7 +126,6 @@ BATTERY_CRITICAL_RECOVER_MV = device_policy.BATTERY_CRITICAL_RECOVER_MV
 # secret, never the secret itself: {"devices": {mac: {"secret_sha256": hex}}}.
 # Re-enrolling a MAC requires that MAC's own secret; a wrong one (including
 # another device's) leaves the existing token untouched.
-_MAC_RE = re.compile(r"\A([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}\Z")
 
 
 def normalize_mac(value):
@@ -134,9 +133,10 @@ def normalize_mac(value):
     anything not a str matching six colon-separated hex byte pairs, so
     a malformed or hostile mac field degrades to a 422 instead of a 500.
     """
-    if not isinstance(value, str) or not _MAC_RE.match(value):
+    if not isinstance(value, str):
         return None
-    return value.lower()
+    mac = value.lower()
+    return mac if fleet_db.is_mac(mac) else None
 
 
 def secret_matches(registry, mac, presented):

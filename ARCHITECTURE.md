@@ -974,12 +974,13 @@ the current release no longer keeps in step. Recovery is the nightly backup
    `location_usage_counts` are gone from `server/fleet_db.py`.
 7. **Same-named constants** (leftover, unchanged). File-name constants are
    defined more than once (`CONFIG_FILENAME` in `server/device_dirs.py` and
-   `DEVICE_CONFIG_FILENAME` in `server/device_config.py`; a MAC pattern
-   defined several times in `server/fleet_db.py`, `server/fleet_ops.py`,
-   `server/fleet_migrate.py`, `companion/console_pairing.py` and, with one
-   case-insensitive variant, `stub-server/byos_server.py`). The backup
-   script duplicates the device-id pattern on purpose, so it runs without
-   the `server` package.
+   `DEVICE_CONFIG_FILENAME` in `server/device_config.py`). The MAC pattern
+   is defined once, as `MAC_RE` with the full-match check `is_mac` in
+   `server/fleet_db.py`; `server/fleet_ops.py`, `server/fleet_migrate.py`,
+   `companion/console_pairing.py` and `stub-server/byos_server.py` use it,
+   the sites that accept either letter case lowercasing first, and none
+   accepts a trailing newline. The backup script duplicates the device-id
+   pattern on purpose, so it runs without the `server` package.
 
 **The quarantine directory.** `python3 -m server.retire_legacy_state
 --state-dir <state-root>` (run from a release directory, like

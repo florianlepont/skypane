@@ -43,7 +43,6 @@ _SESSION_KEY_HEX = 16
 SESSION_THROTTLE = throttle.LockoutThrottle(limit=SESSION_LIMIT, lockout_s=SESSION_LOCKOUT_S)
 GLOBAL_THROTTLE = throttle.LockoutThrottle(limit=GLOBAL_LIMIT, lockout_s=GLOBAL_LOCKOUT_S)
 
-_MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 _BARE_MAC_RE = re.compile(r"^[0-9a-f]{12}$")
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -272,7 +271,7 @@ def _normalise_mac(raw):
     text = raw.strip().lower().replace("-", ":")
     if _BARE_MAC_RE.match(text):
         text = ":".join(text[i:i + 2] for i in range(0, 12, 2))
-    return text if _MAC_RE.match(text) else None
+    return text if fleet_db.is_mac(text) else None
 
 
 def handle_register(h, m):

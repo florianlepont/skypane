@@ -73,7 +73,6 @@ _FAIL_REASONS = (FAIL_INVALID, FAIL_THROTTLED)
 # A well-formed code used to run the scan when the typed text is malformed.
 _DUMMY_CODE = "2" * pairing_code.CODE_LENGTH
 
-_MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 BusyGuard = Callable[[str], AbstractContextManager[bool]]
@@ -186,7 +185,7 @@ def register_frame(
     Only the SHA-256 of the enrolment secret is accepted.
     """
     mac = mac.strip().lower()
-    if not _MAC_RE.match(mac):
+    if not fleet_db.is_mac(mac):
         raise ValueError("invalid MAC (aa:bb:cc:dd:ee:ff)")
     if not _SHA256_RE.match(secret_sha256):
         raise ValueError("secret_sha256 must be 64 lowercase hex characters")

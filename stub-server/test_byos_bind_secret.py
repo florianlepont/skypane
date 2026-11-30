@@ -63,10 +63,10 @@ def _listen_addresses(port):
     return found
 
 
-def _enrol(harness, secret):
+def _enrol(harness, secret, mac=MAC):
     return registry.http_request(
         harness.base_url() + "/device/v1/setup", method="POST",
-        json_body={"mac": MAC, "hw_rev": "test", "provision_secret": secret})
+        json_body={"mac": mac, "hw_rev": "test", "provision_secret": secret})
 
 
 @pytest.fixture
@@ -120,3 +120,15 @@ def test_registry_enrolment_works_on_loopback_bound_server(loopback_byos):
 
     status, _, _ = _enrol(loopback_byos, "5" * 64)
     assert status == 401
+
+
+def test_enrolment_refuses_a_mac_with_a_trailing_newline(loopback_byos):
+    status, _, body = _enrol(loopback_byos, SECRET, mac=MAC + "\n")
+    assert status == 422, body[:200]
+    assert b"device_token" not in body
+
+
+def test_enrolment_still_lowercases_an_upper_case_mac(loopback_byos):
+    status, _, body = _enrol(loopback_byos, SECRET, mac=MAC.upper())
+    assert status == 200, body[:200]
+    assert len(json.loads(body.decode())["device_token"]) == 64
