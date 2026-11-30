@@ -48,7 +48,6 @@ LAYOUT_NAMES = {
 }
 LAYOUT_PREVIEW_ALT_TEMPLATE = i18n.msg("look.layout_preview_alt", "Layout preview: %s")
 
-PAIRING_GROUP_LABEL = i18n.msg("look.pairing_group", "Colour")
 ARRIVING_NUDGE = i18n.msg(
     "look.pairing_arriving_nudge",
     "Pick an arrivals colour, or landings look like take-offs.")

@@ -45,7 +45,7 @@ import companion.device_scope as device_scope
 import companion.prefs as prefs
 import companion.user_view as user_view
 import companion.wake as wake
-from server import device_config, fleet_db, history_db
+from server import device_config, device_policy, fleet_db, history_db
 from server.plane import calendar_rules, colour_rules, manual_resolutions, name_overrides
 
 _HERE = os.path.dirname(os.path.abspath(__file__))  # companion/
@@ -161,7 +161,9 @@ def coerce(value):
     value `ctx.get()` used to return for an absent key — and no loader
     ever runs: a mapping's own values (or `None`) are final. An unknown
     key raises `TypeError` naming it, so a typo in a test's ctx fails
-    loudly instead of silently reading `None` forever.
+    loudly instead of silently reading `None` forever. Building from a
+    mapping also sets the request's time zone from its `device_config`, as
+    `build_page_context()` does for a real request.
     """
     if isinstance(value, PageContext):
         return value
@@ -175,6 +177,7 @@ def coerce(value):
             "coerce() received unknown PageContext field(s): %s"
             % ", ".join(unknown))
     eager_values = {name: value.get(name) for name in EAGER_FIELDS}
+    _set_request_zone(eager_values["device_config"])
     lazy_resolved = {name: value.get(name) for name in LAZY_FIELDS}
     return PageContext(eager_values, {}, resolved=lazy_resolved)
 
@@ -358,6 +361,13 @@ def _rule_draft_from(params):
     return draft
 
 
+def _set_request_zone(device_cfg):
+    """The request's time zone from the frame's saved settings, the same
+    resolution quiet hours use, so the companion and the frame agree on the
+    day. A frame without a usable zone reads in Europe/Paris."""
+    prefs.set_request_zone(device_policy.timezone_for(device_cfg))
+
+
 def build_page_context(handler, device):
     """Build the `PageContext` every page module's `render()`/
     `handle_post()` receives — documented in full in
@@ -400,6 +410,7 @@ def build_page_context(handler, device):
     prefs.set_request_prefs(lang=handler._lang_from_request())
     # Loaded once for all settings used by this request.
     device_cfg = device_config.load_device_config(state_dir)
+    _set_request_zone(device_cfg)
     # Reused by resolve_flash_text()'s FLASH_KEY_SAVED special case.
     last_checkin_ts = _safe_last_checkin_ts(state_dir)
     # Reused by resolve_flash_text()'s delay-sentence computation.

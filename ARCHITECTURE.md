@@ -959,8 +959,7 @@ the current release no longer keeps in step. Recovery is the nightly backup
    longer exists, so any such row was an expired session.
 6. **Location helpers with no production caller: removed.**
    `delete_location_if_unused`, `count_locations_owned` and
-   `location_usage_counts` are gone from `server/fleet_db.py`. The
-   `LocationInUse` exception class is still defined and no longer raised.
+   `location_usage_counts` are gone from `server/fleet_db.py`.
 7. **Same-named constants** (leftover, unchanged). File-name constants are
    defined more than once (`CONFIG_FILENAME` in `server/device_dirs.py` and
    `DEVICE_CONFIG_FILENAME` in `server/device_config.py`; a MAC pattern

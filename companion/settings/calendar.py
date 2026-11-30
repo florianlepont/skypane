@@ -127,7 +127,6 @@ CALENDAR_ERROR_INVALID = i18n.msg(
 CALENDAR_ERROR_UNREACHABLE = i18n.msg(
     "calendar_group.that_link_doesn_t_answer_nothing_was_changed",
     "That link doesn't answer. Nothing was changed.")
-CALENDAR_CLOSE_LABEL = i18n.msg("calendar_group.close", "Close")
 CALENDAR_DISCONNECT_BUTTON_TEXT = i18n.msg("calendar_group.disconnect", "Disconnect")
 CALENDAR_CONFIRM_HEADING_TEMPLATE = i18n.msg(
     "calendar_group.disconnect_provider", "Disconnect %s?")

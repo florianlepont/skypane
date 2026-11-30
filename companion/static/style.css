@@ -2900,44 +2900,6 @@ button:disabled {
   }
 }
 
-/* Detection page. Summary of the saved setting: a label-voice caption over
- * an emphasis value, one row per fact. */
-.detection-summary {
-  display: grid;
-  gap: var(--space-md);
-  margin: 0;
-}
-
-.detection-summary > div {
-  display: grid;
-  gap: var(--space-xs);
-}
-
-.detection-summary dt {
-  font-size: var(--font-caption-size);
-  font-weight: var(--weight-semibold);
-  line-height: 1.4;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-.detection-summary dd {
-  margin: 0;
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-.detection-summary__detail {
-  display: block;
-  font-weight: var(--weight-regular);
-  margin-top: var(--space-xs);
-}
-
-.detection-tag {
-  font-variant-numeric: tabular-nums;
-  font-size: var(--font-label-size);
-  font-weight: var(--weight-regular);
-}
-
 /* summary's own idiom reused verbatim: a centred flex row with a 44px
  * min-height. This relocates the touch-target floor to the label (a
  * native checkbox's label is already a click target), the same pattern
@@ -3591,21 +3553,6 @@ details[open] > summary::before {
   display: block;
 }
 
-/* margin-bottom is the section-to-section gap AFTER this whole grid,
- * distinct from the gap above (between this grid's own tiles) and from
- * .page-section's own --space-lg card-to-card gap. A harness check in
- * test_status_pages.py pins both roles as a pair. */
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-lg);
-  margin-bottom: var(--space-lg);
-  /* align-items: stretch here is unrelated to the OTHER cross-axis
-   * declaration in .dashboard-shell below: the sticky sidebar there
-   * depends on THAT one staying non-stretched. Do not conflate them. */
-  align-items: stretch;
-}
-
 .page-section {
   padding: var(--space-md);
   margin-bottom: var(--space-lg);
@@ -3829,30 +3776,6 @@ a.airline-card {
 
 .drawing-band-mark {
   fill: currentColor;
-}
-
-/* A fourth state (--none), beyond the ok/warn/error trio: it carries
- * the ABSENCE of a measured interval, never a verdict, so it uses the
- * structural --color-border token rather than borrow a verdict colour.
- * test_browser_ux.py asserts all four stay pairwise distinguishable. */
-.drawing-cell {
-  fill: currentColor;
-}
-
-.drawing-cell--on-cadence {
-  color: var(--color-status-ok);
-}
-
-.drawing-cell--late {
-  color: var(--color-status-warn);
-}
-
-.drawing-cell--missing {
-  color: var(--color-status-error);
-}
-
-.drawing-cell--none {
-  color: var(--color-border);
 }
 
 /* The arc gauge (draw.arc_gauge()). Round caps on both strokes: the
@@ -6823,28 +6746,6 @@ a.page-header__action:hover {
   font-weight: var(--weight-semibold);
 }
 
-/* The "Manage user" button of a Users row: a 44px bordered text link. */
-a.entity-row__button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  color: var(--color-accent);
-  font-size: var(--font-label-size);
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
-  text-align: center;
-}
-
-a.entity-row__button:hover {
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
-}
-
 .quiet-timezone-note {
   margin: var(--space-md) 0 0;
 }
@@ -6979,12 +6880,6 @@ a.entity-row__button:hover {
   box-shadow: none;
 }
 
-.personalisation-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
 @media (max-width: 699.98px) {
 
   .page-header:has(+ .personalisation) {

@@ -102,10 +102,6 @@ _PAIR_OWNER_CHOOSE = i18n.msg("admin_fleet.choose_an_owner_option", "Choose an o
 _PAIR_SUBMIT = i18n.msg("admin_fleet.pair_frame", "Pair frame")
 _ADMIN_SUFFIX = i18n.msg("admin_fleet.admin_suffix", "(admin)")
 CLAIM_REFUSED_TITLE = i18n.msg("admin_fleet.code_not_recognised", "Code not recognised")
-CLAIM_REFUSED_DETAIL = i18n.msg(
-    "admin_fleet.the_code_is_wrong_expired_or_already_used",
-    "The code is wrong, expired or already used. A new code appears on the "
-    "frame within 35 minutes.")
 CLAIM_CODE_ERROR = i18n.msg(
     "admin_fleet.check_the_code_and_try_again", "Check the code and try again.")
 

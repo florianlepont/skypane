@@ -97,7 +97,6 @@ MESSAGES = {
     "look.layout_c": "C : lettres en haut, avion en bas",
     "look.layout_a_diagonal": "A avec bande diagonale",
     "look.layout_preview_alt": "Aperçu de la disposition : %s",
-    "look.pairing_group": "Couleur",
     "look.pairing_arriving_nudge":
         "Choisissez une couleur d’arrivée, sinon un atterrissage ressemble à un décollage.",
     "look.pairing_grey": "Gris",

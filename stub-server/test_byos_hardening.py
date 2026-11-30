@@ -16,6 +16,7 @@ codes, file mode, presence/absence of a leftover temp file, server stdout) -
 never about byos_server.py's source text, per the behaviour-over-source
 convention this repo's tests follow throughout.
 """
+import errno
 import hashlib
 import importlib.util
 import json
@@ -290,6 +291,93 @@ def test_atomic_write_parity_os_replace_failure_leaves_original_and_no_temp(
         write_fn(str(path), "new content")
 
     assert path.read_bytes() == b"original"
+    assert _temp_leftovers(str(tmp_path)) == []
+
+
+class _FileReusingItsNumberOnClose:
+    """Stands in for the file object os.fdopen returns. When its `with`
+    block exits it lets the real file object close the descriptor, then
+    opens a bystander file - exactly what another request thread opening a
+    file at that moment would get: the lowest free number, the one just
+    released."""
+
+    def __init__(self, real_file, bystander_path, seen):
+        self._real_file = real_file
+        self._bystander_path = bystander_path
+        self._seen = seen
+        seen["temp_fd"] = real_file.fileno()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        self._real_file.__exit__(*exc_info)
+        self._seen["bystander_fd"] = os.open(
+            self._bystander_path, os.O_WRONLY | os.O_CREAT, 0o600)
+        return False
+
+    def __getattr__(self, name):
+        return getattr(self._real_file, name)
+
+
+def test_failed_write_never_closes_a_descriptor_another_open_reused(
+        write_fn, tmp_path, monkeypatch):
+    """A write that fails after the file object took over the descriptor
+    leaves that descriptor closed exactly once: a file another thread opened
+    in the meantime, which got the same number, stays open and writable."""
+    real_fdopen = os.fdopen
+    seen = {}
+    bystander_path = str(tmp_path / "bystander.dat")
+
+    def forced_fdopen(fd, *args, **kwargs):
+        return _FileReusingItsNumberOnClose(
+            real_fdopen(fd, *args, **kwargs), bystander_path, seen)
+
+    def full_disk(fd):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(os, "fdopen", forced_fdopen)
+    monkeypatch.setattr(os, "fsync", full_disk)
+    target = tmp_path / "state.json"
+    try:
+        with pytest.raises(OSError) as excinfo:
+            write_fn(str(target), "payload")
+        assert excinfo.value.errno == errno.ENOSPC
+        assert seen["bystander_fd"] == seen["temp_fd"]
+        os.fstat(seen["bystander_fd"])
+        assert os.write(seen["bystander_fd"], b"x") == 1
+    finally:
+        if "bystander_fd" in seen:
+            try:
+                os.close(seen["bystander_fd"])
+            except OSError:
+                pass
+    assert not target.exists()
+    assert _temp_leftovers(str(tmp_path)) == []
+
+
+def test_failure_before_the_file_object_exists_still_closes_the_descriptor_once(
+        write_fn, tmp_path, monkeypatch):
+    """When setting the mode fails, no file object owns the temporary
+    descriptor yet: it is closed exactly once, the temporary file is removed
+    and no descriptor leaks."""
+    seen = {}
+
+    def failing_fchmod(fd, mode):
+        seen["temp_fd"] = fd
+        raise OSError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(os, "fchmod", failing_fchmod)
+    open_before = sorted(os.listdir("/dev/fd"))
+    target = tmp_path / "state.json"
+    with pytest.raises(OSError) as excinfo:
+        write_fn(str(target), "payload")
+    assert excinfo.value.errno == errno.EPERM
+    with pytest.raises(OSError) as closed:
+        os.fstat(seen["temp_fd"])
+    assert closed.value.errno == errno.EBADF
+    assert sorted(os.listdir("/dev/fd")) == open_before
+    assert not target.exists()
     assert _temp_leftovers(str(tmp_path)) == []
 
 

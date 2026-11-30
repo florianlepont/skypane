@@ -98,10 +98,6 @@ class UserOwnsFrame(FleetDbError):
         self.frame_name = frame_name
 
 
-class LocationInUse(FleetDbError):
-    """A device still references the location."""
-
-
 class UnknownDevice(FleetDbError):
     """No frame has the given id."""
 

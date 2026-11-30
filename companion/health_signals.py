@@ -207,9 +207,9 @@ def battery_trend_rows(conn):
 
 
 def battery_daily_rows(conn, now):
-    """The chart's primary series: one point per Europe/Paris calendar
-    day over the last `BATTERY_TREND_WINDOW_DAYS`, via
-    `history_db.daily_battery_averages()`.
+    """The chart's primary series: one point per calendar day in the frame's
+    zone (Europe/Paris by default) over the last `BATTERY_TREND_WINDOW_DAYS`,
+    via `history_db.daily_battery_averages()`.
 
     `_cutoff_iso()` returns `None` when `now` fails to parse, and
     `daily_battery_averages(conn, since=None)` degrades to an unbounded
@@ -217,11 +217,12 @@ def battery_daily_rows(conn, now):
     an empty card on the one input this function does not control.
     """
     return history_db.daily_battery_averages(
-        conn, since=_cutoff_iso(now, BATTERY_TREND_WINDOW_DAYS))
+        conn, since=_cutoff_iso(now, BATTERY_TREND_WINDOW_DAYS),
+        tz=layout.display_zone())
 
 
 def _battery_daily_series_usable(daily_rows):
-    """True when there are at least two Europe/Paris-day buckets to plot
+    """True when there are at least two day buckets to plot
     as a trend, kept in exactly one place so `_battery_section()` and
     `_battery_trend_caption()` (the Health page) can never
     disagree about which series is on screen. `daily_rows` may be the
@@ -467,13 +468,6 @@ def _battery_low(trend_rows, curve=None):
         return False
     latest = _latest_numeric_battery_reading(trend_rows)
     return latest is not None and battery.is_low(latest[0], curve)
-
-
-def battery_dropped(trend_rows):
-    """True when the readings show an abnormal drop (`battery_status()`)."""
-    if trend_rows is _DB_UNAVAILABLE or not trend_rows:
-        return False
-    return battery_status(trend_rows) != "ok"
 
 
 def _battery_state(trend_rows, daily_rows=None, curve=None, curve_known=True):

@@ -323,13 +323,6 @@ class FleetResult:
     def count(self, status: str) -> int:
         return sum(1 for outcome in self.outcomes if outcome.status == status)
 
-    @property
-    def live_outcome(self) -> DeviceOutcome | None:
-        for outcome in self.outcomes:
-            if outcome.is_live:
-                return outcome
-        return None
-
 
 def _failed_fetch() -> zone_fetch.ZoneFetch:
     """A zone whose fetch blew up: every provider counts as failed."""

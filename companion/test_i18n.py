@@ -209,9 +209,6 @@ _UNCHANGED_IN_FRENCH = frozenset({
     "health.corroboration", "health.source", "health.description",
     # "≈ %s": symbolic notation, identical in both languages.
     "display.next_wake_approx",
-    # Image alt text never translated before this id existed either —
-    # kept identical so the render stays byte-for-byte unchanged.
-    "display.sample_panel_rendered_in_the_theme",
     # "Versions" is a genuine French word, spelled identically to its
     # English source — a real cognate for the Update page's list heading,
     # not a missed translation.

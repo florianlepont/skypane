@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Companion status-page tests: the shared regularity-grid drawing, row verdicts, and Paris-local-time
+"""Companion status-page tests: the absent regularity grid, row verdicts, and Paris-local-time
 and resolution-rate copy.
 
 CSS/JS checks fetch served bytes from a running companion/app.py; everything
@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 
-from companion import draw, i18n, layout, prefs
+from companion import i18n, layout, prefs
 from companion.pages import health_page
 import health_page_composition
 import companion.test_status_pages_helpers as shp
@@ -57,32 +57,6 @@ def _card_verdict(rendered, key):
 # battery_sparkline_svg(): axis labels, flat/wiggle/clamp, area, marks,
 # the low-battery threshold
 # ==========================================================================
-
-
-# ==========================================================================
-# The check-in regularity grid
-#
-# THESE FOUR TESTS COVER companion/draw.py, NOT A PAGE, and they live here
-# rather than in companion/test_companion_app.py because this harness, not
-# that one, is where their migration landed.
-# ==========================================================================
-
-
-def test_draw_cell_vocabulary_is_the_classifiers_own():
-    """draw.CELL_STATE_CLASSES is keyed on EXACTLY wake.classify_check_in_gap()'s
-    own four CHECK_IN_* values — the one coupling a stdlib-only geometry
-    module cannot express as an import"""
-    # draw.py is stdlib-only and may not import the server package, so the
-    # four verdict strings are re-typed there by necessity. This is what
-    # stops that necessity becoming a drift: rename a CHECK_IN_* value in
-    # server/wake.py and the grid would paint every cell in the
-    # no-observation colour with nothing else failing.
-    vocabulary = {wake.CHECK_IN_ON_CADENCE, wake.CHECK_IN_LATE,
-                  wake.CHECK_IN_MISSING, wake.CHECK_IN_UNKNOWN}
-    assert set(draw.CELL_STATE_CLASSES) == vocabulary, (
-        "draw.CELL_STATE_CLASSES is keyed on %r, the classifier's vocabulary is %r — a verdict "
-        "wake.classify_check_in_gap() returns that this table does not carry paints as no "
-        "observation at all" % (sorted(draw.CELL_STATE_CLASSES), sorted(vocabulary)))
 
 
 # --- Health carries no check-in regularity grid ------------------------

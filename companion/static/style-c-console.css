@@ -1,9 +1,5 @@
 
 
-.wake-slider__input {
-  width: 100%;
-}
-
 .dot--error {
   background: var(--color-status-error);
 }

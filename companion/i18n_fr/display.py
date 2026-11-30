@@ -43,12 +43,6 @@ MESSAGES = {
     "display.the_theme_flight_colours_and_calendar_that":
         "— le thème, les couleurs de vol et le calendrier qui "
         "décident de l’apparence de l’image.",
-    "display.what_it_watches": "Ce qu’il surveille",
-    "display.which_orly_runway_the_frame_is_watching":
-        "— quelle piste d’Orly le cadre surveille.",
-    "display.when_it_is_on": "Quand il est allumé",
-    "display.when_the_screen_is_lit_and_when_it_stays_quiet":
-        "— quand l’écran est allumé et quand il reste silencieux.",
     "display.applies_the_next_time_the_frame_wakes_up":
         "S’applique au prochain réveil du cadre.",
 
@@ -61,15 +55,6 @@ MESSAGES = {
     "display.arrivals": "Arrivées",
     "display.calendar_flights": "Vols du calendrier",
     "display.same_as_departures": "Comme les départs",
-
-    # The theme chip grid's per-chip image alt text (companion/theme_
-    # preview.py). Never translated before this id existed either — kept
-    # identical to the English so the render stays byte-for-byte
-    # unchanged (see test_i18n.py's _UNCHANGED_IN_FRENCH); a real French
-    # alt text is a follow-up, not a rendered-output change this
-    # refactor-only migration may make.
-    "display.sample_panel_rendered_in_the_theme":
-        "Sample panel rendered in the %s theme",
 
     # --- Quiet hours card pointer to the Location and detection page ----
     "display.location_title": "Lieu",

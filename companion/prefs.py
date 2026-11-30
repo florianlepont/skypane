@@ -15,14 +15,32 @@ DEFAULT_LANG = "en"
 _LANG_CTX = contextvars.ContextVar("skypane_lang", default=DEFAULT_LANG)
 
 
+# The time zone this request renders in: the frame's own zone once a page
+# context is made for it, None (the companion's default zone) otherwise.
+_ZONE_CTX = contextvars.ContextVar("skypane_zone", default=None)
+
+
 def set_request_prefs(lang=None):
-    """Resolve and store this request's language preference.
+    """Resolve and store this request's language preference, and reset the
+    request's time zone to the default.
     Membership-tested against LANG_CHOICES: anything unrecognised
     (including None, the "no preference known yet" case) degrades to
-    the default rather than raising. This is the sole mutation path —
-    call it exactly once per request.
+    the default rather than raising. This is the sole mutation path for the
+    language — call it exactly once per request, before `set_request_zone`.
     """
     _LANG_CTX.set(lang if lang in LANG_CHOICES else DEFAULT_LANG)
+    _ZONE_CTX.set(None)
+
+
+def set_request_zone(zone):
+    """Store the time zone this request renders its clocks and days in: a
+    `tzinfo`, or `None` for the companion's default zone."""
+    _ZONE_CTX.set(zone)
+
+
+def current_zone():
+    """The request's time zone, or `None` while none has been set."""
+    return _ZONE_CTX.get()
 
 
 def current_lang():

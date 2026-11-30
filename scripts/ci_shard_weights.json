@@ -272,6 +272,7 @@
  "companion/test_frame_sheet.py": 1,
  "companion/test_frame_status.py": 1,
  "companion/test_frame_switcher.py": 1,
+ "companion/test_frame_time_zone.py": 1,
  "companion/test_freshness_token.py": 13,
  "companion/test_health_fleet_status.py": 2,
  "companion/test_health_offbox.py": 1,

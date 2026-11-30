@@ -256,24 +256,12 @@ RETURN_TO_FIELD_NAME = "return_to"
 DISPLAY_PAGE_TITLE = i18n.msg("nav.personalisation", "Style")
 DEVICE_PAGE_TITLE = i18n.msg("nav.device", "Device")
 
-# Display has one appearance flow. The base sources come first; flight
-# rules are an optional override inside that flow, followed by the two
-# separate scheduling controls below it.
-DISPLAY_LOOK_SECTION_ID = "display-look"
+# The intro line of the Display appearance flow (the theme, flight colours and
+# calendar come first; flight rules are an optional override inside that flow).
 DISPLAY_LOOK_INTRO = i18n.msg(
     "display.the_theme_flight_colours_and_calendar_that",
     "— the theme, flight colours and calendar that decide how the "
     "picture looks.")
-DISPLAY_WATCHES_SECTION_ID = "display-watches"
-DISPLAY_WATCHES_HEADING = i18n.msg("display.what_it_watches", "What it watches")
-DISPLAY_WATCHES_INTRO = i18n.msg(
-    "display.which_orly_runway_the_frame_is_watching",
-    "— which Orly runway the frame is watching.")
-DISPLAY_ON_SECTION_ID = "display-on"
-DISPLAY_ON_HEADING = i18n.msg("display.when_it_is_on", "When it is on")
-DISPLAY_ON_INTRO = i18n.msg(
-    "display.when_the_screen_is_lit_and_when_it_stays_quiet",
-    "— when the screen is lit and when it stays quiet.")
 
 
 def scope_groups(scope, screen_id=None):

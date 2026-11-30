@@ -43,8 +43,6 @@ CLOSE_LABEL = i18n.msg("common.close", "Close")
 # Literal, like the quick-action paths: a page module cannot import its
 # sibling that owns the route.
 DETECTION_PATH = "/detection"
-# The zone every window of Home's statistics is cut in.
-FRAME_ZONE = "Europe/Paris"
 
 
 def _safe_query(state_dir, fn):
@@ -72,17 +70,20 @@ def _quiet_windows(cfg):
 def _read_history(ctx, names):
     """One `history_db` scope for the whole page: the recent rows (repeated
     passes folded), the three statistics reads and the latest battery
-    reading. None when the database cannot be read."""
+    reading. The statistics are cut in the frame's own zone. None when the
+    database cannot be read."""
+    zone = layout.display_zone().key
+
     def read(conn):
         return SimpleNamespace(
             rows=flight_card.fold_repeated_passes(
                 history_db.recent_runway_events(
                     conn, limit=RECENT_FLIGHTS_FETCH, airline_names=names),
                 RECENT_FLIGHTS_LIMIT),
-            timeline=history_db.home_day_timeline(conn, FRAME_ZONE, ctx.now),
-            week=history_db.home_week_totals(conn, FRAME_ZONE, ctx.now),
+            timeline=history_db.home_day_timeline(conn, zone, ctx.now),
+            week=history_db.home_week_totals(conn, zone, ctx.now),
             highlights=history_db.home_airline_highlights(
-                conn, FRAME_ZONE, ctx.now, airline_names=names),
+                conn, zone, ctx.now, airline_names=names),
             battery=history_db.latest_device_health(conn))
     return _safe_query(ctx.state_dir, read)
 
@@ -92,7 +93,7 @@ def _now_hour(now):
     parsed = layout.parse_iso(now)
     if parsed is None:
         return None
-    local = parsed.astimezone(layout.LOCAL_TZ)
+    local = parsed.astimezone(layout.display_zone())
     return local.hour + local.minute / 60.0
 
 

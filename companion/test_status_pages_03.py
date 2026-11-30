@@ -955,19 +955,10 @@ def test_quick_260901_tsa_css_dom_contract_guard(css_text):
 
 
 def test_dashboard_grid_stretches_same_row_tiles(css_text):
-    """style.css's .dashboard-grid declares an explicit cross-axis stretch (the reversal) and no
-    longer declares start, and .dashboard-shell's own separate start-aligned declaration (sticky
-    sidebar) is the file's only remaining one"""
-    # .dashboard-grid must declare the stretch alignment (the
-    # reversal) and must not declare the start alignment, and the file's
-    # only remaining start-aligned declaration must be the desktop
+    """.dashboard-shell's start-aligned declaration (sticky sidebar) is the stylesheet's only
+    align-items: start"""
+    # The file's only start-aligned declaration must be the desktop
     # .dashboard-shell rule's own.
-    grid_decls = declarations_for(css_text, ".dashboard-grid")
-    assert grid_decls.get("align-items") == "stretch", (
-        "expected .dashboard-grid to declare align-items: stretch — a start-aligned .dashboard-"
-        "grid returns the ragged-height tiles the developer measured (107.7 / 261.8 / 140.4px in "
-        "one row), got %r" % grid_decls)
-
     start_count = sum(
         1 for rule in css_rules(css_text) for prop, value in rule.declarations
         if prop == "align-items" and value == "start")
