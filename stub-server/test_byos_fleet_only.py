@@ -18,10 +18,11 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-for _p in (REPO_ROOT, os.path.join(REPO_ROOT, "test-support")):
+for _p in (REPO_ROOT, HERE, os.path.join(REPO_ROOT, "test-support")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import byos_server  # noqa: E402
 from server import (  # noqa: E402
     device_dirs, fleet_db, fleet_migrate, fleet_ops, hardware,
 )
@@ -227,6 +228,25 @@ def test_unreadable_fleet_db_refuses_even_with_valid_legacy_files(fleet, servers
         assert value not in log
     after = {n: open(os.path.join(fleet.state_dir, n), "rb").read() for n in LEGACY_FILES}
     assert after == before
+
+
+# ---- the live-frame record while fleet.db cannot answer -------------------
+
+
+def _context_for_mac(state_dir, mac):
+    args = type("Args", (), {"state_dir": state_dir, "image": None})()
+    return byos_server._device_context(args, mac)
+
+
+def test_a_mac_dropped_from_the_live_record_is_refused_while_fleet_db_is_unreadable(fleet):
+    _corrupt_fleet_db(fleet.state_dir)
+    served = _context_for_mac(fleet.state_dir, fleet.mac)
+    assert served is not byos_server._STATE_UNAVAILABLE
+    assert served.is_live
+    successor = "aa:bb:cc:dd:ee:77"
+    device_dirs.record_live_macs(fleet.state_dir, {successor})
+    assert _context_for_mac(fleet.state_dir, fleet.mac) is byos_server._STATE_UNAVAILABLE
+    assert _context_for_mac(fleet.state_dir, successor).is_live
 
 
 # ---- the read-only check the deploy probe runs ----------------------------

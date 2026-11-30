@@ -263,3 +263,23 @@ def test_history_state_dirs_skips_a_symlinked_root_history(tmp_path):
 
 def test_history_state_dirs_of_an_empty_root(tmp_path):
     assert device_dirs.history_state_dirs(str(tmp_path)) == []
+
+
+def test_recording_a_new_live_set_drops_a_mac_that_is_no_longer_live(tmp_path):
+    root = str(tmp_path)
+    device_dirs.record_live_macs(root, {"aa:bb:cc:00:00:01"})
+    device_dirs.record_live_macs(root, {"aa:bb:cc:00:00:02"})
+    assert device_dirs.read_live_macs(root) == frozenset({"aa:bb:cc:00:00:02"})
+    device_dirs.record_live_macs(root, set())
+    assert device_dirs.read_live_macs(root) == frozenset()
+
+
+def test_recording_an_unchanged_live_set_leaves_the_file_untouched(tmp_path):
+    root = str(tmp_path)
+    macs = {"aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"}
+    device_dirs.record_live_macs(root, macs)
+    path = os.path.join(root, device_dirs.LIVE_MACS_FILENAME)
+    before = os.stat(path)
+    device_dirs.record_live_macs(root, set(macs))
+    after = os.stat(path)
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
