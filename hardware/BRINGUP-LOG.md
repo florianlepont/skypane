@@ -323,7 +323,7 @@ four-tier content ladder, the previous card's 20px nudge, and (well beyond
 the stated minimum of one) essentially the full 11-entry theme registry —
 in front of the real deployed Spectra 6 panel for the first time.** Driven
 interactively over SSH against the live production VPS
-(`ubuntu@92.222.92.167`), with `skypane-poll.timer` stopped for each forced
+(`ubuntu@<vps-ip>`), with `skypane-poll.timer` stopped for each forced
 render and restarted at the end, per the same method the first on-glass design verification established.
 Method note, same standard as that entry above: these are
 uninstrumented visual judgments made by one person, on one panel, under
@@ -485,7 +485,7 @@ on both cards, and the band-aware ink rule — in front of the real deployed
 Spectra 6 panel for the first time.** The spike's own README says
 explicitly that none of it had been near real ink before this session.
 Driven interactively over SSH against the live production VPS
-(`ubuntu@92.222.92.167`), with `skypane-poll.timer` stopped for each forced
+(`ubuntu@<vps-ip>`), with `skypane-poll.timer` stopped for each forced
 render and restarted at the end, per the same method the two earlier on-glass sessions established.
 Method note, same standard as the entries above: these are
 uninstrumented visual judgments made by one person, on one panel, under
@@ -626,7 +626,7 @@ deployed Spectra 6 panel for the first time, walked the full operator loop
 poll timer live, and — because the developer read the shipped screen on
 the panel and asked for something more elegant — redesigned all three hold
 screens on glass, in session.** Driven interactively over SSH against the
-live production VPS (`ubuntu@92.222.92.167`), `skypane-poll.timer` stopped
+live production VPS (`ubuntu@<vps-ip>`), `skypane-poll.timer` stopped
 for every forced render in steps A–C and restarted for step D, per the
 method Phases 7/8/9 established. Each forced render was confirmed taken by
 the frame from `skypane-byos`'s journal (the `GET /img/<digest>.bin` line
@@ -1212,8 +1212,8 @@ right for the next run.
   `vps-1440bce3.vps.ovh.net`; that is what `$HOST` and the `PRODUCTION_HOST`
   secret must hold. `cortege.algernon.ovh` is an unrelated app on the same
   VPS and must not be used as the api-base. The companion is
-  `https://skypane.algernon.ovh`, and the SSH target is
-  `ubuntu@skypane.algernon.ovh`.
+  `https://<companion-host>`, and the SSH target is
+  `ubuntu@<companion-host>`.
 - **Serial captures.** `firmware/monitor.sh "$PORT" <file>` tees the
   console. The USB console loses the first ~0.5 s of every boot while the
   host re-enumerates the port, and the port disappears during deep sleep
@@ -1245,7 +1245,7 @@ Run every command from the repository root.
 PORT=<serial-port>          # ls /dev/cu.* before and after plugging in
 SSID=<wifi-ssid>
 HOST=vps-1440bce3.vps.ovh.net   # the byos/device host, no scheme (not cortege.algernon.ovh)
-VPS=ubuntu@skypane.algernon.ovh
+VPS=ubuntu@<companion-host>
 WORK=~/skypane-ota-session  # scratch outside the repo: release assets, bench images, bench key
 BW="$WORK/build-tree"       # clean detached checkout for every tagged build
 # `ubuntu` cannot `cd /opt/skypane/current`, so the change of directory runs

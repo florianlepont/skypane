@@ -7,8 +7,8 @@ type: quick
 
 # Quick 260923-gjp: provision.sh takes the companion hostname as its own argument
 
-On 2026-09-23 the production companion moved from `config-92-222-92-167.nip.io`
-to its own domain, `skypane.algernon.ovh` (A record → 92.222.92.167, hand-edited
+On 2026-09-23 the production companion moved from `config-<vps-ip-dashed>.nip.io`
+to its own domain, `<companion-host>` (A record → <vps-ip>, hand-edited
 in `/etc/caddy/Caddyfile` on the VPS). `deploy/provision.sh` could not express
 that: it substitutes one `public-host` into the whole Caddyfile, so the companion
 block always became `config-<public-host>`. A re-provision would silently revert

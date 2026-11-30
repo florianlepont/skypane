@@ -9,11 +9,11 @@ date: 2026-09-23
 ## Context
 
 Earlier the same day, the production companion moved from
-`config-92-222-92-167.nip.io` to `skypane.algernon.ovh` (A record → 92.222.92.167).
+`config-<vps-ip-dashed>.nip.io` to `<companion-host>` (A record → <vps-ip>).
 The developer made the change by hand on the VPS: the second site block of
 `/etc/caddy/Caddyfile`, a Caddy reload, and `SKYPANE_COMPANION_HOST` in
 `/opt/skypane/skypane.env`. It was verified from outside: new host 303 → login,
-Let's Encrypt certificate for `skypane.algernon.ovh` valid until 2026-12-22,
+Let's Encrypt certificate for `<companion-host>` valid until 2026-12-22,
 old nip.io host no longer served, device host unchanged. No GitHub change was
 needed. The deploy workflow reaches the VPS by SSH target secret, the
 `production` environment has no URL, and `deploy.sh` never touches the Caddyfile
@@ -40,7 +40,7 @@ or `skypane.env`.
 - `bash -n` and `shellcheck deploy/provision.sh`: clean.
 - The substitution was run in isolation against `deploy/Caddyfile` in three
   cases: no args (placeholders kept), public host only (`config-<host>` on the
-  companion line), and both hosts (`skypane.algernon.ovh` on the companion
+  companion line), and both hosts (`<companion-host>` on the companion
   line). The two site-block lines were correct each time, and every
   non-site-block line was byte-identical to the source.
 - Hostname regex: `good.host-1.fr` accepted; `bad/host` and `x;rm` rejected.
