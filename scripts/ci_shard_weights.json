@@ -542,5 +542,6 @@
  "test-support/test_fake_auth0.py": 1,
  "test-support/test_fw_image_digests.py": 1,
  "test-support/test_i18n_ids.py": 1,
+ "test-support/test_measure_efficiency.py": 1,
  "test-support/test_test_support.py": 1
 }

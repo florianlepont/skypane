@@ -97,3 +97,34 @@ def test_an_unknown_value_is_refused(tmp_path):
     result = _run(tmp_path, {"SKYPANE_COVERAGE": "false"})
     assert result.returncode == 2
     assert "SKYPANE_COVERAGE must be on or off" in result.stderr
+
+
+def test_a_leading_double_dash_hands_pytest_the_extra_arguments_without_it(tmp_path):
+    result = _run(tmp_path, {"SKYPANE_TEST_GROUP": "core"}, "--", "--collect-only")
+    assert result.returncode == 0, result.stderr
+    words = _pytest_line(result).split()
+    assert "--" not in words
+    assert words[-2:] == ["some_test.py", "--collect-only"]
+
+
+def test_the_form_without_a_double_dash_hands_pytest_the_same_arguments(tmp_path):
+    env = {"SKYPANE_TEST_GROUP": "core"}
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    with_dashes = _pytest_line(_run(tmp_path / "a", env, "--", "--collect-only"))
+    without = _pytest_line(_run(tmp_path / "b", env, "--collect-only"))
+    assert with_dashes == without
+    assert without.split()[-2:] == ["some_test.py", "--collect-only"]
+
+
+def test_a_double_dash_alone_keeps_the_whole_suite_floor(tmp_path):
+    words = _pytest_line(_run(tmp_path, {}, "--")).split()
+    assert "--" not in words
+    assert "--cov-fail-under=0" not in words
+
+
+def test_extra_arguments_after_a_double_dash_disable_the_floor_as_without_it(tmp_path):
+    words = _pytest_line(_run(tmp_path, {}, "--", "-k", "x")).split()
+    assert "--" not in words
+    assert "--cov-fail-under=0" in words
+    assert words[-2:] == ["-k", "x"]
