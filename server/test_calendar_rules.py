@@ -1244,6 +1244,33 @@ def test_secret_absent_from_persisted_registry_after_success(monkeypatch, tmp_pa
             pytest.fail("the persisted registry leaked %r" % (leak,))
 
 
+def test_a_poll_cycle_rewrites_calendar_rules_json(monkeypatch, tmp_path):
+    """one poll cycle (poll_cycle.run_once) refreshes a configured calendar and writes calendar_rules.json with that attempt and sync time"""
+    from server import poll_cycle
+    real_getaddrinfo = socket.getaddrinfo
+    host = "calendar-poll-cycle-test.invalid"
+
+    def fake_getaddrinfo(hostname, port=None, *a, **k):
+        if hostname == host:
+            return [(2, 1, 6, "", (PUBLIC_IP, 443))]
+        return real_getaddrinfo(hostname, port, *a, **k)
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(
+        cr, "default_calendar_transport",
+        make_calendar_transport(status_code=200, body=fixture_text.encode()))
+    _write_calendar_secret(tmp_path, "https://%s/roster.ics" % host)
+    if os.path.exists(cr.calendar_rules_path(tmp_path)):
+        with open(cr.calendar_rules_path(tmp_path)) as fh:
+            if json.load(fh).get("last_synced_at") is not None:
+                pytest.fail("test setup failure: the calendar was synced before the cycle")
+    poll_cycle.run_once(snapshot={}, state_dir=str(tmp_path))
+    with open(cr.calendar_rules_path(tmp_path)) as fh:
+        registry = json.load(fh)
+    if registry["last_attempt_at"] is None or registry["last_synced_at"] is None:
+        pytest.fail("the poll cycle did not record a calendar refresh: %r" % (registry,))
+
+
 def test_refresh_unconfigured_makes_no_call_and_writes_nothing(tmp_path):
     """refresh_calendar_registry() makes no transport call and writes no last_attempt_at when the feature is unconfigured"""
     # No secret file is written - a fresh temporary state dir is
