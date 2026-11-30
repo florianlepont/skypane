@@ -172,9 +172,9 @@ def test_invalid_owner_email_is_rejected(seeded):
         {"devices": []},
         ["x"],
         {"devices": {"AA-BB": {"secret_sha256": "0" * 64}}},
-        {"devices": {"aa:bb:cc:dd:ee:01\n": {"secret_sha256": "0" * 64}}},
         {"devices": {"aa:bb:cc:dd:ee:01": {"secret_sha256": "xyz"}}},
         {"devices": {"aa:bb:cc:dd:ee:01": {"secret_sha256": "A" * 64}}},
+        {"devices": {"aa:bb:cc:dd:ee:01\n": {"secret_sha256": "0" * 64}}},
     ],
 )
 def test_malformed_registry_aborts(seeded, doc):
