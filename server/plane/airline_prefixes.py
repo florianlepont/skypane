@@ -1,9 +1,35 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The static ICAO callsign-prefix to airline-name table and its two
-lookups: the airline whose built-in name a bare prefix has, and the
-prefixes a built-in name belongs to. Pure data and lookups: no network
-access, no file.
+"""The static ICAO callsign-prefix to airline-name tables and the
+callsign-to-airline resolution that reads them: the table of airlines with
+vendored artwork, the table of airlines known by name only, the callsign
+normaliser and shape gate, and the lookup of a callsign's airline from
+those tables and the operator's manual registry. Pure data and lookups:
+no network access, no file.
 """
+import re
+
+from server.plane import manual_resolutions
+
+# Gate applied before any prefix lookup: the normalised callsign must be
+# alphanumeric-only, at least 4 characters, with its first three
+# characters in A-Z. Rejects a bare 3-letter string with no flight
+# suffix, a path-separator payload, and anything shorter than a real
+# callsign, before `_ICAO_AIRLINE_PREFIXES.get()` or
+# `_AIRLINE_NAME_CORRECTIONS.get()` is ever called.
+_AIRLINE_PREFIX_SHAPE_RE = re.compile(r"^[A-Z]{3}[A-Z0-9]+$")
+
+
+def normalise_callsign(raw):
+    """Strip whitespace and upper-case `raw`; `None` for anything empty
+    or non-string. Every cache key and outbound request URL goes through
+    this, so equivalent-but-differently-formatted callsigns always
+    resolve to the same entry.
+    """
+    if not isinstance(raw, str):
+        return None
+    stripped = raw.strip().upper()
+    return stripped or None
+
 
 
 # --- ICAO callsign-prefix -> airline-name fallback --------------------------
@@ -123,6 +149,7 @@ _ICAO_AIRLINE_PREFIXES = {
 }
 
 
+
 def static_airline_name_for_prefix(prefix):
     """Return the static-table-only airline name for a bare 3-letter ICAO
     `prefix`, or `None`. Deliberately narrower than
@@ -141,9 +168,105 @@ def static_airline_name_for_prefix(prefix):
     return _ICAO_AIRLINE_PREFIXES.get(prefix)
 
 
+
 def static_prefixes_for_name(airline_name):
     """The built-in 3-letter prefixes whose built-in name is exactly
     `airline_name`, sorted; `[]` for anything else. Never raises."""
     if not isinstance(airline_name, str):
         return []
     return sorted(p for p, name in _ICAO_AIRLINE_PREFIXES.items() if name == airline_name)
+
+
+
+# Airlines whose name is known from the callsign prefix but that have no
+# vendored artwork, so they are not in `_ICAO_AIRLINE_PREFIXES` (every value
+# there needs an illustration target). The frame draws a generic illustration
+# with this name. Each name was checked against adsbdb's airline endpoint; a
+# prefix adsbdb does not know, or resolves to an unrelated carrier, is left
+# to the owner's manual registry instead. A prefix here never overrides one
+# in `_ICAO_AIRLINE_PREFIXES`.
+_ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK = {
+    "THY": "Turkish Airlines",
+    "KLM": "KLM Royal Dutch Airlines",
+    "FDX": "FedEx Express",
+    "FIN": "Finnair",
+    "KAL": "Korean Air",
+    "UAE": "Emirates",
+}
+
+
+
+def names_without_artwork():
+    """The `(ICAO prefix, airline name)` pairs known by name only (no
+    vendored artwork), sorted by name then prefix. A fresh tuple, so a
+    caller can never change the lookup table."""
+    return tuple(sorted(
+        _ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK.items(),
+        key=lambda pair: (pair[1].casefold(), pair[0])))
+
+
+
+def airline_source_from_callsign(callsign, manual_registry=None):
+    """Return `(airline_name, source)` for `callsign`'s ICAO prefix,
+    where `source` is `"static"`, `"manual"`, or `None`.
+
+    Gate and lookup order is security-relevant — never reorder:
+      1. `normalise_callsign()`; `None` -> `(None, None)`.
+      2. `_AIRLINE_PREFIX_SHAPE_RE` fails -> `(None, None)`, before any
+         registry read.
+      3. `_ICAO_AIRLINE_PREFIXES.get(prefix)` — a hit wins immediately
+         and always (a prefix present in both tables can never report
+         `"manual"`), then `_ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK`.
+      4. Only on a static miss,
+         `manual_resolutions.airline_name_for_prefix(prefix, manual_registry)`.
+      5. Otherwise `(None, None)`.
+
+    `manual_registry`: the registry the caller loaded once this cycle via
+    `manual_resolutions.load_manual_resolutions(state_dir)`. `None` means
+    the empty registry, matching a caller that never loaded one.
+
+    Never raises: every gate is a type/shape check before either table is
+    consulted, and `manual_resolutions.airline_name_for_prefix()` itself
+    never raises (it reads its `registry` argument, never the disk).
+    """
+    normalised = normalise_callsign(callsign)
+    if normalised is None:
+        return None, None
+    if not _AIRLINE_PREFIX_SHAPE_RE.match(normalised):
+        return None, None
+    prefix = normalised[:3]
+    static_name = _ICAO_AIRLINE_PREFIXES.get(prefix)
+    if static_name:
+        return static_name, "static"
+    name_only = _ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK.get(prefix)
+    if name_only:
+        return name_only, "static"
+    manual_name = manual_resolutions.airline_name_for_prefix(prefix, manual_registry)
+    if manual_name:
+        return manual_name, "manual"
+    return None, None
+
+
+
+def airline_from_callsign(callsign, manual_registry=None):
+    """Return the airline name for `callsign`'s ICAO prefix, or `None`.
+    A thin wrapper: `return airline_source_from_callsign(callsign,
+    manual_registry)[0]`. Never raises.
+
+    Returnable values now include operator-supplied names from
+    `server.plane.manual_resolutions`'s runtime registry, not only fixed
+    `_ICAO_AIRLINE_PREFIXES` values. This stays safe for
+    `illustrations.py`'s path construction because
+    `manual_resolutions.add_entry()` refuses at write time any name
+    whose slug fails a positive allowlist, and
+    `load_manual_resolutions()` re-applies that allowlist on every
+    read — a hostile or traversal-shaped name can never be stored, let
+    alone returned from here.
+
+    Performs no network access and opens no file of its own: `manual_registry`
+    is the registry the caller loaded once this cycle via
+    `manual_resolutions.load_manual_resolutions(state_dir)`. A caller that
+    passes `None` (including one that never loaded a registry) sees an
+    empty registry here.
+    """
+    return airline_source_from_callsign(callsign, manual_registry)[0]

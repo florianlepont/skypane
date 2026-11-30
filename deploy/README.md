@@ -1651,7 +1651,7 @@ ssh ubuntu@<vps-ip> cat /opt/skypane/state/poll_state.json | python3 -c "import 
 
 A prefix appearing repeatedly is a carrier serving this airport the panel
 cannot yet name; the fix is to confirm it against a real callsign via
-adsbdb and add a row to the airline-prefix table in `server/plane/enrich.py`,
+adsbdb and add a row to the airline-prefix table in `server/plane/airline_prefixes.py`,
 following that table's existing sourcing discipline. Remember the count is
 poll cycles, not distinct flights — an aircraft held on the runway across
 several cycles inflates the number for that one arrival.
