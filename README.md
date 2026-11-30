@@ -58,14 +58,20 @@ These were the original idea and are planned for v2 (see
 
 | Directory | What it is |
 |---|---|
-| `server/` | The render pipeline: ADS-B detection, route enrichment, panel rendering, the poll loop and the device-protocol server. See `server/README.md`. |
+| `server/` | The render pipeline: ADS-B detection, route enrichment, panel rendering and the poll loop. See `server/README.md`. |
 | `firmware/` | ESP32-S3 firmware (ESP-IDF, C). Derived from [FlightPortrait](https://github.com/flightportrait/frame) — see `firmware/VENDOR.md`. |
 | `companion/` | A small password-protected web app (stdlib only, English or French UI) to see what the frame is showing, change its look, and check its health. |
 | `deploy/` | Provisioning scripts, systemd units and the runbook for the always-on VPS. See `deploy/README.md`. |
-| `stub-server/` | A minimal local server that speaks the device protocol, for firmware bring-up without a deployed backend. |
+| `stub-server/` | The device-protocol server (`byos_server.py`): `deploy/skypane-byos.service` runs it in production, and it also runs locally for firmware bring-up. |
+| `scripts/` | Project tooling and the CI gates: the comment-history, SPDX-header and function-size checks, the test-shard planner, the attribution check, the exposure scan, firmware release helpers and the multi-site replay tools. |
+| `test-support/` | Shared test fixtures and contracts, put on the import path by `pyproject.toml` and imported as `skypane_test_support`, plus the tests of the CI gates. |
+| `docs/` | Reference documents: the image container format (`docs/IMAGE-FORMAT.md`) and the plane-screen layouts (`docs/plane-screen-layouts.md`). |
+| `design-exploration/` | The plane-screen layout mock-ups (`design-exploration/plane-screen/`) behind `docs/plane-screen-layouts.md`. |
 | `hardware/` | Bill of materials, bring-up log, battery-life measurements. |
 | `adsb-test/` | The early spike that proved public ADS-B feeds can see low-altitude traffic near runway 3. |
 | `.planning/` | Planning history: requirements, roadmap, per-phase plans and summaries. Kept as a record of how the project was built. |
+
+The root `conftest.py` is collected before any test file and wires `test-support/` into every pytest run: the non-loopback network guard and the injectable flight-data providers.
 
 ## Hardware
 
