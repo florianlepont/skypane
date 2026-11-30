@@ -439,15 +439,15 @@ names, response shapes, telemetry printing) is untouched:
     /device/v1/display`'s `firmware` field to the literal `null` — no
     server anywhere in this project has ever offered the device a
     firmware update. This change is byos's device-facing half of that
-    feature: the operator's scheduled release, gated by `server/
-    firmware_registry.py`'s single decision function, so a device
+    feature: the operator's scheduled release, gated by `server/firmware/
+    registry.py`'s single decision function, so a device
     polling with an out-of-date `X-Fw-Version` learns about it, and its
     reported install/rollback/failure outcomes are recorded for the
     companion's Update page and the poll loop's own reconciliation step
     to read later.
 
     Concretely: this repository adds a fourth import,
-    `server.firmware_registry` (also stdlib-only, so the module
+    `server.firmware.registry` (also stdlib-only, so the module
     docstring's "stdlib only, plus the shared modules" claim stays true
     in substance), and:
 
@@ -468,7 +468,7 @@ names, response shapes, telemetry printing) is untouched:
       already confirmed the token is valid.
     - `_write_device_report()` / `_record_device_report_and_offer()` —
       the one writer of a new file, `<state-dir>/firmware/
-      device_report.json` (byos-owned; `server/firmware_registry.py`
+      device_report.json` (byos-owned; `server/firmware/registry.py`
       only ever reads it), guarded by a module-level `threading.Lock`
       against this process's own other request-handling threads. Each
       authenticated `GET /device/v1/display` records the device's
