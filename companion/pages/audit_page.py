@@ -17,7 +17,9 @@ import datetime
 from typing import NamedTuple
 
 from companion import i18n, ui_filter, ui_time
-from companion.ui_base import escape_html, icon_html
+from companion.ui_base import escape_html as _esc
+from companion.ui_base import escaped_message as _t
+from companion.ui_base import icon_html
 from companion.ui_base import lazy_ui_components as _ui
 
 PAGE_SIZE = 50
@@ -178,14 +180,6 @@ class AuditView(NamedTuple):
     total: int
     page: int
     now: datetime.datetime
-
-
-def _esc(value):
-    return escape_html(value)
-
-
-def _t(message):
-    return _esc(i18n.t(message))
 
 
 def actor_text(event):

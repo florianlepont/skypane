@@ -12,7 +12,9 @@ import datetime
 
 from companion import frame_status, i18n, ui_filter, ui_groups, ui_modal, ui_time
 from companion.pages import fleet_page, pair_frame_page
-from companion.ui_base import escape_html, icon_html
+from companion.ui_base import escape_html as _esc
+from companion.ui_base import escaped_message as _t
+from companion.ui_base import icon_html
 
 FRAME_HREF_PREFIX = "/fleet?frame="
 LIST_HREF = "/fleet"
@@ -35,14 +37,6 @@ _REACTIVATE_HINT = i18n.msg(
     "admin_fleet.reactivate_wake_hint",
     "The frame shows its pairing code at its next wake (up to 24 h). Press "
     "Reset to restart it now.")
-
-
-def _esc(value):
-    return escape_html(value)
-
-
-def _t(message):
-    return _esc(i18n.t(message))
 
 
 def frame_href(frame_id):

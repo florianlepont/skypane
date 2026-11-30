@@ -17,7 +17,9 @@ import datetime
 from typing import NamedTuple
 
 from companion import i18n, ui_base, ui_entity_list, ui_modal, ui_time
-from companion.ui_base import escape_html, icon_html
+from companion.ui_base import escape_html as _esc
+from companion.ui_base import escaped_message as _t
+from companion.ui_base import icon_html
 from companion.ui_base import lazy_console_routes as _routes
 from companion.ui_base import lazy_ui_components as _ui
 
@@ -252,14 +254,6 @@ def status_of(row):
     # A recorded sign-in means the person has signed in, whatever the identity
     # link says: the invited mark never sits beside a last sign-in time.
     return STATUS_ACTIVE if row.has_identity or row.last_seen is not None else STATUS_INVITED
-
-
-def _esc(value):
-    return escape_html(value)
-
-
-def _t(message):
-    return _esc(i18n.t(message))
 
 
 def _pill(text, tone, attrs=""):

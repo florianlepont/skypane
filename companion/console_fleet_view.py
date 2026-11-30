@@ -28,7 +28,9 @@ from urllib.parse import urlencode
 
 from companion import device_scope, i18n
 from companion.pages import co_managers_card, fleet_tiles
-from companion.ui_base import escape_html, icon_html
+from companion.ui_base import escape_html as _esc
+from companion.ui_base import escaped_message as _t
+from companion.ui_base import icon_html
 from server import history_db
 
 FRAME_QUERY = "frame"
@@ -87,14 +89,6 @@ _EMPTY_HINT = i18n.msg(
     "Choose a frame in the list to see its status and settings.")
 
 _ID_PREFIX_INLINE = "access-inline"
-
-
-def _esc(value):
-    return escape_html(value)
-
-
-def _t(message):
-    return _esc(i18n.t(message))
 
 
 def wanted_frame(query):

@@ -4,7 +4,7 @@ shell and component library — module-wide constants (site title, local
 timezone, nav route/label tables, icon sprite, quick-action and frame-strip
 wording, status-dot/stat-tile class tables), plus the three
 zero-dependency-on-a-sibling-ui-module helpers (`nav_slug`, `icon_html`,
-`escape_html`) every other `companion/ui_*.py` module and page module builds
+`escape_html`, `escaped_message`) every other `companion/ui_*.py` module and page module builds
 on. stdlib `html` and `zoneinfo` only, plus `companion.frame_state` for the
 frame-strip dot-class table and `companion.i18n` for the stable message IDs
 the nav/quick-action/frame-strip wording below declares; no import from
@@ -1181,6 +1181,12 @@ def logo_mark_html(size=28):
         '<svg class="%s" width="%d" height="%d" viewBox="0 0 32 32" '
         'aria-hidden="true" focusable="false">%s</svg>'
     ) % (LOGO_MARK_CLASS, size, size, LOGO_MARK_BODY)
+
+
+def escaped_message(message):
+    """The message in the visitor's language, HTML-escaped: the form a page
+    writes into an element body or a quoted attribute."""
+    return escape_html(i18n.t(message))
 
 
 def icon_html(icon_id, size=20, extra_class=""):

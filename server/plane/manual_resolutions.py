@@ -20,7 +20,7 @@ authenticated HTTP route) and the server reads it
 `enrich`). Lives at `{fleet root}/manual_resolutions.json` (one file for every frame), outside the
 git-tracked tree, so it survives a redeploy.
 
-Imports `server.plane.illustrations` but must never import
+Imports `server.plane.illustrations` and `server.plane.colour_rules` but must never import
 `server.plane.enrich` - that direction is reserved for `enrich` to
 import this module; the reverse would be an import cycle.
 
@@ -43,7 +43,7 @@ import threading
 from datetime import datetime, timezone
 
 from server import atomic_io, device_dirs
-from server.plane import illustrations
+from server.plane import colour_rules, illustrations
 
 MANUAL_RESOLUTIONS_FILENAME = "manual_resolutions.json"
 
@@ -57,8 +57,6 @@ MANUAL_RESOLUTION_MAX_ENTRIES = 200
 MANUAL_AIRLINE_NAME_MAX_LEN = 100
 
 RESERVED_KEY_PREFIX = "generic-"
-
-_PREFIX_RE = re.compile(r"^[A-Z]{3}$")
 
 # This module's positive allowlist against a hostile, free-typed airline
 # name reaching illustrations.py's path construction: the slug must be a
@@ -115,17 +113,10 @@ def _write(state_dir, registry):
     atomic_io.atomic_write(path, json.dumps(registry, indent=1))
 
 
-def normalise_prefix(raw):
-    """Return the upper-cased 3-letter ICAO prefix for `raw`, or `None` for
-    anything falsy, non-string, or not matching `_PREFIX_RE` after
-    stripping and upper-casing. Never raises.
-    """
-    if not isinstance(raw, str) or not raw:
-        return None
-    candidate = raw.strip().upper()
-    if not _PREFIX_RE.match(candidate):
-        return None
-    return candidate
+# The 3-letter ICAO prefix normaliser is the colour-rule module's: one
+# definition for every place a prefix is accepted. Upper-cased 3-letter
+# prefix, or `None` for anything falsy, non-string or malformed; never raises.
+normalise_prefix = colour_rules.normalise_rule_prefix
 
 
 def normalise_manual_airline_name(raw):
