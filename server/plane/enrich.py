@@ -31,7 +31,6 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
 
 # Support both package import and direct script execution.
 _HERE = os.path.dirname(os.path.abspath(__file__))  # server/plane
@@ -40,7 +39,26 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from server import http_fetch
-from server.plane import manual_resolutions, name_overrides, runway_config
+from server.plane import name_overrides, runway_config
+from server.plane.airline_prefixes import (  # noqa: F401
+    _AIRLINE_PREFIX_SHAPE_RE,
+    _ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK,
+    _ICAO_AIRLINE_PREFIXES,
+    airline_from_callsign,
+    airline_source_from_callsign,
+    names_without_artwork,
+    normalise_callsign,
+    static_airline_name_for_prefix,
+    static_prefixes_for_name,
+)
+from server.plane.unresolved_prefixes import (  # noqa: F401
+    UNRESOLVED_EXAMPLE_MAX_LEN,
+    UNRESOLVED_PREFIX_MAX_ENTRIES,
+    _unresolved_prefix_sort_key,
+    clear_resolved_unresolved_prefix,
+    note_unresolved_prefix,
+    trim_unresolved_prefixes,
+)
 
 ADSBDB_URL = "https://api.adsbdb.com/v0/callsign/{callsign}"
 
@@ -87,30 +105,10 @@ CACHE_MAX_ENTRIES = 600
 # callsign field can never inject a path segment or query parameter.
 _CALLSIGN_SAFE_RE = re.compile(r"^[A-Z0-9]+$")
 
-# Gate applied before any prefix lookup: the normalised callsign must be
-# alphanumeric-only, at least 4 characters, with its first three
-# characters in A-Z. Rejects a bare 3-letter string with no flight
-# suffix, a path-separator payload, and anything shorter than a real
-# callsign, before `_ICAO_AIRLINE_PREFIXES.get()` or
-# `_AIRLINE_NAME_CORRECTIONS.get()` is ever called.
-_AIRLINE_PREFIX_SHAPE_RE = re.compile(r"^[A-Z]{3}[A-Z0-9]+$")
-
 # adsbdb returns municipality names in title case (e.g. "Palma De
 # Mallorca"); the panel's Body role calls for sentence case. These
 # interior connective particles are lower-cased unless first word.
 _LOWERCASE_CITY_PARTICLES = {"de", "del", "la", "le", "van", "von", "di", "da"}
-
-
-def normalise_callsign(raw):
-    """Strip whitespace and upper-case `raw`; `None` for anything empty
-    or non-string. Every cache key and outbound request URL goes through
-    this, so equivalent-but-differently-formatted callsigns always
-    resolve to the same entry.
-    """
-    if not isinstance(raw, str):
-        return None
-    stripped = raw.strip().upper()
-    return stripped or None
 
 
 def _is_url_safe_callsign(normalised):
@@ -611,149 +609,6 @@ def city_for_state(route, state):
     return None
 
 
-# --- ICAO callsign-prefix -> airline-name fallback --------------------------
-#
-# Independent of adsbdb: the callsign's first three letters are a
-# standardised ICAO airline designator — stable reference data, not a
-# per-flight lookup. Values are copied verbatim from live-resolved
-# results, never retyped from a current public brand name and never
-# guessed.
-#
-# Three entries (FPO, CRL, CCM) hold the CORRECTED current name rather
-# than whatever adsbdb itself still resolves to — `test_enrich.py`
-# enforces the invariant that for every `_AIRLINE_NAME_CORRECTIONS` row,
-# this table's value for that prefix equals the corrected value, since
-# this table is itself the illustration-selection key and cannot mirror
-# a string the correction seam would immediately rewrite on the
-# adsbdb-hit path.
-#
-# La Compagnie's real ICAO prefix was for a while absent, after an
-# earlier candidate resolved to a different real airline in adsbdb; see
-# the DJT row below for how it was eventually confirmed.
-_ICAO_AIRLINE_PREFIXES = {
-    "AFR": "Air France",
-    # Corrected value: adsbdb still resolves this prefix to the
-    # pre-rebrand string "CCM Airlines" (see _AIRLINE_NAME_CORRECTIONS'
-    # CCM row); this table stores the corrected name directly.
-    "CCM": "Air Corsica",
-    "VLG": "Vueling Airlines",
-    "IBE": "Iberia Airlines",
-    "TAP": "TAP Portugal",
-    "TVF": "Transavia France",
-    "EZY": "easyJet",  # UK AOC
-    # EJU (easyJet Europe, Austrian AOC) flies the same brand/livery as
-    # EZY; this project vendors one asset for the brand and EJU is a
-    # confirmed permanent adsbdb miss, so it can never contradict a live
-    # adsbdb hit.
-    "EJU": "easyJet",
-    "WZZ": "Wizz Air",
-    "VOE": "Volotea",
-    "ITY": "ITA Airways",
-    "AEA": "Air Europa",
-    "DAH": "Air Algerie",
-    # Corrected value: adsbdb still resolves this prefix to the
-    # pre-rebrand "Europe Airpost" (see _AIRLINE_NAME_CORRECTIONS' FPO
-    # row); this table stores the corrected name directly.
-    "FPO": "ASL Airlines France",
-    "RAM": "Royal Air Maroc",
-    "TAR": "Tunisair",
-    "PGT": "Pegasus Airlines",
-    "LOT": "LOT Polish Airlines",
-    "CLG": "Chalair Aviation",
-    "TJT": "Twin Jet",
-    "FWI": "Air Caraïbes",
-    # Corrected value: adsbdb still resolves this prefix to the
-    # pre-rebrand "Corsairfly" (see _AIRLINE_NAME_CORRECTIONS' CRL row);
-    # this table stores the corrected name directly.
-    "CRL": "Corsair",
-    "FBU": "French Bee",
-    # Confirmed permanent adsbdb miss: KM Malta Airlines replaced Air
-    # Malta (ceased operations 2024) and adsbdb was never updated.
-    "KMM": "KM Malta Airlines",
-    # adsbdb resolves this prefix to the pre-2016 legacy brand name
-    # "Jetairfly"; this table deliberately keeps the current brand name
-    # instead. A flight whose callsign hits adsbdb still renders
-    # "Jetairfly" and drops to a lower illustration tier — the
-    # airline-only fallback path (this table) renders "TUIfly Belgium".
-    "JAF": "TUIfly Belgium",
-    # adsbdb's AIA callsign resolves live to "Avies", a different,
-    # defunct Estonian carrier that held the same ICAO prefix before
-    # ceasing operations in 2016. The real prefix is independently
-    # corroborated by Flightradar24, Airhex, Wikipedia, ERAA and IATA.
-    # Must equal _AIRLINE_NAME_CORRECTIONS' ("AIA", "Avies") value.
-    "AIA": "Amelia",
-    # adsbdb resolves this prefix correctly already — no correction row
-    # exists or should be added for it.
-    "HOP": "Air France Hop",
-    # Wizz Air Malta: a separate legal entity/AOC from WZZ (main Wizz
-    # Air), mapped to the parent brand name deliberately — same
-    # brand-standard livery, visually indistinguishable at this
-    # project's flat side-profile illustration fidelity. Wizz Air UK
-    # (WUK/W9) is out of scope and must not be added here.
-    "WMT": "Wizz Air",
-    # KlasJet, confirmed via a real observed flight at Orly.
-    "KLJ": "KlasJet",
-    # Air Caraïbes Atlantique: the group's long-haul AOC, a separate
-    # legal entity from FWI above but the same brand/livery — mapped to
-    # the parent brand's existing key, zero new artwork.
-    "CAJ": "Air Caraïbes",
-    # La Compagnie: adsbdb's airline endpoint for this code resolves to
-    # a different, unrelated US operator ("Denver Jet") — see the
-    # matching _AIRLINE_NAME_CORRECTIONS row.
-    "DJT": "La Compagnie",
-    "QAF": "Qatar Amiri Flight",
-    # South Korea Government: the ROKAF-operated presidential fleet.
-    # Not Kuwait Air Force, despite the shared "KAF" reading.
-    "KAF": "South Korea Government",
-    "RJA": "Royal Jordanian",
-    # French Air Force. The operator's real name is COTAM (Commandement
-    # du Transport Aerien Militaire) — named here for greppability; the
-    # illustration is filed under the broader "French Air Force" name.
-    "CTM": "French Air Force",
-    "SRA": "Saudi Royal Aviation",
-    "SVA": "Saudia",  # current name; "Saudi Arabian Airlines" is a legacy alias, never stored
-    # Defensive alias, not a second ICAO code: the observed callsign read
-    # TFV60HA, but the official prefix (above) is TVF — a letter
-    # transposition in the observed data is more likely than a real
-    # second code. Maps to the same "Transavia France" value.
-    "TFV": "Transavia France",
-    # Gendarmerie Nationale: the aviation branch of the French national
-    # gendarmerie, a state law-enforcement operator, not a commercial
-    # airline.
-    "FGN": "Gendarmerie Nationale",
-    # Iraqi Government: the Iraqi Prime Minister's Office aircraft
-    # (observed tail YI-ASF), a state operator, not a commercial
-    # airline.
-    "IPF": "Iraqi Government",
-}
-
-
-def static_airline_name_for_prefix(prefix):
-    """Return the static-table-only airline name for a bare 3-letter ICAO
-    `prefix`, or `None`. Deliberately narrower than
-    `airline_from_callsign()`: never consults the manual registry, only
-    `_ICAO_AIRLINE_PREFIXES`. Its one consumer is the companion's
-    supersession check on the Airlines management list, which needs to
-    ask "has the built-in table caught up with this prefix yet?" — a
-    question `airline_from_callsign()` alone can no longer answer once
-    the manual registry is in play.
-
-    Returns `None` for anything that is not exactly three uppercase ASCII
-    letters. Never raises.
-    """
-    if not isinstance(prefix, str) or len(prefix) != 3 or not prefix.isalpha() or prefix != prefix.upper():
-        return None
-    return _ICAO_AIRLINE_PREFIXES.get(prefix)
-
-
-def static_prefixes_for_name(airline_name):
-    """The built-in 3-letter prefixes whose built-in name is exactly
-    `airline_name`, sorted; `[]` for anything else. Never raises."""
-    if not isinstance(airline_name, str):
-        return []
-    return sorted(p for p, name in _ICAO_AIRLINE_PREFIXES.items() if name == airline_name)
-
-
 def apply_name_override(callsign, route, overrides):
     """Return `route` with its `airline_name` replaced by the owner's
     override for `callsign`'s ICAO prefix, or `route` unchanged when there
@@ -774,97 +629,6 @@ def apply_name_override(callsign, route, overrides):
     renamed = dict(route)
     renamed["airline_name"] = name
     return renamed
-
-
-# Airlines whose name is known from the callsign prefix but that have no
-# vendored artwork, so they are not in `_ICAO_AIRLINE_PREFIXES` (every value
-# there needs an illustration target). The frame draws a generic illustration
-# with this name. Each name was checked against adsbdb's airline endpoint; a
-# prefix adsbdb does not know, or resolves to an unrelated carrier, is left
-# to the owner's manual registry instead. A prefix here never overrides one
-# in `_ICAO_AIRLINE_PREFIXES`.
-_ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK = {
-    "THY": "Turkish Airlines",
-    "KLM": "KLM Royal Dutch Airlines",
-    "FDX": "FedEx Express",
-    "FIN": "Finnair",
-    "KAL": "Korean Air",
-    "UAE": "Emirates",
-}
-
-
-def names_without_artwork():
-    """The `(ICAO prefix, airline name)` pairs known by name only (no
-    vendored artwork), sorted by name then prefix. A fresh tuple, so a
-    caller can never change the lookup table."""
-    return tuple(sorted(
-        _ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK.items(),
-        key=lambda pair: (pair[1].casefold(), pair[0])))
-
-
-def airline_source_from_callsign(callsign, manual_registry=None):
-    """Return `(airline_name, source)` for `callsign`'s ICAO prefix,
-    where `source` is `"static"`, `"manual"`, or `None`.
-
-    Gate and lookup order is security-relevant — never reorder:
-      1. `normalise_callsign()`; `None` -> `(None, None)`.
-      2. `_AIRLINE_PREFIX_SHAPE_RE` fails -> `(None, None)`, before any
-         registry read.
-      3. `_ICAO_AIRLINE_PREFIXES.get(prefix)` — a hit wins immediately
-         and always (a prefix present in both tables can never report
-         `"manual"`), then `_ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK`.
-      4. Only on a static miss,
-         `manual_resolutions.airline_name_for_prefix(prefix, manual_registry)`.
-      5. Otherwise `(None, None)`.
-
-    `manual_registry`: the registry the caller loaded once this cycle via
-    `manual_resolutions.load_manual_resolutions(state_dir)`. `None` means
-    the empty registry, matching a caller that never loaded one.
-
-    Never raises: every gate is a type/shape check before either table is
-    consulted, and `manual_resolutions.airline_name_for_prefix()` itself
-    never raises (it reads its `registry` argument, never the disk).
-    """
-    normalised = normalise_callsign(callsign)
-    if normalised is None:
-        return None, None
-    if not _AIRLINE_PREFIX_SHAPE_RE.match(normalised):
-        return None, None
-    prefix = normalised[:3]
-    static_name = _ICAO_AIRLINE_PREFIXES.get(prefix)
-    if static_name:
-        return static_name, "static"
-    name_only = _ICAO_AIRLINE_NAMES_WITHOUT_ARTWORK.get(prefix)
-    if name_only:
-        return name_only, "static"
-    manual_name = manual_resolutions.airline_name_for_prefix(prefix, manual_registry)
-    if manual_name:
-        return manual_name, "manual"
-    return None, None
-
-
-def airline_from_callsign(callsign, manual_registry=None):
-    """Return the airline name for `callsign`'s ICAO prefix, or `None`.
-    A thin wrapper: `return airline_source_from_callsign(callsign,
-    manual_registry)[0]`. Never raises.
-
-    Returnable values now include operator-supplied names from
-    `server.plane.manual_resolutions`'s runtime registry, not only fixed
-    `_ICAO_AIRLINE_PREFIXES` values. This stays safe for
-    `illustrations.py`'s path construction because
-    `manual_resolutions.add_entry()` refuses at write time any name
-    whose slug fails a positive allowlist, and
-    `load_manual_resolutions()` re-applies that allowlist on every
-    read — a hostile or traversal-shaped name can never be stored, let
-    alone returned from here.
-
-    Performs no network access and opens no file of its own: `manual_registry`
-    is the registry the caller loaded once this cycle via
-    `manual_resolutions.load_manual_resolutions(state_dir)`. A caller that
-    passes `None` (including one that never loaded a registry) sees an
-    empty registry here.
-    """
-    return airline_source_from_callsign(callsign, manual_registry)[0]
 
 
 def airline_only_route(airline_name):
@@ -996,168 +760,3 @@ def trim_cache(cache, max_entries=CACHE_MAX_ENTRIES):
     while len(cache) > max_entries:
         oldest_key = next(iter(cache))
         cache.pop(oldest_key, None)
-
-
-# --- Unrecognized-ICAO-prefix recorder --------------------------------------
-#
-# `resolve_route()`'s `"miss"` outcome means neither adsbdb, the static
-# table, nor the manual registry resolved a shape-valid callsign's
-# prefix. This section is observability only: it does not change
-# `resolve_route()`'s contract or anything the renderer sees.
-#
-# `count` increments once per poll cycle the prefix is seen, not once
-# per distinct flight — an aircraft held on the runway across ten cycles
-# reads as ten. This must never be presented as a flight count.
-#
-# The remediation for a prefix that shows up here is to live-verify it
-# against adsbdb and add a row to `_ICAO_AIRLINE_PREFIXES`. Never guess
-# an airline name from the three letters alone.
-
-# Bounds the registry's entry count so a spoofed or buggy callsign field
-# cannot grow poll_state.json without limit — sized like the 300-entry
-# enrichment_cache this file already tolerates.
-UNRESOLVED_PREFIX_MAX_ENTRIES = 200
-
-# Bounds the stored example callsign's length. Real ICAO callsigns are at
-# most eight characters, but the shape regexes above impose no length
-# limit, and ADS-B callsign fields are unauthenticated and spoofable.
-UNRESOLVED_EXAMPLE_MAX_LEN = 16
-
-
-def note_unresolved_prefix(callsign, registry, now=None, manual_registry=None):
-    """Record `callsign`'s 3-letter ICAO prefix in `registry` as an
-    unrecognized carrier, or return `None` without recording anything.
-
-    Records only when `callsign` passes `_AIRLINE_PREFIX_SHAPE_RE` AND
-    `airline_from_callsign(callsign, manual_registry)` returns `None` —
-    both derived from that single call, so this function can never drift
-    from `airline_from_callsign()`'s resolve/`None` verdict as either
-    backing table grows. `clear_resolved_unresolved_prefix()` (this
-    function's structural inverse) is gated on the identical call, with
-    the identical `manual_registry`, so the two can never disagree.
-
-    `registry` is a plain, JSON-serialisable dict
-    (`poll_state.json`'s `unresolved_prefixes` key) mapping a prefix to
-    `{"count", "first_seen", "last_seen", "example_callsign"}`. A first
-    sighting sets `count=1` and both timestamps to `now`; a later
-    sighting increments `count`, updates `last_seen`/`example_callsign`,
-    and leaves `first_seen` untouched.
-
-    `now` defaults to a UTC ISO-8601 string computed inside the
-    function, but stays injectable. `manual_registry` is the registry the
-    caller loaded once this cycle via
-    `manual_resolutions.load_manual_resolutions(state_dir)`; `None` means
-    the empty registry. `example_callsign` is truncated to
-    `UNRESOLVED_EXAMPLE_MAX_LEN`. A pre-existing entry that is not a
-    well-shaped dict is rebuilt fresh rather than trusted. Never raises.
-    """
-    if not isinstance(registry, dict):
-        return None
-    normalised = normalise_callsign(callsign)
-    if normalised is None:
-        return None
-    if not _AIRLINE_PREFIX_SHAPE_RE.match(normalised):
-        return None
-    if airline_from_callsign(callsign, manual_registry) is not None:
-        return None
-
-    prefix = normalised[:3]
-    if now is None:
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    example = normalised[:UNRESOLVED_EXAMPLE_MAX_LEN]
-
-    entry = registry.get(prefix)
-    if not isinstance(entry, dict) or not isinstance(entry.get("count"), int):
-        registry[prefix] = {
-            "count": 1,
-            "first_seen": now,
-            "last_seen": now,
-            "example_callsign": example,
-        }
-    else:
-        entry["count"] = entry["count"] + 1
-        entry["last_seen"] = now
-        entry["example_callsign"] = example
-
-    return prefix
-
-
-def clear_resolved_unresolved_prefix(callsign, registry, manual_registry=None):
-    """Remove `callsign`'s 3-letter ICAO prefix from `registry` if
-    present AND now resolves, returning the removed prefix; otherwise
-    `None`, leaving `registry` untouched. Never raises.
-
-    `note_unresolved_prefix()` already stops recording a prefix once it
-    resolves, but nothing removed an entry that predates the resolution
-    — without this function a resolved prefix would keep showing up in
-    the gap report as a phantom, permanently stale entry. Written as that
-    function's structural inverse, with the identical gate order (and the
-    same `manual_registry`), so the two can never drift apart.
-
-    The resolution test is `airline_from_callsign(callsign,
-    manual_registry)` — a hit in either table — deliberately never a
-    `resolve_route()` source value: the source describes only this
-    cycle's specific adsbdb outcome (adsbdb wins by construction there),
-    not whether the prefix as a whole is now resolvable. `manual_registry`
-    is the registry the caller loaded once this cycle via
-    `manual_resolutions.load_manual_resolutions(state_dir)`; `None` means
-    the empty registry.
-
-    Must run, in the caller (`server/poll_loop.py`'s `run_once()`),
-    before `trim_unresolved_prefixes()` and the `unresolved_prefixes`
-    write-back, so a newly-resolved prefix is removed the same cycle it
-    stops mattering. Calling this twice for the same callsign is safe —
-    the second call finds the prefix already absent.
-    """
-    if not isinstance(registry, dict):
-        return None
-    normalised = normalise_callsign(callsign)
-    if normalised is None:
-        return None
-    if not _AIRLINE_PREFIX_SHAPE_RE.match(normalised):
-        return None
-    prefix = normalised[:3]
-    if prefix not in registry:
-        return None
-    if airline_from_callsign(callsign, manual_registry) is None:
-        return None
-    del registry[prefix]
-    return prefix
-
-
-def _unresolved_prefix_sort_key(item):
-    """Sort key used by `trim_unresolved_prefixes()` to find the weakest
-    (most evictable) entry: lowest `count` first, then oldest `last_seen`,
-    then lexicographically smallest prefix. A malformed entry (not a dict,
-    or a non-string/missing `last_seen`) sorts as the weakest possible
-    candidate rather than raising.
-    """
-    prefix, entry = item
-    if not isinstance(entry, dict):
-        return (-1, "", prefix)
-    count = entry.get("count")
-    if not isinstance(count, int):
-        count = -1
-    last_seen = entry.get("last_seen")
-    if not isinstance(last_seen, str):
-        last_seen = ""
-    return (count, last_seen, prefix)
-
-
-def trim_unresolved_prefixes(registry, max_entries=UNRESOLVED_PREFIX_MAX_ENTRIES):
-    """Bound `registry` to at most `max_entries` by evicting the weakest
-    entry — lowest `count`, then oldest `last_seen`, then
-    lexicographically smallest prefix — one at a time.
-
-    Deliberately not insertion-order eviction: the oldest entry here is
-    the longest-standing coverage gap, the most valuable row in this
-    registry, and a recurring prefix must outrank one-off arrivals.
-    Insertion-order eviction would let a burst of spoofed or one-off
-    prefixes push out the finding this registry exists to surface.
-    Tolerates malformed entries. Does nothing for a non-dict `registry`.
-    """
-    if not isinstance(registry, dict):
-        return
-    while len(registry) > max_entries:
-        weakest_prefix, _weakest_entry = min(registry.items(), key=_unresolved_prefix_sort_key)
-        registry.pop(weakest_prefix, None)

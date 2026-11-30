@@ -1081,7 +1081,7 @@ def validate_illustration_file(path):
 
 def target_airline_names():
     """Distinct `resolved_airline_name` values of `_ILLUSTRATION_TARGETS`,
-    order-preserving and de-duplicated. `enrich.py`'s ICAO-prefix table is
+    order-preserving and de-duplicated. `airline_prefixes.py`'s ICAO-prefix table is
     checked against this output, so a drift fails the suite instead of
     silently orphaning a callsign-prefix resolution.
     """
