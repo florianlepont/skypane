@@ -11,7 +11,7 @@ from companion import console_pairing, prefs, routes, throttle
 from companion.pages import audit_page, update_page
 from companion_app_server import get, http_request, login, with_csrf
 from server import atomic_io
-from server import firmware_registry as fr
+from server.firmware import registry as fr
 from skypane_fw_image import build_image
 
 _NOW = "2026-09-28T12:00:00+00:00"

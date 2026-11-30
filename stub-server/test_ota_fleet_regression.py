@@ -36,7 +36,8 @@ for _path in (REPO_ROOT, os.path.join(REPO_ROOT, "test-support")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from server import firmware_cli, firmware_registry, fleet_db, hardware  # noqa: E402 - path bootstrap above must run first
+from server import fleet_db, hardware  # noqa: E402 - path bootstrap above must run first
+from server.firmware import cli as firmware_cli, registry as firmware_registry  # noqa: E402 - path bootstrap above must run first
 from skypane_fw_image import build_image  # noqa: E402
 from skypane_legacy_registry import legacy_release, write_legacy_registry  # noqa: E402
 from skypane_test_support import child_env  # noqa: E402

@@ -1,17 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Behaviour tests for server/firmware_cli.py -- the deploy-time operator
-CLI that publishes releases into server/firmware_registry.py.
+"""Behaviour tests for server/firmware/cli.py -- the deploy-time operator
+CLI that publishes releases into server/firmware/registry.py.
 
 Every assertion is about observable behaviour (exit codes, stdout/stderr
 lines, registry contents) -- never about the module's source text.
 """
 import hashlib
 import os
+import subprocess
+import sys
+import tempfile
 
 import pytest
 
-from server import firmware_cli, firmware_registry, hardware
+from server import hardware
+from server.firmware import cli as firmware_cli, registry as firmware_registry
 from skypane_fw_image import build_image, other_modulus
+from skypane_test_support import REPO_ROOT, child_env
 
 COMMIT = "a" * 40
 
@@ -959,3 +964,49 @@ def test_check_image_rejects_unknown_type_and_symlink(tmp_path, capsys):
     assert firmware_cli.main(["check-image", "--hardware-type", "nope", str(image_path)]) == 2
     assert firmware_cli.main(["check-image", str(link)]) == 1
     assert "symlink" in capsys.readouterr().err
+
+
+# --- entry points and bootstrap ---------------------------------------------
+
+def test_repo_root_bootstrap_points_at_the_repository_root():
+    from server.firmware import image
+    assert os.path.samefile(firmware_cli._repo_root(), REPO_ROOT)
+    assert os.path.samefile(image._REPO_ROOT, REPO_ROOT)
+
+
+def _foreign_run(args):
+    with tempfile.TemporaryDirectory() as cwd:
+        env = child_env()
+        env["PYTHONPATH"] = os.pathsep.join(
+            [REPO_ROOT, env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+        return subprocess.run(
+            [sys.executable, *args], env=env, cwd=cwd,
+            capture_output=True, text=True, timeout=60)
+
+
+def test_dash_m_firmware_cli_help_from_foreign_cwd():
+    result = _foreign_run(["-m", "server.firmware.cli", "--help"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "usage" in result.stdout.lower()
+
+
+def test_import_firmware_modules_from_foreign_cwd():
+    result = _foreign_run([
+        "-c",
+        "import server.firmware.registry, server.firmware.image\n"])
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_deploy_import_argv_publishes_a_release_from_a_foreign_cwd(tmp_path):
+    """The exact command deploy/activate.sh runs after the release swap:
+    `-m server.firmware.cli --state-dir <state> import-dir <releases>`."""
+    base = tmp_path / "releases"
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    _write_release_subdir(base, "fw-v1.0.1")
+    result = _foreign_run([
+        "-m", "server.firmware.cli", "--state-dir", str(state_dir),
+        "import-dir", str(base)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "added fw-v1.0.1" in result.stdout
+    assert _versions(state_dir) == ["fw-v1.0.1"]

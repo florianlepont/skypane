@@ -7,7 +7,7 @@
 # text: firmware/LICENSE.
 """Minimal bring-your-own-server for FlightPortrait frames. Stdlib only,
 plus the stdlib-only shared modules server.atomic_io, server.device_policy,
-server.state_store and server.firmware_registry.
+server.state_store and server.firmware.registry.
 
 Implements the three device endpoints from docs/PROTOCOL.md well enough
 to run a stock frame: point the frame at this host during BLE
@@ -49,7 +49,7 @@ the companion app's saved bring-up-LED setting; --image-url-scheme lets
 image_url advertise https behind a TLS-terminating reverse proxy.
 
 The same response's firmware field is the operator's scheduled release,
-or null, computed by server/firmware_registry.py's compute_offer() from
+or null, computed by server/firmware/registry.py's compute_offer() from
 the request's own X-Fw-Version/X-Ota-Result headers, which this file
 records into <state-dir>/firmware/device_report.json. A served release
 image is fetched from GET /fw/<sha256>.bin, content-addressed against
@@ -288,7 +288,7 @@ _DEVICE_IMG_PATH_RE = re.compile(r"\A/img/(d_[0-9a-f]{8})/([0-9a-f]{64})\.bin\Z"
 # never matches - all fall through to the generic 404 below rather than
 # reaching firmware_image_path() with an unvalidated string.
 _FW_PATH_RE = re.compile(r"\A/fw/([0-9a-f]{64})\.bin\Z")
-# 64 KiB, matching server/firmware_registry.py's own hashing chunk size -
+# 64 KiB, matching server/firmware/registry.py's own hashing chunk size -
 # a release image is never held in memory all at once.
 _FW_STREAM_CHUNK_BYTES = 65536
 
@@ -399,7 +399,7 @@ def save_battery_state(state_dir, mv):
 # --- OTA offer composition and device report recording -------------------
 #
 # firmware/device_report.json is owned by this file alone --
-# server/firmware_registry.py only ever reads it (see that module's own
+# server/firmware/registry.py only ever reads it (see that module's own
 # docstring). Every write below goes through _write_device_report(),
 # guarded by _device_report_lock against this process's own other
 # request-handling threads; no inter-process file lock is added on top,
@@ -408,7 +408,7 @@ def save_battery_state(state_dir, mv):
 _device_report_lock = threading.Lock()
 
 # The device-reported firmware version, one to 31 of the same characters
-# server/firmware_registry.py's own VERSION_RE allows for a release tag --
+# server/firmware/registry.py's own VERSION_RE allows for a release tag --
 # permissive enough for a bench build's free-form suffix too.
 _FW_VERSION_HEADER_RE = re.compile(r"\A[A-Za-z0-9._-]{1,31}\Z")
 
@@ -424,7 +424,7 @@ _OTA_RESULT_HEADER_RE = re.compile(
 _OTA_RESULT_HEADER_MAX_BYTES = 64
 
 # The newest events kept per device in firmware/device_report.json --
-# matches server/firmware_registry.py's own defensive re-cap on load, so
+# matches server/firmware/registry.py's own defensive re-cap on load, so
 # a value trimmed here on write is never re-expanded by the next read.
 _DEVICE_REPORT_EVENTS_KEEP = 50
 
@@ -590,7 +590,7 @@ def _is_registered_release(state_dir, sha256):
 
 def _write_device_report(state_dir, doc):
     """The one writer of firmware/device_report.json anywhere in this
-    process -- server/firmware_registry.py deliberately never writes it.
+    process -- server/firmware/registry.py deliberately never writes it.
     firmware/ is created through the registry's own helper, since either
     module may be the first to create it under a fresh state dir.
     """
@@ -633,7 +633,7 @@ def _record_device_report_and_offer(
     base_url = "%s://%s" % (image_url_scheme, host)
 
     # registry_lock is taken first, _device_report_lock second -- the
-    # same lock server.firmware_registry's own writers (schedule_release,
+    # same lock server.firmware.registry's own writers (schedule_release,
     # cancel_schedule, apply_reconcile) already hold for their whole
     # read-modify-write. Loading the registry *inside* this lock, instead
     # of before it as before, is what makes the offer decision below
@@ -1110,7 +1110,7 @@ class Handler(BaseHTTPRequestHandler):
                     ctx.state_dir, battery_mv, ctx.recover_mv),
                 ctx.state_dir),
             # The operator's scheduled release, gated by
-            # server/firmware_registry.py's compute_offer(). Deliberately
+            # server/firmware/registry.py's compute_offer(). Deliberately
             # does not go through quiet_hours_sleep_s()/display_off_sleep_s()
             # above - a scheduled update reaches the frame at its next
             # wake whatever the display/quiet-hours mode.

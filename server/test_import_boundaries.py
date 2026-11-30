@@ -260,7 +260,7 @@ _MODULE_ENTRY_POINTS = (
     "server.fleet_migrate",
     "server.retire_legacy_state",
     "server.sqlite_migrations",
-    "server.firmware_cli",
+    "server.firmware.cli",
     "server.check_interval",
     "server.plane.render",
 )

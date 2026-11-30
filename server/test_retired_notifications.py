@@ -20,7 +20,7 @@ if REPO_ROOT not in sys.path:
 
 import server.device_config as device_config  # noqa: E402
 from server import hardware  # noqa: E402
-import server.firmware_registry as firmware_registry  # noqa: E402
+import server.firmware.registry as firmware_registry  # noqa: E402
 import server.http_fetch as http_fetch  # noqa: E402
 import server.net.safe_fetch as safe_fetch  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402

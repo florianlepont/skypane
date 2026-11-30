@@ -12,7 +12,8 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from companion.test_browser_ux_helpers import _login
-from server import atomic_io, firmware_registry as fr
+from server import atomic_io
+from server.firmware import registry as fr
 from skypane_fw_image import build_image
 
 pytestmark = pytest.mark.browser

@@ -24,7 +24,7 @@ from companion.pages import update_page
 from companion_app_server import get, http_request, login, with_csrf
 from companion_markup import flash_toast_title_detail
 from server import atomic_io
-from server import firmware_registry as fr
+from server.firmware import registry as fr
 from skypane_fw_image import build_image
 
 # Where an install or cancel result lands: the served frame's Fleet view.

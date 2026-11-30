@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Tests for server/firmware_image.py: parser and target validation on
+"""Tests for server/firmware/image.py: parser and target validation on
 synthetic images from the shared test-support builder."""
 import base64
 import dataclasses
@@ -8,8 +8,8 @@ import pathlib
 
 import pytest
 
-import server.firmware_image as fi
-import server.firmware_registry as fr
+import server.firmware.image as fi
+import server.firmware.registry as fr
 import server.hardware as hardware
 from skypane_fw_image import CORRUPTIONS, build_image, default_modulus
 

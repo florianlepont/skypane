@@ -183,7 +183,8 @@ def test_state_dirs_never_come_from_unvalidated_paths(fleet, tmp_path):
 import shutil
 import threading
 
-from server import firmware_registry, poll_cycle, request_budget, state_store, zone_fetch
+from server import poll_cycle, request_budget, state_store, zone_fetch
+from server.firmware import registry as firmware_registry
 from server.plane import detect
 
 GEOFENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

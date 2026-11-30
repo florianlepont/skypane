@@ -38,7 +38,7 @@ from server.plane import colour_rules, manual_resolutions  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402
 from server import atomic_io  # noqa: E402
-from server import firmware_registry as fr  # noqa: E402
+from server.firmware import registry as fr  # noqa: E402
 from skypane_fw_image import build_image  # noqa: E402
 
 RELEASE_SEED_NOW = "2026-09-28T12:00:00+00:00"

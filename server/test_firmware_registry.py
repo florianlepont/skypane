@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Behaviour tests for server/firmware_registry.py: the release registry
+"""Behaviour tests for server/firmware/registry.py: the release registry
 storage, publish/schedule/cancel, and the pure offer/reconcile/view
 functions every other OTA surface uses.
 
@@ -13,8 +13,8 @@ import os
 
 import pytest
 
-from server import firmware_image
-from server import firmware_registry as registry_mod
+from server.firmware import image as firmware_image
+from server.firmware import registry as registry_mod
 from server import hardware
 from skypane_fw_image import build_image, other_modulus
 

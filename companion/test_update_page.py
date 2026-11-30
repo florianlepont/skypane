@@ -25,7 +25,7 @@ from companion.pages import update_page
 from companion_app_server import get, login
 from companion_markup import parse_html, toast_title_detail
 from server import atomic_io
-from server import firmware_registry as fr
+from server.firmware import registry as fr
 from skypane_fw_image import build_image
 
 _NOW = "2026-09-28T12:00:00+00:00"

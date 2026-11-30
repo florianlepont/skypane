@@ -152,7 +152,8 @@ def test_the_token_never_leaks_into_headers_urls_or_logs(probe, capsys):
 from companion.pages import airlines_page, config_page, update_page  # noqa: E402
 from companion_app_server import csrf_token_of, login, with_csrf, with_csrf_part  # noqa: E402
 import companion.test_companion_app_helpers as cah  # noqa: E402
-from server import device_config, firmware_registry  # noqa: E402
+from server import device_config  # noqa: E402
+from server.firmware import registry as firmware_registry  # noqa: E402
 from server.plane import (  # noqa: E402
     calendar_rules, colour_rules, manual_resolutions, name_overrides)
 

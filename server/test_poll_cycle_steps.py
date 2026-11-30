@@ -22,7 +22,7 @@ import os
 import pytest
 
 import server.device_config as device_config
-import server.firmware_registry as firmware_registry
+import server.firmware.registry as firmware_registry
 import server.plane.enrich as enrich
 import server.plane.render as render
 from server import hardware
