@@ -30,6 +30,10 @@ import companion.page_context as page_context
 import companion.ui_components as ui_components
 from companion import airline_collection, fleet_unresolved
 from companion.pages import airline_missing, airline_rows, airline_sheet, airline_table
+from companion.pages.resolve_forms import (  # noqa: F401
+    UPLOAD_CONSTRAINTS,
+    _upload_constraints_html,
+)
 from companion.ui_base import AIRLINE_EDITOR_LABEL, validation_attrs
 from server.plane import airline_default_types, illustrations
 # manual_resolutions and enrich import this page module in
@@ -57,11 +61,6 @@ ASK_TYPE_LABEL = i18n.msg("airlines.artwork_aircraft_type", "Aircraft type")
 # A trigger that already knows the aircraft type (a type row's "Add artwork")
 # carries it here; the dialog then shows it as a fixed chip instead of the select.
 FIXED_TYPE_ATTR = "data-view-panel-fixed-type"
-UPLOAD_CONSTRAINTS = (
-    i18n.msg("airlines.constraint_transparent_png", "Transparent PNG"),
-    i18n.msg("airlines.constraint_min_width", "At least 1200 px wide"),
-    i18n.msg("airlines.constraint_landscape", "Landscape"),
-)
 DIALOG_CANCEL_TEXT = i18n.msg("airlines.cancel", "Cancel")
 DIALOG_UPLOAD_TEXT = i18n.msg("airlines.table_upload", "Upload")
 
@@ -1001,12 +1000,6 @@ def _ask_type_html(inline=False):
     return (
         '<div class="upload-type-row"><label class="upload-type-row__label" for="%s">%s</label>%s%s</div>'
     ) % (select_id, escape_html(i18n.t(ASK_TYPE_LABEL)), select, chip)
-
-
-def _upload_constraints_html():
-    """The compact list of what the picture must be."""
-    return '<ul class="upload-constraints">%s</ul>' % "".join(
-        "<li>%s</li>" % escape_html(i18n.t(text)) for text in UPLOAD_CONSTRAINTS)
 
 
 def _resolve_upload_form_html(action, id_suffix):
