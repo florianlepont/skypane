@@ -270,7 +270,10 @@ Detection and rendering:
   `server/plane/airline_prefixes.py` holds the static ICAO prefix to
   airline-name tables and the callsign-to-airline lookup, and
   `server/plane/unresolved_prefixes.py` the unrecognised-prefix recorder;
-  `enrich.py` re-exports both.
+  `enrich.py` re-exports both. `server/plane/runway_geometry.py` holds the
+  runway geometry (runway ids and blocks, axis, corridor numbers, along- and
+  cross-track position, axis deviation); `detect.py` keeps provider polling,
+  candidate selection and the command line, and re-exports the geometry.
 - `server/plane/render/`: the renderers. `layout.py` is the dispatcher
   (`build_canvas`), with `style`, `text`, `glyphs`, `hold_screens` and `cli`
   beside it; `landscape.py`, `landscape_card.py`, `landscape_common.py` and
