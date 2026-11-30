@@ -43,6 +43,9 @@ if _REPO_ROOT not in sys.path:
 
 from server import atomic_io, device_dirs, hardware, sqlite_migrations  # noqa: E402
 from server.sqlite_migrations import Policy, Step  # noqa: E402
+from server.fleet_db_migrations import (  # noqa: E402,F401
+    _count_rows,
+)
 
 FLEET_DB_FILENAME = "fleet.db"
 FLEET_STATUS_FILENAME = "fleet_status.json"
@@ -264,11 +267,6 @@ def _copy_user_sessions(conn: sqlite3.Connection) -> None:
         f"SELECT {_SESSION_COLUMNS} FROM sessions WHERE principal = 'user' "
         "ORDER BY rowid"
     )
-
-
-def _count_rows(conn: sqlite3.Connection, table: str) -> int:
-    # `table` is one of two fixed names from this module, never input.
-    return int(conn.execute("SELECT COUNT(*) FROM " + table).fetchone()[0])
 
 
 def _migrate_v5(conn: sqlite3.Connection) -> None:
