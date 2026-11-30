@@ -32,8 +32,10 @@ import os
 import sqlite3
 import sys
 import time
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any, cast
 
 import server.atomic_io as atomic_io
 import server.check_interval as check_interval
@@ -58,6 +60,15 @@ import server.screen_layouts as screen_layouts
 import server.state_store as state_store
 import server.wake as wake
 import server.zone_fetch as zone_fetch
+
+if TYPE_CHECKING:
+    from PIL import Image
+
+    from server import hardware
+    from server.polling import fleet_zones
+
+# A JSON object read from or written to poll_state.json or a provider response.
+_Record = dict[str, Any]
 
 DEFAULT_STATE_DIR = state_store.DEFAULT_STATE_DIR
 POLL_INTERVAL_S = 30
@@ -109,7 +120,7 @@ class PollBusy(RuntimeError):
     exception's message and returns 1).
     """
 
-    def __init__(self, lock_path, waited_s):
+    def __init__(self, lock_path: str, waited_s: float) -> None:
         self.lock_path = lock_path
         self.waited_s = waited_s
         super().__init__(
@@ -119,7 +130,7 @@ class PollBusy(RuntimeError):
 
 
 @contextlib.contextmanager
-def poll_cycle_lock(state_dir, timeout_s=None):
+def poll_cycle_lock(state_dir: str, timeout_s: float | None = None) -> Iterator[None]:
     """Serialises a poll cycle across every process sharing `state_dir`.
     `timeout_s=None` (the systemd oneshot's default) waits up to
     POLL_LOCK_WAIT_S; `timeout_s=0` (the companion's non-blocking fast
@@ -141,14 +152,14 @@ def poll_cycle_lock(state_dir, timeout_s=None):
         raise PollBusy(lock_path, timeout_s) from exc
 
 
-def now_s():
+def now_s() -> float:
     """Wall-clock epoch seconds, injectable so tests can drive cadence
     without sleeping through real 90s windows.
     """
     return time.time()
 
 
-def _as_timestamp(value):
+def _as_timestamp(value: object) -> float | None:
     """A persisted timestamp as a float, or None if missing/not a real
     number (bools rejected explicitly). Never raises.
     """
@@ -157,7 +168,7 @@ def _as_timestamp(value):
     return float(value)
 
 
-def normalise_pending(value: object) -> list[dict]:
+def normalise_pending(value: object) -> list[_Record]:
     """Coerce poll_state.json's "pending_flights" into a list of
     `{"flight": dict, "first_seen": float, "last_seen": float}` entries
     (`last_seen` falls back to `first_seen` for an entry saved before it
@@ -166,7 +177,7 @@ def normalise_pending(value: object) -> list[dict]:
     """
     if not isinstance(value, list):
         return []
-    entries: list[dict] = []
+    entries: list[_Record] = []
     for entry in value:
         if not isinstance(entry, dict):
             continue
@@ -197,8 +208,9 @@ def advance_is_due(last_advance_at: float | None, now: float, min_interval_s: fl
 
 
 def enqueue_pending(
-    pending: list[dict], flight: dict, now: float, max_entries: int | None = None, evicted_entries: list | None = None,
-) -> list:
+    pending: list[_Record], flight: _Record, now: float, max_entries: int | None = None,
+    evicted_entries: list[_Record] | None = None,
+) -> list[Any]:
     """Append `flight` to the pending queue; return hexes evicted by the
     depth cap. Re-detecting an already-queued aircraft refreshes its
     record and its `last_seen` but leaves `first_seen` untouched (it
@@ -225,9 +237,10 @@ def enqueue_pending(
 
 
 def pop_fresh_pending(
-    pending: list[dict], now: float, max_staleness_s: float | None = None, defer=None,
-    dropped_entries: list | None = None,
-) -> tuple[dict | None, list]:
+    pending: list[_Record], now: float, max_staleness_s: float | None = None,
+    defer: Callable[[_Record], bool] | None = None,
+    dropped_entries: list[_Record] | None = None,
+) -> tuple[_Record | None, list[Any]]:
     """Pop the most recently seen still-fresh entry, dropping any entry that
     exceeded `max_staleness_s` on the way. Returns `(flight_or_None,
     dropped_hexes)`; mutates `pending` in place. A negative age (clock
@@ -242,8 +255,8 @@ def pop_fresh_pending(
     """
     if max_staleness_s is None:
         max_staleness_s = MAX_STALENESS_S
-    dropped: list = []
-    fresh: list = []
+    dropped: list[Any] = []
+    fresh: list[_Record] = []
     for entry in pending:
         if (now - entry["first_seen"]) > max_staleness_s:
             dropped.append(entry["flight"].get("hex"))
@@ -251,17 +264,20 @@ def pop_fresh_pending(
                 dropped_entries.append(entry)
         else:
             fresh.append(entry)
-    chosen = None
+    chosen: _Record | None = None
     for entry in fresh:
         if defer is not None and defer(entry["flight"]):
             continue
-        if chosen is None or entry.get("last_seen", entry["first_seen"]) >= chosen.get("last_seen", chosen["first_seen"]):
+        if chosen is None or (
+            cast("float", entry.get("last_seen", entry["first_seen"]))
+            >= cast("float", chosen.get("last_seen", chosen["first_seen"]))
+        ):
             chosen = entry
     pending[:] = [entry for entry in fresh if entry is not chosen]
     return (chosen["flight"] if chosen is not None else None), dropped
 
 
-def _extract_aircraft(snapshot):
+def _extract_aircraft(snapshot: object) -> list[Any]:
     """A raw aggregator response's aircraft array, under a provider-specific
     key ("ac" or "aircraft"). Never raises; [] on any unexpected shape.
     """
@@ -274,7 +290,7 @@ def _extract_aircraft(snapshot):
     return []
 
 
-def _state_source(flight, prior_state, state):
+def _state_source(flight: _Record, prior_state: str | None, state: str | None) -> str:
     """Log-only: `_classify_state_source()`, plus "trend" when the state came
     from the altitude trend because the vertical rate and the held state gave
     none.
@@ -286,7 +302,7 @@ def _state_source(flight, prior_state, state):
     return source
 
 
-def _classify_state_source(vertical_rate_fpm):
+def _classify_state_source(vertical_rate_fpm: object) -> str:
     """Log-only: was this cycle's state newly inferred from a vertical-rate
     reading that crossed a threshold, or held over (deadband/missing/
     non-numeric)?
@@ -300,7 +316,7 @@ def _classify_state_source(vertical_rate_fpm):
     return "held"
 
 
-def _reconcile_firmware(state_dir, now):
+def _reconcile_firmware(state_dir: str, now: str) -> None:
     """Fold every device-reported OTA outcome into the release registry
     of its hardware type, once per cycle, called before the hold decision so a battery-hold,
     quiet-hours or display-off cycle still closes out an install,
@@ -319,7 +335,7 @@ def _reconcile_firmware(state_dir, now):
         )
 
 
-def write_panel_atomic(state_dir, rendered):
+def write_panel_atomic(state_dir: str, rendered: bytes) -> bool:
     """Write `rendered` (packed panel bytes) to <state_dir>/panel.bin only if
     its SHA-256 differs from the currently-served bytes - a same-directory-
     mkstemp-then-os.replace() via atomic_io, so byos_server.py can never
@@ -337,7 +353,7 @@ def write_panel_atomic(state_dir, rendered):
     return True
 
 
-def _classify_source_fault(diagnostics):
+def _classify_source_fault(diagnostics: object) -> bool:
     """True only when every ADS-B provider this cycle queried failed
     outright - never merely because providers found nothing on the
     runway (both cases return a `None` selection from
@@ -356,7 +372,7 @@ def _classify_source_fault(diagnostics):
     return set(failed) == set(queried)
 
 
-def _last_source_fault(state_dir):
+def _last_source_fault(state_dir: str) -> bool:
     """Best-effort read of the previously-persisted fault flag from
     `history.db`'s meta table - not `poll_state.json`, to avoid a second
     writer race. A missing database or any read failure resolves to
@@ -368,10 +384,12 @@ def _last_source_fault(state_dir):
     except (sqlite3.Error, OSError) as exc:
         print("poll_loop: could not read source_fault meta: %s: %s" % (type(exc).__name__, exc))
         return False
-    return value == "True"
+    return cast("bool", value == "True")
 
 
-def _should_record_event(flight, confirmed_state, poll_state):
+def _should_record_event(
+    flight: object, confirmed_state: str | None, poll_state: _Record,
+) -> bool:
     """True only on a real transition - hex, confirmed state, or
     corroboration differs from what `poll_state["last_recorded_*"]` last
     saw - never on an unchanged repeat detection (writing a row every
@@ -391,7 +409,9 @@ def _should_record_event(flight, confirmed_state, poll_state):
 _NO_WAKE_EPOCH = object()
 
 
-def _run_isolated_write(conn, savepoint_name, action):
+def _run_isolated_write(
+    conn: sqlite3.Connection, savepoint_name: str, action: Callable[[], None],
+) -> None:
     """Run `action()` (a zero-argument callable making writes on `conn`)
     inside its own SAVEPOINT nested inside the caller's own outer
     `write_batch()`. A `(sqlite3.Error, OSError)` there rolls back only
@@ -411,22 +431,39 @@ def _run_isolated_write(conn, savepoint_name, action):
         conn.execute("RELEASE %s" % savepoint_name)
 
 
-def _write_unshown(conn, rows):
+def _write_unshown(conn: sqlite3.Connection, rows: Sequence[_Record]) -> None:
     for row in rows:
         history_db.record_unshown_event(conn, **row)
 
 
-def _write_route_lookups(conn, now_iso, lookups):
+def _write_route_lookups(conn: sqlite3.Connection, now_iso: str, lookups: Sequence[Any]) -> None:
     history_db.record_route_lookups(conn, now_iso, lookups)
     history_db.prune_route_lookups(conn, now_iso)
 
 
-def _write_trace(conn, now_iso, trace):
+def _write_trace(conn: sqlite3.Connection, now_iso: str, trace: _Record) -> None:
     history_db.record_poll_cycle(conn, now_iso, trace)
     history_db.prune_poll_cycles(conn, now_iso)
 
 
-def _record_history(state_dir, flight, confirmed_state, route_source, route, tracked_runway_id, source_fault, record_event, now_iso, wake_interval_s=_NO_WAKE_EPOCH, detected=False, gallery_name=None, trace=None, unshown_rows=(), route_lookups=(), route_directory=None):
+def _record_history(
+    state_dir: str,
+    flight: _Record | None,
+    confirmed_state: str | None,
+    route_source: str | None,
+    route: _Record | None,
+    tracked_runway_id: str | None,
+    source_fault: bool,
+    record_event: bool,
+    now_iso: str,
+    wake_interval_s: object = _NO_WAKE_EPOCH,
+    detected: bool = False,
+    gallery_name: str | None = None,
+    trace: _Record | None = None,
+    unshown_rows: Sequence[_Record] = (),
+    route_lookups: Sequence[Any] = (),
+    route_directory: str | None = None,
+) -> None:
     """Write this cycle's durable signals into `history.db` in one
     connection and one transaction: every write below runs inside one
     `history_db.write_batch(conn)`, committed once as this function
@@ -509,11 +546,11 @@ def _record_history(state_dir, flight, confirmed_state, route_source, route, tra
         print("poll_loop: history write failed: %s: %s" % (type(exc).__name__, exc))
 
 
-def _gallery_dir(state_dir):
+def _gallery_dir(state_dir: str) -> str:
     return os.path.join(state_dir, GALLERY_DIRNAME)
 
 
-def _prune_gallery(gallery_dir):
+def _prune_gallery(gallery_dir: str) -> None:
     """Remove the oldest PNGs beyond GALLERY_MAX_ENTRIES, oldest-first by
     lexical (= chronological, via ISO-8601 filenames) sort order. Never
     raises.
@@ -532,7 +569,7 @@ def _prune_gallery(gallery_dir):
             pass
 
 
-def _save_to_gallery(state_dir, canvas, now_iso):
+def _save_to_gallery(state_dir: str, canvas: Image.Image, now_iso: str) -> str | None:
     """Archive `canvas` (the pre-pack render already produced for this
     cycle - never a second render pass) as a PNG into
     `<state_dir>/gallery/`, named from a filesystem-safe form of `now_iso`
@@ -586,42 +623,42 @@ class CycleContext:
 
     # Inputs: set once by load_cycle_context(), never mutated afterwards.
     state_dir: str
-    snapshot: dict | None
+    snapshot: _Record | None
     geofence: str | None
     # Shared fetch result for this device's zone, the shared adsbdb
     # transport and the directory that holds the request ledger.
-    zone_fetch: object | None = None
+    zone_fetch: zone_fetch.ZoneFetch | None = None
     route_transport: object | None = None
     ledger_root: str | None = None
 
     # The device's own assigned location (lat, lon), or None, and the
     # detection spec built from it and the stored setting: the zone to
     # poll, the gating document, and the id shown on the frame.
-    location: tuple | None = None
-    spec: object | None = None
+    location: tuple[float, float] | None = None
+    spec: detection.DetectionSpec | None = None
 
     # Config: the per-cycle settings snapshot, read once in
     # load_cycle_context() so a mid-cycle save can never split one cycle
     # across two configs.
-    device_cfg: dict = field(default_factory=dict)
+    device_cfg: _Record = field(default_factory=dict)
     theme_id: str | None = None
     tracked_runway_id: str | None = None
     display_enabled: bool = True
     effective_wake_interval_s: float | None = None
     quiet_remaining: int | None = None
     quiet_until: str | None = None
-    calendar_registry: dict = field(default_factory=dict)
-    colour_rules_registry: dict = field(default_factory=dict)
-    manual_registry: dict = field(default_factory=dict)
-    name_overrides: dict = field(default_factory=dict)
+    calendar_registry: _Record = field(default_factory=dict)
+    colour_rules_registry: _Record = field(default_factory=dict)
+    manual_registry: _Record = field(default_factory=dict)
+    name_overrides: _Record = field(default_factory=dict)
     # The device's hardware profile; None is the legacy live-frame path.
-    profile: object | None = None
+    profile: hardware.HardwareProfile | None = None
 
     # State: poll_state.json's read-once contents, and the hysteresis
     # flags derived from it before the hold decision.
-    poll_state: dict = field(default_factory=dict)
+    poll_state: _Record = field(default_factory=dict)
     poll_state_baseline: str = ""
-    battery_mv: float | None = None
+    battery_mv: int | None = None
     # The check-interval experiment's interval while it is active, else None.
     check_interval_s: int | None = None
     # True while the experiment holds the flight image until the saved wake
@@ -635,8 +672,8 @@ class CycleContext:
 
     # Detection: this cycle's ADS-B read (live path only - never touched
     # on a hold, which returns before detect_flight() runs).
-    diagnostics: dict | None = None
-    flight: dict | None = None
+    diagnostics: _Record | None = None
+    flight: _Record | None = None
     source_fault: bool = False
     previous_source_fault: bool = False
     now_iso: str = ""
@@ -644,22 +681,22 @@ class CycleContext:
     hold_exited: bool = False
 
     # Slots: the pacing queue's current/previous display state.
-    current_flight: dict | None = None
+    current_flight: _Record | None = None
     current_confirmed_state: str | None = None
-    current_route: dict | None = None
+    current_route: _Record | None = None
     current_calendar_theme_id: str | None = None
-    previous_flight: dict | None = None
+    previous_flight: _Record | None = None
     previous_confirmed_state: str | None = None
-    previous_route: dict | None = None
-    pending: list = field(default_factory=list)
+    previous_route: _Record | None = None
+    pending: list[_Record] = field(default_factory=list)
     last_advance_at: float | None = None
 
     # Pacing: which detection (if any) advances the "current" slot this
     # cycle.
-    promoted: dict | None = None
+    promoted: _Record | None = None
     refreshed: bool = False
-    dropped: list = field(default_factory=list)
-    dropped_entries: list = field(default_factory=list)
+    dropped: list[Any] = field(default_factory=list)
+    dropped_entries: list[_Record] = field(default_factory=list)
     queue_dirty: bool = False
     prior_confirmed_state: str | None = None
 
@@ -669,11 +706,11 @@ class CycleContext:
     render_state: str | None = None
     state_source: str | None = None
     route_source: str | None = None
-    route: dict | None = None
+    route: _Record | None = None
     # The route directory whose route is shown, and every request this cycle
     # made to the directories as `(directory, outcome)`.
     route_directory: str | None = None
-    route_lookups: list = field(default_factory=list)
+    route_lookups: list[Any] = field(default_factory=list)
     calendar_theme_id: str | None = None
     effective_theme_id: str | None = None
     unknown_prefix: str | None = None
@@ -683,7 +720,7 @@ class CycleContext:
     gallery_name: str | None = None
 
 
-def _low_thresholds(profile):
+def _low_thresholds(profile: hardware.HardwareProfile | None) -> dict[str, int]:
     """Battery-low keyword overrides from a hardware profile; empty (the
     module defaults) for the legacy path."""
     if profile is None:
@@ -691,7 +728,7 @@ def _low_thresholds(profile):
     return {"low_mv": profile.battery.low_mv, "clear_mv": profile.battery.low_clear_mv}
 
 
-def _critical_thresholds(profile):
+def _critical_thresholds(profile: hardware.HardwareProfile | None) -> dict[str, int]:
     """BATTERY EMPTY keyword overrides from a hardware profile; empty (the
     module defaults) for the legacy path."""
     if profile is None:
@@ -699,7 +736,9 @@ def _critical_thresholds(profile):
     return {"critical_mv": profile.battery.critical_mv, "recover_mv": profile.battery.critical_recover_mv}
 
 
-def _resolve_check_interval(state_dir, device_cfg, poll_state, battery_mv):
+def _resolve_check_interval(
+    state_dir: str, device_cfg: _Record, poll_state: _Record, battery_mv: int | None,
+) -> int | None:
     """The active check-interval experiment's interval, or None. While
     inactive the redraw timestamp is removed from `poll_state`, so the
     persisted key set is exactly what it is without the experiment.
@@ -711,7 +750,7 @@ def _resolve_check_interval(state_dir, device_cfg, poll_state, battery_mv):
     return active
 
 
-def _redraw_blocked(ctx):
+def _redraw_blocked(ctx: CycleContext) -> bool:
     """Whether the experiment forbids changing the flight image this cycle:
     it is active and less than the saved wake interval has passed since the
     last flight-path panel change.
@@ -722,7 +761,16 @@ def _redraw_blocked(ctx):
     return not check_interval.redraw_due(last, ctx.now, ctx.device_cfg["wake_interval_s"])
 
 
-def load_cycle_context(snapshot, state_dir, geofence, zone_fetch=None, route_transport=None, ledger_root=None, profile=None, location=None):
+def load_cycle_context(
+    snapshot: _Record | None,
+    state_dir: str | None,
+    geofence: str | None,
+    zone_fetch: zone_fetch.ZoneFetch | None = None,
+    route_transport: object | None = None,
+    ledger_root: str | None = None,
+    profile: hardware.HardwareProfile | None = None,
+    location: tuple[float, float] | None = None,
+) -> CycleContext:
     """Everything a cycle needs before the hold decision can be made:
     ensures `state_dir` exists, loads the manual-resolution and
     colour-rule registries from THIS cycle's state_dir (once per cycle,
@@ -825,7 +873,7 @@ def decide_hold(battery_critical: bool, display_enabled: bool, quiet_remaining: 
     return None
 
 
-def peek_hold(state_dir, now=None):
+def peek_hold(state_dir: str, now: float | None = None) -> str | None:
     """The hold kind `run_once()` would decide for `state_dir` right now
     ("battery_empty", "display_off", "quiet_hours" or None), computed from
     read-only loads: nothing is created, written or locked. `run_once()`
@@ -845,7 +893,7 @@ def peek_hold(state_dir, now=None):
         return None
 
 
-def publish_canvas(ctx, canvas):
+def publish_canvas(ctx: CycleContext, canvas: Image.Image) -> bool:
     """The one render -> pack -> write -> gallery sequence, replacing
     every former "publish copy": pack `canvas`, atomically write
     panel.bin only if its bytes actually changed, and archive to the
@@ -863,7 +911,7 @@ def publish_canvas(ctx, canvas):
     return changed
 
 
-def run_hold_cycle(ctx):
+def run_hold_cycle(ctx: CycleContext) -> _Record:
     """The early-return hold branch: reached only when decide_hold()
     found `battery_empty`/`display_off`/`quiet_hours` active
     (`ctx.hold_kind` already set by the caller). No provider is queried
@@ -955,7 +1003,7 @@ def run_hold_cycle(ctx):
     }
 
 
-def run_no_location_cycle(ctx):
+def run_no_location_cycle(ctx: CycleContext) -> _Record:
     """Cycle of a position-mode device with no usable location: no ADS-B
     request and no flight, only the set-a-location screen on the frame.
     Runs after the hold decision, so a real hold still wins. The heartbeat
@@ -996,7 +1044,7 @@ def run_no_location_cycle(ctx):
     }
 
 
-def update_battery_low(ctx):
+def update_battery_low(ctx: CycleContext) -> None:
     """Battery-low decision, shared verbatim by the hold and live paths -
     every branch needs it, to thread into a render call or gate a
     hold-cycle repaint. Reads `ctx.battery_mv`/`ctx.poll_state`; sets
@@ -1010,7 +1058,7 @@ def update_battery_low(ctx):
     poll_state["battery_low_active"] = ctx.battery_low
 
 
-def _ledger_root_for(state_dir):
+def _ledger_root_for(state_dir: str) -> str:
     """The directory that holds the one request ledger for `state_dir`: the
     state root when `state_dir` is a per-device directory
     (`<root>/devices/<id>`), else `state_dir` itself. A per-device
@@ -1028,7 +1076,7 @@ class StaleZone(Exception):
     device keeps its image and the next planned cycle serves it."""
 
 
-def _fetch_standalone(ctx, zone):
+def _fetch_standalone(ctx: CycleContext, zone: fleet_zones.Zone) -> zone_fetch.ZoneFetch:
     """Fetch this device's zone itself, always through the persisted
     request ledger: no ADS-B request may exist outside the shared budget,
     including a single-device cycle run by hand or by the companion.
@@ -1038,12 +1086,12 @@ def _fetch_standalone(ctx, zone):
     return dataclasses.replace(fetched, zone_key=zone.key)
 
 
-def _select_from_zone(ctx):
+def _select_from_zone(ctx: CycleContext) -> tuple[_Record | None, _Record]:
     """Select this device's aircraft from the shared zone result, fetching
     the zone first when the caller supplied none. Returns the selection
     and the diagnostics dict.
     """
-    spec = ctx.spec
+    spec = cast("detection.DetectionSpec", ctx.spec)
     fetched = ctx.zone_fetch if ctx.zone_fetch is not None else _fetch_standalone(ctx, spec.zone)
     if fetched.zone_key is not None and fetched.zone_key != spec.zone.key:
         raise StaleZone(
@@ -1055,7 +1103,7 @@ def _select_from_zone(ctx):
     return flight, diagnostics
 
 
-def detect_flight(ctx):
+def detect_flight(ctx: CycleContext) -> None:
     """This cycle's ADS-B read: a non-None `ctx.snapshot` is a raw
     aggregator response dict injected by tests (no network call);
     otherwise the selection runs over the shared `ctx.zone_fetch`, or over
@@ -1065,12 +1113,12 @@ def detect_flight(ctx):
     history/gallery write this cycle makes, so they all record the same
     instant.
     """
-    spec = ctx.spec
+    spec = cast("detection.DetectionSpec", ctx.spec)
 
     # `diagnostics`, when populated, is the only signal that tells "every
     # source is down" apart from "nothing on the runway" - both otherwise
     # return the same None selection.
-    diagnostics: dict | None = None
+    diagnostics: _Record | None = None
     if ctx.snapshot is not None:
         aircraft = _extract_aircraft(ctx.snapshot)
         flight = detect.select_aircraft_for_runway(aircraft, spec.geofence, runway_id=spec.display_id)
@@ -1084,7 +1132,7 @@ def detect_flight(ctx):
     ctx.now_iso = history_db.utc_now_iso()
 
 
-def load_display_slots(ctx):
+def load_display_slots(ctx: CycleContext) -> None:
     """Clears the hold latch on exit (remembering it in `ctx.hold_exited`
     so a branch that doesn't unconditionally repaint can still force
     exactly one exit repaint), then loads the two-deep current/previous
@@ -1130,18 +1178,18 @@ def load_display_slots(ctx):
     ctx.event_recorded = False
 
 
-def _earlier_sighting(ctx, hex_code):
+def _earlier_sighting(ctx: CycleContext, hex_code: object) -> _Record | None:
     """The queued or on-screen record of the same aircraft, or None."""
     for entry in ctx.pending:
         if entry["flight"].get("hex") == hex_code:
-            return entry["flight"]
+            return cast("_Record", entry["flight"])
     current = ctx.current_flight
     if isinstance(current, dict) and current.get("hex") == hex_code:
         return current
     return None
 
 
-def _track_altitude(ctx, flight):
+def _track_altitude(ctx: CycleContext, flight: _Record) -> None:
     """Tag `flight` with `altitude_ref_ft`, the altitude at which this
     aircraft was first tracked. Each detection replaces the stored record in
     place, so the reference is carried from the earlier record of the same
@@ -1159,7 +1207,7 @@ def _track_altitude(ctx, flight):
     flight["altitude_ref_ft"] = reference
 
 
-def _state_deferral(ctx):
+def _state_deferral(ctx: CycleContext) -> Callable[[_Record], bool]:
     """Predicate for aircraft that have no direction to show yet. Such an
     aircraft waits in the queue until its vertical rate or altitude trend
     gives one, or it goes stale, rather than blanking the frame.
@@ -1167,7 +1215,7 @@ def _state_deferral(ctx):
     return lambda candidate: runway_config.awaits_state(candidate, _position_mode(ctx))
 
 
-def advance_display_queue(ctx):
+def advance_display_queue(ctx: CycleContext) -> None:
     """Which detection (if any) advances the "current" display slot this
     cycle: `ctx.flight` is what this poll detected, not necessarily what
     reaches the display - a distinct new aircraft is queued, and the
@@ -1180,9 +1228,9 @@ def advance_display_queue(ctx):
     flight = ctx.flight
     pending = ctx.pending
     now = ctx.now
-    promoted = None       # the aircraft that BECAME "current" on this cycle
+    promoted: _Record | None = None       # the aircraft that BECAME "current" on this cycle
     refreshed = False     # the same aircraft as "current", re-observed
-    dropped = []          # hexes this cycle discarded - the residual loss
+    dropped: list[Any] = []          # hexes this cycle discarded - the residual loss
     queue_dirty = False   # pending/last_advance_at changed -> must persist
 
     defer = _state_deferral(ctx)
@@ -1251,7 +1299,9 @@ def advance_display_queue(ctx):
     ctx.prior_confirmed_state = prior_confirmed_state
 
 
-def _drop_contradicting_route(ctx, route, route_source):
+def _drop_contradicting_route(
+    ctx: CycleContext, route: _Record | None, route_source: str,
+) -> tuple[_Record | None, str]:
     """The adsbdb route unless it cannot be true for the observed direction
     at the watched airport (a stale rotating-callsign entry): then the
     airline-only fallback, so the screen shows no wrong city."""
@@ -1260,11 +1310,12 @@ def _drop_contradicting_route(ctx, route, route_source):
     watched = route_sanity.watched_iata_codes(ctx.spec, ctx.tracked_runway_id)
     if not route_sanity.route_contradicts(route, ctx.confirmed_state, watched):
         return route, route_source
-    return enrich.resolve_airline_only(
-        ctx.current_flight.get("callsign"), ctx.manual_registry, ctx.name_overrides)
+    fallback: tuple[_Record | None, str] = enrich.resolve_airline_only(
+        cast("_Record", ctx.current_flight).get("callsign"), ctx.manual_registry, ctx.name_overrides)
+    return fallback
 
 
-def _enrich_current_flight(ctx):
+def _enrich_current_flight(ctx: CycleContext) -> None:
     """Route enrichment for the confirmed-state render: adsbdb lookup
     (cached in poll_state.json's callsign-keyed cache - no in-process
     memory between oneshot invocations), the unresolved-prefix gap
@@ -1275,7 +1326,7 @@ def _enrich_current_flight(ctx):
     `last_recorded_*` keys. Called only from `_render_promoted()`, once
     `ctx.confirmed_state` is already set.
     """
-    current_flight = ctx.current_flight
+    current_flight = cast("_Record", ctx.current_flight)
     poll_state = ctx.poll_state
     # Callsign-keyed cache lives in poll_state.json, not in-process (no
     # memory between oneshot invocations).
@@ -1331,13 +1382,13 @@ def _enrich_current_flight(ctx):
     ctx.route_directory = report.directory if route_source in ("fresh_hit", "cache_hit") else None
 
 
-def _layout_id(ctx):
+def _layout_id(ctx: CycleContext) -> str:
     """The frame's stored screen layout id; the default layout when the
     configuration carries none."""
     return screen_layouts.normalise_layout_id(ctx.device_cfg.get("layout"))
 
 
-def _resolve_theme(ctx):
+def _resolve_theme(ctx: CycleContext) -> None:
     """The single calendar-match site: the first point where all of
     `match_calendar_theme()`'s inputs are settled. The held/repaint
     branch must NOT call this again - it reuses the persisted
@@ -1360,16 +1411,16 @@ def _resolve_theme(ctx):
         single_look=_position_mode(ctx))
 
 
-def _position_mode(ctx):
+def _position_mode(ctx: CycleContext) -> bool:
     return ctx.spec is not None and ctx.spec.mode == detection.POSITION_MODE
 
 
-def _previous_display_state(ctx):
-    return runway_config.display_state(
-        ctx.previous_flight, ctx.previous_confirmed_state, _position_mode(ctx))
+def _previous_display_state(ctx: CycleContext) -> str | None:
+    return cast("str | None", runway_config.display_state(
+        ctx.previous_flight, ctx.previous_confirmed_state, _position_mode(ctx)))
 
 
-def _render_promoted(ctx):
+def _render_promoted(ctx: CycleContext) -> None:
     """The flight-detected branch: a new or re-observed aircraft occupies
     the "current" slot this cycle. Runway-state inference, enrichment
     (`_enrich_current_flight()`) and theme resolution (`_resolve_theme()`)
@@ -1378,7 +1429,7 @@ def _render_promoted(ctx):
     previous poll_state slot.
     """
     ctx.branch = "promoted"
-    current_flight = ctx.current_flight
+    current_flight = cast("_Record", ctx.current_flight)
     # Runway-configuration inference from vertical rate, with a deadband
     # and hold-last-state behaviour (server.plane.runway_config).
     # Inference and enrichment run against the "current" slot, not
@@ -1386,7 +1437,8 @@ def _render_promoted(ctx):
     confirmed_state = runway_config.infer_from_flight(current_flight, ctx.prior_confirmed_state)
     # Only the drawn state may be "overhead"; the held state persisted below
     # stays departing/arriving/None.
-    shown_state = runway_config.display_state(current_flight, confirmed_state, _position_mode(ctx))
+    shown_state = cast(
+        "str | None", runway_config.display_state(current_flight, confirmed_state, _position_mode(ctx)))
     ctx.confirmed_state = shown_state
     ctx.state_source = _state_source(current_flight, ctx.prior_confirmed_state, shown_state)
 
@@ -1438,7 +1490,7 @@ def _render_promoted(ctx):
     poll_state["last_advance_at"] = ctx.last_advance_at
 
 
-def _render_held(ctx):
+def _render_held(ctx: CycleContext) -> None:
     """Nothing new reached the display this cycle, but a flight was
     already on screen - do nothing to panel.bin. Two ways to arrive here:
     nothing detected, or something is waiting in the pending queue. Both
@@ -1455,8 +1507,8 @@ def _render_held(ctx):
     predates the hold would keep serving that stale image indefinitely.
     """
     ctx.branch = "held"
-    confirmed_state = runway_config.display_state(
-        ctx.current_flight, ctx.current_confirmed_state, _position_mode(ctx))
+    confirmed_state = cast("str | None", runway_config.display_state(
+        ctx.current_flight, ctx.current_confirmed_state, _position_mode(ctx)))
     ctx.confirmed_state = confirmed_state
     ctx.render_state = confirmed_state if confirmed_state is not None else "empty"
     ctx.state_source = "held"
@@ -1496,7 +1548,7 @@ def _render_held(ctx):
         ctx.poll_state["last_advance_at"] = ctx.last_advance_at
 
 
-def _render_empty(ctx):
+def _render_empty(ctx: CycleContext) -> None:
     """Nothing detected, and nothing has ever been detected since the
     state directory was last empty - render the Empty state. Any
     battery-flag or hold-exit change this branch made is persisted once
@@ -1521,7 +1573,7 @@ def _render_empty(ctx):
         ctx.poll_state["last_advance_at"] = ctx.last_advance_at
 
 
-def render_and_publish(ctx):
+def render_and_publish(ctx: CycleContext) -> None:
     """Dispatch to the branch this cycle's pacing decided (promoted/
     refreshed, held, or empty) - each builds its own canvas, sets
     `ctx.branch` and the outcome fields, and calls `publish_canvas()` at
@@ -1540,7 +1592,7 @@ def render_and_publish(ctx):
         _render_empty(ctx)
 
 
-def _cycle_trace(ctx):
+def _cycle_trace(ctx: CycleContext) -> _Record | None:
     """The `poll_cycles` row for this cycle, or None. Only a cycle that saw,
     queued, dropped or drew an aircraft is traced, so a missed flight can be
     explained after the fact without a row for every idle cycle.
@@ -1571,15 +1623,18 @@ def _cycle_trace(ctx):
     }
 
 
-def _unshown_route(ctx, flight):
+def _unshown_route(
+    ctx: CycleContext, flight: _Record,
+) -> tuple[_Record | None, str, str | None, str | None]:
     """`(route, source, state, directory)` for an aircraft dropped unseen: the
     directory's route when it fits the watched airport, the airline-only
     fallback otherwise. The state is the aircraft's own direction when it has
     one, else the one the route gives; `directory` names the route directory
     that supplied the route, None for the fallback."""
-    state = runway_config.infer_from_flight(flight, None)
+    state = cast("str | None", runway_config.infer_from_flight(flight, None))
     callsign = flight.get("callsign")
-    airline_only = enrich.resolve_airline_only(callsign, ctx.manual_registry, ctx.name_overrides)
+    airline_only: tuple[_Record | None, str] = enrich.resolve_airline_only(
+        callsign, ctx.manual_registry, ctx.name_overrides)
     if not callsign:
         return airline_only + (state, None)
     cache = ctx.poll_state.get("enrichment_cache")
@@ -1602,7 +1657,7 @@ def _unshown_route(ctx, flight):
     return route, source, state, report.directory
 
 
-def _unshown_event_rows(ctx):
+def _unshown_event_rows(ctx: CycleContext) -> list[_Record]:
     """`runway_events` rows for the aircraft this cycle dropped from the
     display queue unseen, so every detected aircraft leaves a record. Each
     carries what the cycle knew: the route when adsbdb has one that fits the
@@ -1632,13 +1687,13 @@ def _unshown_event_rows(ctx):
     return rows
 
 
-def record(ctx):
+def record(ctx: CycleContext) -> None:
     """The single live `_record_history()` call, its arguments derived
     from `ctx.branch` exactly as each former branch passed them - see
     `_record_history()`'s own docstring for what each write means.
     """
     unshown_rows = _unshown_event_rows(ctx)
-    extras = {
+    extras: dict[str, Any] = {
         "trace": _cycle_trace(ctx), "unshown_rows": unshown_rows,
         "route_lookups": list(ctx.route_lookups)}
     if ctx.branch == "promoted":
@@ -1667,7 +1722,7 @@ def record(ctx):
         )
 
 
-def persist(ctx):
+def persist(ctx: CycleContext) -> None:
     """The live path's one end-of-cycle save of poll_state.json, written
     only if a branch's mutations changed anything from the snapshot taken
     at load. It runs after every branch's history write, so the
@@ -1678,7 +1733,7 @@ def persist(ctx):
     state_store.persist_poll_state_if_changed(ctx.state_dir, ctx.poll_state, ctx.poll_state_baseline)
 
 
-def log_cycle(ctx):
+def log_cycle(ctx: CycleContext) -> None:
     """Logs only this project's own records/telemetry, never a
     third-party response body or the raw battery millivolt reading.
     `hex=` is this cycle's detection, not necessarily what's displayed
@@ -1715,7 +1770,7 @@ def log_cycle(ctx):
     )
 
 
-def cycle_result(ctx):
+def cycle_result(ctx: CycleContext) -> _Record:
     """The dict `run_once()` returns to every caller (the systemd
     oneshot and every test). `flight` is
     what this cycle detected, not necessarily what it displayed (see
@@ -1736,7 +1791,18 @@ def cycle_result(ctx):
     }
 
 
-def run_once(snapshot=None, state_dir=None, geofence=None, lock_timeout_s=None, reconcile_firmware=True, zone_fetch=None, route_transport=None, ledger_root=None, profile=None, location=None):
+def run_once(
+    snapshot: _Record | None = None,
+    state_dir: str | None = None,
+    geofence: str | None = None,
+    lock_timeout_s: float | None = None,
+    reconcile_firmware: bool = True,
+    zone_fetch: zone_fetch.ZoneFetch | None = None,
+    route_transport: object | None = None,
+    ledger_root: str | None = None,
+    profile: hardware.HardwareProfile | None = None,
+    location: tuple[float, float] | None = None,
+) -> _Record:
     """One poll cycle: detect -> infer -> enrich -> render -> publish
     (atomic panel/gallery write) -> record (history.db), as a sequence of
     named steps over one `CycleContext`, serialised across every process
@@ -1811,7 +1877,7 @@ def run_once(snapshot=None, state_dir=None, geofence=None, lock_timeout_s=None, 
             ctx.hold_kind = decide_hold(ctx.battery_critical, ctx.display_enabled, ctx.quiet_remaining)
             if ctx.hold_kind is not None:
                 return run_hold_cycle(ctx)
-            if ctx.spec.no_location:
+            if cast("detection.DetectionSpec", ctx.spec).no_location:
                 return run_no_location_cycle(ctx)
 
             detect_flight(ctx)

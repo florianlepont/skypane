@@ -341,8 +341,18 @@ def _last_run(device: FleetDevice) -> float:
 class _FleetRun:
     """One run's collaborators and the steps that serve zones and devices."""
 
-    def __init__(self, state_root, geofence_path, deadline_s, clock,
-                 monotonic, ledger, runner, fetcher, route_transport):
+    def __init__(
+        self,
+        state_root: str,
+        geofence_path: str | None,
+        deadline_s: float,
+        clock: Callable[[], float],
+        monotonic: Callable[[], float],
+        ledger: Any,
+        runner: Callable[..., Any],
+        fetcher: Callable[..., Any],
+        route_transport: Any,
+    ) -> None:
         self.root = state_root
         self.geofence_path = geofence_path
         self.clock = clock
@@ -361,7 +371,9 @@ class _FleetRun:
     def _defer(self, device: FleetDevice) -> None:
         self.result.outcomes.append(DeviceOutcome(device.id, device.is_live, STATUS_DEFERRED))
 
-    def run_device(self, device: FleetDevice, fetched, held: bool = False) -> str:
+    def run_device(
+        self, device: FleetDevice, fetched: zone_fetch.ZoneFetch | None, held: bool = False,
+    ) -> str:
         """Run one device's cycle; failures are recorded, never raised."""
         extra = _cycle_profile_kwargs(device)
         if device.location is not None:
@@ -390,10 +402,11 @@ class _FleetRun:
             DeviceOutcome(device.id, device.is_live, status, detail, trace))
         return status
 
-    def fetch(self, group: ZoneGroup):
+    def fetch(self, group: ZoneGroup) -> zone_fetch.ZoneFetch:
         """Fetch a zone once; an unexpected error yields an all-failed result."""
         zone = group.zone
         self.result.zone_fetches += 1
+        fetched: zone_fetch.ZoneFetch
         try:
             fetched = self.fetcher(
                 self.ledger, zone.lat, zone.lon, zone.radius_nm,

@@ -16,6 +16,8 @@ the text is never re-flowed.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PIL import Image
 
 from server import hardware, panel_format, visible_window
@@ -66,7 +68,9 @@ def _fit_to_profile(
     return field
 
 
-def _framed(profile: hardware.HardwareProfile, build):
+def _framed(
+        profile: hardware.HardwareProfile,
+        build: Callable[[tuple[int, int]], Image.Image]) -> Image.Image:
     """`build(size)` at the panel size, or inside the profile's visible window."""
     window = profile.visible_window
     if window is None:

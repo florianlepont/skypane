@@ -3,7 +3,7 @@
 portrait ones (field, band, lettering, aircraft, small text), with the
 destination on one stretched line; the geometry lives in `geometry_landscape`.
 """
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 from types import SimpleNamespace
 
@@ -115,7 +115,7 @@ def compose_landscape(layout: str, size: Size, flight: object, state: str, route
     return canvas
 
 
-def _for(layout: str):
+def _for(layout: str) -> Callable[..., Image.Image]:
     def compose(size: Size, flight: object, state: str, route: object, pairing: Pairing,
                 state_dir: Optional[str] = None, source_fault: bool = False,
                 battery_low: bool = False) -> Image.Image:

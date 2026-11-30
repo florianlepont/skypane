@@ -123,7 +123,9 @@ def fleet_sightings(root: str) -> dict[tuple[str, str], int]:
     return total
 
 
-def _seen_by_picture(key: str, pictures: dict, sightings: dict, root: str) -> dict[str, int]:
+def _seen_by_picture(
+        key: str, pictures: dict[str, Any], sightings: dict[tuple[str, str], int],
+        root: str) -> dict[str, int]:
     """Sightings credited to each picture's type code: a flight of a type with
     no picture of its own counts for the picture it would be drawn with."""
     original = illustrations.builtin_name_for_key(key, root)
@@ -140,7 +142,9 @@ def _seen_by_picture(key: str, pictures: dict, sightings: dict, root: str) -> di
     return seen
 
 
-def _decide(key: str, root: str, sightings: dict) -> tuple[str, str, str] | tuple[str, str] | None:
+def _decide(
+        key: str, root: str, sightings: dict[tuple[str, str], int],
+) -> tuple[str, str, str] | tuple[str, str] | None:
     """`(key, type, rule)` to set, `(key, reason)` unresolved, or `None`."""
     pictures = illustrations.type_pictures(key, root)
     legacy = illustrations.resolved_illustration_path(key, root) is not None

@@ -6,6 +6,7 @@ render family, so the reverse would be a cycle).
 """
 import os
 import unicodedata
+from typing import cast
 
 from PIL import ImageFont
 
@@ -24,10 +25,10 @@ SUPERSAMPLE_PX = 600
 _UNMAPPED_CHAR = "\U0010FFFF"
 _MEASURE_PX = 64
 
-_font_cache: dict = {}
+_font_cache: dict[int | tuple[str, int], ImageFont.FreeTypeFont] = {}
 
 
-def anton(px):
+def anton(px: int) -> ImageFont.FreeTypeFont:
     """Cached Anton ImageFont at `px` pixels."""
     if px not in _font_cache:
         _font_cache[px] = ImageFont.truetype(ANTON_PATH, px)
@@ -42,19 +43,19 @@ def inter_bold(px: int) -> ImageFont.FreeTypeFont:
     return _font_cache[key]
 
 
-def cap_height(px):
+def cap_height(px: int) -> int:
     """Height in pixels of a capital letter at `px`, measured from "H" so
     accented lines are not shrunk by their diacritics.
     """
     left, top, right, bottom = anton(px).getbbox("H")
-    return bottom - top
+    return cast("int", bottom - top)
 
 
-def _glyph_bytes(char):
+def _glyph_bytes(char: str) -> bytes:
     return bytes(anton(_MEASURE_PX).getmask(char))
 
 
-def supports(text):
+def supports(text: str) -> bool:
     """Whether Anton has a real glyph for every non-space character in
     `text`. A character counts as missing when it renders identically to a
     code point no font maps. Cost is linear in the distinct characters.
@@ -68,7 +69,7 @@ def supports(text):
     return True
 
 
-def ascii_fallback(text):
+def ascii_fallback(text: str) -> str | None:
     """`text` with accents decomposed away and non-ASCII dropped, stripped;
     None when nothing printable remains.
     """
