@@ -125,7 +125,7 @@ _ACCOUNT_BUILD_JS_PATH = os.path.join(STATIC_DIR, "account-build.js")
 _FAVICON_PATH = os.path.join(STATIC_DIR, "favicon.svg")
 _APPLE_TOUCH_ICON_PATH = os.path.join(STATIC_DIR, "apple-touch-icon.png")
 
-# In-memory static-asset cache behind Handler._serve_static() (companion/app.py):
+# In-memory static-asset cache behind Handler._serve_static() (companion/static_serving.py):
 # populated on first read per process, keyed by absolute path. companion/app.py
 # restarts on every deploy (deploy/activate.sh restarts
 # skypane-companion.service), so a per-process cache is never stale in

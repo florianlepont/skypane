@@ -340,7 +340,10 @@ and token-to-device context in `stub-server/byos_identity.py`),
 `stub-server/fleet_cli.py` (the operator CLI),
 `companion/app.py` (configuration web app; its single route table is
 `companion/routes.py`, its pages are in `companion/pages/` and its form
-handlers in `companion/settings/`), and `deploy/backup/skypane_backup.py`.
+handlers in `companion/settings/`; the request handler's response
+mechanics are in `companion/response_helpers.py` and its static file and
+image serving in `companion/static_serving.py`, both mixins of its
+`Handler`), and `deploy/backup/skypane_backup.py`.
 
 **Detection.** `server/plane/detect.py` queries a geofenced bounding box
 around the watched runway (runway 3 at Orly for the original frame; see

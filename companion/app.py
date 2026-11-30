@@ -17,7 +17,6 @@ poll process is its one writer and the only consumer of the ADS-B budget.
 `main()` fails closed on an incomplete Auth0 configuration rather than
 starting with sign-in silently unavailable.
 """
-import hashlib
 import io
 import os
 import sqlite3
@@ -35,9 +34,17 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from companion import (  # noqa: E402
-    access, audit, auth, console_flash, console_routes, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, illustration_normalize, layout, legacy_pages,
-    login_page, next_route as next_route_check, page_cache, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in,
-    sign_in_config, static_files, theme_preview, user_view)
+    access, audit, auth, console_flash, console_routes, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, layout, legacy_pages,
+    login_page, next_route as next_route_check, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in,
+    sign_in_config, static_files, static_serving, theme_preview, user_view)
+# Defined beside the code that reads them; kept importable from this module
+# for the tests and callers that name them here.
+from companion.response_helpers import (  # noqa: E402
+    QUICK_FETCH_HEADER_VALUE,  # noqa: F401
+)
+from companion.static_serving import (  # noqa: E402
+    gallery_bytes,  # noqa: F401
+)
 from companion.pages import (  # noqa: E402
     # airlines_page is unused by this module's own code; kept so
     # companion/test_post_origin.py's app.airlines_page.* route reads
@@ -51,7 +58,7 @@ from companion.pages import (  # noqa: E402
 )
 from server import (  # noqa: E402
     device_config, firmware_registry, fleet_db, fleet_sessions, hardware, history_db)
-from server.plane import calendar_rules, illustrations  # noqa: E402
+from server.plane import calendar_rules  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402
 
@@ -68,7 +75,7 @@ def _now():
 # The gallery-directory-name convention lives in companion/page_context.py
 # (build_page_context()'s "gallery_entries" loader owns it); rebound here
 # under its historical name since companion/test_freshness_token.py reads
-# app.GALLERY_DIRNAME directly and gallery_bytes() below still uses it.
+# app.GALLERY_DIRNAME directly.
 GALLERY_DIRNAME = page_context.GALLERY_DIRNAME
 THEME_COOKIE_MAX_AGE_S = 365 * 24 * 3600
 # Reuses THEME_COOKIE_MAX_AGE_S's own value and reasoning: a per-browser
@@ -151,10 +158,6 @@ QUICK_QUIET_HOURS_ROUTE = "/quick/quiet-hours"
 # whatever it omits. One explicit `led_enabled` keyword straight to
 # device_config.save_device_config(), never a partial settings save.
 QUICK_LED_ROUTE = "/quick/led"
-# Content negotiation, not a second route shape: a form post gets a 303
-# with a flash, a fetch (identified by this header) gets a 204. Only
-# the value is a constant; the header name has no module-level constant.
-QUICK_FETCH_HEADER_VALUE = "quick-switch"
 # companion/static/freshness.js's own X-Requested-With value: it marks a
 # conditional freshness tick (see _render_tab()'s 304 branch) so that an
 # ordinary browser navigation with a stale cached If-None-Match can never
@@ -233,7 +236,8 @@ FLASH_TONES = flash.FLASH_TONES
 # Moved to companion/static_files.py; rebound under their historical
 # names so every existing call site, and every existing test monkeypatch
 # target that reaches the real caller, keeps resolving. `_serve_static()`
-# below is the caller of `_static_entry()`/`_not_modified()`, so a test
+# (companion/static_serving.py) is the caller of `_static_entry()` and
+# `_not_modified()`, so a test
 # that wants to change what it sees monkeypatches `static_files.*`
 # directly (a monkeypatch of these aliases would never be seen by the
 # functions that actually run) - see companion/test_static_cache.py.
@@ -311,34 +315,16 @@ _safe_last_checkin_ts = page_context._safe_last_checkin_ts
 # gallery_entries() (page_context()'s own lazy loader) and
 # runway_images_available()/_runway_image_path()/_runway_image_filename()
 # (the runway-diagram-presence check page_context() also computes eagerly,
-# plus _serve_runway_image()'s own path builder below) now live in
+# plus _serve_runway_image()'s own path builder) now live in
 # companion/page_context.py — rebound here under their historical names.
 gallery_entries = page_context.gallery_entries
 runway_images_available = page_context.runway_images_available
 _runway_image_path = page_context._runway_image_path
 
 
-def gallery_bytes(state_dir, requested):
-    """Return the named gallery file's bytes only when `requested` is an
-    exact match against a real `os.scandir()` listing of the gallery
-    directory — the requested name is never joined onto a filesystem
-    path; an unmatched, traversal-shaped, or otherwise unknown name
-    returns None.
-    """
-    gallery_dir = os.path.join(state_dir, GALLERY_DIRNAME)
-    try:
-        for entry in os.scandir(gallery_dir):
-            if entry.is_file() and entry.name == requested:
-                with open(entry.path, "rb") as fh:
-                    return fh.read()
-    except OSError:
-        return None
-    return None
-
-
 # _illustration_filenames()/parse_single_uploaded_file() now live in
 # companion/post_actions.py (the illustration-replace handler's own
-# module, and _serve_illustration_image()'s below) — rebound here under
+# module, and _serve_illustration_image()'s) — rebound here under
 # their historical names; companion/pages/airlines_page.py imports
 # MAX_ILLUSTRATION_UPLOAD_BYTES from this module lazily.
 _illustration_filenames = post_actions._illustration_filenames
@@ -370,7 +356,8 @@ class Handler(
         device_dispatch.DeviceDispatchMixin, preview_images.PreviewImagesMixin,
         sign_in.SignInMixin, export_api.ExportMixin,
         post_actions.SettingsActionsMixin, server_error.ErrorPageMixin,
-        response_helpers.ResponseMixin, BaseHTTPRequestHandler):
+        response_helpers.ResponseMixin, static_serving.StaticMixin,
+        BaseHTTPRequestHandler):
     server_version = "skypane-companion"
     referrer_policy = "same-origin"  # a one-time page sets "no-referrer"
     # (body, over_cap) of the upload being handled; see upload_form.read_upload().
@@ -386,105 +373,6 @@ class Handler(
     _fleet = None
     _principal_cache = _UNRESOLVED
     _form_cache = None
-
-    # --- response helpers -------------------------------------------
-
-    def _send_hardening_headers(self, policy=DEFAULT_PAGE_POLICY):
-        """Baseline hardening headers for every response: this is an
-        authenticated admin panel on the public internet, so a missing
-        X-Frame-Options/CSP enables clickjacking and a missing
-        X-Content-Type-Options enables MIME-sniffing XSS.
-        """
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", self.referrer_policy)
-        self.send_header("Content-Security-Policy", policy.content_security_policy)
-        self.send_header("Permissions-Policy", policy.permissions_policy)
-
-    def send_html(self, code, html_str, etag=None, set_cookies=(),
-                  policy=DEFAULT_PAGE_POLICY):
-        """`etag` (default `None`) is a change TOKEN, never a cache
-        freshness signal - it rides alongside `Cache-Control: no-store`
-        below, always, so it can only ever be used for the freshness
-        tick's own conditional GET (`_render_tab()`), never to let a
-        shared cache or the back button replay a stale page. Each entry
-        of `set_cookies` becomes its own Set-Cookie header. `policy` is chosen
-        by the calling page handler, never derived from the request.
-        """
-        body = static_files.version_static_urls(html_str).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        # Every HTML page is either session-gated or a login form — never
-        # something a shared cache or the back button should replay
-        # after sign-out.
-        for name, value in page_cache.html_cache_headers(self.headers, code, set_cookies, html_str):
-            self.send_header(name, value)
-        if etag is not None:
-            self.send_header("ETag", etag)
-        for cookie in set_cookies:
-            self.send_header("Set-Cookie", cookie)
-        self._send_hardening_headers(policy)
-        self.end_headers()
-        self.wfile.write(body)
-
-    def send_not_modified(self, etag):
-        """304 for a freshness tick whose token still matches
-        `_render_tab()`'s freshly-computed one: no body, the same quoted
-        ETag the client's own If-None-Match already named, and
-        `Cache-Control: no-store` still - the ETag here is only ever a
-        change token, never a signal that a shared cache or the back
-        button may replay this page.
-        """
-        self.send_response(304)
-        self.send_header("ETag", etag)
-        self.send_header("Cache-Control", "no-store")
-        self._send_hardening_headers()
-        self.end_headers()
-
-    def send_bytes(self, code, content_type, payload, cache_seconds=0, public=False, immutable=False):
-        """`public` (default False, fail-closed): a shared cache has no
-        knowledge of the session cookie, so `public=True` must be an
-        explicit opt-in, never the default, or a shared cache could
-        replay a session-gated response to a different client.
-        """
-        # A cacheable image carries a strong validator, so an expired copy
-        # the client still holds is answered with a bodiless 304.
-        etag = '"%s"' % hashlib.sha256(payload).hexdigest()[:32] if cache_seconds > 0 else None
-        unchanged = etag is not None and static_files.if_none_match_matches(self.headers, etag)
-        self.send_response(304 if unchanged else code)
-        if not unchanged:
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(payload)))
-        if etag is not None:
-            self.send_header("ETag", etag)
-            self.send_header("Cache-Control", "%s, max-age=%d%s" % (
-                "public" if public else "private", cache_seconds, ", immutable" if immutable else ""))
-        else:
-            self.send_header("Cache-Control", "no-store")
-        self._send_hardening_headers()
-        self.end_headers()
-        if not unchanged:
-            self.wfile.write(payload)
-
-    def _wants_no_content(self):
-        """Whether this request identified itself as a fetch rather than
-        a browser form submission. An exact value test: a browser form
-        post sends no `X-Requested-With` at all.
-        """
-        return self.headers.get("X-Requested-With") == QUICK_FETCH_HEADER_VALUE
-
-    def redirect(self, location, set_cookie=None):
-        # Cache-Control: no-store matters here because a 303 can carry a
-        # Set-Cookie.
-        self.send_response(303)
-        self.send_header("Location", location)
-        if set_cookie:
-            self.send_header("Set-Cookie", set_cookie)
-        self.send_header("Content-Length", "0")
-        self.send_header("Cache-Control", "no-store")
-        self._send_hardening_headers()
-        self.end_headers()
 
     # --- auth ----------------------------------------------------------
 
@@ -764,100 +652,6 @@ class Handler(
         return login_page.render_login_page(
             self._resolved_ui_theme(), next_route=next_route,
             auth0_enabled=self._auth0_enabled(), expired=expired, notice=notice)
-
-    def _serve_static(self, abs_path, content_type, cache_control):
-        """Shared body behind `_serve_static_route()` and
-        `_serve_runway_image()`: an in-memory, read-once-per-process
-        cache (`_static_entry()`), RFC 9110 conditional evaluation
-        (`_not_modified()`), and a bodiless 304 on a match. `cache_control`
-        is sent verbatim on both a 200 and a 304, so a caller's own policy
-        (shared pre-auth vs. private) never depends on which status this
-        particular request happens to get.
-        """
-        try:
-            entry = _static_entry(abs_path)
-        except OSError:
-            return self.send_html(404, self._not_found_page())
-        if _not_modified(self.headers, entry.etag, entry.mtime_s):
-            self.send_response(304)
-            self.send_header("ETag", entry.etag)
-            self.send_header("Last-Modified", entry.last_modified)
-            self.send_header("Cache-Control", cache_control)
-            self._send_hardening_headers()
-            self.end_headers()
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(entry.payload)))
-        self.send_header("ETag", entry.etag)
-        self.send_header("Last-Modified", entry.last_modified)
-        self.send_header("Cache-Control", cache_control)
-        self._send_hardening_headers()
-        self.end_headers()
-        self.wfile.write(entry.payload)
-
-    def _serve_static_route(self, route):
-        """Look up `route` in the static allowlist (companion/static_files.py's
-        STATIC_ROUTES) and serve it through `_serve_static()` above.
-        `route` is always a value already matched by an exact dict-key
-        lookup (companion/routes.py's ROUTES table), never a
-        client-supplied path segment, so this has no path-traversal
-        surface. No catch-all /static/ handler: a new script needs its
-        own STATIC_ROUTES entry and route-table row.
-        """
-        asset = static_files.STATIC_ROUTES[route]
-        cache_control = static_files.cache_control_for(
-            route, urlsplit(self.path).query, asset.cache_control)
-        return self._serve_static(asset.path, asset.content_type, cache_control)
-
-    def _serve_gallery_image(self, device, requested):
-        payload = gallery_bytes(device.state_dir, requested)
-        if payload is None:
-            return self.send_html(404, self._not_found_page())
-        # A frame with a mat window shows only the part the mat leaves visible:
-        # the strips that fill the hidden edges of the stored image are cut off.
-        payload = theme_preview.visible_part_png(payload, device_scope.profile_for(device))
-        # This route sits behind the access gate in _dispatch(), so it
-        # deliberately relies on send_bytes()'s non-shared (private)
-        # default rather than opting into shared cacheability.
-        return self.send_bytes(200, "image/png", payload, cache_seconds=3600)
-
-    def _serve_runway_image(self, runway_id):
-        # Membership test first (validate-then-join): an unknown id and
-        # an unreadable file return the same 404, leaking nothing about
-        # the filesystem.
-        if runway_id not in device_config.RUNWAY_IDS:
-            return self.send_html(404, self._not_found_page())
-        path = _runway_image_path(runway_id)
-        # Policy unchanged (private, max-age=300; this route sits behind
-        # the access gate in _dispatch(), so the conditional path
-        # below is only ever reached post-auth) — it now also gains an
-        # ETag/Last-Modified and in-memory bytes via _serve_static().
-        return self._serve_static(path, "image/png", "private, max-age=300")
-
-    def _serve_illustration_image(self, device, key):
-        # Membership test first (validate-then-join, same shape as
-        # _serve_runway_image()). The set is a per-request union of
-        # vendored and server-persisted manual keys, computed fresh.
-        filename = key + ".png"
-        if not post_actions.illustration_filename_known(filename, device.state_dir):
-            return self.send_html(404, self._not_found_page())
-        # An overridden key's bytes may have originated as a user
-        # upload, but this route only ever decodes bytes this server's
-        # own Pillow re-encoded in _handle_illustration_replace() —
-        # never a client's raw upload.
-        path = illustrations.resolved_illustration_path(key, device.state_dir)
-        if path is None:
-            return self.send_html(404, self._not_found_page())
-        # lru_cache'd per path+mtime, so a replaced asset is picked up
-        # on the very next request, not left stale.
-        try:
-            payload, content_type, seconds = illustration_normalize.served_illustration(
-                path, urlsplit(self.path).query)
-        except Exception:
-            # Any decode failure degrades to the same 404, never a 500.
-            return self.send_html(404, self._not_found_page())
-        return self.send_bytes(200, content_type, payload, cache_seconds=seconds)
 
     # _handle_illustration_replace(), _handle_manual_resolve_post(),
     # _handle_manual_resolution_delete(), _handle_rule_add_post(),

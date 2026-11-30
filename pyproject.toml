@@ -209,6 +209,8 @@ files = [
     "stub-server/byos_sleep.py",
     "stub-server/byos_identity.py",
     "companion/app.py",
+    "companion/response_helpers.py",
+    "companion/static_serving.py",
 ]
 
 # mypy's own `strict` preset is a global-only switch; these per-flag
