@@ -39,7 +39,7 @@ Branch: `worktree-agent-a6cde9e53c3868358` (not pushed).
 
 None in substance. Notes:
 
-- **Server address not recorded.** The repository records no SSH address for the server. `deploy/README.md` only uses `<vps-ip>`, and `skypane.algernon.ovh` appears only as the companion hostname, not stated as the SSH target. The French sheet therefore keeps the placeholder `<adresse du serveur>` and tells the owner to say so in chat if they no longer have it, so Claude asks for it. Nothing was invented.
+- **Server address not recorded.** The repository records no SSH address for the server. `deploy/README.md` only uses `<vps-ip>`, and `<companion-host>` appears only as the companion hostname, not stated as the SSH target. The French sheet therefore keeps the placeholder `<adresse du serveur>` and tells the owner to say so in chat if they no longer have it, so Claude asks for it. Nothing was invented.
 - **Route form.** The documented script of `BATTERY-RUN.md` was pasted verbatim, with the ssh line changed to the `ubuntu@` plus `sudo python3 -` form of the 2026-10-08 section (the root form is refused, per `deploy/README.md`) and the redirect to the Desktop file added on the heredoc line. This exact command was not executed by Claude; it was not testable here (no server access).
 - **Accents.** The French text uses accents, except the literal marker `A noter` that the plan's verify command greps for.
 - The `<since>` value `2026-10-23T04:25:00Z` and the 500 to 550 line expectation are labelled arithmetic by Claude in the sheet. The conversion example in Partie C is labelled as an example with invented times, not the owner's data.
