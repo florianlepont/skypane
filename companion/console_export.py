@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Administrator download of battery history.
 
 `GET /fleet/export/battery-history` streams the hourly rows, then the raw
