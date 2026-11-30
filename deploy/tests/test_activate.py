@@ -974,6 +974,28 @@ def test_a_redeploy_validates_caddy_before_the_backup_and_migration(
     assert not any(_STEP_MARKERS["reload"](ln) for ln in lines)
 
 
+def _hidden_entries(fake_root):
+    return sorted(
+        p.name for directory in (fake_root.unit_dir, fake_root.backup_gate_dir)
+        for p in directory.iterdir() if p.name.startswith(".")
+    )
+
+
+def test_staging_directories_do_not_outlive_a_deploy_that_succeeds_or_aborts(
+        fake_root, fake_release, run_activate):
+    _deploy_first_release(fake_root, fake_release, run_activate, sha="a11a006")
+    assert _hidden_entries(fake_root) == []
+    assert (fake_root.unit_dir / "skypane-companion.service").is_file()
+    assert (fake_root.backup_gate_dir / "backup_gate.py").is_file()
+
+    fake_release("a11a007")
+    result = run_activate("a11a007", FAKE_FLEET_MIGRATE_RC="1")
+    assert result.returncode != 0
+    assert "fleet migration failed" in result.stderr
+    assert _hidden_entries(fake_root) == []
+    assert os.readlink(fake_root.current_link) == "releases/a11a006"
+
+
 def _replay_state(fake_root, tmp_path, label):
     """A fresh copy of the fake state directory for one replayed call."""
     state = tmp_path / ("replay-state-" + label)

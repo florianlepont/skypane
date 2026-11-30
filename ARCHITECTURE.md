@@ -806,19 +806,30 @@ CI run exists for the commit. Then:
    firmware releases beside it.
 2. `deploy/activate.sh <sha>` runs on the VPS as root. It stages the release,
    reinstalls Python dependencies if their hash changed, byte-compiles and
-   smoke-tests the release's own scripts, imports firmware, takes a state
-   backup and runs the fleet database migration (`server/fleet_migrate.py`)
-   as a dry run and then for real, all before the swap (any failure aborts
-   with the old release still serving), renders and validates the Caddy site
-   file, installs the units, and swaps the `current` link atomically
-   (`ln -sfn` into a temporary link, then `mv -T`). It then restarts the
-   services, reloads Caddy only if the site file changed, and probes every
-   unit and both HTTPS surfaces.
+   smoke-tests the release's own scripts, imports firmware, renders and
+   validates the Caddy site file, and stages the units and the backup gate
+   beside their destinations. Only then does it take a state backup and run
+   the fleet database migration (`server/fleet_migrate.py`) as a dry run and
+   then for real. The previous release refuses a migrated `fleet.db`, so
+   every step that can still abort without touching it comes first: a
+   failure up to and including the migration aborts with the old release
+   still serving an untouched (or, for a failed migration, unchanged)
+   `fleet.db`. After the migration only the move of the staged files into
+   place, `daemon-reload`, `enable`, the atomic swap of the `current` link
+   (`ln -sfn` into a temporary link, then `mv -T`) and the restarts remain.
+   It then restarts the services, reloads Caddy only if the site file
+   changed, and probes `skypane-byos.service`, `skypane-companion.service`,
+   `skypane-poll.timer` and `caddy.service` (not the backup timer, and not
+   the result of the last poll run), the loopback and HTTPS answers of both
+   surfaces and the device server's own read of `fleet.db`.
 3. **Rollback is built in.** A failed probe swaps `current` back to the
    previous release the same way, restarts, and exits non-zero so the CI job
    goes red while the previous release keeps serving. Old releases are pruned
    (the last five are kept). Re-running `activate.sh` for the SHA that is
-   already current only restarts and re-probes.
+   already current does not re-extract or swap the release and installs no
+   units, but repeats every other step (dependency check, byte-compile,
+   smoke test, firmware import, Caddy validation, backup, migration dry run
+   and the idempotent migration) before it restarts and probes.
    The swap-back restores code, not data: `fleet.db` is at schema 5, which
    the previous release refuses (see "Schema 5 and the previous release"
    under "Persistent state").
@@ -991,8 +1002,11 @@ So once the schema step has run, putting the previous release back is not a
 supported rollback: the way back is to restore the nightly backup taken
 before the deploy (a schema 4 file) together with the previous release, and
 lose what was written since. `deploy/activate.sh` takes that backup and runs
-the migration before the swap; its automatic swap-back after a failed probe
-restores the previous code only and does not restore the data.
+the migration before the swap, after the Caddy validation and the staging of
+the units, so that only the move of the staged files, `daemon-reload`,
+`enable`, the swap and the restarts can still fail behind it; its automatic
+swap-back after a failed probe restores the previous code only and does not
+restore the data.
 
 ### Backup coverage
 
