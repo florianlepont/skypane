@@ -130,6 +130,14 @@ passed straight through to pytest (e.g. `./scripts/run-all-tests.sh -k
 dither`). Firmware logic that doesn't need hardware has host tests:
 `firmware/tests/run_host_tests.sh`.
 
+On macOS the plain run fails for platform reasons (BSD `mv`, no `/proc`, a
+case-insensitive volume, no libraqm). `./scripts/run-tests-in-ci-image.sh`
+runs the core group in CI's Linux environment (python:3.14 with libraqm,
+GNU coreutils, `/proc`, a case-sensitive file system) so a failure there is
+a real one; it needs a running container runtime (Docker Desktop, Colima or
+Podman), and the first run pulls the image and installs the hash-locked dev
+requirements, which takes several minutes.
+
 The companion's browser tests use pytest-playwright and need the
 Chromium headless shell:
 `server/.venv/bin/python3 -m playwright install --only-shell chromium`.

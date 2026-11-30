@@ -24,6 +24,9 @@ take a few days.
   before opening a pull request; CI runs the same commands. To run a
   subset, use pytest directly:
   `server/.venv/bin/python3 -m pytest <path> -k <expr>`.
+  On macOS, `./scripts/run-tests-in-ci-image.sh` runs the core group in
+  CI's Linux environment inside a container (see the README's Tests
+  section).
 - CI runs these jobs in parallel: static checks (ruff, mypy, the function-size and
   comment-history guards, shellcheck, systemd scoring, attribution), the non-browser tests in
   shards, and the browser tests in shards. One aggregate check named
