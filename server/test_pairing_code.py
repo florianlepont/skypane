@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import importlib
+import os
 import secrets
+import subprocess
 import sys
+import tempfile
 
 import pytest
+from skypane_test_support import REPO_ROOT, child_env
 
 from server import pairing_code
 
@@ -104,8 +107,23 @@ def test_constants() -> None:
     assert pairing_code.RETIRED_SLEEP_S == 86400
 
 
-def test_module_does_not_need_sqlite(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(sys.modules, "sqlite3", None)
-    monkeypatch.delitem(sys.modules, "server.pairing_code", raising=False)
-    fresh = importlib.import_module("server.pairing_code")
-    assert fresh.format_code(FAKE_CODE) == "ABCD-2345"
+def test_module_does_not_need_sqlite() -> None:
+    """The module body runs in a fresh interpreter where sqlite3 cannot be
+    imported, so a database import in it or in anything it imports fails."""
+    program = (
+        "import sys\n"
+        "sys.modules['sqlite3'] = None\n"
+        "sys.modules['_sqlite3'] = None\n"
+        "from server.pairing.code import format_code\n"
+        f"print(format_code({FAKE_CODE!r}))\n"
+        "assert sys.modules['sqlite3'] is None\n"
+    )
+    with tempfile.TemporaryDirectory() as cwd:
+        env = child_env()
+        env["PYTHONPATH"] = os.pathsep.join(
+            [REPO_ROOT, env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+        result = subprocess.run(
+            [sys.executable, "-c", program],
+            env=env, cwd=cwd, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == "ABCD-2345"
