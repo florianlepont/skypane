@@ -477,3 +477,15 @@ def test_one_list_makes_the_page_lighter(many):
     both = len(_request(many, "/flights")[2])
     for value in _LAYOUT_VALUES:
         assert len(_request(many, "/flights", value)[2]) < both * 0.7, value
+
+
+@pytest.mark.parametrize("layout_value", [None] + list(_LAYOUT_VALUES))
+def test_a_page_the_browser_may_keep_is_keyed_by_the_cookie_that_carries_the_preference(
+        pictured, layout_value):
+    """the one response a browser may hold for a moment (the prefetch of a destination) names
+    the whole Cookie header as its key, so the page of one presentation never answers a
+    request that carries another"""
+    status, headers, _ = _request(
+        pictured, "/flights", layout_value, extra_headers={"X-Requested-With": "prefetch"})
+    assert status == 200
+    assert headers["Vary"] == "Cookie" and "max-age=" in headers["Cache-Control"]
