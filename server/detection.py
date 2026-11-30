@@ -7,7 +7,7 @@ every runway shares one set of gating functions and differs only in data.
 
 The three legacy Orly ids ("3", "06-24", "02-20") resolve to the catalogue's
 LFPO rows but keep a frozen bounding box, centre, radius and ceiling taken
-from adsb-test/runway3.json. The generic corridor rectangle is not clipped
+from server/data/runway3.json. The generic corridor rectangle is not clipped
 the way the hand-tuned box is, so deriving the box generically would change
 decisions at the corridor tips; carrying the frozen values keeps the Orly
 frame's behaviour and its zone key unchanged.
@@ -59,7 +59,7 @@ LEGACY_RUNWAY_MAP: Mapping[str, tuple[str, str]] = {
 }
 _LEGACY_BY_RUNWAY = {value: key for key, value in LEGACY_RUNWAY_MAP.items()}
 
-# Frozen copy of adsb-test/runway3.json's zone and prefilter values.
+# Frozen copy of server/data/runway3.json's zone and prefilter values.
 LEGACY_ORLY_BBOX: Mapping[str, float] = {
     "lat_min": 48.712,
     "lat_max": 48.734,

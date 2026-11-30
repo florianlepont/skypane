@@ -16,7 +16,7 @@ from server.plane.render.giant.field import ink_index
 from server.plane.render.giant.palette_check import assert_giant_palette
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GEOFENCE_PATH = os.path.join(os.path.dirname(HERE), "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(os.path.dirname(HERE), "server", "data", "runway3.json")
 FLIGHT = {"hex": "3985a7", "callsign": "AF1380", "aircraft_type": "B738"}
 PREVIOUS = {"hex": "bbbbbb", "callsign": "TO1234", "aircraft_type": "A320"}
 ROUTE = {

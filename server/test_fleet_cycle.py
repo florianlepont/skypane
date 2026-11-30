@@ -190,7 +190,7 @@ from server.firmware import registry as firmware_registry
 from server.plane import detect
 
 GEOFENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "adsb-test", "runway3.json")
+                        "server", "data", "runway3.json")
 ZONE_A = fleet_zones.Zone(48.7, 2.4, 20.0)
 ZONE_B = fleet_zones.Zone(49.0, 2.5, 20.0)
 ANSWERED = zone_fetch.ZoneFetch((("adsbfi", []), ("adsblol", [])), ("adsbfi", "adsblol"), ())

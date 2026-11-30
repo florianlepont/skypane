@@ -33,7 +33,7 @@ import skypane_fleet_identity as fleet_identity  # noqa: E402
 from skypane_frame_server import DEFAULT_SLEEP_S, FrameServer  # noqa: E402
 
 SERVER_PATH = os.path.join(HERE, "byos_server.py")
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 WAKE_S = 900
 CHECK_S = 60
 MAC = "aa:bb:cc:dd:ee:42"

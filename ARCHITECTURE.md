@@ -699,7 +699,7 @@ A frame detects in one of two modes (`server/detection.py`): runway mode,
 for any runway in the France catalogue (`server/airports.py`), or position
 mode, which polls the area around a rounded location (about 1 km). The three
 legacy Orly runway ids keep a frozen bounding box taken from
-`adsb-test/runway3.json`, so their decisions never change.
+`server/data/runway3.json`, so their decisions never change.
 
 **Sign-in, roles and access.** The companion signs people in with Auth0
 (`companion/oidc.py`: PKCE, the authorize and logout URLs, ID-token claim
@@ -864,7 +864,7 @@ CI run exists for the commit. Then:
 
 1. `deploy/deploy.sh <ssh-target>` streams `git archive` of the committed
    tree (`server`, `stub-server`, `companion`, `deploy`,
-   `adsb-test/runway3.json`, the firmware public key; never `server/state/`,
+   `server/data/runway3.json`, the firmware public key; never `server/state/`,
    a virtualenv, the env file, a test module, a `conftest.py`, a `tests/`
    directory or the test-only `server/fixtures/` and `companion/testdata/`)
    over ssh into

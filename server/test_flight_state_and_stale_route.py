@@ -23,7 +23,7 @@ import server.plane.enrich as enrich  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402
 
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 CLOCK_BASE = 1_700_000_000.0
 
 

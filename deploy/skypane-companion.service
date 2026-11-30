@@ -23,7 +23,7 @@ WorkingDirectory=/opt/skypane
 ExecStart=/opt/skypane/venv/bin/python3 /opt/skypane/current/companion/app.py \
     --port ${SKYPANE_COMPANION_PORT} \
     --state-dir ${SKYPANE_STATE_DIR} \
-    --geofence /opt/skypane/current/adsb-test/runway3.json \
+    --geofence /opt/skypane/current/server/data/runway3.json \
     --bind 127.0.0.1
 Restart=always
 RestartSec=5

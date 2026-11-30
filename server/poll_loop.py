@@ -65,7 +65,7 @@ def build_parser():
     parser.add_argument(
         "--geofence",
         default=None,
-        help="Path to the geofence JSON (default: adsb-test/runway3.json).",
+        help="Path to the geofence JSON (default: server/data/runway3.json).",
     )
     return parser
 

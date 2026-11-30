@@ -12,9 +12,8 @@ import os
 
 DEFAULT_GEOFENCE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),  # server/
-    "..", "adsb-test", "runway3.json",
+    "data", "runway3.json",
 )
-DEFAULT_GEOFENCE = os.path.normpath(DEFAULT_GEOFENCE)
 
 # Metres per degree of latitude. Longitude degrees are scaled by
 # cos(latitude) at the runway's own latitude - accurate to well under a

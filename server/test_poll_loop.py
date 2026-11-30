@@ -66,7 +66,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -183,7 +183,7 @@ def _stub_adsbdb(monkeypatch, fake_providers):
 
 def _snapshot(hex_code, callsign, baro_rate):
     """A single-aircraft airplanes.live-shaped snapshot, positioned well
-    inside adsb-test/runway3.json's bbox/altitude ceiling (mirrors the real
+    inside server/data/runway3.json's bbox/altitude ceiling (mirrors the real
     TVF23WV entry in server/fixtures/geofence_multi_aircraft.json).
     """
     return {
@@ -893,7 +893,7 @@ def test_runway_ids_agree_across_device_config_and_geofence():
     geofence_ids = set(geofence.get("runways") or {})
     config_ids = set(device_config.RUNWAYS)
     if config_ids != geofence_ids:
-        pytest.fail("device_config.RUNWAYS=%r does not match adsb-test/runway3.json's runways=%r - "
+        pytest.fail("device_config.RUNWAYS=%r does not match server/data/runway3.json's runways=%r - "
             "the two runway-id sets must agree" % (sorted(config_ids), sorted(geofence_ids)))
 
 

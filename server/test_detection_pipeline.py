@@ -18,7 +18,7 @@ from server import detection
 from server.plane import detect
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEGACY_FILE = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+LEGACY_FILE = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 LEGACY_IDS = ("3", "06-24", "02-20")
 POSITION_ORIGIN = (48.86, 2.35)
 

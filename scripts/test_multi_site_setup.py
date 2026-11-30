@@ -16,7 +16,7 @@ from scripts import multi_site_setup as setup  # noqa: E402
 from server import detection, device_config, device_dirs, fleet_db, hardware, state_store  # noqa: E402
 from server.polling import fleet_cycle  # noqa: E402
 
-GEOFENCE = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 
 
 def _create(root, specs):

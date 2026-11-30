@@ -24,7 +24,7 @@ from server.plane import detect  # noqa: E402
 
 FIXTURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 LEGACY_IDS = ("3", "06-24", "02-20")
-RUNWAY_FILE = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+RUNWAY_FILE = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 
 
 @pytest.fixture(autouse=True)

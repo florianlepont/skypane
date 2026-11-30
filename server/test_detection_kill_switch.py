@@ -18,7 +18,7 @@ from server.plane import detect, enrich
 from server.polling.zone_fetch import ZoneFetch
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GEOFENCE = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 POSITION = (48.8566, 2.3522)
 POSITION_SETTING = {"mode": "position", "radius_km": 9}
 

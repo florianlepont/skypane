@@ -91,7 +91,7 @@ _DESIGNATOR_PAIR_RE = re.compile(r"\d{2}[LRC]?/\d{2}[LRC]?\Z", re.ASCII)
 
 # --- Runway registry -----------------------------------------------------
 #
-# Keys must match adsb-test/runway3.json's key set (checked in
+# Keys must match server/data/runway3.json's key set (checked in
 # test_poll_loop.py) and the filename stem
 # companion/static/RUNWAY-IMAGES.md's `runway-{id}.png` contract keys off
 # of - never rename them. `tag_text`/`empty_heading` render onto the

@@ -192,8 +192,22 @@ def test_byos_gets_no_shared_secret():
 def test_companion_and_poll_geofence_uses_release_layout_path():
     for unit in ("skypane-companion.service", "skypane-poll.service"):
         cmd = _execstart_full_command(unit)
-        assert "/opt/skypane/current/adsb-test/runway3.json" in cmd
+        assert "/opt/skypane/current/server/data/runway3.json" in cmd
         assert "/opt/skypane/config/" not in cmd
+
+
+@pytest.mark.parametrize("unit", ["skypane-companion.service", "skypane-poll.service"])
+def test_the_geofence_a_unit_names_loads_from_the_repository_layout(unit):
+    """The `--geofence` argument of each unit, with the release root mapped
+    to the repository root, names a file the detection module loads."""
+    from server.plane import runway_geometry
+
+    argv = shlex.split(_execstart_full_command(unit))
+    path = argv[argv.index("--geofence") + 1]
+    assert path.startswith("/opt/skypane/current/")
+    local = _REPO_ROOT / path[len("/opt/skypane/current/"):]
+    assert local.is_file(), local
+    assert runway_geometry.load_geofence(str(local)) == runway_geometry.load_geofence()
 
 
 def test_no_unit_references_the_old_config_directory():

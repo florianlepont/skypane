@@ -412,7 +412,7 @@ def test_corrupt_fleet_db_aborts(seeded):
 
 def test_orly_constants_match_the_runway_config():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "adsb-test", "runway3.json"), encoding="utf-8") as fh:
+    with open(os.path.join(root, "server", "data", "runway3.json"), encoding="utf-8") as fh:
         center = json.load(fh)["center"]
     assert fleet_migrate.ORLY_LATITUDE == center["lat"]
     assert fleet_migrate.ORLY_LONGITUDE == center["lon"]

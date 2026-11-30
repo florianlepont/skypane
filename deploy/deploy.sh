@@ -46,7 +46,7 @@ echo "==> Streaming the committed tree at ${SHA} to ${SSH_TARGET}:${INCOMING}"
 # from a hex SHA, so it needs no remote-side quoting beyond the single quotes.
 # shellcheck disable=SC2029
 git -C "${REPO_ROOT}" archive --format=tar "${SHA}" -- \
-    server stub-server companion deploy adsb-test/runway3.json \
+    server stub-server companion deploy \
     firmware/signing/skypane-signing-pubkey.pem \
     ':(exclude)server/state/**' \
     ':(exclude,glob)**/test_*.py' \
