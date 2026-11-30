@@ -912,10 +912,9 @@ def latest_device_health(conn):
 def instant_or_none(ts):
     """Parse a stored `device_health.ts` string into a timezone-aware UTC
     `datetime`, or `None` if it doesn't parse. A naive `ts` is taken as
-    UTC. The one parse path in this module - `paris_day_or_none()` and
-    `check_in_gaps()` both go through it, so a day-bucketing and an
-    interval-dating decision can never disagree. `ts` is unvalidated
-    TEXT; every caller handles `None`.
+    UTC. The one parse path in this module - `paris_day_or_none()` goes
+    through it, so a day-bucketing and an instant-dating decision can
+    never disagree. `ts` is unvalidated TEXT; every caller handles `None`.
     """
     try:
         parsed = datetime.fromisoformat(ts)
@@ -936,66 +935,6 @@ def paris_day_or_none(ts, tz=None):
     if parsed is None:
         return None
     return parsed.astimezone(tz or ZoneInfo(_FALLBACK_TIMEZONE)).date()
-
-
-def check_in_gaps(conn, since=None, tz=None):
-    """The observed intervals between consecutive `device_health`
-    check-ins, oldest-first: `{"ts": <later ts>, "from_ts": <earlier ts>,
-    "gap_s": <int or None if undatable>, "day": <"YYYY-MM-DD" of ts in `tz`
-    (Europe/Paris when `None`), or None>}`. `since`, when given, restricts to
-    `ts >= since` (display window, never a retention bound).
-
-    No `battery_mv` filter, deliberately: a NULL-battery row is still a
-    real check-in whose `X-Battery-Mv` header was absent or unparseable,
-    and filtering it out (as `daily_battery_averages()` does) would merge
-    its neighbouring intervals into one long false gap.
-
-    Ordered by ingest (`id`), not `ts`, since `ts` is unvalidated TEXT and
-    `id` is assigned in true ingest order - an unparseable timestamp can
-    only make its own span undatable, never reorder the series.
-
-    `gap_s = None` whenever either bound doesn't parse, or the later
-    bound parses earlier than the earlier one (out-of-order timestamp,
-    duration unknowable) - dropping such a row instead would merge two
-    real intervals into one false long gap.
-
-    What this reader cannot know, and why it returns raw gaps rather than
-    classifying them (that's `wake.classify_check_in_gap()`'s job): a log
-    rotation the ingest missed is indistinguishable from a missed wake,
-    and `UNIQUE(ts, battery_mv)` can only ever collapse two check-ins
-    that land in the same second with the same reading - provably
-    impossible at any configurable cadence (device_config.WAKE_INTERVAL_MIN_S
-    is 60s).
-    """
-    if since is not None:
-        rows = conn.execute(
-            "SELECT id, ts FROM device_health WHERE ts >= ? ORDER BY ts ASC, id ASC",
-            (since,),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, ts FROM device_health ORDER BY ts ASC, id ASC"
-        ).fetchall()
-
-    series = sorted(rows, key=lambda row: row["id"])
-
-    gaps = []
-    for earlier, later in zip(series, series[1:]):
-        start = instant_or_none(earlier["ts"])
-        end = instant_or_none(later["ts"])
-        if start is None or end is None:
-            gap_s = None
-        else:
-            delta = (end - start).total_seconds()
-            gap_s = int(round(delta)) if delta >= 0 else None
-        day = paris_day_or_none(later["ts"], tz)
-        gaps.append({
-            "ts": later["ts"],
-            "from_ts": earlier["ts"],
-            "gap_s": gap_s,
-            "day": day.isoformat() if day is not None else None,
-        })
-    return gaps
 
 
 def daily_battery_averages(conn, since=None, tz=None):

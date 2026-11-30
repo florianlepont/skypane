@@ -758,8 +758,8 @@ def compute_next_wake_text(ctx):
     `frame_state.resolve_state()` triple every other next-wake consumer
     uses (`frame_state.py`'s own "so they can never disagree" contract,
     and the arguments Home's Frame tile passes -- `home_page.py`'s
-    `_status_tiles_html()`), rather than a bare
-    `wake.next_wake_at_iso()` call: a wake already overdue
+    `_status_tiles_html()`), rather than the bare next-wake time alone:
+    a wake already overdue
     (`frame_state.STATE_LATE`) or unresolvable
     (`frame_state.STATE_UNKNOWN`) returns "" -- callers fall back to
     the sentences without a time -- instead of quietly formatting a time that has

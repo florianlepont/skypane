@@ -58,7 +58,7 @@ Every page module exposes:
         - last_checkin_ts: the device's last check-in timestamp, or
           None; read fresh per request as data only, never formatted
           here — each consumer formats it itself via
-          `wake.next_wake_at_iso()` and `layout.local_clock_text()`
+          `wake.next_wake_status()` and `layout.local_clock_text()`
 
     handle_post(form, ctx) -> str
         Only modules that accept a form additionally expose this. `form`
