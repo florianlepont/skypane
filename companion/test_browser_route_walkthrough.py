@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Evidence-first browser walkthrough for the authenticated companion routes.
+"""Browser walkthrough of the authenticated companion routes.
 
-The module keeps production code untouched.  It records the base companion
-experience that the owner will review before authorising any focused polish.
+Opens the six authenticated routes at three viewport widths in both
+languages and checks each has its primary content and no page overflow. It
+also covers the keyboard focus of a display setting and of the data-review
+disclosures, and the seeded warning and intentional-sleep status states.
 """
 import pytest
 
