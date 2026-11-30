@@ -305,7 +305,11 @@ Fleet data:
   `server/fleet_sessions.py`: sessions and invite-only identity linking.
 - `server/device_dirs.py`: the only code that turns a stored `state_path`
   into a directory. `server/device_config.py`: per-frame configuration.
-- `server/history_db.py`: `history.db`. `server/sqlite_migrations.py`: the
+- `server/history_db.py`: `history.db`. `server/history_home_stats.py`: the
+  Home page's read-only aggregates over one frame's `history.db` (today's
+  timeline, the seven daily totals, the airline highlights) and the two row
+  helpers they share with the store; `server/history_db.py` re-exports every
+  name. `server/sqlite_migrations.py`: the
   one schema-step mechanism both databases use, and its read-only `report`
   command.
 - Battery history retention: `server/history_maintenance.py` (the nightly
