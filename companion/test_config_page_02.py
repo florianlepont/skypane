@@ -16,7 +16,8 @@ import companion.i18n as i18n
 import companion.layout as layout
 import companion.prefs as prefs
 import companion.test_config_page_helpers as cp
-from companion import draw, ui_save_bar
+from companion import draw
+from companion.ui import save_bar as ui_save_bar
 from companion.layout import escape_html
 from companion.pages import config_page
 from companion.settings import form_post

@@ -8,8 +8,9 @@ than that value.
 """
 from urllib.parse import parse_qsl, quote
 
-from companion import i18n, layout, prefs, ui_components, ui_modal, ui_save_bar
-from companion.ui_base import escape_html, validation_attrs
+from companion import i18n, layout, prefs
+from companion.ui import components as ui_components, modal as ui_modal, save_bar as ui_save_bar
+from companion.ui.base import escape_html, validation_attrs
 
 RENAME_ROUTE = "/frame/name"
 NAME_FIELD = "name"

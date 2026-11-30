@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_save_bar.py: the one floating Cancel and Save bar.
+"""companion/ui/save_bar.py: the one floating Cancel and Save bar.
 
 Every page with something to save renders this bar and nothing else: the
 settings pages and the Fleet settings, the Location page and the form pages
@@ -16,8 +16,8 @@ Two modes share the markup:
   shown, or with `reveal_on_change` only once a field of the form differs.
 """
 import companion.i18n as i18n
-from companion import ui_modal
-from companion.ui_base import escape_html
+from companion.ui import modal as ui_modal
+from companion.ui.base import escape_html
 
 SAVE_TEXT = i18n.msg("look.save", "Save")
 CANCEL_TEXT = i18n.msg("display.cancel", "Cancel")

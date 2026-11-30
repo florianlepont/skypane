@@ -33,8 +33,8 @@ import companion.i18n as i18n_module
 import companion.layout as layout
 import companion.login_page as login_page
 import companion.test_companion_app_helpers as cah
-import companion.ui_nav as ui_nav
-import companion.ui_shell as ui_shell
+import companion.ui.nav as ui_nav
+import companion.ui.shell as ui_shell
 from companion.test_config_page_helpers import caption_word_count_text
 from companion import auth, device_scope, frame_state
 from companion.pages import config_page

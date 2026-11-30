@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_nav.py: the two navigation renderers (desktop sidebar, sub-960px
+"""companion/ui/nav.py: the two navigation renderers (desktop sidebar, sub-960px
 bottom tab bar and its hamburger preferences panel) plus the language/theme
 switch forms and sign-out control they share, and the freshness-swap
 registry (`REFRESH_*` constants, `REFRESH_SWAP_SELECTORS_BY_PAGE`) that
-companion/static/freshness.js mirrors. Depends on companion.ui_base for the
+companion/static/freshness.js mirrors. Depends on companion.ui.base for the
 route/label tables, icon lookup and escaping, plus companion.i18n/
 companion.prefs and companion.auth's theme-cookie name; no import from
 ui_components or ui_shell.
@@ -15,10 +15,10 @@ import companion.console_routes as console_routes
 import companion.device_scope as device_scope
 import companion.i18n as i18n
 import companion.prefs as prefs
-from companion import ui_groups, ui_segmented
-from companion.ui_components import csrf_field, link_card_html
+from companion.ui import groups as ui_groups, segmented as ui_segmented
+from companion.ui.components import csrf_field, link_card_html
 from companion.auth import UI_THEME_COOKIE_NAME
-from companion.ui_base import (
+from companion.ui.base import (
     AIRLINES_ROUTE,
     DETECTION_ROUTE,
     DISPLAY_ROUTE,

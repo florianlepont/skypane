@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_filter.py: the one filter-bar component Flights, Airlines
+"""companion/ui/filter.py: the one filter-bar component Flights, Airlines
 and Health's unresolved-prefix list share, driven client-side by
 static/list-filter.js's `[data-filter-*]` attribute contract.
 
@@ -10,8 +10,8 @@ list stays complete, and the chip group (which cannot filter anything
 without one) stays hidden behind the `.js-gate` rule.
 """
 import companion.i18n as i18n
-import companion.ui_segmented as ui_segmented
-from companion.ui_base import escape_html, icon_html
+import companion.ui.segmented as ui_segmented
+from companion.ui.base import escape_html, icon_html
 
 FILTER_CLEAR_LABEL = i18n.msg("common.clear_search", "Clear search")
 FILTER_CLEAR_TEXT = i18n.msg("health.clear", "Clear")
@@ -151,7 +151,7 @@ def list_offline_template_html():
     shows when the request never got an answer. It has no role of its own:
     the live region it is cloned into announces it."""
     # Imported here: ui_components reaches this module again through layout.
-    from companion.ui_components import TOAST_TONE_ERROR, split_toast_message, toast_html
+    from companion.ui.components import TOAST_TONE_ERROR, split_toast_message, toast_html
     title, detail = split_toast_message(i18n.t(LIST_OFFLINE_TEXT))
     return "<template %s>%s</template>" % (LIST_OFFLINE_TEMPLATE_ATTR, toast_html(
         title, detail, tone=TOAST_TONE_ERROR, role="", dismiss_href=True))

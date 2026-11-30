@@ -9,7 +9,8 @@ at the right), a hairline, then label/value rows, outcome rows or a table.
 Every dynamic part is escaped; the `*_html` arguments are the caller's own
 already-safe markup.
 """
-from companion import health_rows, i18n, layout, ui_components
+from companion import health_rows, i18n, layout
+from companion.ui import components as ui_components
 from companion.layout import escape_html
 from companion.pages import health_page as hp
 

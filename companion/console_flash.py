@@ -103,7 +103,7 @@ def _toast_for(payload):
     # Imported on use: this module is a leaf so the console route modules,
     # which register flash keys while the navigation is still importing, can
     # import it first.
-    from companion import ui_components
+    from companion.ui import components as ui_components
     # The same region as a query-string flash: it floats above the tab bar
     # with scripts and keeps its place in flow without them.
     return '<div class="toast-region toast-region--flash">%s</div>' % (

@@ -14,7 +14,7 @@ while the splash runs.
 """
 
 import companion.i18n as i18n
-from companion.ui_base import escape_html, icon_html
+from companion.ui.base import escape_html, icon_html
 
 SPLASH_LOADING_TEXT = i18n.msg("common.splash_loading", "Loading…")
 SPLASH_READY_TEXT = i18n.msg("common.splash_ready", "Ready")

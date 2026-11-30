@@ -31,9 +31,9 @@ from companion.layout import escape_html
 import companion.layout as layout
 import companion.page_context as page_context
 import companion.prefs as prefs
-import companion.ui_components as ui_components
-import companion.ui_filter as ui_filter
-import companion.ui_groups as ui_groups
+import companion.ui.components as ui_components
+import companion.ui.filter as ui_filter
+import companion.ui.groups as ui_groups
 from server import history_db
 from server.plane import illustrations
 from server.plane import name_overrides

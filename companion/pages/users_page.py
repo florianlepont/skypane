@@ -16,12 +16,13 @@ import dataclasses
 import datetime
 from typing import NamedTuple
 
-from companion import i18n, ui_base, ui_entity_list, ui_modal, ui_time
-from companion.ui_base import escape_html as _esc
-from companion.ui_base import escaped_message as _t
-from companion.ui_base import icon_html
-from companion.ui_base import lazy_console_routes as _routes
-from companion.ui_base import lazy_ui_components as _ui
+from companion import i18n
+from companion.ui import base as ui_base, entity_list as ui_entity_list, modal as ui_modal, time as ui_time
+from companion.ui.base import escape_html as _esc
+from companion.ui.base import escaped_message as _t
+from companion.ui.base import icon_html
+from companion.ui.base import lazy_console_routes as _routes
+from companion.ui.base import lazy_ui_components as _ui
 
 EMAIL_FIELD = "email"
 ROLE_FIELD = "role"

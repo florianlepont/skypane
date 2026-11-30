@@ -1,7 +1,7 @@
 /*
  * SkyPane companion service — toast.js.
  *
- * Enhances the server-rendered toasts (companion/ui_components.py's
+ * Enhances the server-rendered toasts (companion/ui/components.py's
  * toast_html()). Everything here is optional: with scripts blocked a
  * flash toast stays in flow and its dismiss link reloads the page
  * without the flash.
@@ -28,7 +28,7 @@
 (function () {
   "use strict";
 
-  // Must equal companion/ui_components.py's TOAST_ATTR,
+  // Must equal companion/ui/components.py's TOAST_ATTR,
   // TOAST_AUTOHIDE_ATTR and TOAST_DISMISS_ATTR.
   var TOAST_ATTR = "data-toast";
   var AUTOHIDE_ATTR = "data-toast-autohide";

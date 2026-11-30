@@ -18,9 +18,9 @@ it belongs to and `list-filter.js` matches one chip against that list.
 from dataclasses import dataclass
 
 import companion.i18n as i18n
-import companion.ui_modal as ui_modal
+import companion.ui.modal as ui_modal
 from companion.layout import escape_html, icon_html
-from companion.ui_base import validation_attrs
+from companion.ui.base import validation_attrs
 
 NAME_IT_TEXT = i18n.msg("airlines.name_it", "Name it")
 NAME_IT_ARIA = i18n.msg("airlines.name_it_aria", "Name the prefix %s")

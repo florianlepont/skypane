@@ -15,7 +15,7 @@ only while its GET page does.
 from companion import (
     console_components, console_export, console_lifecycle, console_pairing,
     console_users, i18n)
-from companion.ui_base import (
+from companion.ui.base import (
     AIRLINE_EDITOR_LABEL, AIRLINE_EDITOR_ROUTE)
 
 FLEET_ROUTE = "/fleet"

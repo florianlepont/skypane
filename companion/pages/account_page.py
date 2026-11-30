@@ -10,7 +10,8 @@ dot and the last-seen word.
 import time
 from typing import NamedTuple
 
-from companion import build_info, frame_status, i18n, layout, prefs, ui_components, ui_groups, ui_modal, ui_shell
+from companion import build_info, frame_status, i18n, layout, prefs
+from companion.ui import components as ui_components, groups as ui_groups, modal as ui_modal, shell as ui_shell
 from companion.pages import co_managers_card, frame_name_page, pair_frame_page
 
 ACCOUNT_TITLE = i18n.msg("account.account", "Account")

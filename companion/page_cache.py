@@ -25,7 +25,7 @@ new session and any change the user made in this browser (prefetch.js
 rewrites a marker cookie on every form post and quick switch) all miss it. A
 response that sets a cookie is never cached.
 """
-from companion.ui_base import SESSION_GUARD_SCRIPT_SRC
+from companion.ui.base import SESSION_GUARD_SCRIPT_SRC
 
 PREFETCH_HEADER_VALUE = "prefetch"
 PREFETCH_MAX_AGE_S = 10

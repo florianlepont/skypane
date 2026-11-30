@@ -10,7 +10,8 @@ import urllib.parse
 import pytest
 
 from access_matrix_support import ADMIN_EMAIL, OTHER_EMAIL, OWNER_EMAIL, seed_matrix_fleet
-from companion import auth, device_scope, ui_nav
+from companion import auth, device_scope
+from companion.ui import nav as ui_nav
 from companion_app_server import (
     InProcessAppServer, http_request, session_cookie_for_state_dir, with_csrf)
 from companion_markup import flash_toast_title_detail, parse_html

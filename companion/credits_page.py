@@ -9,7 +9,8 @@ import json
 import os
 from urllib.parse import urlsplit
 
-from companion import i18n, layout, login_page, prefs, ui_components
+from companion import i18n, layout, login_page, prefs
+from companion.ui import components as ui_components
 
 CREDITS_ROUTE = "/credits"
 

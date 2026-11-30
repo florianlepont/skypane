@@ -186,10 +186,10 @@ Segmented contract: `--seg-edge`, `--seg-selected-bg` (accent), `--seg-selected-
 ## Dark and light
 
 - Three states: Auto (`color-scheme: light dark`, follows the OS), Light, Dark. An explicit
-  choice is the `ui_theme` cookie rendered as `html[data-ui-theme]` (`ui_nav.ui_theme_from_cookie`).
+  choice is the `ui_theme` cookie rendered as `html[data-ui-theme]` (`ui.nav.ui_theme_from_cookie`).
 - `theme-color` meta: two tags with `prefers-color-scheme` media, Light `#E7EEF7` (`--sky-top`)
   and Dark `#12151D`; an explicit theme makes both tags carry that colour
-  (`ui_base.theme_color_meta`). While the More sheet is open, `modal.js` rewrites the
+  (`ui.base.theme_color_meta`). While the More sheet is open, `modal.js` rewrites the
   tags to the dimmed ground and restores them on close.
 - **Dark map:** in Dark and in Auto-dark the Location page's one OpenStreetMap tile layer is
   inverted and turned back to its hues (`filter: invert(1) hue-rotate(180deg) brightness(.9)

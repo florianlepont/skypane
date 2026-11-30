@@ -6,9 +6,9 @@ from datetime import timedelta
 
 from companion import i18n
 from companion import battery
-import companion.ui_base as ui_base
-import companion.ui_time as ui_time
-from companion.ui_base import escape_html, icon_html
+import companion.ui.base as ui_base
+import companion.ui.time as ui_time
+from companion.ui.base import escape_html, icon_html
 from server import device_config, history_db
 
 from companion.settings.form import (

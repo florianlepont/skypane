@@ -28,9 +28,9 @@ from urllib.parse import urlencode
 
 from companion import device_scope, i18n
 from companion.pages import co_managers_card, fleet_tiles
-from companion.ui_base import escape_html as _esc
-from companion.ui_base import escaped_message as _t
-from companion.ui_base import icon_html
+from companion.ui.base import escape_html as _esc
+from companion.ui.base import escaped_message as _t
+from companion.ui.base import icon_html
 from server import history_db
 
 FRAME_QUERY = "frame"
@@ -52,7 +52,7 @@ def page_scripts(system=False):
     controls and the Diagnostic LED quick switch, plus the Install and Revert
     question dialog on a frame's page, or the System view's registry table copy, filter and
     lookup helpers on the System view."""
-    from companion import ui_base
+    from companion.ui import base as ui_base
     base = (
         ui_base.DIRTY_STATE_SCRIPT_SRC, ui_base.FRESHNESS_SCRIPT_SRC,
         ui_base.QUICK_SWITCH_SCRIPT_SRC, ui_base.VALUE_CONTROLS_SCRIPT_SRC)
@@ -147,7 +147,7 @@ def _block(heading_msg, items_html, extra_class="", slug="", heading=""):
     and flush or padded content items)."""
     if not items_html:
         return ""
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     return ui_groups.group(
         items_html, label=heading or i18n.t(heading_msg), label_id="fleet-block-" + slug,
         extra_class="fleet-block" + extra_class,
@@ -158,7 +158,7 @@ def _block(heading_msg, items_html, extra_class="", slug="", heading=""):
 def _tiles_block(heading_msg, content_html, extra_class, slug):
     """One labelled block whose content is its own run of tiles (the Settings
     form), with no glass group around it."""
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     return '<section class="group-block fleet-block%s" id="%s%s" aria-labelledby="%s">%s%s</section>' % (
         extra_class, fleet_tiles.SECTION_ID_PREFIX, slug, "fleet-block-" + slug,
         ui_groups.section_label(i18n.t(heading_msg), "fleet-block-" + slug), content_html)
@@ -230,7 +230,7 @@ def frame_html(ctx, device, view, header_html="", focus=""):
 def detail_head_html(device, name):
     """The head of a detail page: the link back to the frame's page and the
     page's one `<h1>`."""
-    from companion import ui_base
+    from companion.ui import base as ui_base
     return (
         '<a class="fleet-back" href="%s%s">%s<span>%s</span></a>' % (
             FRAME_HREF_PREFIX, _esc(device.id), ui_base.icon_html("icon-chevron-left", 20),
@@ -305,7 +305,7 @@ def _unknown_frame_notice(query, found):
     wanted = wanted_frame(query)
     if not wanted or found:
         return ""
-    from companion import ui_components
+    from companion.ui import components as ui_components
     return ui_components.anomaly_banner(i18n.t(_UNKNOWN_FRAME), "warn")
 
 

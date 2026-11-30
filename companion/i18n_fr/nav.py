@@ -11,13 +11,13 @@ never a straight quote), and a non-breaking space (U+00A0) before
 ":" ";" "?" "!".
 
 Also carries the one nav-landmark accessible name shared by
-companion/ui_nav.py's sidebar_nav()/_tab_bar_html(), and the
+companion/ui/nav.py's sidebar_nav()/_tab_bar_html(), and the
 theme-picker's three segment labels — grouped here because the
 theme picker sits in this same sidebar footer region.
 
 Every entry is migrated onto a stable message id: the source-side
 Message is declared where the English constant already lives
-(companion/ui_base.py, companion/ui_nav.py), never here — this module
+(companion/ui/base.py, companion/ui/nav.py), never here — this module
 only carries each id's French translation.
 """
 

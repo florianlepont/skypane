@@ -8,7 +8,7 @@ from companion import device_scope, i18n
 from companion.layout import escape_html
 import companion.layout as layout
 import companion.page_context as page_context
-from companion import ui_save_bar
+from companion.ui import save_bar as ui_save_bar
 from companion import screens, user_view
 from companion import wake
 from server import device_config, screen_layouts
@@ -249,7 +249,7 @@ SCOPES = (SCOPE_ALL, SCOPE_DISPLAY, SCOPE_DEVICE)
 SCOPE_FIELD_NAME = "scope"
 RETURN_TO_FIELD_NAME = "return_to"
 
-# "Display"/"Device" reuse companion/ui_base.py's own nav-tab ids —
+# "Display"/"Device" reuse companion/ui/base.py's own nav-tab ids —
 # msg() is idempotent on a repeat (id, English) pair, and a settings
 # page module may not import a page-independent shell module's private
 # constants, so the id is redeclared here rather than imported.
@@ -354,7 +354,7 @@ def submitted_return_route(form):
 QUICK_DISPLAY_ROUTE = "/quick/display"
 QUICK_QUIET_HOURS_ROUTE = "/quick/quiet-hours"
 
-# Names the native fallback Save button (see companion.ui_save_bar).
+# Names the native fallback Save button (see companion.ui.save_bar).
 STATIC_SAVE_FALLBACK_ATTR = ui_save_bar.SAVE_FALLBACK_ATTR
 
 

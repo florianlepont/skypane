@@ -10,11 +10,12 @@ with "All frames". Every dynamic part is escaped.
 """
 import datetime
 
-from companion import frame_status, i18n, ui_filter, ui_groups, ui_modal, ui_time
+from companion import frame_status, i18n
+from companion.ui import filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time
 from companion.pages import fleet_page, pair_frame_page
-from companion.ui_base import escape_html as _esc
-from companion.ui_base import escaped_message as _t
-from companion.ui_base import icon_html
+from companion.ui.base import escape_html as _esc
+from companion.ui.base import escaped_message as _t
+from companion.ui.base import icon_html
 
 FRAME_HREF_PREFIX = "/fleet?frame="
 LIST_HREF = "/fleet"
@@ -58,7 +59,7 @@ def _status_word(row):
 
 
 def _seen(row, view):
-    from companion import ui_shell
+    from companion.ui import shell as ui_shell
     if row.kind != fleet_page.KIND_LIVE or row.last_seen is None:
         return ""
     return ui_shell.seen_text(row, view.now.timestamp())

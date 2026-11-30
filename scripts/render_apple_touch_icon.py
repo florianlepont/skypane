@@ -20,7 +20,7 @@ SIZE = 180
 OUT = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "companion", "static", "apple-touch-icon.png")
 
-# Same geometry as the `icon-logo` sprite symbol in companion/ui_base.py, with
+# Same geometry as the `icon-logo` sprite symbol in companion/ui/base.py, with
 # the accent flick drawn in white as well.
 TILE_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">'

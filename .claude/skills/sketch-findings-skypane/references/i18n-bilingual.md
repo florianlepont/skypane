@@ -26,4 +26,4 @@
 - Layout must hold French: longer words wrap or ellipsise, never clip a control; check at 360px.
 - Tests: `companion/test_i18n.py` (every id has a French string, no stray placeholders),
   `companion/test_browser_french_fit.py`, the Components browser test (EN and FR).
-- Dead id: `nav.frame_tools` (declared in `ui_base.py`, translated, unused).
+- Dead id: `nav.frame_tools` (declared in `ui/base.py`, translated, unused).

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_time.py: timestamp parsing and the app's relative/absolute
+"""companion/ui/time.py: timestamp parsing and the app's relative/absolute
 time renderers — the "s/m/h/d" age-bucket ladder (`_age_bucket`) and its
 three readings (age, future, duration), the `<time data-relative>` element
 `relative_time_html()` builds for companion/static/relative-time.js's
 client-side ticker, the absolute-plus-relative timestamp formats, and the
-page-header refresh marker. Depends only on companion.ui_base (escape_html,
+page-header refresh marker. Depends only on companion.ui.base (escape_html,
 icon_html, LOCAL_TZ, the month-abbreviation tables) plus companion.i18n/
 companion.prefs; no import from ui_nav, ui_components, ui_shell or a page
 module.
@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import companion.i18n as i18n
 import companion.prefs as prefs
-from companion.ui_base import LOCAL_TZ, _MONTH_ABBR, _MONTH_ABBR_FR, escape_html, icon_html
+from companion.ui.base import LOCAL_TZ, _MONTH_ABBR, _MONTH_ABBR_FR, escape_html, icon_html
 
 
 def display_zone():

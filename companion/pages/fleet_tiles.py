@@ -11,7 +11,7 @@ import html
 import re
 
 from companion import i18n
-from companion.ui_base import escape_html, icon_html
+from companion.ui.base import escape_html, icon_html
 
 VIEW_BATTERY = "battery"
 VIEW_VERSIONS = "versions"
@@ -104,7 +104,8 @@ def tiles_section_html(frame_id, tiles, firmware):
     """The State section: the label and the three tiles. `tiles` is a
     `health_page.FrameTiles` or None for a frame that never checked in;
     `firmware` a `update_page.FirmwareSummary`."""
-    from companion import health_rows, ui_groups
+    from companion import health_rows
+    from companion.ui import groups as ui_groups
     battery = view_href(frame_id, VIEW_BATTERY)
     versions = view_href(frame_id, VIEW_VERSIONS)
     if tiles is None:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_base.py: the foundation layer of the companion service's page
+"""companion/ui/base.py: the foundation layer of the companion service's page
 shell and component library — module-wide constants (site title, local
 timezone, nav route/label tables, icon sprite, quick-action and frame-strip
 wording, status-dot/stat-tile class tables), plus the three
@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 # companion.frame_state is a shared, page-independent module; importing it
 # carries no cycle. Its STATE_DUE/STATE_HELD/STATE_LATE constants back
 # _FRAME_DOT_CLASS_BY_STATE below, the dot-class table companion/
-# ui_components.py's frame_strip_html() reads.
+# ui/components.py's frame_strip_html() reads.
 import companion.frame_state as frame_state
 import companion.i18n as i18n
 
@@ -471,7 +471,7 @@ FRAME_STRIP_HEADING = i18n.msg("home.frame", "Frame")
 
 # The six _FRAME_*_TEXT constants exist because companion/frame_state.py
 # defines the same wording as its own module constants, and a local copy
-# here is what companion/ui_components.py's frame_strip_html() actually
+# here is what companion/ui/components.py's frame_strip_html() actually
 # passes to i18n.t(). Kept byte-identical to their frame_state.py
 # counterparts. Two of the three headlines and the schedule-link text
 # below are owned by home.py's catalogue (untouched by this plan); the
@@ -1238,7 +1238,7 @@ def validation_attrs(kind):
 
 def lazy_ui_components():
     # Imported on use: the page modules load while the navigation is still importing.
-    from companion import ui_components
+    from companion.ui import components as ui_components
     return ui_components
 
 

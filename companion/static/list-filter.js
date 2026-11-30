@@ -240,8 +240,8 @@
 (function () {
   "use strict";
 
-  // Must equal companion/ui_base.py's QUICK_TOAST_ATTR and
-  // companion/ui_filter.py's LIST_OFFLINE_TEMPLATE_ATTR.
+  // Must equal companion/ui/base.py's QUICK_TOAST_ATTR and
+  // companion/ui/filter.py's LIST_OFFLINE_TEMPLATE_ATTR.
   var REGION_ATTR = "data-quick-toast";
   var OFFLINE_TEMPLATE_ATTR = "data-list-offline-template";
   // Marks the notice in the region, so only this notice is taken back.

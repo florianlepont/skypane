@@ -23,7 +23,7 @@ Four retired action wordings ("Switch on"/"Switch off"/"Turn on"/
 "Turn off", French "Allumer"/"Éteindre"/"Activer"/"Désactiver") used to
 live here as a legacy English-keyed residual: a role="switch" control
 is now named by the setting via aria-labelledby, never by an action,
-so companion/ui_base.py's own QUICK_ACTION_SWITCH_ON_BUTTON/
+so companion/ui/base.py's own QUICK_ACTION_SWITCH_ON_BUTTON/
 QUICK_ACTION_SWITCH_OFF_BUTTON/QUICK_ACTION_QUIET_TURN_ON_BUTTON/
 QUICK_ACTION_QUIET_TURN_OFF_BUTTON reach no i18n.t() call site any
 more. With no call site left to declare a stable-id Message, and the

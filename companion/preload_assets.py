@@ -111,7 +111,7 @@ def preload_urls(active, current_route, device_cfg):
     then the map library (the heaviest, last). It depends on the space
     only, never on who looks: an administrator's personal page lists what a
     user's does."""
-    from companion import ui_nav
+    from companion.ui import nav as ui_nav
     routes = ui_nav.space_destinations(active)
     have = {CORE_STYLE}
     ordered = []

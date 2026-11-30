@@ -19,7 +19,7 @@ from urllib.parse import quote
 import companion.frame_status as frame_status
 import companion.i18n as i18n
 import companion.layout as layout
-import companion.ui_time as ui_time
+import companion.ui.time as ui_time
 from companion.layout import escape_html
 from server import fleet_db
 

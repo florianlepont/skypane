@@ -8,7 +8,8 @@ import urllib.parse
 import pytest
 
 from access_matrix_support import seed_matrix_fleet
-from companion import app, auth, console_routes, prefs, routes, ui_components
+from companion import app, auth, console_routes, prefs, routes
+from companion.ui import components as ui_components
 from companion_app_server import http_request
 from server import fleet_db, fleet_sessions
 

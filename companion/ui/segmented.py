@@ -7,7 +7,7 @@ submits on its own) and links (a choice that is a page). Every segment is a
 44px target on a phone, its label centred; the selected segment is a solid
 pill. Wording passed in is already translated; this module escapes it.
 """
-from companion.ui_base import escape_html
+from companion.ui.base import escape_html
 
 
 # A strip of links that is the page's own section strip carries its selection

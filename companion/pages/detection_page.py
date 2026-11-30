@@ -13,7 +13,8 @@ import collections
 import unicodedata
 from urllib.parse import parse_qs
 
-from companion import i18n, ui_save_bar
+from companion import i18n
+from companion.ui import save_bar as ui_save_bar
 from server import airports, detection
 
 DETECTION_ROUTE = "/detection"

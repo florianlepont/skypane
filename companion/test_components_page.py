@@ -83,10 +83,14 @@ def test_the_scrolling_chip_row_and_the_short_dialog_are_on_the_page_in_english_
     assert "Boîte de dialogue courte (à ouvrir)" in html
 
 
+def _component_module(name):
+    """The module behind a catalogue name such as `ui_modal`."""
+    return importlib.import_module("companion.ui." + name.removeprefix("ui_"))
+
+
 def _resolve(dotted):
     module_name, function_name = dotted.split(".")
-    module = importlib.import_module("companion." + module_name)
-    return module, function_name
+    return _component_module(module_name), function_name
 
 
 def test_every_catalogued_helper_is_called_while_the_page_renders(monkeypatch):
@@ -107,7 +111,7 @@ def test_every_catalogued_helper_is_called_while_the_page_renders(monkeypatch):
 def test_every_public_component_helper_is_catalogued_or_exempt_with_a_reason():
     public = set()
     for module_name in components_page.COMPONENT_MODULES:
-        module = importlib.import_module("companion." + module_name)
+        module = _component_module(module_name)
         for name, function in vars(module).items():
             if (isinstance(function, types.FunctionType) and function.__module__ == module.__name__
                     and not name.startswith("_")):
@@ -145,7 +149,7 @@ def test_the_pill_is_catalogued_in_each_status_tone(rig):
 
 
 def test_the_catalogue_pill_carries_a_tone_a_page_hook_and_a_status_dot():
-    from companion import ui_components
+    from companion.ui import components as ui_components
     assert ui_components.pill_html("Ok", "ok") == '<span class="banner__pill banner__pill--ok">Ok</span>'
     assert ui_components.pill_html("a<b") == '<span class="banner__pill">a&lt;b</span>'
     hooked = ui_components.pill_html("Check", extra_class="calendar-status__pill", dot_class="dot--warn")

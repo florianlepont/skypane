@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_components.py: the shared, escaped HTML component library —
+"""companion/ui/components.py: the shared, escaped HTML component library —
 toasts (flash outcomes and persistent alerts), status dots/rows, stat tiles, the quick-switch control pair, the
 Frame strip (home_page.py's and config_page.py's shared Display summary),
-the page header and the generic data table. Depends on companion.ui_base
+the page header and the generic data table. Depends on companion.ui.base
 for escaping/icon lookup and the quick-action/frame-strip constant tables,
-and on companion.ui_time for the timestamp parsing and relative-time
+and on companion.ui.time for the timestamp parsing and relative-time
 element frame_strip_html() renders; no import from ui_nav or ui_shell.
 """
 import companion.device_scope as device_scope
@@ -13,7 +13,7 @@ import companion.i18n as i18n
 import companion.page_context as page_context
 import companion.prefs as prefs
 import companion.wake as wake
-from companion.ui_base import (
+from companion.ui.base import (
     DISPLAY_ROUTE,
     FLASH_SLOT_MARKER,
     FRAME_STRIP_HEADING,
@@ -52,7 +52,7 @@ from companion.ui_base import (
     escape_html,
     icon_html,
 )
-from companion.ui_time import local_clock_text, parse_iso, relative_time_html
+from companion.ui.time import local_clock_text, parse_iso, relative_time_html
 
 # The toast family: one component for every alert this app shows. A flash
 # (one request's outcome) floats when scripts run and stays in flow when
@@ -976,7 +976,7 @@ def data_table(headers, rows, mono_columns=(), raw_columns=(), desc_columns=(), 
 
 
 # The foreign-frame marker shown to an administrator on a personal page of a
-# frame they neither own nor co-manage (built by companion/ui_shell.py).
+# frame they neither own nor co-manage (built by companion/ui/shell.py).
 _FRAME_NOTICE_VIEWING_TEXT = i18n.msg(
     "nav.frame_notice_viewing", "You are viewing %s\u2019s frame")
 _FRAME_NOTICE_BACK_TEXT = i18n.msg("nav.frame_notice_back", "Back to Fleet")

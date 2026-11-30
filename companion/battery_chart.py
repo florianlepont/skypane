@@ -22,8 +22,8 @@ from zoneinfo import ZoneInfo
 import companion.battery as battery
 import companion.draw as draw
 import companion.i18n as i18n
-import companion.ui_time as ui_time
-from companion.ui_base import escape_html
+import companion.ui.time as ui_time
+from companion.ui.base import escape_html
 from server import history_db
 
 # --- the chart's own class vocabulary, aliased from draw.py's registry ---
@@ -175,7 +175,7 @@ BATTERY_UNIT_GROUP_LABEL = i18n.msg("health.battery_unit_group", "Battery chart 
 BATTERY_UNIT_PERCENT_LABEL = i18n.msg("health.battery_unit_percent", "Percentage")
 BATTERY_UNIT_MV_LABEL = i18n.msg("health.battery_unit_voltage", "Voltage")
 
-# The sentinel and helper live in companion/ui_time.py, since the
+# The sentinel and helper live in companion/ui/time.py, since the
 # freshness line this page shares with Home and the Display scope needs
 # the same full local timestamp, and a page module cannot import another.
 _FULL_TIMESTAMP_SENTINEL_NOW = ui_time.FULL_TIMESTAMP_SENTINEL_NOW

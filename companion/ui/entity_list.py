@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_entity_list.py: the shared list of entities (frames, users).
+"""companion/ui/entity_list.py: the shared list of entities (frames, users).
 
 One `ul.entity-list` of `li.entity-row` rows, each a dot (optional), a text
 block (title, muted second line, optional pills) and one trailing action.
@@ -10,8 +10,8 @@ Plain text arguments (titles, subtitles, labels, hrefs) are escaped here.
 The arguments named `*_html` are markup the caller has already built and
 escaped (a status dot, pills, an action button).
 """
-import companion.ui_modal as ui_modal
-from companion.ui_base import escape_html, icon_html
+import companion.ui.modal as ui_modal
+from companion.ui.base import escape_html, icon_html
 
 
 def entity_list_html(rows_html, count_line_html=""):

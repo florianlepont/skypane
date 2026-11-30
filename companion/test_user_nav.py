@@ -10,7 +10,8 @@ import pytest
 import companion.device_scope as device_scope
 import companion.layout as layout
 import companion.prefs as prefs
-from companion import routes, ui_nav
+from companion import routes
+from companion.ui import nav as ui_nav
 
 FRAME = device_scope.Device(
     id="abc123", name="Kitchen", hardware_type="x", state_path="devices/abc123",

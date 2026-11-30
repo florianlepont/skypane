@@ -14,7 +14,7 @@ The words come from a fixed catalogue. Never raises.
 from typing import NamedTuple
 
 from companion import frame_state, i18n
-from companion.ui_base import escape_html
+from companion.ui.base import escape_html
 
 # Row kinds, matching the fleet page's rows.
 KIND_LIVE = "live"
@@ -108,7 +108,7 @@ def status_dot_html(row, low_battery_percent=None):
     # Imported on use, page_context first: ui_components only loads
     # cleanly when page_context starts the import chain.
     import companion.page_context  # noqa: F401
-    from companion.ui_components import status_dot
+    from companion.ui.components import status_dot
     status = frame_status(row, low_battery_percent)
     word = i18n.t(status.word)
     markup = status_dot(

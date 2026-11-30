@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_shell.py: the two full-HTML5-document builders — `login_shell()`
+"""companion/ui/shell.py: the two full-HTML5-document builders — `login_shell()`
 for the pre-authentication page and `page_shell()` for every authenticated
 page — plus the script-ordering constants (`SHELL_SCRIPT_ORDER`,
 `GLOBAL_PAGE_SCRIPTS`) they share. Both builders fill a named template
 (`str.format_map()` over a dict of descriptive keys) rather than a
 positional `%s` template, so a reordered slot cannot silently swap two
-values. Depends on companion.ui_base for constants/escaping, companion.
-ui_time for the relative-time `<body>` wordings, companion.ui_nav for
-the sidebar/tab-bar/preferences renderers, and companion.ui_components
+values. Depends on companion.ui.base for constants/escaping, companion.
+ui.time for the relative-time `<body>` wordings, companion.ui.nav for
+the sidebar/tab-bar/preferences renderers, and companion.ui.components
 for the quick-switch failure toast; nothing here imports a page module.
 """
 import urllib.parse
@@ -19,10 +19,10 @@ import companion.frame_status as frame_status
 import companion.i18n as i18n
 import companion.prefs as prefs
 import companion.page_styles as page_styles
-import companion.ui_save_bar as ui_save_bar
-import companion.ui_segmented as ui_segmented
-import companion.ui_splash as ui_splash
-from companion.ui_base import (
+import companion.ui.save_bar as ui_save_bar
+import companion.ui.segmented as ui_segmented
+import companion.ui.splash as ui_splash
+from companion.ui.base import (
     AIRLINE_EDITOR_ROUTE,
     CONFIRM_SUBMIT_SCRIPT_SRC,
     COPY_BUTTON_SCRIPT_SRC,
@@ -73,7 +73,7 @@ from companion.ui_base import (
     escape_html,
     nav_slug,
 )
-from companion.ui_nav import (
+from companion.ui.nav import (
     PULL_HINT_ATTR,
     PULL_HINT_TEXT,
     SHEET_GRAB_ATTR,
@@ -100,9 +100,9 @@ from companion.ui_nav import (
     space_switch_html,
     user_brand_href,
 )
-import companion.ui_components as ui_components
-from companion.ui_components import TOAST_TONE_ERROR, split_toast_message, toast_html
-from companion.ui_time import relative_age_text, relative_copy_attrs
+import companion.ui.components as ui_components
+from companion.ui.components import TOAST_TONE_ERROR, split_toast_message, toast_html
+from companion.ui.time import relative_age_text, relative_copy_attrs
 
 # The pre-authentication document's <title> — the one inline i18n.t()
 # literal this module used to carry, hoisted to a module-level Message.

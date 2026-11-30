@@ -497,7 +497,7 @@ SWITCH_UNKNOWN = ""
 def page_routes():
     """The un-prefixed paths of the device-scoped pages (every nav tab but the
     global Update page, plus the Console airline editor)."""
-    from companion import ui_base
+    from companion.ui import base as ui_base
     return tuple(
         route for route, _label in ui_base.NAV_TABS if route != ui_base.UPDATE_ROUTE
     ) + (ui_base.AIRLINE_EDITOR_ROUTE,)

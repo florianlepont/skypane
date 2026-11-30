@@ -185,7 +185,7 @@ _CYCLE_MEMBER_MODULES = (
     "companion.console_fleet_view",
     "companion.pages.fleet_frames_list",
     "companion.preload_assets",
-    "companion.ui_shell",
+    "companion.ui.shell",
 )
 
 

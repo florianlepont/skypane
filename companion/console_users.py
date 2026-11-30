@@ -27,8 +27,8 @@ import re
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import (
-    audit, auth0_management, console_flash, i18n, route_types, static_files, ui_base)
+from companion import audit, auth0_management, console_flash, i18n, route_types, static_files
+from companion.ui import base as ui_base
 from companion.pages import users_page
 from server import fleet_db, fleet_sessions
 

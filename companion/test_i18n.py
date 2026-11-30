@@ -74,9 +74,9 @@ def _all_production_modules_imported():
 
 
 def test_t_lang_fr_translates_a_known_key():
-    # "nav.home" is declared in companion/ui_base.py and translated in
+    # "nav.home" is declared in companion/ui/base.py and translated in
     # companion/i18n_fr/nav.py; constructing the Message by hand (rather
-    # than importing ui_base.py) keeps this test's own import set
+    # than importing ui/base.py) keeps this test's own import set
     # minimal — i18n_fr.BY_ID["nav.home"] is populated the moment
     # companion.i18n_fr itself is imported, independent of which page
     # module registers the id in REGISTRY.

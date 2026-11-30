@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""companion/ui_modal.py: the shared modal dialog component.
+"""companion/ui/modal.py: the shared modal dialog component.
 
 A dialog is a native `<dialog class="modal">` rendered into the page next to
 its host content, opened by a plain `<a href="#id" data-modal-open>` link.
@@ -12,7 +12,7 @@ which the caller has already escaped.
 import re
 
 import companion.i18n as i18n
-from companion.ui_base import escape_html, icon_html
+from companion.ui.base import escape_html, icon_html
 
 _CLOSE_LABEL_TEXT = i18n.msg("common.close", "Close")
 _MORE_DETAIL_TEXT = i18n.msg("common.more_detail", "More detail")

@@ -10,7 +10,7 @@ the dialog and the place pill goes to the Location page.
 import companion.detection_summary as detection_summary
 import companion.i18n as i18n
 import companion.layout as layout
-import companion.ui_modal as ui_modal
+import companion.ui.modal as ui_modal
 from companion.layout import escape_html
 from companion.settings import quiet_hours
 

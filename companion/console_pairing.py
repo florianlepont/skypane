@@ -310,7 +310,7 @@ def session_key(h):
 
 
 def docked_toast(tone, title_msg, detail_msg):
-    from companion import ui_components
+    from companion.ui import components as ui_components
     return ui_components.toast_html(
         i18n.t(title_msg), i18n.t(detail_msg), tone=tone, docked=True)
 
