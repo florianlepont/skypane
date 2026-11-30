@@ -43,6 +43,9 @@ Every page module exposes:
         - wake_interval_env_default: env-derived fallback for the Wake
           interval field's pre-fill, used only when the stored value is
           None (a stored value always wins)
+        - flights_layout: "cards", "table" or None, the presentation of the
+          Flights list the browser said it shows (a display-preference
+          cookie checked against those two words); None serves both
         - now: a UTC ISO-8601 timestamp string for this request
         - resolve_prefix: the raw `?resolve=` query value, or None,
           deliberately unvalidated — airlines_page.py re-validates it on

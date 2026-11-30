@@ -40,6 +40,7 @@ import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
 import companion.artwork_airline as artwork_airline
+import companion.auth as auth
 import companion.detection_summary as detection_summary
 import companion.device_scope as device_scope
 import companion.prefs as prefs
@@ -63,7 +64,7 @@ EAGER_FIELDS = (
     "last_checkin_ts", "battery_critical", "wake_interval_env_default",
     "flash", "flash_role", "flash_key", "runway_images", "now", "resolve_prefix",
     "sheet_key", "rule_edit", "rule_draft", "calendar_sheet_error", "history_more", "history_query",
-    "types_open",
+    "types_open", "flights_layout",
 )
 
 # The expensive values, resolved at most once, only if a route's own
@@ -393,7 +394,7 @@ def build_page_context(handler, device):
     page's own banner in agreement.
     """
     from companion import flash
-    from companion.pages import airlines_page, config_page, health_page
+    from companion.pages import airlines_page, config_page, health_page, history_page
 
     parsed = urlsplit(handler.path)
     params = parse_qs(parsed.query)
@@ -477,6 +478,10 @@ def build_page_context(handler, device):
             # page validates them.
             "history_query": {
                 name: params.get(name, [None])[0] for name in ("q", "kind", "sort")},
+            # The presentation of the Flights list the browser said it shows
+            # (one of two words, else None): never the raw cookie value.
+            "flights_layout": history_page.layout_from_cookies(
+                auth.parse_cookies(handler.headers.get("Cookie"))),
             # The calendar connection page's refusal code. Only members of
             # the fixed vocabulary survive: the query is client-supplied and
             # picks nothing but a branch.

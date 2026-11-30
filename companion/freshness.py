@@ -230,6 +230,10 @@ def _page_freshness_token(route, ctx, query):
         # must still pay for exactly one scandir(), not two.
         "gallery_newest": (ctx.gallery_entries or [None])[0],
     }
+    if slug == layout.REFRESH_PAGE_FLIGHTS:
+        # The list the browser shows (cards, table or both) is part of the
+        # page, so a tick never answers 304 across a change of presentation.
+        parts["flights_layout"] = ctx.flights_layout
     if slug in (layout.REFRESH_PAGE_HOME, layout.REFRESH_PAGE_DISPLAY):
         parts["frame_state"] = (
             None if signals is None else frame_state.resolve_state(

@@ -976,39 +976,65 @@ _SHOWN_COUNT_TEXT = i18n.msg("flights.flights_shown", "%d flights shown")
 _LOAD_MORE_TEXT = i18n.msg("flights.load_more", "Load more")
 
 
-def _load_more_html(shown, view, pages):
+# The display-preference cookie: which presentation of the list the browser
+# shows at its width, `LAYOUT_CARDS` below the wide breakpoint and
+# `LAYOUT_TABLE` from it. The page script writes it from the screen width; the
+# server compares it with these two words only, never echoes it, and serves
+# both lists (the stylesheet hides one) for anything else. Must equal
+# LAYOUT_COOKIE and its two values in companion/static/list-filter.js.
+LAYOUT_COOKIE_NAME = "sp_flights_layout"
+LAYOUT_CARDS = "cards"
+LAYOUT_TABLE = "table"
+LAYOUTS = (LAYOUT_CARDS, LAYOUT_TABLE)
+
+
+def layout_from_cookies(cookies):
+    """The presentation the cookies name (`LAYOUT_CARDS` or `LAYOUT_TABLE`), or
+    None for a missing cookie or any value outside the two words."""
+    if not isinstance(cookies, dict):
+        return None
+    value = cookies.get(LAYOUT_COOKIE_NAME)
+    return value if value in LAYOUTS else None
+
+
+def _load_more_html(shown, view, pages, list_layout=None):
     """The end-of-list block: how many flights are shown and a Load more
     link to the next page of history. A plain link (`?more=`), so it works
-    without a script; it returns to the first new row. There are two links,
-    one for each representation of the list (see `_NEW_ROWS_ANCHOR`); the
-    stylesheet shows the one that matches the viewport."""
+    without a script; it returns to the first new row. There is one link for
+    each representation of the list served (see `_NEW_ROWS_ANCHOR`): both
+    when `list_layout` is None, where the stylesheet shows the one that
+    matches the viewport, else the one of that presentation."""
     text = escape_html(i18n.t(_LOAD_MORE_TEXT))
     links = "".join(
         '<a class="history-more__link history-more__link--%s" href="%s" data-flights-more>%s</a>'
         % (kind, escape_html(view_href(view, pages + 1, anchor)), text)
-        for kind, anchor in (("cards", _NEW_CARD_ANCHOR), ("table", _NEW_ROWS_ANCHOR)))
+        for kind, anchor in ((LAYOUT_CARDS, _NEW_CARD_ANCHOR), (LAYOUT_TABLE, _NEW_ROWS_ANCHOR))
+        if list_layout in (None, kind))
     return (
         '<div class="history-more" data-history-more data-flights-view>'
         '<p class="text-label history-more__count" role="status">%s</p>%s</div>'
     ) % (escape_html(i18n.t(_SHOWN_COUNT_TEXT) % shown), links)
 
 
-def _list_html(formatted_rows, view, result, pages, now, first=0):
+def _list_html(formatted_rows, view, result, pages, now, first=0, list_layout=None):
     """The cards, the table and the Load more block for the flights shown.
     `formatted_rows` is the list from position `first` on (the whole list
-    by default)."""
+    by default). `list_layout` names the one presentation the browser shows
+    (`LAYOUT_CARDS` or `LAYOUT_TABLE`): only that list is served. None serves
+    both, and the stylesheet hides the one the width does not show."""
     dated = view.sort in (history_query.SORT_NEWEST, history_query.SORT_OLDEST)
-    # Cards render before the table: style.css's
-    # `.history-cards ~ .data-table-wrap` sibling-combinator
-    # toggle depends on this DOM order.
     shown = first + len(formatted_rows)
     anchor_index = min(pages * HISTORY_ROW_LIMIT, shown - 1) if pages else None
     group_label = i18n.t(dict(_SORT_TEXTS)[view.sort])
-    return (
-        _history_cards_html(
-            formatted_rows, now, anchor_index, dated, group_label, view.sort, first)
-        + _history_table_html(formatted_rows, now, anchor_index, dated, first)
-        + (_load_more_html(shown, view, pages) if result.has_more else ""))
+    # Cards render before the table: style.css's
+    # `.history-cards ~ .data-table-wrap` sibling-combinator
+    # toggle depends on this DOM order.
+    cards = "" if list_layout == LAYOUT_TABLE else _history_cards_html(
+        formatted_rows, now, anchor_index, dated, group_label, view.sort, first)
+    table = "" if list_layout == LAYOUT_CARDS else _history_table_html(
+        formatted_rows, now, anchor_index, dated, first)
+    return cards + table + (
+        _load_more_html(shown, view, pages, list_layout) if result.has_more else "")
 
 
 def _picture_for(row, gallery_entries):
@@ -1073,12 +1099,13 @@ def render_part(ctx, part):
     formatted_rows = [format_event_row(row, now) for row in result.rows[first:]]
     _attach_pictures(formatted_rows, ctx.gallery_entries or [], ctx.state_dir)
     if first:
-        return _list_html(formatted_rows, view, result, pages, now, first) if (
-            len(formatted_rows) > 1) else ""
+        return _list_html(
+            formatted_rows, view, result, pages, now, first, ctx.flights_layout) if (
+                len(formatted_rows) > 1) else ""
     if not formatted_rows:
         return _synced_controls_html(view, result) + _empty_html(view, result)
     return _synced_controls_html(view, result) + _list_html(
-        formatted_rows, view, result, pages, now)
+        formatted_rows, view, result, pages, now, 0, ctx.flights_layout)
 
 
 def render(ctx):
@@ -1111,7 +1138,7 @@ def render(ctx):
     _attach_pictures(formatted_rows, ctx.gallery_entries or [], ctx.state_dir)
     inner = _controls_html(view, result) + _matches_html(view, result)
     if formatted_rows:
-        inner += _list_html(formatted_rows, view, result, pages, now)
+        inner += _list_html(formatted_rows, view, result, pages, now, 0, ctx.flights_layout)
     else:
         inner += _empty_html(view, result)
     lightbox = _lightbox_html() if any(r["has_picture"] for r in formatted_rows) else ""

@@ -19,8 +19,8 @@ import companion.test_view_pages_helpers as vp
 from companion import auth
 from companion.pages import history_page
 from companion.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
-    _no_js_page,
+    DROP_LAYOUT_COOKIE_SCRIPT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
+    _assert_no_page_overflow, _login, _no_js_page,
 )
 
 pytestmark = pytest.mark.browser
@@ -102,8 +102,10 @@ def bare(module_app_server_factory):
         seed=lambda d: vp.seed_flight_card_variety(d, with_gallery=False), fake_providers=True)
 
 
-def _open(new_context, server, viewport, lang="en", route="/flights"):
+def _open(new_context, server, viewport, lang="en", route="/flights", remember=True):
     context = new_context(viewport=viewport)
+    if not remember:
+        context.add_init_script(DROP_LAYOUT_COOKIE_SCRIPT)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
@@ -247,14 +249,17 @@ def test_a_chip_filters_in_place_and_the_counts_follow_the_search(new_context, m
         context.close()
 
 
+@pytest.mark.parametrize("remember", [True, False], ids=["remembered", "no-cookie"])
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport", [VIEWPORT_PHONE, VIEWPORT_DESKTOP], ids=["390", "1280"])
 def test_load_more_appends_in_place_keeping_the_scroll_and_the_focus(
-        new_context, many, viewport, lang):
+        new_context, many, viewport, lang, remember):
     """Load more does not navigate: a marker on window survives, the scroll position is the
-    one it was at, the next flights join both lists, the shown-count and address follow, the
-    button goes with the last page and the first new row takes the focus."""
-    context, page = _open(new_context, many, viewport, lang)
+    one it was at, the next flights join the list the width shows (and the hidden one too in a
+    browser that keeps no display-preference cookie, which is served both lists), the
+    shown-count and address follow, the button goes with the last page and the first new row
+    takes the focus."""
+    context, page = _open(new_context, many, viewport, lang, remember=remember)
     try:
         assert _count(page, CARD) == LIMIT and _count(page, ROW) == LIMIT
         assert str(LIMIT) in page.locator(".history-more__count").inner_text()
@@ -266,18 +271,23 @@ def test_load_more_appends_in_place_keeping_the_scroll_and_the_focus(
         page.wait_for_function("() => window.scrollY > 0")
         before = page.evaluate("() => window.scrollY")
         link.click()
-        _wait_count(page, CARD, TOTAL)
-        _wait_count(page, ROW, TOTAL)
+        shown = ROW if viewport["width"] >= 960 else CARD
+        _wait_count(page, shown, TOTAL)
+        if not remember:
+            _wait_count(page, CARD, TOTAL)
+            _wait_count(page, ROW, TOTAL)
+            assert page.evaluate("() => document.querySelectorAll('#flights-new').length") == 1
         assert page.evaluate("() => window.__marker") == "same document"
         assert abs(page.evaluate("() => window.scrollY") - before) <= 1
         assert page.locator(MORE).count() == 0
         assert page.locator("[data-history-more]").count() == 0
         assert page.url.endswith("/flights?more=1"), page.url
-        assert page.evaluate("() => document.querySelectorAll('#flights-new').length") == 1
         anchor = "flights-new" if viewport["width"] >= 960 else "flights-new-card"
         assert page.evaluate(
+            "(id) => document.querySelectorAll('#' + id).length", anchor) == 1
+        assert page.evaluate(
             "(s) => [...document.querySelectorAll(s)].indexOf(document.getElementById('%s'))"
-            % anchor, ROW if viewport["width"] >= 960 else CARD) == LIMIT
+            % anchor, shown) == LIMIT
         page.wait_for_function(
             "(id) => document.activeElement && document.activeElement.id === id", arg=anchor,
             timeout=5000)

@@ -30,7 +30,7 @@ from companion.pages import config_page
 from server import airports, device_config, history_db
 from server.plane import calendar_rules
 from companion.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
+    DROP_LAYOUT_COOKIE_SCRIPT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
     _assert_hit_target, _assert_no_page_overflow, _click_control,
     _display_page_height, _in_both_themes, _login, _no_js_page,
     _persist_without_js, _save_via_bar, _wait_for_bar, seed_state_dir,
@@ -112,6 +112,13 @@ def _row_ids(page):
     return page.evaluate(
         "(attr) => [...document.querySelectorAll('tr[data-flight-row][' + attr"
         " + ']')].map(el => el.getAttribute(attr))", FLIGHT_ID_ATTR)
+
+
+def _row_ids_of(page, selector):
+    """The row identities of the elements `selector` names, in page order."""
+    return page.evaluate(
+        "([sel, attr]) => [...document.querySelectorAll(sel)].map(el => el.getAttribute(attr))",
+        [selector, FLIGHT_ID_ATTR])
 
 
 def _highlighted(page):
@@ -213,12 +220,14 @@ def test_display_still_saves_with_scripts_blocked_at_360px(new_context, make_app
 def test_a_new_detection_is_highlighted_and_an_existing_row_is_not(new_context, make_app_server):
     """A detection recorded while the Flights page is open arrives at the top of the live
     list on the next refresh and is the only thing highlighted — in both the table and the
-    phone card list — while a row that was already there is not, nothing at all is
+    phone card list (a browser that keeps no display-preference cookie is served both) —
+    while a row that was already there is not, nothing at all is
     highlighted on first load, and a refresh that brings nothing new announces nothing; the
     class resolves to the stylesheet's own single-run arrival animation on --motion-slow.
     """
     server = make_app_server(seed=seed_state_dir, fake_providers=True)
     context = new_context(viewport=VIEWPORT_DESKTOP)
+    context.add_init_script(DROP_LAYOUT_COOKIE_SCRIPT)
     try:
         page = context.new_page()
         base_url = server.base_url()
@@ -312,15 +321,55 @@ def test_a_new_detection_is_highlighted_and_an_existing_row_is_not(new_context, 
         context.close()
 
 
+@pytest.mark.parametrize("viewport,shown,hidden", [
+    pytest.param(VIEWPORT_DESKTOP, "tr[data-flight-row]", "li.history-card", id="1280"),
+    pytest.param(VIEWPORT_PHONE, "li.history-card", "tr[data-flight-row]", id="390"),
+])
+def test_a_returning_visit_highlights_the_new_detection_in_the_one_list_it_carries(
+        new_context, make_app_server, viewport, shown, hidden):
+    """A visit after the display preference was stored carries one list: a detection recorded
+    while the page is open arrives at the top of it on the next refresh and is the only row
+    highlighted, with no row of the other representation anywhere"""
+    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    context = new_context(viewport=viewport)
+    try:
+        page = context.new_page()
+        _login(page, server.base_url())
+        page.goto(server.base_url() + "/flights")
+        page.wait_for_load_state("networkidle")
+        page.reload()
+        page.wait_for_load_state("networkidle")
+        before_ids = _row_ids_of(page, shown)
+        assert len(before_ids) >= 2
+        assert page.evaluate("(s) => document.querySelectorAll(s).length", hidden) == 0
+        assert _highlighted(page) == 0
+        _record_a_new_detection(server.tmpdir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
+        _force_refresh(page)
+        page.wait_for_timeout(REFRESH_SETTLE_MS)
+        after_ids = _row_ids_of(page, shown)
+        arrived = [rid for rid in after_ids if rid not in before_ids]
+        assert len(after_ids) == len(before_ids) + 1 and len(arrived) == 1
+        assert after_ids[0] == arrived[0]
+        marked = page.evaluate(
+            "([sel, attr, cls]) => [...document.querySelectorAll(sel + '.' + cls)]"
+            ".map(el => el.getAttribute(attr))", [shown, FLIGHT_ID_ATTR, NEW_ROW_CLASS])
+        assert marked == arrived
+        assert page.evaluate("(s) => document.querySelectorAll(s).length", hidden) == 0
+    finally:
+        context.close()
+
+
 def test_a_refresh_keeps_every_picture_action_working(new_context, make_app_server):
     """A refresh keeps the Flights picture action working: after a new detection with its own
     archived render lands and the loop swaps the list in, the rows and cards that had a picture
     link still carry exactly one, the new flight at the top has its own, every phone card still
     has exactly one lead (a picture link or a stand-in), and a link in the swapped markup still
-    opens the shared lightbox (the click handler is delegated, so it survives the swap).
+    opens the shared lightbox (the click handler is delegated, so it survives the swap). Both
+    lists are served to a browser that keeps no display-preference cookie.
     """
     server = make_app_server(seed=seed_state_dir, fake_providers=True)
     context = new_context(viewport=VIEWPORT_DESKTOP)
+    context.add_init_script(DROP_LAYOUT_COOKIE_SCRIPT)
     try:
         page = context.new_page()
         base_url = server.base_url()
