@@ -37,7 +37,7 @@ after the SSH hardening step has run.
 | `provision.sh` | Idempotent first-run setup on a fresh Ubuntu VPS: service user, packages, root-owned venv and `releases/`, `/etc/caddy/sites/`, the `skypane-backup` user/directories, ufw, SSH hardening |
 | `harden_sshd.sh` | Writes and validates the `/etc/ssh/sshd_config.d/00-skypane.conf` drop-in; called by `provision.sh`, never with its failure swallowed |
 | `deploy.sh` | Ships exactly one git SHA's committed tree (`git archive \| ssh`) to the VPS and runs that release's own `activate.sh` there |
-| `activate.sh` | Runs on the VPS as root: stages the release, installs units and SkyPane's Caddy site file (never the shared host Caddyfile), swaps `current` atomically, restarts services, probes every unit, both HTTP(S) surfaces and the device server's own read of `fleet.db`, and rolls back automatically on any failure (saying so when `fleet.db` is then newer than the previous release) |
+| `activate.sh` | Runs on the VPS as root: stages the release, installs SkyPane's Caddy site file (never the shared host Caddyfile) and validates the host config, stages the units, backs up and migrates `fleet.db`, then installs the units, swaps `current` atomically, restarts services, probes `skypane-byos`, `skypane-companion`, `skypane-poll.timer` and `caddy` (not the backup timer), both HTTP(S) surfaces and the device server's own read of `fleet.db`, and rolls back automatically on a failed probe (saying so when `fleet.db` is then newer than the previous release) |
 | `backup/skypane_backup.py` | The nightly snapshot job itself (runs as `skypane`, invoked by `skypane-backup.service`) |
 | `backup/backup_gate.py` | The forced-command gate (`list` / `get NAME` / `ack NAME`) installed for the `skypane-backup` SSH key |
 | `backup/install-backup-key.sh` | Installs the Mac's pull key into `skypane-backup`'s `authorized_keys` with the forced command |
@@ -416,8 +416,10 @@ examples.
    name: it is the schema 4 recovery point.
 3. **Deploy** with the usual manual process ("Production deploy (started by
    hand)"). `activate.sh` backs up, runs `fleet_migrate --dry-run` (which
-   prints `upgrade fleet.db schema 4 -> 5`) and then the migration, all
-   before the swap; any failure leaves the old release serving.
+   prints `upgrade fleet.db schema 4 -> 5`) and then the migration, after
+   the Caddy validation and the staging of the units and before the swap;
+   a failure up to the migration leaves `fleet.db` untouched and the old
+   release serving.
 4. **After the services restart, check and quarantine.** First the report
    again, from the new release:
 
@@ -561,23 +563,33 @@ files, never `state/`, `.venv/` or `skypane.env`) into
   `server/requirements.txt` only if its hash changed since the last
   deploy.
 - Renders SkyPane's own site file, `/etc/caddy/sites/skypane.caddy`, from
-  `SKYPANE_PUBLIC_HOST`/`SKYPANE_COMPANION_HOST` in `skypane.env`,
-  validates the whole host config with it (`caddy validate`) and installs
-  every `deploy/skypane-*.service`/`.timer` unit — **units and the site
-  file are installed on every deploy**, not just the first one,
-  so they can never silently drift from the code that shipped them.
+  `SKYPANE_PUBLIC_HOST`/`SKYPANE_COMPANION_HOST` in `skypane.env` and
+  validates the whole host config with it (`caddy validate`); then stages
+  every `deploy/skypane-*.service`/`.timer` unit and the backup gate in
+  leading-dot directories beside their destinations. A failure in either
+  step ends the deploy before the database is touched.
 - Backs up the state directory (the same archive as the nightly job), then
   runs `python3 -m server.fleet_migrate --dry-run` and `python3 -m
-  server.fleet_migrate` as `skypane`, in that order and **before the
-  swap**. Any non-zero exit aborts the deploy with the previous release
-  still current. The migration is idempotent, so redeploying a sha repeats
-  both steps without effect. See "Fleet database" below. It brings
-  `fleet.db` to schema 5, which the previous release cannot open (see
-  "Schema v5 and rollback").
-- Atomically swaps `/opt/skypane/current` (a symlink) to point at the new
+  server.fleet_migrate` as `skypane`, in that order, only after the steps
+  above and **before the swap**. Any non-zero exit aborts the deploy with
+  the previous release still current. The migration is idempotent. See
+  "Fleet database" below. It brings `fleet.db` to schema 5, which the
+  previous release cannot open (see "Schema v5 and rollback"), so nothing
+  that can fail is placed after it except the move of the staged files
+  into place, `daemon-reload`, `enable`, the swap and the restarts.
+- Moves the staged units and gate into place (**the units are installed on
+  every deploy of a new sha**, not just the first one, and the site file
+  whenever it differs, so they can never silently drift from the code that
+  shipped them), atomically swaps `/opt/skypane/current` (a symlink) to point at the new
   release and restarts `skypane-byos`/`skypane-companion`/
   `skypane-poll.timer`.
-- Probes every unit's `systemctl is-active` state plus a loopback and an
+- Re-running for the sha that is already `current` does not extract or swap
+  the release and installs no units, but repeats every other step above
+  (requirements check, byte-compile, smoke test, firmware import, Caddy
+  validation, backup, dry run and migration) before it restarts and probes.
+- Probes the `systemctl is-active` state of `skypane-byos.service`,
+  `skypane-companion.service`, `skypane-poll.timer` and `caddy.service`
+  (not the backup timer, and not the result of the last poll run) plus a loopback and an
   HTTPS-through-Caddy request for both the device and companion
   endpoints (checking for the `Strict-Transport-Security` header too).
   The device endpoint answers 401 to a request without credentials
@@ -1305,7 +1317,8 @@ that `principal` can only be `user` and `user_id` is `NOT NULL`, and any
 sign-in) is deleted; the deploy log prints `fleet.db schema 5: removed N
 legacy-admin session row(s)` when there was one. User sessions, their
 columns and both indexes are kept. The step runs in one transaction after
-the backup and before the symlink swap, and verifies the row counts and the
+the backup, after the Caddy validation and the staging of the units, and
+before the symlink swap, and verifies the row counts and the
 foreign keys before it commits; a failure rolls back and leaves a schema 4
 file. The `activate.sh` dry-run prints `upgrade fleet.db schema 4 -> 5`, and
 `python3 -m server.sqlite_migrations report` on a schema 4 file lists

@@ -3,21 +3,35 @@
 #
 # Runs ON THE VPS AS ROOT, invoked over ssh by deploy/deploy.sh, once
 # deploy.sh has streamed one git SHA's committed tree into
-# releases/.incoming-<sha>/. Idempotent: re-running with the same sha
-# while `current` already points at it only restarts the services and
-# re-probes — it never re-extracts.
+# releases/.incoming-<sha>/. Re-running with the same sha while `current`
+# already points at it never re-extracts the release, but it is not just a
+# restart: every step runs again (requirements check, byte-compile, smoke
+# test, firmware import, Caddy render and validation, state backup, migration
+# dry run and the idempotent migration) except the staging and install of
+# the units and the swap of `current`; the services are then restarted and
+# probed.
 #
 # Flow: stage the release -> install/reinstall dependencies if their hash
 # changed -> byte-compile -> smoke-test the release's own scripts ->
-# import firmware -> back up state, dry-run then apply the fleet database
-# migration (all before the swap, any failure aborts) -> render SkyPane's own Caddy site file and validate the whole host config
-# with it in place -> install units and swap `current` atomically
-# (ln -sfn + mv -T) -> restart services and reload Caddy only if the site
-# file actually changed -> probe every unit, both HTTP(S) surfaces and the
-# device server's own view of fleet.db. Any failure rolls the swap back to
-# the previous release (if one exists) and always exits non-zero, so a bad deploy
-# leaves a red CI job and the previously-working release still serving
-# traffic.
+# import firmware -> render SkyPane's own Caddy site file and validate the
+# whole host config with it in place -> stage the units and the backup gate
+# beside their destinations -> back up state, dry-run then apply the fleet
+# database migration -> move the staged files into place, daemon-reload,
+# enable, swap `current` atomically (ln -sfn + mv -T) -> restart services and
+# reload Caddy only if the site file actually changed -> probe
+# skypane-byos.service, skypane-companion.service, skypane-poll.timer and
+# caddy.service (not the backup timer, and not the result of the last poll
+# run), both HTTP(S) surfaces and the device server's own view of fleet.db.
+#
+# The migration is the one step that cannot be undone by putting the previous
+# release back (that release refuses a migrated fleet.db), so it runs only
+# after every step that can still abort without touching fleet.db. A failure
+# before it leaves fleet.db, the units and `current` as they were; after it
+# only the move of the staged files, daemon-reload, enable, the swap and the
+# restarts remain. A failed probe rolls the swap back to the previous release
+# (if one exists) and always exits non-zero, so a bad deploy leaves a red CI
+# job and the previously-working code serving traffic; the rollback restores
+# code, not data.
 #
 # The host's /etc/caddy/Caddyfile is shared with other projects on the
 # same VPS, so this script only ever reads and validates it — it never
@@ -72,6 +86,10 @@ SITE_FILE_PREV="${CADDY_SITES_DIR}/.${SITE_FILE_NAME}.prev"
 CADDY_REPLACED=0
 SITE_HAD_PREV=0
 CADDY_RELOADED=0
+# Staging directories for the units and the backup gate (see "Staging the
+# units"): empty until created, removed by the EXIT trap while set.
+UNIT_STAGE_DIR=""
+GATE_STAGE_DIR=""
 
 echo "==> Root guard"
 if [ "${SKYPANE_ACTIVATE_ALLOW_NONROOT}" != "1" ] && [ "$(id -u)" -ne 0 ]; then
@@ -246,46 +264,6 @@ else
     echo "    no firmware-releases directory staged - skipping import"
 fi
 
-echo "==> Fleet database backup and migration"
-# Runs before the swap and never at service start. The backup comes first so
-# a bad migration can always be undone from the archive; the dry-run proves
-# the migration on a throwaway copy; both run as the service user so
-# fleet.db is owned by it. Re-running with the same sha is harmless: the
-# backup repeats and the migration is idempotent.
-BACKUP_RC=0
-runuser -u skypane -- "${VENV}/bin/python3" "${RELEASE_DIR}/deploy/backup/skypane_backup.py" \
-    --state-dir "${STATE_DIR}" --archive-dir "${BACKUP_ROOT}/archives" --keep 14 || BACKUP_RC=$?
-if [ "${BACKUP_RC}" -ne 0 ]; then
-    echo "activate.sh: pre-migration backup failed for ${SHA} - not swapping" >&2
-    exit 1
-fi
-
-OWNER_ARGS=()
-if [ -n "${SKYPANE_BOOTSTRAP_ADMIN_EMAIL}" ]; then
-    OWNER_ARGS=(--owner-email "${SKYPANE_BOOTSTRAP_ADMIN_EMAIL}")
-fi
-
-DRYRUN_RC=0
-( cd "${RELEASE_DIR}" \
-    && runuser -u skypane -- "${VENV}/bin/python3" -m server.fleet_migrate \
-        --state-dir "${STATE_DIR}" ${OWNER_ARGS[@]+"${OWNER_ARGS[@]}"} --dry-run ) || DRYRUN_RC=$?
-if [ "${DRYRUN_RC}" -ne 0 ]; then
-    echo "activate.sh: fleet migration dry-run failed for ${SHA} - not swapping" >&2
-    if [ "${DRYRUN_RC}" -eq 2 ] && [ -z "${SKYPANE_BOOTSTRAP_ADMIN_EMAIL}" ]; then
-        echo "Action requise : ajoutez la ligne SKYPANE_BOOTSTRAP_ADMIN_EMAIL=votre-adresse@exemple.fr dans /opt/skypane/skypane.env, puis relancez le deploiement." >&2
-    fi
-    exit 1
-fi
-
-MIGRATE_RC=0
-( cd "${RELEASE_DIR}" \
-    && runuser -u skypane -- "${VENV}/bin/python3" -m server.fleet_migrate \
-        --state-dir "${STATE_DIR}" ${OWNER_ARGS[@]+"${OWNER_ARGS[@]}"} ) || MIGRATE_RC=$?
-if [ "${MIGRATE_RC}" -ne 0 ]; then
-    echo "activate.sh: fleet migration failed for ${SHA} - not swapping" >&2
-    exit 1
-fi
-
 restore_site_file() {
     if [ "${SITE_HAD_PREV}" = "1" ]; then
         mv -f "${SITE_FILE_PREV}" "${CADDY_SITE_FILE}"
@@ -300,6 +278,12 @@ restore_site_file() {
 on_exit() {
     local _rc=$?
     rm -f "${SITE_FILE_NEW}"
+    if [ -n "${UNIT_STAGE_DIR}" ]; then
+        rm -rf "${UNIT_STAGE_DIR}"
+    fi
+    if [ -n "${GATE_STAGE_DIR}" ]; then
+        rm -rf "${GATE_STAGE_DIR}"
+    fi
     if [ "${_rc}" -ne 0 ] && [ "${CADDY_REPLACED}" = "1" ] && [ "${CADDY_RELOADED}" != "1" ]; then
         restore_site_file || :
     fi
@@ -341,14 +325,82 @@ if [ -n "${PREV_TARGET}" ] && [ "${PREV_TARGET}" = "releases/${SHA}" ]; then
     REDEPLOY=1
 fi
 
+echo "==> Staging the units and the off-box backup gate"
+# Copies into leading-dot directories beside their destinations (same
+# filesystem, so the later move into place is a rename), under names that
+# neither systemd nor the Caddy import glob loads. A failure here ends the
+# deploy before fleet.db is touched; the EXIT trap removes the directories.
 if [ "${REDEPLOY}" != "1" ]; then
-    echo "==> Installing units and the off-box backup gate"
+    UNIT_STAGE_DIR="${SYSTEMD_UNIT_DIR}/.skypane-activate-${SHA}-$$"
+    GATE_STAGE_DIR="${BACKUP_GATE_DIR}/.skypane-activate-${SHA}-$$"
+    rm -rf "${UNIT_STAGE_DIR}" "${GATE_STAGE_DIR}"
+    if ! install -d -m 0755 "${UNIT_STAGE_DIR}" "${GATE_STAGE_DIR}"; then
+        echo "activate.sh: could not create the staging directories for ${SHA} - not swapping" >&2
+        exit 1
+    fi
     for _unit_file in "${RELEASE_DIR}"/deploy/skypane-*.service "${RELEASE_DIR}"/deploy/skypane-*.timer; do
         [ -e "${_unit_file}" ] || continue
-        install -m 0644 "${_unit_file}" "${SYSTEMD_UNIT_DIR}/$(basename "${_unit_file}")"
+        install -m 0644 "${_unit_file}" "${UNIT_STAGE_DIR}/$(basename "${_unit_file}")"
     done
-    install -D -m 0755 "${RELEASE_DIR}/deploy/backup/backup_gate.py" "${BACKUP_GATE_DIR}/backup_gate.py"
-    chown root:root "${BACKUP_GATE_DIR}/backup_gate.py"
+    install -m 0755 "${RELEASE_DIR}/deploy/backup/backup_gate.py" "${GATE_STAGE_DIR}/backup_gate.py"
+    chown root:root "${GATE_STAGE_DIR}/backup_gate.py"
+else
+    echo "    sha ${SHA} is already current - no units to stage"
+fi
+
+echo "==> Fleet database backup and migration"
+# Runs before the swap and never at service start, and only after every step
+# that can still abort without touching fleet.db: the previous release
+# refuses a migrated fleet.db, so after this block only moving the staged
+# files into place, daemon-reload, enable, the swap and the restarts remain.
+# The backup comes first so a bad migration can always be undone from the
+# archive; the dry-run proves the migration on a throwaway copy; both run as
+# the service user so fleet.db is owned by it. Re-running with the same sha
+# is harmless: the backup repeats and the migration is idempotent.
+BACKUP_RC=0
+runuser -u skypane -- "${VENV}/bin/python3" "${RELEASE_DIR}/deploy/backup/skypane_backup.py" \
+    --state-dir "${STATE_DIR}" --archive-dir "${BACKUP_ROOT}/archives" --keep 14 || BACKUP_RC=$?
+if [ "${BACKUP_RC}" -ne 0 ]; then
+    echo "activate.sh: pre-migration backup failed for ${SHA} - not swapping" >&2
+    exit 1
+fi
+
+OWNER_ARGS=()
+if [ -n "${SKYPANE_BOOTSTRAP_ADMIN_EMAIL}" ]; then
+    OWNER_ARGS=(--owner-email "${SKYPANE_BOOTSTRAP_ADMIN_EMAIL}")
+fi
+
+DRYRUN_RC=0
+( cd "${RELEASE_DIR}" \
+    && runuser -u skypane -- "${VENV}/bin/python3" -m server.fleet_migrate \
+        --state-dir "${STATE_DIR}" ${OWNER_ARGS[@]+"${OWNER_ARGS[@]}"} --dry-run ) || DRYRUN_RC=$?
+if [ "${DRYRUN_RC}" -ne 0 ]; then
+    echo "activate.sh: fleet migration dry-run failed for ${SHA} - not swapping" >&2
+    if [ "${DRYRUN_RC}" -eq 2 ] && [ -z "${SKYPANE_BOOTSTRAP_ADMIN_EMAIL}" ]; then
+        echo "Action requise : ajoutez la ligne SKYPANE_BOOTSTRAP_ADMIN_EMAIL=votre-adresse@exemple.fr dans /opt/skypane/skypane.env, puis relancez le deploiement." >&2
+    fi
+    exit 1
+fi
+
+MIGRATE_RC=0
+( cd "${RELEASE_DIR}" \
+    && runuser -u skypane -- "${VENV}/bin/python3" -m server.fleet_migrate \
+        --state-dir "${STATE_DIR}" ${OWNER_ARGS[@]+"${OWNER_ARGS[@]}"} ) || MIGRATE_RC=$?
+if [ "${MIGRATE_RC}" -ne 0 ]; then
+    echo "activate.sh: fleet migration failed for ${SHA} - not swapping" >&2
+    exit 1
+fi
+
+if [ "${REDEPLOY}" != "1" ]; then
+    echo "==> Installing units and the off-box backup gate"
+    for _staged in "${UNIT_STAGE_DIR}"/*; do
+        [ -e "${_staged}" ] || continue
+        mv -f "${_staged}" "${SYSTEMD_UNIT_DIR}/$(basename "${_staged}")"
+    done
+    mv -f "${GATE_STAGE_DIR}/backup_gate.py" "${BACKUP_GATE_DIR}/backup_gate.py"
+    rm -rf "${UNIT_STAGE_DIR}" "${GATE_STAGE_DIR}"
+    UNIT_STAGE_DIR=""
+    GATE_STAGE_DIR=""
     systemctl daemon-reload
     # The history maintenance timer is enabled once by the owner after a dry
     # run (deploy/README.md "History maintenance"), so it is deliberately not
@@ -361,7 +413,7 @@ if [ "${REDEPLOY}" != "1" ]; then
     ln -sfn "releases/${SHA}" "${SKYPANE_ROOT}/.current.tmp"
     mv -T "${SKYPANE_ROOT}/.current.tmp" "${CURRENT_LINK}"
 else
-    echo "==> Redeploying already-current sha ${SHA} - restart and probe only"
+    echo "==> Redeploying already-current sha ${SHA} - no unit install and no swap, restart and probe"
 fi
 
 echo "==> Restarting services"
