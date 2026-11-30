@@ -243,6 +243,11 @@ project.
   `record` / `persist` / `log_cycle`, each a named step over one
   `CycleContext` dataclass, with one shared `publish_canvas()` for every
   render-pack-write-gallery copy.
+- `server/polling/cycle_history.py`: what one cycle records into `history.db`
+  and the gallery: the event-transition check, `_record_history()` (one
+  transaction, accessory writes each in their own savepoint) and the PNG
+  gallery (`_save_to_gallery()`, `_prune_gallery()`). `server/poll_cycle.py`
+  re-exports every name, so `poll_cycle.<name>` stays the same object.
 - `server/state_store.py`: `poll_state.json`'s sole owner.
   `server/atomic_io.py`: atomic writes and `fcntl.flock` locks.
 - `server/device_policy.py`: stdlib-only battery hysteresis, the discharge

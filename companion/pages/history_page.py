@@ -57,7 +57,7 @@ LIGHTBOX_ARIA_LABEL = i18n.msg(
 
 _GALLERY_ROUTE_PREFIX = "/gallery/"
 
-# server/poll_loop.py's _save_to_gallery() names each gallery file
+# server/polling/cycle_history.py's _save_to_gallery() names each gallery file
 # `now_iso.replace(":", "-") + ".png"`, sanitising every colon, not just
 # the time portion. A naive full-string reversal would also mangle the
 # date portion's own hyphens, so this regex only matches the time+offset
