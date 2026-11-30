@@ -750,7 +750,7 @@ deploy, never any other path:
    into `firmware-releases/<tag>/`. `deploy.sh` ships that whole
    directory to the VPS (`SKYPANE_FIRMWARE_DIR=firmware-releases`)
    alongside the code archive, and `activate.sh` imports every release
-   with `firmware_cli import-dir` — as the `skypane` user, before the
+   with `server.firmware.cli import-dir` — as the `skypane` user, before the
    `current` symlink swap — into `/opt/skypane/state/firmware/`. A
    release whose bytes do not match its own manifest fails activation
    before the swap, leaving the previous release serving.
@@ -802,7 +802,7 @@ published release with a lower version than an earlier one would make
 the new build check refuse later tags):
 
 ```bash
-ssh ubuntu@<vps-ip> "sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -m server.firmware_cli --state-dir /opt/skypane/state list'"
+ssh ubuntu@<vps-ip> "sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -m server.firmware.cli --state-dir /opt/skypane/state list'"
 ```
 
 Check a file against a hardware type with the same parser publishing
@@ -810,7 +810,7 @@ uses, without writing anything (the file must be readable by the
 `skypane` user):
 
 ```bash
-ssh ubuntu@<vps-ip> "sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -m server.firmware_cli check-image --hardware-type <key> <path-to-file.bin>'"
+ssh ubuntu@<vps-ip> "sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -m server.firmware.cli check-image --hardware-type <key> <path-to-file.bin>'"
 ```
 
 `list` and `import-bench` also take `--hardware-type <key>` (default:
@@ -826,10 +826,10 @@ and `gallery/` (see "Backups" below) — each archive grows by roughly
 List what is published on the VPS directly:
 
 ```bash
-ssh ubuntu@<vps-ip> "sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -m server.firmware_cli --state-dir /opt/skypane/state list'"
+ssh ubuntu@<vps-ip> "sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -m server.firmware.cli --state-dir /opt/skypane/state list'"
 ```
 
-`-m server.firmware_cli` only resolves from the release directory, and
+`-m server.firmware.cli` only resolves from the release directory, and
 the `ubuntu` user cannot `cd` into `/opt/skypane/current`, so the `cd`
 has to run inside the `skypane` user's shell, as above.
 
@@ -910,7 +910,7 @@ and none may be added to a workflow: no agent performs them.
    `import-dir` now imports the typed releases published earlier, which
    it had skipped while the switch was closed. Restarting alone does not
    import them.
-5. Check with `server.firmware_cli list` (see above) that the typed
+5. Check with `server.firmware.cli list` (see above) that the typed
    type now lists its releases, and that no `skipped` notice remains
    for it in the deploy log.
 

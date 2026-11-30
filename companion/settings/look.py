@@ -20,7 +20,8 @@ import json
 
 from companion import device_scope, i18n
 from companion.layout import escape_html
-from server import device_config, pairings, panel_format, themes
+from server import device_config, panel_format, themes
+from server.pairing import pairings
 
 from companion.settings.form import SETTINGS_FORM_ID
 

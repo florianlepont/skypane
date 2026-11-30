@@ -194,7 +194,7 @@ def test_dry_run_publishes_nothing_and_imports_into_scratch(world, key_file, tmp
     assert rc == 0
     assert not world.cmds("gh", "release", "create")
     assert not world.cmds("gh", "workflow", "run")
-    imports = [c for c in world.calls if "server.firmware_cli" in c]
+    imports = [c for c in world.calls if "server.firmware.cli" in c]
     assert any("import-dir" in c for c in imports)
     assert str(state / "scratch-state") in imports[0]
     assert "Dry run complete" in capsys.readouterr().out

@@ -27,7 +27,6 @@ from server import (
     detection,
     device_config,
     device_dirs,
-    firmware_registry,
     fleet_db,
     hardware,
     history_db,
@@ -36,6 +35,7 @@ from server import (
     state_store,
 )
 from server.plane import detect
+from server.firmware import registry as firmware_registry
 from server.plane.shared_route_cache import SharedRouteTransport
 from server.polling import fleet_zones, request_budget, zone_fetch
 

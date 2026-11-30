@@ -35,7 +35,7 @@ import time
 from datetime import datetime, timezone
 from urllib.parse import urljoin
 
-from server import http_fetch
+from server.polling import http_fetch
 from server.net import safe_fetch
 
 from .ics import (  # noqa: F401

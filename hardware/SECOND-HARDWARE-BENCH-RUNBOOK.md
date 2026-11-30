@@ -130,7 +130,7 @@ Order and results are in the validation record. Rules that cost time on the benc
   such as `installed`, run the reconcile, or the next schedule answers `busy`:
 
   ```bash
-  ~/skypane-bench/venv/bin/python3 -c 'import os; from server import firmware_registry as f; print(f.apply_reconcile(os.path.expanduser("~/skypane-bench/server-state"), hardware_type="seeed-ee04-7in3-spectra6"))'
+  ~/skypane-bench/venv/bin/python3 -c 'import os; from server.firmware import registry as f; print(f.apply_reconcile(os.path.expanduser("~/skypane-bench/server-state"), hardware_type="seeed-ee04-7in3-spectra6"))'
   ```
 
   A schedule that ended in a failure counts attempts and stays `scheduled`, so it also
@@ -140,8 +140,8 @@ Order and results are in the validation record. Rules that cost time on the benc
 - **Publish and schedule.**
 
   ```bash
-  ~/skypane-bench/venv/bin/python3 -m server.firmware_cli --state-dir ~/skypane-bench/server-state import-bench --file ~/skypane-bench/images/<name>.bin --version <version> --hardware-type seeed-ee04-7in3-spectra6 --allow-foreign-key
-  ~/skypane-bench/venv/bin/python3 -c 'import os; from server import firmware_registry as f; print(f.schedule_release(os.path.expanduser("~/skypane-bench/server-state"), "<version>", "<version the unit runs>", hardware_type="seeed-ee04-7in3-spectra6"))'
+  ~/skypane-bench/venv/bin/python3 -m server.firmware.cli --state-dir ~/skypane-bench/server-state import-bench --file ~/skypane-bench/images/<name>.bin --version <version> --hardware-type seeed-ee04-7in3-spectra6 --allow-foreign-key
+  ~/skypane-bench/venv/bin/python3 -c 'import os; from server.firmware import registry as f; print(f.schedule_release(os.path.expanduser("~/skypane-bench/server-state"), "<version>", "<version the unit runs>", hardware_type="seeed-ee04-7in3-spectra6"))'
   ```
 
   The answers are `added <version>` and `scheduled`.

@@ -352,8 +352,10 @@ Fleet data:
 `server/request_budget.py`, `server/zone_fetch.py`, `server/http_fetch.py`,
 `server/fleet_zones.py`, `server/fleet_cycle.py`, `server/pairings.py`,
 `server/pairing_code.py`, `server/pairing_image.py`) are `sys.modules`
-aliases of the moved modules, kept so existing importers, tests and
-`monkeypatch` sites keep working. `server/poll_loop.py`, `server/poll_cycle.py`, `server/fleet_db.py`,
+aliases of the moved modules. Production code, the deploy script and the
+operator commands import and run the new paths; the aliases remain only so
+tests and `monkeypatch` sites that still name the old paths keep working.
+`server/poll_loop.py`, `server/poll_cycle.py`, `server/fleet_db.py`,
 `server/history_db.py` and `server/device_config.py` stay in place.
 
 Other processes: `stub-server/byos_server.py` (device protocol; its

@@ -36,8 +36,9 @@ from contextlib import AbstractContextManager
 from typing import NamedTuple
 
 from server import (
-    device_dirs, fleet_db, hardware, history_archive, pairing_code,
+    device_dirs, fleet_db, hardware, history_archive,
 )
+from server.pairing import code as pairing_code
 
 PAIRING_DIRNAME = "pairing"
 

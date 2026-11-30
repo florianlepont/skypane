@@ -10,7 +10,7 @@ from typing import Tuple
 from PIL import Image
 
 from server import panel_format as pf
-from server.pairings import Pairing
+from server.pairing.pairings import Pairing
 from server.plane import dither
 
 # Fraction of the way yellow small text is dithered toward black.

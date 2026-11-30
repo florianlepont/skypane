@@ -100,11 +100,11 @@ def test_firmware_cli_runs_from_the_release_dir_as_the_skypane_user():
     fenced_blocks = section.split("```")[1::2]
     command_lines = [
         line for block in fenced_blocks for line in block.splitlines()
-        if "server.firmware_cli" in line]
+        if "server.firmware.cli" in line]
     assert command_lines, "expected at least one firmware_cli command example"
     for line in command_lines:
         assert "sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec " in line, line
-        assert line.index("cd /opt/skypane/current") < line.index("-m server.firmware_cli"), line
+        assert line.index("cd /opt/skypane/current") < line.index("-m server.firmware.cli"), line
 
 
 def test_firmware_section_names_both_hosts_with_placeholders_only():

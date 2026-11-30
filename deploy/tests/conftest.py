@@ -41,7 +41,7 @@ _ARGV_RECORDING = (
 
 
 def _write_fake_firmware_cli(path, log_path, current_link, argv_log):
-    """A minimal stand-in for server/firmware_cli.py inside a fake
+    """A minimal stand-in for server/firmware/cli.py inside a fake
     release: activate.sh's own tests only need to observe that
     `--state-dir <dir> import-dir <dir>` was invoked (logged, like every
     other stub in this file), which release-tag subdirectories the
@@ -52,7 +52,7 @@ def _write_fake_firmware_cli(path, log_path, current_link, argv_log):
     log line), what `current` pointed to *at invocation time* (logged as
     `current=...`, `<none>` if the symlink does not exist yet -- proof
     that the import ran before the swap, not merely before the post-swap
-    restart), and to control its exit code -- server/firmware_cli.py's
+    restart), and to control its exit code -- server/firmware/cli.py's
     own real import behaviour is proven by server/test_firmware_cli.py,
     not re-tested here. Every call also appends one JSON line (module name
     and argv) to `argv_log`, the record the real-argv replay test reads.
@@ -415,7 +415,7 @@ def fake_release(fake_root):
         _write_fake_byos_server(incoming / "stub-server" / "byos_server.py")
         _write_fake_smoke_script(incoming / "server" / "history_maintenance.py")
         _write_fake_firmware_cli(
-            incoming / "server" / "firmware_cli.py", fake_root.call_log, fake_root.current_link,
+            incoming / "server" / "firmware" / "cli.py", fake_root.call_log, fake_root.current_link,
             fake_root.argv_log)
         _write_fake_fleet_migrate(
             incoming / "server" / "fleet_migrate.py", fake_root.call_log, fake_root.current_link,

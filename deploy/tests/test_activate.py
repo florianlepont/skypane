@@ -38,7 +38,7 @@ def _add_firmware_releases(incoming, *tags):
     """Populate <incoming>/firmware-releases/<tag>/{skypane-<tag>.bin,
     release.json} the way deploy.sh's own second tar stream would --
     content is irrelevant here since the fake_release fixture's
-    server/firmware_cli.py stand-in only logs its own invocation, never
+    server/firmware/cli.py stand-in only logs its own invocation, never
     reads either file (server/test_firmware_cli.py proves the real
     import behaviour).
     """
@@ -602,7 +602,7 @@ def test_backup_and_staging_names_escape_the_import_glob(fake_root, fake_release
     assert imported == {"skypane.caddy"}
 
 
-# --- Firmware import (server/firmware_cli.py import-dir) --------------------
+# --- Firmware import (server/firmware/cli.py import-dir) --------------------
 
 
 def test_firmware_state_directory_created_mode_0750(fake_root, fake_release, run_activate):
@@ -1038,7 +1038,7 @@ def test_python_commands_run_with_their_real_argv(fake_root, fake_release, run_a
 
     calls = [json.loads(ln) for ln in fake_root.argv_log.read_text().splitlines()]
     modules = [call["module"] for call in calls]
-    assert modules.count("server.firmware_cli") == 1
+    assert modules.count("server.firmware.cli") == 1
     assert modules.count("server.fleet_migrate") == 3  # smoke check, dry run, real run
     import_dir = tmp_path / "empty-import-dir"
     import_dir.mkdir()
@@ -1072,7 +1072,7 @@ def _import_sees_switch(fake_root, fake_release, run_activate, monkeypatch, env_
             f.write(env_line + "\n")
     incoming = fake_release("e0e0001")
     _add_firmware_releases(incoming, "fw-v1.0.0")
-    cli = incoming / "server" / "firmware_cli.py"
+    cli = incoming / "server" / "firmware" / "cli.py"
     cli.write_text(_ENV_RECORDING_CLI)
     env_log = fake_root.path / "import-env.log"
     result = run_activate("e0e0001", FAKE_IMPORT_ENV_LOG=env_log)

@@ -11,7 +11,7 @@ from typing import Callable, Dict, Optional, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
 from server import panel_format as pf
-from server.pairings import Pairing
+from server.pairing.pairings import Pairing
 from server.plane import enrich, illustrations
 from server.plane.render import glyphs, style, text
 from server.plane.render.giant import aircraft, fonts, lettering, split

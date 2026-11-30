@@ -57,7 +57,8 @@ from companion.pages import (  # noqa: E402
     update_page,
 )
 from server import (  # noqa: E402
-    device_config, firmware_registry, fleet_db, fleet_sessions, hardware, history_db)
+    device_config, fleet_db, fleet_sessions, hardware, history_db)
+from server.firmware import registry as firmware_registry  # noqa: E402
 from server.plane import calendar_rules  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402

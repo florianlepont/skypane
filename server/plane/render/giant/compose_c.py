@@ -7,7 +7,7 @@ from typing import Optional, Tuple
 
 from PIL import Image
 
-from server.pairings import Pairing
+from server.pairing.pairings import Pairing
 from server.plane.render.giant import lettering
 from server.plane.render.giant.compose import (
     SHRINK_BLOCK_FRAC, _aircraft_path, _paint_small_text, _paint_status_marks,

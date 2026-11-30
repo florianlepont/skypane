@@ -460,7 +460,7 @@ to prove the rest on a bench unit.
 |-------|---------------|----------------|
 | Kconfig chain | `sh firmware/tests/check_production_config.sh static` (and `built` against a build) | signature verification on update is on, every eFuse option is off |
 | C policy verdicts | `sh firmware/tests/run_host_tests.sh` (`test_ota_policy.c`) | project name, version and floor decisions of `fp_ota_image_check` |
-| Image structure | `server/firmware_image.py`, used by the publish gate, `server.firmware_cli check-image` and `scripts/fw_release_manifest.py` | chip id, project name, descriptor version, size bound, signature sector present and well formed |
+| Image structure | `server/firmware/image.py`, used by the publish gate, `server.firmware.cli check-image` and `scripts/fw_release_manifest.py` | chip id, project name, descriptor version, size bound, signature sector present and well formed |
 | Artifact key | same code, `expected_modulus` | the RSA modulus embedded in the image equals the modulus of `firmware/signing/skypane-signing-pubkey.pem`; for option S that key is the expected one for every type |
 | Per-type policy | `FirmwareTarget.require_signature` and `FirmwareTarget.signing_pubkey` in `server/hardware.py` | the publish gate and the manifest script read the same values; every type currently requires a signature and the committed key |
 | Signature validity | `espsecure.py verify_signature` in `firmware-release.yml`, and in `flash.sh` | RSA-PSS validity against the public key |
@@ -469,7 +469,7 @@ The server-side key check compares the embedded modulus only. It never
 verifies an RSA-PSS signature. The cryptographic verifiers are `espsecure.py`
 in CI and the device itself.
 
-`server.firmware_cli import-bench` applies the same key check, so a bench
+`server.firmware.cli import-bench` applies the same key check, so a bench
 image signed with another key is refused when it is imported. For a bench
 session that must offer such an image to a unit, `import-bench` takes
 `--allow-foreign-key`. It skips the key comparison only; an image without a
@@ -505,7 +505,7 @@ live frame.
    firmware/flash.sh <port>`. The unit now trusts the bench key.
 3. Build a second image with a higher bench version (a suffix such as
    `-bench1`), sign it with the SAME bench key, and publish it to the unit
-   with `server.firmware_cli import-bench --allow-foreign-key` (the bench key
+   with `server.firmware.cli import-bench --allow-foreign-key` (the bench key
    is not the committed key). Schedule it to the bench unit only.
 4. Let the unit wake. Expect it to install, reboot and report the new
    version.

@@ -8,7 +8,7 @@ from typing import Dict, Optional, Tuple
 from PIL import Image
 
 from server import screen_layouts
-from server.pairings import Pairing, pairing_for_theme
+from server.pairing.pairings import Pairing, pairing_for_theme
 from server.plane.render.giant import compose, compose_c, compose_landscape
 
 

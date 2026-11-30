@@ -42,7 +42,7 @@ import server.detection as detection
 import server.device_config as device_config
 import server.device_dirs as device_dirs
 import server.device_policy as device_policy
-import server.firmware_registry as firmware_registry
+import server.firmware.registry as firmware_registry
 import server.history_db as history_db
 import server.panel_format as panel_format
 import server.plane.calendar_rules as calendar_rules
@@ -54,11 +54,11 @@ import server.plane.name_overrides as name_overrides
 import server.plane.render as render
 import server.plane.route_sanity as route_sanity
 import server.plane.runway_config as runway_config
-import server.request_budget as request_budget
+import server.polling.request_budget as request_budget
 import server.screen_layouts as screen_layouts
 import server.state_store as state_store
 import server.wake as wake
-import server.zone_fetch as zone_fetch
+import server.polling.zone_fetch as zone_fetch
 from server.polling.cycle_history import (  # noqa: F401
     GALLERY_DIRNAME,
     GALLERY_MAX_ENTRIES,
