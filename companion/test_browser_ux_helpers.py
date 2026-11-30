@@ -93,6 +93,18 @@ VIEW_TRANSITION_NAMES = {
 VIEWPORT_MIN_SUPPORTED = {"width": 360, "height": 844}
 VIEWPORT_PHONE = {"width": 390, "height": 844}
 VIEWPORT_DESKTOP = {"width": 1280, "height": 900}
+
+# A browser that keeps no Flights display-preference cookie: the page script's write of it is
+# dropped (every other cookie is written), so the server keeps serving both lists, as it does
+# for a first visit. Added to a context with `context.add_init_script(...)`.
+DROP_LAYOUT_COOKIE_SCRIPT = """(() => {
+  const native = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+  Object.defineProperty(document, 'cookie', {
+    configurable: true,
+    get() { return native.get.call(document); },
+    set(value) { if (!/^sp_flights_layout=/.test(value)) { native.set.call(document, value); } },
+  });
+})()"""
 # Below the 360px contract floor, still measured — see above.
 VIEWPORT_WIDTH_NARROW = 320
 VIEWPORT_WIDTH_TABLET = 768

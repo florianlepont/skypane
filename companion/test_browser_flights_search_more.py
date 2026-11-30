@@ -19,8 +19,8 @@ import companion.test_view_pages_helpers as vp
 from companion import auth
 from companion.pages import history_page
 from companion.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
-    _no_js_page,
+    DROP_LAYOUT_COOKIE_SCRIPT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
+    _assert_no_page_overflow, _login, _no_js_page,
 )
 
 pytestmark = pytest.mark.browser
@@ -102,22 +102,10 @@ def bare(module_app_server_factory):
         seed=lambda d: vp.seed_flight_card_variety(d, with_gallery=False), fake_providers=True)
 
 
-# A browser that keeps no display-preference cookie: the page script's write of it is
-# dropped, so the server keeps serving both lists, as for a first visit.
-_DROP_LAYOUT_COOKIE = """() => {
-  const native = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
-  Object.defineProperty(document, 'cookie', {
-    configurable: true,
-    get() { return native.get.call(document); },
-    set(value) { if (!/^sp_flights_layout=/.test(value)) { native.set.call(document, value); } },
-  });
-}"""
-
-
 def _open(new_context, server, viewport, lang="en", route="/flights", remember=True):
     context = new_context(viewport=viewport)
     if not remember:
-        context.add_init_script("(%s)()" % _DROP_LAYOUT_COOKIE)
+        context.add_init_script(DROP_LAYOUT_COOKIE_SCRIPT)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
