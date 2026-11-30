@@ -51,6 +51,9 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from server import sqlite_migrations  # noqa: E402
+from server.history_home_stats import (  # noqa: E402,F401
+    _day_window,
+)
 from server.wake_stats import WAKE_COLUMNS  # noqa: E402
 
 HISTORY_DB_FILENAME = "history.db"
@@ -1135,15 +1138,6 @@ def _local_today(tz_name, now):
         instant = instant.replace(tzinfo=timezone.utc)
     zone = _frame_zone(tz_name)
     return zone, instant.astimezone(zone).date()
-
-
-def _day_window(zone, first_day, last_day):
-    """The stored-`ts` text bounds `[start, end)` of the local days
-    `first_day..last_day` inclusive, spelled as the poll loop stores them."""
-    start = datetime.combine(first_day, datetime.min.time(), tzinfo=zone)
-    end = datetime.combine(last_day + timedelta(days=1), datetime.min.time(), tzinfo=zone)
-    return (start.astimezone(timezone.utc).isoformat(timespec="seconds"),
-            end.astimezone(timezone.utc).isoformat(timespec="seconds"))
 
 
 def _direction_events(conn, zone, first_day, last_day, columns="ts, hex, callsign, origin, "
