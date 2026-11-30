@@ -10,8 +10,11 @@ so every method keeps its historical name and `companion/routes.py`'s
 Every handler takes the request's `Device` explicitly and reads and writes
 only `device.state_dir`; none consults a global state directory. Redirect
 targets go through `device_scope.scoped()` so they stay under the device's
-URL prefix. The calendar-connect route serialises its sync against a running
-poll cycle with the same per-device lock (`device_scope.poll_lock_for`).
+URL prefix. The calendar-connect route serialises its sync against other
+companion threads with the in-process per-device lock
+(`device_scope.poll_lock_for`); that lock does not exclude the poll
+process, and the rules file's read-modify-write is serialised by the
+cross-process `calendar_rules.lock`.
 
 Never imports `companion.app` (that would be a cycle — app.py imports
 this module).

@@ -5,14 +5,17 @@ directories seeded through the shared two-device fixture.
 """
 import json
 import os
+import subprocess
+import sys
 import threading
 
 import pytest
 
+from skypane_test_support import REPO_ROOT, child_env
 from skypane_two_device_fleet import seed_two_device_fleet, sim_hardware_env
 
 from companion import device_scope, routes
-from server import device_dirs, fleet_db, hardware, history_db
+from server import device_dirs, fleet_db, hardware, history_db, poll_cycle
 
 
 @pytest.fixture
@@ -139,6 +142,36 @@ class TestPollLocks:
         finally:
             lock_a.release()
             lock_b.release()
+
+
+def test_the_per_device_poll_lock_does_not_exclude_another_process(tmp_path):
+    """The companion's per-device lock is in-process only: while another
+    process holds the cross-process poll lock of the same directory, the
+    in-process lock is still free to take without blocking."""
+    state_dir = str(tmp_path)
+    script = (
+        "import sys\n"
+        "from server import poll_cycle\n"
+        "with poll_cycle.poll_cycle_lock(sys.argv[1], 0):\n"
+        "    print('held', flush=True)\n"
+        "    sys.stdin.readline()\n"
+    )
+    child = subprocess.Popen(
+        [sys.executable, "-c", script, state_dir], env=child_env(), cwd=REPO_ROOT,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        assert child.stdout.readline().strip() == "held", child.stderr.read()
+        with pytest.raises(poll_cycle.PollBusy):
+            with poll_cycle.poll_cycle_lock(state_dir, 0):
+                pass
+        lock = device_scope.poll_lock_for(state_dir)
+        assert lock.acquire(blocking=False)
+        lock.release()
+    finally:
+        child.stdin.write("\n")
+        child.stdin.flush()
+        child.communicate(timeout=30)
+    assert child.returncode == 0
 
 
 class TestPathHelpers:

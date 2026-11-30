@@ -249,8 +249,10 @@ _not_modified = static_files.not_modified
 
 
 # The in-process poll guard is per device directory
-# (`device_scope.poll_lock_for()`); the calendar-connect sync takes it so
-# it never overlaps a running poll cycle.
+# (`device_scope.poll_lock_for()`), a threading lock: the calendar-connect
+# sync takes it to serialise with other companion threads. It does not
+# exclude the poll process, which holds only `poll.lock`; the rules file's
+# read-modify-write is serialised by `calendar_rules.lock`.
 
 # The same six (route, label) pairs layout.NAV_TABS already carries as
 # Messages — reused rather than re-declared, so this dict's labels never
