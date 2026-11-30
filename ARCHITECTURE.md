@@ -216,9 +216,13 @@ budget: the companion has no route that runs a cycle. Overlapping poll
 processes cannot run a cycle concurrently, because `run_once()` opens
 `state/poll.lock` (`poll_cycle.poll_cycle_lock()`, an `fcntl.flock`) for
 the duration of the cycle and waits up to a bounded timeout for it. The
-companion's calendar-connect sync takes the per-device poll lock
-(`device_scope.poll_lock_for`) without blocking, so it never overlaps a
-running cycle. The cycle itself has no in-process
+companion's calendar-connect sync takes the per-device in-process lock
+(`device_scope.poll_lock_for`, a `threading.Lock`) without blocking; that
+serialises it with other companion threads but not with the poll process,
+which holds only `poll.lock`. The sync's rules-file steps each run under
+the cross-process `calendar_rules.lock` and the feed fetch holds no lock,
+so an overlap with a cycle costs at most a second fetch of the same feed.
+The cycle itself has no in-process
 memory of its own between
 invocations — all cross-cycle state lives in `state/poll_state.json`,
 owned by `server/state_store.py` (path, load, serialise, save,
@@ -799,7 +803,7 @@ configuration interface, never by a real address.
   does not carry the device server's address allow-list. It never touches
   `stub-server/byos_server.py` and has no route that runs a poll cycle.
 - **`skypane-backup.service` / `skypane-backup.timer`**: a nightly oneshot
-  (03:15 UTC) running `deploy/backup/skypane_backup.py`.
+  (03:15 UTC plus a random delay of up to ten minutes) running `deploy/backup/skypane_backup.py`.
 - **`skypane-history-maintenance.service` / `skypane-history-maintenance.timer`**:
   a nightly oneshot (04:00 UTC, after the backup) running
   `server/history_maintenance.py`, with no network and write access to the
@@ -1121,7 +1125,11 @@ Its lists are an allow-list: an entry that is neither included nor in
   `poll.lock` (per frame directory), `calendar_rules.lock`,
   `device_config.lock`, `request_ledger.lock`, the route-cache lock and
   `registry.lock` (firmware). Documented order: in-process
-  `threading.Lock`, then `poll.lock`, then `calendar_rules.lock`;
+  `threading.Lock`, then `poll.lock`, then `calendar_rules.lock`. The
+  in-process lock is not shared with the poll process: the retire,
+  reactivate and reassign paths take it and then `poll.lock`, while the
+  calendar-connect sync takes it and then only `calendar_rules.lock`, never
+  `poll.lock`;
   `device_config.lock` is never taken while another is held. No deadlock
   was found by reading the code and nothing needs to change.
 
@@ -1150,7 +1158,7 @@ These are choices, not omissions:
   explicit tradeoff to keep the picture clean. As of 2026-11-27 two things
   soften it without adding a stamp: when no ADS-B source answers, the
   renderer draws an "ADS-B source unavailable" badge
-  (`draw_source_fault_badge()` in `server/plane/render/layout.py`), and a
+  (`draw_source_fault_badge()` in `server/plane/render/glyphs.py`), and a
   frame that stops checking in is reported by the companion's health views
   (`server/wake.py`, `companion/health_signals.py`). The auto-refresh of
   `companion/static/freshness.js` is about the companion page staying current,
