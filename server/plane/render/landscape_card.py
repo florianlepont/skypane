@@ -16,7 +16,8 @@ from PIL import Image, ImageDraw
 from server import device_config
 from server import panel_format as pf
 from server.plane import dither, illustrations
-from server.plane.render import landscape_common as common, layout, style, text
+from server.plane.render import canvas_helpers, style, text
+from server.plane.render import landscape_common as common
 
 ILLUSTRATION_LEFT_FRACTION = 0.0
 ILLUSTRATION_RIGHT_FRACTION = 0.55
@@ -196,18 +197,18 @@ def _draw_illustration(canvas, size, geom, flight, route, state_dir):
     width, height = size
     target_w = geom.illustration_right - geom.illustration_left
     path = illustrations.select_illustration(route, flight.get("aircraft_type"), state_dir=state_dir)
-    resized = layout._load_illustration_safely(path, target_w)
+    resized = canvas_helpers._load_illustration_safely(path, target_w)
     if resized is None:
         return None
     max_h = round(height * ILLUSTRATION_MAX_HEIGHT_FRACTION)
     if resized.size[1] > max_h:
-        resized = layout._load_illustration_safely(path, max(1, round(target_w * max_h / resized.size[1])))
+        resized = canvas_helpers._load_illustration_safely(path, max(1, round(target_w * max_h / resized.size[1])))
         if resized is None:
             return None
     center_x = (geom.illustration_left + geom.illustration_right) / 2
-    left = layout._left_for_centered_content(resized, center_x)
-    top = layout._top_for_centered_content(resized, height / 2)
-    placement = layout.draw_illustration(canvas, resized, left, top)
+    left = canvas_helpers._left_for_centered_content(resized, center_x)
+    top = canvas_helpers._top_for_centered_content(resized, height / 2)
+    placement = canvas_helpers.draw_illustration(canvas, resized, left, top)
     common.assert_within_canvas(placement.content, size, "landscape aircraft illustration")
     return placement
 
@@ -397,5 +398,5 @@ def build_card_canvas(
         draw_source_fault(canvas, size, geom, ink, weight)
     if battery_low:
         draw_battery_low(canvas, size, ink)
-    layout._assert_legal_palette(canvas, bg_idx)
+    canvas_helpers._assert_legal_palette(canvas, bg_idx)
     return canvas

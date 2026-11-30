@@ -129,3 +129,45 @@ def test_every_companion_module_imports_first_in_a_fresh_interpreter(module):
     result = _run_child("import %s\n" % module)
     assert result.returncode == 0, (
         "import %s alone failed:\n%s" % (module, result.stderr))
+
+
+# Every module that sat in an import cycle once function-level imports were
+# counted, as a strongly-connected-components scan over all imports lists
+# them: the render dispatcher group, the airline registry group, the
+# migration group and the companion shell group.
+_CYCLE_MEMBER_MODULES = (
+    "server.plane.render.layout",
+    "server.plane.render.giant",
+    "server.plane.render.giant.aircraft",
+    "server.plane.render.giant.compose",
+    "server.plane.render.giant.compose_c",
+    "server.plane.render.giant.compose_landscape",
+    "server.plane.render.giant.status",
+    "server.plane.render.landscape",
+    "server.plane.render.landscape_card",
+    "server.plane.airline_default_types",
+    "server.plane.airline_prefixes",
+    "server.plane.enrich",
+    "server.plane.illustrations",
+    "server.plane.manual_resolutions",
+    "server.plane.name_overrides",
+    "server.plane.unresolved_prefixes",
+    "server.fleet_db",
+    "server.fleet_db_migrations",
+    "server.history_db",
+    "server.sqlite_migrations",
+    "companion.console_fleet_view",
+    "companion.pages.fleet_frames_list",
+    "companion.preload_assets",
+    "companion.ui_shell",
+)
+
+
+@pytest.mark.parametrize("module", _CYCLE_MEMBER_MODULES)
+def test_every_module_of_the_former_lazy_cycles_imports_first(module):
+    """Importing any module of the former lazy-import cycles alone, in a
+    fresh interpreter, succeeds: no cut left a module-level import cycle
+    that only works when another module of the group was imported first."""
+    result = _run_child("import %s\n" % module)
+    assert result.returncode == 0, (
+        "import %s alone failed:\n%s" % (module, result.stderr))

@@ -355,11 +355,10 @@ class _PlacementSpy:
         self._orig = None
 
     def __enter__(self):
-        # Retargeted to render.layout: draw_illustration() and its one
-        # caller, _build_active_canvas(), both live in layout.py after the
-        # render/ package split - a rebind on the package object itself
-        # would be a silent no-op, since _build_active_canvas() looks the
-        # name up in its own module's globals, not the package's.
+        # Retargeted to render.layout: _build_active_canvas() lives in
+        # layout.py and looks draw_illustration up in that module's
+        # globals - a rebind on the package object itself would be a
+        # silent no-op, since the package's name is a separate binding.
         self._orig = self._render_mod.layout.draw_illustration
 
         def _spy(canvas, resized_rgba, left, top):

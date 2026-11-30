@@ -18,7 +18,7 @@ from typing import cast
 from PIL import Image, ImageFilter
 
 from server.panel_format import IDX_WHITE
-from server.plane.render import layout
+from server.plane.render import canvas_helpers
 
 # The cut is searched inside this share of the opaque aircraft width.
 CUT_SEARCH_MIN = 0.40
@@ -68,13 +68,13 @@ _CUT_CACHE_MAX_ENTRIES = 256
 def opaque_content(rgba: Image.Image) -> Image.Image:
     """`rgba` cropped to the pixels the paste would draw (alpha above the
     shared threshold), or `rgba` itself when nothing would be drawn."""
-    bbox = layout._opaque_bbox(rgba)
+    bbox = canvas_helpers._opaque_bbox(rgba)
     return rgba.crop(bbox) if bbox else rgba
 
 
 def column_heights(rgba: Image.Image) -> list[float]:
     """Opaque pixels per column of `rgba`, using the paste threshold."""
-    alpha = layout._threshold_alpha(rgba)
+    alpha = canvas_helpers._threshold_alpha(rgba)
     width, height = alpha.size
     groups = max(1, width // _COLUMN_GROUP_PX)
     means = alpha.resize((groups, 1), Image.Resampling.BOX).tobytes()
@@ -132,7 +132,7 @@ def cut_fraction_for_path(path: str) -> float:
         key = None
     if key is not None and key in _cut_cache:
         return _cut_cache[key]
-    loaded = layout._load_illustration_safely(path, _MEASURE_WIDTH_PX)
+    loaded = canvas_helpers._load_illustration_safely(path, _MEASURE_WIDTH_PX)
     value = CUT_FALLBACK if loaded is None else cut_fraction(loaded)
     if key is not None:
         if len(_cut_cache) >= _CUT_CACHE_MAX_ENTRIES:
@@ -274,22 +274,22 @@ def paint_aircraft(canvas: Image.Image, rgba: Image.Image, left: float, top: flo
     canvas only ever receives palette indices. Offsets may be negative or
     reach past the canvas; the overhang is clipped."""
     padded = _padded(rgba, halo)
-    mask = layout._threshold_alpha(padded)
+    mask = canvas_helpers._threshold_alpha(padded)
     grown = mask.filter(ImageFilter.MaxFilter(2 * halo + 1)).point(lambda p: 255 if p > 127 else 0)
     canvas.paste(IDX_WHITE, (int(left) - halo, int(top) - halo), grown)
-    layout.draw_illustration(canvas, padded, left - halo, top - halo)
+    canvas_helpers.draw_illustration(canvas, padded, left - halo, top - halo)
 
 
 def load_content(path: str, content_width: int) -> Image.Image | None:
     """The illustration at `path` as RGBA cropped to its painted pixels and
     scaled so those pixels are `content_width` wide; `None` when nothing can
     be loaded."""
-    probe = layout._load_illustration_safely(path, content_width)
+    probe = canvas_helpers._load_illustration_safely(path, content_width)
     if probe is None:
         return None
-    bbox = layout._opaque_bbox(probe)
+    bbox = canvas_helpers._opaque_bbox(probe)
     if not bbox or bbox[2] - bbox[0] == content_width:
         return opaque_content(probe)
     target = max(1, round(content_width * probe.size[0] / (bbox[2] - bbox[0])))
-    resized = layout._load_illustration_safely(path, target)
+    resized = canvas_helpers._load_illustration_safely(path, target)
     return opaque_content(resized) if resized is not None else opaque_content(probe)
