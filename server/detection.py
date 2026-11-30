@@ -30,6 +30,17 @@ from dataclasses import dataclass
 from typing import Any
 
 from server import airports, device_config, device_policy, fleet_zones
+from server.display_labels import (  # noqa: F401
+    _FALLBACK_ID,
+    NO_LOCATION_DISPLAY_ID,
+    NO_LOCATION_HEADING,
+    NO_LOCATION_TAG_TEXT,
+    POSITION_ID_PREFIX,
+    _position_km,
+    _split_display_id,
+    empty_heading,
+    tag_text,
+)
 from server.plane import detect
 
 # Setting this environment variable to "1" puts the legacy ids back on the
@@ -63,13 +74,8 @@ ZONE_RADIUS_NM = 5.0
 ALT_CEILING_FT = 3000
 EXTENSION_M = 2500
 AXIS_TOLERANCE_DEG = 30
-_FALLBACK_ID = "3"
 
 POSITION_MODE = detect.POSITION_MODE
-POSITION_ID_PREFIX = "position:"
-NO_LOCATION_DISPLAY_ID = "position:none"
-NO_LOCATION_TAG_TEXT = "SET A LOCATION"
-NO_LOCATION_HEADING = "Set a location"
 # Stand-in zone of a no-location spec; it is never fetched.
 _NO_LOCATION_ZONE = fleet_zones.Zone(46.6, 2.5, 1.0)
 # The circle centre is rounded to 2 decimals, which can move it up to about
@@ -235,13 +241,6 @@ def position_display_id(radius_km: int) -> str:
     return "%s%d" % (POSITION_ID_PREFIX, radius_km)
 
 
-def _position_km(display_id: str) -> int | None:
-    if not display_id.startswith(POSITION_ID_PREFIX):
-        return None
-    text = display_id[len(POSITION_ID_PREFIX):]
-    return int(text) if text.isdigit() else None
-
-
 def _position_doc(zone: fleet_zones.Zone) -> dict[str, Any]:
     radius_m = zone.radius_nm * 1852.0
     dlat = radius_m / detect._M_PER_DEG_LAT
@@ -298,48 +297,6 @@ def _position_spec(detection: Mapping[str, Any], location: Any) -> DetectionSpec
         tag_text=tag_text(display_id),
         empty_heading=empty_heading(display_id),
     )
-
-
-def _split_display_id(display_id: str) -> tuple[airports.Airport, airports.Runway] | None:
-    icao, sep, designator = display_id.partition(":")
-    if not sep:
-        return None
-    airport = airports.find_airport(icao)
-    runway = airports.find_runway(icao, designator)
-    if airport is None or runway is None:
-        return None
-    return airport, runway
-
-
-def tag_text(display_id: str) -> str:
-    """Image tag for a runway display id; unknown ids use the default runway."""
-    if display_id == NO_LOCATION_DISPLAY_ID:
-        return NO_LOCATION_TAG_TEXT
-    if display_id in device_config.RUNWAYS:
-        return str(device_config.RUNWAYS[display_id]["tag_text"])
-    km = _position_km(display_id)
-    if km is not None:
-        return "NEARBY · %d KM" % km
-    found = _split_display_id(display_id)
-    if found is None:
-        return str(device_config.RUNWAYS[_FALLBACK_ID]["tag_text"])
-    airport, runway = found
-    return "%s · %s" % (airport.iata or airport.icao, runway.designator)
-
-
-def empty_heading(display_id: str) -> str:
-    """Heading of the empty screen for a runway display id."""
-    if display_id == NO_LOCATION_DISPLAY_ID:
-        return NO_LOCATION_HEADING
-    if display_id in device_config.RUNWAYS:
-        return str(device_config.RUNWAYS[display_id]["empty_heading"])
-    km = _position_km(display_id)
-    if km is not None:
-        return "Watching Within %d km" % km
-    found = _split_display_id(display_id)
-    if found is None:
-        return str(device_config.RUNWAYS[_FALLBACK_ID]["empty_heading"])
-    return "Watching Runway %s" % found[1].designator
 
 
 def _spec_from_doc(display_id: str, doc: dict[str, Any]) -> DetectionSpec:

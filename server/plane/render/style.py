@@ -10,7 +10,7 @@ between those siblings.
 """
 import os
 
-from server import detection, device_config
+from server import device_config, display_labels
 from server.panel_format import HEIGHT, IDX_BLACK, IDX_WHITE, WIDTH
 from server.plane import runway_config
 
@@ -127,14 +127,14 @@ def runway_tag_text(runway_id=device_config.DEFAULT_RUNWAY_ID):
     """
     if not isinstance(runway_id, str):
         runway_id = device_config.DEFAULT_RUNWAY_ID
-    return detection.tag_text(runway_id)
+    return display_labels.tag_text(runway_id)
 
 
 def empty_heading_text(runway_id=device_config.DEFAULT_RUNWAY_ID):
     """Same contract as runway_tag_text(), for the empty-state heading."""
     if not isinstance(runway_id, str):
         runway_id = device_config.DEFAULT_RUNWAY_ID
-    return detection.empty_heading(runway_id)
+    return display_labels.empty_heading(runway_id)
 
 
 # Retained as module constants only because server/test_render.py reads
@@ -162,7 +162,7 @@ NO_LOCATION_BODY_LINES = (
 
 def empty_body_lines(runway_id=device_config.DEFAULT_RUNWAY_ID):
     """Body sentences of the empty screen for `runway_id`."""
-    if runway_id == detection.NO_LOCATION_DISPLAY_ID:
+    if runway_id == display_labels.NO_LOCATION_DISPLAY_ID:
         return NO_LOCATION_BODY_LINES
     return EMPTY_BODY_LINES
 
