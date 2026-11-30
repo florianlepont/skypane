@@ -55,6 +55,12 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from server import http_fetch
+from server.plane.runway_geometry import (  # noqa: F401
+    DEFAULT_RUNWAY_ID,
+    POSITION_MODE,
+    _effective_runway_id,
+    runway_ids,
+)
 
 # Identify this project to the rate-limited public services being queried.
 USER_AGENT = (
@@ -129,9 +135,6 @@ DEFAULT_GEOFENCE = os.path.normpath(DEFAULT_GEOFENCE)
 # metre over a geofence a few km across.
 _M_PER_DEG_LAT = 111320.0
 
-# Value of a geofence document's "detection_mode" that selects the aircraft
-# around a point instead of those on a runway.
-POSITION_MODE = "position"
 _M_PER_NM = 1852.0
 # Slack for float rounding when a record sits exactly on the radius.
 _RADIUS_EPSILON_M = 1e-6
@@ -147,11 +150,6 @@ DEFAULT_AXIS_TOLERANCE_DEG = 30.0
 # 31.1m cross-track, and off-runway ground traffic starts around 150m -
 # so 75m sits inside a measured empty band.
 DEFAULT_GROUND_HALF_WIDTH_M = 75.0
-
-# The runway id used by every generalised function's default parameter,
-# so pre-multi-runway callers (poll_loop.py, the CLI, existing tests) get
-# exactly the same behaviour when they pass no runway_id at all.
-DEFAULT_RUNWAY_ID = "3"
 
 # query_provider()'s default `timeout=` (bounds connect and each
 # individual read, same as the old default's role); PROVIDER_DEADLINE_S
@@ -170,34 +168,6 @@ PROVIDER_MAX_BYTES = 4 * 1024 * 1024
 def load_geofence(path=None):
     with open(path or DEFAULT_GEOFENCE, "r") as f:
         return json.load(f)
-
-
-def runway_ids(geofence):
-    """The set of runway ids selectable via `--runway` / `runway_id=...`,
-    read from the geofence file's own `runways` keys. Never raises: an
-    older or hand-written geofence carrying no `runways` key (or an empty
-    one) degrades to the single default id, `DEFAULT_RUNWAY_ID`.
-    """
-    runways = geofence.get("runways")
-    if isinstance(runways, dict) and len(runways) > 0:
-        return tuple(runways.keys())
-    return (DEFAULT_RUNWAY_ID,)
-
-
-def _effective_runway_id(geofence, runway_id):
-    """The runway id `runway_block()` actually resolves `runway_id` to:
-    `runway_id` itself when it names a real entry in `geofence["runways"]`,
-    else `DEFAULT_RUNWAY_ID`. Shared by `runway_block()` and
-    `select_aircraft_for_runway()`, which needs to report which runway a
-    selection was actually gated on rather than the (possibly
-    unrecognised) id it was asked for.
-    """
-    if geofence.get("detection_mode") == POSITION_MODE:
-        return runway_id
-    runways = geofence.get("runways")
-    if isinstance(runways, dict) and isinstance(runways.get(runway_id), dict):
-        return runway_id
-    return DEFAULT_RUNWAY_ID
 
 
 def runway_block(geofence, runway_id=DEFAULT_RUNWAY_ID):
