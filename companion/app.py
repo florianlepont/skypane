@@ -18,11 +18,13 @@ poll process is its one writer and the only consumer of the ADS-B budget.
 starting with sign-in silently unavailable.
 """
 import hashlib
+import io
 import os
 import sqlite3
 import sys
 import time
 from http.server import BaseHTTPRequestHandler
+from typing import Any, cast
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 
 # Same repo-root sys.path bootstrap as server/poll_loop.py, so
@@ -373,7 +375,10 @@ class Handler(
     referrer_policy = "same-origin"  # a one-time page sets "no-referrer"
     # (body, over_cap) of the upload being handled; see upload_form.read_upload().
     upload_body = (None, False)
-    args = None
+    args: Any = None
+    # Declared here because ErrorPageMixin swaps the response stream for HEAD
+    # while StreamRequestHandler types it as a file object.
+    wfile: Any
     # socketserver.StreamRequestHandler honours this attribute, so a
     # stalled read (e.g. the unauthenticated POST /login body) raises
     # socket.timeout instead of blocking the worker thread forever.
@@ -1128,7 +1133,7 @@ class Handler(
         form = user_view.sanitise_settings_form(
             self.read_form(), None if principal is None else principal.role)
         ctx = self.page_context(device)
-        errors = {}
+        errors: dict[str, str] = {}
         flash_key = config_page.handle_post(form, ctx, errors=errors)
         # The return field is matched without this device's own prefix;
         # any other prefix is not a whitelisted route and falls back.
@@ -1435,7 +1440,7 @@ def main():
     # buffered (not line-buffered) once journald redirects it away from a
     # TTY, which can silently lose this process's own startup line if
     # the service is ever killed before the buffer next flushes.
-    sys.stdout.reconfigure(line_buffering=True)
+    cast("io.TextIOWrapper", sys.stdout).reconfigure(line_buffering=True)
 
     Handler.args = args
     server = quiet_server.QuietHTTPServer((args.bind, args.port), Handler)

@@ -196,6 +196,15 @@ files = [
     "server/history_maintenance.py",
     "server/history_export.py",
     "server/history_archive.py",
+    # Added under the global settings only, not the strict override below:
+    # the companion pages and the two request-handling entry modules are
+    # annotated where mypy needs it (late-bound handler attributes are
+    # `Any`), not on every function.
+    "companion/pages/place_page.py",
+    "companion/pages/airline_table.py",
+    "companion/pages/history_page.py",
+    "stub-server/byos_server.py",
+    "companion/app.py",
 ]
 
 # mypy's own `strict` preset is a global-only switch; these per-flag

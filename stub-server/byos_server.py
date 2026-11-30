@@ -79,6 +79,7 @@ import time
 from collections import namedtuple
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, cast
 
 # Repo-root sys.path bootstrap, the same shape server/poll_loop.py and
 # server/state_store.py use: the deployed layout already ships server/
@@ -254,7 +255,7 @@ def secret_matches(registry, mac, presented):
 # unmigrated, unreadable, corrupt or too-new fleet.db fails closed: the
 # registry and the token set are empty, so every enrolment and every
 # authenticated request is refused. It never degrades to allow-all.
-_fleet_status_cache = {}
+_fleet_status_cache: dict[str, tuple[str, str]] = {}
 _fleet_status_lock = threading.Lock()
 
 
@@ -810,7 +811,7 @@ def _resolve_device_id(state, presented_token):
 # unmigrated or faulted).
 _FLEET_UNAVAILABLE = object()
 _UNSET = object()
-_unresolved_logged = set()
+_unresolved_logged: set[tuple[str, object]] = set()
 _unresolved_logged_lock = threading.Lock()
 
 
@@ -844,7 +845,7 @@ def _fleet_device_type(state_dir, mac):
 
 # A hardware type claim a frame sends in X-Hw-Type: lower-case key shape only.
 _HW_TYPE_CLAIM_RE = re.compile(r"\A[a-z0-9-]{1,64}\Z")
-_claim_mismatch_logged = set()
+_claim_mismatch_logged: set[tuple[str, str]] = set()
 _claim_mismatch_lock = threading.Lock()
 
 
@@ -1405,7 +1406,7 @@ def _pending_response(args, headers, row):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "flightportrait-byos-example"
-    args = None
+    args: Any = None
     timeout = REQUEST_TIMEOUT_S
 
     def send_json(self, code, obj):
@@ -1786,7 +1787,7 @@ def main():
         print("WARNING: --secret is retired and grants nothing; register "
               "devices with stub-server/fleet_cli.py instead (writes "
               "fleet.db in --state-dir)", file=sys.stderr)
-    sys.stdout.reconfigure(line_buffering=True)
+    cast("io.TextIOWrapper", sys.stdout).reconfigure(line_buffering=True)
 
     Handler.args = args
     _fleet_view(args.state_dir)

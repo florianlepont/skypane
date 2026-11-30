@@ -33,6 +33,7 @@ note points there).
 """
 import json
 import unicodedata
+from typing import cast
 from urllib.parse import urlencode
 
 from companion import device_scope, i18n, layout, page_context, prefs
@@ -334,7 +335,7 @@ class _View:
             return False
         unchanged = (
             self.place is not None and self.saved_mode == dp.MODE_RUNWAY
-            and self.query_airport.icao == self.saved_airport)
+            and cast("airports.Airport", self.query_airport).icao == self.saved_airport)
         return not unchanged
 
     def _location_name(self):
