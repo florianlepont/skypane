@@ -6,6 +6,11 @@ their runner from the repository variable CI_RUNS_ON with a GitHub-hosted
 default, steps needing sudo or apt run only on hosted runners, a fork pull
 request never reaches a self-hosted runner, and nothing that makes the suite
 run less than whole was added.
+
+A gate command only counts when it sits on an active line: every assertion
+reads workflow text through _active(), which drops comment lines, so a
+command that is commented out fails the test instead of passing on the
+comment.
 """
 
 import re
@@ -13,17 +18,30 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
 _WORKFLOWS = _ROOT / ".github" / "workflows"
-_CI = (_WORKFLOWS / "ci.yml").read_text()
-_FIRMWARE = (_WORKFLOWS / "firmware.yml").read_text()
 
 _RUNS_ON = "runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '\"ubuntu-latest\"') }}"
 _HOSTED = "if: runner.environment == 'github-hosted'"
 _SELF_HOSTED = "if: runner.environment == 'self-hosted'"
 
 
+def _active(text):
+    """Return `text` without its comment lines (first non-blank character is `#`)."""
+    return "\n".join(
+        line for line in text.split("\n") if not line.lstrip().startswith("#")
+    )
+
+
+_CI = _active((_WORKFLOWS / "ci.yml").read_text())
+_FIRMWARE = _active((_WORKFLOWS / "firmware.yml").read_text())
+
+
 def _steps(text):
-    """Split a workflow into step blocks (text from one `- name:` to the next)."""
-    parts = re.split(r"(?m)^(?=      - name: )", text)
+    """Split a workflow into step blocks (text from one `- name:` to the next).
+
+    Comment lines are dropped first, so a commented-out step or command is
+    absent from every block.
+    """
+    parts = re.split(r"(?m)^(?=      - name: )", _active(text))
     return [p for p in parts if p.startswith("      - name: ")]
 
 
@@ -32,6 +50,25 @@ def _step_named(text, name):
         if step.startswith(f"      - name: {name}\n"):
             return step
     raise AssertionError(f"no step named {name!r}")
+
+
+def test_a_commented_out_gate_command_is_not_found_in_a_step():
+    step = (
+        "      - name: Totals\n"
+        "        run: |\n"
+        "          # server/.venv/bin/python scripts/ci_gates.py totals a.xml\n"
+    )
+    live = step.replace("# ", "")
+    assert "ci_gates.py totals" not in _active(step)
+    assert "ci_gates.py totals" not in _step_named(step, "Totals")
+    assert "ci_gates.py totals" in _active(live)
+    assert "ci_gates.py totals" in _step_named(live, "Totals")
+
+    raw = (_WORKFLOWS / "ci.yml").read_text()
+    command = "server/.venv/bin/python scripts/ci_gates.py totals "
+    assert command in _step_named(raw, _TOTALS)
+    commented = raw.replace(command, "# " + command)
+    assert command not in _step_named(commented, _TOTALS)
 
 
 def test_every_ci_and_firmware_job_reads_runner_from_variable():
