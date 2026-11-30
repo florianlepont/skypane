@@ -60,15 +60,16 @@ import server.screen_layouts as screen_layouts
 import server.state_store as state_store
 import server.wake as wake
 import server.zone_fetch as zone_fetch
+from server.polling.cycle_history import (  # noqa: F401
+    _Record,
+    _should_record_event,
+)
 
 if TYPE_CHECKING:
     from PIL import Image
 
     from server import hardware
     from server.polling import fleet_zones
-
-# A JSON object read from or written to poll_state.json or a provider response.
-_Record = dict[str, Any]
 
 DEFAULT_STATE_DIR = state_store.DEFAULT_STATE_DIR
 POLL_INTERVAL_S = 30
@@ -382,22 +383,6 @@ def _last_source_fault(state_dir: str) -> bool:
         print("poll_loop: could not read source_fault meta: %s: %s" % (type(exc).__name__, exc))
         return False
     return cast("bool", value == "True")
-
-
-def _should_record_event(
-    flight: object, confirmed_state: str | None, poll_state: _Record,
-) -> bool:
-    """True only on a real transition - hex, confirmed state, or
-    corroboration differs from what `poll_state["last_recorded_*"]` last
-    saw - never on an unchanged repeat detection (writing a row every
-    30s cycle would produce ~a million rows/year for no new information).
-    """
-    last_hex = poll_state.get("last_recorded_hex")
-    last_confirmed = poll_state.get("last_recorded_confirmed_state")
-    last_corroborated = poll_state.get("last_recorded_corroborated")
-    hex_ = flight.get("hex") if isinstance(flight, dict) else None
-    corroborated = flight.get("corroborated") if isinstance(flight, dict) else None
-    return hex_ != last_hex or confirmed_state != last_confirmed or corroborated != last_corroborated
 
 
 # Sentinel for "no epoch to record" - can't be None, since None is a

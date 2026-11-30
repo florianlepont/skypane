@@ -186,6 +186,7 @@ files = [
     # CycleContext steps alike, is annotated and checked with the strict
     # override below.
     "server/poll_cycle.py",
+    "server/polling/cycle_history.py",
     "companion/auth0_management.py",
     "server/plane/airline_suggest.py",
     "server/polling/fleet_cycle.py",
@@ -272,6 +273,7 @@ module = [
     "server.plane.render.giant.icons",
     "server.plane.render.giant.status",
     "server.poll_cycle",
+    "server.polling.cycle_history",
     "server.polling.fleet_cycle",
 ]
 disallow_untyped_defs = true
