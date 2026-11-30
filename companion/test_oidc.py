@@ -9,6 +9,7 @@ import urllib.parse
 import pytest
 
 from companion import oidc
+from server import detection
 
 NOW = 1_800_000_000
 NONCE = "nonce-value"
@@ -188,6 +189,10 @@ def mutate(**changes):
     mutate(sub=""),
     mutate(sub="x" * 256),
     mutate(sub=42),
+    mutate(exp=float("nan")),
+    mutate(exp=float("inf")),
+    mutate(iat=float("nan")),
+    mutate(iat=float("inf")),
 ])
 def test_bad_claims_rejected(token):
     with pytest.raises(oidc.SignInError) as err:
@@ -211,6 +216,13 @@ def test_malformed_tokens_rejected(token):
 def test_non_string_token_rejected():
     with pytest.raises(oidc.SignInError):
         validate(None)
+
+
+def test_the_claim_number_check_agrees_with_the_position_number_check():
+    values = [True, False, float("nan"), float("inf"), float("-inf"), -3, 0, 2.5, 10**30,
+              "1", None, [], {}]
+    assert ([oidc._is_number(v) for v in values]
+            == [detection._is_number(v) for v in values])
 
 
 def test_expired_kind_and_leeway():

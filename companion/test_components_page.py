@@ -128,6 +128,16 @@ def test_every_family_renders_at_least_one_state_and_the_page_has_no_raw_error()
     assert "Traceback" not in html and "%s" not in html
 
 
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_each_message_reaches_the_page_escaped_exactly_once(lang):
+    prefs.set_request_prefs(lang=lang)
+    try:
+        html = components_page.render()
+    finally:
+        prefs.set_request_prefs(lang="en")
+    assert not re.search(r"&amp;(?:amp|lt|gt|quot|#)", html)
+
+
 def test_the_pill_is_catalogued_in_each_status_tone(rig):
     _status, _headers, html = fx.get(rig, fx.admin_cookie(rig.state_dir), "/components")
     for tone in ("ok", "info", "warn"):

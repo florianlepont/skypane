@@ -92,6 +92,33 @@ def test_redraw_due():
     assert check_interval.redraw_due(NOW + 5, NOW, 900) is True
 
 
+@pytest.mark.parametrize("battery", [float("nan"), float("inf")])
+def test_a_non_finite_battery_reading_keeps_the_frames_normal_interval(tmp_path, battery):
+    write_raw(tmp_path, {"check_interval_s": 60, "expires_at": NOW + 3600})
+    assert active(tmp_path, battery=battery) is None
+
+
+def test_a_battery_reading_beyond_the_float_range_is_still_a_reading(tmp_path):
+    write_raw(tmp_path, {"check_interval_s": 60, "expires_at": NOW + 3600})
+    assert active(tmp_path, battery=10**400) == 60
+    assert active(tmp_path, battery=-(10**400)) is None
+
+
+def test_a_nan_last_redraw_stamp_counts_as_no_previous_redraw():
+    assert check_interval.redraw_due(float("nan"), NOW, 900) is True
+
+
+def test_a_last_redraw_stamp_beyond_the_float_range_is_a_clock_step_back():
+    assert check_interval.redraw_due(10**400, NOW, 900) is True
+
+
+@pytest.mark.parametrize("duration", [float("nan"), float("inf"), float("-inf")])
+def test_write_experiment_refuses_a_non_finite_duration(tmp_path, duration):
+    with pytest.raises(ValueError):
+        check_interval.write_experiment(str(tmp_path), 60, duration, NOW)
+    assert not os.path.exists(experiment_file(tmp_path))
+
+
 def run_cli(state_dir, *args):
     return subprocess.run(
         [sys.executable, "-m", "server.check_interval", *args, "--state-dir", str(state_dir)],

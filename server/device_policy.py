@@ -18,11 +18,27 @@ independently maintained copy.
 """
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+
+# --- Number check ----------------------------------------------------------
+
+def is_finite_number(value: object) -> bool:
+    """Whether `value` is a real number a caller may compare and compute with:
+    an int or a float that is not a bool and, for a float, not NaN or
+    infinite. A string, None or a container is not a number. An int too large
+    for a float raises OverflowError, as the float conversion does.
+    """
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and math.isfinite(value)
+    )
+
 
 # --- Battery-low hysteresis ---------------------------------------------
 #
