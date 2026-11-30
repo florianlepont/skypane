@@ -317,7 +317,8 @@ Fleet data:
   wiped or orphaned) and `server/history_export.py` (the administrator
   read-out, streaming hourly and raw rows as NDJSON).
 - `server/hardware.py`: hardware profiles. `server/firmware/` (`registry.py`,
-  `image.py`, `cli.py`): OTA.
+  `offer.py`, `image.py`, `cli.py`): OTA; `offer.py` holds the pure offer,
+  reconcile and view functions, `registry.py` the storage and the wrappers.
 - `server/pairing/` (`pairings.py`, `code.py`, `image.py`): the pairing flow
   and the field/lettering pairings.
 - `server/polling/` (`fleet_cycle.py`, `fleet_zones.py`, `zone_fetch.py`,
@@ -711,7 +712,9 @@ secret stays under the administrator-only Fleet routes
 been published, what is scheduled for each hardware type and what the last
 attempts reported (`registry.json` in the state root's `firmware/` directory, one
 document per type, images content-addressed as `<sha256>.bin`). The device server composes the
-offer from `compute_offer()`, the poll process reconciles device reports,
+offer from `compute_offer()` (defined in `server/firmware/offer.py`, with
+`reconcile()` and `update_view()`, and re-exported by the registry module),
+the poll process reconciles device reports,
 the companion's Update page schedules and cancels, and the deploy step
 imports published releases (`server/firmware/cli.py`). `server/firmware/image.py`
 parses and validates ESP application images; the RSA signature is checked
