@@ -11,6 +11,10 @@ companion and the poll-cycle library depend on it in no direction:
     it by habit
   * `python3 server/poll_loop.py --help` still works as the systemd
     entrypoint's own CLI, run from a cwd other than the repo root
+  * importing a library module leaves sys.path unchanged: only an entry
+    point or an operator tool puts the repository root on the import path
+  * every entry point answers --help under the command form its systemd
+    unit or its documentation uses
 
 Every subprocess check below proves this by importing fresh in a child
 interpreter and inspecting sys.modules there, never by reading source
@@ -18,6 +22,7 @@ text - the same pattern companion/test_companion_app_03.py's own isolation
 tests use.
 """
 import json
+import os
 import pkgutil
 import subprocess
 import sys
@@ -192,3 +197,93 @@ def test_every_module_of_the_former_lazy_cycles_imports_first(module):
     result = _run_child("import %s\n" % module)
     assert result.returncode == 0, (
         "import %s alone failed:\n%s" % (module, result.stderr))
+
+
+# Library modules: importing one must not touch the import path. Each is
+# imported by the code that launches it (an entry point, a tool or a test)
+# after that code has made `server` importable.
+_LIBRARY_MODULES = (
+    "server.themes",
+    "server.pairing.pairings",
+    "server.device_config",
+    "server.device_dirs",
+    "server.fleet_db",
+    "server.fleet_ops",
+    "server.fleet_sessions",
+    "server.history_db",
+    "server.plane.detect",
+    "server.plane.enrich",
+    "server.plane.illustrations",
+)
+
+
+def _env_without_pythonpath():
+    """The child environment of `child_env`, with any inherited PYTHONPATH
+    dropped so the test-support directory is the only extra entry and the
+    repository root is reachable only through the working directory."""
+    base = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+    return child_env(base=base)
+
+
+@pytest.mark.parametrize("module", _LIBRARY_MODULES)
+def test_library_module_import_leaves_sys_path_unchanged(module):
+    """Importing a library module in a fresh interpreter, started in the
+    repository root, adds nothing to sys.path and removes nothing."""
+    script = (
+        "import importlib, json, sys\n"
+        "before = list(sys.path)\n"
+        "importlib.import_module(%r)\n"
+        "added = [entry for entry in sys.path if entry not in before]\n"
+        "print(json.dumps({'added': added, 'same': sys.path == before}))\n"
+    ) % module
+    result = subprocess.run(
+        [sys.executable, "-c", script], env=_env_without_pythonpath(), cwd=REPO_ROOT,
+        capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    outcome = json.loads(result.stdout.strip().splitlines()[-1])
+    assert outcome["same"], (
+        "importing %s changed sys.path, adding %r" % (module, outcome["added"]))
+
+
+# Commands as the systemd units, the deploy runbook and the module
+# documentation run them: scripts by path from a directory other than the
+# repository root, tools with -m from the repository root.
+_BY_PATH_ENTRY_POINTS = (
+    "companion/app.py",
+    "stub-server/byos_server.py",
+    "deploy/backup/skypane_backup.py",
+    "stub-server/fleet_cli.py",
+    "server/plane/detect.py",
+    "server/plane/illustrations.py",
+)
+_MODULE_ENTRY_POINTS = (
+    "server.fleet_migrate",
+    "server.retire_legacy_state",
+    "server.sqlite_migrations",
+    "server.firmware_cli",
+    "server.check_interval",
+    "server.plane.render",
+)
+
+
+@pytest.mark.parametrize("script", _BY_PATH_ENTRY_POINTS)
+def test_entry_script_answers_help_by_path_from_another_directory(script, tmp_path):
+    """`python3 <script> --help` exits 0 with cwd outside the repository."""
+    result = subprocess.run(
+        [sys.executable, os.path.join(REPO_ROOT, script), "--help"],
+        env=_env_without_pythonpath(), cwd=str(tmp_path),
+        capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "usage" in result.stdout.lower(), (
+        "expected %s --help to print a usage text, got %r" % (script, result.stdout))
+
+
+@pytest.mark.parametrize("module", _MODULE_ENTRY_POINTS)
+def test_entry_module_answers_help_with_dash_m_from_the_repository_root(module):
+    """`python3 -m <module> --help` exits 0 with the repository root as cwd."""
+    result = subprocess.run(
+        [sys.executable, "-m", module, "--help"], env=_env_without_pythonpath(),
+        cwd=REPO_ROOT, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "usage" in result.stdout.lower(), (
+        "expected %s --help to print a usage text, got %r" % (module, result.stdout))
