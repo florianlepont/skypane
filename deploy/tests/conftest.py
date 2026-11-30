@@ -32,7 +32,15 @@ HOST_CADDYFILE = (
 )
 
 
-def _write_fake_firmware_cli(path, log_path, current_link):
+# Appended to the stand-ins that activate.sh starts as `python3 -m <module>`:
+# the module name and argv, which the replay test runs against the real module.
+_ARGV_RECORDING = (
+    "with open(_ARGV_LOG, 'a') as _argv_f:\n"
+    "    _argv_f.write(json.dumps({'module': __spec__.name, 'argv': _args}) + chr(10))\n"
+)
+
+
+def _write_fake_firmware_cli(path, log_path, current_link, argv_log):
     """A minimal stand-in for server/firmware_cli.py inside a fake
     release: activate.sh's own tests only need to observe that
     `--state-dir <dir> import-dir <dir>` was invoked (logged, like every
@@ -46,16 +54,20 @@ def _write_fake_firmware_cli(path, log_path, current_link):
     that the import ran before the swap, not merely before the post-swap
     restart), and to control its exit code -- server/firmware_cli.py's
     own real import behaviour is proven by server/test_firmware_cli.py,
-    not re-tested here.
+    not re-tested here. Every call also appends one JSON line (module name
+    and argv) to `argv_log`, the record the real-argv replay test reads.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "#!/usr/bin/env python3\n"
+        "import json\n"
         "import os\n"
         "import sys\n"
         f"_LOG = {str(log_path)!r}\n"
         f"_CURRENT_LINK = {str(current_link)!r}\n"
+        f"_ARGV_LOG = {str(argv_log)!r}\n"
         "_args = sys.argv[1:]\n"
+        + _ARGV_RECORDING +
         "_entries = ''\n"
         "if 'import-dir' in _args and _args.index('import-dir') + 1 < len(_args):\n"
         "    try:\n"
@@ -74,21 +86,26 @@ def _write_fake_firmware_cli(path, log_path, current_link):
     path.chmod(0o755)
 
 
-def _write_fake_fleet_migrate(path, log_path, current_link):
+def _write_fake_fleet_migrate(path, log_path, current_link, argv_log):
     """A stand-in for server/fleet_migrate.py: `--help` exits
     FAKE_SMOKE_RC; otherwise the call is logged with what `current`
     pointed to at invocation time (proof of running before the swap) and
     it exits FAKE_FLEET_MIGRATE_DRYRUN_RC when `--dry-run` is among the
-    arguments, FAKE_FLEET_MIGRATE_RC otherwise.
+    arguments, FAKE_FLEET_MIGRATE_RC otherwise. Every call, `--help`
+    included, also appends one JSON line (module name and argv) to
+    `argv_log`, the record the real-argv replay test reads.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "#!/usr/bin/env python3\n"
+        "import json\n"
         "import os\n"
         "import sys\n"
         f"_LOG = {str(log_path)!r}\n"
         f"_CURRENT_LINK = {str(current_link)!r}\n"
+        f"_ARGV_LOG = {str(argv_log)!r}\n"
         "_args = sys.argv[1:]\n"
+        + _ARGV_RECORDING +
         "if '--help' in _args:\n"
         "    sys.exit(int(os.environ.get('FAKE_SMOKE_RC', '0')))\n"
         "try:\n"
@@ -224,6 +241,8 @@ def fake_root(tmp_path):
 
     call_log = root / "call.log"
     call_log.write_text("")
+    argv_log = root / "argv.log"
+    argv_log.write_text("")
 
     # pip stub: logs the call and exits 0. activate.sh decides whether to
     # call it at all (hash comparison); this stub never touches a network
@@ -272,6 +291,7 @@ def fake_root(tmp_path):
         env_file=env_file,
         pwned_marker=pwned_marker,
         call_log=call_log,
+        argv_log=argv_log,
         current_link=skypane_root / "current",
     )
 
@@ -395,9 +415,11 @@ def fake_release(fake_root):
         _write_fake_byos_server(incoming / "stub-server" / "byos_server.py")
         _write_fake_smoke_script(incoming / "server" / "history_maintenance.py")
         _write_fake_firmware_cli(
-            incoming / "server" / "firmware_cli.py", fake_root.call_log, fake_root.current_link)
+            incoming / "server" / "firmware_cli.py", fake_root.call_log, fake_root.current_link,
+            fake_root.argv_log)
         _write_fake_fleet_migrate(
-            incoming / "server" / "fleet_migrate.py", fake_root.call_log, fake_root.current_link)
+            incoming / "server" / "fleet_migrate.py", fake_root.call_log, fake_root.current_link,
+            fake_root.argv_log)
         _write_fake_migration_report(incoming / "server" / "sqlite_migrations.py")
         (incoming / "server" / "requirements.txt").write_text("stubpkg==1.0.0\n")
         (incoming / "adsb-test").mkdir(parents=True, exist_ok=True)

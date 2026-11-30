@@ -11,6 +11,7 @@ Caddy layout: SkyPane only ever writes its own site file under
 import contextlib
 import hashlib
 import io
+import json
 import os
 import shutil
 import sqlite3
@@ -20,6 +21,7 @@ import time
 from pathlib import Path
 
 import pytest
+from skypane_test_support import child_env
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -858,6 +860,161 @@ def test_failing_migrate_smoke_blocks_swap(fake_root, fake_release, run_activate
     assert r.returncode != 0
     assert "smoke check failed" in r.stderr
     assert not fake_root.current_link.exists()
+
+
+# ---- the fleet database migration runs after every step that can still abort
+
+
+def _second_deploy_with_a_new_site_file(fake_root, fake_release, run_activate, **overrides):
+    """A first deploy, then a second one whose rendered site file differs from
+    the installed one (so Caddy validation really runs). Returns the call-log
+    line count before the second run, the second run's own log lines (read
+    after it), the archive listing before it, and its result."""
+    _deploy_first_release(fake_root, fake_release, run_activate, sha="a11a001")
+    fake_root.env_file.write_text(
+        fake_root.env_file.read_text().replace("cfg.example.org", "cfg2.example.org")
+    )
+    fake_release("a11a002")
+    start = len(fake_root.call_log.read_text().splitlines())
+    archives = sorted(os.listdir(fake_root.backup_root / "archives"))
+    result = run_activate("a11a002", **overrides)
+    return start, archives, result
+
+
+def _assert_aborted_before_fleet_db_was_touched(fake_root, start, archives, result):
+    assert result.returncode != 0
+    assert os.readlink(fake_root.current_link) == "releases/a11a001"
+    lines, migrations = _migration_lines(fake_root, start)
+    assert migrations == []
+    assert not any(ln.startswith("runuser ") and "skypane_backup.py" in ln for ln in lines)
+    assert sorted(os.listdir(fake_root.backup_root / "archives")) == archives
+    assert not any(ln.startswith("systemctl daemon-reload") for ln in lines)
+
+
+def test_caddy_validation_failure_leaves_fleet_db_unmigrated(fake_root, fake_release, run_activate):
+    start, archives, result = _second_deploy_with_a_new_site_file(
+        fake_root, fake_release, run_activate, FAKE_CADDY_RC="1")
+    _assert_aborted_before_fleet_db_was_touched(fake_root, start, archives, result)
+    assert "validation failed" in result.stderr
+    assert fake_root.caddyfile.read_text() == fake_root.host_caddyfile_text
+    assert "pub.example.org {" in fake_root.site_file.read_text()
+    assert "cfg2.example.org" not in fake_root.site_file.read_text()
+
+
+def test_unit_staging_failure_leaves_fleet_db_unmigrated(fake_root, fake_release, run_activate, tmp_path):
+    not_a_directory = tmp_path / "units-are-a-file"
+    not_a_directory.write_text("")
+    start, archives, result = _second_deploy_with_a_new_site_file(
+        fake_root, fake_release, run_activate, SYSTEMD_UNIT_DIR=not_a_directory)
+    _assert_aborted_before_fleet_db_was_touched(fake_root, start, archives, result)
+    assert fake_root.caddyfile.read_text() == fake_root.host_caddyfile_text
+    assert "cfg2.example.org" not in fake_root.site_file.read_text()
+    assert not (fake_root.sites_dir / ".skypane.caddy.new").exists()
+
+
+def test_backup_gate_staging_failure_leaves_fleet_db_unmigrated(
+        fake_root, fake_release, run_activate, tmp_path):
+    not_a_directory = tmp_path / "gate-dir-is-a-file"
+    not_a_directory.write_text("")
+    start, archives, result = _second_deploy_with_a_new_site_file(
+        fake_root, fake_release, run_activate, BACKUP_GATE_DIR=not_a_directory)
+    _assert_aborted_before_fleet_db_was_touched(fake_root, start, archives, result)
+    assert "cfg2.example.org" not in fake_root.site_file.read_text()
+
+
+_STEP_MARKERS = {
+    "validate": lambda ln: ln.startswith("caddy validate"),
+    "backup": lambda ln: ln.startswith("runuser ") and "skypane_backup.py" in ln,
+    "dry_run": lambda ln: ln.startswith("fleet_migrate ") and "--dry-run" in ln,
+    "migrate": lambda ln: ln.startswith("fleet_migrate ") and "--dry-run" not in ln,
+    "reload": lambda ln: ln.startswith("systemctl daemon-reload"),
+    "enable": lambda ln: ln.startswith("systemctl enable"),
+    "restart": lambda ln: ln.startswith("systemctl restart"),
+}
+
+
+def _step_positions(lines, *steps):
+    """The index of the first call-log line of each named step, in the order
+    the steps are named."""
+    positions = []
+    for step in steps:
+        matches = [number for number, ln in enumerate(lines) if _STEP_MARKERS[step](ln)]
+        assert matches, "no %s line in %r" % (step, lines)
+        positions.append(matches[0])
+    return positions
+
+
+def test_fleet_migration_runs_after_validation_and_before_the_unit_install(
+        fake_root, fake_release, run_activate):
+    start, _, result = _second_deploy_with_a_new_site_file(fake_root, fake_release, run_activate)
+    assert result.returncode == 0, result.stderr
+    lines, migrations = _migration_lines(fake_root, start)
+    steps = ("validate", "backup", "dry_run", "migrate", "reload", "enable", "restart")
+    positions = _step_positions(lines, *steps)
+    assert positions == sorted(positions) and len(set(positions)) == len(steps), dict(zip(steps, positions))
+    assert len(migrations) == 2
+    for line in migrations:
+        assert "current=releases/a11a001" in line
+    assert os.readlink(fake_root.current_link) == "releases/a11a002"
+
+
+def test_a_redeploy_validates_caddy_before_the_backup_and_migration(
+        fake_root, fake_release, run_activate):
+    start = _deploy_first_release(fake_root, fake_release, run_activate, sha="a11a003")
+    fake_root.env_file.write_text(
+        fake_root.env_file.read_text().replace("cfg.example.org", "cfg3.example.org")
+    )
+    fake_release("a11a003")
+    result = run_activate("a11a003")
+    assert result.returncode == 0, result.stderr
+    lines, _ = _migration_lines(fake_root, start)
+    steps = ("validate", "backup", "dry_run", "migrate", "restart")
+    positions = _step_positions(lines, *steps)
+    assert positions == sorted(positions) and len(set(positions)) == len(steps), dict(zip(steps, positions))
+    assert not any(_STEP_MARKERS["reload"](ln) for ln in lines)
+
+
+def _replay_state(fake_root, tmp_path, label):
+    """A fresh copy of the fake state directory for one replayed call."""
+    state = tmp_path / ("replay-state-" + label)
+    shutil.copytree(fake_root.state_dir, state)
+    return state
+
+
+def _replay_argv(call, fake_root, state, import_dir):
+    mapped = []
+    for arg in call["argv"]:
+        if arg == str(fake_root.state_dir):
+            arg = str(state)
+        elif arg.startswith(str(fake_root.releases) + os.sep):
+            arg = str(import_dir)
+        mapped.append(arg)
+    return [sys.executable, "-m", call["module"], *mapped]
+
+
+def test_python_commands_run_with_their_real_argv(fake_root, fake_release, run_activate, tmp_path):
+    _deploy_first_release(fake_root, fake_release, run_activate, sha="a11a004")
+    fake_root.argv_log.write_text("")
+    incoming = fake_release("a11a005")
+    _add_firmware_releases(incoming, "fw-v1.0.0")
+    result = run_activate("a11a005")
+    assert result.returncode == 0, result.stderr
+
+    calls = [json.loads(ln) for ln in fake_root.argv_log.read_text().splitlines()]
+    modules = [call["module"] for call in calls]
+    assert modules.count("server.firmware_cli") == 1
+    assert modules.count("server.fleet_migrate") == 3  # smoke check, dry run, real run
+    import_dir = tmp_path / "empty-import-dir"
+    import_dir.mkdir()
+    for number, call in enumerate(calls):
+        state = _replay_state(fake_root, tmp_path, str(number))
+        argv = _replay_argv(call, fake_root, state, import_dir)
+        done = subprocess.run(
+            argv, cwd=_REPO_ROOT, env=child_env(), capture_output=True, text=True,
+            timeout=120, check=False)
+        assert done.returncode == 0, (argv, done.stdout, done.stderr)
+        if call["module"] == "server.fleet_migrate" and "--help" not in call["argv"]:
+            assert (state / "fleet.db").exists() == ("--dry-run" not in call["argv"]), argv
 
 
 _ENV_RECORDING_CLI = (
