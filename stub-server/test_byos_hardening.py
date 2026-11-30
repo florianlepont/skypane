@@ -438,6 +438,22 @@ def test_battery_state_written_by_the_device_server_is_read_through_state_store(
     assert fleet_cycle.last_check_in_epoch(tmpdir) == received
 
 
+def test_device_report_creates_the_firmware_directory_with_mode_0o750(byos_module, tmp_path):
+    """A device report written into a fresh state directory creates
+    firmware/ with mode 0o750 whatever the process umask is"""
+    tmpdir = str(tmp_path)
+    old_umask = os.umask(0o077)
+    try:
+        byos_module._write_device_report(tmpdir, {"events": []})
+    finally:
+        os.umask(old_umask)
+    firmware = os.path.join(tmpdir, "firmware")
+    assert stat.S_IMODE(os.stat(firmware).st_mode) == 0o750
+    with open(os.path.join(firmware, "device_report.json")) as fh:
+        assert json.load(fh) == {"events": []}
+    assert _temp_leftovers(firmware) == []
+
+
 # --- Content-addressed image download --------------------------------------
 
 

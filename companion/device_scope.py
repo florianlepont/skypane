@@ -17,7 +17,6 @@ other mutation path and no process-wide "current device".
 """
 import collections
 import contextvars
-import json
 import os
 import sqlite3
 import threading
@@ -26,7 +25,7 @@ import urllib.parse
 
 from companion import access, prefs
 from server import (
-    device_config, device_dirs, fleet_db, hardware, history_db)
+    device_config, device_dirs, fleet_db, hardware, history_db, state_store)
 
 # Never carries a MAC, token or secret: the type is safe to hand to templates.
 Device = collections.namedtuple(
@@ -262,19 +261,6 @@ def profile_for(device):
         return hardware.REGISTRY[hardware.LEGACY_KEY]
 
 
-def _battery_received_at(state_dir):
-    """`received_at` of the device's own battery_state.json, or None."""
-    try:
-        with open(os.path.join(state_dir, "battery_state.json")) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    received = data.get("received_at") if isinstance(data, dict) else None
-    if isinstance(received, bool) or not isinstance(received, (int, float)):
-        return None
-    return float(received)
-
-
 def last_check_in_ts(state_dir):
     """The raw ISO `ts` of the newest check-in in the history database, or
     None (no database, no reading, or an unreadable one)."""
@@ -300,7 +286,7 @@ def last_check_in_epoch(state_dir):
             parsed = history_db.instant_or_none(row.get("ts"))
             if parsed is not None:
                 return parsed.timestamp()
-    return _battery_received_at(state_dir)
+    return state_store.load_battery_received_at(state_dir)
 
 
 def device_status(device, now_epoch):
