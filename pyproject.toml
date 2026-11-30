@@ -205,6 +205,7 @@ files = [
     "companion/pages/place_page.py",
     "companion/pages/airline_table.py",
     "companion/pages/history_page.py",
+    "companion/pages/flights_list.py",
     "stub-server/byos_server.py",
     "stub-server/byos_sleep.py",
     "stub-server/byos_identity.py",
