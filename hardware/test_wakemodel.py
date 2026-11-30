@@ -8,8 +8,10 @@ with the previous-wake fields a frame would send. The committed fixtures are
 written by this same builder and a test checks that they are reproduced byte
 for byte. Tests assert returned values, CLI stdout and exit codes only.
 """
+import contextlib
 import datetime
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -136,6 +138,19 @@ def write_fixtures():
 def run_cli(args, cwd=None):
     return subprocess.run([sys.executable, SCRIPT] + args, capture_output=True,
                           text=True, cwd=cwd)
+
+
+def run_in_process(args):
+    """The command line's `main` run in this process: same arguments, and the
+    exit code and printed text returned the way a child process returns them.
+    """
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = wm.main(args)
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else 1
+    return subprocess.CompletedProcess(args, code, out.getvalue(), err.getvalue())
 
 
 def fit_text(tmp_path, text, extra=None, name="export.jsonl", capacity=CAPACITY_MAH):
@@ -672,11 +687,11 @@ def window_args(names=("a", "b", "c"), starts=(0, 48, 96), length=48):
     return out
 
 
-def rates_cli(tmp_path, text, extra=None, windows=None, name="rates.jsonl"):
+def rates_cli(tmp_path, text, extra=None, windows=None, name="rates.jsonl", run=run_cli):
     path = tmp_path / name
     path.write_text(text)
-    return run_cli(["rates", str(path)] + (window_args() if windows is None else windows)
-                   + (extra or []))
+    return run(["rates", str(path)] + (window_args() if windows is None else windows)
+               + (extra or []))
 
 
 def check_wording(out):
@@ -688,9 +703,9 @@ def check_wording(out):
         assert "mAh" not in line and " mA" not in line and "capacity" not in line, line
 
 
-def rates_json(tmp_path, text, extra=None, windows=None):
+def rates_json(tmp_path, text, extra=None, windows=None, run=run_cli):
     out = tmp_path / "rates-out.json"
-    proc = rates_cli(tmp_path, text, (extra or []) + ["--out", str(out)], windows)
+    proc = rates_cli(tmp_path, text, (extra or []) + ["--out", str(out)], windows, run=run)
     return proc, json.loads(out.read_text())
 
 
@@ -770,7 +785,7 @@ def test_rates_short_window_and_unresolved_slope_are_refused(tmp_path):
 
 def test_rates_filter_selects_one_device(tmp_path):
     flt = ["--seq-min", "20000", "--seq-max", "30000"]
-    alone, alone_report = rates_json(tmp_path, rates_text(), flt)
+    alone, alone_report = rates_json(tmp_path, rates_text(), flt, run=run_in_process)
     both, both_report = rates_json(tmp_path, rates_text("two-device"), flt)
     assert alone.returncode == both.returncode == 0, both.stdout
     assert both_report["windows"] == alone_report["windows"]
@@ -778,7 +793,7 @@ def test_rates_filter_selects_one_device(tmp_path):
     info = both_report["inputs"]["device_filter"]
     assert info["outside_seq_range"] > 0 and info["null_wake_seq"] == 23
     assert "device filter: kept" in both.stdout and "with null wake_seq" in both.stdout
-    unfiltered = rates_cli(tmp_path, rates_text("two-device"))
+    unfiltered = rates_cli(tmp_path, rates_text("two-device"), run=run_in_process)
     assert unfiltered.stdout != both.stdout
 
 

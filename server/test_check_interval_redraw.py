@@ -184,24 +184,41 @@ OFF_VARIANTS = {
 }
 
 
+# Hash sequence and poll-state keys of a run with the experiment off, by the
+# `prepare` arguments that shape it. Cases that share those arguments read one
+# render instead of drawing the same 16 panels again.
+_BASELINES = {}
+
+
+def render_baseline(clock, baseline_dir, values):
+    """Run the 16 cycles with the experiment off; returns what the baseline fixes."""
+    os.makedirs(baseline_dir)
+    prepare(baseline_dir, **values)
+    return hash_sequence(clock, baseline_dir), sorted(state_store.load_poll_state(baseline_dir))
+
+
+def baseline_run(clock, tmp_path, variant):
+    values = dict(variant, experiment=False)
+    key = tuple(sorted(values.items()))
+    if key not in _BASELINES:
+        _BASELINES[key] = render_baseline(clock, str(tmp_path / "baseline"), values)
+    return _BASELINES[key]
+
+
 @pytest.mark.parametrize("name", sorted(OFF_VARIANTS))
 def test_off_states_match_a_run_without_the_experiment(tmp_path, clock, name):
     variant = dict(OFF_VARIANTS[name])
     after = variant.pop("after", None)
-    baseline_dir = str(tmp_path / "baseline")
     off_dir = str(tmp_path / "off")
-    os.makedirs(baseline_dir)
     os.makedirs(off_dir)
-    prepare(baseline_dir, **dict(variant, experiment=False))
-    expected = hash_sequence(clock, baseline_dir)
+    expected, baseline_keys = baseline_run(clock, tmp_path, variant)
     prepare(off_dir, **variant)
     if after is not None:
         after(off_dir)
     assert hash_sequence(clock, off_dir) == expected
     assert len(set(expected)) > 1  # pacing still advances aircraft
     assert KEY not in state_store.load_poll_state(off_dir)
-    assert sorted(state_store.load_poll_state(off_dir)) == sorted(
-        state_store.load_poll_state(baseline_dir))
+    assert sorted(state_store.load_poll_state(off_dir)) == baseline_keys
 
 
 def test_stale_redraw_stamp_is_removed_once_inactive(tmp_path, clock):
