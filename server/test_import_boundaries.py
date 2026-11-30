@@ -104,6 +104,27 @@ def test_poll_loop_help_works_from_another_cwd(tmp_path):
         "expected --help output to document --state-dir, got %r" % (result.stdout,))
 
 
+def test_device_server_import_never_loads_detection():
+    """Loading the device server by file path in a fresh interpreter leaves
+    the detection module and the ADS-B provider code out of sys.modules: the
+    pairing screens reach the render style module, which takes its label text
+    from server.display_labels and not from the poll-side detection code."""
+    script = (
+        "import importlib.util, json, sys\n"
+        "path = %r\n"
+        "spec = importlib.util.spec_from_file_location('byos_under_test', path)\n"
+        "module = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(module)\n"
+        "print(json.dumps({name: name in sys.modules for name in\n"
+        "    ('server.detection', 'server.plane.detect')}))\n"
+    ) % (REPO_ROOT + "/stub-server/byos_server.py",)
+    result = _run_child(script)
+    assert result.returncode == 0, result.stdout + result.stderr
+    loaded = json.loads(result.stdout.strip().splitlines()[-1])
+    assert loaded == {"server.detection": False, "server.plane.detect": False}, (
+        "loading the device server pulled in poll-side modules: %r" % (loaded,))
+
+
 def _raise_import_error(name):
     raise ImportError("could not import package %s while listing modules" % name)
 
