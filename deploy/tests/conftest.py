@@ -422,7 +422,7 @@ def fake_release(fake_root):
             fake_root.argv_log)
         _write_fake_migration_report(incoming / "server" / "sqlite_migrations.py")
         (incoming / "server" / "requirements.txt").write_text("stubpkg==1.0.0\n")
-        (incoming / "adsb-test").mkdir(parents=True, exist_ok=True)
+        (incoming / "server" / "data").mkdir(parents=True, exist_ok=True)
         (incoming / "server" / "data" / "runway3.json").write_text("{}\n")
         return incoming
 
