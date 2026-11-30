@@ -28,8 +28,8 @@ This is a package, split by responsibility:
   previous flight text blocks.
 - `glyphs.py` - the five centred hold-screen glyphs plus the two small
   status indicators (source-fault badge, low-battery icon).
-- `hold_screens.py` - the five non-active-flight canvases (empty, quiet
-  hours, display off, battery empty, no connection).
+- `hold_screens.py` - the four non-active-flight canvases (empty, quiet
+  hours, display off, battery empty).
 - `layout.py` - band, top labels, illustration placement, and the two
   canvas builders (`build_canvas`/`render_panel`).
 - `cli.py` - the manual-QA preview CLI (`build_parser`/`main`).
@@ -241,9 +241,7 @@ from .hold_screens import (  # noqa: F401
     _build_display_off_canvas,
     _build_empty_canvas,
     _build_hold_canvas,
-    _build_no_connection_canvas,
     _build_quiet_hours_canvas,
-    _build_updating_canvas,
 )
 from .layout import (  # noqa: F401
     ILLUSTRATION_ALPHA_THRESHOLD,
@@ -263,7 +261,6 @@ from .layout import (  # noqa: F401
     _top_for_centered_content,
     build_canvas,
     draw_diagonal_band,
-    draw_frame,
     draw_illustration,
     draw_top_labels,
     render_panel,

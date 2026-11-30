@@ -97,7 +97,7 @@ def draw_battery_icon(canvas, draw, ink_idx):
     fixed "low" reading, not a live gauge. Geometry derives entirely from
     the `style.BATTERY_ICON_*` constants. Box tuples are Pillow's
     inclusive corner coordinates (rendered footprint 52x23px for a
-    nominal 51x22 box), matching `layout.draw_frame()`'s convention.
+    nominal 51x22 box).
 
     Returns the icon's total bounding box - (64, 1514, 115, 1536).
     """

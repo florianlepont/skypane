@@ -68,14 +68,6 @@
       "bytes": 960000,
       "sha256": "71288f20368a81f2f71f04bd18a19a9383097372e500dbd6b6a169668d36349f"
     },
-    "flat_no_connection": {
-      "bytes": 960000,
-      "sha256": "bd61802dcd394c90c1f6e88da19f7dafa5379abe83ac2572b9466d8d3fcdf3ed"
-    },
-    "flat_updating": {
-      "bytes": 960000,
-      "sha256": "0431ee72f719e7edba97ef22bfd50f6cebe76b1c7844af55644f59d187297e51"
-    },
     "long_names_arriving_previous": {
       "bytes": 960000,
       "sha256": "5dc4ecc0430387d0421c33808f1bf0a0fbbee16eda3cc5bc8a0df8e0941399df"
