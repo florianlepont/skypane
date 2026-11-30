@@ -1,5 +1,5 @@
 {
-  "_note": "Hand-copied transcript of the numbers in .claude/skills/sketch-findings-skypane (SKILL.md 'Core rules at a glance', references/tokens-and-theming.md, references/motion.md). companion/test_browser_design_system_drift.py proves the served site equals this file; that this file equals the skill is checked only by review, so a PR that changes a token updates this file, the skill and its 'as of' line together.",
+  "_note": "Hand-copied transcript of the numbers in .claude/skills/sketch-findings-skypane (SKILL.md 'Core rules at a glance', references/tokens-and-theming.md, references/motion.md). companion/browser/test_browser_design_system_drift.py proves the served site equals this file; that this file equals the skill is checked only by review, so a PR that changes a token updates this file, the skill and its 'as of' line together.",
   "colors": {
     "light": {
       "--color-canvas": "#F1F3F6",

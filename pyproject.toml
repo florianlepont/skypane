@@ -101,6 +101,7 @@ omit = [
     "*/server/pairing/test_*.py",
     "*/stub-server/test_*.py",
     "*/companion/test_*.py",
+    "*/companion/browser/test_*.py",
 ]
 
 [tool.coverage.report]

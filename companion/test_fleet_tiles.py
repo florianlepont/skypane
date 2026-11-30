@@ -11,7 +11,7 @@ import pytest
 import fleet_console_support as fx
 from companion import auth, prefs
 from companion.pages import update_page
-from companion.test_browser_ux_helpers import seed_two_releases
+from companion.browser.test_browser_ux_helpers import seed_two_releases
 from server import device_config, fleet_db, history_db
 
 

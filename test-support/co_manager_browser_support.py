@@ -4,7 +4,7 @@ frame is owned by a user with a long address and co-managed by another one,
 plus the page-opening and overflow helpers both test modules use."""
 import fleet_console_support as fx
 from companion import auth
-from companion.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED, _set_ui_theme
+from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED, _set_ui_theme
 from server import fleet_db
 
 MIN_TAP_PX = 44

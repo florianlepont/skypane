@@ -4,7 +4,7 @@ POST flows: POST /update/install's two-step server-side confirmation
 and POST /update/cancel's cancel-until-acknowledged
 window, against a real companion/app.py subprocess -- never
 source text (companion/test_suite_guards.py's behaviour-over-source
-rule). companion/test_browser_update.py covers the JS confirm-dialog
+rule). companion/browser/test_browser_update.py covers the JS confirm-dialog
 and mobile-fit gate that need a real browser; this module proves every
 outcome a plain client (no JavaScript) already gets.
 """
@@ -98,7 +98,7 @@ def _post(server, path, cookie, data=None):
 def server(make_app_server):
     """A fresh, function-scoped server per test: every check here schedules
     or cancels a real update, mutating the registry, so tests must never
-    share one server (companion/test_browser_update.py's module docstring
+    share one server (companion/browser/test_browser_update.py's module docstring
     documents the same rule for its own mutating checks).
     """
     return make_app_server(seed=_seed_releases)

@@ -27,21 +27,30 @@ from skypane_test_support import REPO_ROOT
 
 Violation = collections.namedtuple("Violation", ["rule", "lineno", "detail"])
 
-_COMPANION_DIR = os.path.join(REPO_ROOT, "companion")
 
 _GUARD_MODULE = "companion/test_suite_guards.py"
 
 
+_TEST_MODULE_DIRS = ("companion", "companion/browser")
+
+
+def _test_modules_on_disk():
+    """Every `test_*.py` module of the companion test directories."""
+    return {
+        os.path.join(reldir, name)
+        for reldir in _TEST_MODULE_DIRS
+        for name in os.listdir(os.path.join(REPO_ROOT, reldir))
+        if name.startswith("test_") and name.endswith(".py")
+    }
+
+
 def scanned_files():
-    """Every `companion/test_*.py` module plus `companion/conftest.py`,
-    minus this guard module - the set the guard enforces its rules
-    against.
+    """Every companion test module (`companion/test_*.py` and
+    `companion/browser/test_*.py`) plus `companion/conftest.py`, minus this
+    guard module - the set the guard enforces its rules against.
     """
     return sorted(
-        os.path.join("companion", name)
-        for name in os.listdir(_COMPANION_DIR)
-        if name == "conftest.py" or (name.startswith("test_") and name.endswith(".py"))
-        if os.path.join("companion", name) != _GUARD_MODULE
+        ({"companion/conftest.py"} | _test_modules_on_disk()) - {_GUARD_MODULE}
     )
 
 
@@ -685,7 +694,7 @@ _NEGATIVE_CASES = [
      "__test__ = False\nX = 1\n", "companion/test_something_helpers.py"),
     ("import_helpers_module",
      "import companion.test_config_page_helpers as cp\n"
-     "from companion.test_browser_ux_helpers import seed_state_dir\n", None),
+     "from companion.browser.test_browser_ux_helpers import seed_state_dir\n", None),
     ("served_css_parsed_structurally",
      "def test_x(server):\n    css = served_stylesheet(server)\n"
      "    assert 'color' in declarations_for(css, '.a')\n"
@@ -755,11 +764,7 @@ def test_g11_allowlist_entry_still_scans_raw_stylesheet_text(relpath, function):
 
 def test_scanned_files_are_every_companion_test_module_but_the_guard():
     """No companion test module is exempt from the guard except this one."""
-    on_disk = {
-        os.path.join("companion", name)
-        for name in os.listdir(_COMPANION_DIR)
-        if name.startswith("test_") and name.endswith(".py")
-    }
+    on_disk = _test_modules_on_disk()
     assert set(scanned_files()) == (on_disk - {_GUARD_MODULE}) | {"companion/conftest.py"}
 
 
@@ -768,7 +773,7 @@ def test_scanned_files_are_every_companion_test_module_but_the_guard():
 # module-level check()/main(), or an `if __name__ == "__main__"` runner.
 _RUNNER_SCAN_DIRS = (
     "server", "server/firmware", "server/polling", "server/pairing", "stub-server", "test-support", "companion",
-    "deploy/tests")
+    "companion/browser", "deploy/tests")
 
 
 def _test_files_under(reldir):

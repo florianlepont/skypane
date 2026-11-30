@@ -7,7 +7,7 @@ component's job, and never style a bare `<button>`.
 
 Guards: `companion/test_components_page.py` fails when a public helper of the component
 modules is neither rendered on that page nor named in its `EXEMPT` table with a reason;
-`companion/test_browser_components_page.py` checks every family's geometry and contrast at
+`companion/browser/test_browser_components_page.py` checks every family's geometry and contrast at
 360 and 1280px, light and dark, English and French. The page renders each family through
 the helper the pages call, in the states that matter (default, selected, disabled, error, long
 text, empty, open/closed). It also shows `.page-section` (plain, ok, warn, error), the fleet tiles (`.fleet-tile`: by
@@ -15,7 +15,7 @@ status, linking with the Details mark, wide, and `compact` as on the System page
 `.dot--off` and `.dot--hollow` dots, each dot beside its word. Only the result dialog (named in
 `EXEMPT`) is absent; read it from the page that makes one. The samples wrap: the docked save
 bar's message wraps in the catalogue (in a page it is one line with an ellipsis), and a switch
-placed straight in a row keeps its width. `companion/test_browser_components_fit.py` checks
+placed straight in a row keeps its width. `companion/browser/test_browser_components_fit.py` checks
 both, English and French, at 360 and 1280px. It is linked from the System page footer
 (`console/fleet_view.py`). To add a component or state: add the helper, add a family or
 state to `CATALOGUE` with French strings in `companion/i18n_fr/components.py`, run the
@@ -152,7 +152,7 @@ uses it (settings, Fleet settings, Location, the Style form pages).
   button naming the frame in view (top bar on a phone, top right of the content on desktop)
   opening a popover (300px wide, rows 52px) with one row per frame and an "Add a frame" row. Rows
   are plain links; `modal.js` adds Escape, outside tap and focus return. The Console has no frame
-  menu: its frames are chosen in the Fleet list. Test: `companion/test_browser_frame_menu.py`.
+  menu: its frames are chosen in the Fleet list. Test: `companion/browser/test_browser_frame_menu.py`.
 
 ## Rules that hold across families
 

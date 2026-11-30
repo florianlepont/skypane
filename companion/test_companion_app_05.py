@@ -1307,7 +1307,7 @@ def test_site_wide_editorial_floor_all_six_routes_both_languages(make_app_server
     apply-timing sentence (read from frame_state.py's own DELAY_DUE/DELAY_HELD/DELAY_UNKNOWN
     constants) never renders in any caption on any route (the Frame strip that carried it is
     retired), proven able to match by rendering the constants themselves through the same pattern"""
-    import companion.test_browser_ux_helpers as browser_ux_helpers
+    import companion.browser.test_browser_ux_helpers as browser_ux_helpers
 
     server = make_app_server(fake_providers=True)
     base = server.base_url()

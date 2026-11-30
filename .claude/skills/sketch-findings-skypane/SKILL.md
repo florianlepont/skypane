@@ -16,7 +16,7 @@ and the skill gets fixed.
 
 The numbers of this skill (colour tokens in Light and Dark, radii, spacing, type sizes, motion
 tokens, the 44px target, the 4.5:1 pairs) are checked against the served site by
-`companion/test_browser_design_system_drift.py`, using `companion/testdata/design_system_tokens.json`
+`companion/browser/test_browser_design_system_drift.py`, using `companion/testdata/design_system_tokens.json`
 as the one comparison point. A PR that changes a token updates that manifest, this skill and its
 "as of" line together; the manifest is a hand-copied transcript, so skill = manifest holds by review only.
 

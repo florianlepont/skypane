@@ -17,7 +17,7 @@ import pytest
 
 import companion.app as app_module
 from companion import auth, static_files
-from companion.test_browser_ux_helpers import _login
+from companion.browser.test_browser_ux_helpers import _login
 from companion_app_server import http_request, login
 from companion_markup import parse_html
 
