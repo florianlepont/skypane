@@ -262,6 +262,8 @@ Detection and rendering:
 
 - `server/detection.py`: turns a device's stored runway or position
   configuration into a polling zone plus a geofence document.
+  `server/display_labels.py` holds the image tag and empty-screen heading
+  text for a display id, so the renderers need not import the detection module.
   `server/airports.py` is the read-only France runway catalogue
   (`server/data/airports_fr.json`).
 - `server/plane/detect.py`, `server/plane/runway_config.py`,
@@ -580,10 +582,21 @@ decoupled from aggregator or `adsbdb` latency entirely. It shares device
 policy with the poll cycle through `server/device_policy.py` (quiet hours,
 the battery-critical rule, the sleep/wake constants) and
 `server/state_store.py` (the `poll_state.json` latch reader), both
-stdlib-only so byos gains no third-party dependency; it reaches them through
+stdlib-only; it reaches them through
 the release's repo root on `sys.path` (`/opt/skypane/current`, root-owned,
 read-only under `ProtectSystem=strict`). An invalid stored quiet-hours time
 falls back to the same default 23:00-07:00 window on both sides.
+
+What the device server loads is wider than those two modules. The pairing
+screens are drawn with `server/plane/render/`, so Pillow is a real dependency
+of the device server, and the render package imports enrichment, which loads
+`requests` through the bounded HTTP fetch module (loaded, never called: the
+device server makes no upstream request). The detection module and the
+ADS-B provider code (`server/detection.py`, `server/plane/detect.py`) are not
+loaded: the image tag and empty-screen heading text come from
+`server/display_labels.py`, which `server/detection.py` re-exports, and
+`server/test_import_boundaries.py` loads the device server in a fresh
+interpreter and checks that neither module is in `sys.modules`.
 
 **Hold screens and the `sleep_s` composition.** Three deliberate "resting
 on purpose" screens can each replace the live board, in priority order:

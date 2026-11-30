@@ -348,3 +348,28 @@ def test_shared_zone_for_nearby_locations():
 
 def test_km_to_nm_minimum_radius():
     assert detection.km_to_nm(2) == 1.08
+
+
+# (display id, image tag, empty-screen heading): a catalogue runway, an
+# airport and designator, an unknown or unresolvable id (falls back to the
+# default runway), a position id and the no-location id.
+_LABEL_TABLE = (
+    ("3", "ORY · RWY 3", "Watching Runway 3"),
+    ("06-24", "ORY · RWY 06/24", "Watching Runway 06/24"),
+    ("LFPG:08L/26R", "CDG · 08L/26R", "Watching Runway 08L/26R"),
+    ("LFPO:07/25", "ORY · 07/25", "Watching Runway 07/25"),
+    ("nope", "ORY · RWY 3", "Watching Runway 3"),
+    ("LFPG:99/99", "ORY · RWY 3", "Watching Runway 3"),
+    ("position:abc", "ORY · RWY 3", "Watching Runway 3"),
+    ("", "ORY · RWY 3", "Watching Runway 3"),
+    ("position:9", "NEARBY · 9 KM", "Watching Within 9 km"),
+    ("position:28", "NEARBY · 28 KM", "Watching Within 28 km"),
+    ("position:none", "SET A LOCATION", "Set a location"),
+)
+
+
+def test_display_labels_for_every_kind_of_display_id():
+    got = tuple(
+        (display_id, detection.tag_text(display_id), detection.empty_heading(display_id))
+        for display_id, _tag, _heading in _LABEL_TABLE)
+    assert got == _LABEL_TABLE
