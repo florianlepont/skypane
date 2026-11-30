@@ -9,7 +9,7 @@ link. The wording passed in is already translated; this module escapes it.
 Its `*_html` arguments are the caller's own already-safe markup.
 """
 
-from companion.layout import escape_html, icon_html
+from companion.ui_base import escape_html, icon_html
 
 CHEVRON_ICON_ID = "icon-chevron-right"
 CHIP_ICON_SIZE = 18

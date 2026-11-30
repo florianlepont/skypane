@@ -19,7 +19,7 @@ import companion.battery as battery
 import companion.battery_chart as battery_chart
 import companion.frame_state as frame_state
 import companion.i18n as i18n
-import companion.layout as layout
+import companion.ui_time as ui_time
 import companion.wake as wake
 from server import device_config
 from server import fleet_db
@@ -126,7 +126,7 @@ def _safe_query(state_dir, fn):
 
 
 def _cutoff_iso(now_ts, days):
-    now_parsed = layout.parse_iso(now_ts)
+    now_parsed = ui_time.parse_iso(now_ts)
     if now_parsed is None:
         return None
     return (now_parsed - timedelta(days=days)).isoformat(timespec="seconds")
@@ -190,7 +190,7 @@ def offbox_backup_status(now):
     except (OSError, ValueError):
         return {"state": "warn", "snapshot_ts": None}
     snapshot_ts = snapshot_dt.isoformat()
-    age = layout.age_seconds(snapshot_ts, now)
+    age = ui_time.age_seconds(snapshot_ts, now)
     state = staleness_status(age, OFFBOX_WARN_S, float("inf"))
     return {"state": state, "snapshot_ts": snapshot_ts}
 
@@ -218,7 +218,7 @@ def battery_daily_rows(conn, now):
     """
     return history_db.daily_battery_averages(
         conn, since=_cutoff_iso(now, BATTERY_TREND_WINDOW_DAYS),
-        tz=layout.display_zone())
+        tz=ui_time.display_zone())
 
 
 def _battery_daily_series_usable(daily_rows):
@@ -434,7 +434,7 @@ def _device_state(
         next_wake_iso, effective_interval_s, hold_reason, now)
     if resolved_state == frame_state.STATE_UNKNOWN:
         ts = (device_health or {}).get("ts")
-        age = layout.age_seconds(ts, now)
+        age = ui_time.age_seconds(ts, now)
         return staleness_status(age, warn_s, error_s)
     return _FRAME_STATE_TO_DEVICE_STATE[resolved_state]
 
@@ -457,7 +457,7 @@ def _pipeline_state(pipeline_ts, last_detection, now):
         return "ok"
     if _pipeline_never_ran(pipeline_ts, last_detection):
         return "off"
-    age = layout.age_seconds(pipeline_ts, now)
+    age = ui_time.age_seconds(pipeline_ts, now)
     return staleness_status(age, STALE_PIPELINE_WARN_S, STALE_PIPELINE_ERROR_S)
 
 

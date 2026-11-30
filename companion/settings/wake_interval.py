@@ -6,9 +6,9 @@ from datetime import timedelta
 
 from companion import i18n
 from companion import battery
-from companion.layout import escape_html
-from companion.ui_base import icon_html
-import companion.layout as layout
+import companion.ui_base as ui_base
+import companion.ui_time as ui_time
+from companion.ui_base import escape_html, icon_html
 from server import device_config, history_db
 
 from companion.settings.form import (
@@ -145,7 +145,7 @@ def wake_freshness_text(interval_s):
     if interval_s is None:
         return ""
     return i18n.t(WAKE_FRESHNESS_TEXT).replace(
-        layout.VALUE_CONTROL_TEXT_TOKEN, str(_wake_minutes(interval_s)))
+        ui_base.VALUE_CONTROL_TEXT_TOKEN, str(_wake_minutes(interval_s)))
 
 
 def wake_battery_observed_text(interval_s, battery_rows=None):
@@ -165,7 +165,7 @@ def wake_battery_observed_text(interval_s, battery_rows=None):
             and isinstance(days, int) and not isinstance(days, bool)):
         template = WAKE_BATTERY_DAY_TEXT if days == 1 else WAKE_BATTERY_DAYS_TEXT
         return i18n.t(template).replace(
-            layout.VALUE_CONTROL_TEXT_TOKEN, str(days))
+            ui_base.VALUE_CONTROL_TEXT_TOKEN, str(days))
     return i18n.t(WAKE_BATTERY_UNKNOWN_TEXT)
 
 
@@ -178,12 +178,12 @@ def wake_screen_off_text():
     set, and a qualifier shown only once the screen is off is one
     nobody reads in time.
 
-    The cadence goes through `layout.duration_text()` since it is a
+    The cadence goes through `ui_time.duration_text()` since it is a
     fixed constant; the two sentences above do not, since their number
     changes as the slider moves and would need a second copy of the
     ladder in JavaScript to recompute client-side.
     """
-    return i18n.t(WAKE_BATTERY_SCREEN_OFF_TEXT) % layout.duration_text(
+    return i18n.t(WAKE_BATTERY_SCREEN_OFF_TEXT) % ui_time.duration_text(
         device_config.DISPLAY_OFF_SLEEP_S)
 
 
@@ -223,7 +223,7 @@ def wake_battery_relative_text(proposed_interval_s, saved_interval_s):
     if factor is None or factor == 1.0:
         return ""
     return template.replace(
-        layout.VALUE_CONTROL_TEXT_TOKEN, str(_wake_minutes(proposed_interval_s)))
+        ui_base.VALUE_CONTROL_TEXT_TOKEN, str(_wake_minutes(proposed_interval_s)))
 
 
 def wake_battery_rows(state_dir, now=None):
@@ -242,7 +242,7 @@ def wake_battery_rows(state_dir, now=None):
     try:
         with history_db.open_db(state_dir) as conn:
             return history_db.daily_battery_averages(
-                conn, since=_wake_battery_cutoff_iso(now), tz=layout.display_zone())
+                conn, since=_wake_battery_cutoff_iso(now), tz=ui_time.display_zone())
     except Exception:
         return ()
 
@@ -253,7 +253,7 @@ def _wake_battery_cutoff_iso(now):
     UNBOUNDED read, health_page's own documented choice for the one
     input it does not control: more history rather than none.
     """
-    parsed = layout.parse_iso(now)
+    parsed = ui_time.parse_iso(now)
     if parsed is None:
         return None
     return (parsed - timedelta(days=WAKE_BATTERY_WINDOW_DAYS)).isoformat(
@@ -279,22 +279,22 @@ def wake_gauges_html(interval_s, battery_rows=None):
         '<span %s="%s" %s="%s" %s="%d" %s="%d">%s</span></p>'
     ) % (
         escape_html(WAKE_GAUGE_CLASS), escape_html(WAKE_GAUGE_FRESHNESS_ID),
-        layout.VALUE_CONTROL_READOUT_ATTR, escape_html(WAKE_INTERVAL_FIELD_NAME),
-        layout.VALUE_CONTROL_READOUT_TEXT_ATTR,
+        ui_base.VALUE_CONTROL_READOUT_ATTR, escape_html(WAKE_INTERVAL_FIELD_NAME),
+        ui_base.VALUE_CONTROL_READOUT_TEXT_ATTR,
         escape_html(i18n.t(WAKE_FRESHNESS_TEXT)),
-        layout.VALUE_CONTROL_READOUT_SCALE_ATTR, WAKE_GAUGE_SECONDS_PER_MINUTE,
+        ui_base.VALUE_CONTROL_READOUT_SCALE_ATTR, WAKE_GAUGE_SECONDS_PER_MINUTE,
         escape_html(wake_freshness_text(interval_s)),
 
         escape_html(WAKE_GAUGE_CLASS), escape_html(WAKE_GAUGE_BATTERY_ID),
         escape_html(wake_battery_observed_text(interval_s, battery_rows)),
         escape_html(wake_screen_off_text()),
-        layout.VALUE_CONTROL_READOUT_ATTR, escape_html(WAKE_INTERVAL_FIELD_NAME),
-        layout.VALUE_CONTROL_READOUT_TEXT_ATTR,
+        ui_base.VALUE_CONTROL_READOUT_ATTR, escape_html(WAKE_INTERVAL_FIELD_NAME),
+        ui_base.VALUE_CONTROL_READOUT_TEXT_ATTR,
         escape_html(wake_battery_relative_template(interval_s)),
-        layout.VALUE_CONTROL_READOUT_SCALE_ATTR, WAKE_GAUGE_SECONDS_PER_MINUTE,
+        ui_base.VALUE_CONTROL_READOUT_SCALE_ATTR, WAKE_GAUGE_SECONDS_PER_MINUTE,
         # The base: the readout says nothing while the proposed value
         # is still the saved one (every page load and no-JS render).
-        layout.VALUE_CONTROL_READOUT_BASE_ATTR, interval_s,
+        ui_base.VALUE_CONTROL_READOUT_BASE_ATTR, interval_s,
         escape_html(wake_battery_relative_text(interval_s, interval_s)),
     )
 
@@ -336,7 +336,7 @@ def _wake_presets_html(minutes):
         for preset in WAKE_INTERVAL_PRESET_MINUTES)
     return (
         '<span class="theme-form fleet-presets %s" role="group" aria-label="%s">%s</span>' % (
-            escape_html(layout.JS_GATE_CLASS),
+            escape_html(ui_base.JS_GATE_CLASS),
             escape_html(i18n.t(WAKE_INTERVAL_SHORTCUTS_LABEL)), buttons))
 
 
@@ -398,12 +398,12 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
     error_html = _field_error_html(errors, "wake_interval_s", WAKE_INTERVAL_INPUT_ID)
     heading = escape_html(i18n.t(WAKE_INTERVAL_SECTION_HEADING))
     shown = (i18n.t(WAKE_INTERVAL_MINUTES_TEXT).replace(
-        layout.VALUE_CONTROL_TEXT_TOKEN, str(minutes))
+        ui_base.VALUE_CONTROL_TEXT_TOKEN, str(minutes))
         if minutes is not None else "—")
     is_default = default_minutes is not None and minutes == default_minutes
     default_hint = (
         " " + i18n.t(WAKE_INTERVAL_HINT_DEFAULT).replace(
-            layout.VALUE_CONTROL_TEXT_TOKEN, str(default_minutes))
+            ui_base.VALUE_CONTROL_TEXT_TOKEN, str(default_minutes))
         if default_minutes is not None else "")
     return (
         '<div class="fleet-tile fleet-tile--wide fleet-tile--control" data-state="off" '

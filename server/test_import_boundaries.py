@@ -18,11 +18,14 @@ text - the same pattern companion/test_companion_app_03.py's own isolation
 tests use.
 """
 import json
+import pkgutil
 import subprocess
 import sys
 
+import pytest
 from skypane_test_support import REPO_ROOT, child_env
 
+import companion
 import server.poll_cycle as poll_cycle
 import server.poll_loop as poll_loop
 
@@ -99,3 +102,30 @@ def test_poll_loop_help_works_from_another_cwd(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert "--state-dir" in result.stdout, (
         "expected --help output to document --state-dir, got %r" % (result.stdout,))
+
+
+def _raise_import_error(name):
+    raise ImportError("could not import package %s while listing modules" % name)
+
+
+def _companion_production_modules():
+    """Every non-test module of the companion package, found by walking the
+    package, so a module added later is covered with no list to maintain."""
+    names = []
+    for info in pkgutil.walk_packages(
+            companion.__path__, "companion.", onerror=_raise_import_error):
+        last = info.name.rsplit(".", 1)[-1]
+        if last.startswith("test_") or last == "conftest":
+            continue
+        names.append(info.name)
+    return sorted(names)
+
+
+@pytest.mark.parametrize("module", _companion_production_modules())
+def test_every_companion_module_imports_first_in_a_fresh_interpreter(module):
+    """Importing any one companion module alone, in a fresh interpreter,
+    succeeds: no module depends on companion.layout having been imported
+    before it."""
+    result = _run_child("import %s\n" % module)
+    assert result.returncode == 0, (
+        "import %s alone failed:\n%s" % (module, result.stderr))
