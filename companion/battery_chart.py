@@ -22,8 +22,8 @@ from zoneinfo import ZoneInfo
 import companion.battery as battery
 import companion.draw as draw
 import companion.i18n as i18n
-import companion.layout as layout
-from companion.layout import escape_html
+import companion.ui_time as ui_time
+from companion.ui_base import escape_html
 from server import history_db
 
 # --- the chart's own class vocabulary, aliased from draw.py's registry ---
@@ -175,17 +175,17 @@ BATTERY_UNIT_GROUP_LABEL = i18n.msg("health.battery_unit_group", "Battery chart 
 BATTERY_UNIT_PERCENT_LABEL = i18n.msg("health.battery_unit_percent", "Percentage")
 BATTERY_UNIT_MV_LABEL = i18n.msg("health.battery_unit_voltage", "Voltage")
 
-# The sentinel and helper live in companion/layout.py, since the
+# The sentinel and helper live in companion/ui_time.py, since the
 # freshness line this page shares with Home and the Display scope needs
 # the same full local timestamp, and a page module cannot import another.
-_FULL_TIMESTAMP_SENTINEL_NOW = layout.FULL_TIMESTAMP_SENTINEL_NOW
+_FULL_TIMESTAMP_SENTINEL_NOW = ui_time.FULL_TIMESTAMP_SENTINEL_NOW
 
 
 def _full_local_timestamp_text(ts):
     """"D Mon HH:MM" in the frame's zone (Europe/Paris by default) — see
-    `layout.full_local_timestamp_text()`, of which this is the delegate.
+    `ui_time.full_local_timestamp_text()`, of which this is the delegate.
     """
-    return layout.full_local_timestamp_text(ts)
+    return ui_time.full_local_timestamp_text(ts)
 
 
 def _as_paris(parsed):
@@ -197,34 +197,34 @@ def _as_paris(parsed):
     """
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=ZoneInfo("UTC"))
-    return parsed.astimezone(layout.display_zone())
+    return parsed.astimezone(ui_time.display_zone())
 
 
 def _axis_clock_label(ts):
     """"HH:MM" clock text in the frame's zone for a battery-chart X-axis label.
-    Built through `layout.local_clock_text()` with no `now_parsed`,
+    Built through `ui_time.local_clock_text()` with no `now_parsed`,
     which keeps this a bare clock rather than the day-qualified form.
     Falls back to the raw `ts` string, never raising, when it fails to
     parse.
     """
-    parsed = layout.parse_iso(ts)
-    return layout.local_clock_text(parsed) if parsed is not None else (ts or "")
+    parsed = ui_time.parse_iso(ts)
+    return ui_time.local_clock_text(parsed) if parsed is not None else (ts or "")
 
 
 def _axis_day_label(ts):
     """"D Mon" X-axis label for the chart's daily mode, for a `ts` that
     names a whole calendar day: `_axis_clock_label()` would
     parse it fine but print "00:00" for every day, hence this sibling.
-    Uses `layout.month_abbr()`, not `strftime`'s locale-dependent
+    Uses `ui_time.month_abbr()`, not `strftime`'s locale-dependent
     directive. Falls back to the raw `ts` string when it fails to parse.
     """
-    parsed = layout.parse_iso(ts)
+    parsed = ui_time.parse_iso(ts)
     if parsed is None:
         return ts or ""
     # A bare "YYYY-MM-DD" is a day bucket already cut in the frame's zone;
     # reading it as midnight UTC would name the day before in a zone west of UTC.
     local = parsed if (parsed.tzinfo is None and len(ts) == 10) else _as_paris(parsed)
-    return "%d %s" % (local.day, layout.month_abbr(local.month))
+    return "%d %s" % (local.day, ui_time.month_abbr(local.month))
 
 
 def _battery_reading_parts(mv, ts, now, curve=None):
@@ -237,10 +237,10 @@ def _battery_reading_parts(mv, ts, now, curve=None):
     """
     pct = battery.percent(mv, curve)
     value = ("≈ %d%% · %s mV" % (pct, mv)) if pct is not None else ("%s mV" % mv)
-    age = layout.age_seconds(ts, now)
+    age = ui_time.age_seconds(ts, now)
     if age is None:
         return value, (ts or "")
-    when = "%s (%s)" % (_full_local_timestamp_text(ts), layout.relative_age_text(age))
+    when = "%s (%s)" % (_full_local_timestamp_text(ts), ui_time.relative_age_text(age))
     return value, when
 
 

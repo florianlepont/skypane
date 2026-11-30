@@ -7,7 +7,7 @@ module imports from here; this module never imports a page module or
 another settings-group module.
 """
 from companion import i18n
-from companion.layout import escape_html
+from companion.ui_base import escape_html
 
 
 # Interpolated twice — the settings <form>'s id and the dirty-bar save
