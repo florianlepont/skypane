@@ -20,7 +20,7 @@ take a few days.
   a cleanup or refactor with a feature.
 - Run `./scripts/run-all-tests.sh`, `server/.venv/bin/ruff check .`,
   `server/.venv/bin/mypy`, `scripts/check_comment_history.py check` and
-  `scripts/check_function_size.py check --max 80 server stub-server`
+  `scripts/check_function_size.py check --max 80 server stub-server companion deploy scripts adsb-test hardware test-support firmware`
   before opening a pull request; CI runs the same commands. To run a
   subset, use pytest directly:
   `server/.venv/bin/python3 -m pytest <path> -k <expr>`.

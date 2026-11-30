@@ -225,6 +225,18 @@ def test_test_totals_gate_and_shard_check_run_on_every_event():
     ), conditioned
 
 
+def test_function_size_gate_keeps_its_limit_and_every_root():
+    steps = [
+        step for step in _steps(_CI) if step.startswith("      - name: Function size gate")
+    ]
+    assert len(steps) == 1
+    command = re.search(r"(?m)^        run: (.*)$", steps[0]).group(1)
+    assert command.endswith(
+        "scripts/check_function_size.py check --max 80 server stub-server companion "
+        "deploy scripts adsb-test hardware test-support firmware"
+    )
+
+
 def test_shard_counts_match_the_matrices_and_split_evenly_over_runners():
     def env_count(name):
         return int(re.search(rf'(?m)^  {name}: "(\d+)"$', _CI).group(1))
