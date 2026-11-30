@@ -623,15 +623,16 @@ sentinel reusing `FP_NVS_IMAGE_HASH` (deliberately never shaped like a
 real `sha256:<hex>` server hash) suppresses every subsequent failing
 wake's redraw and guarantees the first healthy poll after recovery
 always re-downloads and blits the real server picture, since its hash
-can never match the sentinel. `server/plane/render/hold_screens.py`'s
-`_build_no_connection_canvas()` is the artwork's one source of truth —
-the same shared `_build_hold_canvas()` composition DISPLAY OFF/QUIET
-HOURS/BATTERY EMPTY go through, with its own alert-triangle glyph
-(`draw_alert_icon()`) — but `build_canvas()` never dispatches it; instead
-`firmware/tools/gen_fault_screen.py` renders it flat, extracts its ink
-mask, and generates the committed header, with a pytest drift test
-(`server/test_fault_screen_mask.py`) proving the two can never silently
-diverge.
+can never match the sentinel. The artwork the mask is cut from is the
+`no_connection` status screen of `build_status()` in
+`server/plane/render/giant/status.py`: `firmware/tools/gen_fault_screen.py`
+renders it flat (no dither), extracts its ink mask, and generates the
+committed header. The same generator cuts the UPDATING screen's mask
+(`firmware/main/updating_screen_mask.h`, `--screen updating`) from the
+`updating` status screen, and both screens can be cut at the second
+panel's size. A pytest drift test per screen
+(`server/test_fault_screen_mask.py`, `server/test_updating_screen_mask.py`)
+proves each committed header matches the generator's output.
 
 ## Fleet platform
 

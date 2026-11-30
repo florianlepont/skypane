@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Band, frame, top labels, illustration load/resize/cache/placement, and
+"""Band, top labels, illustration load/resize/cache/placement, and
 the two canvas builders (`build_canvas`/`render_panel`) that assemble a
 whole panel: the diagonal band and top-row labels, then the main/previous
 aircraft illustrations and their text blocks, dispatching to
@@ -40,17 +40,6 @@ def draw_diagonal_band(canvas, band_idx, dithered=False):
         canvas.paste(band_fill, (0, 0), mask)
     else:
         ImageDraw.Draw(canvas).polygon(poly, fill=band_idx)
-
-
-def draw_frame(canvas, ink_idx):
-    """A thin `ink_idx`-coloured rectangle outline, `style.FRAME_STROKE_PX`
-    wide, inset `style.FRAME_INSET_FRAC` of the canvas width from every
-    edge. Returns the frame's own bounding box.
-    """
-    inset = round(WIDTH * style.FRAME_INSET_FRAC)
-    box = (inset, inset, WIDTH - inset, HEIGHT - inset)
-    ImageDraw.Draw(canvas).rectangle(box, outline=ink_idx, width=style.FRAME_STROKE_PX)
-    return box
 
 
 def draw_top_labels(

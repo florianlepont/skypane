@@ -170,10 +170,10 @@ _RENDER_PACKAGE_SURFACE = (
     "draw_runway_icon",
     # hold_screens.py
     "_build_empty_canvas", "_build_quiet_hours_canvas", "_build_display_off_canvas",
-    "_build_battery_empty_canvas", "_build_no_connection_canvas",
+    "_build_battery_empty_canvas",
     "_build_hold_canvas", "_build_dimmed_hold_canvas",
     # layout.py
-    "draw_diagonal_band", "draw_frame", "draw_top_labels",
+    "draw_diagonal_band", "draw_top_labels",
     "_illustration_over_pixel_cap", "_load_illustration_safely",
     "_illustration_cache", "_ILLUSTRATION_CACHE_MAX_ENTRIES", "_resize_illustration",
     "ILLUSTRATION_ALPHA_THRESHOLD", "_threshold_alpha", "_opaque_bbox", "IllustrationPlacement",
@@ -706,19 +706,6 @@ def test_top_labels_sit_at_the_margin_inset():
         ))
 
 
-def test_frame_outline_is_drawn():
-    """draw_frame() draws a thin outline at the ~2.5%%-of-width inset"""
-    canvas = panel_format.new_canvas(IDX_BLUE)
-    box = render.draw_frame(canvas, IDX_WHITE)
-    inset = round(panel_format.WIDTH * render.FRAME_INSET_FRAC)
-    if box != (inset, inset, panel_format.WIDTH - inset, panel_format.HEIGHT - inset):
-        pytest.fail("draw_frame() returned box %r, expected a %dpx inset rectangle" % (box, inset))
-    # Sample a point along the top edge - must be the ink color, not the background.
-    sample = canvas.getpixel((panel_format.WIDTH // 2, inset))
-    if sample != IDX_WHITE:
-        pytest.fail("sampled frame pixel at %r is index %r, expected IDX_WHITE" % ((panel_format.WIDTH // 2, inset), sample))
-
-
 # Main flight text: "{identifier} to|from {city}" line 1, airline name
 # line 2, no "PREVIOUS ·" prefix leaking onto the main block.
 def test_departing_main_text_uses_lowercase_to():
@@ -954,7 +941,7 @@ def test_paint_text_backing_helper_is_gone():
 # theme). Captured via _RectangleSpy across every registered theme and
 # both active states - driven from the theme registry so a future sixth
 # theme is exercised automatically, matching the per-theme dominance
-# check's own pattern above. draw_frame() is not called from this render
+# check's own pattern above. No frame outline is drawn on this render
 # path and the text-backing-plate is gone too, so this currently passes
 # vacuously per-render and exists purely as a regression guard against
 # either being reintroduced.
@@ -1431,7 +1418,7 @@ def _diff_inside_outside(canvas_a, canvas_b, box):
     """Return (inside, outside) bools: whether canvas_a and canvas_b
     differ at at least one pixel inside `box` and at at least one pixel
     outside it. `box` is treated with Pillow's own inclusive-corner
-    rectangle convention (matching draw_frame()'s/draw_battery_icon()'s
+    rectangle convention (matching draw_battery_icon()'s
     (left, top, right, bottom) - the drawn footprint spans left..right
     and top..bottom INCLUSIVE, so containment here is `<=` on both
     ends, not the exclusive `<` a half-open crop box would use.
@@ -2093,7 +2080,8 @@ def test_fault_badged_departing_render_satisfies_legal_palette_via_build_canvas(
 def test_badge_bbox_stays_inside_the_drawn_frame():
     """draw_source_fault_badge()'s bounding box stays inside the drawn frame"""
     canvas = panel_format.new_canvas(IDX_BLUE)
-    frame_box = render.draw_frame(canvas, IDX_WHITE)
+    inset = round(panel_format.WIDTH * render.FRAME_INSET_FRAC)
+    frame_box = (inset, inset, panel_format.WIDTH - inset, panel_format.HEIGHT - inset)
     badge_bbox = render.draw_source_fault_badge(canvas, IDX_WHITE)
     fl, ft, fr, fb = frame_box
     bl, bt, br, bb = badge_bbox
@@ -3266,91 +3254,6 @@ def test_no_connection_copy_constants_match_locked_strings():
     expected_lines = ("The frame can't reach its server.", "It will try again on its own.")
     if render.NO_CONNECTION_BODY_LINES != expected_lines:
         pytest.fail("NO_CONNECTION_BODY_LINES is %r, expected %r" % (render.NO_CONNECTION_BODY_LINES, expected_lines))
-
-
-def test_no_connection_dispatches_through_shared_hold_composition():
-    """render._build_no_connection_canvas() calls render._build_hold_canvas exactly once, with draw_alert_icon, ALERT_ICON_HEIGHT_PX, NO_CONNECTION_HEADING_TEXT, NO_CONNECTION_BODY_LINES, DIMMED_FIELD_IDX, DIMMED_INK and dithered=True by default"""
-    # Retargeted to render.hold_screens: same rebind-target reasoning as
-    # test_battery_empty_dispatches_through_shared_dimmed_composition() above.
-    orig = render.hold_screens._build_hold_canvas
-    calls = []
-
-    def _spy(*args, **kwargs):
-        calls.append((args, kwargs))
-        return orig(*args, **kwargs)
-
-    render.hold_screens._build_hold_canvas = _spy
-    try:
-        render._build_no_connection_canvas()
-    finally:
-        render.hold_screens._build_hold_canvas = orig
-    if len(calls) != 1:
-        pytest.fail("_build_hold_canvas was called %d time(s), expected exactly 1" % (len(calls),))
-    args, kwargs = calls[0]
-    if len(args) < 7:
-        pytest.fail("_build_hold_canvas call had %d positional args, expected at least 7 "
-            "(glyph_draw, glyph_height, label_text, sentences, field_idx, ink, dithered)" % (len(args),))
-    glyph_draw, glyph_height, label_text, sentences, field_idx, ink, dithered = args[0:7]
-    if glyph_draw is not render.draw_alert_icon:
-        pytest.fail("glyph_draw was %r, expected render.draw_alert_icon" % (glyph_draw,))
-    if glyph_height != render.ALERT_ICON_HEIGHT_PX:
-        pytest.fail("glyph_height was %r, expected ALERT_ICON_HEIGHT_PX (%r)"
-            % (glyph_height, render.ALERT_ICON_HEIGHT_PX))
-    if label_text != render.NO_CONNECTION_HEADING_TEXT:
-        pytest.fail("label_text was %r, expected NO_CONNECTION_HEADING_TEXT" % (label_text,))
-    if sentences != render.NO_CONNECTION_BODY_LINES:
-        pytest.fail("sentences was %r, expected NO_CONNECTION_BODY_LINES" % (sentences,))
-    if field_idx != render.DIMMED_FIELD_IDX:
-        pytest.fail("field_idx was %r, expected DIMMED_FIELD_IDX" % (field_idx,))
-    if ink != render.DIMMED_INK:
-        pytest.fail("ink was %r, expected DIMMED_INK" % (ink,))
-    if dithered is not True:
-        pytest.fail("dithered was %r, expected True for the default (flat=False) call" % (dithered,))
-
-
-def test_no_connection_dithered_legal_palette_and_black_dominant():
-    """_build_no_connection_canvas() (dithered) uses only IDX_BLACK/IDX_WHITE, dominated by DIMMED_FIELD_IDX (Black)"""
-    canvas = render._build_no_connection_canvas()
-    colors = canvas.getcolors()
-    idx_set = {value for _count, value in colors} if colors else set()
-    bad = idx_set - {IDX_WHITE, IDX_BLACK}
-    if bad:
-        pytest.fail("no-connection canvas contains index(es) other than White/Black: %r" % (sorted(bad),))
-    if IDX_WHITE not in idx_set:
-        pytest.fail("no-connection canvas has no White pixels")
-    if IDX_BLACK not in idx_set:
-        pytest.fail("no-connection canvas has no Black pixels")
-    counts = {value: count for count, value in colors}
-    if max(counts, key=counts.get) != render.DIMMED_FIELD_IDX:
-        pytest.fail("no-connection canvas is not dominated by its own field index %r" % (render.DIMMED_FIELD_IDX,))
-
-
-def test_no_connection_flat_canvas_contains_only_black_and_white():
-    """_build_no_connection_canvas(flat=True) contains only {IDX_BLACK, IDX_WHITE} - no dither noise, since it exists purely for gen_fault_screen.py's ink-mask extraction"""
-    canvas = render._build_no_connection_canvas(flat=True)
-    colors = canvas.getcolors()
-    idx_set = {value for _count, value in colors} if colors else set()
-    bad = idx_set - {IDX_WHITE, IDX_BLACK}
-    if bad:
-        pytest.fail("flat no-connection canvas contains index(es) other than White/Black: %r" % (sorted(bad),))
-
-
-def test_build_canvas_never_produces_the_no_connection_canvas():
-    """build_canvas() never returns the same bytes as _build_no_connection_canvas() for any state it accepts - that screen is drawn only by the firmware, never dispatched by the server"""
-    no_connection_bytes = render._build_no_connection_canvas().tobytes()
-    cases = [
-        (None, "battery_empty", {}),
-        (None, "display_off", {}),
-        (None, "quiet_hours", {"quiet_hours_until": "07:00"}),
-        (None, "empty", {}),
-        (TEST_FLIGHT, "departing", {"route": TEST_ROUTE}),
-        (TEST_FLIGHT, "arriving", {"route": TEST_ROUTE}),
-    ]
-    for flight, state, kwargs in cases:
-        canvas = render.build_canvas(flight, state, **kwargs)
-        if canvas.tobytes() == no_connection_bytes:
-            pytest.fail("build_canvas(%r, %r) matched the no-connection canvas - this screen must never be "
-                "server-dispatched" % (flight, state))
 
 
 def test_draw_alert_icon_returns_height_and_uses_only_given_ink():

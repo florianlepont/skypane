@@ -250,7 +250,7 @@ def test_home_status_card_headline_next_update_or_expected_since(tmp_path):
     }
 
     def _strip_html(ctx):
-        next_wake_iso = wake.next_wake_at_iso(ctx.get("last_checkin_ts"), ctx.get("device_config"))
+        next_wake_iso = wake.next_wake_status(ctx.get("last_checkin_ts"), ctx.get("device_config"))[0]
         return layout.frame_strip_html(ctx, return_to=layout.HOME_ROUTE, next_wake_iso=next_wake_iso)
 
     future_ctx = dict(
@@ -720,7 +720,7 @@ def test_breaking_a_shared_emitter_breaks_health_and_leaves_home_untouched(tmp_p
 # --- the "Next wake ≈ HH:MM" figure ---
 
 def test_wake_next_wake_at_iso_contract():
-    """wake.next_wake_at_iso()/next_wake_status() return None/(None, None, None) for a
+    """wake.next_wake_status() returns (None, None, None) for a
     falsy/unparseable ts or an unknown interval, last_checkin + wake_interval_s for a
     screen-on config, last_checkin + DISPLAY_OFF_SLEEP_S for a screen-off config (
     screen-off rule), and the quiet-hours-active fixtures: a window opening during the base
@@ -728,28 +728,18 @@ def test_wake_next_wake_at_iso_contract():
     nothing, an active window beats a 300s screen-off cadence, and the richer accessor carries
     the same effective interval and hold reason for every fixture above"""
     # None for a falsy/unparseable ts, or no known interval.
-    assert wake.next_wake_at_iso(None, {}) is None, "expected None for a falsy last_checkin_ts"
-    assert wake.next_wake_at_iso("", {"wake_interval_s": 900}) is None, "expected None for an empty-string last_checkin_ts"
-    assert wake.next_wake_at_iso("not-a-timestamp", {"wake_interval_s": 900}) is None, (
-        "expected None for an unparseable last_checkin_ts")
-    assert wake.next_wake_at_iso("2026-08-27T11:55:00+00:00", {}) is None, (
-        "expected None for a config with no known interval and no env fallback")
-    # A screen-on config: last_checkin + wake_interval_s. Pre-existing
-    # fixture, pinned byte-identical — this config carries no quiet-hours
-    # key at all and quiet_hours_status() degrades to (None, None) for it.
-    got = wake.next_wake_at_iso(
-        "2026-08-27T11:55:00+00:00", {"wake_interval_s": 900, "display_enabled": True})
-    assert got == "2026-08-27T12:10:00+00:00", "expected last_checkin + wake_interval_s, got %r" % (got,)
-    # A screen-off config: last_checkin + DISPLAY_OFF_SLEEP_S, the
-    # screen-off rule — wins over wake_interval_s regardless of its
-    # value. Pre-existing fixture, pinned byte-identical for the same
-    # reason.
-    got = wake.next_wake_at_iso(
-        "2026-08-27T11:55:00+00:00", {"wake_interval_s": 900, "display_enabled": False})
+    assert wake.next_wake_status("", {"wake_interval_s": 900}) == (None, None, None), (
+        "expected no next wake for an empty-string last_checkin_ts")
+    assert wake.next_wake_status("not-a-timestamp", {"wake_interval_s": 900}) == (None, None, None), (
+        "expected no next wake for an unparseable last_checkin_ts")
+    # The screen-on config (last_checkin + wake_interval_s) and the
+    # screen-off config (last_checkin + DISPLAY_OFF_SLEEP_S, the
+    # screen-off rule, which wins over wake_interval_s regardless of its
+    # value) are asserted in fixture E below. Neither carries a quiet-hours
+    # key, so quiet_hours_status() degrades to (None, None) for them.
     expected = (
         datetime(2026, 8, 27, 11, 55, 0, tzinfo=timezone.utc)
         + timedelta(seconds=device_config.DISPLAY_OFF_SLEEP_S)).isoformat()
-    assert got == expected, "expected last_checkin + DISPLAY_OFF_SLEEP_S for a screen-off config, got %r" % (got,)
 
     # Fixture A: quiet hours 23:00-07:00 Europe/Paris, last check-in
     # 22:58 Europe/Paris (a non-DST date), interval 900s. The naive
@@ -762,13 +752,11 @@ def test_wake_next_wake_at_iso_contract():
         "quiet_hours_start": "23:00", "quiet_hours_end": "07:00",
     }
     checkin_a = datetime(2026, 1, 15, 22, 58, 0, tzinfo=timezone(timedelta(hours=1)))
-    got = wake.next_wake_at_iso(checkin_a.isoformat(), qh_config_a)
     expected_a = datetime(2026, 1, 16, 7, 0, 0, tzinfo=timezone(timedelta(hours=1))).isoformat()
-    assert got == expected_a, (
-        "fixture A (quiet hours 23:00-07:00, check-in 22:58, interval 900s): expected the "
-        "window's end (%r), not the naive 23:13 candidate, got %r" % (expected_a, got))
     status_a = wake.next_wake_status(checkin_a.isoformat(), qh_config_a)
-    assert status_a[0] == expected_a, "fixture A: next_wake_status()'s ISO element disagreed with next_wake_at_iso()"
+    assert status_a[0] == expected_a, (
+        "fixture A (quiet hours 23:00-07:00, check-in 22:58, interval 900s): expected the "
+        "window's end (%r), not the naive 23:13 candidate, got %r" % (expected_a, status_a[0]))
     assert status_a[2] == wake.HOLD_QUIET_HOURS, "fixture A: expected hold_reason == HOLD_QUIET_HOURS, got %r" % (status_a[2],)
     assert (checkin_a + timedelta(seconds=status_a[1])).isoformat() == expected_a, (
         "fixture A: effective_interval_s (%r) added back to the check-in did not reproduce "
@@ -779,12 +767,11 @@ def test_wake_next_wake_at_iso_contract():
     # returns the plain interval, unmodified.
     qh_config_b = dict(qh_config_a)
     checkin_b = datetime(2026, 1, 15, 10, 0, 0, tzinfo=timezone(timedelta(hours=1)))
-    got = wake.next_wake_at_iso(checkin_b.isoformat(), qh_config_b)
     expected_b = (checkin_b + timedelta(seconds=900)).isoformat()
-    assert got == expected_b, (
-        "fixture B (quiet hours enabled but inactive at check-in and at check-in+interval): "
-        "expected the plain interval (%r), got %r" % (expected_b, got))
     status_b = wake.next_wake_status(checkin_b.isoformat(), qh_config_b)
+    assert status_b[0] == expected_b, (
+        "fixture B (quiet hours enabled but inactive at check-in and at check-in+interval): "
+        "expected the plain interval (%r), got %r" % (expected_b, status_b[0]))
     assert status_b[2] is None, "fixture B: expected hold_reason is None when quiet hours never engages"
 
     # Fixture C: quiet hours active AND the screen off — the window
@@ -796,16 +783,14 @@ def test_wake_next_wake_at_iso_contract():
         "quiet_hours_start": "23:00", "quiet_hours_end": "07:00",
     }
     checkin_c = datetime(2026, 1, 16, 1, 0, 0, tzinfo=timezone(timedelta(hours=1)))
-    got = wake.next_wake_at_iso(checkin_c.isoformat(), qh_config_c)
     expected_c = datetime(2026, 1, 16, 7, 0, 0, tzinfo=timezone(timedelta(hours=1))).isoformat()
-    assert got == expected_c, (
-        "fixture C (quiet hours active AND screen off): expected the window's end (%r), got "
-        "%r — the window must win over the 300s screen-off cadence" % (expected_c, got))
     status_c = wake.next_wake_status(checkin_c.isoformat(), qh_config_c)
+    assert status_c[0] == expected_c, (
+        "fixture C (quiet hours active AND screen off): expected the window's end (%r), got "
+        "%r — the window must win over the 300s screen-off cadence" % (expected_c, status_c[0]))
     assert status_c[2] == wake.HOLD_QUIET_HOURS, "fixture C: expected hold_reason == HOLD_QUIET_HOURS"
 
-    # Fixture D: the richer accessor's None-triple for the same
-    # never-raise edge cases the bare-ISO wrapper already covers.
+    # Fixture D: the None-triple for the never-raise edge cases.
     assert wake.next_wake_status(None, {}) == (None, None, None), "expected (None, None, None) for a falsy last_checkin_ts"
     assert wake.next_wake_status("2026-08-27T11:55:00+00:00", {}) == (None, None, None), (
         "expected (None, None, None) for a config with no known interval and no env fallback")

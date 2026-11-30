@@ -105,7 +105,7 @@ def device_staleness_thresholds(wake_interval_s: object) -> tuple[int, int]:
 
 # Verdict vocabulary for one observed check-in gap - a statement about the
 # check-in record, never a claim about device conduct: a missed log
-# rotation looks identical to a missed wake (history_db.check_in_gaps()).
+# rotation looks identical to a missed wake.
 CHECK_IN_ON_CADENCE = "on_cadence"
 CHECK_IN_LATE = "late"
 CHECK_IN_MISSING = "missing"
@@ -190,14 +190,3 @@ def next_wake_status(
 
     next_wake_iso = (parsed + timedelta(seconds=effective_interval_s)).isoformat()
     return next_wake_iso, effective_interval_s, hold_reason
-
-
-def next_wake_at_iso(
-    last_checkin_ts: str | None, device_cfg: dict[str, object] | None,
-    battery_critical: bool = False,
-) -> str | None:
-    """The next wake time as an ISO-8601 UTC string, or None. A thin
-    wrapper over `next_wake_status()`'s first element - never formatted,
-    since this module has no view dependency; callers format for display.
-    """
-    return next_wake_status(last_checkin_ts, device_cfg, battery_critical=battery_critical)[0]

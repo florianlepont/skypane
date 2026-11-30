@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The five non-active-flight canvases: empty (watching), quiet hours,
-display off, battery empty, and no-connection. All five funnel through
+"""The four non-active-flight canvases: empty (watching), quiet hours,
+display off, and battery empty. All four funnel through
 one of two shared compositions (`_build_hold_canvas`/
 `_build_dimmed_hold_canvas`) - a centred glyph, tracked label, optional
 rule, and wrapped body text over a flat or dithered field.
@@ -100,60 +100,6 @@ def _build_battery_empty_canvas():
         glyphs.EMPTY_BATTERY_ICON_HEIGHT_PX,
         style.BATTERY_EMPTY_HEADING_TEXT,
         style.BATTERY_EMPTY_BODY_LINES,
-    )
-
-
-def _build_no_connection_canvas(flat=False):
-    """Build the NO CONNECTION hold canvas via `_build_hold_canvas()`.
-    Never reached by `layout.build_canvas()`: the device draws this screen
-    entirely on its own in firmware, from a generated ink mask
-    (`firmware/tools/gen_fault_screen.py` ->
-    `firmware/main/fault_screen_mask.h`); this function is that mask's
-    one source of truth on the Python side.
-
-    `flat=True` (used only by `gen_fault_screen.py`) returns a flat
-    two-colour canvas with no dither noise, so its ink-mask extraction
-    (`pixel == IDX_WHITE`) is exact.
-    """
-    return _build_hold_canvas(
-        glyphs.draw_alert_icon,
-        glyphs.ALERT_ICON_HEIGHT_PX,
-        style.NO_CONNECTION_HEADING_TEXT,
-        style.NO_CONNECTION_BODY_LINES,
-        style.DIMMED_FIELD_IDX,
-        style.DIMMED_INK,
-        not flat,
-    )
-
-
-def _build_updating_canvas(flat=False):
-    """Build the UPDATING hold canvas via `_build_hold_canvas()`, the same
-    shared composition `_build_no_connection_canvas()` uses. Never reached
-    by `layout.build_canvas()`: the device draws this screen entirely on
-    its own in firmware, from a generated ink mask
-    (`firmware/tools/gen_fault_screen.py --screen updating` ->
-    `firmware/main/updating_screen_mask.h`); this function is that mask's
-    one source of truth on the Python side, the same relationship
-    `_build_no_connection_canvas()` has to the NO CONNECTION mask.
-
-    `flat=True` (used only by `gen_fault_screen.py`) returns a flat
-    two-colour canvas with no dither noise, so its ink-mask extraction
-    (`pixel == IDX_WHITE`) is exact - see `_build_no_connection_canvas()`'s
-    own docstring for why.
-
-    No `source_fault`/`battery_low` badges: an update never starts while
-    the battery-low alert is active, so `battery_low` is structurally
-    always False here, and `source_fault` (ADS-B corroboration) is
-    orthogonal to a firmware update and would confuse the reader mid-update.
-    """
-    return _build_hold_canvas(
-        glyphs.draw_updating_icon,
-        glyphs.UPDATING_ICON_DIAMETER_PX,
-        style.UPDATING_HEADING_TEXT,
-        style.UPDATING_BODY_LINES,
-        style.DIMMED_FIELD_IDX,
-        style.DIMMED_INK,
-        not flat,
     )
 
 

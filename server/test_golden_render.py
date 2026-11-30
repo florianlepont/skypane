@@ -34,8 +34,7 @@ if REPO_ROOT not in sys.path:
 
 import server.plane.render as render  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
-from server import device_config, panel_format, screen_layouts, themes  # noqa: E402
-from server.plane.render import hold_screens  # noqa: E402
+from server import device_config, screen_layouts, themes  # noqa: E402
 
 MANIFEST_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "fixtures", "golden", "legacy_render_baseline.json")
@@ -73,10 +72,6 @@ LONG_ROUTE = {
 
 def _panel(*args, **kwargs):
     return lambda: render.render_panel(*args, **kwargs)
-
-
-def _flat(builder):
-    return lambda: panel_format.pack_panel(builder(flat=True))
 
 
 def _end_to_end_panel():
@@ -142,8 +137,6 @@ def golden_cases():
     yield "long_names_arriving_previous", _panel(
         FLIGHT, "arriving", route=LONG_ROUTE, previous_flight=PREVIOUS_FLIGHT,
         previous_route=PREVIOUS_ROUTE, previous_state="departing")
-    yield "flat_no_connection", _flat(hold_screens._build_no_connection_canvas)
-    yield "flat_updating", _flat(hold_screens._build_updating_canvas)
     yield "run_once_panel_bin", _end_to_end_panel
 
 

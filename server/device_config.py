@@ -63,7 +63,6 @@ from server.themes import (  # noqa: F401
     theme_dithered,
     theme_ink_index,
     theme_is_band,
-    theme_label,
     theme_weight,
 )
 
@@ -537,7 +536,3 @@ def runway_tag_text(runway_id: str) -> str:
 
 def runway_empty_heading(runway_id: str) -> str:
     return RUNWAYS[runway_id]["empty_heading"]
-
-
-def runway_label(runway_id: str) -> str:
-    return RUNWAYS[runway_id]["label"]

@@ -23,7 +23,6 @@ import server.themes as themes
 _ACCESSOR_NAMES = (
     "theme_background_index",
     "theme_ink_index",
-    "theme_label",
     "theme_dithered",
     "theme_weight",
     "theme_is_band",
@@ -49,7 +48,7 @@ def test_device_config_registry_names_are_themes_registry_names_by_identity():
 
 
 def test_device_config_accessors_are_themes_accessors_by_identity():
-    """Every one of the nine presentation accessors resolves to the exact
+    """Every one of the eight presentation accessors resolves to the exact
     same function object through device_config as through themes."""
     for name in _ACCESSOR_NAMES:
         via_device_config = getattr(device_config, name)

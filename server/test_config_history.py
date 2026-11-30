@@ -29,12 +29,6 @@ from server.screen_layouts import DEFAULT_LAYOUT_ID  # noqa: E402
 import server.history_db as history_db  # noqa: E402
 import server.wake as wake  # noqa: E402
 
-# Three consecutive device_health check-ins 30 minutes apart, shared by
-# the check_in_gaps() tests below.
-_GAP_T0 = "2026-09-02T10:00:00+00:00"
-_GAP_T1 = "2026-09-02T10:30:00+00:00"
-_GAP_T2 = "2026-09-02T11:00:00+00:00"
-
 
 def test_missing_state_dir_yields_defaults(tmp_path):
     """load_device_config() on a missing state directory returns the documented defaults"""
@@ -316,7 +310,7 @@ def test_dithered_and_weight_contract_is_correct():
 
 
 def test_default_theme_and_labels_are_correct():
-    """DEFAULT_THEME_ID is 'white' and a THEMES member; theme_label() returns the exact plain label for the 18 historical ids"""
+    """DEFAULT_THEME_ID is 'white' and a THEMES member, and THEMES carries the 18 historical ids"""
     if device_config.DEFAULT_THEME_ID != "white":
         pytest.fail("DEFAULT_THEME_ID is %r, expected 'white'" % (device_config.DEFAULT_THEME_ID,))
     if device_config.DEFAULT_THEME_ID not in device_config.THEMES:
@@ -334,10 +328,6 @@ def test_default_theme_and_labels_are_correct():
     }
     if not set(expected_labels) <= set(device_config.THEMES):
         pytest.fail("expected label mapping covers %r, THEMES actually has %r" % (set(expected_labels), set(device_config.THEMES)))
-    for theme_id, label in expected_labels.items():
-        got = device_config.theme_label(theme_id)
-        if got != label:
-            pytest.fail("theme_label(%r) returned %r, expected %r" % (theme_id, got, label))
 
 
 def test_theme_is_band_matches_registry_band_ids():
@@ -1217,86 +1207,6 @@ def test_daily_battery_averages_crosses_the_october_dst_back_transition(tmp_path
         pytest.fail("bucket mean wrong across the October transition: %r" % (row,))
 
 
-def test_check_in_gaps_returns_consecutive_intervals_oldest_first(tmp_path):
-    """check_in_gaps() returns the observed intervals between consecutive device_health check-ins, oldest-first, each carrying both timestamps, its length in seconds and its Paris day"""
-    tmpdir = tmp_path
-    with history_db.open_db(tmpdir) as conn:
-        history_db.record_device_health(conn, _GAP_T0, battery_mv=4200)
-        history_db.record_device_health(conn, _GAP_T1, battery_mv=4190)
-        history_db.record_device_health(conn, _GAP_T2, battery_mv=4180)
-        gaps = history_db.check_in_gaps(conn)
-    if len(gaps) != 2:
-        pytest.fail("expected exactly two intervals across three check-ins, got %r" % (gaps,))
-    if [gap["gap_s"] for gap in gaps] != [1800, 1800]:
-        pytest.fail("expected two 1800 s intervals, got %r" % (gaps,))
-    if gaps[0]["from_ts"] != _GAP_T0 or gaps[0]["ts"] != _GAP_T1:
-        pytest.fail("the first interval must span t0 -> t1 oldest-first, got %r" % (gaps[0],))
-    if gaps[1]["from_ts"] != _GAP_T1 or gaps[1]["ts"] != _GAP_T2:
-        pytest.fail("the second interval must span t1 -> t2, got %r" % (gaps[1],))
-    if [gap["day"] for gap in gaps] != ["2026-09-02", "2026-09-02"]:
-        pytest.fail("each interval must carry its Europe/Paris day, got %r" % (gaps,))
-
-
-def test_check_in_gaps_counts_a_null_battery_row_as_a_real_check_in(tmp_path):
-    """check_in_gaps() reads EVERY device_health row, including one whose battery_mv is NULL - a missing X-Battery-Mv header is not a missed wake"""
-    # A device_health row with battery_mv NULL is a REAL check-in whose
-    # X-Battery-Mv header was absent or unparseable. Applying the
-    # `battery_mv IS NOT NULL` filter daily_battery_averages()
-    # legitimately uses would invent a missed wake out of a missing
-    # HTTP header - the specific defect this check exists to prevent.
-    tmpdir = tmp_path
-    with history_db.open_db(tmpdir) as conn:
-        history_db.record_device_health(conn, _GAP_T0, battery_mv=4200)
-        history_db.record_device_health(conn, _GAP_T1)  # no X-Battery-Mv header
-        history_db.record_device_health(conn, _GAP_T2, battery_mv=4180)
-        gaps = history_db.check_in_gaps(conn)
-    if any(gap["gap_s"] == 3600 for gap in gaps):
-        pytest.fail("the NULL-battery check-in was filtered out of the series, merging the two "
-            "30-minute intervals into one 3600 s gap that would render as a missed wake "
-            "the device never missed: %r" % (gaps,))
-    if len(gaps) != 2:
-        pytest.fail("expected two intervals across three check-ins, got %r" % (gaps,))
-    if [gap["gap_s"] for gap in gaps] != [1800, 1800]:
-        pytest.fail("expected two 1800 s intervals, got %r" % (gaps,))
-
-
-def test_check_in_gaps_reports_an_undatable_span_as_unknown_not_merged(tmp_path):
-    """check_in_gaps() reports the spans an undatable ts bounds as UNKNOWN rather than merging them into one false long interval"""
-    # `ts` is TEXT NOT NULL but otherwise unvalidated, and
-    # `ts` is unvalidated TEXT, so an unparseable value can reach this
-    # column (rows written by earlier releases took it from a log line). Dropping such a row and moving on would merge
-    # the two intervals either side into one long, false interval.
-    tmpdir = tmp_path
-    with history_db.open_db(tmpdir) as conn:
-        history_db.record_device_health(conn, _GAP_T0, battery_mv=4200)
-        history_db.record_device_health(conn, "not-a-timestamp", battery_mv=4190)
-        history_db.record_device_health(conn, _GAP_T2, battery_mv=4180)
-        gaps = history_db.check_in_gaps(conn)
-    if any(gap["gap_s"] == 3600 for gap in gaps):
-        pytest.fail("the undatable check-in was dropped and the spans either side of it silently "
-            "merged into one 3600 s interval - a missed wake that never happened: %r" % (gaps,))
-    if len(gaps) != 2:
-        pytest.fail("expected two spans around the undatable check-in, got %r" % (gaps,))
-    if [gap["gap_s"] for gap in gaps] != [None, None]:
-        pytest.fail("both spans bounded by an undatable check-in must be unknown, got %r" % (gaps,))
-
-
-def test_check_in_gaps_degenerate_windows_return_empty_without_raising(tmp_path):
-    """check_in_gaps() returns an empty list - never raising - for an empty table, a single check-in, and a window containing no rows, while an inclusive window still yields its interval"""
-    tmpdir = tmp_path
-    with history_db.open_db(tmpdir) as conn:
-        if history_db.check_in_gaps(conn) != []:
-            pytest.fail("an empty device_health table must yield no intervals")
-        history_db.record_device_health(conn, _GAP_T0, battery_mv=4200)
-        if history_db.check_in_gaps(conn) != []:
-            pytest.fail("a single check-in bounds no interval and must yield none")
-        history_db.record_device_health(conn, _GAP_T1, battery_mv=4190)
-        if history_db.check_in_gaps(conn, since="2099-01-01T00:00:00+00:00") != []:
-            pytest.fail("a window containing no rows must yield no intervals")
-        if len(history_db.check_in_gaps(conn, since=_GAP_T0)) != 1:
-            pytest.fail("a window containing both rows must yield their one interval")
-
-
 def test_history_db_stamps_its_schema_version_once(tmp_path):
     """init_schema() stamps PRAGMA user_version = HISTORY_SCHEMA_VERSION on a fresh database, leaves it at that value when run again and never lowers a newer stamp"""
     path = os.path.join(str(tmp_path), "history.db")
@@ -1384,7 +1294,7 @@ def test_classify_check_in_gap_none_cadence_uses_the_bare_floors():
 
 def test_classify_check_in_gap_reports_an_unknowable_gap_as_unknown():
     """classify_check_in_gap() reports an unknowable gap (None, a non-number, a bool, a negative, NaN) as unknown - never as on-cadence"""
-    # check_in_gaps() reports gap_s=None for a span bounded by an
+    # A check-in gap of None stands for a span bounded by an
     # undatable timestamp. Classifying that as on-cadence (the naive
     # falsy reading) would claim the device checked in on time during a
     # span whose duration is not knowable at all.
