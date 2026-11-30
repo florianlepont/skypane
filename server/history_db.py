@@ -44,19 +44,12 @@ import contextlib
 import os
 import pathlib
 import sqlite3
-import sys
 import threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-# Same repo-root sys.path bootstrap as server/poll_loop.py.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/
-_REPO_ROOT = os.path.dirname(_HERE)
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
-
-from server import sqlite_migrations  # noqa: E402
-from server.history_home_stats import (  # noqa: E402,F401
+from server import sqlite_migrations
+from server.history_home_stats import (  # noqa: F401
     _FALLBACK_TIMEZONE,
     HOME_STATS_DAYS,
     HOME_STATS_DIRECTIONS,
@@ -73,7 +66,7 @@ from server.history_home_stats import (  # noqa: E402,F401
     instant_or_none,
     override_airline_name,
 )
-from server.wake_stats import WAKE_COLUMNS  # noqa: E402
+from server.wake_stats import WAKE_COLUMNS
 
 HISTORY_DB_FILENAME = "history.db"
 

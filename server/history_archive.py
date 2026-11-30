@@ -24,17 +24,11 @@ import gzip
 import os
 import secrets
 import sqlite3
-import sys
 import zlib
 from datetime import datetime, timezone
 from typing import NamedTuple
 
-# Same repo-root sys.path bootstrap as server/fleet_db.py.
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
-
-from server import device_dirs  # noqa: E402
+from server import device_dirs
 
 ARCHIVE_DIRNAME = "history-archive"
 REASONS = ("reactivate", "reassign", "remove")

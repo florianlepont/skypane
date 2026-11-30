@@ -51,12 +51,13 @@ import time
 
 import requests
 
-# Support both package import and direct script execution (see the module
-# docstring's Usage section) - matching enrich.py's own bootstrap.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/plane
-_REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
+# Run by path, sys.path[0] is this directory and the absolute `server`
+# imports below cannot resolve, so the main program adds the repository
+# root. Importing the module never edits sys.path.
+if __name__ == "__main__":
+    _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if _REPO_ROOT not in sys.path:
+        sys.path.insert(0, _REPO_ROOT)
 
 from server import http_fetch
 from server.plane.runway_geometry import (  # noqa: F401

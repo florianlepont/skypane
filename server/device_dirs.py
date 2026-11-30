@@ -18,14 +18,8 @@ import json
 import os
 import re
 import shutil
-import sys
 
-# Same repo-root sys.path bootstrap as server/fleet_db.py.
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
-
-from server import atomic_io, panel_format  # noqa: E402
+from server import atomic_io, panel_format
 
 LIVE_STATE_PATH = "."
 DEVICES_DIRNAME = "devices"

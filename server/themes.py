@@ -13,18 +13,7 @@ Leaf module: stdlib plus `server.panel_format` only.
 """
 from __future__ import annotations
 
-import os
-import sys
 from typing import cast
-
-# Allow both `import server.themes` (package import) and direct script
-# execution: sys.path[0] is server/ itself when this file is executed
-# directly, so the repo root must be added by hand before the absolute
-# `server.panel_format` import below can resolve.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/
-_REPO_ROOT = os.path.dirname(_HERE)
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
 
 from server.panel_format import IDX_BLACK, IDX_BLUE, IDX_GREEN, IDX_RED, IDX_WHITE, IDX_YELLOW
 

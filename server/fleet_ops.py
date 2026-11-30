@@ -30,18 +30,12 @@ import re
 import secrets
 import shutil
 import sqlite3
-import sys
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from typing import NamedTuple
 
-# Same repo-root sys.path bootstrap as server/fleet_db.py.
-_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
-
-from server import (  # noqa: E402
+from server import (
     device_dirs, fleet_db, hardware, history_archive, pairing_code,
 )
 

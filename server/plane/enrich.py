@@ -27,16 +27,8 @@ the cache is a plain JSON-serialisable dict persisted in
 `poll_state.json` across the poll oneshot's process boundary.
 """
 import json
-import os
 import re
-import sys
 import time
-
-# Support both package import and direct script execution.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/plane
-_REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
 
 from server import http_fetch
 from server.plane import name_overrides, runway_config

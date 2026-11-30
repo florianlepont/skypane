@@ -29,7 +29,6 @@ import os
 import re
 import secrets
 import sqlite3
-import sys
 import time
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import datetime, timezone
@@ -37,14 +36,8 @@ from pathlib import Path
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-# Same repo-root sys.path bootstrap as server/history_db.py.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/
-_REPO_ROOT = os.path.dirname(_HERE)
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
-
-from server import atomic_io, device_dirs, hardware, sqlite_migrations  # noqa: E402
-from server.fleet_db_migrations import (  # noqa: E402,F401
+from server import atomic_io, device_dirs, hardware, sqlite_migrations
+from server.fleet_db_migrations import (  # noqa: F401
     FLEET_STEPS,
     MIGRATIONS,
     SCHEMA_VERSION,
@@ -63,7 +56,7 @@ from server.fleet_db_migrations import (  # noqa: E402,F401
     _STEP_DETAILS,
     _steps_for,
 )
-from server.sqlite_migrations import Policy  # noqa: E402
+from server.sqlite_migrations import Policy
 
 FLEET_DB_FILENAME = "fleet.db"
 FLEET_STATUS_FILENAME = "fleet_status.json"

@@ -24,20 +24,10 @@ Print-free by design - never log or print the config file's contents.
 import json
 import os
 import re
-import sys
 import threading
 import zoneinfo
 from functools import lru_cache
 from typing import Any
-
-# Allow both `import server.device_config` (package import) and direct
-# script execution: sys.path[0] is server/ itself when this file is
-# executed directly, so the repo root must be added by hand before the
-# absolute `server.themes` import below can resolve.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/
-_REPO_ROOT = os.path.dirname(_HERE)
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
 
 from server import atomic_io, device_dirs, device_policy, screen_layouts
 from server.device_policy import (  # noqa: F401
