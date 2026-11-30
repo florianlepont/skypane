@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Tests for server.fleet_ops: register, claim, retire, re-activate, reassign."""
 import contextlib
+import gzip
 import hmac
 import json
 import os
@@ -13,7 +14,15 @@ import pytest
 import skypane_live_state as live
 
 import server.fleet_db as fleet_db
-from server import device_dirs, fleet_ops, hardware, pairing_code, panel_format
+from server import (
+    device_dirs,
+    fleet_ops,
+    hardware,
+    history_archive,
+    history_db,
+    pairing_code,
+    panel_format,
+)
 
 SECRET = "ab" * 32
 MAC = "aa:bb:cc:dd:ee:01"
@@ -22,6 +31,7 @@ CODE = "ABCD2345"
 ACTOR = fleet_db.AuditActor(None, "test", "127.0.0.1")
 HW = hardware.LEGACY_KEY
 WHITE_BYTE = (panel_format.WHITE << 4) | panel_format.WHITE
+ops_action_archive = fleet_ops.ACTION_HISTORY_ARCHIVE
 PANEL_BYTES = (hardware.REGISTRY[HW].width // 2) * hardware.REGISTRY[HW].height
 
 
@@ -57,6 +67,15 @@ def _pending(conn, mac=MAC, code=CODE, token=None, **kw):
     if code:
         _issue(conn, pid, code, **kw)
     return pid
+
+
+def _logical(conn):
+    """The logical dump of fleet.db without the history-archive audit rows,
+    which an archive that preceded a refused or rolled-back change leaves."""
+    return [
+        line for line in fleet_db.dump_logical(conn)
+        if ops_action_archive not in line
+    ]
 
 
 def _audit_rows(conn):
@@ -251,6 +270,16 @@ OTHER_FILES = (
 )
 
 
+def _seed_history(directory, rows=3):
+    """A real history.db whose readings carry the previous owner's marker."""
+    hconn = history_db.connect(directory)
+    for i in range(rows):
+        history_db.record_device_health(
+            hconn, f"2026-11-0{i + 1}T10:00:00Z", battery_mv=3700 + i,
+            fw_version="previous owner data")
+    hconn.close()
+
+
 def _claimed(conn, root, owner, mac=MAC, code=CODE, token="tok-fake"):
     _pending(conn, mac=mac, code=code, token=token)
     res = fleet_ops.claim_pairing_code(conn, root, code, owner, ACTOR, now=1000)
@@ -258,6 +287,9 @@ def _claimed(conn, root, owner, mac=MAC, code=CODE, token="tok-fake"):
     for rel in OTHER_FILES:
         full = os.path.join(directory, rel)
         os.makedirs(os.path.dirname(full), exist_ok=True)
+        if rel == "history.db":
+            _seed_history(directory)
+            continue
         with open(full, "wb") as fh:
             fh.write(b"previous owner data")
     loc = fleet_db.add_location(conn, "Home", 48.7, 2.4, "Europe/Paris")
@@ -279,8 +311,10 @@ def _live_device(conn, root, owner):
 
 
 def _tree(root):
+    """The files under `root` other than fleet.db and the history archive."""
     snap = live.snapshot_dir(root)
-    return {k: v for k, v in snap.items() if not k.startswith("fleet.db")}
+    skipped = ("fleet.db", history_archive.ARCHIVE_DIRNAME + os.sep)
+    return {k: v for k, v in snap.items() if not k.startswith(skipped)}
 
 
 def test_reassign_wipes_and_keeps_identity(conn, root, owner):
@@ -375,14 +409,14 @@ def test_busy_guard_blocks_every_wipe(conn, root, owner):
         yield False
 
     snapshot = _tree(root)
-    db_before = fleet_db.dump_logical(conn)
+    db_before = _logical(conn)
     with pytest.raises(fleet_ops.FrameBusy):
         fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR, busy_guard=busy)
     pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
-    db_retired = fleet_db.dump_logical(conn)
+    db_retired = _logical(conn)
     with pytest.raises(fleet_ops.FrameBusy):
         fleet_ops.reactivate_frame(conn, root, pid, ACTOR, busy_guard=busy)
-    assert fleet_db.dump_logical(conn) == db_retired
+    assert _logical(conn) == db_retired
     assert _tree(root) == snapshot
     assert db_before != db_retired
 
@@ -397,7 +431,7 @@ def test_failure_during_wipe_rolls_back_reassign(
     new_owner = _second_user(conn)
     did, directory = _claimed(conn, root, owner)
     snapshot = _tree(root)
-    db_before = fleet_db.dump_logical(conn)
+    db_before = _logical(conn)
 
     def boom(*_a, **_k):
         raise OSError("disk")
@@ -408,7 +442,7 @@ def test_failure_during_wipe_rolls_back_reassign(
     dev = conn.execute("SELECT * FROM devices WHERE id = ?", (did,)).fetchone()
     assert dev["owner_user_id"] == owner and dev["name"] == "Kitchen"
     assert not [a for a in _audit_rows(conn) if a["action"] == "device.reassign"]
-    assert fleet_db.dump_logical(conn) == db_before
+    assert _logical(conn) == db_before
     assert _tree(root) == snapshot
     assert not _leftover_asides(root)
 
@@ -427,6 +461,8 @@ def test_reassign_failure_after_the_rename_restores_the_directory(
     real = fleet_db.audit_append
 
     def late_failure(*args, **kwargs):
+        if args[2] != fleet_ops.ACTION_REASSIGN:
+            return real(*args, **kwargs)
         seen["moved"] = not os.path.exists(os.path.join(directory, "history.db"))
         real(*args, **kwargs)
         raise OSError("commit-time failure")
@@ -447,7 +483,7 @@ def test_failed_commit_restores_the_directory_and_the_database(
     new_owner = _second_user(conn)
     did, directory = _claimed(conn, root, owner)
     snapshot = _tree(root)
-    db_before = fleet_db.dump_logical(conn)
+    db_before = _logical(conn)
 
     class FailingCommit:
         def __init__(self, inner):
@@ -463,7 +499,7 @@ def test_failed_commit_restores_the_directory_and_the_database(
 
     with pytest.raises(sqlite3.OperationalError):
         fleet_ops.reassign_frame(FailingCommit(conn), root, did, new_owner, ACTOR)
-    assert fleet_db.dump_logical(conn) == db_before
+    assert _logical(conn) == db_before
     assert _tree(root) == snapshot
     assert not _leftover_asides(root)
 
@@ -504,7 +540,7 @@ def test_reactivate_failure_before_commit_restores_the_directory(
     did, directory = _claimed(conn, root, owner)
     pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
     snapshot = _tree(root)
-    db_before = fleet_db.dump_logical(conn)
+    db_before = _logical(conn)
 
     def boom(*_a, **_k):
         raise OSError("disk")
@@ -512,7 +548,7 @@ def test_reactivate_failure_before_commit_restores_the_directory(
     monkeypatch.setattr(fleet_db, "audit_append", boom)
     with pytest.raises(OSError):
         fleet_ops.reactivate_frame(conn, root, pid, ACTOR)
-    assert fleet_db.dump_logical(conn) == db_before
+    assert _logical(conn) == db_before
     assert _tree(root) == snapshot
     assert not _leftover_asides(root)
 
@@ -579,4 +615,151 @@ def test_unavailable_new_owner_before_any_wipe(conn, root, owner, monkeypatch):
     for bad in (disabled, 9999):
         with pytest.raises(fleet_ops.OwnerUnavailable):
             fleet_ops.reassign_frame(conn, root, did, bad, ACTOR)
+    assert _tree(root) == snapshot
+
+
+# ---- history archive before a wipe ------------------------------
+
+
+def _archive_rows(conn, outcome=None):
+    return [
+        a for a in _audit_rows(conn)
+        if a["action"] == fleet_ops.ACTION_HISTORY_ARCHIVE
+        and (outcome is None or a["outcome"] == outcome)
+    ]
+
+
+def _archive_files(root):
+    directory = os.path.join(root, history_archive.ARCHIVE_DIRNAME)
+    return sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+
+
+def _spy_on_move_aside(monkeypatch, conn, root):
+    """Record what exists when the old directory is first moved aside."""
+    seen = {}
+    real = fleet_ops._move_aside
+
+    def spy(*args, **kwargs):
+        seen["files"] = _archive_files(root)
+        seen["ok_rows"] = _archive_rows(conn, "ok")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(fleet_ops, "_move_aside", spy)
+    return seen
+
+
+def _block_archive_directory(root):
+    with open(os.path.join(root, history_archive.ARCHIVE_DIRNAME), "w") as fh:
+        fh.write("a file where the archive directory belongs")
+
+
+def test_reactivate_archive_before_wipe(conn, root, owner, monkeypatch):
+    did, directory = _claimed(conn, root, owner)
+    pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
+    seen = _spy_on_move_aside(monkeypatch, conn, root)
+    fleet_ops.reactivate_frame(conn, root, pid, ACTOR)
+    assert len(seen["files"]) == 1 and seen["files"][0].startswith(did + "-")
+    assert "-reactivate-" in seen["files"][0]
+    [row] = seen["ok_rows"]
+    assert row["target_id"] == did
+    assert f'"file": "{seen["files"][0]}"' in row["detail"]
+    assert '"reason": "reactivate"' in row["detail"]
+    assert not os.path.exists(directory)
+    assert _archive_files(root) == seen["files"]
+
+
+def test_reassign_archive_before_wipe(conn, root, owner, monkeypatch):
+    new_owner = _second_user(conn)
+    did, directory = _claimed(conn, root, owner)
+    seen = _spy_on_move_aside(monkeypatch, conn, root)
+    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
+    assert len(seen["files"]) == 1 and "-reassign-" in seen["files"][0]
+    assert len(seen["ok_rows"]) == 1
+    assert not os.path.exists(os.path.join(directory, "history.db"))
+
+
+def test_archived_history_holds_the_wiped_readings(conn, root, owner):
+    did, directory = _claimed(conn, root, owner)
+    pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
+    fleet_ops.reactivate_frame(conn, root, pid, ACTOR)
+    [name] = _archive_files(root)
+    plain = os.path.join(root, "restored.sqlite")
+    with gzip.open(os.path.join(root, history_archive.ARCHIVE_DIRNAME, name), "rb") as src:
+        with open(plain, "wb") as out:
+            out.write(src.read())
+    check = sqlite3.connect(plain)
+    try:
+        rows = check.execute(
+            "SELECT battery_mv, fw_version FROM device_health ORDER BY ts").fetchall()
+    finally:
+        check.close()
+    assert rows == [(3700, "previous owner data"), (3701, "previous owner data"),
+                    (3702, "previous owner data")]
+
+
+def test_reactivate_archive_failure_changes_nothing(conn, root, owner, monkeypatch):
+    did, directory = _claimed(conn, root, owner)
+    pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
+    _block_archive_directory(root)
+    snapshot = _tree(root)
+    db_before = _logical(conn)
+    seen = _spy_on_move_aside(monkeypatch, conn, root)
+    with pytest.raises(fleet_ops.ArchiveFailed):
+        fleet_ops.reactivate_frame(conn, root, pid, ACTOR)
+    assert "files" not in seen
+    assert _tree(root) == snapshot
+    assert _logical(conn) == db_before
+    assert fleet_db.get_pending(conn, pid)["status"] == "retired"
+    assert not _leftover_asides(root) and not conn.in_transaction
+    [failed] = _archive_rows(conn)
+    assert failed["outcome"] == "failed"
+    assert '"reason": "archive_failed"' in failed["detail"]
+    assert not [a for a in _audit_rows(conn)
+                if a["action"] == "device.reactivate"]
+
+
+def test_reassign_archive_failure_changes_nothing(conn, root, owner, monkeypatch):
+    new_owner = _second_user(conn)
+    did, directory = _claimed(conn, root, owner)
+    _block_archive_directory(root)
+    snapshot = _tree(root)
+    db_before = _logical(conn)
+    seen = _spy_on_move_aside(monkeypatch, conn, root)
+    with pytest.raises(fleet_ops.ArchiveFailed):
+        fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
+    assert "files" not in seen
+    assert _tree(root) == snapshot
+    assert _logical(conn) == db_before
+    assert conn.execute(
+        "SELECT owner_user_id FROM devices WHERE id = ?", (did,)).fetchone()[0] == owner
+    [failed] = _archive_rows(conn)
+    assert failed["outcome"] == "failed"
+    assert '"reason": "archive_failed"' in failed["detail"]
+    assert not [a for a in _audit_rows(conn) if a["action"] == "device.reassign"]
+
+
+def test_archive_failure_reason_is_a_known_failure_reason(conn):
+    assert fleet_ops.FAIL_ARCHIVE in fleet_ops.FAILURE_REASONS
+    fleet_ops.record_failure(
+        conn, ACTOR, "device.reactivate", "pending", "p_00000000", fleet_ops.FAIL_ARCHIVE)
+    assert '"reason": "archive_failed"' in _audit_rows(conn)[-1]["detail"]
+
+
+def test_a_frame_without_history_is_audited_as_not_archived(conn, root, owner):
+    new_owner = _second_user(conn)
+    did, directory = _claimed(conn, root, owner)
+    os.remove(os.path.join(directory, "history.db"))
+    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
+    [row] = _archive_rows(conn, "ok")
+    assert '"archived": false' in row["detail"]
+    assert _archive_files(root) == []
+
+
+def test_reassign_of_the_live_frame_writes_no_archive(conn, root, owner):
+    new_owner = _second_user(conn)
+    did = _live_device(conn, root, owner)
+    _seed_history(root)
+    snapshot = _tree(root)
+    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
+    assert _archive_files(root) == [] and _archive_rows(conn) == []
     assert _tree(root) == snapshot

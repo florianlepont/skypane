@@ -63,6 +63,11 @@ INCLUDE_DIRS = (
     # Where server/retire_legacy_state.py quarantines the retired identity
     # files; never deleted, so kept in the archive.
     "retired-legacy",
+    # History copies written before a frame's history.db is wiped or its row
+    # removed; never deleted, so kept in the archive. A partial copy ends in
+    # .tmp and is skipped by KNOWN_EXCLUDED. This script runs without the
+    # server package, so the name is repeated from server/history_archive.
+    "history-archive",
 )
 
 # Live WAL databases archived through snapshot_db().

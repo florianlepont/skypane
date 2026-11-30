@@ -204,6 +204,7 @@ if ! "${VENV}/bin/python3" "${RELEASE_DIR}/companion/app.py" --help >/dev/null 2
     || ! "${VENV}/bin/python3" "${RELEASE_DIR}/server/poll_loop.py" --help >/dev/null 2>&1 \
     || ! "${VENV}/bin/python3" "${RELEASE_DIR}/stub-server/byos_server.py" --help >/dev/null 2>&1 \
     || ! "${VENV}/bin/python3" "${RELEASE_DIR}/deploy/backup/skypane_backup.py" --help >/dev/null 2>&1 \
+    || ! "${VENV}/bin/python3" "${RELEASE_DIR}/server/history_maintenance.py" --help >/dev/null 2>&1 \
     || ! ( cd "${RELEASE_DIR}" && "${VENV}/bin/python3" -m server.fleet_migrate --help >/dev/null 2>&1 ); then
     echo "activate.sh: smoke check failed for release ${SHA} - not swapping" >&2
     exit 1
@@ -349,6 +350,11 @@ if [ "${REDEPLOY}" != "1" ]; then
     install -D -m 0755 "${RELEASE_DIR}/deploy/backup/backup_gate.py" "${BACKUP_GATE_DIR}/backup_gate.py"
     chown root:root "${BACKUP_GATE_DIR}/backup_gate.py"
     systemctl daemon-reload
+    # The history maintenance timer is enabled once by the owner after a dry
+    # run (deploy/README.md "History maintenance"), so it is deliberately not
+    # in the enable line below, the start lines or the probe: a deploy only
+    # restarts it when it is already running, to pick up a changed unit.
+    systemctl try-restart skypane-history-maintenance.timer || :
     systemctl enable skypane-byos.service skypane-companion.service skypane-poll.timer skypane-backup.timer
 
     echo "==> Swapping current -> releases/${SHA}"
@@ -465,7 +471,7 @@ done
 
 if [ "${PROBE_OK}" != "1" ]; then
     echo "activate.sh: probe failed: ${FAILED_PROBE}" >&2
-    for _unit in skypane-byos.service skypane-companion.service skypane-poll.timer skypane-backup.timer; do
+    for _unit in skypane-byos.service skypane-companion.service skypane-poll.timer skypane-backup.timer skypane-history-maintenance.service; do
         journalctl -u "${_unit}" -n 50 --no-pager || :
     done
 

@@ -49,6 +49,9 @@ FLEET_STATUS_FILENAME = "fleet_status.json"
 
 META_MIGRATED = "migrated_v1"
 META_BOOTSTRAP_OWNER = "bootstrap_owner_user_id"
+# The first instant from which the live frame's battery history holds only its
+# own readings, stored as `YYYY-MM-DDTHH:MM:SSZ`.
+META_LIVE_BATTERY_CLEAN_SINCE = "live_battery_clean_since"
 
 # "absent": no fleet.db or not yet migrated (a normal pre-deploy state).
 # "fault": the file exists but is unreadable, corrupt, or newer than this code.
@@ -524,6 +527,35 @@ def meta_set(conn: sqlite3.Connection, key: str, value: str) -> None:
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, value),
     )
+
+
+# An instant with seconds precision, UTC only: a `Z` or `+00:00` suffix.
+CLEAN_SINCE_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|\+00:00)$"
+)
+
+
+def parse_clean_since(text: str) -> datetime | None:
+    """The aware UTC instant for a strict `...Z` or `...+00:00` text, or None."""
+    if CLEAN_SINCE_RE.fullmatch(text) is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def format_clean_since(moment: datetime) -> str:
+    """The stored form of an instant: `YYYY-MM-DDTHH:MM:SSZ` in UTC."""
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def live_battery_clean_since(conn: sqlite3.Connection) -> datetime | None:
+    """The recorded clean cut-off of the live frame's battery history, or None
+    when no instant is recorded or the stored text is malformed."""
+    value = meta_get(conn, META_LIVE_BATTERY_CLEAN_SINCE)
+    return None if value is None else parse_clean_since(value)
 
 
 def read_status(state_dir: str) -> dict[str, str] | None:
@@ -1366,6 +1398,7 @@ def dump_logical(conn: sqlite3.Connection) -> list[str]:
 _AUDIT_DETAIL_MAX = 1000
 
 ACTION_RENAME = "device.rename"
+ACTION_BATTERY_CLEAN_SINCE = "device.battery_clean_since"
 ACTION_CO_MANAGER_ADD = "device.co_manager_add"
 ACTION_CO_MANAGER_REMOVE = "device.co_manager_remove"
 

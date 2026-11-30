@@ -393,6 +393,7 @@ def fake_release(fake_root):
         _write_fake_smoke_script(incoming / "server" / "poll_loop.py")
         _write_fake_smoke_script(incoming / "companion" / "app.py")
         _write_fake_byos_server(incoming / "stub-server" / "byos_server.py")
+        _write_fake_smoke_script(incoming / "server" / "history_maintenance.py")
         _write_fake_firmware_cli(
             incoming / "server" / "firmware_cli.py", fake_root.call_log, fake_root.current_link)
         _write_fake_fleet_migrate(

@@ -245,6 +245,50 @@ def test_the_audit_page_has_french_text(rig):
     assert "Pairing code claimed" not in html
 
 
+_HISTORY_ACTIONS = (
+    ("device.history_archive", "History archived", "Historique archivé"),
+    ("device.history_export", "Battery history downloaded",
+     "Historique de batterie téléchargé"),
+    ("device.battery_clean_since", "Clean battery date recorded",
+     "Date de début propre enregistrée"),
+)
+
+
+@pytest.mark.parametrize("action,label,_french", _HISTORY_ACTIONS)
+def test_history_actions_are_named_in_english(rig, action, label, _french):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1, action=action)
+    html = _page(server, cookie)[2]
+    assert label in _rows(html)[0]
+    assert "Other action" not in html and action not in html
+
+
+@pytest.mark.parametrize("action,_label,french", _HISTORY_ACTIONS)
+def test_history_actions_are_named_in_french(rig, action, _label, french):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1, action=action)
+    html = fx.get(server, cookie + "; sp_ui_lang=fr", "/audit")[2]
+    assert french in _rows(html)[0]
+    assert "Autre action" not in html
+
+
+def test_the_frames_and_failed_chips_list_the_history_rows(rig):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1, action="device.history_archive")
+    _append(server.state_dir, 1, action="device.history_export")
+    _append(server.state_dir, 1, action="device.battery_clean_since")
+    _append(server.state_dir, 1, action="device.history_archive", outcome="failed")
+    _append(server.state_dir, 3, action="user.role")
+    frames = _page(server, cookie, "?category=frames")[2]
+    assert "Other action" not in frames and "Role changed" not in frames
+    for label in ("History archived", "Battery history downloaded",
+                  "Clean battery date recorded"):
+        assert label in frames
+    failed = _page(server, cookie, "?category=failed")[2]
+    assert "1 event<" in failed
+    assert "History archived" in _rows(failed)[0] and "Failed" in _rows(failed)[0]
+
+
 def test_every_action_label_has_a_french_string():
     from companion import i18n_fr
     for message in audit_page.ACTION_LABELS.values():

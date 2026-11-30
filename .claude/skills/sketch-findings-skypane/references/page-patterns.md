@@ -208,6 +208,8 @@ frame). Console label "Airline editor", bar label "Editor".
   (pill, voltage, last reading) share one header row, from 960px the chart is 360px tall (about
   190px on a phone). Too few readings shows a dashed note and keeps the gauge. This page replaced the Health
   view; the old Health addresses are gone and answer the ordinary not-found page. The user's own Home battery pill is separate.
+  Under the card, a 44px text link "Download the battery history" (`.fleet-system-footer`) downloads
+  that frame's history as NDJSON (also when the frame never checked in).
 - **Versions page** (`?frame=<id>&view=versions`): the Update panel. One card per state (up to
   date, update available, scheduled, installing, failed) with an icon headline, the version in
   mono, the release age, the release note cut at two lines and one action on the right (full width

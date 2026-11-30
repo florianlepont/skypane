@@ -184,6 +184,38 @@ def devices_dir_exists(root: str) -> bool:
     return os.path.lexists(os.path.join(root, DEVICES_DIRNAME))
 
 
+HISTORY_FILENAME = "history.db"
+
+
+def _is_real_file(path: str) -> bool:
+    return os.path.isfile(path) and not os.path.islink(path)
+
+
+def history_state_dirs(root: str) -> list[tuple[str, str]]:
+    """(label, state directory) of every real battery history under `root`:
+    the root's own `history.db` first (the live frame), then
+    `devices/<id>/history.db` in id order.
+
+    Driven by the filesystem, not by fleet.db, so a frame whose row is gone
+    still has its file bounded. A symlinked `devices` directory, a symlinked
+    frame directory or `history.db`, a name that is not a frame id and a
+    directory without a history file are skipped; no link is ever followed.
+    """
+    found: list[tuple[str, str]] = []
+    if _is_real_file(os.path.join(root, HISTORY_FILENAME)):
+        found.append((HISTORY_FILENAME, root))
+    devices = os.path.join(root, DEVICES_DIRNAME)
+    if os.path.islink(devices) or not os.path.isdir(devices):
+        return found
+    for name in sorted(os.listdir(devices)):
+        directory = os.path.join(devices, name)
+        if (is_valid_device_id(name) and not os.path.islink(directory)
+                and os.path.isdir(directory)
+                and _is_real_file(os.path.join(directory, HISTORY_FILENAME))):
+            found.append((f"{DEVICES_DIRNAME}/{name}/{HISTORY_FILENAME}", directory))
+    return found
+
+
 def read_live_macs(root: str) -> frozenset[str] | None:
     """The recorded live-frame MACs, or None when the record is absent or
     unusable. Never raises.
