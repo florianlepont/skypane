@@ -229,9 +229,7 @@ def _restore_location(conn, device_id, location_id):
     failure here is ignored because the caller is already reporting one."""
     try:
         with fleet_db.transaction(conn):
-            conn.execute(
-                "UPDATE devices SET location_id = ? WHERE id = ?",
-                (location_id, device_id))
+            fleet_db.restore_device_location(conn, device_id, location_id)
     except sqlite3.Error:
         pass
 

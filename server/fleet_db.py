@@ -31,7 +31,7 @@ import secrets
 import sqlite3
 import sys
 import time
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -448,6 +448,45 @@ def get_user_role(conn: sqlite3.Connection, user_id: int) -> str | None:
     """
     row = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
     return None if row is None else str(row["role"])
+
+
+def get_user_id_by_normalized_email(
+    conn: sqlite3.Connection, normalized: str
+) -> int | None:
+    """The id of the user stored under `normalized` (an e-mail already passed
+    through `normalize_email`), or None for an unknown address."""
+    row = conn.execute("SELECT id FROM users WHERE email = ?", (normalized,)).fetchone()
+    return None if row is None else int(row["id"])
+
+
+def get_user_email(conn: sqlite3.Connection, user_id: int) -> str | None:
+    """The stored e-mail of a user, or None for an unknown id."""
+    row = conn.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+    return None if row is None else str(row["email"])
+
+
+def get_user_disabled(conn: sqlite3.Connection, user_id: int) -> bool | None:
+    """Whether a user is disabled, or None for an unknown id."""
+    row = conn.execute("SELECT disabled FROM users WHERE id = ?", (user_id,)).fetchone()
+    return None if row is None else bool(row["disabled"])
+
+
+def get_user_account(conn: sqlite3.Connection, user_id: int) -> sqlite3.Row | None:
+    """A user's id, e-mail, role, disabled flag and identity link (iss, sub),
+    or None for an unknown id."""
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT id, email, role, disabled, iss, sub FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    return row
+
+
+def get_user_emails(conn: sqlite3.Connection, user_ids: Sequence[int]) -> dict[int, str]:
+    """{user id: e-mail} for the ids that exist; unknown ids are absent."""
+    marks = ",".join("?" for _ in user_ids)
+    rows = conn.execute(
+        f"SELECT id, email FROM users WHERE id IN ({marks})", list(user_ids)
+    ).fetchall()
+    return {int(row["id"]): str(row["email"]) for row in rows}
 
 
 def count_active_admins(conn: sqlite3.Connection) -> int:
@@ -1032,6 +1071,20 @@ def set_device_location(
     return cur.rowcount > 0
 
 
+def restore_device_location(
+    conn: sqlite3.Connection, device_id: str, location_id: int | None
+) -> None:
+    """Put a device's stored `location_id` back (None clears it), by device id.
+
+    Runs in the caller's transaction and checks no ownership: it restores a
+    value the device already held, after a failed write elsewhere. Every
+    assignment a user chooses goes through `set_device_location_checked`.
+    """
+    conn.execute(
+        "UPDATE devices SET location_id = ? WHERE id = ?", (location_id, device_id)
+    )
+
+
 def tokens_by_mac(conn: sqlite3.Connection) -> dict[str, str]:
     rows = conn.execute("SELECT mac, token FROM devices WHERE token IS NOT NULL")
     return {str(r["mac"]): str(r["token"]) for r in rows}
@@ -1275,6 +1328,44 @@ def count_audit(conn: sqlite3.Connection, category: str) -> int:
     return int(row[0])
 
 
+# Audit targets named by a table and a column; the names are fixed here and
+# never come from the request.
+_AUDIT_NAME_SOURCES: dict[str, tuple[str, str]] = {
+    "user": ("users", "email"),
+    "location": ("locations", "name"),
+}
+
+
+def audit_target_name(
+    conn: sqlite3.Connection, target_type: str, target_id: str | None
+) -> str:
+    """A display name for an audited target, "" when none can be found.
+
+    A device is named from its row, or from the name kept on the retired row
+    it left behind; a user by e-mail and a location by name, from a plain
+    decimal id of at most nine digits.
+    """
+    if target_id is None:
+        return ""
+    if target_type == "device":
+        row = conn.execute(
+            "SELECT name FROM devices WHERE id = ?", (target_id,)).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT previous_name AS name FROM pending_devices "
+                "WHERE previous_device_id = ?", (target_id,)).fetchone()
+        return str(row["name"]) if row is not None and row["name"] else ""
+    source = _AUDIT_NAME_SOURCES.get(target_type)
+    if source is not None and target_id.isascii() and target_id.isdigit() \
+            and len(target_id) < 10:
+        table, column = source
+        row = conn.execute(
+            f"SELECT {column} AS name FROM {table} WHERE id = ?",
+            (int(target_id),)).fetchone()
+        return str(row["name"]) if row is not None and row["name"] else ""
+    return ""
+
+
 # ---- pending devices -------------------------------------------------
 
 PENDING_STATUS_PENDING = "pending"
@@ -1448,6 +1539,19 @@ def park_retired(conn: sqlite3.Connection, device_id: str, now: int) -> str | No
              dev["owner_user_id"], dev["id"], dev["state_path"], dev["name"], now),
         )
         return pending_id
+
+
+def get_retired_state_path(conn: sqlite3.Connection, device_id: str) -> str | None:
+    """The state path a retired frame had, from its newest retired row; None
+    when no retired row names that device id."""
+    row = conn.execute(
+        "SELECT previous_state_path FROM pending_devices "
+        "WHERE previous_device_id = ? AND status = ? ORDER BY retired_at DESC LIMIT 1",
+        (device_id, PENDING_STATUS_RETIRED)).fetchone()
+    if row is None:
+        return None
+    path: str | None = row["previous_state_path"]
+    return path
 
 
 def reactivate_pending(conn: sqlite3.Connection, pending_id: str) -> bool:

@@ -559,3 +559,124 @@ def test_restore_device_location_for_an_unknown_device_changes_nothing(conn):
     device = _dev(conn, owner, location_id=home)
     fleet_db.restore_device_location(conn, "d_unknown0", None)
     assert _stored_location(conn, device) == home
+
+
+# ---- single-row reads the companion uses ------------------------------------
+
+
+def test_get_user_id_by_normalized_email(conn):
+    uid = fleet_db.add_user(conn, "Flo@Example.com", "user")
+    assert fleet_db.get_user_id_by_normalized_email(conn, "flo@example.com") == uid
+    assert fleet_db.get_user_id_by_normalized_email(conn, "other@example.com") is None
+    assert isinstance(fleet_db.get_user_id_by_normalized_email(conn, "flo@example.com"), int)
+
+
+def test_get_user_email_returns_the_stored_address_or_none(conn):
+    uid = fleet_db.add_user(conn, "Flo@Example.com", "user")
+    assert fleet_db.get_user_email(conn, uid) == "flo@example.com"
+    assert fleet_db.get_user_email(conn, uid + 100) is None
+
+
+def test_get_user_disabled_tells_the_flag_or_none(conn):
+    active = fleet_db.add_user(conn, "a@b.c", "user")
+    off = fleet_db.add_user(conn, "d@e.f", "user", disabled=True)
+    assert fleet_db.get_user_disabled(conn, active) is False
+    assert fleet_db.get_user_disabled(conn, off) is True
+    assert fleet_db.get_user_disabled(conn, off + 100) is None
+
+
+def test_get_user_account_returns_the_row_the_user_console_reads(conn):
+    linked = fleet_db.add_user(conn, "a@b.c", "admin", iss="https://idp", sub="1")
+    plain = fleet_db.add_user(conn, "d@e.f", "user", disabled=True)
+    row = fleet_db.get_user_account(conn, linked)
+    assert (row["id"], row["email"], row["role"], row["disabled"], row["iss"], row["sub"]) == (
+        linked, "a@b.c", "admin", 0, "https://idp", "1")
+    row = fleet_db.get_user_account(conn, plain)
+    assert (row["role"], row["disabled"], row["iss"], row["sub"]) == ("user", 1, None, None)
+    assert fleet_db.get_user_account(conn, plain + 100) is None
+
+
+def test_get_user_emails_maps_the_known_ids_only(conn):
+    first = fleet_db.add_user(conn, "a@b.c", "user")
+    second = fleet_db.add_user(conn, "d@e.f", "user")
+    fleet_db.add_user(conn, "g@h.i", "user")
+    assert fleet_db.get_user_emails(conn, [first, second, second + 100]) == {
+        first: "a@b.c", second: "d@e.f"}
+    assert fleet_db.get_user_emails(conn, [second + 100]) == {}
+    assert fleet_db.get_user_emails(conn, []) == {}
+
+
+def _retire(conn, device_id, when):
+    pending_id = fleet_db.park_retired(conn, device_id, when)
+    assert pending_id is not None
+    return pending_id
+
+
+def test_get_retired_state_path_reads_the_newest_retired_row(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    older = _dev(conn, owner, state_path="auto")
+    older_path = fleet_db.get_device(conn, older)["state_path"]
+    _retire(conn, older, 100)
+    assert fleet_db.get_retired_state_path(conn, older) == older_path
+    live = _dev(conn, owner, mac=MAC2, state_path="auto")
+    assert fleet_db.get_retired_state_path(conn, live) is None
+    assert fleet_db.get_retired_state_path(conn, "d_unknown0") is None
+
+
+def test_get_retired_state_path_ignores_a_reactivated_row(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    device = _dev(conn, owner, state_path="auto")
+    pending = _retire(conn, device, 100)
+    assert fleet_db.reactivate_pending(conn, pending)
+    assert fleet_db.get_retired_state_path(conn, device) is None
+
+
+def test_audit_target_name_of_a_device(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    named = _dev(conn, owner, name="Kitchen")
+    unnamed = _dev(conn, owner, mac=MAC2, state_path="auto")
+    assert fleet_db.audit_target_name(conn, "device", named) == "Kitchen"
+    assert fleet_db.audit_target_name(conn, "device", unnamed) == ""
+    assert fleet_db.audit_target_name(conn, "device", "d_unknown0") == ""
+
+
+def test_audit_target_name_of_a_retired_device_is_the_kept_name(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    device = _dev(conn, owner, name="Kitchen")
+    _retire(conn, device, 100)
+    assert fleet_db.get_device(conn, device) is None
+    assert fleet_db.audit_target_name(conn, "device", device) == "Kitchen"
+
+
+def test_audit_target_name_of_a_user_and_a_location(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    place = fleet_db.add_location(conn, "Home", 48.7, 2.3, "Europe/Paris", owner)
+    assert fleet_db.audit_target_name(conn, "user", str(owner)) == "a@b.c"
+    assert fleet_db.audit_target_name(conn, "location", str(place)) == "Home"
+    assert fleet_db.audit_target_name(conn, "user", str(owner + 100)) == ""
+    assert fleet_db.audit_target_name(conn, "location", str(place + 100)) == ""
+
+
+@pytest.mark.parametrize(
+    "target_type, target_id",
+    [
+        ("release", "1"),
+        ("user", None),
+        ("user", ""),
+        ("user", "abc"),
+        ("user", "1 OR 1=1"),
+        ("user", "-1"),
+        ("user", "1234567890"),
+        ("user", "١"),
+        ("device", None),
+        (None, "1"),
+    ],
+    ids=[
+        "unknown-type", "user-no-id", "user-empty-id", "user-letters",
+        "user-sql-text", "user-negative", "user-ten-digits", "user-non-ascii-digit",
+        "device-no-id", "no-type",
+    ],
+)
+def test_audit_target_name_is_empty_for_an_unusable_target(conn, target_type, target_id):
+    fleet_db.add_user(conn, "a@b.c", "user")
+    assert fleet_db.audit_target_name(conn, target_type, target_id) == ""

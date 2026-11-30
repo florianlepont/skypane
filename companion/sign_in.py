@@ -318,11 +318,10 @@ class SignInMixin:
 
         def email_of(user_id):
             try:
-                row = conn.execute(
-                    "SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+                email = fleet_db.get_user_email(conn, user_id)
             except _STORE_ERRORS:
                 return ""
-            return "" if row is None else str(row["email"])
+            return "" if email is None else email
         return shared, email_of
 
     def _own_frame_summaries(self, principal):

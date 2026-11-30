@@ -202,6 +202,16 @@ def unlink_identity(conn: sqlite3.Connection, email: str) -> bool:
         return True
 
 
+def clear_identity_link(conn: sqlite3.Connection, user_id: int) -> None:
+    """Clear a user's (iss, sub) by id.
+
+    Runs in the caller's transaction and opens none, so a caller that audits
+    the change commits both together. `unlink_identity` is the variant that
+    opens its own transaction and finds the user by e-mail.
+    """
+    conn.execute("UPDATE users SET iss = NULL, sub = NULL WHERE id = ?", (user_id,))
+
+
 def _by_identity(
     conn: sqlite3.Connection, iss: str, sub: str
 ) -> LoginOutcome | None:

@@ -132,10 +132,10 @@ def _refusal_reason(conn, device, email):
         normalized = fleet_db.normalize_email(email)
     except ValueError:
         return _REASON_MALFORMED
-    row = conn.execute("SELECT id FROM users WHERE email = ?", (normalized,)).fetchone()
-    if row is None:
+    user_id = fleet_db.get_user_id_by_normalized_email(conn, normalized)
+    if user_id is None:
         return _REASON_UNKNOWN
-    if fleet_db.is_co_manager(conn, device.id, int(row["id"])):
+    if fleet_db.is_co_manager(conn, device.id, user_id):
         return _REASON_DUPLICATE
     return _REASON_INELIGIBLE
 
@@ -257,8 +257,7 @@ def handle_remove_frame(h, m):
 
 
 def _owner_email(conn, owner_user_id):
-    row = conn.execute("SELECT email FROM users WHERE id = ?", (owner_user_id,)).fetchone()
-    return None if row is None else str(row["email"])
+    return fleet_db.get_user_email(conn, owner_user_id)
 
 
 def access_view(conn, device, principal):
