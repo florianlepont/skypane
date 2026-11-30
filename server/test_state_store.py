@@ -216,6 +216,61 @@ def test_load_battery_state_missing_file_returns_none(tmp_path):
         pytest.fail("load_battery_state() on a missing file returned %r, expected None" % (got,))
 
 
+# --- load_battery_received_at -----------------------------------------
+
+
+_INF = float("inf")
+
+_RECEIVED_AT_CASES = (
+    (None, None),
+    ("{not json", None),
+    ("", None),
+    ("[1, 2]", None),
+    ('{"battery_mv": 3900}', None),
+    ('{"received_at": null}', None),
+    ('{"received_at": true}', None),
+    ('{"received_at": "1700000000"}', None),
+    ('{"received_at": 1700000000}', 1700000000.0),
+    ('{"received_at": 1700000000.5}', 1700000000.5),
+    ('{"received_at": Infinity}', _INF),
+    ('{"battery_mv": 3900, "received_at": 1700000000.25}', 1700000000.25),
+)
+
+
+def test_battery_received_at_reads_like_the_poll_reader(tmp_path):
+    for i, (content, expected) in enumerate(_RECEIVED_AT_CASES):
+        state_dir = str(tmp_path / ("case-%d" % i))
+        os.makedirs(state_dir)
+        if content is not None:
+            with open(state_store.battery_state_path(state_dir), "w") as fh:
+                fh.write(content)
+        got = state_store.load_battery_received_at(state_dir)
+        if got != expected or type(got) is not type(expected):
+            pytest.fail("load_battery_received_at() for %r returned %r, expected %r" % (content, got, expected))
+
+
+def test_battery_received_at_of_an_undecodable_file_is_none(tmp_path):
+    with open(state_store.battery_state_path(str(tmp_path)), "wb") as fh:
+        fh.write(b"\xff\xfe{")
+    got = state_store.load_battery_received_at(str(tmp_path))
+    if got is not None:
+        pytest.fail("load_battery_received_at() of undecodable bytes returned %r, expected None" % (got,))
+
+
+def test_battery_received_at_of_nan_is_nan(tmp_path):
+    with open(state_store.battery_state_path(str(tmp_path)), "w") as fh:
+        fh.write('{"received_at": NaN}')
+    got = state_store.load_battery_received_at(str(tmp_path))
+    if not isinstance(got, float) or got == got:
+        pytest.fail("load_battery_received_at() of NaN returned %r, expected nan" % (got,))
+
+
+def test_battery_state_path_is_inside_the_state_dir(tmp_path):
+    got = state_store.battery_state_path(str(tmp_path))
+    if got != os.path.join(str(tmp_path), "battery_state.json"):
+        pytest.fail("battery_state_path() returned %r" % (got,))
+
+
 # --- read_battery_critical --------------------------------------------
 
 

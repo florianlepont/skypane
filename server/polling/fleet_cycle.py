@@ -13,7 +13,6 @@ served from the state root.
 from __future__ import annotations
 
 import dataclasses
-import json
 import os
 import sqlite3
 import sys
@@ -52,8 +51,6 @@ STATUS_FAILED = "failed"
 STATUS_DEFERRED = "deferred"
 STATUS_SKIPPED = "skipped"
 STATUS_STALE_ZONE = "stale_zone"
-
-_BATTERY_STATE_FILENAME = "battery_state.json"
 
 Resolver = Callable[["FleetDevice"], "tuple[fleet_zones.Zone, dict[str, Any]]"]
 
@@ -168,18 +165,6 @@ def load_fleet(root: str, now: float | None = None) -> list[FleetDevice]:
     return [live] + others
 
 
-def _battery_received_at(state_dir: str) -> float | None:
-    try:
-        with open(os.path.join(state_dir, _BATTERY_STATE_FILENAME)) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    received = data.get("received_at") if isinstance(data, dict) else None
-    if isinstance(received, bool) or not isinstance(received, (int, float)):
-        return None
-    return float(received)
-
-
 def last_check_in_epoch(state_dir: str) -> float | None:
     """Epoch seconds of the newest check-in recorded for this directory, or None."""
     try:
@@ -192,7 +177,7 @@ def last_check_in_epoch(state_dir: str) -> float | None:
                     return float(parsed.timestamp())
     except (sqlite3.Error, OSError, ValueError, TypeError):
         pass
-    return _battery_received_at(state_dir)
+    return state_store.load_battery_received_at(state_dir)
 
 
 def _renders_here(device: FleetDevice, environ: Mapping[str, str] | None) -> bool:

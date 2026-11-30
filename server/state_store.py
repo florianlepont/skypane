@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The single owner of `<state_dir>/poll_state.json` and the read-only
-reader of byos's `<state_dir>/battery_state.json`.
+"""The single owner of `<state_dir>/poll_state.json` and of the name, path
+and read-only readers of byos's `<state_dir>/battery_state.json`.
 
 Every writer of poll_state.json (server/poll_cycle.py's `persist`/
 `run_hold_cycle` steps) and every reader (server/wake.py,
@@ -78,23 +78,54 @@ def hold_state(poll_state: dict[str, object]) -> str | None:
     return "quiet_hours" if poll_state.get("quiet_hours_active") is True else None
 
 
+def battery_state_path(state_dir: str) -> str:
+    """The one place the battery file's name is joined onto a state
+    directory. The device server writes it; the poll process and the
+    companion read it through this module.
+    """
+    return os.path.join(state_dir, BATTERY_STATE_FILENAME)
+
+
+def _load_battery_document(state_dir: str) -> dict[str, object] | None:
+    """The battery file's JSON object, or None for a missing, unreadable,
+    undecodable or non-object file. Never raises.
+    """
+    try:
+        with open(battery_state_path(state_dir)) as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def load_battery_state(state_dir: str) -> int | None:
     """Read-only: `<state_dir>/battery_state.json` is owned and written
     exclusively by stub-server/byos_server.py's save_battery_state().
     Returns the int `battery_mv` reading, or None on any failure (missing
     file, invalid JSON, wrong type, non-positive). Never raises.
     """
-    try:
-        with open(os.path.join(state_dir, BATTERY_STATE_FILENAME)) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict):
+    data = _load_battery_document(state_dir)
+    if data is None:
         return None
     mv = data.get("battery_mv")
     if isinstance(mv, bool) or not isinstance(mv, int) or mv <= 0:
         return None
     return mv
+
+
+def load_battery_received_at(state_dir: str) -> float | None:
+    """Read-only: the epoch seconds at which the device server stored the
+    latest battery reading (`received_at`), or None on any failure
+    (missing file, invalid JSON, a non-object document, a boolean, text or
+    a missing field). Never raises.
+    """
+    data = _load_battery_document(state_dir)
+    if data is None:
+        return None
+    received = data.get("received_at")
+    if isinstance(received, bool) or not isinstance(received, (int, float)):
+        return None
+    return float(received)
 
 
 def serialize_poll_state(state: dict[str, object]) -> str:

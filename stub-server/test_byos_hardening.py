@@ -48,7 +48,8 @@ _TEST_SUPPORT_DIR = os.path.join(REPO_ROOT, "test-support")
 if _TEST_SUPPORT_DIR not in sys.path:
     sys.path.insert(0, _TEST_SUPPORT_DIR)
 
-from server import atomic_io  # noqa: E402 - path bootstrap above must run first
+from server import atomic_io, state_store  # noqa: E402 - path bootstrap above must run first
+from server.polling import fleet_cycle  # noqa: E402
 import skypane_fleet_identity as fleet_identity  # noqa: E402
 from skypane_test_support import child_env  # noqa: E402
 
@@ -420,6 +421,37 @@ def test_save_battery_state_leaves_no_temp_and_valid_json(byos_module, tmp_path)
         battery = json.load(fh)
     assert battery["battery_mv"] == 3700
     assert isinstance(battery["received_at"], float)
+
+
+def test_battery_state_written_by_the_device_server_is_read_through_state_store(byos_module, tmp_path):
+    """The reading the device server writes is the one the poll process and
+    the shared reader see, at the shared path"""
+    tmpdir = str(tmp_path)
+    before = time.time()
+    byos_module.save_battery_state(tmpdir, 3900)
+    after = time.time()
+    assert os.path.exists(state_store.battery_state_path(tmpdir))
+    assert byos_module.battery_state_path(tmpdir) == state_store.battery_state_path(tmpdir)
+    assert state_store.load_battery_state(tmpdir) == 3900
+    received = state_store.load_battery_received_at(tmpdir)
+    assert received is not None and before <= received <= after
+    assert fleet_cycle.last_check_in_epoch(tmpdir) == received
+
+
+def test_device_report_creates_the_firmware_directory_with_mode_0o750(byos_module, tmp_path):
+    """A device report written into a fresh state directory creates
+    firmware/ with mode 0o750 whatever the process umask is"""
+    tmpdir = str(tmp_path)
+    old_umask = os.umask(0o077)
+    try:
+        byos_module._write_device_report(tmpdir, {"events": []})
+    finally:
+        os.umask(old_umask)
+    firmware = os.path.join(tmpdir, "firmware")
+    assert stat.S_IMODE(os.stat(firmware).st_mode) == 0o750
+    with open(os.path.join(firmware, "device_report.json")) as fh:
+        assert json.load(fh) == {"events": []}
+    assert _temp_leftovers(firmware) == []
 
 
 # --- Content-addressed image download --------------------------------------

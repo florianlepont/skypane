@@ -150,17 +150,22 @@ def lock_path(state_dir):
     return os.path.join(firmware_dir(state_dir), LOCK_FILE)
 
 
-def _ensure_firmware_dir(state_dir):
+def ensure_firmware_dir(state_dir):
     """Create firmware/ with mode 0o750 if it is missing. Mode is
     re-applied with an explicit chmod after os.makedirs(), since the
     process umask would otherwise silently narrow the requested mode
-    for a freshly created directory.
+    for a freshly created directory. Every writer under firmware/, in
+    this module or in the device server, creates the directory through
+    this one function.
     """
     path = firmware_dir(state_dir)
     if not os.path.isdir(path):
         os.makedirs(path, mode=0o750, exist_ok=True)
         os.chmod(path, 0o750)
     return path
+
+
+_ensure_firmware_dir = ensure_firmware_dir
 
 
 @contextlib.contextmanager

@@ -358,7 +358,7 @@ def _prune_images(img_dir, keep_digest):
 
 
 def battery_state_path(state_dir):
-    return os.path.join(state_dir, "battery_state.json")
+    return state_store.battery_state_path(state_dir)
 
 
 def parse_battery_mv(raw):
@@ -588,15 +588,11 @@ def _is_registered_release(state_dir, sha256):
 def _write_device_report(state_dir, doc):
     """The one writer of firmware/device_report.json anywhere in this
     process -- server/firmware_registry.py deliberately never writes it.
-    Mirrors that module's own firmware/ directory mode fix-up, since
-    either module may be the first to create it under a fresh state
-    dir.
+    firmware/ is created through the registry's own helper, since either
+    module may be the first to create it under a fresh state dir.
     """
     path = firmware_registry.device_report_path(state_dir)
-    directory = os.path.dirname(path)
-    if not os.path.isdir(directory):
-        os.makedirs(directory, mode=0o750, exist_ok=True)
-        os.chmod(directory, 0o750)
+    firmware_registry.ensure_firmware_dir(state_dir)
     _atomic_write(path, json.dumps(doc, indent=1, sort_keys=True))
 
 
