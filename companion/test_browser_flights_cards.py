@@ -4,8 +4,12 @@
 horizontal overflow at 390 and 360 px in both themes and both languages, flat glass day groups
 and centred direction segments, the icon-only picture action at the 44px floor and operable
 from the keyboard into the shared lightbox, the search and the direction narrowing the list in place and updating
-the count, the rows working with scripts blocked, and the desktop table unchanged at 1280 px.
+the count, the rows working with scripts blocked, and the desktop table unchanged at 1280 px. The page
+script tells the server which presentation the width shows with a display-preference cookie: a
+first visit carries both lists, every later load only the one the width shows, looking the same,
+and a change of width asks for the list again.
 """
+import animation_settle
 import pytest
 
 import companion.test_view_pages_helpers as vp
@@ -599,5 +603,215 @@ def test_a_phone_row_is_two_lines_airline_then_direction(new_context, server):
         assert all(row["title"].strip() for row in probe)
         assert any(row["detail"].startswith(("Departing", "Arriving")) for row in probe)
         assert all(row["value"].strip() for row in probe)
+    finally:
+        context.close()
+
+
+# --- The display preference: one list per load -------------------------------------------------
+
+LAYOUT_COOKIE = "sp_flights_layout"
+CARDS_LIST = ".history-cards"
+TABLE_LIST = ".data-table-wrap[data-flights-view]"
+TABLE_ROW = "tr[data-flight-row]"
+LAYOUT_BY_VIEWPORT = (
+    pytest.param(VIEWPORT_PHONE, "cards", CARD, CARDS_LIST, TABLE_LIST, id="390"),
+    pytest.param(VIEWPORT_DESKTOP, "table", TABLE_ROW, TABLE_LIST, CARDS_LIST, id="1280"),
+)
+
+# Every resolved style of an element and of everything under it, in document order, as one
+# string: two loads of the same list look the same exactly when these strings are equal.
+_STYLE_SIGNATURE = """(selector) => {
+  const root = document.querySelector(selector);
+  return [root, ...root.querySelectorAll('*')].map(el => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    const props = [];
+    for (let i = 0; i < style.length; i++) {
+      const name = style[i];
+      if (!name.startsWith('--')) { props.push(name + ':' + style.getPropertyValue(name)); }
+    }
+    return el.tagName + '|' + [rect.x, rect.y, rect.width, rect.height].join() + '|'
+      + props.join(';');
+  }).join('\\n');
+}"""
+
+
+def _count_in(page, selector):
+    return page.evaluate("(s) => document.querySelectorAll(s).length", selector)
+
+
+def _visit(new_context, server, viewport, cookies=(), **kwargs):
+    """A signed-in context at `viewport`, landed on /flights with the shown list ready."""
+    context = new_context(viewport=viewport, reduced_motion="reduce", **kwargs)
+    if cookies:
+        context.add_cookies(list(cookies))
+    page = context.new_page()
+    _login(page, server.base_url())
+    page.goto(server.base_url() + "/flights")
+    page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+    return context, page
+
+
+def _layout_cookies(context):
+    return [c for c in context.cookies() if c["name"] == LAYOUT_COOKIE]
+
+
+def _wait_for_lists(page, shown, hidden):
+    """Until the page carries the one list `shown` and none of `hidden`."""
+    page.wait_for_function(
+        "([a, b]) => document.querySelectorAll(a).length === 1"
+        " && document.querySelectorAll(b).length === 0",
+        arg=[shown, hidden], timeout=10000)
+
+
+@pytest.mark.parametrize("viewport,word,rows,shown,hidden", LAYOUT_BY_VIEWPORT)
+def test_a_first_visit_carries_both_lists_and_the_script_remembers_the_width(
+        new_context, server, viewport, word, rows, shown, hidden):
+    """with no preference stored the page still carries both lists (the width shows one by
+    style) and the script writes the word for this width: for the whole site, not readable only
+    by the server, same-site, lasting no longer than a year"""
+    context, page = _visit(new_context, server, viewport)
+    try:
+        assert _count_in(page, shown) == 1 and _count_in(page, hidden) == 1
+        assert page.locator(shown).is_visible() and not page.locator(hidden).is_visible()
+        [cookie] = _layout_cookies(context)
+        assert cookie["value"] == word and cookie["path"] == "/"
+        assert cookie["sameSite"] == "Lax" and cookie["httpOnly"] is False
+        assert 0 < cookie["expires"] - page.evaluate("() => Date.now() / 1000") <= 366 * 86400
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("viewport,word,rows,shown,hidden", LAYOUT_BY_VIEWPORT)
+def test_after_the_preference_the_page_carries_only_the_list_its_width_shows(
+        new_context, server, viewport, word, rows, shown, hidden):
+    """a later load carries the one list the width shows, every flight once in it, with the
+    same text per flight as the first visit showed"""
+    context, page = _visit(new_context, server, viewport)
+    try:
+        rows_text = "() => [...document.querySelectorAll('%s')].map(e => e.innerText)" % rows
+        first = page.evaluate(rows_text)
+        assert len(first) == len(vp.FLIGHT_CARD_FLIGHTS)
+        page.reload()
+        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+        assert _count_in(page, shown) == 1 and _count_in(page, hidden) == 0
+        assert page.evaluate(rows_text) == first
+        ids = page.evaluate(
+            "() => [...document.querySelectorAll('[data-flight-id]')].map(e => e.dataset.flightId)")
+        assert len(ids) == len(set(ids)) == len(vp.FLIGHT_CARD_FLIGHTS)
+        for callsign, *_rest in vp.FLIGHT_CARD_FLIGHTS:
+            assert callsign in page.locator(shown).inner_text()
+        assert [c["value"] for c in _layout_cookies(context)] == [word]
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("viewport,word,rows,shown,hidden", LAYOUT_BY_VIEWPORT)
+def test_the_one_list_looks_the_same_as_the_list_of_a_first_visit(
+        new_context, server, viewport, word, rows, shown, hidden):
+    """every resolved style and box of the shown list and all it holds is identical whether the
+    page carried both lists or only this one: the presentations keep their appearance"""
+    context, page = _visit(new_context, server, viewport)
+    try:
+        both = page.evaluate(_STYLE_SIGNATURE, shown)
+        page.reload()
+        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+        assert _count_in(page, hidden) == 0
+        assert page.evaluate(_STYLE_SIGNATURE, shown) == both
+    finally:
+        context.close()
+
+
+def test_a_change_of_width_asks_for_the_list_again_and_swaps_it_in_place(new_context, server):
+    """crossing the breakpoint rewrites the preference and fetches the list alone, with no
+    navigation: the page ends with the one list of the new width and its flights, both ways"""
+    context, page = _visit(new_context, server, VIEWPORT_DESKTOP)
+    try:
+        page.reload()
+        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+        _wait_for_lists(page, TABLE_LIST, CARDS_LIST)
+        page.evaluate("() => { window.__marker = 'same document'; }")
+        asked = []
+        page.on("request", lambda r: asked.append(r.url) if "part=list" in r.url else None)
+        page.set_viewport_size(VIEWPORT_PHONE)
+        _wait_for_lists(page, CARDS_LIST, TABLE_LIST)
+        assert _count_in(page, CARD) == len(vp.FLIGHT_CARD_FLIGHTS)
+        assert [c["value"] for c in _layout_cookies(context)] == ["cards"]
+        page.set_viewport_size(VIEWPORT_DESKTOP)
+        _wait_for_lists(page, TABLE_LIST, CARDS_LIST)
+        assert _count_in(page, TABLE_ROW) == len(vp.FLIGHT_CARD_FLIGHTS)
+        assert [c["value"] for c in _layout_cookies(context)] == ["table"]
+        assert page.evaluate("() => window.__marker") == "same document"
+        assert len(asked) == 2, asked
+    finally:
+        context.close()
+
+
+def test_a_first_visit_page_crossing_the_breakpoint_ends_with_one_list(new_context, server):
+    """the page that carried both lists also swaps to the one list of the new width once the
+    width changes, so the list the width shows is always the server's current answer"""
+    context, page = _visit(new_context, server, VIEWPORT_PHONE)
+    try:
+        assert _count_in(page, CARDS_LIST) == 1 and _count_in(page, TABLE_LIST) == 1
+        page.set_viewport_size(VIEWPORT_DESKTOP)
+        _wait_for_lists(page, TABLE_LIST, CARDS_LIST)
+        assert _count_in(page, TABLE_ROW) == len(vp.FLIGHT_CARD_FLIGHTS)
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("stored", ["table", "cards", "other"])
+def test_a_preference_of_another_width_is_replaced_on_arrival(new_context, server, stored):
+    """a stored word that does not match this width (or is no word of the two) is rewritten at
+    once, and the page ends with the one list this width shows, asking for it once"""
+    context = new_context(viewport=VIEWPORT_PHONE, reduced_motion="reduce")
+    try:
+        context.add_cookies([{
+            "name": LAYOUT_COOKIE, "value": stored, "url": server.base_url()}])
+        page = context.new_page()
+        asked = []
+        page.on("request", lambda r: asked.append(r.url) if "part=list" in r.url else None)
+        _login(page, server.base_url())
+        page.goto(server.base_url() + "/flights")
+        if stored == "table":
+            _wait_for_lists(page, CARDS_LIST, TABLE_LIST)
+        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+        assert [c["value"] for c in _layout_cookies(context)] == ["cards"]
+        assert _count_in(page, CARDS_LIST) == 1
+        assert _count_in(page, CARD) == len(vp.FLIGHT_CARD_FLIGHTS)
+        assert len(asked) == (1 if stored == "table" else 0), asked
+    finally:
+        context.close()
+
+
+def test_without_scripts_the_page_carries_both_lists_and_stores_nothing(new_context, server):
+    """a browser that runs no script keeps getting both lists, the width showing one, and
+    never gets a preference"""
+    with _no_js_page(new_context, server.base_url(), "/flights", viewport=VIEWPORT_PHONE) as page:
+        assert _count_in(page, CARDS_LIST) == 1 and _count_in(page, TABLE_LIST) == 1
+        assert page.locator(CARDS_LIST).is_visible() and not page.locator(TABLE_LIST).is_visible()
+        assert not [c for c in page.context.cookies() if c["name"] == LAYOUT_COOKIE]
+
+
+def test_a_search_asks_for_the_list_of_this_tab_when_another_tab_stored_its_own_width(
+        new_context, server):
+    """the preference is shared by every tab of the browser: when another tab stored the
+    phone word while this one shows the desktop table, a search still brings back the table
+    (this tab names its own width in the request) and leaves the preference at this width"""
+    context, page = _visit(new_context, server, VIEWPORT_DESKTOP)
+    try:
+        page.reload()
+        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+        _wait_for_lists(page, TABLE_LIST, CARDS_LIST)
+        context.add_cookies([{
+            "name": LAYOUT_COOKIE, "value": "cards", "url": server.base_url()}])
+        page.click("[data-flights-search]")
+        page.keyboard.type("afr")
+        page.wait_for_function(
+            "() => location.search.indexOf('q=afr') >= 0 && document.querySelectorAll("
+            "'tr[data-flight-row]').length === 1", timeout=10000)
+        _wait_for_lists(page, TABLE_LIST, CARDS_LIST)
+        assert page.locator(TABLE_LIST).is_visible()
+        assert [c["value"] for c in _layout_cookies(context)] == ["table"]
     finally:
         context.close()

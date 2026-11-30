@@ -649,6 +649,10 @@ def test_an_unchanged_tick_gets_a_304_with_no_swap_and_no_failure_badge(
     page.clock.install()
     page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
     page.wait_for_load_state("networkidle")
+    # A returning visit: the first one stored the display preference, which is part of what
+    # the page is (one list instead of two), so its own change token moved once.
+    page.reload()
+    page.wait_for_load_state("networkidle")
     rows_before = page.locator("[data-flight-id]").count()
 
     recorded.clear()
@@ -666,6 +670,35 @@ def test_an_unchanged_tick_gets_a_304_with_no_swap_and_no_failure_badge(
         "expected no visible failure/reconnecting badge after a successful 304")
     rows_after = page.locator("[data-flight-id]").count()
     assert rows_after == rows_before, "expected the rows unchanged after an unchanged 304 tick"
+
+
+@pytest.mark.browser
+def test_the_first_tick_after_a_first_visit_fetches_the_page_once_and_keeps_the_rows(
+        app_server_in_process, monkeypatch, page):
+    """/flights opened with no stored display preference: the script stores it, so the page the
+    server would send now (one list) is not the page the tick's token names (both lists); that
+    tick is answered 200 once, keeps every row, and the tick after it is a 304"""
+    monkeypatch.setenv(auth.INSECURE_COOKIES_ENV_VAR, "1")
+    server = app_server_in_process
+    seed_state_dir(server.state_dir)
+
+    recorded = []
+    monkeypatch.setattr(app.Handler, "send_response", _recording_send_response(recorded))
+
+    _login(page, server.base_url())
+    page.clock.install()
+    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.wait_for_load_state("networkidle")
+    rows_before = page.locator("[data-flight-id]").count()
+
+    codes = []
+    for _ in range(2):
+        recorded.clear()
+        page.clock.run_for(46000)
+        _wait_for_freshness_hit(page, recorded)
+        codes.append([code for code, _inm, xrw in recorded if xrw == "freshness"])
+    assert codes[0] == [200] and codes[1] == [304], codes
+    assert page.locator("[data-flight-id]").count() == rows_before
 
 
 @pytest.mark.browser
@@ -762,6 +795,9 @@ def test_a_304_updates_loaded_at_from_the_response_date_header(
     _login(page, server.base_url())
     page.clock.install()
     page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.wait_for_load_state("networkidle")
+    # A returning visit, as in the unchanged-tick check above.
+    page.reload()
     page.wait_for_load_state("networkidle")
 
     _count_refresh_cycles_finished(page)

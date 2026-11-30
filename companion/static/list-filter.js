@@ -364,6 +364,11 @@
   var PART_NEW = "new";
 
   function fetchView(url, part) {
+    // Another tab of this browser may have stored its own width since: every
+    // request names this tab's, so the answer carries the list shown here.
+    if (WIDE && storedLayout() !== wantedLayout()) {
+      rememberLayout(wantedLayout());
+    }
     var asked = url + (url.indexOf("?") === -1 ? "?" : "&") + PART_PARAM + "=" + part;
     return fetch(asked, { credentials: "same-origin" }).then(function (response) {
       if (response.redirected && window.skypaneSession
@@ -541,6 +546,86 @@
     });
   }
 
+  // The presentation this width shows: the phone cards below the stylesheet's
+  // wide breakpoint, the table from it. The browser tells the server with a
+  // display-preference cookie, so the next request carries the one list that
+  // is shown instead of both. The cookie name and its two words must equal
+  // LAYOUT_COOKIE_NAME, LAYOUT_CARDS and LAYOUT_TABLE in
+  // companion/pages/history_page.py; the breakpoint must equal the
+  // stylesheet's (min-width: 960px). It holds a word, nothing personal.
+  var LAYOUT_COOKIE = "sp_flights_layout";
+  var LAYOUT_CARDS = "cards";
+  var LAYOUT_TABLE = "table";
+  var LAYOUT_MAX_AGE_S = 31536000;
+  var WIDE = window.matchMedia ? window.matchMedia("(min-width: 960px)") : null;
+
+  function wantedLayout() {
+    return WIDE.matches ? LAYOUT_TABLE : LAYOUT_CARDS;
+  }
+
+  function storedLayout() {
+    var found = new RegExp("(?:^|; )" + LAYOUT_COOKIE + "=([^;]*)").exec(document.cookie);
+    return found ? found[1] : null;
+  }
+
+  function rememberLayout(value) {
+    try {
+      document.cookie = LAYOUT_COOKIE + "=" + value + "; Path=/; Max-Age=" +
+        LAYOUT_MAX_AGE_S + "; SameSite=Lax" +
+        (window.location.protocol === "https:" ? "; Secure" : "");
+    } catch (e) {
+      // Cookies blocked: the server then keeps serving both lists.
+    }
+  }
+
+  // Asks the server again for the list the page shows now (the address
+  // already carries the search, the sort and the Load more steps) and swaps
+  // the answer in: the cookie now names this width, so the answer carries
+  // the list this width shows.
+  function reloadList() {
+    var url = shown;
+    var mine = ++latest;
+    markBusy(true);
+    fetchView(url, PART_LIST).then(function (doc) {
+      if (mine !== latest) {
+        return;
+      }
+      window.skypaneListOffline.clear();
+      swapView(doc);
+    }, function (reason) {
+      if (mine === latest) {
+        markBusy(false);
+        giveUp(url, reason);
+      }
+    });
+  }
+
+  // Keeps the cookie at this width, and the list the page carries the one this
+  // width shows. A page that carries both lists (the first visit, or a browser
+  // without the cookie) already shows the right one by style and is left as it
+  // is on arrival; a change of width asks for the list again, which then
+  // carries the one list. A page with no list (nothing to show, no match) has
+  // nothing to replace.
+  function syncLayout(widthChanged) {
+    var want = wantedLayout();
+    if (storedLayout() !== want) {
+      rememberLayout(want);
+    }
+    if (storedLayout() !== want) {
+      return;
+    }
+    var cards = !!document.querySelector(".history-cards[data-flights-view]");
+    var table = !!document.querySelector(".data-table-wrap[data-flights-view]");
+    if (!cards && !table) {
+      return;
+    }
+    var served = want === LAYOUT_CARDS ? cards : table;
+    if (served && !(widthChanged && cards && table)) {
+      return;
+    }
+    reloadList();
+  }
+
   function idMap(root) {
     var map = {};
     var rows = root.querySelectorAll("[" + ID_ATTR + "]");
@@ -673,11 +758,23 @@
     if (count && newCount) {
       count.textContent = newCount.textContent;
     }
+    // One link per list served, told apart by its modifier class: the answer
+    // may carry fewer links than the page holds (it carries the one list the
+    // browser shows, the page both on a first visit).
     var links = liveMore.querySelectorAll("[data-flights-more]");
     var newLinks = newMore.querySelectorAll("[data-flights-more]");
-    for (var i = 0; i < links.length && i < newLinks.length; i++) {
-      links[i].setAttribute("href", newLinks[i].getAttribute("href"));
+    for (var i = 0; i < newLinks.length; i++) {
+      for (var j = 0; j < links.length; j++) {
+        if (moreKind(links[j]) === moreKind(newLinks[i])) {
+          links[j].setAttribute("href", newLinks[i].getAttribute("href"));
+        }
+      }
     }
+  }
+
+  function moreKind(link) {
+    var found = /(?:^|\s)history-more__link--(\w+)(?:\s|$)/.exec(link.getAttribute("class") || "");
+    return found ? found[1] : "";
   }
 
   function loadMore(link) {
@@ -768,6 +865,16 @@
       clearSearch(link);
     }
   });
+
+  if (WIDE) {
+    syncLayout(false);
+    var onWidthChange = function () { syncLayout(true); };
+    if (WIDE.addEventListener) {
+      WIDE.addEventListener("change", onWidthChange);
+    } else if (WIDE.addListener) {
+      WIDE.addListener(onWidthChange);
+    }
+  }
 })();
 
 /*
