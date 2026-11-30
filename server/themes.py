@@ -180,10 +180,6 @@ def theme_ink_index(theme_id: str) -> int:
     return cast(int, THEMES[theme_id]["ink_index"])
 
 
-def theme_label(theme_id: str) -> str:
-    return cast(str, THEMES[theme_id]["label"])
-
-
 def theme_dithered(theme_id: str) -> bool:
     """Whether `theme_id`'s background is dithered rather than flat - see
     THEMES' own comment.

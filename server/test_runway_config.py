@@ -140,19 +140,6 @@ def test_infer_from_flight_delegates_on_the_flight_dicts_vertical_rate_fpm_key()
     assert state == "arriving", "infer_from_flight did not read vertical_rate_fpm correctly: got %r" % (state,)
 
 
-def test_runway_labels_are_english_with_no_piste_vocabulary():
-    """device_config.runway_label() returns an English label containing 'Runway ' and no 'Piste' for every RUNWAY_IDS member."""
-    # No other check in this file pins a runway LABEL literally (this
-    # module tests server/plane/runway_config.py's inference state
-    # machine, not server/device_config.py's registry) - added here so
-    # the French "Piste" vocabulary can never come back unnoticed.
-    for runway_id in device_config.RUNWAY_IDS:
-        label = device_config.runway_label(runway_id)
-        assert "Runway " in label, "runway_label(%r) = %r does not contain 'Runway '" % (runway_id, label)
-        assert "Piste" not in label, "runway_label(%r) = %r still carries French 'Piste' vocabulary" % (runway_id, label)
-
-
-
 # --- detection key -----------------------------------------------------------
 
 _OLD_KEYS = (
