@@ -20,7 +20,8 @@ from scripts import multi_site_export as exporter  # noqa: E402
 from scripts import multi_site_run as runner_mod  # noqa: E402
 from scripts import multi_site_setup as setup  # noqa: E402
 from scripts import runway_compare  # noqa: E402
-from server import hardware, history_db, poll_cycle, state_store, zone_fetch  # noqa: E402
+from server import hardware, history_db, poll_cycle, state_store  # noqa: E402
+from server.polling import zone_fetch  # noqa: E402
 
 FIXTURES = os.path.join(REPO_ROOT, "server", "fixtures")
 GEOFENCE = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")

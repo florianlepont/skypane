@@ -27,7 +27,7 @@ import server.plane.enrich as enrich
 import server.plane.render as render
 from server import hardware
 import server.poll_cycle as poll_cycle
-import server.zone_fetch as zone_fetch
+import server.polling.zone_fetch as zone_fetch
 
 
 # --- decide_hold(): pure precedence, no I/O ---------------------------------

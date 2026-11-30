@@ -11,7 +11,8 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-from server import airports, detection, device_config, fleet_zones  # noqa: E402
+from server import airports, detection, device_config  # noqa: E402
+from server.polling import fleet_zones  # noqa: E402
 from server.plane import detect  # noqa: E402
 
 LEGACY_IDS = ("3", "06-24", "02-20")

@@ -304,7 +304,7 @@ document.
 - **What this repository does about it:** one `GET` per callsign never seen in
   the last month (a miss is kept for a day, a transient failure is not kept),
   identified by the project's `User-Agent`, through the same bounded fetch as
-  adsbdb (`server/http_fetch.py`). Its answer is cached in the same
+  adsbdb (`server/polling/http_fetch.py`). Its answer is cached in the same
   `enrichment_cache` as adsbdb's. A VRS route is used only when its leg at the
   watched airports exists for the observed direction; otherwise adsbdb answers
   as before. The VRS key removes the leading zero of the flight number

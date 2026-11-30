@@ -11,7 +11,7 @@ import pytest
 
 import server.atomic_io as atomic_io
 import server.plane.detect as detect
-import server.request_budget as rb
+import server.polling.request_budget as rb
 
 
 class FakeClock:

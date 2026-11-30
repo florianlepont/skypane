@@ -168,7 +168,7 @@ def test_drift_catalogue_thresholds_equal_runway_file(legacy_doc):
 
 @pytest.mark.parametrize("runway_id", LEGACY_IDS)
 def test_zone_key_equals_legacy_resolver_key(legacy_doc, runway_id):
-    from server import fleet_zones
+    from server.polling import fleet_zones
 
     legacy_key = fleet_zones.zone_from_geofence(detect.load_geofence()).key
     assert detection.spec_for({"tracked_runway": runway_id}).zone.key == legacy_key

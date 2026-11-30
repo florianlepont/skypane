@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Behaviour tests for server/http_fetch.py: bounded_get's total
+"""Behaviour tests for server/polling/http_fetch.py: bounded_get's total
 wall-clock deadline and byte cap over a streamed requests.get(), and
 pinned_request's single-resolution, checked-address-only HTTPS
 connection -- both proven without opening a real socket (fake resolver,
@@ -15,7 +15,7 @@ import time as time_module
 import pytest
 import requests
 
-from server import http_fetch
+from server.polling import http_fetch
 
 
 class _FakeStreamResponse:

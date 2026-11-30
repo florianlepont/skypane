@@ -347,16 +347,13 @@ Fleet data:
   `http_fetch.py`, `request_budget.py`): the polling support described above.
 
 **Compatibility shims.** The three groups above moved out of the flat
-`server/` directory. The flat firmware names are retired: the firmware
-modules are imported and run only as `server.firmware.registry`,
-`server.firmware.image` and `server.firmware.cli`. The remaining old flat
-paths (`server/request_budget.py`, `server/zone_fetch.py`,
-`server/http_fetch.py`, `server/fleet_zones.py`, `server/fleet_cycle.py`,
-`server/pairings.py`, `server/pairing_code.py`, `server/pairing_image.py`)
-are `sys.modules` aliases of the moved modules. Production code, the deploy
-script and the operator commands import and run the new paths; the aliases
-remain only so tests and `monkeypatch` sites that still name the old paths
-keep working.
+`server/` directory. The flat firmware and polling names are retired: those
+modules are imported and run only as `server.firmware.*` and
+`server.polling.*`. The remaining old flat paths (`server/pairings.py`,
+`server/pairing_code.py`, `server/pairing_image.py`) are `sys.modules`
+aliases of the moved modules. Production code, the deploy script and the
+operator commands import and run the new paths; the aliases remain only so
+tests and `monkeypatch` sites that still name the old paths keep working.
 `server/poll_loop.py`, `server/poll_cycle.py`, `server/fleet_db.py`,
 `server/history_db.py` and `server/device_config.py` stay in place.
 

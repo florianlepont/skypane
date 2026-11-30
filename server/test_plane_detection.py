@@ -50,7 +50,7 @@ if REPO_ROOT not in sys.path:
 
 import efficiency_probe  # noqa: E402
 import server.plane.detect as detect  # noqa: E402
-from server import http_fetch  # noqa: E402
+from server.polling import http_fetch  # noqa: E402
 
 
 def load_fixture(name):

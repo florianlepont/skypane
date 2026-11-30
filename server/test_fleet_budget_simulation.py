@@ -19,17 +19,8 @@ import requests
 import skypane_live_state as live_state
 import skypane_two_device_fleet as two_fleet
 
-from server import (
-    device_config,
-    device_dirs,
-    fleet_cycle,
-    fleet_db,
-    fleet_migrate,
-    fleet_zones,
-    hardware,
-    request_budget,
-    zone_fetch,
-)
+from server import device_config, device_dirs, fleet_db, fleet_migrate, hardware
+from server.polling import fleet_cycle, fleet_zones, request_budget, zone_fetch
 from server.plane import detect
 
 DEVICE_COUNT = 100

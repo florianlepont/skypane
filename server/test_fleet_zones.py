@@ -5,7 +5,7 @@ import random
 
 import pytest
 
-from server.fleet_zones import (
+from server.polling.fleet_zones import (
     INACTIVE_AFTER_S,
     Zone,
     ZoneEntry,

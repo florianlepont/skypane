@@ -8,7 +8,8 @@ import sqlite3
 import pytest
 import skypane_two_device_fleet as two_fleet
 
-from server import device_dirs, fleet_cycle, fleet_db, fleet_zones, hardware
+from server import device_dirs, fleet_db, hardware
+from server.polling import fleet_cycle, fleet_zones
 
 NOW = 2_000_000_000.0
 
@@ -183,7 +184,8 @@ def test_state_dirs_never_come_from_unvalidated_paths(fleet, tmp_path):
 import shutil
 import threading
 
-from server import poll_cycle, request_budget, state_store, zone_fetch
+from server import poll_cycle, state_store
+from server.polling import request_budget, zone_fetch
 from server.firmware import registry as firmware_registry
 from server.plane import detect
 

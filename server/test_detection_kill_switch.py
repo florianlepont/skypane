@@ -12,9 +12,10 @@ import os
 
 import pytest
 
-from server import airports, detection, device_config, fleet_cycle, fleet_zones, hardware, poll_cycle
+from server import airports, detection, device_config, hardware, poll_cycle
+from server.polling import fleet_cycle, fleet_zones
 from server.plane import detect, enrich
-from server.zone_fetch import ZoneFetch
+from server.polling.zone_fetch import ZoneFetch
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEOFENCE = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")

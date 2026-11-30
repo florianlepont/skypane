@@ -22,7 +22,7 @@ and lose flights.
 
 The poll cycle itself (detect/infer/enrich/render/publish/record) lives in
 server/poll_cycle.py, shared by every device. One run of
-this module serves every device of the fleet through server/fleet_cycle.py:
+this module serves every device of the fleet through server/polling/fleet_cycle.py:
 devices sharing a zone cost one request set, and a failure for one device
 never stops the others. Without a fleet.db it serves the live frame alone,
 as a single-device cycle. The exit status reflects the live frame only.

@@ -372,7 +372,7 @@ def test_default_transport_passes_bounded_get_deadline_and_cap(monkeypatch):
         captured["timeout"] = timeout
         captured["deadline_s"] = deadline_s
         captured["max_bytes"] = max_bytes
-        from server import http_fetch
+        from server.polling import http_fetch
         return http_fetch.FetchResult(200, b"not json at all", {})
 
     import server.plane.enrich as enrich_module

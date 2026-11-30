@@ -7,8 +7,8 @@ import pytest
 import requests
 
 import server.plane.detect as detect
-import server.request_budget as rb
-import server.zone_fetch as zone_fetch
+import server.polling.request_budget as rb
+import server.polling.zone_fetch as zone_fetch
 
 
 class FakeClock:

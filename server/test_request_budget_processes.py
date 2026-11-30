@@ -16,7 +16,7 @@ TOLERANCE_S = 0.01
 WORKER = """
 import sys, time
 sys.path.insert(0, {repo!r})
-from server import request_budget
+from server.polling import request_budget
 stamps = []
 def clock():
     stamps.append(time.time())
@@ -30,14 +30,14 @@ for _ in range(int(sys.argv[2])):
 PAUSER = """
 import sys
 sys.path.insert(0, {repo!r})
-from server import request_budget
+from server.polling import request_budget
 request_budget.RequestLedger(sys.argv[1]).report_failure("adsbfi")
 """
 
 PROBE = """
 import sys
 sys.path.insert(0, {repo!r})
-from server import request_budget
+from server.polling import request_budget
 ledger = request_budget.RequestLedger(sys.argv[1], spacing_s={spacing})
 print(ledger.acquire("adsbfi"), ledger.acquire("adsblol"), flush=True)
 """
