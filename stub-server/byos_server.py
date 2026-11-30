@@ -75,7 +75,6 @@ import stat
 import sys
 import threading
 import time
-from collections import namedtuple
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
@@ -90,34 +89,48 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+# byos_sleep.py and byos_identity.py sit next to this file and import by
+# their bare names. A direct run (the systemd unit, deploy/activate.sh's
+# smoke) already has this directory first on sys.path; a loader that
+# executes this file by path under another module name (the tests,
+# --import-mode=importlib) does not, so add it last, only if absent.
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.append(_SCRIPT_DIR)
+
 from server import (
-    check_interval, device_dirs, device_policy, firmware_registry, fleet_db, fleet_ops, hardware,
+    device_dirs, firmware_registry, fleet_db, fleet_ops, hardware,
     history_db, image_container, pairing_code, pairing_image, state_store,
 )
 from server.atomic_io import atomic_write as _atomic_write
 from server.panel_format import HEIGHT, WIDTH
 from server.wake_stats import parse_wake_stats
 
-IMAGE_BYTES = 960000
+# The device identity and sleep-policy code lives in sibling modules of
+# this directory; every name is re-exported here as the same object, since
+# the handlers below, fleet_cli.py and the tests resolve them on this module.
+from byos_identity import (  # noqa: F401
+    IMAGE_BYTES, DeviceContext, PendingContext, _claim_mismatch_lock, _claim_mismatch_logged,
+    _context_without_fleet_db, _device_context, _fleet_device_type, _fleet_row,
+    _fleet_status_cache, _fleet_status_lock, _FLEET_UNAVAILABLE, _HW_TYPE_CLAIM_RE,
+    _live_context, _log_claim_mismatch_once, _log_unresolved_type_once, _NO_DEVICE,
+    _note_fleet_status, _pending_context, _resolve_device_id, _row_by_id, _row_by_mac,
+    _STATE_UNAVAILABLE, _unresolved_logged, _unresolved_logged_lock, claim_contradicts,
+    resolve_hardware_type,
+)
+from byos_sleep import (  # noqa: F401
+    _HHMM_RE, BATTERY_CRITICAL_RECOVER_MV, BATTERY_CRITICAL_SLEEP_S, DISPLAY_OFF_SLEEP_S,
+    QUIET_HOURS_TZ, WAKE_INTERVAL_MAX_S, WAKE_INTERVAL_MIN_S, base_sleep_s,
+    battery_critical_sleep_s, device_config_path, display_off_sleep_s, quiet_hours_sleep_s,
+    read_battery_critical, read_display_enabled, read_led_enabled, read_quiet_hours,
+    read_timezone, read_wake_interval_s, seconds_until_quiet_hours_end,
+)
+
 # X-Battery-Mv bounds: PROTOCOL.md §2 reserves 0 as the "unknown" sentinel,
 # so it must be rejected rather than persisted; the ceiling sits above any
 # single-cell LiPo (4200 mV full charge).
 BATTERY_MV_MIN = 1
 BATTERY_MV_MAX = 10000
-
-# Quiet-hours HH:MM shape gate, the quiet-hours timezone, the
-# wake_interval_s bounds, the off-state check-in cadence and the
-# battery-critical parked cadence/recovery threshold: bindings to
-# server/device_policy.py's shared objects, kept under these historical
-# names since the handlers below, fleet_cli.py and the tests still
-# resolve them here.
-_HHMM_RE = device_policy.HHMM_RE
-QUIET_HOURS_TZ = device_policy.QUIET_HOURS_TZ
-WAKE_INTERVAL_MIN_S = device_policy.WAKE_INTERVAL_MIN_S
-WAKE_INTERVAL_MAX_S = device_policy.WAKE_INTERVAL_MAX_S
-DISPLAY_OFF_SLEEP_S = device_policy.DISPLAY_OFF_SLEEP_S
-BATTERY_CRITICAL_SLEEP_S = device_policy.BATTERY_CRITICAL_SLEEP_S
-BATTERY_CRITICAL_RECOVER_MV = device_policy.BATTERY_CRITICAL_RECOVER_MV
 
 
 # --- Per-device enrolment registry -----------------------------------
@@ -164,29 +177,6 @@ def secret_matches(registry, mac, presented):
 # unmigrated, unreadable, corrupt or too-new fleet.db fails closed: the
 # registry and the token set are empty, so every enrolment and every
 # authenticated request is refused. It never degrades to allow-all.
-_fleet_status_cache: dict[str, tuple[str, str]] = {}
-_fleet_status_lock = threading.Lock()
-
-
-def _note_fleet_status(state_dir, status, detail=""):
-    """Record the fleet.db state once per change: one log line and one
-    fleet_status.json write, nothing per unchanged request. A read-only
-    state directory never fails a poll.
-    """
-    with _fleet_status_lock:
-        key = (status, detail)
-        if _fleet_status_cache.get(state_dir) == key:
-            return
-        first = state_dir not in _fleet_status_cache
-        _fleet_status_cache[state_dir] = key
-    if status == fleet_db.STATUS_FAULT:
-        print("fleet.db: fault (%s)" % detail)
-    elif status == fleet_db.STATUS_OK and first:
-        print("fleet.db: ok")
-    try:
-        fleet_db.write_status(state_dir, status, detail)
-    except OSError:
-        pass
 
 
 def _fleet_view(state_dir):
@@ -277,227 +267,6 @@ def _enrol(state_dir, body):
         return 503, {"detail": "enrolment unavailable"}
     print("setup: %s enrolled (hw_rev=%s)" % (mac, body.get("hw_rev", "?")))
     return 200, {"device_token": token}
-
-
-def device_config_path(state_dir):
-    return os.path.join(state_dir, device_dirs.CONFIG_FILENAME)
-
-
-def read_led_enabled(state_dir):
-    """Best-effort read of the shared device_config.json's led_enabled
-    field. Never raises; any failure (missing/unreadable/malformed
-    file, non-dict document, non-bool value) degrades to enabled,
-    matching the firmware's own fail-open contract in
-    firmware/main/api_client.c.
-    """
-    try:
-        with open(device_config_path(state_dir)) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return True
-    if not isinstance(data, dict):
-        return True
-    value = data.get("led_enabled")
-    if isinstance(value, bool):
-        return value
-    return True
-
-
-def read_display_enabled(state_dir):
-    """Best-effort read of the shared device_config.json's
-    display_enabled field. Never raises; any failure degrades to
-    enabled (True), matching server/device_config.py's
-    normalise_display_enabled() - a broken config can never pin a
-    healthy device to the off-state cadence, or darken a frame whose
-    config merely failed to load.
-    """
-    try:
-        with open(device_config_path(state_dir)) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return True
-    if not isinstance(data, dict):
-        return True
-    value = data.get("display_enabled")
-    if isinstance(value, bool):
-        return value
-    return True
-
-
-# Best-effort, read-only read of poll_state.json's battery_critical_active
-# latch (server/device_policy.py's apply_battery_critical_hysteresis(),
-# called from server/poll_cycle.py's load_cycle_context(), is the
-# sole writer); fail-open to False on any read failure - a wrong False
-# costs a few extra wakes, never a missed BATTERY EMPTY render, which
-# remains poll_cycle's own responsibility. The one shared reader server/
-# state_store.py and this file both use.
-read_battery_critical = state_store.read_battery_critical
-
-
-def read_wake_interval_s(state_dir, default):
-    """Best-effort read of the shared device_config.json's
-    wake_interval_s field. Never raises; any failure - including a
-    bool value (isinstance(True, int) is True in Python, so a bare int
-    test would let a JSON `true` become a deep-sleep duration) or one
-    outside [WAKE_INTERVAL_MIN_S, WAKE_INTERVAL_MAX_S] - degrades to
-    `default`, the caller's `--sleep` CLI value.
-    """
-    try:
-        with open(device_config_path(state_dir)) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return default
-    if not isinstance(data, dict):
-        return default
-    value = data.get("wake_interval_s")
-    if (isinstance(value, int) and not isinstance(value, bool)
-            and WAKE_INTERVAL_MIN_S <= value <= WAKE_INTERVAL_MAX_S):
-        return value
-    return default
-
-
-def base_sleep_s(state_dir, default, battery_mv, now=None):
-    """The sleep_s before the display-off, battery-critical and quiet-hours
-    overrides: the check-interval experiment's check_interval_s while it is
-    active, else the saved wake_interval_s (falling back to `default`)
-    exactly as read_wake_interval_s() gives it. `battery_mv` is this poll's
-    reading; when absent the last saved one is used, and an unknown reading
-    leaves the experiment off. Never raises.
-    """
-    if now is None:
-        now = time.time()
-    try:
-        mv = battery_mv
-        if mv is None:
-            mv = state_store.load_battery_state(state_dir)
-        active = check_interval.active_check_interval_s(
-            state_dir, read_wake_interval_s(state_dir, None), mv, now)
-    except Exception:
-        active = None
-    if active is not None:
-        return active
-    return read_wake_interval_s(state_dir, default)
-
-
-# --- Quiet-hours sleep_s extension --------------------------------------
-#
-# The shared arithmetic core: seconds remaining until the daily
-# [start_hm, end_hm) Europe/Paris window's end, or None when `now_utc`
-# falls outside it. server/device_policy.py's own docstring has the full
-# DST-safety notes (fold=0 accepted, not engineered around).
-seconds_until_quiet_hours_end = device_policy.seconds_until_quiet_hours_end
-
-
-def read_quiet_hours(state_dir):
-    """Best-effort read of the shared device_config.json's quiet-hours
-    fields, then device_policy.quiet_hours_window()'s shared fallback
-    rule. Never raises; a missing/unreadable/malformed device_config.json
-    or a non-dict document degrades to `None` (quiet hours not in
-    effect), so a corrupted config can never take down the always-on
-    /device/v1/display service.
-
-    An invalid stored bound (wrong shape, wrong type, or missing) no
-    longer disables quiet hours here: it falls back to the default
-    23:00-07:00 window instead, independently per bound - the same rule
-    server/poll_cycle.py's hold decision uses, so a corrupted or
-    hand-edited quiet-hours time now extends the device's sleep rather
-    than silently letting it poll through the night.
-    """
-    try:
-        with open(device_config_path(state_dir)) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    return device_policy.quiet_hours_window(data)
-
-
-def read_timezone(state_dir):
-    """The IANA zone saved in device_config.json for the quiet-hours
-    window, or the default zone. Never raises; a missing, unreadable or
-    non-dict document degrades to the default.
-    """
-    try:
-        with open(device_config_path(state_dir)) as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return device_policy.timezone_for(None)
-    if not isinstance(data, dict):
-        return device_policy.timezone_for(None)
-    return device_policy.timezone_for(data)
-
-
-def display_off_sleep_s(base_sleep_s, state_dir):
-    """Return the sleep_s to feed into quiet_hours_sleep_s() as its base:
-    exactly DISPLAY_OFF_SLEEP_S (300) when the display is off, otherwise
-    `base_sleep_s` unchanged - a flat replacement, not a max()/min(),
-    since the pin must both shorten a long configured interval and
-    lengthen a short one while off.
-
-    Composition order is load-bearing: this result must be passed as
-    quiet_hours_sleep_s()'s own base, never the reverse - inverted, an
-    active quiet-hours window would be overwritten by the flat 300s and
-    the device would wake all night with the display off.
-    """
-    if read_display_enabled(state_dir) is False:
-        return DISPLAY_OFF_SLEEP_S
-    return base_sleep_s
-
-
-def battery_critical_sleep_s(
-        base_sleep_s, state_dir, fresh_battery_mv,
-        recover_mv=BATTERY_CRITICAL_RECOVER_MV):
-    """Return the sleep_s to feed into quiet_hours_sleep_s() as its base:
-    exactly BATTERY_CRITICAL_SLEEP_S (3600) while poll_cycle.py's
-    battery-empty hold is active, unless `fresh_battery_mv` (this
-    request's own X-Battery-Mv) already signals recovery at or above
-    `recover_mv` (the device profile's value; the legacy constant by
-    default), in which case `base_sleep_s` wins.
-
-    poll_cycle.py clears its latch up to 30s after the recovering
-    check-in this request represents, so a plain latch read would still
-    see the stale True; `fresh_battery_mv` anticipates that recovery
-    instead, without writing anything itself.
-
-    Composition order is load-bearing, extending display_off_sleep_s()'s
-    contract: nested INSIDE quiet_hours_sleep_s() but OUTSIDE
-    display_off_sleep_s().
-
-    The pin rule itself is device_policy.battery_critical_pin_applies():
-    the one canonical latched/fresh-reading truth table this file and
-    the poll cycle both apply.
-    """
-    if device_policy.battery_critical_pin_applies(
-            read_battery_critical(state_dir), fresh_battery_mv,
-            recover_mv=recover_mv):
-        return BATTERY_CRITICAL_SLEEP_S
-    return base_sleep_s
-
-
-def quiet_hours_sleep_s(base_sleep_s, state_dir, now=None):
-    """Return the sleep_s for GET /device/v1/display: `base_sleep_s`
-    unchanged unless a poll lands inside an enabled quiet-hours window,
-    in which case it's extended to span the window's remaining local
-    end time - the sole mechanism that pauses the device.
-
-    `now` defaults to `datetime.now(timezone.utc)`; an injectable seam
-    for deterministic DST/boundary tests.
-
-    `max(base_sleep_s, remaining)` is load-bearing: quiet hours must
-    never make the device sleep for LESS time than it otherwise would.
-    """
-    window = read_quiet_hours(state_dir)
-    if window is None:
-        return base_sleep_s
-    start_hm, end_hm = window
-    if now is None:
-        now = datetime.now(timezone.utc)
-    remaining = seconds_until_quiet_hours_end(
-        now, start_hm, end_hm, read_timezone(state_dir))
-    if remaining is None:
-        return base_sleep_s
-    return max(base_sleep_s, remaining)
 
 
 IMG_DIRNAME = "img"
@@ -695,133 +464,7 @@ def read_battery_low_active(state_dir):
     return state_store.load_poll_state(state_dir).get("battery_low_active") is True
 
 
-def _resolve_device_id(state, presented_token):
-    """The MAC byos issued `presented_token` to, compared with
-    hmac.compare_digest against every stored token (never `==`, the same
-    timing reason bearer_ok() above already gives), or None when none
-    matches: an unmatched token resolves to no device.
-    """
-    if not isinstance(presented_token, str):
-        return None
-    presented_bytes = presented_token.encode("utf-8", "surrogateescape")
-    # list(...): this runs on a ThreadingHTTPServer worker while
-    # /device/v1/setup can concurrently insert into this same dict --
-    # iterating the live dict directly risks "dictionary changed size
-    # during iteration" (bearer_ok() above already snapshots for the
-    # same reason).
-    for mac, stored in list(state["tokens"].items()):
-        stored_bytes = stored.encode("utf-8", "surrogateescape")
-        if hmac.compare_digest(presented_bytes, stored_bytes):
-            return mac
-    return None
-
-
-# Returned by _fleet_device_type() when fleet.db cannot answer (absent,
-# unmigrated or faulted).
-_FLEET_UNAVAILABLE = object()
 _UNSET = object()
-_unresolved_logged: set[tuple[str, object]] = set()
-_unresolved_logged_lock = threading.Lock()
-
-
-def _fleet_device_type(state_dir, mac):
-    """The hardware_type fleet.db stores for `mac` (a str), None when it
-    has no row for that MAC, or _FLEET_UNAVAILABLE when fleet.db cannot
-    answer. Never raises. The type is server-assigned: nothing a device
-    sends is ever consulted.
-    """
-    try:
-        conn = fleet_db.connect_readonly(state_dir)
-    except fleet_db.FleetDbAbsent:
-        _note_fleet_status(state_dir, fleet_db.STATUS_ABSENT)
-        return _FLEET_UNAVAILABLE
-    except (fleet_db.FleetDbError, sqlite3.Error, OSError) as exc:
-        _note_fleet_status(state_dir, fleet_db.STATUS_FAULT, type(exc).__name__)
-        return _FLEET_UNAVAILABLE
-    try:
-        if fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is None:
-            _note_fleet_status(state_dir, fleet_db.STATUS_ABSENT)
-            return _FLEET_UNAVAILABLE
-        row = fleet_db.get_device_by_mac(conn, mac)
-    except (fleet_db.FleetDbError, sqlite3.Error, OSError) as exc:
-        _note_fleet_status(state_dir, fleet_db.STATUS_FAULT, type(exc).__name__)
-        return _FLEET_UNAVAILABLE
-    finally:
-        conn.close()
-    stored = row["hardware_type"] if row is not None else None
-    return stored if isinstance(stored, str) else None
-
-
-# A hardware type claim a frame sends in X-Hw-Type: lower-case key shape only.
-_HW_TYPE_CLAIM_RE = re.compile(r"\A[a-z0-9-]{1,64}\Z")
-_claim_mismatch_logged: set[tuple[str, str]] = set()
-_claim_mismatch_lock = threading.Lock()
-
-
-def claim_contradicts(raw_claim, resolved_type):
-    """True when a well-formed claim differs from the server-assigned type.
-
-    The claim can only withdraw the firmware offer and the container; it
-    never selects a type. Absent, malformed or unresolvable cases are False.
-    """
-    if not isinstance(raw_claim, str) or resolved_type is None:
-        return False
-    if _HW_TYPE_CLAIM_RE.match(raw_claim) is None:
-        return False
-    return raw_claim != resolved_type
-
-
-def _log_claim_mismatch_once(mac, claim):
-    """One line per (mac, claim); the claim is regex-validated by the caller."""
-    with _claim_mismatch_lock:
-        first = (mac, claim) not in _claim_mismatch_logged
-        _claim_mismatch_logged.add((mac, claim))
-    if first:
-        print("ota: %s claim mismatch (%s); no firmware offer" % (mac, claim))
-
-
-def _log_unresolved_type_once(mac, stored):
-    with _unresolved_logged_lock:
-        first = (mac, stored) not in _unresolved_logged
-        _unresolved_logged.add((mac, stored))
-    if first:
-        print("ota: %s has no usable hardware type (%s); no firmware offer" % (mac, stored))
-
-
-def resolve_hardware_type(state_dir, mac):
-    """The hardware type key the server assigned to `mac`, or None when
-    it cannot be resolved (no fleet.db row, a key that is unknown or not
-    available here). Fails closed: with fleet.db unavailable nothing
-    resolves, so no firmware is offered.
-    """
-    stored = _fleet_device_type(state_dir, mac)
-    if stored is _FLEET_UNAVAILABLE:
-        return None
-    if stored is None:
-        return None
-    if not hardware.is_known(stored) or stored not in hardware.available_types():
-        _log_unresolved_type_once(mac, stored)
-        return None
-    return stored
-
-
-# --- Token to device context -------------------------------------------
-#
-# Every display poll is bound to exactly one device: the token resolves to
-# a MAC, the MAC to a fleet.db row, the row's state_path to a directory
-# through device_dirs (the only code that turns a stored path into a
-# filesystem path). A failure at any step is an explicit refusal; nothing
-# ever falls back to the live frame's image or root state.
-DeviceContext = namedtuple(
-    "DeviceContext",
-    "device_id mac state_dir image_path width height expected_bytes is_live "
-    "recover_mv",
-    defaults=(BATTERY_CRITICAL_RECOVER_MV,))
-# A registered but unassigned (pending) or retired frame: it has a token
-# and a fleet.db row but no devices/ directory.
-PendingContext = namedtuple("PendingContext", "row")
-_NO_DEVICE = object()
-_STATE_UNAVAILABLE = object()
 
 
 def _authenticate_device(headers, state_dir):
@@ -840,104 +483,6 @@ def _authenticate_device(headers, state_dir):
         if hmac.compare_digest(presented, stored_bytes):
             matched = mac
     return matched
-
-
-def _fleet_row(state_dir, lookup):
-    """`lookup(conn)` against a migrated, readable fleet.db: the row, None
-    when it has no such row, or _FLEET_UNAVAILABLE when fleet.db cannot
-    answer. Never raises.
-    """
-    try:
-        conn = fleet_db.connect_readonly(state_dir)
-    except fleet_db.FleetDbAbsent:
-        _note_fleet_status(state_dir, fleet_db.STATUS_ABSENT)
-        return _FLEET_UNAVAILABLE
-    except (fleet_db.FleetDbError, sqlite3.Error, OSError) as exc:
-        _note_fleet_status(state_dir, fleet_db.STATUS_FAULT, type(exc).__name__)
-        return _FLEET_UNAVAILABLE
-    try:
-        if fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is None:
-            _note_fleet_status(state_dir, fleet_db.STATUS_ABSENT)
-            return _FLEET_UNAVAILABLE
-        return lookup(conn)
-    except (fleet_db.FleetDbError, sqlite3.Error, OSError) as exc:
-        _note_fleet_status(state_dir, fleet_db.STATUS_FAULT, type(exc).__name__)
-        return _FLEET_UNAVAILABLE
-    finally:
-        conn.close()
-
-
-def _row_by_mac(mac):
-    return lambda conn: conn.execute(
-        "SELECT id, hardware_type, state_path FROM devices WHERE mac = ?",
-        (mac,)).fetchone()
-
-
-def _row_by_id(device_id):
-    return lambda conn: conn.execute(
-        "SELECT id, hardware_type, state_path FROM devices WHERE id = ?",
-        (device_id,)).fetchone()
-
-
-def _live_context(args, mac, device_id=None):
-    return DeviceContext(device_id, mac, args.state_dir, args.image,
-                         WIDTH, HEIGHT, IMAGE_BYTES, True)
-
-
-def _context_without_fleet_db(args, mac):
-    """The live frame's context, or _STATE_UNAVAILABLE, while fleet.db
-    cannot answer. An install without a devices/ directory has only the
-    live frame, so every authenticated MAC is it. Once per-device state
-    exists only a MAC recorded as live is served the live image and
-    state; any other MAC, or a missing or unreadable record, is refused.
-    """
-    if not device_dirs.devices_dir_exists(args.state_dir):
-        return _live_context(args, mac)
-    live_macs = device_dirs.read_live_macs(args.state_dir)
-    if live_macs is not None and mac in live_macs:
-        return _live_context(args, mac)
-    return _STATE_UNAVAILABLE
-
-
-def _pending_context(state_dir, mac):
-    """PendingContext for a MAC with a pending or retired row, else
-    _NO_DEVICE (or _STATE_UNAVAILABLE when fleet.db cannot answer).
-    """
-    row = _fleet_row(
-        state_dir, lambda conn: fleet_db.get_pending_by_mac(conn, mac))
-    if row is _FLEET_UNAVAILABLE:
-        return _STATE_UNAVAILABLE
-    if row is None:
-        return _NO_DEVICE
-    return PendingContext(row)
-
-
-def _device_context(args, mac):
-    """The DeviceContext for `mac`, or _NO_DEVICE (answer 401) when fleet.db
-    is usable but has no row for it, or _STATE_UNAVAILABLE (answer 503)
-    when the stored state_path or hardware type cannot be used. With
-    fleet.db unusable see _context_without_fleet_db.
-    """
-    row = _fleet_row(args.state_dir, _row_by_mac(mac))
-    if row is _FLEET_UNAVAILABLE:
-        return _context_without_fleet_db(args, mac)
-    if row is None:
-        return _pending_context(args.state_dir, mac)
-    try:
-        directory = device_dirs.resolve_state_dir(args.state_dir, row["state_path"])
-    except (ValueError, TypeError, OSError):
-        return _STATE_UNAVAILABLE
-    if row["state_path"] == device_dirs.LIVE_STATE_PATH:
-        return _live_context(args, mac, row["id"])
-    try:
-        profile = hardware.get_profile(row["hardware_type"], os.environ)
-    except (hardware.UnknownHardwareType, TypeError):
-        return _STATE_UNAVAILABLE
-    return DeviceContext(
-        row["id"], mac, directory,
-        os.path.join(directory, device_dirs.PANEL_FILENAME),
-        profile.width, profile.height, (profile.width // 2) * profile.height,
-        False, profile.battery.critical_recover_mv)
 
 
 def _parse_rssi_header(raw):

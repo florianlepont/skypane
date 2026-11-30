@@ -326,7 +326,10 @@ aliases of the moved modules, kept so existing importers, tests and
 `monkeypatch` sites keep working. `server/poll_loop.py`, `server/poll_cycle.py`, `server/fleet_db.py`,
 `server/history_db.py` and `server/device_config.py` stay in place.
 
-Other processes: `stub-server/byos_server.py` (device protocol),
+Other processes: `stub-server/byos_server.py` (device protocol; its
+sleep-interval policy and device configuration readers are in
+`stub-server/byos_sleep.py`, its device identity, hardware-type resolution
+and token-to-device context in `stub-server/byos_identity.py`),
 `stub-server/fleet_cli.py` (the operator CLI),
 `companion/app.py` (configuration web app; its single route table is
 `companion/routes.py`, its pages are in `companion/pages/` and its form
@@ -578,7 +581,8 @@ unaffected), persisting the decision as `poll_state.json`'s
 `battery_critical_active` key — `server/state_store.py` is that file's
 single writer. While parked, detection is skipped entirely (there is
 nothing new to check for until the pack is recharged), and
-`stub-server/byos_server.py` reads the same latch through
+`stub-server/byos_server.py` (through `stub-server/byos_sleep.py`) reads the
+same latch through
 `server/state_store.py`'s `read_battery_critical()` — the one shared,
 fail-open reader both processes now call — to pin `sleep_s` to a fixed
 3600 seconds — composed as
@@ -679,7 +683,7 @@ panel, the visible window. The shipped real types are the 13.3" EE02 and the
 real type can stay gated behind `SKYPANE_ENABLE_SECOND_HARDWARE`. The server
 assigns a frame its type; the `X-Hw-Type` a device sends is only a claim that
 can withdraw an OTA offer, never select a type (`claim_contradicts()` in
-`stub-server/byos_server.py`).
+`stub-server/byos_identity.py`).
 
 **Pairing.** A registered frame nobody has claimed shows a pairing code on its
 panel (`server/pairing/image.py`). A signed-in person types the code on the

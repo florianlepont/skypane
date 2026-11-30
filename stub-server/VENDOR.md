@@ -522,6 +522,41 @@ codes on `/setup`, the 401 gate on `/display` and `/log`) match
 `stub-server/test_poll_cycle.py`, which asserts every field rule in that
 section and passes 15/15 against this file unmodified in behaviour.
 
+## `byos_sleep.py`
+
+- **Upstream repository:** https://github.com/flightportrait/frame
+- **Pinned commit:** `ce3335fc5e566bcc6ccd29966ec39bf5c5318f12`
+- **Upstream path:** `examples/byos_server.py`
+- **Licence:** Apache-2.0. The same SPDX header block as `byos_server.py`
+  sits at the top of the file. Full licence text:
+  https://github.com/flightportrait/frame/blob/ce3335fc5e566bcc6ccd29966ec39bf5c5318f12/LICENSE
+
+Holds the per-device configuration readers (`device_config_path`, the LED,
+display-enabled, wake-interval, quiet-hours and timezone readers), the
+sleep-interval policy (`base_sleep_s`, `display_off_sleep_s`,
+`battery_critical_sleep_s`, `quiet_hours_sleep_s`) and the bindings to
+`server/device_policy.py`'s shared constants. This code is part of the derived
+device server: it was moved verbatim out of `byos_server.py`, which re-exports
+every name it defines, and the local modifications listed under
+`byos_server.py` above cover it.
+
+## `byos_identity.py`
+
+- **Upstream repository:** https://github.com/flightportrait/frame
+- **Pinned commit:** `ce3335fc5e566bcc6ccd29966ec39bf5c5318f12`
+- **Upstream path:** `examples/byos_server.py`
+- **Licence:** Apache-2.0. The same SPDX header block as `byos_server.py`
+  sits at the top of the file. Full licence text:
+  https://github.com/flightportrait/frame/blob/ce3335fc5e566bcc6ccd29966ec39bf5c5318f12/LICENSE
+
+Holds the token-to-device match, the hardware-type resolution from `fleet.db`,
+the `X-Hw-Type` claim check and the per-request device context
+(`DeviceContext`, `PendingContext`, `_device_context`), with the fleet-status
+note they report through. This code is part of the derived device server: it
+was moved verbatim out of `byos_server.py`, which re-exports every name it
+defines, and the local modifications listed under `byos_server.py` above cover
+it.
+
 ## `make_test_panel.py`
 
 Original to this repository — **not vendored**. Implements the
@@ -541,7 +576,9 @@ reference simulator, per `docs/PROTOCOL.md`'s own text).
 
 A future re-pin of `byos_server.py` to a newer upstream commit is a
 deliberate, reviewable act: diff the new upstream file against the version
-recorded here, re-apply all **twelve** local modifications (`--state-dir`,
+recorded here (the code now in `byos_sleep.py` and `byos_identity.py` was
+part of `byos_server.py` when it was pinned, so diff it against those two
+files too), re-apply all **twelve** local modifications (`--state-dir`,
 `--image-url-scheme`, the `X-Battery-Mv` validation/persistence,
 the LED read, the quiet-hours `sleep_s` extension, the wake-interval
 read, the display-off `sleep_s` pin, the BATTERY EMPTY `sleep_s` pin,
