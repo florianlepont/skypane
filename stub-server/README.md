@@ -2,16 +2,14 @@
 
 ## What this is
 
-A throwaway local stub implementing the three device endpoints from the
-flightportrait device protocol (`POST /device/v1/setup`, `GET
-/device/v1/display`, `POST /device/v1/log`, plus `GET /img/<sha>.bin`),
-vendored from `flightportrait/frame` at a pinned commit (see
-`stub-server/VENDOR.md`). It exists to validate the device loop
-before any hardware has arrived.
-
-This never runs on the Hetzner VPS. It is a local-only
-developer tool. The real rendering server replaces it, deployed
-on the real cloud host.
+`stub-server/byos_server.py` serves the device protocol the frame speaks
+(`POST /device/v1/setup`, `GET /device/v1/display`, `POST /device/v1/log`,
+plus `GET /img/<sha>.bin`). In production the `deploy/skypane-byos.service`
+unit runs it on loopback behind Caddy, reading the panel image and the
+per-device registry from the state directory. It began as the stub vendored
+from `flightportrait/frame` at a pinned commit (see
+`stub-server/VENDOR.md`), and the commands below run the same server locally
+to validate the device loop before any hardware has arrived.
 
 ## Generate a panel image
 
