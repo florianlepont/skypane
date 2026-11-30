@@ -292,7 +292,11 @@ class State(NamedTuple):
     html: str
 
 
-def _t(message):
+def _t_raw(message):
+    """The message as plain text, not HTML-escaped: the component helpers
+    escape the labels they are given and the page escapes the rest with
+    `_esc`, so escaping here too would show an entity instead of the
+    character."""
     return i18n.t(message)
 
 
@@ -307,23 +311,23 @@ def _buttons():
     for variant in ui_components.BUTTON_VARIANTS:
         states.append(State(
             _VARIANT_LABELS[variant],
-            ui_components.button_html(_t(_SAVE if variant != "danger" else _DELETE), variant)))
+            ui_components.button_html(_t_raw(_SAVE if variant != "danger" else _DELETE), variant)))
     states.append(State(
         _DISABLED, ui_components.button_html(
-            _t(_SAVE), "primary", attrs=" disabled")
-        + ui_components.button_html(_t(_CANCEL), "secondary", attrs=" disabled")))
+            _t_raw(_SAVE), "primary", attrs=" disabled")
+        + ui_components.button_html(_t_raw(_CANCEL), "secondary", attrs=" disabled")))
     states.append(State(
         _M_STATE_LINK,
-        ui_components.button_html(_t(_CANCEL), "secondary", href=COMPONENTS_ROUTE)))
+        ui_components.button_html(_t_raw(_CANCEL), "secondary", href=COMPONENTS_ROUTE)))
     states.append(State(
-        _LONG, ui_components.button_html(_t(_LONG_LABEL), "secondary")))
+        _LONG, ui_components.button_html(_t_raw(_LONG_LABEL), "secondary")))
     states.append(State(
         _M_STATE_ICON,
-        ui_components.icon_button_html("icon-close", _t(_CLOSE))
-        + ui_components.icon_button_html("icon-close", _t(_CLOSE), "danger")))
+        ui_components.icon_button_html("icon-close", _t_raw(_CLOSE))
+        + ui_components.icon_button_html("icon-close", _t_raw(_CLOSE), "danger")))
     states.append(State(
         _M_STATE_ICON_LINK,
-        ui_components.icon_link_html("icon-pencil", _t(_RENAME), COMPONENTS_ROUTE)))
+        ui_components.icon_link_html("icon-pencil", _t_raw(_RENAME), COMPONENTS_ROUTE)))
     return states
 
 
@@ -331,20 +335,20 @@ def _buttons():
 
 def _switches():
     label = ('<span id="components-switch-label">%s</span> '
-             % _esc(_t(_SWITCH_LABEL)))
+             % _esc(_t_raw(_SWITCH_LABEL)))
     on_state = ui_components.quick_switch_state_html(
-        "components-switch-on-state", _t(_SWITCH_ON), _t(_SWITCH_OFF), True)
+        "components-switch-on-state", _t_raw(_SWITCH_ON), _t_raw(_SWITCH_OFF), True)
     off_state = ui_components.quick_switch_state_html(
-        "components-switch-off-state", _t(_SWITCH_ON), _t(_SWITCH_OFF), False)
+        "components-switch-off-state", _t_raw(_SWITCH_ON), _t_raw(_SWITCH_OFF), False)
     return [
         State(_ON, ui_components.switch_button_html(
-            True, ' aria-label="%s"' % _esc(_t(_SWITCH_LABEL)))),
+            True, ' aria-label="%s"' % _esc(_t_raw(_SWITCH_LABEL)))),
         State(_OFF, ui_components.switch_button_html(
-            False, ' aria-label="%s"' % _esc(_t(_SWITCH_LABEL)))),
+            False, ' aria-label="%s"' % _esc(_t_raw(_SWITCH_LABEL)))),
         State(_DISABLED, ui_components.switch_button_html(
-            True, ' aria-label="%s" disabled' % _esc(_t(_SWITCH_LABEL)))
+            True, ' aria-label="%s" disabled' % _esc(_t_raw(_SWITCH_LABEL)))
             + ui_components.switch_button_html(
-                False, ' aria-label="%s" disabled' % _esc(_t(_SWITCH_LABEL)))),
+                False, ' aria-label="%s" disabled' % _esc(_t_raw(_SWITCH_LABEL)))),
         State(_M_STATE_QUICK_ON,
               label + on_state + ui_components.quick_switch_html(
                   "/quiet-hours", "/", True, "components-switch-label",
@@ -354,8 +358,8 @@ def _switches():
                   "/quiet-hours", "/", False, "components-switch-label",
                   "components-switch-off-state")),
         State(_M_STATE_FORM_SWITCH,
-              ui_components.form_switch_html("components-form-on", "components_on", _t(_QUIET), True)
-              + ui_components.form_switch_html("components-form-off", "components_off", _t(_QUIET))),
+              ui_components.form_switch_html("components-form-on", "components_on", _t_raw(_QUIET), True)
+              + ui_components.form_switch_html("components-form-off", "components_off", _t_raw(_QUIET))),
     ]
 
 
@@ -363,101 +367,101 @@ def _switches():
 
 def _segmented():
     radios = [
-        ("components-kind-%s" % key, "components_kind", key, _t(label), _t(label), key == "flight")
+        ("components-kind-%s" % key, "components_kind", key, _t_raw(label), _t_raw(label), key == "flight")
         for key, label in (
             ("flight", _KIND_FLIGHT), ("aircraft", _KIND_AIRCRAFT), ("airline", _KIND_AIRLINE))]
     long_radios = [
-        ("components-long-%s" % key, "components_long", key, _t(label), _t(label), key == "airline")
+        ("components-long-%s" % key, "components_long", key, _t_raw(label), _t_raw(label), key == "airline")
         for key, label in (
             ("flight", _KIND_FLIGHT), ("airline", _KIND_AIRLINE_LONG),
             ("aircraft", _KIND_AIRCRAFT))]
     buttons = [
-        ("components_theme", key, _t(label), key == "dark", "", "")
+        ("components_theme", key, _t_raw(label), key == "dark", "", "")
         for key, label in (("auto", _ALL), ("light", _DEPARTURES), ("dark", _ARRIVALS))]
     links = [
-        ("#components-segmented", "<span>%s</span>" % _esc(_t(label)), key == "departures", "")
+        ("#components-segmented", "<span>%s</span>" % _esc(_t_raw(label)), key == "departures", "")
         for key, label in (
             ("departures", _DEPARTURES), ("arrivals", _ARRIVALS), ("pairing", _PAIRING),
             ("releases", _RELEASES))]
     chips = [
-        ("", _t(_ALL)), ("departing", _t(_DEPARTURES)), ("arriving", _t(_ARRIVALS))]
+        ("", _t_raw(_ALL)), ("departing", _t_raw(_DEPARTURES)), ("arriving", _t_raw(_ARRIVALS))]
     return [
         State(_DEFAULT, ui_segmented.segmented_radios_html(radios)),
         State(_LONG, ui_segmented.segmented_radios_html(long_radios)),
         State(_M_STATE_BUTTONS,
               ui_segmented.segmented_buttons_html(
                   'method="post" action="%s" aria-label="%s"' % (
-                      COMPONENTS_ROUTE, _esc(_t(_THEME))), buttons)),
+                      COMPONENTS_ROUTE, _esc(_t_raw(_THEME))), buttons)),
         State(_M_STATE_LINKS,
-              ui_segmented.segmented_links_html(links, _t(_INDEX_LABEL))),
+              ui_segmented.segmented_links_html(links, _t_raw(_INDEX_LABEL))),
         State(_M_STATE_CHIPS,
               ui_filter.filter_bar_html(
-                  "components-chips-search", _t(_SAMPLE_SEARCH), _t(_SAMPLE_PLACEHOLDER),
-                  "%d of %d", 42, 42, _t(_SAMPLE_FILTER_EMPTY), _t(_SAMPLE_FILTER_EMPTY_BODY),
-                  chips=chips, chips_legend=_t(_INDEX_LABEL), search_in_bar=False)),
+                  "components-chips-search", _t_raw(_SAMPLE_SEARCH), _t_raw(_SAMPLE_PLACEHOLDER),
+                  "%d of %d", 42, 42, _t_raw(_SAMPLE_FILTER_EMPTY), _t_raw(_SAMPLE_FILTER_EMPTY_BODY),
+                  chips=chips, chips_legend=_t_raw(_INDEX_LABEL), search_in_bar=False)),
         # Its own form: the chip radios share one group name, so a second chip
         # row outside a form would uncheck the first one's selection.
         State(_M_STATE_CHIPS_SCROLL,
               '<form method="get" action="%s">%s</form>' % (
                   COMPONENTS_ROUTE, ui_filter.filter_bar_html(
-                      "components-scroll-chips-search", _t(_SAMPLE_SEARCH),
-                      _t(_SAMPLE_PLACEHOLDER), "%d of %d", 42, 42,
-                      _t(_SAMPLE_FILTER_EMPTY), _t(_SAMPLE_FILTER_EMPTY_BODY),
-                      chips=chips, chips_legend=_t(_INDEX_LABEL), search_in_bar=False,
+                      "components-scroll-chips-search", _t_raw(_SAMPLE_SEARCH),
+                      _t_raw(_SAMPLE_PLACEHOLDER), "%d of %d", 42, 42,
+                      _t_raw(_SAMPLE_FILTER_EMPTY), _t_raw(_SAMPLE_FILTER_EMPTY_BODY),
+                      chips=chips, chips_legend=_t_raw(_INDEX_LABEL), search_in_bar=False,
                       chips_scroll=True))),
         State(_M_STATE_CONTROLS, _filter_controls_sample()),
         State(_M_STATE_CHIP_LINKS,
               ui_filter.chip_links_html(
-                  [("#components-segmented", _t(label), index == 0)
+                  [("#components-segmented", _t_raw(label), index == 0)
                    for index, label in enumerate(
                        (_ALL, _PAIRING, _DEPARTURES, _ARRIVALS, _RELEASES, _SAMPLE_PILL))],
-                  _t(_INDEX_LABEL))),
+                  _t_raw(_INDEX_LABEL))),
     ]
 
 
 def _filter_controls_sample():
     """The shared filter controls with the sample chips and a sort menu."""
     values = (("newest", _SORT_NEWEST), ("oldest", _SORT_OLDEST), ("airline", _SORT_AIRLINE))
-    chips = [("", _t(_ALL), 42), ("departing", _t(_DEPARTURES), 25), ("arriving", _t(_ARRIVALS), 17)]
+    chips = [("", _t_raw(_ALL), 42), ("departing", _t_raw(_DEPARTURES), 25), ("arriving", _t_raw(_ARRIVALS), 17)]
     return ui_filter.controls_html(
         COMPONENTS_ROUTE,
         ui_filter.server_search_html(
-            "components-controls-search", _t(_SAMPLE_SEARCH), _t(_SAMPLE_PLACEHOLDER),
+            "components-controls-search", _t_raw(_SAMPLE_SEARCH), _t_raw(_SAMPLE_PLACEHOLDER),
             "q", "", COMPONENTS_ROUTE),
         ui_filter.sort_menu_html("components_controls_sort", values, "newest", _SORT),
         ui_filter.info_menu_html(
-            _M_SAMPLE_INFO, "<p class=\"text-body\">%s</p>" % _esc(_t(_M_SAMPLE_INFO_BODY))),
+            _M_SAMPLE_INFO, "<p class=\"text-body\">%s</p>" % _esc(_t_raw(_M_SAMPLE_INFO_BODY))),
         ui_filter.chips_row_html(
-            chips, _t(_INDEX_LABEL), ("components_kind", "", "")),
-        _t(_M_SAMPLE_APPLY))
+            chips, _t_raw(_INDEX_LABEL), ("components_kind", "", "")),
+        _t_raw(_M_SAMPLE_APPLY))
 
 
 # --- Inputs ------------------------------------------------------------------
 
 def _inputs():
     field = ui_components.text_field_html
-    error = ui_modal.field_error_html("components", "name", _t(_SAMPLE_ERROR))
+    error = ui_modal.field_error_html("components", "name", _t_raw(_SAMPLE_ERROR))
     search = ui_filter.named_search_html(
-        "components-title-search", _t(_SAMPLE_SEARCH), _t(_SAMPLE_PLACEHOLDER), "q", "", 60)
+        "components-title-search", _t_raw(_SAMPLE_SEARCH), _t_raw(_SAMPLE_PLACEHOLDER), "q", "", 60)
     search_form = ui_filter.server_search_html(
-        "components-search-form-field", _t(_SAMPLE_SEARCH),
-        _t(_SAMPLE_PLACEHOLDER), "q", _t(_SAMPLE_VALUE), COMPONENTS_ROUTE)
+        "components-search-form-field", _t_raw(_SAMPLE_SEARCH),
+        _t_raw(_SAMPLE_PLACEHOLDER), "q", _t_raw(_SAMPLE_VALUE), COMPONENTS_ROUTE)
     return [
         State(_DEFAULT, field(
-            "components-name", "name", _t(_SAMPLE_NAME), _t(_SAMPLE_VALUE), _t(_SAMPLE_HELP))),
+            "components-name", "name", _t_raw(_SAMPLE_NAME), _t_raw(_SAMPLE_VALUE), _t_raw(_SAMPLE_HELP))),
         State(_LONG, field(
-            "components-long", "long", _t(_SAMPLE_NAME), _t(_SAMPLE_LONG_VALUE), _t(_SAMPLE_HELP))),
+            "components-long", "long", _t_raw(_SAMPLE_NAME), _t_raw(_SAMPLE_LONG_VALUE), _t_raw(_SAMPLE_HELP))),
         State(_ERROR, field(
-            "components-error", "error", _t(_SAMPLE_NAME), "", "", error,
+            "components-error", "error", _t_raw(_SAMPLE_NAME), "", "", error,
             ' aria-invalid="true" aria-describedby="%s"' % _esc(
                 ui_modal.error_id("components", "name")))),
         State(_DISABLED, field(
-            "components-disabled", "disabled", _t(_SAMPLE_NAME), _t(_SAMPLE_VALUE), "",
+            "components-disabled", "disabled", _t_raw(_SAMPLE_NAME), _t_raw(_SAMPLE_VALUE), "",
             input_attrs=" disabled")),
         State(_M_STATE_NUMBER, field(
-            "components-number", "wake", _t(_WAKE), "", "", input_type="number",
+            "components-number", "wake", _t_raw(_WAKE), "", "", input_type="number",
             input_attrs=' min="30" max="3600" placeholder="%s"' % _esc(
-                _t(_M_SAMPLE_NUMBER_HINT)))),
+                _t_raw(_M_SAMPLE_NUMBER_HINT)))),
         State(_M_STATE_SEARCH,
               '<form class="filter-bar" method="get" action="%s">%s</form>' % (
                   COMPONENTS_ROUTE, search)),
@@ -476,8 +480,8 @@ def _menus():
         "components_sort_open", values, "airline", _SORT).replace(
             "<details ", "<details open ", 1)
     menu = ui_entity_list.row_menu_html(
-        _t(_MENU_LABEL), [(_t(_MENU_RENAME), COMPONENTS_ROUTE, False),
-                          (_t(_MENU_REMOVE), COMPONENTS_ROUTE, True)])
+        _t_raw(_MENU_LABEL), [(_t_raw(_MENU_RENAME), COMPONENTS_ROUTE, False),
+                          (_t_raw(_MENU_REMOVE), COMPONENTS_ROUTE, True)])
     return [
         State(_CLOSED, '<div class="components-menu-host">%s</div>' % closed),
         State(_OPEN, '<div class="components-menu-host components-menu-host--open">%s</div>' % opened),
@@ -498,7 +502,7 @@ def _page_sections():
     return "".join(
         '<section class="%s"><h3 class="text-heading">%s</h3><p class="text-body">%s</p></section>'
         % (" ".join(filter(None, ("page-section", ui_components.card_status_class(
-            "page-section", status)))), _esc(_t(heading)), _esc(_t(_SECTION_DESCRIPTION)))
+            "page-section", status)))), _esc(_t_raw(heading)), _esc(_t_raw(_SECTION_DESCRIPTION)))
         for status, heading in ((None, _SECTION_HEADING),) + _TILE_STATES[:3])
 
 
@@ -507,8 +511,8 @@ def _frame_tiles():
     tile's icon and its words, never in colour alone."""
     return '<ul class="fleet-tiles fleet-tiles--rows">%s</ul>' % "".join(
         fleet_tiles._tile(
-            None, status, health_rows.STATE_ICON_IDS[status], _t(_SAMPLE_TILE),
-            _esc(_t(value)), _esc(_t(_STATUS_DETAIL)))
+            None, status, health_rows.STATE_ICON_IDS[status], _t_raw(_SAMPLE_TILE),
+            _esc(_t_raw(value)), _esc(_t_raw(_STATUS_DETAIL)))
         for status, value in _TILE_STATES)
 
 
@@ -517,11 +521,11 @@ def _frame_tiles_linking():
     the wide tile that spans the grid."""
     return '<ul class="fleet-tiles fleet-tiles--rows">%s%s</ul>' % (
         fleet_tiles._tile(
-            COMPONENTS_ROUTE, "ok", "icon-battery", _t(_SAMPLE_TILE),
-            _esc(_t(_SAMPLE_TILE_OK)), _esc(_t(_STATUS_DETAIL))),
+            COMPONENTS_ROUTE, "ok", "icon-battery", _t_raw(_SAMPLE_TILE),
+            _esc(_t_raw(_SAMPLE_TILE_OK)), _esc(_t_raw(_STATUS_DETAIL))),
         fleet_tiles._tile(
-            COMPONENTS_ROUTE, "warn", "icon-battery", _t(_SAMPLE_TILE),
-            _esc(_t(_SAMPLE_TILE_WARN)), _esc(_t(_STATUS_DETAIL)), wide=True))
+            COMPONENTS_ROUTE, "warn", "icon-battery", _t_raw(_SAMPLE_TILE),
+            _esc(_t_raw(_SAMPLE_TILE_WARN)), _esc(_t_raw(_STATUS_DETAIL)), wide=True))
 
 
 def _frame_tiles_compact():
@@ -530,39 +534,39 @@ def _frame_tiles_compact():
     return fleet_tiles.system_tiles_html([
         health_page.SystemTile(
             "components-%s" % status, status, health_rows.STATE_ICON_IDS[status],
-            _t(_SAMPLE_TILE), _t(value), "")
+            _t_raw(_SAMPLE_TILE), _t_raw(value), "")
         for status, value in _TILE_STATES])
 
 
 def _cards():
     rows = (
-        ui_groups.row(_t(_SAMPLE_ROW), detail=_t(_SAMPLE_ROW_DETAIL), icon="icon-device",
-                      value_html=_esc(_t(_SAMPLE_VALUE_TEXT)), href=COMPONENTS_ROUTE)
-        + ui_groups.row(_t(_SAMPLE_ROW), value_html=_esc(_t(_SAMPLE_VALUE_TEXT)))
+        ui_groups.row(_t_raw(_SAMPLE_ROW), detail=_t_raw(_SAMPLE_ROW_DETAIL), icon="icon-device",
+                      value_html=_esc(_t_raw(_SAMPLE_VALUE_TEXT)), href=COMPONENTS_ROUTE)
+        + ui_groups.row(_t_raw(_SAMPLE_ROW), value_html=_esc(_t_raw(_SAMPLE_VALUE_TEXT)))
         + ui_groups.row(
-            _t(_LONG_LABEL), detail=_t(_SAMPLE_ROW_DETAIL),
+            _t_raw(_LONG_LABEL), detail=_t_raw(_SAMPLE_ROW_DETAIL),
             trailing_html=ui_components.switch_button_html(
-                True, ' aria-label="%s"' % _esc(_t(_SWITCH_LABEL)))))
+                True, ' aria-label="%s"' % _esc(_t_raw(_SWITCH_LABEL)))))
     tiles = "".join(
-        ui_components.stat_tile(_t(_SAMPLE_TILE), _esc(_t(body)), status=status)
+        ui_components.stat_tile(_t_raw(_SAMPLE_TILE), _esc(_t_raw(body)), status=status)
         for status, body in (
             (None, _SAMPLE_TILE_NEUTRAL), ("ok", _SAMPLE_TILE_OK),
             ("warn", _SAMPLE_TILE_WARN), ("error", _SAMPLE_TILE_ERROR)))
     status_rows = "".join(
-        ui_components.status_row(_t(_STATUS_LABEL), _t(_STATUS_VERDICT), _t(_STATUS_DETAIL), state)
+        ui_components.status_row(_t_raw(_STATUS_LABEL), _t_raw(_STATUS_VERDICT), _t_raw(_STATUS_DETAIL), state)
         for state in ("ok", "warn", "error"))
     return [
         State(_M_STATE_ROWS,
-              ui_groups.group(rows, _t(_SAMPLE_CARD), "components-group-label")),
+              ui_groups.group(rows, _t_raw(_SAMPLE_CARD), "components-group-label")),
         State(_M_STATE_PANEL,
               ui_groups.group_panel(
-                  "<p class=\"text-body\">%s</p>" % _esc(_t(_SAMPLE_ROW_DETAIL)),
-                  _t(_SAMPLE_CARD), "components-panel-label")),
+                  "<p class=\"text-body\">%s</p>" % _esc(_t_raw(_SAMPLE_ROW_DETAIL)),
+                  _t_raw(_SAMPLE_CARD), "components-panel-label")),
         State(_M_STATE_SECTION_LABEL,
-              ui_groups.section_label(_t(_SECTION_HEADING)) + ui_groups.chip_html("icon-device")),
+              ui_groups.section_label(_t_raw(_SECTION_HEADING)) + ui_groups.chip_html("icon-device")),
         State(_M_STATE_SECTION_INTRO,
               ui_components.section_intro_html(
-                  "components-intro", _t(_SECTION_HEADING), _t(_SECTION_DESCRIPTION))),
+                  "components-intro", _t_raw(_SECTION_HEADING), _t_raw(_SECTION_DESCRIPTION))),
         State(_M_STATE_TILES,
               '<div class="components-tiles">%s</div>' % tiles),
         State(_M_STATE_STATUS_ROWS, status_rows),
@@ -572,13 +576,13 @@ def _cards():
         State(_M_STATE_FLEET_TILES_COMPACT, _frame_tiles_compact()),
         State(_M_STATE_LINK_CARD,
               ui_components.link_card_html(
-                  COMPONENTS_ROUTE, "icon-shield", _t(_SAMPLE_CARD),
-                  _t(_SAMPLE_LINK_CARD_SUB))
+                  COMPONENTS_ROUTE, "icon-shield", _t_raw(_SAMPLE_CARD),
+                  _t_raw(_SAMPLE_LINK_CARD_SUB))
               + ui_components.link_card_html(
-                  COMPONENTS_ROUTE, "icon-shield", _t(_LONG_LABEL),
-                  _t(_SAMPLE_LONG_VALUE))),
+                  COMPONENTS_ROUTE, "icon-shield", _t_raw(_LONG_LABEL),
+                  _t_raw(_SAMPLE_LONG_VALUE))),
         State(_M_STATE_LINK_CARD_PLAIN,
-              ui_components.link_card_html(COMPONENTS_ROUTE, "icon-device", _t(_SAMPLE_CARD))),
+              ui_components.link_card_html(COMPONENTS_ROUTE, "icon-device", _t_raw(_SAMPLE_CARD))),
     ]
 
 
@@ -588,28 +592,28 @@ def _lists():
     dot = ui_components.status_dot
     rows = (
         ui_entity_list.entity_row_html(
-            dot("ok", _t(_ONLINE), visually_hide_label=True), _t(_SAMPLE_ENTITY),
-            _t(_SAMPLE_ENTITY_META), ui_components.pill_html(_t(_SAMPLE_PILL)),
+            dot("ok", _t_raw(_ONLINE), visually_hide_label=True), _t_raw(_SAMPLE_ENTITY),
+            _t_raw(_SAMPLE_ENTITY_META), ui_components.pill_html(_t_raw(_SAMPLE_PILL)),
             ui_entity_list.row_menu_html(
-                _t(_MENU_LABEL), [(_t(_MENU_RENAME), COMPONENTS_ROUTE, False)]),
+                _t_raw(_MENU_LABEL), [(_t_raw(_MENU_RENAME), COMPONENTS_ROUTE, False)]),
             href=COMPONENTS_ROUTE)
         + ui_entity_list.entity_row_html(
-            dot("warn", _t(_STALE), visually_hide_label=True), _t(_SAMPLE_ENTITY_LONG),
-            _t(_SAMPLE_ENTITY_META), "", ""))
+            dot("warn", _t_raw(_STALE), visually_hide_label=True), _t_raw(_SAMPLE_ENTITY_LONG),
+            _t_raw(_SAMPLE_ENTITY_META), "", ""))
     table = ui_components.data_table(
-        [_t(_COL_AIRLINE), _t(_COL_FLIGHTS), _t(_COL_LAST)],
+        [_t_raw(_COL_AIRLINE), _t_raw(_COL_FLIGHTS), _t_raw(_COL_LAST)],
         [["Air France", "12", "10:42"], ["Transavia France", "7", "09:15"]],
         mono_columns=(1,))
     long_table = ui_components.data_table(
-        [_t(_COL_AIRLINE), _t(_COL_FLIGHTS), _t(_COL_LAST)],
-        [[_t(_SAMPLE_ENTITY_LONG), "1204", "10:42"]], mono_columns=(1,))
+        [_t_raw(_COL_AIRLINE), _t_raw(_COL_FLIGHTS), _t_raw(_COL_LAST)],
+        [[_t_raw(_SAMPLE_ENTITY_LONG), "1204", "10:42"]], mono_columns=(1,))
     return [
         State(_DEFAULT, ui_entity_list.entity_list_html(
             rows, ui_entity_list.count_line_html("2 frames"))),
         State(_M_STATE_TABLE, table),
         State(_M_STATE_TABLE_LONG, long_table),
         State(_M_STATE_TABLE_EMPTY,
-              ui_components.data_table([_t(_COL_AIRLINE)], [])),
+              ui_components.data_table([_t_raw(_COL_AIRLINE)], [])),
         State(_M_STATE_SEARCH_STATUS, _search_status_html()),
     ]
 
@@ -622,7 +626,7 @@ def _search_status_html():
             '<li class="place-results__status text-label" role="presentation" data-status="%s">'
             '%s%s</li>') % (
                 kind, '<span class="place-loading__spinner" aria-hidden="true"></span>'
-                if spinner else "", _esc(_t(message)))
+                if spinner else "", _esc(_t_raw(message)))
     return '<ul class="place-results__list">%s%s%s</ul>' % (
         row("searching", True, _SEARCHING), row("none", False, _NO_PLACE),
         row("failed", False, _SEARCH_UNAVAILABLE))
@@ -631,13 +635,13 @@ def _search_status_html():
 def _motion():
     """The shared page opening and the shared tab strip, as the pages use them."""
     links = [
-        ("#components-motion", "<span>%s</span>" % _esc(_t(label)), index == 0, "")
+        ("#components-motion", "<span>%s</span>" % _esc(_t_raw(label)), index == 0, "")
         for index, label in enumerate((_DEPARTURES, _ARRIVALS, _RELEASES))]
     return [
-        State(_M_STATE_OPENING, '<p class="text-body">%s</p>' % _esc(_t(_OPENING_NOTE))),
+        State(_M_STATE_OPENING, '<p class="text-body">%s</p>' % _esc(_t_raw(_OPENING_NOTE))),
         State(_M_STATE_TAB_STRIP, ui_segmented.segmented_links_html(
-            links, _t(_INDEX_LABEL), nav_attrs=' data-tabs="components-motion"')),
-        State(_M_STATE_TAB_CONTENT, '<p class="text-body">%s</p>' % _esc(_t(_TAB_CONTENT_NOTE))),
+            links, _t_raw(_INDEX_LABEL), nav_attrs=' data-tabs="components-motion"')),
+        State(_M_STATE_TAB_CONTENT, '<p class="text-body">%s</p>' % _esc(_t_raw(_TAB_CONTENT_NOTE))),
     ]
 
 
@@ -647,25 +651,25 @@ def _names():
     rows = []
     for _group, entries in ui_base.NAV_GROUPS:
         for route, label in entries:
-            rows.append([_t(label), _t(label)])
+            rows.append([_t_raw(label), _t_raw(label)])
     return [State(_M_STATE_NAMES, ui_components.data_table(
-        [_t(_COL_TAB), _t(_COL_PAGE)], rows))]
+        [_t_raw(_COL_TAB), _t_raw(_COL_PAGE)], rows))]
 
 
 # --- Badges and pills --------------------------------------------------------------
 
 def _badges():
     dots = "".join(
-        '<p class="text-body">%s</p>' % ui_components.status_dot(state, _t(label))
+        '<p class="text-body">%s</p>' % ui_components.status_dot(state, _t_raw(label))
         for state, label in (("ok", _ONLINE), ("warn", _STALE), ("error", _OFFLINE)))
     quiet_dots = "".join(
-        '<p class="text-body">%s</p>' % ui_components.status_dot(state, _t(label))
+        '<p class="text-body">%s</p>' % ui_components.status_dot(state, _t_raw(label))
         for state, label in (("off", _SAMPLE_DOT_HELD), ("hollow", _SAMPLE_DOT_WAITING)))
     return [
         State(_M_STATE_PILL,
-              ui_components.pill_html(_t(_SAMPLE_PILL))),
+              ui_components.pill_html(_t_raw(_SAMPLE_PILL))),
         State(_M_STATE_PILL_TONES, "".join(
-            ui_components.pill_html(_t(label), tone=tone)
+            ui_components.pill_html(_t_raw(label), tone=tone)
             for tone, label in (
                 ("ok", _SAMPLE_PILL), ("info", _SAMPLE_PILL_INFO),
                 ("warn", _SAMPLE_PILL_WARN)))),
@@ -681,19 +685,19 @@ def _badges():
 def _messages():
     toast = ui_components.toast_html
     tones = "".join(
-        toast(_t(_SAMPLE_TOAST_TITLE), _t(_SAMPLE_TOAST_DETAIL), tone=tone, role="", docked=True)
+        toast(_t_raw(_SAMPLE_TOAST_TITLE), _t_raw(_SAMPLE_TOAST_DETAIL), tone=tone, role="", docked=True)
         for tone in ui_components.TOAST_TONES)
     link_action = toast(
-        _t(_SAMPLE_TOAST_TITLE), _t(_SAMPLE_TOAST_DETAIL), role="", docked=True,
-        action_html=ui_components.toast_link_action_html(COMPONENTS_ROUTE, _t(_SAMPLE_ACTION)))
+        _t_raw(_SAMPLE_TOAST_TITLE), _t_raw(_SAMPLE_TOAST_DETAIL), role="", docked=True,
+        action_html=ui_components.toast_link_action_html(COMPONENTS_ROUTE, _t_raw(_SAMPLE_ACTION)))
     post_action = toast(
-        _t(_SAMPLE_TOAST_TITLE), _t(_SAMPLE_TOAST_DETAIL), role="", docked=True,
+        _t_raw(_SAMPLE_TOAST_TITLE), _t_raw(_SAMPLE_TOAST_DETAIL), role="", docked=True,
         action_html=ui_components.toast_post_action_html(
-            COMPONENTS_ROUTE, (("components", "1"),), _t(_SAMPLE_ACTION)))
+            COMPONENTS_ROUTE, (("components", "1"),), _t_raw(_SAMPLE_ACTION)))
     # What a server-answered list shows when its request gets no answer: the
     # toast its hidden template holds, shown docked here.
     offline_title, offline_detail = ui_components.split_toast_message(
-        _t(ui_filter.LIST_OFFLINE_TEXT))
+        _t_raw(ui_filter.LIST_OFFLINE_TEXT))
     offline = toast(
         offline_title, offline_detail, tone=ui_components.TOAST_TONE_ERROR, role="", docked=True)
     return [
@@ -701,9 +705,9 @@ def _messages():
         State(_M_STATE_TOAST_ACTIONS, link_action + post_action),
         State(_M_STATE_TOAST_OFFLINE, offline + ui_filter.list_offline_template_html()),
         State(_M_STATE_BANNER_ERROR,
-              ui_components.anomaly_banner(_t(_BANNER))),
+              ui_components.anomaly_banner(_t_raw(_BANNER))),
         State(_M_STATE_BANNER_WARN,
-              ui_components.anomaly_banner(_t(_BANNER), "warn")),
+              ui_components.anomaly_banner(_t_raw(_BANNER), "warn")),
         State(_M_STATE_FRAME_NOTICE,
               ui_components.frame_notice_markup(_SAMPLE_OWNER_EMAIL, COMPONENTS_ROUTE)),
     ]
@@ -714,15 +718,15 @@ def _messages():
 def _empty_states():
     return [
         State(_EMPTY, ui_components.empty_state(
-            _t(_SAMPLE_EMPTY_HEADING), _t(_SAMPLE_EMPTY_BODY))),
+            _t_raw(_SAMPLE_EMPTY_HEADING), _t_raw(_SAMPLE_EMPTY_BODY))),
         State(_M_STATE_EMPTY_COMPACT,
               ui_components.empty_state(
-                  _t(_SAMPLE_EMPTY_HEADING), _t(_SAMPLE_EMPTY_BODY), compact=True)),
+                  _t_raw(_SAMPLE_EMPTY_HEADING), _t_raw(_SAMPLE_EMPTY_BODY), compact=True)),
         State(_M_STATE_EMPTY_SEARCH,
               ui_filter.filter_empty_html(
-                  _t(_SAMPLE_FILTER_EMPTY), _t(_SAMPLE_FILTER_EMPTY_BODY),
+                  _t_raw(_SAMPLE_FILTER_EMPTY), _t_raw(_SAMPLE_FILTER_EMPTY_BODY),
                   ui_components.button_html(
-                      _t(ui_filter.FILTER_CLEAR_TEXT), "secondary", href=COMPONENTS_ROUTE),
+                      _t_raw(ui_filter.FILTER_CLEAR_TEXT), "secondary", href=COMPONENTS_ROUTE),
                   "")),
     ]
 
@@ -731,51 +735,51 @@ def _empty_states():
 
 def _dialogs():
     field = ui_components.text_field_html(
-        "components-dialog-name", "name", _t(_SAMPLE_NAME), _t(_SAMPLE_VALUE), _t(_SAMPLE_HELP))
+        "components-dialog-name", "name", _t_raw(_SAMPLE_NAME), _t_raw(_SAMPLE_VALUE), _t_raw(_SAMPLE_HELP))
     dialog = ui_modal.dialog_html(
-        "components-dialog", _t(_SAMPLE_DIALOG), COMPONENTS_ROUTE, ui_components.csrf_field(),
-        field, _t(_SAVE), _t(_CANCEL), COMPONENTS_ROUTE)
+        "components-dialog", _t_raw(_SAMPLE_DIALOG), COMPONENTS_ROUTE, ui_components.csrf_field(),
+        field, _t_raw(_SAVE), _t_raw(_CANCEL), COMPONENTS_ROUTE)
     confirm = ui_modal.dialog_html(
-        "components-confirm", _t(_SAMPLE_CONFIRM), COMPONENTS_ROUTE, ui_components.csrf_field(),
+        "components-confirm", _t_raw(_SAMPLE_CONFIRM), COMPONENTS_ROUTE, ui_components.csrf_field(),
         '<p class="text-body">%s</p>%s' % (
-            _esc(_t(_SAMPLE_CONFIRM_BODY)),
-            ui_modal.more_html('<p class="text-body">%s</p>' % _esc(_t(_SAMPLE_CONFIRM_DETAIL)))),
-        _t(_DELETE), _t(_CANCEL),
+            _esc(_t_raw(_SAMPLE_CONFIRM_BODY)),
+            ui_modal.more_html('<p class="text-body">%s</p>' % _esc(_t_raw(_SAMPLE_CONFIRM_DETAIL)))),
+        _t_raw(_DELETE), _t_raw(_CANCEL),
         COMPONENTS_ROUTE, destructive=True, confirm_only=True)
     sections = ui_modal.sections_dialog_html(
-        "components-sections", _t(_SAMPLE_DIALOG), "", "<p class=\"text-body\">%s</p>" % _esc(
-            _t(_SAMPLE_CONFIRM_BODY)), _t(_CLOSE), COMPONENTS_ROUTE)
+        "components-sections", _t_raw(_SAMPLE_DIALOG), "", "<p class=\"text-body\">%s</p>" % _esc(
+            _t_raw(_SAMPLE_CONFIRM_BODY)), _t_raw(_CLOSE), COMPONENTS_ROUTE)
     choice = ui_modal.choice_dialog_html(
-        "components-choice", _t(_SAMPLE_CHOICE_TITLE), _t(_SAMPLE_CHOICE_TEXT),
-        _t(_CHOICE_PRIMARY), _t(_CHOICE_SECONDARY), _t(_CHOICE_QUIET), "components-choice")
+        "components-choice", _t_raw(_SAMPLE_CHOICE_TITLE), _t_raw(_SAMPLE_CHOICE_TEXT),
+        _t_raw(_CHOICE_PRIMARY), _t_raw(_CHOICE_SECONDARY), _t_raw(_CHOICE_QUIET), "components-choice")
     compact = ui_modal.dialog_html(
-        "components-compact", _t(_SAMPLE_DIALOG), COMPONENTS_ROUTE, ui_components.csrf_field(),
+        "components-compact", _t_raw(_SAMPLE_DIALOG), COMPONENTS_ROUTE, ui_components.csrf_field(),
         ui_components.text_field_html(
-            "components-compact-name", "name", _t(_SAMPLE_NAME), _t(_SAMPLE_VALUE), ""),
-        _t(_SAVE), _t(_CANCEL), COMPONENTS_ROUTE, variant="compact")
+            "components-compact-name", "name", _t_raw(_SAMPLE_NAME), _t_raw(_SAMPLE_VALUE), ""),
+        _t_raw(_SAVE), _t_raw(_CANCEL), COMPONENTS_ROUTE, variant="compact")
     triggers = (
         ui_modal.trigger_html(
-            "components-dialog", _esc(_t(_OPEN_DIALOG)), "btn btn--secondary")
+            "components-dialog", _esc(_t_raw(_OPEN_DIALOG)), "btn btn--secondary")
         + ui_modal.trigger_html(
-            "components-confirm", _esc(_t(_OPEN_CONFIRM)), "btn btn--danger")
+            "components-confirm", _esc(_t_raw(_OPEN_CONFIRM)), "btn btn--danger")
         + ui_modal.trigger_html(
-            "components-choice", _esc(_t(_OPEN_CHOICE)), "btn btn--secondary")
+            "components-choice", _esc(_t_raw(_OPEN_CHOICE)), "btn btn--secondary")
         + ui_modal.trigger_html(
-            "components-sections", _esc(_t(_SAMPLE_DIALOG)), "btn btn--ghost"))
+            "components-sections", _esc(_t_raw(_SAMPLE_DIALOG)), "btn btn--ghost"))
     leave = ui_save_bar.leave_dialog_html()
     bar = ui_save_bar.save_bar_html(
-        "components-bar-form", cancel_href=COMPONENTS_ROUTE, title=_t(_UNSAVED))
+        "components-bar-form", cancel_href=COMPONENTS_ROUTE, title=_t_raw(_UNSAVED))
     inline_bar = ui_save_bar.save_bar_html(
-        "components-bar-form", cancel_href=COMPONENTS_ROUTE, title=_t(_UNSAVED), inline=True)
+        "components-bar-form", cancel_href=COMPONENTS_ROUTE, title=_t_raw(_UNSAVED), inline=True)
     revealed_bar = ui_save_bar.save_bar_html(
-        "components-page-bar-form", cancel_href=COMPONENTS_ROUTE, title=_t(_UNSAVED),
+        "components-page-bar-form", cancel_href=COMPONENTS_ROUTE, title=_t_raw(_UNSAVED),
         reveal_on_change=True)
     revealed = (
         '<form id="components-page-bar-form" method="post" action="%s" class="components-page-bar">'
         '%s%s</form><div class="components-save-bar">%s</div>' % (
             COMPONENTS_ROUTE, ui_components.csrf_field(),
             ui_components.text_field_html(
-                "components-page-bar-field", "sample", _t(_SAMPLE_VALUE), "", "",
+                "components-page-bar-field", "sample", _t_raw(_SAMPLE_VALUE), "", "",
                 "", ' autocomplete="off"'),
             revealed_bar))
     return [
@@ -786,13 +790,13 @@ def _dialogs():
         State(_M_STATE_COMPACT_DIALOG,
               '<div class="components-triggers">%s</div>%s' % (
                   ui_modal.trigger_html(
-                      "components-compact", _esc(_t(_OPEN_DIALOG)), "btn btn--secondary"),
+                      "components-compact", _esc(_t_raw(_OPEN_DIALOG)), "btn btn--secondary"),
                   compact)),
         State(_M_STATE_SAVE_BAR,
               '<div class="components-save-bar">%s</div>' % bar),
         State(_M_STATE_SAVE_BAR_INLINE,
               '<div class="components-save-bar components-save-bar--inline">'
-              '<p class="text-body">%s</p>%s</div>' % (_esc(_t(_SAMPLE_VALUE)), inline_bar)),
+              '<p class="text-body">%s</p>%s</div>' % (_esc(_t_raw(_SAMPLE_VALUE)), inline_bar)),
     ]
 
 
@@ -800,18 +804,18 @@ def _dialogs():
 
 def _headers():
     return [
-        State(_DEFAULT, ui_components.page_header(_t(_HEADER_TITLE)).replace(
+        State(_DEFAULT, ui_components.page_header(_t_raw(_HEADER_TITLE)).replace(
             ui_components.FLASH_SLOT_MARKER, "")),
         State(_M_STATE_HEADER_FULL,
               ui_components.page_header(
-                  _t(_HEADER_TITLE), _t(_HEADER_PURPOSE),
-                  action_html=ui_components.button_html(_t(_SAVE), "primary")).replace(
+                  _t_raw(_HEADER_TITLE), _t_raw(_HEADER_PURPOSE),
+                  action_html=ui_components.button_html(_t_raw(_SAVE), "primary")).replace(
                       ui_components.FLASH_SLOT_MARKER, "")),
         State(_M_STATE_TITLE_ACTION,
               ui_components.title_action_html(
-                  _t(_SAMPLE_VALUE),
+                  _t_raw(_SAMPLE_VALUE),
                   ui_components.icon_link_html(
-                      "icon-pencil", _t(_RENAME), COMPONENTS_ROUTE))),
+                      "icon-pencil", _t_raw(_RENAME), COMPONENTS_ROUTE))),
     ]
 
 
@@ -905,7 +909,7 @@ def _state_html(state):
     return (
         '<div class="components-state"><p class="components-state__label text-label">%s</p>'
         '<div class="components-state__sample">%s</div></div>'
-    ) % (_esc(_t(state.label)), state.html)
+    ) % (_esc(_t_raw(state.label)), state.html)
 
 
 def _family_html(family):
@@ -918,18 +922,18 @@ def _family_html(family):
         '<p class="components-family__top"><a class="text-link" href="#components-index">%s</a></p>'
         "</section>"
     ) % (
-        family.slug, family.slug, family.slug, _esc(_t(family.title)),
-        _esc(_t(family.description)), _esc(_t(_HELPERS_LABEL)), helpers,
-        "".join(_state_html(state) for state in family.build()), _esc(_t(_TO_INDEX_LABEL)))
+        family.slug, family.slug, family.slug, _esc(_t_raw(family.title)),
+        _esc(_t_raw(family.description)), _esc(_t_raw(_HELPERS_LABEL)), helpers,
+        "".join(_state_html(state) for state in family.build()), _esc(_t_raw(_TO_INDEX_LABEL)))
 
 
 def render():
     """The page body: an index of anchors and one section per family."""
     index = "".join(
         '<li><a class="components-index__link" href="#components-%s">%s</a></li>' % (
-            family.slug, _esc(_t(family.title)))
+            family.slug, _esc(_t_raw(family.title)))
         for family in CATALOGUE)
     return (
         '<nav class="components-index" id="components-index" aria-label="%s"><ul>%s</ul></nav>' % (
-            _esc(_t(_INDEX_LABEL)), index)
+            _esc(_t_raw(_INDEX_LABEL)), index)
         + "".join(_family_html(family) for family in CATALOGUE))
