@@ -996,6 +996,20 @@ def test_staging_directories_do_not_outlive_a_deploy_that_succeeds_or_aborts(
     assert os.readlink(fake_root.current_link) == "releases/a11a006"
 
 
+def test_the_probe_checks_four_units_and_ignores_the_backup_timer(
+        fake_root, fake_release, run_activate):
+    fake_release("a11a008")
+    result = run_activate("a11a008", FAKE_INACTIVE="skypane-backup.timer")
+    assert result.returncode == 0, result.stderr
+    asked = {
+        ln.split()[-1] for ln in fake_root.call_log.read_text().splitlines()
+        if ln.startswith("systemctl is-active")
+    }
+    assert asked == {
+        "skypane-byos.service", "skypane-companion.service", "skypane-poll.timer", "caddy.service",
+    }
+
+
 def _replay_state(fake_root, tmp_path, label):
     """A fresh copy of the fake state directory for one replayed call."""
     state = tmp_path / ("replay-state-" + label)
