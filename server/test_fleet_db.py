@@ -520,3 +520,42 @@ def test_get_device_owner():
     assert owner == uid and isinstance(owner, int)
     assert fleet_db.get_device_owner(conn, "d_unknown0") is None
     assert fleet_db.get_device_owner(conn, "'; --") is None
+
+
+def _stored_location(conn, device_id):
+    return conn.execute(
+        "SELECT location_id FROM devices WHERE id = ?", (device_id,)
+    ).fetchone()["location_id"]
+
+
+def test_restore_device_location_writes_the_value_for_that_device_only(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    home = fleet_db.add_location(conn, "Home", 48.7, 2.3, "Europe/Paris", owner)
+    work = fleet_db.add_location(conn, "Work", 48.8, 2.4, "Europe/Paris", owner)
+    first = _dev(conn, owner, location_id=home)
+    second = _dev(conn, owner, mac=MAC2, location_id=home, state_path="auto")
+    fleet_db.restore_device_location(conn, first, work)
+    assert _stored_location(conn, first) == work
+    assert _stored_location(conn, second) == home
+    fleet_db.restore_device_location(conn, first, None)
+    assert _stored_location(conn, first) is None
+    assert _stored_location(conn, second) == home
+
+
+def test_restore_device_location_does_not_check_ownership(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    other = fleet_db.add_user(conn, "d@e.f", "user")
+    foreign = fleet_db.add_location(conn, "Elsewhere", 48.8, 2.4, "Europe/Paris", other)
+    device = _dev(conn, owner)
+    with pytest.raises(PermissionError):
+        fleet_db.set_device_location_checked(conn, device, foreign, owner, False)
+    fleet_db.restore_device_location(conn, device, foreign)
+    assert _stored_location(conn, device) == foreign
+
+
+def test_restore_device_location_for_an_unknown_device_changes_nothing(conn):
+    owner = fleet_db.add_user(conn, "a@b.c", "user")
+    home = fleet_db.add_location(conn, "Home", 48.7, 2.3, "Europe/Paris", owner)
+    device = _dev(conn, owner, location_id=home)
+    fleet_db.restore_device_location(conn, "d_unknown0", None)
+    assert _stored_location(conn, device) == home
