@@ -53,6 +53,14 @@ _safe_query = health_signals._safe_query
 _DB_UNAVAILABLE = health_signals._DB_UNAVAILABLE
 
 
+def _read(ctx, fn):
+    """`fn(conn)` on the page's history database, or `_DB_UNAVAILABLE` when
+    the page has no state directory at all (there is no database to read)."""
+    if ctx.state_dir is None:
+        return _DB_UNAVAILABLE
+    return _safe_query(ctx.state_dir, fn)
+
+
 def _quiet_windows(cfg):
     """The saved quiet window as `[(start_hour, end_hour)]` floats for the
     statistics timeline, or `[]` while the schedule is off."""
@@ -85,7 +93,7 @@ def _read_history(ctx, names):
             highlights=history_db.home_airline_highlights(
                 conn, zone, ctx.now, airline_names=names),
             battery=history_db.latest_device_health(conn))
-    result = _safe_query(ctx.state_dir, read)
+    result = _read(ctx, read)
     return None if result is _DB_UNAVAILABLE else result
 
 
@@ -118,7 +126,7 @@ def _row_battery_level(ctx, percent):
 def _charging_likely(ctx):
     """Whether the recent voltage trend reads as a charge, by the shared
     estimate at this page's own (hold-aware) cadence."""
-    rows = _safe_query(ctx.state_dir, _recent_battery)
+    rows = _read(ctx, _recent_battery)
     if rows is _DB_UNAVAILABLE:
         rows = None
     return health_signals.charging_likely(
