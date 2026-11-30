@@ -38,6 +38,10 @@ echo "==> Streaming the committed tree at ${SHA} to ${SSH_TARGET}:${INCOMING}"
 # server/state/** is excluded even though it is (mostly) untracked,
 # because server/state/.gitignore itself is a tracked file and would
 # otherwise be the one server/state/ entry that leaks into the archive.
+# Tests and test data never ship: every test_*.py module, every conftest.py,
+# every tests/ directory, and the two data directories only tests read
+# (server/fixtures/, companion/testdata/). The host runs none of them, so
+# they would only add size, copy time and surface to a read-only release.
 # SC2029: INCOMING is expanded locally on purpose; it is a fixed path built
 # from a hex SHA, so it needs no remote-side quoting beyond the single quotes.
 # shellcheck disable=SC2029
@@ -45,6 +49,11 @@ git -C "${REPO_ROOT}" archive --format=tar "${SHA}" -- \
     server stub-server companion deploy adsb-test/runway3.json \
     firmware/signing/skypane-signing-pubkey.pem \
     ':(exclude)server/state/**' \
+    ':(exclude,glob)**/test_*.py' \
+    ':(exclude,glob)**/conftest.py' \
+    ':(exclude,glob)**/tests/**' \
+    ':(exclude,glob)server/fixtures/**' \
+    ':(exclude,glob)companion/testdata/**' \
     | ssh "${SSH_TARGET}" "sudo install -d -m 0755 /opt/skypane/releases \
         && sudo rm -rf '${INCOMING}' \
         && sudo install -d -m 0755 '${INCOMING}' \

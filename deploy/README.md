@@ -554,7 +554,10 @@ deploy/deploy.sh ubuntu@<vps-ip>
 Re-run this any time `server/`, `stub-server/`, `companion/`, `deploy/`, or
 `adsb-test/runway3.json` changes. `deploy.sh` ships exactly the committed
 tree at the current git SHA (`git archive`, no local edits, no untracked
-files, never `state/`, `.venv/` or `skypane.env`) into
+files, never `state/`, `.venv/` or `skypane.env`, and no tests or test
+data: every `test_*.py`, every `conftest.py`, every `tests/` directory,
+`server/fixtures/` and `companion/testdata/` stay in the repository, where CI
+runs them) into
 `/opt/skypane/releases/.incoming-<sha>/` and then runs that release's own
 `deploy/activate.sh <sha>` on the VPS as root, which does everything else:
 
@@ -655,7 +658,9 @@ for the commit. A tip that touched only Markdown, `.planning`, `.claude`,
 LICENSE or 3D model files under `hardware/cad` has no CI run; pass the
 optional `ci_sha` input (the full SHA of the commit whose CI run counts)
 and the workflow accepts it if no shipped path differs between that commit
-and the tip.
+and the tip. That comparison covers the whole `server`, `stub-server`,
+`companion` and `deploy` trees, tests included, so it is stricter than the
+release itself.
 
 ### Which commits start CI
 

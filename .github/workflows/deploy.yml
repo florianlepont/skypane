@@ -93,6 +93,8 @@ jobs:
             git fetch --quiet --depth=1 origin "${CI_SHA}"
             # Commits that never run CI (Markdown, 3D model files) may sit
             # between the CI commit and the tip; any shipped path may not.
+            # The list is a superset of the release: deploy.sh drops tests,
+            # and a test-only change still blocks a deploy here.
             if ! git diff --quiet "${CI_SHA}" "${GITHUB_SHA}" -- \
                 server stub-server companion adsb-test/runway3.json deploy \
                 firmware/signing/skypane-signing-pubkey.pem \
