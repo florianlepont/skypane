@@ -30,8 +30,11 @@ This is a package, split by responsibility:
   status indicators (source-fault badge, low-battery icon).
 - `hold_screens.py` - the four non-active-flight canvases (empty, quiet
   hours, display off, battery empty).
-- `layout.py` - band, top labels, illustration placement, and the two
-  canvas builders (`build_canvas`/`render_panel`).
+- `canvas_helpers.py` - illustration load, resize and placement, and the
+  legal-palette guard, shared by the classic, landscape and giant
+  renderers.
+- `layout.py` - band, top labels, and the two canvas builders
+  (`build_canvas`/`render_panel`); re-exports the `canvas_helpers.py` names.
 - `cli.py` - the manual-QA preview CLI (`build_parser`/`main`).
 
 Every name any caller or test reaches through `server.plane.render` is

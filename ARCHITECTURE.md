@@ -278,7 +278,8 @@ Detection and rendering:
   candidate selection and the command line, and re-exports the geometry.
 - `server/plane/render/`: the renderers. `layout.py` is the dispatcher
   (`build_canvas`), with `style`, `text`, `glyphs`, `hold_screens` and `cli`
-  beside it; `landscape.py`, `landscape_card.py`, `landscape_common.py` and
+  beside it and `canvas_helpers.py` holding the illustration and palette-guard
+  helpers every renderer shares (`layout` re-exports them); `landscape.py`, `landscape_card.py`, `landscape_common.py` and
   `landscape_hold.py` for the landscape family; `giant/` for the
   giant-lettering family (`lettering`, `aircraft`, `field`, `fonts`,
   `compose`, `compose_c`, `compose_landscape`, `geometry_landscape`,
