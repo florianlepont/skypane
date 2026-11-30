@@ -180,11 +180,7 @@ def _registered_state_path(conn, device_id):
     row = fleet_db.get_device(conn, device_id)
     if row is not None:
         return row["state_path"]
-    row = conn.execute(
-        "SELECT previous_state_path FROM pending_devices "
-        "WHERE previous_device_id = ? AND status = ? ORDER BY retired_at DESC LIMIT 1",
-        (device_id, fleet_db.PENDING_STATUS_RETIRED)).fetchone()
-    return None if row is None else row["previous_state_path"]
+    return fleet_db.get_retired_state_path(conn, device_id)
 
 
 def resolve_device_state_dir(root, device_id):

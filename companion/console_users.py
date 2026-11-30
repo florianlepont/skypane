@@ -366,9 +366,7 @@ def _run_action(h, user_id, action, change, success_flash, audit_by_email=False)
     try:
         try:
             with fleet_db.transaction(conn):
-                row = conn.execute(
-                    "SELECT id, email, role, disabled, iss, sub FROM users WHERE id = ?",
-                    (user_id,)).fetchone()
+                row = fleet_db.get_user_account(conn, user_id)
                 if row is None:
                     raise _UnknownUser()
                 target = str(row["email"]) if audit_by_email else str(user_id)
@@ -423,10 +421,10 @@ def _role_would_change(h, user_id, role):
     """Whether the user exists and holds another role than `role`."""
     conn = fleet_db.connect(h.args.state_dir)
     try:
-        row = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+        current = fleet_db.get_user_role(conn, user_id)
     finally:
         conn.close()
-    return row is not None and row["role"] != role
+    return current is not None and current != role
 
 
 def handle_role(h, m):
@@ -493,7 +491,7 @@ def handle_unlink(h, m):
         # The same effect as `fleet_sessions.unlink_identity`, which opens a
         # transaction of its own and so cannot share the audit row's.
         fleet_sessions.delete_sessions_for_user(conn, user_id)
-        conn.execute("UPDATE users SET iss = NULL, sub = NULL WHERE id = ?", (user_id,))
+        fleet_sessions.clear_identity_link(conn, user_id)
         return {}, {"email": row["email"]}
 
     return _run_action(h, user_id, "user.unlink", change, FLASH_UNLINKED)

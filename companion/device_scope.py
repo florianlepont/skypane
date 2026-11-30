@@ -344,10 +344,7 @@ def _owner_emails(root, user_ids):
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
         return {}
     try:
-        marks = ",".join("?" for _ in ids)
-        rows = conn.execute(
-            "SELECT id, email FROM users WHERE id IN (%s)" % marks, ids).fetchall()
-        return {int(row["id"]): str(row["email"]) for row in rows}
+        return fleet_db.get_user_emails(conn, ids)
     except (sqlite3.Error, OSError):
         return {}
     finally:

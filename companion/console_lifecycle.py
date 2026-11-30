@@ -210,9 +210,7 @@ def _reassign_refusal(conn, device_id, owner_id):
         return FLASH_NOT_FOUND
     if owner_id is None:
         return FLASH_OWNER_UNAVAILABLE
-    row = conn.execute(
-        "SELECT email, disabled FROM users WHERE id = ?", (owner_id,)).fetchone()
-    if row is None or row["disabled"]:
+    if fleet_db.get_user_disabled(conn, owner_id) is not False:
         return FLASH_OWNER_UNAVAILABLE
     if device["owner_user_id"] == owner_id:
         return FLASH_SAME_OWNER
@@ -243,8 +241,7 @@ def handle_reassign(h, m):
         except _OPERATION_ERRORS as exc:
             return _failed(conn, h, fleet_ops.ACTION_REASSIGN, "device", device_id, exc)
         device = fleet_db.get_device(conn, device_id)
-        email = conn.execute(
-            "SELECT email FROM users WHERE id = ?", (owner_id,)).fetchone()["email"]
+        email = fleet_db.get_user_email(conn, owner_id) or ""
         label = _frame_label(device) if device is not None else device_id
     finally:
         conn.close()
@@ -275,30 +272,6 @@ def _page_number(raw):
     return max(1, int(text))
 
 
-def _target_name(conn, target_type, target_id):
-    """A display name for the audited target, "" when none can be found."""
-    if target_id is None:
-        return ""
-    if target_type == "device":
-        row = conn.execute(
-            "SELECT name FROM devices WHERE id = ?", (target_id,)).fetchone()
-        if row is None:
-            row = conn.execute(
-                "SELECT previous_name AS name FROM pending_devices "
-                "WHERE previous_device_id = ?", (target_id,)).fetchone()
-        return str(row["name"]) if row is not None and row["name"] else ""
-    if target_id.isascii() and target_id.isdigit() and len(target_id) < 10:
-        table, column = {
-            "user": ("users", "email"), "location": ("locations", "name")
-        }.get(target_type, (None, None))
-        if table is not None:
-            row = conn.execute(
-                "SELECT %s AS name FROM %s WHERE id = ?" % (column, table),
-                (int(target_id),)).fetchone()
-            return str(row["name"]) if row is not None and row["name"] else ""
-    return ""
-
-
 _CO_MANAGER_ACTIONS = (fleet_db.ACTION_CO_MANAGER_ADD, fleet_db.ACTION_CO_MANAGER_REMOVE)
 
 
@@ -317,8 +290,7 @@ def _co_manager_note(conn, row):
     user_id, via = detail.get("co_manager_user_id"), detail.get("via")
     email = ""
     if isinstance(user_id, int) and not isinstance(user_id, bool):
-        user = conn.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
-        email = str(user["email"]) if user is not None else ""
+        email = fleet_db.get_user_email(conn, user_id) or ""
     return audit_page.CoManagerNote(email, via if isinstance(via, str) else "")
 
 
@@ -326,7 +298,8 @@ def _event(conn, row):
     return audit_page.AuditEvent(
         ts=int(row["ts"]), actor_label=str(row["actor_label"]),
         actor_is_user=row["actor_user_id"] is not None, action=str(row["action"]),
-        target_primary=_target_name(conn, row["target_type"], row["target_id"]),
+        target_primary=fleet_db.audit_target_name(
+            conn, row["target_type"], row["target_id"]),
         target_id=None if row["target_id"] is None else str(row["target_id"]),
         outcome=str(row["outcome"]), source_ip=row["source_ip"],
         note=_co_manager_note(conn, row))

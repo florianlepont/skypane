@@ -323,11 +323,10 @@ def owner_choice(raw):
 def owner_is_active(state_dir, owner_id):
     conn = fleet_db.connect(state_dir)
     try:
-        row = conn.execute(
-            "SELECT disabled FROM users WHERE id = ?", (owner_id,)).fetchone()
+        disabled = fleet_db.get_user_disabled(conn, owner_id)
     finally:
         conn.close()
-    return row is not None and not row["disabled"]
+    return disabled is False
 
 
 def audit_refusal(h, transitioned):
@@ -366,14 +365,13 @@ def claim_code(h, code, owner_id):
         result = fleet_ops.claim_pairing_code(
             conn, h.args.state_dir, code, owner_id, audit.actor_for(h))
         device = fleet_db.get_device(conn, result.device_id)
-        owner = conn.execute(
-            "SELECT email FROM users WHERE id = ?", (owner_id,)).fetchone()
+        owner_email = fleet_db.get_user_email(conn, owner_id)
     finally:
         conn.close()
     # A frame without a name is shown as "Unnamed frame", never by its id.
     frame = (device["name"] if device is not None and device["name"]
              else fleet_page.unnamed_text())
-    return result.device_id, frame, owner["email"] if owner is not None else ""
+    return result.device_id, frame, owner_email or ""
 
 
 ROUTES = (

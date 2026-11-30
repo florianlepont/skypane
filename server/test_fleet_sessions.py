@@ -332,3 +332,35 @@ def test_sign_in_prunes_dead_sessions_too(conn, monkeypatch):
     later = T0 + fs.ABSOLUTE_LIFETIME_S + 10
     fs.sign_in_user(conn, ISS, "s1", "a@example.com", True, later, _h("fresh"))
     assert [r[0] for r in conn.execute("SELECT id_hash FROM sessions")] == [_h("fresh")]
+
+
+def _identity(conn, user_id):
+    row = conn.execute("SELECT iss, sub FROM users WHERE id = ?", (user_id,)).fetchone()
+    return row["iss"], row["sub"]
+
+
+def test_clear_identity_link_clears_only_that_user(conn):
+    first = _user(conn, "a@example.com", iss=ISS, sub="s1")
+    second = _user(conn, "b@example.com", iss=ISS, sub="s2")
+    fs.clear_identity_link(conn, first)
+    assert _identity(conn, first) == (None, None)
+    assert _identity(conn, second) == (ISS, "s2")
+
+
+def test_clear_identity_link_for_an_unknown_user_changes_nothing(conn):
+    user = _user(conn, iss=ISS, sub="s1")
+    fs.clear_identity_link(conn, user + 100)
+    assert _identity(conn, user) == (ISS, "s1")
+
+
+def test_clear_identity_link_joins_the_callers_transaction(conn):
+    user = _user(conn, iss=ISS, sub="s1")
+    with pytest.raises(RuntimeError):
+        with fleet_db.transaction(conn):
+            fs.clear_identity_link(conn, user)
+            assert _identity(conn, user) == (None, None)
+            raise RuntimeError("the caller rolls back")
+    assert _identity(conn, user) == (ISS, "s1")
+    with fleet_db.transaction(conn):
+        fs.clear_identity_link(conn, user)
+    assert _identity(conn, user) == (None, None)

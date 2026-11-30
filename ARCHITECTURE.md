@@ -313,6 +313,10 @@ Fleet data:
   `server/retire_legacy_state.py`: the owner-run command that moves the
   retired legacy files aside; `server/fleet_ops.py`: register, claim, retire, reassign;
   `server/fleet_sessions.py`: sessions and invite-only identity linking.
+  The companion reaches `fleet.db` only through functions of `server/fleet_db.py`,
+  `server/fleet_ops.py` and `server/fleet_sessions.py`: no companion module runs
+  SQL against the `users`, `devices` or `pending_devices` tables, so a schema
+  step is checked against those three modules.
 - `server/device_dirs.py`: the only code that turns a stored `state_path`
   into a directory. `server/device_config.py`: per-frame configuration.
 - `server/history_db.py`: `history.db`. `server/history_home_stats.py`: the
