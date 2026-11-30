@@ -93,7 +93,7 @@ def build_header(args):
         "",
         "- Label: %s" % args.label,
         "- Commit: %s" % _git_sha(),
-        "- Machine: %s" % platform.node(),
+        "- Machine: %s" % platform.machine(),
         "- Platform: %s" % platform.platform(),
         "- Python: %s" % sys.version.split()[0],
         "- Repeats: %d" % args.repeats,

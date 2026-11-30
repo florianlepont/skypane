@@ -262,6 +262,14 @@ def test_no_function_in_server_or_stub_server_exceeds_80_code_lines(capsys):
     assert exit_code == 0, "function(s) over 80 code lines in server/ or stub-server/:\n%s" % out
 
 
+def test_no_function_in_the_other_maintained_roots_exceeds_80_code_lines(capsys):
+    roots = [os.path.join(REPO_ROOT, d)
+             for d in ("adsb-test", "hardware", "test-support", "firmware")]
+    exit_code = cfs.main(["check", "--max", "80", *roots])
+    out = capsys.readouterr().out
+    assert exit_code == 0, "function(s) over 80 code lines outside the main roots:\n%s" % out
+
+
 def test_tool_own_source_passes_comment_history_check():
     result = subprocess.run(
         [sys.executable, os.path.join(REPO_ROOT, "scripts", "check_comment_history.py"),

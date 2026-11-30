@@ -6,7 +6,8 @@
 # (`[tool.coverage.report] fail_under` in pyproject.toml). Runs the same
 # command CI runs, so there is no drift between CI and a local run.
 
-# Usage: scripts/run-all-tests.sh [-- pytest-args]
+# Usage: scripts/run-all-tests.sh [pytest-args]
+#        scripts/run-all-tests.sh -- [pytest-args]   (a leading -- is dropped)
 #   PYTHON=/other/python3       use a different interpreter
 #   JOBS=1                      serial run
 #   SKYPANE_REQUIRE_BROWSER=1   missing Chromium fails instead of skipping
@@ -35,7 +36,14 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${HERE}/.." && pwd)"
-cd "${REPO_ROOT}"
+cd "${REPO_ROOT}" || exit 1
+
+# A leading `--` only separates this script's own options from pytest's; it
+# is dropped here so the extra-argument rule below and pytest see the same
+# arguments with or without it.
+if [ "${1:-}" = "--" ]; then
+    shift
+fi
 
 PYTHON="${PYTHON:-${REPO_ROOT}/server/.venv/bin/python3}"
 if [ ! -x "${PYTHON}" ]; then

@@ -188,7 +188,7 @@ def fmt_num(value, suffix=""):
     return "%s%s" % (value, suffix)
 
 
-def render_report(by_provider, all_metrics, skipped_lines):
+def _metrics_table_lines(all_metrics, skipped_lines):
     lines = []
     lines.append("## Per-Provider Metrics")
     lines.append("")
@@ -219,7 +219,39 @@ def render_report(by_provider, all_metrics, skipped_lines):
                 fmt_num(metrics["lowest_altitude_ft"], "ft"),
             )
         )
+    return lines
 
+
+def _provider_verdict_lines(name, metrics):
+    v = verdict_for(metrics)
+    lines = ["### %s" % name]
+    lines.append(
+        "- distinct aircraft <=3000ft: %d (threshold %d) -> %s"
+        % (metrics["distinct_hex_below_ceiling"], MIN_DISTINCT_BELOW_CEILING, fmt_pass(v["below_ceiling_pass"]))
+    )
+    lines.append(
+        "- distinct on-ground aircraft: %d (threshold %d) -> %s"
+        % (metrics["distinct_hex_on_ground"], MIN_DISTINCT_ON_GROUND, fmt_pass(v["on_ground_pass"]))
+    )
+    lines.append(
+        "- median position-update gap for best-tracked aircraft (%s, %d poll samples, "
+        "%d reconstructed updates): %s (threshold <=%ss) -> %s"
+        % (
+            metrics["best_tracked_hex"] or "n/a",
+            metrics["best_tracked_sample_count"],
+            metrics["best_tracked_update_count"],
+            fmt_num(metrics["median_update_gap_s"], "s"),
+            fmt_num(MAX_MEDIAN_UPDATE_GAP_S),
+            fmt_pass(v["gap_pass"]),
+        )
+    )
+    lines.append("- **Overall: %s**" % fmt_pass(v["overall"]))
+    lines.append("")
+    return lines
+
+
+def _verdict_lines(all_metrics):
+    lines = []
     lines.append("")
     lines.append("## Viability Verdict")
     lines.append("")
@@ -236,45 +268,33 @@ def render_report(by_provider, all_metrics, skipped_lines):
     )
     lines.append("")
     for name, metrics in all_metrics.items():
-        v = verdict_for(metrics)
-        lines.append("### %s" % name)
-        lines.append(
-            "- distinct aircraft <=3000ft: %d (threshold %d) -> %s"
-            % (metrics["distinct_hex_below_ceiling"], MIN_DISTINCT_BELOW_CEILING, fmt_pass(v["below_ceiling_pass"]))
-        )
-        lines.append(
-            "- distinct on-ground aircraft: %d (threshold %d) -> %s"
-            % (metrics["distinct_hex_on_ground"], MIN_DISTINCT_ON_GROUND, fmt_pass(v["on_ground_pass"]))
-        )
-        lines.append(
-            "- median position-update gap for best-tracked aircraft (%s, %d poll samples, "
-            "%d reconstructed updates): %s (threshold <=%ss) -> %s"
-            % (
-                metrics["best_tracked_hex"] or "n/a",
-                metrics["best_tracked_sample_count"],
-                metrics["best_tracked_update_count"],
-                fmt_num(metrics["median_update_gap_s"], "s"),
-                fmt_num(MAX_MEDIAN_UPDATE_GAP_S),
-                fmt_pass(v["gap_pass"]),
-            )
-        )
-        lines.append("- **Overall: %s**" % fmt_pass(v["overall"]))
-        lines.append("")
+        lines.extend(_provider_verdict_lines(name, metrics))
+    return lines
 
+
+def _overlap_lines(all_metrics):
     provider_names = list(all_metrics.keys())
-    if len(provider_names) == 2:
-        a, b = provider_names
-        set_a = all_metrics[a]["distinct_hex_in_bbox"]
-        set_b = all_metrics[b]["distinct_hex_in_bbox"]
-        both = set_a & set_b
-        only_a = set_a - set_b
-        only_b = set_b - set_a
-        lines.append("### Overlap")
-        lines.append("- Seen by both %s and %s: %d hex" % (a, b, len(both)))
-        lines.append("- Seen only by %s: %d hex" % (a, len(only_a)))
-        lines.append("- Seen only by %s: %d hex" % (b, len(only_b)))
-        lines.append("")
+    if len(provider_names) != 2:
+        return []
+    a, b = provider_names
+    set_a = all_metrics[a]["distinct_hex_in_bbox"]
+    set_b = all_metrics[b]["distinct_hex_in_bbox"]
+    both = set_a & set_b
+    only_a = set_a - set_b
+    only_b = set_b - set_a
+    return [
+        "### Overlap",
+        "- Seen by both %s and %s: %d hex" % (a, b, len(both)),
+        "- Seen only by %s: %d hex" % (a, len(only_a)),
+        "- Seen only by %s: %d hex" % (b, len(only_b)),
+        "",
+    ]
 
+
+def render_report(by_provider, all_metrics, skipped_lines):
+    lines = _metrics_table_lines(all_metrics, skipped_lines)
+    lines.extend(_verdict_lines(all_metrics))
+    lines.extend(_overlap_lines(all_metrics))
     return "\n".join(lines)
 
 
