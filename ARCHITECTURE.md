@@ -295,7 +295,9 @@ Detection and rendering:
 
 Fleet data:
 
-- `server/fleet_db.py`: the `fleet.db` schema, migrations and connections;
+- `server/fleet_db.py`: the `fleet.db` connections and data API;
+  `server/fleet_db_migrations.py`: its schema steps, report details and step
+  table (every name is re-exported by `server/fleet_db.py`);
   `server/fleet_migrate.py`: the deploy-time, expand-only import of the
   retired legacy identity files into `fleet.db` (kept as a tool);
   `server/retire_legacy_state.py`: the owner-run command that moves the
@@ -913,7 +915,7 @@ The 5000 ms busy timeout (`BUSY_TIMEOUT_MS`), the WAL pragma and the
 `user_version` read are shared too. The unification changed no schema, no
 version number, no file mode and no access rule. The schema steps since then
 are ordinary steps of this mechanism: step 5 of `fleet.db`
-(`sessions-user-principal-only`, `server/fleet_db.py`) rebuilds `sessions`
+(`sessions-user-principal-only`, `server/fleet_db_migrations.py`) rebuilds `sessions`
 so that `principal` can only be `'user'` and `user_id` is `NOT NULL`, and
 deletes any `legacy-admin` rows (all expired; the count is printed).
 `history.db` is at `user_version` 2.

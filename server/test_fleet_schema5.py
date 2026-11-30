@@ -10,6 +10,7 @@ import sqlite3
 import pytest
 
 import server.fleet_db as fleet_db
+import server.fleet_db_migrations as fleet_db_migrations
 import server.fleet_sessions as fs
 import server.sqlite_migrations as sqlite_migrations
 from server import hardware
@@ -273,7 +274,7 @@ def test_a_row_count_mismatch_rolls_back_and_the_file_stays_v4(tmp_path, monkeyp
         real_copy(conn)
         conn.execute("DELETE FROM sessions_new WHERE rowid = (SELECT min(rowid) FROM sessions_new)")
 
-    monkeypatch.setattr(fleet_db, "_copy_user_sessions", lossy_copy)
+    monkeypatch.setattr(fleet_db_migrations, "_copy_user_sessions", lossy_copy)
     with pytest.raises(fleet_db.FleetDbError, match="row count"):
         fleet_db.connect(str(tmp_path))
     assert _content(path) == before
@@ -302,11 +303,11 @@ def test_the_step_runs_inside_the_immediate_transaction(tmp_path):
             other.close()
         real(conn)
 
-    fleet_db._copy_user_sessions = spy
+    fleet_db_migrations._copy_user_sessions = spy
     try:
         fleet_db.connect(str(tmp_path)).close()
     finally:
-        fleet_db._copy_user_sessions = real
+        fleet_db_migrations._copy_user_sessions = real
     assert seen == [True, "database is locked"]
 
 
