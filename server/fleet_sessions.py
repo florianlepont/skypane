@@ -20,19 +20,11 @@ Invariants:
 """
 from __future__ import annotations
 
-import os
 import sqlite3
-import sys
 import threading
 from typing import NamedTuple
 
-# Same repo-root sys.path bootstrap as server/fleet_db.py.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/
-_REPO_ROOT = os.path.dirname(_HERE)
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
-
-from server import fleet_db  # noqa: E402
+from server import fleet_db
 
 ABSOLUTE_LIFETIME_S = 30 * 86400
 IDLE_TIMEOUT_S = 7 * 86400

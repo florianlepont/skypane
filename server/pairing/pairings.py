@@ -16,15 +16,7 @@ Leaf module: stdlib plus `server.themes` only.
 """
 from __future__ import annotations
 
-import os
-import sys
 from dataclasses import dataclass
-
-# Allow both `import server.pairings` and direct script execution.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/pairing/
-_REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
 
 from server.panel_format import IDX_BLACK, IDX_BLUE, IDX_GREEN, IDX_RED, IDX_WHITE, IDX_YELLOW
 from server.themes import DEFAULT_THEME_ID, THEMES

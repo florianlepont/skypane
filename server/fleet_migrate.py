@@ -46,7 +46,7 @@ import sqlite3
 import sys
 from dataclasses import dataclass, field
 
-# Same repo-root sys.path bootstrap as server/fleet_db.py.
+# Same repo-root sys.path bootstrap as server/poll_loop.py.
 _HERE = os.path.dirname(os.path.abspath(__file__))  # server/
 _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:

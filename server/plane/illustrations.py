@@ -31,14 +31,15 @@ from typing import NamedTuple
 
 from PIL import Image
 
-# Allow both `import server.plane.illustrations` (package import) and direct
-# script execution, matching enrich.py/render.py's sys.path bootstrap.
-_HERE = os.path.dirname(os.path.abspath(__file__))  # server/plane
-_REPO_ROOT = os.path.dirname(os.path.dirname(_HERE))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
+# Run by path, sys.path[0] is this directory and the absolute `server`
+# imports below cannot resolve, so the main program adds the repository
+# root. Importing the module never edits sys.path.
+if __name__ == "__main__":
+    _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if _REPO_ROOT not in sys.path:
+        sys.path.insert(0, _REPO_ROOT)
 
-from server import device_dirs  # noqa: E402
+from server import device_dirs
 
 # --- Constants ---------------------------------------------------------------
 
