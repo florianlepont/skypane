@@ -96,6 +96,13 @@ def test_register_normalises_and_audits(conn):
     assert SECRET not in repr(audit)
 
 
+@pytest.mark.parametrize("typed", [MAC + "\n", " " + MAC.upper() + "\r\n"])
+def test_register_strips_the_typed_mac_before_checking_it(conn, typed):
+    pid = fleet_ops.register_frame(conn, typed, SECRET, HW, ACTOR)
+    assert fleet_db.get_pending(conn, pid)["mac"] == MAC
+    assert [r["mac"] for r in fleet_db.list_pending(conn)] == [MAC]
+
+
 @pytest.mark.parametrize(
     "mac,secret,hw",
     [

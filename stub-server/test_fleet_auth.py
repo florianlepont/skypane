@@ -259,6 +259,7 @@ def test_simulated_hardware_row_authenticates_with_gate_off(live, servers):
 @pytest.mark.parametrize("value", [
     "aa:bb:cc:dd:ee:ff", "AA:BB:CC:DD:EE:FF", "aa:bb:cc:dd:ee", "aa-bb-cc-dd-ee-ff",
     "aa:bb:cc:dd:ee:fg", "", None, 5, "aa:bb:cc:dd:ee:ff:00",
+    "aa:bb:cc:dd:ee:ff\n", "AA:BB:CC:DD:EE:FF\n", "\naa:bb:cc:dd:ee:ff",
 ])
 def test_mac_validators_agree(value):
     byos_ok = byos_server.normalize_mac(value) is not None

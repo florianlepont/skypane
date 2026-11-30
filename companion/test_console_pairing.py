@@ -109,6 +109,22 @@ def test_register_accepts_the_three_mac_spellings(rig, typed):
     assert "Frame registered" in _flash_page(server, cookie, headers)
 
 
+@pytest.mark.parametrize("typed", ["aa:bb:cc:dd:ee:f4\n", " AA-BB-CC-DD-EE-F5\r\n"])
+def test_register_strips_a_trailing_newline_from_the_typed_mac(rig, typed):
+    server, _seed, cookie = rig
+    status, headers, _body = fx.post(server, cookie, "/fleet/register", {
+        "mac": typed, "secret_sha256": fx.SECRET_HASH,
+        "hardware_type": hardware.LEGACY_KEY})
+    assert status == 303 and headers["Location"] == "/fleet"
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        stored = [r["mac"] for r in fleet_db.list_pending(conn)]
+    finally:
+        conn.close()
+    assert stored.count(typed.strip().lower().replace("-", ":")) == 1
+    assert all(mac == mac.strip() for mac in stored)
+
+
 @pytest.mark.parametrize("secret", [
     "ab" * 16, "g" * 64, fx.SECRET_HASH + "0", "", "raw secret value"])
 def test_register_refuses_anything_that_is_not_64_hex_and_does_not_echo_it(rig, secret):

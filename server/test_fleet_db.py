@@ -247,6 +247,40 @@ def test_bad_mac_rejected(conn, mac):
         _dev(conn, a, mac=mac)
 
 
+def test_device_mac_with_a_trailing_newline_is_refused_and_stores_nothing(conn):
+    a = fleet_db.add_user(conn, "a@b.c", "user")
+    with pytest.raises(ValueError):
+        _dev(conn, a, mac=MAC + "\n")
+    assert fleet_db.list_devices(conn) == []
+
+
+def test_pending_mac_with_a_trailing_newline_is_refused_and_stores_nothing(conn):
+    a = fleet_db.add_user(conn, "a@b.c", "user")
+    with pytest.raises(ValueError):
+        fleet_db.register_pending(conn, MAC + "\n", SECRET, hardware.LEGACY_KEY, a)
+    assert fleet_db.list_pending(conn) == []
+
+
+@pytest.mark.parametrize("mac", [
+    "\n" + MAC, MAC + "\r\n", MAC + " ", MAC.upper(), MAC.replace(":", "-")])
+def test_both_mac_writers_refuse_other_stray_characters_and_cases(conn, mac):
+    a = fleet_db.add_user(conn, "a@b.c", "user")
+    with pytest.raises(ValueError):
+        _dev(conn, a, mac=mac)
+    with pytest.raises(ValueError):
+        fleet_db.register_pending(conn, mac, SECRET, hardware.LEGACY_KEY, a)
+    assert fleet_db.list_devices(conn) == []
+    assert fleet_db.list_pending(conn) == []
+
+
+def test_both_mac_writers_still_take_a_plain_lowercase_mac(conn):
+    a = fleet_db.add_user(conn, "a@b.c", "user")
+    _dev(conn, a, mac=MAC)
+    fleet_db.register_pending(conn, MAC2, SECRET, hardware.LEGACY_KEY, a)
+    assert [r["mac"] for r in fleet_db.list_devices(conn)] == [MAC]
+    assert [r["mac"] for r in fleet_db.list_pending(conn)] == [MAC2]
+
+
 @pytest.mark.parametrize("secret", ["A" * 64, "a" * 63, "g" * 64, ""])
 def test_bad_secret_rejected(conn, secret):
     a = fleet_db.add_user(conn, "a@b.c", "user")

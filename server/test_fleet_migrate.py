@@ -172,6 +172,7 @@ def test_invalid_owner_email_is_rejected(seeded):
         {"devices": []},
         ["x"],
         {"devices": {"AA-BB": {"secret_sha256": "0" * 64}}},
+        {"devices": {"aa:bb:cc:dd:ee:01\n": {"secret_sha256": "0" * 64}}},
         {"devices": {"aa:bb:cc:dd:ee:01": {"secret_sha256": "xyz"}}},
         {"devices": {"aa:bb:cc:dd:ee:01": {"secret_sha256": "A" * 64}}},
     ],
@@ -193,6 +194,7 @@ def test_malformed_registry_aborts(seeded, doc):
         {"tokens": {"DE-AD-BE-EF-00-01": "t"}},
         {"tokens": {"DE:AD:BE:EF:00": "t"}},
         {"tokens": {"de:ad:be:ef:00:01\n": "t"}},
+        {"tokens": {"DE:AD:BE:EF:00:01\n": "t"}},
     ],
 )
 def test_malformed_state_aborts(seeded, doc):
