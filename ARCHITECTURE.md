@@ -833,7 +833,9 @@ CI run exists for the commit. Then:
 1. `deploy/deploy.sh <ssh-target>` streams `git archive` of the committed
    tree (`server`, `stub-server`, `companion`, `deploy`,
    `adsb-test/runway3.json`, the firmware public key; never `server/state/`,
-   a virtualenv or the env file) over ssh into
+   a virtualenv, the env file, a test module, a `conftest.py`, a `tests/`
+   directory or the test-only `server/fixtures/` and `companion/testdata/`)
+   over ssh into
    `/opt/skypane/releases/.incoming-<sha>`, and optionally the published
    firmware releases beside it.
 2. `deploy/activate.sh <sha>` runs on the VPS as root. It stages the release,
