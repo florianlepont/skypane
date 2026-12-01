@@ -96,7 +96,7 @@ jobs:
             # The list is a superset of the release: deploy.sh drops tests,
             # and a test-only change still blocks a deploy here.
             if ! git diff --quiet "${CI_SHA}" "${GITHUB_SHA}" -- \
-                server stub-server companion adsb-test/runway3.json deploy \
+                server stub-server companion deploy \
                 firmware/signing/skypane-signing-pubkey.pem \
                 ':(exclude,glob)**/*.md'; then
               echo "::error::Shipped files differ between ci_sha ${CI_SHA} and the tip ${GITHUB_SHA}."

@@ -5,7 +5,7 @@ description: The companion web app's current design system — colour and contra
 
 # SkyPane companion design system
 
-**As of:** 2026-11-29, checked against the code of origin/main `ef229d21` plus the download link under a frame's Battery card, plus the spacing and radius tokens (`--space-6/10/12/14`, `--radius-8/10/12`) and the two-step Add a frame page. Product names are one simple name per page: Fleet/Flotte, Admin, Activity/Activité, Software/Logiciel, Last contact/Dernier contact. The Users and Editor wide tables sit inside their rounded card with a tinted header and no last rule. Confirmation dialogs ask one question in one sentence with the detail behind a 44px disclosure. Flights and Airlines write their count line with one helper (`ui_filter.count_line_html`). A copy confirms with an ink check that springs in (see `references/motion.md`), instant under reduced motion. Add a frame (`/pair-frame`) is two numbered steps on one card (Step 1 name it, optional; Step 2 enter its pairing code). Account ends with a quiet build line ("SkyPane build <id>", tap to copy for support). The Copied label uses a darker green text token in Light (5.02:1). The hover wash (`--color-control-wash`) is theme-aware and visible in Dark (8% of the text colour). The Editor's Missing illustrations list says its "no sighting yet" sentence once, as a caption above the list. The Components page now also shows `.page-section`, `.fleet-tile`, `.dot--off` and `.dot--hollow` and wraps its samples.
+**As of:** 2026-11-29, checked against the code of origin/main `ef229d21` plus the download link under a frame's Battery card, plus the spacing and radius tokens (`--space-6/10/12/14`, `--radius-8/10/12`) and the two-step Add a frame page. Product names are one simple name per page: Fleet/Flotte, Admin, Activity/Activité, Software/Logiciel, Last contact/Dernier contact. The Users and Editor wide tables sit inside their rounded card with a tinted header and no last rule. Confirmation dialogs ask one question in one sentence with the detail behind a 44px disclosure. Flights and Airlines write their count line with one helper (`ui.filter.count_line_html`). A copy confirms with an ink check that springs in (see `references/motion.md`), instant under reduced motion. Add a frame (`/pair-frame`) is two numbered steps on one card (Step 1 name it, optional; Step 2 enter its pairing code). Account ends with a quiet build line ("SkyPane build <id>", tap to copy for support). The Copied label uses a darker green text token in Light (5.02:1). The hover wash (`--color-control-wash`) is theme-aware and visible in Dark (8% of the text colour). The Editor's Missing illustrations list says its "no sighting yet" sentence once, as a caption above the list. The Components page now also shows `.page-section`, `.fleet-tile`, `.dot--off` and `.dot--hollow` and wraps its samples.
 `.planning/workstreams/v1-2/ROADMAP.md` is the live record of plan status.
 
 **Keeping it current.** This skill is not updated automatically. Any PR that changes companion CSS
@@ -16,7 +16,7 @@ and the skill gets fixed.
 
 The numbers of this skill (colour tokens in Light and Dark, radii, spacing, type sizes, motion
 tokens, the 44px target, the 4.5:1 pairs) are checked against the served site by
-`companion/test_browser_design_system_drift.py`, using `companion/testdata/design_system_tokens.json`
+`companion/browser/test_browser_design_system_drift.py`, using `companion/testdata/design_system_tokens.json`
 as the one comparison point. A PR that changes a token updates that manifest, this skill and its
 "as of" line together; the manifest is a hand-copied transcript, so skill = manifest holds by review only.
 
@@ -29,8 +29,8 @@ step: `companion/static/style.css` (tokens, shared components) plus per-area she
 `page_styles.py`; the served CSS and JS are comment-stripped. Vanilla ES5 scripts in `companion/static/`,
 all optional: every page works with scripts blocked. Vendored Leaflet 1.9.4 and OpenStreetMap tiles
 serve the Location page only. The e-ink frame's own palette and fonts never cross into the companion.
-Rendering helpers: `ui_base.py`, `ui_shell.py`, `ui_nav.py`, `ui_components.py`, `ui_groups.py`,
-`ui_segmented.py`, `ui_modal.py`, `ui_save_bar.py`, `ui_filter.py`, `ui_entity_list.py`.
+Rendering helpers: `ui/base.py`, `ui/shell.py`, `ui/nav.py`, `ui/components.py`, `ui/groups.py`,
+`ui/segmented.py`, `ui/modal.py`, `ui/save_bar.py`, `ui/filter.py`, `ui/entity_list.py`.
 Size limits that shape the code: `companion/app.py` at most 1500 lines, a script file at most 1500
 lines, a function at most 80 lines.
 
@@ -115,7 +115,7 @@ lines, a function at most 80 lines.
   (`959px` vs `959.98px`, `699px` vs `699.98px`); `layout.data_table(prose=, desc_columns=)` and its CSS are unused.
 - **Colour debt:** the toast `pending` tone is the one orange left; the accent-vs-status separation floors were made for terracotta.
 - **Strings and code:** dead id `nav.frame_tools`; `CONSOLE_NAV_ENTRIES` still lists Health, Device, Releases
-  (filtered at render, their old addresses redirect); `ui_nav.py` comments still mention the hamburger.
+  (filtered at render, their old addresses redirect); `ui/nav.py` comments still mention the hamburger.
 - **To delete in a later release:** the frozen per-frame airline name files and per-frame artwork
   directories kept for rollback after names and artwork became fleet-wide.
 - **Open decisions:** the desktop sidebar has no theme or language control (they live on Account); "at most six blurred

@@ -23,8 +23,8 @@ for _p in (REPO_ROOT, os.path.join(REPO_ROOT, "test-support")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from server import (  # noqa: E402
-    firmware_registry, fleet_db, fleet_migrate, fleet_ops, hardware, image_container)
+from server import fleet_db, fleet_migrate, fleet_ops, hardware, image_container  # noqa: E402
+from server.firmware import registry as firmware_registry  # noqa: E402
 from skypane_fw_image import build_image  # noqa: E402
 from skypane_frame_server import FrameServer  # noqa: E402
 from skypane_live_state import seed_live_like_state  # noqa: E402

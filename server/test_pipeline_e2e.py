@@ -35,7 +35,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 FIXTURES_DIR = os.path.join(HERE, "fixtures")
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 STUB_SERVER_PATH = os.path.join(REPO_ROOT, "stub-server", "byos_server.py")
 IMAGE_BYTES = 960000
 LEGAL_NIBBLES = {0x0, 0x1, 0x2, 0x3, 0x5, 0x6}

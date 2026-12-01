@@ -16,7 +16,8 @@ this module).
 """
 from urllib.parse import quote
 
-from companion import i18n, layout, prefs, ui_components, ui_groups
+from companion import i18n, layout, prefs
+from companion.ui import components as ui_components, groups as ui_groups
 
 # Literal here, byte-identical to companion/app.py's own LOGIN_ROUTE
 # (and companion/routes.py's), since this module can never import

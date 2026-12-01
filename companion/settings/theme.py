@@ -14,7 +14,8 @@ id (`companion.settings.look`'s colour x style table), so the card works
 with scripts blocked; the picture-first picker is an enhancement.
 """
 from companion import device_scope, i18n
-from companion import theme_preview, ui_components
+from companion import theme_preview
+from companion.ui import components as ui_components
 from companion.layout import escape_html
 import companion.layout as layout
 from server import device_config

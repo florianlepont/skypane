@@ -292,7 +292,7 @@ def test_fake_response_raise_for_status_and_json():
 def test_fw_image_builder_outputs_parse_and_honour_options():
     from skypane_fw_image import CORRUPTIONS, build_image
 
-    from server import firmware_image
+    from server.firmware import image as firmware_image
 
     signed = firmware_image.parse_app_image(build_image("fw-v1.0.0"))
     assert signed.signature_offset is not None

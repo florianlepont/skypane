@@ -54,7 +54,7 @@ pytestmark = pytest.mark.slow
 
 
 # Same shape as scripts/measure_efficiency.py's own FLIGHT_RECORD: a raw
-# aggregator-shaped record inside adsb-test/runway3.json's bbox/altitude
+# aggregator-shaped record inside server/data/runway3.json's bbox/altitude
 # ceiling, climbing well past runway_config.CLIMB_THRESHOLD_FPM (200), so
 # it resolves to a confirmed "departing" state on its very first cycle.
 _FLIGHT_RECORD = {

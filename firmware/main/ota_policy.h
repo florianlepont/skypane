@@ -166,7 +166,7 @@ typedef enum {
 } fp_ota_result_t;
 
 /* The wire token for each result - must equal
- * server/firmware_registry.py's RESULT_TOKENS exactly, since the
+ * server/firmware/registry.py's RESULT_TOKENS exactly, since the
  * server parses this string back out of the device's report. */
 const char *fp_ota_result_token(fp_ota_result_t r);
 

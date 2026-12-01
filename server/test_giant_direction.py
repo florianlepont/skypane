@@ -6,7 +6,7 @@ import pytest
 from PIL import Image, ImageChops
 
 from server import panel_format as pf
-from server.pairings import PAIRINGS
+from server.pairing.pairings import PAIRINGS
 from server.plane.render import giant, style
 from server.plane.render.giant import (
     compose, compose_c, compose_landscape, fonts, geometry_landscape as geo, lettering, split)

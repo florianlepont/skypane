@@ -130,7 +130,7 @@ from companion.pages.resolve_forms import (  # noqa: F401
     _upload_constraints_html,
     _upload_drop_html,
 )
-from companion.ui_base import AIRLINE_EDITOR_LABEL
+from companion.ui.base import AIRLINE_EDITOR_LABEL
 from server.plane import airline_default_types, illustrations
 # manual_resolutions and enrich import this page module in
 # neither direction, so importing them here creates no cycle.

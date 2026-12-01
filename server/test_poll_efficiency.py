@@ -33,7 +33,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -55,7 +55,7 @@ import server.poll_cycle as poll_cycle  # noqa: E402
 pytestmark = pytest.mark.slow
 
 # Same shape and values as scripts/measure_efficiency.py's own FLIGHT_RECORD:
-# a raw aggregator-shaped record positioned inside adsb-test/runway3.json's
+# a raw aggregator-shaped record positioned inside server/data/runway3.json's
 # bbox/altitude ceiling, climbing well past runway_config.CLIMB_THRESHOLD_FPM
 # (200) so it resolves to a confirmed "departing" state on its very first
 # cycle.

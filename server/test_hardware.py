@@ -181,7 +181,7 @@ def test_production_config_never_enables_sim_types() -> None:
 def test_firmware_bound_is_separate_from_display_bound() -> None:
     from skypane_fw_image import build_image
 
-    import server.firmware_image as firmware_image
+    import server.firmware.image as firmware_image
 
     for key in (hardware.LEGACY_KEY, hardware.SIM_CLONE_KEY, hardware.SIM_LANDSCAPE_KEY,
                 hardware.EVALUATION_KEY):

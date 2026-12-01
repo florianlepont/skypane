@@ -13,8 +13,8 @@ shards_mod = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(shards_mod)
 
 PATHS = [
-    "companion/test_browser_big.py",
-    "companion/test_browser_small.py",
+    "companion/browser/test_browser_big.py",
+    "companion/browser/test_browser_small.py",
     "companion/test_mixed.py",
     "companion/test_plain.py",
     "server/test_a.py",
@@ -22,8 +22,8 @@ PATHS = [
     "server/test_c.py",
 ]
 SOURCES = {
-    "companion/test_browser_big.py": "def test_x(): pass\n" * 30,
-    "companion/test_browser_small.py": "def test_x(): pass\n",
+    "companion/browser/test_browser_big.py": "def test_x(): pass\n" * 30,
+    "companion/browser/test_browser_small.py": "def test_x(): pass\n",
     "companion/test_mixed.py": "@pytest.mark.browser\ndef test_x(): pass\n",
     "companion/test_plain.py": "def test_x(): pass\n" * 5,
     "server/test_a.py": "def test_x(): pass\n" * 9,
@@ -54,7 +54,7 @@ def test_a_file_using_the_browser_marker_goes_to_the_browser_group():
 def test_one_shard_returns_the_whole_group():
     shards = _build(1, 1)
     assert shards["browser"][0] == sorted(
-        ["companion/test_browser_big.py", "companion/test_browser_small.py",
+        ["companion/browser/test_browser_big.py", "companion/browser/test_browser_small.py",
          "companion/test_mixed.py"])
 
 
@@ -106,8 +106,8 @@ def test_the_real_browser_group_includes_the_heaviest_browser_files():
     out = subprocess.run(
         [sys.executable, str(_SCRIPT), "files", "browser", "0", "1"],
         capture_output=True, text=True, check=True).stdout.split()
-    assert "companion/test_browser_overhaul_sweep.py" in out
-    assert "companion/test_browser_components_page.py" in out
+    assert "companion/browser/test_browser_overhaul_sweep.py" in out
+    assert "companion/browser/test_browser_components_page.py" in out
     assert "companion/test_static_cache.py" in out
 
 
@@ -151,7 +151,7 @@ def test_a_group_with_no_weights_falls_back_to_the_number_of_tests():
 def test_an_unweighted_file_is_packed_by_the_median_not_by_its_test_count():
     # The unweighted file has 30 tests. Weighing 10, like the two weighted files, it is packed
     # first and shares a shard with one of them; counting its 30 tests it would sit alone.
-    weights = {"companion/test_browser_small.py": 10, "companion/test_mixed.py": 10}
+    weights = {"companion/browser/test_browser_small.py": 10, "companion/test_mixed.py": 10}
     shards = _build(2, 1, weights)
     assert [len(shard) for shard in shards["browser"]] == [2, 1]
 

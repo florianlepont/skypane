@@ -957,7 +957,7 @@ def system_html(ctx):
     information. The source fault and anomaly banner sit above one tile per
     topic, each linking to its block; then one glass group per topic (flight
     data, ADS-B sources, identification, the route directories and backups)."""
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     from companion.pages import fleet_tiles, system_cards
     ctx = page_context.coerce(ctx)
     parts = _state_parts(ctx)

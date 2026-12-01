@@ -12,7 +12,7 @@ import pytest
 import fleet_console_support as fx
 from companion import auth, prefs
 from companion.pages import co_managers_card
-from server import pairing_code
+from server.pairing import code as pairing_code
 
 
 @pytest.fixture(autouse=True)

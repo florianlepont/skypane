@@ -13,7 +13,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import companion.test_status_pages_helpers as shp
-from companion import draw, health_sections, layout, prefs, ui_time
+from companion import draw, health_sections, layout, prefs
+from companion.ui import time as ui_time
 from companion.pages import health_page
 import health_page_composition
 import companion.wake as wake

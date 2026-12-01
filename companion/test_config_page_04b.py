@@ -428,7 +428,7 @@ def test_retired_screen_field_cannot_block_a_valid_settings_save(tmp_path):
 def test_the_console_return_routes_equal_the_console_routes():
     """the Console addresses a settings save may return to are byte-for-byte copies of the
     console's own route constants"""
-    from companion import console_routes
+    from companion.console import routes as console_routes
     from companion.pages import personalisation_cards
     assert personalisation_cards.CONSOLE_LEAVE_ROUTES == (
         console_routes.FLEET_ROUTE, console_routes.USERS_ROUTE, console_routes.AUDIT_ROUTE)

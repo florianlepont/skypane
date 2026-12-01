@@ -11,8 +11,8 @@ from urllib.parse import urlencode
 from companion import device_scope, i18n
 from companion import theme_preview
 import companion.layout as layout
-from companion import ui_components
-from companion import ui_modal, ui_segmented
+from companion.ui import components as ui_components
+from companion.ui import modal as ui_modal, segmented as ui_segmented
 from companion.layout import csrf_field, escape_html
 from server import device_config, history_db
 from server.plane import colour_rules, enrich, name_overrides

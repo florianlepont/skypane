@@ -6,8 +6,8 @@ document title and the navigation label stay the page's plain name ("Home" /
 "Accueil"). The name is user-supplied and escaped by the shared component.
 """
 import companion.i18n as i18n
-import companion.ui_components as ui_components
-from companion.ui_shell import device_display_name
+import companion.ui.components as ui_components
+from companion.ui.shell import device_display_name
 
 # The same id as the navigation label and the document title.
 _PAGE_NAME = i18n.msg("nav.home", "Home")

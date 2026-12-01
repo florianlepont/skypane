@@ -53,7 +53,7 @@ def _write_fake_firmware_cli(path, log_path, current_link, argv_log):
     `current=...`, `<none>` if the symlink does not exist yet -- proof
     that the import ran before the swap, not merely before the post-swap
     restart), and to control its exit code -- server/firmware/cli.py's
-    own real import behaviour is proven by server/test_firmware_cli.py,
+    own real import behaviour is proven by server/firmware/test_firmware_cli.py,
     not re-tested here. Every call also appends one JSON line (module name
     and argv) to `argv_log`, the record the real-argv replay test reads.
     """
@@ -422,8 +422,8 @@ def fake_release(fake_root):
             fake_root.argv_log)
         _write_fake_migration_report(incoming / "server" / "sqlite_migrations.py")
         (incoming / "server" / "requirements.txt").write_text("stubpkg==1.0.0\n")
-        (incoming / "adsb-test").mkdir(parents=True, exist_ok=True)
-        (incoming / "adsb-test" / "runway3.json").write_text("{}\n")
+        (incoming / "server" / "data").mkdir(parents=True, exist_ok=True)
+        (incoming / "server" / "data" / "runway3.json").write_text("{}\n")
         return incoming
 
     return _make

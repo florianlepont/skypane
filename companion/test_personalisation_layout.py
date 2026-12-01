@@ -20,7 +20,8 @@ from companion.settings import look
 from companion_app_server import (
     InProcessAppServer, http_request, session_cookie_for_state_dir, with_csrf)
 from companion_markup import parse_html
-from server import device_config, pairings, screen_layouts
+from server import device_config, screen_layouts
+from server.pairing import pairings
 from server.plane import colour_rules
 
 PAIRING_IDS = ("grey", "blue_light", "red_light", "yellow_light", "white")

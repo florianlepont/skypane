@@ -22,8 +22,8 @@ from companion import airline_collection as collection
 from companion import device_scope
 from companion import i18n
 from companion import illustration_normalize
-from companion import ui_components, ui_filter
-from companion import ui_modal
+from companion.ui import components as ui_components, filter as ui_filter
+from companion.ui import modal as ui_modal
 import companion.layout as layout
 from companion import prefs
 from companion.illustration_normalize import (

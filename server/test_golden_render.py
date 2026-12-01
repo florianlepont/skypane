@@ -39,7 +39,7 @@ from server import device_config, screen_layouts, themes  # noqa: E402
 MANIFEST_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "fixtures", "golden", "legacy_render_baseline.json")
 FIXTURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 PANEL_BYTES = 960000
 
 FLIGHT = {"hex": "3985a7", "callsign": "AF1380", "aircraft_type": "B738"}

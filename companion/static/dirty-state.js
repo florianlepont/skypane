@@ -15,7 +15,7 @@
 
   // Rendered by the server on a bar that only shows once something changed:
   // while it is there the stylesheet keeps the bar out of the first paint.
-  // Must equal companion/ui_save_bar.py's WAIT_ATTR.
+  // Must equal companion/ui/save_bar.py's WAIT_ATTR.
   var WAIT_ATTR = "data-dirty-wait";
 
   var form = document.querySelector("form[data-dirty-form]");
@@ -139,7 +139,7 @@
   }
 
   // The one unsaved-changes question, shared by every page that has a save
-  // bar: the shell renders the dialog once (companion/ui_save_bar.py) and
+  // bar: the shell renders the dialog once (companion/ui/save_bar.py) and
   // this installs it for the page's own form. Every in-app link asks while
   // `isDirty()` holds - the sub-tabs, the bottom tab bar, the More sheet, the
   // sidebar, the frame menu, back and brand links - and so does a post of

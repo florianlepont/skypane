@@ -14,9 +14,9 @@ carry the host page path as `return_to` so the dialog reopens after a change.
 from typing import NamedTuple
 
 from companion import i18n
-from companion.ui_base import escape_html as _esc
-from companion.ui_base import escaped_message as _t
-from companion.ui_base import validation_attrs
+from companion.ui.base import escape_html as _esc
+from companion.ui.base import escaped_message as _t
+from companion.ui.base import validation_attrs
 
 ADD_ROUTE = "/co-managers/add"
 REMOVE_ROUTE = "/co-managers/remove"
@@ -182,7 +182,7 @@ def _return_field(return_to):
 
 
 def _pill(message):
-    from companion import ui_components
+    from companion.ui import components as ui_components
     return ui_components.pill_html(i18n.t(message))
 
 
@@ -277,7 +277,7 @@ def _add_row_html(view, device_id, return_to, prefix, as_dialog):
     opens the Add co-manager dialog."""
     if not as_dialog or (view.is_admin_viewer and not view.candidates):
         return _inline_add_row(view, device_id, return_to, prefix)
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     row = ui_groups.row(
         i18n.t(_ADD_BUTTON), icon="icon-plus", href="#" + add_dialog_id(device_id),
         chevron=False, extra_class="access-add")
@@ -288,7 +288,7 @@ def add_dialog_html(view, device_id, return_to, dismiss_href, frame_name=""):
     """The Add co-manager dialog of one frame (the picker of invited people
     for an administrator, the typed address for an owner); "" when an
     administrator has nobody left to add."""
-    from companion import ui_modal
+    from companion.ui import modal as ui_modal
     if view.is_admin_viewer and not view.candidates:
         return ""
     prefix = "co-manager-dialog"
@@ -316,7 +316,7 @@ def access_rows_html(
     as a last row (the inline form, or one row opening the Add co-manager dialog
     when `add_as_dialog`). `compact` is the Fleet page's Access section: the
     people and the actions only, with no empty-state text."""
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     rows = []
     rows.append(ui_groups.row(
         label_html=_email_html(view.owner_email),
@@ -354,7 +354,7 @@ def _avatar_html(email, owner=False):
 
 
 def _owner_group_html(view, device_id):
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     row = ui_groups.row(
         label_html=_email_html(view.owner_email), value_html=_pills_html((_PILL_OWNER,)),
         lead_html=_avatar_html(view.owner_email, owner=True), extra_class="access-person")
@@ -366,7 +366,7 @@ def _owner_group_html(view, device_id):
 def _members_group_html(view, device_id, return_to):
     """The co-managers: one row each with its Remove action, or a dashed
     empty card saying nobody has been added."""
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     label_id = access_dialog_id(device_id) + "-people"
     if not view.members:
         return ui_groups.group_panel(
@@ -390,7 +390,7 @@ def _members_group_html(view, device_id, return_to):
 
 
 def _add_group_html(view, device_id, return_to):
-    from companion import ui_groups
+    from companion.ui import groups as ui_groups
     row = _inline_add_row(view, device_id, return_to, "co-manager", in_dialog=True)
     return ui_groups.group(
         row, label=i18n.t(_ADD_BUTTON),
@@ -406,7 +406,7 @@ def manage_access_dialog_html(view, device_id, frame_name, return_to, open_=Fals
     `return_to` is a whitelisted host
     page path (see `safe_return_to`); the forms send it back so the dialog
     reopens there after a change. `open_` renders it open."""
-    from companion import ui_modal
+    from companion.ui import modal as ui_modal
     body = (
         _owner_group_html(view, device_id)
         + _members_group_html(view, device_id, return_to)
@@ -425,7 +425,7 @@ def _remove_frame_link_html(device_id):
     """The danger link at the left of the action row: a link of its own
     rather than a second surface. It opens the removal confirmation, which
     stacks over the Manage access dialog."""
-    from companion import ui_modal
+    from companion.ui import modal as ui_modal
     return ui_modal.trigger_html(
         remove_frame_dialog_id(device_id), _t(_REMOVE_FRAME_TEXT),
         "access-remove-frame__link")
@@ -434,7 +434,7 @@ def _remove_frame_link_html(device_id):
 def remove_frame_dialog_html(device_id, frame_name):
     """The confirmation of an owner removing their frame. The form posts no
     id; the server acts on the frame in the path, for its owner only."""
-    from companion import ui_modal
+    from companion.ui import modal as ui_modal
     body = '<p class="text-body">%s%s</p>%s' % (
         _warning_icon(), _t(_REMOVE_FRAME_CONSEQUENCE),
         ui_modal.more_html('<p class="text-body">%s</p>' % _t(_REMOVE_FRAME_DETAIL)))
@@ -448,7 +448,7 @@ def remove_frame_dialog_html(device_id, frame_name):
 def leave_dialog_html(device_id, frame_name, return_to=RETURN_ACCOUNT):
     """The confirm-only Leave this frame dialog. The form posts no id; the
     server acts on the caller's own membership."""
-    from companion import ui_modal
+    from companion.ui import modal as ui_modal
     body = '<p class="text-body">%s%s</p>%s' % (
         _warning_icon(), _t(_LEAVE_CONSEQUENCE),
         ui_modal.more_html('<p class="text-body">%s</p>' % _t(_LEAVE_DETAIL)))

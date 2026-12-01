@@ -15,7 +15,8 @@ for _p in (REPO_ROOT, HERE, os.path.join(REPO_ROOT, "test-support")):
 import byos_server  # noqa: E402
 import pytest  # noqa: E402
 import test_pending_pairing as pending  # noqa: E402
-from server import fleet_ops, hardware, pairing_code, pairing_image  # noqa: E402
+from server import fleet_ops, hardware  # noqa: E402
+from server.pairing import code as pairing_code, image as pairing_image  # noqa: E402
 
 PANEL_BYTES = 960000
 _fetch_image = pending._fetch_image

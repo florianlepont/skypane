@@ -4,7 +4,8 @@ work (modal.js and the dialog.modal rules). Browser behaviour of the
 component is asserted on the first page that adopts it."""
 import pytest
 
-from companion import i18n, layout, ui_modal
+from companion import i18n, layout
+from companion.ui import modal as ui_modal
 from companion_app_server import get, login, served_asset, served_stylesheet
 from companion_markup import css_rules, declarations_for, parse_html, strip_js_comments_and_strings
 

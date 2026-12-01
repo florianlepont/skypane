@@ -28,14 +28,14 @@ python3 query_aggregator.py --provider adsbfi --json
 ```
 
 One-shot query against adsb.fi and/or airplanes.live, geofenced to
-`runway3.json`. Prints, per provider, every aircraft currently inside the
+`server/data/runway3.json`. Prints, per provider, every aircraft currently inside the
 runway-3 bounding box, its altitude (or `ON GROUND` if the provider reports
 the on-ground sentinel instead of a number), ground speed, and position.
 Useful for a quick "is anything even in the box right now" check before
 committing to a long sampling run.
 
 Flags: `--provider {adsbfi,airplaneslive,both}` (default `both`),
-`--geofence PATH` (default `runway3.json` next to this script),
+`--geofence PATH` (default `server/data/runway3.json`),
 `--json` (machine-readable output), `--timeout SECONDS` (default 15).
 
 ### 2. `sample_window.py` — unattended sampling over a real window
@@ -77,9 +77,10 @@ data is read:
 
 That report is what gets transcribed into `RESULTS.md` — see below.
 
-## `runway3.json`
+## `server/data/runway3.json`
 
-The geofence every tool above shares: a `center`/`radius_nm` used as the
+The geofence every tool above shares (it lives next to the server's other
+reference data, because the production units read it): a `center`/`radius_nm` used as the
 query origin, a tightened `bbox` around the runway-3 corridor (not the
 whole airport, so an aircraft on a distant taxiway doesn't count), an
 `alt_ceiling_ft` of 3000 (below which an aircraft is approaching, rolling

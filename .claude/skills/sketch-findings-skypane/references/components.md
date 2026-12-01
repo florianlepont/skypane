@@ -7,7 +7,7 @@ component's job, and never style a bare `<button>`.
 
 Guards: `companion/test_components_page.py` fails when a public helper of the component
 modules is neither rendered on that page nor named in its `EXEMPT` table with a reason;
-`companion/test_browser_components_page.py` checks every family's geometry and contrast at
+`companion/browser/test_browser_components_page.py` checks every family's geometry and contrast at
 360 and 1280px, light and dark, English and French. The page renders each family through
 the helper the pages call, in the states that matter (default, selected, disabled, error, long
 text, empty, open/closed). It also shows `.page-section` (plain, ok, warn, error), the fleet tiles (`.fleet-tile`: by
@@ -15,9 +15,9 @@ status, linking with the Details mark, wide, and `compact` as on the System page
 `.dot--off` and `.dot--hollow` dots, each dot beside its word. Only the result dialog (named in
 `EXEMPT`) is absent; read it from the page that makes one. The samples wrap: the docked save
 bar's message wraps in the catalogue (in a page it is one line with an ellipsis), and a switch
-placed straight in a row keeps its width. `companion/test_browser_components_fit.py` checks
+placed straight in a row keeps its width. `companion/browser/test_browser_components_fit.py` checks
 both, English and French, at 360 and 1280px. It is linked from the System page footer
-(`console_fleet_view.py`). To add a component or state: add the helper, add a family or
+(`console/fleet_view.py`). To add a component or state: add the helper, add a family or
 state to `CATALOGUE` with French strings in `companion/i18n_fr/components.py`, run the
 browser test. Tokens: `tokens-and-theming.md`.
 
@@ -25,27 +25,27 @@ browser test. Tokens: `tokens-and-theming.md`.
 
 | Family | Canonical helper | Class and states | Use it when |
 |--------|------------------|------------------|-------------|
-| Button | `ui_components.button_html`, `icon_button_html`, `icon_link_html` | `.btn` (44px min height, 15px/600, radius 14px) + `--primary` (the page's one main action, graphite/ivory), `--secondary` (every other action, glass), `--ghost` (quiet text action), `--danger` (destructive), `--icon` (44px square); disabled via `disabled` / `aria-disabled` | any action |
-| Title with icon action | `ui_components.title_action_html`, `pages/home_title.title_html` | `.title-action`: the page `<h1>` with one quiet icon link; generic title 28px (48px from 700px, 24px below 380px; Home overrides to 32px / 44px); hit area 44px centred on the first line; a long title wraps inside its box | the title names the thing and one quick action belongs to it (Account and Fleet rename links; Home shows the name alone) |
+| Button | `ui.components.button_html`, `icon_button_html`, `icon_link_html` | `.btn` (44px min height, 15px/600, radius 14px) + `--primary` (the page's one main action, graphite/ivory), `--secondary` (every other action, glass), `--ghost` (quiet text action), `--danger` (destructive), `--icon` (44px square); disabled via `disabled` / `aria-disabled` | any action |
+| Title with icon action | `ui.components.title_action_html`, `pages/home_title.title_html` | `.title-action`: the page `<h1>` with one quiet icon link; generic title 28px (48px from 700px, 24px below 380px; Home overrides to 32px / 44px); hit area 44px centred on the first line; a long title wraps inside its box | the title names the thing and one quick action belongs to it (Account and Fleet rename links; Home shows the name alone) |
 | Switch | `switch_button_html`, `quick_switch_html` + `quick_switch_state_html` (posted switch), `form_switch_html` | `.switch` (`aria-checked`), 52x32 track, 24px knob, on = accent, off = `--color-switch-off`; the button is the 44px target; a native checkbox in `.settings-checkbox` is drawn as the same switch | a two-state setting |
-| Segmented control | `ui_segmented.segmented_radios_html`, `segmented_buttons_html`, `segmented_links_html`; chips `ui_filter.filter_bar_html`, `chip_links_html` | one glass track with `--seg-edge`; selected = solid `--seg-selected-bg` pill; 44px segments; label then count on one line; links `.personalisation-nav`, chips `.filter-chip`. `chips_scroll=True` makes the chips separate pills on one line that scrolls sideways on a phone (right edge fades, the current pill opens into view) and wraps from 960px | choosing one of 2-6 options; a longer set of kinds (Editor, Audit) |
-| Text field | `ui_components.text_field_html`, `ui_modal.field_error_html` | `.modal__field` label + full-width 44px input + help; error adds `aria-invalid` | any labelled input |
-| Search, menus | `ui_filter.controls_html` (with `server_search_html` / `named_search_html`, `sort_menu_html`, `info_menu_html`, `chips_row_html`, `count_line_html`), `search_field_html`, `ui_entity_list.row_menu_html` | the one filter module of Flights and Airlines, a GET form: row 1 is the search field (the remaining width), the sort and the info button, all 44px; row 2 the scrolling chip row with counts; the count line under the form is ONE element, written by `ui_filter.count_line_html(text, template, attrs)` on both pages: a `<p class="filter-count" data-filter-count role="status">` (Airlines passes the template the script rewrites, Flights passes ` data-flights-view` in `attrs`, a trusted literal, so its live swap keeps finding it). `.entity-count` stays the plain row-count caption of entity lists (`ui_entity_list.count_line_html`) and `.filter-bar__count` stays inside `filter_bar_html` for other lists. Sort is a 44px round icon button opening a `<details class="row-menu">` of radio rows; info opens `.filter-info__panel`. Apply is the no-script send | filtering and sorting a list; row actions |
-| Groups and rows | `ui_groups.group`, `group_panel`, `row`, `section_label`, `chip_html` | `h2.section-label` (13px) over one glass `ul.group` of rows (min 54px, hairline between rows, 32px icon chip, label, detail, value, chevron, trailing control); `group_panel` holds free content; a group never contains a group | every list of settings, facts, entities |
-| Cards | `ui_components.stat_tile`, `status_row`, `section_intro_html`; `.page-section` | glass free-content card; `.stat-tile` survives on the Components page only | free content that cannot be rows |
+| Segmented control | `ui.segmented.segmented_radios_html`, `segmented_buttons_html`, `segmented_links_html`; chips `ui.filter.filter_bar_html`, `chip_links_html` | one glass track with `--seg-edge`; selected = solid `--seg-selected-bg` pill; 44px segments; label then count on one line; links `.personalisation-nav`, chips `.filter-chip`. `chips_scroll=True` makes the chips separate pills on one line that scrolls sideways on a phone (right edge fades, the current pill opens into view) and wraps from 960px | choosing one of 2-6 options; a longer set of kinds (Editor, Audit) |
+| Text field | `ui.components.text_field_html`, `ui.modal.field_error_html` | `.modal__field` label + full-width 44px input + help; error adds `aria-invalid` | any labelled input |
+| Search, menus | `ui.filter.controls_html` (with `server_search_html` / `named_search_html`, `sort_menu_html`, `info_menu_html`, `chips_row_html`, `count_line_html`), `search_field_html`, `ui.entity_list.row_menu_html` | the one filter module of Flights and Airlines, a GET form: row 1 is the search field (the remaining width), the sort and the info button, all 44px; row 2 the scrolling chip row with counts; the count line under the form is ONE element, written by `ui.filter.count_line_html(text, template, attrs)` on both pages: a `<p class="filter-count" data-filter-count role="status">` (Airlines passes the template the script rewrites, Flights passes ` data-flights-view` in `attrs`, a trusted literal, so its live swap keeps finding it). `.entity-count` stays the plain row-count caption of entity lists (`ui.entity_list.count_line_html`) and `.filter-bar__count` stays inside `filter_bar_html` for other lists. Sort is a 44px round icon button opening a `<details class="row-menu">` of radio rows; info opens `.filter-info__panel`. Apply is the no-script send | filtering and sorting a list; row actions |
+| Groups and rows | `ui.groups.group`, `group_panel`, `row`, `section_label`, `chip_html` | `h2.section-label` (13px) over one glass `ul.group` of rows (min 54px, hairline between rows, 32px icon chip, label, detail, value, chevron, trailing control); `group_panel` holds free content; a group never contains a group | every list of settings, facts, entities |
+| Cards | `ui.components.stat_tile`, `status_row`, `section_intro_html`; `.page-section` | glass free-content card; `.stat-tile` survives on the Components page only | free content that cannot be rows |
 | Tiles | `pages/fleet_tiles.py` (`.fleet-tile`) | equal tiles in a grid, 44px or more, a label row, a headline, one meta line, a "Details" chevron when the tile is a link; the state is spelled out in a visually hidden word, never colour alone; a warning or error tile takes a coloured edge. Frame page: three tiles in a row, 2x2 grid never. System page: `compact` tiles, 2 columns on a phone and 3 from 960px, the chevron at the end of the label row and a one-line muted line with a plain-text `title` | a frame's or the platform's state at a glance, each tile leading to the page that holds the whole story |
-| Lists and tables | `ui_entity_list.entity_list_html`, `entity_row_html`, `count_line_html`; `ui_components.data_table` | glass table wrapper (header 12px/600, not uppercase, rows min 56px); the Users and Editor tables sit inside their rounded card: header row tinted with `--color-secondary`, corners follow the card radius (Users clips with `overflow: hidden` and releases the clip while a row menu is open, so the menu is never cut; the Editor cuts the corner cells instead), no rule under the last row; cards or groups below 70rem where the page says so; empty table renders the empty state | entities, tabular data |
-| Pills, dots | `ui_components.pill_html(text, tone, extra_class, dot_class, attrs)`, `status_dot`, `battery_charging_pill_html` | neutral pill, tones `ok` / `info` / `warn` (`PILL_TONES`); an optional page hook class and a leading status dot; ok / warn / error / off dots plus `.dot--hollow`, always with a text label. Never hand-build a `banner__pill` | a status or count beside a title |
+| Lists and tables | `ui.entity_list.entity_list_html`, `entity_row_html`, `count_line_html`; `ui.components.data_table` | glass table wrapper (header 12px/600, not uppercase, rows min 56px); the Users and Editor tables sit inside their rounded card: header row tinted with `--color-secondary`, corners follow the card radius (Users clips with `overflow: hidden` and releases the clip while a row menu is open, so the menu is never cut; the Editor cuts the corner cells instead), no rule under the last row; cards or groups below 70rem where the page says so; empty table renders the empty state | entities, tabular data |
+| Pills, dots | `ui.components.pill_html(text, tone, extra_class, dot_class, attrs)`, `status_dot`, `battery_charging_pill_html` | neutral pill, tones `ok` / `info` / `warn` (`PILL_TONES`); an optional page hook class and a leading status dot; ok / warn / error / off dots plus `.dot--hollow`, always with a text label. Never hand-build a `banner__pill` | a status or count beside a title |
 | Toasts, banners | `toast_html`, `toast_link_action_html`, `toast_post_action_html`, `anomaly_banner`, `frame_notice_markup` | five tones; `.toast--docked` for a persistent state; see Toast and Foreign-frame marker below | an outcome or a standing condition |
-| Empty states | `empty_state` (plain, compact), `ui_filter.filter_empty_html` | compact inside a flush card keeps 16px inner padding; search with no match keeps counts at the whole history's | a list with nothing to show |
-| Dialogs, sheets | `ui_modal.dialog_html` (with `variant`), `result_dialog_html`, `sections_dialog_html`, `choice_dialog_html`, `trigger_html`; `modal.js` | see Dialogs below | a focused task or a question |
-| Save bar | `ui_save_bar.save_bar_html`, `leave_dialog_html` | see Save bar below | unsaved changes |
-| Link card | `ui_components.link_card_html` | a card row with glyph, title, subtitle (the More panel's space card): an accent outline and a 12% accent tint over `--glass-solid` (18% on hover), min height 60px, so it reads as a prominent link, not a plain glass row | a prominent link to another area |
-| Page header | `ui_components.page_header` | title, optional purpose, action | every page |
+| Empty states | `empty_state` (plain, compact), `ui.filter.filter_empty_html` | compact inside a flush card keeps 16px inner padding; search with no match keeps counts at the whole history's | a list with nothing to show |
+| Dialogs, sheets | `ui.modal.dialog_html` (with `variant`), `result_dialog_html`, `sections_dialog_html`, `choice_dialog_html`, `trigger_html`; `modal.js` | see Dialogs below | a focused task or a question |
+| Save bar | `ui.save_bar.save_bar_html`, `leave_dialog_html` | see Save bar below | unsaved changes |
+| Link card | `ui.components.link_card_html` | a card row with glyph, title, subtitle (the More panel's space card): an accent outline and a 12% accent tint over `--glass-solid` (18% on hover), min height 60px, so it reads as a prominent link, not a plain glass row | a prominent link to another area |
+| Page header | `ui.components.page_header` | title, optional purpose, action | every page |
 
 ## Toast
 
-`ui_components.toast_html`, `companion/flash.py` (`FLASH_TONES`), `static/toast.js`.
+`ui.components.toast_html`, `companion/flash.py` (`FLASH_TONES`), `static/toast.js`.
 - Inverse slab; 28px tone disc with glyph; bold title and muted detail split at ` — `;
   optional action (a real POST form such as Undo, or a link) and a 44px dismiss. Tone is
   never colour alone (glyph + hidden spoken prefix). Role `status` for success / info /
@@ -61,12 +61,12 @@ browser test. Tokens: `tokens-and-theming.md`.
 - Persistent states (health anomaly, update rollback, Home attention) use `.toast--docked`:
   glass, in flow, no dismiss, no timer.
 - Live failures (quick switch, expired session) are cloned from a `<template>` into the live
-  region (`session-guard.js`, `ui_shell.py`). The Users Active switch answers with an
+  region (`session-guard.js`, `ui/shell.py`). The Users Active switch answers with an
   `X-Quick-Switch-Result` header and a toast.
 
 ## Foreign-frame marker
 
-`ui_components.frame_notice_markup(email, href)`, shown by `ui_shell.frame_notice_html` only to an
+`ui.components.frame_notice_markup(email, href)`, shown by `ui.shell.frame_notice_html` only to an
 administrator on a personal page of a frame they neither own nor co-manage. One strong slab,
 not a toast: graphite in Light and ivory in Dark, a 3px amber edge, an eye glyph, 16px text
 ("You are viewing **owner@example.org**'s frame", the address in bold, wrapping whole and never
@@ -78,7 +78,7 @@ co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
 
 ## Dialogs and sheets
 
-`ui_modal.dialog_html` renders a `<dialog class="modal">` opened by `modal.js` from a trigger.
+`ui.modal.dialog_html` renders a `<dialog class="modal">` opened by `modal.js` from a trigger.
 - Opaque surface over a dimmed page, not glass. On a phone a bottom sheet with 28px top
   radius and a grabber; the dialog container draws no focus ring (its controls do).
 - **Keyboard lift:** every open `dialog.modal` follows the on-screen keyboard. `modal.js` reads
@@ -96,7 +96,7 @@ co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
   and the role and delete confirmations (even margins, one sentence, no subtitle).
 - **Confirmation dialogs** (Retire, Re-activate, Reassign, Leave this frame, Remove this frame,
   Delete user): the title is the one question, the body is one sentence, and any further detail sits
-  behind `ui_modal.more_html` (a closed native `<details class="modal__more">` whose summary "More
+  behind `ui.modal.more_html` (a closed native `<details class="modal__more">` whose summary "More
   detail" / "Plus de détails" is a 44px row with a chevron that turns when it opens; no motion).
   The confirm button names the action (Retire, Delete user, ...) in the danger style, the safe
   button keeps the default focus, and there are exactly two actions. There is no typed-name
@@ -122,7 +122,7 @@ co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
 
 ## Save bar and unsaved changes
 
-One producer, `ui_save_bar.save_bar_html`: a floating bar (message, Cancel, Save), one CSS
+One producer, `ui.save_bar.save_bar_html`: a floating bar (message, Cancel, Save), one CSS
 block `.dirty-bar`, one script `static/dirty-state.js`. Every page with something to save
 uses it (settings, Fleet settings, Location, the Style form pages).
 - Tracked mode (`form_id` of a `data-dirty-form` form): rendered with `data-dirty-wait`;
@@ -152,7 +152,7 @@ uses it (settings, Fleet settings, Location, the Style form pages).
   button naming the frame in view (top bar on a phone, top right of the content on desktop)
   opening a popover (300px wide, rows 52px) with one row per frame and an "Add a frame" row. Rows
   are plain links; `modal.js` adds Escape, outside tap and focus return. The Console has no frame
-  menu: its frames are chosen in the Fleet list. Test: `companion/test_browser_frame_menu.py`.
+  menu: its frames are chosen in the Fleet list. Test: `companion/browser/test_browser_frame_menu.py`.
 
 ## Rules that hold across families
 

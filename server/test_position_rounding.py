@@ -7,9 +7,9 @@ import pytest
 
 import server.detection as detection
 import server.plane.enrich as enrich
-import server.request_budget as rb
-import server.zone_fetch as zone_fetch
-from server import http_fetch
+import server.polling.request_budget as rb
+import server.polling.zone_fetch as zone_fetch
+from server.polling import http_fetch
 
 _CFG = {"detection": {"mode": "position", "radius_km": 9}}
 _FORBIDDEN = ("48.8566", "2.3522", "48.85661", "2.35222")

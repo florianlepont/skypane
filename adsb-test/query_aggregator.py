@@ -51,7 +51,8 @@ PROVIDERS = {
 # Examples). Sleeping longer than the strict minimum leaves headroom.
 MIN_SECONDS_BETWEEN_CALLS = 1.1
 
-DEFAULT_GEOFENCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runway3.json")
+DEFAULT_GEOFENCE = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "server", "data", "runway3.json"))
 
 
 def load_geofence(path):
@@ -189,7 +190,7 @@ def build_parser():
     parser.add_argument(
         "--geofence",
         default=DEFAULT_GEOFENCE,
-        help="Path to the geofence JSON (default: adsb-test/runway3.json next to this script).",
+        help="Path to the geofence JSON (default: server/data/runway3.json in this repository).",
     )
     parser.add_argument(
         "--json",

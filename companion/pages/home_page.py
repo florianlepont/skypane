@@ -21,7 +21,7 @@ import companion.health_signals as health_signals
 import companion.i18n as i18n
 import companion.layout as layout
 import companion.page_context as page_context
-import companion.ui_modal as ui_modal
+import companion.ui.modal as ui_modal
 import companion.user_view as user_view
 from companion.pages import (
     home_battery_row, home_flight_card, home_notice, home_pills, home_recent_strip,

@@ -40,7 +40,7 @@ from companion import device_scope, i18n, layout, page_context, prefs
 from companion.detection_summary import (
     LEGACY_PILL, LEGACY_PILL_NUMBER, display_id_for, is_fail_safe)
 from companion.layout import escape_html
-from companion.ui_components import icon_button_html, pill_html
+from companion.ui.components import icon_button_html, pill_html
 from companion.pages import detection_page as dp
 from companion.settings import quiet_hours
 from companion.settings.form import (

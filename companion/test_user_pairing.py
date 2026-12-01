@@ -9,7 +9,8 @@ from companion_markup import parse_html
 import pytest
 
 import fleet_console_support as fx
-from companion import auth, console_pairing, prefs, throttle
+from companion import auth, prefs, throttle
+from companion.console import pairing as console_pairing
 from companion_app_server import http_request
 from server import fleet_db, hardware
 

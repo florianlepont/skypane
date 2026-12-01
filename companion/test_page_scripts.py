@@ -12,9 +12,10 @@ served or on-disk JS file (companion/test_suite_guards.py G2/G11).
 import pytest
 
 import companion.app as app
-from companion import console_fleet_view, layout, legacy_pages
+from companion import layout, legacy_pages
+from companion.console import fleet_view as console_fleet_view
 from companion.pages import health_page
-from companion.test_browser_ux_helpers import seed_state_dir
+from companion.browser.test_browser_ux_helpers import seed_state_dir
 from companion_app_server import get, login
 from companion_markup import parse_html
 from server.plane import calendar_rules

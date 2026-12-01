@@ -1,0 +1,1290 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Browser checks for both `<dialog>`s' entrance/exit motion, the live theme preview's
+crossfade, the image-hold skeletons, the login card's layout, the
+focused desktop/mobile navigation, the mobile nav's close
+consistency, the restored dirty bar's own clearance geometry, the Health refresh loop's
+failure/recovery pill, overflow sweeps (Home, the recent-flight callsign column, Health's
+disclosure-gated tables, every `<details>` on every page), the cross-document view-transition
+name uniqueness and its reduced-motion opt-out, and the Health freshness line's live-tab
+ticking, hidden-tab idling and no-JS floor.
+
+Read-only checks share one module-scoped, read-only `server` fixture.
+
+Route/width/language/motion-mode combinations with no cross-iteration comparison are
+parametrized rather than looped.
+"""
+import pytest
+
+from companion import auth, layout
+from server import device_config
+from companion.browser.test_browser_ux_helpers import (
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
+    VIEWPORT_WIDTHS_ALL, VIEWPORT_WIDTHS_RESPONSIVE,
+    VIEW_TRANSITION_NAMES, VIEW_TRANSITION_ROUTES,
+    _click_control, _login, _no_js_page, _wait_for_bar, seed_state_dir,
+)
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture(scope="module")
+def server(module_app_server_factory):
+    """The shared, read-only seeded fixture every read-only check in this module measures
+    against — module-scoped because none of them saves a real setting through Enregistrer.
+    """
+    return module_app_server_factory(seed=seed_state_dir, fake_providers=True)
+
+
+@pytest.mark.parametrize(
+    "route,trigger_sel", [
+        ("/flights", "[data-view-panel-src]"),
+        ("/airlines/manage", "[data-view-panel-src]"),
+    ], ids=["history", "airlines"])
+def test_both_dialogs_fade_in_and_leave_nothing_behind(new_context, server, route, trigger_sel):
+    """Both <dialog>s fade and zoom in — measured mid-flight, two frames after the trigger, on
+    History and on the Airlines gallery — settle fully opaque at their own scale, and on
+    close() reach display:none with a zero-area box and a viewport-centre hit test that lands
+    outside them, so an invisible click-swallowing sheet cannot hide behind one.
+    """
+    # The entrance is a stylesheet fact a source scan can read; the close is not. A <dialog>
+    # that fades out but never reaches `display: none` is an invisible sheet in the top layer
+    # that swallows every click on the page beneath it, and only a real hit test can see that.
+    context = new_context(viewport=VIEWPORT_DESKTOP)
+    try:
+        page = context.new_page()
+        _login(page, server.base_url())
+        page.goto(server.base_url() + route)
+        page.wait_for_load_state("networkidle")
+        if page.query_selector(trigger_sel) is None:
+            raise AssertionError(
+                "expected %s to render at least one %s dialog trigger"
+                % (route, trigger_sel))
+        # A picture dialog opens once its picture is in the cache: a visitor who has already
+        # seen the picture taps and the dialog opens within two frames, so have it loaded first.
+        page.evaluate(
+            "sel => new Promise(resolve => {"
+            "const src = document.querySelector(sel).getAttribute('data-view-panel-src');"
+            "if (!src) { resolve(); return; }"
+            "const i = new Image(); i.onload = i.onerror = () => resolve(); i.src = src; })",
+            trigger_sel)
+        opening = page.evaluate(
+            "sel => new Promise(resolve => {"
+            "const d = document.getElementById('panel-lookup-dialog');"
+            "if (!d) { resolve({error: 'no dialog'}); return; }"
+            "document.querySelector(sel).click();"
+            "requestAnimationFrame(() => requestAnimationFrame(() => {"
+            "const s = getComputedStyle(d);"
+            "resolve({open: d.open, opacity: parseFloat(s.opacity),"
+            " dur: s.transitionDuration, props: s.transitionProperty,"
+            " transform: s.transform});"
+            "}));"
+            "})", trigger_sel)
+        if opening.get("error"):
+            raise AssertionError("%s: %s" % (route, opening["error"]))
+        if not opening["open"]:
+            raise AssertionError(
+                "%s: expected the trigger to open the dialog" % (route,))
+        if not (0 <= opening["opacity"] < 1):
+            raise AssertionError(
+                "%s: expected the dialog to be MID-FADE two frames after "
+                "opening (D3: both dialogs fade and zoom in via "
+                "@starting-style), got opacity %r with transition %r on %r "
+                "— a dialog already fully opaque two frames in is the "
+                "instant open this plan replaces"
+                % (route, opening["opacity"], opening["dur"], opening["props"]))
+        page.wait_for_timeout(600)
+        settled = page.evaluate(
+            "() => { const d ="
+            " document.getElementById('panel-lookup-dialog');"
+            "const s = getComputedStyle(d);"
+            "return {opacity: parseFloat(s.opacity), transform: s.transform,"
+            " display: s.display}; }")
+        if settled["opacity"] != 1:
+            raise AssertionError(
+                "%s: expected the dialog to SETTLE fully opaque, got %r"
+                % (route, settled))
+        if settled["transform"] not in ("none", "matrix(1, 0, 0, 1, 0, 0)"):
+            raise AssertionError(
+                "%s: expected the dialog to settle at its own scale, got %r"
+                % (route, settled["transform"]))
+
+        page.click("[data-view-panel-close]:visible")
+        # Deliberately NO settle wait here: the whole point is that the
+        # close is over the instant it happens. A wait would hide
+        # exactly the defect this measures.
+        after = page.evaluate(
+            "() => { const d ="
+            " document.getElementById('panel-lookup-dialog');"
+            "const r = d.getBoundingClientRect();"
+            "const hit = document.elementFromPoint("
+            "Math.round(innerWidth / 2), Math.round(innerHeight / 2));"
+            "return {open: d.open, display: getComputedStyle(d).display,"
+            " area: r.width * r.height,"
+            " hit: !!(hit && d.contains(hit)),"
+            " hitTag: hit ? hit.tagName + '.' + hit.className : null}; }")
+        if after["open"]:
+            raise AssertionError(
+                "%s: the dialog is still open after close()" % (route,))
+        if after["display"] != "none":
+            raise AssertionError(
+                "%s: expected the closed dialog's display to be 'none', got %r "
+                "— a dialog left displayed after close() is an invisible sheet "
+                "over the page (T-23-36) (full read %r)"
+                % (route, after["display"], after))
+        if after["area"] != 0:
+            raise AssertionError(
+                "%s: the closed dialog still occupies %r px2 — %r"
+                % (route, after["area"], after))
+        if after["hit"]:
+            raise AssertionError(
+                "%s: a hit test at the viewport centre still lands INSIDE "
+                "the closed dialog (%r) — every click on the page beneath it "
+                "is being swallowed (T-23-36)" % (route, after["hitTag"]))
+    finally:
+        context.close()
+
+
+def test_the_live_preview_crossfade_settles_correct_through_its_own_listener(new_context, server):
+    """The departures picture follows a change to the departures look and settles on the theme
+    that was actually selected - its src is that radio's own data-preview-src, the new image
+    really loads and the picture stays fully opaque - driven entirely by theme-preview.js's own
+    delegated listener with no save and no dirty-state.js involvement at all.
+    """
+    context = new_context(viewport=VIEWPORT_DESKTOP)
+    try:
+        page = context.new_page()
+        _login(page, server.base_url())
+        page.goto(server.base_url() + "/display")
+        page.wait_for_load_state("networkidle")
+        target = page.evaluate(
+            "() => { const row = document.querySelector("
+            "'[data-look-usage=\"departures\"] .look-pick__grid');"
+            "const cell = [...row.querySelectorAll('label.look-pick__card')].find("
+            "c => c.getAttribute('data-preview-src')"
+            " && !c.querySelector('input[type=radio]').checked);"
+            "return cell ? {value: cell.querySelector('input[type=radio]').value,"
+            " src: cell.getAttribute('data-preview-src')} : null; }")
+        if not target:
+            raise AssertionError("found no unchecked departures table cell to select")
+        _click_control(
+            page,
+            '[data-look-usage="departures"] .look-pick__grid '
+            'label.look-pick__card input[type=radio][value="%s"]' % target["value"])
+        page.wait_for_function(
+            "src => { const i = document.querySelector("
+            "'[data-look-usage=\"departures\"] img.look-frame__image');"
+            " return i.getAttribute('src') === src && i.complete && i.naturalWidth > 0; }",
+            arg=target["src"], timeout=10000)
+        # The arrived picture fades in from a blur (about 900ms) once the next frame
+        # marks it; it must then rest fully opaque with the marker gone. The marker is
+        # also absent before that frame, so two frames pass first: the load handler
+        # queued the marking for the next one.
+        page.evaluate(
+            "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        try:
+            page.wait_for_function(
+                "() => { const i = document.querySelector("
+                "'[data-look-usage=\"departures\"] img.look-frame__image');"
+                " return !i.classList.contains('is-revealed')"
+                " && parseFloat(getComputedStyle(i).opacity) === 1; }", timeout=10000)
+        except Exception:
+            opacity = page.evaluate(
+                "() => parseFloat(getComputedStyle(document.querySelector("
+                "'[data-look-usage=\"departures\"] img.look-frame__image')).opacity)")
+            raise AssertionError(
+                "the picture settled at opacity %r, not fully visible" % (opacity,))
+    finally:
+        context.close()
+
+
+def test_images_hold_their_place_before_they_arrive(new_context, server):
+    """Home's frame picture and the Display page's departures picture each reserve their final
+    box before their image arrives: the real request is held, the real box is measured unloaded
+    (and asserted to be a real box, not a collapsed one, with a skeleton painted in it), the
+    request is let through, and the box after the decoded image lands is plain-equal to the
+    box before it, at the 360px contract floor and at 1280px.
+    """
+    # The only assertion that proves a skeleton did what it was for: the box before the image
+    # resource resolves equals the box after. The image request is held by a route handler
+    # rather than raced against — "measure quickly and hope" is how this kind of check passes
+    # on a fast machine and proves nothing.
+    surfaces = (
+        ("/", ".preview-frame", ".preview-frame__image", "**/gallery/**", 100, ()),
+        # 90: at 360px the departures picture sits beside its read-back and is about 84px
+        # wide, so its 3:4 box is ~99px tall - measured, not assumed.
+        ("/display", '[data-look-usage="departures"] .look-frame__picture',
+         '[data-look-usage="departures"] .look-frame__image',
+         "**/frame-preview/**", 90, ()),
+    )
+    for width in (VIEWPORT_MIN_SUPPORTED["width"], VIEWPORT_DESKTOP["width"]):
+        for route_path, box_sel, img_sel, url_glob, floor, openers in surfaces:
+            context = new_context(
+                viewport={"width": width, "height": VIEWPORT_DESKTOP["height"]})
+            try:
+                page = context.new_page()
+                _login(page, server.base_url())
+                held = []
+                page.route(url_glob, lambda route: held.append(route))
+                page.goto(server.base_url() + route_path, wait_until="domcontentloaded")
+                for opener in openers:
+                    page.click(opener)
+                page.wait_for_selector(img_sel, state="attached")
+                page.wait_for_timeout(400)
+                read = (
+                    "sels => { const b = document.querySelector(sels[0]);"
+                    "const i = document.querySelector(sels[1]);"
+                    "if (!b || !i) return null;"
+                    "const r = e => { const x = e.getBoundingClientRect();"
+                    "return [Math.round(x.width * 100) / 100,"
+                    " Math.round(x.height * 100) / 100]; };"
+                    "return {box: r(b), img: r(i),"
+                    " skeleton: getComputedStyle(i).backgroundImage,"
+                    " complete: i.complete, nat: [i.naturalWidth,"
+                    " i.naturalHeight]}; }")
+                before = page.evaluate(read, [box_sel, img_sel])
+                if before is None:
+                    raise AssertionError(
+                        "%s at %dpx renders no %s/%s to measure"
+                        % (route_path, width, box_sel, img_sel))
+                if before["nat"][0]:
+                    raise AssertionError(
+                        "%s at %dpx: the image resolved before it could be "
+                        "measured unloaded — the hold did not hold (%r)"
+                        % (route_path, width, before))
+                if before["img"][1] < floor:
+                    raise AssertionError(
+                        "%s at %dpx: the UNLOADED image reserves only %r — a "
+                        "collapsed box is the layout shift a skeleton exists to "
+                        "prevent, and it would make the equality below pass for "
+                        "the wrong reason (T-23-39)"
+                        % (route_path, width, before["img"]))
+                if before["skeleton"] == "none":
+                    raise AssertionError(
+                        "%s at %dpx: %s paints no skeleton at all while its "
+                        "image is still coming — the reserved box is correct and "
+                        "completely blank"
+                        % (route_path, width, img_sel))
+                for route_obj in held:
+                    route_obj.continue_()
+                page.unroute(url_glob)
+                page.wait_for_function(
+                    "sel => { const i = document.querySelector(sel);"
+                    " return i.complete && i.naturalWidth > 0; }",
+                    arg=img_sel, timeout=10000)
+                page.wait_for_timeout(200)
+                after = page.evaluate(read, [box_sel, img_sel])
+                if before["box"] != after["box"]:
+                    raise AssertionError(
+                        "%s at %dpx: %s moved when its image arrived — %r before, "
+                        "%r after. A skeleton whose box differs from its image's "
+                        "box IS the layout shift it was added to prevent "
+                        "(T-23-39)"
+                        % (route_path, width, box_sel, before["box"], after["box"]))
+                if before["img"] != after["img"]:
+                    raise AssertionError(
+                        "%s at %dpx: %s itself resized when it arrived — %r "
+                        "before, %r after (T-23-39)"
+                        % (route_path, width, img_sel, before["img"], after["img"]))
+            finally:
+                context.close()
+
+
+def test_login_card_sign_in_link_is_a_full_width_44px_target(new_context, server):
+    """At 390px and at 1280px the sign-in link fills the card's content column and is at
+    least 44px tall, so the page's one action is never a small target.
+    """
+    for width in (390, 1280):
+        context = new_context(viewport={"width": width, "height": 844})
+        try:
+            page = context.new_page()
+            page.goto(server.base_url() + "/login")
+            link = page.locator("a.login-signin").bounding_box()
+            heading = page.locator(".login-card h1").bounding_box()
+            if not link or not heading:
+                raise AssertionError("%dpx: expected the card to be laid out" % width)
+            if link["height"] < 44 - 0.5:
+                raise AssertionError(
+                    "%dpx: the sign-in link must be at least 44px tall, measured %.1f"
+                    % (width, link["height"]))
+            card = page.locator(".login-card").bounding_box()
+            if link["width"] > card["width"] or link["width"] < card["width"] / 2:
+                raise AssertionError(
+                    "%dpx: the sign-in link must fill the card's content column, measured "
+                    "%.1f in a %.1f card" % (width, link["width"], card["width"]))
+        finally:
+            context.close()
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_navigation_omits_redundant_state_and_preserves_current_route(
+        new_context, server, lang):
+    """Both rendered navigation variants stay destination-focused and semantic."""
+    base_url = server.base_url()
+    context = new_context(viewport=VIEWPORT_DESKTOP)
+    try:
+        page = context.new_page()
+        _login(page, base_url)
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        page.goto(base_url + "/fleet")
+        page.wait_for_load_state("networkidle")
+        assert page.locator(".dashboard-sidebar .nav-status").count() == 0
+        assert page.locator('.sidebar-nav a[href="/fleet"][aria-current="page"]').count() == 1
+    finally:
+        context.close()
+
+    context = new_context(viewport=VIEWPORT_PHONE)
+    try:
+        page = context.new_page()
+        _login(page, base_url)
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        page.goto(base_url + "/fleet")
+        page.wait_for_load_state("networkidle")
+        assert page.locator("header.site-header .nav-status").count() == 0
+        current = page.locator('.tab-bar a[href="/fleet"][aria-current="page"]')
+        current.wait_for(state="visible")
+        assert current.count() == 1
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE], ids=["360", "390"])
+def test_theme_choices_fit_and_submit_from_narrow_preferences(
+        new_context, server, lang, viewport):
+    """Every theme choice on the Account page stays visible and keyboard-operable at phone widths."""
+    context = new_context(viewport=viewport)
+    try:
+        page = context.new_page()
+        base_url = server.base_url()
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        _login(page, base_url)
+        page.goto(base_url + "/account")
+        page.wait_for_load_state("networkidle")
+        form = page.locator('.pref-row form[action="/ui-theme"]')
+        form.wait_for(state="visible")
+        form_box = form.bounding_box()
+        assert form_box is not None
+        buttons = form.locator("button.theme-option")
+        assert buttons.count() == 3
+        for index in range(buttons.count()):
+            box = buttons.nth(index).bounding_box()
+            assert box is not None
+            assert box["x"] >= form_box["x"] - 0.5
+            assert box["x"] + box["width"] <= form_box["x"] + form_box["width"] + 0.5
+            assert box["x"] + box["width"] <= viewport["width"] + 0.5
+            assert buttons.nth(index).evaluate("el => el.scrollWidth <= el.clientWidth + 0.5")
+
+        dark = form.locator('button[value="dark"]')
+        dark.focus()
+        assert page.evaluate("() => document.activeElement.value") == "dark"
+        with page.expect_navigation():
+            dark.press("Enter")
+        assert page.evaluate("() => document.documentElement.dataset.uiTheme") == "dark"
+    finally:
+        context.close()
+
+
+# The bar's own clearance geometry against the one other fixed element each breakpoint has,
+# and against the page's own last in-flow element. Independently asserted per
+# breakpoint/language combination with no comparison across them, so this is parametrized on
+# both axes rather than looped.
+
+def _rects_intersect(a, b):
+    return (a["left"] < b["right"] and b["left"] < a["right"]
+            and a["top"] < b["bottom"] and b["top"] < a["bottom"])
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize(
+    "width,height,fixed_sel,fixed_name", [
+        (390, 844, ".tab-bar", "the tab bar"),
+        (1280, 900, ".dashboard-sidebar", "the sidebar column"),
+    ], ids=["390x844", "1280x900"])
+def test_the_dirty_bar_never_overlaps_the_tab_bar_sidebar_or_the_pages_last_element(
+        new_context, server, lang, width, height, fixed_sel, fixed_name):
+    """The restored bar is genuinely position: fixed at both breakpoints, and never
+    intersects the one other fixed element each breakpoint has (the tab bar under 960px, the
+    sticky sidebar column at and above it) and never covers the page's own last in-flow
+    element, measured via resolved getBoundingClientRect()es (never a CSS property value) at
+    390x844 and 1280x900, in both shipped languages (the longer French copy is what makes the
+    bar wrap to two lines).
+    """
+    # This check runs only with scripts enabled. The scripts-blocked variant of the
+    # last-in-flow-element clause is verified live in a real Chromium tab rather than by an
+    # automated check in this file — the automated coverage that does exist for it
+    # (test_config_page.py/test_status_pages.py) reads the CSS source for the
+    # :has(.dirty-bar) clearance rule rather than rendering a scripts-blocked page and
+    # measuring it. That gap is named here rather than assumed covered.
+    base_url = server.base_url()
+    context = new_context(viewport={"width": width, "height": height})
+    try:
+        page = context.new_page()
+        _login(page, base_url)
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        page.goto(base_url + "/display")
+        page.wait_for_load_state("networkidle")
+        current = page.eval_on_selector('input[name="theme"]:checked', "el => el.value")
+        other = next(t for t in device_config.THEME_IDS if t != current)
+        _click_control(page, 'input[name="theme"][value="%s"]' % other)
+        _wait_for_bar(page)
+        # Well past the bar's own entrance animation, which translates it up from below its
+        # resting position — reading geometry mid-flight would measure an unsettled frame.
+        page.wait_for_timeout(600)
+
+        # Scrolled to the bottom: getBoundingClientRect() is viewport-relative, and both the
+        # bar (fixed near the viewport's own foot) and the page's last in-flow element can only
+        # occupy the same region of the viewport once the page is scrolled that far.
+        page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
+
+        # The bar itself renders as the last in-DOM-order child of .dashboard-main and is taken
+        # out of flow by its own position: fixed, so the page's own last in-flow element is the
+        # bar's last non-fixed preceding sibling, never the bar comparing against itself.
+        geom = page.evaluate(
+            "sel => {"
+            " var bar = document.querySelector('[data-dirty-bar]');"
+            " var fixedEl = document.querySelector(sel);"
+            " var main = document.querySelector('.dashboard-main');"
+            " var last = main ? main.lastElementChild : null;"
+            " while (last && getComputedStyle(last).position === "
+            "        'fixed') {"
+            "   last = last.previousElementSibling;"
+            " }"
+            " var r = bar.getBoundingClientRect();"
+            " var out = {bar: {top: r.top, bottom: r.bottom,"
+            "                   left: r.left, right: r.right},"
+            "            barPosition: getComputedStyle(bar).position,"
+            "            fixedPresent: !!fixedEl, lastPresent: !!last};"
+            " if (fixedEl) {"
+            "   var f = fixedEl.getBoundingClientRect();"
+            "   out.fixedEl = {top: f.top, bottom: f.bottom,"
+            "                  left: f.left, right: f.right};"
+            "   out.fixedDisplay = getComputedStyle(fixedEl).display;"
+            " }"
+            " if (last) {"
+            "   var l = last.getBoundingClientRect();"
+            "   out.last = {top: l.top, bottom: l.bottom,"
+            "               left: l.left, right: l.right};"
+            " }"
+            " return out;}", fixed_sel)
+
+        if geom["barPosition"] != "fixed":
+            raise AssertionError(
+                "%s/%s: expected the bar to be position: fixed, got %r "
+                "— the restored bar IS fixed at both breakpoints "
+                "(28-08-PLAN.md Task 2)" % (fixed_name, lang, geom["barPosition"]))
+        if not geom["fixedPresent"] or geom.get("fixedDisplay") == "none":
+            raise AssertionError(
+                "%s/%s: expected %s (%r) visible, got display %r"
+                % (fixed_name, lang, fixed_name, fixed_sel, geom.get("fixedDisplay")))
+        if _rects_intersect(geom["bar"], geom["fixedEl"]):
+            raise AssertionError(
+                "%s/%s: the bar and %s must not intersect; bar %r vs "
+                "%s %r" % (fixed_name, lang, fixed_name, geom["bar"],
+                           fixed_name, geom["fixedEl"]))
+        if not geom["lastPresent"]:
+            raise AssertionError(
+                "%s/%s: expected the page's own last in-flow element "
+                "(.dashboard-main's last child) to exist" % (fixed_name, lang))
+        if _rects_intersect(geom["bar"], geom["last"]):
+            raise AssertionError(
+                "%s/%s: the bar must not cover the page's own last "
+                "in-flow element; bar %r vs last element %r"
+                % (fixed_name, lang, geom["bar"], geom["last"]))
+    finally:
+        context.close()
+
+
+# Nothing on Home paints outside the viewport or outside its own blocks (the strip of recent
+# flights is a deliberate sideways scroller and its tiles are clipped by it).
+# Independently asserted per width/language with no cross-comparison, so parametrized on both
+# axes rather than looped.
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_home_paints_nothing_outside_the_viewport_or_its_cards(new_context, server, width, lang):
+    """Home paints nothing outside the viewport and nothing outside its own blocks, measured in
+    both languages at 390px and at 1280px: documentElement.scrollWidth never exceeds the
+    viewport, no element's right edge clears it (the strip's clipped tiles apart), and no
+    block's content escapes its own box.
+    """
+    # Written to catch the class of defect rather than the one selector that happened to cause
+    # it: every element is measured against the viewport, and every recent-flights descendant
+    # against its own row box. The second half is not redundant: a percentage width cap can
+    # resolve against a content-sized `auto` grid track and clamp the box at every width, which
+    # scrollWidth alone is blind to.
+    probe = (
+        "() => {"
+        "  const vw = window.innerWidth;"
+        "  const escaped = [], spilled = [];"
+        "  document.querySelectorAll('*').forEach(el => {"
+        "    const r = el.getBoundingClientRect();"
+        "    if (r.width > 0 && r.right > vw + 0.5 && !el.closest('.home-strip__tiles'))"
+        "      escaped.push(el.className.toString() || el.tagName);"
+        "  });"
+        "  const rows = ['.home-state', '.home-flight', '.home-pills', '.home-stats']"
+        "    .map(sel => document.querySelector(sel)).filter(row => row && row.offsetParent !== null);"
+        "  rows.forEach(row => {"
+        "    const rr = row.getBoundingClientRect();"
+        "    row.querySelectorAll('*').forEach(el => {"
+        "      const r = el.getBoundingClientRect();"
+        "      if (r.width > 0 && !el.closest('.visually-hidden')"
+        "          && (r.right > rr.right + 0.5 || r.left < rr.left - 0.5))"
+        "        spilled.push(el.className.toString() || el.tagName);"
+        "    });"
+        "  });"
+        "  return {sw: document.documentElement.scrollWidth,"
+        "          cw: document.documentElement.clientWidth,"
+        "          rows: rows.length,"
+        "          escaped: [...new Set(escaped)],"
+        "          spilled: [...new Set(spilled)]};"
+        "}")
+    context = new_context(viewport={"width": width, "height": 844})
+    try:
+        page = context.new_page()
+        base_url = server.base_url()
+        _login(page, base_url)
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        page.goto(base_url + "/")
+        page.locator(".home-flight").first.wait_for(state="visible")
+        seen = page.evaluate(probe)
+        if page.viewport_size["width"] != width:
+            raise AssertionError("expected the measurement to be taken at %dpx" % (width,))
+        if not seen["rows"]:
+            raise AssertionError(
+                "expected the seeded recent-flight rows to render at "
+                "%dpx/%s — with none, this check measures nothing" % (width, lang))
+        if seen["sw"] > width:
+            raise AssertionError(
+                "Home scrolls sideways at %dpx/%s: documentElement."
+                "scrollWidth %d against a client width of %d, painted "
+                "past the right edge by %r (B11)"
+                % (width, lang, seen["sw"], seen["cw"], seen["escaped"]))
+        if seen["escaped"]:
+            raise AssertionError(
+                "expected nothing on Home to paint right of the %dpx "
+                "viewport in %s, got %r (B11)" % (width, lang, seen["escaped"]))
+        if seen["spilled"]:
+            raise AssertionError(
+                "expected every recent-flight row to contain its own "
+                "content at %dpx/%s, but %r painted outside its row box "
+                "— the half of this defect no scrollWidth can see (B11)"
+                % (width, lang, seen["spilled"]))
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize("width", [360, 390, 1280])
+def test_home_prioritises_the_frame_signal_and_keeps_its_actions_usable(
+        new_context, server, width, lang):
+    """The sequence is the hero (current frame and state), then the groups (the facts
+    region stays empty on the personal Home) at every supported delivery width.  Retired healthy dashboard blocks and the day
+    band never return, and every retained Home link can receive a visible keyboard focus."""
+    context = new_context(viewport={"width": width, "height": 844})
+    try:
+        page = context.new_page()
+        base_url = server.base_url()
+        _login(page, base_url)
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        page.goto(base_url + "/")
+        page.locator(".home-state").wait_for(state="visible")
+        hierarchy = page.evaluate(
+            "() => ({"
+            " current: document.querySelector('.home-state').getBoundingClientRect().top,"
+            " flights: document.querySelector('#home-flights').getBoundingClientRect().top,"
+            " facts: document.querySelector('.home-facts').getBoundingClientRect().top,"
+            " strip: !!document.querySelector('.frame-strip'),"
+            " tiles: !!document.querySelector('.home-status-grid'),"
+            " band: !!document.querySelector('.day-band'),"
+            " scrollWidth: document.documentElement.scrollWidth"
+            "})")
+        # The facts region the refresh loop swaps holds nothing but the amber or red
+        # notification (no battery tile, no attention bar on the personal Home).
+        assert hierarchy["current"] < hierarchy["flights"], (
+            "expected current frame -> recent flights at %dpx/%s, got %r"
+            % (width, lang, hierarchy))
+        assert page.locator(".home-facts").count() == 1
+        assert page.locator(".home-facts > :not(.home-notice)").count() == 0, (
+            "the personal Home shows no battery or attention content at %dpx/%s" % (width, lang))
+        assert page.locator(".home-facts .home-action, .home-facts .home-battery").count() == 0
+        assert not hierarchy["strip"] and not hierarchy["tiles"] and not hierarchy["band"], (
+            "retired Home diagnostics returned at %dpx/%s: %r" % (width, lang, hierarchy))
+        assert hierarchy["scrollWidth"] <= width, (
+            "Direction B Home scrolls horizontally at %dpx/%s: %r" % (width, lang, hierarchy))
+        # The Quiet hours dialog's links are inside a closed dialog and cannot take focus.
+        for action in page.locator("main a:visible").all():
+            action.focus()
+            focused = action.evaluate(
+                "el => document.activeElement === el && "
+                "getComputedStyle(el).outlineStyle !== 'none'")
+            assert focused, "Home action lost visible keyboard focus at %dpx/%s" % (width, lang)
+    finally:
+        context.close()
+
+
+# The recent-flight callsign column must never be starved by the time column beside it.
+# Independently asserted per width/language with no cross-comparison, so parametrized on both
+# axes rather than looped.
+
+@pytest.mark.parametrize("lang", ["fr", "en"])
+@pytest.mark.parametrize("width", list(VIEWPORT_WIDTHS_ALL))
+def test_recent_flight_callsigns_are_never_starved(new_context, server, width, lang):
+    """No strip tile's caption is ever wider than its picture, and no callsign is wider than its
+    own box, at 320, 360, 390, 768 or 1280px in either language; Home still never scrolls
+    sideways at any of them."""
+    probe = (
+        "() => {"
+        "  const tiles = [...document.querySelectorAll('figure.home-strip__tile')];"
+        "  const starved = [];"
+        "  tiles.forEach(tile => {"
+        "    const frame = tile.querySelector('.home-strip__frame').getBoundingClientRect();"
+        "    const caption = tile.querySelector('figcaption');"
+        "    const box = caption.getBoundingClientRect().width;"
+        "    const range = document.createRange();"
+        "    range.selectNodeContents(caption);"
+        "    const text = range.getBoundingClientRect().width;"
+        "    if (box > frame.width + 0.5 || text > box + 0.5)"
+        "      starved.push(caption.textContent + ': box ' + box.toFixed(2)"
+        "        + 'px, picture ' + frame.width.toFixed(2) + 'px, text ' + text.toFixed(2) + 'px');"
+        "  });"
+        "  return {tiles: tiles.length, starved: starved,"
+        "          sw: document.documentElement.scrollWidth,"
+        "          cw: document.documentElement.clientWidth};"
+        "}")
+    context = new_context(viewport={"width": width, "height": 844})
+    try:
+        page = context.new_page()
+        base_url = server.base_url()
+        _login(page, base_url)
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        page.goto(base_url + "/")
+        page.locator("figure.home-strip__tile").first.wait_for(state="visible")
+        seen = page.evaluate(probe)
+        if page.viewport_size["width"] != width:
+            raise AssertionError("expected the measurement to be taken at %dpx" % (width,))
+        if not seen["tiles"]:
+            raise AssertionError(
+                "expected seeded recent-flight tiles at %dpx/%s — with none this check measures "
+                "nothing" % (width, lang))
+        if seen["starved"]:
+            raise AssertionError(
+                "a recent-flight caption is wider than its picture or its own box at %dpx/%s: %r"
+                % (width, lang, seen["starved"]))
+        if seen["sw"] > width:
+            raise AssertionError(
+                "Home scrolls sideways at %dpx/%s (documentElement.scrollWidth %d against a "
+                "client width of %d) (B11)" % (width, lang, seen["sw"], seen["cw"]))
+    finally:
+        context.close()
+
+
+# Health's tables must fit their own .data-table-wrap with every disclosure forced open — the
+# readings table is reachable only through a closed-by-default disclosure, so no page-level
+# scan ever lays it out. Independently asserted per language, so parametrized.
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_health_tables_fit_their_wraps_with_every_disclosure_open(new_context, server, lang):
+    """Health's tables each fit inside their own .data-table-wrap at 390px in both languages
+    with every <details> on the page forced open — the readings table is reachable only
+    through a closed-by-default disclosure, and its wrap scrolls while
+    documentElement.scrollWidth never moves, so no page-level assertion can see it.
+    """
+    # Written for the class of defect, not one selector: it opens every <details> on the page
+    # and measures every .data-table-wrap.
+    #
+    # This context requests reduced motion on purpose: setting `details.open = true` and
+    # measuring in the same task is sound only while nothing animates, and reduced motion makes
+    # the final state the immediate state through the app's own global override.
+    probe = (
+        "() => {"
+        "  document.querySelectorAll('details').forEach(d => { d.open = true; });"
+        "  const over = [];"
+        "  const wraps = document.querySelectorAll('.data-table-wrap');"
+        "  let rows = 0;"
+        "  wraps.forEach(w => {"
+        "    const t = w.querySelector('table');"
+        "    if (t) rows += t.querySelectorAll('tbody tr').length;"
+        "    if (w.scrollWidth > w.clientWidth + 0.5) {"
+        "      const cells = t ? t.querySelectorAll('tbody tr:first-child td') : [];"
+        "      over.push({cls: (t ? t.className : w.className).toString(),"
+        "                 wrap: w.clientWidth, table: Math.round(w.scrollWidth),"
+        "                 cols: [...cells].map("
+        "                   c => Math.round(c.getBoundingClientRect().width))});"
+        "    }"
+        "  });"
+        "  return {wraps: wraps.length, rows: rows, over: over,"
+        "          docSW: document.documentElement.scrollWidth,"
+        "          docCW: document.documentElement.clientWidth};"
+        "}")
+    width = 390
+    context = new_context(viewport={"width": width, "height": 844}, reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        base_url = server.base_url()
+        _login(page, base_url)
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+        page.goto(base_url + "/fleet?frame=live&view=battery")
+        page.locator(".battery-readings table").first.wait_for(state="attached")
+        seen = page.evaluate(probe)
+        if page.viewport_size["width"] != width:
+            raise AssertionError("expected the measurement to be taken at %dpx" % (width,))
+        # Both guards exist so this check cannot pass by measuring an empty page: a render that
+        # stops emitting the seeded readings table must fail here rather than measure nothing.
+        if not seen["wraps"]:
+            raise AssertionError(
+                "expected at least one .data-table-wrap on Health at %dpx/%s "
+                "with every disclosure open — with none, this check measures "
+                "nothing" % (width, lang))
+        if not seen["rows"]:
+            raise AssertionError(
+                "expected the seeded tables to render body rows at %dpx/%s — "
+                "with none, this check measures nothing" % (width, lang))
+        if seen["over"]:
+            raise AssertionError(
+                "a table inside a disclosure overflows its own wrap at "
+                "%dpx/%s, giving it a horizontal scrollbar the page itself "
+                "never shows (documentElement.scrollWidth %d against a client "
+                "width of %d): %r — each entry is the table's class, its "
+                "wrap's clientWidth, the table's scrollWidth and the first "
+                "row's column widths (B12's cause, quick task 260913-cz6)"
+                % (width, lang, seen["docSW"], seen["docCW"], seen["over"]))
+    finally:
+        context.close()
+
+
+# The general form of the check above: every <details> on every authenticated page (plus the
+# login page, which renders none) opens without overflowing anything. Independently asserted
+# per width/language, so parametrized on both axes; the inner per-page sweep stays a loop
+# within each combination (one session, one sign-in, all pages measured in turn — not
+# independent scenarios).
+
+_DISCLOSURE_SWEEP_PROBE = (
+    "() => {"
+    "  const all = [...document.querySelectorAll('details')];"
+    "  const closedBefore = all.filter(d => !d.open).length;"
+    "  all.forEach(d => { d.open = true; });"
+    "  const vw = window.innerWidth;"
+    "  const escaped = [], scrolled = [];"
+    "  document.querySelectorAll('*').forEach(el => {"
+    "    const r = el.getBoundingClientRect();"
+    "    let inStrip = false;"
+    "    for (let up = el.parentElement; up; up = up.parentElement) {"
+    "      if (getComputedStyle(up).scrollSnapType.indexOf('x') === 0"
+    "          || up.classList.contains('filter-bar__chips--scroll')) { inStrip = true; break; }"
+    "    }"
+    "    if (r.width > 0 && r.right > vw + 0.5 && !inStrip)"
+    "      escaped.push(el.className.toString() || el.tagName);"
+    "    const cs = getComputedStyle(el);"
+    "    const ox = cs.overflowX;"
+    # A scroll-snap strip (the Airlines type carousel) is a deliberate horizontal scroller
+    # with its own pagination dots, not a page bug the sweep exists to catch.
+    # The scrolling chip row of the filter controls is the same kind of deliberate scroller:
+    # a phone swipes it sideways and no scrollbar is drawn.
+    "    const snaps = cs.scrollSnapType.indexOf('x') === 0"
+    "        || el.classList.contains('filter-bar__chips--scroll');"
+    "    if ((ox === 'auto' || ox === 'scroll') && !snaps"
+    "        && el.scrollWidth > el.clientWidth + 0.5) {"
+    "      const kid = el.firstElementChild;"
+    "      scrolled.push({box: el.className.toString() || el.tagName,"
+    "                     boxWidth: el.clientWidth,"
+    "                     content: Math.round(el.scrollWidth),"
+    "                     firstChild: kid ? (kid.className.toString()"
+    "                                        || kid.tagName) : null});"
+    "    }"
+    "  });"
+    "  return {n: all.length, closedBefore: closedBefore,"
+    "          sw: document.documentElement.scrollWidth,"
+    "          cw: document.documentElement.clientWidth,"
+    "          escaped: [...new Set(escaped)].slice(0, 12),"
+    "          scrolled: scrolled};"
+    "}")
+
+
+def _assert_disclosure_sweep_clean(seen, where, width):
+    if seen["sw"] > width:
+        raise AssertionError(
+            "%s scrolls sideways with every disclosure open: "
+            "documentElement.scrollWidth %d against a client width of %d, "
+            "painted past the right edge by %r"
+            % (where, seen["sw"], seen["cw"], seen["escaped"]))
+    # The scroll-container diagnostic is reported before the viewport one, not by accident:
+    # when a container overflows, every descendant's layout rect extends past the viewport too,
+    # so `escaped` also fires. Naming the container, its box and its content width first is
+    # what actually points at the cause.
+    if seen["scrolled"]:
+        raise AssertionError(
+            "%s gives a scroll container its own horizontal scrollbar with "
+            "every disclosure open, which the page itself never shows "
+            "(documentElement.scrollWidth %d against a client width of %d): "
+            "%r — each entry is the container's class, its clientWidth, its "
+            "scrollWidth and its first child (the readings-table class, "
+            "quick task 260913-eab)"
+            % (where, seen["sw"], seen["cw"], seen["scrolled"]))
+    if seen["escaped"]:
+        raise AssertionError(
+            "%s lays %r out right of the viewport with every disclosure "
+            "open, while the page itself never scrolls sideways "
+            "(documentElement.scrollWidth %d against a client width of %d) "
+            "and no scroll container reports overflow either — so this is "
+            "content escaping with nothing offering a way to reach it"
+            % (where, seen["escaped"], seen["sw"], seen["cw"]))
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize("width", list(VIEWPORT_WIDTHS_RESPONSIVE))
+def test_every_disclosure_on_every_page_opens_without_overflow(new_context, server, width, lang):
+    """Every <details> on every page opens without overflowing anything: all six
+    authenticated pages plus the login page, at 360px, 390px and 1280px, in both languages,
+    with every disclosure on the page forced open. documentElement.scrollWidth never exceeds
+    the viewport, nothing paints right of it, and no scroll container's content is wider than
+    its own box. Each page asserts a minimum disclosure count and that at least one was closed
+    beforehand, so a selector change makes this fail rather than silently measure nothing.
+    """
+    # A collapsed <details> has its contents not laid out at all, so a page measured in its
+    # default state leaves anything asleep inside a disclosure invisible to measurement by
+    # construction. This opens every <details> on every page, so it covers disclosures added
+    # later too, without editing this file.
+    #
+    # (route, minimum <details> the page must render), every authenticated page in nav order.
+    # Each route's own floor is its page-specific disclosure count plus the one shared
+    # `<details class="tab-bar__more">` every authenticated page renders. /flights carries no
+    # disclosure of its own: its rows expose a direct picture action instead.
+    # Personalisation is four views: the Look view (the arrivals "Change" table), Special looks
+    # (the add disclosure) and Calendar (its look's "Change" table), each with the shared tab bar one.
+    pages = (("/", 1), ("/display", 2), ("/display/special-looks", 2),
+             ("/display/calendar", 2),
+             ("/flights", 1),
+             ("/airlines", 1), ("/fleet", 0), ("/fleet?frame=live&view=battery", 1), ("/fleet?view=system", 1))
+    base_url = server.base_url()
+    context = new_context(
+        viewport={"width": width, "height": 844}, reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        context.add_cookies([{
+            "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+
+        # The login page is measured first, in this same context, while it is still the real
+        # unauthenticated page — after _login() below, /login is a 303 to /. It renders no nav
+        # and carries no <details> at all, so its own "this measured something" guard is the
+        # password field, not a disclosure count.
+        page.goto(base_url + "/login")
+        page.locator("a.login-signin").wait_for(state="visible")
+        seen = page.evaluate(_DISCLOSURE_SWEEP_PROBE)
+        if page.viewport_size["width"] != width:
+            raise AssertionError("expected the measurement to be taken at %dpx" % (width,))
+        _assert_disclosure_sweep_clean(
+            seen, "/login at %dpx/%s" % (width, lang), width)
+
+        _login(page, base_url)
+        for route, want in pages:
+            page.goto(base_url + route)
+            page.locator("main").first.wait_for(state="visible")
+            seen = page.evaluate(_DISCLOSURE_SWEEP_PROBE)
+            where = "%s at %dpx/%s" % (route, width, lang)
+            if seen["n"] < want:
+                raise AssertionError(
+                    "expected at least %d <details> on %s, found %d — "
+                    "with fewer, this check measures a state that is no "
+                    "longer there, so it must fail rather than pass on an "
+                    "empty selector (quick task 260913-eab)"
+                    % (want, where, seen["n"]))
+            if not seen["closedBefore"]:
+                raise AssertionError(
+                    "expected at least one of %s's %d <details> to be "
+                    "CLOSED before being forced open on %s — with none, "
+                    "this check measures the same state every other sweep "
+                    "in this file already measures, and adds nothing"
+                    % (route, seen["n"], where))
+            _assert_disclosure_sweep_clean(seen, where, width)
+    finally:
+        context.close()
+
+
+def test_view_transition_names_are_unique_on_every_route(page, server):
+    """Every view-transition name the served stylesheet declares resolves to at most one
+    element on each of the six authenticated routes, counted from the computed value on every
+    element of the real document — the sidebar on all six (page titles carry no name, so every
+    page change cross-fades them the same way), Home's frame
+    picture on Home only, and the declared set itself pinned so a dropped declaration fails
+    rather than emptying the measurement. A name matching twice makes the browser drop the
+    whole transition with no error anywhere, and no source scan can see it.
+    """
+    # A stylesheet scan can prove that a name is declared once; it cannot prove that its
+    # selector matches once. Two navigation landmarks (the sidebar and the bottom tab bar) sit
+    # in every authenticated document at the same time, hidden from each other only by a media
+    # query, so a name hung on a class or element they share is declared exactly once in
+    # style.css, passes every source scan, and resolves to two elements in the DOM — at which
+    # point the browser drops the entire transition with no error or visual difference. Only a
+    # real document can see that.
+    #
+    # Three anti-vacuity guards, since "no name appears twice" is trivially satisfied by a page
+    # that declares no names at all: the served stylesheet's declared set must equal
+    # VIEW_TRANSITION_NAMES's keys, every name must resolve to exactly one element on each
+    # route its entry lists (zero is a failure, not a pass), and to zero on the routes it does
+    # not.
+    probe = (
+        "() => {"
+        "  const declared = [];"
+        "  const walk = (rules) => {"
+        "    for (const r of rules) {"
+        "      if (r.style && r.style.viewTransitionName"
+        "          && r.style.viewTransitionName !== 'none')"
+        "        declared.push(r.style.viewTransitionName);"
+        "      if (r.cssRules) walk(r.cssRules);"
+        "    }"
+        "  };"
+        "  for (const sheet of document.styleSheets) {"
+        "    try { walk(sheet.cssRules); } catch (e) {}"
+        "  }"
+        "  const counts = {}, where = {};"
+        "  const all = document.querySelectorAll('*');"
+        "  all.forEach(el => {"
+        "    const v = getComputedStyle(el).viewTransitionName;"
+        "    if (!v || v === 'none') return;"
+        "    counts[v] = (counts[v] || 0) + 1;"
+        "    (where[v] = where[v] || []).push("
+        "      el.tagName.toLowerCase() + '.' + (el.className.toString() || '-'));"
+        "  });"
+        "  return {declared: declared, counts: counts, where: where,"
+        "          elements: all.length};"
+        "}")
+    base_url = server.base_url()
+    _login(page, base_url)
+    for route in VIEW_TRANSITION_ROUTES:
+        page.goto(base_url + route)
+        page.locator("main").first.wait_for(state="visible")
+        seen = page.evaluate(probe)
+        if seen["elements"] < 20:
+            raise AssertionError(
+                "expected a rendered document on %s, found %d elements — "
+                "with fewer, this check measures nothing"
+                % (route, seen["elements"]))
+        declared = sorted(set(seen["declared"]))
+        if declared != sorted(VIEW_TRANSITION_NAMES):
+            raise AssertionError(
+                "the stylesheet served to %s declares the view-transition "
+                "names %r, but this file pins %r (VIEW_TRANSITION_NAMES) — a "
+                "name added, renamed or dropped in companion/static/style.css "
+                "must be a deliberate edit here too, because every assertion "
+                "below is empty for a name nobody declares"
+                % (route, declared, sorted(VIEW_TRANSITION_NAMES)))
+        # Duplicates first, and over every computed name rather than only the declared three:
+        # the browser's own `root` name on the document element counts here too.
+        for name, count in sorted(seen["counts"].items()):
+            if count > 1:
+                raise AssertionError(
+                    "the view-transition name %r resolves to %d elements on "
+                    "%s (%r) — names must be unique per rendered document or "
+                    "the browser drops the transition silently; if this is a "
+                    "navigation selector, note that more than one navigation "
+                    "landmark is in the DOM of every authenticated page at "
+                    "once, hidden from each other only by a media query"
+                    % (name, count, route, seen["where"][name]))
+        for name, routes in sorted(VIEW_TRANSITION_NAMES.items()):
+            got = seen["counts"].get(name, 0)
+            if route in routes and got != 1:
+                raise AssertionError(
+                    "expected exactly one element carrying the view-transition "
+                    "name %r on %s, found %d — its selector matches nothing "
+                    "there any more, so the transition it names is gone and "
+                    "every uniqueness assertion about it is vacuous"
+                    % (name, route, got))
+            if route not in routes and got:
+                raise AssertionError(
+                    "the view-transition name %r now resolves on %s, which "
+                    "VIEW_TRANSITION_NAMES does not list for it — widening a "
+                    "named selector is a deliberate edit, not a side effect"
+                    % (name, route))
+
+
+@pytest.mark.parametrize("reduced,want_match", [(True, False), (False, True)],
+                          ids=["reduced-motion", "no-preference"])
+def test_the_view_transition_is_off_under_reduced_motion(new_context, server, reduced, want_match):
+    """The cross-document view transition is genuinely opt-out: its at-rule is the only one
+    in the CSSOM, declares navigation: auto, and is nested inside a media rule whose own
+    conditionText — read off the at-rule's parent, never a bare matchMedia() call — evaluates
+    false in a reduced_motion='reduce' context and true in a default one, so a visitor who
+    asked for less motion never has the transition set up at all rather than having one set up
+    and run fast.
+    """
+    # Asking the CSSOM, not watching the pixels: a visual assertion here would be a timing test
+    # on the slowest file in the suite. A bare `matchMedia()` call would be the vacuous version
+    # of this check, since it is false in a reduce context no matter what this app's stylesheet
+    # says and would pass with the at-rule sitting unwrapped at the top level; the condition is
+    # instead read off the at-rule's own parent rule, so the check fails unless the at-rule is
+    # genuinely nested inside a media rule whose condition tracks motion preference.
+    probe = (
+        "() => {"
+        "  const found = [];"
+        "  const walk = (rules, parent) => {"
+        "    for (const r of rules) {"
+        "      if (r.constructor.name === 'CSSViewTransitionRule') {"
+        "        const cond = parent && parent.conditionText"
+        "          ? parent.conditionText : null;"
+        "        found.push({nav: r.navigation, text: r.cssText,"
+        "                    parent: parent ? parent.constructor.name : null,"
+        "                    cond: cond,"
+        "                    matches: cond === null"
+        "                      ? null : matchMedia(cond).matches});"
+        "      }"
+        "      if (r.cssRules) walk(r.cssRules, r);"
+        "    }"
+        "  };"
+        "  for (const sheet of document.styleSheets) {"
+        "    try { walk(sheet.cssRules, null); } catch (e) {}"
+        "  }"
+        "  return found;"
+        "}")
+    base_url = server.base_url()
+    extra = {"reduced_motion": "reduce"} if reduced else {}
+    context = new_context(**extra)
+    try:
+        page = context.new_page()
+        _login(page, base_url)
+        page.goto(base_url + "/")
+        page.locator("main").first.wait_for(state="visible")
+        found = page.evaluate(probe)
+        where = ("a reduced_motion='reduce' context" if reduced
+                 else "a default (no-preference) context")
+        if len(found) != 1:
+            raise AssertionError(
+                "expected exactly one view-transition at-rule in the CSSOM of "
+                "the stylesheet served to %s, found %d (%r) — zero means the "
+                "feature is gone, more than one means two rules disagree about "
+                "whether navigations animate" % (where, len(found), found))
+        rule = found[0]
+        if rule["nav"] != "auto":
+            raise AssertionError(
+                "the view-transition at-rule declares navigation %r in %s — "
+                "only 'auto' actually animates a navigation" % (rule["nav"], where))
+        if rule["parent"] != "CSSMediaRule" or not rule["cond"]:
+            raise AssertionError(
+                "the view-transition at-rule sits at the top level of the "
+                "stylesheet in %s (parent rule %r) rather than inside a media "
+                "rule — so it is LIVE UNDER REDUCED MOTION: style.css's global "
+                "`*, *::before, *::after` override matches ELEMENTS and never "
+                "reaches the ::view-transition pseudo-element tree, which is "
+                "why this wrapper is the opt-out and not a duplicate of it"
+                % (where, rule["parent"]))
+        if "prefers-reduced-motion" not in rule["cond"]:
+            raise AssertionError(
+                "the view-transition at-rule is nested in `@media %s` in %s, "
+                "which says nothing about motion preference — the wrapper "
+                "exists to prevent the transition being SET UP for a visitor "
+                "who asked for less motion" % (rule["cond"], where))
+        if rule["matches"] is not want_match:
+            raise AssertionError(
+                "the media condition guarding the view-transition at-rule "
+                "(`%s`) evaluates to %r in %s, expected %r — under reduced "
+                "motion the transition must never be set up, and under "
+                "no-preference it must be, or the feature is wrapped into "
+                "something nobody ever sees"
+                % (rule["cond"], rule["matches"], where, want_match))
+    finally:
+        context.close()
+
+
+# Health no longer has a generic page-freshness line. The ticker checks below
+# document the retired presentation and are intentionally not collected.
+TICK_SETTLE_MS = 2200
+FRESHNESS_AGE = ".page-header__freshness time[data-relative]"
+
+
+def _retired_relative_age_ticks_in_a_real_tab(page, server):
+    """The Health freshness line's <time data-relative> text advances within ~2s in a real
+    visible tab, starting from text the server already rendered, ending on something that is
+    no longer the server's own clock (the enhancement really did take over), carrying no raw
+    quantity placeholder, and leaving the prefix and pill beside it untouched.
+    """
+    base_url = server.base_url()
+    _login(page, base_url)
+    page.goto(base_url + "/fleet")
+    page.locator(FRESHNESS_AGE).first.wait_for(state="attached")
+    first = page.eval_on_selector(FRESHNESS_AGE, "el => el.textContent")
+    # The server-rendered floor: the element already reads something
+    # correct before any script runs.
+    if not first or not first.strip():
+        raise AssertionError(
+            "expected the freshness age to be rendered by the SERVER before "
+            "anything ticks — the no-JS floor is this element's own text, "
+            "got %r" % (first,))
+    if "#" in first:
+        raise AssertionError(
+            "expected the rendered age to carry no quantity placeholder — "
+            "the wordings are filled server-side and by the script, never "
+            "shown raw, got %r" % (first,))
+    page.wait_for_timeout(TICK_SETTLE_MS)
+    second = page.eval_on_selector(FRESHNESS_AGE, "el => el.textContent")
+    if first == second:
+        raise AssertionError(
+            "expected the freshness age to ADVANCE within %dms in a visible "
+            "tab, read %r then %r — a page that says 'Updated 14:32' is "
+            "telling the truth about a moment and saying nothing about now "
+            "(D14/D22)" % (TICK_SETTLE_MS, first, second))
+    if "#" in second:
+        raise AssertionError("the ticked text carries a raw quantity placeholder: %r" % (second,))
+    # The other half of the same contract the no-JS check below states. The server renders a
+    # clock here; with scripts on the ticker must have replaced it with a live age, so the
+    # settled text must not still be the clock the element's own datetime resolves to. The
+    # first read is deliberately not pinned to the clock: the ticker's first repaint lands one
+    # second after load and this harness cannot promise to read faster than that.
+    instant = page.eval_on_selector(FRESHNESS_AGE, "el => el.getAttribute('datetime')")
+    parsed = layout.parse_iso(instant or "")
+    if parsed is None:
+        raise AssertionError(
+            "expected a machine-readable datetime for the ticker to read, "
+            "got %r" % (instant,))
+    clock = layout.local_clock_text(parsed, now_parsed=parsed)
+    if second == clock:
+        raise AssertionError(
+            "expected the ticker to have replaced the server's clock %r with "
+            "a live age within %dms — the clock is the no-JS floor, the age "
+            "is the enhancement over it (D14/D22)" % (clock, TICK_SETTLE_MS))
+    # It rewrote one element's text and nothing else: the prefix and the pill beside it are
+    # untouched.
+    wrapper = page.eval_on_selector(".page-header__freshness", "el => el.textContent")
+    if "Updated" not in wrapper:
+        raise AssertionError(
+            "expected the freshness line's own prefix to survive the tick — "
+            "the ticker writes textContent on the <time> element and must "
+            "never rewrite a sibling, got %r" % (wrapper,))
+
+
+def _retired_hidden_tab_does_no_work_and_catches_up_on_return(page, server):
+    """A page reporting itself hidden runs no ticker work at all: its age is byte-identical
+    across ~2s, against a control proving the same age does move while visible, and on
+    becoming visible again it is repainted immediately rather than after waiting out an
+    interval.
+    """
+    # Two real ways to hide a page were tried in this harness first and neither works: a second
+    # page in the same context taking focus leaves the first page's document.visibilityState at
+    # "visible" in headless Chromium, and CDP's page-visibility override is not present in this
+    # Chromium at all. So the page's own visibility state is overridden in-page and a real
+    # `visibilitychange` Event is dispatched on document, exercising the shipped script's own
+    # listener and its own document.hidden reads, unmodified.
+    base_url = server.base_url()
+    _login(page, base_url)
+    page.goto(base_url + "/fleet")
+    page.locator(FRESHNESS_AGE).first.wait_for(state="attached")
+    read = "() => document.querySelector(%r).textContent" % FRESHNESS_AGE
+    # Control first: without this the check passes on a page whose element never changes for
+    # any reason at all.
+    control_before = page.evaluate(read)
+    page.wait_for_timeout(TICK_SETTLE_MS)
+    control_after = page.evaluate(read)
+    if control_before == control_after:
+        raise AssertionError(
+            "control: the age did not move in a VISIBLE tab (%r twice), so "
+            "the hidden-tab assertion below would measure nothing"
+            % (control_before,))
+    page.evaluate(
+        "() => {"
+        "  Object.defineProperty(document, 'hidden',"
+        "    {configurable: true, get: () => true});"
+        "  Object.defineProperty(document, 'visibilityState',"
+        "    {configurable: true, get: () => 'hidden'});"
+        "  document.dispatchEvent(new Event('visibilitychange'));"
+        "}")
+    hidden_before = page.evaluate(read)
+    page.wait_for_timeout(TICK_SETTLE_MS)
+    hidden_after = page.evaluate(read)
+    if hidden_before != hidden_after:
+        raise AssertionError(
+            "expected the age NOT to change while the page reports itself "
+            "hidden, read %r then %r over %dms — a once-a-second timer in "
+            "every background tab forever is the one real cost this file "
+            "carries (T-23-14)" % (hidden_before, hidden_after, TICK_SETTLE_MS))
+    # Back in view: the repaint happens immediately, well inside one tick. A tab returning
+    # after a long hidden stretch showing a stale age is the same defect, just later on.
+    page.evaluate(
+        "() => {"
+        "  Object.defineProperty(document, 'hidden',"
+        "    {configurable: true, get: () => false});"
+        "  Object.defineProperty(document, 'visibilityState',"
+        "    {configurable: true, get: () => 'visible'});"
+        "  document.dispatchEvent(new Event('visibilitychange'));"
+        "}")
+    returned = page.evaluate(read)
+    if returned == hidden_after:
+        raise AssertionError(
+            "expected the age to be repainted IMMEDIATELY on becoming "
+            "visible again rather than after waiting out an interval, still "
+            "read %r" % (returned,))
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def _retired_relative_age_is_server_rendered_and_static_without_scripts(new_context, server, lang):
+    """With scripts blocked at 360px, in both languages, the freshness line still renders
+    exactly one <time data-relative> carrying the server's own clock — derived from the
+    element's own datetime, never the ladder's zero bucket and never any age, because nothing
+    there can advance one — and it does not change over ~2s, which is what separates an intact
+    no-JS floor from an enhancement that quietly took over.
+    """
+    base_url = server.base_url()
+    # Needs the UI-language cookie set before the first navigation, which is what
+    # _no_js_page()'s own `cookies` parameter is for.
+    with _no_js_page(
+            new_context, base_url, "/fleet",
+            viewport=VIEWPORT_MIN_SUPPORTED,
+            cookies=[{
+                "name": auth.UI_LANG_COOKIE_NAME,
+                "value": lang, "url": base_url}]) as page:
+        found = page.locator(FRESHNESS_AGE).count()
+        if found != 1:
+            raise AssertionError(
+                "lang=%s: expected exactly one server-rendered <time "
+                "data-relative> in the freshness line with scripts blocked, "
+                "found %d" % (lang, found))
+        seen = page.eval_on_selector(
+            FRESHNESS_AGE, "el => [el.textContent, el.getAttribute('datetime')]")
+        first, instant = seen[0], seen[1]
+        # The server renders the clock as this element's text and the ticker replaces it with
+        # the live age when it runs. The expected value is derived from the element's own
+        # datetime attribute rather than from a wall clock read in this process, so the
+        # assertion cannot flake across a minute boundary.
+        parsed = layout.parse_iso(instant or "")
+        if parsed is None:
+            raise AssertionError(
+                "lang=%s: expected a machine-readable datetime on the "
+                "freshness element for the ticker to read, got %r" % (lang, instant))
+        expected = layout.local_clock_text(parsed, now_parsed=parsed)
+        if first != expected:
+            raise AssertionError(
+                "lang=%s: expected the scripts-blocked page to read the "
+                "server's own clock %r — a value that stays true with no "
+                "script to advance it — got %r" % (lang, expected, first))
+        frozen_zero = layout.relative_age_text(0, lang=lang)
+        if first == frozen_zero:
+            raise AssertionError(
+                "lang=%s: the scripts-blocked page reads the ladder's zero "
+                "bucket %r, which nothing here can ever advance — that is "
+                "A-20's frozen zero, not a no-JS floor" % (lang, frozen_zero))
+        if " ago" in first or "il y a" in first:
+            raise AssertionError(
+                "lang=%s: the scripts-blocked page reads a relative age "
+                "(%r); an age is a claim about NOW and only the ticker can "
+                "keep it true" % (lang, first))
+        if "#" in first:
+            raise AssertionError(
+                "lang=%s: a raw quantity placeholder reached the page: %r" % (lang, first))
+        # PRESENCE ALONE IS NOT THE CHECK. An element that is present AND
+        # changing would mean the enhancement had silently taken over in
+        # a context that is supposed to have none.
+        page.wait_for_timeout(TICK_SETTLE_MS)
+        second = page.eval_on_selector(FRESHNESS_AGE, "el => el.textContent")
+        if first != second:
+            raise AssertionError(
+                "lang=%s: the age CHANGED on a scripts-blocked page (%r -> "
+                "%r) — no script can be running there, so something else is "
+                "rewriting it" % (lang, first, second))
+        if page.viewport_size["width"] != VIEWPORT_MIN_SUPPORTED["width"]:
+            raise AssertionError("expected the measurement at the 360px contract floor")

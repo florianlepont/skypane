@@ -43,7 +43,7 @@ PUBLIC_IP = "93.184.216.34"
 
 import server.plane.calendar_rules as cr  # noqa: E402
 import server.device_config as device_config  # noqa: E402
-from server import http_fetch  # noqa: E402
+from server.polling import http_fetch  # noqa: E402
 
 
 def load_fixture_text(name):

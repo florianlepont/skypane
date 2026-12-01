@@ -19,7 +19,7 @@ import companion.battery as battery
 import companion.battery_chart as battery_chart
 import companion.frame_state as frame_state
 import companion.i18n as i18n
-import companion.ui_time as ui_time
+import companion.ui.time as ui_time
 import companion.wake as wake
 from server import device_config
 from server import fleet_db

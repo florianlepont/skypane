@@ -19,7 +19,8 @@ Save bar: a new special look, an edited special look, the calendar connection
 right) and the calendar's look (the settings route, the look picker). Each belongs to the Special looks or Calendar view
 (`PARENT_VIEWS`), which the navigation marks as current.
 """
-from companion import i18n, theme_preview, ui_save_bar, ui_segmented
+from companion import i18n, theme_preview
+from companion.ui import save_bar as ui_save_bar, segmented as ui_segmented
 from companion import device_scope
 import companion.layout as layout
 from companion.layout import escape_html

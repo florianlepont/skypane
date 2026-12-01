@@ -18,7 +18,7 @@ if REPO_ROOT not in sys.path:
 import server.history_db as history_db  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 CLOCK_BASE = 1_700_000_000.0
 SINCE = "2000-01-01T00:00:00Z"
 

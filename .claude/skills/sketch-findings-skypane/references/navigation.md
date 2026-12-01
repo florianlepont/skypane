@@ -1,7 +1,7 @@
 # Navigation
 
-Code: `companion/ui_nav.py` (bars, More panel, sidebar, space switch), `ui_base.py` (routes,
-labels), `ui_shell.py` (shell, sidebar footer, foreign-frame marker), `console_routes.py`
+Code: `companion/ui/nav.py` (bars, More panel, sidebar, space switch), `ui/base.py` (routes,
+labels), `ui/shell.py` (shell, sidebar footer, foreign-frame marker), `console/routes.py`
 (Console entries), `static/motion.js` (sliding pill, active-tab tap), `static/modal.js` (More
 panel behaviour), `companion/i18n_fr/nav.py` (French). Below 960px the bottom tab bar is the
 navigation; from 960px the glass sidebar is. Exactly one is in the accessibility tree (CSS hides
@@ -13,7 +13,7 @@ bar. The earlier hamburger design lives only in `sources/002-mobile-hamburger-na
 
 ## One page order
 
-The personal pages are one table (`_PERSONAL_PAGES` in `ui_nav.py`) read by both the sidebar
+The personal pages are one table (`_PERSONAL_PAGES` in `ui/nav.py`) read by both the sidebar
 and the bar, so the two can never disagree: **Home, Flights, Airlines, Style, Location**, then
 Account. The Console pages are likewise one list: **Fleet, Users, Editor, Activity, System**, then
 Account. A test pins that the bar labels equal the sidebar labels in the same order, in both
@@ -89,8 +89,8 @@ Health, Device and Releases have no navigation entry: their pages mark Fleet as 
 ## Foreign-frame marker and "Back to Fleet"
 
 When an administrator opens a personal page of a frame they neither own nor co-manage, a strong
-marker sits at the top of the page (`ui_components.frame_notice_markup`, shown by
-`ui_shell.frame_notice_html`): see `components.md`. Its button returns to **the frame being
+marker sits at the top of the page (`ui.components.frame_notice_markup`, shown by
+`ui.shell.frame_notice_html`): see `components.md`. Its button returns to **the frame being
 viewed** in Fleet (`/fleet?frame=<id>`), not to the first frame; a `frame` named in the request is
 ignored and with no frame in scope it is plain `/fleet`.
 
@@ -126,7 +126,7 @@ A new page picks its name and, only if it must fit the bar, a short word. French
   the same PR.
 - Every nav entry carries `aria-current="page"` when current; the More `<summary>` is current on
   pages no cell owns.
-- Router stability: `console_routes.CONSOLE_NAV_ENTRIES` still lists Health, Device and Releases
+- Router stability: `console.routes.CONSOLE_NAV_ENTRIES` still lists Health, Device and Releases
   for routing; the renderer filters them out of the bars.
 - Opening a page from the Console More sheet leaves the bar where a direct load puts it and the
   scroll at the top (tested at 390px, both languages).

@@ -64,8 +64,8 @@ Executable, not prose. Modules and tests:
   3:1 as a ring on every surface; status and rarity inks pairwise.
 - `companion/test_sky_contrast.py`: body text and accent on every sky stop and the glass composited
   over each, both theme cascades; the tab bar fill over white and black.
-- `companion/test_browser_contrast_edges.py`, `companion/test_browser_overhaul_sweep.py`,
-  `companion/test_browser_french_fit.py`: real pages at 360 and 1280px (EN/FR, light/dark), 44px
+- `companion/browser/test_browser_contrast_edges.py`, `companion/browser/test_browser_overhaul_sweep.py`,
+  `companion/browser/test_browser_french_fit.py`: real pages at 360 and 1280px (EN/FR, light/dark), 44px
   hit-testing across the page content, placeholder (secondary ink at full opacity, 4.5:1) and
   disabled text (3:1); the sweeps also open the Editor, the Fleet list, a frame page, Battery,
   Versions and System. The secondary ink (text at 70%) holds 4.5:1 on a card; a label on a tinted
@@ -92,4 +92,4 @@ Executable, not prose. Modules and tests:
 Minimum 360px (320px out of contract; keep the existing 320px tab-bar assertion, it is cheap).
 Reference devices: Android 360px, iPhone 390px. No horizontal page scroll; long values truncate
 with an ellipsis or wrap; French wraps in a detail line instead of clipping. Tests:
-`companion/test_browser_french_fit.py` and the `*_ux_*` browser tests.
+`companion/browser/test_browser_french_fit.py` and the `*_ux_*` browser tests.

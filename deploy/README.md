@@ -552,7 +552,7 @@ deploy/deploy.sh ubuntu@<vps-ip>
 ```
 
 Re-run this any time `server/`, `stub-server/`, `companion/`, `deploy/`, or
-`adsb-test/runway3.json` changes. `deploy.sh` ships exactly the committed
+`server/data/runway3.json` changes. `deploy.sh` ships exactly the committed
 tree at the current git SHA (`git archive`, no local edits, no untracked
 files, never `state/`, `.venv/` or `skypane.env`, and no tests or test
 data: every `test_*.py`, every `conftest.py`, every `tests/` directory,

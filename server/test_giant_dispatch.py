@@ -10,13 +10,13 @@ import server.plane.render as render
 import server.plane.colour_rules as colour_rules
 import server.poll_cycle as poll_cycle
 from server import device_config, panel_format as pf, screen_layouts
-from server.pairings import pairing_for_theme
+from server.pairing.pairings import pairing_for_theme
 from server.plane.render import layout
 from server.plane.render.giant.field import ink_index
 from server.plane.render.giant.palette_check import assert_giant_palette
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GEOFENCE_PATH = os.path.join(os.path.dirname(HERE), "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(os.path.dirname(HERE), "server", "data", "runway3.json")
 FLIGHT = {"hex": "3985a7", "callsign": "AF1380", "aircraft_type": "B738"}
 PREVIOUS = {"hex": "bbbbbb", "callsign": "TO1234", "aircraft_type": "A320"}
 ROUTE = {

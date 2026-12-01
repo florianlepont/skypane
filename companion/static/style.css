@@ -5355,7 +5355,7 @@ input[name="radius_km"] {
   .filter-chip__count { text-box: trim-both cap alphabetic; }
 }
 
-/* The highlighted link card (ui_components.link_card_html): a tinted card with
+/* The highlighted link card (ui.components.link_card_html): a tinted card with
  * an accent border, an accent icon tile, a title over an optional subtitle that
  * wraps rather than being cut, and an accent chevron. */
 .link-card {
@@ -6047,7 +6047,7 @@ a.form-back {
   margin: 0 0 var(--space-md);
 }
 
-/* Shared modal dialog (companion/ui_modal.py). One server-rendered
+/* Shared modal dialog (companion/ui/modal.py). One server-rendered
  * <dialog>: a centred card from 700px up, a bottom sheet below it.
  * color is explicit because a showModal() dialog does not reliably
  * inherit it. modal.js adds .is-modal when it promotes the dialog; until
@@ -6233,7 +6233,7 @@ dialog.modal button {
   font-size: var(--font-label-size);
 }
 
-/* The question with two answers (ui_modal.choice_dialog_html): both answers
+/* The question with two answers (ui.modal.choice_dialog_html): both answers
  * are the same 48px tall and as wide as each other, side by side from 700px
  * up and stacked below it, and the bar of unsaved changes behind the unsaved
  * question is hidden so only the question speaks. */
@@ -6589,7 +6589,7 @@ dialog.modal--compact[open] > *,
   outline: none;
 }
 
-/* Shared entity list (companion/ui_entity_list.py): rows of an optional
+/* Shared entity list (companion/ui/entity_list.py): rows of an optional
  * dot, a text block and one action. A phone shows one column; from 960px
  * the same DOM becomes columns, with the dot in the row's left padding.
  * Text always wraps (no ellipsis, no monospace) so nothing clips. */
@@ -7598,7 +7598,7 @@ button.row-menu__item {
 }
 
 /* Grouped lists: section label, group, row -----------------------------------
- * The building blocks of every page (companion/ui_groups.py). A group is one
+ * The building blocks of every page (companion/ui/groups.py). A group is one
  * glass surface holding rows separated by hairlines; a row is at least 54px
  * tall and, when it acts, a link or button across its whole width. Nothing
  * nests: a group never holds another group. */

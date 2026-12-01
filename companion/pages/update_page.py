@@ -17,7 +17,7 @@ from typing import NamedTuple
 import companion.frame_state as frame_state
 import companion.i18n as i18n
 import companion.layout as layout
-from companion import ui_components, ui_segmented
+from companion.ui import components as ui_components, segmented as ui_segmented
 from companion.layout import csrf_field, escape_html
 import companion.page_context as page_context
 import companion.wake as wake
@@ -31,7 +31,7 @@ from server.firmware import registry as firmware_registry
 INSTALL_ROUTE = "/update/install"
 CANCEL_ROUTE = "/update/cancel"
 
-# Shares its id with companion/ui_base.py's own nav-label Message: msg() is
+# Shares its id with companion/ui/base.py's own nav-label Message: msg() is
 # idempotent for a repeat id/English pair, and this page's own <h1> heading
 # must read exactly what the nav calls it.
 _NAV_UPDATE_TEXT = i18n.msg("nav.update", "Releases")

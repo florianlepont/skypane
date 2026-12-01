@@ -4,7 +4,7 @@ user pages in a chosen viewport, language and theme, and the equal-cells check
 of the phone tab bar (each cell follows its label and the cells together fill the bar)."""
 import fleet_console_support as fx
 from companion import auth
-from companion.test_browser_ux_helpers import _assert_no_page_overflow, _login, _set_ui_theme
+from companion.browser.test_browser_ux_helpers import _assert_no_page_overflow, _login, _set_ui_theme
 
 MIN_TAP_PX = 44
 

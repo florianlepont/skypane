@@ -171,7 +171,7 @@ def test_deploy_streams_committed_tree_then_runs_activate(tmp_path):
         "companion/app.py",
         "server/poll_loop.py",
         "stub-server/byos_server.py",
-        "adsb-test/runway3.json",
+        "server/data/runway3.json",
         "firmware/signing/skypane-signing-pubkey.pem",
     ):
         assert expected in names, expected
@@ -304,7 +304,7 @@ def test_archive_ships_no_test_module_conftest_or_test_data(tmp_path):
     assert production, "no production file found at HEAD"
     missing = sorted(production - shipped)
     assert missing == [], "production files missing from the release: %s" % missing[:5]
-    assert "adsb-test/runway3.json" in shipped
+    assert "server/data/runway3.json" in shipped
     assert "firmware/signing/skypane-signing-pubkey.pem" in shipped
 
 
@@ -368,7 +368,7 @@ def _start_release_servers(release, state_dir, ports, logs):
             "--state-dir", str(state_dir), "--image-url-scheme", "https"]
     companion = [py, str(release / "companion" / "app.py"), "--port", str(ports[1]),
                  "--state-dir", str(state_dir),
-                 "--geofence", str(release / "adsb-test" / "runway3.json"),
+                 "--geofence", str(release / "server" / "data" / "runway3.json"),
                  "--bind", "127.0.0.1"]
     env = child_env(os.environ)
     env.update(default_auth0_env())

@@ -50,7 +50,7 @@ offline (no contact).
 
 ## Flights (`pages/history_page.py`, `style-flights.css`)
 
-- Under the title the shared filter controls (`ui_filter.controls_html`): search, sort and an info
+- Under the title the shared filter controls (`ui.filter.controls_html`): search, sort and an info
   button on row 1, All / Departures / Arrivals chips with their counts on row 2 (they scroll on a
   phone), then the count line ("34 of 148 flights"). Search, sort, chips and "Load more" run on
   the server (`?q`, `?kind`, `?sort`); the chip counts follow the search.
@@ -170,7 +170,7 @@ frame). Console label "Airline editor", bar label "Editor".
   name or picture reopens its dialog on that row.
 - Artwork has no "Revert to default" and no separate Customise: one upload entry per type.
 
-## Fleet (administrator: `console_fleet_view.py`, `fleet_page.py`, `pages/fleet_*.py`, `style-admin.css`)
+## Fleet (administrator: `console/fleet_view.py`, `fleet_page.py`, `pages/fleet_*.py`, `style-admin.css`)
 
 - **List** (`/fleet`): the page opens on the list of frames, never on the first frame; from 1200px the pane beside
   the list is a neutral "Select a frame" state (icon, short heading, one muted line, no frame data, no
@@ -299,7 +299,7 @@ file); the copied word replaces the hint line in place, in the same ink.
 
 ## Sign-in, Credits and error pages
 
-- `login_shell` (`ui_shell.py`) is a separate minimal document with no nav: a glass card whose mark
+- `login_shell` (`ui/shell.py`) is a separate minimal document with no nav: a glass card whose mark
   sits at the start of the heading line, one Sign in button, then **one small muted centred
   first-visit line** (caption size, secondary ink, plain card only), then Credits. A real error
   state, sign-in cancelled returns 303. A page restored after the session ended shows the translated

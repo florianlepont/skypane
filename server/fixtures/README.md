@@ -94,7 +94,7 @@ fixture, always explicitly noted).
 
 - **Source:** live `GET opendata.adsb.fi/api/v2/lat/48.7233/lon/2.3794/dist/5`
   during the `runway3-false-positive` debug session, captured by a 15-second
-  polling loop over `adsb-test/runway3.json`'s bbox.
+  polling loop over `server/data/runway3.json`'s bbox.
 - **UTC timestamp:** `2026-08-27T09:29:46Z`.
 - **Provider:** adsb.fi (hence the `aircraft` array key, not airplanes.live's
   `ac` — this is the raw shape adsb.fi returned).
@@ -159,7 +159,7 @@ fixture, always explicitly noted).
     `2026-08-04T20:18:08Z`):** `hex`, `flight`, `alt_baro "ground"`,
     `gs 12.0`, `baro_rate 0`, `seen_pos 3.4`, `t "A320"`.
   - **Derived:** `lat 48.724957` / `lon 2.379671`. Computed from
-    `adsb-test/runway3.json`'s own published threshold coordinates —
+    `server/data/runway3.json`'s own published threshold coordinates —
     along-track **1657.5 m** (exactly half runway 3's 3315 m derived
     centreline length, i.e. abreast of the runway's midpoint) and
     cross-track **+180.0 m**. This is the same construction the debug
@@ -197,7 +197,7 @@ fixture, always explicitly noted).
   provider payloads side by side (`adsbfi` → `aircraft` key, `adsblol` →
   `ac` key), because the bug it reproduces only exists *between* two
   sources and cannot be expressed in a single snapshot.
-- **What it is:** the case `adsb-test/runway3.json`'s own
+- **What it is:** the case `server/data/runway3.json`'s own
   `corridor.known_residuals` item (3) had already documented as left open by
   the mechanism-A ground-gate fix — **two aircraft both genuinely on runway
   3's pavement in the same poll**, one lining up on 07 while the other rolls
@@ -229,7 +229,7 @@ fixture, always explicitly noted).
     called out rather than buried: a reader must not mistake this for a
     captured aircraft.
   - **Derived:** `lat 48.727269` / `lon 2.401346`. Computed from
-    `adsb-test/runway3.json`'s own published threshold coordinates —
+    `server/data/runway3.json`'s own published threshold coordinates —
     along-track **3259.8 m**, cross-track **0.0 m** (the published
     centreline). That is the *real* `3985a7` record's own measured 55.2 m
     distance-from-threshold, mirrored about the runway midpoint: 55.2 m

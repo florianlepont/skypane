@@ -8,7 +8,8 @@ import types
 
 import pytest
 
-from companion import access, console_flash, i18n, prefs, throttle
+from companion import access, i18n, prefs, throttle
+from companion.console import flash as console_flash
 from companion import audit
 from server import fleet_db
 

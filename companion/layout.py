@@ -19,7 +19,7 @@ the UI-theme cookie name, re-exported here for the same reason.
 import companion.i18n as i18n
 from companion.auth import UI_THEME_COOKIE_NAME
 
-from companion.ui_base import (
+from companion.ui.base import (
     AIRLINE_EDITOR_ROUTE,
     FRAME_TOOLS_LABEL,
     AIRLINES_ROUTE,
@@ -158,7 +158,7 @@ from companion.ui_base import (
     icon_html,
     nav_slug,
 )
-from companion.ui_time import (
+from companion.ui.time import (
     DURATION_ATTRS,
     DURATION_DAYS_TEXT,
     DURATION_HOURS_TEXT,
@@ -204,7 +204,7 @@ from companion.ui_time import (
     relative_future_text,
     relative_time_html,
 )
-from companion.ui_nav import (
+from companion.ui.nav import (
     REFRESH_NEW_ROW_CLASS,
     REFRESH_PAGE_ATTR,
     REFRESH_PAGE_DISPLAY,
@@ -235,7 +235,7 @@ from companion.ui_nav import (
     sidebar_nav,
     ui_theme_from_cookie,
 )
-from companion.ui_components import (
+from companion.ui.components import (
     BATTERY_CHARGING_TEXT,
     BATTERY_CHARGING_TITLE,
     battery_charging_pill_html,
@@ -279,8 +279,8 @@ from companion.ui_components import (
     status_dot,
     status_row,
 )
-from companion.ui_filter import filter_bar_html
-from companion.ui_shell import (
+from companion.ui.filter import filter_bar_html
+from companion.ui.shell import (
     GLOBAL_PAGE_SCRIPTS,
     SHELL_SCRIPT_ORDER,
     login_shell,

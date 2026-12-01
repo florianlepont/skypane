@@ -38,7 +38,7 @@
   var ACTION_OFF_ATTR = "data-quick-action-off";
   var STATE_ON_ATTR = "data-quick-state-on";
   var STATE_OFF_ATTR = "data-quick-state-off";
-  // Must equal companion/ui_base.py's QUICK_TOAST_ATTR and
+  // Must equal companion/ui/base.py's QUICK_TOAST_ATTR and
   // QUICK_TOAST_TEMPLATE_ATTR.
   var TOAST_ATTR = "data-quick-toast";
   var TEMPLATE_ATTR = "data-quick-toast-template";

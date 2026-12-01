@@ -8,7 +8,7 @@ are shared with a page-level consumer).
 
 Every entry is migrated onto a stable message id: the source-side
 Message is declared where the English constant already lives
-(companion/frame_state.py, companion/ui_base.py), never here — this
+(companion/frame_state.py, companion/ui/base.py), never here — this
 module only carries each id's French translation.
 
 Copy follows sentence case, the typographic apostrophe (U+2019, never

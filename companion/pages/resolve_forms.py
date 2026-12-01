@@ -13,14 +13,14 @@ modules, so any page can take the forms from here.
 import companion.device_scope as device_scope
 import companion.i18n as i18n
 import companion.layout as layout
-import companion.ui_components as ui_components
+import companion.ui.components as ui_components
 from companion.illustration_normalize import (
     ILLUSTRATION_TARGET_HEIGHT,
     ILLUSTRATION_TARGET_WIDTH,
 )
 from companion.layout import csrf_field, escape_html
 from companion.pages import airline_sheet
-from companion.ui_base import validation_attrs
+from companion.ui.base import validation_attrs
 from server.plane import illustrations
 
 # The upload address query parameter that carries the aircraft type chosen in

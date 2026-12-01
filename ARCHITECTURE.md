@@ -346,15 +346,10 @@ Fleet data:
 - `server/polling/` (`fleet_cycle.py`, `fleet_zones.py`, `zone_fetch.py`,
   `http_fetch.py`, `request_budget.py`): the polling support described above.
 
-**Compatibility shims.** The three groups above moved out of the flat
-`server/` directory. The old flat paths (`server/firmware_registry.py`,
-`server/firmware_image.py`, `server/firmware_cli.py`,
-`server/request_budget.py`, `server/zone_fetch.py`, `server/http_fetch.py`,
-`server/fleet_zones.py`, `server/fleet_cycle.py`, `server/pairings.py`,
-`server/pairing_code.py`, `server/pairing_image.py`) are `sys.modules`
-aliases of the moved modules. Production code, the deploy script and the
-operator commands import and run the new paths; the aliases remain only so
-tests and `monkeypatch` sites that still name the old paths keep working.
+**Retired flat names.** The three groups above moved out of the flat
+`server/` directory, and the old flat module names are gone: the modules are
+imported and run only as `server.firmware.*`, `server.polling.*` and
+`server.pairing.*`.
 `server/poll_loop.py`, `server/poll_cycle.py`, `server/fleet_db.py`,
 `server/history_db.py` and `server/device_config.py` stay in place.
 
@@ -704,7 +699,7 @@ A frame detects in one of two modes (`server/detection.py`): runway mode,
 for any runway in the France catalogue (`server/airports.py`), or position
 mode, which polls the area around a rounded location (about 1 km). The three
 legacy Orly runway ids keep a frozen bounding box taken from
-`adsb-test/runway3.json`, so their decisions never change.
+`server/data/runway3.json`, so their decisions never change.
 
 **Sign-in, roles and access.** The companion signs people in with Auth0
 (`companion/oidc.py`: PKCE, the authorize and logout URLs, ID-token claim
@@ -722,7 +717,7 @@ class, in `companion/routes.py`. Invitations create the Auth0 database user
 through the Management API client in `companion/auth0_management.py`. The
 console writes an audit row for administrative actions
 (`companion/audit.py`, table `audit_log`). The administrator read-out of
-battery history, `GET /fleet/export/battery-history` (`companion/console_export.py`),
+battery history, `GET /fleet/export/battery-history` (`companion/console/export.py`),
 streams every frame's hourly and raw rows as NDJSON, filtered by frame,
 hardware type and UTC range, and audits each accepted read. A frame's Battery
 page links to its own download; a fleet-wide or per-type read is made by URL.
@@ -747,7 +742,7 @@ and wrong, expired and used codes give the same refusal. In-memory
 failure-count lockouts bound guessing (`companion/throttle.py`). A
 retired frame shows a FRAME RETIRED screen. Registration by MAC or enrolment
 secret stays under the administrator-only Fleet routes
-(`companion/console_pairing.py`).
+(`companion/console/pairing.py`).
 
 **OTA.** `server/firmware/registry.py` is the one definition of what has
 been published, what is scheduled for each hardware type and what the last
@@ -869,7 +864,7 @@ CI run exists for the commit. Then:
 
 1. `deploy/deploy.sh <ssh-target>` streams `git archive` of the committed
    tree (`server`, `stub-server`, `companion`, `deploy`,
-   `adsb-test/runway3.json`, the firmware public key; never `server/state/`,
+   `server/data/runway3.json`, the firmware public key; never `server/state/`,
    a virtualenv, the env file, a test module, a `conftest.py`, a `tests/`
    directory or the test-only `server/fixtures/` and `companion/testdata/`)
    over ssh into
@@ -1048,7 +1043,7 @@ the current release no longer keeps in step. Recovery is the nightly backup
    `DEVICE_CONFIG_FILENAME` in `server/device_config.py`). The MAC pattern
    is defined once, as `MAC_RE` with the full-match check `is_mac` in
    `server/fleet_db.py`; `server/fleet_ops.py`, `server/fleet_migrate.py`,
-   `companion/console_pairing.py` and `stub-server/byos_server.py` use it,
+   `companion/console/pairing.py` and `stub-server/byos_server.py` use it,
    the sites that accept either letter case lowercasing first, and none
    accepts a trailing newline. The backup script duplicates the device-id
    pattern on purpose, so it runs without the `server` package.

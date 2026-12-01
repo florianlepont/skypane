@@ -4,7 +4,7 @@
 Every entry is migrated onto a stable message id: the source-side
 Message is declared where the English constant already lives
 (companion/pages/home_page.py, companion/frame_state.py,
-companion/ui_base.py), never here — this module only carries each id's
+companion/ui/base.py), never here — this module only carries each id's
 French translation.
 
 Deliberately absent: "Home" — companion/i18n_fr/nav.py already owns

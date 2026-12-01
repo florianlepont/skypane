@@ -5,7 +5,7 @@ body entirely from git and the image file, against throwaway git
 repositories built fresh in tmp_path (no network, no committed
 fixtures). The CLI is exercised via subprocess (the same convention
 deploy/tests/test_cert_chain_check.py uses for scripts/), and the
-output is round-tripped through server.firmware_registry.publish_release
+output is round-tripped through server.firmware.registry.publish_release
 to prove it is the real shape the registry expects.
 """
 import hashlib
@@ -17,7 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from server import firmware_registry, hardware
+from server import hardware
+from server.firmware import registry as firmware_registry
 from skypane_fw_image import build_image, other_modulus
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent

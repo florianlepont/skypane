@@ -15,8 +15,8 @@ confirmation page behind it for a bare POST.
 from urllib.parse import urlsplit
 
 from companion import device_scope, i18n
-from companion import ui_components
-from companion import ui_modal
+from companion.ui import components as ui_components
+from companion.ui import modal as ui_modal
 import companion.layout as layout
 from companion.layout import csrf_field, escape_html
 import companion.page_context as page_context

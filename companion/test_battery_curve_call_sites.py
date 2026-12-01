@@ -12,7 +12,9 @@ import pytest
 
 import fleet_console_support as fx
 from companion import layout  # noqa: F401  (import order: layout before ui_shell)
-from companion import battery, console_pairing, device_scope, prefs, ui_shell
+from companion import battery, device_scope, prefs
+from companion.console import pairing as console_pairing
+from companion.ui import shell as ui_shell
 from companion.sign_in import SignInMixin
 from server import fleet_db, fleet_ops, hardware
 

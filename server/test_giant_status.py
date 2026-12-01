@@ -202,7 +202,7 @@ def test_landscape_profile_hold_states_use_the_landscape_screens():
 
 def test_retired_image_is_the_calm_screen():
     import server.hardware as hardware
-    from server import pairing_image
+    from server.pairing import image as pairing_image
     legacy = hardware.get_profile(hardware.LEGACY_KEY)
     packed = pairing_image.render_retired_image(legacy)
     assert packed == pairing_image._pack(status.build_retired(PORTRAIT))

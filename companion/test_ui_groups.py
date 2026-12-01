@@ -5,7 +5,7 @@ beside (never inside) a link and no group inside a group."""
 import pytest
 
 import companion.test_view_pages_helpers as vp
-from companion import ui_groups
+from companion.ui import groups as ui_groups
 from companion_app_server import get, login
 from companion_markup import parse_html
 

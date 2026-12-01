@@ -66,7 +66,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -79,7 +79,7 @@ if _TEST_SUPPORT_DIR not in sys.path:
     sys.path.insert(0, _TEST_SUPPORT_DIR)
 
 import server.poll_loop as poll_loop  # noqa: E402
-import server.zone_fetch as zone_fetch  # noqa: E402
+import server.polling.zone_fetch as zone_fetch  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.device_config as device_config  # noqa: E402
 import server.device_policy as device_policy  # noqa: E402
@@ -183,7 +183,7 @@ def _stub_adsbdb(monkeypatch, fake_providers):
 
 def _snapshot(hex_code, callsign, baro_rate):
     """A single-aircraft airplanes.live-shaped snapshot, positioned well
-    inside adsb-test/runway3.json's bbox/altitude ceiling (mirrors the real
+    inside server/data/runway3.json's bbox/altitude ceiling (mirrors the real
     TVF23WV entry in server/fixtures/geofence_multi_aircraft.json).
     """
     return {
@@ -893,7 +893,7 @@ def test_runway_ids_agree_across_device_config_and_geofence():
     geofence_ids = set(geofence.get("runways") or {})
     config_ids = set(device_config.RUNWAYS)
     if config_ids != geofence_ids:
-        pytest.fail("device_config.RUNWAYS=%r does not match adsb-test/runway3.json's runways=%r - "
+        pytest.fail("device_config.RUNWAYS=%r does not match server/data/runway3.json's runways=%r - "
             "the two runway-id sets must agree" % (sorted(config_ids), sorted(geofence_ids)))
 
 
@@ -3203,13 +3203,13 @@ def test_now_s_clock_reaches_adsbdb_cache_stamp(tmp_path, clock):
 
 
 def _fleet_outcomes(*outcomes):
-    from server import fleet_cycle
+    from server.polling import fleet_cycle
 
     return fleet_cycle.FleetResult(outcomes=list(outcomes))
 
 
 def test_main_exits_zero_when_only_another_device_failed(tmp_path, monkeypatch, capsys):
-    from server import fleet_cycle
+    from server.polling import fleet_cycle
 
     result = _fleet_outcomes(
         fleet_cycle.DeviceOutcome("live", True, "ok"),
@@ -3222,7 +3222,7 @@ def test_main_exits_zero_when_only_another_device_failed(tmp_path, monkeypatch, 
 
 
 def test_main_exits_one_when_the_live_frame_failed_or_was_busy(tmp_path, monkeypatch, capsys):
-    from server import fleet_cycle
+    from server.polling import fleet_cycle
 
     for status in ("failed", "busy"):
         result = _fleet_outcomes(
@@ -3231,3 +3231,30 @@ def test_main_exits_one_when_the_live_frame_failed_or_was_busy(tmp_path, monkeyp
         monkeypatch.setattr(poll_loop, "run_fleet", lambda *args, **kwargs: result)
         assert poll_loop.main(["--state-dir", str(tmp_path), "--geofence", GEOFENCE_PATH]) == 1
         assert "live-detail" in capsys.readouterr().out
+
+
+def _foreign_run(args):
+    import tempfile
+    from skypane_test_support import child_env
+
+    with tempfile.TemporaryDirectory() as cwd:
+        env = child_env()
+        env["PYTHONPATH"] = os.pathsep.join(
+            [REPO_ROOT, env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+        return subprocess.run(
+            [sys.executable, *args], env=env, cwd=cwd,
+            capture_output=True, text=True, timeout=60)
+
+
+def test_poll_loop_help_from_foreign_cwd():
+    result = _foreign_run([os.path.join(REPO_ROOT, "server", "poll_loop.py"), "--help"])
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_import_polling_modules_from_foreign_cwd_in_poll_loop_order():
+    result = _foreign_run([
+        "-c",
+        "import server.polling.request_budget\n"
+        "import server.polling.zone_fetch\n"
+        "import server.polling.fleet_cycle\n"])
+    assert result.returncode == 0, result.stdout + result.stderr

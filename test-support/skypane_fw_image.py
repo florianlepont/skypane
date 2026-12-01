@@ -5,7 +5,7 @@ Produces structurally valid images (header, one segment holding the 256-byte
 app descriptor, checksum, appended SHA-256 and, when signed, a 4 KiB
 signature sector with a correct embedded digest and CRC32). The RSA
 signature bytes are filler (the embedded modulus is the committed release key's by default): these images pass the structural checks of
-server.firmware_image but are not cryptographically signed.
+server.firmware.image but are not cryptographically signed.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ CORRUPTIONS = (
 def default_modulus() -> bytes:
     """Big-endian modulus of the committed release public key, so default
     synthetic images carry the key every hardware type is checked against."""
-    from server import firmware_image
+    from server.firmware import image as firmware_image
 
     return firmware_image.load_public_key_modulus(str(COMMITTED_PUBKEY))
 

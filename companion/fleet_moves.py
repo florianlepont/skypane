@@ -11,7 +11,7 @@ import re
 from urllib.parse import parse_qs, quote, urlsplit
 
 from companion import device_scope
-from companion.ui_base import DEVICE_ROUTE
+from companion.ui.base import DEVICE_ROUTE
 
 FLEET = "/fleet"
 FRAME_PARAM = "frame"

@@ -16,11 +16,12 @@ There is no form and no button on this page.
 import datetime
 from typing import NamedTuple
 
-from companion import i18n, ui_filter, ui_time
-from companion.ui_base import escape_html as _esc
-from companion.ui_base import escaped_message as _t
-from companion.ui_base import icon_html
-from companion.ui_base import lazy_ui_components as _ui
+from companion import i18n
+from companion.ui import filter as ui_filter, time as ui_time
+from companion.ui.base import escape_html as _esc
+from companion.ui.base import escaped_message as _t
+from companion.ui.base import icon_html
+from companion.ui.base import lazy_ui_components as _ui
 
 PAGE_SIZE = 50
 CATEGORY_QUERY = "category"
@@ -247,7 +248,7 @@ def _target_id_item(event):
 def _outcome_html(event):
     label = _OUTCOMES.get(event.outcome, _OUTCOME_FAILED)
     # Imported on use: this page loads while the navigation is still importing.
-    from companion import ui_components
+    from companion.ui import components as ui_components
     return ui_components.pill_html(i18n.t(label))
 
 
@@ -303,7 +304,7 @@ def _table_html(view):
 
 def audit_href(category, page):
     """`/audit` with the non-default query values only."""
-    from companion import console_routes
+    from companion.console import routes as console_routes
     params = []
     if category != "all":
         params.append("%s=%s" % (CATEGORY_QUERY, category))

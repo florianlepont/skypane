@@ -182,10 +182,10 @@ _CYCLE_MEMBER_MODULES = (
     "server.fleet_db_migrations",
     "server.history_db",
     "server.sqlite_migrations",
-    "companion.console_fleet_view",
+    "companion.console.fleet_view",
     "companion.pages.fleet_frames_list",
     "companion.preload_assets",
-    "companion.ui_shell",
+    "companion.ui.shell",
 )
 
 
@@ -260,7 +260,7 @@ _MODULE_ENTRY_POINTS = (
     "server.fleet_migrate",
     "server.retire_legacy_state",
     "server.sqlite_migrations",
-    "server.firmware_cli",
+    "server.firmware.cli",
     "server.check_interval",
     "server.plane.render",
 )

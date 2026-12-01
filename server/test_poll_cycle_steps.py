@@ -22,12 +22,12 @@ import os
 import pytest
 
 import server.device_config as device_config
-import server.firmware_registry as firmware_registry
+import server.firmware.registry as firmware_registry
 import server.plane.enrich as enrich
 import server.plane.render as render
 from server import hardware
 import server.poll_cycle as poll_cycle
-import server.zone_fetch as zone_fetch
+import server.polling.zone_fetch as zone_fetch
 
 
 # --- decide_hold(): pure precedence, no I/O ---------------------------------
@@ -252,14 +252,14 @@ def test_reconcile_step_with_only_the_legacy_type_closes_its_schedule(tmp_path):
 
 def _aircraft(hex_code, callsign):
     """An aircraft climbing out inside the runway-3 box of
-    adsb-test/runway3.json."""
+    server/data/runway3.json."""
     return {
         "hex": hex_code, "flight": callsign, "lat": 48.7233, "lon": 2.3794,
         "alt_baro": 450, "gs": 137.1, "baro_rate": 2400, "seen_pos": 1.0,
     }
 
 
-_GEOFENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "adsb-test", "runway3.json")
+_GEOFENCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server", "data", "runway3.json")
 
 
 def _cycle(tmp_path, **kwargs):

@@ -19,8 +19,8 @@ import re
 import sqlite3
 from urllib.parse import parse_qsl, quote
 
-from companion import (
-    access, audit, console_components, console_flash, console_routes, prefs, route_types)
+from companion import access, audit, prefs, route_types
+from companion.console import components as console_components, flash as console_flash, routes as console_routes
 from companion.pages import frame_name_page as page
 from server import fleet_db
 

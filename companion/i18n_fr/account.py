@@ -5,7 +5,7 @@ legacy shared password, the refusals, the generic sign-in
 errors, the sign-in/sign-out interstitial), the Account page, and the
 shell's legacy-access flag. The source-side Message for each id is
 declared in companion/login_page.py, companion/pages/account_page.py and
-companion/ui_nav.py; this module only carries the French.
+companion/ui/nav.py; this module only carries the French.
 """
 
 MESSAGES = {

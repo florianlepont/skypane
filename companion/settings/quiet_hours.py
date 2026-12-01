@@ -9,7 +9,8 @@ import time
 import zoneinfo
 
 from companion import i18n
-from companion import draw, ui_components
+from companion import draw
+from companion.ui import components as ui_components
 from companion.layout import escape_html, icon_html
 import companion.layout as layout
 from companion import prefs

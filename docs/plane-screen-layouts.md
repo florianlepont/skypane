@@ -35,7 +35,7 @@ by the normal change detection, so there is no forced refresh.
 ## Pairings and the theme mapping
 
 A pairing is a field colour with the ink that letters on it. The five pairings
-are in `server/pairings.py` and reuse existing theme ids, so no stored theme is
+are in `server/pairing/pairings.py` and reuse existing theme ids, so no stored theme is
 ever rewritten:
 
 | Pairing | Field | Lettering |
@@ -51,7 +51,7 @@ on a coloured field takes the field colour; a theme on paper with a stripe takes
 the stripe colour; plain paper is `white`. Themes added to the registry later
 are mapped without a code change.
 
-Two assumed defaults, both adjustable only in `server/pairings.py`:
+Two assumed defaults, both adjustable only in `server/pairing/pairings.py`:
 
 - Green themes map to the grey pairing (there is no green pairing).
 - The white pairing has no band: `a_diagonal` with white draws like `a`, and

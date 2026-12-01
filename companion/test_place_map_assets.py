@@ -7,7 +7,7 @@ request path.
 import pytest
 
 from companion import layout
-from companion.test_browser_ux_helpers import seed_state_dir
+from companion.browser.test_browser_ux_helpers import seed_state_dir
 from companion_app_server import get, login
 from companion_markup import parse_html
 

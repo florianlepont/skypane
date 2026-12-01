@@ -33,8 +33,8 @@ import companion.i18n as i18n_module
 import companion.layout as layout
 import companion.login_page as login_page
 import companion.test_companion_app_helpers as cah
-import companion.ui_nav as ui_nav
-import companion.ui_shell as ui_shell
+import companion.ui.nav as ui_nav
+import companion.ui.shell as ui_shell
 from companion.test_config_page_helpers import caption_word_count_text
 from companion import auth, device_scope, frame_state
 from companion.pages import config_page
@@ -1307,7 +1307,7 @@ def test_site_wide_editorial_floor_all_six_routes_both_languages(make_app_server
     apply-timing sentence (read from frame_state.py's own DELAY_DUE/DELAY_HELD/DELAY_UNKNOWN
     constants) never renders in any caption on any route (the Frame strip that carried it is
     retired), proven able to match by rendering the constants themselves through the same pattern"""
-    import companion.test_browser_ux_helpers as browser_ux_helpers
+    import companion.browser.test_browser_ux_helpers as browser_ux_helpers
 
     server = make_app_server(fake_providers=True)
     base = server.base_url()

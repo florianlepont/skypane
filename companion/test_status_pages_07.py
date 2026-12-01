@@ -17,7 +17,8 @@ from PIL import Image
 import companion.app as app
 import companion.i18n as i18n
 import companion.test_status_pages_helpers as shp
-from companion import illustration_normalize, layout, prefs, ui_base
+from companion import illustration_normalize, layout, prefs
+from companion.ui import base as ui_base
 from companion.pages import airlines_page, config_page, health_page, home_page
 import health_page_composition
 from companion_app_server import get, login, served_asset, served_stylesheet

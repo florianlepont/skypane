@@ -4,7 +4,7 @@ page the map does not name links every area sheet, so it never lacks a rule."""
 import pytest
 
 from companion import page_styles, static_files
-from companion.test_browser_ux_helpers import seed_state_dir
+from companion.browser.test_browser_ux_helpers import seed_state_dir
 from companion_app_server import get, login
 from companion_markup import parse_html
 

@@ -14,7 +14,7 @@ Rows are plain links to the same page of each frame under its own
 never from request text. A frame has no MAC, token or secret to leak.
 """
 from companion import device_scope, frame_status, i18n, prefs
-from companion.ui_base import escape_html
+from companion.ui.base import escape_html
 
 MENU_CLASS = "frame-menu"
 ROW_CLASS = "frame-row"
@@ -29,8 +29,8 @@ _BUTTON_TEXT = i18n.msg("nav.frame_button", "Choose a frame")
 _ADD_FRAME_HREF = "/pair-frame"
 
 def _shell():
-    # Imported on use: companion.ui_shell imports this module.
-    from companion import ui_shell
+    # Imported on use: companion.ui.shell imports this module.
+    from companion.ui import shell as ui_shell
     return ui_shell
 
 

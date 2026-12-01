@@ -26,7 +26,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -45,7 +45,7 @@ import server.history_db as history_db  # noqa: E402
 import server.plane.detect as detect  # noqa: E402
 import server.plane.enrich as enrich  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
-import server.request_budget as request_budget  # noqa: E402
+import server.polling.request_budget as request_budget  # noqa: E402
 
 pytestmark = pytest.mark.slow
 

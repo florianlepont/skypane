@@ -14,13 +14,12 @@ light/dark and English/French renders are the same markup.
 from typing import NamedTuple
 
 import companion.layout  # noqa: F401  (loads the navigation before the component modules)
-from companion import (
-    i18n, ui_components, ui_entity_list, ui_filter, ui_groups, ui_modal, ui_save_bar,
-    ui_segmented)
-from companion import ui_base
+from companion import i18n
+from companion.ui import components as ui_components, entity_list as ui_entity_list, filter as ui_filter, groups as ui_groups, modal as ui_modal, save_bar as ui_save_bar, segmented as ui_segmented
+from companion.ui import base as ui_base
 from companion import health_rows
 from companion.pages import fleet_tiles, health_page
-from companion.ui_base import escape_html
+from companion.ui.base import escape_html
 
 COMPONENTS_ROUTE = "/components"
 

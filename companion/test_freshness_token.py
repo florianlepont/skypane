@@ -37,7 +37,7 @@ import companion.app as app
 from companion import auth, layout
 from companion.pages import health_page, history_page
 from companion_app_server import http_request, login
-from companion.test_browser_ux_helpers import _login, seed_state_dir
+from companion.browser.test_browser_ux_helpers import _login, seed_state_dir
 from server import device_config, history_db
 from server.plane import calendar_rules
 from skypane_test_support import requires_non_root

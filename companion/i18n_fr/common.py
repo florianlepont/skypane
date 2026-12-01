@@ -5,8 +5,8 @@
 companion/flash.py's FLASH_MESSAGES dict. Every entry is migrated onto
 a stable message id: the source-side Message is declared where the
 English constant already lives (companion/login_page.py,
-companion/app.py, companion/flash.py, companion/ui_shell.py,
-companion/ui_nav.py, companion/ui_base.py), never here — this module
+companion/app.py, companion/flash.py, companion/ui/shell.py,
+companion/ui/nav.py, companion/ui/base.py), never here — this module
 only carries each id's French translation.
 
 The auto-merge package raises ValueError on a duplicate id across
@@ -14,7 +14,7 @@ sibling modules.
 """
 
 MESSAGES = {
-    # --- The shared filter bar (companion/ui_filter.py) -------------------
+    # --- The shared filter bar (companion/ui/filter.py) -------------------
     "common.clear_search": "Effacer la recherche",
 
     # --- Login page ------------------------------------------------
@@ -70,7 +70,7 @@ MESSAGES = {
     "common.undo": "Annuler",
     "common.see_health": "Voir l’état",
 
-    # The shared modal dialog's close control (companion/ui_modal.py).
+    # The shared modal dialog's close control (companion/ui/modal.py).
     "common.close": "Fermer",
     "common.more_detail": "Plus de détails",
 
@@ -248,7 +248,7 @@ MESSAGES = {
         "connecter un.",
 
     # The two neutral states freshness.js's refresh loop can be in,
-    # rendered onto <body> by companion/ui_shell.py and read client-side;
+    # rendered onto <body> by companion/ui/shell.py and read client-side;
     # the English forms are also the script's own no-attribute fallbacks.
     "common.paused": "En pause",
     "common.reconnecting": "Reconnexion…",
@@ -256,11 +256,11 @@ MESSAGES = {
     "common.sheet_grabber": "Faites glisser vers le bas pour fermer",
     "common.release_to_refresh": "Relâchez pour actualiser",
 
-    # data_table()'s generic empty-rows fallback (companion/ui_components.py).
+    # data_table()'s generic empty-rows fallback (companion/ui/components.py).
     "common.no_data_yet": "Aucune donnée pour l’instant.",
     "common.nothing_to_show_here_yet": "Rien à afficher ici pour l’instant.",
 
-    # The estimated-charging pill (companion/ui_components.py): hedged on
+    # The estimated-charging pill (companion/ui/components.py): hedged on
     # purpose, the voltage trend is an inference, never a charge state.
     "common.battery_charging": "Probablement en charge",
     "common.battery_charging_title":

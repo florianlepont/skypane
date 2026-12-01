@@ -286,7 +286,7 @@ def test_designators_real():
 def test_lfpo():
     runways = runway_map("LFPO")
     assert set(runways) == {"02/20", "06/24", "07/25"}
-    with open(os.path.join(_ROOT, "adsb-test", "runway3.json"), encoding="utf-8") as handle:
+    with open(os.path.join(_ROOT, "server", "data", "runway3.json"), encoding="utf-8") as handle:
         legacy = json.load(handle)["runways"]["3"]["runway"]["thresholds"]
     assert runways["07/25"]["thresholds"] == legacy
     assert all(r["half_width_m"] == 500.0 for r in runways.values())

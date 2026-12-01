@@ -6,7 +6,7 @@ prefix.
 from companion import device_scope, i18n
 from companion.layout import escape_html
 import companion.layout as layout
-from companion.ui_base import icon_html
+from companion.ui.base import icon_html
 
 from companion.settings.form import DIRTY_SECTION_ATTR, _field_error_html
 

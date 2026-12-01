@@ -18,7 +18,7 @@ import companion.history_query as history_query
 import companion.i18n as i18n
 from companion.layout import escape_html
 import companion.layout as layout
-import companion.ui_groups as ui_groups
+import companion.ui.groups as ui_groups
 from server.plane import render as panel_render
 
 # history is kept forever; this is a display limit for readability,

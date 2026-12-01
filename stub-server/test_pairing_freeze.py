@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Freeze-safety siblings for pending and retired frames.
 
-stub-server/test_phase47_freeze.py and measured_fields_freeze.json stay as
+stub-server/test_measured_fields_freeze.py and measured_fields_freeze.json stay as
 they are; these tests prove that registering pending or retired frames in
 fleet.db changes nothing the live frame measures: its display response, its
 image hash, its sleep_s and the set of files its polls write.

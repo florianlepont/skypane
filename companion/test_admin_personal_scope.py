@@ -212,7 +212,7 @@ def test_the_return_link_ignores_a_frame_named_in_the_query(app):
 
 
 def test_with_no_frame_in_scope_the_return_link_is_plain_fleet():
-    from companion import ui_shell
+    from companion.ui import shell as ui_shell
     assert ui_shell._fleet_return_href() == "/fleet"
     assert ui_shell.frame_notice_html("home") == ""
 

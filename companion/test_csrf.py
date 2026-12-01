@@ -8,7 +8,9 @@ import urllib.parse
 import pytest
 
 from access_matrix_support import seed_matrix_fleet
-from companion import app, auth, console_routes, prefs, routes, ui_components
+from companion import app, auth, prefs, routes
+from companion.console import routes as console_routes
+from companion.ui import components as ui_components
 from companion_app_server import http_request
 from server import fleet_db, fleet_sessions
 
@@ -152,7 +154,8 @@ def test_the_token_never_leaks_into_headers_urls_or_logs(probe, capsys):
 from companion.pages import airlines_page, config_page, update_page  # noqa: E402
 from companion_app_server import csrf_token_of, login, with_csrf, with_csrf_part  # noqa: E402
 import companion.test_companion_app_helpers as cah  # noqa: E402
-from server import device_config, firmware_registry  # noqa: E402
+from server import device_config  # noqa: E402
+from server.firmware import registry as firmware_registry  # noqa: E402
 from server.plane import (  # noqa: E402
     calendar_rules, colour_rules, manual_resolutions, name_overrides)
 

@@ -14,7 +14,7 @@ import companion.prefs as prefs
 from companion.pages import update_page
 from companion_markup import parse_html
 from server import atomic_io
-from server import firmware_registry as fr
+from server.firmware import registry as fr
 from server import hardware
 
 _NOW = "2026-09-28T12:00:00+00:00"

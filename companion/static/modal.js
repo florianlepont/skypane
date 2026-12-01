@@ -1,7 +1,7 @@
 /*
  * SkyPane companion service — modal.js.
  *
- * Upgrades the shared dialog.modal component (companion/ui_modal.py) and
+ * Upgrades the shared dialog.modal component (companion/ui/modal.py) and
  * closes the open row menus and the frame popover. No build step, ES5-safe
  * subset. Served by companion/app.py's MODAL_SCRIPT_ROUTE. No network call,
  * no HTML-writing sink: attribute and class changes, focus, the native

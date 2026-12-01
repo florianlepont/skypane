@@ -14,7 +14,7 @@ from datetime import date
 
 import companion.i18n as i18n
 import companion.prefs as prefs
-import companion.ui_segmented as ui_segmented
+import companion.ui.segmented as ui_segmented
 from companion.layout import escape_html
 from server.plane import render as panel_render
 

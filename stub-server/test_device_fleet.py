@@ -304,7 +304,7 @@ def render_landscape(fleet):
     profile = hardware.get_profile(hardware.SIM_LANDSCAPE_KEY, SIM_ENV)
     poll_cycle.run_once(
         snapshot=snapshot, state_dir=fleet.landscape.state_dir,
-        geofence=os.path.join(REPO_ROOT, "adsb-test", "runway3.json"),
+        geofence=os.path.join(REPO_ROOT, "server", "data", "runway3.json"),
         reconcile_firmware=False, profile=profile)
 
 

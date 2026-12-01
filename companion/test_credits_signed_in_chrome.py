@@ -7,7 +7,7 @@ import pytest
 import fleet_console_support as fx
 from co_manager_browser_support import LONG_OWNER, Rig, _no_sideways_scroll
 from companion import auth, prefs
-from companion.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED
+from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED
 from companion_markup import parse_html
 
 NAVIGATION = (

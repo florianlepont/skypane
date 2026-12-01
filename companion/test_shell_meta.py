@@ -8,7 +8,8 @@ import re
 import pytest
 
 import companion_markup
-from companion import layout, login_page, prefs, ui_filter, ui_segmented
+from companion import layout, login_page, prefs
+from companion.ui import filter as ui_filter, segmented as ui_segmented
 from companion_app_server import served_stylesheet
 from companion_markup import custom_properties
 

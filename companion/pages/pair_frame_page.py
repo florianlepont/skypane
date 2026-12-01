@@ -13,11 +13,12 @@ other people's page has none: their frame always belongs to them).
 """
 from typing import NamedTuple
 
-from companion import i18n, layout, ui_components
+from companion import i18n, layout
+from companion.ui import components as ui_components
 from companion.pages import fleet_page, frame_name_page
-from companion.ui_base import escape_html as _esc
-from companion.ui_base import escaped_message as _t
-from companion.ui_base import icon_html, validation_attrs
+from companion.ui.base import escape_html as _esc
+from companion.ui.base import escaped_message as _t
+from companion.ui.base import icon_html, validation_attrs
 
 PAIR_FRAME_ROUTE = "/pair-frame"
 CODE_FIELD = fleet_page.CODE_FIELD

@@ -43,14 +43,14 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 FIXTURES_DIR = os.path.join(HERE, "fixtures")
-GEOFENCE_PATH = os.path.join(REPO_ROOT, "adsb-test", "runway3.json")
+GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 import efficiency_probe  # noqa: E402
 import server.plane.detect as detect  # noqa: E402
-from server import http_fetch  # noqa: E402
+from server.polling import http_fetch  # noqa: E402
 
 
 def load_fixture(name):
@@ -1214,7 +1214,7 @@ def test_disagreement_line_names_every_candidate(geofence, stubbed_query_provide
 # ---------------------------------------------------------------
 #
 # Every synthetic coordinate below is derived arithmetically from
-# coordinates already present in adsb-test/runway3.json - either read
+# coordinates already present in server/data/runway3.json - either read
 # straight off the file or produced by walking one of detect.py's own
 # runway axes (_on_axis_record()) - never a hand-guessed latitude/
 # longitude literal.

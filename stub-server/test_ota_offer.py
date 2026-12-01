@@ -7,7 +7,7 @@ strict content-addressed GET /fw/<sha256>.bin route.
 
 Every scenario below drives a real byos_server.py subprocess on
 loopback (matching stub-server/test_poll_cycle.py's own Harness shape)
-against a tmp_path state dir, calling server/firmware_registry.py
+against a tmp_path state dir, calling server/firmware/registry.py
 directly to publish and schedule releases the way the companion's
 Update page and the CI deploy import eventually will. The one exception
 is the chunked-streaming proof, a unit test against byos_server.py's
@@ -51,7 +51,8 @@ _TEST_SUPPORT_DIR = os.path.join(REPO_ROOT, "test-support")
 if _TEST_SUPPORT_DIR not in sys.path:
     sys.path.insert(0, _TEST_SUPPORT_DIR)
 
-from server import atomic_io, device_policy, firmware_registry, fleet_db, state_store  # noqa: E402 - path bootstrap above must run first
+from server import atomic_io, device_policy, fleet_db, state_store  # noqa: E402 - path bootstrap above must run first
+from server.firmware import registry as firmware_registry  # noqa: E402 - path bootstrap above must run first
 from server import hardware  # noqa: E402
 import skypane_fleet_identity as fleet_identity  # noqa: E402
 from skypane_test_support import child_env  # noqa: E402
@@ -133,7 +134,7 @@ def raw_http_get(port, path, extra_header_lines=None, read_timeout=5.0):
 
 
 def publish_test_release(state_dir, version, image_bytes=None, commit="a" * 40, notes=None):
-    """Publish one release through server/firmware_registry.py's own
+    """Publish one release through server/firmware/registry.py's own
     publish_release() - never a hand-written registry.json entry - and
     return (sha256, image_bytes). image_bytes defaults to a valid
     synthetic image whose descriptor version is `version`, well under
@@ -164,7 +165,7 @@ class Harness:
     tmp_path as --state-dir, a generated panel image, and a seeded
     fleet.db row carrying KNOWN_TOKEN for KNOWN_MAC - so tests can
     drive /device/v1/display directly, and separately call
-    server/firmware_registry.py's own publish_release()/
+    server/firmware/registry.py's own publish_release()/
     schedule_release()/cancel_schedule() against the same --state-dir.
     Callers must run stop() in a finally block - never leaves an
     orphaned server holding the port.
@@ -255,7 +256,7 @@ def byos_module():
 def test_offer_present_when_scheduled_version_differs_from_reported(tmp_path):
     """A published fw-v1.1.0 scheduled release is offered to a device
     reporting X-Fw-Version fw-v1.0.0, with the {version, url, sha256,
-    size} shape server/firmware_registry.py's compute_offer() defines.
+    size} shape server/firmware/registry.py's compute_offer() defines.
     """
     state_dir = str(tmp_path)
     harness = Harness(state_dir)

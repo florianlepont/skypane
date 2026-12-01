@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Cycle-level tests for the firmware reconcile step server/poll_cycle.py
-runs every poll cycle: folding server/firmware_registry.py's
+runs every poll cycle: folding server/firmware/registry.py's
 apply_reconcile() into the registry.
 
 Every test drives the real run_once() cycle body with display_enabled set
@@ -24,7 +24,7 @@ if REPO_ROOT not in sys.path:
 
 import server.device_config as device_config  # noqa: E402
 from server import hardware  # noqa: E402
-import server.firmware_registry as firmware_registry  # noqa: E402
+import server.firmware.registry as firmware_registry  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 from skypane_fw_image import build_image  # noqa: E402
 
