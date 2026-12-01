@@ -27,7 +27,7 @@ progress:
 Phase: 66 (security-audit) — complete and verified
 Next: none planned in this workstream; Phase 70.1 sits in milestone v1.4
 Status: Phase 67.1 closed 2026-12-01 (67.1-AFTER.md); deployed to production the same day
-Last activity: 2026-11-27
+Last activity: 2026-12-01
 
 Progress: [████████░░] 84%
 
