@@ -22,12 +22,13 @@ import sys
 import xml.etree.ElementTree as ET
 
 # The number of tests the suite must execute and the number it may skip, as
-# measured on the CI run of 2026-11-27 on main (run 45993237674: 17,598
-# executed, none skipped). The executed floor may only go up; the skipped
-# ceiling only down, with one exception: on 2026-11-27 it was lowered by 7 (to
-# 17,591) because the owner approved deleting four functions that only tests
-# called, together with the 7 tests that exercised only them.
-MIN_EXECUTED = 17591
+# measured by the CI run of 2026-11-30 on the pull request that moves the tests
+# beside their modules (run 46537401389, CPython 3.14: 18,313 executed, none
+# skipped; main executed 18,344 before that move, which retires 37 alias tests).
+# The floor is the count of the final layout, so it holds on main before and
+# after that pull request. The executed floor may only go up; the skipped
+# ceiling only down.
+MIN_EXECUTED = 18313
 MAX_SKIPPED = 0
 
 
