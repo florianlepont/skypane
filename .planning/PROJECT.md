@@ -19,7 +19,9 @@ Glancing at the frame tells you, in real time, which plane is taking off or land
 - Choose a production wake interval and determine whether a higher-capacity battery pack is warranted.
 - Polish the companion interface through a focused usability and visual-consistency walkthrough.
 
-## Current Milestone: v1.2 Fleet platform
+## Shipped Milestone: v1.2 Fleet (2026-12-01)
+
+Shipped and archived in `.planning/workstreams/v1-2/milestones/`; tagged before v1.1 by owner decision (v1.1 is closed separately). Next: v1.3 (workstream `v1-3`). The text below is kept as the milestone's original scope.
 
 Runs in parallel with v1.1 (Phase 47, field validation, still open and untouched). Its planning artifacts live in the `v1-2` workstream (`.planning/workstreams/v1-2/`); phase numbering continues after Phase 47, starting at Phase 48.
 
@@ -56,8 +58,8 @@ Runs in parallel with v1.1 (Phase 47, field validation, still open and untouched
 - [ ] (v1.1) Device battery consumption is measured well enough to distinguish per-wake energy from deep-sleep leakage.
 - [ ] (v1.1) The production wake interval and battery-pack decision are documented from measured field data.
 - [ ] (v1.1) The companion interface is improved from a focused usability and visual-consistency walkthrough.
-- [ ] (v1.2) Several users each own frames of different hardware types, anywhere in France, each with its own detection mode (airport + runway, or aircraft around a position).
-- [ ] (v1.2) An admin manages the whole fleet remotely from a console; ordinary users see only their own frames with fewer options.
+- [x] (v1.2, shipped 2026-12-01) Several users each own frames of different hardware types, anywhere in France, each with its own detection mode (airport + runway, or aircraft around a position).
+- [x] (v1.2, shipped 2026-12-01) An admin manages the whole fleet remotely from a console; ordinary users see only their own frames with fewer options.
 - [ ] (v2/later) Companion phone app can push a short message that appears on the frame
 
 ### Out of Scope
@@ -143,3 +145,6 @@ This document evolves at phase transitions and milestone boundaries.
 *Last updated: 2026-09-27, after Phase 38 (Efficiency: companion, poll cycle, storage) closed at 13/13 plans with verification passed. It was an audit-remediation phase (EFF-01..EFF-06), not a v1 user-facing requirement, so this document's Requirements section is unchanged. The companion now serves zstd-compressed, revalidatable static files (confirmed live: style.css 140 KB to 39 KB, 304 on revalidation) and each page loads only its own scripts. Each page request and each poll cycle uses one SQLite connection. The freshness tick answers 304 without rendering, `poll_state.json` is written once per cycle and only when it changed, and the fixed 1.1 s sleep between providers is gone. The before/after record is in `38-EFF-BASELINE.md`.*
 *Last updated: 2026-09-22, after Phase 31 (CI test suite — parallelize `companion/test_browser_ux.py`) closed at 5/5 plans and merged to `main` as PR #78 (squash commit `8c6788a`). Test-infrastructure phase, not a v1 user-facing requirement — REQUIREMENTS.md and this document's Requirements section are unaffected. The one Key Decisions row added records the measured (not assumed) D-05 wall-time verdict, confirmed on both the local proxy and the real CI run that followed. Phase 30 (Aspect rebuilt) merged independently right after, as PR #79 — the two landed back-to-back on `main` from separate sessions; this PR carries only phase 31's own real-CI-confirmation follow-up (the original branch was squash-merged before that follow-up could land, so it is re-applied here fresh against current `main`). The v1.0 milestone's one still-open item this document knows of remains `DEVICE-05`, the unattended multi-day battery discharge run, deliberately deferred to "end of project" — worth revisiting now that the highest-numbered phase has closed.*
 *Last updated: 2026-09-06, close-out pass after Phases 12 and 13 both landed on `main` (PRs #49/#50 and #51). Requirements list reconciled for the first time since Phase 2: four lines that had sat un-ticked under Active despite the phases delivering them (Phases 1, 2, 5) moved to Validated with their evidence; the original server line was split so its "fetches RER data" clause stays Active as v2 rather than being ticked along with the delivered ADS-B/render/serve half. The battery line is validated as a constraint held in daily use, explicitly not as the measured viability DEVICE-05 still owes. Phase 13's own footer facts stand: unmapped phase promoted from SEED-005, 14/14 must-haves in `13-VERIFICATION.md`, two review blockers fixed and 11 non-blocking warnings open in `13-REVIEW.md`. Phase 12 closed on glass 2026-09-06 with all three hold screens redesigned on the panel (recorded in `12-CONTEXT.md` D-03 and `hardware/BRINGUP-LOG.md`). The stale claim carried by an earlier footer — that `06.6.4.1-09-PLAN.md` was never executed — is reconciled: STATE.md and `06.6.4.1-09-SUMMARY.md` record that phase closed at 9/9 with its 28-item developer checklist passed. The v1.0 milestone's one genuinely open item remains `DEVICE-05`, the unattended multi-day battery discharge run.*
+
+---
+*Last updated: 2026-12-01, after closing milestone v1.2 Fleet (tag to be created after the close PR is merged).*

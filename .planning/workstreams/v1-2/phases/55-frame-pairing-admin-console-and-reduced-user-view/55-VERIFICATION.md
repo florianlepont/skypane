@@ -1,7 +1,7 @@
 ---
 phase: 55-frame-pairing-admin-console-and-reduced-user-view
 verified: 2026-10-31T00:00:00Z
-status: human_needed
+status: passed
 score: 3/3 roadmap success criteria verified in code (D-01..D-21 cross-checked); real-panel and in-browser items pending
 overrides_applied: 0
 human_verification:
@@ -94,3 +94,13 @@ None blocking. Minor, already disclosed in the hand-off: reuse of a slightly ina
 None at code level. Status is `human_needed` solely for the items in the frontmatter: real-panel pairing screen and red band, spare-frame lifecycle dry run, browser suites that could not run in this sandbox, and the production deploy and backup-restore dry run.
 
 _Verifier: Claude (gsd-verifier)_
+
+## Closure (milestone v1.2 close, 2026-12-01)
+
+The four human items of the frontmatter were closed as follows:
+
+- Real-panel pairing screen, and the spare-frame lifecycle (register, pair, retire, re-activate, pair again): observed on a real second-type frame, 2026-11-15 and 2026-11-16, rows 1, 10 and 11 of `64-WALKTHROUGH.md`.
+- Browser suites: run in CI on every merge (they fail, not skip, there).
+- Deploy: the phase was deployed on 2026-10-31 and verified in production by the owner. A restore of a schema 3 backup was not recorded as a separate dry run; the nightly backup has run since, and the owner closed the phase without it.
+
+Status moved from `human_needed` to `passed` at the owner's request.
