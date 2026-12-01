@@ -54,6 +54,7 @@ Phase 47 measures the live frame on the live VPS. This milestone must not modify
 - [x] **Phase 70.1: Private Repository Switch and Post-Switch Verification** - Moved to milestone v1.4 on 2026-11-27 at the owner's request (SEED-023): it is no longer part of v1.2 and does not block the close of v1.2. The repository stays public, with CI on hosted runners, until the close of v1.4.
 - [x] **Phase 66: Security Audit** - The whole platform (server, companion, device protocol, firmware update path, deploy and secrets) is audited, and every finding is fixed or recorded with the owner's decision. (added 2026-11-15 at the owner's request; completed 2026-11-27, audit approved by the owner; no high or critical finding, three medium findings fixed and in use)
 - [x] **Phase 67: Project and Code Optimisation for a Clean, Industrial Result** - The repository, the code, the tests and the documents are cleaned and made consistent so the project can be maintained and handed over like an industrial product. (added 2026-11-15 at the owner's request; Phase 59 stays last)
+- [ ] **Phase 67.1: Second audit: project tree, code, architecture, bugs**
 - [x] **Phase 69: Rear Enclosure for the 7.3 Inch Frame (Design, Print, Fit)** - The four printed parts (tray, lid with wall hooks, loose stand plate, centring shim) are designed, printed, fitted into an IKEA RÖDALM 13 x 18 cm frame with the second-hardware frame, and validated on the wall and on furniture. (added 2026-11-18 at the owner's request as an owner-driven parallel track, physical part of SEED-014; the administrator flashing tool stays in v1.3)
 
 ## Phase Details
@@ -990,3 +991,13 @@ Plans:
 | 66. Security Audit | v1.2 | 8/8 | Complete | 2026-11-27 |
 | 67. Project and Code Optimisation for a Clean, Industrial Result | v1.2 | 25/25 | Complete, closed 2026-11-29 (`67-VERIFICATION.md`): 5 of 5 criteria met; code and CI on `main`; deployed to production on 2026-11-29 with the legacy files quarantined (schema 5); Phase 67.1 (second audit) follows | 2026-11-29 |
 | 69. Rear Enclosure for the 7.3 Inch Frame (Design, Print, Fit) | v1.2 | 8/8 | Complete, closed 2026-11-26: parts printed and assembled by the owner and checked (`69-VERIFICATION.md`); Wi-Fi decided from the bare and assembled histories; image reframed to the mat window (PR 614, deployed, owner tested the assembled frame); assembly note and BOM written; hardware improvements go to SEED-022 | 2026-11-26 |
+
+### Phase 67.1: Second audit: project tree, code, architecture, bugs (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Requirements**: TBD
+**Depends on:** Phase 67
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 67.1 to break down)
