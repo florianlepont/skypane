@@ -1,18 +1,18 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.2
-milestone_name: Fleet platform
+milestone_name: Fleet
 current_plan: 11
-status: Phase 67.1 closed 2026-12-01 and deployed
-stopped_at: Phase 67.1 closed; Phases 59 and 67 closed earlier
-last_updated: "2026-12-01T00:00:00.000Z"
-last_activity: 2026-12-01
+status: Awaiting next milestone
+stopped_at: Milestone v1.2 closed; tag created after the close PR is merged
+last_updated: "2026-12-01T06:25:38.025Z"
+last_activity: 2026-12-01 — Milestone v1.2 completed and archived
 progress:
-  total_phases: 25
-  completed_phases: 20
-  total_plans: 297
-  completed_plans: 402
-  percent: 80
+  total_phases: 26
+  completed_phases: 26
+  total_plans: 375
+  completed_plans: 488
+  percent: 100
 ---
 
 # Project State
@@ -20,16 +20,14 @@ progress:
 ## Project Reference
 
 **Core Value:** Glancing at the frame tells you, in real time, which plane is taking off or landing right now — while also being a satisfying ambient piece on the wall.
-**Current focus:** Phase 67.1 closed 2026-12-01 (Phases 67 and 59 closed 2026-11-29)
+**Current focus:** Planning the next milestone (v1.3, workstream `v1-3`)
 
 ## Current Position
 
-Phase: 66 (security-audit) — complete and verified
-Next: none planned in this workstream; Phase 70.1 sits in milestone v1.4
-Status: Phase 67.1 closed 2026-12-01 (67.1-AFTER.md); deployed to production the same day
-Last activity: 2026-12-01
-
-Progress: [████████░░] 84%
+Phase: Milestone v1.2 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-01 — Milestone v1.2 completed and archived
 
 ## Progress
 
@@ -113,3 +111,7 @@ Progress: [████████░░] 84%
 
 **Stopped At:** Phase 67 closed
 **Resume File:** .planning/workstreams/v1-2/phases/67-project-and-code-optimisation/67-CONTEXT.md
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
