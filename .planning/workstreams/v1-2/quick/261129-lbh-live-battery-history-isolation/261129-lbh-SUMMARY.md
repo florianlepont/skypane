@@ -1,3 +1,9 @@
+---
+quick_id: 261129-lbh
+status: complete
+date: 2026-11-29
+---
+
 # Summary 261129-lbh
 
 Done as planned. Tailer removed (`tail_caddy_battery_log`,
