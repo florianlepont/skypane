@@ -990,14 +990,18 @@ Plans:
 | 70.1. Private Repository Switch and Post-Switch Verification | v1.4 | - | Moved to milestone v1.4 on 2026-11-27 (SEED-023); not part of v1.2, does not block its close | - |
 | 66. Security Audit | v1.2 | 8/8 | Complete | 2026-11-27 |
 | 67. Project and Code Optimisation for a Clean, Industrial Result | v1.2 | 25/25 | Complete, closed 2026-11-29 (`67-VERIFICATION.md`): 5 of 5 criteria met; code and CI on `main`; deployed to production on 2026-11-29 with the legacy files quarantined (schema 5); Phase 67.1 (second audit) follows | 2026-11-29 |
+| 67.1. Second audit: project tree, code, architecture, bugs | v1.2 | 60/60 | Complete, closed 2026-12-01 (`67.1-VERIFICATION.md`): 4 of 4 criteria met; 95 register rows merged or checked; deployed to production on 2026-12-01 | 2026-12-01 |
 | 69. Rear Enclosure for the 7.3 Inch Frame (Design, Print, Fit) | v1.2 | 8/8 | Complete, closed 2026-11-26: parts printed and assembled by the owner and checked (`69-VERIFICATION.md`); Wi-Fi decided from the bare and assembled histories; image reframed to the mat window (PR 614, deployed, owner tested the assembled frame); assembly note and BOM written; hardware improvements go to SEED-022 | 2026-11-26 |
 
 ### Phase 67.1: Second audit: project tree, code, architecture, bugs (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
-**Requirements**: TBD
+**Goal:** A second audit of the project tree, the code, the architecture and the bugs; every accepted finding is fixed in a small reviewable draft pull request, with a measured before and after.
+**Requirements**: none (urgent insertion)
 **Depends on:** Phase 67
-**Plans:** 0 plans
+**Plans:** 60 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 67.1 to break down)
+- [x] 67.1-01 to 67.1-07 - Baseline, four audits, owner triage
+- [x] 67.1-09 to 67.1-59 - One fix pull request per group of register rows (95 rows, all fixed or checked)
+- [x] 67.1-60 - Rename and move pull request (#744)
+- [x] 67.1-08 - After record, executed-test floor (#745)
