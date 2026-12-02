@@ -102,6 +102,35 @@ def _without_entry(data: bytes, name: bytes) -> bytes:
     return out + b"\xff" * (len(data) - len(out))
 
 
+def table_with_entry(
+    data: bytes,
+    name: bytes,
+    *,
+    ptype: int | None = None,
+    subtype: int | None = None,
+    offset: int | None = None,
+    size: int | None = None,
+) -> bytes:
+    """The table with some fields of the named entry replaced and the MD5
+    entry recomputed, so that only the changed field (not a checksum
+    mismatch) is wrong."""
+    slot = _entry_slot(data, name)
+    md5_slot = _md5_slot(data)
+    entry = bytearray(data[slot: slot + TABLE_ENTRY_BYTES])
+    if ptype is not None:
+        entry[2] = ptype
+    if subtype is not None:
+        entry[3] = subtype
+    if offset is not None:
+        entry[4:8] = offset.to_bytes(4, "little")
+    if size is not None:
+        entry[8:12] = size.to_bytes(4, "little")
+    entries = data[:slot] + bytes(entry) + data[slot + TABLE_ENTRY_BYTES: md5_slot]
+    md5_entry = b"\xeb\xeb" + b"\xff" * 14 + hashlib.md5(entries).digest()
+    out = entries + md5_entry
+    return out + b"\xff" * (len(data) - len(out))
+
+
 def corrupt_table(data: bytes, how: str) -> bytes:
     """A refusal case derived from a valid table. `how` is one of
     CORRUPT_TABLE_VARIANTS."""

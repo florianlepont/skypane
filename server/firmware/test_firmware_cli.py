@@ -13,8 +13,9 @@ import tempfile
 
 import pytest
 
+import skypane_frame_set as built
 from server import hardware
-from server.firmware import cli as firmware_cli, registry as firmware_registry
+from server.firmware import cli as firmware_cli, frame_set, registry as firmware_registry
 from skypane_fw_image import build_image, other_modulus
 from skypane_test_support import REPO_ROOT, child_env
 
@@ -818,6 +819,171 @@ def test_import_dir_typed_lower_build_for_already_registered_type_does_not_block
 
     assert rc == 1
     assert "build" in capsys.readouterr().err
+
+
+# --- frame set (bootloader, partition table, ota_data) import ----------------
+
+FS_TAG = "fw-v1.2.2"
+LIVE = hardware.LEGACY_KEY
+SECOND = hardware.EVALUATION_KEY
+
+
+@pytest.fixture
+def second_on(monkeypatch):
+    monkeypatch.setenv(hardware.SECOND_ENV_VAR, "1")
+
+
+def _import_dir(state_dir, base):
+    return firmware_cli.main(["--state-dir", str(state_dir), "import-dir", str(base)])
+
+
+def _release_dir(base, tag=FS_TAG, with_second=False, **boot_files):
+    """A downloaded tag directory: the legacy pair, optionally the typed
+    pair of the second type, and the three shared boot files."""
+    subdir = _write_release_subdir(base, tag, hardware_type=LIVE)
+    if with_second:
+        _write_typed_files(base, tag, SECOND)
+    built.write_tag_dir(subdir, tag, **boot_files)
+    return subdir
+
+
+def test_import_dir_hook_imports_the_frame_set_of_the_live_type(tmp_path, capsys):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _release_dir(base)
+
+    rc = _import_dir(state_dir, base)
+    out = capsys.readouterr()
+
+    assert rc == 0
+    assert "added frame-set %s [%s]" % (FS_TAG, LIVE) in out.out
+    assert out.err == ""
+    manifest = frame_set.manifest(str(state_dir), LIVE, FS_TAG)
+    assert manifest is not None
+    assert [f["name"] for f in manifest["files"]] == [
+        "bootloader", "partition_table", "ota_data", "app"]
+
+
+def test_import_dir_hook_imports_both_types_and_stores_the_files_once(tmp_path, capsys, second_on):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _release_dir(base, with_second=True)
+
+    assert _import_dir(state_dir, base) == 0
+
+    assert frame_set.manifest(str(state_dir), LIVE, FS_TAG) is not None
+    assert frame_set.manifest(str(state_dir), SECOND, FS_TAG) is not None
+    store = state_dir / "firmware" / "frame-set"
+    assert len(list(store.iterdir())) == 3
+
+
+def test_import_dir_hook_leaves_the_second_type_alone_while_it_is_gated(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv(hardware.SECOND_ENV_VAR, raising=False)
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _release_dir(base, with_second=True)
+
+    assert _import_dir(state_dir, base) == 0
+
+    assert frame_set.manifest(str(state_dir), LIVE, FS_TAG) is not None
+    assert SECOND not in frame_set.load_sets(str(state_dir))
+
+
+def test_import_dir_hook_rerun_reports_exists(tmp_path, capsys):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _release_dir(base)
+    _import_dir(state_dir, base)
+    capsys.readouterr()
+
+    assert _import_dir(state_dir, base) == 0
+    assert "exists frame-set %s [%s]" % (FS_TAG, LIVE) in capsys.readouterr().out
+
+
+def test_import_dir_hook_a_tag_without_the_files_imports_as_before(tmp_path, capsys):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _write_release_subdir(base, FS_TAG, hardware_type=LIVE)
+
+    rc = _import_dir(state_dir, base)
+    out = capsys.readouterr()
+
+    assert rc == 0
+    assert out.out == "added %s\n" % FS_TAG
+    assert out.err == ""
+    assert not (state_dir / "firmware" / "frame-sets.json").exists()
+    assert frame_set.manifest(str(state_dir), LIVE, FS_TAG) is None
+
+
+@pytest.mark.parametrize("kept", [1, 2])
+def test_import_dir_hook_an_incomplete_set_is_a_notice_never_a_failure(tmp_path, capsys, kept):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    subdir = _release_dir(base)
+    for path in sorted(subdir.glob("*-%s.bin" % FS_TAG))[kept:]:
+        if not path.name.startswith("skypane-"):
+            path.unlink()
+
+    rc = _import_dir(state_dir, base)
+    out = capsys.readouterr()
+
+    assert rc == 0
+    assert FS_TAG in out.err and "frame set" in out.err
+    assert not (state_dir / "firmware" / "frame-sets.json").exists()
+    assert _versions(state_dir) == [FS_TAG]
+
+
+def test_import_dir_hook_a_symlinked_boot_file_is_refused(tmp_path, capsys):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    subdir = _release_dir(base)
+    link = subdir / ("bootloader-%s.bin" % FS_TAG)
+    target = tmp_path / "elsewhere.bin"
+    link.rename(target)
+    link.symlink_to(target)
+
+    rc = _import_dir(state_dir, base)
+
+    assert rc == 1
+    assert FS_TAG in capsys.readouterr().err
+    assert frame_set.manifest(str(state_dir), LIVE, FS_TAG) is None
+
+
+def test_old_news_rule_a_registered_tag_with_corrupt_files_only_warns(tmp_path, capsys):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _write_release_subdir(base, FS_TAG, hardware_type=LIVE)
+    assert _import_dir(state_dir, base) == 0
+    capsys.readouterr()
+    built.write_tag_dir(base / FS_TAG, FS_TAG, ota_data=b"\x00" * 0x2000)
+
+    rc = _import_dir(state_dir, base)
+    err = capsys.readouterr().err
+
+    assert rc == 0
+    assert FS_TAG in err and "already registered" in err
+    assert frame_set.manifest(str(state_dir), LIVE, FS_TAG) is None
+
+
+def test_old_news_rule_a_new_tag_with_corrupt_files_fails_the_run(tmp_path, capsys):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _release_dir(base, "fw-v1.2.1")
+    _release_dir(base, FS_TAG, ota_data=b"\x00" * 0x2000)
+
+    rc = _import_dir(state_dir, base)
+    err = capsys.readouterr().err
+
+    assert rc == 1
+    assert FS_TAG in err
+    assert frame_set.manifest(str(state_dir), LIVE, "fw-v1.2.1") is not None
+    assert frame_set.manifest(str(state_dir), LIVE, FS_TAG) is None
+
+
+def test_old_news_rule_a_set_that_differs_from_the_registered_one_is_refused_quietly(tmp_path, capsys):
+    base, state_dir = tmp_path / "releases", tmp_path / "state"
+    _release_dir(base)
+    assert _import_dir(state_dir, base) == 0
+    before = (state_dir / "firmware" / "frame-sets.json").read_bytes()
+    capsys.readouterr()
+    built.write_tag_dir(base / FS_TAG, FS_TAG, bootloader=built.bootloader_bytes(size=8192))
+
+    rc = _import_dir(state_dir, base)
+
+    assert rc == 0
+    assert FS_TAG in capsys.readouterr().err
+    assert (state_dir / "firmware" / "frame-sets.json").read_bytes() == before
 
 
 # --- --hardware-type on import-bench, list; check-image ---------------------
