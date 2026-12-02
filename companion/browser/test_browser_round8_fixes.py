@@ -259,10 +259,14 @@ def test_the_fleet_anchors_fill_their_row_and_every_tab_bar_label_fits_its_pill(
               const barStyle = getComputedStyle(document.querySelector('.tab-bar'));
               const bar = {backgroundColor: barStyle.backgroundColor};
               const named = barStyle.viewTransitionName;
-              return {anchors: anchors, labels: labels,
+              const nav = document.querySelector('.fleet-anchors');
+              const navStyle = getComputedStyle(nav);
+              const room = nav.getBoundingClientRect().width - parseFloat(navStyle.paddingLeft)
+                - parseFloat(navStyle.paddingRight) - 3 * parseFloat(navStyle.columnGap);
+              return {anchors: anchors, room: room, labels: labels,
                       fill: bar.backgroundColor, named: named}; }""")
-        # Three equal anchors share the row.
-        assert len(probe["anchors"]) == 3 and max(probe["anchors"]) - min(probe["anchors"]) < 1, probe
+        # Four anchors share the row and fill it (a pill is never narrower than its own word).
+        assert len(probe["anchors"]) == 4 and abs(sum(probe["anchors"]) - probe["room"]) < 1, probe
         assert len(probe["labels"]) == 5, probe
         assert all(label["fits"] and label["room"] >= 4 for label in probe["labels"]), probe
         assert probe["fill"].startswith("rgb(") and "rgba" not in probe["fill"], probe

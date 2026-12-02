@@ -7356,8 +7356,8 @@ button.row-menu__item {
   }
 }
 
-/* A phone stacks State, Settings and Access under the frame's header row and
- * the anchors: they count on from them, one step each. */
+/* A phone stacks State, Settings, Access and then Diagnostics under the
+ * frame's header row and the anchors: they count on from them, one step each. */
 @media (max-width: 959px) {
   .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(1) {
     --reveal-index: 2;
@@ -7369,6 +7369,10 @@ button.row-menu__item {
 
   .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(3) {
     --reveal-index: 4;
+  }
+
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--diag {
+    --reveal-index: 5;
   }
 }
 
@@ -7617,6 +7621,23 @@ button.row-menu__item {
   letter-spacing: 0;
   text-transform: none;
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+/* A decorative glyph before the label text, in the label's own ink. */
+.section-label--icon {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.section-label--icon .icon {
+  flex: none;
+}
+
+/* A disclosure page never clips a label: it wraps in full. */
+.frame-data-group .row__label {
+  display: block;
+  overflow: visible;
 }
 
 .group {

@@ -38,6 +38,12 @@ offline (no contact).
 - A notice or attention row sits above the blocks (amber/red frame: figures, a tip, a mailto to the
   first active administrator; `home_notice.py`). The Detection and Frame groups, the battery dial
   and the old hero are gone.
+- A plain-language note (`home_diag_note.py`, `diag_plain.py`) takes the same place when the frame had
+  trouble in the last three days and shows no notification: a docked information toast (the
+  `.home-notice` look, an info icon, no link, no button, no alarm tone) with one fixed sentence and
+  one fixed tip, in four states (restarted, power, Wi-Fi, screen). It names no code, figure or step
+  and no administrator, and never appears beside the amber or red notification or the administrator
+  attention row. Owners and co-managers see only this; the raw values stay in the Fleet console.
 - Quiet-hours dialog (`settings/quiet_hours.py`): preset cards Night, Day, Always on; Start and
   End time tiles; a 24-hour dial driven by `value-controls.js`. The dial arc is server-drawn
   (correct without script); only the two handles are script-gated; handle hit area `inset: -12px`
@@ -187,9 +193,13 @@ frame). Console label "Airline editor", bar label "Editor".
   icon buttons (personal view, Rename); then a State section of **three tiles** (a two-column grid:
   Last contact and Battery side by side, the wide Software tile spanning both columns under them, its text and
   chevron side by side once the tile is 440px wide) and the
-  Settings and Access sections stacked in one column of equal cards (on a phone, three sticky
-  anchors State / Settings / Access, 44px, mark the section in view on a solid bar whose gap above (safe area and app-bar drop) is painted too; from 960px the anchors are
-  hidden):
+  Settings, Access and Diagnostics sections stacked in one column of equal cards (on a phone, four sticky
+  anchors State / Settings / Access / Diagnostics, 44px, 13px text (the caption token), 6px padding and a 4px
+  gap so the longest word, Diagnostics, never breaks or clips at 320px in English or French; each pill is at
+  least as wide as its own word, the row is filled. They mark the section in view on a solid bar whose gap above (safe area and app-bar drop) is painted too;
+  an anchor just tapped, or a section named by `tab=`, stays current until the reader scrolls on, because
+  the last sections are short and the page cannot always scroll them to the top; `tab=diagnostics` is not
+  a focus (nothing returns to that block). From 960px the anchors are hidden):
   - **Last contact** tile (Dernier contact): a verdict and two lines, "Last check-in <age>" and "Next wake <clock>"; a
     plain block, not a link, no Details mark. A frame that never checked in says so once and still
     has its tiles.
@@ -197,6 +207,21 @@ frame). Console label "Airline editor", bar label "Editor".
     links to the Battery page. A low level turns the tile to a warning in words.
   - **Software** tile (Logiciel): the running version in mono and the update headline; links to Versions.
   The tiles' state is spelled out, never colour alone.
+- **Diagnostics block** (`pages/diag_card.py`, `diag_view.py`; administrators only, the last section, after
+  Access, so Settings stays where a phone reaches it first): one `fleet-block` group (`#fleet-section-diagnostics`, the fourth phone anchor) of plain
+  value rows with no control and no script. Its one CSS rule (`.fleet-block--diag .row__value` in
+  `style-admin.css`) lets a value wrap, up to 55% of the row, instead of ending in an ellipsis, so a long
+  French value or a long code name is never cut. A frame that reported shows Last report
+  (relative time), Last restart ("Normal start" or "Crash at step <step>", then the reset reason with
+  its code once, "name (code N)", or "code N" when the code is not in the table, and the restart
+  count), Lowest free memory (Internal KB, External MB; French Ko and Mo with a no-break space and a
+  decimal comma), Wi-Fi connection (the last disconnect reason and its code, or "No disconnect
+  recorded", with the channel), Recent failed wakes (the count, then up to four "step, backoff N"
+  newest first) and Screen ("No faults" or the two counters). Every other state is one "Diagnostics"
+  row: "Not reported by this firmware" (the frame never sent the header, with "This frame does not
+  send diagnostics yet."), "N reports refused" with the age of the last, or "Not available right
+  now". Nothing older than 90 days is read. A plain user never reaches it: the Fleet frame page is an
+  administrator route and the builder returns nothing for a user principal.
 - **Battery page** (`?frame=<id>&view=battery`, administrators only): a Back link to the frame and
   the one `h1` "Battery". The card has a 270 degree gauge with the percentage as the hero and a tick
   at 20%, a status pill with the verdict ("Level looks normal", "Level is low"), the voltage once,
@@ -283,7 +308,8 @@ never the hardware type; 44px icon buttons at the row's right, named by `aria-la
 the person owns "Rename: <frame>" (a pencil) then "Manage access: <frame>" (a key; absent when the
 frame has no access view), on a frame shared with them "Leave frame: <frame>" (a door); the last row "Add a frame"), Identity (Email,
 Role; a co-manager sees "Co-manager of N frames"), Preferences (Language and Theme segmented
-controls), **About** (a Credits row, for users and administrators alike) and Sign out as a group of
+controls), **About** (a Credits row and a "What your frame reports" row, for users and administrators
+alike) and Sign out as a group of
 its own. Leaving a frame opens a dialog with "Stay on this frame". A plain user's tab bar ends with
 this page as its last cell (Account, not More: the More sheet would hold only Account); an
 administrator reaches it through More.
@@ -296,6 +322,39 @@ the `current` symlink is followed), else `SKYPANE_BUILD` (7 to 40 hex characters
 override no deploy file sets), else `dev`. A tap copies the whole line with its own small script
 (`account-build.js`, listed in the personal space's preload list; `copy-button.js` stays a Console
 file); the copied word replaces the hint line in place, in the same ink.
+
+## What your frame reports (`pages/frame_data_page.py`, route `/frame-data`)
+
+A signed-in page, the same for every role and with or without a frame; an anonymous visitor goes to
+sign-in. It is static (it reads no state; only the language changes it), in the shell with Account
+active, and opens with a chevron "Back to Account" link above the title (the Credits way-back
+markup), the page title and one purpose line. Five grouped-row groups follow: **Sent at every
+wake** and **Health report (frames with newer software)** (one row per item: the name as the label,
+then the purpose and, on the next line, how long it is kept, both in the detail; no chevron),
+**Never sent** (label-only rows, then one row saying anything else is refused), **Who can see it**
+and **Copies and logs** (a label and a detail sentence each), then one glass panel with the quiet
+footer sentence ("not legal advice"). Labels stay short because a row label clips after two lines;
+long wording goes in the detail, which wraps. The item table (`REPORTED_ITEMS`) names the stored
+columns each item covers, so a test fails when a column has no item; the retention figures and the
+backup count come from the code's constants. No administrator concept appears: the person who runs
+SkyPane is named as such. French: "cadre", "la personne qui gère SkyPane", U+2019, U+00A0 before
+`:` `;` `?` `!`. Reached from Account's About group (the `account-frame-data` row).
+
+Icons are decorative and come from the shared set only (`ui/base.py` `ICON_IDS`; no new art). Each
+group label carries a 16px glyph in the label's own ink (`group(label_icon=)`, `.section-label--icon`:
+Sent at every wake `icon-upload`, Health report `icon-nav-health`, Never sent `icon-shield`, Who can
+see it `icon-eye`, Copies and logs `icon-server`), and every row carries the standard 32px accent
+chip (`row(icon=)`; battery `icon-battery`, signal and Wi-Fi `icon-radio`, version `icon-nav-update`,
+update result `icon-check`, start reason `icon-power`, step timings `icon-bolt`, wake result
+`icon-nav-history`, frame kind `icon-device`, time `icon-calendar`, restart `icon-refresh`, memory
+`icon-server`, failed wakes `icon-warning`, screen `icon-picture`, refused `icon-close`, never-sent
+rows `icon-radio` `icon-server` `icon-key` `icon-globe` `icon-pin` `icon-pencil`, who sees
+`icon-person` `icon-nav-home` `icon-shield`, copies `icon-cloud-upload` `icon-undo` `icon-globe`
+`icon-server`). The reused glyph closest in meaning stands where the set has none (no clock, memory
+or Wi-Fi glyph). Every icon is `aria-hidden` and adds no word; the chip takes about 40px of the row,
+so the page's groups carry `frame-data-group`, which lets a row label wrap in full instead of
+clipping after two lines (a label such as "Vous et les personnes avec qui vous partagez le cadre"
+needs three lines at 320px).
 
 ## Sign-in, Credits and error pages
 

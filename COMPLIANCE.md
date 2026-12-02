@@ -8,15 +8,19 @@ It uses the same per-source shape `server/assets/fonts/VENDOR.md` and
 source, upstream link, the date the terms were checked, what the terms
 require, and a verdict.
 
-Thirteen sources are covered, not the three originally scoped —
+Fourteen sources are covered, not the three originally scoped —
 `server/plane/enrich.py` reaches a fourth aggregator in production
 (adsbdb.com) that predates this document, `server/plane/detect.py` gained
 a fifth (adsb.lol, 2026-08-27) as a second default ADS-B source, the
 OurAirports catalogue joined as build-time data (never fetched at run
 time), the location page's map reaches three more from the browser (the
 Leaflet library and the OpenStreetMap tile and search services), the Airlines
-editor optionally reaches the Anthropic API from the server, and leaving any
-of them out would make this document incomplete.
+editor optionally reaches the Anthropic API from the server, the
+administrator console serves the esptool-js flasher library to the browser, and
+leaving any of them out would make this document incomplete.
+
+The document also holds one section about the data the project itself collects from
+frames ("Frame telemetry and privacy"), a draft for the owner's legal reading.
 
 Every behavioural claim below (request cadence, caching, what is and is
 not republished) is grounded in the file that implements it, named
@@ -424,6 +428,33 @@ document.
 - **Verdict:** compatible; vendored and hash-pinned.
 - **Status:** requirement met; no open item.
 
+## esptool-js
+
+- **Used in shipped code:** yes, as a vendored, unmodified library served by
+  SkyPane itself from `companion/static/vendor/esptool-js/` (`bundle.js`,
+  `LICENSE`, `VENDOR.md`), loaded by the frame-preparation flasher module only.
+  There is no CDN, no key and no package manager at runtime. The library makes
+  no request of its own: it talks to the frame through the serial port the
+  administrator's browser hands it.
+- **Upstream:** https://github.com/espressif/esptool-js (npm tarball,
+  version 0.7.1, maintained by Espressif).
+- **Terms checked:** 2026-12-02 against the `LICENSE` file in the tarball:
+  Apache-2.0.
+- **What the terms require:** keep the copyright notice and licence text with
+  redistributed source and binary forms, and state changes made to the files.
+  No change was made.
+- **Bundled libraries:** the single `bundle.js` carries pako (MIT and Zlib) and
+  atob-lite (MIT) inside it, each with its own licence header in the file; no
+  separate copy is vendored.
+- **What this repository does:** `companion/static/vendor/esptool-js/LICENSE`
+  ships the licence text byte for byte; `VENDOR.md` there records the source,
+  the registry integrity check, sizes, SHA-256 values, a scan for dynamic-code,
+  network, worker and storage primitives, and the upgrade procedure.
+  `companion/test_vendored_esptool_js.py` checks the served hashes and the scan.
+  The library is credited on the credits page.
+- **Verdict:** compatible; vendored and hash-pinned.
+- **Status:** requirement met; no open item.
+
 ---
 
 ## Runtime behaviour vs. the aggregators' constraints
@@ -539,6 +570,157 @@ is relaxed.
 
 ---
 
+## Frame telemetry and privacy (what a frame reports, who sees it)
+
+> **Draft written by Claude, not legal advice.** This section describes what the code does. It
+> has not been reviewed by a lawyer or by the owner. The owner reviews it (and anyone the owner
+> consults) before the first frame leaves home. That review is a hand-over gate, not a code gate:
+> nothing in the build waits for it. Every statement below names the file that implements it so a
+> reader can check the code; the questions at the end are left open on purpose.
+
+- **What this is:** data the project collects itself from its own frames, not a third-party source.
+  Frames will sit in other households, so the people who receive one must be able to read what it
+  sends. The signed-in page `/frame-data` (English and French, linked from Account) says it in
+  plain words; this section is the record behind that page. A test ties the page to the stored
+  columns and to the retention constants (`companion/test_frame_data_page.py`), so a field added
+  later without a disclosure fails the build.
+- **Where it is stored:** in each frame's own `history.db` (`devices/<id>/`, or the state root for
+  the live frame), written by `server/history_db.py` and `server/history_diag.py`; the update
+  result in the firmware registry's device report. Everything is on one rented virtual server (see
+  "Where it is hosted").
+
+### What a frame sends
+
+Each wake, the frame's request to `/device/v1/display` carries these headers. The device server
+(`stub-server/byos_server.py`, `_record_device_health`) parses each one strictly and stores
+nothing it cannot parse.
+
+| Header | What it carries | Stored as | Kept | Who sees it |
+|---|---|---|---|---|
+| `X-Battery-Mv` | battery voltage | `device_health.battery_mv` | 90 days in full, then an hourly summary with no end date | the person who runs the service; the household sees a percentage |
+| `X-Fw-Version` | software version | `device_health.fw_version` | 90 days in full, then the version of each hour | the person who runs the service |
+| `X-Boot-Reason` | why the frame last started | `device_health.boot_reason` | 90 days, then deleted | the person who runs the service |
+| `X-Rssi` | Wi-Fi signal strength | `device_health.rssi` | 90 days, then deleted | the person who runs the service |
+| `X-Wake-Stats` | wake number, step durations, previous wake outcome (13 fields, `server/wake_stats.py`, at most 192 bytes) | `device_health` wake columns | durations: 90 days in full, then hourly totals and highest values with no end date; wake numbers and outcome: 90 days, then deleted | the person who runs the service |
+| `X-Diag` | health report (nine counters and codes, a ring of at most four failed wakes; `server/diag_report.py`, at most 256 bytes) | nine `diag_*` columns of `device_health` and the `device_events` table | 90 days, then deleted by the nightly job | the person who runs the service in detail; the household a short sentence |
+| `X-Ota-Result` | result of the last software update | the device report of the firmware registry (the most recent entries per frame) | only the most recent entries | the person who runs the service |
+| `X-Hw-Type`, `X-Img-Fmt` | kind of frame, image format | not stored (they choose the picture) | not kept | nobody |
+
+Two more things are kept without being telemetry: a running count of refused `X-Diag` headers
+(`diag_dropped` in the frame's `meta` table, no content, no end date) and the time of each report.
+
+### What is never sent, and why
+
+No network name, router identifier, Wi-Fi password, address on the home network, location or free
+text is sent. This holds by construction, not by promise: `X-Wake-Stats` and `X-Diag` are closed
+grammars of numbers and short fixed words with a bound on every number (`server/wake_stats.py`,
+`server/diag_report.py`), a 256-byte cap on `X-Diag`, and the whole header is dropped (and counted)
+on any violation. A compiled test builds the firmware's formatter and feeds its output to the
+parser (`server/test_diag_firmware_agreement.py`). The frame keeps its own Wi-Fi password in its own
+flash; it is never uploaded.
+
+### Identifiers that are present
+
+- The frame's identifier, which names its history directory and appears in the exports.
+- The frame's authentication token. It is a credential, not telemetry; Caddy redacts the
+  `Authorization` header from its log.
+- The connecting internet address of each request, held by the web server's log. It is the
+  household's public address.
+- A hardware identifier, written once to the server's own log in the rare case where a frame's
+  claimed kind does not match its registered kind (`stub-server/byos_identity.py`).
+
+### Retention
+
+| Data | Retention | Where set |
+|---|---|---|
+| Diagnostic columns and events | 90 days, then deleted; readers hide older data even before the nightly job runs | `server/history_diag.py` `DIAG_RETENTION_DAYS`, `server/history_maintenance.py` |
+| Raw battery readings and wake columns | 90 days, then rolled into hourly rows and deleted | `server/history_db.py` `RAW_RETENTION_DAYS` |
+| Hourly summary | no end date (battery, version, step totals); signal strength, restart reason, wake number and outcome are not part of it | `server/history_maintenance.py` |
+| Nightly backups on the server | the newest 14 | `deploy/backup/skypane_backup.py` `DEFAULT_KEEP` |
+| Backups pulled to the owner's computer | the 30 newest plus one per calendar month for twelve months | `deploy/backup/mac/skypane-backup-pull.sh` |
+| History archives of removed or reassigned frames | no end date; disclosed as they are (they may hold diagnostic values) | `server/history_archive.py` |
+| Web server access log | rolled over at 10 MiB, the newest 5 files kept | `deploy/Caddyfile` |
+| Device server log | not set by this project; the host's log service decides | `stub-server/byos_server.py` prints to the service's output |
+
+The live frame's roll-up waits for a recorded clean cut-off date, so its raw readings may stay
+longer than 90 days until that date exists; its diagnostic data is still pruned at 90 days.
+
+### Who sees what
+
+- **The person who runs the service** sees every stored value in detail on the Fleet console
+  (the Diagnostics block, administrators only) and can read the logs and backups.
+- **Owners and co-managers** see the battery level, and one calm sentence on Home when a frame
+  restarted unexpectedly, lost power, had trouble joining Wi-Fi or reported a screen fault in the
+  last three days. No value, code, figure or step name reaches them, and a test fetching every
+  signed-in page proves it (`companion/test_diag_no_leak.py`).
+- **Nobody else.** Nothing is passed on to another company or service. The Anthropic API receives
+  only airline callsign prefixes (see its section above), never a frame, person or telemetry value.
+- **The bearer-token exports** (`/api/export/battery-history` and the other exports) are off unless
+  a token is set on the server and are read with that token only. The battery export carries the
+  stored `device_health` readings with the frame identifier, the hardware type and a flag. It never
+  carries a diagnostic value, a name, an owner, a token or a secret (`server/history_export.py`,
+  `server/test_history_diag_compat.py`).
+
+### Copies and logs
+
+- **Backups** (`deploy/backup/skypane_backup.py`) carry both databases and the history archives, so
+  the values live as long as the oldest backup that holds them.
+- **Web server log.** `deploy/Caddyfile` filters `X-Diag` and `X-Wake-Stats` out of the device
+  site's log. The filter takes effect with the first deploy after the owner's go-ahead; until then
+  the host's log still holds those two headers. Every other header the frame sends
+  (battery voltage, version, restart reason, signal strength) and the connecting address are
+  logged.
+- **Device server log.** It prints one line per wake with the battery voltage, software version,
+  restart reason, signal strength and update result (the ones the frame sent), and never the two
+  health headers (tests assert it: `stub-server/test_diag_header.py`,
+  `stub-server/test_wake_stats_header.py`).
+
+### Where it is hosted
+
+On one rented virtual server (OVH VPS-1, Ubuntu; `deploy/README.md` names the Gravelines and
+Strasbourg datacenters as the choice, to be confirmed against the account). Sign-in is handled by
+Auth0 (an EU tenant), which receives people's sign-in e-mail addresses and no telemetry. The code
+sits in a private GitHub repository and holds no telemetry.
+
+### Questions for the reviewer
+
+These are questions, not answers.
+
+- Is the frame's identifier, the connecting internet address, or the pattern of wake times personal
+  data of the household that receives a frame, even though no name is attached?
+- What is the owner's role toward relatives' households (a controller, a joint controller, or
+  something the household exemption covers)?
+- What is the legal basis (legitimate interest, consent, or another), and does the page
+  `/frame-data` satisfy the duty to inform, or must the information also go on the label or in the
+  setup flow?
+- Are the retention periods proportionate, in particular the hourly summary that has no end date?
+- Is removing a frame, which archives its history indefinitely, compatible with an erasure request?
+- Is the web server's log (connecting address, other headers, 10 MiB and five files) acceptable as
+  it is, and how long may the device server's log be kept?
+- Is the hosting provider a processor needing a written agreement, and does anything leave the EU
+  (the backup copy on the owner's computer, the sign-in tenant)?
+- Is a record of processing activities or an impact assessment needed for this telemetry?
+- How is a household's request (access, erasure, objection) received and answered, and by whom?
+- Is the English and French wording of the page and its "not legal advice" footer acceptable to
+  publish as it is?
+
+### Before the first frame leaves home
+
+- [ ] The owner has read `/frame-data` in English and French and this section.
+- [ ] The reviewer's questions above are answered or delegated.
+- [ ] Decided: whether the device server log and the web server log (with the connecting address)
+      are acceptable, or need a shorter retention.
+- [ ] Decided: whether history archives of removed frames are kept as they are or scrubbed.
+- [ ] Decided: whether the hourly summary gets an end date.
+- [ ] The page wording is confirmed, or the changes are listed, and the footer sentence on the page
+      is kept or removed.
+- [ ] The Caddy filter has been deployed (the owner's go-ahead for the first deploy after the
+      firmware gate), so the host's log no longer holds the two health headers.
+
+The page this section backs is `/frame-data`, behind sign-in.
+
+---
+
 ## Status table
 
 | Source | Used in shipped code | Terms status | Open action |
@@ -555,7 +737,9 @@ is relaxed.
 | OpenStreetMap tile server | Browser-side, Location and detection page only | Confirmed (usage policy fetched 2026-11-03) | Map plan implements Referer, attribution and no-prefetch behaviour |
 | Nominatim | Browser-side, Location and detection page only | Confirmed (usage policy fetched 2026-11-03) | Map plan implements user-triggered, rate-limited search with Referer |
 | Leaflet | Yes, vendored | Confirmed (BSD-2-Clause) | None |
+| esptool-js | Yes, vendored | Confirmed (Apache-2.0) | None |
 | Anthropic API | Yes, optional (key set on the server), administrator route only | Confirmed (docs fetched 2026-11-21; owner-held account) | None — only a prefix and up to 4 sample callsigns are sent |
+| Frame telemetry (own data, not a third-party source) | Yes | Draft, owner review pending | Owner's CNIL/GDPR reading before the first frame leaves home |
 
 The two OpenStreetMap rows name behaviour that the map page plan completes in
 `companion/static/place-map.js`; nothing else is open. PRIM's "revisit at v2 planning" note is a

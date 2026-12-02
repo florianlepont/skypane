@@ -27,7 +27,7 @@ reaches a path, a query or a filesystem call.
 from urllib.parse import urlencode
 
 from companion import device_scope, i18n
-from companion.pages import co_managers_card, fleet_tiles
+from companion.pages import co_managers_card, diag_card, fleet_tiles
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -40,6 +40,7 @@ FOCUS_QUERY = "tab"
 SECTION_STATE = "state"
 SECTION_SETTINGS = "settings"
 SECTION_ACCESS = "access"
+SECTION_DIAGNOSTICS = "diagnostics"
 VIEW_BATTERY = fleet_tiles.VIEW_BATTERY
 VIEW_VERSIONS = fleet_tiles.VIEW_VERSIONS
 DETAIL_VIEWS = (VIEW_BATTERY, VIEW_VERSIONS)
@@ -67,6 +68,7 @@ def page_scripts(system=False):
 
 _SYSTEM_HEADING = i18n.msg("admin_fleet.system_heading", "System")
 _STATE_HEADING = i18n.msg("admin_fleet.block_state", "State")
+_DIAG_HEADING = i18n.msg("diag_admin.heading", "Diagnostics")
 _SETTINGS_HEADING = i18n.msg("admin_fleet.block_settings", "Settings")
 _ACCESS_HEADING = i18n.msg("admin_fleet.block_access", "Access")
 _SECTIONS_LABEL = i18n.msg("admin_fleet.tabs_label", "Frame sections")
@@ -126,12 +128,12 @@ def section_focus(query):
 
 
 def anchors_html():
-    """The State / Settings / Access anchors (a phone only, by the stylesheet):
-    in-page links to the three sections, the first marked current; a script
-    marks the section in view as the page scrolls."""
+    """The State / Settings / Access / Diagnostics anchors (a phone only, by the
+    stylesheet): in-page links to the four sections, the first marked current; a
+    script marks the section in view as the page scrolls."""
     labels = (
         (SECTION_STATE, _STATE_HEADING), (SECTION_SETTINGS, _SETTINGS_HEADING),
-        (SECTION_ACCESS, _ACCESS_HEADING))
+        (SECTION_ACCESS, _ACCESS_HEADING), (SECTION_DIAGNOSTICS, _DIAG_HEADING))
     links = "".join(
         '<a class="fleet-anchor" href="#%s%s"%s>%s</a>' % (
             fleet_tiles.SECTION_ID_PREFIX, key,
@@ -219,7 +221,10 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             fleet_tiles.tiles_section_html(device.id, tiles, firmware)
             + _tiles_block(
                 _SETTINGS_HEADING, settings_html, " fleet-block--settings", "settings")
-            + _access_block(device, view.access, view))
+            + _access_block(device, view.access, view)
+            + _block(
+                _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
+                " fleet-block--diag", "diagnostics"))
     return (
         '<div class="fleet-frame">' + header_html + anchors_html()
         + '<div class="fleet-blocks"%s>%s</div></div>' % (

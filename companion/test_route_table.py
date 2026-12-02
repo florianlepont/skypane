@@ -32,6 +32,7 @@ _SAMPLE_MIDDLE = {
     routes.PrefixSuffix("/fleet/frames/", "/retire"): "d_00000000",
     routes.PrefixSuffix("/fleet/frames/", "/reactivate"): "p_00000000",
     routes.PrefixSuffix("/fleet/frames/", "/reassign"): "d_00000000",
+    routes.PrefixSuffix("/fleet/prepare/files/", ".bin"): "0" * 64,
     routes.PrefixSuffix("/users/", "/role"): "1",
     routes.PrefixSuffix("/users/", "/disable"): "1",
     routes.PrefixSuffix("/users/", "/enable"): "1",
@@ -111,6 +112,8 @@ _PAIR_FRAME_ROUTES = {
     ("POST", routes.Exact("/pair-frame")),
 }
 
+_FRAME_DATA_ROUTES = {("GET", routes.Exact("/frame-data"))}
+
 
 def test_signed_in_routes_are_account_the_preference_logout_and_session_check_posts():
     actual = {(r.method, r.matcher) for r in routes.ROUTES if r.access == routes.SIGNED_IN}
@@ -120,7 +123,7 @@ def test_signed_in_routes_are_account_the_preference_logout_and_session_check_po
         ("POST", routes.Exact(routes.LANG_ROUTE)),
         ("POST", routes.Exact(routes.LOGOUT_ROUTE)),
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
-    } | _PAIR_FRAME_ROUTES
+    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES
 
 
 def test_every_other_route_is_admin_only_or_an_owner_device_route():
@@ -130,7 +133,7 @@ def test_every_other_route_is_admin_only_or_an_owner_device_route():
         ("POST", routes.Exact(routes.LANG_ROUTE)),
         ("POST", routes.Exact(routes.LOGOUT_ROUTE)),
         ("POST", routes.Exact(routes.SESSION_CHECK_ROUTE)),
-    } | _PAIR_FRAME_ROUTES
+    } | _PAIR_FRAME_ROUTES | _FRAME_DATA_ROUTES
     for r in routes.ROUTES:
         if (r.method, r.matcher) in handwritten_non_admin:
             continue
