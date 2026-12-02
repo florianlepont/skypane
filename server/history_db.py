@@ -669,8 +669,9 @@ def record_device_health(conn, ts, battery_mv=None, fw_version=None, boot_reason
     `wake_stats` is a dict from `parse_wake_stats`; a column it lacks (or
     `None` altogether) is stored NULL, meaning unknown. `diag_header` is the
     raw X-Diag value, parsed here independently of `wake_stats`: a valid one
-    fills the diagnostic columns of the row just inserted, an absent or
-    invalid one leaves them NULL.
+    fills the diagnostic columns of the row just inserted and stores its
+    events (a crash, the failed-wake ring) even when the row was ignored as
+    a duplicate; an absent or invalid one leaves the columns NULL.
     """
     stats = wake_stats or {}
     wake_values = tuple(stats.get(column) for column in WAKE_COLUMNS)
@@ -681,6 +682,7 @@ def record_device_health(conn, ts, battery_mv=None, fw_version=None, boot_reason
     if report is not None:
         if cur.rowcount == 1:
             history_diag.store_diag_columns(conn, cur.lastrowid, report.columns)
+        history_diag.store_events(conn, ts, report)
     elif diag_header is not None:
         # A header that was sent and broke a rule is counted even when its
         # row is ignored as a duplicate; an absent header is not a drop.

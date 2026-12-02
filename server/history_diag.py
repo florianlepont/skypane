@@ -17,10 +17,21 @@ import sqlite3
 from typing import Optional
 
 from server import sqlite_migrations
-from server.diag_report import DIAG_COLUMN_TYPES, DIAG_COLUMNS
+from server.diag_report import DIAG_COLUMN_TYPES, DIAG_COLUMNS, DiagReport
 
 # Diagnostic columns and events are kept this many days.
 DIAG_RETENTION_DAYS = 90
+
+# The two kinds of row in `device_events`.
+EVENT_CRASH = "crash"
+EVENT_FAILED_WAKE = "failed_wake"
+
+# Default size of the event list the readers return.
+EVENTS_LIMIT = 20
+
+# SQL condition: at least one diagnostic column is set (identifiers come
+# from `DIAG_COLUMNS`, never from input).
+_ANY_DIAG_SET = " OR ".join(name + " IS NOT NULL" for name in DIAG_COLUMNS)
 
 # Meta key counting the X-Diag headers dropped for breaking a grammar rule.
 META_DIAG_DROPPED = "diag_dropped"
@@ -82,19 +93,93 @@ def store_diag_columns(
     )
 
 
+def _events_of(report: DiagReport) -> list[tuple[str, str, int, int]]:
+    """The `(kind, code, value, extra)` rows one report stands for: one
+    crash row when the report names a crash stage other than `none` (value
+    the reset reason, extra the reset count, 0 when absent) and one
+    failed-wake row per ring entry (value the backoff count). At most five,
+    by the grammar."""
+    rows: list[tuple[str, str, int, int]] = []
+    stage = report.columns.get("diag_crash_stage")
+    if isinstance(stage, str) and stage != "none":
+        reason = report.columns.get("diag_reset_reason")
+        count = report.columns.get("diag_reset_count")
+        rows.append((
+            EVENT_CRASH, stage,
+            reason if isinstance(reason, int) else 0,
+            count if isinstance(count, int) else 0,
+        ))
+    for step, backoff in report.failed_wakes:
+        rows.append((EVENT_FAILED_WAKE, step, backoff, 0))
+    return rows
+
+
+def store_events(conn: sqlite3.Connection, ts: str, report: DiagReport) -> None:
+    """Store the events of one valid report, stamped `ts`. The unique index
+    on `(day, kind, code, value, extra)` makes a repeat of an event within
+    one UTC day (`day` is the first ten characters of `ts`) a no-op, so a
+    ring the firmware never clears adds nothing after its first report that
+    day. Independent of whether the wake's `device_health` row was inserted.
+    The caller commits."""
+    day = ts[:10]
+    for kind, code, value, extra in _events_of(report):
+        conn.execute(
+            "INSERT OR IGNORE INTO device_events "
+            "(ts, day, kind, code, value, extra) VALUES (?, ?, ?, ?, ?, ?)",
+            (ts, day, kind, code, value, extra),
+        )
+
+
+def recent_events(
+    conn: sqlite3.Connection, since: str, limit: int = EVENTS_LIMIT
+) -> list[dict[str, object]]:
+    """The events at or after `since` (the stored `ts` spelling), newest
+    first, at most `limit`, as dicts of `ts`, `kind`, `code`, `value` and
+    `extra`. Empty on a file that has no `device_events` table yet."""
+    try:
+        rows = conn.execute(
+            "SELECT ts, kind, code, value, extra FROM device_events "
+            "WHERE ts >= ? ORDER BY ts DESC, id DESC LIMIT ?",
+            (since, limit),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    return [
+        {"ts": row[0], "kind": row[1], "code": row[2],
+         "value": row[3], "extra": row[4]}
+        for row in rows
+    ]
+
+
+def report_count(conn: sqlite3.Connection, since: str) -> int:
+    """How many `device_health` rows at or after `since` carry at least one
+    diagnostic column; 0 on a file that is not migrated yet."""
+    try:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM device_health WHERE ts >= ? AND ("
+            + _ANY_DIAG_SET + ")",
+            (since,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return 0
+    return int(row[0])
+
+
 def latest_diag_row(
     conn: sqlite3.Connection, since: str
 ) -> Optional[dict[str, object]]:
     """The newest `device_health` row at or after `since` (the stored `ts`
     spelling) with at least one diagnostic column set, as a dict of `ts`
     plus the diagnostic columns, or None."""
-    any_set = " OR ".join(name + " IS NOT NULL" for name in DIAG_COLUMNS)
-    row = conn.execute(
-        "SELECT ts, " + ", ".join(DIAG_COLUMNS) + " FROM device_health "
-        "WHERE ts >= ? AND (" + any_set + ") "
-        "ORDER BY ts DESC, id DESC LIMIT 1",
-        (since,),
-    ).fetchone()
+    try:
+        row = conn.execute(
+            "SELECT ts, " + ", ".join(DIAG_COLUMNS) + " FROM device_health "
+            "WHERE ts >= ? AND (" + _ANY_DIAG_SET + ") "
+            "ORDER BY ts DESC, id DESC LIMIT 1",
+            (since,),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
     if row is None:
         return None
     return dict(zip(("ts",) + DIAG_COLUMNS, tuple(row)))

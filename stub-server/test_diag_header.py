@@ -7,8 +7,11 @@ device's own history database, on the same row as its wake statistics. The
 header is parsed independently of X-Wake-Stats, never changes the response
 and its value never reaches the server's stdout.
 """
+import http.client
+import json
 import os
 import sys
+from urllib.parse import urlparse
 
 import pytest
 
@@ -22,6 +25,7 @@ from skypane_frame_server import FrameServer  # noqa: E402
 from skypane_two_device_fleet import device_headers, seed_two_device_fleet  # noqa: E402
 
 from server import diag_report, history_db, history_diag  # noqa: E402
+from server.wake_stats import WAKE_COLUMNS  # noqa: E402
 
 WAKE_STATS = "v=1;seq=830;bt=400;wf=1500;att=2;p_seq=829;p_aw=41000;p_rd=1;p_out=ok"
 VALID = "v=1;cs=none;rr=8;rc=0;hi=61440;hp=7340032;wr=0;ch=6;pb=0;pd=0"
@@ -71,6 +75,94 @@ def rows(directory):
 
 def shape(doc):
     return (sorted(doc), doc["image_hash"], doc["sleep_s"])
+
+
+def measured(doc):
+    """What the display response measures: its keys, the image hash and the
+    path shape of the image URL (the host and port vary per server), the
+    sleep time and the reset, firmware and LED fields."""
+    return {
+        "keys": sorted(doc),
+        "image_hash": doc["image_hash"],
+        "image_path": urlparse(doc["image_url"]).path,
+        "sleep_s": doc["sleep_s"],
+        "reset": doc.get("reset"),
+        "firmware": doc.get("firmware"),
+        "led_enabled": doc.get("led_enabled"),
+    }
+
+
+def raw_poll(server, device, repeated=(), battery=None):
+    """One display request carrying `repeated` as `(name, value)` header
+    lines, each sent as its own line (a dict cannot repeat a name).
+    Returns `(status, parsed json or None)`."""
+    headers = dict(device_headers(device))
+    headers.pop("Authorization")
+    headers["X-Battery-Mv"] = str(battery if battery is not None else next(_battery))
+    conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=10)
+    try:
+        conn.putrequest("GET", "/device/v1/display", skip_accept_encoding=True)
+        conn.putheader("Authorization", "Bearer %s" % device.token)
+        for name, value in headers.items():
+            conn.putheader(name, value)
+        for name, value in repeated:
+            conn.putheader(name, value)
+        conn.endheaders()
+        response = conn.getresponse()
+        body = response.read()
+    finally:
+        conn.close()
+    try:
+        return response.status, json.loads(body.decode())
+    except ValueError:
+        return response.status, None
+
+
+# Values that change on every request; everything else must stay equal.
+_CLOCK_KEYS = ("received_at", "reported_at")
+
+
+def _without_clock(value):
+    if isinstance(value, dict):
+        return {k: _without_clock(v) for k, v in value.items() if k not in _CLOCK_KEYS}
+    return value
+
+
+def read_state(device):
+    """The live frame's state files the field validation measures, minus
+    their timestamps."""
+    out = {}
+    for name in ("battery_state.json", os.path.join("firmware", "device_report.json")):
+        path = os.path.join(device.state_dir, name)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                out[name] = _without_clock(json.load(fh))
+    return out
+
+
+def state_files(directory):
+    """Every file under `directory` except the history database and its
+    side files, as relative paths."""
+    found = set()
+    for root, _dirs, names in os.walk(directory):
+        for name in names:
+            if name.startswith("history.db"):
+                continue
+            found.add(os.path.relpath(os.path.join(root, name), directory))
+    return found
+
+
+def events_of(directory):
+    with history_db.open_db(directory) as conn:
+        return history_diag.recent_events(conn, "2000-01-01T00:00:00+00:00", 100)
+
+
+def wake_columns_of(directory, battery):
+    with history_db.open_db(directory) as conn:
+        row = conn.execute(
+            "SELECT " + ", ".join(WAKE_COLUMNS)
+            + " FROM device_health WHERE battery_mv = ?", (battery,)).fetchone()
+    return None if row is None else tuple(row)
 
 
 def test_the_grammar_columns_are_the_ones_this_test_expects():
@@ -202,3 +294,144 @@ def test_live_device_poll_stores_and_counts_like_a_fleet_frame(served):
     stored = rows(fleet.live.state_dir)
     assert any(diag_columns_of(r) == VALID_COLUMNS for r in stored)
     assert dropped(fleet.live.state_dir)[0] == 1
+
+
+DISTINCT = (
+    "v=1;cs=blit;rr=4;rc=65001;hi=1048000;hp=33554000;wr=204;ch=11;"
+    "pb=61731;pd=61732;fw=wifi:3,json:4"
+)
+OVERSIZE = "v=1;" + "wr=1;" * 60 + "ch=2"
+VARIANTS = {"valid": VALID, "distinct": DISTINCT, "invalid": INVALID["bad_value"],
+            "oversize": OVERSIZE}
+
+
+@pytest.mark.parametrize("name", ["fleet", "live"])
+def test_the_display_response_is_identical_with_and_without_the_header(served, name):
+    fleet, server = served
+    device = fleet.dev_a if name == "fleet" else fleet.live
+    plain = measured(poll(server, device))
+    for variant, value in VARIANTS.items():
+        assert measured(poll(server, device, {"X-Diag": value})) == plain, variant
+    assert measured(poll(server, device)) == plain
+
+
+def test_live_state_files_are_identical_with_and_without_the_header(served):
+    fleet, server = served
+    extra = {"X-Battery-Mv": "3900"}
+    poll(server, fleet.live, extra)
+    without = read_state(fleet.live)
+    files_without = state_files(fleet.live.state_dir)
+    assert without["battery_state.json"] == {"battery_mv": 3900}
+    for variant, value in VARIANTS.items():
+        poll(server, fleet.live, dict(extra, **{"X-Diag": value}))
+        assert read_state(fleet.live) == without, variant
+        assert state_files(fleet.live.state_dir) == files_without, variant
+
+
+def test_the_header_leaves_no_trace_in_the_server_output(served):
+    fleet, server = served
+    for device in (fleet.dev_a, fleet.live):
+        for value in (DISTINCT, VALID, INVALID["bad_value"], OVERSIZE):
+            poll(server, device, {"X-Diag": value})
+        poll(server, device, {"X-Diag": "v=1;ssid=hunter2-home-network"})
+    out = server.stdout_text()
+    assert "GET /device/v1/display" in out
+    assert "x-diag" not in out.lower()
+    assert "hunter2" not in out
+    for fragment in DISTINCT.split(";") + VALID.split(";"):
+        if "=" in fragment and fragment != "v=1":
+            assert fragment not in out, fragment
+    for number in ("1048000", "33554000", "fw=wifi"):
+        assert number not in out
+
+
+def test_each_frames_events_land_only_in_its_own_database(served):
+    fleet, server = served
+    poll(server, fleet.dev_a, {"X-Diag": "v=1;cs=wifi;rr=4;rc=11;fw=http:5"})
+    poll(server, fleet.dev_b, {"X-Diag": "v=1;cs=json;rr=9;rc=22;fw=blit:6"})
+    poll(server, fleet.live, {"X-Diag": "v=1;cs=boot;rr=15;rc=33;fw=wifi:7"})
+
+    def summary(directory):
+        return sorted((e["kind"], e["code"], e["value"], e["extra"])
+                      for e in events_of(directory))
+
+    assert summary(fleet.dev_a.state_dir) == [
+        ("crash", "wifi", 4, 11), ("failed_wake", "http", 5, 0)]
+    assert summary(fleet.dev_b.state_dir) == [
+        ("crash", "json", 9, 22), ("failed_wake", "blit", 6, 0)]
+    assert summary(fleet.live.state_dir) == [
+        ("crash", "boot", 15, 33), ("failed_wake", "wifi", 7, 0)]
+    assert os.path.exists(os.path.join(fleet.live.state_dir, "history.db"))
+    for device in (fleet.dev_a, fleet.dev_b):
+        assert os.path.dirname(device.state_dir) == os.path.join(
+            fleet.live.state_dir, "devices")
+        assert os.path.exists(os.path.join(device.state_dir, "history.db"))
+    for device, crash in ((fleet.dev_a, "wifi"), (fleet.dev_b, "json"), (fleet.live, "boot")):
+        stored = rows(device.state_dir)
+        assert [r["diag_crash_stage"] for r in stored] == [crash]
+
+
+@pytest.mark.parametrize("variant", list(VARIANTS))
+def test_wake_statistics_are_identical_whatever_x_diag_carries(served, variant):
+    fleet, server = served
+    poll(server, fleet.dev_a, {"X-Wake-Stats": WAKE_STATS}, battery=3101)
+    poll(server, fleet.dev_a, {"X-Wake-Stats": WAKE_STATS, "X-Diag": VARIANTS[variant]},
+         battery=3102)
+    reference = wake_columns_of(fleet.dev_a.state_dir, 3101)
+    assert reference is not None and reference[0] == 830
+    assert wake_columns_of(fleet.dev_a.state_dir, 3102) == reference
+
+
+def test_unwritable_history_never_changes_the_response_with_x_diag(served):
+    fleet, server = served
+    baseline = poll(server, fleet.dev_a)
+    db = os.path.join(fleet.dev_a.state_dir, "history.db")
+    for suffix in ("", "-wal", "-shm"):
+        if os.path.exists(db + suffix):
+            os.remove(db + suffix)
+    os.makedirs(db)
+    for value in (DISTINCT, INVALID["bad_value"]):
+        doc = poll(server, fleet.dev_a, {"X-Diag": value})
+        assert measured(doc) == measured(baseline)
+
+
+def test_twenty_invalid_headers_are_answered_like_any_poll_and_count_once(served):
+    fleet, server = served
+    plain = poll(server, fleet.dev_a)
+    status, doc = raw_poll(
+        server, fleet.dev_a, [("X-Diag", INVALID["unknown_key"])] * 20)
+    assert status == 200
+    assert measured(doc) == measured(plain)
+    stored = rows(fleet.dev_a.state_dir)
+    assert len(stored) == 2
+    assert all(all(v is None for v in diag_columns_of(r).values()) for r in stored)
+    assert dropped(fleet.dev_a.state_dir)[0] == 1
+    assert events_of(fleet.dev_a.state_dir) == []
+
+
+def test_repeated_valid_headers_store_one_report_and_no_more(served):
+    fleet, server = served
+    plain = poll(server, fleet.dev_a)
+    headers = [("X-Diag", "v=1;cs=wifi;rr=4;rc=%d;fw=http:%d,http:%d,http:%d,http:%d"
+                % (n, n, n + 1, n + 2, n + 3)) for n in range(20)]
+    status, doc = raw_poll(server, fleet.dev_a, headers)
+    assert status == 200
+    assert measured(doc) == measured(plain)
+    stored = [r for r in rows(fleet.dev_a.state_dir)
+              if r["diag_crash_stage"] is not None]
+    assert len(stored) == 1
+    assert len(events_of(fleet.dev_a.state_dir)) <= 5
+    assert dropped(fleet.dev_a.state_dir) == (0, None)
+
+
+def test_a_header_of_about_64_kb_is_answered_like_any_poll_and_stores_no_column(served):
+    fleet, server = served
+    plain = poll(server, fleet.dev_a)
+    status, doc = raw_poll(server, fleet.dev_a, [("X-Diag", "v=1;" + "a" * 64000)])
+    assert status == 200
+    assert measured(doc) == measured(plain)
+    stored = rows(fleet.dev_a.state_dir)
+    assert len(stored) == 2
+    assert all(all(v is None for v in diag_columns_of(r).values()) for r in stored)
+    assert dropped(fleet.dev_a.state_dir)[0] == 1
+    assert events_of(fleet.dev_a.state_dir) == []
