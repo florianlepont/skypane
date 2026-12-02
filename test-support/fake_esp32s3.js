@@ -1,0 +1,394 @@
+/*
+ * A fake ESP32-S3 behind a Web Serial port, for browser tests.
+ *
+ * Never served by the companion: the browser test support module installs it
+ * with an init script, so the failure hooks below exist only inside a test
+ * page. It replaces navigator.serial with an object whose requestPort()
+ * resolves to a port backed by a model of the chip's ROM loader plus the
+ * flasher stub, speaking the real SLIP-framed command protocol, so the real
+ * esptool-js library runs unmodified against it. Only the wire is simulated;
+ * timing, USB re-enumeration and silicon behaviour are not.
+ *
+ * Options come from window.__fakeChipOptions (set by the init script), and
+ * window.__fakeChip exposes the recorded activity and the failure hooks.
+ */
+(() => {
+  "use strict";
+
+  const OP = {
+    FLASH_BEGIN: 0x02, FLASH_DATA: 0x03, FLASH_END: 0x04,
+    MEM_BEGIN: 0x05, MEM_END: 0x06, MEM_DATA: 0x07,
+    SYNC: 0x08, WRITE_REG: 0x09, READ_REG: 0x0a,
+    SPI_SET_PARAMS: 0x0b, SPI_ATTACH: 0x0d, CHANGE_BAUD: 0x0f,
+    FLASH_DEFL_BEGIN: 0x10, FLASH_DEFL_DATA: 0x11, FLASH_DEFL_END: 0x12,
+    GET_SECURITY_INFO: 0x14, READ_FLASH: 0xd2,
+  };
+  const REG_MAC0 = 0x60007044;
+  const REG_MAC1 = 0x60007048;
+  const REG_SPI_CMD = 0x60002000;
+  const REG_SPI_W0 = 0x60002058;
+  const ROM_SYNC_VALUE = 0x07071220;
+  const SLIP_END = 0xc0;
+  const SLIP_ESC = 0xdb;
+  const MIB = 1024 * 1024;
+  const DEFAULTS = { mac: "02:00:00:00:00:01", flashMb: 8, chipId: 9 };
+
+  function slipEncode(payload) {
+    const out = [SLIP_END];
+    for (const b of payload) {
+      if (b === SLIP_END) out.push(SLIP_ESC, 0xdc);
+      else if (b === SLIP_ESC) out.push(SLIP_ESC, 0xdd);
+      else out.push(b);
+    }
+    out.push(SLIP_END);
+    return Uint8Array.from(out);
+  }
+
+  function slipDecode(raw) {
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      if (raw[i] === SLIP_ESC) out.push(raw[++i] === 0xdc ? SLIP_END : SLIP_ESC);
+      else out.push(raw[i]);
+    }
+    return Uint8Array.from(out);
+  }
+
+  function parseMac(mac) {
+    if (Array.isArray(mac)) return mac.slice(0, 6);
+    return String(mac).split(":").map((part) => parseInt(part, 16));
+  }
+
+  function toBytes(value) {
+    if (value instanceof Uint8Array) return value;
+    if (typeof value === "string") return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+    return Uint8Array.from(value);
+  }
+
+  function toBase64(bytes) {
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(text);
+  }
+
+  async function inflate(chunks) {
+    const stream = new Blob(chunks).stream().pipeThrough(new DecompressionStream("deflate"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  class FakeChip {
+    constructor(options) {
+      this.configure(options);
+    }
+
+    configure(options = {}) {
+      const merged = { ...DEFAULTS, ...options };
+      this.mac = parseMac(merged.mac);
+      this.flashMb = merged.flashMb;
+      this.chipId = merged.chipId;
+      this.reset();
+    }
+
+    // Back to a freshly powered chip with an erased flash; the configuration stays.
+    reset() {
+      this.flash = new Uint8Array(this.flashMb * MIB).fill(0xff);
+      this.stub = false;
+      this.session = null;
+      this.reading = null;
+      this.regs = new Map();
+      this.writes = [];
+      this.signals = [];
+      this.resets = [];
+      this.events = [];
+      this.flashPayloadBytes = 0;
+      this.dropAfter = null;
+      this.dropped = false;
+      this.flips = new Map();
+      this.readCommands = 0;
+      this.state = { dtr: false, rts: false };
+      this.ioZeroArmed = false;
+      this.rxBuffer = [];
+      this.queue = Promise.resolve();
+      this.out = null;
+    }
+
+    // ---- wire ----
+
+    send(payload) {
+      if (this.out && !this.dropped) this.out.enqueue(slipEncode(payload));
+    }
+
+    reply(op, value, data = []) {
+      const body = Uint8Array.from([...data, 0, 0]);
+      const packet = new Uint8Array(8 + body.length);
+      packet[0] = 1;
+      packet[1] = op;
+      packet[2] = body.length & 0xff;
+      packet[3] = body.length >> 8;
+      new DataView(packet.buffer).setUint32(4, value >>> 0, true);
+      packet.set(body, 8);
+      this.send(packet);
+    }
+
+    onHost(bytes) {
+      for (const b of bytes) {
+        if (b === SLIP_END) {
+          if (this.rxBuffer.length) {
+            const frame = slipDecode(this.rxBuffer);
+            this.queue = this.queue.then(() => this.onFrame(frame)).catch(() => {});
+          }
+          this.rxBuffer = [];
+        } else {
+          this.rxBuffer.push(b);
+        }
+      }
+    }
+
+    u32(data, offset) {
+      return new DataView(data.buffer, data.byteOffset).getUint32(offset, true);
+    }
+
+    // ---- command handling ----
+
+    async onFrame(frame) {
+      if (this.dropped) return;
+      if (frame.length < 8 || frame[0] !== 0) {
+        // A 4-byte acknowledgement from the host during a flash read.
+        if (this.reading && frame.length === 4) this.streamNext();
+        return;
+      }
+      const op = frame[1];
+      const size = frame[2] | (frame[3] << 8);
+      const data = frame.subarray(8, 8 + size);
+      switch (op) {
+        case OP.SYNC:
+          for (let i = 0; i < 8; i++) this.reply(op, this.stub ? 0 : ROM_SYNC_VALUE);
+          break;
+        case OP.GET_SECURITY_INFO: {
+          const info = new Uint8Array(20);
+          new DataView(info.buffer).setUint32(12, this.chipId, true);
+          this.reply(op, 0, info);
+          break;
+        }
+        case OP.READ_REG:
+          this.reply(op, this.readReg(this.u32(data, 0)));
+          break;
+        case OP.WRITE_REG:
+          this.regs.set(this.u32(data, 0), this.u32(data, 4));
+          this.reply(op, 0);
+          break;
+        case OP.MEM_END:
+          this.reply(op, 0);
+          this.stub = true;
+          this.send(new TextEncoder().encode("OHAI"));
+          break;
+        case OP.FLASH_BEGIN:
+        case OP.FLASH_DEFL_BEGIN:
+          this.beginWrite(op, data);
+          this.reply(op, 0);
+          break;
+        case OP.FLASH_DATA:
+        case OP.FLASH_DEFL_DATA:
+          this.writeBlock(op, data);
+          break;
+        case OP.FLASH_END:
+        case OP.FLASH_DEFL_END:
+          await this.endWrite();
+          this.reply(op, 0);
+          break;
+        case OP.READ_FLASH:
+          this.startRead(data);
+          break;
+        default:
+          this.reply(op, 0);
+      }
+    }
+
+    readReg(address) {
+      if (address === REG_MAC0) {
+        const m = this.mac;
+        return ((m[2] << 24) | (m[3] << 16) | (m[4] << 8) | m[5]) >>> 0;
+      }
+      if (address === REG_MAC1) return ((this.mac[0] << 8) | this.mac[1]) >>> 0;
+      if (address === REG_SPI_W0) {
+        const capacity = Math.round(Math.log2(this.flashMb * MIB));
+        return ((capacity << 16) | 0x40ef) >>> 0;
+      }
+      // The SPI command register reads back 0 once a command has finished.
+      if (address === REG_SPI_CMD) return 0;
+      return this.regs.get(address) ?? 0;
+    }
+
+    beginWrite(op, data) {
+      this.session = {
+        compressed: op === OP.FLASH_DEFL_BEGIN,
+        size: this.u32(data, 0),
+        blockSize: this.u32(data, 8),
+        offset: this.u32(data, 12),
+        chunks: [],
+        sequence: 0,
+      };
+      if (!this.session.compressed) {
+        this.flash.fill(0xff, this.session.offset, this.session.offset + this.session.size);
+      }
+    }
+
+    writeBlock(op, data) {
+      const session = this.session;
+      const length = this.u32(data, 0);
+      const payload = data.subarray(16, 16 + length);
+      this.flashPayloadBytes += length;
+      if (this.dropAfter !== null && this.flashPayloadBytes > this.dropAfter) {
+        this.dropLink("flash write");
+        return;
+      }
+      if (session.compressed) {
+        session.chunks.push(Uint8Array.from(payload));
+      } else {
+        const at = session.offset + session.sequence * session.blockSize;
+        this.flash.set(payload.subarray(0, Math.max(0, this.flash.length - at)), at);
+        session.sequence++;
+      }
+      this.reply(op, 0);
+    }
+
+    async endWrite() {
+      const session = this.session;
+      this.session = null;
+      if (!session) return;
+      if (session.compressed) {
+        const raw = await inflate(session.chunks);
+        this.flash.fill(0xff, session.offset, session.offset + session.size);
+        this.flash.set(raw.subarray(0, session.size), session.offset);
+        this.writes.push([session.offset, raw.length]);
+      } else {
+        this.writes.push([session.offset, session.size]);
+      }
+    }
+
+    startRead(data) {
+      this.readCommands++;
+      const address = this.u32(data, 0);
+      const flips = this.flips.get(address) || 0;
+      if (flips > 0) this.flips.set(address, flips - 1);
+      this.reading = {
+        address, size: this.u32(data, 4), blockSize: this.u32(data, 12), sent: 0, flip: flips > 0,
+      };
+      this.reply(OP.READ_FLASH, 0);
+      this.streamNext();
+    }
+
+    streamNext() {
+      const read = this.reading;
+      if (!read) return;
+      if (read.sent >= read.size) {
+        // The stub ends a read with an MD5 of the data; the host never checks it.
+        this.send(new Uint8Array(16));
+        this.reading = null;
+        return;
+      }
+      const count = Math.min(read.blockSize, read.size - read.sent);
+      const from = read.address + read.sent;
+      const chunk = Uint8Array.from(this.flash.subarray(from, from + count));
+      if (read.flip && read.sent === 0) chunk[0] ^= 0xff;
+      read.sent += count;
+      this.send(chunk);
+    }
+
+    // ---- failure injection and recording ----
+
+    dropLink(reason) {
+      this.dropped = true;
+      this.events.push({ type: "link-dropped", reason, flashPayloadBytes: this.flashPayloadBytes });
+      if (this.out) {
+        try {
+          this.out.error(new DOMException("The device has been lost.", "NetworkError"));
+        } catch (_ignored) {
+          // The stream was already closed or errored.
+        }
+      }
+    }
+
+    recordSignals(change) {
+      const before = { ...this.state };
+      if (change.dataTerminalReady !== undefined) this.state.dtr = change.dataTerminalReady;
+      if (change.requestToSend !== undefined) this.state.rts = change.requestToSend;
+      this.signals.push({ ...change });
+      if (this.state.dtr && !this.state.rts) this.ioZeroArmed = true;
+      if (before.rts && !this.state.rts) {
+        // EN released: the chip restarts, into the ROM loader when IO0 was held low.
+        this.resets.push({ kind: this.ioZeroArmed ? "download" : "run" });
+        this.ioZeroArmed = false;
+      }
+    }
+
+    snapshot() {
+      return {
+        mac: this.mac.map((b) => b.toString(16).padStart(2, "0")).join(":"),
+        chipId: this.chipId,
+        flashMb: this.flashMb,
+        stub: this.stub,
+        writes: this.writes,
+        signals: this.signals,
+        resets: this.resets,
+        events: this.events,
+        readCommands: this.readCommands,
+        flashPayloadBytes: this.flashPayloadBytes,
+      };
+    }
+  }
+
+  class FakeSerialPort {
+    constructor(chip) {
+      this.chip = chip;
+      this.readable = null;
+      this.writable = null;
+    }
+
+    getInfo() {
+      return { usbVendorId: 0x303a, usbProductId: 0x1001 };
+    }
+
+    async open() {
+      const chip = this.chip;
+      this.readable = new ReadableStream({ start(controller) { chip.out = controller; } });
+      this.writable = new WritableStream({
+        write(chunk) {
+          if (chip.dropped) throw new DOMException("The device has been lost.", "NetworkError");
+          chip.onHost(chunk);
+        },
+      });
+    }
+
+    async close() {
+      this.readable = null;
+      this.writable = null;
+    }
+
+    async setSignals(change) {
+      this.chip.recordSignals(change);
+    }
+  }
+
+  const chip = new FakeChip(window.__fakeChipOptions || {});
+  const port = new FakeSerialPort(chip);
+
+  window.__fakeChip = {
+    configure: (options) => chip.configure(options),
+    reset: () => chip.reset(),
+    prefill: (address, bytes) => chip.flash.set(toBytes(bytes), address),
+    dropLinkAfter: (bytes) => { chip.dropAfter = bytes; },
+    flipReadback: (address, times = 1) => { chip.flips.set(address, times); },
+    readFlashBase64: (offset, length) => toBase64(chip.flash.subarray(offset, offset + length)),
+    snapshot: () => chip.snapshot(),
+  };
+
+  Object.defineProperty(navigator, "serial", {
+    configurable: true,
+    value: {
+      requestPort: async () => port,
+      getPorts: async () => [port],
+    },
+  });
+})();
