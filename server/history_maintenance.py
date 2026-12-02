@@ -438,6 +438,36 @@ def prune_diagnostics_file(
         conn.close()
 
 
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def dry_run_diagnostics(label: str, state_dir: str, now: datetime) -> str:
+    """The report line of what the diagnostics step would change in one file;
+    opens it read-only and writes nothing. A column or table the file does not
+    have yet counts as zero. Rows the roll-up is about to delete are counted
+    too, since the roll-up has not run."""
+    cutoff = _diag_cutoff(now)
+    rows = events = 0
+    conn = _open_read_only(state_dir)
+    try:
+        present = [
+            name for name in diag_report.DIAG_COLUMNS
+            if name in _table_columns(conn, "device_health")]
+        if present:
+            rows = conn.execute(
+                "SELECT COUNT(*) FROM device_health WHERE ts < ? AND " + _DIAG_DATED
+                + " AND (" + " OR ".join(name + " IS NOT NULL" for name in present) + ")",
+                (cutoff,)).fetchone()[0]
+        if _has_table(conn, "device_events"):
+            events = conn.execute(
+                "SELECT COUNT(*) FROM device_events WHERE ts < ? AND " + _DIAG_DATED,
+                (cutoff,)).fetchone()[0]
+    finally:
+        conn.close()
+    return f"{label} diagnostics would_clear_rows={rows} would_delete_events={events}"
+
+
 def live_clean_gate(root: str) -> tuple[bool, datetime | None]:
     """(allowed, instant) for the live frame's `history.db` at the state root.
 
@@ -647,13 +677,15 @@ class _Totals:
 def _run_entry(
     label: str, directory: str, is_live: bool, gate: tuple[bool, datetime | None],
     args: "_RunArgs", totals: _Totals,
-) -> None:
+) -> str:
+    """Roll one file up and report it. Returns how it was counted: "done",
+    "failed" or "skipped"."""
     allowed, since = gate
     out = args.out
     if is_live and not allowed and not args.dry_run:
         print(f"{label} skipped: no clean cut-off instant recorded", file=out)
         totals.skipped += 1
-        return
+        return "skipped"
     floor = since if is_live else None
     try:
         if args.dry_run:
@@ -664,9 +696,36 @@ def _run_entry(
     except (sqlite3.Error, OSError, ValueError) as exc:
         print(f"{label} failed: {type(exc).__name__}", file=out)
         totals.failed += 1
-        return
+        return "failed"
     print(line, file=out)
     totals.done += 1
+    return "done"
+
+
+def _diagnostics_entry(
+    label: str, directory: str, args: "_RunArgs", totals: _Totals, outcome: str
+) -> None:
+    """Prune (or, in a dry run, count) one file's diagnostic data and report
+    it on its own line. Runs for every file after its roll-up, whatever the
+    live gate allowed. A failure is reported by error class and the file is
+    counted as failed once, even when its roll-up failed too."""
+    try:
+        if args.dry_run:
+            line = dry_run_diagnostics(label, directory, args.now)
+        else:
+            stats = prune_diagnostics_file(directory, args.now, args.batch_rows, args.deadline)
+            line = (f"{label} diagnostics cleared_rows={stats.rows_cleared} "
+                    f"events_deleted={stats.events_deleted}")
+    except (sqlite3.Error, OSError, ValueError) as exc:
+        print(f"{label} diagnostics failed: {type(exc).__name__}", file=args.out)
+        if outcome == "done":
+            totals.done -= 1
+        elif outcome == "skipped":
+            totals.skipped -= 1
+        if outcome != "failed":
+            totals.failed += 1
+        return
+    print(line, file=args.out)
 
 
 class _RunArgs(NamedTuple):
@@ -685,7 +744,9 @@ def run(
     batch_rows: int = DEFAULT_BATCH_ROWS,
     out: TextIO | None = None,
 ) -> int:
-    """Bound every frame's history under `root`, one file at a time.
+    """Bound every frame's history under `root`, one file at a time: roll
+    its raw battery readings up, then clear the diagnostic data past its
+    retention (a second line per file, also for a gated live file).
 
     The live frame's file at the root waits for the recorded clean cut-off
     instant; every `devices/<id>/history.db` runs from the first night. A
@@ -708,7 +769,8 @@ def run(
             left = ", ".join(name for name, _dir in entries[index:])
             print(f"time limit reached, left for the next run: {left}", file=stream)
             break
-        _run_entry(label, directory, directory == root, gate, args, totals)
+        outcome = _run_entry(label, directory, directory == root, gate, args, totals)
+        _diagnostics_entry(label, directory, args, totals, outcome)
     print(f"done files={totals.done} failed={totals.failed} skipped={totals.skipped}",
           file=stream)
     return 1 if totals.failed else 0
@@ -716,7 +778,9 @@ def run(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Roll old raw battery readings up into hourly rows for every frame.")
+        description=(
+            "Roll old raw battery readings up into hourly rows for every frame, and "
+            "clear diagnostic data older than its retention."))
     parser.add_argument("--state-dir", required=True, help="the state root")
     parser.add_argument("--dry-run", action="store_true",
                         help="report what a run would do; change no file")
