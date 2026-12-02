@@ -18,6 +18,14 @@ Invariants:
 - Batches are small and short: each one holds the write lock briefly and the
   loop pauses between them, so the device server's own writes (which wait up
   to the busy timeout) win the lock.
+
+After a file's roll-up, `prune_diagnostics_file()` removes the diagnostic
+data that outlived its retention: the diagnostic columns of old
+`device_health` rows are set to NULL and old `device_events` rows are
+deleted. It never deletes a `device_health` row, so no battery reading is
+lost to it, and it does not depend on the roll-up's clean cut-off date, so it
+also runs on the live frame's file while that roll-up is still gated. A row
+whose `ts` is not an ISO date is left as it is.
 """
 from __future__ import annotations
 
@@ -36,7 +44,9 @@ _REPO_ROOT = os.path.dirname(_HERE)
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from server import device_dirs, fleet_db, history_db, sqlite_migrations  # noqa: E402
+from server import (  # noqa: E402
+    device_dirs, diag_report, fleet_db, history_db, history_diag, sqlite_migrations,
+)
 
 DEFAULT_BATCH_ROWS = 5000
 # Pause between batches so a waiting writer takes the lock first.
@@ -345,6 +355,85 @@ def rollup_file(
         if horizon is None:
             return RollupStats(0, 0, 0)
         return _run_batches(conn, horizon, max(1, batch_rows), deadline, clean_since)
+    finally:
+        conn.close()
+
+
+class DiagPruneStats(NamedTuple):
+    rows_cleared: int
+    events_deleted: int
+
+
+# A stored `ts` that starts like an ISO date; anything else cannot be dated
+# and is never pruned.
+_DIAG_DATED = "ts GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'"
+# Column names come only from `diag_report.DIAG_COLUMNS`, never from input.
+_DIAG_ANY_SET = " OR ".join(name + " IS NOT NULL" for name in diag_report.DIAG_COLUMNS)
+_DIAG_ROW_CLEAR_SQL = (
+    "UPDATE device_health SET "
+    + ", ".join(name + " = NULL" for name in diag_report.DIAG_COLUMNS)
+    + " WHERE id IN (SELECT id FROM device_health WHERE ts < :cutoff AND "
+    + _DIAG_DATED + " AND (" + _DIAG_ANY_SET + ") LIMIT :n)")
+_DIAG_EVENT_DELETE_SQL = (
+    "DELETE FROM device_events WHERE id IN (SELECT id FROM device_events "
+    "WHERE ts < :cutoff AND " + _DIAG_DATED + " LIMIT :n)")
+
+
+def _diag_cutoff(now: datetime) -> str:
+    return str(history_db.utc_text(
+        now - timedelta(days=history_diag.DIAG_RETENTION_DAYS)))
+
+
+def _diag_batch(conn: sqlite3.Connection, sql: str, cutoff: str, batch_rows: int) -> int:
+    """One short transaction running `sql` for at most `batch_rows` rows;
+    returns the rows it changed."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        changed = conn.execute(sql, {"cutoff": cutoff, "n": batch_rows}).rowcount
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    return int(changed)
+
+
+def _diag_in_batches(
+    conn: sqlite3.Connection, sql: str, cutoff: str, batch_rows: int, deadline: float | None
+) -> int:
+    """Run `sql` batch by batch until a batch comes back short (nothing is
+    left) or `deadline` has passed; no batch starts after the deadline."""
+    total = 0
+    while deadline is None or time.monotonic() < deadline:
+        changed = _diag_batch(conn, sql, cutoff, batch_rows)
+        total += changed
+        if changed < batch_rows:
+            break
+        time.sleep(_BATCH_PAUSE_S)
+    return total
+
+
+def prune_diagnostics_file(
+    state_dir: str,
+    now: datetime,
+    batch_rows: int = DEFAULT_BATCH_ROWS,
+    deadline: float | None = None,
+) -> DiagPruneStats:
+    """Clear the diagnostic columns of `<state_dir>/history.db` rows older
+    than `history_diag.DIAG_RETENTION_DAYS` and delete the `device_events`
+    rows older than that, in batches of `batch_rows`.
+
+    A `device_health` row is never deleted and its other columns are never
+    touched. `deadline` is a `time.monotonic()` instant after which no new
+    batch starts. Creates and migrates the file like any writer, so a file
+    from an earlier release reports zero."""
+    conn = history_db.connect(state_dir)
+    try:
+        conn.isolation_level = None
+        cutoff = _diag_cutoff(now)
+        limit = max(1, batch_rows)
+        cleared = _diag_in_batches(conn, _DIAG_ROW_CLEAR_SQL, cutoff, limit, deadline)
+        deleted = _diag_in_batches(conn, _DIAG_EVENT_DELETE_SQL, cutoff, limit, deadline)
+        return DiagPruneStats(cleared, deleted)
     finally:
         conn.close()
 
