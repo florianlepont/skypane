@@ -8,15 +8,16 @@ It uses the same per-source shape `server/assets/fonts/VENDOR.md` and
 source, upstream link, the date the terms were checked, what the terms
 require, and a verdict.
 
-Thirteen sources are covered, not the three originally scoped —
+Fourteen sources are covered, not the three originally scoped —
 `server/plane/enrich.py` reaches a fourth aggregator in production
 (adsbdb.com) that predates this document, `server/plane/detect.py` gained
 a fifth (adsb.lol, 2026-08-27) as a second default ADS-B source, the
 OurAirports catalogue joined as build-time data (never fetched at run
 time), the location page's map reaches three more from the browser (the
 Leaflet library and the OpenStreetMap tile and search services), the Airlines
-editor optionally reaches the Anthropic API from the server, and leaving any
-of them out would make this document incomplete.
+editor optionally reaches the Anthropic API from the server, the
+administrator console serves the esptool-js flasher library to the browser, and
+leaving any of them out would make this document incomplete.
 
 The document also holds one section about the data the project itself collects from
 frames ("Frame telemetry and privacy"), a draft for the owner's legal reading.
@@ -427,6 +428,33 @@ document.
 - **Verdict:** compatible; vendored and hash-pinned.
 - **Status:** requirement met; no open item.
 
+## esptool-js
+
+- **Used in shipped code:** yes, as a vendored, unmodified library served by
+  SkyPane itself from `companion/static/vendor/esptool-js/` (`bundle.js`,
+  `LICENSE`, `VENDOR.md`), loaded by the frame-preparation flasher module only.
+  There is no CDN, no key and no package manager at runtime. The library makes
+  no request of its own: it talks to the frame through the serial port the
+  administrator's browser hands it.
+- **Upstream:** https://github.com/espressif/esptool-js (npm tarball,
+  version 0.7.1, maintained by Espressif).
+- **Terms checked:** 2026-12-02 against the `LICENSE` file in the tarball:
+  Apache-2.0.
+- **What the terms require:** keep the copyright notice and licence text with
+  redistributed source and binary forms, and state changes made to the files.
+  No change was made.
+- **Bundled libraries:** the single `bundle.js` carries pako (MIT and Zlib) and
+  atob-lite (MIT) inside it, each with its own licence header in the file; no
+  separate copy is vendored.
+- **What this repository does:** `companion/static/vendor/esptool-js/LICENSE`
+  ships the licence text byte for byte; `VENDOR.md` there records the source,
+  the registry integrity check, sizes, SHA-256 values, a scan for dynamic-code,
+  network, worker and storage primitives, and the upgrade procedure.
+  `companion/test_vendored_esptool_js.py` checks the served hashes and the scan.
+  The library is credited on the credits page.
+- **Verdict:** compatible; vendored and hash-pinned.
+- **Status:** requirement met; no open item.
+
 ---
 
 ## Runtime behaviour vs. the aggregators' constraints
@@ -709,6 +737,7 @@ The page this section backs is `/frame-data`, behind sign-in.
 | OpenStreetMap tile server | Browser-side, Location and detection page only | Confirmed (usage policy fetched 2026-11-03) | Map plan implements Referer, attribution and no-prefetch behaviour |
 | Nominatim | Browser-side, Location and detection page only | Confirmed (usage policy fetched 2026-11-03) | Map plan implements user-triggered, rate-limited search with Referer |
 | Leaflet | Yes, vendored | Confirmed (BSD-2-Clause) | None |
+| esptool-js | Yes, vendored | Confirmed (Apache-2.0) | None |
 | Anthropic API | Yes, optional (key set on the server), administrator route only | Confirmed (docs fetched 2026-11-21; owner-held account) | None — only a prefix and up to 4 sample callsigns are sent |
 | Frame telemetry (own data, not a third-party source) | Yes | Draft, owner review pending | Owner's CNIL/GDPR reading before the first frame leaves home |
 

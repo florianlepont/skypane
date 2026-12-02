@@ -8,8 +8,15 @@ sample middle segment.
 ROWS = {
     ("GET", "/fleet"): "admin-only",
     ("POST", "/fleet/register"): "admin-only",
+    ("GET", "/fleet/prepare"): "admin-only",
+    ("GET", "/fleet/prepare/manifest"): "admin-only",
+    ("GET", "/fleet/prepare/files/{}.bin"): "admin-only",
+    ("POST", "/fleet/prepare/check"): "admin-only",
+    ("POST", "/fleet/prepare/commit"): "admin-only",
     # The user-scope claim: any signed-in person pairs a frame for themselves.
     ("GET", "/pair-frame"): "signed-in",
     ("POST", "/pair-frame"): "signed-in",
 }
-SAMPLES = {}
+SAMPLES = {
+    "/fleet/prepare/files/{}.bin": "0" * 64,
+}

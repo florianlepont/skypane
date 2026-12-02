@@ -24,6 +24,7 @@ Security invariants:
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import os
 import re
@@ -31,6 +32,7 @@ import secrets
 import shutil
 import sqlite3
 import time
+import uuid
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from typing import NamedTuple
@@ -53,6 +55,7 @@ FAILURE_REASONS = (FAIL_REFUSED, FAIL_INVALID_PATH, FAIL_STORAGE, FAIL_ARCHIVE)
 _ID_ATTEMPTS = 8
 
 ACTION_REGISTER = "frame.register"
+ACTION_PREPARE = "frame.prepare"
 ACTION_CLAIM = "pairing.claim"
 ACTION_REASSIGN = "device.reassign"
 ACTION_RETIRE = "device.retire"
@@ -622,3 +625,132 @@ def reactivate_frame(
                 conn, actor, ACTION_REACTIVATE, "pending", pending_id, "ok",
                 {"previous_device_id": row["previous_device_id"]},
             )
+
+
+# ---- prepare ----------------------------------------------------------
+
+PREPARE_NEW = "new"
+PREPARE_PENDING = "pending"
+PREPARE_REGISTERED = "registered"
+PREPARE_RETIRED = "retired"
+PREPARE_LIVE = "live"
+PREPARE_UNKNOWN_TYPE = "unknown_type"
+PREPARE_META_PREFIX = "frame_prep:"
+
+
+class PrepareVerdict(NamedTuple):
+    """What the console may do with a chip that reported this MAC."""
+
+    verdict: str
+    hardware_type: str
+
+
+class PrepareCommitted(NamedTuple):
+    pending_id: str
+    label_id: str
+
+
+class PrepareRefused(OpsError):
+    """The MAC may not be prepared; the message is the fixed reason word."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _prepare_mac(mac: str) -> str:
+    text = mac.strip().lower()
+    if not fleet_db.is_mac(text):
+        raise ValueError("invalid MAC (aa:bb:cc:dd:ee:ff)")
+    return text
+
+
+def _preparable_type(hardware_type: str, environ: Mapping[str, str] | None) -> bool:
+    if hardware_type not in hardware.available_types(environ):
+        return False
+    return not hardware.REGISTRY[hardware_type].simulated
+
+
+def _known_verdict(conn: sqlite3.Connection, state_root: str, mac: str) -> str | None:
+    """The verdict of a MAC the fleet already knows, else None. The live
+    frame is recognised by its state path and by the state-root record that
+    survives an unreadable fleet.db."""
+    device = fleet_db.get_device_by_mac(conn, mac)
+    recorded_live = device_dirs.read_live_macs(state_root) or frozenset()
+    if mac in recorded_live or (
+            device is not None and device["state_path"] == device_dirs.LIVE_STATE_PATH):
+        return PREPARE_LIVE
+    if device is not None:
+        return PREPARE_REGISTERED
+    pending = fleet_db.get_pending_by_mac(conn, mac)
+    if pending is None:
+        return None
+    if pending["status"] == fleet_db.PENDING_STATUS_RETIRED:
+        return PREPARE_RETIRED
+    return PREPARE_PENDING
+
+
+def prepare_verdict(
+    conn: sqlite3.Connection,
+    state_root: str,
+    mac: str,
+    hardware_type: str,
+    environ: Mapping[str, str] | None = None,
+) -> PrepareVerdict:
+    """Read-only: `new`, `pending`, `registered`, `retired`, `live` or
+    `unknown_type` for the MAC a chip reported. Never writes."""
+    mac = _prepare_mac(mac)
+    known = _known_verdict(conn, state_root, mac)
+    if known is None:
+        known = (PREPARE_NEW if _preparable_type(hardware_type, environ)
+                 else PREPARE_UNKNOWN_TYPE)
+    return PrepareVerdict(known, hardware_type)
+
+
+def _prepare_record(label_id: str, hardware_type: str, release: str, at: int) -> str:
+    return json.dumps({
+        "label_id": label_id, "hardware_type": hardware_type,
+        "release": release, "prepared_at": at,
+    }, sort_keys=True)
+
+
+def prepare_commit(
+    conn: sqlite3.Connection,
+    state_root: str,
+    mac: str,
+    hardware_type: str,
+    release: str,
+    secret_sha256: str,
+    actor: fleet_db.AuditActor,
+    now: int | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> PrepareCommitted:
+    """Register a frame whose flash was verified. One transaction recomputes
+    the verdict (anything but `new` raises PrepareRefused and is audited as
+    denied), inserts the pending row with the SHA-256 of the secret, keeps the
+    label record in `meta` and appends one audit row. The hash is in no
+    record other than the pending row."""
+    mac = _prepare_mac(mac)
+    # fullmatch: `$` would let a trailing newline through.
+    if not _SHA256_RE.fullmatch(secret_sha256):
+        raise ValueError("secret_sha256 must be 64 lowercase hex characters")
+    label_id = str(uuid.uuid4())
+    try:
+        with fleet_db.transaction(conn):
+            verdict = prepare_verdict(conn, state_root, mac, hardware_type, environ)
+            if verdict.verdict != PREPARE_NEW:
+                raise PrepareRefused(verdict.verdict)
+            pending_id = fleet_db.register_pending(
+                conn, mac, secret_sha256, hardware_type, actor.user_id, environ)
+            fleet_db.meta_set(
+                conn, PREPARE_META_PREFIX + mac,
+                _prepare_record(label_id, hardware_type, release, _now(now)))
+            fleet_db.audit_append(
+                conn, actor, ACTION_PREPARE, "pending", pending_id, "ok",
+                {"mac": mac, "hardware_type": hardware_type, "release": release})
+    except PrepareRefused as refusal:
+        _audit_standalone(
+            conn, actor, ACTION_PREPARE, "pending", None, "denied",
+            {"reason": refusal.reason})
+        raise
+    return PrepareCommitted(pending_id, label_id)
