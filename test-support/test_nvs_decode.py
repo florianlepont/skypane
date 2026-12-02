@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The independent NVS reader the tests use is itself pinned: every vector
+produced by the ESP-IDF NVS partition generator in the pinned container
+(companion/testdata/frame_prep/nvs/, regenerated and compared in CI by
+firmware/tests/check_nvs_golden.sh) reads back to exactly the items of its
+case, and to nothing else.
+"""
+import json
+import os
+
+import pytest
+
+import nvs_decode
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "companion", "testdata", "frame_prep")
+NAMESPACE = "skypane"
+
+
+def _cases():
+    with open(os.path.join(DATA, "nvs-cases.json")) as handle:
+        return json.load(handle)
+
+
+def _vector(name):
+    with open(os.path.join(DATA, "nvs", name + ".bin"), "rb") as handle:
+        return handle.read()
+
+
+@pytest.mark.parametrize("case", _cases()["cases"], ids=lambda case: case["name"])
+def test_vector_reads_back_to_the_cases_items(case):
+    items = nvs_decode.decode(_vector(case["name"]))
+    expected = [nvs_decode.Item(NAMESPACE, key, value) for key, value in case["items"]]
+    assert items == expected
+
+
+def test_every_vector_has_a_case_and_every_case_a_vector():
+    cases = {case["name"] for case in _cases()["cases"]}
+    vectors = {
+        name[: -len(".bin")]
+        for name in os.listdir(os.path.join(DATA, "nvs"))
+        if name.endswith(".bin")
+    }
+    assert vectors == cases
+    assert len(cases) >= 7
+
+
+def test_vectors_are_the_size_of_the_secret_partition():
+    size = _cases()["partition_size"]
+    for case in _cases()["cases"]:
+        assert len(_vector(case["name"])) == size
+
+
+def test_a_vector_holds_the_secret_and_the_address_and_no_network_key():
+    for case in _cases()["cases"]:
+        keys = [item.key for item in nvs_decode.decode(_vector(case["name"]))]
+        assert keys == ["enrol_secret", "api_base"]
+
+
+def test_the_reader_refuses_a_vector_with_a_flipped_byte():
+    image = bytearray(_vector("typical"))
+    # The first string entry's data starts after the page header, the entry
+    # bitmap, the namespace entry and the string's own header entry.
+    image[32 + 32 + 32 + 32 + 5] ^= 0x01
+    with pytest.raises(nvs_decode.NvsError):
+        nvs_decode.decode(bytes(image))
