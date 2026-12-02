@@ -38,6 +38,12 @@ offline (no contact).
 - A notice or attention row sits above the blocks (amber/red frame: figures, a tip, a mailto to the
   first active administrator; `home_notice.py`). The Detection and Frame groups, the battery dial
   and the old hero are gone.
+- A plain-language note (`home_diag_note.py`, `diag_plain.py`) takes the same place when the frame had
+  trouble in the last three days and shows no notification: a docked information toast (the
+  `.home-notice` look, an info icon, no link, no button, no alarm tone) with one fixed sentence and
+  one fixed tip, in four states (restarted, power, Wi-Fi, screen). It names no code, figure or step
+  and no administrator, and never appears beside the amber or red notification or the administrator
+  attention row. Owners and co-managers see only this; the raw values stay in the Fleet console.
 - Quiet-hours dialog (`settings/quiet_hours.py`): preset cards Night, Day, Always on; Start and
   End time tiles; a 24-hour dial driven by `value-controls.js`. The dial arc is server-drawn
   (correct without script); only the two handles are script-gated; handle hit area `inset: -12px`
