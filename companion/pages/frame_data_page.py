@@ -47,6 +47,11 @@ _FOOTER = i18n.msg(
     "frame_data.footer",
     "This page describes what SkyPane does. It is not legal advice. Questions: ask "
     "the person who runs SkyPane.")
+# Where a household sends a request about its data; the person who runs the service answers.
+CONTACT_ADDRESS = "florian@algernon.is"
+_CONTACT = i18n.msg(
+    "frame_data.contact",
+    "To see, erase or object to the data of your frame, write to %s.")
 
 # Retention sentences. The ones with "%d" take the number of days of the
 # constant named in the item.
@@ -337,4 +342,6 @@ def render():
             _copies_rows(), label=i18n.t(_COPIES_GROUP), label_id="frame-data-copies",
             label_icon="icon-server", extra_class=GROUP_CLASS)
         + ui_groups.group_panel(
-            '<p class="text-label">%s</p>' % layout.escape_html(i18n.t(_FOOTER))))
+            '<p class="text-label">%s</p><p class="text-label">%s</p>' % (
+                layout.escape_html(i18n.t(_FOOTER)),
+                layout.escape_html(i18n.t(_CONTACT) % CONTACT_ADDRESS))))

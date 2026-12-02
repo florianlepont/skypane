@@ -694,7 +694,7 @@ reviewed by a lawyer.
 - The hosting provider and the sign-in provider are named as processors.
 - A simple record of processing, without an impact assessment: this section is that record.
 - A household sends its requests (access, erasure, objection) by e-mail to the owner, who answers.
-  The contact address is not on the page yet and is added before the first frame leaves home.
+  The address is shown at the foot of `/frame-data`, in English and French.
 - The page wording, English and French, and its "not legal advice" footer are kept as they are.
 
 ### Before the first frame leaves home
@@ -707,7 +707,7 @@ reviewed by a lawyer.
 - [x] Decided: history archives of removed frames are kept as they are.
 - [x] Decided: the hourly summary has no end date.
 - [x] The page wording is confirmed and the footer sentence is kept.
-- [ ] The contact address for household requests is chosen and shown on `/frame-data`.
+- [x] The contact address for household requests is shown on `/frame-data`.
 - [ ] The setup flow and the frame's label link to `/frame-data`.
 - [ ] The Caddy filter has been deployed (the owner's go-ahead for the first deploy after the
       firmware gate), so the host's log no longer holds the two health headers.
