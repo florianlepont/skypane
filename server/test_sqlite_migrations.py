@@ -24,6 +24,7 @@ REPO_ROOT = os.path.dirname(HERE)
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+import server.diag_report as diag_report  # noqa: E402
 import server.fleet_db as fleet_db  # noqa: E402
 import server.history_db as history_db  # noqa: E402
 import server.sqlite_migrations as sqlite_migrations  # noqa: E402
@@ -34,8 +35,9 @@ FLEET_TABLES = {
 }
 HISTORY_TABLES = {
     "runway_events", "device_health", "meta", "wake_epochs", "poll_cycles",
-    "route_lookups", "device_health_hourly",
+    "route_lookups", "device_health_hourly", "device_events",
 }
+DIAG_COLUMNS = diag_report.DIAG_COLUMNS
 # Version the history database ends at: it follows the steps, so a later
 # step does not make this file drift.
 HISTORY_VERSION = history_db.HISTORY_SCHEMA_VERSION
@@ -349,6 +351,31 @@ def _make_old_history(path):
     raw.close()
 
 
+def _step_text(version, impact):
+    """The report text of one history step, named from `HISTORY_STEPS`."""
+    step = history_db.HISTORY_STEPS[version - 1]
+    assert step.version == version
+    return "step=%d:%s:%s" % (step.version, step.name, impact)
+
+
+STEP_2_IMPACT = "creates-tables:1"
+STEP_3_IMPACT = "creates-tables:1,adds-columns:%d" % len(DIAG_COLUMNS)
+
+
+def _downgrade_history_file(path, version):
+    """Take a current history file back to the shape of `version` (1 or 2):
+    drop what the later steps add and set the stamp. The rows stay."""
+    raw = sqlite3.connect(path)
+    raw.execute("DROP TABLE device_events")
+    for column in DIAG_COLUMNS:
+        raw.execute("ALTER TABLE device_health DROP COLUMN %s" % column)
+    if version < 2:
+        raw.execute("DROP TABLE device_health_hourly")
+    raw.execute("PRAGMA user_version = %d" % version)
+    raw.commit()
+    raw.close()
+
+
 def test_history_steps_are_contiguous_and_the_constant_follows_them():
     versions = [step.version for step in history_db.HISTORY_STEPS]
     assert versions == list(range(1, len(versions) + 1))
@@ -356,6 +383,7 @@ def test_history_steps_are_contiguous_and_the_constant_follows_them():
     assert len(set(names)) == len(names)
     assert history_db.HISTORY_SCHEMA_VERSION == sqlite_migrations.target_version(
         history_db.HISTORY_STEPS)
+    assert names[-1] == "diagnostics" and len(names) >= 3
 
 
 def test_history_fresh_file_ends_at_the_current_version_with_all_tables(tmp_path):
@@ -365,6 +393,13 @@ def test_history_fresh_file_ends_at_the_current_version_with_all_tables(tmp_path
         assert _tables(conn) == HISTORY_TABLES
         assert {"gallery_name", "route_directory"} <= _columns(conn, "runway_events")
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert set(DIAG_COLUMNS) <= _columns(conn, "device_health")
+        assert {"ts", "day", "kind", "code", "value", "extra"} == _columns(
+            conn, "device_events") - {"id"}
+        assert {"idx_device_events_key", "idx_device_events_ts"} <= _indexes(conn)
+        unique = [r for r in conn.execute("PRAGMA index_list(device_events)")
+                  if r[1] == "idx_device_events_key"]
+        assert unique and unique[0][2] == 1
     finally:
         conn.close()
 
@@ -380,26 +415,23 @@ def test_history_new_file_is_incremental_auto_vacuum_in_wal_mode(tmp_path):
         conn.close()
 
 
-def test_history_file_at_version_one_reports_step_two_then_gains_the_hourly_table(tmp_path):
+def test_history_file_at_version_one_reports_steps_two_and_three_then_gains_them(tmp_path):
     conn = _history_conn(tmp_path)
     conn.execute(
         "INSERT INTO device_health (ts, battery_mv) VALUES ('2026-01-01T00:00:00+00:00', 3900)")
     conn.commit()
     conn.close()
     path = history_db.history_db_path(str(tmp_path))
-    raw = sqlite3.connect(path)
-    raw.execute("DROP TABLE device_health_hourly")
-    raw.execute("PRAGMA user_version = 1")
-    raw.commit()
-    raw.close()
+    _downgrade_history_file(path, 1)
 
     line, code = sqlite_migrations.report_line(
         "history.db", path, history_db.HISTORY_STEPS, history_db.HISTORY_POLICY)
 
     assert code == sqlite_migrations.EXIT_PENDING
     assert line == (
-        "history.db pending current=1 target=%d pending=1 "
-        "step=2:device-health-hourly:creates-tables:1" % HISTORY_VERSION)
+        "history.db pending current=1 target=%d pending=%d %s %s" % (
+            HISTORY_VERSION, HISTORY_VERSION - 1,
+            _step_text(2, STEP_2_IMPACT), _step_text(3, STEP_3_IMPACT)))
     history_db._SCHEMA_READY.clear()
     again = _history_conn(tmp_path)
     try:
@@ -408,6 +440,58 @@ def test_history_file_at_version_one_reports_step_two_then_gains_the_hourly_tabl
         assert again.execute("SELECT COUNT(*) FROM device_health").fetchone()[0] == 1
     finally:
         again.close()
+
+
+def test_history_file_at_version_two_reports_step_three_then_gains_the_diagnostics(tmp_path):
+    conn = _history_conn(tmp_path)
+    conn.execute(
+        "INSERT INTO device_health (ts, battery_mv, fw_version) "
+        "VALUES ('2026-01-01T00:00:00+00:00', 3900, 'v1')")
+    conn.commit()
+    conn.close()
+    path = history_db.history_db_path(str(tmp_path))
+    _downgrade_history_file(path, 2)
+
+    line, code = sqlite_migrations.report_line(
+        "history.db", path, history_db.HISTORY_STEPS, history_db.HISTORY_POLICY)
+
+    assert code == sqlite_migrations.EXIT_PENDING
+    assert line == "history.db pending current=2 target=%d pending=%d %s" % (
+        HISTORY_VERSION, HISTORY_VERSION - 2, _step_text(3, STEP_3_IMPACT))
+    history_db._SCHEMA_READY.clear()
+    again = _history_conn(tmp_path)
+    try:
+        assert _version(again) == HISTORY_VERSION
+        assert _tables(again) == HISTORY_TABLES
+        assert set(DIAG_COLUMNS) <= _columns(again, "device_health")
+        row = again.execute(
+            "SELECT battery_mv, fw_version FROM device_health").fetchone()
+        assert tuple(row) == (3900, "v1")
+    finally:
+        again.close()
+    history_db._SCHEMA_READY.clear()
+    line, code = sqlite_migrations.report_line(
+        "history.db", path, history_db.HISTORY_STEPS, history_db.HISTORY_POLICY)
+    assert code == sqlite_migrations.EXIT_CURRENT
+    assert line == "history.db " + HISTORY_OK
+
+
+def test_history_step_three_only_adds_nullable_columns_and_two_objects(tmp_path):
+    conn = _history_conn(tmp_path)
+    try:
+        info = {r[1]: r for r in conn.execute("PRAGMA table_info(device_health)")}
+        for column in DIAG_COLUMNS:
+            # cid, name, type, notnull, default, pk
+            assert info[column][3] == 0 and info[column][4] is None
+        assert info["diag_crash_stage"][2] == "TEXT"
+        assert {info[c][2] for c in DIAG_COLUMNS if c != "diag_crash_stage"} == {"INTEGER"}
+    finally:
+        conn.close()
+    path = history_db.history_db_path(str(tmp_path))
+    before = _digest(path)
+    history_db._SCHEMA_READY.clear()
+    _history_conn(tmp_path).close()
+    assert _digest(path) == before
 
 
 def test_history_two_processes_opening_one_new_file_both_succeed(tmp_path):
@@ -840,10 +924,11 @@ def test_report_never_prints_row_contents(tmp_path, capsys):
     # The old-shape fixture lacks four tables, the wake columns and two more.
     assert lines[1] == (
         "history.db pending current=0 target=%d pending=%d "
-        "step=1:initial-schema:creates-tables:4,adds-columns:%d "
-        "step=2:device-health-hourly:creates-tables:1"
+        "%s %s %s"
         % (HISTORY_VERSION, len(history_db.HISTORY_STEPS),
-           len(history_db._WAKE_COLUMN_TYPES) + 2))
+           _step_text(1, "creates-tables:4,adds-columns:%d"
+                      % (len(history_db._WAKE_COLUMN_TYPES) + 2)),
+           _step_text(2, STEP_2_IMPACT), _step_text(3, STEP_3_IMPACT)))
 
 
 def test_report_newer_fleet_is_flagged_not_pending(tmp_path, capsys):

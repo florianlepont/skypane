@@ -678,8 +678,13 @@ def record_device_health(conn, ts, battery_mv=None, fw_version=None, boot_reason
         _DEVICE_HEALTH_INSERT_SQL,
         (ts, battery_mv, fw_version, boot_reason, rssi) + wake_values)
     report = parse_diag(diag_header)
-    if cur.rowcount == 1 and report is not None:
-        history_diag.store_diag_columns(conn, cur.lastrowid, report.columns)
+    if report is not None:
+        if cur.rowcount == 1:
+            history_diag.store_diag_columns(conn, cur.lastrowid, report.columns)
+    elif diag_header is not None:
+        # A header that was sent and broke a rule is counted even when its
+        # row is ignored as a duplicate; an absent header is not a drop.
+        history_diag.record_dropped(conn, ts)
     _commit(conn)
     return cur.rowcount
 

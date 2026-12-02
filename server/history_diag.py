@@ -98,3 +98,32 @@ def latest_diag_row(
     if row is None:
         return None
     return dict(zip(("ts",) + DIAG_COLUMNS, tuple(row)))
+
+
+def record_dropped(conn: sqlite3.Connection, ts: str) -> None:
+    """Count one dropped X-Diag header: the `meta` row `diag_dropped` holds
+    the count as text and `updated_at` the time of the latest drop. One
+    upsert adds one in the database, so concurrent writers cannot lose a
+    count. The caller commits."""
+    conn.execute(
+        "INSERT INTO meta (key, value, updated_at) VALUES (?, '1', ?) "
+        "ON CONFLICT(key) DO UPDATE SET "
+        "value = CAST(CAST(meta.value AS INTEGER) + 1 AS TEXT), "
+        "updated_at = excluded.updated_at",
+        (META_DIAG_DROPPED, ts),
+    )
+
+
+def dropped_count(conn: sqlite3.Connection) -> tuple[int, Optional[str]]:
+    """How many X-Diag headers were dropped and when the latest was, or
+    `(0, None)` when none was."""
+    row = conn.execute(
+        "SELECT value, updated_at FROM meta WHERE key = ?",
+        (META_DIAG_DROPPED,),
+    ).fetchone()
+    if row is None:
+        return (0, None)
+    try:
+        return (int(row[0]), str(row[1]))
+    except ValueError:
+        return (0, None)
