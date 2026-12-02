@@ -433,8 +433,8 @@ document.
   There is no CDN, no key and no package manager at runtime. The library makes
   no request of its own: it talks to the frame through the serial port the
   administrator's browser hands it.
-- **Upstream:** https://github.com/espressif/esptool-js (npm tarball
-  `esptool-js@0.7.1`, maintained by Espressif).
+- **Upstream:** https://github.com/espressif/esptool-js (npm tarball,
+  version 0.7.1, maintained by Espressif).
 - **Terms checked:** 2026-12-02 against the `LICENSE` file in the tarball:
   Apache-2.0.
 - **What the terms require:** keep the copyright notice and licence text with
