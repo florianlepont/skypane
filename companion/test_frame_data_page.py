@@ -6,6 +6,7 @@ that it carries nothing about a person or a frame. COMPLIANCE.md holds the
 matching draft section, checked at the end of this file.
 """
 import html
+import os
 import re
 
 import pytest
@@ -16,6 +17,7 @@ from companion.pages import frame_data_page
 from companion_app_server import InProcessAppServer, http_request, session_cookie_for_state_dir
 from provisioned_fleet import (
     ADMIN_EMAIL, FRAMELESS_EMAIL, USER_A_EMAIL, USER_B_EMAIL, provision_fleet)
+from skypane_test_support import REPO_ROOT
 from server import diag_report, fleet_db, history_db, history_diag
 
 PAGE = "/frame-data"
@@ -256,3 +258,63 @@ def test_the_page_is_the_same_for_every_role(rig):
               for who in ("owner", "co", "frameless")}
     main = {who: _main(body) for who, body in bodies.items()}
     assert main["owner"] == main["co"] == main["frameless"]
+
+
+# --- COMPLIANCE.md -------------------------------------------------------------
+
+def _compliance():
+    with open(os.path.join(REPO_ROOT, "COMPLIANCE.md"), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def _frame_telemetry_section():
+    text = _compliance()
+    match = re.search(r"^## Frame telemetry.*?(?=^## |\Z)", text, re.S | re.M)
+    assert match, "the Frame telemetry section is missing"
+    return match.group(0)
+
+
+def test_the_compliance_section_exists_and_is_marked_as_a_draft():
+    section = _frame_telemetry_section()
+    assert section.startswith("## Frame telemetry and privacy")
+    lowered = section.lower()
+    assert "not legal advice" in lowered
+    assert "draft" in lowered
+    assert "before the first frame leaves home" in lowered
+
+
+def test_the_compliance_status_table_has_the_frame_telemetry_row():
+    rows = [line for line in _compliance().splitlines()
+            if line.startswith("| Frame telemetry")]
+    assert len(rows) == 1
+    assert "Draft, owner review pending" in rows[0]
+
+
+def test_the_compliance_section_names_the_headers_and_the_page():
+    section = _frame_telemetry_section()
+    for name in ("X-Diag", "X-Wake-Stats", PAGE):
+        assert name in section, name
+
+
+def test_the_compliance_section_states_the_figures_of_the_code():
+    section = _frame_telemetry_section()
+    assert str(history_db.RAW_RETENTION_DAYS) + " days" in section
+    assert str(history_diag.DIAG_RETENTION_DAYS) + " days" in section
+    assert str(_backup_default_keep()) in section
+    assert str(diag_report.DIAG_MAX_BYTES) + "-byte" in section
+
+
+def test_the_compliance_section_lists_questions_and_a_checklist():
+    section = _frame_telemetry_section()
+    assert "### Questions for the reviewer" in section
+    questions = section.split("### Questions for the reviewer", 1)[1].split("###", 1)[0]
+    assert questions.count("?") >= 8
+    assert "### Before the first frame leaves home" in section
+
+
+def test_the_compliance_section_names_no_host_address_or_hardware_address():
+    section = _frame_telemetry_section()
+    assert not re.search(r"\b[0-9a-f]{2}(:[0-9a-f]{2}){5}\b", section, re.I)
+    assert not re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", section)
+    assert ".nip.io" not in section
+    assert ".ovh.net" not in section
