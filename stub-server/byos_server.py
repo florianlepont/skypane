@@ -499,7 +499,8 @@ def _record_device_health(device_state_dir, headers, battery_mv):
     database (`device_state_dir` is the state root for the live frame). A
     failure never changes the poll's response. An absent or malformed
     X-Wake-Stats header stores NULL wake columns; the header is stored,
-    never logged.
+    never logged. An absent or malformed X-Diag stores NULL diagnostic
+    columns and is parsed independently of X-Wake-Stats.
     """
     boot_reason = headers.get("X-Boot-Reason")
     if not isinstance(boot_reason, str) or not _FW_VERSION_HEADER_RE.match(boot_reason):
@@ -512,7 +513,8 @@ def _record_device_health(device_state_dir, headers, battery_mv):
                 fw_version=parse_fw_version_header(headers.get("X-Fw-Version")),
                 boot_reason=boot_reason,
                 rssi=_parse_rssi_header(headers.get("X-Rssi")),
-                wake_stats=parse_wake_stats(headers.get("X-Wake-Stats")))
+                wake_stats=parse_wake_stats(headers.get("X-Wake-Stats")),
+                diag_header=headers.get("X-Diag"))
     except (OSError, sqlite3.Error):
         pass
 

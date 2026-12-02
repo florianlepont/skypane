@@ -48,7 +48,8 @@ import threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from server import sqlite_migrations
+from server import history_diag, sqlite_migrations
+from server.diag_report import parse_diag
 from server.history_home_stats import (  # noqa: F401
     _FALLBACK_TIMEZONE,
     HOME_STATS_DAYS,
@@ -112,9 +113,10 @@ _RUNWAY_EVENT_INSERT_SQL = (
 # `PRAGMA user_version` of history.db. 0 is a database created before the
 # route-directory counters; 1 has the `route_lookups` table and the
 # `runway_events.route_directory` column; 2 adds the `device_health_hourly`
-# table. `init_schema()` raises the stamp once the steps for it are done and
+# table; 3 adds the diagnostic columns of `device_health` and the
+# `device_events` table. `init_schema()` raises the stamp once the steps for it are done and
 # never lowers it.
-HISTORY_SCHEMA_VERSION = 2
+HISTORY_SCHEMA_VERSION = 3
 
 # Raw `device_health` readings are kept this many days before the nightly job
 # rolls them up into `device_health_hourly`.
@@ -394,6 +396,9 @@ HISTORY_STEPS = (
     sqlite_migrations.Step(
         2, "device-health-hourly", _create_device_health_hourly,
         _hourly_table_impact),
+    sqlite_migrations.Step(
+        3, "diagnostics", history_diag.apply_diag_schema,
+        history_diag.diag_schema_impact),
 )
 
 # Idempotent and race-tolerant: the companion and the poll oneshot can open
@@ -658,17 +663,30 @@ def record_unshown_event(conn, ts, **fields):
 
 
 def record_device_health(conn, ts, battery_mv=None, fw_version=None, boot_reason=None, rssi=None,
-                         wake_stats=None):
+                         wake_stats=None, diag_header=None):
     """Insert one `device_health` row, `INSERT OR IGNORE` against
     `UNIQUE(ts, battery_mv)`. Returns rows actually inserted (0 or 1).
     `wake_stats` is a dict from `parse_wake_stats`; a column it lacks (or
-    `None` altogether) is stored NULL, meaning unknown.
+    `None` altogether) is stored NULL, meaning unknown. `diag_header` is the
+    raw X-Diag value, parsed here independently of `wake_stats`: a valid one
+    fills the diagnostic columns of the row just inserted and stores its
+    events (a crash, the failed-wake ring) even when the row was ignored as
+    a duplicate; an absent or invalid one leaves the columns NULL.
     """
     stats = wake_stats or {}
     wake_values = tuple(stats.get(column) for column in WAKE_COLUMNS)
     cur = conn.execute(
         _DEVICE_HEALTH_INSERT_SQL,
         (ts, battery_mv, fw_version, boot_reason, rssi) + wake_values)
+    report = parse_diag(diag_header)
+    if report is not None:
+        if cur.rowcount == 1:
+            history_diag.store_diag_columns(conn, cur.lastrowid, report.columns)
+        history_diag.store_events(conn, ts, report)
+    elif diag_header is not None:
+        # A header that was sent and broke a rule is counted even when its
+        # row is ignored as a duplicate; an absent header is not a drop.
+        history_diag.record_dropped(conn, ts)
     _commit(conn)
     return cur.rowcount
 
