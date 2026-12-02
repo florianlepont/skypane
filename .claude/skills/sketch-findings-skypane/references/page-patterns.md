@@ -193,9 +193,13 @@ frame). Console label "Airline editor", bar label "Editor".
   icon buttons (personal view, Rename); then a State section of **three tiles** (a two-column grid:
   Last contact and Battery side by side, the wide Software tile spanning both columns under them, its text and
   chevron side by side once the tile is 440px wide) and the
-  Settings and Access sections stacked in one column of equal cards (on a phone, three sticky
-  anchors State / Settings / Access, 44px, mark the section in view on a solid bar whose gap above (safe area and app-bar drop) is painted too; from 960px the anchors are
-  hidden):
+  Settings, Access and Diagnostics sections stacked in one column of equal cards (on a phone, four sticky
+  anchors State / Settings / Access / Diagnostics, 44px, 13px text (the caption token), 6px padding and a 4px
+  gap so the longest word, Diagnostics, never breaks or clips at 320px in English or French; each pill is at
+  least as wide as its own word, the row is filled. They mark the section in view on a solid bar whose gap above (safe area and app-bar drop) is painted too;
+  an anchor just tapped, or a section named by `tab=`, stays current until the reader scrolls on, because
+  the last sections are short and the page cannot always scroll them to the top; `tab=diagnostics` is not
+  a focus (nothing returns to that block). From 960px the anchors are hidden):
   - **Last contact** tile (Dernier contact): a verdict and two lines, "Last check-in <age>" and "Next wake <clock>"; a
     plain block, not a link, no Details mark. A frame that never checked in says so once and still
     has its tiles.
@@ -204,7 +208,7 @@ frame). Console label "Airline editor", bar label "Editor".
   - **Software** tile (Logiciel): the running version in mono and the update headline; links to Versions.
   The tiles' state is spelled out, never colour alone.
 - **Diagnostics block** (`pages/diag_card.py`, `diag_view.py`; administrators only, the last section, after
-  Access, so Settings stays where a phone reaches it first): one `fleet-block` group (`#fleet-section-diagnostics`, no anchor of its own) of plain
+  Access, so Settings stays where a phone reaches it first): one `fleet-block` group (`#fleet-section-diagnostics`, the fourth phone anchor) of plain
   value rows with no control and no script. Its one CSS rule (`.fleet-block--diag .row__value` in
   `style-admin.css`) lets a value wrap, up to 55% of the row, instead of ending in an ellipsis, so a long
   French value or a long code name is never cut. A frame that reported shows Last report

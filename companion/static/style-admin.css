@@ -3410,7 +3410,7 @@ a.fleet-action-button {
   display: none;
 }
 
-/* The phone anchors: State, Settings and Access, kept at the top while the page
+/* The phone anchors: State, Settings, Access and Diagnostics, kept at the top while the page
  * scrolls; from 960px every section is on screen and they are gone. */
 .fleet-anchors {
   display: none;
@@ -3422,7 +3422,7 @@ a.fleet-action-button {
     top: calc(var(--safe-top) + var(--app-bar-drop));
     z-index: 13;
     display: flex;
-    gap: var(--space-sm);
+    gap: var(--space-xs);
     box-sizing: border-box;
     margin: 0 calc(-1 * var(--space-lg)) var(--space-md);
     padding: var(--space-sm) var(--space-lg);
@@ -3463,14 +3463,16 @@ a.fleet-action-button {
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-width: 0;
+    /* Four pills share the row; a label is never narrower than its own word
+     * (Diagnostics is the longest), so it is never cut or broken. */
+    min-width: min-content;
     min-height: 44px;
-    padding: 0 var(--space-sm);
+    padding: 0 var(--space-6);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-pill);
     background: var(--glass-solid);
     color: var(--color-text);
-    font-size: 14px;
+    font-size: var(--font-caption-size);
     line-height: 1.2;
     text-align: center;
     text-decoration: none;
