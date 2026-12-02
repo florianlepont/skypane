@@ -24,8 +24,8 @@ import companion.page_context as page_context
 import companion.ui.modal as ui_modal
 import companion.user_view as user_view
 from companion.pages import (
-    home_battery_row, home_flight_card, home_notice, home_pills, home_recent_strip,
-    home_state, home_stats)
+    home_battery_row, home_diag_note, home_flight_card, home_notice, home_pills,
+    home_recent_strip, home_state, home_stats)
 from companion.settings import quiet_hours
 from server import history_db
 from server.plane import name_overrides
@@ -231,7 +231,8 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
             ctx, next_triple, base_interval_s, status,
             say_once=bool(notice) and status.key == frame_status.KEY_OVERDUE)
         + '<div class="home-facts">'
-        + (notice or ("" if user_view.is_personal_view() else _action_needed_html(ctx)))
+        + (notice or ("" if user_view.is_personal_view() else _action_needed_html(ctx))
+           or home_diag_note.note_html(ctx))
         + "</div>"
         + home_flight_card.card_html(
             ctx, rows[0] if rows else None,
