@@ -11,15 +11,15 @@ provides:
   - companion/pages/diag_card.py (rows of the Diagnostics block, items_html, frame_items_html)
   - companion/i18n_fr/diag_admin.py (French strings of the block)
   - test-support/diag_seed.py (seed_report, seed_refused, HEALTHY_HEADER, CRASH_HEADER)
-  - the Diagnostics block on a frame's Fleet page, between State and Settings, administrators only
+  - the Diagnostics block on a frame's Fleet page, the last section after Access, administrators only
 affects: [72-05, 72-06, 72-07]
 status: complete
 actuals:
-  tokens: 16585    # chars/4 over the realized diff (66340 chars, git diff 069fdd49..349cc057), generated render_baseline.json excluded
+  tokens: 16383    # chars/4 over the realized diff (65534 chars, git diff 069fdd49..60b8ca58), generated render_baseline.json and .planning excluded
   tasks: 3
-  commits: 4
+  commits: 7
 plan_head_before: 069fdd49fb7b9f45edd9ec72c9a3f2ba31830d3a
-plan_head_after: 349cc05795c8c0efa3a9bbfb1a8d81d7fc6e8d27
+plan_head_after: 60b8ca5835e9ef906f231a87d8ca567033b41fda
 tech-stack:
   added: []
   patterns:
@@ -60,14 +60,15 @@ requirements-completed: [DIAG-03]
 
 # Phase 72 Plan 04: Admin Diagnostics block Summary
 
-An administrator opening a frame in the Fleet console now sees a Diagnostics block between the State tiles and Settings: last report, last restart (normal, or the crash step with the reset reason, its code once and the restart count), lowest free internal and external memory, the last Wi-Fi disconnect with its channel, up to four recent failed wakes and the panel fault counters, in English and French. A frame that never sent a valid `X-Diag` reads "Not reported by this firmware"; a frame whose headers were all refused shows how many and when the last was; an unreadable history shows a neutral sentence. Nothing older than 90 days is read.
+An administrator opening a frame in the Fleet console now sees a Diagnostics block as the last section of the frame page, after Access: last report, last restart (normal, or the crash step with the reset reason, its code once and the restart count), lowest free internal and external memory, the last Wi-Fi disconnect with its channel, up to four recent failed wakes and the panel fault counters, in English and French. A frame that never sent a valid `X-Diag` reads "Not reported by this firmware"; a frame whose headers were all refused shows how many and when the last was; an unreadable history shows a neutral sentence. Nothing older than 90 days is read.
 
 ## What was built
 
 - **Task 1, c102d132.** `companion/diag_view.py`: `AdminDiag` with four states (`reported`, `not_reported`, `refused`, `unavailable`), `read_admin_diag(state_dir, now_iso)` (computes `since` from `history_diag.DIAG_RETENTION_DAYS`, reads through `history_db.open_db`, catches `sqlite3.Error` and `OSError`), `format_bytes` (KB below one megabyte, MB with one decimal above; French Ko/Mo, no-break space, decimal comma). `test-support/diag_seed.py` stores reports through the real `record_device_health`. 26 tests.
-- **Task 2, 22c014f6.** `companion/pages/diag_card.py` (`items_html`, `frame_items_html`; every message an `i18n.msg("diag_admin.*")`, every dynamic value through `escape_html`, empty for a user principal), `companion/i18n_fr/diag_admin.py` (30 ids), and the inserted block in `companion/console/fleet_view.py` (diff: one import, one constant, one block; 5 lines added, 1 changed). 17 served-page tests (English crash report, healthy report, unlisted code, French, not reported EN/FR, refused plural and singular EN/FR, 100-day-old report, two frames isolated, unavailable, plain user answered like an unknown path, builder empty for a user, markup inert in every value).
+- **Task 2, 22c014f6.** `companion/pages/diag_card.py` (`items_html`, `frame_items_html`; every message an `i18n.msg("diag_admin.*")`, every dynamic value through `escape_html`, empty for a user principal), `companion/i18n_fr/diag_admin.py` (30 ids), and the inserted block in `companion/console/fleet_view.py` (diff: one import, one constant, one block; 6 lines added, 2 changed). 17 served-page tests (English crash report, healthy report, unlisted code, French, not reported EN/FR, refused plural and singular EN/FR, 100-day-old report, two frames isolated, unavailable, plain user answered like an unknown path, builder empty for a user, markup inert in every value).
 - **Task 3, b4e7285f.** `companion/browser/test_browser_diag_card.py` (28 tests): 320/390/1440 px x EN/FR x Light/Dark with no horizontal scroll and no clipped label, value or detail; the longest values at 320 px; 4.5:1 contrast of label, value and detail (composited over the page's own paint, `color-mix` results converted); no link, button or input in the block; not-reported row fits; block order.
-- **Baseline, 349cc057.** `companion/testdata/render_baseline.json` regenerated; the only change is the version string of `style.css` and `style-admin.css` in each page (verified by substituting the two strings: identical).
+- **Placement change, 86ab844a and 60b8ca58 (owner decision after deviation 4).** The block moved after Access: `fleet_view.py` appends it after `_access_block`, the page-opening stagger indexes it by `.fleet-block--diag` (index 5 on a phone; at 960 px and wider the existing `nth-child(n + 4)` rule already gives 5), `MEASURED["U4c"]` is back to 3 (that file is identical to base), the section-order assertions of the Fleet tests, the anchor list and the design record follow the new order, and the baseline was regenerated again (only the `style.css` version string changed, verified by substitution). Fleet browser files and `test_browser_design_system_drift.py`: 339 passed, 4 failed in the first run (three unrelated page-opening cases that pass on re-run under less load, and my own order test, which wrongly expected an Access section on the legacy live frame, fixed); re-run `test_browser_diag_card.py` 28 passed, `test_browser_diag_card.py` + `test_browser_page_opening.py` 188 passed. Plan verify set 2543 passed; ruff, mypy, function size, comment history and SPDX all green again.
+- **Baseline, 349cc057 (first version).** `companion/testdata/render_baseline.json` regenerated; the only change is the version string of `style.css` and `style-admin.css` in each page (verified by substituting the two strings: identical).
 
 ## Verification (real outputs)
 
@@ -86,7 +87,7 @@ An administrator opening a frame in the Fleet console now sees a Diagnostics blo
 
 **3. [Rule 3 - existing tests assert three sections] Updated, none skipped or deleted:** `test_console_fleet_view.py` (block headings EN and FR), `test_browser_console_fleet_view.py` (block count 3 to 4), `test_browser_console_groups.py` (3 to 4), `test_browser_fleet_anchors.py` (section ids now include `diagnostics`; the three anchors are unchanged), `test_browser_fleet_sections.py` (headings list of four, a separate `ANCHORS` list of three), `test_browser_page_opening.py` (docstring).
 
-**4. [Decision for the owner] Measured step count of "change the refresh interval" on a phone rises from 3 to 4.** `test_browser_overhaul_steps.py::test_u4c...` asserts an exact measured count; with the Diagnostics block placed before Settings (as the plan fixes), the wake-interval field is below the fold and one scroll step is added. I set `MEASURED["U4c"]` to 4 with a comment. If the owner prefers the step budget, the block moves after Access (one line in `fleet_view.py`, `U4c` back to 3, the stagger index of block 2 to 4 adjusted); the plan's placement was followed.
+**4. [Owner decision, applied] Block placed after Access instead of after State.** With the plan's placement the measured step count of "change the refresh interval" on a phone rose from 3 to 4 (a scroll past the block). The owner chose the step budget: the block is the last section (commits 86ab844a, 60b8ca58) and `MEASURED["U4c"]` stays 3. Where the plan says "after the State tiles" it is superseded.
 
 **5. [Rule 2 - wording avoids an exception in the i18n sweep] Label "Wi-Fi connection".** A bare "Wi-Fi" is identical in English and French, which `test_i18n.py` rejects unless added to its exception list; the longer label avoids editing that shared file. French "Connexion Wi-Fi". The two unlisted-code messages differ by a no-break space (`code %d`) for the same reason and for French typography.
 
@@ -102,8 +103,8 @@ An administrator opening a frame in the Fleet console now sees a Diagnostics blo
 
 ## Human-check items
 
-- **Owner, real-device look (plan Task 3 human check):** start `scripts/run-local-verify.sh`, open a frame's page in the Fleet console on a phone-sized window, English then French, Light then Dark. Expected: the Diagnostics block sits under the State tiles, reads "Not reported by this firmware" ("Non communiqué par ce firmware") because the snapshot holds no diagnostic data, wraps without clipping and matches the neighbouring blocks. Not done here (no production snapshot; a real phone is the owner's call).
-- **Owner decision (deviation 4):** keep the Diagnostics block before Settings (one extra scroll for the refresh interval on a phone) or move it after Access.
+- **Owner, real-device look (plan Task 3 human check):** start `scripts/run-local-verify.sh`, open a frame's page in the Fleet console on a phone-sized window, English then French, Light then Dark. Expected: the Diagnostics block is the last section, under Access, reads "Not reported by this firmware" ("Non communiqué par ce firmware") because the snapshot holds no diagnostic data, wraps without clipping and matches the neighbouring blocks. Not done here (no production snapshot; a real phone is the owner's call).
+- **Screenshots for the owner** (not committed, scratchpad): `diag_a_report_en_phone_light.png`, `diag_b_report_fr_phone_dark.png`, `diag_c_not_reported_en_phone_light.png`, `diag_d_report_en_desktop_light.png`. Design note from them: in the not-reported state the row label "Diagnostics" repeats the section heading above it.
 - **French wording review:** "Non communiqué par ce firmware", "Plantage à l’étape %s", "Réveils échoués récents", "attente %d" (for the backoff count), "Occupé %d · Pilote %d" (panel counters; the firmware meaning of the two counters is defined in Phase 75, the labels are neutral until then).
 
 ## Known Stubs
@@ -117,4 +118,4 @@ None beyond the plan's threat model. T-72-16 (block only on the administrator ro
 ## Self-Check: PASSED
 
 - FOUND: companion/diag_view.py, companion/pages/diag_card.py, companion/i18n_fr/diag_admin.py, test-support/diag_seed.py, companion/test_diag_view.py, companion/test_diag_card.py, companion/browser/test_browser_diag_card.py
-- FOUND commits: c102d132, 22c014f6, b4e7285f, 349cc057 (ancestors of HEAD)
+- FOUND commits: c102d132, 22c014f6, b4e7285f, 349cc057, 86ab844a, 60b8ca58 (ancestors of HEAD)
