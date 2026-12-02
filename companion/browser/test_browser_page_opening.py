@@ -261,7 +261,7 @@ def test_the_blocks_of_a_page_enter_one_step_after_another(new_context, server, 
 
 
 def test_the_sections_of_a_frame_enter_in_order_on_a_phone(new_context, server):
-    """A phone stacks State, Diagnostics, Settings and Access under the frame's header row and the anchors:
+    """A phone stacks State, Settings, Access and Diagnostics under the frame's header row and the anchors:
     all of them enter one step apart, in page order."""
     context = _admin_context(new_context, server, VIEWPORT_MIN_SUPPORTED,
                              reduced_motion="no-preference")

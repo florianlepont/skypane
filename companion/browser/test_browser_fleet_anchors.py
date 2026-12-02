@@ -21,7 +21,7 @@ pytestmark = pytest.mark.browser
 PHONE = {"width": 390, "height": 844}
 LABELS = {"en": ["State", "Settings", "Access"], "fr": ["État", "Réglages", "Accès"]}
 # The anchors name three of the four sections: Diagnostics has none of its own.
-SECTIONS = ("state", "diagnostics", "settings", "access")
+SECTIONS = ("state", "settings", "access", "diagnostics")
 _SETTLED = animation_settle.SETTLED
 _PROBE = """() => {
   const nav = document.querySelector('nav.fleet-anchors');

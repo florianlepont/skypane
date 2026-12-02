@@ -195,12 +195,15 @@ def test_a_frame_that_never_reported_says_so_in_a_row_that_fits(
         context.close()
 
 
-def test_the_block_sits_between_the_state_tiles_and_the_settings(new_context, reported):
+def test_the_block_is_the_last_section_of_the_frame_page(new_context, reported):
     context, page = _open(new_context, reported, VIEWPORTS[1][1])
     try:
-        tops = [
-            page.locator("#fleet-section-%s" % name).bounding_box()["y"]
-            for name in ("state", "diagnostics", "settings")]
-        assert tops == sorted(tops) and len(set(tops)) == 3
+        sections = page.evaluate(
+            "() => [...document.querySelectorAll('.fleet-blocks > section.fleet-block')]"
+            ".map(s => ({id: s.id.replace('fleet-section-', ''), top: s.getBoundingClientRect().top}))")
+        assert [s["id"] for s in sections][0] == "state"
+        assert [s["id"] for s in sections][-1] == "diagnostics"
+        tops = [s["top"] for s in sections]
+        assert tops == sorted(tops) and len(set(tops)) == len(tops)
     finally:
         context.close()

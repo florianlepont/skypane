@@ -64,7 +64,7 @@ def test_the_blocks_lay_out_and_nothing_overflows(
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         blocks = page.evaluate(_BLOCKS)
-        # The four sections (State, Diagnostics, Settings, Access) are stacked on the page at
+        # The four sections (State, Settings, Access, Diagnostics) are stacked on the page at
         # every width.
         assert len(blocks) == 4, where
         for upper, lower in zip(blocks, blocks[1:]):

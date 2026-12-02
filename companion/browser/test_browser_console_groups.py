@@ -88,7 +88,7 @@ def test_fleet_blocks_are_flat_glass_groups(new_context, server, viewport, lang,
     try:
         assert not _assert_no_page_overflow(page, "fleet", viewport["width"])
         out = page.evaluate(_FLEET)
-        # State (the tiles), Diagnostics, Settings and Access.
+        # State (the tiles), Settings, Access and Diagnostics.
         assert out["count"] == 4 and out["bad"] == [], out
     finally:
         context.close()

@@ -109,11 +109,11 @@ def test_english_block_names_every_value_of_a_crash_report(fleet):
     assert _row(rows, "Screen")[1] == "Busy 2 \u00b7 Driver 1"
 
 
-def test_the_block_sits_between_state_and_settings_and_adds_no_anchor(fleet):
+def test_the_block_is_the_last_section_and_adds_no_anchor(fleet):
     _seed(fleet, "live", _ago(hours=2), diag_seed.CRASH_HEADER)
     page = _page(fleet, "live")
     order = [page.index('id="fleet-section-%s"' % name)
-             for name in ("state", "diagnostics", "settings", "access")]
+             for name in ("state", "settings", "access", "diagnostics")]
     assert order == sorted(order)
     assert page.count('class="fleet-anchor"') == 3  # State, Settings, Access
     assert 'href="#fleet-section-diagnostics"' not in page

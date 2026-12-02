@@ -218,12 +218,12 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             ctx, scope=config_page.SCOPE_DEVICE, embedded=True)
         blocks = (
             fleet_tiles.tiles_section_html(device.id, tiles, firmware)
-            + _block(
-                _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
-                " fleet-block--diag", "diagnostics")
             + _tiles_block(
                 _SETTINGS_HEADING, settings_html, " fleet-block--settings", "settings")
-            + _access_block(device, view.access, view))
+            + _access_block(device, view.access, view)
+            + _block(
+                _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
+                " fleet-block--diag", "diagnostics"))
     return (
         '<div class="fleet-frame">' + header_html + anchors_html()
         + '<div class="fleet-blocks"%s>%s</div></div>' % (

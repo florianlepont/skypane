@@ -197,8 +197,8 @@ frame). Console label "Airline editor", bar label "Editor".
     links to the Battery page. A low level turns the tile to a warning in words.
   - **Software** tile (Logiciel): the running version in mono and the update headline; links to Versions.
   The tiles' state is spelled out, never colour alone.
-- **Diagnostics block** (`pages/diag_card.py`, `diag_view.py`; administrators only, between State and
-  Settings): one `fleet-block` group (`#fleet-section-diagnostics`, no anchor of its own) of plain
+- **Diagnostics block** (`pages/diag_card.py`, `diag_view.py`; administrators only, the last section, after
+  Access, so Settings stays where a phone reaches it first): one `fleet-block` group (`#fleet-section-diagnostics`, no anchor of its own) of plain
   value rows with no control and no script. Its one CSS rule (`.fleet-block--diag .row__value` in
   `style-admin.css`) lets a value wrap, up to 55% of the row, instead of ending in an ellipsis, so a long
   French value or a long code name is never cut. A frame that reported shows Last report
