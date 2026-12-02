@@ -153,7 +153,26 @@ Plans:
 **Not in this phase**: per-frame visible-window calibration (CAL-01, v2); a flashing tool for customers; the enclosure of the 13.3-inch frame (SEED-022).
 **Must not break**: the live-frame guards of `firmware/provision.sh` and `firmware/flash-second.sh` (moved into the flow, never weakened), the pairing-code rules (hashed server-side, 1800 s lifetime), the route x role x owner matrix.
 **Research**: deeper research needed (browser flashing feasibility, which bytes are flashed, secret handling in the browser).
-**Plans**: TBD
+**Plans:** 16 plans (9 waves)
+
+Plans:
+- [ ] 74-01-PLAN.md — Real flasher library and a simulated chip: vendored esptool-js with its credit, the fake ESP32-S3 and the seam test (wave 1)
+- [ ] 74-02-PLAN.md — Frame-set core: storage, manifest, file lookup and the releases-with-frame-set listing, with the real partition table as fixture (wave 1)
+- [ ] 74-03-PLAN.md — Tracer: one new frame flashed on the fake chip and registered after the verified write, plus the three failure paths (wave 2)
+- [ ] 74-04-PLAN.md — Frame-set import complete: deploy download list, validation, import-dir hook, shared-boot-files CI check (wave 2)
+- [ ] 74-05-PLAN.md — Prepare operation complete: pack identity per type, verdict table, replace modes, live refusal, label identity, audit, idempotency (wave 3)
+- [ ] 74-06-PLAN.md — NVS golden vectors and credential validators judged by the real generator and the real provision.sh, CI drift jobs (wave 3)
+- [ ] 74-07-PLAN.md — Routes complete and first contact: status route, route contract pins, throttles, field allow-lists, Activity label, access-matrix rows (wave 4)
+- [ ] 74-08-PLAN.md — Flasher complete: download hashes, signing-key modulus, board guard, retries, fault injection (wave 4)
+- [ ] 74-09-PLAN.md — Vendored qrcodegen and the QR renderer: legitimacy checkpoint, byte pin, coverage and lint exclusions, credit (wave 2, checkpoint)
+- [ ] 74-10-PLAN.md — Identity label: public origin, label page and route, print layout (wave 4)
+- [ ] 74-11-PLAN.md — Guided page, server-rendered: states, address confirmation, pack identity, Fleet entry, prepare-page policy pair, English and French (wave 5)
+- [ ] 74-12-PLAN.md — Guided page, browser flow: verdicts, replacement, refusals, first-contact panel (wave 6)
+- [ ] 74-13-PLAN.md — Several frames in a row, optional Wi-Fi in page memory, leak scanner with negative controls (wave 7)
+- [ ] 74-14-PLAN.md — Bench launcher and the owner's hardware session on the EE04 or a spare board, recorded in the hardware log (wave 8, checkpoint)
+- [ ] 74-15-PLAN.md — Architecture and operator documentation (wave 8)
+- [ ] 74-16-PLAN.md — Verification record with guard parity, stale test name corrected, tracking updates through the GSD tools (wave 9)
+
 **UI hint**: yes
 
 ### Phase 75: Firmware Release 1 (Frame Observability)
