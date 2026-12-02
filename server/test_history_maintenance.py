@@ -548,7 +548,8 @@ def test_dry_run_reports_each_file_and_changes_none(tmp_path):
     assert f"sqlite={sqlite3.sqlite_version}" in text and "free_bytes=" in text
     assert "live gate: open, clean since 2026-01-20T00:00:00Z" in text
     assert "dry run: no file is changed" in text
-    lines = {line.split(" ")[0]: line for line in text.splitlines()}
+    lines = {line.split(" ")[0]: line for line in text.splitlines()
+             if " diagnostics " not in line}
     root_line = lines["history.db"]
     assert "auto_vacuum=2" in root_line and "freelist=0" in root_line
     assert "to_roll_hours=1 to_delete_rows=1" in root_line
