@@ -59,6 +59,30 @@ _CUT_OFF = """() => [...document.querySelectorAll('main .row__text')].flatMap(te
 })"""
 
 
+_ICON_FACTS = """() => {
+    const out = [];
+    const width = window.innerWidth;
+    for (const chip of document.querySelectorAll('main .row__chip')) {
+        const box = chip.getBoundingClientRect();
+        const text = chip.parentElement.querySelector('.row__text').getBoundingClientRect();
+        const glyph = chip.querySelector('svg').getBoundingClientRect();
+        if (box.width < 31.5 || box.height < 31.5) out.push('chip too small: ' + box.width);
+        if (box.left < -0.5 || box.right > width + 0.5) out.push('chip outside');
+        if (box.right > text.left + 0.5) out.push('chip overlaps text');
+        if (glyph.left < box.left - 0.5 || glyph.right > box.right + 0.5) out.push('glyph clipped');
+        if (glyph.width < 10 || glyph.height < 10) out.push('glyph missing');
+    }
+    for (const label of document.querySelectorAll('main h2.section-label--icon')) {
+        const box = label.getBoundingClientRect();
+        const glyph = label.querySelector('svg').getBoundingClientRect();
+        if (glyph.width < 10 || glyph.left < box.left - 0.5 || glyph.right > box.right + 0.5)
+            out.push('heading glyph: ' + label.textContent.trim());
+        if (label.scrollWidth > label.clientWidth + 1) out.push('heading clipped: ' + label.textContent.trim());
+    }
+    return out;
+}"""
+
+
 @pytest.mark.parametrize("theme", UI_THEMES_EXPLICIT)
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS], ids=[v[0] for v in VIEWPORTS])
@@ -75,6 +99,9 @@ def test_the_page_fits_and_shows_every_group(new_context, server, viewport, lang
         assert rows.count() >= 25
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         assert page.evaluate(_CUT_OFF) == [], where
+        assert page.evaluate(_ICON_FACTS) == [], where
+        assert page.locator("main .row__chip svg").count() == rows.count()
+        assert page.locator("main h2.section-label--icon svg").count() == 5
     finally:
         context.close()
 
@@ -95,8 +122,9 @@ def test_the_cut_off_probe_reports_a_clipped_label(new_context, server):
     try:
         assert page.evaluate(_CUT_OFF) == []
         page.evaluate(
-            "() => { document.querySelector('main .row__label').textContent = "
-            "'word '.repeat(80); }")
+            "() => { const label = document.querySelector('main .row__label');"
+            " label.textContent = 'word '.repeat(80);"
+            " label.style.cssText = 'display:block;white-space:nowrap;overflow:hidden;width:90px'; }")
         assert any(line.startswith("cut off") for line in page.evaluate(_CUT_OFF))
     finally:
         context.close()

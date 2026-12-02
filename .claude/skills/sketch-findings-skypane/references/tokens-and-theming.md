@@ -221,7 +221,7 @@ literal stays; a change here is a visible change and belongs to a design decisio
   would change its computed radius. New components use the scale.
 - **Font sizes with no token.** 11, 12 and 14px text and the display numerals (24px to 56px) are
   literal: each is a one-off size for a dense label or a number that is the content of a card.
-  `.fleet-chip` and `.fleet-anchor` are among them.
+  `.fleet-chip` is among them (`.fleet-anchor` uses the caption token).
 - **Spacing off the scale.** One-off values with no repeat stay literal: 5, 7, 13, 18, 20, 22, 30,
   33, 46 and 52px (optical alignment of a picture, the table cell, the filter search input, the
   compact modal). New layout uses `--space-*`.

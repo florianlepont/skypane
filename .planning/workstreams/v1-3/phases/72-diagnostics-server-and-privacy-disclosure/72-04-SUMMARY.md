@@ -15,11 +15,11 @@ provides:
 affects: [72-05, 72-06, 72-07]
 status: complete
 actuals:
-  tokens: 16383    # chars/4 over the realized diff (65534 chars, git diff 069fdd49..60b8ca58), generated render_baseline.json and .planning excluded
+  tokens: 20563    # chars/4 over the realized diff (   82253 chars, git diff 069fdd49..2ccaa7d5), generated render_baseline.json and .planning excluded
   tasks: 3
-  commits: 7
+  commits: 10
 plan_head_before: 069fdd49fb7b9f45edd9ec72c9a3f2ba31830d3a
-plan_head_after: 60b8ca5835e9ef906f231a87d8ca567033b41fda
+plan_head_after: 2ccaa7d5f9e5fe07328e38e054a8a9f9ea936cc6
 tech-stack:
   added: []
   patterns:
@@ -39,6 +39,7 @@ key-files:
     - companion/console/fleet_view.py
     - companion/static/style-admin.css
     - companion/static/style.css
+    - companion/static/fleet-anchors.js
     - companion/testdata/render_baseline.json
     - companion/test_console_fleet_view.py
     - companion/browser/test_browser_console_fleet_view.py
@@ -68,6 +69,12 @@ An administrator opening a frame in the Fleet console now sees a Diagnostics blo
 - **Task 2, 22c014f6.** `companion/pages/diag_card.py` (`items_html`, `frame_items_html`; every message an `i18n.msg("diag_admin.*")`, every dynamic value through `escape_html`, empty for a user principal), `companion/i18n_fr/diag_admin.py` (30 ids), and the inserted block in `companion/console/fleet_view.py` (diff: one import, one constant, one block; 6 lines added, 2 changed). 17 served-page tests (English crash report, healthy report, unlisted code, French, not reported EN/FR, refused plural and singular EN/FR, 100-day-old report, two frames isolated, unavailable, plain user answered like an unknown path, builder empty for a user, markup inert in every value).
 - **Task 3, b4e7285f.** `companion/browser/test_browser_diag_card.py` (28 tests): 320/390/1440 px x EN/FR x Light/Dark with no horizontal scroll and no clipped label, value or detail; the longest values at 320 px; 4.5:1 contrast of label, value and detail (composited over the page's own paint, `color-mix` results converted); no link, button or input in the block; not-reported row fits; block order.
 - **Placement change, 86ab844a and 60b8ca58 (owner decision after deviation 4).** The block moved after Access: `fleet_view.py` appends it after `_access_block`, the page-opening stagger indexes it by `.fleet-block--diag` (index 5 on a phone; at 960 px and wider the existing `nth-child(n + 4)` rule already gives 5), `MEASURED["U4c"]` is back to 3 (that file is identical to base), the section-order assertions of the Fleet tests, the anchor list and the design record follow the new order, and the baseline was regenerated again (only the `style.css` version string changed, verified by substitution). Fleet browser files and `test_browser_design_system_drift.py`: 339 passed, 4 failed in the first run (three unrelated page-opening cases that pass on re-run under less load, and my own order test, which wrongly expected an Access section on the legacy live frame, fixed); re-run `test_browser_diag_card.py` 28 passed, `test_browser_diag_card.py` + `test_browser_page_opening.py` 188 passed. Plan verify set 2543 passed; ruff, mypy, function size, comment history and SPDX all green again.
+- **Fourth phone anchor, c3bc5940 and 2ccaa7d5 (owner feedback).** `anchors_html` in `fleet_view.py` lists State, Settings, Access, Diagnostics ("Diagnostic" in French; one constant `SECTION_DIAGNOSTICS` and one tuple entry). Findings that drove the rest of the change:
+  - *Fit.* Measured in Chromium: with four equal 14px pills the word "Diagnostics" (76 px) did not fit at 320 and 360 px and ran into the padding at 390 px. `.fleet-anchor` now uses the caption token (13px), `padding: 0 var(--space-6)`, `min-width: min-content`, and the bar's gap is `--space-xs`. Every word is on one line inside its pill at 320, 360, 390 and 430 px in English and French (probe in `test_browser_fleet_anchors.py`; the pills are no longer exactly equal, each is at least as wide as its word and the row is filled).
+  - *Scroll-spy.* `fleet-anchors.js` picks up the new link generically, but the last two sections are short, so tapping Access (or arriving with `tab=access`) leaves the page scrolled to the bottom and the "last section at the bottom is current" rule named Diagnostics. A tapped anchor, or a section named by `tab=`, is now pinned as current until the reader scrolls on (`wheel`, `touchstart`, `keydown` release the pin). Tests: `test_a_tapped_anchor_stays_current_when_the_page_cannot_scroll_to_its_section` failed before the script change; the existing `test_a_save_returns_to_its_section...[access]` failed too and now passes.
+  - *Focus.* No `tab=diagnostics` focus: nothing returns to that block (no form, no dialog), and the anchor link itself works without scripts.
+  - Tests updated for four anchors: `test_console_fleet_view.py` (plus a French anchors test), `test_diag_card.py`, `test_browser_fleet_anchors.py` (320/360/390/430), `test_browser_fleet_sections.py`, `test_browser_round8_fixes.py` (four anchors fill the row instead of three equal ones). Design record: `page-patterns.md` and `tokens-and-theming.md` (`.fleet-anchor` now uses the caption token). Baseline regenerated: only the `fleet-anchors.js` and `style-admin.css` version strings changed (verified by substitution).
+  - Verification: plan verify set and `pytest companion test-support --ignore=companion/browser`: 8069 passed, 5 failed (the same 5 base failures); Fleet-related browser files, `test_browser_design_system_drift.py`, `test_browser_round8_fixes.py`, `test_browser_fleet_detail_pages.py`, `test_browser_splash_preload.py`: 419 passed; ruff, mypy, function size (4116), comment history and SPDX green.
 - **Baseline, 349cc057 (first version).** `companion/testdata/render_baseline.json` regenerated; the only change is the version string of `style.css` and `style-admin.css` in each page (verified by substituting the two strings: identical).
 
 ## Verification (real outputs)
@@ -104,7 +111,7 @@ An administrator opening a frame in the Fleet console now sees a Diagnostics blo
 ## Human-check items
 
 - **Owner, real-device look (plan Task 3 human check):** start `scripts/run-local-verify.sh`, open a frame's page in the Fleet console on a phone-sized window, English then French, Light then Dark. Expected: the Diagnostics block is the last section, under Access, reads "Not reported by this firmware" ("Non communiqué par ce firmware") because the snapshot holds no diagnostic data, wraps without clipping and matches the neighbouring blocks. Not done here (no production snapshot; a real phone is the owner's call).
-- **Screenshots for the owner** (not committed, scratchpad): `diag_a_report_en_phone_light.png`, `diag_b_report_fr_phone_dark.png`, `diag_c_not_reported_en_phone_light.png`, `diag_d_report_en_desktop_light.png`. Design note from them: in the not-reported state the row label "Diagnostics" repeats the section heading above it.
+- **Screenshots for the owner** (not committed, scratchpad; anchor bar with four pills: `anchors_390_en_light.png`, `anchors_390_fr_dark.png`, `anchors_320_en_light.png`, `anchors_320_fr_dark.png`; block views: `diag_a_report_en_phone_light.png`, `diag_b_report_fr_phone_dark.png`, `diag_c_not_reported_en_phone_light.png`, `diag_d_report_en_desktop_light.png`). Design note from them: in the not-reported state the row label "Diagnostics" repeats the section heading above it.
 - **French wording review:** "Non communiqué par ce firmware", "Plantage à l’étape %s", "Réveils échoués récents", "attente %d" (for the backoff count), "Occupé %d · Pilote %d" (panel counters; the firmware meaning of the two counters is defined in Phase 75, the labels are neutral until then).
 
 ## Known Stubs

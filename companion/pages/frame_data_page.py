@@ -22,6 +22,8 @@ from server import history_db, history_diag
 
 FRAME_DATA_ROUTE = "/frame-data"  # equals account_page.FRAME_DATA_ROUTE (a test compares them)
 ACCOUNT_ROUTE = "/account"
+# Marks the page's groups: their row labels wrap in full instead of clipping after two lines.
+GROUP_CLASS = "frame-data-group"
 
 # The number of nightly backups kept on the server. It must equal
 # `DEFAULT_KEEP` of deploy/backup/skypane_backup.py (a test compares them).
@@ -76,7 +78,7 @@ class Item(NamedTuple):
     """One thing a frame reports. `columns` are the stored `device_health`
     columns it covers, `events` the `device_events` kinds and `counters` the
     running counts; `retention` is a sentence that takes `days` through
-    `%d` when `days` is not zero."""
+    `%d` when `days` is not zero. `icon` is the decorative glyph of its row."""
     key: str
     columns: tuple[str, ...]
     events: tuple[str, ...]
@@ -85,18 +87,19 @@ class Item(NamedTuple):
     purpose: i18n.Message
     retention: i18n.Message
     days: int = 0
+    icon: str = ""
 
 
 _RAW = history_db.RAW_RETENTION_DAYS
 _DIAG = history_diag.DIAG_RETENTION_DAYS
 
 
-def _wake(key, columns, label, purpose, retention, days=_RAW):
-    return Item(key, columns, (), (), label, purpose, retention, days)
+def _wake(key, columns, label, purpose, retention, icon, days=_RAW):
+    return Item(key, columns, (), (), label, purpose, retention, days, icon)
 
 
-def _health(key, columns, events, label, purpose):
-    return Item(key, columns, events, (), label, purpose, _KEPT_DIAG, _DIAG)
+def _health(key, columns, events, label, purpose, icon):
+    return Item(key, columns, events, (), label, purpose, _KEPT_DIAG, _DIAG, icon)
 
 
 WAKE_ITEMS = (
@@ -105,28 +108,28 @@ WAKE_ITEMS = (
           i18n.msg(
               "frame_data.battery_purpose",
               "To show your battery percentage and warn you when it is low."),
-          _KEPT_HOURLY),
+          _KEPT_HOURLY, "icon-battery"),
     _wake("signal", ("rssi",),
           i18n.msg("frame_data.signal_label", "Wi-Fi signal strength"),
           i18n.msg(
               "frame_data.signal_purpose",
               "To tell whether the frame sits where the signal is good."),
-          _KEPT_DELETED),
+          _KEPT_DELETED, "icon-radio"),
     _wake("software", ("fw_version",),
           i18n.msg("frame_data.software_label", "Software version"),
           i18n.msg("frame_data.software_purpose", "To know what the frame runs."),
-          _KEPT_VERSION),
+          _KEPT_VERSION, "icon-nav-update"),
     Item("update_result", (), (), ("update_result",),
          i18n.msg(
              "frame_data.update_label", "Result of the last software update"),
          i18n.msg("frame_data.update_purpose", "To know whether an update worked."),
-         _KEPT_UPDATE),
+         _KEPT_UPDATE, 0, "icon-check"),
     _wake("start_reason", ("boot_reason",),
           i18n.msg("frame_data.start_label", "Why the frame last started"),
           i18n.msg(
               "frame_data.start_purpose",
               "To tell a normal wake from a restart."),
-          _KEPT_DELETED),
+          _KEPT_DELETED, "icon-power"),
     _wake("timings",
           ("boot_ms", "wifi_ms", "wifi_attempts", "prev_awake_ms", "prev_request_ms",
            "prev_download_ms", "prev_draw_ms", "prev_spi_ms", "prev_tls_ms",
@@ -136,22 +139,22 @@ WAKE_ITEMS = (
               "How long each step of the previous wake took"),
           i18n.msg(
               "frame_data.timings_purpose", "To make the battery last longer."),
-          _KEPT_TIMINGS),
+          _KEPT_TIMINGS, "icon-bolt"),
     _wake("wake_result", ("wake_seq", "prev_seq", "prev_outcome"),
           i18n.msg("frame_data.result_label", "Wake number and result"),
           i18n.msg(
               "frame_data.result_purpose",
               "To notice wakes that never arrived and to see how the previous one ended."),
-          _KEPT_DELETED),
+          _KEPT_DELETED, "icon-nav-history"),
     Item("frame_kind", (), (), (),
          i18n.msg("frame_data.kind_label", "Kind of frame and image format"),
          i18n.msg(
              "frame_data.kind_purpose", "To send a picture that fits the screen."),
-         _NOT_KEPT),
+         _NOT_KEPT, 0, "icon-device"),
     _wake("report_time", ("ts",),
           i18n.msg("frame_data.time_label", "Time of each report"),
           i18n.msg("frame_data.time_purpose", "To place every value in time."),
-          _KEPT_HOUR_ONLY),
+          _KEPT_HOUR_ONLY, "icon-calendar"),
 )
 
 HEALTH_ITEMS = (
@@ -161,47 +164,53 @@ HEALTH_ITEMS = (
             i18n.msg(
                 "frame_data.restart_purpose",
                 "The step it was in, the kind of restart and how many restarts, to find "
-                "the cause when a frame stops responding.")),
+                "the cause when a frame stops responding."),
+            "icon-refresh"),
     _health("memory", ("diag_heap_min", "diag_psram_min"), (),
             i18n.msg("frame_data.memory_label", "Lowest free memory"),
             i18n.msg(
                 "frame_data.memory_purpose",
-                "The lowest level it reached, to spot a slow memory problem.")),
+                "The lowest level it reached, to spot a slow memory problem."),
+            "icon-server"),
     _health("wifi", ("diag_wifi_reason", "diag_wifi_channel"), (),
             i18n.msg("frame_data.wifi_label", "Why its Wi-Fi last dropped"),
             i18n.msg(
                 "frame_data.wifi_purpose",
                 "The reason code and the Wi-Fi channel it used, to tell a wrong password "
-                "from a weak signal.")),
+                "from a weak signal."),
+            "icon-radio"),
     _health("failed_wakes", (), (history_diag.EVENT_FAILED_WAKE,),
             i18n.msg("frame_data.failed_label", "Last failed wakes"),
             i18n.msg(
                 "frame_data.failed_purpose",
                 "Which step failed and how many times in a row, to explain a silent "
-                "period afterwards.")),
+                "period afterwards."),
+            "icon-warning"),
     _health("screen", ("diag_panel_busy", "diag_panel_driver"), (),
             i18n.msg("frame_data.screen_label", "Screen faults"),
             i18n.msg(
                 "frame_data.screen_purpose",
-                "Two counters, to spot a failing screen.")),
+                "Two counters, to spot a failing screen."),
+            "icon-picture"),
     Item("refused", (), (), (history_diag.META_DIAG_DROPPED,),
          i18n.msg("frame_data.refused_label", "Reports the server refused"),
          i18n.msg(
              "frame_data.refused_purpose",
              "To notice a fault in the reporting itself."),
-         _KEPT_COUNT),
+         _KEPT_COUNT, 0, "icon-close"),
 )
 
 REPORTED_ITEMS = WAKE_ITEMS + HEALTH_ITEMS
 
+# (icon id, label) of what a frame never sends.
 NEVER_SENT = (
-    i18n.msg("frame_data.never_wifi_name", "Your Wi-Fi network name"),
-    i18n.msg("frame_data.never_router", "Your router's identifier"),
-    i18n.msg("frame_data.never_password", "Your Wi-Fi password"),
-    i18n.msg(
-        "frame_data.never_address", "The address of your frame on your network"),
-    i18n.msg("frame_data.never_location", "Where you live"),
-    i18n.msg("frame_data.never_text", "Any free text"),
+    ("icon-radio", i18n.msg("frame_data.never_wifi_name", "Your Wi-Fi network name")),
+    ("icon-server", i18n.msg("frame_data.never_router", "Your router's identifier")),
+    ("icon-key", i18n.msg("frame_data.never_password", "Your Wi-Fi password")),
+    ("icon-globe", i18n.msg(
+        "frame_data.never_address", "The address of your frame on your network")),
+    ("icon-pin", i18n.msg("frame_data.never_location", "Where you live")),
+    ("icon-pencil", i18n.msg("frame_data.never_text", "Any free text")),
 )
 _NEVER_GUARD_LABEL = i18n.msg(
     "frame_data.never_guard_label", "Anything else is refused")
@@ -265,14 +274,15 @@ def _item_row(item):
         retention = retention % int(item.days)
     detail_html = "%s<br>%s" % (
         layout.escape_html(i18n.t(item.purpose)), layout.escape_html(retention))
-    return ui_groups.row(i18n.t(item.label), detail_html=detail_html)
+    return ui_groups.row(i18n.t(item.label), detail_html=detail_html, icon=item.icon)
 
 
-def _plain_rows(pairs):
-    """Rows of (label, detail) messages; a None detail is a label only."""
+def _plain_rows(triples):
+    """Rows of (icon id, label, detail); a None detail is a label only."""
     return "".join(
-        ui_groups.row(i18n.t(label), detail=i18n.t(detail) if detail else "")
-        for label, detail in pairs)
+        ui_groups.row(
+            i18n.t(label), detail=i18n.t(detail) if detail else "", icon=icon)
+        for icon, label, detail in triples)
 
 
 def _back_link_html():
@@ -283,43 +293,48 @@ def _back_link_html():
             layout.escape_html(i18n.t(_BACK_TEXT))))
 
 
-def _items_group(items, label, label_id):
+def _items_group(items, label, label_id, label_icon):
     return ui_groups.group(
-        "".join(_item_row(item) for item in items), label=i18n.t(label), label_id=label_id)
+        "".join(_item_row(item) for item in items), label=i18n.t(label), label_id=label_id,
+        label_icon=label_icon, extra_class=GROUP_CLASS)
 
 
 def _copies_rows():
     backup = i18n.t(_COPY_BACKUP_DETAIL) % int(BACKUP_COPIES_KEPT)
     rows = (
-        (_COPY_BACKUP_LABEL, backup),
-        (_COPY_ARCHIVE_LABEL, i18n.t(_COPY_ARCHIVE_DETAIL)),
-        (_COPY_WEB_LABEL, i18n.t(_COPY_WEB_DETAIL)),
-        (_COPY_APP_LABEL, i18n.t(_COPY_APP_DETAIL)))
+        ("icon-cloud-upload", _COPY_BACKUP_LABEL, backup),
+        ("icon-undo", _COPY_ARCHIVE_LABEL, i18n.t(_COPY_ARCHIVE_DETAIL)),
+        ("icon-globe", _COPY_WEB_LABEL, i18n.t(_COPY_WEB_DETAIL)),
+        ("icon-server", _COPY_APP_LABEL, i18n.t(_COPY_APP_DETAIL)))
     return "".join(
-        ui_groups.row(i18n.t(label), detail=detail) for label, detail in rows)
+        ui_groups.row(i18n.t(label), detail=detail, icon=icon)
+        for icon, label, detail in rows)
 
 
 def render():
     """The page body for the request language set through prefs."""
     never_rows = _plain_rows(
-        [(label, None) for label in NEVER_SENT]
-        + [(_NEVER_GUARD_LABEL, _NEVER_GUARD_DETAIL)])
+        [(icon, label, None) for icon, label in NEVER_SENT]
+        + [("icon-shield", _NEVER_GUARD_LABEL, _NEVER_GUARD_DETAIL)])
     seen_rows = _plain_rows((
-        (_SEEN_RUNNER_LABEL, _SEEN_RUNNER_DETAIL),
-        (_SEEN_HOUSEHOLD_LABEL, _SEEN_HOUSEHOLD_DETAIL),
-        (_SEEN_NOBODY_LABEL, _SEEN_NOBODY_DETAIL)))
+        ("icon-person", _SEEN_RUNNER_LABEL, _SEEN_RUNNER_DETAIL),
+        ("icon-nav-home", _SEEN_HOUSEHOLD_LABEL, _SEEN_HOUSEHOLD_DETAIL),
+        ("icon-shield", _SEEN_NOBODY_LABEL, _SEEN_NOBODY_DETAIL)))
     title = i18n.t(FRAME_DATA_TITLE)
     title_html = _back_link_html() + '<h1 class="page-title">%s</h1>' % layout.escape_html(title)
     return (
         layout.page_header(
             title, purpose=i18n.t(FRAME_DATA_PURPOSE), title_html=title_html)
-        + _items_group(WAKE_ITEMS, _WAKE_GROUP, "frame-data-wake")
-        + _items_group(HEALTH_ITEMS, _HEALTH_GROUP, "frame-data-health")
+        + _items_group(WAKE_ITEMS, _WAKE_GROUP, "frame-data-wake", "icon-upload")
+        + _items_group(HEALTH_ITEMS, _HEALTH_GROUP, "frame-data-health", "icon-nav-health")
         + ui_groups.group(
-            never_rows, label=i18n.t(_NEVER_GROUP), label_id="frame-data-never")
+            never_rows, label=i18n.t(_NEVER_GROUP), label_id="frame-data-never",
+            label_icon="icon-shield", extra_class=GROUP_CLASS)
         + ui_groups.group(
-            seen_rows, label=i18n.t(_SEEN_GROUP), label_id="frame-data-seen")
+            seen_rows, label=i18n.t(_SEEN_GROUP), label_id="frame-data-seen",
+            label_icon="icon-eye", extra_class=GROUP_CLASS)
         + ui_groups.group(
-            _copies_rows(), label=i18n.t(_COPIES_GROUP), label_id="frame-data-copies")
+            _copies_rows(), label=i18n.t(_COPIES_GROUP), label_id="frame-data-copies",
+            label_icon="icon-server", extra_class=GROUP_CLASS)
         + ui_groups.group_panel(
             '<p class="text-label">%s</p>' % layout.escape_html(i18n.t(_FOOTER))))

@@ -140,6 +140,39 @@ def test_the_title_and_the_one_h1_agree(rig, lang):
     assert title in html.unescape(re.search(r"<title>(.*?)</title>", body, re.S).group(1))
 
 
+# --- decorative icons ----------------------------------------------------------
+
+def test_every_item_declares_an_icon_from_the_shared_set():
+    from companion.ui import base
+    for item in frame_data_page.REPORTED_ITEMS:
+        assert item.icon in base.ICON_IDS, item.key
+    for icon, _label in frame_data_page.NEVER_SENT:
+        assert icon in base.ICON_IDS, icon
+
+
+@pytest.mark.parametrize("lang", _LANGS)
+def test_every_row_has_a_hidden_icon_chip_and_every_group_a_hidden_heading_icon(rig, lang):
+    main = _main(rig.text("frameless", lang))
+    rows = main.count('<li class="row')
+    assert rows >= 25
+    assert main.count('class="row__chip" aria-hidden="true"') == rows
+    headings = re.findall(r'<h2 class="section-label section-label--icon"[^>]*>(.*?)</h2>', main)
+    assert len(headings) == 5
+    for heading in headings:
+        assert heading.startswith("<svg") and 'aria-hidden="true"' in heading
+    svgs = re.findall(r"<svg[^>]*>", main)
+    assert len(svgs) == rows + 5 + 1  # row chips, group headings, the back chevron
+    for tag in svgs:
+        assert 'aria-hidden="true"' in tag and "aria-label" not in tag and "role=" not in tag
+
+
+def test_the_icons_add_no_words_to_the_page(rig):
+    main = _main(rig.text("frameless", "en"))
+    without_icons = re.sub(r"<svg.*?</svg>", "", main, flags=re.S)
+    assert "<title" not in main and "<title" not in without_icons
+    assert _flat(_visible(without_icons)) == _flat(_visible(main))
+
+
 # --- parity with the code -----------------------------------------------------
 
 def _declared(field):

@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the phone sections of a frame's page: State, Settings and Access stacked
-under three anchors that stay at the top while the page scrolls, each 44 px and fitting 360 and
-390 px in English and French, the section in view marked current, plain links that work without
-scripts, a saved-section landing, the three State tiles, the full single column on a desktop,
+"""Real-browser checks of the phone sections of a frame's page: State, Settings, Access and
+Diagnostics stacked under four anchors that stay at the top while the page scrolls, each 44 px and
+fitting 320, 360, 390 and 430 px in English and French on one line, the section in view marked
+current (and the anchor just tapped, also when the page cannot scroll further), plain links that
+work without scripts, a saved-section landing, the three State tiles, the full single column on a desktop,
 the unsaved-changes bar, and the designed empty picture on Home."""
 import io
+from datetime import datetime, timedelta, timezone
 
 import animation_settle
 import pytest
 from PIL import Image
 
+import diag_seed
 import fleet_console_support as fx
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
@@ -19,8 +22,9 @@ from companion.browser.test_browser_ux_helpers import (
 pytestmark = pytest.mark.browser
 
 PHONE = {"width": 390, "height": 844}
-LABELS = {"en": ["State", "Settings", "Access"], "fr": ["État", "Réglages", "Accès"]}
-# The anchors name three of the four sections: Diagnostics has none of its own.
+LABELS = {
+    "en": ["State", "Settings", "Access", "Diagnostics"],
+    "fr": ["État", "Réglages", "Accès", "Diagnostic"]}
 SECTIONS = ("state", "settings", "access", "diagnostics")
 _SETTLED = animation_settle.SETTLED
 _PROBE = """() => {
@@ -31,7 +35,13 @@ _PROBE = """() => {
     overflow: nav.scrollWidth - nav.clientWidth,
     links: [...nav.querySelectorAll('a')].map((a) => {
       const r = a.getBoundingClientRect();
+      const style = getComputedStyle(a);
+      const range = document.createRange();
+      range.selectNodeContents(a);
+      const inner = a.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       return {text: a.textContent, h: r.height, clipped: a.scrollWidth > a.clientWidth + 0.5,
+              // The word sits inside the pill's padding, on one line.
+              roomy: range.getBoundingClientRect().width <= inner + 0.5 && range.getClientRects().length === 1,
               current: a.getAttribute('aria-current')};
     }),
     sections: [...document.querySelectorAll('.fleet-blocks > .fleet-block')].filter(shown).map(
@@ -43,6 +53,11 @@ _TILES = """() => [...document.querySelectorAll('#fleet-section-state .fleet-til
   const r = t.getBoundingClientRect();
   return {x: r.left, y: r.top, w: r.width, h: r.height};
 })"""
+
+
+def _hours_ago(hours):
+    moment = datetime.now(timezone.utc) - timedelta(hours=hours)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
 
 def _open(new_context, server, viewport, lang, query="", theme="light", live_id=None, **args):
@@ -61,16 +76,18 @@ def _open(new_context, server, viewport, lang, query="", theme="light", live_id=
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-@pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, PHONE], ids=["360", "390"])
-def test_the_three_anchors_fit_and_all_four_sections_are_stacked_in_order(
+@pytest.mark.parametrize("viewport", [
+    {"width": 320, "height": 740}, VIEWPORT_MIN_SUPPORTED, PHONE, {"width": 430, "height": 932}],
+    ids=["320", "360", "390", "430"])
+def test_the_four_anchors_fit_and_all_four_sections_are_stacked_in_order(
         new_context, app_server_in_process, viewport, lang):
     context, page = _open(new_context, app_server_in_process, viewport, lang)
     try:
         probe = page.evaluate(_PROBE)
         assert probe["nav"] and probe["overflow"] <= 0 and probe["pageOverflow"] <= 0, probe
         assert [link["text"] for link in probe["links"]] == LABELS[lang]
-        assert all(link["h"] >= 44 and not link["clipped"] for link in probe["links"])
-        assert [link["current"] for link in probe["links"]] == ["true", None, None]
+        assert all(link["h"] >= 44 and not link["clipped"] and link["roomy"] for link in probe["links"]), probe
+        assert [link["current"] for link in probe["links"]] == ["true", None, None, None]
         assert [s["id"] for s in probe["sections"]] == list(SECTIONS), probe
         tops = [s["top"] for s in probe["sections"]]
         assert tops == sorted(tops) and len(set(tops)) == 4
@@ -216,7 +233,7 @@ def test_the_anchors_stay_at_the_top_and_mark_the_section_in_view(
         nav = page.locator("nav.fleet-anchors")
         page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
         page.wait_for_function(
-            "() => document.querySelector('.fleet-anchor[aria-current]').textContent === 'Access'",
+            "() => document.querySelector('.fleet-anchor[aria-current]').textContent === 'Diagnostics'",
             timeout=5000)
         assert nav.bounding_box()["y"] <= 1, nav.bounding_box()
         page.evaluate("() => window.scrollTo(0, 0)")
@@ -231,6 +248,25 @@ def test_the_anchors_stay_at_the_top_and_mark_the_section_in_view(
         bar = nav.bounding_box()
         assert bar["y"] + bar["height"] - 2 <= top <= bar["y"] + bar["height"] + 40, (top, bar)
         assert page.locator("#wake-interval-m").is_visible()
+    finally:
+        context.close()
+
+
+def test_a_tapped_anchor_stays_current_when_the_page_cannot_scroll_to_its_section(
+        new_context, app_server_in_process):
+    seed = fx.seed_fleet(app_server_in_process.state_dir)
+    diag_seed.seed_report(app_server_in_process.state_dir, _hours_ago(2), diag_seed.CRASH_HEADER)
+    context, page = _open(new_context, app_server_in_process, PHONE, "en", live_id=seed.live_id)
+    try:
+        for label in ("Access", "Diagnostics", "Settings", "Access"):
+            page.locator("nav.fleet-anchors a", has_text=label).click()
+            page.wait_for_timeout(700)
+            current = page.locator('nav.fleet-anchors a[aria-current="true"]')
+            assert current.count() == 1 and current.inner_text() == label, label
+        page.mouse.wheel(0, 100000)
+        page.wait_for_function(
+            "() => document.querySelector('.fleet-anchor[aria-current]').textContent === 'Diagnostics'",
+            timeout=5000)
     finally:
         context.close()
 
