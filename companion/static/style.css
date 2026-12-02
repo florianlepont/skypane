@@ -7623,6 +7623,23 @@ button.row-menu__item {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
+/* A decorative glyph before the label text, in the label's own ink. */
+.section-label--icon {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.section-label--icon .icon {
+  flex: none;
+}
+
+/* A disclosure page never clips a label: it wraps in full. */
+.frame-data-group .row__label {
+  display: block;
+  overflow: visible;
+}
+
 .group {
   margin: 0;
   padding: 0;

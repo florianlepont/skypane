@@ -340,6 +340,22 @@ backup count come from the code's constants. No administrator concept appears: t
 SkyPane is named as such. French: "cadre", "la personne qui gère SkyPane", U+2019, U+00A0 before
 `:` `;` `?` `!`. Reached from Account's About group (the `account-frame-data` row).
 
+Icons are decorative and come from the shared set only (`ui/base.py` `ICON_IDS`; no new art). Each
+group label carries a 16px glyph in the label's own ink (`group(label_icon=)`, `.section-label--icon`:
+Sent at every wake `icon-upload`, Health report `icon-nav-health`, Never sent `icon-shield`, Who can
+see it `icon-eye`, Copies and logs `icon-server`), and every row carries the standard 32px accent
+chip (`row(icon=)`; battery `icon-battery`, signal and Wi-Fi `icon-radio`, version `icon-nav-update`,
+update result `icon-check`, start reason `icon-power`, step timings `icon-bolt`, wake result
+`icon-nav-history`, frame kind `icon-device`, time `icon-calendar`, restart `icon-refresh`, memory
+`icon-server`, failed wakes `icon-warning`, screen `icon-picture`, refused `icon-close`, never-sent
+rows `icon-radio` `icon-server` `icon-key` `icon-globe` `icon-pin` `icon-pencil`, who sees
+`icon-person` `icon-nav-home` `icon-shield`, copies `icon-cloud-upload` `icon-undo` `icon-globe`
+`icon-server`). The reused glyph closest in meaning stands where the set has none (no clock, memory
+or Wi-Fi glyph). Every icon is `aria-hidden` and adds no word; the chip takes about 40px of the row,
+so the page's groups carry `frame-data-group`, which lets a row label wrap in full instead of
+clipping after two lines (a label such as "Vous et les personnes avec qui vous partagez le cadre"
+needs three lines at 320px).
+
 ## Sign-in, Credits and error pages
 
 - `login_shell` (`ui/shell.py`) is a separate minimal document with no nav: a glass card whose mark

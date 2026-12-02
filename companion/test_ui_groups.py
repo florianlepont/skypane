@@ -54,6 +54,18 @@ def test_a_group_has_one_label_heading_and_no_group_inside_a_group():
     assert panel.select_one("div.group.group--panel p") is not None
 
 
+def test_a_group_label_can_carry_a_hidden_decorative_icon():
+    doc = _doc(ui_groups.group(ui_groups.row("Model"), label="Device", label_id="g", label_icon="icon-eye"))
+    heading = doc.select_one("section > h2.section-label")
+    assert "section-label--icon" in heading.attrs["class"].split()
+    glyph = heading.select_one("svg")
+    assert glyph.attrs["aria-hidden"] == "true"
+    assert heading.text().strip() == "Device"
+    plain = _doc(ui_groups.group(ui_groups.row("Model"), label="Device"))
+    assert plain.select_one("h2.section-label").select("svg") == []
+    assert "section-label--icon" not in plain.select_one("h2").attrs["class"]
+
+
 def test_text_is_escaped():
     doc = _doc(ui_groups.group(ui_groups.row("<b>x</b>", detail="<i>y</i>"), label="<u>z</u>"))
     assert doc.select("b") == [] and doc.select("i") == [] and doc.select("u") == []
