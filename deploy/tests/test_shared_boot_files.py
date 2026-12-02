@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """firmware/tests/check_shared_boot_files.sh: two board builds must carry
 the same bootloader, partition table and ota_data image."""
+import hashlib
 import subprocess
 from pathlib import Path
 
@@ -90,3 +91,82 @@ def test_a_missing_directory_is_a_usage_error(tmp_path):
     a = _build_dir(tmp_path, "a")
     result = _run(a, tmp_path / "nowhere")
     assert result.returncode == 2
+
+
+_BUILD_TIME_AT = 72
+_BUILD_TIME_LENGTH = 24
+
+
+def _signed_bootloader(build_time, tweak_at=None):
+    """A bootloader-shaped image: a body with a build time at offset 72, a
+    checksum byte, then the SHA-256 of everything before the digest."""
+    body = bytearray(b"\xe9" + b"b" * 4095)
+    body[_BUILD_TIME_AT:_BUILD_TIME_AT + _BUILD_TIME_LENGTH] = build_time.ljust(_BUILD_TIME_LENGTH, b"\0")
+    if tweak_at is not None:
+        body[tweak_at] ^= 0x01
+    body.append(sum(body) & 0xFF)
+    return bytes(body) + hashlib.sha256(bytes(body)).digest()
+
+
+def _two_builds(tmp_path, bootloader_a, bootloader_b):
+    a, b = _build_dir(tmp_path, "a"), _build_dir(tmp_path, "b")
+    (a / "bootloader" / "bootloader.bin").write_bytes(bootloader_a)
+    (b / "bootloader" / "bootloader.bin").write_bytes(bootloader_b)
+    return a, b
+
+
+def test_bootloaders_that_differ_only_in_build_time_are_equal(tmp_path):
+    a, b = _two_builds(
+        tmp_path,
+        _signed_bootloader(b"Dec  2 2026 20:10:12"),
+        _signed_bootloader(b"Dec  2 2026 20:10:10"),
+    )
+
+    result = _run(a, b)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "OK bootloader/bootloader.bin (build time ignored)" in result.stdout
+
+
+@pytest.mark.parametrize("offset", [0, 2, 3, 71, 72 + _BUILD_TIME_LENGTH, 2000])
+def test_a_bootloader_byte_outside_the_build_time_still_differs(tmp_path, offset):
+    # offset 2 and 3 are the flash mode and the flash size/frequency bytes.
+    a, b = _two_builds(
+        tmp_path,
+        _signed_bootloader(b"Dec  2 2026 20:10:12"),
+        _signed_bootloader(b"Dec  2 2026 20:10:12", tweak_at=offset),
+    )
+
+    result = _run(a, b)
+
+    assert result.returncode == 1
+    assert "DIFFERENT bootloader/bootloader.bin" in result.stdout
+
+
+def test_a_build_time_difference_with_a_broken_digest_still_differs(tmp_path):
+    good = _signed_bootloader(b"Dec  2 2026 20:10:10")
+    forged = bytearray(_signed_bootloader(b"Dec  2 2026 20:10:12"))
+    forged[-1] ^= 0x01
+    a, b = _two_builds(tmp_path, good, bytes(forged))
+
+    result = _run(a, b)
+
+    assert result.returncode == 1
+    assert "DIFFERENT bootloader/bootloader.bin" in result.stdout
+
+
+def test_the_build_time_is_not_ignored_in_the_partition_table(tmp_path):
+    a, b = _two_builds(
+        tmp_path,
+        _signed_bootloader(b"Dec  2 2026 20:10:12"),
+        _signed_bootloader(b"Dec  2 2026 20:10:12"),
+    )
+    table = b / "partition_table" / "partition-table.bin"
+    data = bytearray(table.read_bytes())
+    data[_BUILD_TIME_AT] ^= 0x01
+    table.write_bytes(bytes(data))
+
+    result = _run(a, b)
+
+    assert result.returncode == 1
+    assert "DIFFERENT partition_table/partition-table.bin" in result.stdout
