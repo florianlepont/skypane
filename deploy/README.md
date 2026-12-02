@@ -31,7 +31,7 @@ after the SSH hardening step has run.
 | `skypane-poll.service` / `skypane-poll.timer` | A `Type=oneshot` unit invoking `server/poll_loop.py --once`, fired every 30s by the timer |
 | `skypane-companion.service` | Runs `companion/app.py` as the `skypane` user, bound to loopback — the companion configuration web interface |
 | `skypane-backup.service` / `.timer` | Nightly (03:15 UTC) oneshot snapshot of `/opt/skypane/state` into `/var/lib/skypane-backup/archives` — see "Backups" below |
-| `skypane-history-maintenance.service` / `.timer` | Nightly (04:00 UTC) oneshot that rolls every frame's old battery readings up into hourly rows and prunes them; installed by every deploy, enabled once by the owner — see "History maintenance" below |
+| `skypane-history-maintenance.service` / `.timer` | Nightly (04:00 UTC) oneshot that rolls every frame's old battery readings up into hourly rows and prunes them, and clears diagnostic data older than 90 days; installed by every deploy, enabled once by the owner — see "History maintenance" below |
 | `Caddyfile` | Template for SkyPane's own Caddy site file, `/etc/caddy/sites/skypane.caddy` (site blocks only, imported by the shared host Caddyfile — see "Caddy layout" below). Reverse-proxies the public hostname to `127.0.0.1:8642` (device protocol) and a second hostname to `127.0.0.1:8643` (companion interface; `config-<public-host>` by default, or its own domain), both with Caddy's automatic Let's Encrypt HTTPS and HSTS |
 | `render_caddyfile.sh` | The one anchored, hostname-validated renderer `activate.sh` uses to turn `Caddyfile` into `/etc/caddy/sites/skypane.caddy` |
 | `provision.sh` | Idempotent first-run setup on a fresh Ubuntu VPS: service user, packages, root-owned venv and `releases/`, `/etc/caddy/sites/`, the `skypane-backup` user/directories, ufw, SSH hardening |
@@ -1094,6 +1094,12 @@ frame's battery history, one file at a time:
 - rolls raw `device_health` rows older than 90 days into one hourly row per
   UTC hour, and deletes only rows it has rolled up (a reading is counted in
   its hour or still raw, never lost, never twice);
+- clears diagnostic data older than 90 days: it empties the diagnostic columns
+  of old `device_health` rows and deletes old `device_events` rows, and never
+  deletes a battery reading. This runs after each file's roll-up, and also on
+  the live frame's file while its battery roll-up still waits for the clean
+  cut-off date. The pages already hide diagnostic data older than 90 days, so
+  until the timer is enabled the old data is hidden but not yet deleted;
 - converts each populated history file once to incremental auto-vacuum (a
   one-time `VACUUM`, only when the disk has at least 2.5 times the file's
   size free; otherwise it prints `converted=skipped-space` and tries again
@@ -1124,13 +1130,18 @@ First-time order, on the VPS:
    to be converted needs 2.5 times its own size free), the `live gate:` line
    (open with the recorded instant, or closed), and one line per file with
    its `auto_vacuum`, `freelist`, `bytes`, `to_roll_hours` and
-   `to_delete_rows`. The last line is `done files=<n> failed=0 skipped=<n>`.
+   `to_delete_rows`, then a second line per file,
+   `<label> diagnostics would_clear_rows=<n> would_delete_events=<n>`, the
+   diagnostic data older than 90 days that a real run would clear (an upper
+   bound where the same night's roll-up deletes some of those rows first). The
+   last line is `done files=<n> failed=0 skipped=<n>`.
 4. Enable the timer once:
    `sudo systemctl enable --now skypane-history-maintenance.timer`
 5. Next morning, `journalctl -u skypane-history-maintenance.service` shows
    one line per file (`<label> rolled=... hours=... left=... auto_vacuum=...
-   converted=... freed_pages=... checkpoint=...`) and `done files=<n>
-   failed=0`.
+   converted=... freed_pages=... checkpoint=...`), then for each file
+   `<label> diagnostics cleared_rows=<n> events_deleted=<n>`, and `done
+   files=<n> failed=0`.
 
 To run it by hand, use the command of step 3 without `--dry-run`. It stops
 starting new files after `--max-seconds` (default 600) and names the files
@@ -1565,6 +1576,13 @@ the history database of the frame that sent the request: the state root for
 the live frame, `devices/<id>/` for every other frame. Nothing reads Caddy's
 access log for battery telemetry: the log is kept as an operational record
 only, and the poll timer no longer takes a `--caddy-log` argument.
+
+The device site block's access log still records each request's connecting
+address, but its format filter (`deploy/Caddyfile`) deletes the `X-Diag` and
+`X-Wake-Stats` request headers, so the health headers of a frame do not reach
+the log. The filter is part of the rendered site file, so it takes effect with
+the deploy of the release that contains it, and `caddy validate` in
+`activate.sh` checks it.
 
 **Cleaning battery readings that an earlier release mixed in.** Before this
 change, the live frame's `history.db` also received every other frame's
