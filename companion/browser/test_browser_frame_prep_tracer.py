@@ -24,7 +24,7 @@ import nvs_decode
 import skypane_frame_set as built
 from companion import page_policy
 from companion.console import prepare as console_prepare
-from server import fleet_db, hardware
+from server import device_dirs, fleet_db, hardware
 from server.firmware import frame_set
 
 pytestmark = pytest.mark.browser
@@ -246,3 +246,130 @@ def test_single_origin_no_violation_under_the_default_policy(start):
     assert rig.watch.violations() == []
     assert rig.watch.csp_console_errors() == []
     assert rig.watch.page_errors == []
+
+
+# ---- the failure paths ------------------------------------------------------
+
+
+def test_no_write_before_prepare_click_and_no_address_is_typed(start):
+    rig = start()
+    _open(rig)
+    page = rig.page
+    # Before any chip is read the button cannot be pressed, and nothing is typed.
+    assert page.locator("#prepare-go").is_disabled()
+    assert page.locator("input:not([type=hidden]), textarea").count() == 0
+
+    assert _choose_port(rig, "ready") == "ready"
+    assert page.locator("#prepare-address").inner_text() == CHIP_MAC
+    assert page.locator("#prepare-go").is_enabled()
+    assert fp.chip_snapshot(page)["writes"] == []
+    assert page.locator("#prepare-connect").is_disabled() is False
+    assert "fetch POST /fleet/prepare/commit" not in _trace(page)
+
+
+_REFUSALS = (
+    pytest.param(fx.MAC_OWNED, False, "already registered", id="registered"),
+    pytest.param(fx.MAC_PENDING, False, "already waiting to be paired", id="pending"),
+    pytest.param(fx.MAC_RETIRED, False, "was retired", id="retired"),
+    pytest.param(fx.MAC_LIVE, False, "live frame", id="live-device-row"),
+    pytest.param(CHIP_MAC, True, "live frame", id="live-recorded-only-in-the-state-root"),
+)
+
+
+@pytest.mark.parametrize("mac, record_live, wording", _REFUSALS)
+def test_refused_mac_resets_chip(start, mac, record_live, wording):
+    rig = start(mac)
+    if record_live:
+        device_dirs.record_live_macs(rig.server.state_dir, {mac})
+    before_devices = _device_rows(rig.server.state_dir, mac)
+    before_pending = _pending_rows(rig.server.state_dir, mac)
+    _open(rig)
+    page = rig.page
+
+    assert _choose_port(rig, "refused") == "refused"
+
+    assert wording in page.locator("#prepare-alert").inner_text()
+    assert page.locator("#prepare-alert").get_attribute("role") == "alert"
+    assert page.locator("#prepare-go").is_disabled()
+    assert page.locator("#prepare-address-row").is_hidden()
+    assert fp.chip_snapshot(page)["writes"] == []
+    trace = _trace(page)
+    checked = trace.index("fetch POST /fleet/prepare/check")
+    assert _RESET_SIGNAL in trace[checked + 1:], "the chip was told to restart after the check"
+    assert "close" in trace[checked + 1:]
+    assert _port_is_closed(page)
+    assert "fetch POST /fleet/prepare/commit" not in trace
+    assert _device_rows(rig.server.state_dir, mac) == before_devices
+    assert _pending_rows(rig.server.state_dir, mac) == before_pending
+
+
+def test_bad_readback_registers_nothing(start):
+    rig = start()
+    _open(rig)
+    page = rig.page
+    assert _choose_port(rig, "ready") == "ready"
+    fp.flip_readback(page, APP_ADDRESS)
+
+    assert _prepare(rig) == "failed"
+
+    assert page.locator("#prepare").get_attribute("data-step") == "verify"
+    alert = page.locator("#prepare-alert")
+    assert alert.is_visible()
+    assert "(app)" in alert.inner_text()
+    assert "fetch POST /fleet/prepare/commit" not in _trace(page)
+    assert _pending_rows(rig.server.state_dir, CHIP_MAC) == []
+    assert _device_rows(rig.server.state_dir, CHIP_MAC) == []
+    assert _port_is_closed(page)
+    # The page lets the administrator start over with a fresh secret.
+    assert page.locator("#prepare-go").is_disabled()
+    assert page.locator("#prepare-connect").is_enabled()
+
+
+def test_a_lost_cable_during_the_write_registers_nothing(start):
+    rig = start()
+    _open(rig)
+    page = rig.page
+    assert _choose_port(rig, "ready") == "ready"
+    fp.drop_link_after(page, 200)
+
+    assert _prepare(rig) == "failed"
+
+    assert page.locator("#prepare").get_attribute("data-step") == "write"
+    assert "fetch POST /fleet/prepare/commit" not in _trace(page)
+    assert _pending_rows(rig.server.state_dir, CHIP_MAC) == []
+
+
+def test_an_unset_device_address_blocks_the_frame_and_resets_the_chip(start):
+    rig = start()
+    rig.server.apply_env({console_prepare.DEVICE_BASE_URL_ENV: None})
+    _open(rig)
+
+    assert _choose_port(rig, "refused") == "refused"
+
+    assert "address that frames call is not set" in rig.page.locator("#prepare-alert").inner_text()
+    assert rig.page.locator("#prepare-go").is_disabled()
+    assert fp.chip_snapshot(rig.page)["writes"] == []
+    assert _RESET_SIGNAL in _trace(rig.page)
+    assert _pending_rows(rig.server.state_dir, CHIP_MAC) == []
+
+
+def test_a_second_frame_in_a_row_gets_its_own_secret(start):
+    rig = start()
+    _open(rig)
+    page = rig.page
+    _choose_port(rig, "ready")
+    assert _prepare(rig) == "done"
+    first = _chip_items(page)[0].value
+
+    page.evaluate("() => window.__fakeChip.configure({mac: '02:aa:bb:cc:dd:02'})")
+    assert _choose_port(rig, "ready") == "ready"
+    assert page.locator("#prepare-address").inner_text() == "02:aa:bb:cc:dd:02"
+    assert _prepare(rig) == "done"
+
+    second = _chip_items(page)[0].value
+    assert first != second
+    stored = {
+        mac: _pending_rows(rig.server.state_dir, mac)[0]["secret_sha256"]
+        for mac in (CHIP_MAC, "02:aa:bb:cc:dd:02")}
+    assert stored[CHIP_MAC] == hashlib.sha256(first.encode("ascii")).hexdigest()
+    assert stored["02:aa:bb:cc:dd:02"] == hashlib.sha256(second.encode("ascii")).hexdigest()
