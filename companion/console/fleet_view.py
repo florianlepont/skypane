@@ -40,6 +40,7 @@ FOCUS_QUERY = "tab"
 SECTION_STATE = "state"
 SECTION_SETTINGS = "settings"
 SECTION_ACCESS = "access"
+SECTION_DIAGNOSTICS = "diagnostics"
 VIEW_BATTERY = fleet_tiles.VIEW_BATTERY
 VIEW_VERSIONS = fleet_tiles.VIEW_VERSIONS
 DETAIL_VIEWS = (VIEW_BATTERY, VIEW_VERSIONS)
@@ -127,12 +128,12 @@ def section_focus(query):
 
 
 def anchors_html():
-    """The State / Settings / Access anchors (a phone only, by the stylesheet):
-    in-page links to the three sections, the first marked current; a script
-    marks the section in view as the page scrolls."""
+    """The State / Settings / Access / Diagnostics anchors (a phone only, by the
+    stylesheet): in-page links to the four sections, the first marked current; a
+    script marks the section in view as the page scrolls."""
     labels = (
         (SECTION_STATE, _STATE_HEADING), (SECTION_SETTINGS, _SETTINGS_HEADING),
-        (SECTION_ACCESS, _ACCESS_HEADING))
+        (SECTION_ACCESS, _ACCESS_HEADING), (SECTION_DIAGNOSTICS, _DIAG_HEADING))
     links = "".join(
         '<a class="fleet-anchor" href="#%s%s"%s>%s</a>' % (
             fleet_tiles.SECTION_ID_PREFIX, key,

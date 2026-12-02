@@ -235,21 +235,31 @@ def test_the_fleet_page_refreshes_its_nav_dot_and_health_rows_in_place(fleet):
 
 
 def _anchors(page):
-    """(section name, href, current) of the three anchors above the sections."""
+    """(section name, href, current) of the four anchors above the sections."""
     nav = re.search(r'<nav class="fleet-anchors".*?</nav>', page, re.S).group(0)
     return re.findall(r'<a class="fleet-anchor" href="#fleet-section-(\w+)"( aria-current="true")?>([^<]*)<', nav)
 
 
-def test_the_sections_are_stacked_under_three_anchors_and_no_segmented_tabs(fleet):
+def test_the_sections_are_stacked_under_four_anchors_and_no_segmented_tabs(fleet):
     server, seed, cookie = fleet
     _status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % seed.owned_id)
     assert [(k, name) for k, _cur, name in _anchors(page)] == [
-        ("state", "State"), ("settings", "Settings"), ("access", "Access")]
+        ("state", "State"), ("settings", "Settings"), ("access", "Access"),
+        ("diagnostics", "Diagnostics")]
     assert [k for k, cur, _n in _anchors(page) if cur] == ["state"]
-    # Each anchor points at a section of the page, and all three are in the page.
-    for key in ("state", "settings", "access"):
+    # Each anchor points at a section of the page, and all four are in the page.
+    for key in ("state", "settings", "access", "diagnostics"):
         assert 'id="fleet-section-%s"' % key in page
     assert "fleet-tabs" not in page and "data-fleet-tab" not in page
+
+
+def test_the_anchors_in_french(fleet):
+    server, seed, cookie = fleet
+    _status, _headers, page = fx.get(
+        server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME,
+        "/fleet?frame=%s" % seed.owned_id)
+    assert [name for _k, _cur, name in _anchors(page)] == [
+        "État", "Réglages", "Accès", "Diagnostic"]
 
 
 @pytest.mark.parametrize("query,focus", [

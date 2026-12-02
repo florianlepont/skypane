@@ -1,10 +1,13 @@
 /*
  * SkyPane companion service — fleet-anchors.js.
  *
- * A frame's page is State, Settings and Access stacked; a phone shows three
- * anchor links above them (they stay at the top while the page scrolls). The
+ * A frame's page is State, Settings, Access and Diagnostics stacked; a phone shows
+ * four anchor links above them (they stay at the top while the page scrolls). The
  * links work without this file: each is a plain in-page link. This file marks
- * the section in view as the current anchor and, when the server named a section
+ * the section in view as the current anchor (an anchor just tapped stays current
+ * until the reader scrolls on: the last sections are short, so the page cannot
+ * always scroll far enough to put a tapped section where the section in view is
+ * read) and, when the server named a section
  * to bring into view (a save or a dialog returning to Settings or Access), scrolls
  * to it once the page has loaded. On a wide screen the list of frames scrolls
  * inside its own panel, so the selected frame's row is brought to the middle of
@@ -57,6 +60,10 @@
     return;
   }
 
+  // The anchor the reader just chose, or a section the server named: it stays
+  // current until the reader scrolls on by hand.
+  var pinned = null;
+
   function mark(current) {
     for (var k = 0; k < pairs.length; k++) {
       if (pairs[k] === current) {
@@ -86,6 +93,10 @@
 
   function update() {
     paintBar();
+    if (pinned) {
+      mark(pinned);
+      return;
+    }
     var limit = window.innerHeight * VIEW_SHARE;
     var current = pairs[0];
     for (var k = 0; k < pairs.length; k++) {
@@ -113,17 +124,43 @@
     });
   }
 
+  function pin(pair) {
+    pinned = pair;
+    mark(pair);
+  }
+
+  function pinOnClick(pair) {
+    pair.link.addEventListener("click", function () {
+      pin(pair);
+    });
+  }
+  for (var m = 0; m < pairs.length; m++) {
+    pinOnClick(pairs[m]);
+  }
+
+  function release() {
+    pinned = null;
+  }
+
   function bringIntoView() {
     var holder = document.querySelector("[" + FOCUS_ATTR + "]");
     var wanted = holder ? document.getElementById(SECTION_PREFIX + holder.getAttribute(FOCUS_ATTR)) : null;
     if (wanted && !window.location.hash) {
       var top = wanted.getBoundingClientRect().top + window.pageYOffset - nav.offsetHeight;
       window.scrollTo(0, Math.max(0, top));
+      for (var n = 0; n < pairs.length; n++) {
+        if (pairs[n].section === wanted) {
+          pin(pairs[n]);
+        }
+      }
     }
   }
 
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll);
+  window.addEventListener("wheel", release, { passive: true });
+  window.addEventListener("touchstart", release, { passive: true });
+  window.addEventListener("keydown", release);
   bringIntoView();
   update();
 })();
