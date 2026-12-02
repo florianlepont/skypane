@@ -1,8 +1,9 @@
 /*
  * SkyPane companion - frame-prep/nvs-image.js.
  *
- * Builds the image of the frame's `secret` partition: one active page of the
- * ESP-IDF non-volatile storage format (version 2) that holds the namespace
+ * Builds the image of the frame's `secret` partition: two pages of the
+ * ESP-IDF non-volatile storage format (version 2), laid out as the ESP-IDF
+ * generator lays them out: a first page that holds the namespace
  * `skypane` and exactly two string items, in this order: `enrol_secret` and
  * `api_base`. The frame reads them at boot. Nothing about a network is
  * accepted here, so none can be written.
@@ -21,7 +22,7 @@ const ENTRY_BYTES = 32;
 const MAX_ENTRIES = 126;
 const TYPE_U8 = 0x01;
 const TYPE_STRING = 0x21;
-const PAGE_ACTIVE = 0xfffffffe;
+const PAGE_FULL = 0xfffffffc;
 const VERSION_2 = 0xfe;
 const KEY_BYTES = 16;
 const SECRET_PATTERN = /^[0-9a-f]{64}$/;
@@ -112,11 +113,16 @@ function buildNvs(namespace, items, size) {
   const entries = [namespaceEntry(namespace)];
   for (const [key, value] of items) entries.push(...stringEntries(key, value));
   if (entries.length > MAX_ENTRIES) throw new Error("too_many_entries");
-  const header = image.subarray(0, HEADER_BYTES);
-  put32(header, 0, PAGE_ACTIVE);
-  put32(header, 4, 0);
-  header[8] = VERSION_2;
-  put32(header, 28, crc32(header.subarray(4, 28), 0xffffffff));
+  // The generator closes every page it starts: the first page (the one with
+  // the entries) and a second, empty page are both marked full, with sequence
+  // numbers 0 and 1. The frame's firmware reads exactly this layout.
+  [0, 1].forEach((sequence) => {
+    const header = image.subarray(sequence * PAGE_BYTES, sequence * PAGE_BYTES + HEADER_BYTES);
+    put32(header, 0, PAGE_FULL);
+    put32(header, 4, sequence);
+    header[8] = VERSION_2;
+    put32(header, 28, crc32(header.subarray(4, 28), 0xffffffff));
+  });
   const bitmap = image.subarray(HEADER_BYTES, HEADER_BYTES + BITMAP_BYTES);
   entries.forEach((entry, index) => {
     image.set(entry, HEADER_BYTES + BITMAP_BYTES + index * ENTRY_BYTES);

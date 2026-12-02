@@ -64,3 +64,21 @@ def test_the_reader_refuses_a_vector_with_a_flipped_byte():
     image[32 + 32 + 32 + 32 + 5] ^= 0x01
     with pytest.raises(nvs_decode.NvsError):
         nvs_decode.decode(bytes(image))
+
+
+def test_the_reader_refuses_a_first_page_that_is_not_marked_full():
+    image = bytearray(_vector("typical"))
+    image[0] = 0xFE
+    with pytest.raises(nvs_decode.NvsError):
+        nvs_decode.decode(bytes(image))
+
+
+def test_the_reader_refuses_a_missing_or_written_second_page():
+    erased = bytearray(_vector("typical"))
+    erased[4096:4128] = b"\xff" * 32
+    with pytest.raises(nvs_decode.NvsError):
+        nvs_decode.decode(bytes(erased))
+    written = bytearray(_vector("typical"))
+    written[4096 + 100] = 0x00
+    with pytest.raises(nvs_decode.NvsError):
+        nvs_decode.decode(bytes(written))
