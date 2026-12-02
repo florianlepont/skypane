@@ -27,7 +27,7 @@ reaches a path, a query or a filesystem call.
 from urllib.parse import urlencode
 
 from companion import device_scope, i18n
-from companion.pages import co_managers_card, fleet_tiles
+from companion.pages import co_managers_card, diag_card, fleet_tiles
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -67,6 +67,7 @@ def page_scripts(system=False):
 
 _SYSTEM_HEADING = i18n.msg("admin_fleet.system_heading", "System")
 _STATE_HEADING = i18n.msg("admin_fleet.block_state", "State")
+_DIAG_HEADING = i18n.msg("diag_admin.heading", "Diagnostics")
 _SETTINGS_HEADING = i18n.msg("admin_fleet.block_settings", "Settings")
 _ACCESS_HEADING = i18n.msg("admin_fleet.block_access", "Access")
 _SECTIONS_LABEL = i18n.msg("admin_fleet.tabs_label", "Frame sections")
@@ -217,6 +218,9 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             ctx, scope=config_page.SCOPE_DEVICE, embedded=True)
         blocks = (
             fleet_tiles.tiles_section_html(device.id, tiles, firmware)
+            + _block(
+                _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
+                " fleet-block--diag", "diagnostics")
             + _tiles_block(
                 _SETTINGS_HEADING, settings_html, " fleet-block--settings", "settings")
             + _access_block(device, view.access, view))

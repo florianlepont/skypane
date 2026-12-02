@@ -27,7 +27,7 @@ FAILED_WAKES_SHOWN = 4
 
 _KB = 1024
 _MB = 1024 * 1024
-_UNITS = {"en": ("KB", "MB", ".", " "), "fr": ("Ko", "Mo", ",", " ")}
+_UNITS = {"en": ("KB", "MB", ".", " "), "fr": ("Ko", "Mo", ",", "\u00a0")}
 
 
 class FailedWake(NamedTuple):

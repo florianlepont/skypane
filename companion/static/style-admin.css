@@ -42,6 +42,17 @@
   border-top: 1px solid var(--glass-hairline);
 }
 
+/* The Diagnostics rows carry sentences and code names, not a short figure: a
+ * value wraps in the room beside its label instead of being cut at an
+ * ellipsis (French is longer). */
+.fleet-block--diag .row__value {
+  max-width: 55%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .fleet-group ul.data-cards {
   padding: 0;
   list-style: none;

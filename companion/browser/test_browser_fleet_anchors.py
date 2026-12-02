@@ -20,7 +20,8 @@ pytestmark = pytest.mark.browser
 
 PHONE = {"width": 390, "height": 844}
 LABELS = {"en": ["State", "Settings", "Access"], "fr": ["État", "Réglages", "Accès"]}
-SECTIONS = ("state", "settings", "access")
+# The anchors name three of the four sections: Diagnostics has none of its own.
+SECTIONS = ("state", "diagnostics", "settings", "access")
 _SETTLED = animation_settle.SETTLED
 _PROBE = """() => {
   const nav = document.querySelector('nav.fleet-anchors');
@@ -61,7 +62,7 @@ def _open(new_context, server, viewport, lang, query="", theme="light", live_id=
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, PHONE], ids=["360", "390"])
-def test_the_three_anchors_fit_and_all_three_sections_are_stacked_in_order(
+def test_the_three_anchors_fit_and_all_four_sections_are_stacked_in_order(
         new_context, app_server_in_process, viewport, lang):
     context, page = _open(new_context, app_server_in_process, viewport, lang)
     try:
@@ -72,7 +73,7 @@ def test_the_three_anchors_fit_and_all_three_sections_are_stacked_in_order(
         assert [link["current"] for link in probe["links"]] == ["true", None, None]
         assert [s["id"] for s in probe["sections"]] == list(SECTIONS), probe
         tops = [s["top"] for s in probe["sections"]]
-        assert tops == sorted(tops) and len(set(tops)) == 3
+        assert tops == sorted(tops) and len(set(tops)) == 4
         assert page.locator("nav.fleet-tabs").count() == 0
     finally:
         context.close()

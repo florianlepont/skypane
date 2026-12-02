@@ -197,6 +197,21 @@ frame). Console label "Airline editor", bar label "Editor".
     links to the Battery page. A low level turns the tile to a warning in words.
   - **Software** tile (Logiciel): the running version in mono and the update headline; links to Versions.
   The tiles' state is spelled out, never colour alone.
+- **Diagnostics block** (`pages/diag_card.py`, `diag_view.py`; administrators only, between State and
+  Settings): one `fleet-block` group (`#fleet-section-diagnostics`, no anchor of its own) of plain
+  value rows with no control and no script. Its one CSS rule (`.fleet-block--diag .row__value` in
+  `style-admin.css`) lets a value wrap, up to 55% of the row, instead of ending in an ellipsis, so a long
+  French value or a long code name is never cut. A frame that reported shows Last report
+  (relative time), Last restart ("Normal start" or "Crash at step <step>", then the reset reason with
+  its code once, "name (code N)", or "code N" when the code is not in the table, and the restart
+  count), Lowest free memory (Internal KB, External MB; French Ko and Mo with a no-break space and a
+  decimal comma), Wi-Fi connection (the last disconnect reason and its code, or "No disconnect
+  recorded", with the channel), Recent failed wakes (the count, then up to four "step, backoff N"
+  newest first) and Screen ("No faults" or the two counters). Every other state is one "Diagnostics"
+  row: "Not reported by this firmware" (the frame never sent the header, with "This frame does not
+  send diagnostics yet."), "N reports refused" with the age of the last, or "Not available right
+  now". Nothing older than 90 days is read. A plain user never reaches it: the Fleet frame page is an
+  administrator route and the builder returns nothing for a user principal.
 - **Battery page** (`?frame=<id>&view=battery`, administrators only): a Back link to the frame and
   the one `h1` "Battery". The card has a 270 degree gauge with the percentage as the hero and a tick
   at 20%, a status pill with the verdict ("Level looks normal", "Level is low"), the voltage once,

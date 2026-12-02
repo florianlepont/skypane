@@ -164,12 +164,12 @@ def test_no_returned_text_holds_markup(tmp_path, header):
 
 
 @pytest.mark.parametrize("value,english,french", (
-    (61440, "60 KB", "60 Ko"),
-    (7340032, "7.0 MB", "7,0 Mo"),
-    (0, "0 KB", "0 Ko"),
-    (1023, "1 KB", "1 Ko"),
-    (1048576, "1.0 MB", "1,0 Mo"),
-    (33554432, "32.0 MB", "32,0 Mo"),
+    (61440, "60 KB", "60\u00a0Ko"),
+    (7340032, "7.0 MB", "7,0\u00a0Mo"),
+    (0, "0 KB", "0\u00a0Ko"),
+    (1023, "1 KB", "1\u00a0Ko"),
+    (1048576, "1.0 MB", "1,0\u00a0Mo"),
+    (33554432, "32.0 MB", "32,0\u00a0Mo"),
 ))
 def test_format_bytes(value, english, french):
     assert diag_view.format_bytes(value) == english
