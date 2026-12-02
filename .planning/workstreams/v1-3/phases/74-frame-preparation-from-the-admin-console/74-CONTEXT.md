@@ -43,6 +43,14 @@ Not in this phase: per-frame calibration (CAL-01), a customer flashing tool, the
 ### First contact
 - **D-13:** The console shows whether the frame has reached the server for the first time (waiting, seen, not yet), reading the existing first-seen state; the page updates by polling.
 
+### After the research (2026-12-02)
+- **D-14:** Browser support is decided by feature detection of Web Serial, not a browser list (Firefox 151 desktop now ships it). The page says plainly when the API is missing.
+- **D-15:** The stable id on the label is a random UUID generated at preparation, stored in the `meta` table of `fleet.db` next to the frame (no schema step, so the previous release still opens the file) and printed on the label. Promoting it to the primary key is a later schema step after the Phase 47.1 gate. — **Reversibility:** costly — it is printed on labels.
+- **D-16:** Registration happens after the verified flash, not pending-then-rollback.
+- **D-17:** Defaults chosen by Claude, owner may amend: erase the main `nvs` partition for a new or replaced frame; a browser-side check of the signing-key modulus before writing; a wrong-board guard (chip family and flash size must match the chosen type, plus the typed-back MAC); the device base URL comes from an explicit console setting, not `SKYPANE_PUBLIC_HOST`; a CI test that the second board's bootloader and partition table equal the live board's.
+- **D-18:** A frame prepared without Wi-Fi cannot reach the server before Phase 76 (it stops at `step=config`); TOOL-04 is observable only on bench frames given Wi-Fi in the optional field. Accepted.
+- **D-19:** No deploy by this session; the owner decides when, and which PRs may precede the Phase 47.1 gate.
+
 ### Claude's Discretion
 Page layout and step wording within the design system (`sketch-findings-skypane`), the NVS image builder's implementation, how the browser-to-server contract is shaped, the plan split into small PRs.
 </decisions>
