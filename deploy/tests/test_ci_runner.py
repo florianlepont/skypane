@@ -73,7 +73,7 @@ def test_a_commented_out_gate_command_is_not_found_in_a_step():
 
 def test_every_ci_and_firmware_job_reads_runner_from_variable():
     assert _CI.count(_RUNS_ON) == 4
-    assert _FIRMWARE.count(_RUNS_ON) == 3
+    assert _FIRMWARE.count(_RUNS_ON) == 4
     assert "runs-on: ubuntu-latest" not in _CI
     assert "runs-on: ubuntu-latest" not in _FIRMWARE
 

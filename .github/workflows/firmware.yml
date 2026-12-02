@@ -1,11 +1,13 @@
 # SkyPane — Firmware build workflow.
 #
-# Two independent jobs so a compile failure and a host-test failure
+# Independent jobs so a compile failure and a host-test failure
 # always show separately. `host-tests` runs the hardware-free C suite
 # with the system `cc`, no ESP-IDF/Docker, so it finishes without
 # waiting on `build`. `build` runs firmware/build.sh directly (the exact
 # command a developer runs locally, not a marketplace action) plus the
-# production-config and Log Line Contract checks.
+# production-config and Log Line Contract checks. `shared-boot-files`
+# then compares what the two boards' builds produce for the three files
+# a release publishes once (bootloader, partition table, ota_data).
 name: Firmware Build
 
 on:
@@ -13,11 +15,15 @@ on:
     paths:
       - 'firmware/**'
       - 'server/hardware.py'
+      - 'server/fixtures/frame_set/**'
+      - 'firmware/tests/check_shared_boot_files.sh'
       - '.github/workflows/firmware.yml'
   pull_request:
     paths:
       - 'firmware/**'
       - 'server/hardware.py'
+      - 'server/fixtures/frame_set/**'
+      - 'firmware/tests/check_shared_boot_files.sh'
       - '.github/workflows/firmware.yml'
 
 # Least privilege: read-only GITHUB_TOKEN (repo default already is; kept
@@ -81,6 +87,25 @@ jobs:
           echo "skypane.bin: ${size} bytes (limit ${limit})"
           test "${size}" -le "${limit}"
 
+      - name: Check the built partition table is the committed published one
+        # The importer is tested against the table published with a
+        # release; a firmware change that moves a partition must replace
+        # that copy.
+        run: >-
+          cmp firmware/build-ee02/partition_table/partition-table.bin
+          server/fixtures/frame_set/partition-table-fw-v1.2.2.bin
+
+      - name: Upload the boot files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boot-files-ee02
+          path: |
+            firmware/build-ee02/bootloader/bootloader.bin
+            firmware/build-ee02/partition_table/partition-table.bin
+            firmware/build-ee02/ota_data_initial.bin
+          retention-days: 1
+          if-no-files-found: error
+
   build-second:
     name: Build second-board firmware image
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
@@ -111,3 +136,38 @@ jobs:
           limit=$(( 0x250000 * 90 / 100 ))
           echo "skypane.bin: ${size} bytes (limit ${limit})"
           test "${size}" -le "${limit}"
+
+      - name: Upload the boot files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boot-files-second
+          path: |
+            firmware/build-second/bootloader/bootloader.bin
+            firmware/build-second/partition_table/partition-table.bin
+            firmware/build-second/ota_data_initial.bin
+          retention-days: 1
+          if-no-files-found: error
+
+  shared-boot-files:
+    name: Both boards share the boot files
+    needs: [build, build-second]
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the EE02 boot files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: boot-files-ee02
+          path: boot-files-ee02
+
+      - name: Download the second board's boot files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: boot-files-second
+          path: boot-files-second
+
+      - name: Compare the boot files of the two boards
+        run: sh firmware/tests/check_shared_boot_files.sh boot-files-ee02 boot-files-second
