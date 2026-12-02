@@ -207,14 +207,17 @@ def test_companion_log_drops_callback_query_values():
     assert "format json" not in lines
 
 
-def test_device_log_keeps_plain_json_format_and_file_output():
+def test_device_log_drops_telemetry_headers_and_keeps_file_output():
     result = _render("pub.example.org", "cfg.example.org")
     blocks = _site_blocks(result.stdout)
     lines = _non_comment_lines(blocks["pub.example.org"])
-    assert "format json" in lines
-    assert not any(ln.startswith("format filter") for ln in lines)
-    assert not any(ln.startswith("delete ") for ln in lines)
+    assert "format filter {" in lines
+    assert "wrap json" in lines
+    assert "request>headers>X-Diag delete" in lines
+    assert "request>headers>X-Wake-Stats delete" in lines
     assert any(ln.startswith("output file /opt/skypane/state/caddy-access.log") for ln in lines)
+    assert "roll_size 10MiB" in lines
+    assert "roll_keep 5" in lines
 
 
 _ENV_EXAMPLE = _REPO_ROOT / "deploy" / "skypane.env.example"
