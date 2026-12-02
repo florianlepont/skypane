@@ -304,7 +304,8 @@ never the hardware type; 44px icon buttons at the row's right, named by `aria-la
 the person owns "Rename: <frame>" (a pencil) then "Manage access: <frame>" (a key; absent when the
 frame has no access view), on a frame shared with them "Leave frame: <frame>" (a door); the last row "Add a frame"), Identity (Email,
 Role; a co-manager sees "Co-manager of N frames"), Preferences (Language and Theme segmented
-controls), **About** (a Credits row, for users and administrators alike) and Sign out as a group of
+controls), **About** (a Credits row and a "What your frame reports" row, for users and administrators
+alike) and Sign out as a group of
 its own. Leaving a frame opens a dialog with "Stay on this frame". A plain user's tab bar ends with
 this page as its last cell (Account, not More: the More sheet would hold only Account); an
 administrator reaches it through More.
@@ -317,6 +318,23 @@ the `current` symlink is followed), else `SKYPANE_BUILD` (7 to 40 hex characters
 override no deploy file sets), else `dev`. A tap copies the whole line with its own small script
 (`account-build.js`, listed in the personal space's preload list; `copy-button.js` stays a Console
 file); the copied word replaces the hint line in place, in the same ink.
+
+## What your frame reports (`pages/frame_data_page.py`, route `/frame-data`)
+
+A signed-in page, the same for every role and with or without a frame; an anonymous visitor goes to
+sign-in. It is static (it reads no state; only the language changes it), in the shell with Account
+active, and opens with a chevron "Back to Account" link above the title (the Credits way-back
+markup), the page title and one purpose line. Five grouped-row groups follow: **Sent at every
+wake** and **Health report (frames with newer software)** (one row per item: the name as the label,
+then the purpose and, on the next line, how long it is kept, both in the detail; no chevron),
+**Never sent** (label-only rows, then one row saying anything else is refused), **Who can see it**
+and **Copies and logs** (a label and a detail sentence each), then one glass panel with the quiet
+footer sentence ("not legal advice"). Labels stay short because a row label clips after two lines;
+long wording goes in the detail, which wraps. The item table (`REPORTED_ITEMS`) names the stored
+columns each item covers, so a test fails when a column has no item; the retention figures and the
+backup count come from the code's constants. No administrator concept appears: the person who runs
+SkyPane is named as such. French: "cadre", "la personne qui gère SkyPane", U+2019, U+00A0 before
+`:` `;` `?` `!`. Reached from Account's About group (the `account-frame-data` row).
 
 ## Sign-in, Credits and error pages
 

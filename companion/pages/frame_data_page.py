@@ -20,7 +20,7 @@ from companion import i18n, layout
 from companion.ui import groups as ui_groups
 from server import history_db, history_diag
 
-FRAME_DATA_ROUTE = "/frame-data"
+FRAME_DATA_ROUTE = "/frame-data"  # equals account_page.FRAME_DATA_ROUTE (a test compares them)
 ACCOUNT_ROUTE = "/account"
 
 # The number of nightly backups kept on the server. It must equal
@@ -188,7 +188,7 @@ HEALTH_ITEMS = (
          i18n.msg("frame_data.refused_label", "Reports the server refused"),
          i18n.msg(
              "frame_data.refused_purpose",
-             "A running count with no content, to notice a fault in the reporting itself."),
+             "To notice a fault in the reporting itself."),
          _KEPT_COUNT),
 )
 

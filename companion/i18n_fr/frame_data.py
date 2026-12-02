@@ -104,8 +104,7 @@ MESSAGES = {
         "Deux compteurs, pour repérer un écran qui faiblit.",
     "frame_data.refused_label": "Rapports refusés par le serveur",
     "frame_data.refused_purpose":
-        "Un simple compteur, sans contenu, pour repérer une panne du "
-        "signalement lui-même.",
+        "Pour repérer une panne du signalement lui-même.",
 
     # --- Never sent -------------------------------------------------
     "frame_data.never_wifi_name": "Le nom de votre réseau Wi-Fi",

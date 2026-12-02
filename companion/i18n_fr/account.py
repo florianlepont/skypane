@@ -89,6 +89,9 @@ MESSAGES = {
     "account.build_hint": "Touchez pour copier (support)",
     "account.build_copied": "Copié",
     "account.credits_detail": "Sources de données et licences",
+    "account.frame_data": "Ce que transmet votre cadre",
+    "account.frame_data_detail":
+        "Ce qu’il envoie, combien de temps c’est conservé, qui le voit",
     "account.leave_frame_aria": "Quitter le cadre\u00a0: %s",
     "account.frame_owner": "Propriétaire",
     "account.frame_co_manager": "Cogestionnaire",

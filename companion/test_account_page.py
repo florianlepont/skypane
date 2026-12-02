@@ -12,7 +12,7 @@ import pytest
 
 from access_matrix_support import seed_matrix_fleet
 from companion import app, routes
-from companion.pages import account_page
+from companion.pages import account_page, frame_data_page
 from companion_app_server import http_request, with_csrf
 from companion_markup import parse_html
 from server import device_dirs, fleet_db, fleet_sessions, hardware
@@ -206,7 +206,8 @@ def _hrefs(body):
 def _is_allowed_user_target(target):
     return (
         target in (
-            "/account", "/logout", "/pair-frame", "/ui-theme", "/ui-lang", "/credits")
+            "/account", "/logout", "/pair-frame", "/ui-theme", "/ui-lang", "/credits",
+            "/frame-data")
         or target.startswith("/static/")
         or target == "/favicon.ico"
         or target.startswith("#"))
@@ -387,7 +388,8 @@ def test_the_credits_row_is_offered_to_a_user_and_to_an_administrator(server):
         tree = parse_html(_get(server, "/account", cookie)[2])
         (about,) = [s for s in tree.select("section.group-block") if s.select("h2")
                     and s.select_one("h2").text() == "About"]
-        assert [a.attrs["href"] for a in about.select("a.row__main")] == ["/credits"]
+        assert [a.attrs["href"] for a in about.select("a.row__main")] == [
+            "/credits", "/frame-data"]
         status, _headers, page = _get(server, "/credits", cookie)
         assert status == 200
         assert 'href="/account"' in page and "Back to Account" in page
@@ -404,6 +406,23 @@ def test_the_account_credits_row_is_in_french():
     finally:
         prefs.set_request_prefs(lang="en")
     assert "À propos" in body and "Crédits" in body and "Sources de données et licences" in body
+
+
+def test_the_about_group_links_to_the_frame_data_page_in_both_languages(server):
+    cookie = _seed_session(server.state_dir, "user")
+    tree = parse_html(_get(server, "/account", cookie)[2])
+    (row,) = tree.select("li.account-frame-data")
+    assert row.select_one("a.row__main").attrs["href"] == "/frame-data"
+    assert "What your frame reports" in row.text()
+    assert "What it sends, how long it is kept, who sees it" in row.text()
+    assert account_page.FRAME_DATA_ROUTE == frame_data_page.FRAME_DATA_ROUTE
+    fr_tree = parse_html(_get(server, "/account", cookie + "; sp_ui_lang=fr")[2])
+    (fr_row,) = fr_tree.select("li.account-frame-data")
+    assert "Ce que transmet votre cadre" in fr_row.text()
+    assert "Ce qu’il envoie, combien de temps c’est conservé, qui le voit" in fr_row.text()
+    assert fr_row.select_one("a.row__main").attrs["href"] == "/frame-data"
+    # The row leads to a page that opens for a plain signed-in user.
+    assert _get(server, "/frame-data", cookie)[0] == 200
 
 
 def test_a_co_manager_gets_leave_frame_and_the_server_refuses_them_access_changes(
