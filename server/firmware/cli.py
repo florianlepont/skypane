@@ -60,6 +60,7 @@ import sys
 from datetime import datetime, timezone
 
 from server import hardware
+from server.firmware import frame_set
 from server.firmware import image as firmware_image
 from server.firmware import registry as firmware_registry
 from server.state_store import DEFAULT_STATE_DIR
@@ -254,10 +255,41 @@ def _report_item(label, outcome, error, is_new):
     return False
 
 
+def _snapshot_registered(state_dir, cache):
+    """Record, before this tag directory publishes anything, which tags each
+    usable type already had: a frame set of such a tag is old news."""
+    for key in hardware.available_types():
+        if not hardware.REGISTRY[key].simulated:
+            _registered_versions(state_dir, key, cache)
+
+
+def _import_frame_sets(args, name, subdir, cache):
+    """Import the shared boot files of one tag directory for every type
+    that holds a release of the tag; True if the run may go on.
+
+    Directories without the three files are the norm (older releases): they
+    are silent. A partial set is a notice. A refused set fails the run only
+    for a tag that was not registered before this run.
+    """
+    state = frame_set.boot_files_state(subdir, name)
+    if state == "none":
+        return True
+    if state == "partial":
+        print("firmware_cli: %s: frame set incomplete -- not imported" % name, file=sys.stderr)
+        return True
+    ok = True
+    for key, outcome, error in frame_set.import_for_tag(args.state_dir, name, subdir):
+        is_new = name not in _registered_versions(args.state_dir, key, cache)
+        if _report_item("frame-set %s [%s]" % (name, key), outcome, error, is_new):
+            ok = False
+    return ok
+
+
 def _import_tag_dir(args, name, subdir, cache):
     """Import everything one tag directory holds; True if all items are
     fine (or are old news).
     """
+    _snapshot_registered(args.state_dir, cache)
     ok = True
     typed = _typed_keys(subdir)
     has_legacy_files = any(
@@ -281,6 +313,8 @@ def _import_tag_dir(args, name, subdir, cache):
         label = "%s %s" % (name, key) if error is None else "%s [%s]" % (name, key)
         if _report_item(label, outcome, error, is_new):
             ok = False
+    if not _import_frame_sets(args, name, subdir, cache):
+        ok = False
     return ok
 
 

@@ -6,7 +6,10 @@ one per line, the names to download for that release tag:
 
 * the legacy pair ``skypane-<tag>.bin`` + ``release.json`` when both exist;
 * every typed pair ``release-<key>.json`` + ``skypane-<key>-<tag>.bin``
-  whose key passes the same allow-list the server applies.
+  whose key passes the same allow-list the server applies;
+* ``bootloader-<tag>.bin``, ``partition-table-<tag>.bin`` and
+  ``ota_data_initial-<tag>.bin`` (the boot files every frame of the release
+  shares), only when all three exist and at least one app pair is wanted.
 
 Asset names are remote, attacker-influenceable strings, so only names
 that this module builds itself from a validated key and tag are ever
@@ -24,6 +27,9 @@ _TAG_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 _MANIFEST_RE = re.compile(r"\Arelease-([^\n]*)\.json\Z")
 
 LEGACY_MANIFEST = "release.json"
+# Published beside the app images; a release without all three is simply
+# downloaded as it was before they existed.
+_SHARED_BOOT_PREFIXES = ("bootloader", "partition-table", "ota_data_initial")
 
 
 def valid_tag(tag: str) -> bool:
@@ -33,7 +39,7 @@ def valid_tag(tag: str) -> bool:
 def wanted_assets(tag: str, names: Iterable[str]) -> list[str]:
     """Return the asset names to download for ``tag`` given the release's
     ``names``: the legacy pair first (if complete), then complete typed
-    pairs sorted by key.
+    pairs sorted by key, then the three shared boot files when all exist.
     """
     if not valid_tag(tag):
         raise ValueError("invalid release tag")
@@ -54,6 +60,9 @@ def wanted_assets(tag: str, names: Iterable[str]) -> list[str]:
             keys.append(key)
     for key in sorted(keys):
         wanted.extend([f"release-{key}.json", f"skypane-{key}-{tag}.bin"])
+    boot_files = [f"{prefix}-{tag}.bin" for prefix in _SHARED_BOOT_PREFIXES]
+    if wanted and all(name in present for name in boot_files):
+        wanted.extend(boot_files)
     return wanted
 
 

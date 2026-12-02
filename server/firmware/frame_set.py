@@ -62,6 +62,9 @@ REQUIRED_PARTITIONS = {
     "secret": (0x01, 0x02),
     "factory": (0x00, 0x00),
 }
+# The device keeps its identity record in `secret`; a smaller partition
+# cannot hold it.
+SECRET_MIN_BYTES = 0x3000
 
 FILE_BOOTLOADER = "bootloader"
 FILE_TABLE = "partition_table"
@@ -124,14 +127,23 @@ def _read_slots(data: bytes) -> dict[str, tuple[int, int, int, int]]:
     raise FrameSetError("the partition table has no MD5 entry")
 
 
-def parse_partition_table(data: bytes) -> dict[str, dict[str, int]]:
-    """The regions the console needs (nvs, otadata, secret, factory) from a
-    published partition table, as {name: {"offset": int, "size": int}}.
+def _check_layout(slots: dict[str, tuple[int, int, int, int]]) -> int:
+    """Every partition must be sector aligned, start after the boot area and
+    not overlap another one. Returns the end offset of the last partition."""
+    previous_end = 0
+    for offset, size in sorted((slot[2], slot[3]) for slot in slots.values()):
+        if size <= 0 or offset % SECTOR_BYTES or size % SECTOR_BYTES:
+            raise FrameSetError("a partition is not sector aligned")
+        if offset < FIRST_PARTITION_OFFSET:
+            raise FrameSetError("a partition overlaps the boot area")
+        if offset < previous_end:
+            raise FrameSetError("partitions overlap")
+        previous_end = offset + size
+    return previous_end
 
-    Raises FrameSetError for a wrong length, a bad or missing MD5 entry, a
-    missing or mis-typed required partition, or required regions that are
-    unaligned, overlap each other or start inside the boot area.
-    """
+
+def _parse_table(data: bytes) -> tuple[dict[str, dict[str, int]], int]:
+    """(required regions, end offset of the last partition) of a table."""
     if not isinstance(data, bytes) or len(data) != TABLE_BYTES:
         raise FrameSetError("the partition table has the wrong length")
     slots = _read_slots(data)
@@ -142,17 +154,22 @@ def parse_partition_table(data: bytes) -> dict[str, dict[str, int]]:
         ptype, subtype, offset, size = slots[name]
         if (ptype, subtype) != expected:
             raise FrameSetError("a required partition has the wrong type")
-        if size <= 0 or offset % SECTOR_BYTES or size % SECTOR_BYTES:
-            raise FrameSetError("a required partition is not sector aligned")
-        if offset < FIRST_PARTITION_OFFSET:
-            raise FrameSetError("a required partition overlaps the boot area")
         regions[name] = {"offset": offset, "size": size}
-    previous_end = 0
-    for region in sorted(regions.values(), key=lambda r: r["offset"]):
-        if region["offset"] < previous_end:
-            raise FrameSetError("required partitions overlap")
-        previous_end = region["offset"] + region["size"]
-    return regions
+    if regions["secret"]["size"] < SECRET_MIN_BYTES:
+        raise FrameSetError("the secret partition is too small")
+    return regions, _check_layout(slots)
+
+
+def parse_partition_table(data: bytes) -> dict[str, dict[str, int]]:
+    """The regions the console needs (nvs, otadata, secret, factory) from a
+    published partition table, as {name: {"offset": int, "size": int}}.
+
+    Raises FrameSetError for a wrong length, a bad or missing MD5 entry, a
+    missing or mis-typed required partition, a secret partition that is too
+    small, or any partition that is unaligned, overlaps another or starts
+    inside the boot area.
+    """
+    return _parse_table(data)[0]
 
 
 def _parse_bootloader(data: bytes) -> dict[str, Any]:
@@ -176,11 +193,9 @@ def _check_ota_data(data: bytes, region: dict[str, int]) -> None:
         raise FrameSetError("the ota_data image is not erased flash of the partition size")
 
 
-def _check_regions_fit(regions: dict[str, dict[str, int]], flash_mb: int) -> None:
-    flash_bytes = flash_mb << 20
-    for region in regions.values():
-        if region["offset"] + region["size"] > flash_bytes:
-            raise FrameSetError("a required partition does not fit the flash size")
+def _check_fits_flash(table_end: int, flash_mb: int) -> None:
+    if table_end > flash_mb << 20:
+        raise FrameSetError("a partition does not fit the flash size")
 
 
 # --- Reading the source files -------------------------------------------
@@ -378,10 +393,10 @@ def usable_type(hardware_type: object) -> bool:
 
 def _build_entry(files: dict[str, bytes], now: str) -> _Entry:
     """Validate the three files against each other and describe them."""
-    regions = parse_partition_table(files[FILE_TABLE])
+    regions, table_end = _parse_table(files[FILE_TABLE])
     chip = _parse_bootloader(files[FILE_BOOTLOADER])
     _check_ota_data(files[FILE_OTA_DATA], regions["otadata"])
-    _check_regions_fit(regions, chip["flash_mb"])
+    _check_fits_flash(table_end, chip["flash_mb"])
     entry: _Entry = {
         kind: {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
         for kind, data in files.items()
@@ -430,6 +445,57 @@ def import_frame_set(
         sets.setdefault(hardware_type, {})[tag] = entry
         _save_sets(state_dir, sets)
         return "added"
+
+
+def boot_files_state(source_dir: str, tag: str) -> str:
+    """"complete" when all three boot files of `tag` sit in `source_dir`,
+    "none" when none does, "partial" otherwise. Names are built from the
+    tag; a symlink counts as present so that the import refuses it."""
+    present = [
+        os.path.lexists(os.path.join(source_dir, "%s-%s.bin" % (_FILENAME_PREFIX[kind], tag)))
+        for kind in _BOOT_FILES
+    ]
+    if all(present):
+        return "complete"
+    return "partial" if any(present) else "none"
+
+
+def _types_with_release(state_dir: str, tag: str) -> list[str]:
+    """The usable hardware types that hold a registered, non-bench release
+    of `tag`."""
+    found = []
+    for hardware_type in hardware.available_types():
+        if not usable_type(hardware_type):
+            continue
+        for release in registry.load_registry(state_dir, hardware_type)["releases"]:
+            if release["version"] == tag and not release["bench"]:
+                found.append(hardware_type)
+                break
+    return found
+
+
+def import_for_tag(
+    state_dir: str, tag: str, source_dir: str
+) -> list[tuple[str, str | None, str | None]]:
+    """Import the boot files in `source_dir` for every type that holds a
+    registered, non-bench release of `tag`, in the order the types are
+    offered.
+
+    One `(hardware_type, outcome, error)` per type: outcome is "added" or
+    "exists" and error is None, or the outcome is None and error is a fixed
+    message. A type is never skipped because another type failed.
+    """
+    results: list[tuple[str, str | None, str | None]] = []
+    for hardware_type in _types_with_release(state_dir, tag):
+        try:
+            outcome = import_frame_set(state_dir, hardware_type, tag, source_dir)
+        except FrameSetError as exc:
+            results.append((hardware_type, None, str(exc)))
+        except OSError:
+            results.append((hardware_type, None, "the frame set could not be stored"))
+        else:
+            results.append((hardware_type, outcome, None))
+    return results
 
 
 # --- Manifest, file lookup, picker listing ----------------------------------

@@ -792,6 +792,15 @@ What changed is what a release carries:
   release tag is reported and sorted last.
 - One bad item never stops the others, and an item that is already
   registered is reported without blocking the deploy.
+- A release published since `fw-v1.0.4` also carries
+  `bootloader-<tag>.bin`, `partition-table-<tag>.bin` and
+  `ota_data_initial-<tag>.bin`, shared by every hardware type. The deploy
+  downloads them only when all three exist, and `import-dir` stores them
+  as an immutable frame set per type and tag after checking the bootloader
+  header, the partition table and the ota_data image (no signing key is
+  involved). A tag without the three files, or with an incomplete set, is
+  imported as before; a refused set fails the deploy only for a tag that
+  was not registered before it.
 
 The first time a type's registry is rewritten in the new format the
 previous file is kept beside it as `registry.json.pre-fleet`.

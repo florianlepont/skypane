@@ -156,6 +156,52 @@ def test_bad_boot_files_are_refused(tmp_path, overrides):
     assert _store_listing(state) == []
 
 
+def _real(name, **fields):
+    return built.table_with_entry(built.real_partition_table(), name, **fields)
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        _real(b"secret", size=0x2000),
+        _real(b"secret", subtype=0x00),
+        _real(b"secret", ptype=0x00),
+        _real(b"nvs", subtype=0x01),
+        _real(b"nvs", ptype=0x00),
+        _real(b"otadata", subtype=0x02),
+        _real(b"factory", ptype=0x01),
+        _real(b"factory", subtype=0x10),
+        # a partition the console never touches still must not overlap
+        _real(b"ota_0", offset=0x20000),
+        _real(b"phy_init", offset=0x12000, size=0x2000),
+        _real(b"phy_init", size=0x1001),
+        _real(b"ota_1", offset=0xC00000),
+        _real(b"factory", offset=0x8000),
+    ],
+    ids=[
+        "secret_too_small", "secret_not_nvs", "secret_not_data", "nvs_not_nvs",
+        "nvs_not_data", "otadata_not_ota", "factory_not_app", "factory_not_factory",
+        "other_overlaps_factory", "other_overlaps_other", "other_unaligned",
+        "other_outside_flash", "factory_inside_the_boot_area",
+    ],
+)
+def test_validation_refuses_a_table_that_cannot_be_flashed(tmp_path, table):
+    state = tmp_path / "state"
+    with pytest.raises(frame_set.FrameSetError):
+        _import(state, tmp_path, table=table)
+    assert _store_listing(state) == []
+    assert not (state / "firmware" / "frame-sets.json").exists()
+
+
+def test_validation_takes_the_flash_size_from_the_bootloader_header(tmp_path):
+    """The real table ends past 4 MB: a bootloader that declares 4 MB is refused
+    because a partition that is not one of the console's four goes past it."""
+    state = tmp_path / "state"
+    with pytest.raises(frame_set.FrameSetError):
+        _import(state, tmp_path, bootloader=built.bootloader_bytes(flash_size_nibble=0x2))
+    assert _import(state, tmp_path, bootloader=built.bootloader_bytes(flash_size_nibble=0x3)) == "added"
+
+
 def test_missing_and_symlinked_source_files_are_refused(tmp_path):
     state = tmp_path / "state"
     source = _source(tmp_path)
@@ -437,3 +483,53 @@ def test_available_releases_never_lists_a_simulated_type(tmp_path, monkeypatch):
 
 def test_available_releases_is_empty_for_a_fresh_state_directory(tmp_path):
     assert frame_set.available_releases(str(tmp_path / "nothing")) == {LIVE: []}
+
+
+# --- import for every type that has a release of the tag -----------------------
+
+
+def _for_tag(state, tmp_path, tag=TAG):
+    source = _source(tmp_path, tag)
+    return frame_set.import_for_tag(str(state), tag, str(source))
+
+
+def test_import_for_tag_covers_every_type_with_a_registered_release(tmp_path, second_on):
+    state = tmp_path / "state"
+    _publish_for(state, TAG, LIVE)
+    _publish_for(state, TAG, SECOND)
+
+    assert _for_tag(state, tmp_path) == [(LIVE, "added", None), (SECOND, "added", None)]
+    assert _for_tag(state, tmp_path) == [(LIVE, "exists", None), (SECOND, "exists", None)]
+
+
+def test_import_for_tag_skips_types_without_a_release_and_bench_releases(tmp_path, second_on):
+    state = tmp_path / "state"
+    _publish_for(state, TAG, LIVE)
+    _publish_for(state, BENCH_TAG, SECOND, bench=True)
+
+    assert _for_tag(state, tmp_path) == [(LIVE, "added", None)]
+    assert _for_tag(state, tmp_path, BENCH_TAG) == []
+
+
+def test_import_for_tag_reports_a_refusal_with_fixed_text_and_goes_on(tmp_path, second_on):
+    state = tmp_path / "state"
+    _publish_for(state, TAG, LIVE)
+    _publish_for(state, TAG, SECOND)
+    source = _source(tmp_path, ota_data=b"\x00" * 0x2000)
+
+    results = frame_set.import_for_tag(str(state), TAG, str(source))
+
+    assert [r[0] for r in results] == [LIVE, SECOND]
+    assert all(r[1] is None and r[2] for r in results)
+    assert all(str(tmp_path) not in r[2] for r in results)
+    assert _store_listing(state) == []
+
+
+def test_boot_files_state_tells_none_partial_and_complete(tmp_path):
+    source = _source(tmp_path)
+    assert frame_set.boot_files_state(str(source), TAG) == "complete"
+    (source / ("partition-table-%s.bin" % TAG)).unlink()
+    assert frame_set.boot_files_state(str(source), TAG) == "partial"
+    (source / ("bootloader-%s.bin" % TAG)).unlink()
+    (source / ("ota_data_initial-%s.bin" % TAG)).unlink()
+    assert frame_set.boot_files_state(str(source), TAG) == "none"
