@@ -84,3 +84,29 @@ def test_the_credits_page_names_the_map_sources_in_both_languages(app_server_in_
         for name in MAP_SOURCES:
             assert name in page
         assert "ODbL" in page and "BSD-2-Clause" in page
+
+
+ESPTOOL_EN = "writes the firmware to a frame over USB"
+ESPTOOL_FR = "écrit le firmware sur un cadre par USB"
+
+
+def test_credit_listed_esptool_js_in_both_languages(app_server_in_process):
+    from companion_app_server import http_request
+    for lang, expected in (("en", ESPTOOL_EN), ("fr", ESPTOOL_FR)):
+        status, _headers, body = http_request(
+            app_server_in_process.url("/credits"),
+            extra_headers={"Accept-Language": lang})
+        html = body.decode("utf-8")
+        assert status == 200
+        assert "esptool-js" in html
+        assert "Apache-2.0" in html
+        assert "https://github.com/espressif/esptool-js" in html
+        assert expected in html
+
+
+def test_compliance_heading_names_esptool_js_and_its_licence():
+    text = _compliance_text()
+    assert "## esptool-js" in text
+    section = text.split("## esptool-js", 1)[1].split("\n## ", 1)[0]
+    assert "Apache-2.0" in section
+    assert "pako" in section and "atob-lite" in section

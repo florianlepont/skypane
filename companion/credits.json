@@ -57,6 +57,17 @@
       }
     },
     {
+      "id": "esptool-js",
+      "name": "esptool-js",
+      "url": "https://github.com/espressif/esptool-js",
+      "licence": "Apache-2.0",
+      "citation_required": true,
+      "description": {
+        "en": "The open-source library that writes the firmware to a frame over USB from the administrator’s browser. It is served from SkyPane itself.",
+        "fr": "La bibliothèque libre qui écrit le firmware sur un cadre par USB depuis le navigateur de l’administrateur. Elle est servie par SkyPane lui-même."
+      }
+    },
+    {
       "id": "openstreetmap-tiles",
       "name": "OpenStreetMap tile server",
       "url": "https://www.openstreetmap.org/copyright",
