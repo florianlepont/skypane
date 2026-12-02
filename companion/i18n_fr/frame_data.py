@@ -25,6 +25,9 @@ MESSAGES = {
         "Cette page décrit ce que fait SkyPane. Ce n’est pas un avis "
         "juridique. Des questions ? Demandez à la personne qui gère "
         "SkyPane.",
+    "frame_data.contact":
+        "Pour voir, effacer ou vous opposer aux données de votre cadre, "
+        "écrivez à %s.",
 
     # --- How long it is kept ---------------------------------------
     "frame_data.kept_hourly":

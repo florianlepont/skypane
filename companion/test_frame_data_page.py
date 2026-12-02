@@ -271,6 +271,13 @@ def test_the_footer_says_it_is_not_legal_advice(rig, lang):
     assert ("not legal advice" if lang == "en" else "pas un avis juridique") in text
 
 
+@pytest.mark.parametrize("lang", _LANGS)
+def test_the_page_gives_an_address_for_requests(rig, lang):
+    text = " ".join(_visible(rig.text("frameless", lang)).split())
+    sentence = i18n.t_lang(frame_data_page._CONTACT, lang) % frame_data_page.CONTACT_ADDRESS
+    assert _flat(sentence) in text
+
+
 # --- nothing about a person or a frame ----------------------------------------
 
 @pytest.mark.parametrize("lang", _LANGS)
@@ -283,7 +290,9 @@ def test_the_page_carries_no_frame_person_or_token(rig, who, lang):
     for secret in secrets:
         assert secret not in body, secret
     assert not re.search(r"\b[0-9a-f]{2}(:[0-9a-f]{2}){5}\b", body, re.I)
-    assert not re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", re.sub(r'"[^"]*"', "", body))
+    # The published contact address is the one e-mail the page may show.
+    visible = re.sub(r'"[^"]*"', "", body).replace(frame_data_page.CONTACT_ADDRESS, "")
+    assert not re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", visible)
 
 
 def test_the_page_is_the_same_for_every_role(rig):
