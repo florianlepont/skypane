@@ -66,6 +66,11 @@ SPLASH_SCRIPT_ROUTE = "/static/splash.js"
 LEAFLET_SCRIPT_ROUTE = "/static/vendor/leaflet/leaflet.js"
 LEAFLET_STYLE_ROUTE = "/static/vendor/leaflet/leaflet.css"
 LEAFLET_LICENSE_ROUTE = "/static/vendor/leaflet/LICENSE"
+# Vendored esptool-js, unmodified: the browser-side flasher library. It makes no
+# request of its own and is loaded only by the frame-preparation flasher module.
+ESPTOOL_JS_SCRIPT_ROUTE = "/static/vendor/esptool-js/bundle.js"
+ESPTOOL_JS_LICENSE_ROUTE = "/static/vendor/esptool-js/LICENSE"
+ESPTOOL_JS_NOTES_ROUTE = "/static/vendor/esptool-js/VENDOR.md"
 PLACE_MAP_SCRIPT_ROUTE = "/static/place-map.js"
 PLACE_MAP_SEARCH_SCRIPT_ROUTE = "/static/place-map-search.js"
 PLACE_CARD_SCRIPT_ROUTE = "/static/place-card.js"
@@ -111,6 +116,10 @@ _LEAFLET_DIR = os.path.join(STATIC_DIR, "vendor", "leaflet")
 _LEAFLET_JS_PATH = os.path.join(_LEAFLET_DIR, "leaflet.js")
 _LEAFLET_CSS_PATH = os.path.join(_LEAFLET_DIR, "leaflet.css")
 _LEAFLET_LICENSE_PATH = os.path.join(_LEAFLET_DIR, "LICENSE")
+_ESPTOOL_JS_DIR = os.path.join(STATIC_DIR, "vendor", "esptool-js")
+_ESPTOOL_JS_PATH = os.path.join(_ESPTOOL_JS_DIR, "bundle.js")
+_ESPTOOL_JS_LICENSE_PATH = os.path.join(_ESPTOOL_JS_DIR, "LICENSE")
+_ESPTOOL_JS_NOTES_PATH = os.path.join(_ESPTOOL_JS_DIR, "VENDOR.md")
 _PLACE_MAP_JS_PATH = os.path.join(STATIC_DIR, "place-map.js")
 _PLACE_MAP_SEARCH_JS_PATH = os.path.join(STATIC_DIR, "place-map-search.js")
 _PLACE_CARD_JS_PATH = os.path.join(STATIC_DIR, "place-card.js")
@@ -181,6 +190,9 @@ STATIC_ROUTES = {
     LEAFLET_SCRIPT_ROUTE: StaticAsset(_LEAFLET_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     LEAFLET_STYLE_ROUTE: StaticAsset(_LEAFLET_CSS_PATH, "text/css", _PUBLIC_NO_CACHE),
     LEAFLET_LICENSE_ROUTE: StaticAsset(_LEAFLET_LICENSE_PATH, "text/plain", _PUBLIC_NO_CACHE),
+    ESPTOOL_JS_SCRIPT_ROUTE: StaticAsset(_ESPTOOL_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
+    ESPTOOL_JS_LICENSE_ROUTE: StaticAsset(_ESPTOOL_JS_LICENSE_PATH, "text/plain", _PUBLIC_NO_CACHE),
+    ESPTOOL_JS_NOTES_ROUTE: StaticAsset(_ESPTOOL_JS_NOTES_PATH, "text/plain", _PUBLIC_NO_CACHE),
     PLACE_MAP_SCRIPT_ROUTE: StaticAsset(_PLACE_MAP_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     PLACE_MAP_SEARCH_SCRIPT_ROUTE: StaticAsset(
         _PLACE_MAP_SEARCH_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
