@@ -202,6 +202,9 @@ files = [
     "server/history_maintenance.py",
     "server/history_export.py",
     "server/history_archive.py",
+    "server/diag_report.py",
+    "server/history_diag.py",
+    "server/diag_codes.py",
     # Added under the global settings only, not the strict override below:
     # the companion pages and the two request-handling entry modules are
     # annotated where mypy needs it (late-bound handler attributes are
@@ -216,6 +219,12 @@ files = [
     "companion/app.py",
     "companion/response_helpers.py",
     "companion/static_serving.py",
+    "companion/diag_view.py",
+    "companion/diag_plain.py",
+    "companion/frame_data.py",
+    "companion/pages/diag_card.py",
+    "companion/pages/home_diag_note.py",
+    "companion/pages/frame_data_page.py",
 ]
 
 # mypy's own `strict` preset is a global-only switch; these per-flag
@@ -272,6 +281,9 @@ module = [
     "server.history_maintenance",
     "server.history_export",
     "server.history_archive",
+    "server.diag_report",
+    "server.history_diag",
+    "server.diag_codes",
     "server.plane.fleet_registries",
     "server.plane.fleet_set_defaults",
     "server.pairing.image",

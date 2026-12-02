@@ -104,16 +104,17 @@ Plans:
 **Open decisions** (settled at discuss-phase): the field allow-list and byte bound of `X-Diag`; how long diagnostics are kept; whether the disclosure page is public or behind sign-in; the owner's legal reading (CNIL or equivalent guidance on telemetry about other households) before the first frame leaves home (research summary, open decision 16).
 **Must not break**: `X-Wake-Stats` v=1 parsing, `stub-server/test_phase47_freeze.py`, golden hashes, the route x role x owner matrix.
 **Research**: standard patterns.
-**Plans:** 7 plans (6 waves)
+**Plans:** 8/8 plans executed (6 waves)
 
 Plans:
-- [ ] 72-01-PLAN.md — Tracer: strict `X-Diag` parser and field table, history.db step 3, `record_device_health(diag_header=)`, one-argument byos change, compiled C formatter agreement test, dropped-header counter (wave 1)
-- [ ] 72-02-PLAN.md — Crash and failed-wake events, readers, reset-reason and Wi-Fi-reason code tables, previous-release compatibility proofs, device-server freeze proofs (wave 2)
-- [ ] 72-03-PLAN.md — 90-day prune of diagnostic columns and events inside the nightly maintenance job, after the Phase 71 roll-up (wave 2)
-- [ ] 72-04-PLAN.md — Admin Diagnostics block on the Fleet frame page, EN/FR, "Not reported by this firmware" (wave 3)
-- [ ] 72-05-PLAN.md — Plain-language state on Home for owners and co-managers, leakage test over every non-admin page (wave 4)
-- [ ] 72-06-PLAN.md — `/frame-data` disclosure page behind sign-in (EN/FR), Account link, `COMPLIANCE.md` section drafted for the owner's review (wave 5)
-- [ ] 72-07-PLAN.md — ARCHITECTURE.md, deploy runbook, mypy list, rollout and no-deploy note (wave 6)
+- [x] 72-01-PLAN.md — Tracer: strict `X-Diag` parser and field table, history.db step 3, `record_device_health(diag_header=)`, one-argument byos change, compiled C formatter agreement test, dropped-header counter (wave 1)
+- [x] 72-02-PLAN.md — Crash and failed-wake events, readers, reset-reason and Wi-Fi-reason code tables, previous-release compatibility proofs, device-server freeze proofs (wave 2)
+- [x] 72-03-PLAN.md — 90-day prune of diagnostic columns and events inside the nightly maintenance job, after the Phase 71 roll-up (wave 2)
+- [x] 72-04-PLAN.md — Admin Diagnostics block on the Fleet frame page, EN/FR, "Not reported by this firmware" (wave 3)
+- [x] 72-05-PLAN.md — Plain-language state on Home for owners and co-managers, leakage test over every non-admin page (wave 4)
+- [x] 72-06-PLAN.md — `/frame-data` disclosure page behind sign-in (EN/FR), Account link, `COMPLIANCE.md` section drafted for the owner's review (wave 5)
+- [x] 72-07-PLAN.md — ARCHITECTURE.md, deploy runbook, mypy list, rollout and no-deploy note (wave 6)
+- [x] 72-08-PLAN.md — Caddy device access log filter: `X-Diag` and `X-Wake-Stats` removed from the logged headers (wave 2)
 
 **UI hint**: yes
 
@@ -258,7 +259,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 71. Battery History Retention and Fleet Read-Out | v1.3 | 0/10 | Planned | - |
-| 72. Diagnostics Server and Privacy Disclosure | v1.3 | 0/7 | Planned | - |
+| 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | In Progress | - |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 0/TBD | Not started | - |
 | 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |

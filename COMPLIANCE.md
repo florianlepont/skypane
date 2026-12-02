@@ -22,6 +22,9 @@ leaving any of them out would make this document incomplete.
 The document also holds one section about the data the project itself collects from
 frames ("Frame telemetry and privacy"), a draft for the owner's legal reading.
 
+The document also holds one section about the data the project itself collects from
+frames ("Frame telemetry and privacy"), a draft for the owner's legal reading.
+
 Every behavioural claim below (request cadence, caching, what is and is
 not republished) is grounded in the file that implements it, named
 explicitly, so a reader can check the code rather than trust this
@@ -704,16 +707,39 @@ These are questions, not answers.
 - Is the English and French wording of the page and its "not legal advice" footer acceptable to
   publish as it is?
 
+### Owner's answers (not legal advice)
+
+These are the owner's own choices, recorded so a reviewer can challenge them. None has been
+reviewed by a lawyer.
+
+- The frame identifier, the connecting internet address and the wake times are treated as personal
+  data of the household.
+- The owner acts as the controller toward the households that receive a frame, and does not rely on
+  the household exemption.
+- The duty to inform is met by `/frame-data`, with a link from the setup flow and the frame's label.
+- The legal basis is legitimate interest.
+- The retention periods above are kept as they are, including the hourly summary with no end date.
+- History archives of removed frames are kept as they are and disclosed as such. An erasure request
+  is handled by deleting that frame's archive by hand.
+- The two server logs are accepted as they are.
+- The hosting provider and the sign-in provider are named as processors.
+- A simple record of processing, without an impact assessment: this section is that record.
+- A household sends its requests (access, erasure, objection) by e-mail to the owner, who answers.
+  The address is shown at the foot of `/frame-data`, in English and French.
+- The page wording, English and French, and its "not legal advice" footer are kept as they are.
+
 ### Before the first frame leaves home
 
-- [ ] The owner has read `/frame-data` in English and French and this section.
-- [ ] The reviewer's questions above are answered or delegated.
-- [ ] Decided: whether the device server log and the web server log (with the connecting address)
-      are acceptable, or need a shorter retention.
-- [ ] Decided: whether history archives of removed frames are kept as they are or scrubbed.
-- [ ] Decided: whether the hourly summary gets an end date.
-- [ ] The page wording is confirmed, or the changes are listed, and the footer sentence on the page
-      is kept or removed.
+- [x] The owner has read `/frame-data` in English and French and this section.
+- [x] The reviewer's questions above are answered by the owner (see "Owner's answers"). A lawyer's
+      review is still open.
+- [x] Decided: the device server log and the web server log (with the connecting address) are
+      acceptable as they are.
+- [x] Decided: history archives of removed frames are kept as they are.
+- [x] Decided: the hourly summary has no end date.
+- [x] The page wording is confirmed and the footer sentence is kept.
+- [x] The contact address for household requests is shown on `/frame-data`.
+- [ ] The setup flow and the frame's label link to `/frame-data`.
 - [ ] The Caddy filter has been deployed (the owner's go-ahead for the first deploy after the
       firmware gate), so the host's log no longer holds the two health headers.
 

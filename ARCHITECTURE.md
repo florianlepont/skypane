@@ -106,7 +106,16 @@ time by `firmware/main/panel_driver.h`.
    next (the server, not the device, decides the wake cadence), the LED
    preference and an optional `firmware` offer. The request carries the
    battery reading, the previous wake's timing record (`X-Wake-Stats`), the
-   hardware type, and any pending OTA outcome (`X-Ota-Result`).
+   hardware type, and any pending OTA outcome (`X-Ota-Result`). A second,
+   separate health header, `X-Diag`, is meant to carry counters and codes only:
+   the format version, the crash step and restart reason with a restart count,
+   the lowest free internal and external memory, the last Wi-Fi disconnect
+   reason and channel, a ring of the last four failed wakes (step name and
+   back-off count) and the panel fault counters. No network name, address,
+   location, password or free text is part of the grammar. It is capped at
+   256 bytes, and any rule violation drops the whole header; the drop is
+   counted and the response is unchanged. It is parsed independently of
+   `X-Wake-Stats`, and no firmware sends it yet.
 5. **OTA branch** (`firmware/main/ota.c`, `firmware/main/ota_policy.c`),
    before the hash check so an offer lands even on a wake where the picture is
    unchanged: `fp_ota_decide()` skips a same-version offer and refuses on low
@@ -261,6 +270,18 @@ project.
   derived staleness thresholds, and the strict parser of the device's
   `X-Wake-Stats` header. `server/check_interval.py`: the opt-in
   check-interval experiment.
+- `server/diag_report.py`: the `X-Diag` field table, the 256-byte cap and the
+  strict parser (a closed allow-list of keys and of step and stage names; one
+  violation returns nothing, and the parser never raises).
+  `server/history_diag.py`: the `history.db` diagnostics schema step, the
+  writers (columns on the wake's `device_health` row, `device_events` rows,
+  the dropped-header counter), the readers every page uses, which take a
+  horizon so nothing older than the retention shows, and the 90-day retention
+  constant. `server/diag_codes.py`: the names of ESP-IDF 5.3.1 restart and
+  Wi-Fi disconnect reasons and the three classes the plain-language state
+  needs. `server/test_diag_firmware_agreement.py` compiles a C formatter
+  and compares its cap, ring size and token vocabularies with the parser, as
+  the wake-statistics pair does.
 
 Detection and rendering:
 
@@ -333,7 +354,8 @@ Fleet data:
 - Battery history retention: `server/history_maintenance.py` (the nightly
   job: rolls raw `device_health` rows older than 90 days into
   `device_health_hourly`, converts a file once to incremental auto-vacuum,
-  returns freed pages, checkpoints the log; `--dry-run` reports only),
+  returns freed pages, checkpoints the log, and clears diagnostic data older
+  than 90 days; `--dry-run` reports only),
   `server/history_archive.py` (a gzip of a consistent copy of a frame's
   `history.db` under `history-archive/`, written before a frame's history is
   wiped or orphaned) and `server/history_export.py` (the administrator
@@ -367,6 +389,21 @@ handlers in `companion/settings/`; the request handler's response
 mechanics are in `companion/response_helpers.py` and its static file and
 image serving in `companion/static_serving.py`, both mixins of its
 `Handler`), and `deploy/backup/skypane_backup.py`.
+
+The companion shows the diagnostic data three ways. The Diagnostics block, the
+last section of a frame's Fleet page and visible to administrators only
+(`companion/diag_view.py` reads it, `companion/pages/diag_card.py` builds the
+rows): last report, last restart, lowest free memory, last Wi-Fi disconnect,
+recent failed wakes and panel counters, or a sentence saying the frame has not
+reported or that its headers were refused. The Home note
+(`companion/diag_plain.py`, `companion/pages/home_diag_note.py`) is one calm
+sentence and one tip for the household when the frame restarted unexpectedly,
+lost power, had trouble joining Wi-Fi or reported a screen fault in the last
+three days; it is chosen from fixed texts, so no value from the data can reach
+it. The signed-in `/frame-data` page (`companion/frame_data.py`,
+`companion/pages/frame_data_page.py`) is a static page, open to every invited
+user, that lists what a frame reports, why, how long it is kept, who sees it
+and which copies and logs also hold it; `COMPLIANCE.md` is its written record.
 
 **Detection.** `server/plane/detect.py` queries a geofenced bounding box
 around the watched runway (runway 3 at Orly for the original frame; see
@@ -814,7 +851,11 @@ is shared with other sites and is never written by SkyPane; SkyPane owns one
 site file, `/etc/caddy/sites/skypane.caddy`, rendered by `activate.sh`
 (`deploy/render_caddyfile.sh`, `deploy/Caddyfile`). Caddy's JSON access log on
 the device-protocol site block is an operator record only: no SkyPane process
-reads it.
+reads it. It still records each request's connecting address, but its format
+filter deletes the `X-Diag` and `X-Wake-Stats` request headers, so the
+telemetry headers stay out of it once a release containing that filter is
+deployed (the filter reaches the host with a deploy, not before). The log is
+rolled by size.
 
 **Who writes what.** Four processes write `fleet.db`. The companion writes
 users, roles, sessions, audit rows, co-managers, pairing and frame lifecycle,
@@ -835,7 +876,9 @@ and the device-report reconciliation of `firmware/registry.json`. The device
 server writes the panel copies it serves under `img/`, the pairing panels
 under `pairing/`, `battery_state.json` (the single latest `X-Battery-Mv`,
 overwritten every poll), one `device_health` row per display request into the
-requesting frame's own `history.db` (the battery *history*), and
+requesting frame's own `history.db` (the battery *history*, with the
+diagnostic columns, `device_events` rows and the dropped-header counter of a
+valid or refused `X-Diag`), and
 `firmware/device_report.json` in the state root. The full table, with readers
 and backup coverage, is under "Persistent state" below.
 
@@ -921,7 +964,7 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | Store | Where | Writers | Readers | Backed up | Notes |
 |-------|-------|---------|---------|-----------|-------|
 | `fleet.db` (SQLite, WAL, mode 0600, `user_version` 5) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames, the enrolment-secret hash of a frame it registers); device server (device and pending bearer tokens, the pairing-code hash with its audit row, a pending frame's last-seen, battery and firmware fields; no enrolment secret); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (every request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
-| `history.db` (SQLite, WAL, `user_version` 2) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
+| `history.db` (SQLite, WAL, `user_version` 3) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash and each failed wake; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate, reassign of a non-live frame) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
 | `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py` |
 | Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion; poll process (`calendar_rules.json`, rewritten each cycle through `refresh_calendar_registry`) | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
@@ -961,8 +1004,12 @@ is deliberate and is the policy, not separate code.
   the device server (on the display request that records a frame's
   `device_health` row) can each open a fresh or older file at the same moment,
   so the upgrade has to be safe to run in parallel. Step 2 creates `device_health_hourly`
-  (one row per UTC hour of a frame's rolled-up readings); the next
-  `history.db` step will be step 3. A new file is created with incremental
+  (one row per UTC hour of a frame's rolled-up readings). Step 3 adds nine
+  nullable diagnostic columns to `device_health` and creates `device_events`
+  with a unique index that keeps one row per distinct event per UTC day; it
+  only adds, so the previous release still runs on a migrated file (its
+  insert leaves the new columns empty). The next `history.db` step will be
+  step 4. A new file is created with incremental
   auto-vacuum, so deleted raw rows can be handed back to the disk; an older
   file is converted once by the nightly job.
 
@@ -973,7 +1020,7 @@ are ordinary steps of this mechanism: step 5 of `fleet.db`
 (`sessions-user-principal-only`, `server/fleet_db_migrations.py`) rebuilds `sessions`
 so that `principal` can only be `'user'` and `user_id` is `NOT NULL`, and
 deletes any `legacy-admin` rows (all expired; the count is printed).
-`history.db` is at `user_version` 2.
+`history.db` is at `user_version` 3.
 
 The module also has a read-only command, `python3 -m server.sqlite_migrations
 report --state-dir <state-root>`. It prints one line per database
