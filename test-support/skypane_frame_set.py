@@ -150,3 +150,47 @@ def write_tag_dir(
         ota_data_bytes() if ota_data is None else ota_data
     )
     return target
+
+
+def publish_with_frame_set(
+    state_dir: str | Path,
+    tag: str,
+    hardware_type: str,
+    scratch: str | Path,
+) -> dict[str, bytes]:
+    """Publish a synthetic release of `hardware_type` into the registry under
+    `state_dir` and import its frame set (the real partition table).
+
+    `scratch` is a directory outside the state root for the source files.
+    Returns the exact bytes the console will serve: `bootloader`,
+    `partition_table`, `ota_data` and `app`.
+    """
+    from server.firmware import frame_set, registry
+    from skypane_fw_image import build_image
+
+    scratch_dir = Path(scratch)
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    image = build_image(tag)
+    image_path = scratch_dir / ("app-%s.bin" % tag)
+    image_path.write_bytes(image)
+    manifest = {
+        "version": tag,
+        "sha256": hashlib.sha256(image).hexdigest(),
+        "size": len(image),
+        "released_at": "2026-12-01",
+        "commit": "a" * 40,
+        "notes": [],
+        "hardware_type": hardware_type,
+    }
+    if registry.publish_release(
+            str(state_dir), manifest, str(image_path), hardware_type=hardware_type) != "added":
+        raise RuntimeError("release was not added")
+    source = write_tag_dir(scratch_dir / ("boot-" + tag), tag)
+    if frame_set.import_frame_set(str(state_dir), hardware_type, tag, str(source)) != "added":
+        raise RuntimeError("frame set was not added")
+    return {
+        "bootloader": bootloader_bytes(),
+        "partition_table": real_partition_table(),
+        "ota_data": ota_data_bytes(),
+        "app": image,
+    }
