@@ -378,6 +378,10 @@
    "location": "/login?next=%2Fflights",
    "status": 303
   },
+  "GET /frame-data": {
+   "location": "/login?next=%2Fframe-data",
+   "status": 303
+  },
   "GET /frame-preview/white.png": {
    "location": "/login",
    "status": 303
