@@ -16,6 +16,9 @@ Server and companion only. The server accepts and stores a new bounded `X-Diag` 
 - **D-02 Retention (owner).** Diagnostic rows (events and DIAG columns) are kept 90 days, then deleted automatically.
 - **D-03 Disclosure page (owner).** Behind sign-in (not public). Consequence: it is reachable only by an invited user; the label and wizard must link to it after sign-in, and the page is bilingual (companion `i18n_fr/`).
 - **D-04 Legal reading (owner).** Claude drafts the `COMPLIANCE.md` section and the page, stating plainly that it is not legal advice; the owner reviews it (CNIL/GDPR) before the first frame leaves home. This is a hand-over gate, not a code blocker.
+- **D-05 Access log (owner, 2026-12-02).** The Caddy device access log must stop recording `X-Diag` and `X-Wake-Stats`: add a Caddyfile header filter. It ships with the post-gate deploy, never before; the page and `COMPLIANCE.md` describe the filtered state.
+- **D-06 History archives (owner).** Archives kept on frame removal are disclosed as-is (they may hold diagnostic values); no scrubbing.
+- **D-07 Defaults taken on the planner's recommendation (owner informed, not objected):** closed token vocabularies in `X-Diag` (Phase 75 extends the server list before firmware uses a new token); `X-Diag` is added to the measured-fields freeze file in Phase 75, not now; readers hide data older than 90 days even if the nightly prune timer is not yet enabled.
 - **Fixed by the roadmap:** `X-Diag` separate from `X-Wake-Stats`; DIAG columns in their own tuple, not in `WAKE_COLUMNS`; events in a new `device_events` table, additive and idempotent; non-admins see only plain-language state, no raw value; the history.db migration is ordered after Phase 71's; no deploy before the Phase 47.1 gate.
 
 ### Claude's discretion
