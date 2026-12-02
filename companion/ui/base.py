@@ -265,6 +265,8 @@ UPDATE_QUESTION_SCRIPT_SRC = "/static/update-question.js"
 FLEET_ANCHORS_SCRIPT_SRC = "/static/fleet-anchors.js"
 # Copies the build line of the Account page.
 ACCOUNT_BUILD_SCRIPT_SRC = "/static/account-build.js"
+# Starts the Prepare a frame page: a classic script that loads the flasher modules.
+FRAME_PREP_BOOT_SCRIPT_SRC = "/static/frame-prep-boot.js"
 LEAFLET_STYLE_HREF = "/static/vendor/leaflet/leaflet.css"
 
 # The registration seam value-controls.js reads, defined here so a page

@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Browser rig for the frame-preparation flasher tests.
+
+It installs the fake ESP32-S3 (`fake_esp32s3.js`, never served) as
+`navigator.serial` before a page loads, records console output and
+Content-Security-Policy violations, and wraps the page-side calls a test
+makes: connect, write, verify, finish, read a region back, read the chip's
+recorded activity, and inject a failure.
+
+Region data is generated here and sent to the page as base64, so the bytes a
+test compares against never come from the code under test.
+"""
+import base64
+import hashlib
+import json
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FAKE_CHIP_PATH = os.path.join(HERE, "fake_esp32s3.js")
+FLASHER_MODULE = "/static/frame-prep/flasher.js"
+ESPTOOL_MODULE = "/static/vendor/esptool-js/bundle.js"
+
+# A recognisable marker planted in region data; it must never appear in any
+# console message or terminal line.
+CANARY = b"CANARY!!"
+# Marker offsets with different alignments so at least one copy lies wholly on
+# one line of the library's hex dump, which is what the control test searches.
+CANARY_OFFSETS = (1024, 2051, 3077, 4104)
+
+_VIOLATION_LISTENER = """
+window.__cspViolations = [];
+document.addEventListener("securitypolicyviolation", (event) => {
+  window.__cspViolations.push(event.violatedDirective + " " + event.blockedURI);
+});
+"""
+
+_CONNECT_JS = """async () => {
+  const flasher = await import(%(flasher)s);
+  window.__flasher = flasher;
+  window.__lines = [];
+  const port = await navigator.serial.requestPort();
+  return await flasher.connect(port, { onLine: (text) => window.__lines.push(text) });
+}"""
+
+_LOAD_REGIONS_JS = """(regions) => {
+  window.__regions = regions.map((region) => ({
+    name: region.name,
+    address: region.address,
+    data: Uint8Array.from(atob(region.data), (c) => c.charCodeAt(0)),
+  }));
+}"""
+
+# Runs `body` (an async function expression) against a deadline, so a hung
+# call is reported as a failure rather than hanging the test.
+_BOUNDED_JS = """async (timeoutMs) => {
+  const started = performance.now();
+  const work = (%(body)s)();
+  const timer = new Promise((resolve) => setTimeout(() => resolve({ timedOut: true }), timeoutMs));
+  try {
+    const result = await Promise.race([work.then((value) => ({ value })), timer]);
+    return { ...result, elapsedMs: performance.now() - started };
+  } catch (error) {
+    return { error: String(error), elapsedMs: performance.now() - started };
+  }
+}"""
+
+
+def deterministic_bytes(label, length):
+    """`length` pseudo-random bytes derived from `label`; incompressible, so a
+    marker inside them stays byte-for-byte visible in a compressed stream."""
+    out = bytearray()
+    counter = 0
+    while len(out) < length:
+        out += hashlib.sha256(("%s-%d" % (label, counter)).encode("ascii")).digest()
+        counter += 1
+    return bytes(out[:length])
+
+
+def plant_canary(data):
+    out = bytearray(data)
+    for offset in CANARY_OFFSETS:
+        out[offset:offset + len(CANARY)] = CANARY
+    return bytes(out)
+
+
+def sample_regions():
+    """Five regions shaped like a frame image set: a block of random bytes, a
+    short table, a region of erased (0xFF) bytes, a marker-bearing region and
+    one larger than a single transfer block. Sizes are multiples of 4, the
+    unit the library pads writes to."""
+    table = (b"\xaa\x50\x01\x02" + b"table--") * 128
+    return [
+        {"name": "boot", "address": 0x0, "data": deterministic_bytes("boot", 5000)},
+        {"name": "table", "address": 0x8000, "data": table[:3072].ljust(3072, b"\x00")},
+        {"name": "otadata", "address": 0xF000, "data": b"\xff" * 8192},
+        {"name": "secret", "address": 0x13000,
+         "data": plant_canary(deterministic_bytes("secret", 12288))},
+        {"name": "app", "address": 0x20000, "data": deterministic_bytes("app", 40000)},
+    ]
+
+
+def sha256_hex(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class PageWatch:
+    """Console messages, page errors and Content-Security-Policy violations
+    of one page."""
+
+    def __init__(self, page):
+        self.page = page
+        self.console = []
+        self.page_errors = []
+        page.on("console", lambda message: self.console.append(
+            (message.type, message.text)))
+        page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+
+    def console_text(self):
+        return "\n".join(text for _kind, text in self.console)
+
+    def violations(self):
+        return self.page.evaluate("() => window.__cspViolations || []")
+
+    def csp_console_errors(self):
+        return [text for kind, text in self.console
+                if kind == "error" and "Content Security Policy" in text]
+
+
+def install(target, **chip_options):
+    """Install the fake chip and the violation listener into every page the
+    browser context (or the one page) `target` loads from now on."""
+    with open(FAKE_CHIP_PATH, encoding="utf-8") as handle:
+        script = handle.read()
+    options = "window.__fakeChipOptions = %s;\n" % json.dumps(chip_options)
+    target.add_init_script(script=options + script)
+    target.add_init_script(script=_VIOLATION_LISTENER)
+
+
+def open_login_page(page, server):
+    """Open the companion's public login page, the page whose default policy
+    pair is under test, and return the response."""
+    response = page.goto(server.url("/login"))
+    page.wait_for_load_state("load")
+    return response
+
+
+def connect(page):
+    """Import the served flasher module, request the fake port and connect.
+    Returns {"chip": ..., "mac": ...}."""
+    return page.evaluate(_CONNECT_JS % {"flasher": json.dumps(FLASHER_MODULE)})
+
+
+def load_regions(page, regions):
+    page.evaluate(_LOAD_REGIONS_JS, [
+        {"name": r["name"], "address": r["address"],
+         "data": base64.b64encode(r["data"]).decode("ascii")}
+        for r in regions])
+
+
+def bounded(page, body, timeout_ms=20000):
+    """Run the async function expression `body` in the page with a deadline.
+    Returns {"value": ...}, {"error": ...} or {"timedOut": True}, plus
+    "elapsedMs"."""
+    return page.evaluate(_BOUNDED_JS % {"body": body}, timeout_ms)
+
+
+def write_regions(page, timeout_ms=20000):
+    return bounded(
+        page, "async () => { await window.__flasher.writeRegions(window.__regions); return true; }",
+        timeout_ms)
+
+
+def verify_regions(page, timeout_ms=20000):
+    return bounded(
+        page, "async () => window.__flasher.verifyRegions(window.__regions)", timeout_ms)
+
+
+def finish(page, timeout_ms=20000):
+    return bounded(page, "async () => { await window.__flasher.finish(); return true; }", timeout_ms)
+
+
+def terminal_lines(page):
+    return page.evaluate("() => window.__lines || []")
+
+
+def chip_snapshot(page):
+    return page.evaluate("() => window.__fakeChip.snapshot()")
+
+
+def read_flash(page, address, length):
+    encoded = page.evaluate(
+        "([address, length]) => window.__fakeChip.readFlashBase64(address, length)",
+        [address, length])
+    return base64.b64decode(encoded)
+
+
+def drop_link_after(page, payload_bytes):
+    page.evaluate("(n) => window.__fakeChip.dropLinkAfter(n)", payload_bytes)
+
+
+def flip_readback(page, address, times=1):
+    page.evaluate("([a, t]) => window.__fakeChip.flipReadback(a, t)", [address, times])
+
+
+def reconfigure_chip(page, **options):
+    page.evaluate("(o) => window.__fakeChip.configure(o)", options)

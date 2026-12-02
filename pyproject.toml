@@ -148,6 +148,7 @@ files = [
     "server/panel_format.py",
     "server/hardware.py",
     "server/firmware/image.py",
+    "server/firmware/frame_set.py",
     "server/image_container.py",
     "server/fleet_db.py",
     "server/fleet_db_migrations.py",

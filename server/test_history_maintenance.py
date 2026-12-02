@@ -604,6 +604,17 @@ def _make_plain(directory):
     assert mode == 0
 
 
+def _convert_to_incremental(directory):
+    """Do the one-time auto_vacuum conversion up front. It holds the write
+    lock for the whole copy on purpose (its own test covers it), and on a
+    slow disk that copy alone can last about a second, which would hide what
+    a test of the roll-up batches is measuring."""
+    conn = sqlite3.connect(str(directory / "history.db"), isolation_level=None)
+    conn.execute("PRAGMA auto_vacuum=INCREMENTAL")
+    conn.execute("VACUUM")
+    conn.close()
+
+
 def _pragma(directory, name):
     conn = sqlite3.connect(str(directory / "history.db"))
     try:
@@ -758,6 +769,7 @@ def sqlite_migrations_module():
 def test_concurrent_writer_loses_no_row_and_never_waits_over_a_second(tmp_path):
     _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 60000, step=timedelta(minutes=3))
     _make_plain(tmp_path)
+    _convert_to_incremental(tmp_path)
     _seed_fleet_db(tmp_path, "2025-12-01T00:00:00Z")
     stop = threading.Event()
     waits, errors, written = [], [], []
