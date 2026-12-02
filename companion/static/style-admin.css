@@ -1412,6 +1412,40 @@ a.pair-link--primary:hover {
   font-weight: var(--weight-semibold);
 }
 
+/* An [hidden] alert box: the author display above beats the UA [hidden] rule. */
+.pair-alert[hidden] {
+  display: none;
+}
+
+/* The Prepare a frame page: the address read from the chip is a read-only
+ * line, never an input, and the technical details sit behind a disclosure. */
+.prepare-address {
+  display: block;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.prepare-details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.prepare-log {
+  max-height: 12rem;
+  margin: 0;
+  overflow: auto;
+  font-size: var(--font-caption-size);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .pair-form__actions {
   display: flex;
   flex-wrap: wrap;

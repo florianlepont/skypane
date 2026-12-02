@@ -1,0 +1,156 @@
+/*
+ * SkyPane companion - frame-prep/nvs-image.js.
+ *
+ * Builds the image of the frame's `secret` partition: one active page of the
+ * ESP-IDF non-volatile storage format (version 2) that holds the namespace
+ * `skypane` and exactly two string items, in this order: `enrol_secret` and
+ * `api_base`. The frame reads them at boot. Nothing about a network is
+ * accepted here, so none can be written.
+ *
+ * The enrolment secret is made here and only here: 32 random bytes shown as
+ * 64 lowercase hex characters. The server learns the SHA-256 of that hex
+ * text and nothing else. These functions return values and keep no copy.
+ */
+
+const PAGE_BYTES = 4096;
+const HEADER_BYTES = 32;
+const BITMAP_BYTES = 32;
+const ENTRY_BYTES = 32;
+const MAX_ENTRIES = 126;
+const TYPE_U8 = 0x01;
+const TYPE_STRING = 0x21;
+const PAGE_ACTIVE = 0xfffffffe;
+const VERSION_2 = 0xfe;
+const KEY_BYTES = 16;
+const API_BASE_MAX_BYTES = 127;
+
+export const NAMESPACE = "skypane";
+export const KEY_SECRET = "enrol_secret";
+export const KEY_API_BASE = "api_base";
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+/** The same contract as Python's zlib.crc32(data, start). */
+export function crc32(data, start = 0) {
+  let c = (start ^ 0xffffffff) >>> 0;
+  for (const byte of data) c = (CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8)) >>> 0;
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function put32(buffer, offset, value) {
+  new DataView(buffer.buffer, buffer.byteOffset).setUint32(offset, value >>> 0, true);
+}
+
+function entryHeaderCrc(entry) {
+  const covered = new Uint8Array(28);
+  covered.set(entry.subarray(0, 4), 0);
+  covered.set(entry.subarray(8, 32), 4);
+  return crc32(covered, 0xffffffff);
+}
+
+function keyBytes(key) {
+  const encoded = new TextEncoder().encode(key);
+  if (encoded.length < 1 || encoded.length > KEY_BYTES - 1) throw new Error("bad key");
+  const out = new Uint8Array(KEY_BYTES);
+  out.set(encoded);
+  return out;
+}
+
+function blankEntry() {
+  return new Uint8Array(ENTRY_BYTES).fill(0xff);
+}
+
+function namespaceEntry(name) {
+  const entry = blankEntry();
+  entry[0] = 0;
+  entry[1] = TYPE_U8;
+  entry[2] = 1;
+  entry.set(keyBytes(name), 8);
+  entry[24] = 1;
+  put32(entry, 4, entryHeaderCrc(entry));
+  return entry;
+}
+
+function stringEntries(key, value) {
+  const data = new Uint8Array([...new TextEncoder().encode(value), 0]);
+  const dataEntries = Math.ceil(data.length / ENTRY_BYTES);
+  const header = blankEntry();
+  header[0] = 1;
+  header[1] = TYPE_STRING;
+  header[2] = 1 + dataEntries;
+  header.set(keyBytes(key), 8);
+  header[24] = data.length & 0xff;
+  header[25] = data.length >> 8;
+  put32(header, 28, crc32(data, 0xffffffff));
+  put32(header, 4, entryHeaderCrc(header));
+  const entries = [header];
+  for (let i = 0; i < dataEntries; i += 1) {
+    const entry = blankEntry();
+    entry.set(data.subarray(i * ENTRY_BYTES, (i + 1) * ENTRY_BYTES));
+    entries.push(entry);
+  }
+  return entries;
+}
+
+function buildNvs(namespace, items, size) {
+  if (size % PAGE_BYTES || size < 3 * PAGE_BYTES) throw new Error("bad size");
+  const image = new Uint8Array(size).fill(0xff);
+  const entries = [namespaceEntry(namespace)];
+  for (const [key, value] of items) entries.push(...stringEntries(key, value));
+  if (entries.length > MAX_ENTRIES) throw new Error("too many entries");
+  const header = image.subarray(0, HEADER_BYTES);
+  put32(header, 0, PAGE_ACTIVE);
+  put32(header, 4, 0);
+  header[8] = VERSION_2;
+  put32(header, 28, crc32(header.subarray(4, 28), 0xffffffff));
+  const bitmap = image.subarray(HEADER_BYTES, HEADER_BYTES + BITMAP_BYTES);
+  entries.forEach((entry, index) => {
+    image.set(entry, HEADER_BYTES + BITMAP_BYTES + index * ENTRY_BYTES);
+    bitmap[index >> 2] &= ~(1 << ((index & 3) * 2));
+  });
+  return image;
+}
+
+function checkedApiBase(apiBase) {
+  const bytes = new TextEncoder().encode(apiBase).length;
+  if (!/^https:\/\/[!#-+\--~]+$/.test(apiBase) || bytes > API_BASE_MAX_BYTES) {
+    throw new Error("bad api base");
+  }
+  return apiBase;
+}
+
+/**
+ * The secret partition image of `size` bytes holding the secret and the
+ * address the frame calls, and nothing else.
+ */
+export function buildSecretImage({ secret, apiBase }, size) {
+  if (!/^[0-9a-f]{64}$/.test(secret)) throw new Error("bad secret");
+  return buildNvs(
+    NAMESPACE,
+    [[KEY_SECRET, secret], [KEY_API_BASE, checkedApiBase(apiBase)]],
+    size,
+  );
+}
+
+function toHex(bytes) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** SHA-256 of the ASCII text, as 64 lowercase hex characters. */
+export async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return toHex(new Uint8Array(digest));
+}
+
+/** A new enrolment secret: 32 random bytes as 64 lowercase hex characters. */
+export function newSecretHex() {
+  return toHex(crypto.getRandomValues(new Uint8Array(32)));
+}
