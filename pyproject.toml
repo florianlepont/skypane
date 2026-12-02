@@ -10,6 +10,9 @@
 # Production is Ubuntu 26.04's distro python3, which is 3.14.
 target-version = "py314"
 
+# One vendored third-party file, kept byte for byte (see server/vendor/VENDOR.md).
+extend-exclude = ["server/vendor"]
+
 [tool.ruff.lint]
 # Correctness families only (E4/E7/E9 pycodestyle+syntax, F pyflakes).
 # UP and E501 excluded: unconfigured, this tree reports 397 findings,
@@ -96,6 +99,8 @@ omit = [
     # subprocess started outside the repository root would otherwise record
     # every test file as an unexecuted 0% source file.
     "*/server/test_*.py",
+    # Vendored third-party code, pinned by hash and not measured.
+    "*/server/vendor/*",
     "*/server/firmware/test_*.py",
     "*/server/polling/test_*.py",
     "*/server/pairing/test_*.py",
@@ -135,6 +140,7 @@ check_untyped_defs = true
 # would give a false sense of the check's reach.
 files = [
     "server/device_policy.py",
+    "server/label_qr.py",
     "server/state_store.py",
     "server/themes.py",
     "server/pairing/pairings.py",

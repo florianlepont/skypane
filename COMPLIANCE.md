@@ -460,6 +460,30 @@ document.
 
 ---
 
+## qrcodegen
+
+- **Used in shipped code:** yes, as one vendored library file,
+  `server/vendor/qrcodegen.py`, imported by the label renderer on the server.
+  It draws the QR code of a frame's identity label as an inline image. There is
+  no network access, no key and no package manager at runtime: the library
+  imports only `collections`, `itertools`, `re` and `typing`.
+- **Upstream:** https://www.nayuki.io/page/qr-code-generator-library (Project
+  Nayuki, version 1.8.0, MIT).
+- **Terms checked:** 2026-12-02 against the permission notice at the top of the
+  file: MIT.
+- **What the terms require:** keep the copyright and permission notice with
+  copies of the software. The notice stays at the top of the vendored file.
+- **What this repository does:** `server/vendor/VENDOR.md` records the source,
+  both SHA-256 values and the only local change (one SPDX comment line).
+  The file in the PyPI wheel and the file in the upstream repository were
+  compared byte for byte before it was vendored.
+  `server/test_label_qr.py` pins the hash and checks the file imports nothing
+  else. The library is credited on the credits page.
+- **Verdict:** compatible; vendored and hash-pinned.
+- **Status:** requirement met; no open item.
+
+---
+
 ## Runtime behaviour vs. the aggregators' constraints
 
 - **Poll cadence:** `server/poll_loop.py` runs on a 30-second cadence
@@ -764,6 +788,7 @@ The page this section backs is `/frame-data`, behind sign-in.
 | Nominatim | Browser-side, Location and detection page only | Confirmed (usage policy fetched 2026-11-03) | Map plan implements user-triggered, rate-limited search with Referer |
 | Leaflet | Yes, vendored | Confirmed (BSD-2-Clause) | None |
 | esptool-js | Yes, vendored | Confirmed (Apache-2.0) | None |
+| qrcodegen | Yes, vendored | Confirmed (MIT) | None |
 | Anthropic API | Yes, optional (key set on the server), administrator route only | Confirmed (docs fetched 2026-11-21; owner-held account) | None — only a prefix and up to 4 sample callsigns are sent |
 | Frame telemetry (own data, not a third-party source) | Yes | Draft, owner review pending | Owner's CNIL/GDPR reading before the first frame leaves home |
 
