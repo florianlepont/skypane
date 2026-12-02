@@ -91,6 +91,16 @@ class BatteryProfile:
 
 
 @dataclass(frozen=True)
+class PackProfile:
+    """The nominal battery pack a frame of this type ships with. A prepared
+    frame records these values at preparation time; they say nothing about
+    the discharge curve or any threshold."""
+    nominal_mah: int
+    description: str
+    source: str  # document path and section the capacity comes from
+
+
+@dataclass(frozen=True)
 class BatterySlot:
     """Placeholder for hardware whose battery numbers are not measured yet.
 
@@ -147,6 +157,8 @@ class HardwareProfile:
     # Set only on a type whose mat hides the edges of the panel; None draws
     # on the whole panel.
     visible_window: VisibleWindow | None = None
+    # Set on every real type; simulated types leave it unset.
+    pack: PackProfile | None = None
 
 
 def _packed_image_bytes(width: int, height: int) -> int:
@@ -195,6 +207,11 @@ _LEGACY_BATTERY = BatteryProfile(
 
 _PALETTE = tuple(panel_format.PALETTE_RGB)
 
+_PACK_SOURCE = (
+    "hardware/BOM.md, section 'Battery pack per hardware type' "
+    "(owner-stated on 2026-12-02, not measured)"
+)
+
 _LEGACY = HardwareProfile(
     key=LEGACY_KEY,
     label="XIAO ePaper EE02 13.3in Spectra 6",
@@ -209,6 +226,7 @@ _LEGACY = HardwareProfile(
         max_image_bytes=panel_format.IMAGE_BYTES,
     ),
     simulated=False,
+    pack=PackProfile(10000, "10,000 mAh Li-Po pack, 3.7 V", _PACK_SOURCE),
 )
 
 _SIM_CLONE = HardwareProfile(
@@ -293,6 +311,7 @@ _EVALUATION = HardwareProfile(
     # hidden at the left, 49 at the right, 30 at the top and 1 at the bottom;
     # one pixel of safety is kept on each side.
     visible_window=VisibleWindow(x=48, y=30, width=702, height=448),
+    pack=PackProfile(3000, "3,000 mAh Li-Po pack, 3.7 V", _PACK_SOURCE),
 )
 
 REGISTRY: Mapping[str, HardwareProfile] = types.MappingProxyType(
@@ -375,6 +394,20 @@ def _battery_problems(profile: HardwareProfile) -> list[str]:
     return problems
 
 
+def _pack_problems(profile: HardwareProfile) -> list[str]:
+    pack = profile.pack
+    if pack is None:
+        return [f"{profile.key}: a real hardware type must carry a battery pack"]
+    problems: list[str] = []
+    if pack.nominal_mah <= 0:
+        problems.append(f"{profile.key}: pack capacity must be positive")
+    if not pack.description.strip():
+        problems.append(f"{profile.key}: pack has an empty description")
+    if not pack.source.strip():
+        problems.append(f"{profile.key}: pack has an empty source")
+    return problems
+
+
 def _window_problems(profile: HardwareProfile) -> list[str]:
     window = profile.visible_window
     if window is None:
@@ -392,6 +425,7 @@ def registry_problems() -> list[str]:
     for profile in REGISTRY.values():
         if not profile.simulated:
             problems.extend(_battery_problems(profile))
+            problems.extend(_pack_problems(profile))
         if profile.inks != ALL_SPECTRA6_INKS:
             problems.append(f"{profile.key}: profiles must carry all six inks")
         problems.extend(_window_problems(profile))
