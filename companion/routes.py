@@ -33,7 +33,7 @@ admin role (every global page and mutation).
 """
 import re
 
-from companion import airline_actions, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_rename, user_pairing, layout, page_policy, route_types, static_files, theme_preview, upload_form
+from companion import airline_actions, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, user_pairing, layout, page_policy, route_types, static_files, theme_preview, upload_form
 from companion.console import routes as console_routes
 from companion.pages import (
     airline_collection_page, airline_types_fragment, airlines_page, co_managers_card, config_page, detection_page, place_page,
@@ -409,7 +409,8 @@ ROUTES = tuple(
         device_scoped=(route.method, route.matcher) in _DEVICE_SCOPED_KEYS,
         csrf=route.csrf or (route.method, route.matcher) in CSRF_ROUTE_KEYS)
     for route in (
-        _GET_ROUTES + _POST_ROUTES + user_pairing.ROUTES + frame_rename.ROUTES
+        _GET_ROUTES + _POST_ROUTES + user_pairing.ROUTES + frame_data.ROUTES
+        + frame_rename.ROUTES
         + console_routes.ROUTES)
 )
 

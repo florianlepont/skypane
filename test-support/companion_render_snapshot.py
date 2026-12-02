@@ -142,6 +142,7 @@ _UNAUTH_GET_REQUESTS = (
     airlines_page.MANAGE_ROUTE,
     companion_app.UPDATE_ROUTE,
     "/account",
+    "/frame-data",
     "/pair-frame",
     "/frame/name",
     "/fleet",

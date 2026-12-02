@@ -14,20 +14,24 @@ from companion.ui.base import escape_html, icon_html
 CHEVRON_ICON_ID = "icon-chevron-right"
 CHIP_ICON_SIZE = 18
 CHEVRON_ICON_SIZE = 16
+SECTION_ICON_SIZE = 16
 
 
 def _attr(name, value):
     return ' %s="%s"' % (name, escape_html(value)) if value else ""
 
 
-def section_label(text, label_id="", extra_class="", tag="h2"):
+def section_label(text, label_id="", extra_class="", tag="h2", icon=""):
     """The small heading above a group: 13px, secondary ink, weight 600.
     It is the group's `<h2>`, so the page outline keeps it. A group that sits
     before the page's own heading (the More panel) passes `tag="p"` so the
-    page's h1 stays its first heading."""
-    css = "section-label" + (" " + extra_class if extra_class else "")
-    return '<%s class="%s"%s>%s</%s>' % (
-        tag, css, _attr("id", label_id), escape_html(text), tag)
+    page's h1 stays its first heading. `icon` (an icon id) draws a decorative
+    glyph before the text."""
+    css = "section-label" + (" section-label--icon" if icon else "") + (
+        " " + extra_class if extra_class else "")
+    glyph = icon_html(icon, SECTION_ICON_SIZE) if icon else ""
+    return '<%s class="%s"%s>%s%s</%s>' % (
+        tag, css, _attr("id", label_id), glyph, escape_html(text), tag)
 
 
 def chip_html(icon_id):
@@ -72,11 +76,13 @@ def row(label="", *, label_html="", icon="", detail="", detail_html="",
     return '<li class="%s"%s>%s%s</li>' % (css, attrs and " " + attrs, main, trailing_html)
 
 
-def group(rows_html, label="", label_id="", extra_class="", attrs="", label_tag="h2"):
-    """A section label (when `label` is given) above one glass surface that
-    holds `rows_html` (a run of `row()` items). A group never contains
-    another group."""
-    heading = section_label(label, label_id, tag=label_tag) if label else ""
+def group(rows_html, label="", label_id="", extra_class="", attrs="", label_tag="h2",
+          label_icon=""):
+    """A section label (when `label` is given, with `label_icon` before it
+    when that is given) above one glass surface that holds `rows_html` (a run
+    of `row()` items). A group never contains another group."""
+    heading = section_label(
+        label, label_id, tag=label_tag, icon=label_icon) if label else ""
     css = "group-block" + (" " + extra_class if extra_class else "")
     labelled = ' aria-labelledby="%s"' % escape_html(label_id) if label and label_id else ""
     return '<section class="%s"%s%s>%s<ul class="group">%s</ul></section>' % (

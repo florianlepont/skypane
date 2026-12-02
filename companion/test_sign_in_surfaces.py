@@ -279,7 +279,8 @@ def test_account_page_shows_identity_preferences_frames_and_sign_out():
     logout = doc.select_one("form[action=\"/logout\"]")
     assert logout.attrs["method"] == "post"
     assert logout.select_one("button").text() == "Sign out"
-    assert [a.attrs["href"] for a in doc.select("a")] == ["/pair-frame", "/credits"]
+    assert [a.attrs["href"] for a in doc.select("a")] == [
+        "/pair-frame", "/credits", "/frame-data"]
 
 
 def test_account_page_role_labels_and_escaping():
