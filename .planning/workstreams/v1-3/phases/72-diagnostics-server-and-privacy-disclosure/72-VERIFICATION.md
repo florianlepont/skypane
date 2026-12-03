@@ -37,7 +37,7 @@ covered_files:
   - server/history_maintenance.py
   - server/test_history_maintenance.py
   - stub-server/byos_server.py
-covered_digest: "v4:sha256:b27f2941b8738aabc3bb85d50da86aaed48ddb787bc2f8bd4ef4a91829b13af3"
+covered_digest: "v4:sha256:2434002139ab65d62c7513903b6541f3b217b3cd69e22f21d4c4dda40453c267"
 behavior_unverified: 1
 overrides_applied: 0
 behavior_unverified_items:
@@ -68,7 +68,7 @@ The code half of the goal is achieved and proven by behavioural tests I ran agai
 | The e-mail-off-the-page test allows only that address | `companion/test_frame_data_page.py::test_the_page_carries_no_frame_person_or_token` strips quoted attribute values and `CONTACT_ADDRESS`, then asserts no other `x@y.z` remains; `test_the_page_gives_an_address_for_requests` asserts the sentence in EN and FR. Both pass (non-vacuous: the check is a regex over the served body) | VERIFIED |
 | COMPLIANCE.md "Owner's answers" and ticked checklist | `COMPLIANCE.md` lines 710-744: eleven owner answers, checklist with the owner's read, the answered questions, the log, archive and hourly-summary decisions, wording and footer, contact address ticked; "setup flow and the frame's label link" and "Caddy filter deployed" unticked | PRESENT. See warnings 1 and 2 for stale text around it |
 | Deployed 2026-12-02; nightly timer enabled | `72-ROLLOUT.md` section 1 records the deploy, `caddy validate` valid, no rollback, post-deploy host checks, timer enabled, first run 2026-12-03 04:04 UTC; the brief records that run as `done files=2 failed=0 skipped=1`. I cannot reach the host: these two are taken from the repository record and the brief, not re-observed | RECORDED (not independently re-observed) |
-| `test_concurrent_writer_loses_no_row_and_never_waits_over_a_second` changed | `e104f875` (#765) adds 12 lines to `server/test_history_maintenance.py` doing the one-time conversion before the writer starts. I ran it alone and inside the 327-test server set: passes. This removes the load-flaky failure the previous rollout note recorded | VERIFIED |
+| `test_concurrent_writer_loses_no_row_and_never_waits_near_the_busy_timeout` changed | `e104f875` (#765) adds 12 lines to `server/test_history_maintenance.py` doing the one-time conversion before the writer starts. I ran it alone and inside the 327-test server set: passes. This removes the load-flaky failure the previous rollout note recorded | VERIFIED |
 
 ### Observable Truths (ROADMAP success criteria)
 
