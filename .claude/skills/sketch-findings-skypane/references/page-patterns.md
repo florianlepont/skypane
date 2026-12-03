@@ -330,7 +330,7 @@ sign-in. It is static (it reads no state; only the language changes it), in the 
 active, and opens with a chevron "Back to Account" link above the title (the Credits way-back
 markup), the page title and one purpose line. Five grouped-row groups follow: **Sent at every
 wake** and **Health report (frames with newer software)** (one row per item: the name as the label,
-then the purpose and, on the next line, how long it is kept, both in the detail; no chevron),
+then the purpose and, below it, how long it is kept in a tinted box `.frame-data-kept` (6% of the text colour, radius 10, 80% ink), both in the detail; no chevron),
 **Never sent** (label-only rows, then one row saying anything else is refused), **Who can see it**
 and **Copies and logs** (a label and a detail sentence each), then one glass panel with the quiet
 footer sentence ("not legal advice"). Labels stay short because a row label clips after two lines;

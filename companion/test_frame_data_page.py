@@ -209,6 +209,12 @@ def test_the_retention_figures_come_from_the_code_constants(rig):
     assert "The newest %d stay on the server" % _backup_default_keep() in text
 
 
+def test_each_reported_item_shows_its_retention_in_its_own_box(rig):
+    html = rig.text("owner", "en")
+    boxes = html.count('class="frame-data-kept"')
+    assert boxes == len(frame_data_page.REPORTED_ITEMS)
+
+
 def test_the_figures_follow_a_changed_constant(rig, monkeypatch):
     monkeypatch.setattr(frame_data_page, "BACKUP_COPIES_KEPT", 21)
     text = " ".join(_visible(rig.text("owner", "en")).split())
