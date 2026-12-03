@@ -464,7 +464,7 @@ def _table():
             lambda: _row(_rec(devices={TARGET: [DEVICE]})), "offered", TARGET),
         "attempts-critical": (
             lambda: _row(_rec(critical=True, devices=_attempts(3))), "attempts", None),
-        "attempts-beat-pause-order": (
+        "paused-beats-attempts": (
             lambda: _row(_rec(paused=_paused(), devices=_attempts(3))), "paused", None),
         "trial-pending-on-the-running-build": (
             lambda: _row(_rec(), events=[_result(1, "trial", RUNNING)]), "trial_pending", None),
