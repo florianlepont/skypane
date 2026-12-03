@@ -1,8 +1,9 @@
 /*
  * SkyPane companion - frame-prep/nvs-image.js.
  *
- * Builds the image of the frame's `secret` partition: one active page of the
- * ESP-IDF non-volatile storage format (version 2) that holds the namespace
+ * Builds the image of the frame's `secret` partition: two pages of the
+ * ESP-IDF non-volatile storage format (version 2), laid out as the ESP-IDF
+ * generator lays them out: a first page that holds the namespace
  * `skypane` and exactly two string items, in this order: `enrol_secret` and
  * `api_base`. The frame reads them at boot. Nothing about a network is
  * accepted here, so none can be written.
@@ -12,6 +13,8 @@
  * text and nothing else. These functions return values and keep no copy.
  */
 
+import { validateApiBase } from "./api-base.js";
+
 const PAGE_BYTES = 4096;
 const HEADER_BYTES = 32;
 const BITMAP_BYTES = 32;
@@ -19,10 +22,13 @@ const ENTRY_BYTES = 32;
 const MAX_ENTRIES = 126;
 const TYPE_U8 = 0x01;
 const TYPE_STRING = 0x21;
-const PAGE_ACTIVE = 0xfffffffe;
+const PAGE_FULL = 0xfffffffc;
 const VERSION_2 = 0xfe;
 const KEY_BYTES = 16;
-const API_BASE_MAX_BYTES = 127;
+const SECRET_PATTERN = /^[0-9a-f]{64}$/;
+// The only inputs the builder takes. There is no place for a network name, a
+// password or a static address: anything else is refused rather than ignored.
+const ALLOWED_INPUTS = ["secret", "apiBase"];
 
 export const NAMESPACE = "skypane";
 export const KEY_SECRET = "enrol_secret";
@@ -58,7 +64,7 @@ function entryHeaderCrc(entry) {
 
 function keyBytes(key) {
   const encoded = new TextEncoder().encode(key);
-  if (encoded.length < 1 || encoded.length > KEY_BYTES - 1) throw new Error("bad key");
+  if (encoded.length < 1 || encoded.length > KEY_BYTES - 1) throw new Error("bad_key");
   const out = new Uint8Array(KEY_BYTES);
   out.set(encoded);
   return out;
@@ -82,6 +88,7 @@ function namespaceEntry(name) {
 function stringEntries(key, value) {
   const data = new Uint8Array([...new TextEncoder().encode(value), 0]);
   const dataEntries = Math.ceil(data.length / ENTRY_BYTES);
+  if (1 + dataEntries > MAX_ENTRIES - 1) throw new Error("value_too_long");
   const header = blankEntry();
   header[0] = 1;
   header[1] = TYPE_STRING;
@@ -101,16 +108,21 @@ function stringEntries(key, value) {
 }
 
 function buildNvs(namespace, items, size) {
-  if (size % PAGE_BYTES || size < 3 * PAGE_BYTES) throw new Error("bad size");
+  if (size % PAGE_BYTES || size < 3 * PAGE_BYTES) throw new Error("bad_size");
   const image = new Uint8Array(size).fill(0xff);
   const entries = [namespaceEntry(namespace)];
   for (const [key, value] of items) entries.push(...stringEntries(key, value));
-  if (entries.length > MAX_ENTRIES) throw new Error("too many entries");
-  const header = image.subarray(0, HEADER_BYTES);
-  put32(header, 0, PAGE_ACTIVE);
-  put32(header, 4, 0);
-  header[8] = VERSION_2;
-  put32(header, 28, crc32(header.subarray(4, 28), 0xffffffff));
+  if (entries.length > MAX_ENTRIES) throw new Error("too_many_entries");
+  // The generator closes every page it starts: the first page (the one with
+  // the entries) and a second, empty page are both marked full, with sequence
+  // numbers 0 and 1. The frame's firmware reads exactly this layout.
+  [0, 1].forEach((sequence) => {
+    const header = image.subarray(sequence * PAGE_BYTES, sequence * PAGE_BYTES + HEADER_BYTES);
+    put32(header, 0, PAGE_FULL);
+    put32(header, 4, sequence);
+    header[8] = VERSION_2;
+    put32(header, 28, crc32(header.subarray(4, 28), 0xffffffff));
+  });
   const bitmap = image.subarray(HEADER_BYTES, HEADER_BYTES + BITMAP_BYTES);
   entries.forEach((entry, index) => {
     image.set(entry, HEADER_BYTES + BITMAP_BYTES + index * ENTRY_BYTES);
@@ -120,22 +132,27 @@ function buildNvs(namespace, items, size) {
 }
 
 function checkedApiBase(apiBase) {
-  const bytes = new TextEncoder().encode(apiBase).length;
-  if (!/^https:\/\/[!#-+\--~]+$/.test(apiBase) || bytes > API_BASE_MAX_BYTES) {
-    throw new Error("bad api base");
-  }
+  const verdict = validateApiBase(apiBase);
+  if (!verdict.ok) throw new Error(verdict.code);
   return apiBase;
 }
 
 /**
  * The secret partition image of `size` bytes holding the secret and the
- * address the frame calls, and nothing else.
+ * address the frame calls, and nothing else. `inputs` has exactly the
+ * properties `secret` (64 lowercase hex characters) and `apiBase`; any other
+ * property throws `unknown_key`. Every error message is a code, never a value.
  */
-export function buildSecretImage({ secret, apiBase }, size) {
-  if (!/^[0-9a-f]{64}$/.test(secret)) throw new Error("bad secret");
+export function buildSecretImage(inputs, size) {
+  if (Object.keys(inputs).some((name) => !ALLOWED_INPUTS.includes(name))) {
+    throw new Error("unknown_key");
+  }
+  if (typeof inputs.secret !== "string" || !SECRET_PATTERN.test(inputs.secret)) {
+    throw new Error("bad_secret");
+  }
   return buildNvs(
     NAMESPACE,
-    [[KEY_SECRET, secret], [KEY_API_BASE, checkedApiBase(apiBase)]],
+    [[KEY_SECRET, inputs.secret], [KEY_API_BASE, checkedApiBase(inputs.apiBase)]],
     size,
   );
 }

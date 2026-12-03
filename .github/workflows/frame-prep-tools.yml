@@ -1,0 +1,69 @@
+# SkyPane - Frame preparation tools workflow.
+#
+# The companion builds the secret partition image and checks the device
+# address in the browser. Both are compared here with the project's real
+# tools, in the pinned container, whenever anything they depend on changes:
+#   nvs-golden         regenerates every committed vector with the ESP-IDF NVS
+#                      partition generator (the command firmware/provision.sh
+#                      runs) and compares the bytes; the regenerated vectors
+#                      are uploaded on every run.
+#   validation-parity  runs the real firmware/provision.sh --dry-run on every
+#                      address case and compares its verdict with the table.
+name: Frame preparation tools
+
+on:
+  push:
+    paths:
+      - 'companion/static/frame-prep/**'
+      - 'companion/testdata/frame_prep/**'
+      - 'firmware/provision.sh'
+      - 'firmware/partitions.csv'
+      - 'firmware/main/nvs_schema.h'
+      - 'firmware/tests/check_nvs_golden.sh'
+      - 'firmware/tests/check_prepare_validation_parity.sh'
+      - '.github/workflows/frame-prep-tools.yml'
+  pull_request:
+    paths:
+      - 'companion/static/frame-prep/**'
+      - 'companion/testdata/frame_prep/**'
+      - 'firmware/provision.sh'
+      - 'firmware/partitions.csv'
+      - 'firmware/main/nvs_schema.h'
+      - 'firmware/tests/check_nvs_golden.sh'
+      - 'firmware/tests/check_prepare_validation_parity.sh'
+      - '.github/workflows/frame-prep-tools.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  nvs-golden:
+    name: NVS vectors equal the real generator's output
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Regenerate every vector and compare it with the committed bytes
+        run: sh firmware/tests/check_nvs_golden.sh --keep "${RUNNER_TEMP}/nvs-golden-regenerated"
+
+      - name: Upload the regenerated vectors
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvs-golden-regenerated
+          path: ${{ runner.temp }}/nvs-golden-regenerated
+          retention-days: 7
+          if-no-files-found: warn
+
+  validation-parity:
+    name: Address rule equals the real provision.sh
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Judge every address case with the real provision.sh
+        run: sh firmware/tests/check_prepare_validation_parity.sh
