@@ -436,7 +436,6 @@ def test_a_frame_out_of_attempts_is_listed_with_a_link_to_it_and_a_retry(rig):
     assert row.select_one("a.row__main").attrs["href"] == (
         "/fleet?frame=%s&view=versions" % frames[2].id)
     assert "%s · 3/3 attempts" % OLD in row.select_one(".row__detail").text()
-    assert "Failed" in row.select_one(".row__value").text()
     forms = _forms(row, card.RETRY_ROUTE)
     assert len(forms) == 1
     form = forms[0]
@@ -479,7 +478,7 @@ def test_the_block_names_no_address_and_reads_in_french(rig):
     for body in (english, french):
         assert not re.search(r"(?i)\b[0-9a-f]{2}(:[0-9a-f]{2}){5}\b", body)
     group = [g for g in _root(french).select(".group-block") if "Cadres en erreur" in g.text()][0]
-    assert "3/3 essais" in group.text() and "Échec" in group.text()
+    assert "3/3 essais" in group.text()
     assert "Réessayer" in _button_texts(group)
     assert "Frames in error" not in group.text()
 

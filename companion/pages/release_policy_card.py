@@ -555,8 +555,6 @@ def _error_row(section, row):
         else i18n.t(_ERROR_DETAIL_BARE) % counts)
     return ui_groups.row(
         row["name"], detail=detail, href=_frame_href(row["id"]),
-        value_html=ui_components.pill_html(
-            i18n.t(_RESULT_FAILED), "warn", dot_class="dot--error"),
         trailing_html=_retry_form(section, row, version))
 
 
