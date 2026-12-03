@@ -409,6 +409,81 @@ def test_release_rows_carry_a_promoted_paused_or_critical_chip_and_nothing_other
     assert BENCH not in chips
 
 
+# --- frames in error ---------------------------------------------------------------------
+
+
+def _error_group(root):
+    groups = [g for g in root.select(".group-block") if "Frames in error" in g.text()]
+    assert len(groups) <= 1
+    return groups[0] if groups else None
+
+
+def test_with_no_frame_out_of_attempts_there_is_no_frames_in_error_block(rig):
+    server, admin, _frames = rig
+    _promote(server.state_dir)
+    assert _error_group(_root(_page(server, admin))) is None
+
+
+def test_a_frame_out_of_attempts_is_listed_with_a_link_to_it_and_a_retry(rig):
+    server, admin, frames = rig
+    _promote(server.state_dir)
+    _exhaust(server.state_dir, NEW, frames[2].mac)
+    group = _error_group(_root(_page(server, admin)))
+    rows = group.select("li.row")
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.select_one(".row__label").text() == "sim-3"
+    assert row.select_one("a.row__main").attrs["href"] == (
+        "/fleet?frame=%s&view=versions" % frames[2].id)
+    assert "%s · 3/3 attempts" % OLD in row.select_one(".row__detail").text()
+    assert "Failed" in row.select_one(".row__value").text()
+    forms = _forms(row, card.RETRY_ROUTE)
+    assert len(forms) == 1
+    form = forms[0]
+    assert _button_texts(form) == ["Retry"]
+    assert form.find("input", attrs={"name": "frame", "value": frames[2].id})
+    assert form.find("input", attrs={"name": "version", "value": NEW})
+    assert form.find("input", attrs={"name": "hardware_type", "value": SIM})
+    assert form.find("input", attrs={"name": "csrf_token"})
+    assert form.find("button").attrs["aria-label"] == "Retry %s" % "sim-3"
+
+
+def test_only_frames_that_used_their_attempts_are_listed(rig):
+    server, admin, frames = rig
+    _promote(server.state_dir)
+    _exhaust(server.state_dir, NEW, frames[2].mac)
+    path = firmware_registry.registry_path(server.state_dir, SIM)
+    with open(path) as fh:
+        document = json.load(fh)
+    document["policy"]["devices"][NEW][frames[0].mac] = {
+        "attempts": 2, "last_token": "fail-hash", "last_at": rps.NOW, "installed_at": None}
+    atomic_io.atomic_write(path, json.dumps(document))
+    group = _error_group(_root(_page(server, admin)))
+    assert [r.select_one(".row__label").text() for r in group.select("li.row")] == ["sim-3"]
+
+
+def test_a_frame_that_caught_up_is_not_in_error_any_more(rig):
+    server, admin, frames = rig
+    _promote(server.state_dir)
+    _exhaust(server.state_dir, NEW, frames[2].mac)
+    _write_report(server.state_dir, {f.mac: NEW for f in frames})
+    assert _error_group(_root(_page(server, admin))) is None
+
+
+def test_the_block_names_no_address_and_reads_in_french(rig):
+    server, admin, frames = rig
+    _promote(server.state_dir)
+    _exhaust(server.state_dir, NEW, frames[2].mac)
+    english = _page(server, admin)
+    french = _page(server, admin, lang="fr")
+    for body in (english, french):
+        assert not re.search(r"(?i)\b[0-9a-f]{2}(:[0-9a-f]{2}){5}\b", body)
+    group = [g for g in _root(french).select(".group-block") if "Cadres en erreur" in g.text()][0]
+    assert "3/3 essais" in group.text() and "Échec" in group.text()
+    assert "Réessayer" in _button_texts(group)
+    assert "Frames in error" not in group.text()
+
+
 # --- French ------------------------------------------------------------------------------
 
 

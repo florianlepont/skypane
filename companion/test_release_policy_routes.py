@@ -23,12 +23,13 @@ from server import device_config, hardware
 from server.firmware import registry as firmware_registry
 
 LEGACY = hardware.LEGACY_KEY
+SIM = hardware.SIM_CLONE_KEY
 OLD = "fw-v1.1.0"
 NEW = "fw-v1.2.0"
 NOTE = "Improve Wi-Fi reading and clearer health log"
 ROUTES = (
     card.RECOMMEND_ROUTE, card.CLEAR_ROUTE, card.PAUSE_ROUTE, card.RESUME_ROUTE,
-    card.CRITICAL_ROUTE)
+    card.CRITICAL_ROUTE, card.RETRY_ROUTE)
 
 
 @pytest.fixture(autouse=True)
@@ -401,9 +402,13 @@ def test_critical_on_a_release_that_is_not_promoted_is_named(rig):
     (card.PAUSE_ROUTE, "pause_release", {"version": NEW}),
     (card.RESUME_ROUTE, "resume_release", {"version": NEW, "confirm": "yes"}),
     (card.CRITICAL_ROUTE, "set_critical", {"version": NEW, "critical": "off"}),
+    (card.RETRY_ROUTE, "reset_attempts", {"version": NEW, "frame": "{frame}"}),
 ])
 def test_a_registry_failure_shows_the_generic_failure_and_audits_it(rig, monkeypatch, path, function, form):
     server, admin = rig
+    if path == card.RETRY_ROUTE:
+        server, admin, fleet = _retry_rig(server, monkeypatch)
+        form = dict(form, frame=fleet.dev_a.id, hardware_type=SIM)
 
     def broken(*_args, **_kwargs):
         raise TimeoutError("lock")
@@ -415,5 +420,141 @@ def test_a_registry_failure_shows_the_generic_failure_and_audits_it(rig, monkeyp
     action = {
         card.RECOMMEND_ROUTE: "release.recommend", card.CLEAR_ROUTE: "release.recommend_clear",
         card.PAUSE_ROUTE: "release.pause", card.RESUME_ROUTE: "release.resume",
-        card.CRITICAL_ROUTE: "release.critical"}[path]
+        card.CRITICAL_ROUTE: "release.critical", card.RETRY_ROUTE: "release.retry"}[path]
     assert [row["outcome"] for row in _rows(server, action)] == ["failed"]
+
+
+# --- retry this frame -------------------------------------------------------------------------
+
+
+def _write_report(state_dir, running):
+    document = {"schema": 1, "next_seq": 40, "devices": {
+        mac: {"fw_version": version, "reported_at": rps.NOW, "events": [], "hardware_type": SIM}
+        for mac, version in running.items()}}
+    with open(firmware_registry.device_report_path(state_dir), "w") as fh:
+        json.dump(document, fh)
+
+
+def _set_attempts(state_dir, version, mac, attempts):
+    path = firmware_registry.registry_path(state_dir, SIM)
+    with open(path) as fh:
+        document = json.load(fh)
+    document["policy"]["devices"].setdefault(version, {})[mac] = {
+        "attempts": attempts, "last_token": "fail-hash", "last_at": rps.NOW,
+        "installed_at": None}
+    with open(path, "w") as fh:
+        json.dump(document, fh)
+
+
+def _attempts_of(state_dir, version, mac):
+    rows = rps.policy_of(state_dir, SIM)["devices"].get(version, {})
+    return rows[mac]["attempts"] if mac in rows else None
+
+
+def _retry_rig(server, monkeypatch):
+    """Two frames of one type that both used their three attempts on the
+    promoted release, plus a frame of another type."""
+    monkeypatch.setenv(hardware.SIM_ENV_VAR, "1")
+    fleet = seed_two_device_fleet(server.state_dir, with_landscape=True)
+    rps.publish(server.state_dir, OLD, notes=["older"], hardware_type=SIM)
+    rps.publish(server.state_dir, NEW, notes=[NOTE], hardware_type=SIM)
+    assert firmware_registry.set_recommended(
+        server.state_dir, NEW, now=rps.NOW, hardware_type=SIM, summary_en=NOTE,
+        summary_fr=NOTE) == "recommended"
+    _write_report(server.state_dir, {fleet.dev_a.mac: OLD, fleet.dev_b.mac: OLD})
+    _set_attempts(server.state_dir, NEW, fleet.dev_a.mac, 3)
+    _set_attempts(server.state_dir, NEW, fleet.dev_b.mac, 3)
+    return server, fx.admin_cookie(server.state_dir), fleet
+
+
+@pytest.fixture
+def retry_rig(app_server_in_process, monkeypatch):
+    return _retry_rig(app_server_in_process, monkeypatch)
+
+
+def _retry(server, cookie, frame, version=NEW, hardware_type=SIM):
+    return fx.post(server, cookie, card.RETRY_ROUTE, {
+        "frame": frame, "version": version, "hardware_type": hardware_type})
+
+
+def test_retry_gives_that_frame_its_attempts_back_and_nobody_elses(retry_rig):
+    server, admin, fleet = retry_rig
+    status, headers, _body = _retry(server, admin, fleet.dev_a.id)
+    assert status == 303 and headers["Location"] == card.PAGE_ROUTE
+    assert _attempts_of(server.state_dir, NEW, fleet.dev_a.mac) is None
+    assert _attempts_of(server.state_dir, NEW, fleet.dev_b.mac) == 3
+    page = _flash_page(server, admin, headers)
+    assert "Attempts reset" in page
+    assert fleet.dev_a.mac not in page and fleet.dev_b.mac not in page
+
+
+def test_after_a_retry_the_frame_leaves_the_block_and_the_other_stays(retry_rig):
+    server, admin, fleet = retry_rig
+    _retry(server, admin, fleet.dev_a.id)
+    page = fx.get(server, admin, card.PAGE_ROUTE)[2]
+    assert "href=\"/fleet?frame=%s&amp;view=versions\"" % fleet.dev_b.id in page
+    assert "href=\"/fleet?frame=%s&amp;view=versions\"" % fleet.dev_a.id not in page
+
+
+def test_retry_writes_one_activity_row_with_the_version_and_the_frame(retry_rig):
+    server, admin, fleet = retry_rig
+    _retry(server, admin, fleet.dev_a.id)
+    rows = _rows(server, "release.retry")
+    assert len(rows) == 1 and rows[0]["outcome"] == "ok" and rows[0]["target_id"] == SIM
+    detail = json.loads(rows[0]["detail"])
+    assert detail == {"version": NEW, "frame": fleet.dev_a.id}
+    assert fleet.dev_a.mac not in rows[0]["detail"]
+
+
+@pytest.mark.parametrize("which", ["unknown", "malformed", "empty", "other_type", "live"])
+def test_a_frame_that_is_not_a_frame_of_that_type_is_named_and_nothing_changes(retry_rig, which):
+    server, admin, fleet = retry_rig
+    frame = {
+        "unknown": "d_00000000", "malformed": "../../etc/passwd", "empty": "",
+        "other_type": fleet.landscape.id, "live": fleet.live.id}[which]
+    before = rps.registry_bytes(server.state_dir, SIM)
+    status, headers, _body = _retry(server, admin, frame)
+    assert status == 303
+    assert "Frame not found" in _flash_page(server, admin, headers)
+    assert rps.registry_bytes(server.state_dir, SIM) == before
+    rows = _rows(server, "release.retry")
+    assert [row["outcome"] for row in rows] == ["failed"]
+    assert "passwd" not in rows[0]["detail"]
+
+
+def test_a_frame_with_attempts_left_has_nothing_to_retry(retry_rig):
+    server, admin, fleet = retry_rig
+    _set_attempts(server.state_dir, NEW, fleet.dev_a.mac, 2)
+    before = rps.registry_bytes(server.state_dir, SIM)
+    status, headers, _body = _retry(server, admin, fleet.dev_a.id)
+    assert status == 303 and "Nothing to retry" in _flash_page(server, admin, headers)
+    assert rps.registry_bytes(server.state_dir, SIM) == before
+    assert [row["outcome"] for row in _rows(server, "release.retry")] == ["failed"]
+
+
+def test_a_retry_on_another_release_than_the_one_used_up_changes_nothing(retry_rig):
+    server, admin, fleet = retry_rig
+    _set_attempts(server.state_dir, OLD, fleet.dev_a.mac, 1)
+    before = rps.registry_bytes(server.state_dir, SIM)
+    status, headers, _body = _retry(server, admin, fleet.dev_a.id, version=OLD)
+    assert status == 303 and "Nothing to retry" in _flash_page(server, admin, headers)
+    assert rps.registry_bytes(server.state_dir, SIM) == before
+
+
+@pytest.mark.parametrize("version", ["<script>alert(1)</script>", "", "../../x", "fw-v1.2.0" + "0" * 40])
+def test_a_malformed_version_on_retry_is_refused_before_anything_renders(retry_rig, version):
+    server, admin, fleet = retry_rig
+    before = rps.registry_bytes(server.state_dir, SIM)
+    status, headers, body = _retry(server, admin, fleet.dev_a.id, version=version)
+    assert status == 303 and "<script>alert" not in body
+    page = _flash_page(server, admin, headers)
+    assert "That request was not valid" in page and "<script>alert" not in page
+    assert rps.registry_bytes(server.state_dir, SIM) == before
+
+
+def test_a_retry_aimed_at_a_type_that_is_not_available_is_refused(retry_rig):
+    server, admin, fleet = retry_rig
+    before = rps.registry_bytes(server.state_dir, SIM)
+    status, headers, _body = _retry(server, admin, fleet.dev_a.id, hardware_type="no-such-type")
+    assert status == 303 and "That request was not valid" in _flash_page(server, admin, headers)
+    assert rps.registry_bytes(server.state_dir, SIM) == before
