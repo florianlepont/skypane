@@ -1,17 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Admin console routes for preparing a frame from the browser: the page, the
 manifest and the bytes of a release's frame set, the verdict on the chip that
-is plugged in, and the commit that registers it after its flash was verified.
+is plugged in, the commit that registers it after its flash was verified and
+the first-contact status of a prepared frame.
 
 Security invariants:
 - Every route is administrator-only and both POSTs carry the anti-forgery
   token. A plain user and an anonymous caller never reach a handler.
 - The enrolment secret never reaches the server. The commit carries only the
-  SHA-256 of its hex text; no answer, audit row or log line repeats it.
+  SHA-256 of its hex text; no answer, audit row or log line repeats it. Each
+  POST reads a fixed list of field names and refuses any other name (a secret,
+  a network value, a replace flag) before a value is looked at.
 - Whether a chip may be written is decided here, before any write and again
   inside the commit transaction. A chip that reports the live frame's MAC, a
   registered, pending or retired frame is refused, and a database that cannot
-  be read answers 503 so that nothing is authorised.
+  be read answers 503 so that nothing is authorised. These routes never
+  replace a frame.
+- Refused attempts are counted per session and overall; a locked caller is
+  answered 429 before the database is opened, so probing cannot grow the
+  audit table.
 - A file is served only by the bare SHA-256 of a registered frame-set file or
   release image (`frame_set.file_path`); no path is built from request text.
 - The address every frame calls comes from the `SKYPANE_DEVICE_BASE_URL`
@@ -24,13 +31,15 @@ import json
 import os
 import re
 import sqlite3
+import time
 import uuid
+from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
-from companion import audit, route_types
+from companion import audit, device_scope, route_types, throttle
+from companion.console import pairing
 from companion.pages import prepare_page
 from companion.ui import base as ui_base
-from companion import device_scope
 from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 
@@ -47,15 +56,79 @@ DEVICE_BASE_URL_ENV = "SKYPANE_DEVICE_BASE_URL"
 _API_BASE_MAX_BYTES = 127
 _API_BASE_RE = re.compile(r"https://[!#-+\--~]+")
 
-_CSRF_FIELD = "csrf_token"
-_CHECK_FIELDS = frozenset({_CSRF_FIELD, "mac", "hardware_type", "release"})
-_COMMIT_FIELDS = _CHECK_FIELDS | {"secret_sha256"}
+# The only field names each POST reads. A name outside its list is refused
+# before any value is looked at, so a secret, a network value or a replace
+# flag cannot reach the operation, the audit log or the output. The reset
+# routes build their own lists from the same pieces.
+CSRF_FIELD = "csrf_token"
+FRAME_FIELDS = frozenset({"mac", "hardware_type", "release"})
+CHECK_FIELDS = FRAME_FIELDS | {CSRF_FIELD}
+COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
+COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD, "note"}
+NOTE_MAX = 200
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
+
+# Refused attempts (a refusing verdict, 400, 404 and 409 answers) are counted
+# per session and overall. Accepted attempts and storage errors are not.
+SESSION_LIMIT = 10
+SESSION_LOCKOUT_S = 300
+GLOBAL_LIMIT = 40
+GLOBAL_LOCKOUT_S = 900
+_GLOBAL_KEY = "frame-prepare"
 _JSON_TYPE = "application/json; charset=utf-8"
 _BINARY_TYPE = "application/octet-stream"
 
 _INVALID = {"error": "invalid_request"}
 _UNAVAILABLE = {"error": "unavailable"}
+_THROTTLED = {"error": "throttled"}
+
+
+class RefusalThrottle:
+    """A per-session and an overall lockout on refused attempts. A locked
+    caller is answered before any database is opened."""
+
+    def __init__(self, session_limit, session_lockout_s, global_limit, global_lockout_s,
+                 clock=time.time):
+        self._session = throttle.LockoutThrottle(
+            session_limit, session_lockout_s, clock=clock)
+        self._overall = throttle.LockoutThrottle(
+            global_limit, global_lockout_s, clock=clock)
+
+    def retry_after(self, key):
+        """Whole seconds until `key` may try again, or 0."""
+        return max(self._session.locked_for(key), self._overall.locked_for(_GLOBAL_KEY))
+
+    def record(self, key):
+        """Count one refused attempt against the session and overall buckets
+        (neither short-circuits the other)."""
+        self._session.record_failure(key)
+        self._overall.record_failure(_GLOBAL_KEY)
+
+    def reset(self):
+        self._session.reset()
+        self._overall.reset()
+
+
+THROTTLE = RefusalThrottle(SESSION_LIMIT, SESSION_LOCKOUT_S, GLOBAL_LIMIT, GLOBAL_LOCKOUT_S)
+
+
+class Answer(NamedTuple):
+    """The status and JSON body a route sends, and whether the attempt was
+    refused (counted by the throttle)."""
+
+    status: int
+    payload: dict
+    refused: bool = False
+
+
+class Request(NamedTuple):
+    """A well-formed request: the normalised MAC, a preparable hardware type,
+    a flashable release and the posted form."""
+
+    mac: str
+    hardware_type: str
+    release: str
+    form: dict
 
 
 def device_api_base(environ=None):
@@ -69,8 +142,19 @@ def device_api_base(environ=None):
     return value if _API_BASE_RE.fullmatch(value) else None
 
 
-def _json(h, status, payload):
-    h.send_bytes(status, _JSON_TYPE, json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+def _json(h, status, payload, extra_headers=()):
+    body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    if not extra_headers:
+        return h.send_bytes(status, _JSON_TYPE, body)
+    h.send_response(status)
+    h.send_header("Content-Type", _JSON_TYPE)
+    h.send_header("Content-Length", str(len(body)))
+    h.send_header("Cache-Control", "no-store")
+    for name, value in extra_headers:
+        h.send_header(name, value)
+    h._send_hardening_headers()
+    h.end_headers()
+    h.wfile.write(body)
 
 
 def _flashable(state_dir, hardware_type, release):
@@ -108,7 +192,9 @@ def handle_manifest(h, m):
 
 
 def handle_file(h, m):
-    path = frame_set.file_path(h.args.state_dir, m.captured)
+    path = None
+    if not urlsplit(h.path).query:
+        path = frame_set.file_path(h.args.state_dir, m.captured)
     data = None
     if path is not None:
         try:
@@ -121,62 +207,117 @@ def handle_file(h, m):
     return h.send_bytes(200, _BINARY_TYPE, data)
 
 
-def _request_fields(h, allowed):
-    """The posted fields, or None when one is missing or unexpected (checked
-    on the names before any value is read)."""
+def _preparable_type(hardware_type):
+    return (hardware_type in hardware.available_types()
+            and not hardware.REGISTRY[hardware_type].simulated)
+
+
+def read_fields(h, required, allowed):
+    """The posted form, or None unless its names include every `required`
+    name and no name outside `allowed` (decided on the names alone, before
+    any value is read)."""
     form = h.read_form()
-    if set(form) != allowed:
+    names = set(form)
+    if not required <= names or not names <= allowed:
         return None
     return form
 
 
-def _checked_request(h, allowed):
-    """(mac, hardware type, release, form) of a well-formed request, else
-    None. The type and release must be a flashable pair."""
-    form = _request_fields(h, allowed)
+def parse_request(h, required, allowed):
+    """A `Request`, or the refusing `Answer`: 400 for a field list, MAC or
+    hardware type that is not accepted, 404 for a release that cannot be
+    flashed."""
+    form = read_fields(h, required, allowed)
     if form is None:
-        return None
+        return Answer(400, _INVALID, True)
     mac = form["mac"].strip().lower()
     hardware_type, release = form["hardware_type"], form["release"]
-    if not fleet_db.is_mac(mac) or not _flashable(h.args.state_dir, hardware_type, release):
-        return None
-    return mac, hardware_type, release, form
+    if not fleet_db.is_mac(mac) or not _preparable_type(hardware_type):
+        return Answer(400, _INVALID, True)
+    if not _flashable(h.args.state_dir, hardware_type, release):
+        return Answer(404, _UNAVAILABLE, True)
+    return Request(mac, hardware_type, release, form)
+
+
+def outcome_answer(error):
+    """The `Answer` for an exception the operation raised: a refusal is 409
+    with its reason word, malformed input 400, an unreadable database 503
+    with a fixed body. Nothing of the exception reaches the answer."""
+    if isinstance(error, fleet_ops.PrepareRefused):
+        return Answer(409, {"error": "refused", "reason": error.reason}, True)
+    if isinstance(error, ValueError):
+        return Answer(400, _INVALID, True)
+    return Answer(503, _UNAVAILABLE)
+
+
+_OUTCOME_ERRORS = (
+    fleet_ops.PrepareRefused, ValueError, sqlite3.Error, fleet_db.FleetDbError)
+
+
+def serve(h, work):
+    """Send the answer of `work()` (an `Answer`) unless the caller is locked,
+    which is answered 429 with Retry-After before `work` can open the
+    database. A refused attempt is counted."""
+    key = pairing.session_key(h)
+    wait = THROTTLE.retry_after(key)
+    if wait:
+        return _json(h, 429, _THROTTLED, (("Retry-After", str(wait)),))
+    try:
+        answer = work()
+    except _OUTCOME_ERRORS as error:
+        answer = outcome_answer(error)
+    if answer.refused:
+        THROTTLE.record(key)
+    return _json(h, answer.status, answer.payload)
+
+
+def in_fleet(h, operation):
+    """`operation(conn)` over a fresh fleet.db connection, closed after."""
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        return operation(conn)
+    finally:
+        conn.close()
+
+
+def _check_answer(h):
+    parsed = parse_request(h, FRAME_FIELDS, CHECK_FIELDS)
+    if isinstance(parsed, Answer):
+        return parsed
+    verdict = in_fleet(h, lambda conn: fleet_ops.prepare_verdict(
+        conn, h.args.state_dir, parsed.mac, parsed.hardware_type))
+    return Answer(200, {
+        "verdict": verdict.verdict, "reset_allowed": verdict.replace_allowed,
+        "api_base": device_api_base()}, verdict.verdict != fleet_ops.PREPARE_NEW)
+
+
+def _commit_answer(h):
+    parsed = parse_request(h, COMMIT_REQUIRED, COMMIT_FIELDS)
+    if isinstance(parsed, Answer):
+        return parsed
+    secret, note = parsed.form["secret_sha256"], parsed.form.get("note", "")
+    if not _HASH_RE.fullmatch(secret) or len(note) > NOTE_MAX:
+        return Answer(400, _INVALID, True)
+    actor = audit.actor_for(h)
+
+    def commit(conn):
+        done = fleet_ops.prepare_commit(
+            conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
+            secret, actor, note=note)
+        return done, fleet_ops.prepared_record(conn, done.label_id)
+
+    done, record = in_fleet(h, commit)
+    return Answer(200, {
+        "label_id": done.label_id, "state": fleet_ops.CONTACT_WAITING,
+        "pack_mah": None if record is None else record.pack_nominal_mah})
 
 
 def handle_check(h, m):
-    request = _checked_request(h, _CHECK_FIELDS)
-    if request is None:
-        return _json(h, 400, _INVALID)
-    mac, hardware_type, _release, _form = request
-    try:
-        conn = fleet_db.connect(h.args.state_dir)
-        try:
-            verdict = fleet_ops.prepare_verdict(conn, h.args.state_dir, mac, hardware_type)
-        finally:
-            conn.close()
-    except (sqlite3.Error, fleet_db.FleetDbError):
-        return _json(h, 503, _UNAVAILABLE)
-    return _json(h, 200, {"verdict": verdict.verdict, "api_base": device_api_base()})
+    return serve(h, lambda: _check_answer(h))
 
 
 def handle_commit(h, m):
-    request = _checked_request(h, _COMMIT_FIELDS)
-    if request is None or not _HASH_RE.fullmatch(request[3]["secret_sha256"]):
-        return _json(h, 400, _INVALID)
-    mac, hardware_type, release, form = request
-    try:
-        conn = fleet_db.connect(h.args.state_dir)
-        try:
-            done = fleet_ops.prepare_commit(
-                conn, h.args.state_dir, mac, hardware_type, release,
-                form["secret_sha256"], audit.actor_for(h))
-        finally:
-            conn.close()
-    except fleet_ops.PrepareRefused as refusal:
-        return _json(h, 409, {"error": "refused", "reason": refusal.reason})
-    except (sqlite3.Error, fleet_db.FleetDbError):
-        return _json(h, 503, _UNAVAILABLE)
-    return _json(h, 200, {"label_id": done.label_id, "state": "waiting"})
+    return serve(h, lambda: _commit_answer(h))
 
 
 def _label_id(text):
@@ -205,11 +346,8 @@ def handle_status(h, m):
     reading = None
     if label is not None:
         try:
-            conn = fleet_db.connect(h.args.state_dir)
-            try:
-                reading = fleet_ops.prepare_contact(conn, h.args.state_dir, label)
-            finally:
-                conn.close()
+            reading = in_fleet(h, lambda conn: fleet_ops.prepare_contact(
+                conn, h.args.state_dir, label))
         except (sqlite3.Error, fleet_db.FleetDbError):
             return _json(h, 503, _UNAVAILABLE)
     if reading is None:
