@@ -61,7 +61,7 @@ Production deploy waits for the Phase 47.1 gate (baseline window 47.1-09) or the
 ### Code
 - `server/firmware/registry.py`, `server/firmware/offer.py`, `server/firmware/frame_set.py`, `server/firmware/cli.py` — release registry, `compute_offer()`, `reconcile()`, `update_view()`
 - `stub-server/byos_server.py` — display path that records reports and serves offers
-- `stub-server/test_phase47_freeze.py`, `stub-server/test_ota_offer.py`, `stub-server/test_ota_fleet_regression.py`
+- `stub-server/test_measured_fields_freeze.py`, `stub-server/test_ota_offer.py`, `stub-server/test_ota_fleet_regression.py`
 - `companion/pages/update_page.py` — owner update page (885 lines, size guard)
 - `firmware/main/ota_policy.c`, `ota_policy.h` — `fp_ota_decide()` trial rules and battery gate
 - `firmware/SIGNING.md`, `hardware/BATTERY-MODEL.md`
