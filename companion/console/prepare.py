@@ -24,12 +24,14 @@ import json
 import os
 import re
 import sqlite3
+import uuid
 from urllib.parse import parse_qs, urlsplit
 
 from companion import audit, route_types
 from companion.pages import prepare_page
 from companion.ui import base as ui_base
-from server import fleet_db, fleet_ops, hardware
+from companion import device_scope
+from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 
 PREPARE_PATH = prepare_page.PREPARE_ROUTE
@@ -38,6 +40,7 @@ FILES_PREFIX = PREPARE_PATH + "/files/"
 FILES_SUFFIX = ".bin"
 CHECK_PATH = PREPARE_PATH + "/check"
 COMMIT_PATH = PREPARE_PATH + "/commit"
+STATUS_PREFIX = PREPARE_PATH + "/status/"
 
 DEVICE_BASE_URL_ENV = "SKYPANE_DEVICE_BASE_URL"
 # Mirrors firmware/main/api_base.h (128 bytes including the NUL).
@@ -176,6 +179,48 @@ def handle_commit(h, m):
     return _json(h, 200, {"label_id": done.label_id, "state": "waiting"})
 
 
+def _label_id(text):
+    """`text` when it is a lower-case canonical UUID, else None."""
+    try:
+        return text if str(uuid.UUID(text)) == text else None
+    except ValueError:
+        return None
+
+
+def _registered_check_in(state_root, reading):
+    """The epoch of a replaced registered frame's first check-in after the
+    replacement, else None."""
+    try:
+        state_dir = device_dirs.resolve_state_dir(state_root, str(reading.state_path))
+    except ValueError:
+        return None
+    last = device_scope.last_check_in_epoch(state_dir)
+    if last is None or reading.since is None or last <= reading.since:
+        return None
+    return int(last)
+
+
+def handle_status(h, m):
+    label = _label_id(m.captured)
+    reading = None
+    if label is not None:
+        try:
+            conn = fleet_db.connect(h.args.state_dir)
+            try:
+                reading = fleet_ops.prepare_contact(conn, h.args.state_dir, label)
+            finally:
+                conn.close()
+        except (sqlite3.Error, fleet_db.FleetDbError):
+            return _json(h, 503, _UNAVAILABLE)
+    if reading is None:
+        return _json(h, 404, _UNAVAILABLE)
+    state, firmware, seen = reading.kind, reading.fw_version, reading.seen_at
+    if reading.kind == fleet_ops.CONTACT_REGISTERED:
+        seen = _registered_check_in(h.args.state_dir, reading)
+        state = fleet_ops.CONTACT_SEEN if seen is not None else fleet_ops.CONTACT_WAITING
+    return _json(h, 200, {"state": state, "fw_version": firmware, "seen_at": seen})
+
+
 ROUTES = (
     route_types.Route(
         "GET", route_types.Exact(PREPARE_PATH), handle_page, route_types.ADMIN_ONLY),
@@ -190,4 +235,7 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.Exact(COMMIT_PATH), handle_commit, route_types.ADMIN_ONLY,
         csrf=True),
+    route_types.Route(
+        "GET", route_types.PrefixSuffix(STATUS_PREFIX, ""), handle_status,
+        route_types.ADMIN_ONLY),
 )
