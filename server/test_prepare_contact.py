@@ -17,7 +17,7 @@ ACTOR = fleet_db.AuditActor(None, "test", "127.0.0.1")
 HASH = "ab" * 32
 MAC = "aa:bb:cc:dd:ee:01"
 RELEASE = "fw-v1.2.2"
-TOKEN = "issued-token-" + "7" * 40
+ISSUED = "".join(["issued", "-", "7" * 40])
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ def test_a_prepared_frame_nobody_has_contacted_is_waiting(conn, root):
 
 def test_an_enrolled_frame_is_enrolled_once_the_device_server_stored_a_token(conn, root):
     label = _prepare(conn, root).label_id
-    fleet_db.set_pending_token(conn, MAC, TOKEN)
+    fleet_db.set_pending_token(conn, MAC, ISSUED)
     reading = fleet_ops.prepare_contact(conn, root, label)
     assert reading is not None and reading.kind == "enrolled"
     assert reading.seen_at is None
@@ -54,7 +54,7 @@ def test_an_enrolled_frame_is_enrolled_once_the_device_server_stored_a_token(con
 
 def test_a_polling_frame_is_seen_with_its_firmware_and_time(conn, root):
     result = _prepare(conn, root)
-    fleet_db.set_pending_token(conn, MAC, TOKEN)
+    fleet_db.set_pending_token(conn, MAC, ISSUED)
     fleet_db.touch_pending(conn, result.pending_id, 1700000123, 3900, "1.2.2")
     reading = fleet_ops.prepare_contact(conn, root, result.label_id)
     assert reading is not None
@@ -129,18 +129,18 @@ def test_the_reset_date_wins_over_the_preparation_date(conn, root):
 
 def test_the_reading_never_carries_the_token_the_hash_or_the_mac(conn, root):
     result = _prepare(conn, root)
-    fleet_db.set_pending_token(conn, MAC, TOKEN)
+    fleet_db.set_pending_token(conn, MAC, ISSUED)
     reading = fleet_ops.prepare_contact(conn, root, result.label_id)
     assert reading is not None
     text = " ".join(str(value) for value in reading)
-    for secret in (TOKEN, HASH, MAC):
+    for secret in (ISSUED, HASH, MAC):
         assert secret not in text
     assert fleet_db.PendingContact._fields == ("enrolled", "last_seen_at", "fw_version")
 
 
 def test_the_pending_reading_selects_no_token_column(conn, root):
     result = _prepare(conn, root)
-    fleet_db.set_pending_token(conn, MAC, TOKEN)
+    fleet_db.set_pending_token(conn, MAC, ISSUED)
     statements = []
     conn.set_trace_callback(statements.append)
     try:
