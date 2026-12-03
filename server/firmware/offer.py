@@ -451,6 +451,58 @@ def _direction_from_running(version, running_version):
     return "newer" if candidate > running else "older"
 
 
+def _policy_object(registry):
+    """The document's policy object; empty when it is missing or not a
+    mapping, so a view of a hand-built or unreadable document never raises.
+    """
+    policy = registry.get("policy")
+    return policy if isinstance(policy, dict) else {}
+
+
+def _recommended_pointer(registry):
+    pointer = _policy_object(registry).get("recommended")
+    return pointer if isinstance(pointer, dict) else None
+
+
+def _paused_map(registry):
+    paused = _policy_object(registry).get("paused")
+    return {
+        version: pause for version, pause in paused.items() if isinstance(pause, dict)
+    } if isinstance(paused, dict) else {}
+
+
+def _pause_view(pause):
+    return {
+        "by": pause.get("by"), "reason": pause.get("reason"),
+        "frames": pause.get("frames"), "at": pause.get("at"),
+    }
+
+
+def _policy_view(registry):
+    """The administrator's summary of the type's policy: the recommended
+    pointer (version, critical flag, when it was set, the owner summary) and
+    the paused releases, ordered by version.
+    """
+    pointer = _recommended_pointer(registry)
+    recommended = None
+    if pointer is not None:
+        summary = pointer.get("summary")
+        summary = summary if isinstance(summary, dict) else {}
+        recommended = {
+            "version": pointer.get("version"),
+            "critical": pointer.get("critical") is True,
+            "set_at": pointer.get("set_at"),
+            "summary": {"en": summary.get("en", ""), "fr": summary.get("fr", "")},
+        }
+    paused = [
+        dict(_pause_view(pause), version=version)
+        for version, pause in sorted(
+            _paused_map(registry).items(),
+            key=lambda item: (parse_version(item[0]) or (0, 0, 0), item[0]))
+    ]
+    return {"recommended": recommended, "paused": paused}
+
+
 def _release_views(registry, running_version):
     """The Update page's per-release rows, newest published first.
 
@@ -478,10 +530,13 @@ def _release_views(registry, running_version):
         registry.get("releases", []), key=lambda r: r.get("published_at") or "", reverse=True)
     newest_install_anywhere = max(
         (r["installed_at"][-1] for r in releases if r.get("installed_at")), default=None)
+    pointer = _recommended_pointer(registry)
+    paused = _paused_map(registry)
     views = []
     for release in releases:
         version = release.get("version")
         installed_at = release.get("installed_at", [])
+        recommended = pointer is not None and pointer.get("version") == version
         running = running_version is not None and version == running_version
         installed_now_at = None
         if running and installed_at and installed_at[-1] >= newest_install_anywhere:
@@ -498,17 +553,37 @@ def _release_views(registry, running_version):
             "installable": (
                 at_or_above_floor(version, floor_version) and version != running_version
             ),
+            "recommended": recommended,
+            "paused": _pause_view(paused[version]) if version in paused else None,
+            "critical": recommended and pointer.get("critical") is True,
         })
     return views
 
 
-def update_view(registry, device_report, now):
+def _named_device_entry(device_report, device_id, hardware_type):
+    """The report entry of the frame `device_id` when it is a frame of
+    `hardware_type`; None for an unknown frame or one of another type, so a
+    view built for one frame never reads another frame's data.
+    """
+    entry = device_report.get("devices", {}).get(device_id)
+    if not isinstance(entry, dict) or _entry_type(entry) != hardware_type:
+        return None
+    return entry
+
+
+def update_view(registry, device_report, now, device_id=None):
     """The Update page's view model. `now` is accepted for signature
     symmetry with the rest of this pure section; the derivation below
-    never reads the clock.
+    never reads the clock. Without a `device_id` the running version and
+    report time are the most recently reporting frame of the document's
+    type; with one they are that frame's own, and an unknown frame has none.
     """
     del now
-    device_entry = _most_recent_device_entry(device_report, _document_type(registry)) or {}
+    hardware_type = _document_type(registry)
+    if device_id is None:
+        device_entry = _most_recent_device_entry(device_report, hardware_type) or {}
+    else:
+        device_entry = _named_device_entry(device_report, device_id, hardware_type) or {}
     running_version = device_entry.get("fw_version")
     reported_at = device_entry.get("reported_at")
 
@@ -559,4 +634,5 @@ def update_view(registry, device_report, now):
         # re-deriving the schedule's own rule.
         "target_version": schedule.get("version") if schedule is not None else None,
         "releases": releases,
+        "policy": _policy_view(registry),
     }
