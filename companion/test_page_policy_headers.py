@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Response policy headers: only the location and detection page widens the
-Content-Security-Policy and allows geolocation; every other response keeps the
-default pair and names neither external map host."""
+Content-Security-Policy and allows geolocation, only the Prepare a frame page
+names the serial permission, and every other response keeps the default pair
+and names neither external map host."""
 import os
 import urllib.parse
 
@@ -24,6 +25,8 @@ MAP_CSP = (
     "form-action 'self'; frame-ancestors 'none'")
 DEFAULT_PERMISSIONS = "geolocation=()"
 MAP_PERMISSIONS = "geolocation=(self)"
+PREPARE_PERMISSIONS = "geolocation=(), serial=(self)"
+PREPARE_PATH = "/fleet/prepare"
 HOSTS = ("tile.openstreetmap.org", "nominatim.openstreetmap.org")
 
 
@@ -73,6 +76,10 @@ def _assert_policy(headers, csp, permissions):
 
 def _assert_map_policy(headers):
     _assert_policy(headers, MAP_CSP, MAP_PERMISSIONS)
+
+
+def _assert_prepare_policy(headers):
+    _assert_policy(headers, DEFAULT_CSP, PREPARE_PERMISSIONS)
 
 
 def _assert_default_policy(headers):
@@ -130,7 +137,9 @@ def _plain_get_paths():
     for route in routes.ROUTES:
         if route.method != "GET" or not isinstance(route.matcher, route_types.Exact):
             continue
-        if route.matcher.path in ("/detection", "/api/export/battery-history", *routes.EXPORT_EXTRA_ROUTES):
+        if route.matcher.path in (
+                "/detection", PREPARE_PATH, "/api/export/battery-history",
+                *routes.EXPORT_EXTRA_ROUTES):
             continue
         paths.append(route.matcher.path)
     return sorted(paths)
@@ -161,3 +170,31 @@ def test_other_responses_keep_the_default_policy(rig):
     )
     for _status, headers, _body in cases:
         _assert_default_policy(headers)
+
+
+def test_the_prepare_policy_string_is_the_default_plus_the_serial_permission():
+    assert PREPARE_PERMISSIONS == DEFAULT_PERMISSIONS + ", serial=(self)"
+
+
+def test_the_prepare_page_sends_its_own_policy(rig):
+    status, headers, _body = rig.get("admin", PREPARE_PATH)
+    assert status == 200
+    _assert_prepare_policy(headers)
+
+
+def test_the_prepare_page_is_the_only_page_with_the_serial_permission(rig):
+    for who in ("admin", "anonymous"):
+        for path in _plain_get_paths():
+            _status, headers, _body = rig.get(who, path)
+            assert "serial" not in headers["Permissions-Policy"]
+    _status, headers, _body = rig.get("admin", "/detection")
+    assert "serial" not in headers["Permissions-Policy"]
+
+
+def test_a_person_who_may_not_open_the_prepare_page_gets_the_default_policy(rig):
+    status, headers, _body = rig.get("owner", PREPARE_PATH)
+    assert status == 404
+    _assert_default_policy(headers)
+    status, headers, _body = rig.get("anonymous", PREPARE_PATH)
+    assert status == 303
+    _assert_default_policy(headers)

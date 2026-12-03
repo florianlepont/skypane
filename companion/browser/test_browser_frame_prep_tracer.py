@@ -239,7 +239,7 @@ def test_single_origin_no_violation_under_the_default_policy(start):
     assert _prepare(rig) == "done"
 
     assert response.headers["content-security-policy"] == page_policy.CONTENT_SECURITY_POLICY
-    assert response.headers["permissions-policy"] == page_policy.PERMISSIONS_POLICY
+    assert response.headers["permissions-policy"] == page_policy.PREPARE_PERMISSIONS_POLICY
     origin = urllib.parse.urlsplit(rig.server.base_url()).netloc
     for request in rig.requests:
         assert urllib.parse.urlsplit(request.url).netloc in (origin, ""), request.url
@@ -255,9 +255,11 @@ def test_no_write_before_prepare_click_and_no_address_is_typed(start):
     rig = start()
     _open(rig)
     page = rig.page
-    # Before any chip is read the button cannot be pressed, and nothing is typed.
+    # Before any chip is read the button cannot be pressed, and the only field
+    # is the optional battery pack note: no address is typed.
     assert page.locator("#prepare-go").is_disabled()
-    assert page.locator("input:not([type=hidden]), textarea").count() == 0
+    typed = page.locator("input:not([type=hidden]), textarea")
+    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == ["prepare-note"]
 
     assert _choose_port(rig, "ready") == "ready"
     assert page.locator("#prepare-address").inner_text() == CHIP_MAC
@@ -342,8 +344,9 @@ def test_a_lost_cable_during_the_write_registers_nothing(start):
 
 def test_an_unset_device_address_blocks_the_frame_and_resets_the_chip(start):
     rig = start()
-    rig.server.apply_env({console_prepare.DEVICE_BASE_URL_ENV: None})
     _open(rig)
+    # The setting is removed after the page loaded: the server still refuses.
+    rig.server.apply_env({console_prepare.DEVICE_BASE_URL_ENV: None})
 
     assert _choose_port(rig, "refused") == "refused"
 

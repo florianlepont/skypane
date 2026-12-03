@@ -276,8 +276,10 @@ def _refused(rig, *, state="refused"):
 
 
 def _unset_address(rig):
+    fp.open_page(rig)
+    # The setting is removed after the page loaded: the server still refuses.
     rig.server.apply_env({console_prepare.DEVICE_BASE_URL_ENV: None})
-    _refused(rig)
+    assert fp.choose_port(rig, "refused") == "refused"
 
 
 _EXITS = (

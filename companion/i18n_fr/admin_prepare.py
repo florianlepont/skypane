@@ -19,7 +19,53 @@ MESSAGES = {
     "admin_prepare.prepare": "Préparer ce cadre",
     "admin_prepare.details": "Détails techniques",
     "admin_prepare.noscript":
-        "La préparation d’un cadre demande JavaScript dans ce navigateur.",
+        "La préparation d’un cadre demande JavaScript et un navigateur de "
+        "bureau compatible avec Web Serial, comme Chrome ou Edge. Les étapes "
+        "sont listées ci-dessous, mais elles ne sont pas utilisables dans ce "
+        "navigateur en l’état.",
+    "admin_prepare.step_type": "Étape 1\u00a0: type de matériel et version",
+    "admin_prepare.step_port":
+        "Étape 2\u00a0: branchez le cadre et choisissez le port USB",
+    "admin_prepare.step_check": "Étape 3\u00a0: vérifiez et préparez",
+    "admin_prepare.type_line": "Type de matériel\u00a0:",
+    "admin_prepare.type_option": "%s \u2013 batterie de %s mAh",
+    "admin_prepare.pack_hint":
+        "Chaque type indique la batterie qui est enregistrée avec le cadre.",
+    "admin_prepare.port_help":
+        "Branchez le cadre à cet ordinateur avec un câble USB et appuyez sur "
+        "son bouton Reset, puis choisissez son port USB. Rien n’est écrit à "
+        "cette étape.",
+    "admin_prepare.check_help":
+        "L’adresse est lue sur la puce. La préparation écrit la version sur "
+        "le cadre et l’enregistre.",
+    "admin_prepare.note_label": "Note sur la batterie (facultatif)",
+    "admin_prepare.note_help":
+        "Seulement si la batterie de ce cadre n’est pas la batterie standard.",
+    "admin_prepare.no_network":
+        "Ce cadre n’a pas encore de réseau. Tant que son propriétaire n’en a "
+        "pas défini un depuis un téléphone, il affiche un écran d’erreur et "
+        "n’atteint pas le serveur.",
+    "admin_prepare.address_missing_title":
+        "L’adresse des cadres n’est pas définie",
+    "admin_prepare.address_missing":
+        "L’adresse que les cadres appellent n’est pas définie sur le "
+        "serveur, ou n’est pas valide\u00a0: aucun cadre ne peut encore être "
+        "préparé. La personne qui gère le serveur la définit "
+        "(SKYPANE_DEVICE_BASE_URL) et redémarre l’application.",
+    "admin_prepare.done_title": "Cadre préparé",
+    "admin_prepare.done_pack": "Batterie enregistrée",
+    "admin_prepare.label_link": "Ouvrir l’étiquette du cadre",
+    "admin_prepare.contact_label": "Premier contact",
+    "admin_prepare.contact_not_yet": "Pas encore",
+    "admin_prepare.contact_hint":
+        "Ce cadre n’a pas encore de réseau. Son propriétaire le définit "
+        "depuis un téléphone.",
+    "admin_prepare.recent_title": "Cadres préparés récemment",
+    "admin_prepare.recent_empty": "Aucun cadre n’a encore été préparé.",
+    "admin_prepare.recent_prepared": "Préparé le %s",
+    "admin_prepare.recent_reset": "Réinitialisé le %s",
+    "admin_prepare.recent_link": "Étiquette",
+    "admin_prepare.recent_link_aria": "Ouvrir l’étiquette du cadre %s",
     "admin_prepare.loading": "Chargement des fichiers de la version…",
     "admin_prepare.ready_to_connect":
         "Branchez le cadre, appuyez sur son bouton Reset, puis choisissez le "
