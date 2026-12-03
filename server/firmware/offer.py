@@ -4,71 +4,26 @@ registry: they read a registry document and a device report passed in as
 arguments and return a value. Nothing here opens, reads or writes a file or
 reads the clock, so the offer gate, the outcome transitions and the Update
 page's view model are testable without a filesystem. The version ordering
-and the constants those functions read live here too.
-`server/firmware/registry.py` imports every name defined here and
-re-exports it, so callers keep one import.
+and the constants those functions read are defined in
+`server/firmware/versions.py` and re-exported here; the schedule's rule set
+lives in `server/firmware/offer_policy.py`.
+`server/firmware/registry.py` imports every name defined or re-exported
+here and re-exports it, so callers keep one import.
 """
 import copy
-import re
 
 from server import hardware
-
-# The default floor version, and how many counted failures a scheduled
-# release survives before it is no longer offered.
-FLOOR_VERSION = "fw-v1.0.0"
-MAX_ATTEMPTS = 3
-
-# The release tag pattern (RELEASE_TAG_RE in the registry module) plus an
-# optional bench-build suffix ("-<slug>"), e.g. "fw-v1.3.0-bench1". Total
-# length is capped separately at 31 (the ESP-IDF app descriptor's version
-# field) by every caller that matches against this pattern -- the pattern
-# itself cannot express a length bound on the whole string.
-VERSION_RE = re.compile(
-    r"\Afw-v(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})"
-    r"(?:-[a-z0-9][a-z0-9.-]{0,23})?\Z"
+from server.firmware import offer_policy
+from server.firmware.versions import (  # noqa: F401
+    COUNTED_FAILURES,
+    FLOOR_VERSION,
+    MAX_ATTEMPTS,
+    RESULT_TOKENS,
+    VERSION_MAX_LEN,
+    VERSION_RE,
+    at_or_above_floor,
+    parse_version,
 )
-VERSION_MAX_LEN = 31
-
-RESULT_TOKENS = (
-    "trial", "installed", "rollback", "deferred-battery",
-    "fail-download", "fail-size", "fail-hash", "fail-image",
-    "fail-floor", "fail-interrupted",
-)
-# The tokens that count toward MAX_ATTEMPTS: a rollback and every
-# fail-* outcome. "trial" and "deferred-battery" never count.
-COUNTED_FAILURES = frozenset(
-    token for token in RESULT_TOKENS
-    if token == "rollback" or token.startswith("fail-")
-)
-
-
-# --- Version helpers ---------------------------------------------------
-#
-# Only the floor comparison orders versions; the offer rule itself is
-# "differs from running", never "newer than" -- a voluntary downgrade
-# is allowed. A version string is parsed only for that floor check --
-# releases are otherwise identified by their registry entry.
-
-def parse_version(text):
-    """(major, minor, patch) for a VERSION_RE match at most
-    VERSION_MAX_LEN characters long (the suffix is ignored for
-    ordering), else None. Never raises.
-    """
-    if not isinstance(text, str) or len(text) > VERSION_MAX_LEN:
-        return None
-    match = VERSION_RE.match(text)
-    if not match:
-        return None
-    return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
-
-
-def at_or_above_floor(version, floor):
-    """False for anything unparsable on either side -- never raises."""
-    parsed_version = parse_version(version)
-    parsed_floor = parse_version(floor)
-    if parsed_version is None or parsed_floor is None:
-        return False
-    return parsed_version >= parsed_floor
 
 
 # --- Document and report readers -----------------------------------------
@@ -148,62 +103,14 @@ def acknowledged(schedule, device_report):
 # and the view model testable without a filesystem.
 
 def compute_offer(registry, device_entry, battery_low_active, base_url):
-    """The device offer, or None. Deliberately has no quiet-hours or
-    display-off parameter at all -- a scheduled update goes out at the
-    frame's next wake whatever the mode, so only these four inputs ever
-    decide whether an offer is served.
+    """The device offer for the administrator's explicit schedule, or
+    None. Deliberately has no quiet-hours or display-off parameter at
+    all -- a scheduled update goes out at the frame's next wake whatever
+    the mode, so only these four inputs ever decide whether an offer is
+    served. The rule set itself lives in `offer_policy.scheduled_rules`.
     """
-    if battery_low_active:
-        return None
-    schedule = registry.get("schedule")
-    if schedule is None or schedule.get("state") == "failed":
-        return None
-    version = schedule.get("version")
-    entry = device_entry or {}
-    reported_version = entry.get("fw_version")
-    if version == reported_version:
-        return None
-    floor_version = registry.get("floor_version", FLOOR_VERSION)
-    if not at_or_above_floor(version, floor_version):
-        return None
-    # A device whose own reported version cannot even reach the floor
-    # (a pre-OTA build's raw `git describe`, for instance) can never
-    # confirm, replace or roll back an OTA install -- serving it an
-    # offer only wastes its next wake on a download, or, worse, an
-    # offer it can never act on leaves the schedule permanently
-    # "offered" and so permanently un-cancellable (acknowledged() below
-    # requires a device event, and this refusal here never produces
-    # one). `reported_version is None` (nothing valid ever reported
-    # yet) is deliberately let through: it is the ordinary state of
-    # every device before its very first poll response, not evidence
-    # of an ineligible device.
-    if reported_version is not None and not at_or_above_floor(reported_version, floor_version):
-        return None
-
-    reconciled_seq = registry.get("reconciled_seq", 0)
-    schedule_id = schedule.get("id")
-    attempts = schedule.get("attempts", 0)
-    for event in entry.get("events", []):
-        if event.get("kind") != "result" or event.get("schedule_id") != schedule_id:
-            continue
-        seq = event.get("seq")
-        if not isinstance(seq, int) or isinstance(seq, bool) or seq <= reconciled_seq:
-            continue
-        if event.get("token") in COUNTED_FAILURES:
-            attempts += 1
-    if attempts >= MAX_ATTEMPTS:
-        return None
-
-    release = _find_release(registry, version)
-    if release is None:
-        return None
-    sha256 = release["sha256"]
-    return {
-        "version": version,
-        "url": base_url.rstrip("/") + "/fw/" + sha256 + ".bin",
-        "sha256": "sha256:" + sha256,
-        "size": release["size"],
-    }
+    return offer_policy.scheduled_rules(
+        registry, device_entry, battery_low_active, base_url)[0]
 
 
 def _collect_events(device_report, min_seq, hardware_type=hardware.LEGACY_KEY):

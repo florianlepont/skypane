@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The recommended release over the real device server.
+
+A release recorded as the recommended one of a hardware type is offered, at
+each frame's own next allowed wake, to every frame of that type that runs an
+older build; one frame's completed installation changes nothing for the
+others. With no recommended release nothing is offered to anybody.
+"""
+import os
+import sys
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(HERE)
+for _p in (REPO_ROOT, os.path.join(REPO_ROOT, "test-support")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from skypane_frame_server import FrameServer  # noqa: E402
+from skypane_update_fleet import (  # noqa: E402
+    frame_headers,
+    publish_for_type,
+    seed_same_type_frames,
+)
+
+from server import hardware  # noqa: E402
+from server.firmware import registry as firmware_registry  # noqa: E402
+
+SIM_ENV = {"SKYPANE_SIM_HARDWARE": "1"}
+SIM_TYPE = hardware.SIM_CLONE_KEY
+OLD = "fw-v1.0.0"
+NEW = "fw-v1.1.0"
+
+
+@pytest.fixture
+def fleet(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKYPANE_SIM_HARDWARE", "1")
+    return seed_same_type_frames(str(tmp_path), 3)
+
+
+@pytest.fixture
+def server(fleet):
+    srv = FrameServer(fleet.live.state_dir, env_overrides=SIM_ENV)
+    srv.start()
+    yield srv
+    srv.stop()
+
+
+def _poll(server, frame, fw_version=OLD, **kwargs):
+    status, doc = server.display(
+        frame.token, frame_headers(frame, fw_version, **kwargs))
+    assert status == 200, doc
+    return doc
+
+
+def _promote(state_dir, version=NEW):
+    sha = publish_for_type(state_dir, version, SIM_TYPE)
+    assert firmware_registry.set_recommended(
+        state_dir, version, hardware_type=SIM_TYPE) == "recommended"
+    return sha
+
+
+def test_a_promoted_release_reaches_every_frame_of_its_type(fleet, server):
+    state_dir = fleet.live.state_dir
+    sha = _promote(state_dir)
+    frame_a, frame_b, frame_c = fleet.frames
+
+    offer = _poll(server, frame_a)["firmware"]
+    assert offer is not None
+    assert offer["version"] == NEW
+    assert offer["sha256"] == "sha256:" + sha
+    registry = firmware_registry.load_registry(state_dir, SIM_TYPE)
+    assert offer["size"] == registry["releases"][0]["size"]
+
+    # Frame A installs it and says so: nothing is offered to it any more.
+    done = _poll(server, frame_a, NEW, ota_result="installed;" + NEW)
+    assert done["firmware"] is None
+    firmware_registry.apply_reconcile_all(state_dir)
+
+    # Neither the install nor the reconcile cancels the offer for the others.
+    assert _poll(server, frame_b)["firmware"]["version"] == NEW
+    assert _poll(server, frame_c)["firmware"]["version"] == NEW
+
+
+def test_the_live_frame_is_offered_nothing_while_its_type_has_no_pointer(fleet, server):
+    _promote(fleet.live.state_dir)
+    doc = _poll(server, fleet.live)
+    assert doc["firmware"] is None
