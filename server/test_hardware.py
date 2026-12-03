@@ -338,3 +338,59 @@ def test_evaluation_battery_is_copied_and_provisional() -> None:
         assert entry.status == "provisional"
         assert "not a measurement" in entry.source
     assert hardware.registry_problems() == []
+
+
+def _registry_problems_with(key: str, profile: hardware.HardwareProfile) -> list[str]:
+    original = hardware.REGISTRY
+    hardware.REGISTRY = {key: profile}  # type: ignore[assignment]
+    try:
+        return hardware.registry_problems()
+    finally:
+        hardware.REGISTRY = original
+
+
+def test_pack_defaults_name_the_owner_stated_pack_of_each_real_type() -> None:
+    legacy = hardware.REGISTRY[hardware.LEGACY_KEY].pack
+    evaluation = hardware.REGISTRY[hardware.EVALUATION_KEY].pack
+    assert legacy is not None and evaluation is not None
+    assert (legacy.nominal_mah, evaluation.nominal_mah) == (10000, 3000)
+    for pack in (legacy, evaluation):
+        assert pack.description.strip()
+        assert "hardware/BOM.md" in pack.source
+        assert "Battery pack per hardware type" in pack.source
+
+
+def test_pack_source_points_at_a_section_that_exists_in_the_bom() -> None:
+    with open(os.path.join(REPO_ROOT, "hardware", "BOM.md"), encoding="utf-8") as handle:
+        bom = handle.read()
+    assert "## Battery pack per hardware type" in bom
+    for key in (hardware.LEGACY_KEY, hardware.EVALUATION_KEY):
+        pack = hardware.REGISTRY[key].pack
+        assert pack is not None
+        assert f"`{key}`" in bom
+        assert f"{pack.nominal_mah:,}" in bom
+
+
+def test_pack_validation_accepts_the_shipped_registry_and_rejects_bad_packs() -> None:
+    assert hardware.registry_problems() == []
+    legacy = _legacy()
+    assert legacy.pack is not None
+    for bad in (
+        dataclasses.replace(legacy.pack, nominal_mah=0),
+        dataclasses.replace(legacy.pack, nominal_mah=-5),
+        dataclasses.replace(legacy.pack, source="  "),
+    ):
+        problems = _registry_problems_with("bad", dataclasses.replace(legacy, pack=bad))
+        assert any("pack" in p for p in problems), bad
+
+
+def test_simulated_types_may_leave_the_pack_unset() -> None:
+    for key in (hardware.SIM_CLONE_KEY, hardware.SIM_LANDSCAPE_KEY):
+        assert hardware.REGISTRY[key].pack is None
+    assert hardware.registry_problems() == []
+
+
+def test_a_real_type_without_a_pack_is_a_registry_problem() -> None:
+    bare = dataclasses.replace(_legacy(), pack=None)
+    assert any("pack" in p for p in _registry_problems_with("bare", bare))
+

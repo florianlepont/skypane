@@ -291,8 +291,8 @@ def test_commit_registers_the_frame_and_answers_without_the_hash(rig):
 
 
 @pytest.mark.parametrize("mac, reason", [
-    (fx.MAC_LIVE, "live"), (fx.MAC_OWNED, "registered"),
-    (fx.MAC_PENDING, "pending"), (fx.MAC_RETIRED, "retired"),
+    (fx.MAC_LIVE, "live_frame"), (fx.MAC_OWNED, "already_registered"),
+    (fx.MAC_PENDING, "already_registered"), (fx.MAC_RETIRED, "retired"),
 ])
 def test_commit_refuses_a_known_mac_with_a_409_and_the_reason_word(rig, mac, reason):
     server, cookie, _files = rig
@@ -302,7 +302,8 @@ def test_commit_refuses_a_known_mac_with_a_409_and_the_reason_word(rig, mac, rea
     assert SECRET_HASH not in body
     assert SECRET_HASH not in fx.dump_database_text(server.state_dir)
     # The seeded pending and retired frames keep their one row; nothing else appears.
-    assert _pending_count(server.state_dir, mac) == (1 if reason in ("pending", "retired") else 0)
+    assert _pending_count(server.state_dir, mac) == (
+        1 if mac in (fx.MAC_PENDING, fx.MAC_RETIRED) else 0)
 
 
 def test_the_second_commit_for_one_mac_keeps_the_first_hash(rig):
