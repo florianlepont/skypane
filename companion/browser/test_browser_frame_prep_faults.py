@@ -215,7 +215,11 @@ def test_dirty_chip_has_the_plan_written_over_stale_bytes_and_nothing_else_touch
     assert [(item.namespace, item.key) for item in items] == [
         ("skypane", "enrol_secret"), ("skypane", "api_base")]
     assert items[1].value == fp.API_BASE
-    assert b"\x5a" not in region, "no stale byte survives in the secret partition"
+    # A single 0x5a can occur by chance in a checksum of the new image, so a
+    # leftover is looked for as a run of the stale fill, and as anything but
+    # erased flash after the two pages the image occupies.
+    assert b"\x5a" * 8 not in region, "no stale fill survives in the secret partition"
+    assert set(region[2 * 4096:]) == {0xFF}, "the rest of the secret partition is erased"
     app = _entry(manifest, "app")
     # The app slot beyond the image keeps whatever it held: only the image is written.
     tail = fp.read_flash(page, app["offset"] + app["size"], len(APP_SLOT_JUNK) - app["size"])
