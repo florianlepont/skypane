@@ -150,6 +150,7 @@ _UNAUTH_GET_REQUESTS = (
     "/fleet/prepare",
     "/fleet/prepare/manifest",
     "/fleet/prepare/files/" + "0" * 64 + ".bin",
+    "/fleet/prepare/status/00000000-0000-4000-8000-000000000000",
     "/audit",
     "/components",
     "/users",

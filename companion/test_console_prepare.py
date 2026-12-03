@@ -28,8 +28,11 @@ SECRET_HASH = "ab" * 32
 
 
 @pytest.fixture(autouse=True)
-def _english():
+def _english_and_fresh_throttle():
     prefs.set_request_prefs(lang="en")
+    console_prepare.THROTTLE.reset()
+    yield
+    console_prepare.THROTTLE.reset()
 
 
 @pytest.fixture
@@ -197,7 +200,8 @@ def test_check_answers_new_with_the_device_address_for_an_unknown_chip(rig):
     status, headers, body = _check(server, cookie)
     assert status == 200
     assert headers["Cache-Control"] == "no-store"
-    assert json.loads(body) == {"verdict": "new", "api_base": API_BASE}
+    assert json.loads(body) == {
+        "verdict": "new", "reset_allowed": False, "api_base": API_BASE}
 
 
 @pytest.mark.parametrize("mac, verdict", [
@@ -233,7 +237,7 @@ def test_an_unset_or_invalid_device_address_is_withheld(rig, monkeypatch, value)
     server, cookie, _files = rig
     monkeypatch.setenv(console_prepare.DEVICE_BASE_URL_ENV, value)
     body = json.loads(_check(server, cookie)[2])
-    assert body == {"verdict": "new", "api_base": None}
+    assert body == {"verdict": "new", "reset_allowed": False, "api_base": None}
 
 
 def test_a_missing_device_address_is_withheld(rig, monkeypatch):
@@ -250,7 +254,7 @@ def test_the_public_host_setting_is_not_a_device_address(rig, monkeypatch):
 
 
 @pytest.mark.parametrize("fields", [
-    {"mac": "not-a-mac"}, {"mac": ""}, {"release": "fw-v9.9.9"}, {"hardware_type": "nope"},
+    {"mac": "not-a-mac"}, {"mac": ""}, {"hardware_type": "nope"},
     {"hardware_type": hardware.SIM_CLONE_KEY}, {"surprise": "1"},
 ])
 def test_check_refuses_a_malformed_request_with_a_fixed_400(rig, fields):
@@ -271,7 +275,7 @@ def test_commit_registers_the_frame_and_answers_without_the_hash(rig):
     assert status == 200
     assert headers["Cache-Control"] == "no-store"
     answer = json.loads(body)
-    assert set(answer) == {"label_id", "state"}
+    assert set(answer) == {"label_id", "state", "pack_mah"}
     assert answer["state"] == "waiting"
     assert SECRET_HASH not in body
     assert _pending_count(server.state_dir) == 1
@@ -322,14 +326,22 @@ def test_the_second_commit_for_one_mac_keeps_the_first_hash(rig):
 
 @pytest.mark.parametrize("fields", [
     {"secret_sha256": "AB" * 32}, {"secret_sha256": "ab" * 31}, {"secret_sha256": ""},
-    {"mac": "nope"}, {"release": "fw-v9.9.9"}, {"surprise": "1"},
-    {"secret": "ab" * 32},
+    {"mac": "nope"}, {"surprise": "1"}, {"secret": "ab" * 32},
 ])
 def test_commit_refuses_a_malformed_request_with_a_fixed_400(rig, fields):
     server, cookie, _files = rig
     status, _headers, body = _commit(server, cookie, **fields)
     assert status == 400
     assert json.loads(body) == {"error": "invalid_request"}
+    assert _pending_count(server.state_dir) == 0
+
+
+@pytest.mark.parametrize("send", [_check, _commit])
+def test_a_release_that_cannot_be_flashed_is_a_404_not_a_malformed_request(rig, send):
+    server, cookie, _files = rig
+    status, _headers, body = send(server, cookie, release="fw-v9.9.9")
+    assert status == 404
+    assert json.loads(body) == {"error": "unavailable"}
     assert _pending_count(server.state_dir) == 0
 
 

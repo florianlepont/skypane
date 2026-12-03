@@ -852,6 +852,53 @@ def recent_preparations(conn: sqlite3.Connection, limit: int) -> list[PreparedRe
     return found[:wanted]
 
 
+CONTACT_WAITING = "waiting"
+CONTACT_ENROLLED = "enrolled"
+CONTACT_SEEN = "seen"
+CONTACT_PAIRED = "paired"
+CONTACT_REGISTERED = "registered"
+
+
+class ContactState(NamedTuple):
+    """What the fleet records about a prepared frame's first contact. `kind`
+    is waiting, enrolled, seen or paired for a frame the device server reads
+    from a pending row or has since been claimed, and `registered` for a
+    registered frame whose secret was replaced: its contact is the first
+    check-in after `since`, read from the frame's own state directory at
+    `state_path`."""
+
+    kind: str
+    fw_version: str | None = None
+    seen_at: int | None = None
+    state_path: str | None = None
+    since: int | None = None
+
+
+def prepare_contact(
+    conn: sqlite3.Connection, state_root: str, label_id: str
+) -> ContactState | None:
+    """Read-only first-contact state of the frame a label id points to, or
+    None for a malformed or unknown id and for a frame that is gone. Only
+    state the device server already writes is read: a token (the chip's
+    secret matched), the last poll, and the devices row left by a claim."""
+    record = prepared_record(conn, label_id)
+    if record is None:
+        return None
+    contact = fleet_db.get_pending_contact(conn, record.mac)
+    if contact is not None:
+        if contact.last_seen_at is not None:
+            return ContactState(CONTACT_SEEN, contact.fw_version, contact.last_seen_at)
+        return ContactState(CONTACT_ENROLLED if contact.enrolled else CONTACT_WAITING)
+    device = fleet_db.get_device_by_mac(conn, record.mac)
+    if device is None:
+        return None
+    if record.mode != MODE_REPLACE_REGISTERED:
+        return ContactState(CONTACT_PAIRED)
+    return ContactState(
+        CONTACT_REGISTERED, state_path=str(device["state_path"]),
+        since=max(record.prepared_at, record.reset_at or 0))
+
+
 def _decide_mode(verdict: PrepareVerdict, replace: bool, preparable: bool) -> str:
     """The mode a commit runs in, or PrepareRefused with the reason word."""
     if verdict.verdict == PREPARE_LIVE:
