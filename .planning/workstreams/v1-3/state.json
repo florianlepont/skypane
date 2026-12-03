@@ -1,12 +1,53 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
-  "phases": [],
+  "milestone": "v1.3",
+  "phases": [
+    {
+      "number": "71",
+      "name": "Battery History Retention and Fleet Read-Out",
+      "status": "in_progress"
+    },
+    {
+      "number": "72",
+      "name": "Diagnostics Server and Privacy Disclosure",
+      "status": "complete"
+    },
+    {
+      "number": "73",
+      "name": "Fleet-Aware Update Policy and Release Safety",
+      "status": "pending"
+    },
+    {
+      "number": "74",
+      "name": "Frame Preparation from the Admin Console",
+      "status": "pending"
+    },
+    {
+      "number": "75",
+      "name": "Firmware Release 1 (Frame Observability)",
+      "status": "pending"
+    },
+    {
+      "number": "76",
+      "name": "Firmware Release 2 (Wi-Fi Setup Without a Cable)",
+      "status": "pending"
+    },
+    {
+      "number": "77",
+      "name": "Getting-Started Wizard and Gift Frames",
+      "status": "pending"
+    },
+    {
+      "number": "78",
+      "name": "Battery Reference and Validation per Hardware Type",
+      "status": "pending"
+    }
+  ],
   "next": {
-    "command": "/gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 8 · 13% · executing"
   },
-  "updated_at": "2026-11-29T13:00:24.996Z"
+  "updated_at": "2026-12-03T09:14:37.903Z"
 }

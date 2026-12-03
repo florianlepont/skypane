@@ -104,7 +104,7 @@ Plans:
 **Open decisions** (settled at discuss-phase): the field allow-list and byte bound of `X-Diag`; how long diagnostics are kept; whether the disclosure page is public or behind sign-in; the owner's legal reading (CNIL or equivalent guidance on telemetry about other households) before the first frame leaves home (research summary, open decision 16).
 **Must not break**: `X-Wake-Stats` v=1 parsing, `stub-server/test_phase47_freeze.py`, golden hashes, the route x role x owner matrix.
 **Research**: standard patterns.
-**Plans:** 8/8 plans executed (6 waves)
+**Plans:** 8/8 plans complete (6 waves)
 
 Plans:
 - [x] 72-01-PLAN.md — Tracer: strict `X-Diag` parser and field table, history.db step 3, `record_device_health(diag_header=)`, one-argument byos change, compiled C formatter agreement test, dropped-header counter (wave 1)

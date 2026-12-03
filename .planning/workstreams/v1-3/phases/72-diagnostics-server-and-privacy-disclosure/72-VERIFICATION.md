@@ -1,7 +1,7 @@
 ---
 phase: 72-diagnostics-server-and-privacy-disclosure
-verified: 2026-12-03T09:00:00Z
-status: human_needed
+verified: 2026-12-03T10:00:00Z
+status: passed
 score: 4/4 must-haves verified
 covered_files:
   - .planning/workstreams/v1-3/phases/72-diagnostics-server-and-privacy-disclosure/72-01-PLAN.md
@@ -37,7 +37,7 @@ covered_files:
   - server/history_maintenance.py
   - server/test_history_maintenance.py
   - stub-server/byos_server.py
-covered_digest: "v4:sha256:cbd8d63109cee0e74250288c2258daad8ed4ca49ad1e73ad87f1040c30c27570"
+covered_digest: "v4:sha256:b27f2941b8738aabc3bb85d50da86aaed48ddb787bc2f8bd4ef4a91829b13af3"
 behavior_unverified: 1
 overrides_applied: 0
 behavior_unverified_items:
@@ -45,29 +45,15 @@ behavior_unverified_items:
     test: "When the first frame on firmware that sends X-Diag has woken, count lines mentioning `X-Diag` in the newest device access-log file written after that wake"
     expected: "The count is 0 while the connecting address and the other headers are still logged"
     why_human: "Observed on the host after the deploy for X-Wake-Stats only (2,455 of 2,931 lines before, 0 of 8 after, per 72-ROLLOUT.md section 1). X-Diag uses the same filter rule but no frame sends it yet, so the rule has never been exercised on that header; no test can observe the real Caddy log here"
-human_verification:
-  - test: "Owner reads /frame-data in English and in French on a real phone (Account, About, 'What your frame reports'), including the contact sentence at the foot"
-    expected: "Every item shows purpose and retention, nothing is clipped, the footer sentence and the contact address are present and readable"
-    why_human: "Not recorded as done. The owner has read the page text and confirmed the wording (COMPLIANCE.md 'Owner's answers', ticked checklist), but a real-phone look is a separate check; the browser tests run a headless desktop engine"
-  - test: "Real phone, owner's Home with a frame that reported trouble, then a frame with no data; Fleet frame page as administrator (last section 'Diagnostics')"
-    expected: "Home unchanged without data; with data one calm sentence plus one tip, no crowding of the flight card; Diagnostics block last, reads 'Not reported by this firmware' / 'Non communiqué par ce firmware', matches neighbouring blocks, EN/FR, light/dark"
-    why_human: "Not recorded as done. A past computed-style-only check missed a real mobile bug; real-device visual sign-off is budgeted"
-  - test: "First frame on firmware that sends X-Diag: prove the Caddy log filter for X-Diag (see behavior_unverified_items) and see the Diagnostics block fill"
-    expected: "Zero X-Diag lines in the device access log; the Diagnostics block shows the reported values"
-    why_human: "Not possible yet: no frame sends X-Diag before the Phase 75 firmware release"
-  - test: "Links to /frame-data from the setup wizard (Phase 77) and from the frame's label (Phase 74)"
-    expected: "A household member signed in reaches the page from where they look first (COMPLIANCE.md checklist items still unticked; today only Account, About links to it)"
-    why_human: "Cross-phase hand-over owned by Phases 74 and 77; open owner point of 72-ROLLOUT.md section 6"
-  - test: "Optional lawyer's review of the COMPLIANCE.md 'Frame telemetry and privacy' section"
-    expected: "Owner decides whether to commission it; the owner's own answers are recorded as 'not reviewed by a lawyer'"
-    why_human: "Legal reading is the owner's decision (D-04); recorded as still open in COMPLIANCE.md"
+human_verification_outcome: "2026-12-03: owner checked /frame-data on a phone against production (deployed 6a66e20); the other points are deferred with the owner's agreement, listed in the section 'Human verification outcome'"
+
 ---
 
 # Phase 72: Diagnostics Server and Privacy Disclosure Verification Report
 
 **Phase Goal:** The server is ready to receive and show what a frame reports about its own health, and every owner can read in plain words what a frame reports and who sees it, before any frame sends it and before any frame leaves the owner's home.
 **Verified:** 2026-12-03
-**Status:** human_needed
+**Status:** passed
 **Re-verification:** Yes, regenerated. The previous report (2026-12-02, written before the merge) had no `gaps:`; it was stale because covered source files changed. Every truth was re-checked against the code on `phase-72-close` (equal to `origin/main`, tip `badff59c`; the phase merged and deployed on 2026-12-02, main tip `83f73d8b`).
 
 ## Goal Achievement
@@ -210,3 +196,37 @@ No goal-blocking gap. All four success criteria and all seven owner decisions ar
 
 _Verified: 2026-12-03_
 _Verifier: Claude (gsd-verifier)_
+
+## Human verification outcome (2026-12-03)
+
+| Check | Outcome |
+|-------|---------|
+| Owner reads `/frame-data` on a real phone, EN/FR, including the contact sentence | DONE. The owner looked at the page on a phone against production after the deploy of `6a66e20` (PR #772), which also gave each row's retention line a tinted box (`.frame-data-kept`; the wording is unchanged) and confirmed it ("ok, c'est bon") |
+| Home note and the Fleet Diagnostics block on a real phone | DEFERRED with the owner's agreement. No frame reports diagnostics before the Phase 75 firmware, so there is no data to look at; the no-data states are covered by the browser tests |
+| `X-Diag` Caddy log filter and the Diagnostics block filling with real values | DEFERRED to the first frame on Phase 75/76 firmware (nothing sends `X-Diag` before). Tracked as `behavior_unverified_items` above |
+| Links to `/frame-data` from the setup wizard and from the frame's label | DEFERRED to Phase 77 (success criterion 5, merged in #771) and Phase 74 |
+| Optional lawyer's review of the COMPLIANCE.md section | Open by the owner's decision (D-04); recorded as "not reviewed by a lawyer" |
+
+### Re-check after the `.frame-data-kept` change
+
+`companion/pages/frame_data_page.py` changed after the previous regeneration (the retention sentence moved from a `<br>` line into a `<span class="frame-data-kept">`; no wording, figure or constant changed). Checked on `origin/main` at `6a66e20`: `companion/test_frame_data_page.py` passes (including the new per-item box test), the rendered-HTML baseline was regenerated and passes, CI on `main` is green, and the deploy of `6a66e20` completed. The four truths above are unaffected.
+
+
+<!-- deferred human checks, kept for the record -->
+<!--
+human_verification:
+  - test: "Owner reads /frame-data in English and in French on a real phone (Account, About, 'What your frame reports'), including the contact sentence at the foot"
+    expected: "Every item shows purpose and retention, nothing is clipped, the footer sentence and the contact address are present and readable"
+    why_human: "Not recorded as done. The owner has read the page text and confirmed the wording (COMPLIANCE.md 'Owner's answers', ticked checklist), but a real-phone look is a separate check; the browser tests run a headless desktop engine"
+  - test: "Real phone, owner's Home with a frame that reported trouble, then a frame with no data; Fleet frame page as administrator (last section 'Diagnostics')"
+    expected: "Home unchanged without data; with data one calm sentence plus one tip, no crowding of the flight card; Diagnostics block last, reads 'Not reported by this firmware' / 'Non communiqué par ce firmware', matches neighbouring blocks, EN/FR, light/dark"
+    why_human: "Not recorded as done. A past computed-style-only check missed a real mobile bug; real-device visual sign-off is budgeted"
+  - test: "First frame on firmware that sends X-Diag: prove the Caddy log filter for X-Diag (see behavior_unverified_items) and see the Diagnostics block fill"
+    expected: "Zero X-Diag lines in the device access log; the Diagnostics block shows the reported values"
+    why_human: "Not possible yet: no frame sends X-Diag before the Phase 75 firmware release"
+  - test: "Links to /frame-data from the setup wizard (Phase 77) and from the frame's label (Phase 74)"
+    expected: "A household member signed in reaches the page from where they look first (COMPLIANCE.md checklist items still unticked; today only Account, About links to it)"
+    why_human: "Cross-phase hand-over owned by Phases 74 and 77; open owner point of 72-ROLLOUT.md section 6"
+  - test: "Optional lawyer's review of the COMPLIANCE.md 'Frame telemetry and privacy' section"
+    expected: "Owner decides whether to commission it; the owner's own answers are recorded as 'not reviewed by a lawyer'"
+    why_human: "Legal reading is the owner's decision (D-04); recorded as still open in COMPLIANCE.md"-->
