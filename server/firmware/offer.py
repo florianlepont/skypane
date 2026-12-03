@@ -11,6 +11,7 @@ lives in `server/firmware/offer_policy.py`.
 here and re-exports it, so callers keep one import.
 """
 import copy
+from datetime import datetime, timedelta, timezone
 
 from server import hardware
 from server.firmware import offer_policy
@@ -156,6 +157,12 @@ def _a_frame_is_still_due(registry, device_report, hardware_type):
 # informational counters and the type-level last outcome; after the batch the
 # schedule is settled.
 
+# The breaker: a release pauses itself for a type when this many distinct
+# frames fail it, or roll back from it, within this many seconds of its
+# promotion (or, with no promotion, of its schedule).
+BREAKER_EARLY_WINDOW_S = 72 * 3600
+BREAKER_DISTINCT_FRAMES = 2
+
 # The most attempts one frame's row can hold: the loader's own bound.
 _MAX_ROW_ATTEMPTS = MAX_ATTEMPTS * 4
 _MAX_DEVICE_ID_CHARS = 64
@@ -216,7 +223,7 @@ def _record_install(registry, device_id, version, now):
     release["installed_at"].append(now)
 
 
-def _record_failure(registry, device_id, version, token, now):
+def _record_failure(registry, device_id, version, token, event, now):
     """Count a failure or rollback on the frame's row for the release and
     keep it as the frame's last result. The new attempt count, or None
     when the release or the frame id is not one to account.
@@ -232,7 +239,73 @@ def _record_failure(registry, device_id, version, token, now):
         "kind": "rollback" if token == "rollback" else "failed",
         "version": version, "token": token, "at": now,
     }
+    _note_early_failure(registry, device_id, version, token, event, now)
     return row["attempts"]
+
+
+def _parse_time(text):
+    """An aware datetime for an ISO timestamp (a naive one reads as UTC),
+    or None when it is not one.
+    """
+    if not isinstance(text, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def _early_anchor(registry, version):
+    """The time the early-failure window of `version` starts from: its
+    promotion when it is the recommended release, else its schedule, else
+    None (a release that is neither has no window).
+    """
+    policy = registry.get("policy")
+    pointer = policy.get("recommended") if isinstance(policy, dict) else None
+    if isinstance(pointer, dict) and pointer.get("version") == version:
+        return _parse_time(pointer.get("set_at"))
+    schedule = registry.get("schedule")
+    if isinstance(schedule, dict) and schedule.get("version") == version:
+        return _parse_time(schedule.get("scheduled_at"))
+    return None
+
+
+def _note_early_failure(registry, device_id, version, token, event, now):
+    """Keep this frame's failure as breaker evidence when the event's own
+    time falls in the release's window. An unreadable event time counts
+    as the time of the reconcile.
+    """
+    anchor = _early_anchor(registry, version)
+    if anchor is None:
+        return
+    at = event.get("at") if _parse_time(event.get("at")) is not None else now
+    happened = _parse_time(at)
+    if happened is None or not anchor <= happened < anchor + timedelta(
+            seconds=BREAKER_EARLY_WINDOW_S):
+        return
+    policy = _policy_for_write(registry)
+    policy["breaker"].setdefault(version, {})[device_id] = {"token": token, "at": at}
+
+
+def _trip_breakers(registry, now, batch):
+    """Pause every release with evidence from enough distinct frames that
+    is not paused already (an administrator's pause is left as it is).
+    """
+    policy = registry.get("policy")
+    if not isinstance(policy, dict) or not isinstance(policy.get("breaker"), dict):
+        return
+    policy = _policy_for_write(registry)
+    for version in sorted(policy["breaker"]):
+        rows = policy["breaker"][version]
+        if len(rows) < BREAKER_DISTINCT_FRAMES or version in policy["paused"]:
+            continue
+        policy["paused"][version] = {
+            "by": "breaker", "at": now, "reason": "early_failures",
+            "frames": len(rows),
+            "tokens": sorted({row["token"] for row in rows.values()}),
+        }
+        batch.outcomes.append(("paused", version, "early_failures"))
 
 
 def _fold_installed(registry, schedule, device_id, version, now, batch):
@@ -249,8 +322,9 @@ def _fold_installed(registry, schedule, device_id, version, now, batch):
     }
 
 
-def _fold_failure(registry, schedule, device_id, version, token, fw_version, now, batch):
-    attempts = _record_failure(registry, device_id, version, token, now)
+def _fold_failure(registry, schedule, device_id, version, event, fw_version, now, batch):
+    token = event.get("token")
+    attempts = _record_failure(registry, device_id, version, token, event, now)
     if schedule is not None:
         schedule["attempts"] = schedule.get("attempts", 0) + 1
         schedule["last_result"] = token
@@ -281,7 +355,7 @@ def _fold_event(registry, event, device_id, fw_version, now, batch):
     if token == "installed":
         _fold_installed(registry, schedule, device_id, version, now, batch)
     elif token in COUNTED_FAILURES:
-        _fold_failure(registry, schedule, device_id, version, token, fw_version, now, batch)
+        _fold_failure(registry, schedule, device_id, version, event, fw_version, now, batch)
 
 
 def _settle_schedule(registry, device_report, hardware_type, now, batch):
@@ -335,6 +409,7 @@ def reconcile(registry, device_report, now):
             _fold_event(new_registry, event, device_id, fw_version, now, batch)
 
     new_registry["reconciled_seq"] = highest_seq
+    _trip_breakers(new_registry, now, batch)
     _settle_schedule(new_registry, device_report, doc_type, now, batch)
     return new_registry, batch.outcomes
 

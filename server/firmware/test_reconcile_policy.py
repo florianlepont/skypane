@@ -11,6 +11,7 @@ import os
 
 import pytest
 
+from server import hardware
 from server.firmware import offer_policy
 from server.firmware import registry as registry_mod
 from server.firmware.offer import (
@@ -20,7 +21,7 @@ from server.firmware.offer import (
     reconcile,
 )
 
-TYPE = "legacy"
+TYPE = hardware.LEGACY_KEY
 RUNNING = "fw-v1.0.0"
 TARGET = "fw-v1.1.0"
 OTHER = "fw-v1.2.0"
@@ -31,6 +32,11 @@ BASE_URL = "https://example.test"
 FRAME_A = "aa:bb:cc:dd:ee:01"
 FRAME_B = "aa:bb:cc:dd:ee:02"
 FRAME_C = "aa:bb:cc:dd:ee:03"
+EARLY = "2026-12-02T12:00:00+00:00"
+INSIDE_EDGE = "2026-12-04T11:59:59+00:00"
+WINDOW_END = "2026-12-04T12:00:00+00:00"
+LATE = "2026-12-04T13:00:00+00:00"
+AFTER_ALL = "2026-12-05T00:00:00+00:00"
 
 
 def _release(version):
@@ -138,8 +144,8 @@ def test_a_single_frame_schedule_still_fails_after_the_third_failure():
 def test_the_schedule_counters_stay_informational_and_never_fail_it_alone():
     doc = _doc(schedule=_schedule())
     report = _report({
-        FRAME_A: (RUNNING, _fails(1, 2, schedule_id="sched1")),
-        FRAME_B: (RUNNING, _fails(3, 2, token="rollback", schedule_id="sched1")),
+        FRAME_A: (RUNNING, _fails(1, 2, schedule_id="sched1", at=LATE)),
+        FRAME_B: (RUNNING, _fails(3, 2, token="rollback", schedule_id="sched1", at=LATE)),
     })
     new, outcomes = reconcile(doc, report, LATER)
     assert new["schedule"]["attempts"] == 4
@@ -431,11 +437,6 @@ def test_every_counted_token_is_recorded_as_a_failure_or_a_rollback(token):
 
 # --- The breaker -----------------------------------------------------------
 
-EARLY = "2026-12-02T12:00:00+00:00"
-INSIDE_EDGE = "2026-12-04T11:59:59+00:00"
-WINDOW_END = "2026-12-04T12:00:00+00:00"
-LATE = "2026-12-04T13:00:00+00:00"
-AFTER_ALL = "2026-12-05T00:00:00+00:00"
 
 
 def test_the_breaker_constants_are_the_documented_ones():
