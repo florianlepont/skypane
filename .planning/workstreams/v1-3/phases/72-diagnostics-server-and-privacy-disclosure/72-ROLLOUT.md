@@ -1,4 +1,4 @@
-# Phase 72 rollout note: nothing is deployed
+# Phase 72 rollout note: deployed 2026-12-02
 
 Read this before any production deploy of a release that contains Phase 72.
 It states what is and is not live, what a deploy changes, the owner's steps
@@ -8,19 +8,33 @@ referred to by their role.
 
 ## 1. Status
 
-- The Phase 72 code is complete and tested on the branch. Nothing of it is
-  deployed. No deploy workflow was triggered, edited or dry-run by any plan of
-  this phase, and no workflow, deploy script, unit, timer or the measured-fields
-  freeze list was changed by the phase (checked by `git diff` over the phase's
-  commits, section 8).
-- The production deploy waits for the Phase 47.1 baseline window to be recorded
-  (plan 47.1-09), or for the owner's explicit release in writing. The reason:
-  the change touches the live frame's display path (`X-Diag` handling in
-  `_record_device_health`), its stored telemetry and its history file, which
-  are exactly what Phase 47.1 measures. The production workflow stays manual
-  and reviewer-gated; nothing in this phase changes that.
-- Until that deploy, the `/frame-data` page and the `COMPLIANCE.md` section
-  exist only in the repository: no household member can read them yet.
+- **Deployed on 2026-12-02.** The owner released the deploy in writing in chat
+  (the alternative to waiting for the Phase 47.1 baseline window, plan 47.1-09).
+  The manual production workflow was started on the tip of `main`
+  (`83f73d8b`, CI green) and approved at the reviewer gate. The release was
+  staged, the Caddy site file was rendered and `caddy validate` reported a valid
+  configuration, the services restarted and the probe passed, with no rollback.
+  The release also carried what Phase 74 had already merged to `main`.
+- **Checked after the deploy, on the host:**
+  - the device access log no longer carries `X-Wake-Stats`: 2,455 of 2,931 lines
+    before the deploy had it, none of the 8 lines after it do, and the other
+    headers (battery voltage and the rest) are still logged. `X-Diag` shows
+    nothing either way yet, because no frame sends it; its filter is the same
+    rule and is proven only by the first frame on the new software;
+  - `history.db` is at schema version 3 for the live frame and for one other
+    frame; one further frame's file is still at version 0 and migrates when it
+    is first opened (it looks inactive; unconfirmed);
+  - the maintenance dry run reported every file with `failed=0` and nothing to
+    clear.
+- **Nightly maintenance enabled the same day** by the owner, after a backup taken
+  by the deploy: `skypane-history-maintenance.timer`, first run 2026-12-03
+  04:04 UTC (pending when this was written). From then on diagnostic data older
+  than 90 days is deleted, as `/frame-data` says. The live frame's battery
+  roll-up stays closed until its clean cut-off date is recorded.
+- **Still open for the owner:** a lawyer's review of the `COMPLIANCE.md`
+  section if wanted; the links to `/frame-data` from the setup wizard
+  (Phase 77) and the frame label (Phase 74); the first frame running firmware
+  that sends `X-Diag`, to prove its log filter and fill the Diagnostics block.
 
 ## 2. What a deploy of any release containing this phase changes
 
