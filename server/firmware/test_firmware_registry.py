@@ -1283,6 +1283,135 @@ def test_update_view_rolled_back_attempt_leaves_the_running_release_its_install_
     assert by_version["fw-v1.1.0"]["installed_at"] == []
 
 
+# --- update_view for one frame, and the policy flags ---------------------
+
+def _two_frames_report(a_fw="fw-v1.1.0", b_fw="fw-v1.0.0", a_at=LATER, b_at=NOW, b_type=None):
+    entry_b = {"fw_version": b_fw, "reported_at": b_at, "events": []}
+    if b_type is not None:
+        entry_b["hardware_type"] = b_type
+    return {"schema": 1, "next_seq": 9, "devices": {
+        "frame-a": {"fw_version": a_fw, "reported_at": a_at, "events": []},
+        "frame-b": entry_b,
+    }}
+
+
+def _policy_registry(recommended=None, paused=None):
+    releases = [_view_release("fw-v1.0.0"), _view_release("fw-v1.1.0", published_at=LATER)]
+    registry = _view_registry(releases=releases)
+    registry["policy"] = {
+        "recommended": recommended, "paused": paused or {},
+        "devices": {}, "last_result": {}, "breaker": {},
+    }
+    return registry
+
+
+def _pointer_for(version, critical=False):
+    return {
+        "version": version, "sha256": "f" * 64, "set_at": NOW, "critical": critical,
+        "summary": {"en": "Fixes the clock", "fr": "Corrige l'horloge"},
+    }
+
+
+def _pause(by="admin", reason="admin", frames=0, at=NOW):
+    return {"by": by, "at": at, "reason": reason, "frames": frames, "tokens": []}
+
+
+def test_update_view_without_a_device_id_keeps_the_most_recent_frame():
+    view = registry_mod.update_view(_policy_registry(), _two_frames_report(), LATER)
+    assert view["running_version"] == "fw-v1.1.0"
+    assert view["reported_at"] == LATER
+
+
+def test_update_view_for_a_frame_uses_that_frames_own_report():
+    registry = _policy_registry()
+    view = registry_mod.update_view(registry, _two_frames_report(), LATER, device_id="frame-b")
+    assert view["running_version"] == "fw-v1.0.0"
+    assert view["reported_at"] == NOW
+    by_version = _release_by_version(view)
+    assert by_version["fw-v1.0.0"]["running"] is True
+    assert by_version["fw-v1.1.0"]["running"] is False
+    assert by_version["fw-v1.1.0"]["direction"] == "newer"
+
+
+def test_update_view_for_a_frame_is_unchanged_by_the_other_frames_report():
+    registry = _policy_registry()
+    quiet = _two_frames_report(a_fw="fw-v1.0.0", a_at=NOW)
+    busy = _two_frames_report(a_fw="fw-v1.1.0", a_at=LATER)
+    assert (registry_mod.update_view(registry, quiet, LATER, device_id="frame-b")
+            == registry_mod.update_view(registry, busy, LATER, device_id="frame-b"))
+
+
+def test_update_view_for_an_unknown_frame_has_no_running_version_and_is_available():
+    view = registry_mod.update_view(_policy_registry(), _two_frames_report(), LATER, device_id="nobody")
+    assert view["running_version"] is None
+    assert view["reported_at"] is None
+    assert view["state"] == "available"
+    assert all(release["running"] is False for release in view["releases"])
+
+
+def test_update_view_for_a_frame_of_another_type_reads_as_unknown():
+    report = _two_frames_report(b_type=TYPE_B)
+    view = registry_mod.update_view(_policy_registry(), report, LATER, device_id="frame-b")
+    assert view["running_version"] is None
+
+
+def test_update_view_for_a_named_frame_matches_the_default_for_a_single_frame():
+    registry = _policy_registry()
+    report = _view_device_report(fw_version="fw-v1.0.0")
+    only = next(iter(report["devices"]))
+    assert (registry_mod.update_view(registry, report, LATER)
+            == registry_mod.update_view(registry, report, LATER, device_id=only))
+
+
+def test_release_rows_carry_the_policy_flags():
+    registry = _policy_registry(
+        recommended=_pointer_for("fw-v1.1.0", critical=True),
+        paused={"fw-v1.0.0": _pause(by="breaker", reason="early_failures", frames=2)})
+    view = registry_mod.update_view(registry, _view_device_report(), LATER)
+    by_version = _release_by_version(view)
+    assert by_version["fw-v1.1.0"]["recommended"] is True
+    assert by_version["fw-v1.1.0"]["critical"] is True
+    assert by_version["fw-v1.1.0"]["paused"] is None
+    assert by_version["fw-v1.0.0"]["recommended"] is False
+    assert by_version["fw-v1.0.0"]["critical"] is False
+    assert by_version["fw-v1.0.0"]["paused"] == {
+        "by": "breaker", "reason": "early_failures", "frames": 2, "at": NOW}
+
+
+def test_a_critical_flag_is_only_on_the_recommended_release():
+    registry = _policy_registry(recommended=_pointer_for("fw-v1.1.0", critical=False))
+    view = registry_mod.update_view(registry, _view_device_report(), LATER)
+    assert [r["critical"] for r in view["releases"]] == [False, False]
+
+
+def test_the_view_carries_the_policy_summary():
+    registry = _policy_registry(
+        recommended=_pointer_for("fw-v1.1.0", critical=True),
+        paused={"fw-v1.1.0": _pause(), "fw-v1.0.0": _pause(by="breaker", reason="early_failures", frames=2)})
+    policy = registry_mod.update_view(registry, _view_device_report(), LATER)["policy"]
+    assert policy["recommended"] == {
+        "version": "fw-v1.1.0", "critical": True, "set_at": NOW,
+        "summary": {"en": "Fixes the clock", "fr": "Corrige l'horloge"}}
+    assert [row["version"] for row in policy["paused"]] == ["fw-v1.0.0", "fw-v1.1.0"]
+    assert policy["paused"][0] == {
+        "version": "fw-v1.0.0", "by": "breaker", "reason": "early_failures", "frames": 2, "at": NOW}
+
+
+def test_a_document_without_a_policy_has_an_empty_policy_summary():
+    view = registry_mod.update_view(_view_registry(releases=[_view_release("fw-v1.0.0")]),
+                                    _view_device_report(), LATER)
+    assert view["policy"] == {"recommended": None, "paused": []}
+    assert view["releases"][0]["recommended"] is False
+    assert view["releases"][0]["paused"] is None
+
+
+def test_a_malformed_policy_reads_as_no_policy():
+    registry = _policy_registry()
+    registry["policy"] = {"recommended": "x", "paused": ["y"]}
+    view = registry_mod.update_view(registry, _view_device_report(), LATER)
+    assert view["policy"] == {"recommended": None, "paused": []}
+
+
 # --- additional coverage: small helpers and every tolerant-degrade branch --
 
 def test_firmware_image_path_rejects_non_hex_or_non_string(tmp_path):
