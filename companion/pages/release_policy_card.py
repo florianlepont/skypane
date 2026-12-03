@@ -10,12 +10,13 @@ token, and every action is a plain form that works with scripts blocked. The
 owner note is the release's own first note: shown read-only, never typed.
 """
 import re
+from typing import NamedTuple
 
 from companion import i18n
 from companion.pages import update_page
-from companion.ui import components as ui_components, modal as ui_modal
+from companion.ui import components as ui_components, groups as ui_groups, modal as ui_modal
 from companion.ui.base import escape_html, escaped_message, icon_html
-from server.firmware import versions
+from server.firmware import offer as firmware_offer, versions
 
 PAGE_ROUTE = "/console/versions"
 RECOMMEND_ROUTE = "/update/recommend"
@@ -76,6 +77,55 @@ _RESUME_BUTTON = i18n.msg("release_policy.resume", "Resume")
 
 _CRITICAL_TITLE = i18n.msg("release_policy.critical_title", "Mark %s as critical?")
 _CRITICAL_BUTTON = i18n.msg("release_policy.critical_button", "Mark as critical")
+
+_ROLLOUT_LIVE = i18n.msg("release_policy.rollout_live", "Rollout in progress")
+_ROLLOUT_DONE = i18n.msg("release_policy.rollout_done", "Rollout complete")
+_ROLLOUT_PAUSED = i18n.msg("release_policy.rollout_paused", "Rollout paused")
+_ROLLOUT_STOPPED = i18n.msg("release_policy.rollout_stopped", "Rollout stopped")
+_ROLLOUT_UP = i18n.msg("release_policy.rollout_up", "%s frames up to date")
+_ROLLOUT_NO_FRAMES = i18n.msg("release_policy.rollout_no_frames", "No frame of this type yet.")
+_ROLLOUT_ARIA = i18n.msg(
+    "release_policy.rollout_aria",
+    "Rollout progress: %d up to date, %d in error, %d waiting")
+_PILL_UP = i18n.msg("release_policy.pill_up", "%d up to date")
+_PILL_WAITING = i18n.msg("release_policy.pill_waiting", "%d waiting")
+_PILL_ERROR = i18n.msg("release_policy.pill_error", "%d in error")
+
+_EMPTY_TITLE = i18n.msg("release_policy.empty_title", "No promoted release")
+_EMPTY_DETAIL = i18n.msg(
+    "release_policy.empty_detail", "Automatic frames get nothing until you promote one.")
+_PROMOTE_LABEL = i18n.msg("release_policy.promote_label", "Promote a release")
+_FIELD_RELEASE = i18n.msg("release_policy.field_release", "Release")
+_PROMOTE_RELEASE = i18n.msg("release_policy.promote_release", "Promote release")
+_NO_CANDIDATES = i18n.msg(
+    "release_policy.no_candidates", "No release can be promoted yet.")
+_CRITICAL_LABEL = i18n.msg("release_policy.critical_label", "Critical release")
+_CRITICAL_DETAIL = i18n.msg(
+    "release_policy.critical_detail",
+    "Installs even on frames that ask first, never on a low battery or in quiet hours.")
+
+_POLICY_LABEL = i18n.msg("release_policy.policy_label", "Release policy")
+_ROW_PROMOTED = i18n.msg("release_policy.row_promoted", "Promoted")
+_ROW_BREAKER = i18n.msg("release_policy.row_breaker", "Breaker")
+_BREAKER_VALUE = i18n.msg("release_policy.breaker_value", "%d h · %d/%d failed")
+_PAUSE = i18n.msg("release_policy.pause", "Pause")
+_CLEAR = i18n.msg("release_policy.clear", "Cancel promotion")
+_RESUME_CLEAR = i18n.msg("release_policy.resume_clear", "Resume and clear the failures")
+_PAUSED_TITLE = i18n.msg("release_policy.paused_title", "%s is paused")
+_PAUSED_DETAIL = i18n.msg(
+    "release_policy.paused_detail",
+    "No more offers, even for frames that already received it.")
+_TRIP_TITLE = i18n.msg("release_policy.trip_title", "Paused automatically")
+_TRIP_DETAIL = i18n.msg(
+    "release_policy.trip_detail", "%d different frames failed within %d h of promotion.")
+_PAUSED_LABEL = i18n.msg("release_policy.paused_label", "Paused releases")
+_PAUSED_BY_ADMIN = i18n.msg("release_policy.paused_by_admin", "Paused by an administrator")
+_PAUSED_BY_BREAKER = i18n.msg(
+    "release_policy.paused_by_breaker", "Paused automatically after failures on %d frames")
+
+# What a frame must have used up before it counts as in error.
+_ATTEMPTS_USED_UP = versions.MAX_ATTEMPTS
+_HOUR_S = 3600
 
 
 def owner_note(release):
@@ -177,6 +227,302 @@ def confirm_critical_html(hardware_type, version):
         CRITICAL_ROUTE, hidden, i18n.t(_CRITICAL_BUTTON))
 
 
+class Section(NamedTuple):
+    """One hardware type's facts for the page: the promoted release, the paused
+    releases, the breaker's count of failed frames on the promoted release, the
+    releases that can be promoted (newest first) and one row per frame."""
+
+    hardware_type: str
+    label: str
+    multi: bool
+    recommended: dict | None
+    paused: list
+    breaker_frames: int
+    candidates: list
+    rows: list
+
+
+def build_section(hardware_type, label, multi, registry, view, rows):
+    """The `Section` of one type from its registry document, its update view
+    and the per-frame rows of `firmware_frames.type_rows_for`."""
+    policy = view.get("policy") or {}
+    recommended = policy.get("recommended")
+    paused = list(policy.get("paused") or [])
+    floor = registry.get("floor_version", versions.FLOOR_VERSION)
+    skip = {row.get("version") for row in paused}
+    if recommended:
+        skip.add(recommended["version"])
+    candidates = [
+        release["version"] for release in view.get("releases") or []
+        if not release.get("bench") and release["version"] not in skip
+        and versions.at_or_above_floor(release["version"], floor)]
+    evidence = (registry.get("policy") or {}).get("breaker") or {}
+    seen = len(evidence.get(recommended["version"], {})) if recommended else 0
+    return Section(
+        hardware_type, label, multi, recommended, paused, seen, candidates, list(rows))
+
+
+class Progress(NamedTuple):
+    up: int
+    waiting: int
+    error: int
+    total: int
+
+
+def progress(rows, version):
+    """How many of the frames in `rows` run `version` or newer (up to date),
+    have used up their attempts on it (in error) and the rest (waiting). A frame
+    that has not reported a version is waiting. Derived from per-frame state
+    only; nothing is staged."""
+    up = error = 0
+    for row in rows:
+        running = row.get("running_version")
+        if running and versions.at_or_above_floor(running, version):
+            up += 1
+        elif (row.get("attempts_used") or 0) >= _ATTEMPTS_USED_UP:
+            error += 1
+    return Progress(up, len(rows) - up - error, error, len(rows))
+
+
+_LIVE, _DONE, _PAUSED, _STOPPED = "live", "done", "paused", "stopped"
+# state -> (headline, tone class, icon)
+_STATES = {
+    _LIVE: (_ROLLOUT_LIVE, "neutral", "icon-upload"),
+    _DONE: (_ROLLOUT_DONE, "ok", "icon-check"),
+    _PAUSED: (_ROLLOUT_PAUSED, "warn", "icon-power"),
+    _STOPPED: (_ROLLOUT_STOPPED, "error", "icon-warning"),
+}
+
+
+def _pause_of(section, version):
+    return next((row for row in section.paused if row.get("version") == version), None)
+
+
+def rollout_state(section, counts):
+    """live, done (every frame up to date), paused (by an administrator) or
+    stopped (by the breaker) for the promoted release of `section`."""
+    pause = _pause_of(section, section.recommended["version"])
+    if pause is not None:
+        return _STOPPED if pause.get("by") == "breaker" else _PAUSED
+    if counts.total and counts.up == counts.total:
+        return _DONE
+    return _LIVE
+
+
+def _fill(template, piece_html):
+    """`template` (a Message with one "%s") with the already-safe `piece_html`
+    in its place and the rest escaped."""
+    before, _sep, after = i18n.t(template).partition("%s")
+    return escape_html(before) + piece_html + escape_html(after)
+
+
+def _segment(kind, count):
+    return '<span class="rollout-bar__seg rollout-bar__seg--%s" style="--seg: %d"></span>' % (
+        kind, count) if count else ""
+
+
+def _bar_html(counts):
+    label = i18n.t(_ROLLOUT_ARIA) % (counts.up, counts.error, counts.waiting)
+    return '<div class="rollout-bar" role="img" aria-label="%s">%s%s%s</div>' % (
+        escape_html(label), _segment("ok", counts.up), _segment("error", counts.error),
+        _segment("wait", counts.waiting))
+
+
+def _pills_html(counts):
+    return '<div class="rollout-pills">%s %s %s</div>' % (
+        ui_components.pill_html(i18n.t(_PILL_UP) % counts.up, "ok", dot_class="dot--ok"),
+        ui_components.pill_html(i18n.t(_PILL_WAITING) % counts.waiting, dot_class="dot--off"),
+        ui_components.pill_html(i18n.t(_PILL_ERROR) % counts.error, "warn", dot_class="dot--error"))
+
+
+def rollout_card_html(section):
+    """The card that opens a type's block: where the promoted release stands
+    across the frames of the type, as `n/N` up to date, a segmented bar (up to
+    date, in error, waiting) and the three counts. It moves only while the
+    rollout is in progress and frames are waiting."""
+    version = section.recommended["version"]
+    counts = progress(section.rows, version)
+    state = rollout_state(section, counts)
+    headline, tone, icon = _STATES[state]
+    live = state == _LIVE and counts.waiting > 0
+    card_id = "rollout-%s" % escape_html(section.hardware_type)
+    if counts.total:
+        detail = '<p class="update-cta__detail">%s</p>%s%s' % (
+            _fill(_ROLLOUT_UP, "<strong>%d/%d</strong>" % (counts.up, counts.total)),
+            _bar_html(counts), _pills_html(counts))
+    else:
+        detail = '<p class="update-cta__detail">%s</p>' % escaped_message(_ROLLOUT_NO_FRAMES)
+    return (
+        '<section class="update-cta update-cta--rollout update-cta--%s%s" aria-labelledby="%s">'
+        '<div class="update-cta__row"><div class="update-cta__text">'
+        '<h2 class="update-cta__title" id="%s">%s<span>%s</span></h2>'
+        '<p class="update-cta__detail"><span class="mono">%s</span></p>%s'
+        "</div></div></section>"
+    ) % (
+        tone, " rollout--live" if live else "", card_id, card_id, icon_html(icon, 22),
+        escaped_message(headline), escape_html(version), detail)
+
+
+def _post_form(action, hardware_type, version, button_html, extra_hidden="", css=""):
+    return (
+        '<form method="post" action="%s"%s>%s%s%s%s%s</form>'
+    ) % (action, ' class="%s"' % css if css else "", _type_field(hardware_type),
+         _hidden(VERSION_FIELD, version) if version else "", extra_hidden,
+         ui_components.csrf_field(), button_html)
+
+
+def _button(label, variant="secondary"):
+    return ui_components.button_html(i18n.t(label), variant, button_type="submit")
+
+
+def _critical_row(section):
+    rec = section.recommended
+    on = rec["critical"]
+    switch = ui_components.switch_button_html(
+        on, ' aria-label="%s"' % escaped_message(_CRITICAL_LABEL))
+    form = _post_form(
+        CRITICAL_ROUTE, section.hardware_type, rec["version"], switch,
+        _hidden(CRITICAL_FIELD, CRITICAL_OFF if on else CRITICAL_ON), "row__trailing")
+    return ui_groups.row(
+        i18n.t(_CRITICAL_LABEL), detail=i18n.t(_CRITICAL_DETAIL), trailing_html=form)
+
+
+# The hours after promotion in which the breaker counts failures, and how many
+# different failing frames pause a release on their own.
+_BREAKER_HOURS = firmware_offer.BREAKER_EARLY_WINDOW_S // _HOUR_S
+_BREAKER_FRAMES = firmware_offer.BREAKER_DISTINCT_FRAMES
+
+
+def _breaker_value(section):
+    return i18n.t(_BREAKER_VALUE) % (_BREAKER_HOURS, section.breaker_frames, _BREAKER_FRAMES)
+
+
+def _policy_rows(section):
+    rec = section.recommended
+    note = rec["summary"].get("en") or rec["summary"].get("fr") or ""
+    rows = ui_groups.row(
+        i18n.t(_ROW_PROMOTED), value_html='<span class="mono">%s</span>' % escape_html(rec["version"]))
+    rows += ui_groups.row(
+        i18n.t(_OWNER_NOTE), detail=note if note else i18n.t(_NO_NOTE))
+    rows += _critical_row(section)
+    rows += ui_groups.row(i18n.t(_ROW_BREAKER), value_html=escape_html(_breaker_value(section)))
+    return rows
+
+
+def _actions_html(section):
+    rec = section.recommended
+    pause = _pause_of(section, rec["version"])
+    if pause is None:
+        buttons = _post_form(
+            PAUSE_ROUTE, section.hardware_type, rec["version"], _button(_PAUSE)
+        ) + _post_form(CLEAR_ROUTE, section.hardware_type, "", _button(_CLEAR))
+    else:
+        label = _RESUME_CLEAR if pause.get("by") == "breaker" else _RESUME_BUTTON
+        buttons = _post_form(
+            RESUME_ROUTE, section.hardware_type, rec["version"], _button(label, "primary"))
+    return '<div class="update-actions">%s</div>' % buttons
+
+
+def _pause_notice_html(section):
+    rec = section.recommended
+    pause = _pause_of(section, rec["version"])
+    if pause is None:
+        return ""
+    if pause.get("by") == "breaker":
+        frames = pause.get("frames") or 0
+        return ui_components.toast_html(
+            i18n.t(_TRIP_TITLE), i18n.t(_TRIP_DETAIL) % (frames, _BREAKER_HOURS),
+            tone="error", docked=True)
+    return ui_components.toast_html(
+        i18n.t(_PAUSED_TITLE) % rec["version"], i18n.t(_PAUSED_DETAIL),
+        tone="warning", docked=True)
+
+
+def policy_html(section):
+    """The promoted release: the pause notice (when paused), the Release policy
+    rows (the promoted release, its owner note, the critical switch, the
+    breaker) and the actions, which depend on whether it is paused."""
+    group = ui_groups.group(
+        _policy_rows(section), i18n.t(_POLICY_LABEL),
+        "release-policy-label-%s" % section.hardware_type, "release-policy-rows")
+    return _pause_notice_html(section) + group + _actions_html(section)
+
+
+def _promote_form_html(section):
+    """The promote card: a release to choose, the critical switch and the
+    button. The note owners see is the release's own message, shown on the
+    confirmation page, never typed here."""
+    field_id = "promote-%s" % escape_html(section.hardware_type)
+    options = "".join(
+        '<option value="%s">%s</option>' % (escape_html(v), escape_html(v))
+        for v in section.candidates)
+    select = (
+        '<div class="modal__field"><label for="%s">%s</label>'
+        '<select id="%s" name="%s">%s</select></div>') % (
+            field_id, escaped_message(_FIELD_RELEASE), field_id, VERSION_FIELD, options)
+    critical = ui_components.form_switch_html(
+        field_id + "-critical", CRITICAL_FIELD, i18n.t(_CRITICAL_LABEL))
+    detail = '<p class="text-label">%s</p>' % escaped_message(_CRITICAL_DETAIL)
+    actions = '<div class="update-actions">%s</div>' % _button(_PROMOTE_RELEASE, "primary")
+    return _post_form(
+        RECOMMEND_ROUTE, section.hardware_type, "", select + critical + detail + actions)
+
+
+def promote_card_html(section):
+    """The empty state's docked note and the promote card; with no release that
+    can be promoted the form gives way to a sentence."""
+    notice = ui_components.toast_html(
+        i18n.t(_EMPTY_TITLE), i18n.t(_EMPTY_DETAIL), tone="warning", docked=True)
+    body = (
+        _promote_form_html(section) if section.candidates
+        else '<p class="text-label">%s</p>' % escaped_message(_NO_CANDIDATES))
+    return notice + ui_groups.group_panel(
+        body, i18n.t(_PROMOTE_LABEL), "promote-label-%s" % section.hardware_type)
+
+
+def _paused_detail(row):
+    if row.get("by") == "breaker":
+        return i18n.t(_PAUSED_BY_BREAKER) % (row.get("frames") or 0)
+    return i18n.t(_PAUSED_BY_ADMIN)
+
+
+def paused_group_html(section):
+    """One row per paused release other than the promoted one, each with its
+    Resume (which asks first)."""
+    promoted = section.recommended["version"] if section.recommended else None
+    rows = ""
+    for row in section.paused:
+        if row.get("version") == promoted:
+            continue
+        label = _RESUME_CLEAR if row.get("by") == "breaker" else _RESUME_BUTTON
+        form = _post_form(
+            RESUME_ROUTE, section.hardware_type, row["version"], _button(label),
+            css="row__trailing")
+        rows += ui_groups.row(row["version"], detail=_paused_detail(row), trailing_html=form)
+    if not rows:
+        return ""
+    return ui_groups.group(
+        rows, i18n.t(_PAUSED_LABEL), "paused-label-%s" % section.hardware_type,
+        "release-policy-paused")
+
+
+def section_html(section):
+    """One hardware type's block: the rollout card, then either the promote
+    card (nothing promoted) or the policy rows and actions, then the other
+    paused releases. A heading names the type only when several are shown."""
+    parts = []
+    if section.multi:
+        parts.append('<h2 class="release-policy__type">%s</h2>' % escape_html(section.label))
+    if section.recommended is None:
+        parts.append(promote_card_html(section))
+    else:
+        parts.append(rollout_card_html(section))
+        parts.append(policy_html(section))
+    parts.append(paused_group_html(section))
+    return '<div class="release-policy" data-type="%s">%s</div>' % (
+        escape_html(section.hardware_type), "".join(parts))
+
+
 def page_html(sections):
     """The fleet Versions page body under the page title: the way back to the
     Fleet page, then one block per hardware type."""
@@ -185,4 +531,5 @@ def page_html(sections):
     if not sections:
         return back + ui_components.empty_state(
             i18n.t(_NO_RELEASES_HEADING), i18n.t(_NO_RELEASES_BODY), compact=True)
-    return back
+    return back + '<div class="release-policy-page">%s</div>' % "".join(
+        section_html(section) for section in sections)

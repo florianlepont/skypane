@@ -420,8 +420,12 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
         ("POST", routes.Exact(routes.airlines_page.DEFAULT_TYPE_ROUTE)),
         ("POST", routes.Exact(routes.airlines_page.AIRLINE_SUGGEST_ROUTE)),
         ("POST", routes.Exact(routes.airlines_page.AIRLINE_SUGGEST_REJECT_ROUTE))}
+    release_policy_posts = {
+        ("POST", routes.Exact(path)) for path in (
+            "/update/recommend", "/update/recommend/clear", "/update/pause",
+            "/update/resume", "/update/critical")}
     assert len(routes.CSRF_ROUTE_KEYS) == 20
     assert flagged == (
         set(routes.CSRF_ROUTE_KEYS) | console_posts | co_manager_posts | quiet_window_post
-        | pair_frame_post | airline_posts)
+        | pair_frame_post | airline_posts | release_policy_posts)
     assert all(method == "POST" for method, _matcher in console_posts)

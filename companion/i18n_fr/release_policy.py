@@ -41,6 +41,52 @@ MESSAGES = {
     "release_policy.critical_title": "Marquer %s comme critique ?",
     "release_policy.critical_button": "Marquer comme critique",
 
+    "release_policy.chip_promoted": "Promue",
+    "release_policy.chip_paused": "En pause",
+    "release_policy.chip_critical": "Critique",
+
+    "release_policy.rollout_live": "Déploiement en cours",
+    "release_policy.rollout_done": "Déploiement terminé",
+    "release_policy.rollout_paused": "Déploiement en pause",
+    "release_policy.rollout_stopped": "Déploiement arrêté",
+    "release_policy.rollout_up": "%s cadres à jour",
+    "release_policy.rollout_no_frames": "Aucun cadre de ce type pour le moment.",
+    "release_policy.rollout_aria":
+        "Avancement du déploiement\u00a0: %d à jour, %d en erreur, %d en attente",
+    "release_policy.pill_up": "%d à jour",
+    "release_policy.pill_waiting": "%d en attente",
+    "release_policy.pill_error": "%d en erreur",
+
+    "release_policy.empty_title": "Aucune version promue",
+    "release_policy.empty_detail":
+        "Les cadres en mode automatique ne reçoivent rien tant que vous n’en promouvez pas une.",
+    "release_policy.promote_label": "Promouvoir une version",
+    "release_policy.field_release": "Version",
+    "release_policy.promote_release": "Promouvoir la version",
+    "release_policy.no_candidates": "Aucune version ne peut être promue pour le moment.",
+    "release_policy.critical_label": "Version critique",
+    "release_policy.critical_detail":
+        "S’installe même sur les cadres qui demandent d’abord, jamais sur batterie faible "
+        "ni pendant les heures calmes.",
+
+    "release_policy.policy_label": "Politique de version",
+    "release_policy.row_promoted": "Promue",
+    "release_policy.row_breaker": "Disjoncteur",
+    "release_policy.breaker_value": "%d\u00a0h · %d/%d en échec",
+    "release_policy.pause": "Mettre en pause",
+    "release_policy.clear": "Annuler la promotion",
+    "release_policy.resume_clear": "Reprendre et effacer les échecs",
+    "release_policy.paused_title": "%s est en pause",
+    "release_policy.paused_detail":
+        "Plus aucune offre, même pour les cadres qui l’avaient déjà reçue.",
+    "release_policy.trip_title": "Mise en pause automatique",
+    "release_policy.trip_detail":
+        "%d cadres différents ont échoué dans les %d\u00a0h suivant la promotion.",
+    "release_policy.paused_label": "Versions en pause",
+    "release_policy.paused_by_admin": "Mise en pause par un administrateur",
+    "release_policy.paused_by_breaker":
+        "Mise en pause automatique après des échecs sur %d cadres",
+
     "release_policy.flash_recommended": "Version promue",
     "release_policy.flash_recommended_detail": "{version} est maintenant promue.",
     "release_policy.flash_cleared": "Promotion annulée",

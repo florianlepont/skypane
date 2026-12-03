@@ -24,7 +24,7 @@ Security invariants:
 from companion import audit, firmware_frames, i18n, route_types
 from companion.console import flash as console_flash
 from companion.pages import release_policy_card as card, update_page
-from server import history_db
+from server import hardware, history_db
 from server.firmware import registry as firmware_registry
 from server.firmware import versions
 
@@ -336,8 +336,21 @@ def handle_page(h, m):
 
 
 def sections_for(state_dir):
-    """The page's blocks: one per hardware type with releases or frames."""
-    return []
+    """The page's blocks: one per hardware type with releases or frames; a type
+    whose document cannot be read is left out."""
+    now = history_db.utc_now_iso()
+    report = firmware_registry.load_device_report(state_dir)
+    types = firmware_registry.relevant_types(state_dir, report)
+    sections = []
+    for hardware_type in types:
+        registry = _call(firmware_registry.load_registry, state_dir, hardware_type)
+        if registry is None:
+            continue
+        view = firmware_registry.update_view(registry, report, now)
+        sections.append(card.build_section(
+            hardware_type, hardware.get_profile(hardware_type).label, len(types) > 1,
+            registry, view, _frame_rows(state_dir, hardware_type)))
+    return sections
 
 
 ROUTES = (

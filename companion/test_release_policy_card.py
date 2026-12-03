@@ -274,7 +274,7 @@ def test_pause_and_cancel_promotion_are_one_click_forms_with_the_token(rig):
     for form in (pause, clear):
         assert form.find("input", attrs={"name": "csrf_token"})
         assert form.find("input", attrs={"name": "hardware_type", "value": SIM})
-        assert form.find("input", attrs={"name": "confirm"}) is None
+        assert form.find_all("input", attrs={"name": "confirm"}) == []
         assert form.attrs["method"] == "post"
     assert pause.find("input", attrs={"name": "version", "value": NEW})
     assert _forms(root, card.RESUME_ROUTE) == []
@@ -323,7 +323,7 @@ def test_an_administrator_pause_shows_the_pause_and_resume_after_a_confirmation(
     resume = _forms(root, card.RESUME_ROUTE)[0]
     assert _button_texts(resume) == ["Resume"]
     assert _forms(root, card.PAUSE_ROUTE) == []
-    assert resume.find("input", attrs={"name": "confirm"}) is None
+    assert resume.find_all("input", attrs={"name": "confirm"}) == []
 
 
 def test_a_breaker_pause_says_why_with_the_number_of_frames(rig):
@@ -370,14 +370,11 @@ def test_one_hardware_type_shows_no_type_heading_and_two_show_one_block_each(rig
     rps.publish(server.state_dir, OLD, hardware_type=hardware.LEGACY_KEY)
     root = _root(_page(server, admin))
     headings = [h.text() for h in root.select(".release-policy__type")]
-    assert headings == [hardware.get_profile(key).label for key in (hardware.LEGACY_KEY, SIM)] \
-        or sorted(headings) == sorted(
-            hardware.get_profile(key).label for key in (hardware.LEGACY_KEY, SIM))
+    assert sorted(headings) == sorted(
+        hardware.get_profile(key).label for key in (hardware.LEGACY_KEY, SIM))
     assert len(root.select(".release-policy")) == 2
-    types = sorted(
-        f.find("input", attrs={"name": "hardware_type"}).attrs["value"]
-        for f in _forms(root, card.RECOMMEND_ROUTE))
-    assert types == sorted((hardware.LEGACY_KEY, SIM))
+    assert sorted(b.attrs["data-type"] for b in root.select(".release-policy")) == sorted(
+        (hardware.LEGACY_KEY, SIM))
 
 
 # --- chips on the release list ---------------------------------------------------------
