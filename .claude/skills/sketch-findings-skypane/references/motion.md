@@ -9,7 +9,7 @@ page looks and works the same without it.
 `companion/test_companion_app_04.py` reads the served stylesheet and asserts:
 - `test_style_css_honours_the_motion_budget`: each `@keyframes` name defined once; every
   `animation` name resolves; every animation duration is `var(--motion-*)`, never a literal; the
-  reduce blocks number `_EXPECTED_REDUCED_MOTION_REDUCE_BLOCKS = 3` and the no-preference blocks 1;
+  reduce blocks number `_EXPECTED_REDUCED_MOTION_REDUCE_BLOCKS = 3` and the no-preference blocks 2 (the second one drives the release rollout bar and card in `style-admin.css`);
   neither `interpolate-size` nor `calc-size(` is used (animate height with
   `grid-template-rows: 0fr -> 1fr`).
 - `test_every_transition_takes_its_duration_from_a_motion_token`: transitions too.

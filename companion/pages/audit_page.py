@@ -119,6 +119,14 @@ ACTION_LABELS = {
         "admin_lifecycle.action_release_install", "Release install scheduled"),
     "release.cancel": i18n.msg(
         "admin_lifecycle.action_release_cancel", "Release install cancelled"),
+    "release.recommend": i18n.msg(
+        "release_policy.action_recommend", "Release promoted"),
+    "release.recommend_clear": i18n.msg(
+        "release_policy.action_recommend_clear", "Promotion cancelled"),
+    "release.pause": i18n.msg("release_policy.action_pause", "Release paused"),
+    "release.resume": i18n.msg("release_policy.action_resume", "Release resumed"),
+    "release.critical": i18n.msg(
+        "release_policy.action_critical", "Release marked critical"),
 }
 
 # (category key, label) in display order; keys are `fleet_db.AUDIT_CATEGORIES`.
