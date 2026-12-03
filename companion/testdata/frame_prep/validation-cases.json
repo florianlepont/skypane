@@ -1,0 +1,100 @@
+{
+  "cases": [
+    {
+      "name": "shortest",
+      "api_base": "https://x",
+      "valid": true
+    },
+    {
+      "name": "typical",
+      "api_base": "https://frames.example.org",
+      "valid": true
+    },
+    {
+      "name": "port_and_path",
+      "api_base": "https://frames.example.org:8443/device/v1",
+      "valid": true
+    },
+    {
+      "name": "embedded_quote",
+      "api_base": "https://frames.example.org/a\"b",
+      "valid": true
+    },
+    {
+      "name": "scheme_only",
+      "api_base": "https://",
+      "valid": false,
+      "code": "base_scheme"
+    },
+    {
+      "name": "plain_http",
+      "api_base": "http://x",
+      "valid": false,
+      "code": "base_scheme"
+    },
+    {
+      "name": "other_scheme",
+      "api_base": "ftp://frames.example.org",
+      "valid": false,
+      "code": "base_scheme"
+    },
+    {
+      "name": "no_scheme",
+      "api_base": "frames.example.org",
+      "valid": false,
+      "code": "base_scheme"
+    },
+    {
+      "name": "upper_case_scheme",
+      "api_base": "HTTPS://x",
+      "valid": false,
+      "code": "base_scheme"
+    },
+    {
+      "name": "empty",
+      "api_base": "",
+      "valid": false,
+      "code": "base_scheme"
+    },
+    {
+      "name": "len127",
+      "api_base": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": true
+    },
+    {
+      "name": "len128",
+      "api_base": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": false,
+      "code": "base_length"
+    },
+    {
+      "name": "utf8_127_bytes",
+      "api_base": "https://\u00e9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": true
+    },
+    {
+      "name": "utf8_128_bytes",
+      "api_base": "https://\u00e9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "valid": false,
+      "code": "base_length"
+    },
+    {
+      "name": "comma",
+      "api_base": "https://frames.example.org,evil",
+      "valid": false,
+      "code": "no_comma"
+    },
+    {
+      "name": "embedded_newline",
+      "api_base": "https://frames.example.org\nevil",
+      "valid": false,
+      "code": "no_newline"
+    },
+    {
+      "name": "trailing_newline",
+      "api_base": "https://frames.example.org\n",
+      "valid": false,
+      "code": "no_newline"
+    }
+  ]
+}

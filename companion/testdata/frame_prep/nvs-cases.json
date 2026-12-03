@@ -1,0 +1,122 @@
+{
+  "partition_size": 12288,
+  "cases": [
+    {
+      "name": "typical",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://frames.example.org"
+        ]
+      ]
+    },
+    {
+      "name": "shortest",
+      "items": [
+        [
+          "enrol_secret",
+          "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        ],
+        [
+          "api_base",
+          "https://x"
+        ]
+      ]
+    },
+    {
+      "name": "len31",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      ]
+    },
+    {
+      "name": "len32",
+      "items": [
+        [
+          "enrol_secret",
+          "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      ]
+    },
+    {
+      "name": "len63",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      ]
+    },
+    {
+      "name": "len64",
+      "items": [
+        [
+          "enrol_secret",
+          "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      ]
+    },
+    {
+      "name": "len127",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      ]
+    },
+    {
+      "name": "port_and_path",
+      "items": [
+        [
+          "enrol_secret",
+          "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        ],
+        [
+          "api_base",
+          "https://frames.example.org:8443/device/v1"
+        ]
+      ]
+    },
+    {
+      "name": "embedded_quote",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://frames.example.org/a\"b"
+        ]
+      ]
+    }
+  ]
+}

@@ -49,7 +49,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - Decimal phases are urgent insertions created only when needed.
 
 - [ ] **Phase 71: Battery History Retention and Fleet Read-Out** - Every frame's battery history, the live one included, is bounded, archived before a wipe and readable for the whole fleet from a recorded clean date.
-- [ ] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
+- [x] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
 - [ ] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly.
 - [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
 - [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
@@ -225,6 +225,7 @@ Plans:
   2. An administrator can prepare a gift frame: pair it and invite the recipient before shipping, and the recipient's wizard starts at the steps that remain.
   3. The wizard works in English and French and at phone width, and follows the user's role: an ordinary owner or co-manager meets no administrator concept.
   4. In an owner-run rehearsal, a frame prepared from the console with no network is handed to a test recipient who, with a phone and the wizard only, puts it on their network and sees its first image.
+  5. Before the first image, the wizard points the recipient to the signed-in `/frame-data` page (what the frame reports, who sees it, how long it is kept), as decided in Phase 72; the frame's label (Phase 74) points to the same page. The page's own text is not changed here.
 
 **Open decisions** (settled at discuss-phase): the step list and its order; the bounded fast first-contact cadence while the wizard waits for a sleeping frame; what each role sees.
 **Not in this phase**: the photo-mode steps (mode, orientation, first photos), which belong to v1.4; the step registry only has to accept them later without a rewrite.
@@ -259,7 +260,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 71. Battery History Retention and Fleet Read-Out | v1.3 | 0/10 | Planned | - |
-| 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | In Progress | - |
+| 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 0/TBD | Not started | - |
 | 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |

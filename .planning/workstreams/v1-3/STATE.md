@@ -5,7 +5,7 @@ current_phase: 71
 current_phase_name: Battery History Retention and Fleet Read-Out
 current_plan: N/A
 status: planning
-stopped_at: "Phase 72 executed and verified (human_needed): owner review gates and Phase 47.1 deploy gate pending"
+stopped_at: "Phase 72 deployed to production 2026-12-02 (main 83f73d8) and checked on the host; nightly history maintenance enabled; owner items open: legal review, wizard and label links to /frame-data"
 last_updated: "2026-12-02T18:04:30.217Z"
 last_activity: 2026-11-29
 last_activity_desc: "Roadmap created: 8 phases (71–78), 37/37 v1.3 requirements mapped"

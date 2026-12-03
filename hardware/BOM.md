@@ -91,6 +91,15 @@ recorded. Prices are the ones displayed, VAT included.
 
 No printer purchase is recorded.
 
+## Battery pack per hardware type
+
+The nominal pack each real hardware type ships with. The values were stated by the owner on 2026-12-02; they are not measurements. A frame prepared from the admin console records its type's value at preparation, so a later edit of this table does not rewrite a frame already prepared. Measuring the real capacity belongs to battery validation.
+
+| Hardware type key | Label | Nominal pack capacity | Status |
+|---|---|---|---|
+| `xiao-ee02-13in3-spectra6` | XIAO ePaper EE02 13.3in Spectra 6 | 10,000 mAh | owner-stated on 2026-12-02, not measured |
+| `seeed-ee04-7in3-spectra6` | Seeed EE04 7.3in Spectra 6 (800x480) | 3,000 mAh | owner-stated on 2026-12-02, not measured |
+
 ## Order Tracking
 
 | Item | Vendor | Order number | Ordered on | Estimated delivery | Arrived on |

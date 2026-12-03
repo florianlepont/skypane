@@ -19,7 +19,7 @@ BITMAP_BYTES = 32
 ENTRY_BYTES = 32
 ENTRIES_PER_PAGE = 126
 
-_PAGE_ACTIVE = 0xFFFFFFFE
+_PAGE_FULL = 0xFFFFFFFC
 _VERSION_2 = 0xFE
 _TYPE_U8 = 0x01
 _TYPE_STRING = 0x21
@@ -44,16 +44,19 @@ def _entry_state(bitmap, index):
     return (bitmap[index // 4] >> ((index % 4) * 2)) & 0b11
 
 
-def _read_header(image):
-    state, sequence = struct.unpack_from("<II", image, 0)
-    if state != _PAGE_ACTIVE:
-        raise NvsError("first page is not active")
-    if image[8] != _VERSION_2:
+def _read_header(image, page):
+    """Checks the header of page number `page` (0 or 1): both pages of the
+    generator's output are marked full and carry their own sequence number."""
+    base = page * PAGE_BYTES
+    state, sequence = struct.unpack_from("<II", image, base)
+    if state != _PAGE_FULL:
+        raise NvsError("page %d is not marked full" % page)
+    if image[base + 8] != _VERSION_2:
         raise NvsError("not a version 2 page")
-    if sequence != 0:
+    if sequence != page:
         raise NvsError("unexpected page sequence")
-    stored = struct.unpack_from("<I", image, 28)[0]
-    if _crc(image[4:28]) != stored:
+    stored = struct.unpack_from("<I", image, base + 28)[0]
+    if _crc(image[base + 4:base + 28]) != stored:
         raise NvsError("page header checksum")
 
 
@@ -91,14 +94,18 @@ def _string_value(image, index, entry):
 
 def decode(image):
     """The `Item`s of the first page, in storage order. The namespace entry
-    names the namespace of the strings after it. Raises `NvsError` for
-    anything unexpected, including a non-erased byte after the first page."""
+    names the namespace of the strings after it. The second page must be an
+    empty page header and nothing after it may be written. Raises `NvsError`
+    for anything unexpected."""
     image = bytes(image)
-    if len(image) % PAGE_BYTES or len(image) < PAGE_BYTES:
+    if len(image) % PAGE_BYTES or len(image) < 3 * PAGE_BYTES:
         raise NvsError("size is not a whole number of pages")
-    if set(image[PAGE_BYTES:]) - {0xFF}:
-        raise NvsError("data after the first page")
-    _read_header(image)
+    if set(image[2 * PAGE_BYTES:]) - {0xFF}:
+        raise NvsError("data after the second page")
+    _read_header(image, 0)
+    _read_header(image, 1)
+    if set(image[PAGE_BYTES + HEADER_BYTES:2 * PAGE_BYTES]) - {0xFF}:
+        raise NvsError("the second page is not empty")
     bitmap = image[HEADER_BYTES:HEADER_BYTES + BITMAP_BYTES]
     namespaces = {}
     items = []

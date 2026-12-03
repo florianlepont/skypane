@@ -24,6 +24,7 @@ Security invariants:
 from __future__ import annotations
 
 import contextlib
+import hmac
 import json
 import logging
 import os
@@ -32,6 +33,7 @@ import secrets
 import shutil
 import sqlite3
 import time
+import unicodedata
 import uuid
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
@@ -56,6 +58,7 @@ _ID_ATTEMPTS = 8
 
 ACTION_REGISTER = "frame.register"
 ACTION_PREPARE = "frame.prepare"
+ACTION_RESET = "frame.reset"
 ACTION_CLAIM = "pairing.claim"
 ACTION_REASSIGN = "device.reassign"
 ACTION_RETIRE = "device.retire"
@@ -629,13 +632,34 @@ def reactivate_frame(
 
 # ---- prepare ----------------------------------------------------------
 
+# Verdict words: what the console may do with the MAC a chip reported.
 PREPARE_NEW = "new"
 PREPARE_PENDING = "pending"
 PREPARE_REGISTERED = "registered"
 PREPARE_RETIRED = "retired"
 PREPARE_LIVE = "live"
 PREPARE_UNKNOWN_TYPE = "unknown_type"
+
+# Refusal reason words carried by PrepareRefused and by the denied audit row.
+REASON_LIVE_FRAME = "live_frame"
+REASON_ALREADY_REGISTERED = "already_registered"
+REASON_RETIRED = "retired"
+REASON_UNKNOWN_TYPE = "unknown_type"
+REASON_TYPE_MISMATCH = "type_mismatch"
+REASON_NOT_REGISTERED = "not_registered"
+
+# How a committed preparation reached the fleet.
+MODE_NEW = "new"
+MODE_REPLACE_PENDING = "replace_pending"
+MODE_REPLACE_REGISTERED = "replace_registered"
+
 PREPARE_META_PREFIX = "frame_prep:"
+LABEL_META_PREFIX = "frame_label:"
+PREPARE_NOTE_MAX = 80
+PREPARE_RECENT_MAX = 50
+_RELEASE_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
+_UUID4_RE = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
 class PrepareVerdict(NamedTuple):
@@ -643,11 +667,34 @@ class PrepareVerdict(NamedTuple):
 
     verdict: str
     hardware_type: str
+    replace_allowed: bool = False
 
 
-class PrepareCommitted(NamedTuple):
-    pending_id: str
+class PrepareResult(NamedTuple):
+    """A committed preparation. Exactly one of `pending_id` and `device_id`
+    is set: a frame awaiting its pairing code, or a registered frame whose
+    secret was replaced."""
+
     label_id: str
+    pending_id: str | None
+    device_id: str | None
+    mode: str
+
+
+class PreparedRecord(NamedTuple):
+    """The preparation record kept in `meta` next to a frame."""
+
+    mac: str
+    label_id: str
+    hardware_type: str
+    release: str
+    pack_nominal_mah: int | None
+    pack_note: str
+    prepared_at: int
+    prepared_by: int | None
+    mode: str
+    reset_at: int | None
+    reset_by: int | None
 
 
 class PrepareRefused(OpsError):
@@ -656,6 +703,11 @@ class PrepareRefused(OpsError):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+class _Known(NamedTuple):
+    verdict: str
+    stored_type: str | None
 
 
 def _prepare_mac(mac: str) -> str:
@@ -671,23 +723,26 @@ def _preparable_type(hardware_type: str, environ: Mapping[str, str] | None) -> b
     return not hardware.REGISTRY[hardware_type].simulated
 
 
-def _known_verdict(conn: sqlite3.Connection, state_root: str, mac: str) -> str | None:
-    """The verdict of a MAC the fleet already knows, else None. The live
-    frame is recognised by its state path and by the state-root record that
-    survives an unreadable fleet.db."""
+def _known_frame(conn: sqlite3.Connection, state_root: str, mac: str) -> _Known | None:
+    """What the fleet already holds for a MAC, else None. The live frame is
+    recognised by its state path and by the state-root record that survives
+    an unreadable fleet.db. A database error propagates: no verdict is ever
+    decided from a partial read."""
     device = fleet_db.get_device_by_mac(conn, mac)
     recorded_live = device_dirs.read_live_macs(state_root) or frozenset()
+    stored = None if device is None else str(device["hardware_type"])
     if mac in recorded_live or (
             device is not None and device["state_path"] == device_dirs.LIVE_STATE_PATH):
-        return PREPARE_LIVE
+        return _Known(PREPARE_LIVE, stored)
     if device is not None:
-        return PREPARE_REGISTERED
+        return _Known(PREPARE_REGISTERED, stored)
     pending = fleet_db.get_pending_by_mac(conn, mac)
     if pending is None:
         return None
+    stored = str(pending["hardware_type"])
     if pending["status"] == fleet_db.PENDING_STATUS_RETIRED:
-        return PREPARE_RETIRED
-    return PREPARE_PENDING
+        return _Known(PREPARE_RETIRED, stored)
+    return _Known(PREPARE_PENDING, stored)
 
 
 def prepare_verdict(
@@ -698,20 +753,270 @@ def prepare_verdict(
     environ: Mapping[str, str] | None = None,
 ) -> PrepareVerdict:
     """Read-only: `new`, `pending`, `registered`, `retired`, `live` or
-    `unknown_type` for the MAC a chip reported. Never writes."""
+    `unknown_type` for the MAC a chip reported, and whether an explicit
+    replacement could apply (a pending frame, or a registered frame of the
+    same hardware type). Never writes."""
     mac = _prepare_mac(mac)
-    known = _known_verdict(conn, state_root, mac)
+    known = _known_frame(conn, state_root, mac)
+    preparable = _preparable_type(hardware_type, environ)
     if known is None:
-        known = (PREPARE_NEW if _preparable_type(hardware_type, environ)
-                 else PREPARE_UNKNOWN_TYPE)
-    return PrepareVerdict(known, hardware_type)
+        return PrepareVerdict(PREPARE_NEW if preparable else PREPARE_UNKNOWN_TYPE,
+                              hardware_type)
+    replaceable = preparable and (
+        known.verdict == PREPARE_PENDING
+        or (known.verdict == PREPARE_REGISTERED and known.stored_type == hardware_type))
+    return PrepareVerdict(known.verdict, hardware_type, replaceable)
 
 
-def _prepare_record(label_id: str, hardware_type: str, release: str, at: int) -> str:
-    return json.dumps({
-        "label_id": label_id, "hardware_type": hardware_type,
-        "release": release, "prepared_at": at,
-    }, sort_keys=True)
+def clean_pack_note(note: str) -> str:
+    """The optional pack note as stored: control and format characters
+    removed, trimmed, at most PREPARE_NOTE_MAX characters."""
+    kept = "".join(c for c in note if not unicodedata.category(c).startswith("C"))
+    return kept.strip()[:PREPARE_NOTE_MAX].strip()
+
+
+def _load_record(conn: sqlite3.Connection, mac: str) -> dict[str, object] | None:
+    """The stored record dict of a MAC, or None when absent or unusable."""
+    text = fleet_db.meta_get(conn, PREPARE_META_PREFIX + mac)
+    if text is None:
+        return None
+    try:
+        record = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(record, dict):
+        return None
+    label = record.get("label_id")
+    if not isinstance(label, str) or not _UUID4_RE.fullmatch(label):
+        return None
+    return record
+
+
+def _opt_int(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _to_prepared(mac: str, record: dict[str, object]) -> PreparedRecord | None:
+    label, kind = record.get("label_id"), record.get("hardware_type")
+    release, mode = record.get("release"), record.get("mode")
+    prepared_at = _opt_int(record.get("prepared_at"))
+    if not (isinstance(label, str) and isinstance(kind, str) and isinstance(release, str)
+            and isinstance(mode, str) and prepared_at is not None):
+        return None
+    note = record.get("pack_note")
+    return PreparedRecord(
+        mac, label, kind, release, _opt_int(record.get("pack_nominal_mah")),
+        note if isinstance(note, str) else "", prepared_at,
+        _opt_int(record.get("prepared_by")), mode,
+        _opt_int(record.get("reset_at")), _opt_int(record.get("reset_by")))
+
+
+def _frame_exists(conn: sqlite3.Connection, mac: str) -> bool:
+    return (fleet_db.get_device_by_mac(conn, mac) is not None
+            or fleet_db.get_pending_by_mac(conn, mac) is not None)
+
+
+def _prepared_for_mac(conn: sqlite3.Connection, mac: str) -> PreparedRecord | None:
+    record = _load_record(conn, mac)
+    if record is None or not _frame_exists(conn, mac):
+        return None
+    return _to_prepared(mac, record)
+
+
+def prepared_record(conn: sqlite3.Connection, label_id: str) -> PreparedRecord | None:
+    """The record a printed label id points to, or None for a malformed or
+    unknown id and for a record whose frame row is gone."""
+    if not isinstance(label_id, str) or not _UUID4_RE.fullmatch(label_id):
+        return None
+    mac = fleet_db.meta_get(conn, LABEL_META_PREFIX + label_id)
+    if mac is None or not fleet_db.is_mac(mac):
+        return None
+    found = _prepared_for_mac(conn, mac)
+    return found if found is not None and found.label_id == label_id else None
+
+
+def recent_preparations(conn: sqlite3.Connection, limit: int) -> list[PreparedRecord]:
+    """The newest preparations (a reset counts at its reset date), at most
+    PREPARE_RECENT_MAX, newest first."""
+    wanted = max(0, min(int(limit), PREPARE_RECENT_MAX))
+    rows = conn.execute(
+        "SELECT key FROM meta WHERE substr(key, 1, ?) = ?",
+        (len(PREPARE_META_PREFIX), PREPARE_META_PREFIX)).fetchall()
+    found: list[PreparedRecord] = []
+    for row in rows:
+        mac = str(row["key"])[len(PREPARE_META_PREFIX):]
+        item = _prepared_for_mac(conn, mac) if fleet_db.is_mac(mac) else None
+        if item is not None:
+            found.append(item)
+    found.sort(key=lambda r: (-max(r.prepared_at, r.reset_at or 0), r.mac))
+    return found[:wanted]
+
+
+def _decide_mode(verdict: PrepareVerdict, replace: bool, preparable: bool) -> str:
+    """The mode a commit runs in, or PrepareRefused with the reason word."""
+    if verdict.verdict == PREPARE_LIVE:
+        raise PrepareRefused(REASON_LIVE_FRAME)
+    if verdict.verdict == PREPARE_RETIRED:
+        raise PrepareRefused(REASON_RETIRED)
+    if not preparable:
+        raise PrepareRefused(REASON_UNKNOWN_TYPE)
+    if verdict.verdict == PREPARE_NEW:
+        if replace:
+            raise PrepareRefused(REASON_NOT_REGISTERED)
+        return MODE_NEW
+    if not replace:
+        raise PrepareRefused(REASON_ALREADY_REGISTERED)
+    if verdict.verdict == PREPARE_PENDING:
+        return MODE_REPLACE_PENDING
+    if not verdict.replace_allowed:
+        raise PrepareRefused(REASON_TYPE_MISMATCH)
+    return MODE_REPLACE_REGISTERED
+
+
+def _prior_result(
+    conn: sqlite3.Connection,
+    mac: str,
+    verdict: PrepareVerdict,
+    release: str,
+    secret_sha256: str,
+) -> PrepareResult | None:
+    """The stored result when this exact preparation (same secret hash,
+    hardware type and release) was already committed, else None."""
+    record = _load_record(conn, mac)
+    if record is None or verdict.verdict not in (PREPARE_PENDING, PREPARE_REGISTERED):
+        return None
+    if record.get("release") != release or record.get("hardware_type") != verdict.hardware_type:
+        return None
+    table = "pending_devices" if verdict.verdict == PREPARE_PENDING else "devices"
+    row = conn.execute(
+        f"SELECT id, secret_sha256, hardware_type FROM {table} WHERE mac = ?", (mac,)
+    ).fetchone()
+    if row is None or row["hardware_type"] != verdict.hardware_type:
+        return None
+    if not hmac.compare_digest(str(row["secret_sha256"]), secret_sha256):
+        return None
+    label, mode = str(record["label_id"]), str(record.get("mode", MODE_NEW))
+    if table == "pending_devices":
+        return PrepareResult(label, str(row["id"]), None, mode)
+    return PrepareResult(label, None, str(row["id"]), mode)
+
+
+def _pack_snapshot(
+    hardware_type: str, environ: Mapping[str, str] | None
+) -> int | None:
+    pack = hardware.get_profile(hardware_type, environ).pack
+    return None if pack is None else pack.nominal_mah
+
+
+def _build_record(
+    prior: dict[str, object] | None,
+    hardware_type: str,
+    release: str,
+    mode: str,
+    note: str,
+    actor: fleet_db.AuditActor,
+    ts: int,
+    environ: Mapping[str, str] | None,
+) -> dict[str, object]:
+    """The record to store. A replacement over a frame that already has one
+    keeps its label id and first-preparation facts, and its pack and note
+    while the hardware type is unchanged, so a printed label stays valid."""
+    replacing = mode != MODE_NEW
+    pack = _pack_snapshot(hardware_type, environ)
+    if replacing and prior is not None:
+        record = dict(prior)
+        if prior.get("hardware_type") != hardware_type:
+            record["pack_nominal_mah"] = pack
+            record["pack_note"] = clean_pack_note(note)
+        record.update(hardware_type=hardware_type, release=release, mode=mode,
+                      reset_at=ts, reset_by=actor.user_id)
+        return record
+    record = {
+        "label_id": str(uuid.uuid4()), "hardware_type": hardware_type,
+        "release": release, "pack_nominal_mah": pack,
+        "pack_note": clean_pack_note(note), "prepared_at": ts,
+        "prepared_by": actor.user_id, "mode": mode,
+    }
+    if replacing:
+        record.update(reset_at=ts, reset_by=actor.user_id)
+    return record
+
+
+def _apply_mode(
+    conn: sqlite3.Connection,
+    mode: str,
+    mac: str,
+    hardware_type: str,
+    secret_sha256: str,
+    actor: fleet_db.AuditActor,
+    environ: Mapping[str, str] | None,
+) -> tuple[str | None, str | None, str | None]:
+    """Write the fleet rows for a mode; returns (pending id, device id,
+    the replaced pending id whose pairing directory must go after commit)."""
+    if mode == MODE_REPLACE_REGISTERED:
+        device = fleet_db.get_device_by_mac(conn, mac)
+        if device is None:
+            raise PrepareRefused(REASON_NOT_REGISTERED)
+        # The chip's main nvs is erased, so it enrols again: the old token
+        # no longer belongs to this frame.
+        fleet_db.set_device_secret(conn, mac, secret_sha256)
+        fleet_db.set_device_token(conn, mac, None)
+        return None, str(device["id"]), None
+    replaced: str | None = None
+    if mode == MODE_REPLACE_PENDING:
+        old = fleet_db.get_pending_by_mac(conn, mac)
+        if old is None:
+            raise PrepareRefused(REASON_NOT_REGISTERED)
+        replaced = str(old["id"])
+        fleet_db.delete_pending(conn, replaced)
+    pending_id = fleet_db.register_pending(
+        conn, mac, secret_sha256, hardware_type, actor.user_id, environ)
+    return pending_id, None, replaced
+
+
+def _commit_in_transaction(
+    conn: sqlite3.Connection,
+    state_root: str,
+    mac: str,
+    hardware_type: str,
+    release: str,
+    secret_sha256: str,
+    actor: fleet_db.AuditActor,
+    now: int | None,
+    environ: Mapping[str, str] | None,
+    replace: bool,
+    note: str,
+) -> tuple[PrepareResult, str | None]:
+    verdict = prepare_verdict(conn, state_root, mac, hardware_type, environ)
+    preparable = _preparable_type(hardware_type, environ)
+    if preparable:
+        prior = _prior_result(conn, mac, verdict, release, secret_sha256)
+        if prior is not None:
+            return prior, None
+    mode = _decide_mode(verdict, replace, preparable)
+    pending_id, device_id, replaced = _apply_mode(
+        conn, mode, mac, hardware_type, secret_sha256, actor, environ)
+    record = _build_record(
+        _load_record(conn, mac), hardware_type, release, mode, note, actor,
+        _now(now), environ)
+    label_id = str(record["label_id"])
+    fleet_db.meta_set(conn, PREPARE_META_PREFIX + mac, json.dumps(record, sort_keys=True))
+    fleet_db.meta_set(conn, LABEL_META_PREFIX + label_id, mac)
+    fleet_db.audit_append(
+        conn, actor, ACTION_RESET if replace else ACTION_PREPARE,
+        "device" if device_id else "pending", device_id or pending_id, "ok",
+        {"mac": mac, "hardware_type": hardware_type, "release": release,
+         "mode": mode, "pack_mah": record["pack_nominal_mah"]})
+    return PrepareResult(label_id, pending_id, device_id, mode), replaced
+
+
+def _drop_pairing_directory(state_root: str, pending_id: str) -> None:
+    try:
+        shutil.rmtree(pairing_dir(state_root, pending_id))
+    except FileNotFoundError:
+        pass
+    except OSError:
+        _LOG.warning("could not remove a replaced pairing directory")
 
 
 def prepare_commit(
@@ -724,33 +1029,37 @@ def prepare_commit(
     actor: fleet_db.AuditActor,
     now: int | None = None,
     environ: Mapping[str, str] | None = None,
-) -> PrepareCommitted:
-    """Register a frame whose flash was verified. One transaction recomputes
-    the verdict (anything but `new` raises PrepareRefused and is audited as
-    denied), inserts the pending row with the SHA-256 of the secret, keeps the
-    label record in `meta` and appends one audit row. The hash is in no
-    record other than the pending row."""
+    *,
+    replace: bool = False,
+    note: str = "",
+) -> PrepareResult:
+    """Register a frame whose flash was verified, in one transaction.
+
+    The verdict is recomputed inside the transaction; a MAC the mode does not
+    allow raises PrepareRefused (a denied audit row, reason word only). Only
+    the Reset routes pass `replace=True`, and only over a pending frame or a
+    registered frame of the same type; the live frame is never touched. The
+    SHA-256 of the secret is the only secret-derived value stored, in the
+    pending or device row and nowhere else. Repeating the same MAC, hash,
+    type and release returns the stored result and writes nothing. A
+    database error propagates: an unreadable database never yields an
+    answer."""
     mac = _prepare_mac(mac)
     # fullmatch: `$` would let a trailing newline through.
     if not _SHA256_RE.fullmatch(secret_sha256):
         raise ValueError("secret_sha256 must be 64 lowercase hex characters")
-    label_id = str(uuid.uuid4())
+    if not _RELEASE_RE.fullmatch(release):
+        raise ValueError("invalid release name")
+    action = ACTION_RESET if replace else ACTION_PREPARE
     try:
         with fleet_db.transaction(conn):
-            verdict = prepare_verdict(conn, state_root, mac, hardware_type, environ)
-            if verdict.verdict != PREPARE_NEW:
-                raise PrepareRefused(verdict.verdict)
-            pending_id = fleet_db.register_pending(
-                conn, mac, secret_sha256, hardware_type, actor.user_id, environ)
-            fleet_db.meta_set(
-                conn, PREPARE_META_PREFIX + mac,
-                _prepare_record(label_id, hardware_type, release, _now(now)))
-            fleet_db.audit_append(
-                conn, actor, ACTION_PREPARE, "pending", pending_id, "ok",
-                {"mac": mac, "hardware_type": hardware_type, "release": release})
+            result, replaced = _commit_in_transaction(
+                conn, state_root, mac, hardware_type, release, secret_sha256,
+                actor, now, environ, replace, note)
     except PrepareRefused as refusal:
         _audit_standalone(
-            conn, actor, ACTION_PREPARE, "pending", None, "denied",
-            {"reason": refusal.reason})
+            conn, actor, action, "pending", None, "denied", {"reason": refusal.reason})
         raise
-    return PrepareCommitted(pending_id, label_id)
+    if replaced is not None:
+        _drop_pairing_directory(state_root, replaced)
+    return result
