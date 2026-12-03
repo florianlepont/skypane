@@ -45,3 +45,26 @@ def write_legacy_registry(state_dir, **kwargs):
         fh.write(data)
     with open(path, "rb") as fh:
         return fh.read()
+
+
+# The top-level keys the release before the update policy object keeps when
+# it rebuilds a registry document: it reads and writes these and nothing
+# else, so any other key (the policy object) is dropped by its next write.
+PREVIOUS_RELEASE_KEYS = frozenset({
+    "schema", "floor_version", "releases", "schedule", "last_outcome",
+    "reconciled_seq", "hardware_type",
+})
+
+
+def previous_release_rewrite(path):
+    """Rewrite the registry document at `path` the way the previous release
+    would: keep only PREVIOUS_RELEASE_KEYS, dump with the same settings.
+    Returns the new bytes.
+    """
+    with open(path) as fh:
+        data = json.load(fh)
+    kept = {key: value for key, value in data.items() if key in PREVIOUS_RELEASE_KEYS}
+    with open(path, "w") as fh:
+        fh.write(json.dumps(kept, indent=1, sort_keys=True))
+    with open(path, "rb") as fh:
+        return fh.read()
