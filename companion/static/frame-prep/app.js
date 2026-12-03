@@ -249,14 +249,17 @@ function start() {
   }
 
   async function writeAndVerify(regions) {
-    setState("writing");
-    setStatus(texts.writing);
-    await step("write", () => flasher.writeRegions(regions));
-    setState("verifying");
-    setStatus(texts.verifying);
-    const verdicts = await step("verify", () => flasher.verifyRegions(regions));
-    const bad = verdicts.find((verdict) => !verdict.match);
-    if (bad) throw new StepError("verify", bad.name);
+    const wording = { writing: texts.writing, verifying: texts.verifying };
+    const onStage = (stage) => {
+      setState(stage);
+      setStatus(wording[stage]);
+    };
+    try {
+      await flasher.writeVerified(regions, { onStage });
+    } catch (error) {
+      const verify = error && error.step === "verify";
+      throw new StepError(verify ? "verify" : "write", verify ? error.region : "");
+    }
   }
 
   async function prepareFrame() {

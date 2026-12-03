@@ -308,7 +308,8 @@ def test_bad_readback_registers_nothing(start):
     _open(rig)
     page = rig.page
     assert _choose_port(rig, "ready") == "ready"
-    fp.flip_readback(page, APP_ADDRESS)
+    # A read-back that differs on every attempt, including the retries.
+    fp.flip_readback(page, APP_ADDRESS, 3)
 
     assert _prepare(rig) == "failed"
 

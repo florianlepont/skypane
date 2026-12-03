@@ -103,6 +103,8 @@
       this.events = [];
       this.flashPayloadBytes = 0;
       this.dropAfter = null;
+      this.dropDuring = null;
+      this.dropAtRead = null;
       this.dropped = false;
       this.flips = new Map();
       this.readCommands = 0;
@@ -243,6 +245,14 @@
         this.dropLink("flash write");
         return;
       }
+      const during = this.dropDuring;
+      if (during && session.offset === during.address) {
+        during.seen += length;
+        if (during.seen > during.bytes) {
+          this.dropLink("flash write at " + during.address);
+          return;
+        }
+      }
       if (session.compressed) {
         session.chunks.push(Uint8Array.from(payload));
       } else {
@@ -269,6 +279,10 @@
 
     startRead(data) {
       this.readCommands++;
+      if (this.dropAtRead !== null && this.readCommands === this.dropAtRead) {
+        this.dropLink("flash read");
+        return;
+      }
       const address = this.u32(data, 0);
       const flips = this.flips.get(address) || 0;
       if (flips > 0) this.flips.set(address, flips - 1);
@@ -308,6 +322,24 @@
           // The stream was already closed or errored.
         }
       }
+    }
+
+    // The cable is plugged in again: a working link and a chip waiting in its
+    // ROM loader, with the flash and every record exactly as they were.
+    reconnect() {
+      this.dropped = false;
+      this.dropAfter = null;
+      this.dropDuring = null;
+      this.dropAtRead = null;
+      this.stub = false;
+      this.session = null;
+      this.reading = null;
+      this.rxBuffer = [];
+      this.queue = Promise.resolve();
+      this.out = null;
+      this.state = { dtr: false, rts: false };
+      this.ioZeroArmed = false;
+      this.events.push({ type: "reconnected" });
     }
 
     recordSignals(change) {
@@ -384,6 +416,9 @@
     reset: () => chip.reset(),
     prefill: (address, bytes) => chip.flash.set(toBytes(bytes), address),
     dropLinkAfter: (bytes) => { chip.dropAfter = bytes; },
+    dropLinkDuring: (address, bytes = 0) => { chip.dropDuring = { address, bytes, seen: 0 }; },
+    dropLinkAtRead: (count) => { chip.dropAtRead = count; },
+    reconnect: () => chip.reconnect(),
     flipReadback: (address, times = 1) => { chip.flips.set(address, times); },
     readFlashBase64: (offset, length) => toBase64(chip.flash.subarray(offset, offset + length)),
     snapshot: () => chip.snapshot(),

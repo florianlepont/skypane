@@ -74,6 +74,24 @@ _BOUNDED_JS = """async (timeoutMs) => {
 }"""
 
 
+# Remembers every 32-byte random request the page makes, as hex. The secret of
+# an attempt is such a request, so a test can name the secret of an attempt
+# that never reached the chip.
+_RANDOM_SPY = """
+(() => {
+  window.__randomLog = [];
+  const original = crypto.getRandomValues.bind(crypto);
+  crypto.getRandomValues = (array) => {
+    const result = original(array);
+    if (array instanceof Uint8Array && array.length === 32) {
+      window.__randomLog.push(Array.from(array, (b) => b.toString(16).padStart(2, "0")).join(""));
+    }
+    return result;
+  };
+})();
+"""
+
+
 def deterministic_bytes(label, length):
     """`length` pseudo-random bytes derived from `label`; incompressible, so a
     marker inside them stays byte-for-byte visible in a compressed stream."""
@@ -143,6 +161,7 @@ def install(target, **chip_options):
     options = "window.__fakeChipOptions = %s;\n" % json.dumps(chip_options)
     target.add_init_script(script=options + script)
     target.add_init_script(script=_VIOLATION_LISTENER)
+    target.add_init_script(script=_RANDOM_SPY)
 
 
 def open_login_page(page, server):
@@ -205,6 +224,29 @@ def read_flash(page, address, length):
 
 def drop_link_after(page, payload_bytes):
     page.evaluate("(n) => window.__fakeChip.dropLinkAfter(n)", payload_bytes)
+
+
+def drop_link_during(page, address, payload_bytes=0):
+    """Drop the link once more than `payload_bytes` of the write that starts
+    at `address` have arrived."""
+    page.evaluate("([a, n]) => window.__fakeChip.dropLinkDuring(a, n)", [address, payload_bytes])
+
+
+def drop_link_at_read(page, count):
+    """Drop the link when the `count`-th flash read (1-based, over the whole
+    session) arrives."""
+    page.evaluate("(n) => window.__fakeChip.dropLinkAtRead(n)", count)
+
+
+def reconnect_cable(page):
+    """The cable is plugged in again: the link works, the flash is unchanged."""
+    page.evaluate("() => window.__fakeChip.reconnect()")
+
+
+def prefill(page, address, data):
+    page.evaluate(
+        "([a, b]) => window.__fakeChip.prefill(a, b)",
+        [address, base64.b64encode(data).decode("ascii")])
 
 
 def flip_readback(page, address, times=1):
@@ -324,6 +366,10 @@ def click_prepare(rig):
 
 def trace(page):
     return page.evaluate("() => window.__trace")
+
+
+def random_log(page):
+    return page.evaluate("() => window.__randomLog")
 
 
 def count_in_trace(page, entry):

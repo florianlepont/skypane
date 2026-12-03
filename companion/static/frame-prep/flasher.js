@@ -12,7 +12,10 @@
  * carries the frame's enrolment secret. The terminal sink receives progress
  * lines for the page to show; no written byte ever reaches it.
  *
- * One session at a time: connect() replaces any earlier session.
+ * One session at a time: connect() replaces any earlier session. Every error
+ * leaving this module is a step name and, for a bad read-back, a region name;
+ * the library's own error text is never passed on, because it can quote what
+ * was being written.
  */
 import { ESPLoader, Transport } from "/static/vendor/esptool-js/bundle.js";
 
@@ -24,7 +27,19 @@ const BAUD_RATE = 115200;
 // waiting on a stream that will never answer, and the page must not wait with it.
 const FINISH_STEP_TIMEOUT_MS = 3000;
 
+// A region whose read-back differs is written and read again at most this many times.
+const MAX_RETRIES = 2;
+
 let session = null;
+
+/** A failure of the write or verify stage: `step` is "write" or "verify". */
+export class FlashStepError extends Error {
+  constructor(step, region) {
+    super(step);
+    this.step = step;
+    this.region = region || "";
+  }
+}
 
 function toHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -83,7 +98,7 @@ export async function connect(port, options = {}) {
     terminal: terminalFor(options.onLine),
     debugLogging: false,
   });
-  session = { transport, loader };
+  session = { transport, loader, port };
   try {
     const chip = await loader.main();
     const mac = await loader.chip.readMac(loader);
@@ -136,9 +151,43 @@ export async function verifyRegions(regions) {
 }
 
 /**
+ * Write the regions and read each back, writing again the regions whose
+ * read-back differs, at most MAX_RETRIES times each. Resolves with
+ * {retries} when every region read back equal. Rejects with a FlashStepError:
+ * step "write" when the library failed to write, "verify" when it failed to
+ * read or when a region still differed after its last retry (its name in
+ * `region`). Options: onStage("writing" | "verifying"), onProgress.
+ */
+export async function writeVerified(regions, options = {}) {
+  const stage = options.onStage || (() => {});
+  let pending = regions;
+  for (let retries = 0; ; retries += 1) {
+    stage("writing");
+    try {
+      await writeRegions(pending, options);
+    } catch (_error) {
+      throw new FlashStepError("write");
+    }
+    stage("verifying");
+    let verdicts;
+    try {
+      verdicts = await verifyRegions(pending);
+    } catch (_error) {
+      throw new FlashStepError("verify");
+    }
+    const differing = new Set(verdicts.filter((verdict) => !verdict.match).map((v) => v.name));
+    if (differing.size === 0) return { retries };
+    if (retries === MAX_RETRIES) throw new FlashStepError("verify", [...differing][0]);
+    pending = pending.filter((region) => differing.has(region.name));
+  }
+}
+
+/**
  * Reset the chip so it runs the new image, then release the port. Safe to
  * call twice and after a failed write; a port that is already gone is not an
- * error, and a lost device cannot keep it waiting beyond a few seconds.
+ * error, and a lost device cannot keep it waiting beyond a few seconds. When
+ * the library cannot close the port (it gives up when its stream has failed),
+ * the port is closed here.
  */
 export async function finish() {
   const current = session;
@@ -149,9 +198,19 @@ export async function finish() {
   } catch (_ignored) {
     // The link may already be lost; the port is released below either way.
   }
+  let released = false;
   try {
-    await withTimeout(current.transport.disconnect(), FINISH_STEP_TIMEOUT_MS);
+    await withTimeout(
+      current.transport.disconnect().then(() => { released = true; }),
+      FINISH_STEP_TIMEOUT_MS,
+    );
   } catch (_ignored) {
-    // Closing a lost port can fail; there is nothing left to release.
+    // The library stops before closing the port when its stream has failed.
+  }
+  if (released) return;
+  try {
+    await withTimeout(current.port.close(), FINISH_STEP_TIMEOUT_MS);
+  } catch (_ignored) {
+    // A lost device has no port left to close.
   }
 }
