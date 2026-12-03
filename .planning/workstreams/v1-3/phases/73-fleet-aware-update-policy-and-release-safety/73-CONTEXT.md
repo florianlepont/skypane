@@ -30,9 +30,15 @@ Production deploy waits for the Phase 47.1 gate (baseline window 47.1-09) or the
 - **D-08:** An automatic install starts at the next wake that is allowed (outside quiet hours, battery above the gate). No calm-state or night-only window.
 - **D-09:** The breaker pauses a release for a hardware type when two different frames of that type report an early failure or rollback on it. The administrator sees the reason. One frame's failures alone only stop that frame after its own attempts (max 3 per device and release), never the type.
 
+### Decided after research (2026-12-03)
+- **D-10:** The automatic path is upgrade-only: a frame is never offered a build older than the one it runs. A fleet rollback is the administrator's explicit scheduled install ("Revert"), which may downgrade.
+- **D-11:** Server-side install battery gate: refuse unless this request's reported battery is at least 3700 mV (the profile's recover level, stricter than the device's 3500 mV); an unknown battery is refused; critical never overrides it.
+- **D-12:** Quiet hours hold automatic installs and critical offers. An administrator-scheduled manual install keeps ignoring quiet hours, as today (existing test unchanged).
+- **D-13:** Breaker window is 72 h from promotion and counts every failure token in `COUNTED_FAILURES`, download failures included. Evidence is keyed by the event's version. The administrator resumes a paused release, which clears the evidence.
+- **D-14 (defaults taken, not asked, owner may veto):** the administrator types a short EN and FR owner summary when promoting a release (the manifest notes are English commit subjects); the administrator gets a "Retry this frame" action for a frame that used up its 3 attempts; co-managers may change a frame's update mode and accept or postpone updates like other frame settings; an unrecognised `update_mode` value reads as "ask me"; postpone presets are 1, 7 and 30 days.
+
 ### Claude's Discretion
-- The low-battery margin for installs: sourced by research from `hardware/BATTERY-MODEL.md` and the device gate `FP_OTA_MIN_BATTERY_MV` (3500 mV); the server-side gate must be at least as strict as the device one.
-- "Early" window length for the breaker, the exact counted failure tokens (reuse `COUNTED_FAILURES`), the data layout of the persistent per-type target, per-device attempts, the pure offer function and its offer-table test.
+- "Early" window details beyond D-13, the data layout of the persistent per-type target, per-device attempts, the pure offer function and its offer-table test.
 - The initial recommended release of each type: none (see D-02).
 - Companion UI layout: the "update available" card and the admin Releases page follow the existing design system (`sketch-findings-skypane`), bilingual in `companion/i18n_fr/`.
 
