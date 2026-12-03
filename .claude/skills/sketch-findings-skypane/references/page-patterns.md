@@ -356,6 +356,22 @@ so the page's groups carry `frame-data-group`, which lets a row label wrap in fu
 clipping after two lines (a label such as "Vous et les personnes avec qui vous partagez le cadre"
 needs three lines at 320px).
 
+## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)
+
+An administrator-only console page the person prints and sticks on a prepared frame. On screen: the
+title "Frame label", one purpose line, one hint sentence (use the browser's print command; no secret and
+no pairing code is on it) and the label at its real size on a sheet. No script, no form, no download.
+The label is a 62 mm by 29 mm box with a 2 mm margin (`--label-width`, `--label-height`,
+`--label-margin`, `--label-qr` on `.prepare-label`, the one place the size is set; the `@page
+prepare-label` size repeats it because `@page` cannot read a variable and a browser test compares the
+printed page with the variables). Left: the QR (19 mm, to the Add a frame page). Right: the SkyPane name,
+the hardware type's name and a short "Scan to add this frame" line. Under the QR: the short printed
+address of the frame-data page (the public origin without its scheme plus `/frame-data`, 6 pt, one line,
+sized for hosts of about 35 characters), then the random label id in mono 5.5 pt. It is black on white in
+every theme (that is what is printed), type sizes in pt. In print only the label stays (navigation, header,
+page header, hint and toasts are removed, not hidden, so the document is one page). No public origin
+configured: a plain notice, status 503, no label. French uses "cadre" and "Scannez pour ajouter ce cadre".
+
 ## Sign-in, Credits and error pages
 
 - `login_shell` (`ui/shell.py`) is a separate minimal document with no nav: a glass card whose mark

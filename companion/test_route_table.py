@@ -34,6 +34,7 @@ _SAMPLE_MIDDLE = {
     routes.PrefixSuffix("/fleet/frames/", "/reassign"): "d_00000000",
     routes.PrefixSuffix("/fleet/prepare/files/", ".bin"): "0" * 64,
     routes.PrefixSuffix("/fleet/prepare/status/", ""): "00000000-0000-4000-8000-000000000000",
+    routes.PrefixSuffix("/fleet/prepare/label/", ""): "00000000-0000-4000-8000-000000000000",
     routes.PrefixSuffix("/users/", "/role"): "1",
     routes.PrefixSuffix("/users/", "/disable"): "1",
     routes.PrefixSuffix("/users/", "/enable"): "1",
