@@ -137,4 +137,22 @@ MESSAGES = {
     "release_policy.flash_failed": "Échec du changement de version",
     "release_policy.flash_failed_detail":
         "Rien n’a été modifié. Réessayez ; la page Activité en garde la trace.",
+
+    "release_policy.this_frame": "Ce cadre",
+    "release_policy.row_installed": "Version installée",
+    "release_policy.row_last": "Dernière installation",
+    "release_policy.row_attempts": "Essais",
+    "release_policy.not_reported": "Non communiquée",
+    "release_policy.result_none": "Aucune",
+    "release_policy.result_installed": "Installée",
+    "release_policy.result_failed": "Échec",
+    "release_policy.result_rollback": "Retour arrière",
+    "release_policy.did_not_install": "%s ne s’est pas installée.",
+    "release_policy.was_rolled_back": "%s a été annulée.",
+    "release_policy.stays_on": "Ce cadre reste sur %s.",
+    "release_policy.attempts_on": "sur %s",
+    "release_policy.fleet_group": "Pour tous les cadres",
+    "release_policy.fleet_link": "Politique de version de la flotte",
+    "release_policy.fleet_link_detail":
+        "Promouvoir, mettre en pause et suivre le déploiement.",
 }

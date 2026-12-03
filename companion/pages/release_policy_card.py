@@ -123,6 +123,24 @@ _PAUSED_BY_ADMIN = i18n.msg("release_policy.paused_by_admin", "Paused by an admi
 _PAUSED_BY_BREAKER = i18n.msg(
     "release_policy.paused_by_breaker", "Paused automatically after failures on %d frames")
 
+_THIS_FRAME = i18n.msg("release_policy.this_frame", "This frame")
+_ROW_INSTALLED = i18n.msg("release_policy.row_installed", "Installed version")
+_ROW_LAST = i18n.msg("release_policy.row_last", "Last installation")
+_ROW_ATTEMPTS = i18n.msg("release_policy.row_attempts", "Attempts")
+_NOT_REPORTED = i18n.msg("release_policy.not_reported", "Not reported")
+_RESULT_NONE = i18n.msg("release_policy.result_none", "None")
+_RESULT_INSTALLED = i18n.msg("release_policy.result_installed", "Installed")
+_RESULT_FAILED = i18n.msg("release_policy.result_failed", "Failed")
+_RESULT_ROLLBACK = i18n.msg("release_policy.result_rollback", "Rolled back")
+_DID_NOT_INSTALL = i18n.msg("release_policy.did_not_install", "%s did not install.")
+_WAS_ROLLED_BACK = i18n.msg("release_policy.was_rolled_back", "%s was rolled back.")
+_STAYS_ON = i18n.msg("release_policy.stays_on", "This frame stays on %s.")
+_ATTEMPTS_ON = i18n.msg("release_policy.attempts_on", "on %s")
+_FLEET_GROUP = i18n.msg("release_policy.fleet_group", "For all frames")
+_FLEET_LINK = i18n.msg("release_policy.fleet_link", "Fleet release policy")
+_FLEET_LINK_DETAIL = i18n.msg(
+    "release_policy.fleet_link_detail", "Promote, pause and follow the rollout.")
+
 # What a frame must have used up before it counts as in error.
 _ATTEMPTS_USED_UP = versions.MAX_ATTEMPTS
 _HOUR_S = 3600
@@ -533,3 +551,64 @@ def page_html(sections):
             i18n.t(_NO_RELEASES_HEADING), i18n.t(_NO_RELEASES_BODY), compact=True)
     return back + '<div class="release-policy-page">%s</div>' % "".join(
         section_html(section) for section in sections)
+
+
+# result kind -> (word, pill tone, status dot)
+_RESULT_PILLS = {
+    "installed": (_RESULT_INSTALLED, "ok", "dot--ok"),
+    "failed": (_RESULT_FAILED, "warn", "dot--error"),
+    "rollback": (_RESULT_ROLLBACK, "warn", "dot--error"),
+}
+_RESULT_SENTENCES = {"failed": _DID_NOT_INSTALL, "rollback": _WAS_ROLLED_BACK}
+
+
+def _last_result_row(facts):
+    """The Last installation row: how it ended, the version it concerned and,
+    for a failure or a rollback, that the frame stays on the version it runs."""
+    result = facts.get("last_result")
+    if not result:
+        return ui_groups.row(i18n.t(_ROW_LAST), value_html=escaped_message(_RESULT_NONE))
+    word, tone, dot = _RESULT_PILLS[result["kind"]]
+    detail = result["version"]
+    sentence = _RESULT_SENTENCES.get(result["kind"])
+    if sentence is not None:
+        detail = i18n.t(sentence) % result["version"]
+        if facts.get("running_version"):
+            detail += " " + i18n.t(_STAYS_ON) % facts["running_version"]
+    return ui_groups.row(
+        i18n.t(_ROW_LAST), detail=detail,
+        value_html=ui_components.pill_html(i18n.t(word), tone, dot_class=dot))
+
+
+def _attempts_row(facts):
+    if not facts.get("attempts_used"):
+        return ""
+    version = facts.get("attempts_version") or facts.get("target_version")
+    return ui_groups.row(
+        i18n.t(_ROW_ATTEMPTS), detail=i18n.t(_ATTEMPTS_ON) % version if version else "",
+        value_html="%d/%d" % (facts["attempts_used"], _ATTEMPTS_USED_UP))
+
+
+def frame_facts_html(facts):
+    """What one frame's own Versions view says about that frame: its installed
+    version, how its last installation ended and the attempts it used on the
+    release it is due for. `facts` is `firmware_frames.frame_update_for`; a
+    frame with nothing to report (no version, no result, no attempts) gets
+    nothing."""
+    running = facts.get("running_version")
+    if not (running or facts.get("last_result") or facts.get("attempts_used")):
+        return ""
+    installed = (
+        '<span class="mono">%s</span>' % escape_html(running) if running
+        else escaped_message(_NOT_REPORTED))
+    rows = ui_groups.row(i18n.t(_ROW_INSTALLED), value_html=installed)
+    rows += _last_result_row(facts) + _attempts_row(facts)
+    return ui_groups.group(rows, i18n.t(_THIS_FRAME), "frame-facts-label", "frame-facts")
+
+
+def fleet_link_html():
+    """The group that leads an administrator from one frame's view to the fleet
+    page, where releases are promoted and paused."""
+    link = ui_groups.row(
+        i18n.t(_FLEET_LINK), detail=i18n.t(_FLEET_LINK_DETAIL), href=PAGE_ROUTE)
+    return ui_groups.group(link, i18n.t(_FLEET_GROUP), "frame-fleet-link-label")

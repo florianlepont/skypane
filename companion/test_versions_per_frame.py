@@ -12,7 +12,7 @@ import fleet_console_support as fx
 import release_policy_support as rps
 from skypane_update_fleet import seed_same_type_frames
 
-from companion import prefs
+from companion import auth, prefs
 from companion_markup import parse_html
 from server import atomic_io, hardware
 from server.firmware import registry as firmware_registry
@@ -131,7 +131,7 @@ def test_the_frame_behind_is_offered_the_newer_release_and_the_frame_ahead_is_up
     server, admin, frame_a, frame_b = rig
     page_a = parse_html(_frame_page(server, admin, frame_a, "versions"))
     page_b = parse_html(_frame_page(server, admin, frame_b, "versions"))
-    assert "Up to date" in page_a.select_one(".update-cta__title").text()
+    assert "up to date" in page_a.select_one(".update-cta__title").text()
     assert "Update available" in page_b.select_one(".update-cta__title").text()
 
 
@@ -208,3 +208,14 @@ def test_no_address_reaches_the_frames_pages(rig):
         for view in (None, "versions"):
             body = _frame_page(server, admin, frame, view)
             assert frame_a.mac not in body and frame_b.mac not in body
+
+
+def test_the_view_speaks_french(rig):
+    server, admin, _frame_a, frame_b = rig
+    _stored_result(server.state_dir, frame_b.mac, "failed", NEW)
+    cookie = "%s; %s=fr" % (admin, auth.UI_LANG_COOKIE_NAME)
+    body = _frame_page(server, cookie, frame_b, "versions")
+    text = parse_html(body).text()
+    for phrase in ("Ce cadre", "Version installée", "Dernière installation", "Échec",
+                   "Ce cadre reste sur %s" % OLD, "Politique de version de la flotte"):
+        assert phrase in text, phrase
