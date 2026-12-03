@@ -7634,6 +7634,17 @@ button.row-menu__item {
   flex: none;
 }
 
+/* How long a reported value is kept: a tinted box under the purpose, so it
+ * reads as its own piece of information on every row. */
+.frame-data-kept {
+  display: block;
+  margin-top: var(--space-sm);
+  padding: var(--space-6) var(--space-10);
+  border-radius: var(--radius-10);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  color: color-mix(in srgb, var(--color-text) 80%, transparent);
+}
+
 /* A disclosure page never clips a label: it wraps in full. */
 .frame-data-group .row__label {
   display: block;

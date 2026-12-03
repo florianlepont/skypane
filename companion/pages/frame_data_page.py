@@ -272,12 +272,12 @@ _COPY_APP_DETAIL = i18n.msg(
 
 
 def _item_row(item):
-    """One reported item: its name, then its purpose and, on the next line,
-    how long it is kept."""
+    """One reported item: its name, then its purpose and, in a tinted box
+    below it, how long it is kept."""
     retention = i18n.t(item.retention)
     if item.days:
         retention = retention % int(item.days)
-    detail_html = "%s<br>%s" % (
+    detail_html = '%s<span class="frame-data-kept">%s</span>' % (
         layout.escape_html(i18n.t(item.purpose)), layout.escape_html(retention))
     return ui_groups.row(i18n.t(item.label), detail_html=detail_html, icon=item.icon)
 

@@ -20,10 +20,7 @@ administrator console serves the esptool-js flasher library to the browser, and
 leaving any of them out would make this document incomplete.
 
 The document also holds one section about the data the project itself collects from
-frames ("Frame telemetry and privacy"), a draft for the owner's legal reading.
-
-The document also holds one section about the data the project itself collects from
-frames ("Frame telemetry and privacy"), a draft for the owner's legal reading.
+frames ("Frame telemetry and privacy"), a draft the owner has read and answered; no lawyer has reviewed it.
 
 Every behavioural claim below (request cadence, caching, what is and is
 not republished) is grounded in the file that implements it, named
@@ -600,8 +597,9 @@ is relaxed.
 ## Frame telemetry and privacy (what a frame reports, who sees it)
 
 > **Draft written by Claude, not legal advice.** This section describes what the code does. It
-> has not been reviewed by a lawyer or by the owner. The owner reviews it (and anyone the owner
-> consults) before the first frame leaves home. That review is a hand-over gate, not a code gate:
+> has been read and answered by the owner (see "Owner's answers") and has not been reviewed by a
+> lawyer. A lawyer's review, if the owner wants one, happens before the first frame leaves home.
+> That review is a hand-over gate, not a code gate:
 > nothing in the build waits for it. Every statement below names the file that implements it so a
 > reader can check the code; the questions at the end are left open on purpose.
 
@@ -693,8 +691,9 @@ longer than 90 days until that date exists; its diagnostic data is still pruned 
 - **Backups** (`deploy/backup/skypane_backup.py`) carry both databases and the history archives, so
   the values live as long as the oldest backup that holds them.
 - **Web server log.** `deploy/Caddyfile` filters `X-Diag` and `X-Wake-Stats` out of the device
-  site's log. The filter takes effect with the first deploy after the owner's go-ahead; until then
-  the host's log still holds those two headers. Every other header the frame sends
+  site's log. The filter has been in effect since the deploy of 2026-12-02; lines written before it
+  (in the current file and the rolled files) still hold those two headers until those files roll
+  off. Every other header the frame sends
   (battery voltage, version, restart reason, signal strength) and the connecting address are
   logged.
 - **Device server log.** It prints one line per wake with the battery voltage, software version,
@@ -764,8 +763,9 @@ reviewed by a lawyer.
 - [x] The page wording is confirmed and the footer sentence is kept.
 - [x] The contact address for household requests is shown on `/frame-data`.
 - [ ] The setup flow and the frame's label link to `/frame-data`.
-- [ ] The Caddy filter has been deployed (the owner's go-ahead for the first deploy after the
-      firmware gate), so the host's log no longer holds the two health headers.
+- [x] The Caddy filter has been deployed (2026-12-02). `X-Wake-Stats` no longer appears in the
+      lines written since; the `X-Diag` filter is the same rule and is proven once a frame sends
+      that header.
 
 The page this section backs is `/frame-data`, behind sign-in.
 
@@ -790,7 +790,7 @@ The page this section backs is `/frame-data`, behind sign-in.
 | esptool-js | Yes, vendored | Confirmed (Apache-2.0) | None |
 | qrcodegen | Yes, vendored | Confirmed (MIT) | None |
 | Anthropic API | Yes, optional (key set on the server), administrator route only | Confirmed (docs fetched 2026-11-21; owner-held account) | None — only a prefix and up to 4 sample callsigns are sent |
-| Frame telemetry (own data, not a third-party source) | Yes | Draft, owner review pending | Owner's CNIL/GDPR reading before the first frame leaves home |
+| Frame telemetry (own data, not a third-party source) | Yes | Draft, read by the owner; no lawyer's review | Owner's CNIL/GDPR reading before the first frame leaves home |
 
 The two OpenStreetMap rows name behaviour that the map page plan completes in
 `companion/static/place-map.js`; nothing else is open. PRIM's "revisit at v2 planning" note is a

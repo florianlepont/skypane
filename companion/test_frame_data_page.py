@@ -209,6 +209,12 @@ def test_the_retention_figures_come_from_the_code_constants(rig):
     assert "The newest %d stay on the server" % _backup_default_keep() in text
 
 
+def test_each_reported_item_shows_its_retention_in_its_own_box(rig):
+    html = rig.text("owner", "en")
+    boxes = html.count('class="frame-data-kept"')
+    assert boxes == len(frame_data_page.REPORTED_ITEMS)
+
+
 def test_the_figures_follow_a_changed_constant(rig, monkeypatch):
     monkeypatch.setattr(frame_data_page, "BACKUP_COPIES_KEPT", 21)
     text = " ".join(_visible(rig.text("owner", "en")).split())
@@ -329,7 +335,7 @@ def test_the_compliance_status_table_has_the_frame_telemetry_row():
     rows = [line for line in _compliance().splitlines()
             if line.startswith("| Frame telemetry")]
     assert len(rows) == 1
-    assert "Draft, owner review pending" in rows[0]
+    assert "Draft, read by the owner; no lawyer's review" in rows[0]
 
 
 def test_the_compliance_section_names_the_headers_and_the_page():
