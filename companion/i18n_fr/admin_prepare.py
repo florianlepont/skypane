@@ -40,7 +40,7 @@ MESSAGES = {
         "page et réessayez.",
     "admin_prepare.failed_signature":
         "Cette version n’est pas signée avec la clé de publication de "
-        "SkyPane : elle n’a pas été utilisée. Rien n’a été écrit. Choisissez "
+        "SkyPane : elle n’a pas été utilisée. Rien n’a été écrit. Choisissez "
         "une autre version.",
     "admin_prepare.failed_plan":
         "La disposition de la mémoire flash de cette version ne peut pas être "
