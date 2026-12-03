@@ -16,6 +16,7 @@ import fleet_console_support as fx
 import skypane_frame_set as built
 from companion import auth, page_policy, prefs
 from companion.console import prepare as console_prepare
+from companion.console import prepare_label
 from companion_app_server import http_request
 from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
@@ -73,13 +74,13 @@ def _pending_count(state_dir, mac=MAC):
 # ---- the page --------------------------------------------------------------
 
 
-def test_the_page_offers_the_release_and_two_buttons_and_no_typed_field(rig):
+def test_the_page_offers_the_release_and_two_buttons_and_only_the_note_field(rig):
     server, cookie, _files = rig
     status, headers, page = fx.get(server, cookie, console_prepare.PREPARE_PATH)
 
     assert status == 200
     assert headers["Content-Security-Policy"] == page_policy.CONTENT_SECURITY_POLICY
-    assert headers["Permissions-Policy"] == page_policy.PERMISSIONS_POLICY
+    assert headers["Permissions-Policy"] == page_policy.PREPARE_PERMISSIONS_POLICY
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     assert ">%s<" % TAG in page
     assert 'id="prepare-connect"' in page
@@ -88,9 +89,11 @@ def test_the_page_offers_the_release_and_two_buttons_and_no_typed_field(rig):
     assert re.search(r'<input type="hidden" name="csrf_token" value="[^"]+">', page)
     assert "<noscript>" in page
     assert "/static/frame-prep-boot.js" in page
-    # Nothing is typed on this page: no text, password or search input, no textarea.
-    assert not re.search(r'<input[^>]+type="(text|password|search|email|url)"', page)
-    assert "<textarea" not in page
+    # The one typed field is the optional battery pack note: no password,
+    # search, email or address input and no textarea.
+    typed = [kind for kind in re.findall(r'<input[^>]+type="([a-z]+)"', page) if kind != "hidden"]
+    assert typed == ["text"]
+    assert 'name="note"' in page and "<textarea" not in page
     # The configured device address is never rendered.
     assert API_BASE not in page
 
@@ -136,7 +139,9 @@ def test_the_script_config_names_only_routes_and_wording(rig):
     assert {k: v for k, v in config.items() if k != "texts"} == {
         "manifestUrl": console_prepare.MANIFEST_PATH, "filesPrefix": console_prepare.FILES_PREFIX,
         "filesSuffix": console_prepare.FILES_SUFFIX, "checkUrl": console_prepare.CHECK_PATH,
-        "commitUrl": console_prepare.COMMIT_PATH}
+        "commitUrl": console_prepare.COMMIT_PATH,
+        "statusPrefix": console_prepare.STATUS_PREFIX,
+        "labelPrefix": prepare_label.LABEL_PREFIX}
 
 
 # ---- the manifest and the files --------------------------------------------

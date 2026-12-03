@@ -37,6 +37,8 @@ function elements() {
     mount: byId("prepare"),
     type: byId("prepare-type"),
     release: byId("prepare-release"),
+    typeName: byId("prepare-type-name"),
+    note: byId("prepare-note"),
     connect: byId("prepare-connect"),
     go: byId("prepare-go"),
     addressRow: byId("prepare-address-row"),
@@ -87,6 +89,7 @@ function start() {
     ui.go.disabled = busy || !session.ready;
     ui.type.disabled = busy;
     ui.release.disabled = busy;
+    ui.note.disabled = busy;
   };
   const hideAddress = () => {
     ui.addressRow.hidden = true;
@@ -282,12 +285,15 @@ function start() {
       await writeAndVerify(regions);
       setState("registering");
       setStatus(texts.registering);
-      await step("commit", () => post(config.commitUrl, {
+      const fields = {
         mac: target.mac,
         hardware_type: ui.type.value,
         release: ui.release.value,
         secret_sha256: secretHash,
-      }));
+      };
+      const note = ui.note.value.trim();
+      if (note) fields.note = note;
+      await step("commit", () => post(config.commitUrl, fields));
     } catch (error) {
       failure = error instanceof StepError ? error : new StepError("write");
     } finally {
@@ -324,6 +330,8 @@ function start() {
       if (match && first === null) first = option;
     }
     if (first) ui.release.value = first.value;
+    const chosen = ui.type.selectedOptions[0];
+    if (chosen) ui.typeName.textContent = chosen.dataset.name;
   }
 
   ui.type.addEventListener("change", () => {

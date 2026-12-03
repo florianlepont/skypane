@@ -36,7 +36,7 @@ import uuid
 from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
-from companion import audit, device_scope, route_types, throttle
+from companion import audit, device_scope, page_policy, route_types, throttle
 from companion.console import pairing
 from companion.pages import prepare_page
 from companion.ui import base as ui_base
@@ -166,17 +166,59 @@ def _labels(releases):
     return {key: hardware.get_profile(key).label for key in releases}
 
 
+def _packs(releases):
+    """The standard battery pack, in mAh, recorded for each hardware type."""
+    packs = {}
+    for key in releases:
+        pack = hardware.get_profile(key).pack
+        if pack is not None:
+            packs[key] = pack.nominal_mah
+    return packs
+
+
+def _recent(h):
+    """The latest prepared frames, or None when the fleet database cannot be
+    read (the page then omits the list rather than claiming there are none)."""
+    try:
+        records = in_fleet(h, lambda conn: fleet_ops.recent_preparations(
+            conn, prepare_page.RECENT_MAX))
+    except (sqlite3.Error, fleet_db.FleetDbError):
+        return None
+    return tuple(prepare_page.RecentRow(
+        record.label_id, _type_name(record.hardware_type),
+        max(record.prepared_at, record.reset_at or 0),
+        record.reset_at is not None and record.reset_at >= record.prepared_at)
+        for record in records)
+
+
+def _type_name(hardware_type):
+    profile = hardware.REGISTRY.get(hardware_type)
+    return profile.label if profile is not None else hardware_type
+
+
+def page_view(h):
+    """What the page shows for this request. Whether the device address is
+    usable is read now, so an edit of the setting followed by a restart of the
+    companion is all it takes."""
+    releases = frame_set.available_releases(h.args.state_dir)
+    return prepare_page.PrepareView(
+        releases=releases, labels=_labels(releases), packs=_packs(releases),
+        urls={
+            "manifestUrl": MANIFEST_PATH, "filesPrefix": FILES_PREFIX,
+            "filesSuffix": FILES_SUFFIX, "checkUrl": CHECK_PATH,
+            "commitUrl": COMMIT_PATH, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
+            "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX},
+        address_set=device_api_base() is not None, recent=_recent(h))
+
+
 def handle_page(h, m):
     from companion.console import routes as console_routes
-    releases = frame_set.available_releases(h.args.state_dir)
-    urls = {
-        "manifestUrl": MANIFEST_PATH, "filesPrefix": FILES_PREFIX,
-        "filesSuffix": FILES_SUFFIX, "checkUrl": CHECK_PATH, "commitUrl": COMMIT_PATH,
-    }
+    view = page_view(h)
     return h._console_page(
         console_routes.FLEET_ROUTE, prepare_page.TITLE,
-        lambda: prepare_page.render(releases, _labels(releases), urls),
-        prepare_page.PURPOSE, scripts=(ui_base.FRAME_PREP_BOOT_SCRIPT_SRC,))
+        lambda: prepare_page.render(view), prepare_page.PURPOSE,
+        scripts=(ui_base.FRAME_PREP_BOOT_SCRIPT_SRC,) if prepare_page.interactive(view) else (),
+        policy=page_policy.PREPARE_PAGE_POLICY)
 
 
 def handle_manifest(h, m):
