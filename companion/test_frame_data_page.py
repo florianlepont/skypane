@@ -329,7 +329,7 @@ def test_the_compliance_status_table_has_the_frame_telemetry_row():
     rows = [line for line in _compliance().splitlines()
             if line.startswith("| Frame telemetry")]
     assert len(rows) == 1
-    assert "Draft, owner review pending" in rows[0]
+    assert "Draft, read by the owner; no lawyer's review" in rows[0]
 
 
 def test_the_compliance_section_names_the_headers_and_the_page():
