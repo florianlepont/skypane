@@ -273,6 +273,42 @@ def test_history_actions_are_named_in_french(rig, action, _label, french):
     assert "Autre action" not in html
 
 
+_POLICY_ACTIONS = (
+    ("release.recommend", "Release promoted", "Version promue"),
+    ("release.recommend_clear", "Promotion cancelled", "Promotion annulée"),
+    ("release.pause", "Release paused", "Version mise en pause"),
+    ("release.resume", "Release resumed", "Version reprise"),
+    ("release.critical", "Release marked critical", "Version marquée critique"),
+)
+
+
+@pytest.mark.parametrize("action,label,_french", _POLICY_ACTIONS)
+def test_release_policy_actions_are_named_in_english(rig, action, label, _french):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1, action=action, target_type="release", target_id="legacy")
+    html = _page(server, cookie)[2]
+    assert label in _rows(html)[0]
+    assert "Other action" not in html and action not in html
+
+
+@pytest.mark.parametrize("action,_label,french", _POLICY_ACTIONS)
+def test_release_policy_actions_are_named_in_french(rig, action, _label, french):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1, action=action, target_type="release", target_id="legacy")
+    html = fx.get(server, cookie + "; sp_ui_lang=fr", "/audit")[2]
+    assert french in _rows(html)[0]
+    assert "Autre action" not in html
+
+
+def test_the_releases_chip_lists_the_policy_rows(rig):
+    server, _seed, cookie = rig
+    for action, _label, _french in _POLICY_ACTIONS:
+        _append(server.state_dir, 1, action=action, target_type="release", target_id="legacy")
+    _append(server.state_dir, 1, action="user.role")
+    releases = _page(server, cookie, "?category=releases")[2]
+    assert "5 events<" in releases and "Role changed" not in releases
+
+
 def test_the_frames_and_failed_chips_list_the_history_rows(rig):
     server, _seed, cookie = rig
     _append(server.state_dir, 1, action="device.history_archive")
