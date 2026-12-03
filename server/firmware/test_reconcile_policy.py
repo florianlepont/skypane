@@ -13,7 +13,12 @@ import pytest
 
 from server.firmware import offer_policy
 from server.firmware import registry as registry_mod
-from server.firmware.offer import compute_offer, reconcile
+from server.firmware.offer import (
+    BREAKER_DISTINCT_FRAMES,
+    BREAKER_EARLY_WINDOW_S,
+    compute_offer,
+    reconcile,
+)
 
 TYPE = "legacy"
 RUNNING = "fw-v1.0.0"
@@ -422,3 +427,231 @@ def test_every_counted_token_is_recorded_as_a_failure_or_a_rollback(token):
     kind = "rollback" if token == "rollback" else "failed"
     assert new["policy"]["last_result"][FRAME_A]["kind"] == kind
     assert _row(new, TARGET, FRAME_A)["last_token"] == token
+
+
+# --- The breaker -----------------------------------------------------------
+
+EARLY = "2026-12-02T12:00:00+00:00"
+INSIDE_EDGE = "2026-12-04T11:59:59+00:00"
+WINDOW_END = "2026-12-04T12:00:00+00:00"
+LATE = "2026-12-04T13:00:00+00:00"
+AFTER_ALL = "2026-12-05T00:00:00+00:00"
+
+
+def test_the_breaker_constants_are_the_documented_ones():
+    assert BREAKER_EARLY_WINDOW_S == 72 * 3600
+    assert BREAKER_DISTINCT_FRAMES == 2
+
+
+def test_two_frames_failing_the_recommended_release_early_pause_it():
+    doc = _doc(pointer=_pointer())
+    report = _report({
+        FRAME_A: (RUNNING, []),
+        FRAME_B: (RUNNING, [_event(1, "rollback", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-download", at=EARLY)]),
+    })
+    new, outcomes = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["paused"] == {TARGET: {
+        "by": "breaker", "at": AFTER_ALL, "reason": "early_failures", "frames": 2,
+        "tokens": ["fail-download", "rollback"],
+    }}
+    assert outcomes == [("paused", TARGET, "early_failures")]
+    inputs = offer_policy.OfferInputs(
+        registry=new, hardware_type=TYPE, device_id=FRAME_A,
+        device_entry=report["devices"][FRAME_A], now=AFTER_ALL, base_url=BASE_URL,
+        battery_mv=4000)
+    decision = offer_policy.decide_offer(inputs)
+    assert decision.offer is None and decision.reason == "paused"
+    assert _roundtrip(new)["policy"]["paused"] == new["policy"]["paused"]
+
+
+def test_one_frames_repeated_failures_never_pause_the_release():
+    doc = _doc(pointer=_pointer())
+    report = _report({FRAME_B: (RUNNING, _fails(1, 3, at=EARLY))})
+    new, outcomes = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["paused"] == {}
+    assert list(new["policy"]["breaker"][TARGET]) == [FRAME_B]
+    assert outcomes == []
+
+
+def test_a_failure_after_the_window_is_not_evidence():
+    doc = _doc(pointer=_pointer())
+    report = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-hash", at="2026-12-04T13:00:00+00:00")]),
+    })
+    new, outcomes = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["paused"] == {}
+    assert list(new["policy"]["breaker"][TARGET]) == [FRAME_B]
+    assert outcomes == []
+
+
+@pytest.mark.parametrize("at,counts", [
+    (PROMOTED, True),
+    (INSIDE_EDGE, True),
+    (WINDOW_END, False),
+    ("2026-12-01T11:59:59+00:00", False),
+])
+def test_the_window_is_half_open_from_the_promotion(at, counts):
+    doc = _doc(pointer=_pointer())
+    report = _report({FRAME_B: (RUNNING, [_event(1, "fail-hash", at=at)])})
+    new, _ = reconcile(doc, report, AFTER_ALL)
+    assert (TARGET in new["policy"]["breaker"]) is counts
+
+
+def test_failures_of_a_release_that_is_neither_promoted_nor_scheduled_are_not_evidence():
+    doc = _doc(pointer=_pointer(TARGET))
+    report = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-hash", version=OTHER, at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "rollback", version=OTHER, at=EARLY)]),
+    })
+    new, outcomes = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["breaker"] == {} and new["policy"]["paused"] == {}
+    assert _row(new, OTHER, FRAME_B)["attempts"] == 1
+    assert outcomes == []
+
+
+def test_a_schedule_without_a_pointer_anchors_the_window_on_its_own_time():
+    doc = _doc(schedule=_schedule())
+    report = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-image", schedule_id="sched1", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "rollback", schedule_id="sched1", at=EARLY)]),
+        FRAME_A: (RUNNING, []),
+    })
+    new, outcomes = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["paused"][TARGET]["frames"] == 2
+    assert ("paused", TARGET, "early_failures") in outcomes
+    assert new["schedule"]["state"] == "scheduled"
+
+
+def test_a_scheduled_failure_late_in_the_window_of_the_schedule_is_not_evidence():
+    doc = _doc(schedule=_schedule(scheduled_at="2026-11-01T12:00:00+00:00"))
+    report = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-image", schedule_id="sched1", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "rollback", schedule_id="sched1", at=EARLY)]),
+    })
+    new, _ = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["breaker"] == {} and new["policy"]["paused"] == {}
+
+
+def test_the_promotion_time_wins_when_a_release_is_both_promoted_and_scheduled():
+    doc = _doc(
+        schedule=_schedule(scheduled_at=PROMOTED),
+        pointer=_pointer(set_at="2026-11-01T12:00:00+00:00"))
+    report = _report({FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)])})
+    new, _ = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["breaker"] == {}
+
+
+def test_evidence_from_two_batches_trips_the_breaker():
+    doc = _doc(pointer=_pointer())
+    first = _report({FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)])})
+    after_first, outcomes = reconcile(doc, first, EARLY)
+    assert outcomes == [] and after_first["policy"]["paused"] == {}
+    second = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-size", at=EARLY)]),
+    })
+    after_second, outcomes = reconcile(after_first, second, AFTER_ALL)
+    assert outcomes == [("paused", TARGET, "early_failures")]
+    assert after_second["policy"]["paused"][TARGET]["tokens"] == ["fail-hash", "fail-size"]
+
+
+def test_a_release_the_administrator_paused_is_not_paused_again():
+    doc = _doc(pointer=_pointer())
+    admin = {"by": "admin", "at": PROMOTED, "reason": "admin", "frames": 0, "tokens": []}
+    doc["policy"]["paused"][TARGET] = dict(admin)
+    report = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-hash", at=EARLY)]),
+    })
+    new, outcomes = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["paused"][TARGET] == admin
+    assert outcomes == []
+
+
+def test_a_breaker_pause_is_reported_once():
+    doc = _doc(pointer=_pointer())
+    report = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-hash", at=EARLY)]),
+    })
+    once, outcomes = reconcile(doc, report, AFTER_ALL)
+    assert outcomes == [("paused", TARGET, "early_failures")]
+    more = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-hash", at=EARLY)]),
+        FRAME_A: (RUNNING, [_event(3, "fail-hash", at=EARLY)]),
+    })
+    twice, outcomes = reconcile(once, more, AFTER_ALL)
+    assert outcomes == []
+    assert twice["policy"]["paused"][TARGET]["frames"] == 2
+
+
+def test_an_unreadable_event_time_counts_at_the_time_of_the_reconcile():
+    doc = _doc(pointer=_pointer())
+    report = _report({
+        FRAME_B: (RUNNING, [_event(1, "fail-hash", at="yesterday")]),
+        FRAME_C: (RUNNING, [_event(2, "fail-hash", at="2026-12-01T12:30:00")]),
+    })
+    new, _ = reconcile(doc, report, EARLY)
+    assert sorted(new["policy"]["breaker"][TARGET]) == [FRAME_B, FRAME_C]
+    assert new["policy"]["breaker"][TARGET][FRAME_B]["at"] == EARLY
+    late, _ = reconcile(doc, report, LATE)
+    assert sorted(late["policy"]["breaker"].get(TARGET, {})) == [FRAME_C]
+
+
+def test_an_unreadable_anchor_leaves_no_evidence():
+    doc = _doc(pointer=_pointer(set_at="not a time"))
+    report = _report({FRAME_B: (RUNNING, [_event(1, "fail-hash", at=EARLY)])})
+    new, _ = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["breaker"] == {}
+
+
+def test_the_evidence_rows_survive_the_next_load():
+    doc = _doc(pointer=_pointer())
+    report = _report({FRAME_B: (RUNNING, [_event(1, "fail-interrupted", at=EARLY)])})
+    new, _ = reconcile(doc, report, AFTER_ALL)
+    assert new["policy"]["breaker"] == {
+        TARGET: {FRAME_B: {"token": "fail-interrupted", "at": EARLY}}}
+    assert _roundtrip(new)["policy"]["breaker"] == new["policy"]["breaker"]
+
+
+def _tripped_state(tmp_path):
+    _write_doc(tmp_path, _doc(pointer=_pointer()))
+    _write_report(tmp_path, _report({
+        FRAME_A: (RUNNING, []),
+        FRAME_B: (RUNNING, [_event(1, "rollback", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-hash", at=EARLY)]),
+    }))
+    return str(tmp_path)
+
+
+def test_the_wrapper_stores_the_pause_and_logs_the_version_and_type_only(tmp_path, capsys):
+    state_dir = _tripped_state(tmp_path)
+    outcomes = registry_mod.apply_reconcile(state_dir, now=AFTER_ALL)
+    assert outcomes == [("paused", TARGET, "early_failures")]
+    assert registry_mod.load_registry(state_dir)["policy"]["paused"][TARGET]["by"] == "breaker"
+    err = capsys.readouterr().err
+    assert err == (
+        "firmware_registry: release %s paused for type %s (early_failures)\n" % (TARGET, TYPE))
+    for text in (FRAME_A, FRAME_B, FRAME_C, "aa:bb"):
+        assert text not in err
+
+
+def test_resuming_after_a_breaker_pause_starts_the_release_over(tmp_path):
+    state_dir = _tripped_state(tmp_path)
+    registry_mod.apply_reconcile(state_dir, now=AFTER_ALL)
+    assert registry_mod.resume_release(state_dir, TARGET) == "resumed"
+    policy = registry_mod.load_registry(state_dir)["policy"]
+    assert policy["breaker"] == {} and TARGET not in policy["devices"]
+    _write_report(tmp_path, _report({
+        FRAME_A: (RUNNING, []),
+        FRAME_B: (RUNNING, [_event(1, "rollback", at=EARLY), _event(3, "fail-hash", at=EARLY)]),
+        FRAME_C: (RUNNING, [_event(2, "fail-hash", at=EARLY)]),
+    }))
+    assert registry_mod.apply_reconcile(state_dir, now=AFTER_ALL) == []
+    policy = registry_mod.load_registry(state_dir)["policy"]
+    assert policy["paused"] == {}
+    assert list(policy["breaker"][TARGET]) == [FRAME_B]
+    assert policy["devices"][TARGET][FRAME_B]["attempts"] == 1
