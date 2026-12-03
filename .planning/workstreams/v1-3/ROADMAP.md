@@ -225,6 +225,7 @@ Plans:
   2. An administrator can prepare a gift frame: pair it and invite the recipient before shipping, and the recipient's wizard starts at the steps that remain.
   3. The wizard works in English and French and at phone width, and follows the user's role: an ordinary owner or co-manager meets no administrator concept.
   4. In an owner-run rehearsal, a frame prepared from the console with no network is handed to a test recipient who, with a phone and the wizard only, puts it on their network and sees its first image.
+  5. Before the first image, the wizard points the recipient to the signed-in `/frame-data` page (what the frame reports, who sees it, how long it is kept), as decided in Phase 72; the frame's label (Phase 74) points to the same page. The page's own text is not changed here.
 
 **Open decisions** (settled at discuss-phase): the step list and its order; the bounded fast first-contact cadence while the wizard waits for a sleeping frame; what each role sees.
 **Not in this phase**: the photo-mode steps (mode, orientation, first photos), which belong to v1.4; the step registry only has to accept them later without a rewrite.
