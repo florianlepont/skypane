@@ -38,6 +38,13 @@ MESSAGES = {
     "admin_prepare.failed_download":
         "Les fichiers de la version n’ont pas pu être chargés. Rechargez la "
         "page et réessayez.",
+    "admin_prepare.failed_signature":
+        "Cette version n’est pas signée avec la clé de publication de "
+        "SkyPane : elle n’a pas été utilisée. Rien n’a été écrit. Choisissez "
+        "une autre version.",
+    "admin_prepare.failed_plan":
+        "La disposition de la mémoire flash de cette version ne peut pas être "
+        "écrite sans risque. Rien n’a été écrit. Choisissez une autre version.",
     "admin_prepare.failed_connect":
         "Impossible de se connecter au cadre. Vérifiez le câble, appuyez sur "
         "Reset sur le cadre, puis choisissez de nouveau le port USB.",
@@ -61,6 +68,12 @@ MESSAGES = {
     "admin_prepare.refused_live":
         "C’est le cadre en service. Il n’a pas été modifié et continue de "
         "fonctionner.",
+    "admin_prepare.refused_wrong_chip":
+        "La carte branchée n’est pas un ESP32-S3, la puce des cadres. Rien "
+        "n’a été écrit.",
+    "admin_prepare.refused_wrong_flash":
+        "La taille de la mémoire flash de la carte branchée n’est pas celle "
+        "de ce type de matériel. Rien n’a été écrit.",
     "admin_prepare.refused_unknown_type":
         "Ce type de matériel ne peut pas être préparé. Rien n’a été écrit.",
     "admin_prepare.address_not_set":
