@@ -26,7 +26,7 @@ Production deploy waits for the Phase 47.1 gate (baseline window 47.1-09) or the
 
 ### Decided in this discussion (2026-12-03)
 - **D-06:** Per-frame update settings (`update_mode`, accepted version, postpone-until) live in `device_config.json`, read fail-open, not in `fleet.db` — **Reversibility:** costly — moving to `fleet.db` later needs a schema migration that the previous release cannot open; accepted for now, revisit when the fleet exceeds a few dozen frames.
-- **D-07:** The "ask me" postpone ceiling is 30 days. After it the release is offered again and the owner must postpone again. Postpone only, never a permanent refusal.
+- **D-07 (superseded 2026-12-03 by the owner, artifact review):** there is no "Later" button and no postpone. With automatic updates off, the promoted release simply stays offered on the Update page until the owner installs it or switches automatic updates on. The 1, 7 and 30 day postpone presets and the "postponed until" state are dropped; no permanent refusal either.
 - **D-08:** An automatic install starts at the next wake that is allowed (outside quiet hours, battery above the gate). No calm-state or night-only window.
 - **D-09:** The breaker pauses a release for a hardware type when two different frames of that type report an early failure or rollback on it. The administrator sees the reason. One frame's failures alone only stop that frame after its own attempts (max 3 per device and release), never the type.
 
