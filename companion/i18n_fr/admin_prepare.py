@@ -67,4 +67,6 @@ MESSAGES = {
         "L’adresse que les cadres appellent n’est pas définie sur le "
         "serveur : aucun cadre ne peut encore être préparé. Rien n’a été "
         "écrit.",
+    "admin_prepare.action_frame_prepare": "Cadre préparé",
+    "admin_prepare.action_frame_reset": "Cadre réinitialisé",
 }
