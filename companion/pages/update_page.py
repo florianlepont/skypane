@@ -565,6 +565,12 @@ def _release_title(release):
     return _DRAFT_SUFFIX.sub("", note) or note
 
 
+def release_title(release):
+    """`_release_title` for another page: the release's first note without
+    its trailing "(DRAFT ...)" tag, or "" when it has no note."""
+    return _release_title(release)
+
+
 # --- the version list ----------------------------------------------------
 
 

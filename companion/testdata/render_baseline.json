@@ -330,6 +330,10 @@
    "location": "/login?next=%2Fcomponents",
    "status": 303
   },
+  "GET /console/versions": {
+   "location": "/login?next=%2Fconsole%2Fversions",
+   "status": 303
+  },
   "GET /detection": {
    "location": "/login?next=%2Fdetection",
    "status": 303
@@ -678,7 +682,27 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /update/critical": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /update/install": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /update/pause": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /update/recommend": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /update/recommend/clear": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /update/resume": {
    "location": "/login?expired=1",
    "status": 303
   },
