@@ -66,6 +66,14 @@ _SCRIPT_TEXTS = {
     "failed_download": i18n.msg(
         "admin_prepare.failed_download",
         "The release files could not be loaded. Reload the page and try again."),
+    "failed_signature": i18n.msg(
+        "admin_prepare.failed_signature",
+        "This release is not signed with the SkyPane release key, so it was not "
+        "used. Nothing was written. Choose another release."),
+    "failed_plan": i18n.msg(
+        "admin_prepare.failed_plan",
+        "The flash layout of this release cannot be written safely. Nothing was "
+        "written. Choose another release."),
     "failed_connect": i18n.msg(
         "admin_prepare.failed_connect",
         "Could not connect to the frame. Check the cable, press Reset on the "
@@ -97,6 +105,14 @@ _SCRIPT_TEXTS = {
     "refused_live": i18n.msg(
         "admin_prepare.refused_live",
         "This is the live frame. It was not changed and keeps running."),
+    "refused_wrong_chip": i18n.msg(
+        "admin_prepare.refused_wrong_chip",
+        "The board on this cable is not an ESP32-S3, the chip frames use. "
+        "Nothing was written."),
+    "refused_wrong_flash": i18n.msg(
+        "admin_prepare.refused_wrong_flash",
+        "The flash size of the board on this cable is not the one this "
+        "hardware type uses. Nothing was written."),
     "refused_unknown_type": i18n.msg(
         "admin_prepare.refused_unknown_type",
         "This hardware type cannot be prepared. Nothing was written."),

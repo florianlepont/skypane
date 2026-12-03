@@ -54,9 +54,23 @@ function requireSession() {
   return session;
 }
 
+// "ESP32-S3" -> "esp32s3": the spelling the manifest uses for the chip family.
+function familyOf(loader) {
+  const name = loader.chip && loader.chip.CHIP_NAME;
+  return typeof name === "string" ? name.toLowerCase().replace(/-/g, "") : null;
+}
+
+// "8MB" -> 8; anything the library cannot size, or sizes below a megabyte, -> null.
+async function flashMegabytes(loader) {
+  const match = /^(\d+)MB$/.exec(String(await loader.detectFlashSize()));
+  return match ? Number(match[1]) : null;
+}
+
 /**
- * Connect to the chip on `port`, detect it and read its MAC address.
- * Nothing is written. Returns {chip, mac} with the MAC as aa:bb:cc:dd:ee:ff.
+ * Connect to the chip on `port`, detect it and read its MAC address, chip
+ * family and flash size. Nothing is written. Returns {chip, mac, family,
+ * flashMb} with the MAC as aa:bb:cc:dd:ee:ff, the family as "esp32s3" and
+ * the flash size in megabytes (null when it could not be told).
  * Options: onLine(text) receives the library's progress lines.
  */
 export async function connect(port, options = {}) {
@@ -73,7 +87,7 @@ export async function connect(port, options = {}) {
   try {
     const chip = await loader.main();
     const mac = await loader.chip.readMac(loader);
-    return { chip, mac };
+    return { chip, mac, family: familyOf(loader), flashMb: await flashMegabytes(loader) };
   } catch (error) {
     await finish();
     throw error;

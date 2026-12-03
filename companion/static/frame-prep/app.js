@@ -2,11 +2,14 @@
  * SkyPane companion - frame-prep/app.js.
  *
  * The Prepare a frame page. In order: load the manifest and the files of the
- * chosen release and check each SHA-256; on a click, ask for the USB port and
- * read the chip's address (nothing is written); ask the server whether that
- * chip may be prepared; show the address; on the second click make the
- * enrolment secret, write the frame, read every region back, and only then
- * register the frame with the SHA-256 of the secret.
+ * chosen release, check each SHA-256 and the signing key of the app image; on
+ * a click, ask for the USB port and read the chip's address, family and flash
+ * size (nothing is written) and refuse a board that is not the chosen type;
+ * ask the server whether that chip may be prepared; show the address; on the
+ * second click make the enrolment secret, write the frame, read every region
+ * back, and only then register the frame with the SHA-256 of the secret.
+ * Every way out of a preparation, success or not, resets the chip, closes the
+ * port and drops the secret.
  *
  * The secret and the image that holds it live in function scope only: not in
  * the DOM, a data attribute, storage, history, an address, a header or a log
@@ -14,6 +17,7 @@
  * "Technical details" area and never a written byte.
  */
 import * as flasher from "/static/frame-prep/flasher.js";
+import * as plan from "/static/frame-prep/plan.js";
 import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
 
 const MAX_LOG_LINES = 200;
@@ -25,14 +29,6 @@ class StepError extends Error {
     this.step = step;
     this.region = region || "";
   }
-}
-
-function toHex(bytes) {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function sha256OfBytes(bytes) {
-  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 }
 
 function elements() {
@@ -126,12 +122,10 @@ function start() {
     const manifest = await manifestResponse.json();
     const files = {};
     for (const file of manifest.files) {
-      const bytes = await fetchBytes(config.filesPrefix + file.sha256 + config.filesSuffix);
-      if (bytes.length !== file.size || (await sha256OfBytes(bytes)) !== file.sha256) {
-        throw new Error("file does not match the manifest");
-      }
-      files[file.name] = bytes;
+      files[file.name] = await fetchBytes(config.filesPrefix + file.sha256 + config.filesSuffix);
     }
+    if (!(await plan.verifyDownloads(manifest, files)).ok) throw new StepError("download");
+    if (!(await plan.checkSignature(files.app)).ok) throw new StepError("signature");
     return { manifest, files };
   }
 
@@ -154,9 +148,9 @@ function start() {
       session.files = loaded.files;
       setState("idle");
       setStatus(texts.ready_to_connect);
-    } catch (_error) {
+    } catch (error) {
       if (token !== session.loadToken) return;
-      fail(new StepError("download"));
+      fail(error instanceof StepError ? error : new StepError("download"));
     }
     setBusy(false);
   }
@@ -164,7 +158,8 @@ function start() {
   function fail(error) {
     setState("failed", error.step);
     setStatus("");
-    showAlert(texts["failed_" + error.step].replace("%s", error.region || "?"));
+    const text = texts["failed_" + error.step] || texts.failed_write;
+    showAlert(text.replace("%s", error.region || "?"));
     session.ready = null;
     hideAddress();
     setBusy(false);
@@ -194,22 +189,35 @@ function start() {
       }
       throw new StepError("connect");
     }
-    setState("connecting");
-    setStatus(texts.connecting);
-    const chip = await step("connect", () => flasher.connect(port, { onLine: log }));
-    setState("checking");
-    setStatus(texts.checking);
-    let answer;
     try {
-      answer = await step("check", () => post(config.checkUrl, {
-        mac: chip.mac,
-        hardware_type: ui.type.value,
-        release: ui.release.value,
-      }));
+      await readAndCheck(port);
     } catch (error) {
       await flasher.finish();
       throw error;
     }
+  }
+
+  /** Read the chip, refuse a board that is not the chosen type, ask the server. */
+  async function readAndCheck(port) {
+    setState("connecting");
+    setStatus(texts.connecting);
+    const chip = await step("connect", () => flasher.connect(port, { onLine: log }));
+    const board = plan.checkBoard(session.manifest.chip, chip);
+    if (!board.ok) {
+      await flasher.finish();
+      setState("refused", "board");
+      setStatus("");
+      showAlert(texts["refused_" + board.code]);
+      setBusy(false);
+      return;
+    }
+    setState("checking");
+    setStatus(texts.checking);
+    const answer = await step("check", () => post(config.checkUrl, {
+      mac: chip.mac,
+      hardware_type: ui.type.value,
+      release: ui.release.value,
+    }));
     await settleVerdict(answer, chip);
   }
 
@@ -240,23 +248,6 @@ function start() {
     setBusy(false);
   }
 
-  /** Every region to write, in order: the four files, an erased main nvs, the secret image. */
-  function regionsFor(image) {
-    const { manifest, files } = session;
-    const regions = manifest.files.map((file) => ({
-      name: file.name,
-      address: file.offset,
-      data: files[file.name],
-    }));
-    regions.push({
-      name: "nvs",
-      address: manifest.regions.nvs.offset,
-      data: new Uint8Array(manifest.regions.nvs.size).fill(0xff),
-    });
-    regions.push({ name: "secret", address: manifest.regions.secret.offset, data: image });
-    return regions;
-  }
-
   async function writeAndVerify(regions) {
     setState("writing");
     setStatus(texts.writing);
@@ -282,7 +273,9 @@ function start() {
         session.manifest.regions.secret.size,
       );
       const secretHash = await sha256Hex(secret);
-      regions = regionsFor(image);
+      const built = plan.buildWritePlan(session.manifest, session.files, image);
+      if (!built.ok) throw new StepError("plan");
+      regions = built.regions;
       await writeAndVerify(regions);
       setState("registering");
       setStatus(texts.registering);

@@ -320,6 +320,11 @@
         // EN released: the chip restarts, into the ROM loader when IO0 was held low.
         this.resets.push({ kind: this.ioZeroArmed ? "download" : "run" });
         this.ioZeroArmed = false;
+      } else if (this.stub && change.requestToSend === false) {
+        // The library's hard reset is a single RTS release while its stub runs:
+        // the chip leaves the loader and starts the application it holds.
+        this.resets.push({ kind: "run" });
+        this.stub = false;
       }
     }
 

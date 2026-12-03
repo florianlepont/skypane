@@ -9,11 +9,20 @@ recorded activity, and inject a failure.
 
 Region data is generated here and sent to the page as base64, so the bytes a
 test compares against never come from the code under test.
+
+The second half of the module is the rig for tests that drive the whole
+Prepare page: a signed-in administrator's page on a server that holds one
+published release, a simulated chip, a recorder of every request and serial
+operation, and readers for what ended up on the chip and in fleet.db.
 """
 import base64
+import collections
 import hashlib
 import json
 import os
+import re
+
+from server import hardware
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE_CHIP_PATH = os.path.join(HERE, "fake_esp32s3.js")
@@ -204,3 +213,174 @@ def flip_readback(page, address, times=1):
 
 def reconfigure_chip(page, **options):
     page.evaluate("(o) => window.__fakeChip.configure(o)", options)
+
+
+# ---- the whole page ---------------------------------------------------------
+
+LIVE_TYPE = hardware.LEGACY_KEY
+RELEASE_TAG = "fw-v1.2.2"
+CHIP_MAC = "02:aa:bb:cc:dd:01"
+API_BASE = "https://devices.example.test"
+SECRET_ADDRESS = 0x13000
+SECRET_SIZE = 0x3000
+NVS_ADDRESS = 0x9000
+NVS_SIZE = 0x6000
+APP_ADDRESS = 0x20000
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+RESET_SIGNAL = 'signal {"requestToSend":false}'
+
+# Records, in order, every request the page script makes through fetch and
+# every operation done to the serial port.
+_TRACE_JS = """
+(() => {
+  window.__trace = [];
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const method = (init && init.method) || "GET";
+    window.__trace.push("fetch " + method + " " + new URL(input, location.href).pathname);
+    return originalFetch(input, init);
+  };
+  const serial = navigator.serial;
+  const requestPort = serial.requestPort;
+  let wrapped = false;
+  serial.requestPort = async () => {
+    window.__trace.push("requestPort");
+    const port = await requestPort.call(serial);
+    if (!wrapped) {
+      wrapped = true;
+      const setSignals = port.setSignals.bind(port);
+      port.setSignals = (change) => {
+        window.__trace.push("signal " + JSON.stringify(change));
+        return setSignals(change);
+      };
+      const close = port.close.bind(port);
+      port.close = () => {
+        window.__trace.push("close");
+        return close();
+      };
+    }
+    return port;
+  };
+})();
+"""
+
+_STATE_JS = "(states) => states.includes(document.getElementById('prepare').dataset.state)"
+
+Rig = collections.namedtuple("Rig", "server page watch requests files context")
+
+
+def new_rig_factory(new_context, server, scratch):
+    """A factory `make(mac=CHIP_MAC, **chip_options)` -> Rig: a signed-in
+    administrator's page on `server`, which holds one published release with
+    its frame set and a seeded fleet, and a simulated chip reporting `mac`.
+    The server's device address is set to API_BASE."""
+    import fleet_console_support as fx
+    import skypane_frame_set as built
+    from companion.console import prepare as console_prepare
+
+    server.apply_env({console_prepare.DEVICE_BASE_URL_ENV: API_BASE})
+    fx.seed_fleet(server.state_dir)
+    files = built.publish_with_frame_set(
+        server.state_dir, RELEASE_TAG, LIVE_TYPE, scratch / "scratch")
+
+    def make(mac=CHIP_MAC, **chip_options):
+        context = new_context(viewport={"width": 1280, "height": 900})
+        install(context, mac=mac, **chip_options)
+        context.add_init_script(script=_TRACE_JS)
+        name, value = fx.admin_cookie(server.state_dir).split("=", 1)
+        context.add_cookies([{
+            "name": name, "value": value, "url": server.base_url(),
+            "httpOnly": True, "sameSite": "Strict"}])
+        page = context.new_page()
+        watch = PageWatch(page)
+        requests = []
+        page.on("request", lambda request: requests.append(request))
+        return Rig(server, page, watch, requests, files, context)
+
+    return make
+
+
+def wait_state(page, *states, timeout=30000):
+    page.wait_for_function(_STATE_JS, arg=list(states), timeout=timeout)
+    return page.locator("#prepare").get_attribute("data-state")
+
+
+def open_page(rig, *states):
+    """Open the Prepare page and wait for one of `states` (default: idle)."""
+    response = rig.page.goto(rig.server.url("/fleet/prepare"))
+    wait_state(rig.page, *(states or ("idle",)))
+    return response
+
+
+def choose_port(rig, *states):
+    rig.page.click("#prepare-connect")
+    return wait_state(rig.page, *states)
+
+
+def click_prepare(rig):
+    rig.page.click("#prepare-go")
+    return wait_state(rig.page, "done", "failed")
+
+
+def trace(page):
+    return page.evaluate("() => window.__trace")
+
+
+def count_in_trace(page, entry):
+    return trace(page).count(entry)
+
+
+def run_resets(page):
+    """How many times the chip was restarted into its application."""
+    return sum(1 for reset in chip_snapshot(page)["resets"] if reset["kind"] == "run")
+
+
+def closes(page):
+    return count_in_trace(page, "close")
+
+
+def port_is_closed(page):
+    return page.evaluate(
+        "async () => (await navigator.serial.requestPort()).readable === null")
+
+
+def chip_secret_items(page):
+    import nvs_decode
+    return nvs_decode.decode(read_flash(page, SECRET_ADDRESS, SECRET_SIZE))
+
+
+def _rows(state_dir, table, mac):
+    from server import fleet_db
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        return [dict(row) for row in conn.execute(
+            "SELECT * FROM %s WHERE mac = ?" % table, (mac,))]
+    finally:
+        conn.close()
+
+
+def pending_rows(state_dir, mac):
+    return _rows(state_dir, "pending_devices", mac)
+
+
+def device_rows(state_dir, mac):
+    return _rows(state_dir, "devices", mac)
+
+
+def route_manifest(page, change):
+    """Serve the manifest of the page with `change(manifest)` applied."""
+    def handler(route):
+        response = route.fetch()
+        manifest = json.loads(response.body())
+        change(manifest)
+        route.fulfill(response=response, body=json.dumps(manifest),
+                      content_type="application/json")
+    page.route("**/fleet/prepare/manifest*", handler)
+
+
+def route_file(page, sha256, data, status=200):
+    """Serve `data` (or a failure `status`) in place of the file whose
+    published hash is `sha256`."""
+    def handler(route):
+        route.fulfill(status=status, body=data, content_type="application/octet-stream")
+    page.route("**/fleet/prepare/files/%s.bin" % sha256, handler)
