@@ -68,6 +68,17 @@
       }
     },
     {
+      "id": "qrcodegen",
+      "name": "qrcodegen",
+      "url": "https://www.nayuki.io/page/qr-code-generator-library",
+      "licence": "MIT",
+      "citation_required": true,
+      "description": {
+        "en": "The open-source library that draws the QR code on the label of a frame. SkyPane serves the code itself as an inline image.",
+        "fr": "La bibliothèque libre qui dessine le code QR de l’étiquette d’un cadre. SkyPane sert lui-même ce code sous forme d’image intégrée."
+      }
+    },
+    {
       "id": "openstreetmap-tiles",
       "name": "OpenStreetMap tile server",
       "url": "https://www.openstreetmap.org/copyright",
