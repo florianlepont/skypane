@@ -13,7 +13,7 @@ import uuid
 import pytest
 
 import fleet_console_support as fx
-from companion import i18n, oidc, prefs
+from companion import auth, i18n, oidc, prefs
 from companion.console import pairing as console_pairing
 from companion.console import prepare_label as console_label
 from companion.pages import frame_data_page, prepare_label_page as label_page
@@ -267,9 +267,12 @@ def test_route_content_the_label_holds_no_mac_hash_code_or_other_frame(rig):
     fx.issue_code(server.state_dir, seed.pending_id)
 
     for lang in ("en", "fr"):
-        cookie = "%s; sp_lang=%s" % (fx.admin_cookie(server.state_dir), lang)
+        cookie = "%s; %s=%s" % (fx.admin_cookie(server.state_dir), auth.UI_LANG_COOKIE_NAME, lang)
         status, _headers, page = fx.get(server, cookie, _path(label_id))
         assert status == 200
+        assert ("Scannez pour ajouter ce cadre" in page) == (lang == "fr")
+        assert ("Scan to add this frame" in page) == (lang == "en")
+        assert "frames.example.test/frame-data" in page
         # The shell around the label carries the session's anti-forgery token,
         # which is 64 hex digits; the label itself must hold no such string.
         assert not HEX64.search(_label_region(page))
