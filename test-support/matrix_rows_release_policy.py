@@ -11,5 +11,6 @@ ROWS = {
     ("POST", "/update/pause"): "admin-only",
     ("POST", "/update/resume"): "admin-only",
     ("POST", "/update/critical"): "admin-only",
+    ("POST", "/update/retry"): "admin-only",
 }
 SAMPLES = {}

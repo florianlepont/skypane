@@ -423,7 +423,7 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
     release_policy_posts = {
         ("POST", routes.Exact(path)) for path in (
             "/update/recommend", "/update/recommend/clear", "/update/pause",
-            "/update/resume", "/update/critical")}
+            "/update/resume", "/update/critical", "/update/retry")}
     assert len(routes.CSRF_ROUTE_KEYS) == 20
     assert flagged == (
         set(routes.CSRF_ROUTE_KEYS) | console_posts | co_manager_posts | quiet_window_post

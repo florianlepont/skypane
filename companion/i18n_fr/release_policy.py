@@ -155,4 +155,18 @@ MESSAGES = {
     "release_policy.fleet_link": "Politique de version de la flotte",
     "release_policy.fleet_link_detail":
         "Promouvoir, mettre en pause et suivre le déploiement.",
+    "release_policy.errors_label": "Cadres en erreur",
+    "release_policy.retry": "Réessayer",
+    "release_policy.retry_named": "Réessayer %s",
+    "release_policy.error_detail": "%s · %d/%d essais",
+    "release_policy.error_detail_bare": "%d/%d essais",
+    "release_policy.flash_reset": "Essais rétablis",
+    "release_policy.flash_reset_detail":
+        "Ce cadre retrouve ses essais sur {version}. Les autres cadres ne changent pas.",
+    "release_policy.flash_no_attempts": "Rien à relancer",
+    "release_policy.flash_no_attempts_detail":
+        "Ce cadre a encore des essais sur cette version. Rien n’a été modifié.",
+    "release_policy.flash_unknown_frame": "Cadre introuvable",
+    "release_policy.flash_unknown_frame_detail":
+        "Aucun cadre de ce type ne correspond. Rien n’a été modifié.",
 }

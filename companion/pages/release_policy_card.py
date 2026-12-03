@@ -24,10 +24,12 @@ CLEAR_ROUTE = "/update/recommend/clear"
 PAUSE_ROUTE = "/update/pause"
 RESUME_ROUTE = "/update/resume"
 CRITICAL_ROUTE = "/update/critical"
+RETRY_ROUTE = "/update/retry"
 
 TYPE_FIELD = update_page.TYPE_FORM_FIELD
 VERSION_FIELD = "version"
 CONFIRM_FIELD = "confirm"
+FRAME_FIELD = "frame"
 CRITICAL_FIELD = "critical"
 CRITICAL_ON = "on"
 CRITICAL_OFF = "off"
@@ -123,6 +125,11 @@ _PAUSED_BY_ADMIN = i18n.msg("release_policy.paused_by_admin", "Paused by an admi
 _PAUSED_BY_BREAKER = i18n.msg(
     "release_policy.paused_by_breaker", "Paused automatically after failures on %d frames")
 
+_ERRORS_LABEL = i18n.msg("release_policy.errors_label", "Frames in error")
+_RETRY = i18n.msg("release_policy.retry", "Retry")
+_RETRY_NAMED = i18n.msg("release_policy.retry_named", "Retry %s")
+_ERROR_DETAIL = i18n.msg("release_policy.error_detail", "%s · %d/%d attempts")
+_ERROR_DETAIL_BARE = i18n.msg("release_policy.error_detail_bare", "%d/%d attempts")
 _THIS_FRAME = i18n.msg("release_policy.this_frame", "This frame")
 _ROW_INSTALLED = i18n.msg("release_policy.row_installed", "Installed version")
 _ROW_LAST = i18n.msg("release_policy.row_last", "Last installation")
@@ -524,6 +531,53 @@ def paused_group_html(section):
         "release-policy-paused")
 
 
+def _frame_href(frame_id):
+    return "/fleet?frame=%s&view=versions" % frame_id
+
+
+def _retry_form(section, row, version):
+    """The Retry of one frame: its companion id and the release its attempts
+    ran out on, never an address."""
+    button = ui_components.button_html(
+        i18n.t(_RETRY), "secondary", button_type="submit",
+        attrs=' aria-label="%s"' % escape_html(i18n.t(_RETRY_NAMED) % row["name"]))
+    return _post_form(
+        RETRY_ROUTE, section.hardware_type, version, button,
+        _hidden(FRAME_FIELD, row["id"]), "row__trailing")
+
+
+def _error_row(section, row):
+    version = row["attempts_version"]
+    running = row.get("running_version")
+    counts = (row["attempts_used"], _ATTEMPTS_USED_UP)
+    detail = (
+        i18n.t(_ERROR_DETAIL) % ((running,) + counts) if running
+        else i18n.t(_ERROR_DETAIL_BARE) % counts)
+    return ui_groups.row(
+        row["name"], detail=detail, href=_frame_href(row["id"]),
+        value_html=ui_components.pill_html(
+            i18n.t(_RESULT_FAILED), "warn", dot_class="dot--error"),
+        trailing_html=_retry_form(section, row, version))
+
+
+def _in_error(row):
+    """A frame that used its attempts on a release it does not yet run."""
+    version, running = row.get("attempts_version"), row.get("running_version")
+    return bool(version) and not (running and versions.at_or_above_floor(running, version))
+
+
+def errors_html(section):
+    """The frames that used up their attempts, one row each: the frame's name
+    linking to it, what it runs, its attempts, and Retry. Nothing when no
+    frame is in error."""
+    rows = "".join(_error_row(section, row) for row in section.rows if _in_error(row))
+    if not rows:
+        return ""
+    return ui_groups.group(
+        rows, i18n.t(_ERRORS_LABEL), "frames-error-label-%s" % section.hardware_type,
+        "release-policy-errors")
+
+
 def section_html(section):
     """One hardware type's block: the rollout card, then either the promote
     card (nothing promoted) or the policy rows and actions, then the other
@@ -537,6 +591,7 @@ def section_html(section):
         parts.append(rollout_card_html(section))
         parts.append(policy_html(section))
     parts.append(paused_group_html(section))
+    parts.append(errors_html(section))
     return '<div class="release-policy" data-type="%s">%s</div>' % (
         escape_html(section.hardware_type), "".join(parts))
 

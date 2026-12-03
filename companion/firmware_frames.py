@@ -202,12 +202,19 @@ def type_rows_for(ctx, hardware_type):
 
 def reset_frame_attempts(root_state_dir, device, version):
     """Give `device` its attempts back on `version`: "reset", "none" when it
-    has no counted attempts there, or "no_frame" for a frame without a
+    has not used up its attempts there, or "no_frame" for a frame without a
     registered address. Raises what the registry raises (an unreadable or
     locked document).
     """
     mac = frame_mac(root_state_dir, device)
     if mac is None:
         return "no_frame"
+    loaded = _Loaded(
+        page_context.coerce({"state_dir": root_state_dir, "root_state_dir": root_state_dir}),
+        device.hardware_type)
+    used_up_on = _attempts_version(
+        loaded, loaded.registry, device, mac, loaded.settings(device))
+    if used_up_on != version:
+        return "none"
     return firmware_registry.reset_attempts(
         root_state_dir, version, mac, hardware_type=device.hardware_type)
