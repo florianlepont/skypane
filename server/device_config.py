@@ -9,7 +9,7 @@ writer touching poll_state.json would race server/poll_loop.py's own
 read-modify-write cycle every 30s.
 
 Leaf module: stdlib plus `server.atomic_io`, `server.device_dirs`,
-`server.device_policy` and `server.themes` only; must never import `server.plane.detect`,
+`server.device_policy`, `server.themes` and `server.update_settings` only; must never import `server.plane.detect`,
 `server.plane.render`, or `server.poll_loop`.
 
 Theme registry and its presentation accessors live in `server.themes`;
@@ -29,7 +29,7 @@ import zoneinfo
 from functools import lru_cache
 from typing import Any
 
-from server import atomic_io, device_dirs, device_policy, screen_layouts
+from server import atomic_io, device_dirs, device_policy, screen_layouts, update_settings
 from server.device_policy import (  # noqa: F401
     BATTERY_CRITICAL_SLEEP_S,
     DEFAULT_QUIET_HOURS_END,
@@ -85,6 +85,10 @@ CLEAR_THEME_ARRIVING = object()
 # Same idiom for the detection setting: `None` carries the stored value
 # forward, this sentinel removes the key, an object sets it.
 CLEAR_DETECTION = object()
+
+# Same idiom for the accepted update version: `None` carries the stored
+# value forward, this sentinel removes the key, a release tag sets it.
+CLEAR_UPDATE_ACCEPTED = object()
 
 _ICAO_RE = re.compile(r"[A-Z]{2}[A-Z0-9]{2}\Z", re.ASCII)
 _DESIGNATOR_PAIR_RE = re.compile(r"\d{2}[LRC]?/\d{2}[LRC]?\Z", re.ASCII)
@@ -270,13 +274,17 @@ def normalise_detection(value: Any) -> dict[str, Any] | None:
 def load_device_config(state_dir: str) -> dict[str, Any]:
     """Read device_config.json; a missing/unreadable/malformed/non-dict
     file falls back to an empty dict, never raises. Always returns all
-    thirteen keys with valid values via the normalise_*() functions above,
+    fifteen keys with valid values via the normalise_*() functions above,
     so a hostile or stale value on disk never reaches a caller.
     `theme_arriving`, `calendar_theme_id` are read with
     `.get()` so an older file missing them resolves to their documented
     default. `wake_interval_s`, `theme_arriving`, `calendar_theme_id` are
     the three keys whose valid value set includes `None`; `detection`
-    (a shape-checked object or `None`) is a fourth.
+    (a shape-checked object or `None`) is a fourth, and
+    `update_accepted_version` (a release tag or `None`) a fifth.
+    `update_mode` is "auto" when the key is absent and "ask" for any
+    stored value other than "auto": an unrecognised value never installs
+    anything without the owner's accept.
 
     The loader returns only the registry's own keys, so a key an older
     file still carries (one a removed feature left behind) never reaches
@@ -304,6 +312,8 @@ def load_device_config(state_dir: str) -> dict[str, Any]:
         "timezone": normalise_timezone(data.get("timezone")),
         "detection": normalise_detection(data.get("detection")),
         "layout": screen_layouts.normalise_layout_id(data.get("layout")),
+        "update_mode": update_settings.normalise_update_mode(data.get("update_mode")),
+        "update_accepted_version": update_settings.normalise_accepted_version(data.get("update_accepted_version")),
     }
 
 
@@ -315,6 +325,19 @@ def _validate_detection(detection: object) -> None:
         return
     if normalise_detection(detection) is None:
         raise ValueError("invalid detection value %r" % (detection,))
+
+
+def _validate_update_settings(update_mode: object, update_accepted_version: object) -> None:
+    """The update settings' own validation: `None` means not supplied; the
+    mode must be one of `update_settings.UPDATE_MODES`; the accepted
+    version must be a well-formed release tag or `CLEAR_UPDATE_ACCEPTED`.
+    """
+    if update_mode is not None and not (isinstance(update_mode, str) and update_mode in update_settings.UPDATE_MODES):
+        raise ValueError("update_mode must be one of %r, got %r" % (update_settings.UPDATE_MODES, update_mode))
+    if update_accepted_version is None or update_accepted_version is CLEAR_UPDATE_ACCEPTED:
+        return
+    if update_settings.normalise_accepted_version(update_accepted_version) is None:
+        raise ValueError("update_accepted_version must be a release tag such as 'fw-v1.2.0', got %r" % (update_accepted_version,))
 
 
 def _validate_layout(layout: object) -> None:
@@ -397,17 +420,40 @@ def _validate_wake_interval(wake_interval_s: Any) -> None:
         )
 
 
+def _merged_update_keys(current: dict[str, Any], update_mode: Any, update_accepted_version: Any) -> dict[str, Any]:
+    """The update keys `save_device_config()` writes: `update_mode` only
+    as "ask" (automatic is the absence of the key) and
+    `update_accepted_version` only when one is stored, so a frame whose
+    owner never touched either keeps its file bytes. `None` carries the
+    stored value forward; `CLEAR_UPDATE_ACCEPTED` removes the version.
+    """
+    keys: dict[str, Any] = {}
+    mode = update_mode if update_mode is not None else current["update_mode"]
+    if mode == update_settings.UPDATE_MODE_ASK:
+        keys["update_mode"] = mode
+    if update_accepted_version is CLEAR_UPDATE_ACCEPTED:
+        accepted = None
+    elif update_accepted_version is not None:
+        accepted = update_accepted_version
+    else:
+        accepted = current["update_accepted_version"]
+    if accepted is not None:
+        keys["update_accepted_version"] = accepted
+    return keys
+
+
 def _merged_config(
     current: dict[str, Any], theme: Any = None, theme_arriving: Any = None,
     calendar_theme_id: Any = None, tracked_runway: Any = None,
     led_enabled: Any = None, quiet_hours_enabled: Any = None, quiet_hours_start: Any = None,
     quiet_hours_end: Any = None, wake_interval_s: Any = None, display_enabled: Any = None,
     timezone: Any = None, detection: Any = None,
-    layout: Any = None,
+    layout: Any = None, update_mode: Any = None, update_accepted_version: Any = None,
 ) -> dict[str, Any]:
     """The dict `save_device_config()` writes (ten keys, plus `timezone`
     only when it differs from `DEFAULT_TIMEZONE` and `detection` only
-    when set, `layout` only when it differs from the default): every supplied
+    when set, `layout` only when it differs from the default, and the
+    update keys only when an owner set them): every supplied
     (non-`None`) field wins, everything else carries `current`'s value
     forward. `theme_arriving`'s three-state contract (sentinel clears,
     non-None sets, None carries forward) is unchanged from before the
@@ -445,6 +491,7 @@ def _merged_config(
     new_layout = layout if layout is not None else current["layout"]
     if new_layout != screen_layouts.DEFAULT_LAYOUT_ID:
         merged["layout"] = new_layout
+    merged.update(_merged_update_keys(current, update_mode, update_accepted_version))
     return merged
 
 
@@ -454,6 +501,7 @@ def save_device_config(
     quiet_hours_end: Any = None, wake_interval_s: Any = None, display_enabled: Any = None,
     calendar_theme_id: Any = None, timezone: Any = None,
     detection: Any = None, layout: Any = None,
+    update_mode: Any = None, update_accepted_version: Any = None,
 ) -> None:
     """Validate and persist any subset of the device settings; `None`
     means "not supplied, carry the current on-disk value forward" for
@@ -475,6 +523,11 @@ def save_device_config(
     `layout` is the screen layout id; like `timezone` it is written only
     when it differs from `screen_layouts.DEFAULT_LAYOUT_ID`, so a device
     that never chose one keeps its file bytes.
+
+    `update_mode` is "auto" or "ask"; "auto" removes the key, so a frame
+    on the default keeps its file bytes. `update_accepted_version` is the
+    release tag an owner accepted: `None` carries forward,
+    `CLEAR_UPDATE_ACCEPTED` removes the key, a tag sets it.
 
     `theme_arriving` has a three-state contract instead of two: `None`
     carries forward, `CLEAR_THEME_ARRIVING` (an identity-compared
@@ -501,6 +554,7 @@ def save_device_config(
     _validate_timezone(timezone)
     _validate_detection(detection)
     _validate_layout(layout)
+    _validate_update_settings(update_mode, update_accepted_version)
 
     os.makedirs(state_dir, exist_ok=True)
     with _SAVE_LOCK:
@@ -516,6 +570,7 @@ def save_device_config(
                 quiet_hours_start=quiet_hours_start, quiet_hours_end=quiet_hours_end,
                 wake_interval_s=wake_interval_s, display_enabled=display_enabled,
                 timezone=timezone, detection=detection, layout=layout,
+                update_mode=update_mode, update_accepted_version=update_accepted_version,
             )
             atomic_io.atomic_write(device_config_path(state_dir), json.dumps(new_config, indent=1))
 
