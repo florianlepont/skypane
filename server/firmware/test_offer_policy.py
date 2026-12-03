@@ -34,23 +34,23 @@ def _release(version, hardware_type=TYPE, bench=False, size=1234):
     }
 
 
-def _pointer(version=TARGET, sha=None):
+def _pointer(version=TARGET, sha=None, critical=False):
     return {
         "version": version, "sha256": sha or _sha(version), "set_at": NOW,
-        "critical": False, "summary": {"en": "", "fr": ""},
+        "critical": critical, "summary": {"en": "", "fr": ""},
     }
 
 
 def _document(releases=(TARGET,), recommended=None, schedule=None,
-              floor="fw-v1.0.0", reconciled_seq=0):
+              floor="fw-v1.0.0", reconciled_seq=0, paused=None, devices=None):
     return {
         "schema": 1, "floor_version": floor,
         "releases": [_release(v) if isinstance(v, str) else v for v in releases],
         "schedule": schedule, "last_outcome": None,
         "reconciled_seq": reconciled_seq,
         "policy": {
-            "recommended": recommended, "paused": {}, "devices": {},
-            "last_result": {}, "breaker": {},
+            "recommended": recommended, "paused": paused or {},
+            "devices": devices or {}, "last_result": {}, "breaker": {},
         },
     }
 
@@ -340,3 +340,273 @@ def test_every_reason_a_decision_returns_is_in_the_closed_set():
         _assert_valid_reason(offer_policy.decide_offer(_inputs(_integrity_documents()[name])))
     for row in _schedule_rows().values():
         _assert_valid_reason(offer_policy.decide_offer(_inputs(row[0], device_entry=row[1])))
+
+
+# --- The full offer table ------------------------------------------------------------------------------
+
+DEVICE = "frame-a"
+OTHER_DEVICE = "frame-b"
+
+
+def _result(seq, token, version=TARGET, schedule_id=None):
+    return {"seq": seq, "at": NOW, "kind": "result", "schedule_id": schedule_id,
+            "token": token, "version": version}
+
+
+def _offered_event(seq, version=TARGET):
+    return {"seq": seq, "at": NOW, "kind": "offered", "schedule_id": None,
+            "version": version}
+
+
+def _failures(count, token="fail-hash", version=TARGET, first=1):
+    return [_result(first + index, token, version) for index in range(count)]
+
+
+def _paused(version=TARGET, by="administrator"):
+    return {version: {"by": by, "at": NOW, "reason": ""}}
+
+
+def _attempts(count, version=TARGET, device=DEVICE):
+    return {version: {device: {"attempts": count}}}
+
+
+def _rec(critical=False, **document):
+    """Inputs for a frame that follows the recommended release."""
+    return _document(recommended=_pointer(critical=critical), **document)
+
+
+def _row(registry=None, events=(), version=RUNNING, **overrides):
+    entry = _entry(version, events)
+    return _inputs(registry, device_entry=entry, **overrides)
+
+
+def _table():
+    rows = {
+        "no-pointer-no-schedule": (lambda: _row(_document()), "no_target", None),
+        "pointer-only": (lambda: _row(), "offered", TARGET),
+        "schedule-only": (lambda: _row(_document(schedule=_schedule())), "offered", TARGET),
+        "schedule-installed-by-another-frame": (
+            lambda: _row(_document(schedule=_schedule(installed_by={OTHER_DEVICE: NOW}))),
+            "offered", TARGET),
+        "schedule-ignores-ask-mode": (
+            lambda: _row(_document(schedule=_schedule()), update_mode="ask"),
+            "offered", TARGET),
+        "schedule-ignores-quiet-hours": (
+            lambda: _row(_document(schedule=_schedule()), in_quiet_hours=True),
+            "offered", TARGET),
+        "schedule-ignores-missing-battery": (
+            lambda: _row(_document(schedule=_schedule()), battery_mv=None),
+            "offered", TARGET),
+        "schedule-may-downgrade": (
+            lambda: _row(_document(releases=("fw-v1.0.1",), schedule=_schedule("fw-v1.0.1")),
+                         version="fw-v1.2.0"), "offered", "fw-v1.0.1"),
+        "paused-by-administrator": (
+            lambda: _row(_rec(paused=_paused())), "paused", None),
+        "paused-by-breaker": (
+            lambda: _row(_rec(paused=_paused(by="breaker"))), "paused", None),
+        "paused-other-version-only": (
+            lambda: _row(_rec(paused=_paused("fw-v1.5.0"))), "offered", TARGET),
+        "paused-after-acknowledgement": (
+            lambda: _row(_rec(paused=_paused()), events=[_offered_event(1)]), "paused", None),
+        "paused-beats-same-version": (
+            lambda: _row(_rec(paused=_paused()), version=TARGET), "paused", None),
+        "paused-critical": (
+            lambda: _row(_rec(critical=True, paused=_paused())), "paused", None),
+        "paused-schedule-by-administrator": (
+            lambda: _row(_document(schedule=_schedule(), paused=_paused())), "paused", None),
+        "paused-schedule-by-breaker": (
+            lambda: _row(_document(schedule=_schedule(), paused=_paused(by="breaker"))),
+            "paused", None),
+        "paused-schedule-after-acknowledgement": (
+            lambda: _row(_document(schedule=_schedule(), paused=_paused()),
+                         events=[_offered_event(1)]), "paused", None),
+        "paused-schedule-other-version-only": (
+            lambda: _row(_document(schedule=_schedule(), paused=_paused("fw-v1.5.0"))),
+            "offered", TARGET),
+        "paused-pointer-not-schedule-target": (
+            lambda: _row(_document(releases=(TARGET, "fw-v1.2.0"), schedule=_schedule(TARGET),
+                                   recommended=_pointer("fw-v1.2.0"),
+                                   paused=_paused("fw-v1.2.0"))), "offered", TARGET),
+        "attempts-none": (
+            lambda: _row(_rec(devices=_attempts(0))), "offered", TARGET),
+        "attempts-two-persisted": (
+            lambda: _row(_rec(devices=_attempts(2))), "offered", TARGET),
+        "attempts-three-persisted": (
+            lambda: _row(_rec(devices=_attempts(3))), "attempts", None),
+        "attempts-two-persisted-and-one-tail": (
+            lambda: _row(_rec(devices=_attempts(2)), events=_failures(1)), "attempts", None),
+        "attempts-three-tail-failures": (
+            lambda: _row(_rec(), events=_failures(3)), "attempts", None),
+        "attempts-two-tail-failures": (
+            lambda: _row(_rec(), events=_failures(2)), "offered", TARGET),
+        "attempts-rollbacks-count": (
+            lambda: _row(_rec(), events=_failures(3, token="rollback")), "attempts", None),
+        "attempts-failures-of-another-version": (
+            lambda: _row(_rec(), events=_failures(3, version="fw-v1.0.5")), "offered", TARGET),
+        "attempts-reconciled-failures-not-counted-twice": (
+            lambda: _row(_rec(reconciled_seq=3), events=_failures(3)), "offered", TARGET),
+        "attempts-reconciled-failures-plus-persisted": (
+            lambda: _row(_rec(reconciled_seq=3, devices=_attempts(3)), events=_failures(3)),
+            "attempts", None),
+        "attempts-deferred-battery-never-counts": (
+            lambda: _row(_rec(), events=_failures(3, token="deferred-battery")),
+            "offered", TARGET),
+        "attempts-of-another-frame": (
+            lambda: _row(_rec(devices=_attempts(3, device=OTHER_DEVICE))), "offered", TARGET),
+        "attempts-of-another-version": (
+            lambda: _row(_rec(devices=_attempts(3, version="fw-v1.5.0"))), "offered", TARGET),
+        "attempts-unreadable-value": (
+            lambda: _row(_rec(devices={TARGET: {DEVICE: {"attempts": "three"}}})),
+            "offered", TARGET),
+        "attempts-unreadable-row": (
+            lambda: _row(_rec(devices={TARGET: {DEVICE: 3}})), "offered", TARGET),
+        "attempts-unreadable-map": (
+            lambda: _row(_rec(devices={TARGET: [DEVICE]})), "offered", TARGET),
+        "attempts-critical": (
+            lambda: _row(_rec(critical=True, devices=_attempts(3))), "attempts", None),
+        "attempts-beat-pause-order": (
+            lambda: _row(_rec(paused=_paused(), devices=_attempts(3))), "paused", None),
+        "trial-pending-on-the-running-build": (
+            lambda: _row(_rec(), events=[_result(1, "trial", RUNNING)]), "trial_pending", None),
+        "trial-of-another-build": (
+            lambda: _row(_rec(), events=[_result(1, "trial", "fw-v1.0.5")]), "offered", TARGET),
+        "trial-ended-by-install": (
+            lambda: _row(_rec(), events=[_result(1, "trial", RUNNING),
+                                         _result(2, "installed", RUNNING)]),
+            "offered", TARGET),
+        "trial-listed-last-but-older-by-seq": (
+            lambda: _row(_rec(), events=[_result(6, "installed", RUNNING),
+                                         _result(5, "trial", RUNNING)]), "offered", TARGET),
+        "trial-pending-schedule": (
+            lambda: _row(_document(schedule=_schedule()),
+                         events=[_result(1, "trial", RUNNING)]), "trial_pending", None),
+        "trial-pending-critical": (
+            lambda: _row(_rec(critical=True), events=[_result(1, "trial", RUNNING)]),
+            "trial_pending", None),
+        "attempts-beat-trial": (
+            lambda: _row(_rec(devices=_attempts(3)), events=[_result(9, "trial", RUNNING)]),
+            "attempts", None),
+        "trial-beats-ask": (
+            lambda: _row(_rec(), events=[_result(1, "trial", RUNNING)], update_mode="ask"),
+            "trial_pending", None),
+        "ask-not-accepted": (
+            lambda: _row(update_mode="ask"), "ask_not_accepted", None),
+        "ask-accepted": (
+            lambda: _row(update_mode="ask", accepted_version=TARGET), "offered", TARGET),
+        "ask-accepted-another-version": (
+            lambda: _row(update_mode="ask", accepted_version="fw-v1.0.5"),
+            "ask_not_accepted", None),
+        "unknown-mode-reads-as-ask": (
+            lambda: _row(update_mode="sometimes"), "ask_not_accepted", None),
+        "auto-ignores-accepted-version": (
+            lambda: _row(update_mode="auto", accepted_version="fw-v1.0.5"), "offered", TARGET),
+        "ask-not-accepted-beats-quiet-hours": (
+            lambda: _row(update_mode="ask", in_quiet_hours=True), "ask_not_accepted", None),
+        "ask-accepted-then-quiet-hours": (
+            lambda: _row(update_mode="ask", accepted_version=TARGET, in_quiet_hours=True),
+            "quiet_hours", None),
+        "ask-accepted-then-battery": (
+            lambda: _row(update_mode="ask", accepted_version=TARGET, battery_mv=3000),
+            "battery", None),
+        "critical-skips-ask": (
+            lambda: _row(_rec(critical=True), update_mode="ask"), "offered", TARGET),
+        "critical-skips-ask-with-other-accept": (
+            lambda: _row(_rec(critical=True), update_mode="ask", accepted_version="fw-v1.0.5"),
+            "offered", TARGET),
+        "critical-in-quiet-hours": (
+            lambda: _row(_rec(critical=True), update_mode="ask", in_quiet_hours=True),
+            "quiet_hours", None),
+        "critical-battery-unknown": (
+            lambda: _row(_rec(critical=True), update_mode="ask", battery_mv=None),
+            "battery", None),
+        "critical-battery-3499": (
+            lambda: _row(_rec(critical=True), update_mode="ask", battery_mv=3499),
+            "battery", None),
+        "critical-battery-3699": (
+            lambda: _row(_rec(critical=True), update_mode="ask", battery_mv=3699),
+            "battery", None),
+        "critical-battery-3700": (
+            lambda: _row(_rec(critical=True), update_mode="ask", battery_mv=3700),
+            "offered", TARGET),
+        "critical-on-a-newer-running-build": (
+            lambda: _row(_rec(critical=True), update_mode="ask", version="fw-v1.2.0"),
+            "not_newer", None),
+        "critical-on-the-same-build": (
+            lambda: _row(_rec(critical=True), update_mode="ask", version=TARGET),
+            "same_version", None),
+        "critical-below-floor": (
+            lambda: _row(_rec(critical=True, floor="fw-v1.5.0"), update_mode="ask"),
+            "below_floor", None),
+        "critical-with-unknown-running-version": (
+            lambda: _row(_rec(critical=True), update_mode="ask", version=None),
+            "not_newer", None),
+    }
+    return rows
+
+
+@pytest.mark.parametrize("name", sorted(_table()))
+def test_offer_table(name):
+    build, reason, version = _table()[name]
+    decision = offer_policy.decide_offer(build())
+    _assert_valid_reason(decision)
+    assert decision.reason == reason
+    assert (decision.offer["version"] if decision.offer else None) == version
+    assert (decision.offer is not None) == (reason == "offered")
+
+
+# --- Several frames of one type ----------------------------------------------------------------------------
+
+def _frame(device_id, version, events=(), **overrides):
+    return _inputs(
+        _rec(), device_id=device_id, device_entry=_entry(version, events), **overrides)
+
+
+def _frames():
+    return {
+        "A": (lambda: _frame("frame-a", TARGET), "same_version"),
+        "B": (lambda: _frame("frame-b", RUNNING), "offered"),
+        "C": (lambda: _frame("frame-c", None), "not_newer"),
+        "D": (lambda: _frame("frame-d", RUNNING, events=_failures(3)), "attempts"),
+        "E": (lambda: _frame("frame-e", RUNNING, battery_mv=3600), "battery"),
+        "F": (lambda: _frame("frame-f", RUNNING, update_mode="ask"), "ask_not_accepted"),
+    }
+
+
+@pytest.mark.parametrize("name", sorted(_frames()))
+def test_several_frames_table(name):
+    build, reason = _frames()[name]
+    decision = offer_policy.decide_offer(build())
+    assert decision.reason == reason
+    assert (decision.offer is not None) == (reason == "offered")
+
+
+def test_one_frames_install_or_failures_leave_another_frames_decision_alone():
+    before = offer_policy.decide_offer(_frame("frame-b", RUNNING))
+    document = _rec(devices=_attempts(3, device="frame-d"))
+    document["policy"]["last_result"]["frame-a"] = {"token": "installed", "version": TARGET}
+    document["policy"]["breaker"]["frame-d"] = {"failures": 3}
+    document["schedule"] = _schedule(installed_by={"frame-a": NOW}, state="installed")
+    after = offer_policy.decide_offer(_inputs(
+        document, device_id="frame-b", device_entry=_entry(RUNNING)))
+    assert after == before
+    assert after.reason == "offered"
+
+
+# --- The pointer moves ------------------------------------------------------------------------------------------
+
+def test_an_accepted_version_of_the_old_pointer_does_not_cover_a_new_pointer():
+    registry = _document(releases=(TARGET, "fw-v1.2.0"), recommended=_pointer("fw-v1.2.0"))
+    decision = offer_policy.decide_offer(
+        _inputs(registry, update_mode="ask", accepted_version=TARGET))
+    assert (decision.offer, decision.reason) == (None, "ask_not_accepted")
+    assert decision.target == "fw-v1.2.0"
+
+
+def test_a_new_pointer_without_critical_holds_a_previously_critical_ask_frame():
+    releases = (TARGET, "fw-v1.2.0")
+    critical = _document(releases=releases, recommended=_pointer(TARGET, critical=True))
+    moved = _document(releases=releases, recommended=_pointer("fw-v1.2.0"))
+    first = offer_policy.decide_offer(_inputs(critical, update_mode="ask"))
+    second = offer_policy.decide_offer(_inputs(moved, update_mode="ask"))
+    assert first.reason == "offered"
+    assert (second.offer, second.reason) == (None, "ask_not_accepted")
