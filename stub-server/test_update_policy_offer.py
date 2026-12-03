@@ -7,8 +7,10 @@ each frame's own next allowed wake, to every frame of that type that runs an
 older build; one frame's completed installation changes nothing for the
 others. With no recommended release nothing is offered to anybody.
 """
+import json
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -19,13 +21,14 @@ for _p in (REPO_ROOT, os.path.join(REPO_ROOT, "test-support")):
         sys.path.insert(0, _p)
 
 from skypane_frame_server import FrameServer  # noqa: E402
+from skypane_legacy_registry import write_legacy_registry  # noqa: E402
 from skypane_update_fleet import (  # noqa: E402
     frame_headers,
     publish_for_type,
     seed_same_type_frames,
 )
 
-from server import hardware  # noqa: E402
+from server import device_policy, hardware  # noqa: E402
 from server.firmware import registry as firmware_registry  # noqa: E402
 
 SIM_ENV = {"SKYPANE_SIM_HARDWARE": "1"}
@@ -88,3 +91,70 @@ def test_the_live_frame_is_offered_nothing_while_its_type_has_no_pointer(fleet, 
     _promote(fleet.live.state_dir)
     doc = _poll(server, fleet.live)
     assert doc["firmware"] is None
+
+
+def _paris_hm(hours_from_now):
+    """The saved-zone wall-clock "HH:MM" `hours_from_now` away; a window built
+    from two of these always contains "now", however close to midnight.
+    """
+    shifted = datetime.now(timezone.utc) + timedelta(hours=hours_from_now)
+    return shifted.astimezone(device_policy.QUIET_HOURS_TZ).strftime("%H:%M")
+
+
+def _write_quiet_hours(frame):
+    with open(os.path.join(frame.state_dir, "device_config.json"), "w") as fh:
+        json.dump({
+            "quiet_hours_enabled": True,
+            "quiet_hours_start": _paris_hm(-1), "quiet_hours_end": _paris_hm(+2),
+        }, fh)
+
+
+def _read(path):
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def test_no_pointer_offers_nothing_to_any_frame_and_leaves_the_registry_bytes(fleet, server):
+    state_dir = fleet.live.state_dir
+    original = write_legacy_registry(state_dir)
+    registry_file = firmware_registry.registry_path(state_dir)
+    publish_for_type(state_dir, NEW, SIM_TYPE)
+    sim_file = firmware_registry.registry_path(state_dir, SIM_TYPE)
+    sim_original = _read(sim_file)
+    assert firmware_registry.load_registry(state_dir)["policy"]["recommended"] is None
+
+    for _ in range(5):
+        assert _poll(server, fleet.live, "fw-v1.0.0")["firmware"] is None
+        for frame in fleet.frames:
+            assert _poll(server, frame)["firmware"] is None
+    firmware_registry.apply_reconcile_all(state_dir)
+
+    assert _read(registry_file) == original
+    assert _read(sim_file) == sim_original
+    # A write of the legacy document must not add the empty policy either.
+    assert firmware_registry.schedule_release(state_dir, "fw-v1.0.1", "fw-v1.0.0") == "scheduled"
+    assert firmware_registry.cancel_schedule(state_dir) == "cancelled"
+    assert _read(registry_file) == original
+
+
+def test_a_recommended_frame_inside_quiet_hours_is_offered_nothing(fleet, server):
+    state_dir = fleet.live.state_dir
+    frame = fleet.frames[0]
+    _write_quiet_hours(frame)
+    baseline = _poll(server, frame)
+    assert baseline["firmware"] is None
+
+    _promote(state_dir)
+    held = _poll(server, frame)
+    assert held["firmware"] is None
+    assert abs(held["sleep_s"] - baseline["sleep_s"]) <= 5
+    # Another frame of the type, outside quiet hours, is offered it.
+    assert _poll(server, fleet.frames[1])["firmware"]["version"] == NEW
+
+
+def test_the_recommended_release_needs_the_profile_battery_level(fleet, server):
+    _promote(fleet.live.state_dir)
+    frame = fleet.frames[0]
+    assert _poll(server, frame, battery_mv="3650")["firmware"] is None
+    assert _poll(server, frame, battery_mv=None)["firmware"] is None
+    assert _poll(server, frame, battery_mv="3700")["firmware"]["version"] == NEW

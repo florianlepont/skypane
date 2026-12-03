@@ -78,19 +78,20 @@ def publish_for_type(state_dir: str, version: str, hardware_type: str) -> str:
 def frame_headers(
     frame: SimpleNamespace,
     fw_version: str,
-    battery_mv: str = "3900",
+    battery_mv: str | None = "3900",
     ota_result: str | None = None,
 ) -> dict[str, str]:
-    """The headers a frame sends when it polls for its image, without the
-    Authorization header (the FrameServer adds the token itself).
+    """The headers `frame` sends when it polls for its image, without the
+    Authorization header (the FrameServer adds the token itself). A
+    `battery_mv` of None sends no battery header at all.
     """
-    del frame
     headers = {
-        "X-Battery-Mv": battery_mv,
         "X-Fw-Version": fw_version,
         "X-Boot-Reason": "timer",
         "X-Rssi": "-60",
     }
+    if battery_mv is not None:
+        headers["X-Battery-Mv"] = battery_mv
     if ota_result is not None:
         headers["X-Ota-Result"] = ota_result
     return headers
