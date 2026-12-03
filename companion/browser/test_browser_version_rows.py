@@ -63,8 +63,9 @@ def _seed_four_releases(state_dir):
             "released_at": when, "commit": "a" * 40, "hardware_type": fr.hardware.LEGACY_KEY,
             "notes": ["Battery reading fix", "A second note"]}
         fr.publish_release(str(state_dir), manifest, path, now=when)
-    report = {"schema": 1, "next_seq": 1, "devices": {"dev1": {
-        "fw_version": "fw-v1.4.2", "reported_at": now.isoformat(), "events": []}}}
+    entry = {"fw_version": "fw-v1.4.2", "reported_at": now.isoformat(), "events": []}
+    # The report is keyed by the registered address of the live frame the page opens.
+    report = {"schema": 1, "next_seq": 1, "devices": {"dev1": entry, fx.MAC_LIVE: dict(entry)}}
     atomic_io.atomic_write(fr.device_report_path(str(state_dir)), json.dumps(report))
 
 

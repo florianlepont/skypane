@@ -14,6 +14,7 @@ import json
 import math
 import os
 import re
+import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -33,7 +34,7 @@ if _TEST_SUPPORT_DIR not in sys.path:
 from companion import layout  # noqa: E402
 from companion.pages import config_page  # noqa: E402
 from companion_app_server import browser_login  # noqa: E402
-from server import device_config, history_db  # noqa: E402
+from server import device_config, fleet_db, history_db  # noqa: E402
 from server.plane import colour_rules, manual_resolutions  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402
@@ -44,6 +45,18 @@ from skypane_fw_image import build_image  # noqa: E402
 RELEASE_SEED_NOW = "2026-09-28T12:00:00+00:00"
 RELEASE_SEED_RUNNING_VERSION = "fw-v1.0.0"
 RELEASE_SEED_AVAILABLE_VERSION = "fw-v1.1.0"
+
+
+def _registered_macs(state_dir):
+    """The address of every frame in the state directory's fleet.db ([] without one)."""
+    try:
+        conn = fleet_db.connect_readonly(str(state_dir))
+    except (fleet_db.FleetDbError, sqlite3.Error, OSError):
+        return []
+    try:
+        return [row["mac"] for row in fleet_db.list_devices(conn)]
+    finally:
+        conn.close()
 
 
 def seed_two_releases(state_dir):
@@ -65,10 +78,12 @@ def seed_two_releases(state_dir):
             "notes": ["release " + version],
         }
         fr.publish_release(str(state_dir), manifest, image_path, now=RELEASE_SEED_NOW)
+    entry = {"fw_version": RELEASE_SEED_RUNNING_VERSION, "reported_at": RELEASE_SEED_NOW, "events": []}
+    # The device report is keyed by each frame's registered address: every frame already in
+    # fleet.db reports the running release, like the one "dev1" a bare state directory has.
     device_report = {
         "schema": 1, "next_seq": 1,
-        "devices": {
-            "dev1": {"fw_version": RELEASE_SEED_RUNNING_VERSION, "reported_at": RELEASE_SEED_NOW, "events": []}},
+        "devices": {"dev1": entry, **{mac: dict(entry) for mac in _registered_macs(state_dir)}},
     }
     atomic_io.atomic_write(fr.device_report_path(str(state_dir)), json.dumps(device_report))
 
