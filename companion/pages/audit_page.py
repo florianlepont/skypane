@@ -127,6 +127,7 @@ ACTION_LABELS = {
     "release.resume": i18n.msg("release_policy.action_resume", "Release resumed"),
     "release.critical": i18n.msg(
         "release_policy.action_critical", "Release marked critical"),
+    "release.retry": i18n.msg("release_policy.action_retry", "Frame retried"),
 }
 
 # (category key, label) in display order; keys are `fleet_db.AUDIT_CATEGORIES`.

@@ -92,6 +92,7 @@ MESSAGES = {
     "release_policy.action_pause": "Version mise en pause",
     "release_policy.action_resume": "Version reprise",
     "release_policy.action_critical": "Version marquée critique",
+    "release_policy.action_retry": "Cadre relancé",
 
     "release_policy.flash_recommended": "Version promue",
     "release_policy.flash_recommended_detail": "{version} est maintenant promue.",

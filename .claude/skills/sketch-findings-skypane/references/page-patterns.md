@@ -244,9 +244,15 @@ frame). Console label "Airline editor", bar label "Editor".
   Install and Roll back ask once in the shared dialog (a card from 700px, a bottom sheet below,
   built by `update-question.js`); without script the form posts without `confirm` and the server
   answers with one confirmation card (the question, what will happen, Cancel beside Install). The
-  standalone `/update` page redirects to the frame's Versions page when it can.
+  standalone `/update` page redirects to the frame's Versions page when it can. The page describes
+  that frame, never the frame of its type that reported last: the card and the Running row use its own
+  version, and a "This frame" group (`frame_facts_html`) sits between the card and the list with the
+  installed version in mono, the last installation (Installed, Failed or Rolled back with the version
+  tried; a failure says the frame stays on its version) and, once it used any, the attempts as `n/3`.
+  A frame with nothing to report gets no group. An administrator ends on a "For all frames" group with
+  one row, Fleet release policy, linking to `/console/versions`.
 - **Release policy card** (`/console/versions`, `pages/release_policy_card.py`, `release_policy.py`,
-  administrator only, one section per hardware type, opened by its address until the frame's Versions page links to it): the fleet-wide
+  administrator only, one section per hardware type, reached from the link at the foot of a frame's Versions page): the fleet-wide
   page where an administrator decides which release the frames install on their own. Everything is
   built from the shared helpers (`ui.groups`, `ui.components`, the `.update-cta` card, `.theme-form`),
   44px controls and tokens only.
@@ -269,6 +275,13 @@ frame). Console label "Airline editor", bar label "Editor".
   - **Owner note:** one read-only block, prefilled from the release tag or commit message (any language),
     with a help line that it cannot be edited here. No hardware-type chooser: promotion applies to the
     section's type. No postponement control anywhere.
+  - **Frames in error** (last group of a section, only when a frame used its 3 attempts on a release it
+    does not run yet): one row per such frame, its name linking to that frame's Versions page, the
+    version it runs and `3/3 attempts` under it, and a 44px Retry on the right (named "Retry <frame>"
+    for a screen reader). There is no table of every frame: a healthy or waiting frame is not listed.
+    Retry this frame posts the companion frame id, the version and the type (never an address), gives
+    that frame its attempts back on that release and on no other frame, writes the Activity row
+    "Frame retried" and answers with a toast; it works with scripts blocked.
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
   compact section: the owner with Reassign, the co-managers, one Add control and Retire with its
   one-line hint (no helper sentences; the long wording lives in the confirmation dialogs). The
