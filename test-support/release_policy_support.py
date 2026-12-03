@@ -17,7 +17,8 @@ from server.firmware import registry as firmware_registry
 NOW = "2026-12-01T12:00:00+00:00"
 
 
-def publish(state_dir, version, notes=(), bench=False, hardware_type=hardware.LEGACY_KEY):
+def publish(state_dir, version, notes=(), bench=False, hardware_type=hardware.LEGACY_KEY,
+            published_at=NOW):
     """Publish a structurally valid release of `hardware_type`; its sha256."""
     os.makedirs(state_dir, exist_ok=True)
     image = build_image(version)
@@ -31,7 +32,8 @@ def publish(state_dir, version, notes=(), bench=False, hardware_type=hardware.LE
         "notes": list(notes), "hardware_type": hardware_type,
     }
     firmware_registry.publish_release(
-        state_dir, manifest, path, bench=bench, now=NOW, hardware_type=hardware_type)
+        state_dir, manifest, path, bench=bench, now=published_at,
+        hardware_type=hardware_type)
     return sha256
 
 
