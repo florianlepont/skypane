@@ -5,6 +5,8 @@ Every row builds a normalised type document, a device entry and the inputs
 of one request, and asserts the offer and the reason of the decision.
 """
 import hashlib
+import itertools
+import time
 
 import pytest
 
@@ -12,6 +14,7 @@ from server import hardware
 from server.firmware import offer_policy
 from server.firmware import registry as registry_mod
 from server.firmware.offer_policy import OfferInputs
+from server.firmware.versions import parse_version
 
 TYPE = hardware.LEGACY_KEY
 OTHER_TYPE = "another-type"
@@ -610,3 +613,183 @@ def test_a_new_pointer_without_critical_holds_a_previously_critical_ask_frame():
     second = offer_policy.decide_offer(_inputs(moved, update_mode="ask"))
     assert first.reason == "offered"
     assert (second.offer, second.reason) == (None, "ask_not_accepted")
+
+
+# --- Invariants over the whole decision space -----------------------------------------------------------------
+
+SWEEP_SOURCES = ("none", "schedule", "recommended")
+SWEEP_MODES = ("auto", "ask")
+SWEEP_ACCEPTED = (None, TARGET, "fw-v1.0.5")
+SWEEP_PAUSED = (None, "administrator", "breaker")
+SWEEP_BATTERY = (
+    (None, False), (3499, False), (3500, False), (3699, False),
+    (3700, False), (3900, False), (3900, True),
+)
+SWEEP_ATTEMPTS = ("none", "persisted-2", "persisted-3", "persisted-2-and-tail")
+SWEEP_RUNNING = (None, RUNNING, TARGET, "fw-v1.2.0", "fw-v1.1.0-bench1", "garbage")
+
+
+def _sweep_document(source, paused, critical, attempts, noise=False):
+    schedule = _schedule() if source == "schedule" else None
+    pointer = None if source == "none" else _pointer(critical=critical)
+    devices = {
+        "persisted-2": _attempts(2), "persisted-3": _attempts(3),
+        "persisted-2-and-tail": _attempts(2),
+    }.get(attempts, {})
+    document = _document(
+        recommended=pointer, schedule=schedule,
+        paused=_paused(by=paused) if paused else None, devices=devices)
+    if noise:
+        _add_other_frames(document)
+    return document
+
+
+def _add_other_frames(document):
+    """Rows of other frames of the same type: their attempts, results,
+    breaker evidence and an installation of the open schedule.
+    """
+    policy = document["policy"]
+    for version in (TARGET, "fw-v1.0.5"):
+        policy["devices"].setdefault(version, {})[OTHER_DEVICE] = {"attempts": 3}
+    policy["last_result"][OTHER_DEVICE] = {"token": "rollback", "version": TARGET}
+    policy["breaker"][TARGET] = {"frames": [OTHER_DEVICE], "failures": 5}
+    if document["schedule"] is not None:
+        document["schedule"]["installed_by"][OTHER_DEVICE] = NOW
+
+
+def _sweep_events(attempts, trial, running):
+    events = []
+    if attempts == "persisted-2-and-tail":
+        events.append(_result(1, "fail-download"))
+    if trial:
+        events.append(_result(2, "trial", running if running else RUNNING))
+    return events
+
+
+def _sweep_inputs(case, critical, noise=False):
+    source, mode, accepted, paused, battery, quiet, attempts, running, trial = case
+    entry = {
+        "fw_version": running, "reported_at": NOW,
+        "events": _sweep_events(attempts, trial, running),
+    }
+    return _inputs(
+        _sweep_document(source, paused, critical, attempts, noise),
+        device_entry=entry, update_mode=mode, accepted_version=accepted,
+        battery_mv=battery[0], battery_low_active=battery[1], in_quiet_hours=quiet)
+
+
+def _sweep_cases():
+    return itertools.product(
+        SWEEP_SOURCES, SWEEP_MODES, SWEEP_ACCEPTED, SWEEP_PAUSED, SWEEP_BATTERY,
+        (False, True), SWEEP_ATTEMPTS, SWEEP_RUNNING, (False, True))
+
+
+@pytest.fixture(scope="module")
+def sweep():
+    """Every combination decided once per criticality; the invariants read
+    the recorded rows. Deterministic order, no randomness.
+    """
+    rows = []
+    for case in _sweep_cases():
+        plain = _sweep_inputs(case, critical=False)
+        critical = _sweep_inputs(case, critical=True)
+        rows.append((
+            case, plain, offer_policy.decide_offer(plain),
+            critical, offer_policy.decide_offer(critical),
+        ))
+    return rows
+
+
+def _sweep_failures(rows, predicate):
+    """The first counter-example of `predicate`, as a readable string."""
+    for case, inputs, decision, critical_inputs, critical_decision in rows:
+        for flag, inp, dec in ((False, inputs, decision), (True, critical_inputs, critical_decision)):
+            if not predicate(case, flag, inp, dec):
+                return f"critical={flag} case={case} -> {dec}"
+    return None
+
+
+def test_invariant_sweep_is_large_and_deterministic(sweep):
+    assert len(sweep) == 3 * 2 * 3 * 3 * 7 * 2 * 4 * 6 * 2
+    assert {row[2].reason for row in sweep} >= {"offered", "paused", "attempts"}
+
+
+def test_invariant_offer_exists_exactly_when_offered(sweep):
+    assert _sweep_failures(sweep, lambda c, f, i, d: (
+        (d.offer is not None) == (d.reason == "offered") and d.reason in offer_policy.REASONS
+    )) is None
+
+
+def test_invariant_an_offer_is_the_four_protocol_fields_of_the_target(sweep):
+    def offer_is_exact(case, flag, inputs, decision):
+        if decision.offer is None:
+            return True
+        release = next(r for r in inputs.registry["releases"] if r["version"] == decision.target)
+        sha = release["sha256"]
+        return (
+            sorted(decision.offer) == ["sha256", "size", "url", "version"]
+            and decision.offer["version"] == decision.target
+            and decision.offer["sha256"] == "sha256:" + sha
+            and decision.offer["url"].endswith("/fw/" + sha + ".bin")
+            and decision.offer["size"] == release["size"]
+        )
+    assert _sweep_failures(sweep, offer_is_exact) is None
+
+
+def test_invariant_a_recommended_offer_is_strictly_an_upgrade(sweep):
+    def upgrades(case, flag, inputs, decision):
+        if decision.offer is None or decision.source != offer_policy.SOURCE_RECOMMENDED:
+            return True
+        running = parse_version(inputs.device_entry["fw_version"])
+        return running is not None and running < parse_version(decision.target)
+    assert _sweep_failures(sweep, upgrades) is None
+
+
+def test_invariant_quiet_hours_hold_every_recommended_offer(sweep):
+    assert _sweep_failures(sweep, lambda c, f, i, d: not (
+        d.offer is not None and d.source == offer_policy.SOURCE_RECOMMENDED
+        and i.in_quiet_hours)) is None
+
+
+def test_invariant_a_recommended_offer_needs_a_known_good_battery(sweep):
+    def battery_ok(case, flag, inputs, decision):
+        if decision.offer is None or decision.source != offer_policy.SOURCE_RECOMMENDED:
+            return True
+        return (inputs.battery_mv is not None and inputs.battery_mv >= inputs.battery_min_mv
+                and not inputs.battery_low_active)
+    assert _sweep_failures(sweep, battery_ok) is None
+
+
+def test_invariant_a_paused_release_is_never_offered(sweep):
+    assert _sweep_failures(sweep, lambda c, f, i, d: not (
+        d.offer is not None and d.target in i.registry["policy"]["paused"])) is None
+
+
+def test_invariant_ask_me_without_the_accept_gets_no_plain_recommended_offer(sweep):
+    def accepted(case, flag, inputs, decision):
+        if decision.offer is None or decision.source != offer_policy.SOURCE_RECOMMENDED:
+            return True
+        return (inputs.update_mode == "auto" or inputs.accepted_version == decision.target
+                or flag)
+    assert _sweep_failures(sweep, accepted) is None
+
+
+def test_invariant_critical_changes_only_ask_me_decisions_that_lacked_the_accept(sweep):
+    for case, inputs, plain, _critical_inputs, critical in sweep:
+        if plain != critical:
+            assert plain.reason == "ask_not_accepted", f"case={case} {plain} -> {critical}"
+            assert inputs.update_mode != "auto" and inputs.accepted_version != plain.target
+
+
+def test_invariant_other_frames_rows_never_change_this_frames_decision(sweep):
+    for case, inputs, decision, _critical_inputs, _critical in sweep:
+        noisy = offer_policy.decide_offer(_sweep_inputs(case, critical=False, noise=True))
+        assert noisy == decision, f"case={case}"
+
+
+def test_the_sweep_runs_in_a_few_seconds():
+    started = time.monotonic()
+    count = sum(1 for case in _sweep_cases()
+                if offer_policy.decide_offer(_sweep_inputs(case, critical=False)))
+    assert count > 0
+    assert time.monotonic() - started < 10
