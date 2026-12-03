@@ -686,8 +686,19 @@ def test_reconcile_counted_failure_increments_attempts():
     assert outcomes == []
 
 
+def _prior_failures(registry, device_id, attempts, version=NEXT_VERSION):
+    """Give `device_id` the failures it already has on `version`: attempts
+    are counted per frame and release, so a frame's earlier failures live
+    on its own row.
+    """
+    registry.setdefault("policy", {}).setdefault("devices", {}).setdefault(version, {})[device_id] = {
+        "attempts": attempts, "last_token": "fail-hash", "last_at": NOW, "installed_at": None,
+    }
+    return registry
+
+
 def test_reconcile_third_failure_marks_failed_and_reports_the_outcome():
-    registry = _schedule_doc(attempts=2)
+    registry = _prior_failures(_schedule_doc(attempts=2), "aa:bb:cc:dd:ee:ff", 2)
     device_report = _make_device_report([
         {"seq": 1, "at": NOW, "kind": "result", "schedule_id": "sched1", "token": "fail-hash", "version": NEXT_VERSION},
     ], fw_version=RUNNING_VERSION)
@@ -839,7 +850,9 @@ def test_reconcile_does_not_wait_for_a_frame_the_offer_rule_refuses():
     cleared, _ = registry_mod.reconcile(below_floor, report, LATER)
     assert cleared["schedule"] is None
 
-    spent = _schedule_doc(attempts=registry_mod.MAX_ATTEMPTS - 1)
+    spent = _prior_failures(
+        _schedule_doc(attempts=registry_mod.MAX_ATTEMPTS - 1), FRAME_B,
+        registry_mod.MAX_ATTEMPTS - 1)
     failing = {"seq": 2, "at": NOW, "kind": "result", "schedule_id": "sched1",
                "token": "fail-hash", "version": NEXT_VERSION}
     report = _two_frame_report([_installed_event(1)], [failing])

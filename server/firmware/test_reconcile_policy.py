@@ -33,7 +33,7 @@ def _release(version):
     return {
         "version": version, "sha256": sha, "size": 10, "released_at": "2026-12-01",
         "published_at": PROMOTED, "commit": "d" * 40, "notes": [], "bench": False,
-        "installed_at": [],
+        "installed_at": [], "hardware_type": TYPE,
     }
 
 

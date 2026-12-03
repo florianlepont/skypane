@@ -141,12 +141,17 @@ def scheduled_rules(
     device_entry: Mapping[str, Any] | None,
     battery_low_active: bool,
     base_url: str,
+    device_id: str | None = None,
 ) -> tuple[dict[str, Any] | None, str]:
     """The explicit schedule's rule set: the offer (or None) with the reason
     of the first rule that refuses. There is deliberately no quiet-hours or
     display-off input: a scheduled update goes out at the frame's next wake
-    whatever the mode.
+    whatever the mode. Without a `device_id` the attempts rule is the
+    schedule's own type-wide counter; with one it is that frame's attempts
+    on the scheduled release.
     """
+    if device_id is not None:
+        registry = _scheduled_for_frame(registry, device_id)
     if battery_low_active:
         return None, "battery"
     schedule = registry.get("schedule")
@@ -176,6 +181,20 @@ def scheduled_rules(
     if release is None:
         return None, "integrity"
     return _offer_for(release, base_url), "offered"
+
+
+def _scheduled_for_frame(registry: Mapping[str, Any], device_id: str) -> Mapping[str, Any]:
+    """The document as one frame sees its schedule: the schedule's attempts
+    are this frame's own persisted count on the scheduled release, so the
+    rule set (this module's or an injected one) judges the frame by its own
+    failures and never by another frame's.
+    """
+    schedule = registry.get("schedule")
+    if not isinstance(schedule, Mapping):
+        return registry
+    version = schedule.get("version")
+    attempts = _persisted_attempts(registry, version, device_id) if isinstance(version, str) else 0
+    return {**registry, "schedule": {**schedule, "attempts": attempts}}
 
 
 # The signature of a schedule rule set: `scheduled_rules` is the default. The
@@ -278,7 +297,7 @@ def _scheduled_decision(inputs: OfferInputs, rules: ScheduleRules) -> OfferDecis
     if _is_paused(inputs.registry, target):
         return OfferDecision(None, "paused", SOURCE_SCHEDULED, target)
     offer, reason = rules(
-        inputs.registry, inputs.device_entry, inputs.battery_low_active, inputs.base_url)
+        _scheduled_for_frame(inputs.registry, inputs.device_id), inputs.device_entry, inputs.battery_low_active, inputs.base_url)
     if offer is not None and _trial_pending(inputs.device_entry or {}):
         return OfferDecision(None, "trial_pending", SOURCE_SCHEDULED, target)
     return OfferDecision(offer, reason, SOURCE_SCHEDULED, target)
