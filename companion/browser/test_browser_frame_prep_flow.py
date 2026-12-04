@@ -1,0 +1,423 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The Prepare a frame page as an administrator moves through it, in a real
+Chromium against the real companion routes and a simulated ESP32-S3: a browser
+that cannot flash is told so, the three steps follow the flow, one deliberate
+click prepares a new frame, a frame the server will not accept is explained and
+never touched, a pack note is recorded, and a failure names its step and offers
+a fresh start.
+
+What stays unproven without hardware is Chrome's own Web Serial prompt and a
+real USB link."""
+import re
+
+import pytest
+
+import fleet_console_support as fx
+import frame_prep_browser_support as fp
+import skypane_frame_set as built
+from companion import auth
+from companion.console import prepare as console_prepare
+from server import device_dirs, fleet_db, fleet_ops, hardware
+from server.firmware import frame_set
+
+pytestmark = pytest.mark.browser
+
+LIVE = hardware.LEGACY_KEY
+SECOND = hardware.EVALUATION_KEY
+COMMIT = "fetch POST /fleet/prepare/commit"
+CHECK = "fetch POST /fleet/prepare/check"
+MANIFEST = "fetch GET /fleet/prepare/manifest"
+STEPS = ("type", "port", "check")
+# The fake port is an own property of navigator; Chromium's is on the prototype.
+_REMOVE_SERIAL = "delete navigator.serial; delete Navigator.prototype.serial;"
+
+
+@pytest.fixture
+def start(new_context, app_server_in_process, tmp_path):
+    return fp.new_rig_factory(new_context, app_server_in_process, tmp_path)
+
+
+def _set_language(rig, lang):
+    rig.context.add_cookies([{
+        "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": rig.server.base_url()}])
+
+
+def _active_steps(page):
+    return page.locator('.prepare-step[aria-current="step"]').evaluate_all(
+        "nodes => nodes.map(node => node.dataset.prepareStep)")
+
+
+def _text(page, selector):
+    return page.locator(selector).inner_text()
+
+
+def _database(state_dir):
+    """Every row of every table of fleet.db, for "nothing changed" checks."""
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        tables = [row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")]
+        return {
+            name: sorted(tuple(row) for row in conn.execute("SELECT * FROM %s" % name))
+            for name in tables}
+    finally:
+        conn.close()
+
+
+def _assert_nothing_written(rig):
+    page = rig.page
+    assert fp.chip_snapshot(page)["writes"] == []
+    assert fp.run_resets(page) == 1, "the chip was restarted into its application"
+    assert fp.port_is_closed(page)
+    assert fp.count_in_trace(page, COMMIT) == 0
+    assert page.locator("#prepare-go").is_hidden() or page.locator("#prepare-go").is_disabled()
+
+
+# ---- a browser that cannot flash ------------------------------------------
+
+
+@pytest.mark.parametrize("lang, words", (
+    ("en", ("cannot flash", "Web Serial", "Chrome", "Edge", "not been tested")),
+    ("fr", ("ne peut pas installer", "Web Serial", "Chrome", "Edge", "pas été testés")),
+))
+def test_unsupported_browser_is_told_plainly_and_nothing_is_attempted(start, lang, words):
+    rig = start()
+    _set_language(rig, lang)
+    rig.context.add_init_script(script=_REMOVE_SERIAL)
+
+    fp.open_page(rig, "unsupported")
+
+    page = rig.page
+    alert = _text(page, "#prepare-alert")
+    for word in words:
+        assert word in alert
+    agent = page.evaluate("() => navigator.userAgent")
+    assert agent not in page.content()
+    assert page.locator("#prepare-alert").get_attribute("role") == "alert"
+    assert _active_steps(page) == ["type"]
+    for control in ("#prepare-connect", "#prepare-go", "#prepare-type", "#prepare-release"):
+        assert page.locator(control).is_disabled(), control
+    asked = [entry for entry in fp.trace(page) if "/fleet/prepare/" in entry or "Port" in entry]
+    assert asked == [], "no release file was asked for and no port was requested"
+    assert page.locator(".prepare-recent").count() == 1, "the rest of the page is intact"
+    assert rig.watch.page_errors == []
+
+
+# ---- the three steps ------------------------------------------------------
+
+
+def test_steps_follow_the_flow(start):
+    rig = start()
+    page = rig.page
+    # The release cannot be loaded: step 1 stays the step in progress.
+    page.route("**/fleet/prepare/manifest*", lambda route: route.fulfill(status=500, body="{}"))
+    fp.open_page(rig, "failed")
+    assert _active_steps(page) == ["type"]
+    assert page.locator("#prepare-connect").is_disabled()
+
+    # A type and a release are chosen: step 2, with the port control enabled.
+    page.unroute("**/fleet/prepare/manifest*")
+    page.select_option("#prepare-release", fp.RELEASE_TAG)
+    fp.wait_state(page, "idle")
+    assert _active_steps(page) == ["port"]
+    assert page.locator("#prepare-connect").is_enabled()
+    assert page.locator("#prepare-go").is_disabled()
+
+    # The chip and the verdict are in: step 3.
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert _active_steps(page) == ["check"]
+    reached = page.locator(".prepare-step").evaluate_all(
+        "nodes => nodes.map(node => node.dataset.reached)")
+    assert reached == ["true", "true", "true"]
+    headings = page.locator(".prepare-step .pair-step__title")
+    assert headings.count() == 3
+    for heading in headings.all():
+        assert heading.is_visible() and heading.inner_text().startswith("Step ")
+
+    # A frame is done: back to the port step for the next one.
+    assert fp.click_prepare(rig) == "done"
+    assert _active_steps(page) == ["port"]
+    reached = page.locator(".prepare-step").evaluate_all(
+        "nodes => nodes.map(node => node.dataset.reached)")
+    assert reached == ["true", "true", "false"]
+
+
+def test_steps_follow_the_flow_a_new_choice_goes_back_to_step_one(start):
+    rig = start()
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert _active_steps(rig.page) == ["check"]
+
+    rig.page.select_option("#prepare-release", fp.RELEASE_TAG)
+
+    fp.wait_state(rig.page, "idle")
+    assert _active_steps(rig.page) == ["port"]
+    assert rig.page.locator("#prepare-address-row").is_hidden()
+    assert rig.page.locator("#prepare-go").is_disabled()
+
+
+# ---- the address and the one button -----------------------------------------
+
+
+def test_prepare_button_gate(start):
+    rig = start()
+    page = rig.page
+    # Records the button's state at every change of the page's state.
+    page.add_init_script(script="""
+      window.addEventListener("DOMContentLoaded", () => {
+        const mount = document.getElementById("prepare");
+        window.__gate = [];
+        new MutationObserver(() => window.__gate.push(
+          [mount.dataset.state, document.getElementById("prepare-go").disabled]
+        )).observe(mount, { attributes: true, attributeFilter: ["data-state"] });
+      });""")
+    fp.open_page(rig)
+    assert page.locator("#prepare-go").is_disabled(), "no chip has been read"
+
+    assert fp.choose_port(rig, "ready") == "ready"
+
+    assert _text(page, "#prepare-address") == fp.CHIP_MAC
+    assert _text(page, "#prepare-type-name") == hardware.REGISTRY[LIVE].label
+    buttons = page.get_by_role("button", name="Prepare this frame")
+    assert buttons.count() == 1 and buttons.is_enabled()
+    typed = page.locator("input:not([type=hidden]), textarea")
+    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == ["prepare-note"]
+    assert fp.chip_snapshot(page)["writes"] == []
+    assert fp.count_in_trace(page, COMMIT) == 0
+
+    assert fp.click_prepare(rig) == "done"
+
+    gate = {}
+    for state, disabled in page.evaluate("() => window.__gate"):
+        gate.setdefault(state, []).append(disabled)
+    assert gate["ready"][0] is False, "enabled once the verdict is new"
+    for working in ("ready", "writing", "verifying", "registering"):
+        assert gate[working][-1] is True, "disabled while a preparation runs: " + working
+    for waiting in ("connecting", "checking"):
+        assert gate[waiting] == [True] * len(gate[waiting]), waiting
+    assert fp.count_in_trace(page, COMMIT) == 1
+
+
+# ---- frames the server will not accept -----------------------------------------
+
+
+def _open_second_type(rig_start, server, tmp_path, mac):
+    server.apply_env({hardware.SECOND_ENV_VAR: "1"})
+    built.publish_with_frame_set(server.state_dir, fp.RELEASE_TAG, SECOND, tmp_path / "second")
+    flash = frame_set.manifest(server.state_dir, SECOND, fp.RELEASE_TAG)["chip"]["flash_mb"]
+    rig = rig_start(mac, flashMb=flash)
+    fp.open_page(rig)
+    rig.page.select_option("#prepare-type", SECOND)
+    fp.wait_state(rig.page, "idle")
+    return rig
+
+
+@pytest.mark.parametrize("hardware_type", (LIVE, SECOND))
+@pytest.mark.parametrize("mac, wording", (
+    pytest.param(fx.MAC_PENDING, "already waiting to be paired", id="pending"),
+    pytest.param(fx.MAC_OWNED, "already registered", id="owned"),
+))
+def test_already_registered_alert_never_offers_a_way_in(
+        start, app_server_in_process, tmp_path, mac, wording, hardware_type):
+    server = app_server_in_process
+    if hardware_type == LIVE:
+        rig = start(mac)
+        fp.open_page(rig)
+    else:
+        rig = _open_second_type(start, server, tmp_path, mac)
+    before = _database(server.state_dir)
+
+    assert fp.choose_port(rig, "refused") == "refused"
+
+    page = rig.page
+    alert = page.locator("#prepare-alert")
+    assert wording in alert.inner_text() and "Nothing was written" in alert.inner_text()
+    assert alert.get_attribute("role") == "alert" and alert.is_visible()
+    assert alert.locator("a, button").count() == 0, "no link and no control in the alert"
+    page_text = page.locator("main").inner_text()
+    for word in ("Replace", "replace", "Reset this frame"):
+        assert word not in page_text
+    assert fx.OWNER_EMAIL not in page.content(), "the owner is never named"
+    assert page.locator("a[href*='reset']").count() == 0
+    assert page.locator("#prepare-go").is_hidden()
+    assert page.locator("#prepare-address-row").is_hidden()
+    _assert_nothing_written(rig)
+    assert _database(server.state_dir) == before
+
+
+_REFUSED = (
+    pytest.param(fx.MAC_LIVE, False, "live frame", id="live-device-row"),
+    pytest.param(fx.MAC_NEW, True, "live frame", id="live-mac-file"),
+    pytest.param(fx.MAC_RETIRED, False, "was retired", id="retired"),
+)
+
+
+@pytest.mark.parametrize("mac, in_live_file, wording", _REFUSED)
+def test_refusals_by_the_server_are_plain_text_with_no_control(
+        start, app_server_in_process, mac, in_live_file, wording):
+    server = app_server_in_process
+    if in_live_file:
+        device_dirs.record_live_macs(server.state_dir, {mac})
+    rig = start(mac)
+    fp.open_page(rig)
+    before = _database(server.state_dir)
+
+    assert fp.choose_port(rig, "refused") == "refused"
+
+    page = rig.page
+    assert wording in _text(page, "#prepare-alert")
+    assert page.locator("#prepare-go").is_hidden()
+    assert page.locator("#prepare-alert").locator("a, button").count() == 0
+    _assert_nothing_written(rig)
+    assert _database(server.state_dir) == before
+
+
+def test_refusals_when_the_registry_cannot_be_read_say_nothing_was_written(
+        start, monkeypatch):
+    def unreadable(*_args, **_kwargs):
+        raise fleet_db.FleetDbError("cannot open the registry")
+
+    monkeypatch.setattr(fleet_ops, "prepare_verdict", unreadable)
+    rig = start()
+    fp.open_page(rig)
+
+    assert fp.choose_port(rig, "failed") == "failed"
+
+    page = rig.page
+    check = [r for r in rig.requests if r.url.endswith("/fleet/prepare/check")]
+    assert [r.response().status for r in check] == [503]
+    alert = _text(page, "#prepare-alert")
+    assert "cannot check its registry" in alert and "Nothing was written" in alert
+    assert "cannot open" not in page.content()
+    assert page.locator("#prepare-retry").is_hidden()
+    _assert_nothing_written(rig)
+
+
+def test_refusals_when_the_session_is_locked_out_show_the_wait(start, monkeypatch):
+    monkeypatch.setattr(
+        console_prepare, "THROTTLE", console_prepare.RefusalThrottle(1, 300, 40, 900))
+    rig = start(fx.MAC_RETIRED)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "refused") == "refused"
+
+    assert fp.choose_port(rig, "failed") == "failed"
+
+    page = rig.page
+    check = [r for r in rig.requests if r.url.endswith("/fleet/prepare/check")]
+    assert [r.response().status for r in check] == [200, 429]
+    alert = _text(page, "#prepare-alert")
+    wait = int(re.search(r"Wait (\d+) s", alert).group(1))
+    assert 0 < wait <= 300 and "Nothing was written" in alert
+    assert fp.chip_snapshot(page)["writes"] == []
+    assert fp.run_resets(page) == 2
+    assert fp.count_in_trace(page, COMMIT) == 0
+
+
+# ---- the battery pack note -------------------------------------------------------
+
+
+def _expected_capacity(lang):
+    capacity = hardware.get_profile(LIVE).pack.nominal_mah
+    if lang == "fr":
+        return format(capacity, ",").replace(",", " ") + " mAh"
+    return format(capacity, ",") + " mAh"
+
+
+@pytest.mark.parametrize("lang, label", (("en", "Note: "), ("fr", "Note : ")))
+def test_pack_note_is_sent_and_stated_with_the_recorded_capacity(start, lang, label):
+    rig = start()
+    _set_language(rig, lang)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    rig.page.fill("#prepare-note", "  Spare pack, lot B  ")
+
+    assert fp.click_prepare(rig) == "done"
+
+    page = rig.page
+    assert _expected_capacity(lang) in _text(page, "#prepare-done-pack")
+    assert _text(page, "#prepare-done-note") == label + "Spare pack, lot B"
+    assert page.locator("#prepare-note").input_value() == "", "nothing carries over to the next frame"
+    conn = fleet_db.connect(rig.server.state_dir)
+    try:
+        (record,) = fleet_ops.recent_preparations(conn, 5)
+    finally:
+        conn.close()
+    assert record.pack_note == "Spare pack, lot B"
+    assert record.pack_nominal_mah == hardware.get_profile(LIVE).pack.nominal_mah
+
+
+def test_pack_note_left_empty_states_the_capacity_only(start):
+    rig = start()
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+
+    assert fp.click_prepare(rig) == "done"
+
+    page = rig.page
+    assert _expected_capacity("en") in _text(page, "#prepare-done-pack")
+    assert _text(page, "#prepare-done-note") == ""
+    commit = [r for r in rig.requests if r.url.endswith("/fleet/prepare/commit")]
+    assert "note=" not in commit[0].post_data
+
+
+# ---- a failure names its step and starts again ----------------------------------
+
+_WRITE, _VERIFY, _COMMIT = "write", "verify", "commit"
+_FAILURES = (
+    (_WRITE, "en", "Writing to the frame failed"),
+    (_WRITE, "fr", "L’écriture sur le cadre a échoué"),
+    (_VERIFY, "en", "did not read back correctly (app)"),
+    (_VERIFY, "fr", "ne se relit pas correctement (app)"),
+    (_COMMIT, "en", "could not be registered"),
+    (_COMMIT, "fr", "pas pu être enregistré"),
+)
+
+
+def _make_it_fail(rig, how):
+    page = rig.page
+    if how == _WRITE:
+        fp.drop_link_after(page, 200)
+    elif how == _VERIFY:
+        fp.flip_readback(page, fp.APP_ADDRESS, 3)
+    else:
+        page.route("**/fleet/prepare/commit", lambda route: route.fulfill(status=500, body="{}"))
+
+
+def _repair(rig, how):
+    if how == _WRITE:
+        fp.reconnect_cable(rig.page)
+    elif how == _COMMIT:
+        rig.page.unroute("**/fleet/prepare/commit")
+
+
+@pytest.mark.parametrize("how, lang, wording", _FAILURES)
+def test_failures_in_words_and_try_again_starts_from_a_fresh_secret(start, how, lang, wording):
+    rig = start()
+    _set_language(rig, lang)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    _make_it_fail(rig, how)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    page = rig.page
+    assert wording in _text(page, "#prepare-alert")
+    assert _active_steps(page) == ["check"]
+    retry = page.locator("#prepare-retry")
+    assert retry.is_visible() and retry.inner_text() == (
+        "Try again" if lang == "en" else "Réessayer")
+    assert page.locator("#prepare-go").is_disabled()
+    assert fp.pending_rows(rig.server.state_dir, fp.CHIP_MAC) == []
+    first = fp.random_log(page)[0]
+
+    _repair(rig, how)
+    retry.click()
+    assert fp.wait_state(page, "ready") == "ready"
+    assert page.locator("#prepare-alert").is_hidden()
+    assert retry.is_hidden()
+    assert fp.click_prepare(rig) == "done"
+
+    second = fp.chip_secret_items(page)[0].value
+    assert second != first and second in fp.random_log(page)
+    rows = fp.pending_rows(rig.server.state_dir, fp.CHIP_MAC)
+    assert len(rows) == 1 and rows[0]["secret_sha256"] == fp.sha256_hex(second.encode("ascii"))

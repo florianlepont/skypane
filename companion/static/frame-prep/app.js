@@ -9,12 +9,19 @@
  * second click make the enrolment secret, write the frame, read every region
  * back, and only then register the frame with the SHA-256 of the secret.
  * Every way out of a preparation, success or not, resets the chip, closes the
- * port and drops the secret.
+ * port and drops the secret. Once the frame is registered the page shows its
+ * label link and polls the first-contact status of its label id.
+ *
+ * The page keeps one small model (state, failed step, alert, status, address,
+ * busy) and `render()` derives everything visible from it: the step marked
+ * `aria-current="step"`, the enabled controls, where the alert sits. A browser
+ * with no Web Serial is told so and nothing else is attempted.
  *
  * The secret and the image that holds it live in function scope only: not in
  * the DOM, a data attribute, storage, history, an address, a header or a log
  * line. The terminal of the flasher library receives progress lines for the
- * "Technical details" area and never a written byte.
+ * "Technical details" area and never a written byte. Status and label requests
+ * carry only the random label id.
  */
 import * as flasher from "/static/frame-prep/flasher.js";
 import * as plan from "/static/frame-prep/plan.js";
@@ -22,30 +29,66 @@ import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nv
 
 const MAX_LOG_LINES = 200;
 const CANCELLED_PORT = "NotFoundError";
+const STEP_ORDER = ["type", "port", "check"];
+// Where a failure is shown: a step not listed here is the last one.
+const STEP_OF_FAILURE = { download: "type", signature: "type", connect: "port", check: "port" };
+// The failures that offer "Try again" (a frame that was being written).
+const RETRY_AFTER = new Set(["plan", "write", "verify", "commit"]);
+const POLL_INTERVAL_MS = 5000;
+const POLL_GIVE_UP_MS = 600000;
+const LABEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const WAIT_SECONDS = /^[0-9]{1,6}$/;
 
 class StepError extends Error {
-  constructor(step, region) {
+  constructor(step, region, cause) {
     super(step);
     this.step = step;
     this.region = region || "";
+    this.status = (cause && cause.status) || 0;
+    this.wait = (cause && cause.wait) || "";
   }
+}
+
+class HttpError extends Error {
+  constructor(status, retryAfter) {
+    super("request failed");
+    this.status = status;
+    this.wait = WAIT_SECONDS.test(retryAfter || "") ? String(parseInt(retryAfter, 10)) : "";
+  }
+}
+
+/** `text` with its %s replaced by `value`, taken literally. */
+function fill(text, value) {
+  return text.replace("%s", () => value);
 }
 
 function elements() {
   const byId = (id) => document.getElementById(id);
+  const steps = {};
+  for (const name of STEP_ORDER) {
+    steps[name] = document.querySelector('[data-prepare-step="' + name + '"]');
+  }
   return {
     mount: byId("prepare"),
+    steps,
     type: byId("prepare-type"),
     release: byId("prepare-release"),
     typeName: byId("prepare-type-name"),
     note: byId("prepare-note"),
     connect: byId("prepare-connect"),
     go: byId("prepare-go"),
+    retry: byId("prepare-retry"),
     addressRow: byId("prepare-address-row"),
     address: byId("prepare-address"),
     alert: byId("prepare-alert"),
     status: byId("prepare-status"),
     log: byId("prepare-log"),
+    done: byId("prepare-done"),
+    donePack: byId("prepare-done-pack"),
+    doneNote: byId("prepare-done-note"),
+    labelLink: byId("prepare-label-link"),
+    contact: byId("prepare-contact"),
+    contactHint: byId("prepare-contact-hint"),
     csrf: document.querySelector('input[name="csrf_token"]'),
   };
 }
@@ -55,6 +98,18 @@ function newSession() {
   return { manifest: null, files: null, ready: null, loadToken: 0 };
 }
 
+/** The step to mark as in progress for a page state. */
+function activeStep(model) {
+  const { state, failStep } = model;
+  if (state === "unsupported" || state === "loading") return "type";
+  if (state === "failed") return STEP_OF_FAILURE[failStep] || "check";
+  if (state === "refused") return failStep === "board" ? "port" : "check";
+  if (state === "idle" || state === "connecting" || state === "checking" || state === "done") {
+    return "port";
+  }
+  return "check";
+}
+
 function start() {
   const ui = elements();
   if (!ui.mount) return;
@@ -62,38 +117,63 @@ function start() {
   const texts = config.texts;
   const session = newSession();
   const lines = [];
+  const model = {
+    state: "loading", failStep: "", alert: "", status: "", address: "", busy: false,
+  };
+  const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
+  const contact = {
+    generation: 0, timer: null, started: 0, active: false, inFlight: false, listState: null,
+    labelId: "", notYet: ui.contact.textContent,
+  };
 
-  const setState = (state, step) => {
-    ui.mount.dataset.state = state;
-    if (step) ui.mount.dataset.step = step;
+  function placeAlert(step) {
+    if (step === "check") {
+      if (ui.alert.parentNode !== alertHome.parent) {
+        alertHome.parent.insertBefore(ui.alert, alertHome.next);
+      }
+    } else if (ui.alert.parentNode !== ui.steps[step]) {
+      ui.steps[step].appendChild(ui.alert);
+    }
+  }
+
+  /** Everything visible, as a function of the model and the session. */
+  function render() {
+    const unsupported = model.state === "unsupported";
+    const step = activeStep(model);
+    const index = STEP_ORDER.indexOf(step);
+    for (const name of STEP_ORDER) {
+      if (name === step) ui.steps[name].setAttribute("aria-current", "step");
+      else ui.steps[name].removeAttribute("aria-current");
+      ui.steps[name].dataset.reached = String(STEP_ORDER.indexOf(name) <= index);
+    }
+    ui.mount.dataset.state = model.state;
+    if (model.failStep) ui.mount.dataset.step = model.failStep;
     else delete ui.mount.dataset.step;
-  };
-  const setStatus = (text) => {
-    ui.status.textContent = text;
-  };
-  const clearAlert = () => {
-    ui.alert.hidden = true;
-    ui.alert.textContent = "";
-  };
-  const showAlert = (text) => {
-    ui.alert.textContent = text;
-    ui.alert.hidden = false;
+    placeAlert(step);
+    ui.alert.textContent = model.alert;
+    ui.alert.hidden = !model.alert;
+    ui.status.textContent = model.status;
+    ui.address.textContent = model.address;
+    ui.addressRow.hidden = !model.address;
+    const locked = unsupported || model.busy;
+    ui.type.disabled = locked;
+    ui.release.disabled = locked;
+    ui.note.disabled = locked;
+    ui.connect.disabled = locked || !session.files;
+    ui.go.disabled = locked || !session.ready;
+    ui.go.hidden = model.state === "refused" && model.failStep === "verdict";
+    ui.retry.disabled = locked;
+    ui.retry.hidden = !(model.state === "failed" && RETRY_AFTER.has(model.failStep));
+  }
+
+  const show = (patch) => {
+    Object.assign(model, patch);
+    render();
   };
   const log = (line) => {
     lines.push(line);
     if (lines.length > MAX_LOG_LINES) lines.shift();
     ui.log.textContent = lines.join("\n");
-  };
-  const setBusy = (busy) => {
-    ui.connect.disabled = busy || !session.files;
-    ui.go.disabled = busy || !session.ready;
-    ui.type.disabled = busy;
-    ui.release.disabled = busy;
-    ui.note.disabled = busy;
-  };
-  const hideAddress = () => {
-    ui.addressRow.hidden = true;
-    ui.address.textContent = "";
   };
 
   async function post(url, fields) {
@@ -105,7 +185,7 @@ function start() {
       credentials: "same-origin",
       cache: "no-store",
     });
-    if (!response.ok) throw new Error("request failed");
+    if (!response.ok) throw new HttpError(response.status, response.headers.get("Retry-After"));
     return response.json();
   }
 
@@ -138,56 +218,55 @@ function start() {
     session.manifest = null;
     session.files = null;
     session.ready = null;
-    hideAddress();
-    clearAlert();
-    setState("loading");
-    setStatus(texts.loading);
-    setBusy(false);
-    ui.connect.disabled = true;
+    show({
+      state: "loading", failStep: "", alert: "", address: "", busy: false,
+      status: texts.loading,
+    });
     try {
       const loaded = await loadFiles(ui.type.value, ui.release.value);
       if (token !== session.loadToken) return;
       session.manifest = loaded.manifest;
       session.files = loaded.files;
-      setState("idle");
-      setStatus(texts.ready_to_connect);
+      show({ state: "idle", status: texts.ready_to_connect });
     } catch (error) {
       if (token !== session.loadToken) return;
       fail(error instanceof StepError ? error : new StepError("download"));
     }
-    setBusy(false);
+  }
+
+  function failureText(error) {
+    if (error.step === "check" && error.status === 503) return texts.failed_check_unavailable;
+    if (error.step === "check" && error.status === 429) {
+      return error.wait ? fill(texts.failed_throttled, error.wait) : texts.failed_throttled_soon;
+    }
+    return fill(texts["failed_" + error.step] || texts.failed_write, error.region || "?");
   }
 
   function fail(error) {
-    setState("failed", error.step);
-    setStatus("");
-    const text = texts["failed_" + error.step] || texts.failed_write;
-    showAlert(text.replace("%s", error.region || "?"));
     session.ready = null;
-    hideAddress();
-    setBusy(false);
+    show({
+      state: "failed", failStep: error.step, alert: failureText(error), status: "",
+      address: "", busy: false,
+    });
   }
 
   async function step(name, work) {
     try {
       return await work();
-    } catch (_error) {
-      throw new StepError(name);
+    } catch (error) {
+      throw new StepError(name, "", error);
     }
   }
 
   async function chooseFrame() {
-    clearAlert();
-    hideAddress();
     session.ready = null;
+    show({ alert: "", address: "", failStep: "", busy: true });
     let port;
     try {
-      setBusy(true);
       port = await navigator.serial.requestPort();
     } catch (error) {
       if (error && error.name === CANCELLED_PORT) {
-        setState("idle");
-        setBusy(false);
+        show({ state: "idle", busy: false, status: texts.ready_to_connect });
         return;
       }
       throw new StepError("connect");
@@ -202,20 +281,19 @@ function start() {
 
   /** Read the chip, refuse a board that is not the chosen type, ask the server. */
   async function readAndCheck(port) {
-    setState("connecting");
-    setStatus(texts.connecting);
+    hideDone();
+    show({ state: "connecting", status: texts.connecting });
     const chip = await step("connect", () => flasher.connect(port, { onLine: log }));
     const board = plan.checkBoard(session.manifest.chip, chip);
     if (!board.ok) {
       await flasher.finish();
-      setState("refused", "board");
-      setStatus("");
-      showAlert(texts["refused_" + board.code]);
-      setBusy(false);
+      show({
+        state: "refused", failStep: "board", alert: texts["refused_" + board.code],
+        status: "", busy: false,
+      });
       return;
     }
-    setState("checking");
-    setStatus(texts.checking);
+    show({ state: "checking", status: texts.checking });
     const answer = await step("check", () => post(config.checkUrl, {
       mac: chip.mac,
       hardware_type: ui.type.value,
@@ -229,34 +307,24 @@ function start() {
     if (answer.verdict !== "new") {
       await flasher.finish();
       if (!refusal) throw new StepError("check");
-      setState("refused");
-      setStatus("");
-      showAlert(refusal);
-      setBusy(false);
+      show({ state: "refused", failStep: "verdict", alert: refusal, status: "", busy: false });
       return;
     }
     if (!answer.api_base) {
       await flasher.finish();
-      setState("refused");
-      setStatus("");
-      showAlert(texts.address_not_set);
-      setBusy(false);
+      show({
+        state: "refused", failStep: "verdict", alert: texts.address_not_set, status: "",
+        busy: false,
+      });
       return;
     }
     session.ready = { mac: chip.mac, apiBase: answer.api_base };
-    ui.address.textContent = chip.mac;
-    ui.addressRow.hidden = false;
-    setState("ready");
-    setStatus(texts.ready);
-    setBusy(false);
+    show({ state: "ready", status: texts.ready, address: chip.mac, busy: false });
   }
 
   async function writeAndVerify(regions) {
     const wording = { writing: texts.writing, verifying: texts.verifying };
-    const onStage = (stage) => {
-      setState(stage);
-      setStatus(wording[stage]);
-    };
+    const onStage = (stage) => show({ state: stage, status: wording[stage] });
     try {
       await flasher.writeVerified(regions, { onStage });
     } catch (error) {
@@ -266,13 +334,14 @@ function start() {
   }
 
   async function prepareFrame() {
-    clearAlert();
-    setBusy(true);
+    show({ alert: "", failStep: "", busy: true });
     const target = session.ready;
+    const note = ui.note.value.trim();
     let secret = newSecretHex();
     let image = null;
     let regions = null;
     let failure = null;
+    let committed = null;
     try {
       image = buildSecretImage(
         { secret, apiBase: target.apiBase },
@@ -283,17 +352,15 @@ function start() {
       if (!built.ok) throw new StepError("plan");
       regions = built.regions;
       await writeAndVerify(regions);
-      setState("registering");
-      setStatus(texts.registering);
+      show({ state: "registering", status: texts.registering });
       const fields = {
         mac: target.mac,
         hardware_type: ui.type.value,
         release: ui.release.value,
         secret_sha256: secretHash,
       };
-      const note = ui.note.value.trim();
       if (note) fields.note = note;
-      await step("commit", () => post(config.commitUrl, fields));
+      committed = await step("commit", () => post(config.commitUrl, fields));
     } catch (error) {
       failure = error instanceof StepError ? error : new StepError("write");
     } finally {
@@ -307,10 +374,154 @@ function start() {
       fail(failure);
       return;
     }
-    hideAddress();
-    setState("done");
-    setStatus(texts.done);
-    setBusy(false);
+    ui.note.value = "";
+    showDone(committed, note);
+    show({ state: "done", failStep: "", status: texts.done, address: "", busy: false });
+  }
+
+  // ---- the frame is registered: label link, first contact -----------------
+
+  function formatMah(value) {
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, texts.thousands_separator);
+  }
+
+  /** The words for a first-contact state, or null for one this page does not know. */
+  function contactText(state, firmware) {
+    if (state === "waiting") return contact.notYet;
+    if (state === "enrolled") return texts.contact_enrolled;
+    if (state === "paired") return texts.contact_paired;
+    if (state === "seen") {
+      return firmware ? fill(texts.contact_seen_firmware, String(firmware)) : texts.contact_seen;
+    }
+    return null;
+  }
+
+  function applyContact(answer) {
+    const state = answer && answer.state;
+    const words = contactText(state, answer && answer.fw_version);
+    if (words === null) return;
+    ui.contact.textContent = words;
+    ui.contact.dataset.contact = state;
+    ui.contactHint.hidden = state !== "waiting";
+    if (contact.listState) {
+      contact.listState.textContent = texts.contact_label + ": " + words;
+      contact.listState.dataset.contact = state;
+    }
+    if (state === "seen" || state === "paired") stopPolling();
+  }
+
+  function stopPolling() {
+    contact.active = false;
+    contact.generation += 1;
+    if (contact.timer !== null) clearTimeout(contact.timer);
+    contact.timer = null;
+  }
+
+  async function pollContact(labelId, generation) {
+    if (contact.inFlight) return;
+    contact.inFlight = true;
+    try {
+      const response = await fetch(config.statusPrefix + labelId, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (response.ok) {
+        const answer = await response.json();
+        if (generation === contact.generation) applyContact(answer);
+      }
+    } catch (_error) {
+      // The next tick asks again; the line keeps what it last said.
+    } finally {
+      contact.inFlight = false;
+    }
+  }
+
+  function tickPolling(labelId, generation) {
+    if (generation !== contact.generation) return;
+    if (Date.now() - contact.started >= POLL_GIVE_UP_MS) {
+      contact.active = false;
+      contact.timer = null;
+      return;
+    }
+    contact.timer = setTimeout(() => tickPolling(labelId, generation), POLL_INTERVAL_MS);
+    pollContact(labelId, generation);
+  }
+
+  function startPolling(labelId) {
+    stopPolling();
+    contact.active = true;
+    contact.started = Date.now();
+    const generation = contact.generation;
+    contact.visible = () => {
+      if (contact.active && !document.hidden && generation === contact.generation) {
+        pollContact(labelId, generation);
+      }
+    };
+    contact.timer = setTimeout(() => tickPolling(labelId, generation), POLL_INTERVAL_MS);
+  }
+
+  /** Replace the page's list of prepared frames with the server's own
+   * rendering of it, then keep the new frame's first-contact state beside it. */
+  async function refreshRecent(labelId) {
+    const current = document.querySelector(".prepare-recent");
+    if (!current) return;
+    try {
+      const response = await fetch(window.location.pathname, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
+      // Another frame was started while this was loading: its panel owns the list now.
+      if (contact.labelId !== labelId) return;
+      const fresh = parsed.querySelector(".prepare-recent");
+      if (!fresh) return;
+      const adopted = document.importNode(fresh, true);
+      const link = adopted.querySelector('a[href$="/' + labelId + '"]');
+      const detail = link && link.closest(".row") && link.closest(".row").querySelector(".row__detail");
+      if (detail) {
+        const state = document.createElement("span");
+        state.className = "prepare-recent__id";
+        state.dataset.contact = ui.contact.dataset.contact;
+        state.textContent = texts.contact_label + ": " + ui.contact.textContent;
+        detail.appendChild(state);
+        contact.listState = state;
+      }
+      current.replaceWith(adopted);
+    } catch (_error) {
+      // The list is a convenience: the label link above it is what matters.
+    }
+  }
+
+  function showDone(answer, note) {
+    const labelId = LABEL_ID.test((answer && answer.label_id) || "") ? answer.label_id : "";
+    const pack = answer && answer.pack_mah ? answer.pack_mah : null;
+    ui.donePack.textContent = pack === null ? "" : fill(texts.pack_value, formatMah(pack));
+    ui.doneNote.textContent = note ? fill(texts.pack_note, note) : "";
+    ui.donePack.parentElement.hidden = pack === null && !note;
+    if (labelId) {
+      ui.labelLink.href = config.labelPrefix + labelId;
+      ui.labelLink.hidden = false;
+    } else {
+      ui.labelLink.hidden = true;
+    }
+    ui.contact.textContent = contact.notYet;
+    ui.contact.dataset.contact = "waiting";
+    ui.contactHint.hidden = false;
+    contact.listState = null;
+    ui.done.hidden = false;
+    contact.labelId = labelId;
+    if (labelId) {
+      startPolling(labelId);
+      refreshRecent(labelId);
+    }
+  }
+
+  function hideDone() {
+    stopPolling();
+    contact.listState = null;
+    contact.labelId = "";
+    ui.done.hidden = true;
   }
 
   const guarded = (work) => async () => {
@@ -340,12 +551,22 @@ function start() {
   });
   ui.release.addEventListener("change", loadRelease);
   ui.connect.addEventListener("click", guarded(chooseFrame));
+  ui.retry.addEventListener("click", guarded(chooseFrame));
   ui.go.addEventListener("click", prepareFrame);
+  document.addEventListener("visibilitychange", () => {
+    if (contact.visible) contact.visible();
+  });
   window.addEventListener("pagehide", () => {
     session.ready = null;
+    stopPolling();
     flasher.finish();
   });
   showType();
+  // Web Serial is detected, not inferred from a browser name.
+  if (!("serial" in navigator)) {
+    show({ state: "unsupported", alert: texts.unsupported_browser, status: "" });
+    return;
+  }
   loadRelease();
 }
 
