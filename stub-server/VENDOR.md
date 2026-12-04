@@ -517,6 +517,17 @@ names, response shapes, telemetry printing) is untouched:
     absent reading included), and only ever offers a newer build. The
     response keys and the `firmware` object are unchanged.
 
+    The frame's own update settings are read once per poll, before any
+    lock is taken: the display path loads the frame's `device_config.json`
+    through `server.device_config` and passes it to
+    `server.update_settings.offer_settings()` (both stdlib-only shared
+    modules), which yields the frame's update mode, the version its
+    owner accepted and whether its quiet-hours window is active now.
+    These replace the local quiet-hours helper that read the window
+    through `byos_sleep`. An unreadable or malformed file reads as
+    automatic, and an update mode this release does not recognise reads as
+    "ask me".
+
 **Everything else is verbatim**, including: `GET /device/v1/display`,
 `POST /device/v1/log`, `GET /img/*`, the `--image`/`--port`/`--sleep`
 flags, the bearer-token issuance and check logic once a setup request
