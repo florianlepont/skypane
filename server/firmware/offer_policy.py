@@ -9,7 +9,14 @@ Two sources can name a target for a frame:
   rule set: any release that differs from the running one, a downgrade
   included, offered to every frame of the type until it has installed it;
 * the recommended release of the frame's hardware type (the document's
-  `policy.recommended`), which only ever moves a frame to a newer build.
+  `policy.recommended`), which only ever moves a frame to a newer build and
+  follows the frame's own update mode: an "ask me" frame is offered it only
+  once its owner accepted exactly that version, unless the release is
+  critical.
+
+A paused release (a key of `policy.paused`) is offered through neither
+source. Every decision reads the requesting frame's own data and the type
+document, never another frame's.
 
 `eligibility` applies the policy gates alone, which is what a page needs to
 say whether a release is due for a frame. `decide_offer` adds the gates that
@@ -39,7 +46,7 @@ SOURCE_RECOMMENDED = "recommended"
 REASONS = (
     "no_target", "integrity", "paused", "same_version", "below_floor",
     "not_newer", "attempts", "trial_pending", "ask_not_accepted",
-    "postponed", "quiet_hours", "battery", "offered",
+    "quiet_hours", "battery", "offered",
 )
 
 # The sources that are also held by quiet hours and by this request's battery
@@ -59,6 +66,7 @@ class OfferInputs:
     """Everything one decision reads. `registry` is a normalised type
     document, `device_entry` the frame's report entry (None for a frame that
     never reported), `now` an ISO timestamp supplied by the caller.
+    `update_mode` is "auto" or anything else, which reads as "ask me".
     """
 
     registry: Mapping[str, Any]
@@ -73,7 +81,6 @@ class OfferInputs:
     in_quiet_hours: bool = False
     update_mode: str = "auto"
     accepted_version: str | None = None
-    postponed: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -192,15 +199,88 @@ def _schedule_is_due(registry: Mapping[str, Any], device_id: str) -> bool:
     return not (isinstance(installed_by, Mapping) and device_id in installed_by)
 
 
+def _policy_map(registry: Mapping[str, Any], key: str) -> Mapping[str, Any]:
+    """One map of the document's policy object; empty when the policy, the
+    map or its shape is missing or unreadable.
+    """
+    policy = registry.get("policy")
+    if not isinstance(policy, Mapping):
+        return {}
+    value = policy.get(key)
+    return value if isinstance(value, Mapping) else {}
+
+
+def _is_paused(registry: Mapping[str, Any], version: object) -> bool:
+    return isinstance(version, str) and version in _policy_map(registry, "paused")
+
+
+def _result_events(entry: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The frame's result events that carry an integer sequence number."""
+    events = entry.get("events")
+    if not isinstance(events, list):
+        return []
+    return [
+        event for event in events
+        if isinstance(event, Mapping) and event.get("kind") == "result"
+        and isinstance(event.get("seq"), int) and not isinstance(event.get("seq"), bool)
+    ]
+
+
+def _trial_pending(entry: Mapping[str, Any]) -> bool:
+    """True when the frame's newest result is a trial of the build it runs:
+    the new image booted and has not yet been confirmed or rolled back.
+    """
+    results = _result_events(entry)
+    if not results:
+        return False
+    newest = max(results, key=lambda event: event["seq"])
+    running = entry.get("fw_version")
+    return newest.get("token") == "trial" and running is not None and (
+        newest.get("version") == running)
+
+
+def _persisted_attempts(registry: Mapping[str, Any], target: str, device_id: str) -> int:
+    per_version = _policy_map(registry, "devices").get(target)
+    row = per_version.get(device_id) if isinstance(per_version, Mapping) else None
+    attempts = row.get("attempts") if isinstance(row, Mapping) else None
+    if isinstance(attempts, int) and not isinstance(attempts, bool) and attempts > 0:
+        return attempts
+    return 0
+
+
+def _device_attempts(
+    registry: Mapping[str, Any], entry: Mapping[str, Any], target: str, device_id: str,
+) -> int:
+    """This frame's counted failures on `target`: the persisted count plus
+    its own unreconciled result events for that version.
+    """
+    reconciled = registry.get("reconciled_seq", 0)
+    reconciled_seq = reconciled if isinstance(reconciled, int) else 0
+    tail = sum(
+        1 for event in _result_events(entry)
+        if event["seq"] > reconciled_seq
+        and event.get("token") in COUNTED_FAILURES
+        and event.get("version") == target
+    )
+    return _persisted_attempts(registry, target, device_id) + tail
+
+
 def _scheduled_decision(inputs: OfferInputs, rules: ScheduleRules) -> OfferDecision:
+    """The schedule's gates: integrity, pause, the schedule rule set, then a
+    pending trial. The frame's mode, quiet hours and the server battery gate
+    do not apply, and the target may be older than the running build.
+    """
     schedule = inputs.registry["schedule"]
     target: str = schedule.get("version")
+    release = _find_release(inputs.registry, target)
+    if release is None or release.get("hardware_type") != inputs.hardware_type:
+        return OfferDecision(None, "integrity", SOURCE_SCHEDULED, target)
+    if _is_paused(inputs.registry, target):
+        return OfferDecision(None, "paused", SOURCE_SCHEDULED, target)
     offer, reason = rules(
         inputs.registry, inputs.device_entry, inputs.battery_low_active, inputs.base_url)
-    if offer is not None:
-        release = _find_release(inputs.registry, target)
-        if release is None or release.get("hardware_type") != inputs.hardware_type:
-            return OfferDecision(None, "integrity", SOURCE_SCHEDULED, target)
+    if offer is not None and _trial_pending(inputs.device_entry or {}):
+        return OfferDecision(None, "trial_pending", SOURCE_SCHEDULED, target)
     return OfferDecision(offer, reason, SOURCE_SCHEDULED, target)
 
 
@@ -230,11 +310,43 @@ def _pointer_integrity_ok(
     return release
 
 
+def _version_gate(inputs: OfferInputs, target: str) -> str | None:
+    """The same-version, floor and upgrade-only rules. Anything that does
+    not order strictly below the target (an unknown or unparsable version, a
+    tie on the number, a newer build) is refused.
+    """
+    entry: Mapping[str, Any] = inputs.device_entry or {}
+    reported = entry.get("fw_version")
+    if reported == target:
+        return "same_version"
+    floor_version = inputs.registry.get("floor_version", FLOOR_VERSION)
+    if not at_or_above_floor(target, floor_version):
+        return "below_floor"
+    reported_parsed = parse_version(reported)
+    floor_parsed = parse_version(floor_version)
+    if reported_parsed is not None and floor_parsed is not None and reported_parsed < floor_parsed:
+        return "below_floor"
+    target_parsed = parse_version(target)
+    if reported_parsed is None or target_parsed is None or reported_parsed >= target_parsed:
+        return "not_newer"
+    return None
+
+
+def _mode_gate(inputs: OfferInputs, pointer: Mapping[str, Any], target: str) -> str | None:
+    """The frame's own choice. Automatic passes. Anything else is "ask me":
+    it passes once the owner accepted exactly this version, or when the
+    release is critical. Critical lifts only this gate.
+    """
+    if inputs.update_mode == "auto":
+        return None
+    if inputs.accepted_version == target or pointer.get("critical") is True:
+        return None
+    return "ask_not_accepted"
+
+
 def _recommended_decision(inputs: OfferInputs, pointer: Mapping[str, Any]) -> OfferDecision:
-    """The recommended source's rules, in order: integrity, same version,
-    floor, and upgrade-only. Anything that does not order strictly below the
-    target (an unknown or unparsable version, a tie on the number, a newer
-    build) is refused.
+    """The recommended source's gates, in order: integrity, pause, version,
+    this frame's attempts, a pending trial, then its update mode.
     """
     target: str = pointer["version"]
 
@@ -244,20 +356,19 @@ def _recommended_decision(inputs: OfferInputs, pointer: Mapping[str, Any]) -> Of
     release = _pointer_integrity_ok(inputs.registry, pointer, inputs.hardware_type)
     if release is None:
         return withheld("integrity")
+    if _is_paused(inputs.registry, target):
+        return withheld("paused")
+    refusal = _version_gate(inputs, target)
+    if refusal is not None:
+        return withheld(refusal)
     entry: Mapping[str, Any] = inputs.device_entry or {}
-    reported = entry.get("fw_version")
-    if reported == target:
-        return withheld("same_version")
-    floor_version = inputs.registry.get("floor_version", FLOOR_VERSION)
-    if not at_or_above_floor(target, floor_version):
-        return withheld("below_floor")
-    reported_parsed = parse_version(reported)
-    floor_parsed = parse_version(floor_version)
-    if reported_parsed is not None and floor_parsed is not None and reported_parsed < floor_parsed:
-        return withheld("below_floor")
-    target_parsed = parse_version(target)
-    if reported_parsed is None or target_parsed is None or reported_parsed >= target_parsed:
-        return withheld("not_newer")
+    if _device_attempts(inputs.registry, entry, target, inputs.device_id) >= MAX_ATTEMPTS:
+        return withheld("attempts")
+    if _trial_pending(entry):
+        return withheld("trial_pending")
+    refusal = _mode_gate(inputs, pointer, target)
+    if refusal is not None:
+        return withheld(refusal)
     return OfferDecision(
         _offer_for(release, inputs.base_url), "offered", SOURCE_RECOMMENDED, target)
 
