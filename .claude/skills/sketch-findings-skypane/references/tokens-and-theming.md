@@ -138,7 +138,7 @@ only the page title's -0.03em plus the exceptions below.
 | Section label over a group | `--font-caption-size` 13px, secondary ink | 600 |
 | Body | `--font-body-size` 16px | 400 |
 | Secondary (`.btn`, labels) | `--font-label-size` 15px | 600 for buttons |
-| Caption | `--font-caption-size` 13px, secondary ink: first-visit hint, 404 caption, tile meta, hints under controls | 400 |
+| Caption | `--font-caption-size` 13px, secondary ink: first-visit hint, 404 caption, tile meta, hints under controls (the `.text-hint` class; a page's purpose line on Frame settings) | 400 |
 | Tab label / chart axis | 11px (tab label, the narrow Personalisation nav links, Home statistics hours and bar labels) / 12px (`.drawing-axis-label`); no 10px size exists | |
 
 Other sizes in use that have no token: 14px (12 declarations), 12px (7), 11px (4), and display

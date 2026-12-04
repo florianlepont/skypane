@@ -346,8 +346,8 @@ settings gear (`icon-settings`) at the row's right, named by `aria-label` "Frame
 links to that frame's Frame settings page, the same on a frame the person owns and one shared with
 them; the last row "Add a frame"), Identity (Email,
 Role; a co-manager sees "Co-manager of N frames"), Preferences (Language and Theme segmented
-controls), **About** (a Credits row and a "What your frame reports" row, for users and administrators
-alike) and Sign out as a group of
+controls), **About** (a Credits row alone, for users and administrators alike; "What your frame reports" is
+linked from Frame settings only) and Sign out as a group of
 its own. The page carries no dialog and no per-frame version: renaming, access, leaving and updates
 live on Frame settings. A plain user's tab bar ends with
 this page as its last cell (Account, not More: the More sheet would hold only Account); an
@@ -394,19 +394,38 @@ for a co-manager, a group of its own with the danger row "Leave this frame".
   hours and with enough battery; off ("ask me") keeps the promoted release offered here until it is
   installed or automatic updates are switched back on. A stored mode that is not recognised reads
   as off. There is **no postponement, no "Later" and no date**.
-- **Your frame's data**: one row to `/frame-data` (also in Account's About group).
+- **Your frame's data**: one row to `/frame-data`, the only place that links to it (Account's About
+  group holds Credits alone; the page itself and its route stay).
+- **Hints.** Every helper sentence of the page is a hint: the purpose line ("Everything you can
+  change about <name>."), the card's sentence on when it installs, and the detail line of the Frame,
+  Updates and data rows (their groups carry `group-block--hints`). A hint is the caption size
+  (`--font-caption-size`, 13px) in the secondary ink (text at 70%, AA on both themes), set by the
+  `.text-hint` class (`page_header(..., purpose_hint=True)` for the purpose line). Labels, values
+  and card text keep their own sizes.
 
-The card, one at a time: **Update available** (ask-me frame: the version in mono, the administrator's
-summary in the page language, a sentence on when it installs, one primary **Install** form that
-posts the version), **Update on its way** (automatic, or accepted: "<version> will install at the
-next wake, outside quiet hours and with enough battery", or "... when quiet hours end" while quiet
-hours hold it; no button) and **Important update** (critical: tone error, "It installs without your
-approval, but never on low battery or during quiet hours", no button). Nothing shows while no release
+The card (`.update-cta.update-card`), one at a time: a 44px circle badge tinted with the accent
+(graphite in Light, ivory in Dark; the warning colour for an important update) holding a 22px icon,
+beside the 17px title with the version under it as a mono `info` pill, then the headline (the
+administrator's summary in the page language, 16px 600), the **release notes**, a hint and the
+action. The notes come from the release's own `notes` list (`frame_update_for` returns them as
+plain strings; a first note equal to the headline is not repeated): a bulleted list in 15px with
+spacing between items and a blank line inside a note starting a new paragraph, shown in place while
+it has at most three notes and 240 characters, else behind one closed `<details class="update-notes">`
+titled "What's new" / "Nouveautés" (a bordered 44px summary row with a chevron that turns when open;
+it opens with scripts blocked). Every note is escaped and wraps (`overflow-wrap: anywhere`). The
+states: **Update available** (ask-me frame: "Once you install it, your frame updates at its next
+wake, outside quiet hours and with enough battery." and one primary **Install** form that posts the
+version, full width on a phone), **Update on its way** (automatic, or accepted: "Your frame will
+install it at the next wake, outside quiet hours and with enough battery", or "... when quiet hours
+end" while quiet hours hold it; no button) and **Important update** (critical: the `important` tone,
+amber tinted badge and pill with no louder border, "It installs without your approval, but never on
+low battery or during quiet hours", no button). There is no "Later". Nothing shows while no release
 is promoted or the frame already runs it. Every fact comes from `firmware_frames.frame_update_for`,
 so the page carries no hardware address, token, attempt count, breaker or other frame's version
 (`test_update_settings_leakage.py`). The administrator's frame Versions view carries the **Updates**
 switch alone (`mode_group_html`) below its "This frame" facts, its switch returning to that view.
-`style-admin.css` styles it (`page_styles` lists the route); no rule of its own.
+`style-admin.css` styles it (`page_styles` lists the route): `.update-card`, `.update-notes` and
+`.group-block--hints`; `.text-hint` is a shared rule in `style.css`.
 
 ## What your frame reports (`pages/frame_data_page.py`, route `/frame-data`)
 
@@ -423,7 +442,7 @@ long wording goes in the detail, which wraps. The item table (`REPORTED_ITEMS`) 
 columns each item covers, so a test fails when a column has no item; the retention figures and the
 backup count come from the code's constants. No administrator concept appears: the person who runs
 SkyPane is named as such. French: "cadre", "la personne qui gère SkyPane", U+2019, U+00A0 before
-`:` `;` `?` `!`. Reached from Account's About group (the `account-frame-data` row).
+`:` `;` `?` `!`. Reached from the "Your frame's data" row on a frame's Frame settings page (Account links to Credits only).
 
 Icons are decorative and come from the shared set only (`ui/base.py` `ICON_IDS`; no new art). Each
 group label carries a 16px glyph in the label's own ink (`group(label_icon=)`, `.section-label--icon`:
