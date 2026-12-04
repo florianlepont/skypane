@@ -1555,3 +1555,31 @@ def reactivate_pending(conn: sqlite3.Connection, pending_id: str) -> bool:
         (PENDING_STATUS_PENDING, pending_id),
     )
     return cur.rowcount > 0
+
+
+# ---- first contact of a pending frame ---------------------------------------
+
+
+class PendingContact(NamedTuple):
+    """What the device server has recorded about a pending frame: whether it
+    issued a token (the chip's secret matched) and the last poll. The token
+    itself is never selected."""
+
+    enrolled: bool
+    last_seen_at: int | None
+    fw_version: str | None
+
+
+def get_pending_contact(conn: sqlite3.Connection, mac: str) -> PendingContact | None:
+    """The first-contact reading of the pending or retired row for `mac`,
+    else None."""
+    row = conn.execute(
+        "SELECT (token IS NOT NULL) AS enrolled, last_seen_at, fw_version "
+        "FROM pending_devices WHERE mac = ?", (mac,)).fetchone()
+    if row is None:
+        return None
+    seen = row["last_seen_at"]
+    firmware = row["fw_version"]
+    return PendingContact(
+        bool(row["enrolled"]), None if seen is None else int(seen),
+        None if firmware is None else str(firmware))

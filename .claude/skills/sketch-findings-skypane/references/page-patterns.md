@@ -356,6 +356,43 @@ so the page's groups carry `frame-data-group`, which lets a row label wrap in fu
 clipping after two lines (a label such as "Vous et les personnes avec qui vous partagez le cadre"
 needs three lines at 320px).
 
+## Prepare a frame (`pages/prepare_page.py`, route `/fleet/prepare`, `style-admin.css`)
+
+An administrator-only console page, reached from a quiet "Prepare a frame" link under the Fleet list's
+title (`.fleet-prepare-link`, accent ink, 44px, beside no button). One card (the `pair-card` of Add a
+frame) holds three numbered steps in an `ol.pair-steps`: Step 1 Hardware type and release, Step 2 Plug in
+and choose the USB port, Step 3 Check and prepare. Each step is a `li.prepare-step` with a
+`data-prepare-step` name; the step in progress carries `aria-current="step"` and a 2px accent bar
+(`--color-accent`), the others carry `data-reached="false"` and a heading in secondary ink. With no script
+the first step is the active one. The type picker lists each hardware type with the battery pack recorded
+for it ("name - 10,000 mAh battery pack"); step 3 repeats the type's name, shows the address read from the
+chip (a read-only `output`, never an input), the one optional field (a battery pack note, 80 characters,
+empty by default), the refusal alert and the Prepare this frame button, with a plain line that a frame
+prepared here has no network yet. Hidden regions the script fills: the status line, the technical-details
+disclosure and a done panel (recorded pack, label link, first-contact line reading "Not yet" with a hint
+that the owner sets the network from a phone). A missing or invalid device address shows the `pair-alert`
+error box at the top of the card, keeps every control disabled and does not load the script; scripts
+blocked show a `noscript` notice in error ink and leave the steps readable. Below the card, "Recently
+prepared frames" is a group of at most 20 rows (type name, date, label id in mono on its own line, a
+Label button) with an empty-state sentence. The picker is one function (`picker_html`) another page can
+reuse. The page alone is sent with `Permissions-Policy: geolocation=(), serial=(self)`.
+
+## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)
+
+An administrator-only console page the person prints and sticks on a prepared frame. On screen: the
+title "Frame label", one purpose line, one hint sentence (use the browser's print command; no secret and
+no pairing code is on it) and the label at its real size on a sheet. No script, no form, no download.
+The label is a 62 mm by 29 mm box with a 2 mm margin (`--label-width`, `--label-height`,
+`--label-margin`, `--label-qr` on `.prepare-label`, the one place the size is set; the `@page
+prepare-label` size repeats it because `@page` cannot read a variable and a browser test compares the
+printed page with the variables). Left: the QR (19 mm, to the Add a frame page). Right: the SkyPane name,
+the hardware type's name and a short "Scan to add this frame" line. Under the QR: the short printed
+address of the frame-data page (the public origin without its scheme plus `/frame-data`, 6 pt, one line,
+sized for hosts of about 35 characters), then the random label id in mono 5.5 pt. It is black on white in
+every theme (that is what is printed), type sizes in pt. In print only the label stays (navigation, header,
+page header, hint and toasts are removed, not hidden, so the document is one page). No public origin
+configured: a plain notice, status 503, no label. French uses "cadre" and "Scannez pour ajouter ce cadre".
+
 ## Sign-in, Credits and error pages
 
 - `login_shell` (`ui/shell.py`) is a separate minimal document with no nav: a glass card whose mark

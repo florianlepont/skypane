@@ -1,0 +1,10 @@
+Interim mean-current estimate, 2026-12-03 (Claude; not a tool output of wakemodel.py).
+Method: median voltage of the first and last 6 h of each window (23:30-06:00 Paris left out), rated discharge curve of logtools, rated capacity given by the owner (Frame of The City 10000 mAh, Petit Cadre 3000 mAh; owner-reported 2026-12-03). Charge fraction fall x capacity / hours.
+These are energy estimates from voltage and a rated curve, not current measurements; the rated capacities are not measurements.
+Caveat: the numbers are not consistent with the voltage slopes (Petit Cadre falls slower in P2 than P1 but the estimate rises) nor with the wake durations; the rated curve is not reliable for these packs here. Do not quote them as results.
+
+Frame of The City P1: 3988->3900 mV over 60 h, fraction 0.827->0.669; 10000 mAh: 26.26 mA (1580 mAh)
+Frame of The City P2: 3896->3890 mV over 28 h, fraction 0.659->0.647; 10000 mAh: 4.43 mA (122 mAh)
+Petit Cadre P1: 3978->3930 mV over 41 h, fraction 0.785->0.729; 3000 mAh: 4.13 mA (168 mAh)
+Petit Cadre P2: 3922->3894 mV over 42 h, fraction 0.720->0.655; 3000 mAh: 4.71 mA (196 mAh)
+Petit Cadre P3: 3890->3872 mV over 20 h, fraction 0.647->0.621; 3000 mAh: 3.96 mA (77 mAh)
