@@ -26,6 +26,7 @@ _EXACT = {
     "/account": ("admin",),
     "/users": ("admin",),
     "/audit": ("admin",),
+    "/console/versions": ("admin",),
     "/update": ("admin",),
     "/pair-frame": ("admin",),
     "/credits": ("admin",),

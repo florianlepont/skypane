@@ -117,6 +117,10 @@ NOT_INSTALLABLE_TEXT = i18n.msg("update.not_installable", "Not installable")
 BENCH_BADGE_TEXT = i18n.msg("update.bench", "Bench")
 # The running release's own chip.
 RUNNING_BADGE_TEXT = i18n.msg("update.running_badge", "Running")
+# The chips the release policy adds to a row.
+PROMOTED_CHIP_TEXT = i18n.msg("release_policy.chip_promoted", "Promoted")
+PAUSED_CHIP_TEXT = i18n.msg("release_policy.chip_paused", "Paused")
+CRITICAL_CHIP_TEXT = i18n.msg("release_policy.chip_critical", "Critical")
 # The dialog (and the page without script) that asks once before a release
 # is scheduled: "%s" is the release version. A rollback has its own words.
 ROLLBACK_CONFIRM_HEADING_TEMPLATE = i18n.msg("update.roll_back_to_s_question", "Revert to %s?")
@@ -565,6 +569,12 @@ def _release_title(release):
     return _DRAFT_SUFFIX.sub("", note) or note
 
 
+def release_title(release):
+    """`_release_title` for another page: the release's first note without
+    its trailing "(DRAFT ...)" tag, or "" when it has no note."""
+    return _release_title(release)
+
+
 # --- the version list ----------------------------------------------------
 
 
@@ -621,13 +631,21 @@ def _versions_card_html(ctx, view, releases):
 
 
 def _status_chip_html(release, newest):
-    """The row's chip: "Running" on the release the frame runs, "Newest" on
-    the latest release otherwise, nothing for the rest."""
+    """The row's chips: "Running" on the release the frame runs, "Newest" on
+    the latest release otherwise, then "Promoted", "Paused" and "Critical" when
+    the release policy says so; nothing for the rest."""
+    chips = ""
     if release.get("running"):
-        return ui_components.pill_html(i18n.t(RUNNING_BADGE_TEXT))
-    if newest:
-        return ui_components.pill_html(i18n.t(STATE_NEWEST_TEXT), tone="ok")
-    return ""
+        chips = ui_components.pill_html(i18n.t(RUNNING_BADGE_TEXT))
+    elif newest:
+        chips = ui_components.pill_html(i18n.t(STATE_NEWEST_TEXT), tone="ok")
+    if release.get("recommended"):
+        chips += ui_components.pill_html(i18n.t(PROMOTED_CHIP_TEXT), tone="info")
+    if release.get("paused"):
+        chips += ui_components.pill_html(i18n.t(PAUSED_CHIP_TEXT), tone="warn")
+    if release.get("critical"):
+        chips += ui_components.pill_html(i18n.t(CRITICAL_CHIP_TEXT), tone="warn")
+    return chips
 
 
 def _history_facts(release, now):
