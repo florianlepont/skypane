@@ -94,6 +94,21 @@ def module_app_server_factory(tmp_path_factory):
         server.stop()
 
 
+@pytest.fixture(autouse=True)
+def _fresh_prepare_throttle():
+    """The frame-preparation routes count refused attempts in process memory;
+    an in-process server shares that count across tests, so every test starts
+    and ends with it empty (only when the routes module is already loaded)."""
+    def reset():
+        loaded = sys.modules.get("companion.console.prepare")
+        if loaded is not None:
+            loaded.THROTTLE.reset()
+
+    reset()
+    yield
+    reset()
+
+
 @pytest.fixture
 def app_server_in_process(tmp_path):
     """A companion/app.py ThreadingHTTPServer running in THIS process's
