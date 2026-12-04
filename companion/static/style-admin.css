@@ -447,6 +447,122 @@
   overflow: hidden;
 }
 
+/* The fleet Versions page: one column of blocks, one block per hardware type. */
+.release-policy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.release-policy-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.release-policy__type {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-heading-size);
+  font-weight: var(--weight-title);
+  letter-spacing: -0.01em;
+}
+
+.release-policy .group-block,
+.release-policy .update-actions,
+.release-policy .toast {
+  margin: 0;
+}
+
+/* The rollout card: a heavier border in the colour of its state, the
+ * fleet progress as one bar (up to date, in error, waiting; each segment as
+ * wide as its frame count, which arrives as --seg) and the three counts. */
+.update-cta--rollout {
+  border-width: 2px;
+}
+
+.update-cta--rollout.update-cta--ok {
+  border-color: var(--color-status-ok);
+}
+
+.update-cta--rollout.update-cta--warn {
+  border-color: var(--color-status-warn);
+}
+
+.update-cta--rollout.update-cta--error {
+  border-color: var(--color-status-error);
+}
+
+.rollout-bar {
+  display: flex;
+  gap: var(--space-xs);
+  height: calc(var(--space-sm) + var(--space-xs));
+  overflow: hidden;
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.rollout-bar__seg {
+  flex: var(--seg, 0) 1 0;
+}
+
+.rollout-bar__seg--ok {
+  background: var(--color-status-ok);
+}
+
+.rollout-bar__seg--error {
+  background: var(--color-status-error);
+}
+
+.rollout-bar__seg--wait {
+  background: var(--color-status-warn);
+}
+
+.rollout-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* The owner note on the promote confirmation: the release's own message,
+ * quoted and read-only. */
+.release-note {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-left: var(--space-xs) solid var(--color-accent);
+  border-radius: var(--radius-control);
+  background: var(--color-control-wash);
+  overflow-wrap: anywhere;
+}
+
+/* Only while a rollout is in progress and frames are still waiting: the
+ * waiting part of the bar moves and the card's icon breathes. Reduced motion
+ * keeps both still. */
+@media (prefers-reduced-motion: no-preference) {
+  .rollout--live .rollout-bar__seg--wait {
+    background: repeating-linear-gradient(
+      135deg, var(--color-status-warn) 0 var(--space-sm), transparent var(--space-sm) var(--space-md));
+    background-size: var(--space-lg) 100%;
+    animation: rollout-stripes var(--motion-slow) linear infinite;
+  }
+
+  .rollout--live .update-cta__title .icon {
+    animation: rollout-breathe var(--motion-slow) ease-in-out infinite;
+  }
+}
+
+@keyframes rollout-stripes {
+  to {
+    background-position: var(--space-lg) 0;
+  }
+}
+
+@keyframes rollout-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 /* The action sits under the text on a phone, full width; on the right of
  * the card from 600px. Install is safety-relevant: it keeps the full touch
  * target at every width. */

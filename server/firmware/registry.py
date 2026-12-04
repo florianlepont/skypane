@@ -27,8 +27,10 @@ Storage layout under `state_dir`:
                                    type; schedule, floor and reconcile
                                    counter are independent per document.
                                    Each document also carries a `policy` object
-                                   (the recommended release of its type);
-                                   it is omitted from disk while empty, so a
+                                   (the recommended release of its type, the
+                                   paused releases and per-frame attempt
+                                   accounting), bounded on every load; it is
+                                   omitted from disk while empty, so a
                                    document that never had one keeps its bytes.
   firmware/registry.json.pre-fleet -- the original registry.json bytes,
                                    copied once before its first rewrite.
@@ -293,13 +295,162 @@ def _normalise_recommended(value):
     }
 
 
+# Bounds on one policy map: versions kept (the newest) and frame rows kept
+# per version (the first ids in sorted order), and the longest device id.
+_MAX_POLICY_VERSIONS = 64
+_MAX_POLICY_ROWS = 512
+_MAX_DEVICE_ID_CHARS = 64
+_MAX_PAUSE_TOKENS = 8
+_PAUSE_ACTORS = ("admin", "breaker")
+_PAUSE_REASONS = ("admin", "early_failures")
+
+
+def _is_version_key(value):
+    return isinstance(value, str) and len(value) <= VERSION_MAX_LEN and bool(VERSION_RE.match(value))
+
+
+def _is_count(value, maximum=None):
+    """A non-negative int that is not a bool, at most `maximum` when given."""
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        return False
+    return maximum is None or value <= maximum
+
+
+def _is_device_id(value):
+    return isinstance(value, str) and 1 <= len(value) <= _MAX_DEVICE_ID_CHARS
+
+
+def _capped_versions(raw):
+    """The (version, value) pairs of a mapping keyed by release version:
+    keys that are not versions are dropped and at most the newest
+    _MAX_POLICY_VERSIONS are kept, ordered by parsed version, newest first.
+    """
+    if not isinstance(raw, dict):
+        return []
+    pairs = [(key, value) for key, value in raw.items() if _is_version_key(key)]
+    pairs.sort(key=lambda pair: (parse_version(pair[0]), pair[0]), reverse=True)
+    return pairs[:_MAX_POLICY_VERSIONS]
+
+
+def _capped_rows(raw, normalise_row):
+    """The surviving rows of a mapping keyed by device id: invalid ids and
+    rows `normalise_row` returns None for are dropped, then the first
+    _MAX_POLICY_ROWS ids in sorted order are kept.
+    """
+    if not isinstance(raw, dict):
+        return {}
+    rows = {}
+    for device_id in sorted(key for key in raw if _is_device_id(key)):
+        row = normalise_row(raw[device_id])
+        if row is not None:
+            rows[device_id] = row
+        if len(rows) >= _MAX_POLICY_ROWS:
+            break
+    return rows
+
+
+def _normalise_pause(value):
+    if not isinstance(value, dict):
+        return None
+    if value.get("by") not in _PAUSE_ACTORS or value.get("reason") not in _PAUSE_REASONS:
+        return None
+    if not isinstance(value.get("at"), str) or not _is_count(value.get("frames")):
+        return None
+    tokens = value.get("tokens")
+    if not isinstance(tokens, list):
+        return None
+    return {
+        "by": value["by"], "at": value["at"], "reason": value["reason"],
+        "frames": value["frames"],
+        "tokens": [t for t in tokens if t in RESULT_TOKENS][:_MAX_PAUSE_TOKENS],
+    }
+
+
+def _normalise_paused(raw):
+    paused = {}
+    for version, row in _capped_versions(raw):
+        pause = _normalise_pause(row)
+        if pause is not None:
+            paused[version] = pause
+    return paused
+
+
+def _optional_text(value):
+    return value is None or isinstance(value, str)
+
+
+def _normalise_device_row(value):
+    if not isinstance(value, dict):
+        return None
+    attempts = value.get("attempts")
+    token = value.get("last_token")
+    if not _is_count(attempts, MAX_ATTEMPTS * 4):
+        return None
+    if token is not None and token not in RESULT_TOKENS:
+        return None
+    if not _optional_text(value.get("last_at")) or not _optional_text(value.get("installed_at")):
+        return None
+    return {
+        "attempts": attempts, "last_token": token,
+        "last_at": value.get("last_at"), "installed_at": value.get("installed_at"),
+    }
+
+
+def _normalise_device_rows(raw):
+    """Per-release, per-frame attempt accounting; a release left with no
+    valid row is omitted.
+    """
+    devices = {}
+    for version, rows in _capped_versions(raw):
+        kept = _capped_rows(rows, _normalise_device_row)
+        if kept:
+            devices[version] = kept
+    return devices
+
+
+def _normalise_last_result_row(value):
+    if not isinstance(value, dict):
+        return None
+    token = value.get("token")
+    if value.get("kind") not in ("installed", "failed", "rollback"):
+        return None
+    if not _is_version_key(value.get("version")) or not isinstance(value.get("at"), str):
+        return None
+    if token is not None and token not in RESULT_TOKENS:
+        return None
+    return {"kind": value["kind"], "version": value["version"], "token": token, "at": value["at"]}
+
+
+def _normalise_breaker_row(value):
+    if not isinstance(value, dict):
+        return None
+    if value.get("token") not in RESULT_TOKENS or not isinstance(value.get("at"), str):
+        return None
+    return {"token": value["token"], "at": value["at"]}
+
+
+def _normalise_breaker(raw):
+    breaker = {}
+    for version, rows in _capped_versions(raw):
+        kept = _capped_rows(rows, _normalise_breaker_row)
+        if kept:
+            breaker[version] = kept
+    return breaker
+
+
 def _normalise_policy(value):
-    """The update policy of a type document. Only the recommended pointer is
-    read from the file; the other keys stay at their empty default.
+    """The update policy of a type document, bounded and well formed
+    whatever the file holds: every map is typed field by field, wrong-typed
+    rows are dropped and oversized maps are cut, so a hostile or corrupt
+    file can never make a reader do unbounded work.
     """
     policy = _default_policy()
     if isinstance(value, dict):
         policy["recommended"] = _normalise_recommended(value.get("recommended"))
+        policy["paused"] = _normalise_paused(value.get("paused"))
+        policy["devices"] = _normalise_device_rows(value.get("devices"))
+        policy["last_result"] = _capped_rows(value.get("last_result"), _normalise_last_result_row)
+        policy["breaker"] = _normalise_breaker(value.get("breaker"))
     return policy
 
 
@@ -872,6 +1023,7 @@ def schedule_release(state_dir, version, running_version, now=None,
             "last_result": None,
             "installed_by": {},
         }
+        registry["policy"]["devices"].pop(version, None)
         _save_registry(state_dir, registry, hardware_type)
         return "scheduled"
 
@@ -881,8 +1033,9 @@ def set_recommended(state_dir, version, now=None, hardware_type=hardware.LEGACY_
     """Record `version` as the recommended release of `hardware_type`: the
     release every automatic frame of the type is offered. Recording intent
     only. Refused with "unknown" (not a release of this type's document),
-    "bench", "below_floor" or "image_missing" (the image file is absent or
-    its size differs from the release's); otherwise "recommended".
+    "paused", "bench", "below_floor" or "image_missing" (the image file is
+    absent or its size differs from the release's); otherwise
+    "recommended". Moving the pointer always starts it not critical.
     """
     now = now if now is not None else _utc_now_iso()
     _checked_type(hardware_type)
@@ -891,6 +1044,8 @@ def set_recommended(state_dir, version, now=None, hardware_type=hardware.LEGACY_
         release = _find_release(registry, version)
         if release is None:
             return "unknown"
+        if version in registry["policy"]["paused"]:
+            return "paused"
         if release.get("bench"):
             return "bench"
         if not at_or_above_floor(version, registry["floor_version"]):
@@ -904,6 +1059,107 @@ def set_recommended(state_dir, version, now=None, hardware_type=hardware.LEGACY_
         }
         _save_registry(state_dir, registry, hardware_type)
         return "recommended"
+
+
+def clear_recommended(state_dir, hardware_type=hardware.LEGACY_KEY):
+    """Withdraw the recommended release of `hardware_type`: "cleared", or
+    "none" when there was no pointer. Pauses and per-frame rows stay.
+    """
+    _checked_type(hardware_type)
+    with registry_lock(state_dir):
+        registry = _load_registry_for_write(state_dir, hardware_type)
+        if registry["policy"]["recommended"] is None:
+            return "none"
+        registry["policy"]["recommended"] = None
+        _save_registry(state_dir, registry, hardware_type)
+        return "cleared"
+
+
+def set_critical(state_dir, version, critical, hardware_type=hardware.LEGACY_KEY):
+    """Mark the current recommended release critical or not: "critical" or
+    "not_critical". Only the pointer can be marked; any other version, or
+    no pointer, is "not_recommended" and changes nothing.
+    """
+    _checked_type(hardware_type)
+    with registry_lock(state_dir):
+        registry = _load_registry_for_write(state_dir, hardware_type)
+        pointer = registry["policy"]["recommended"]
+        if pointer is None or pointer["version"] != version:
+            return "not_recommended"
+        flag = bool(critical)
+        if pointer["critical"] != flag:
+            pointer["critical"] = flag
+            _save_registry(state_dir, registry, hardware_type)
+        return "critical" if flag else "not_critical"
+
+
+def pause_release(state_dir, version, now=None, hardware_type=hardware.LEGACY_KEY,
+                  by="admin", reason="admin", frames=0, tokens=()):
+    """Withhold a published release from every frame of the type, whether or
+    not a frame has already been offered it: "paused", "already_paused"
+    (the first record is kept) or "unknown" (not a release of this
+    document). `by` is "admin" or "breaker", `reason` "admin" or
+    "early_failures"; `frames` and `tokens` carry the breaker's evidence.
+    """
+    if by not in _PAUSE_ACTORS or reason not in _PAUSE_REASONS:
+        raise ValueError("unknown pause actor or reason")
+    now = now if now is not None else _utc_now_iso()
+    _checked_type(hardware_type)
+    with registry_lock(state_dir):
+        registry = _load_registry_for_write(state_dir, hardware_type)
+        if _find_release(registry, version) is None:
+            return "unknown"
+        if version in registry["policy"]["paused"]:
+            return "already_paused"
+        registry["policy"]["paused"][version] = {
+            "by": by, "at": now, "reason": reason, "frames": max(int(frames), 0),
+            "tokens": [t for t in tokens if t in RESULT_TOKENS][:_MAX_PAUSE_TOKENS],
+        }
+        _save_registry(state_dir, registry, hardware_type)
+        return "paused"
+
+
+def resume_release(state_dir, version, hardware_type=hardware.LEGACY_KEY):
+    """Lift the pause of `version`: "resumed", or "not_paused" when it was
+    not paused. The breaker's evidence for the release is always cleared;
+    a pause that the breaker set also clears every frame's attempts on the
+    release, so the release starts over. An administrator's pause keeps
+    the attempts.
+    """
+    _checked_type(hardware_type)
+    with registry_lock(state_dir):
+        registry = _load_registry_for_write(state_dir, hardware_type)
+        policy = registry["policy"]
+        pause = policy["paused"].pop(version, None)
+        if pause is None:
+            return "not_paused"
+        policy["breaker"].pop(version, None)
+        if pause["by"] == "breaker":
+            policy["devices"].pop(version, None)
+        _save_registry(state_dir, registry, hardware_type)
+        return "resumed"
+
+
+def reset_attempts(state_dir, version, device_id, hardware_type=hardware.LEGACY_KEY):
+    """Give one frame its attempts back on one release: "reset", or "none"
+    when the frame has no counted attempts there. A row that records an
+    install time stays with its attempts at 0; any other row is removed.
+    """
+    _checked_type(hardware_type)
+    with registry_lock(state_dir):
+        registry = _load_registry_for_write(state_dir, hardware_type)
+        rows = registry["policy"]["devices"].get(version, {})
+        row = rows.get(device_id)
+        if row is None or (row["attempts"] == 0 and row["installed_at"] is not None):
+            return "none"
+        if row["installed_at"] is None:
+            del rows[device_id]
+            if not rows:
+                del registry["policy"]["devices"][version]
+        else:
+            row["attempts"] = 0
+        _save_registry(state_dir, registry, hardware_type)
+        return "reset"
 
 
 def _image_matches_release(state_dir, release):
@@ -943,7 +1199,8 @@ def cancel_schedule(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
 
 def apply_reconcile(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
     """The one locked I/O wrapper around reconcile(), used by the poll
-    loop. Writes only when reconciled_seq actually moved.
+    loop. Writes only when reconcile changed the document, and logs a
+    release the breaker paused by version and type only.
     """
     now = now if now is not None else _utc_now_iso()
     _checked_type(hardware_type)
@@ -951,8 +1208,15 @@ def apply_reconcile(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
         registry = _load_registry_for_write(state_dir, hardware_type)
         device_report = load_device_report(state_dir)
         new_registry, outcomes = reconcile(registry, device_report, now)
-        if new_registry.get("reconciled_seq") != registry.get("reconciled_seq"):
+        if new_registry != registry:
             _save_registry(state_dir, new_registry, hardware_type)
+        for kind, version, reason in outcomes:
+            if kind == "paused":
+                print(
+                    "firmware_registry: release %s paused for type %s (%s)"
+                    % (version, hardware_type, reason),
+                    file=sys.stderr,
+                )
         return outcomes
 
 

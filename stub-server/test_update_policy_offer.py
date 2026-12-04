@@ -6,6 +6,13 @@ A release recorded as the recommended one of a hardware type is offered, at
 each frame's own next allowed wake, to every frame of that type that runs an
 older build; one frame's completed installation changes nothing for the
 others. With no recommended release nothing is offered to anybody.
+
+Each frame's own update settings decide the rest: a frame on automatic
+updates follows the recommended release, an "ask me" frame waits for its
+owner's accept, a critical release lifts only that wait, and neither quiet
+hours nor a low or unknown battery is ever overridden. A paused release
+stops being offered at the next poll, to a frame that had acknowledged it
+too. The administrator's explicit schedule is judged as before.
 """
 import json
 import os
@@ -28,13 +35,15 @@ from skypane_update_fleet import (  # noqa: E402
     seed_same_type_frames,
 )
 
-from server import device_policy, hardware  # noqa: E402
+from server import device_config, device_policy, hardware  # noqa: E402
 from server.firmware import registry as firmware_registry  # noqa: E402
 
 SIM_ENV = {"SKYPANE_SIM_HARDWARE": "1"}
 SIM_TYPE = hardware.SIM_CLONE_KEY
 OLD = "fw-v1.0.0"
 NEW = "fw-v1.1.0"
+OTHER = "fw-v1.2.0"
+RESPONSE_KEYS = {"firmware", "image_hash", "image_url", "led_enabled", "reset", "sleep_s"}
 
 
 @pytest.fixture
@@ -55,6 +64,7 @@ def _poll(server, frame, fw_version=OLD, **kwargs):
     status, doc = server.display(
         frame.token, frame_headers(frame, fw_version, **kwargs))
     assert status == 200, doc
+    assert set(doc) == RESPONSE_KEYS
     return doc
 
 
@@ -158,3 +168,129 @@ def test_the_recommended_release_needs_the_profile_battery_level(fleet, server):
     assert _poll(server, frame, battery_mv="3650")["firmware"] is None
     assert _poll(server, frame, battery_mv=None)["firmware"] is None
     assert _poll(server, frame, battery_mv="3700")["firmware"]["version"] == NEW
+
+
+def _ask(frame, accepted=None):
+    device_config.save_device_config(
+        frame.state_dir, update_mode="ask", update_accepted_version=accepted)
+
+
+def _raw_config(frame, text):
+    with open(os.path.join(frame.state_dir, "device_config.json"), "w") as fh:
+        fh.write(text)
+
+
+def _offered_events(state_dir, frame):
+    report = firmware_registry.load_device_report(state_dir)
+    events = report["devices"].get(frame.mac, {}).get("events", [])
+    return [e for e in events if e["kind"] == "offered"]
+
+
+def test_the_live_frame_follows_automatic_updates_by_default(fleet, server):
+    state_dir = fleet.live.state_dir
+    assert _poll(server, fleet.live)["firmware"] is None
+
+    sha = publish_for_type(state_dir, NEW, hardware.LEGACY_KEY)
+    assert firmware_registry.set_recommended(state_dir, NEW) == "recommended"
+    offer = _poll(server, fleet.live)["firmware"]
+    assert offer["version"] == NEW
+    assert offer["sha256"] == "sha256:" + sha
+    # The promotion of the legacy type never reaches a frame of another type.
+    assert _poll(server, fleet.frames[0])["firmware"] is None
+
+
+def test_an_ask_me_frame_is_offered_nothing_until_its_owner_accepts(fleet, server):
+    _promote(fleet.live.state_dir)
+    frame = fleet.frames[0]
+    _ask(frame)
+    assert _poll(server, frame)["firmware"] is None
+
+    _ask(frame, accepted=NEW)
+    assert _poll(server, frame)["firmware"]["version"] == NEW
+
+
+def test_an_acceptance_of_another_version_offers_nothing(fleet, server):
+    _promote(fleet.live.state_dir)
+    frame = fleet.frames[0]
+    _ask(frame, accepted="fw-v1.0.5")
+    assert _poll(server, frame)["firmware"] is None
+    # The other frames, on automatic, are unaffected by this frame's choice.
+    assert _poll(server, fleet.frames[1])["firmware"]["version"] == NEW
+
+
+def test_a_critical_release_reaches_an_ask_me_frame_without_acceptance(fleet, server):
+    state_dir = fleet.live.state_dir
+    _promote(state_dir)
+    frame = fleet.frames[0]
+    _ask(frame)
+    assert _poll(server, frame)["firmware"] is None
+
+    assert firmware_registry.set_critical(
+        state_dir, NEW, True, hardware_type=SIM_TYPE) == "critical"
+    assert _poll(server, frame)["firmware"]["version"] == NEW
+
+
+def test_a_critical_release_never_passes_quiet_hours_or_a_low_battery(fleet, server):
+    state_dir = fleet.live.state_dir
+    _promote(state_dir)
+    assert firmware_registry.set_critical(
+        state_dir, NEW, True, hardware_type=SIM_TYPE) == "critical"
+    frame = fleet.frames[0]
+    _ask(frame)
+    assert _poll(server, frame, battery_mv="3650")["firmware"] is None
+    assert _poll(server, frame, battery_mv=None)["firmware"] is None
+
+    device_config.save_device_config(
+        frame.state_dir, quiet_hours_enabled=True,
+        quiet_hours_start=_paris_hm(-1), quiet_hours_end=_paris_hm(+2))
+    assert _poll(server, frame)["firmware"] is None
+    device_config.save_device_config(frame.state_dir, quiet_hours_enabled=False)
+    assert _poll(server, frame)["firmware"]["version"] == NEW
+
+
+def test_a_pause_stops_the_offer_to_a_frame_that_acknowledged_it(fleet, server):
+    state_dir = fleet.live.state_dir
+    _promote(state_dir)
+    frame_a, frame_b = fleet.frames[:2]
+    assert _poll(server, frame_a)["firmware"]["version"] == NEW
+    assert len(_offered_events(state_dir, frame_a)) == 1
+
+    assert firmware_registry.pause_release(
+        state_dir, NEW, hardware_type=SIM_TYPE) == "paused"
+    assert _poll(server, frame_a)["firmware"] is None
+    assert _poll(server, frame_b)["firmware"] is None
+    assert len(_offered_events(state_dir, frame_a)) == 1
+
+    assert firmware_registry.resume_release(
+        state_dir, NEW, hardware_type=SIM_TYPE) == "resumed"
+    assert _poll(server, frame_a)["firmware"]["version"] == NEW
+    assert _poll(server, frame_b)["firmware"]["version"] == NEW
+
+
+def test_an_unrecognised_update_mode_is_never_offered_automatically(fleet, server):
+    _promote(fleet.live.state_dir)
+    frame = fleet.frames[0]
+    _raw_config(frame, json.dumps({"update_mode": "never"}))
+    assert _poll(server, frame)["firmware"] is None
+
+
+def test_an_unreadable_config_reads_as_automatic(fleet, server):
+    _promote(fleet.live.state_dir)
+    frame = fleet.frames[0]
+    _raw_config(frame, "{not json")
+    assert _poll(server, frame)["firmware"]["version"] == NEW
+
+
+def test_the_administrators_schedule_still_reaches_an_ask_me_frame(fleet, server):
+    state_dir = fleet.live.state_dir
+    _promote(state_dir)
+    publish_for_type(state_dir, OTHER, SIM_TYPE)
+    assert firmware_registry.schedule_release(
+        state_dir, OTHER, OLD, hardware_type=SIM_TYPE) == "scheduled"
+    frame = fleet.frames[0]
+    _ask(frame)
+    device_config.save_device_config(
+        frame.state_dir, quiet_hours_enabled=True,
+        quiet_hours_start=_paris_hm(-1), quiet_hours_end=_paris_hm(+2))
+    offer = _poll(server, frame, battery_mv=None)["firmware"]
+    assert offer["version"] == OTHER

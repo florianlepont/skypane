@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The update facts of companion frames, as plain dicts a page can render.
+
+The firmware registry and the device report key a frame by its MAC address;
+the companion keys it by the fleet id. `frame_mac` is the one place that
+maps one to the other: the address is read here, used to pick the frame's
+own report entry and rows, and never returned. `frame_update_for` gives an
+owner one frame's facts, `type_rows_for` gives an administrator one row per
+frame of a hardware type. Neither carries a MAC, a token or another frame's
+data.
+"""
+import sqlite3
+import time
+from datetime import datetime, timezone
+
+from companion import device_scope, page_context, prefs
+from server import device_config, fleet_db, history_db, update_settings
+from server.firmware import frame_update
+from server.firmware import registry as firmware_registry
+
+
+def frame_mac(root_state_dir, device):
+    """The frame's registered MAC from fleet.db, or None for a frame
+    without a row (the synthetic live frame included) or when the database
+    cannot be read. The address is a lookup key for this module only.
+    """
+    try:
+        conn = fleet_db.connect_readonly(root_state_dir)
+    except (fleet_db.FleetDbError, sqlite3.Error, OSError):
+        return None
+    try:
+        row = fleet_db.get_device(conn, device.id)
+        mac = row["mac"] if row is not None else None
+    except (fleet_db.FleetDbError, sqlite3.Error, OSError):
+        return None
+    finally:
+        conn.close()
+    return mac if isinstance(mac, str) and mac else None
+
+
+def _clock(ctx):
+    """(ISO time, epoch seconds) of the request: the context's own clock
+    when it parses, else the wall clock.
+    """
+    now = ctx.now or history_db.utc_now_iso()
+    try:
+        parsed = datetime.fromisoformat(now)
+    except ValueError:
+        return history_db.utc_now_iso(), time.time()
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return now, parsed.timestamp()
+
+
+class _Loaded:
+    """The fleet-wide documents one render reads: the type's registry and
+    the device report, from the root state directory.
+    """
+
+    def __init__(self, ctx, hardware_type):
+        self.ctx = ctx
+        self.root = ctx.root_state_dir or ctx.state_dir
+        self.now, self.epoch = _clock(ctx)
+        self.report = firmware_registry.load_device_report(self.root)
+        try:
+            self.registry = firmware_registry.load_registry(self.root, hardware_type)
+        except ValueError:
+            self.registry = None
+
+    def settings(self, device):
+        cfg = device_config.load_device_config(device.state_dir)
+        return update_settings.offer_settings(cfg, self.epoch)
+
+
+def _result_dict(result):
+    if result is None:
+        return None
+    return {"kind": result.kind, "version": result.version, "at": result.at}
+
+
+def _first_note(registry, version):
+    for release in registry.get("releases", []):
+        if release.get("version") != version:
+            continue
+        notes = release.get("notes")
+        if isinstance(notes, list) and notes and isinstance(notes[0], str):
+            return notes[0]
+    return ""
+
+
+def _summary(registry, state):
+    """The owner summary in the request language, else the English one,
+    else the release's first note.
+    """
+    chosen = state.summary_fr if prefs.current_lang() == "fr" else state.summary_en
+    return chosen or state.summary_en or _first_note(registry, state.target_version)
+
+
+def _state_for(loaded, device):
+    """(registry, state) of one frame; a type this host cannot read has an
+    empty registry and nothing due.
+    """
+    settings = loaded.settings(device)
+    registry = loaded.registry
+    if registry is None:
+        registry = {}
+    state = frame_update.frame_update_state(
+        registry, loaded.report, frame_mac(loaded.root, device), settings, loaded.now)
+    return registry, state
+
+
+def frame_update_for(ctx, device):
+    """One frame's update facts for its owner: the running version, the
+    last report time, how its last installation ended, the update state
+    (none, available, pending or critical), the target version with its
+    summary in the request language, whether it is critical, the frame's
+    mode, the version its owner accepted, whether a due update is held for
+    quiet hours, the attempts used on the target and the reason. Plain
+    values only, with no identifier of the frame.
+    """
+    ctx = page_context.coerce(ctx)
+    loaded = _Loaded(ctx, device.hardware_type)
+    registry, state = _state_for(loaded, device)
+    return {
+        "running_version": state.running_version,
+        "reported_at": state.reported_at,
+        "last_result": _result_dict(state.last_result),
+        "owner_state": state.owner_state,
+        "target_version": state.target_version,
+        "summary": _summary(registry, state) if state.target_version else "",
+        "critical": state.critical,
+        "mode": state.mode,
+        "accepted_version": state.accepted_version,
+        "held": state.held,
+        "attempts_used": state.attempts_used,
+        "reason": state.reason,
+    }
+
+
+def _row_for(device, row):
+    return {
+        "id": device.id,
+        "name": device.name,
+        "running_version": row.running_version,
+        "reported_at": row.reported_at,
+        "mode": row.mode,
+        "last_result": _result_dict(row.last_result),
+        "attempts_used": row.attempts_used,
+        "accepted_version": row.accepted_version,
+        "reason": row.reason,
+    }
+
+
+def type_rows_for(ctx, hardware_type):
+    """One administrator row per companion frame of `hardware_type`, keyed
+    by the companion frame id and name, never by the MAC. A frame the
+    device report does not list yet has a row with nothing running.
+    """
+    ctx = page_context.coerce(ctx)
+    loaded = _Loaded(ctx, hardware_type)
+    devices = [
+        d for d in device_scope.load_devices(loaded.root)
+        if d.hardware_type == hardware_type
+    ]
+    registry = loaded.registry if loaded.registry is not None else {}
+    macs = {d.id: frame_mac(loaded.root, d) for d in devices}
+    settings = {
+        mac: loaded.settings(d) for d in devices if (mac := macs[d.id]) is not None}
+    listed = {
+        row.device_id: row
+        for row in frame_update.frame_rows(registry, loaded.report, settings, loaded.now)}
+    rows = []
+    for device in devices:
+        mac = macs[device.id]
+        row = listed.get(mac) if mac is not None else None
+        if row is None:
+            row = frame_update.frame_update_state(
+                registry, loaded.report, mac, loaded.settings(device), loaded.now)
+        rows.append(_row_for(device, row))
+    return rows

@@ -101,8 +101,8 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.append(_SCRIPT_DIR)
 
 from server import (
-    device_dirs, fleet_db, fleet_ops, hardware,
-    history_db, image_container, state_store,
+    device_config, device_dirs, fleet_db, fleet_ops, hardware,
+    history_db, image_container, state_store, update_settings,
 )
 from server.firmware import offer_policy
 from server.firmware import registry as firmware_registry
@@ -522,19 +522,6 @@ def _record_device_health(device_state_dir, headers, battery_mv):
         pass
 
 
-def _in_quiet_hours(device_state_dir, now_utc):
-    """True when `now_utc` falls inside the frame's saved quiet-hours
-    window, evaluated in the frame's own zone; False when quiet hours are
-    off. Reads the same saved window sleep_s extends over.
-    """
-    window = read_quiet_hours(device_state_dir)
-    if window is None:
-        return False
-    remaining = seconds_until_quiet_hours_end(
-        now_utc, window[0], window[1], read_timezone(device_state_dir))
-    return remaining is not None
-
-
 def _schedule_rules(registry, entry, battery_low_active, base_url):
     """The schedule's rule set as the registry module serves it: the
     offer from `compute_offer()` with a coarse reason (the device
@@ -702,6 +689,11 @@ def _record_device_report_and_offer(
     if hardware_type is _UNSET:
         hardware_type = resolve_hardware_type(state_dir, device_id)
     base_url = "%s://%s" % (image_url_scheme, host)
+    # The frame's own update settings: one fail-open read per poll (an
+    # unreadable file reads as automatic), also outside every lock.
+    frame_dir = state_dir if device_state_dir is None else device_state_dir
+    settings = update_settings.offer_settings(
+        device_config.load_device_config(frame_dir), time.time())
 
     # registry_lock is taken first, _device_report_lock second -- the
     # same lock server.firmware.registry's own writers (schedule_release,
@@ -718,7 +710,6 @@ def _record_device_report_and_offer(
     # as "no offer this poll", never a 500.
     with firmware_registry.registry_lock(state_dir), _device_report_lock:
         registry = _registry_for_type(state_dir, hardware_type)
-        frame_dir = state_dir if device_state_dir is None else device_state_dir
         battery_low_active = read_battery_low_active(frame_dir)
 
         device_report = firmware_registry.load_device_report(state_dir)
@@ -745,7 +736,8 @@ def _record_device_report_and_offer(
                 battery_min_mv=(
                     BATTERY_CRITICAL_RECOVER_MV if battery_min_mv is None
                     else battery_min_mv),
-                in_quiet_hours=_in_quiet_hours(frame_dir, datetime.now(timezone.utc)))
+                in_quiet_hours=settings.in_quiet_hours,
+                update_mode=settings.mode, accepted_version=settings.accepted_version)
         offer = decision.offer
         if offer is not None:
             next_seq += 1

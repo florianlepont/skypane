@@ -245,6 +245,30 @@ frame). Console label "Airline editor", bar label "Editor".
   built by `update-question.js`); without script the form posts without `confirm` and the server
   answers with one confirmation card (the question, what will happen, Cancel beside Install). The
   standalone `/update` page redirects to the frame's Versions page when it can.
+- **Release policy card** (`/console/versions`, `pages/release_policy_card.py`, `release_policy.py`,
+  administrator only, one section per hardware type, opened by its address until the frame's Versions page links to it): the fleet-wide
+  page where an administrator decides which release the frames install on their own. Everything is
+  built from the shared helpers (`ui.groups`, `ui.components`, the `.update-cta` card, `.theme-form`),
+  44px controls and tokens only.
+  - **Rollout card** on top (`.update-cta--rollout`), titled "Rollout in progress", "Rollout paused",
+    "Rollout stopped" or "Rollout complete", with the `n/N` frames up to date, a segmented bar
+    (`.rollout-bar`: up to date, in error, waiting) and three count pills. The bar stripes and the card
+    breathes only while the rollout is in progress and only under `prefers-reduced-motion: no-preference`;
+    reduced motion shows it still. The bar carries a text alternative with the three counts.
+  - **Chips:** the frame's Versions page and the page header show Promoted (info), Paused (warn) and
+    Critical (warn) next to the release, never a colour alone.
+  - **One click, no dialog:** Pause and Cancel promotion post straight away (the wording says they can be
+    undone); the result is a toast in the console flash cookie. **One confirmation card** (the question,
+    one sentence of what happens, the count of frames that install on their own against those that ask
+    first, Cancel beside the action) for Promote, Resume and Mark as critical. The critical switch lives in
+    the promote card, and says it still never installs on a low battery or in quiet hours. Resume after the
+    breaker tripped says in one sentence that it clears the failures and every frame's attempts.
+  - **Breaker sentence:** a tripped release is a warning card "Paused automatically" saying how many
+    different frames failed within how many hours of the promotion; the policy rows show the window and
+    the `failed/needed` count.
+  - **Owner note:** one read-only block, prefilled from the release tag or commit message (any language),
+    with a help line that it cannot be edited here. No hardware-type chooser: promotion applies to the
+    section's type. No postponement control anywhere.
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
   compact section: the owner with Reassign, the co-managers, one Add control and Retire with its
   one-line hint (no helper sentences; the long wording lives in the confirmation dialogs). The

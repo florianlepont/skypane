@@ -11,6 +11,7 @@ lives in `server/firmware/offer_policy.py`.
 here and re-exports it, so callers keep one import.
 """
 import copy
+from datetime import datetime, timedelta, timezone
 
 from server import hardware
 from server.firmware import offer_policy
@@ -102,15 +103,16 @@ def acknowledged(schedule, device_report):
 # parameter. This is what keeps the offer gate, the outcome transitions
 # and the view model testable without a filesystem.
 
-def compute_offer(registry, device_entry, battery_low_active, base_url):
+def compute_offer(registry, device_entry, battery_low_active, base_url, device_id=None):
     """The device offer for the administrator's explicit schedule, or
     None. Deliberately has no quiet-hours or display-off parameter at
     all -- a scheduled update goes out at the frame's next wake whatever
-    the mode, so only these four inputs ever decide whether an offer is
-    served. The rule set itself lives in `offer_policy.scheduled_rules`.
+    the mode, so only these inputs ever decide whether an offer is
+    served. The rule set itself lives in `offer_policy.scheduled_rules`;
+    a `device_id` judges the attempts rule by that frame's own failures.
     """
     return offer_policy.scheduled_rules(
-        registry, device_entry, battery_low_active, base_url)[0]
+        registry, device_entry, battery_low_active, base_url, device_id=device_id)[0]
 
 
 def _collect_events(device_report, min_seq, hardware_type=hardware.LEGACY_KEY):
@@ -135,107 +137,281 @@ def _collect_events(device_report, min_seq, hardware_type=hardware.LEGACY_KEY):
 def _a_frame_is_still_due(registry, device_report, hardware_type):
     """True when some frame of `hardware_type` that has not installed the
     current schedule would still be offered it. The offer rule itself
-    decides, so a frame below the floor, one whose attempts are used up
-    and one already on the target release are never waited for.
+    decides, with each frame's own attempts, so a frame below the floor,
+    one whose attempts are used up and one already on the target release
+    are never waited for.
     """
     installed = _installed_devices(registry.get("schedule"))
     for device_id, device_entry in device_report.get("devices", {}).items():
         if device_id in installed or _entry_type(device_entry) != hardware_type:
             continue
-        if compute_offer(registry, device_entry, False, "") is not None:
+        if compute_offer(registry, device_entry, False, "", device_id=device_id) is not None:
             return True
     return False
 
 
+# --- Reconcile -----------------------------------------------------------
+#
+# One pass folds every unreconciled result event into the document: the
+# frame's own row for the release, its last result, the schedule's
+# informational counters and the type-level last outcome; after the batch the
+# schedule is settled.
+
+# The breaker: a release pauses itself for a type when this many distinct
+# frames fail it, or roll back from it, within this many seconds of its
+# promotion (or, with no promotion, of its schedule).
+BREAKER_EARLY_WINDOW_S = 72 * 3600
+BREAKER_DISTINCT_FRAMES = 2
+
+# The most attempts one frame's row can hold: the loader's own bound.
+_MAX_ROW_ATTEMPTS = MAX_ATTEMPTS * 4
+_MAX_DEVICE_ID_CHARS = 64
+
+
+class _Batch:
+    """What one reconcile pass collects besides the document's changes."""
+
+    def __init__(self):
+        self.outcomes = []
+        self.installed_seen = False
+        self.exhausted = False
+        self.exhausted_fw = None
+
+
+def _usable_device_id(device_id):
+    return isinstance(device_id, str) and 1 <= len(device_id) <= _MAX_DEVICE_ID_CHARS
+
+
+def _policy_for_write(registry):
+    """The document's policy object with every map present, created when
+    the document has none.
+    """
+    policy = registry.get("policy")
+    if not isinstance(policy, dict):
+        policy = registry["policy"] = {}
+    policy.setdefault("recommended", None)
+    for key in ("paused", "devices", "last_result", "breaker"):
+        if not isinstance(policy.get(key), dict):
+            policy[key] = {}
+    return policy
+
+
+def _device_row(policy, version, device_id):
+    rows = policy["devices"].setdefault(version, {})
+    return rows.setdefault(device_id, {
+        "attempts": 0, "last_token": None, "last_at": None, "installed_at": None,
+    })
+
+
+def _record_install(registry, device_id, version, now):
+    """Record an installation on the frame's row and last result, and on
+    the release's install history the first time this frame installs it.
+    Only a release of this document is accounted.
+    """
+    release = _find_release(registry, version)
+    if release is None:
+        return
+    if _usable_device_id(device_id):
+        policy = _policy_for_write(registry)
+        row = _device_row(policy, version, device_id)
+        if row["installed_at"] is not None:
+            return
+        row["installed_at"] = now
+        policy["last_result"][device_id] = {
+            "kind": "installed", "version": version, "token": "installed", "at": now,
+        }
+    release["installed_at"].append(now)
+
+
+def _record_failure(registry, device_id, version, token, event, now):
+    """Count a failure or rollback on the frame's row for the release and
+    keep it as the frame's last result. The new attempt count, or None
+    when the release or the frame id is not one to account.
+    """
+    if _find_release(registry, version) is None or not _usable_device_id(device_id):
+        return None
+    policy = _policy_for_write(registry)
+    row = _device_row(policy, version, device_id)
+    row["attempts"] = min(row["attempts"] + 1, _MAX_ROW_ATTEMPTS)
+    row["last_token"] = token
+    row["last_at"] = now
+    policy["last_result"][device_id] = {
+        "kind": "rollback" if token == "rollback" else "failed",
+        "version": version, "token": token, "at": now,
+    }
+    _note_early_failure(registry, device_id, version, token, event, now)
+    return row["attempts"]
+
+
+def _parse_time(text):
+    """An aware datetime for an ISO timestamp (a naive one reads as UTC),
+    or None when it is not one.
+    """
+    if not isinstance(text, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def _early_anchor(registry, version):
+    """The time the early-failure window of `version` starts from: its
+    promotion when it is the recommended release, else its schedule, else
+    None (a release that is neither has no window).
+    """
+    policy = registry.get("policy")
+    pointer = policy.get("recommended") if isinstance(policy, dict) else None
+    if isinstance(pointer, dict) and pointer.get("version") == version:
+        return _parse_time(pointer.get("set_at"))
+    schedule = registry.get("schedule")
+    if isinstance(schedule, dict) and schedule.get("version") == version:
+        return _parse_time(schedule.get("scheduled_at"))
+    return None
+
+
+def _note_early_failure(registry, device_id, version, token, event, now):
+    """Keep this frame's failure as breaker evidence when the event's own
+    time falls in the release's window. An unreadable event time counts
+    as the time of the reconcile.
+    """
+    anchor = _early_anchor(registry, version)
+    if anchor is None:
+        return
+    at = event.get("at") if _parse_time(event.get("at")) is not None else now
+    happened = _parse_time(at)
+    if happened is None or not anchor <= happened < anchor + timedelta(
+            seconds=BREAKER_EARLY_WINDOW_S):
+        return
+    policy = _policy_for_write(registry)
+    policy["breaker"].setdefault(version, {})[device_id] = {"token": token, "at": at}
+
+
+def _trip_breakers(registry, now, batch):
+    """Pause every release with evidence from enough distinct frames that
+    is not paused already (an administrator's pause is left as it is).
+    """
+    policy = registry.get("policy")
+    if not isinstance(policy, dict) or not isinstance(policy.get("breaker"), dict):
+        return
+    policy = _policy_for_write(registry)
+    for version in sorted(policy["breaker"]):
+        rows = policy["breaker"][version]
+        if len(rows) < BREAKER_DISTINCT_FRAMES or version in policy["paused"]:
+            continue
+        policy["paused"][version] = {
+            "by": "breaker", "at": now, "reason": "early_failures",
+            "frames": len(rows),
+            "tokens": sorted({row["token"] for row in rows.values()}),
+        }
+        batch.outcomes.append(("paused", version, "early_failures"))
+
+
+def _fold_installed(registry, schedule, device_id, version, now, batch):
+    if schedule is not None:
+        installed_by = schedule.setdefault("installed_by", {})
+        if device_id in installed_by:
+            return
+        installed_by[device_id] = now
+        batch.installed_seen = True
+        batch.outcomes.append(("installed", version, None))
+    _record_install(registry, device_id, version, now)
+    registry["last_outcome"] = {
+        "kind": "installed", "version": version, "back_on": None, "at": now,
+    }
+
+
+def _fold_failure(registry, schedule, device_id, version, event, fw_version, now, batch):
+    token = event.get("token")
+    attempts = _record_failure(registry, device_id, version, token, event, now)
+    if schedule is not None:
+        schedule["attempts"] = schedule.get("attempts", 0) + 1
+        schedule["last_result"] = token
+        if attempts is not None and attempts >= MAX_ATTEMPTS:
+            batch.exhausted = True
+            batch.exhausted_fw = fw_version
+    if token == "rollback":
+        registry["last_outcome"] = {
+            "kind": "rollback", "version": version, "back_on": fw_version, "at": now,
+        }
+
+
+def _fold_event(registry, event, device_id, fw_version, now, batch):
+    """Apply one result event. Attempts and the schedule's own state move
+    only for an event of the current schedule's id; any other event still
+    refreshes the frame's row and the type-level last outcome.
+    """
+    token = event.get("token")
+    schedule = registry.get("schedule")
+    if schedule is not None and event.get("schedule_id") != schedule.get("id"):
+        schedule = None
+    if schedule is not None:
+        if token in ("trial", "deferred-battery"):
+            return
+        version = schedule["version"]
+    else:
+        version = event.get("version")
+    if token == "installed":
+        _fold_installed(registry, schedule, device_id, version, now, batch)
+    elif token in COUNTED_FAILURES:
+        _fold_failure(registry, schedule, device_id, version, event, fw_version, now, batch)
+
+
+def _settle_schedule(registry, device_report, hardware_type, now, batch):
+    """Decided once the whole batch is applied and reconciled_seq has
+    moved. When no frame of the type is still due for the schedule it is
+    cleared if a frame installed it in this batch, else marked failed if a
+    frame used up its attempts on it in this batch; otherwise it stays.
+    """
+    if not (batch.installed_seen or batch.exhausted):
+        return
+    schedule = registry.get("schedule")
+    if schedule is None or _a_frame_is_still_due(registry, device_report, hardware_type):
+        return
+    if batch.exhausted:
+        batch.outcomes.append(("failed", schedule["version"], batch.exhausted_fw))
+    if batch.installed_seen:
+        registry["schedule"] = None
+        return
+    schedule["state"] = "failed"
+    schedule["failed_at"] = now
+    registry["last_outcome"] = {
+        "kind": "failed", "version": schedule["version"],
+        "back_on": batch.exhausted_fw, "at": now,
+    }
+
+
 def reconcile(registry, device_report, now):
     """Turn every unreconciled device report event into a registry
-    update and a list of install/failure outcomes. Deep-copies `registry` -- neither
-    input is ever mutated. Only "result" events for the *current*
-    schedule's id move attempts; a "result" for
-    any other schedule id still refreshes last_outcome for "installed"/
-    "rollback" but never touches attempts. An "installed" result is
-    recorded per frame in the schedule's `installed_by`, and the schedule
-    is cleared only once no other frame of the type is still due for it,
-    so a release scheduled for a hardware type reaches every frame of
-    that type. reconciled_seq always advances to the highest seq seen,
+    update and a list of outcomes. Deep-copies `registry` -- neither input
+    is ever mutated. A result for a release of the document is recorded
+    per frame and release (attempts, install time, last result); the
+    schedule's own attempts only count as information, and the schedule
+    fails only when a frame has used up its attempts on it and no other
+    frame of the type is still due. An "installed" result of the current
+    schedule is recorded per frame in the schedule's `installed_by`, and
+    the schedule is cleared once no other frame of the type is still due
+    for it, so a release scheduled for a hardware type reaches every frame
+    of that type. reconciled_seq always advances to the highest seq seen,
     offered events included, so a replay with unchanged input produces
     no new outcome and no change.
     """
     new_registry = copy.deepcopy(registry)
-    outcomes = []
-    reconciled_seq = new_registry.get("reconciled_seq", 0)
-    highest_seq = reconciled_seq
+    batch = _Batch()
+    highest_seq = new_registry.get("reconciled_seq", 0)
     doc_type = _document_type(new_registry)
 
-    installed_seen = False
-
-    for seq, event, device_fw_version, device_id in _collect_events(device_report, reconciled_seq, doc_type):
-        if seq > highest_seq:
-            highest_seq = seq
-        if event.get("kind") != "result":
-            continue
-
-        token = event.get("token")
-        event_version = event.get("version")
-        schedule = new_registry.get("schedule")
-        current_id = schedule.get("id") if schedule is not None else None
-
-        if schedule is not None and event.get("schedule_id") == current_id:
-            if token in ("trial", "deferred-battery"):
-                continue
-            if token == "installed":
-                installed_by = schedule.setdefault("installed_by", {})
-                if device_id in installed_by:
-                    continue
-                installed_by[device_id] = now
-                installed_seen = True
-                release = _find_release(new_registry, schedule["version"])
-                if release is not None:
-                    release["installed_at"].append(now)
-                new_registry["last_outcome"] = {
-                    "kind": "installed", "version": schedule["version"],
-                    "back_on": None, "at": now,
-                }
-                outcomes.append(("installed", schedule["version"], None))
-            elif token in COUNTED_FAILURES:
-                schedule["attempts"] = schedule.get("attempts", 0) + 1
-                schedule["last_result"] = token
-                if token == "rollback":
-                    new_registry["last_outcome"] = {
-                        "kind": "rollback", "version": schedule["version"],
-                        "back_on": device_fw_version, "at": now,
-                    }
-                if schedule["attempts"] >= MAX_ATTEMPTS:
-                    schedule["state"] = "failed"
-                    schedule["failed_at"] = now
-                    new_registry["last_outcome"] = {
-                        "kind": "failed", "version": schedule["version"],
-                        "back_on": device_fw_version, "at": now,
-                    }
-                    outcomes.append(("failed", schedule["version"], device_fw_version))
-        else:
-            # A stale schedule id (the operator has already replaced or
-            # cancelled it): still worth recording for the view, but
-            # this is not the pending action any attempt counter or
-            # outcome belongs to.
-            if token == "installed":
-                new_registry["last_outcome"] = {
-                    "kind": "installed", "version": event_version,
-                    "back_on": None, "at": now,
-                }
-            elif token == "rollback":
-                new_registry["last_outcome"] = {
-                    "kind": "rollback", "version": event_version,
-                    "back_on": device_fw_version, "at": now,
-                }
+    for seq, event, fw_version, device_id in _collect_events(
+            device_report, highest_seq, doc_type):
+        highest_seq = max(highest_seq, seq)
+        if event.get("kind") == "result":
+            _fold_event(new_registry, event, device_id, fw_version, now, batch)
 
     new_registry["reconciled_seq"] = highest_seq
-    # Decided once the whole batch is applied and reconciled_seq has
-    # moved: every installed result of the batch is counted, and the
-    # due check no longer counts failures that are already in `attempts`.
-    if installed_seen and not _a_frame_is_still_due(new_registry, device_report, doc_type):
-        new_registry["schedule"] = None
-    return new_registry, outcomes
+    _trip_breakers(new_registry, now, batch)
+    _settle_schedule(new_registry, device_report, doc_type, now, batch)
+    return new_registry, batch.outcomes
 
 
 def _most_recent_device_entry(device_report, hardware_type=hardware.LEGACY_KEY):
@@ -275,6 +451,58 @@ def _direction_from_running(version, running_version):
     return "newer" if candidate > running else "older"
 
 
+def _policy_object(registry):
+    """The document's policy object; empty when it is missing or not a
+    mapping, so a view of a hand-built or unreadable document never raises.
+    """
+    policy = registry.get("policy")
+    return policy if isinstance(policy, dict) else {}
+
+
+def _recommended_pointer(registry):
+    pointer = _policy_object(registry).get("recommended")
+    return pointer if isinstance(pointer, dict) else None
+
+
+def _paused_map(registry):
+    paused = _policy_object(registry).get("paused")
+    return {
+        version: pause for version, pause in paused.items() if isinstance(pause, dict)
+    } if isinstance(paused, dict) else {}
+
+
+def _pause_view(pause):
+    return {
+        "by": pause.get("by"), "reason": pause.get("reason"),
+        "frames": pause.get("frames"), "at": pause.get("at"),
+    }
+
+
+def _policy_view(registry):
+    """The administrator's summary of the type's policy: the recommended
+    pointer (version, critical flag, when it was set, the owner summary) and
+    the paused releases, ordered by version.
+    """
+    pointer = _recommended_pointer(registry)
+    recommended = None
+    if pointer is not None:
+        summary = pointer.get("summary")
+        summary = summary if isinstance(summary, dict) else {}
+        recommended = {
+            "version": pointer.get("version"),
+            "critical": pointer.get("critical") is True,
+            "set_at": pointer.get("set_at"),
+            "summary": {"en": summary.get("en", ""), "fr": summary.get("fr", "")},
+        }
+    paused = [
+        dict(_pause_view(pause), version=version)
+        for version, pause in sorted(
+            _paused_map(registry).items(),
+            key=lambda item: (parse_version(item[0]) or (0, 0, 0), item[0]))
+    ]
+    return {"recommended": recommended, "paused": paused}
+
+
 def _release_views(registry, running_version):
     """The Update page's per-release rows, newest published first.
 
@@ -302,10 +530,13 @@ def _release_views(registry, running_version):
         registry.get("releases", []), key=lambda r: r.get("published_at") or "", reverse=True)
     newest_install_anywhere = max(
         (r["installed_at"][-1] for r in releases if r.get("installed_at")), default=None)
+    pointer = _recommended_pointer(registry)
+    paused = _paused_map(registry)
     views = []
     for release in releases:
         version = release.get("version")
         installed_at = release.get("installed_at", [])
+        recommended = pointer is not None and pointer.get("version") == version
         running = running_version is not None and version == running_version
         installed_now_at = None
         if running and installed_at and installed_at[-1] >= newest_install_anywhere:
@@ -322,17 +553,37 @@ def _release_views(registry, running_version):
             "installable": (
                 at_or_above_floor(version, floor_version) and version != running_version
             ),
+            "recommended": recommended,
+            "paused": _pause_view(paused[version]) if version in paused else None,
+            "critical": recommended and pointer.get("critical") is True,
         })
     return views
 
 
-def update_view(registry, device_report, now):
+def _named_device_entry(device_report, device_id, hardware_type):
+    """The report entry of the frame `device_id` when it is a frame of
+    `hardware_type`; None for an unknown frame or one of another type, so a
+    view built for one frame never reads another frame's data.
+    """
+    entry = device_report.get("devices", {}).get(device_id)
+    if not isinstance(entry, dict) or _entry_type(entry) != hardware_type:
+        return None
+    return entry
+
+
+def update_view(registry, device_report, now, device_id=None):
     """The Update page's view model. `now` is accepted for signature
     symmetry with the rest of this pure section; the derivation below
-    never reads the clock.
+    never reads the clock. Without a `device_id` the running version and
+    report time are the most recently reporting frame of the document's
+    type; with one they are that frame's own, and an unknown frame has none.
     """
     del now
-    device_entry = _most_recent_device_entry(device_report, _document_type(registry)) or {}
+    hardware_type = _document_type(registry)
+    if device_id is None:
+        device_entry = _most_recent_device_entry(device_report, hardware_type) or {}
+    else:
+        device_entry = _named_device_entry(device_report, device_id, hardware_type) or {}
     running_version = device_entry.get("fw_version")
     reported_at = device_entry.get("reported_at")
 
@@ -383,4 +634,5 @@ def update_view(registry, device_report, now):
         # re-deriving the schedule's own rule.
         "target_version": schedule.get("version") if schedule is not None else None,
         "releases": releases,
+        "policy": _policy_view(registry),
     }
