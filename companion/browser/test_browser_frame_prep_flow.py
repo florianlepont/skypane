@@ -51,6 +51,14 @@ def _text(page, selector):
     return page.locator(selector).inner_text()
 
 
+def _go_button(page):
+    """What the Prepare button is doing, for a failure message that explains itself."""
+    return page.evaluate(
+        "() => { const go = document.getElementById('prepare-go'); const m = "
+        "document.getElementById('prepare'); return [go.hidden, getComputedStyle(go).display, "
+        "m.dataset.state, m.dataset.step || '']; }")
+
+
 def _database(state_dir):
     """Every row of every table of fleet.db, for "nothing changed" checks."""
     conn = fleet_db.connect_readonly(state_dir)
@@ -239,7 +247,7 @@ def test_already_registered_alert_never_offers_a_way_in(
         assert word not in page_text
     assert fx.OWNER_EMAIL not in page.content(), "the owner is never named"
     assert page.locator("a[href*='reset']").count() == 0
-    assert page.locator("#prepare-go").is_hidden()
+    assert page.locator("#prepare-go").is_hidden(), _go_button(page)
     assert page.locator("#prepare-address-row").is_hidden()
     _assert_nothing_written(rig)
     assert _database(server.state_dir) == before
@@ -266,7 +274,7 @@ def test_refusals_by_the_server_are_plain_text_with_no_control(
 
     page = rig.page
     assert wording in _text(page, "#prepare-alert")
-    assert page.locator("#prepare-go").is_hidden()
+    assert page.locator("#prepare-go").is_hidden(), _go_button(page)
     assert page.locator("#prepare-alert").locator("a, button").count() == 0
     _assert_nothing_written(rig)
     assert _database(server.state_dir) == before

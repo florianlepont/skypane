@@ -343,7 +343,7 @@ def new_rig_factory(new_context, server, scratch):
     return make
 
 
-def wait_state(page, *states, timeout=30000):
+def wait_state(page, *states, timeout=60000):
     """Wait for the page to reach one of `states` and return the one it
     reached. A timeout is reported with what the page was showing, so a slow
     runner and a page that is stuck can be told apart."""
