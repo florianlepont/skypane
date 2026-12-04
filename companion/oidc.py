@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import json
 import math
+import os
 import secrets
 import threading
 import time
@@ -155,6 +156,20 @@ def _public_url(environ, allow_insecure):
             "set %s or %s so the sign-in redirect address is known"
             % (ENV_HOST, ENV_PUBLIC_URL))
     return _checked_public_url("https://" + host, allow_insecure)
+
+
+def public_origin(environ=None):
+    """The origin this site is reached at (scheme and host, no path), from
+    configuration alone: `SKYPANE_COMPANION_PUBLIC_URL`, else https over
+    `SKYPANE_COMPANION_HOST`, under the rules the sign-in redirect uses. None
+    when neither is set or usable. It reads no request, so a forged Host or
+    forwarded-host header can never change what a caller builds from it.
+    `environ` defaults to the process environment."""
+    environ = os.environ if environ is None else environ
+    try:
+        return _public_url(environ, environ.get(ENV_ALLOW_INSECURE) == "1")
+    except Auth0ConfigError:
+        return None
 
 
 def _checked_public_url(url, allow_insecure):

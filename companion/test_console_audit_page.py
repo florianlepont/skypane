@@ -290,6 +290,78 @@ def test_the_frames_and_failed_chips_list_the_history_rows(rig):
     assert "History archived" in _rows(failed)[0] and "Failed" in _rows(failed)[0]
 
 
+_PREPARE_ACTIONS = (
+    ("frame.prepare", "Frame prepared", "Cadre préparé"),
+    ("frame.reset", "Frame reset", "Cadre réinitialisé"),
+)
+
+
+def _prepare_events(state_dir):
+    """A prepared frame, a reset frame and a refused preparation, written by
+    the operation itself."""
+    actor = fx.ACTOR
+    conn = fx.fleet_db.connect(state_dir)
+    try:
+        fx.fleet_ops.prepare_commit(
+            conn, state_dir, "02:00:00:00:00:01", fx.hardware.LEGACY_KEY, _RUNNING,
+            "ab" * 32, actor)
+        fx.fleet_ops.prepare_commit(
+            conn, state_dir, fx.MAC_PENDING, fx.hardware.LEGACY_KEY, _RUNNING,
+            "cd" * 32, actor, replace=True)
+        with pytest.raises(fx.fleet_ops.PrepareRefused):
+            fx.fleet_ops.prepare_commit(
+                conn, state_dir, fx.MAC_LIVE, fx.hardware.LEGACY_KEY, _RUNNING,
+                "ef" * 32, actor)
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("action,label,_french", _PREPARE_ACTIONS)
+def test_prepare_actions_are_named_in_english(rig, action, label, _french):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1, action=action)
+    html = _page(server, cookie)[2]
+    assert label in _rows(html)[0]
+    assert "Other action" not in html and action not in html
+
+
+@pytest.mark.parametrize("action,_label,french", _PREPARE_ACTIONS)
+def test_prepare_actions_are_named_in_french(rig, action, _label, french):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1, action=action)
+    html = fx.get(server, cookie + "; sp_ui_lang=fr", "/audit")[2]
+    assert french in _rows(html)[0]
+    assert "Autre action" not in html and action not in html
+
+
+def test_prepare_events_written_by_the_operation_show_under_the_frames_filter(rig):
+    server, _seed, cookie = rig
+    _prepare_events(server.state_dir)
+    frames = _page(server, cookie, "?category=frames")[2]
+    rows = _rows(frames)
+    # The seeded fleet registered its pending frame, then three events above.
+    assert len(rows) == 4
+    assert sum("Frame prepared" in row for row in rows) == 2
+    assert sum("Frame reset" in row for row in rows) == 1
+    denied = [row for row in rows if "Refused" in row]
+    assert len(denied) == 1 and "Frame prepared" in denied[0]
+    assert "Other action" not in frames
+    assert "frame.prepare" not in frames and "frame.reset" not in frames
+    for secret in ("ab" * 32, "cd" * 32, "ef" * 32):
+        assert secret not in frames
+    pairing = _page(server, cookie, "?category=pairing")[2]
+    assert "Frame prepared" not in pairing
+
+
+def test_a_refused_prepare_row_is_refused_in_french_too(rig):
+    server, _seed, cookie = rig
+    _prepare_events(server.state_dir)
+    html = fx.get(server, cookie + "; sp_ui_lang=fr", "/audit?category=frames")[2]
+    denied = [row for row in _rows(html) if "Refusé" in row]
+    assert len(denied) == 1 and "Cadre préparé" in denied[0]
+    assert any("Cadre réinitialisé" in row for row in _rows(html))
+
+
 def test_every_action_label_has_a_french_string():
     from companion import i18n_fr
     for message in audit_page.ACTION_LABELS.values():

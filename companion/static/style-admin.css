@@ -1441,6 +1441,62 @@ a.pair-link--primary:hover {
   overflow-wrap: anywhere;
 }
 
+/* The three steps: the one in progress (aria-current="step") has an accent bar
+ * beside it; a step not yet reached keeps its heading in secondary ink. */
+.prepare-step {
+  padding-inline-start: var(--space-md);
+  border-inline-start: 2px solid transparent;
+}
+
+.prepare-step[aria-current="step"] {
+  border-inline-start-color: var(--color-accent);
+}
+
+.prepare-step[data-reached="false"] .pair-step__title {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.prepare-target {
+  margin: 0;
+}
+
+.prepare-noscript {
+  margin: 0;
+}
+
+.prepare-done {
+  display: grid;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border);
+}
+
+.prepare-done[hidden],
+.prepare-done__link[hidden] {
+  display: none;
+}
+
+.prepare-done__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-accent);
+}
+
+.prepare-contact {
+  margin: 0;
+}
+
+.prepare-recent {
+  max-width: 35rem;
+  margin-top: var(--space-lg);
+}
+
+.prepare-recent__id {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .prepare-details > summary {
   display: flex;
   align-items: center;
@@ -2782,6 +2838,17 @@ dialog.access-sheet .modal__actions {
 
 .fleet-frame-row.is-selected .row__main {
   background: var(--color-secondary);
+}
+
+/* The quiet entry to Prepare a frame, under the list's title. */
+.fleet-prepare-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--color-accent);
+  font-size: var(--font-label-size);
 }
 
 .fleet-add-button,
