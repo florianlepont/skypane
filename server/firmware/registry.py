@@ -1199,7 +1199,8 @@ def cancel_schedule(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
 
 def apply_reconcile(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
     """The one locked I/O wrapper around reconcile(), used by the poll
-    loop. Writes only when reconciled_seq actually moved.
+    loop. Writes only when reconcile changed the document, and logs a
+    release the breaker paused by version and type only.
     """
     now = now if now is not None else _utc_now_iso()
     _checked_type(hardware_type)
@@ -1207,8 +1208,15 @@ def apply_reconcile(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
         registry = _load_registry_for_write(state_dir, hardware_type)
         device_report = load_device_report(state_dir)
         new_registry, outcomes = reconcile(registry, device_report, now)
-        if new_registry.get("reconciled_seq") != registry.get("reconciled_seq"):
+        if new_registry != registry:
             _save_registry(state_dir, new_registry, hardware_type)
+        for kind, version, reason in outcomes:
+            if kind == "paused":
+                print(
+                    "firmware_registry: release %s paused for type %s (%s)"
+                    % (version, hardware_type, reason),
+                    file=sys.stderr,
+                )
         return outcomes
 
 
