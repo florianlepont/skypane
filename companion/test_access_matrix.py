@@ -203,7 +203,7 @@ for _rows in (
         matrix_rows_pairing, matrix_rows_lifecycle, matrix_rows_users,
         matrix_rows_co_managers, matrix_rows_frame_data,
         matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
-        matrix_rows_release_policy):
+        matrix_rows_label, matrix_rows_release_policy):
     ROUTE_POLICY.update(_rows.ROWS)
     SAMPLE_MIDDLE.update(_rows.SAMPLES)
 
@@ -322,7 +322,7 @@ def test_the_console_row_modules_are_merged_into_the_matrix():
             matrix_rows_pairing, matrix_rows_lifecycle, matrix_rows_users,
             matrix_rows_co_managers, matrix_rows_frame_data,
             matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
-            matrix_rows_release_policy):
+            matrix_rows_label, matrix_rows_release_policy):
         for key, kind in module.ROWS.items():
             assert ROUTE_POLICY[key] == kind
         for template, middle in module.SAMPLES.items():
