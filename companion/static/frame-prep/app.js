@@ -382,7 +382,9 @@ function start() {
   // ---- the frame is registered: label link, first contact -----------------
 
   function formatMah(value) {
-    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, texts.thousands_separator);
+    // The group separator is whatever sits between the digits of a sample number.
+    const separator = texts.number_sample.replace(/\d/g, "");
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, separator);
   }
 
   /** The words for a first-contact state, or null for one this page does not know. */

@@ -221,7 +221,7 @@ _SCRIPT_TEXTS = {
         "admin_prepare.failed_throttled_soon",
         "Too many refused attempts from this session. Nothing was written. "
         "Wait a little before trying again."),
-    "thousands_separator": i18n.msg("admin_prepare.thousands_separator", ","),
+    "number_sample": i18n.msg("admin_prepare.number_sample", "10,000"),
     "pack_value": i18n.msg("admin_prepare.pack_value", "%s mAh"),
     "pack_note": i18n.msg("admin_prepare.pack_note", "Note: %s"),
     "contact_label": _CONTACT_LABEL,

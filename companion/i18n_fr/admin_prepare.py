@@ -140,7 +140,7 @@ MESSAGES = {
     "admin_prepare.failed_throttled_soon":
         "Trop de tentatives refusées depuis cette session. Rien n’a été "
         "écrit. Attendez un peu avant de réessayer.",
-    "admin_prepare.thousands_separator": "\u202f",
+    "admin_prepare.number_sample": "10\u202f000",
     "admin_prepare.pack_value": "%s\u00a0mAh",
     "admin_prepare.pack_note": "Note\u00a0: %s",
     "admin_prepare.contact_enrolled":
