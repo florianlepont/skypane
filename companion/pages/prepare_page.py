@@ -38,6 +38,7 @@ RELEASE_ID = "prepare-release"
 CONNECT_ID = "prepare-connect"
 ADDRESS_ID = "prepare-address"
 GO_ID = "prepare-go"
+RETRY_ID = "prepare-retry"
 ALERT_ID = "prepare-alert"
 STATUS_ID = "prepare-status"
 LOG_ID = "prepare-log"
@@ -95,6 +96,7 @@ _NO_NETWORK = i18n.msg(
     "This frame has no network yet. Until its owner sets one up from a phone "
     "it shows an error screen and does not reach the server.")
 _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
+_RETRY = i18n.msg("admin_prepare.retry", "Try again")
 _DETAILS = i18n.msg("admin_prepare.details", "Technical details")
 _NOSCRIPT = i18n.msg(
     "admin_prepare.noscript",
@@ -202,6 +204,34 @@ _SCRIPT_TEXTS = {
         "admin_prepare.address_not_set",
         "The address that frames call is not set on the server, so no frame "
         "can be prepared yet. Nothing was written."),
+    "unsupported_browser": i18n.msg(
+        "admin_prepare.unsupported_browser",
+        "This browser cannot flash a frame: it has no Web Serial, which is how "
+        "the page talks to the USB port. Use desktop Chrome or Edge. Other "
+        "browsers have not been tested."),
+    "failed_check_unavailable": i18n.msg(
+        "admin_prepare.failed_check_unavailable",
+        "The server cannot check its registry right now. Nothing was written. "
+        "Try again in a moment."),
+    "failed_throttled": i18n.msg(
+        "admin_prepare.failed_throttled",
+        "Too many refused attempts from this session. Nothing was written. "
+        "Wait %s s before trying again."),
+    "failed_throttled_soon": i18n.msg(
+        "admin_prepare.failed_throttled_soon",
+        "Too many refused attempts from this session. Nothing was written. "
+        "Wait a little before trying again."),
+    "number_sample": i18n.msg("admin_prepare.number_sample", "10,000"),
+    "pack_value": i18n.msg("admin_prepare.pack_value", "%s mAh"),
+    "pack_note": i18n.msg("admin_prepare.pack_note", "Note: %s"),
+    "contact_label": _CONTACT_LABEL,
+    "contact_enrolled": i18n.msg(
+        "admin_prepare.contact_enrolled",
+        "Enrolled: the frame has introduced itself to the server"),
+    "contact_seen": i18n.msg("admin_prepare.contact_seen", "Seen"),
+    "contact_seen_firmware": i18n.msg(
+        "admin_prepare.contact_seen_firmware", "Seen, firmware %s"),
+    "contact_paired": i18n.msg("admin_prepare.contact_paired", "Paired with its owner"),
 }
 
 
@@ -347,6 +377,8 @@ def _note_field_html():
 def _check_step(view):
     prepare = ui_components.button_html(
         i18n.t(_PREPARE), "primary", attrs=' id="%s" disabled' % GO_ID)
+    retry = ui_components.button_html(
+        i18n.t(_RETRY), "secondary", attrs=' id="%s" hidden' % RETRY_ID)
     return (
         '<p class="text-label">%s</p>%s%s%s'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>'
@@ -354,7 +386,7 @@ def _check_step(view):
         '<div class="pair-form__actions">%s</div>'
     ) % (
         _t(_CHECK_HELP), _type_name_html(view), _address_row_html(), _note_field_html(),
-        ALERT_ID, _t(_NO_NETWORK), prepare)
+        ALERT_ID, _t(_NO_NETWORK), prepare + retry)
 
 
 def _alert_box(alert_id, title, text):

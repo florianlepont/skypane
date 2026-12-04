@@ -126,6 +126,28 @@ MESSAGES = {
         "L’adresse que les cadres appellent n’est pas définie sur le "
         "serveur : aucun cadre ne peut encore être préparé. Rien n’a été "
         "écrit.",
+    "admin_prepare.retry": "Réessayer",
+    "admin_prepare.unsupported_browser":
+        "Ce navigateur ne peut pas installer un cadre\u00a0: il n’a pas Web "
+        "Serial, qui permet à la page de parler au port USB. Utilisez Chrome "
+        "ou Edge sur ordinateur. Les autres navigateurs n’ont pas été testés.",
+    "admin_prepare.failed_check_unavailable":
+        "Le serveur ne peut pas consulter son registre pour l’instant. Rien "
+        "n’a été écrit. Réessayez dans un instant.",
+    "admin_prepare.failed_throttled":
+        "Trop de tentatives refusées depuis cette session. Rien n’a été "
+        "écrit. Attendez %s s avant de réessayer.",
+    "admin_prepare.failed_throttled_soon":
+        "Trop de tentatives refusées depuis cette session. Rien n’a été "
+        "écrit. Attendez un peu avant de réessayer.",
+    "admin_prepare.number_sample": "10\u202f000",
+    "admin_prepare.pack_value": "%s\u00a0mAh",
+    "admin_prepare.pack_note": "Note\u00a0: %s",
+    "admin_prepare.contact_enrolled":
+        "Enregistré\u00a0: le cadre s’est présenté au serveur",
+    "admin_prepare.contact_seen": "Vu",
+    "admin_prepare.contact_seen_firmware": "Vu, logiciel %s",
+    "admin_prepare.contact_paired": "Associé à son propriétaire",
     "admin_prepare.action_frame_prepare": "Cadre préparé",
     "admin_prepare.action_frame_reset": "Cadre réinitialisé",
 }

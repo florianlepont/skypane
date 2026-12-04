@@ -414,6 +414,18 @@ prepared frames" is a group of at most 20 rows (type name, date, label id in mon
 Label button) with an empty-state sentence. The picker is one function (`picker_html`) another page can
 reuse. The page alone is sent with `Permissions-Policy: geolocation=(), serial=(self)`.
 
+The script moves the steps from the page state: step 1 while the release loads (or cannot), step 2 once it
+is loaded and while the chip is read, step 3 once the chip's address and the server's verdict are in, and
+back to step 2 when a frame is done. The one alert box (`#prepare-alert`) sits in the step in progress. A
+verdict that refuses the frame (registered, waiting for pairing, retired, live) shows the alert and hides
+the Prepare this frame button; it carries no link and no control. A failed write, read-back or
+registration shows its alert with a secondary "Try again" button beside the Prepare button (a
+`.btn[hidden]` rule hides it otherwise). A browser with no Web Serial gets the alert in step 1 and every
+control disabled. The done panel states the recorded pack capacity and the note, the label link and a
+"First contact" line (Not yet, Enrolled, Seen with the firmware version, Paired) that the script polls
+every five seconds for about ten minutes; its hint about the missing network shows only while the line
+reads Not yet. The new frame also appears at the head of the list with its state on its own line.
+
 ## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)
 
 An administrator-only console page the person prints and sticks on a prepared frame. On screen: the

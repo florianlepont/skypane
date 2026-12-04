@@ -50,7 +50,10 @@ def test_works_without_scripts_and_fits_a_phone(new_context, start, lang):
     page = _static_page(
         new_context, rig.server, lang=lang, viewport={"width": 360, "height": 740})
 
-    assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
+    # The width check retries until the page has settled (stylesheets applied,
+    # entrance motion over) instead of reading one frame; a real overflow
+    # never settles and fails after the timeout.
+    page.wait_for_function("() => document.documentElement.scrollWidth <= window.innerWidth")
     assert page.locator("noscript").count() == 1
     assert "JavaScript" in page.locator("main").inner_text()
     steps = page.locator(".prepare-step")
