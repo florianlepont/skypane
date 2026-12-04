@@ -40,6 +40,7 @@ from access_matrix_support import (
 import matrix_rows_admin_frame
 import matrix_rows_co_managers
 import matrix_rows_frame_data
+import matrix_rows_label
 import matrix_rows_landing
 import matrix_rows_lifecycle
 import matrix_rows_pairing
@@ -200,7 +201,8 @@ SAMPLE_MIDDLE = {
 for _rows in (
         matrix_rows_pairing, matrix_rows_lifecycle, matrix_rows_users,
         matrix_rows_co_managers, matrix_rows_frame_data,
-        matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place):
+        matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
+        matrix_rows_label):
     ROUTE_POLICY.update(_rows.ROWS)
     SAMPLE_MIDDLE.update(_rows.SAMPLES)
 
@@ -318,7 +320,8 @@ def test_the_console_row_modules_are_merged_into_the_matrix():
     for module in (
             matrix_rows_pairing, matrix_rows_lifecycle, matrix_rows_users,
             matrix_rows_co_managers, matrix_rows_frame_data,
-            matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place):
+            matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
+            matrix_rows_label):
         for key, kind in module.ROWS.items():
             assert ROUTE_POLICY[key] == kind
         for template, middle in module.SAMPLES.items():
