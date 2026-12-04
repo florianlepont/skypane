@@ -121,3 +121,24 @@ None: the three routes are covered by the matrix rows, CSRF, the closed mode set
 ## Self-Check: PASSED
 
 All created files exist, and the six task commits are ancestors of HEAD.
+
+## Design change 2 (2026-12-04, owner decision): a per-frame Frame settings page
+
+The owner replaced the separate "Updates" group on Account with one page per frame that groups the frame's settings.
+
+**New address and entry.** `GET /devices/<id>/frame-settings` ("Frame settings" / "Réglages du cadre"), device-scoped with the same gate as before (owner, co-manager, administrator; `OWNER_DEVICE`). It is reached from one 44px settings gear (`icon-settings`, `aria-label` "Frame settings: <name>") at the right of each frame row in Account's My frames group. The row itself still opens the frame's Home. Account's Updates group, its strings and its tests are gone.
+
+**What moved onto the page.**
+
+- **Frame group:** Name (opens the existing Rename dialog; owner or administrator, a plain value row for a co-manager) and Access (opens the existing Manage access dialog, including its "Remove this frame" confirmation; owner or administrator).
+- **Leave this frame** (a co-manager who is not the owner) opens the existing Leave dialog.
+- **Updates group:** installed version, last installation and the Install automatically switch in one group; the update card and the failure toast sit above the groups. `update_settings_page.py` now holds only this content (`updates_group_html`, `mode_row_html`, `card_html`, `trouble_html`) and the two POST routes; `mode_group_html` stays for the administrator's Versions view.
+- **Your frame's data:** a row to `/frame-data` (Account's About row stays).
+- The rename, access and leave icon buttons and their dialogs left Account. Their POST routes, CSRF, owner-only and owner-or-co-manager gating are unchanged; only the entry point moved. `return_to` for the access forms is now Fleet or the settings page of the frame the form acts on (exact match on the authorised frame, nothing else); `/account` is no longer a return target. A rename form with no `return_to` falls back to the frame's settings page for a non-administrator.
+- `GET /devices/<id>/update-settings` now redirects (303) to the new page; `POST .../update-settings/mode` and `.../accept` keep their addresses and return to the new page (the administrator's Versions view still returns to Versions).
+
+**Home is untouched:** no link, no dialog and no element on Home; its goldens did not change.
+
+**Verification.** Companion non-browser suite: only the five known local failures remain. Browser tests were moved to the new page and kept meaningful (Account gear geometry and tap targets at 360 and 1280px in both languages and themes; settings rows and dialogs; the access, leave and rename flows with and without scripts; the 73-10 update flows). `render_baseline.json` regenerated: the 72 changed pages differ from main only by the added gear symbol in the shared sprite, plus one new unauthenticated entry for `GET /frame-settings`.
+
+**Left.** Nothing new for 73-11. A future per-frame setting joins the Frame settings page as a group; Home still has no entry to it.

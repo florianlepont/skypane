@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""A seeded fleet for the owner Update page tests: an owner with a frame, a
+"""A seeded fleet for the Frame settings page tests: an owner with a frame, a
 co-manager of it, a stranger, an administrator, a second frame of the same
 hardware type, and releases published and promoted through the registry's own
 write path. Every address, token and version is a made-up test value.

@@ -43,7 +43,8 @@ SAMPLE_MIDDLE = {
 # The legacy page routes are fixed redirects to a current page.
 LEGACY_REDIRECT = {
     "/settings": "/display", "/history": "/flights", "/preview": "/flights",
-    "/display/screen": "/display", "/display/layout": "/display"}
+    "/display/screen": "/display", "/display/layout": "/display",
+    "/update-settings": "/frame-settings"}
 
 UNKNOWN_ID = "d_00000000"
 

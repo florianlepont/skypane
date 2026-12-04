@@ -146,6 +146,7 @@ _UNAUTH_GET_REQUESTS = (
     "/pair-frame",
     "/frame/name",
     "/update-settings",
+    "/frame-settings",
     "/fleet",
     "/fleet/export/battery-history",
     "/fleet/prepare",

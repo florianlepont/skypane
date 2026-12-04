@@ -160,12 +160,14 @@ def _account_rig(server):
     return rig
 
 
-def _account_page(new_context, server, lang, theme, who, **kwargs):
+def _settings_page(new_context, server, lang, theme, who, **kwargs):
+    """The Frame settings page of the seeded frame, which hosts the access,
+    leave and remove-frame dialogs."""
     rig = _account_rig(server)
     context = _context(new_context, server, lang, theme, **kwargs)
     context.add_cookies([rig.cookie(who)])
     page = context.new_page()
-    page.goto(server.base_url() + "/account")
+    page.goto(server.base_url() + "/devices/%s/frame-settings" % rig.seed.owned_id)
     page.locator("main").wait_for(state="visible")
     if theme:
         _set_ui_theme(page, theme)
@@ -173,19 +175,19 @@ def _account_page(new_context, server, lang, theme, who, **kwargs):
 
 
 def _manage_access(new_context, server, lang, theme, **kwargs):
-    context, page, slug = _account_page(new_context, server, lang, theme, "owner", **kwargs)
+    context, page, slug = _settings_page(new_context, server, lang, theme, "owner", **kwargs)
     return context, page, "#dlg-access-" + slug, lambda: page.locator(
         'a[href="#dlg-access-%s"]' % slug)
 
 
 def _leave(new_context, server, lang, theme, **kwargs):
-    context, page, slug = _account_page(new_context, server, lang, theme, "co", **kwargs)
+    context, page, slug = _settings_page(new_context, server, lang, theme, "co", **kwargs)
     return context, page, "#dlg-leave-" + slug, lambda: page.locator(
         'a[href="#dlg-leave-%s"]' % slug)
 
 
 def _remove_frame(new_context, server, lang, theme, **kwargs):
-    context, page, slug = _account_page(new_context, server, lang, theme, "owner", **kwargs)
+    context, page, slug = _settings_page(new_context, server, lang, theme, "owner", **kwargs)
     access = "#dlg-access-" + slug
     page.locator('a[href="%s"]' % access).click()
     page.locator(access + "[open]").wait_for(state="visible")

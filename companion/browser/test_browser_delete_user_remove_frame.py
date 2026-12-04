@@ -167,7 +167,7 @@ def test_the_delete_dialog_is_in_french(new_context, app_server_in_process, view
         context.close()
 
 
-# --- Remove this frame (Manage access) ---------------------------------------
+# --- Remove this frame (Manage access, on Frame settings) ---------------------------------------
 
 
 class RemoveRig(Rig):
@@ -187,8 +187,8 @@ def rrig(app_server_in_process):
 
 def _open_access(new_context, rig, viewport, lang, theme):
     context, page = _open(
-        new_context, rig, "owner", path="/account", lang=lang, theme=theme,
-        viewport=viewport)
+        new_context, rig, "owner", path="/devices/%s/frame-settings" % rig.seed.owned_id,
+        lang=lang, theme=theme, viewport=viewport)
     page.wait_for_function("document.readyState === 'complete'")
     page.wait_for_function(_OWNS_CENTRE, arg=rig.opener, timeout=10000)
     page.locator(rig.opener).click()
@@ -281,7 +281,8 @@ def test_the_remove_frame_dialogs_are_in_french(new_context, rrig, viewport, nam
 
 def test_a_co_manager_is_not_offered_the_removal(new_context, rrig):
     context, page = _open(
-        new_context, rrig, "co", path="/account", viewport=VIEWPORT_MIN_SUPPORTED)
+        new_context, rrig, "co", path="/devices/%s/frame-settings" % rrig.seed.owned_id,
+        viewport=VIEWPORT_MIN_SUPPORTED)
     try:
         page.wait_for_function("document.readyState === 'complete'")
         assert page.locator("a[href^='#dlg-remove-frame']").count() == 0

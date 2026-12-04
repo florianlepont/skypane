@@ -737,9 +737,14 @@ ICON_IDS = ICON_IDS + (
     "icon-cloud-upload",
 )
 
-# The key of an owned frame's Manage access button on Account.
+# The key of an owned frame's Manage access row on its Frame settings page.
 ICON_IDS = ICON_IDS + (
     "icon-key",
+)
+
+# The gear of a frame row's Frame settings button on Account.
+ICON_IDS = ICON_IDS + (
+    "icon-settings",
 )
 
 # The brand mark's geometry on a 32x32 box, shared by the `icon-logo` sprite
@@ -1107,6 +1112,10 @@ ICON_DEFS_HTML = (
     '<symbol id="icon-key" viewBox="0 0 20 20" fill="none" '
     'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
     '<circle cx="6.5" cy="13" r="3.3"/><path d="M9 10.5l7.5-7.5M13.5 6.5l2.5 2.5M11.5 8.5l1.8 1.8"/>'
+    "</symbol>"
+    '<symbol id="icon-settings" viewBox="0 0 20 20" fill="none" '
+    'stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M8.2 4.3 L8.6 1.9 L11.4 1.9 L11.8 4.3 L12.8 4.7 L14.7 3.3 L16.7 5.3 L15.3 7.2 L15.7 8.2 L18.1 8.6 L18.1 11.4 L15.7 11.8 L15.3 12.8 L16.7 14.7 L14.7 16.7 L12.8 15.3 L11.8 15.7 L11.4 18.1 L8.6 18.1 L8.2 15.7 L7.2 15.3 L5.3 16.7 L3.3 14.7 L4.7 12.8 L4.3 11.8 L1.9 11.4 L1.9 8.6 L4.3 8.2 L4.7 7.2 L3.3 5.3 L5.3 3.3 L7.2 4.7Z"/><circle cx="10" cy="10" r="2.6"/>'
     "</symbol>"
     '<symbol id="icon-logo" viewBox="0 0 32 32">%s</symbol>'
     "</defs>"

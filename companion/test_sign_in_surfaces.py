@@ -223,13 +223,13 @@ def test_new_login_surfaces_render_the_approved_french():
 # --- Defaults are unchanged -------------------------------------------
 
 # The pinned digests cover the shared sprite (icon-fit, icon-eye, icon-chevron-left,
-# icon-departure, icon-arrival, icon-spark, icon-picture-add, icon-picture-edit) and the shared nav names and order
+# icon-departure, icon-arrival, icon-spark, icon-picture-add, icon-picture-edit, icon-settings) and the shared nav names and order
 # (Home, Flights, Airlines, Style, Location; French Vols, Airlines, Lieu).
 _LOGIN_BASELINE = {
     "en": {
-        "nf": "5fc64c46a831c3d5498afd3f4ed9fad92fa44ab09e1611d0ef6ebf9073cc1df4",
-        "nf2": "5fc64c46a831c3d5498afd3f4ed9fad92fa44ab09e1611d0ef6ebf9073cc1df4",
-        "forb": "fa742bf0353b5a4cc72d84f6802cf07843c43db80a7f5031f38259452d97016f",
+        "nf": "3870a7898970f126dc3819a0f1813a435e6bd6e9747f1198543227f11629756c",
+        "nf2": "3870a7898970f126dc3819a0f1813a435e6bd6e9747f1198543227f11629756c",
+        "forb": "8cfd7f4ccf6d13aa473d1bcdddb15a261b883d59674051d96f1498ecb1001027",
     },
 }
 
@@ -351,7 +351,7 @@ def test_unrecognised_principal_clears_to_default():
 # The digest of the personal pages and the Update page. The Health and Device pages were removed, so
 # their two shells left the list; every remaining shell is byte-identical to before the removal.
 _SHELL_BASELINE_DIGEST = (
-    "8f206147a7c1043d7bfc8998130b2f204fece74a026c95134063a06168957747")
+    "82f3d0fc4779784b1f9808129af1b8de771c661152e70245d5ffdbabf01c0915")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():

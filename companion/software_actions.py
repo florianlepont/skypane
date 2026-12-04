@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The owner's Update page and its two actions: switch a frame's automatic
-updates and accept the release it offers.
+"""The two actions of a frame's Updates settings, switch its automatic
+updates and accept the release it offers, and the retired Update page address,
+which sends the person to Frame settings.
 
 Security invariants:
 - All three routes are device-scoped for the frame's owner, a co-manager of
@@ -11,13 +12,13 @@ Security invariants:
 - An accepted version is stored only when it equals the release the frame's
   own update facts say is offered to it right now, so a stale or forged value
   changes nothing.
-- The page and the actions read the frame's facts through
+- The actions read the frame's facts through
   `firmware_frames.frame_update_for`, which never returns a device address,
   token or another frame's data.
 - Owner settings changes are not audited, like the other frame settings.
 """
-from companion import access, firmware_frames, fleet_moves, i18n, layout, prefs, route_types
-from companion.pages import update_settings_page as page
+from companion import access, firmware_frames, fleet_moves, prefs, route_types
+from companion.pages import co_managers_card, update_settings_page as page
 from server import device_config, update_settings
 
 OWNER_DEVICE = route_types.OWNER_DEVICE
@@ -25,12 +26,12 @@ OWNER_DEVICE = route_types.OWNER_DEVICE
 
 def _reply(h, device, flash_key, view):
     """Send the person back with the result toast: to the administrator's
-    Versions view when they came from it, else to this frame's Update page."""
+    Versions view when they came from it, else to this frame's Frame settings."""
     principal = h._safe_principal()
     if view == page.VIEW_VERSIONS and principal is not None and principal.role == access.ADMIN:
         target = fleet_moves.frame_url(device.id, view=fleet_moves.VIEW_VERSIONS)
     else:
-        target = page.frame_path(device.id, page.UPDATE_SETTINGS_ROUTE)
+        target = co_managers_card.frame_settings_path(device.id)
     return h.redirect(fleet_moves.with_flash(target, flash_key))
 
 
@@ -40,17 +41,8 @@ def _own_facts(h, device):
 
 
 def handle_get(h, m):
-    # Imported here: flash imports the page modules, which import the route table.
-    from companion import flash
-    ctx = h.page_context(m.device)
-    prefs.set_request_prefs(lang=h._lang_from_request())
-    facts = firmware_frames.frame_update_for(ctx, m.device)
-    shell = layout.page_shell(
-        title=i18n.t(page.TITLE_TEXT), active=layout.nav_slug(page.ACCOUNT_ROUTE),
-        body=page.render(facts, m.device.id), ui_theme=ctx.ui_theme,
-        flash=flash.flash_toast_html(ctx.flash_key, ctx.flash, h.path),
-        health_alert=ctx.health_severity, device_config=ctx.device_config)
-    return h.send_html(200, shell)
+    """The retired Update page: the same frame's Frame settings."""
+    return h.redirect(co_managers_card.frame_settings_path(m.device.id))
 
 
 def handle_mode(h, m):

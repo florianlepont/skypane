@@ -33,7 +33,7 @@ admin role (every global page and mutation).
 """
 import re
 
-from companion import airline_actions, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, release_policy, software_actions, user_pairing, layout, page_policy, route_types, static_files, theme_preview, upload_form
+from companion import airline_actions, airline_suggest_actions, co_managers, device_scope, fleet_moves, frame_data, frame_rename, frame_settings, release_policy, software_actions, user_pairing, layout, page_policy, route_types, static_files, theme_preview, upload_form
 from companion.console import routes as console_routes
 from companion.pages import (
     airline_collection_page, airline_types_fragment, airlines_page, co_managers_card, config_page, detection_page, place_page,
@@ -369,6 +369,7 @@ _ACTION_KEYS = (
     ("POST", Exact(co_managers_card.REMOVE_FRAME_ROUTE)),
     ("GET", Exact(frame_rename.page.RENAME_ROUTE)),
     ("POST", Exact(frame_rename.page.RENAME_ROUTE)),
+    ("GET", Exact(frame_settings.page.FRAME_SETTINGS_ROUTE)),
     ("GET", Exact(update_settings_page.UPDATE_SETTINGS_ROUTE)),
     ("POST", Exact(update_settings_page.MODE_ROUTE)),
     ("POST", Exact(update_settings_page.ACCEPT_ROUTE)),
@@ -413,7 +414,8 @@ ROUTES = tuple(
         csrf=route.csrf or (route.method, route.matcher) in CSRF_ROUTE_KEYS)
     for route in (
         _GET_ROUTES + _POST_ROUTES + user_pairing.ROUTES + frame_data.ROUTES
-        + frame_rename.ROUTES + release_policy.ROUTES + software_actions.ROUTES
+        + frame_rename.ROUTES + frame_settings.ROUTES + release_policy.ROUTES
+        + software_actions.ROUTES
         + console_routes.ROUTES)
 )
 

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The owner's Update page as served, in English and French: the version the
-frame runs, how its last installation ended, the automatic-updates switch and
-the card for an update that waits for the owner or installs at the next wake.
-There is no way to postpone an update. The page also works with scripts
-blocked: its switch and its Install button are plain forms.
+"""The Updates part of a frame's Frame settings page as served, in English and
+French: the version the frame runs, how its last installation ended, the
+automatic-updates switch and the card for an update that waits for the owner or
+installs at the next wake. There is no way to postpone an update. The page also
+works with scripts blocked: its switch and its Install button are plain forms.
 """
 import re
 
@@ -12,7 +12,8 @@ import pytest
 import update_settings_support as uss
 from companion_markup import parse_html
 
-PAGE = "/update-settings"
+PAGE = "/frame-settings"
+ACTION_PREFIX = "/update-settings/"
 
 
 @pytest.fixture
@@ -41,9 +42,9 @@ def _visible(tree):
 # --- the heading and the running version -------------------------------------------------
 
 
-def test_the_page_is_headed_update_and_names_no_software_page(rig):
+def test_the_page_is_headed_frame_settings_and_names_no_software_page(rig):
     _body, tree = _page(rig)
-    assert [h.text().strip() for h in tree.select("h1")] == ["Update"]
+    assert [h.text().strip() for h in tree.select("h1")] == ["Frame settings"]
     assert "Software page" not in _visible(tree)
 
 
@@ -111,6 +112,7 @@ def test_an_ask_me_frame_shows_the_switch_off(rig):
     _body, tree = _page(rig)
     assert _switch(tree).attrs["aria-checked"] == "false"
     assert "stays offered on this page" in _visible(tree)
+    assert "Updates" in [h.text().strip() for h in tree.select("h2")]
 
 
 def test_an_unknown_stored_mode_reads_as_off(rig):
@@ -181,7 +183,8 @@ def test_the_card_has_no_later_choice_and_no_postponement_anywhere(rig):
     rig.save_config(update_mode="ask")
     for lang in (None, "fr"):
         body, _tree = _page(rig, lang=lang)
-        lowered = body.lower()
+        # The dialogs of the Frame group (leave, remove this frame) say "again later".
+        lowered = re.sub(r"<dialog.*?</dialog>", "", body, flags=re.S).lower()
         for word in ("later", "postpone", "plus tard", "reporter", "reporté", "1 day", "30 days"):
             assert word not in lowered, word
 
@@ -249,7 +252,7 @@ def test_the_french_page_is_translated_and_typeset(rig):
     body, tree = _page(rig, lang="fr")
     text = _visible(tree)
     for expected in (
-            "Mise à jour", "Installer automatiquement", "Version installée",
+            "Réglages du cadre", "Mises à jour", "Installer automatiquement", "Version installée",
             "Dernière installation", "Mise à jour disponible", "Installer"):
         assert expected in text, expected
     assert "Install automatically" not in text and "Update available" not in text
@@ -258,7 +261,7 @@ def test_the_french_page_is_translated_and_typeset(rig):
 
 def test_every_french_string_of_the_page_follows_the_typography_rules():
     from companion import i18n_fr
-    own = {k: v for k, v in i18n_fr.BY_ID.items() if k.startswith(("update_settings.", "account.updates"))}
+    own = {k: v for k, v in i18n_fr.BY_ID.items() if k.startswith(("update_settings.", "frame_settings."))}
     assert own
     for key, text in own.items():
         assert "'" not in text, key
@@ -282,7 +285,7 @@ def test_every_action_is_a_plain_form_with_the_anti_forgery_token(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
     _body, tree = _page(rig)
-    forms = [f for f in tree.select("form") if f.attrs["action"] != "/logout"]
+    forms = [f for f in tree.select("form") if ACTION_PREFIX in f.attrs["action"]]
     assert len(forms) == 2
     for form in forms:
         assert form.attrs["method"] == "post"

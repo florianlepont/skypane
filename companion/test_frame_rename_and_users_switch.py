@@ -47,6 +47,11 @@ def _name_of(server, device_id):
         conn.close()
 
 
+def _settings(device_id):
+    """The Frame settings page of `device_id`, the page that holds its Rename dialog."""
+    return "/devices/%s/frame-settings" % device_id
+
+
 def _slug(device_id):
     return "dlg-rename-" + device_id.replace("_", "-")
 
@@ -99,7 +104,8 @@ def test_an_administrator_renames_any_frame_and_returns_to_its_fleet_settings(ri
 @pytest.mark.parametrize("bad", ["", "   ", "x" * 41, "zero\u200bwidth", "bell\x07"])
 def test_an_invalid_name_reopens_the_dialog_with_the_field_error_and_nothing_stored(rig, bad):
     server, seed, cookies = rig
-    status, headers, _body = _rename(server, cookies["owner"], seed.owned_id, bad)
+    status, headers, _body = _rename(
+        server, cookies["owner"], seed.owned_id, bad, _settings(seed.owned_id))
     assert status == 303
     assert "#" not in headers["Location"] and "rename=%s" % seed.owned_id in headers["Location"]
     dialog = _dialog(_follow(server, cookies["owner"], headers), seed.owned_id)
@@ -114,10 +120,11 @@ def test_an_invalid_name_reopens_the_dialog_with_the_field_error_and_nothing_sto
 
 def test_a_refused_name_comes_back_as_typed_and_a_page_without_the_query_has_no_error(rig):
     server, seed, cookies = rig
-    _status, headers, _b = _rename(server, cookies["owner"], seed.owned_id, "y" * 60)
+    _status, headers, _b = _rename(
+        server, cookies["owner"], seed.owned_id, "y" * 60, _settings(seed.owned_id))
     dialog = _dialog(_follow(server, cookies["owner"], headers), seed.owned_id)
     assert dialog.select_one('input[name="name"]').attrs["value"] == "y" * 40
-    calm = _dialog(fx.get(server, cookies["owner"], "/account")[2], seed.owned_id)
+    calm = _dialog(fx.get(server, cookies["owner"], _settings(seed.owned_id))[2], seed.owned_id)
     assert "open" not in calm.attrs and calm.select(".field-error") == []
     assert calm.select_one('input[name="name"]').attrs["value"] == "Kitchen"
 
@@ -137,16 +144,17 @@ def test_a_co_manager_a_stranger_and_anonymous_cannot_rename(rig):
 
 def test_the_rename_dialog_shows_the_name_equal_buttons_and_french_labels(rig):
     server, seed, cookies = rig
-    dialog = _dialog(fx.get(server, cookies["owner"], "/account")[2], seed.owned_id)
+    home = _settings(seed.owned_id)
+    dialog = _dialog(fx.get(server, cookies["owner"], home)[2], seed.owned_id)
     field = dialog.select_one('input[name="name"]')
     assert field.attrs["value"] == "Kitchen" and field.attrs["maxlength"] == "40"
     assert dialog.attrs["class"] == "modal modal--compact modal--top"
     assert dialog.select_one("h2").text() == "Rename frame"
     assert dialog.select_one('button[type="submit"]').text() == "Save"
     assert dialog.select_one("a.modal__dismiss--button").text() == "Cancel"
-    assert dialog.select_one("a.modal__dismiss--button").attrs["href"] == "/account"
-    assert dialog.select_one('input[name="return_to"]').attrs["value"] == "/account"
-    french = fx.get(server, cookies["owner"], "/account", headers={"Accept-Language": "fr"})[2]
+    assert dialog.select_one("a.modal__dismiss--button").attrs["href"] == home
+    assert dialog.select_one('input[name="return_to"]').attrs["value"] == home
+    french = fx.get(server, cookies["owner"], home, headers={"Accept-Language": "fr"})[2]
     shown = _dialog(french, seed.owned_id)
     assert shown.select_one("h2").text() == "Renommer le cadre"
     assert "Nom du cadre" in shown.text()
@@ -159,7 +167,7 @@ def test_the_rename_dialog_shows_the_name_equal_buttons_and_french_labels(rig):
 def test_the_rename_dialog_carries_no_standing_help_or_purpose_sentence(rig, lang, help_text, purpose):
     server, seed, cookies = rig
     page = fx.get(
-        server, cookies["owner"], "/account", headers={"Accept-Language": lang})[2]
+        server, cookies["owner"], _settings(seed.owned_id), headers={"Accept-Language": lang})[2]
     text = page.decode("utf-8") if isinstance(page, bytes) else page
     assert help_text not in text and purpose not in text
     dialog = _dialog(text, seed.owned_id)
@@ -171,7 +179,7 @@ def test_the_rename_dialog_carries_no_standing_help_or_purpose_sentence(rig, lan
 def test_the_first_frames_default_name_reads_one_way_on_every_page(rig, lang, shown):
     """the first frame keeps its default name until someone renames it, and that name reads
     in the viewer's language everywhere it is shown: Home's title, the frame list of Account
-    and the Rename field all say the same thing"""
+    and the Rename field of its Frame settings all say the same thing"""
     server, seed, cookies = rig
     headers = {"Accept-Language": lang}
     live = "/devices/%s" % seed.live_id
@@ -183,7 +191,7 @@ def test_the_first_frames_default_name_reads_one_way_on_every_page(rig, lang, sh
     other = "Cadre d’Orly" if lang == "en" else "Orly frame"
     assert other not in account.text()
     field = _dialog(
-        fx.get(server, cookies["admin"], "/account", headers=headers)[2], seed.live_id)
+        fx.get(server, cookies["admin"], _settings(seed.live_id), headers=headers)[2], seed.live_id)
     assert field.select_one('input[name="name"]').attrs["value"] == shown
 
 
@@ -193,7 +201,7 @@ def test_a_name_someone_gave_is_never_translated(rig):
     server, seed, cookies = rig
     assert _rename(server, cookies["owner"], seed.owned_id, "Orly frame")[0] == 303
     french = _dialog(fx.get(
-        server, cookies["owner"], "/account",
+        server, cookies["owner"], _settings(seed.owned_id),
         headers={"Accept-Language": "fr"})[2], seed.owned_id)
     assert french.select_one('input[name="name"]').attrs["value"] == "Orly frame"
     account = fx.get(server, cookies["owner"], "/account", headers={"Accept-Language": "fr"})[2]
@@ -207,15 +215,17 @@ def test_a_hostile_name_is_escaped_where_it_is_shown(rig):
     assert "<b>x</b>" not in body and "&lt;b&gt;x&lt;/b&gt;" in body
 
 
-def test_the_account_row_pencil_and_the_fleet_header_open_the_rename_dialog(rig):
+def test_the_frame_settings_name_row_and_the_fleet_header_open_the_rename_dialog(rig):
     server, seed, cookies = rig
     slug = _slug(seed.owned_id)
     account = parse_html(fx.get(server, cookies["owner"], "/account")[2])
-    link = account.select_one("li.account-frame a.account-frame__action[href='#%s']" % slug)
-    assert link.attrs["aria-label"].startswith("Rename: ") and "data-modal-open" in link.attrs
-    assert account.select_one("dialog#" + slug) is not None
+    assert not account.select("a[href='#%s']" % slug) and not account.select("dialog#" + slug)
     assert not account.select("a.access-rename__link")
     assert "Rename this frame" not in account.text()
+    settings = parse_html(fx.get(server, cookies["owner"], _settings(seed.owned_id))[2])
+    link = settings.select_one("li.row a.row__main[href='#%s']" % slug)
+    assert "data-modal-open" in link.attrs and "Name" in link.text() and "Kitchen" in link.text()
+    assert settings.select_one("dialog#" + slug) is not None
     fleet = parse_html(fx.get(server, cookies["admin"], "/fleet?frame=" + seed.owned_id)[2])
     button = fleet.select_one(".fleet-head a.fleet-icon-button[data-modal-open]")
     assert button.attrs["href"] == "#" + slug
@@ -322,12 +332,13 @@ def test_a_hostile_or_unknown_return_to_is_ignored(rig, hostile):
     assert status == 303 and headers["Location"] == "/account?flash=frame_renamed"
     page_url = "/devices/%s/frame/name?return_to=%s" % (seed.owned_id, quote(hostile, safe=""))
     status, headers, _b = http_request(server.url(page_url), cookie=cookies["owner"])
-    assert status == 303 and headers["Location"] == "/account#" + _slug(seed.owned_id)
+    assert status == 303 and headers["Location"] == (
+        _settings(seed.owned_id) + "#" + _slug(seed.owned_id))
 
 
 def test_the_rename_route_sends_a_get_to_the_page_that_holds_the_dialog(rig):
     server, seed, cookies = rig
-    home = "/account"
+    home = _settings(seed.owned_id)
     url = "/devices/%s/frame/name?return_to=%s" % (seed.owned_id, quote(home, safe=""))
     status, headers, _b = http_request(server.url(url), cookie=cookies["owner"])
     assert status == 303 and headers["Location"] == home + "#" + _slug(seed.owned_id)
@@ -338,7 +349,7 @@ def test_the_rename_route_sends_a_get_to_the_page_that_holds_the_dialog(rig):
 
 def test_a_refused_name_keeps_the_origin(rig):
     server, seed, cookies = rig
-    home = "/account"
+    home = _settings(seed.owned_id)
     status, headers, _b = _rename(server, cookies["owner"], seed.owned_id, "", home)
     assert status == 303 and headers["Location"].startswith(home + "?rename=" + seed.owned_id)
     dialog = _dialog(_follow(server, cookies["owner"], headers), seed.owned_id)
@@ -351,7 +362,7 @@ def test_a_normal_user_is_never_sent_to_a_console_page(rig):
     server, seed, cookies = rig
     url = "/devices/%s/frame/name?return_to=%s" % (seed.owned_id, quote("/fleet", safe=""))
     status, headers, _b = http_request(server.url(url), cookie=cookies["owner"])
-    assert headers["Location"] == "/account#" + _slug(seed.owned_id)
+    assert headers["Location"] == _settings(seed.owned_id) + "#" + _slug(seed.owned_id)
     status, headers, _b = _rename(server, cookies["owner"], seed.owned_id, "Den", "/fleet")
     assert status == 303 and headers["Location"] == "/account?flash=frame_renamed"
     status, headers, _b = http_request(server.url(url), cookie=cookies["admin"])
@@ -371,7 +382,7 @@ def test_a_return_target_the_viewer_cannot_open_is_replaced_by_the_default(rig):
         assert status == 303 and headers["Location"] == "/account?flash=frame_renamed"
         status, headers, _b = http_request(
             server.url(cancel + "?return_to=" + quote(hidden, safe="")), cookie=cookies[who])
-        assert headers["Location"] == "/account#" + _slug(seed.owned_id)
+        assert headers["Location"] == _settings(seed.owned_id) + "#" + _slug(seed.owned_id)
 
 
 def test_a_return_target_the_viewer_can_open_is_kept(rig):

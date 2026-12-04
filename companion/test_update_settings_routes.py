@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The owner's Update page and its two actions over real HTTP: who may open
+"""A frame's Updates settings over real HTTP (the Frame settings page, its two
+actions and the retired Update page address): who may open
 the page, who may switch a frame's automatic updates or accept the offered
 release, that each action changes only the frame named in the address, and
 that a refused value changes nothing.
@@ -8,7 +9,8 @@ import pytest
 
 import update_settings_support as uss
 
-PAGE = "/update-settings"
+PAGE = "/frame-settings"
+RETIRED_PAGE = "/update-settings"
 MODE = "/update-settings/mode"
 ACCEPT = "/update-settings/accept"
 
@@ -41,6 +43,15 @@ def test_an_anonymous_visitor_is_sent_to_sign_in(rig):
     status, headers, _body = cas.http_request(rig.server.url(rig.path(PAGE)))
     assert status == 303
     assert headers["Location"].startswith("/login")
+
+
+def test_the_retired_update_page_address_sends_each_person_to_the_frames_settings(rig):
+    for who in ("owner", "co", "admin"):
+        status, headers, _body = rig.get(who, rig.path(RETIRED_PAGE))
+        assert (status, headers["Location"]) == (303, rig.path(PAGE)), who
+    unknown = rig.get("stranger", "/no-such-page-anywhere")
+    status, _headers, body = rig.get("stranger", rig.path(RETIRED_PAGE))
+    assert (status, body) == (unknown[0], unknown[2])
 
 
 # --- the mode switch ---------------------------------------------------------------------

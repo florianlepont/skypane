@@ -178,7 +178,7 @@ def test_an_uncacheable_response_never_gets_a_validator(make_app_server):
     assert "ETag" not in headers
 
 
-def test_an_owner_and_an_administrator_see_a_rename_link_on_account_or_fleet_and_a_co_manager_does_not(
+def test_an_owner_and_an_administrator_see_a_rename_link_on_frame_settings_or_fleet_and_a_co_manager_does_not(
         make_app_server):
     from server import fleet_db
 
@@ -197,10 +197,11 @@ def test_an_owner_and_an_administrator_see_a_rename_link_on_account_or_fleet_and
     finally:
         conn.close()
     link = 'href="#dlg-rename-%s"' % owned.replace("_", "-")
+    frame_settings = "/devices/%s/frame-settings" % owned
     for cookie, path, expected in (
-            (fx.user_cookie(server.state_dir, fx.OWNER_EMAIL), "/account", True),
+            (fx.user_cookie(server.state_dir, fx.OWNER_EMAIL), frame_settings, True),
             (fx.admin_cookie(server.state_dir), "/fleet?frame=%s" % owned, True),
-            (fx.user_cookie(server.state_dir, fx.USER_EMAIL), "/account", False)):
+            (fx.user_cookie(server.state_dir, fx.USER_EMAIL), frame_settings, False)):
         status, _headers, body = http_request(server.url(path), cookie=cookie)
         assert status == 200
         assert (link in body.decode()) is expected, (cookie, expected)

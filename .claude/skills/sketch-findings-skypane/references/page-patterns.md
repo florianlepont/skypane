@@ -15,7 +15,7 @@ view) and an "Add a frame" row.
 One column of blocks, built for three states: online, sleeping (quiet hours or screen off) and
 offline (no contact).
 - **Title block** (`home_state.py`): the `h1` is the frame name (32px phone, 44px from 700px) with
-  no rename control (renaming lives in Account and the Fleet header; `pages/home_title.py`); under it the status dot and its word, then the next update
+  no rename control (renaming lives in the frame's Frame settings page and the Fleet header; `pages/home_title.py`); under it the status dot and its word, then the next update
   sentence ("Next update in 12 min", or "Last contact 3h ago" for a frame that lost contact) ending
   with the cadence "i" button inside the sentence (held with the last word, so it never wraps under the text). The dot halo pulses and stops under reduced
   motion, at rest after a minute idle and while a dialog is open.
@@ -341,15 +341,15 @@ ink) and value right.
 
 Groups: My frames (one row per frame: the drawn portrait frame, name, owner line, an Owner or
 Co-manager pill, a status dot with a name and the last-seen word, never a battery percentage and
-never the hardware type; 44px icon buttons at the row's right, named by `aria-label`: on a frame
-the person owns "Rename: <frame>" (a pencil) then "Manage access: <frame>" (a key; absent when the
-frame has no access view), on a frame shared with them "Leave frame: <frame>" (a door); the last row "Add a frame"), Identity (Email,
+never the hardware type; the row itself opens the frame's Home and shows no chevron; one 44px
+settings gear (`icon-settings`) at the row's right, named by `aria-label` "Frame settings: <frame>",
+links to that frame's Frame settings page, the same on a frame the person owns and one shared with
+them; the last row "Add a frame"), Identity (Email,
 Role; a co-manager sees "Co-manager of N frames"), Preferences (Language and Theme segmented
-controls), **Updates** (one row per frame, between My frames and Identity: the frame's name as the
-label, "Version and automatic updates" as the detail, the version the frame runs in mono at the
-right, a chevron; a link to that frame's Update page, absent with no frame), **About** (a Credits row and a "What your frame reports" row, for users and administrators
+controls), **About** (a Credits row and a "What your frame reports" row, for users and administrators
 alike) and Sign out as a group of
-its own. Leaving a frame opens a dialog with "Stay on this frame". A plain user's tab bar ends with
+its own. The page carries no dialog and no per-frame version: renaming, access, leaving and updates
+live on Frame settings. A plain user's tab bar ends with
 this page as its last cell (Account, not More: the More sheet would hold only Account); an
 administrator reaches it through More.
 
@@ -362,23 +362,39 @@ override no deploy file sets), else `dev`. A tap copies the whole line with its 
 (`account-build.js`, listed in the personal space's preload list; `copy-button.js` stays a Console
 file); the copied word replaces the hint line in place, in the same ink.
 
-## Update (owner: `pages/update_settings_page.py`, `software_actions.py`, route `/update-settings`)
+## Frame settings (`pages/frame_settings_page.py`, `frame_settings.py`, route `/frame-settings`)
 
-The frame's own page for its software, device-scoped (`/devices/<id>/update-settings`) for the owner,
-a co-manager and an administrator; the same page for each. It is reached only from the Account
-page's **Updates** group and has no Home element. It opens with the chevron "Back to Account" link
-(the Credits way-back markup), the title "Update" and one purpose line. In order: a docked error
-toast when the last installation failed or rolled back ("The last update did not complete" and
-"Your frame stays on <version> and keeps working."); the `.update-cta` card when something concerns
-the owner; a **Software** group (Installed version in mono, or "Not reported yet"; Last installation
-as a pill, Succeeded / Failed / Rolled back or None, with "Updated to <version> on <date>" or "The
-update to <version> did not complete on <date>." in the detail); an **Updates** group holding one row,
-**Install automatically**, with the shared `.switch` as its trailing control inside a plain POST form
-(`.quick-action__form`, no `data-quick-switch`, so it works with scripts blocked) that posts the
-opposite mode. On is the default and means the frame installs the promoted release at its next
-allowed wake, outside quiet hours and with enough battery; off ("ask me") keeps the promoted release
-offered on this page until it is installed or automatic updates are switched back on. A stored mode
-that is not recognised reads as off. There is **no postponement, no "Later" and no date**.
+The one page that groups what a person can change about a frame, device-scoped
+(`/devices/<id>/frame-settings`) for the owner, a co-manager and an administrator. It is reached
+only from the settings gear on the frame's row on Account and has no Home element. The retired
+`/devices/<id>/update-settings` address redirects to it; the two update POST routes
+(`/update-settings/mode`, `/update-settings/accept`) keep their addresses and return here. It opens
+with the chevron "Back to Account" link (the Credits way-back markup), the title "Frame settings"
+("Réglages du cadre") and the purpose line "Everything you can change about <name>." In order: a
+docked error toast when the last installation failed or rolled back ("The last update did not
+complete" and "Your frame stays on <version> and keeps working."); the `.update-cta` card when
+something concerns the owner; a **Frame** group; an **Updates** group; **Your frame's data**; and,
+for a co-manager, a group of its own with the danger row "Leave this frame".
+
+- **Frame** group (rows shaped by role, each a link row that opens the same dialog Account used to
+  carry, with the same form, route and token): **Name** (the frame's name as the value, opens
+  Rename; owner or administrator, else a plain value row), **Access** ("Who can manage this frame",
+  opens Manage access with its "Remove this frame" link; owner or administrator).
+- **Leave this frame** (a co-manager who is not the owner; danger row, no chevron) opens the Leave
+  dialog; "Stay on this frame" returns to this page.
+- The dialogs sit after the last group. Their forms return to this page (`return_to` is the frame's
+  own settings address, nothing else but Fleet is accepted), and `?access=<frame id>` reopens
+  Manage access after a change.
+- **Updates** group: Installed version (mono, or "Not reported yet"), Last installation (a pill,
+  Succeeded / Failed / Rolled back or None, with "Updated to <version> on <date>" or "The update to
+  <version> did not complete on <date>." in the detail) and **Install automatically**, the shared
+  `.switch` as its trailing control inside a plain POST form (`.quick-action__form`, no
+  `data-quick-switch`, so it works with scripts blocked) that posts the opposite mode. On is the
+  default and means the frame installs the promoted release at its next allowed wake, outside quiet
+  hours and with enough battery; off ("ask me") keeps the promoted release offered here until it is
+  installed or automatic updates are switched back on. A stored mode that is not recognised reads
+  as off. There is **no postponement, no "Later" and no date**.
+- **Your frame's data**: one row to `/frame-data` (also in Account's About group).
 
 The card, one at a time: **Update available** (ask-me frame: the version in mono, the administrator's
 summary in the page language, a sentence on when it installs, one primary **Install** form that
@@ -388,8 +404,8 @@ hours hold it; no button) and **Important update** (critical: tone error, "It in
 approval, but never on low battery or during quiet hours", no button). Nothing shows while no release
 is promoted or the frame already runs it. Every fact comes from `firmware_frames.frame_update_for`,
 so the page carries no hardware address, token, attempt count, breaker or other frame's version
-(`test_update_settings_leakage.py`). The administrator's frame Versions view carries the same
-**Updates** group below its "This frame" facts, its switch returning to that view.
+(`test_update_settings_leakage.py`). The administrator's frame Versions view carries the **Updates**
+switch alone (`mode_group_html`) below its "This frame" facts, its switch returning to that view.
 `style-admin.css` styles it (`page_styles` lists the route); no rule of its own.
 
 ## What your frame reports (`pages/frame_data_page.py`, route `/frame-data`)

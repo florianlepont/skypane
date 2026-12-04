@@ -27,10 +27,12 @@ FIELD_EMAIL = "email"
 FIELD_USER_ID = "user_id"
 FIELD_RETURN_TO = "return_to"
 
-# The only pages a co-manager form may return to: exact paths, nothing else.
+# The only pages a co-manager form may return to: Fleet, or the Frame settings
+# page of the frame the form acts on; exact paths, nothing else.
 RETURN_FLEET = "/fleet"
 RETURN_ACCOUNT = "/account"
-RETURN_PATHS = (RETURN_FLEET, RETURN_ACCOUNT)
+RETURN_PATHS = (RETURN_FLEET,)
+FRAME_SETTINGS_ROUTE = "/frame-settings"
 ACCESS_QUERY = "access"
 
 FLASH_ADDED = "co_manager_added"
@@ -137,10 +139,22 @@ class CardView(NamedTuple):
     can_remove_frame: bool = False
 
 
-def safe_return_to(value):
-    """`value` when it is exactly one of the pages a form may return to,
-    else None. No prefix, query or look-alike path passes."""
-    return value if isinstance(value, str) and value in RETURN_PATHS else None
+def frame_settings_path(device_id):
+    """The Frame settings page of one frame, the page its dialogs sit on."""
+    return "/devices/%s%s" % (device_id, FRAME_SETTINGS_ROUTE)
+
+
+def safe_return_to(value, device_id=None):
+    """`value` when it is exactly one of the pages a form may return to (Fleet,
+    or the Frame settings page of `device_id`), else None. No prefix, query or
+    look-alike path passes."""
+    if not isinstance(value, str):
+        return None
+    if value in RETURN_PATHS:
+        return value
+    if device_id is not None and value == frame_settings_path(device_id):
+        return value
+    return None
 
 
 def dialog_id(prefix, device_id):
@@ -417,7 +431,7 @@ def manage_access_dialog_html(view, device_id, frame_name, return_to, open_=Fals
         body, i18n.t(_DONE), return_to, open_=open_,
         extra_class="access-sheet", leading_action_html=leading)
     if view.can_remove_frame:
-        dialog += remove_frame_dialog_html(device_id, frame_name)
+        dialog += remove_frame_dialog_html(device_id, frame_name, return_to)
     return dialog
 
 
@@ -431,9 +445,10 @@ def _remove_frame_link_html(device_id):
         "access-remove-frame__link")
 
 
-def remove_frame_dialog_html(device_id, frame_name):
+def remove_frame_dialog_html(device_id, frame_name, keep_href=RETURN_ACCOUNT):
     """The confirmation of an owner removing their frame. The form posts no
-    id; the server acts on the frame in the path, for its owner only."""
+    id; the server acts on the frame in the path, for its owner only.
+    `keep_href` is where Keep this frame goes without script."""
     from companion.ui import modal as ui_modal
     body = '<p class="text-body">%s%s</p>%s' % (
         _warning_icon(), _t(_REMOVE_FRAME_CONSEQUENCE),
@@ -441,7 +456,7 @@ def remove_frame_dialog_html(device_id, frame_name):
     return ui_modal.dialog_html(
         remove_frame_dialog_id(device_id), i18n.t(_REMOVE_FRAME_TITLE),
         _frame_route(device_id, REMOVE_FRAME_ROUTE), _csrf_field(), body,
-        i18n.t(_REMOVE_FRAME_TEXT), i18n.t(_REMOVE_FRAME_KEEP), RETURN_ACCOUNT,
+        i18n.t(_REMOVE_FRAME_TEXT), i18n.t(_REMOVE_FRAME_KEEP), keep_href,
         destructive=True, confirm_only=True, subtitle=frame_name)
 
 

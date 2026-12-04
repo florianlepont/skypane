@@ -19,7 +19,8 @@ Security invariants:
   Fleet), re-checks the owner inside the retire transaction, and never
   touches the live frame: `fleet_ops.retire_frame` refuses and audits it.
 - `return_to` is attacker-controlled: it is honoured only when it equals one
-  of the whitelisted host pages exactly (`card.safe_return_to`); anything else
+  of the whitelisted host pages exactly (`card.safe_return_to`: Fleet, or the
+  Frame settings page of the authorised frame); anything else
   is ignored and the redirect is the frame's Home as before. The frame id put
   in `?access=` is the one the dispatcher authorised, never a form value.
 """
@@ -71,9 +72,9 @@ def _redirect_home(h, flash_key):
 
 def _redirect_back(h, device, flash_key):
     """Back to where the form came from: the whitelisted host page, with the
-    Manage access dialog reopened (Account) or the frame selected (Fleet),
-    else the frame's Home as before. Fleet shows the result as its console toast, Account through `?flash=`."""
-    return_to = card.safe_return_to(h.read_form().get(card.FIELD_RETURN_TO))
+    Manage access dialog reopened (Frame settings) or the frame selected (Fleet),
+    else the frame's Home as before. Fleet shows the result as its console toast, Frame settings through `?flash=`."""
+    return_to = card.safe_return_to(h.read_form().get(card.FIELD_RETURN_TO), device.id)
     if return_to is None:
         return _redirect_home(h, flash_key)
     access_query = "%s=%s" % (card.ACCESS_QUERY, urllib.parse.quote(device.id, safe=""))

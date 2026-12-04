@@ -1,22 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The owner's Update page: the version a frame runs, how its last
-installation ended, the Install automatically switch and the card for an
-update that waits for the owner or installs at the next wake.
+"""The Updates part of a frame's Frame settings page: the version a frame
+runs, how its last installation ended, the Install automatically switch and
+the card for an update that waits for the owner or installs at the next wake.
 
 Pure markup over `firmware_frames.frame_update_for` facts: plain values with
 no device address, token or administrator detail. Every action is a plain
 form, so the page works with scripts blocked. There is no way to postpone an
-update: with automatic updates off, the promoted release stays offered here
-until the owner installs it or switches automatic updates on.
+update: with automatic updates off, the promoted release stays offered on
+Frame settings until the owner installs it or switches automatic updates on.
 """
 from companion import i18n, layout
 from companion.ui import components as ui_components, groups as ui_groups
 from companion.ui.base import escape_html, icon_html
 
+# The retired page address, which now redirects to Frame settings.
 UPDATE_SETTINGS_ROUTE = "/update-settings"
 MODE_ROUTE = "/update-settings/mode"
 ACCEPT_ROUTE = "/update-settings/accept"
-ACCOUNT_ROUTE = "/account"
 
 MODE_FIELD = "mode"
 MODE_AUTO = "auto"
@@ -32,12 +32,6 @@ FLASH_MODE_FAILED = "update_mode_failed"
 FLASH_ACCEPTED = "update_accepted"
 FLASH_UNAVAILABLE = "update_unavailable"
 
-TITLE_TEXT = i18n.msg("update_settings.title", "Update")
-PURPOSE_TEXT = i18n.msg(
-    "update_settings.purpose", "The software your frame runs and how it gets updates.")
-_BACK_TEXT = i18n.msg("frame_data.back_to_account", "Back to Account")
-
-_GROUP_SOFTWARE = i18n.msg("update_settings.group_software", "Software")
 _ROW_INSTALLED = i18n.msg("update_settings.row_installed", "Installed version")
 _NOT_REPORTED = i18n.msg("update_settings.not_reported", "Not reported yet")
 _ROW_LAST = i18n.msg("update_settings.row_last", "Last installation")
@@ -94,7 +88,7 @@ FLASH_MODE_AUTO_TEXT = i18n.msg(
     "update_settings.flash_mode_auto", "Automatic updates are on.")
 FLASH_MODE_ASK_TEXT = i18n.msg(
     "update_settings.flash_mode_ask",
-    "Automatic updates are off. Updates wait for you on the Update page.")
+    "Automatic updates are off. Updates wait for you in Frame settings.")
 FLASH_MODE_FAILED_TEXT = i18n.msg(
     "update_settings.flash_mode_failed", "Couldn't change that setting — nothing was changed.")
 FLASH_ACCEPTED_TEXT = i18n.msg(
@@ -172,17 +166,11 @@ def trouble_html(facts):
         tone=layout.TOAST_TONE_ERROR, docked=True)
 
 
-def software_group_html(facts):
-    """The Software group: the installed version and the last installation."""
-    return ui_groups.group(
-        _installed_row(facts) + _last_row(facts), i18n.t(_GROUP_SOFTWARE), "update-software")
-
-
-def mode_group_html(facts, action, view=""):
-    """The Updates group: the Install automatically switch, a form that posts
-    the opposite mode to `action`. An unrecognised stored mode reads as off.
+def mode_row_html(facts, action, view=""):
+    """The Install automatically switch as a row: a form that posts the
+    opposite mode to `action`. An unrecognised stored mode reads as off.
     `view` names the page the person returns to (the administrator's Versions
-    view), "" for this page."""
+    view), "" for Frame settings."""
     on = facts.get("mode") == MODE_AUTO
     hidden = {MODE_FIELD: MODE_ASK if on else MODE_AUTO}
     if view:
@@ -192,11 +180,25 @@ def mode_group_html(facts, action, view=""):
     form = (
         '<form method="post" action="%s" class="quick-action__form">%s%s</form>' % (
             escape_html(action), _csrf_and_hidden(**hidden), switch))
-    row = ui_groups.row(
+    return ui_groups.row(
         label_html='<span id="%s">%s</span>' % (
             _MODE_LABEL_ID, escape_html(i18n.t(_MODE_LABEL))),
         detail=i18n.t(_MODE_ON if on else _MODE_OFF), trailing_html=form)
-    return ui_groups.group(row, i18n.t(_GROUP_UPDATES), "update-updates")
+
+
+def mode_group_html(facts, action, view=""):
+    """The Updates group of the administrator's Versions view: the Install
+    automatically switch alone."""
+    return ui_groups.group(
+        mode_row_html(facts, action, view), i18n.t(_GROUP_UPDATES), "update-updates")
+
+
+def updates_group_html(facts, mode_action):
+    """The Updates group of Frame settings: the installed version, the last
+    installation and the Install automatically switch."""
+    return ui_groups.group(
+        _installed_row(facts) + _last_row(facts) + mode_row_html(facts, mode_action),
+        i18n.t(_GROUP_UPDATES), "update-updates")
 
 
 def _card(tone, icon_id, title, lines_html, action_html=""):
@@ -247,22 +249,3 @@ def card_html(facts, accept_action):
     return _card(
         "neutral", "icon-info", _CARD_PENDING,
         [_fill(template, _mono(version))] + _summary_line(facts))
-
-
-def _back_link_html():
-    return (
-        '<p class="credits-back credits-back--top"><a class="text-link" href="%s">%s%s</a></p>' % (
-            escape_html(ACCOUNT_ROUTE), icon_html("icon-chevron-left", 20),
-            escape_html(i18n.t(_BACK_TEXT))))
-
-
-def render(facts, device_id):
-    """The page body for one frame's `facts` (`firmware_frames.frame_update_for`)."""
-    title = i18n.t(TITLE_TEXT)
-    title_html = _back_link_html() + '<h1 class="page-title">%s</h1>' % escape_html(title)
-    return (
-        layout.page_header(title, purpose=i18n.t(PURPOSE_TEXT), title_html=title_html)
-        + trouble_html(facts)
-        + card_html(facts, frame_path(device_id, ACCEPT_ROUTE))
-        + software_group_html(facts)
-        + mode_group_html(facts, frame_path(device_id, MODE_ROUTE)))

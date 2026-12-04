@@ -36,7 +36,7 @@ SHEETS = (
      "select"),
     ("fleet-add-co-manager", "admin", "/fleet?frame={owned}&tab=access",
      "dlg-add-co-manager-{slug}", _FIELD),
-    ("account-manage-access", "owner", "/account", "dlg-access-{slug}",
+    ("settings-manage-access", "owner", "/devices/{owned}/frame-settings", "dlg-access-{slug}",
      "input[type=email], select"),
     ("quiet-hours", "admin", "/", "dlg-quiet-hours", "input[type=time]"),
     ("airline-rename", "admin", "/airlines/manage", "rename-airline-0", "input[name=airline_name]"),

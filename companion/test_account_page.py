@@ -295,7 +295,7 @@ def test_my_frames_is_the_first_card_and_an_empty_account_shows_the_empty_state(
     assert sections[-1].select_one("form[action='/logout'] button").text() == "Sign out"
 
 
-def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_manage_access(
+def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_a_settings_gear(
         fleet_server):
     server, seeded, second, cookies = fleet_server
     status, _headers, body = _get(server, "/account", cookies["owner"])
@@ -321,12 +321,15 @@ def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_manage_acce
     # The hardware model is shown to nobody on this page.
     assert not attic.select(".account-frame__line")
     assert hardware.REGISTRY[hardware.LEGACY_KEY].label not in attic.text()
-    rename, action = attic.select("a[data-modal-open]")
-    assert rename.attrs["aria-label"] == "Rename: Attic"
-    assert rename.select_one("svg use").attrs["href"] == "#icon-pencil"
-    assert action.text() == ""
-    assert action.attrs["aria-label"] == "Manage access: Attic"
-    assert action.select_one("svg use").attrs["href"] == "#icon-key"
+    # The row's one action is the Frame settings gear; renaming and access moved there.
+    assert not attic.select("a[data-modal-open]")
+    (gear,) = attic.select("a.account-frame__action")
+    assert gear.attrs["href"] == attic.select_one("a.row__main").attrs["href"] + "frame-settings"
+    assert gear.attrs["aria-label"] == "Frame settings: Attic"
+    assert gear.text() == ""
+    assert gear.select_one("svg use").attrs["href"] == "#icon-settings"
+    assert not attic.select(".row__chevron")
+    assert not parse_html(body).select("dialog")
     for banned in ("Last contact", "Battery", "%"):
         assert banned not in card.text()
 
@@ -339,7 +342,7 @@ def test_the_page_never_shows_another_users_frame_or_internals(fleet_server):
         assert secret not in body
     other_body = _get(server, "/account", cookies["other"])[2]
     assert second not in other_body and seeded.owner_device not in other_body
-    assert "dlg-access-" + seeded.owner_device.replace("_", "-") not in other_body
+    assert "frame-settings" in body and "dlg-" not in body
 
 
 def test_an_admin_sees_only_the_frames_they_own_on_the_account_page(fleet_server):
@@ -425,7 +428,7 @@ def test_the_about_group_links_to_the_frame_data_page_in_both_languages(server):
     assert _get(server, "/frame-data", cookie)[0] == 200
 
 
-def test_a_co_manager_gets_leave_frame_and_the_server_refuses_them_access_changes(
+def test_a_co_manager_gets_the_same_gear_and_the_server_refuses_them_access_changes(
         fleet_server):
     server, seeded, second, cookies = fleet_server
     conn = fleet_db.connect(server.state_dir)
@@ -435,10 +438,11 @@ def test_a_co_manager_gets_leave_frame_and_the_server_refuses_them_access_change
         conn.close()
     tree = parse_html(_get(server, "/account", cookies["other"])[2])
     attic = [r for r in tree.select("li.account-frame") if "Attic" in r.text()][0]
-    assert [a.attrs["aria-label"] for a in attic.select("a[data-modal-open]")] == [
-        "Leave frame: Attic"]
+    assert [a.attrs["aria-label"] for a in attic.select("a.account-frame__action")] == [
+        "Frame settings: Attic"]
+    assert not attic.select("a[data-modal-open]")
     assert "Shared by owner@example.test" in attic.text()
-    assert not tree.select("dialog#dlg-access-" + second.replace("_", "-"))
+    assert not tree.select("dialog")
     form = with_csrf(cookies["other"], {"email": "admin@example.com", "return_to": "/account"})
     status, _headers, _body = http_request(
         server.url("/devices/%s/co-managers/add" % second), method="POST",
@@ -457,6 +461,6 @@ def test_the_my_frames_card_is_translated_to_french():
         empty = account_page.render(account_page.Identity("a@b.c", "user"))
     finally:
         prefs.set_request_prefs(lang="en")
-    for text in ("Mes cadres", "Partagé par o@e.fr", "Quitter le cadre"):
+    for text in ("Mes cadres", "Partagé par o@e.fr", "Réglages du cadre"):
         assert text in html
     assert "Vos cadres apparaîtront ici" in empty

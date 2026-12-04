@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Manage access sheet on a phone (opened from
-Account), the small drawn frame picture in the frame popover and the Account
+the Access row of Frame settings), the small drawn frame picture in the frame popover and the Account
 rows, and the Owner / Co-manager marks of the Account page."""
 import pytest
 
@@ -30,7 +30,8 @@ def srig(app_server_in_process):
 
 def _open_sheet(new_context, rig, lang, theme, viewport):
     context, page = _open(
-        new_context, rig, "owner", path="/account", lang=lang, theme=theme, viewport=viewport)
+        new_context, rig, "owner", path="/devices/%s/frame-settings" % rig.seed.owned_id,
+        lang=lang, theme=theme, viewport=viewport)
     page.wait_for_function("document.readyState === 'complete'")
     page.locator(rig.opener).click()
     page.locator(rig.dialog + "[open]").wait_for(state="visible")
@@ -108,12 +109,12 @@ def test_adding_and_removing_a_co_manager_work_in_the_sheet_and_focus_returns(
     try:
         page.fill(srig.dialog + " input[type=email]", INVITED)
         page.locator(srig.dialog + " .row__form button[type=submit]").click()
-        page.wait_for_url("**/account?access=*")
+        page.wait_for_url("**/frame-settings?access=*")
         page.locator(srig.dialog + "[open]").wait_for(state="visible")
         assert INVITED in srig.members()
         assert page.locator(srig.dialog + " .co-manager__email", has_text=INVITED).count() == 1
         page.locator(srig.dialog + " .co-manager__remove-btn").first.click()
-        page.wait_for_url("**/account?access=*")
+        page.wait_for_url("**/frame-settings?access=*")
         page.locator(srig.dialog + "[open]").wait_for(state="visible")
         assert LONG_CO not in srig.members() and INVITED in srig.members()
         assert page.locator(srig.dialog + " .co-manager__email", has_text=LONG_CO).count() == 0

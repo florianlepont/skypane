@@ -17,7 +17,7 @@ KEYBOARD_PX = 336
 
 # The page's own dialogs: the frame sheets (rename, access, leave), the airline editor's sheets
 # (compact and collection).
-PAGES = (("owner", "/account"), ("admin", "/airlines/manage"), ("admin", "/fleet?frame={frame}"))
+PAGES = (("owner", "/devices/{frame}/frame-settings"), ("admin", "/airlines/manage"), ("admin", "/fleet?frame={frame}"))
 
 _OPEN_EACH = """(i) => {
   const dialogs = [...document.querySelectorAll('dialog.modal')];

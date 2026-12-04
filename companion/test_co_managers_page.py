@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Manage access and Leave dialogs, the Fleet wiring and the Account
-"Shared" mark: dialog markup, the view builder's guards, the return_to
-whitelist, and the leave toast. Assertions read served HTML, never source."""
+"""The Manage access and Leave dialogs, the Fleet wiring, the Frame settings
+page that hosts the dialogs and the Account "Shared" mark: dialog markup, the
+view builder's guards, the return_to whitelist, and the leave toast. Assertions read served HTML, never source."""
 import html
 import re
 
@@ -113,7 +113,7 @@ def test_every_co_manager_gets_a_destructive_remove_form_and_the_owner_none():
 
 
 def test_an_owner_types_an_email_in_a_required_bounded_field():
-    tree = _tree(_view(), return_to=card.RETURN_ACCOUNT)
+    tree = _tree(_view(), return_to=card.frame_settings_path(FRAME_ID))
     field = tree.select_one('input[type="email"]')
     assert field.attrs["name"] == "email"
     assert "required" in field.attrs
@@ -124,7 +124,7 @@ def test_an_owner_types_an_email_in_a_required_bounded_field():
     assert "must already be invited" in tree.select_one("p#%s" % help_id).text()
     (form,) = _forms_to(tree, card.ADD_ROUTE)
     assert form.attrs["action"] == PREFIX + card.ADD_ROUTE
-    assert _hidden(form)["return_to"] == "/account"
+    assert _hidden(form)["return_to"] == card.frame_settings_path(FRAME_ID)
     assert form.select_one('button[type="submit"]').text() == "Add"
     assert not tree.select("select")
 
@@ -233,16 +233,23 @@ def test_the_french_dialogs_use_the_french_catalogue():
 # --- the return_to whitelist -----------------------------------------------
 
 
-@pytest.mark.parametrize("value", ["/fleet", "/account"])
-def test_only_the_two_host_pages_are_accepted_as_return_targets(value):
-    assert card.safe_return_to(value) == value
+@pytest.mark.parametrize("value", ["/fleet", card.frame_settings_path(FRAME_ID)])
+def test_only_fleet_and_the_frames_own_settings_page_are_accepted_as_return_targets(value):
+    assert card.safe_return_to(value, FRAME_ID) == value
 
 
 @pytest.mark.parametrize("value", [
     "https://evil.example/fleet", "//evil.example", "/users", "/fleet/", "/fleet?x=1",
-    "/Fleet", " /fleet", "/fleet\r\nSet-Cookie: x=1", "", None, 5, ["/fleet"]])
+    "/Fleet", " /fleet", "/fleet\r\nSet-Cookie: x=1", "", None, 5, ["/fleet"],
+    "/account", card.frame_settings_path(FRAME_ID) + "?x=1",
+    card.frame_settings_path(FRAME_ID) + "/", card.frame_settings_path("d_0a1b2c3e"),
+    "/devices/%s/update-settings" % FRAME_ID])
 def test_every_other_return_target_is_ignored(value):
-    assert card.safe_return_to(value) is None
+    assert card.safe_return_to(value, FRAME_ID) is None
+
+
+def test_the_frames_settings_page_is_not_a_return_target_without_a_frame():
+    assert card.safe_return_to(card.frame_settings_path(FRAME_ID)) is None
 
 
 # --- stylesheet ------------------------------------------------------------
@@ -445,12 +452,19 @@ def test_a_refused_add_and_a_removal_return_to_fleet_too(rig):
     assert rig.dialog().select("span.co-manager__email")[-1].text() == fx.OWNER_EMAIL
 
 
-def test_the_account_return_uses_the_flash_query(rig):
+def test_the_frame_settings_return_uses_the_flash_query(rig):
+    status, headers, _body = rig.post(
+        "owner", card.ADD_ROUTE, {"email": INVITED_EMAIL, "return_to": _settings_path(rig)})
+    assert status == 303
+    assert headers["Location"] == "%s?access=%s&flash=%s" % (
+        _settings_path(rig), rig.seed.owned_id, card.FLASH_ADDED)
+
+
+def test_the_account_is_no_longer_a_return_target(rig):
     status, headers, _body = rig.post(
         "owner", card.ADD_ROUTE, {"email": INVITED_EMAIL, "return_to": "/account"})
     assert status == 303
-    assert headers["Location"] == "/account?access=%s&flash=%s" % (
-        rig.seed.owned_id, card.FLASH_ADDED)
+    assert headers["Location"] == "%s?flash=%s" % (rig.path, card.FLASH_ADDED)
 
 
 @pytest.mark.parametrize("target", [
@@ -584,6 +598,20 @@ def _account(rig, who, query="", language=None):
     return body.decode("utf-8")
 
 
+def _settings(rig, who, query="", language=None):
+    """The Frame settings page of the seeded frame."""
+    extra = {"Accept-Language": language} if language else None
+    status, _headers, body = http_request(
+        rig.server.url(card.frame_settings_path(rig.seed.owned_id) + query),
+        cookie=rig.cookies[who], extra_headers=extra)
+    assert status == 200
+    return body.decode("utf-8")
+
+
+def _settings_path(rig):
+    return card.frame_settings_path(rig.seed.owned_id)
+
+
 def _frame_names(body):
     return [_label_name(n) for n in parse_html(body).select("li.account-frame .row__label")]
 
@@ -640,35 +668,44 @@ def test_the_role_row_counts_several_shared_frames_with_the_plural(rig):
     assert "Co-manager of 2 frames" in _role_row_text(tree)
 
 
-def test_a_co_managed_frame_says_who_shared_it_and_offers_leave_not_manage_access(rig):
+def test_a_co_managed_frame_says_who_shared_it_and_offers_only_its_settings_gear(rig):
     tree = parse_html(_account(rig, "co"))
     (row,) = tree.select("li.account-frame")
     assert "Shared by %s" % fx.OWNER_EMAIL in row.text()
     assert row.select_one("a.row__main").attrs["href"] == rig.path
-    (action,) = row.select("a[data-modal-open]")
-    assert (action.attrs["aria-label"].split(":")[0], action.attrs["href"]) == (
-        "Leave frame", "#" + _leave_id(rig))
+    (action,) = row.select("a.account-frame__action")
+    assert action.attrs["href"] == _settings_path(rig)
+    assert not tree.select("dialog") and "Manage access" not in tree.text()
+
+
+def test_a_co_manager_leaves_from_the_frame_settings_not_manage_access(rig):
+    tree = parse_html(_settings(rig, "co"))
+    (opener,) = tree.select("a[data-modal-open]")
+    assert opener.attrs["href"] == "#" + _leave_id(rig)
+    assert "Leave this frame" in opener.text()
     assert tree.select_one("dialog#" + _leave_id(rig)) is not None
     assert not tree.select("dialog#" + _access_id(rig))
+    assert not [d for d in tree.select("dialog") if d.attrs["id"].startswith("dlg-rename-")]
     assert "Manage access" not in tree.text()
+    (name_row,) = [r for r in tree.select("li.row") if r.select_one(".row__label").text() == "Name"]
+    assert "Kitchen" in name_row.text() and not name_row.select("a")
 
 
-def test_the_leave_dialog_posts_to_the_frame_and_returns_to_account(rig):
-    dialog = parse_html(_account(rig, "co")).select_one("dialog#" + _leave_id(rig))
+def test_the_leave_dialog_posts_to_the_frame_and_stays_on_its_settings_when_cancelled(rig):
+    dialog = parse_html(_settings(rig, "co")).select_one("dialog#" + _leave_id(rig))
     form = dialog.select_one("form")
     assert form.attrs["action"] == "/devices/%s%s" % (rig.seed.owned_id, card.LEAVE_ROUTE)
     dismiss = dialog.select_one("a.modal__dismiss")
-    assert dismiss.attrs["href"] == "/account" and dismiss.text() == "Stay on this frame"
+    assert dismiss.attrs["href"] == _settings_path(rig) and dismiss.text() == "Stay on this frame"
 
 
-def test_an_owned_frame_offers_manage_access_with_the_owner_dialog(rig):
-    tree = parse_html(_account(rig, "owner"))
-    row = _row_of(tree, "Kitchen")
-    assert "Shared by" not in row.text()
-    rename, action = row.select("a[data-modal-open]")
-    assert rename.attrs["aria-label"].split(":")[0] == "Rename"
-    assert (action.attrs["aria-label"].split(":")[0], action.attrs["href"]) == (
-        "Manage access", "#" + _access_id(rig))
+def test_an_owner_manages_access_and_renames_from_the_frame_settings(rig):
+    tree = parse_html(_settings(rig, "owner"))
+    assert "Shared by" not in tree.text()
+    rename, action = [a for a in tree.select("a.row__main") if "data-modal-open" in a.attrs]
+    assert rename.attrs["href"].startswith("#dlg-rename-") and "Name" in rename.text()
+    assert (action.text().startswith("Access"), action.attrs["href"]) == (
+        True, "#" + _access_id(rig))
     dialog = tree.select_one("dialog#" + _access_id(rig))
     assert "open" not in dialog.attrs
     assert [n.text() for n in dialog.select("span.co-manager__email")] == [
@@ -678,42 +715,48 @@ def test_an_owned_frame_offers_manage_access_with_the_owner_dialog(rig):
     forms = [f.attrs["action"] for f in dialog.select("form")]
     assert all(a.startswith("/devices/%s/co-managers/" % rig.seed.owned_id) for a in forms)
     returns = {i.attrs["value"] for i in dialog.select('input[name="return_to"]')}
-    assert returns == {"/account"}
+    assert returns == {_settings_path(rig)}
 
 
-def test_account_access_query_reopens_only_the_named_frames_dialog(rig):
-    opened = parse_html(_account(rig, "owner", "?access=" + rig.seed.owned_id))
+def test_the_settings_access_query_reopens_only_the_named_frames_dialog(rig):
+    opened = parse_html(_settings(rig, "owner", "?access=" + rig.seed.owned_id))
     assert "open" in opened.select_one("dialog#" + _access_id(rig)).attrs
-    other = _account(rig, "owner", "?access=d_not_mine")
+    other = _settings(rig, "owner", "?access=d_not_mine")
     assert "open" not in parse_html(other).select_one("dialog#" + _access_id(rig)).attrs
     assert "d_not_mine" not in other
 
 
 def test_a_co_manager_never_gets_an_access_dialog_even_when_asking_for_one(rig):
-    tree = parse_html(_account(rig, "co", "?access=" + rig.seed.owned_id))
+    tree = parse_html(_settings(rig, "co", "?access=" + rig.seed.owned_id))
     assert not tree.select("dialog#" + _access_id(rig))
     assert not tree.select("dialog[open]")
 
 
-def test_an_admin_sees_manage_access_only_on_frames_they_own(rig):
+def test_an_admin_sees_leave_on_a_co_managed_frame_and_rename_and_access_on_frames_they_manage(rig):
     admin_id = rig.db(lambda c: fleet_db.get_user_by_email(c, fx.ADMIN_EMAIL)["id"])
     rig.db(lambda c: fleet_db.add_co_manager(c, rig.seed.owned_id, admin_id, None))
-    tree = parse_html(_account(rig, "admin"))
-    kitchen = _row_of(tree, "Kitchen")
-    assert [a.attrs["aria-label"].split(":")[0] for a in kitchen.select("a[data-modal-open]")] == [
-        "Leave frame"]
-    own = _row_of(tree, "Orly frame")
-    assert [a.attrs["aria-label"].split(":")[0] for a in own.select("a[data-modal-open]")] == [
-        "Rename", "Manage access"]
+    account = parse_html(_account(rig, "admin"))
+    assert len(account.select("li.account-frame a.account-frame__action")) == 2
+    assert not account.select("a[data-modal-open]")
+    kitchen = parse_html(_settings(rig, "admin"))
+    assert [a.attrs["href"].split("-")[1] for a in kitchen.select("a[data-modal-open]")] == [
+        "rename", "access", "leave"]
+    own = rig.seed.live_id
+    status, _headers, body = http_request(
+        rig.server.url(card.frame_settings_path(own)), cookie=rig.cookies["admin"])
+    assert status == 200
+    own_tree = parse_html(body.decode("utf-8"))
+    assert [a.attrs["href"].split("-")[1] for a in own_tree.select("a[data-modal-open]")] == [
+        "rename", "access"]
 
 
-def test_adding_from_account_returns_to_account_with_the_dialog_open_and_a_toast(rig):
+def test_adding_from_the_settings_returns_to_them_with_the_dialog_open_and_a_toast(rig):
     cookie = rig.cookies["owner"]
     status, headers, _body = rig.post(
-        "owner", card.ADD_ROUTE, {"email": INVITED_EMAIL, "return_to": "/account"})
+        "owner", card.ADD_ROUTE, {"email": INVITED_EMAIL, "return_to": _settings_path(rig)})
     assert status == 303
-    assert headers["Location"] == "/account?access=%s&flash=%s" % (
-        rig.seed.owned_id, card.FLASH_ADDED)
+    assert headers["Location"] == "%s?access=%s&flash=%s" % (
+        _settings_path(rig), rig.seed.owned_id, card.FLASH_ADDED)
     status, _headers, body = http_request(rig.server.url(headers["Location"]), cookie=cookie)
     text = html.unescape(body.decode("utf-8"))
     tree = parse_html(text)
@@ -721,6 +764,14 @@ def test_adding_from_account_returns_to_account_with_the_dialog_open_and_a_toast
     dialog = tree.select_one("dialog#" + _access_id(rig))
     assert "open" in dialog.attrs
     assert INVITED_EMAIL in [n.text() for n in dialog.select("span.co-manager__email")]
+
+
+def test_a_return_to_another_frames_settings_page_is_ignored(rig):
+    status, headers, _body = rig.post(
+        "owner", card.ADD_ROUTE,
+        {"email": INVITED_EMAIL, "return_to": card.frame_settings_path(rig.seed.live_id)})
+    assert status == 303
+    assert headers["Location"].startswith("/devices/%s/?flash=" % rig.seed.owned_id)
 
 
 def test_an_admin_lists_only_the_frames_they_own_or_co_manage(rig):
@@ -766,7 +817,7 @@ def test_the_leave_toast_is_french_for_a_french_request(rig):
     body = html.unescape(_account(rig, "co", "?flash=" + card.FLASH_LEFT, "fr"))
     assert "Vous avez quitté le cadre" in body
     assert "Partagé par" in body
-    assert "Quitter le cadre" in body
+    assert "Réglages du cadre" in body
 
 
 def test_leaving_lands_on_account_with_the_toast_and_the_frame_gone(rig):
