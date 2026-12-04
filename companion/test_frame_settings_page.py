@@ -9,6 +9,7 @@ import re
 import pytest
 
 import update_settings_support as uss
+from companion.pages import frame_data_page, frame_settings_page
 from companion_markup import parse_html
 
 MAC_PATTERN = re.compile(r"(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b")
@@ -66,6 +67,19 @@ def test_the_owner_groups_name_access_updates_and_what_the_frame_reports(rig):
     data = _row(tree, "What your frame reports")
     assert data.select_one("a.row__main").attrs["href"] == "/frame-data"
     assert not [r for r in tree.select("li.row") if "Leave" in r.text()]
+
+
+def test_the_frame_data_link_is_here_in_both_languages_and_the_page_is_still_open(rig):
+    _body, tree = _page(rig)
+    row = _row(tree, "What your frame reports")
+    assert "What it sends, how long it is kept, who sees it" in row.text()
+    assert row.select_one("a.row__main").attrs["href"] == frame_settings_page.FRAME_DATA_ROUTE
+    assert frame_settings_page.FRAME_DATA_ROUTE == frame_data_page.FRAME_DATA_ROUTE
+    _body, fr_tree = _page(rig, lang="fr")
+    fr_row = _row(fr_tree, "Ce que transmet votre cadre")
+    assert "Ce qu’il envoie, combien de temps c’est conservé, qui le voit" in fr_row.text()
+    assert fr_row.select_one("a.row__main").attrs["href"] == "/frame-data"
+    assert rig.get("owner", "/frame-data")[0] == 200
 
 
 def test_a_co_manager_sees_a_plain_name_updates_and_leave_but_no_access(rig):

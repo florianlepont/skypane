@@ -204,7 +204,7 @@ def test_an_accepted_release_reads_as_installing_at_the_next_wake(rig):
     card = _card(tree)
     text = " ".join(card.text().split())
     assert uss.NEW in text
-    assert "will install at the next wake, outside quiet hours and with enough battery" in text
+    assert "will install it at the next wake, outside quiet hours and with enough battery" in text
     assert not card.select("form")
 
 
@@ -212,7 +212,7 @@ def test_an_automatic_frame_reads_the_same_sentence(rig):
     rig.promote()
     _body, tree = _page(rig)
     text = " ".join(_card(tree).text().split())
-    assert "will install at the next wake, outside quiet hours and with enough battery" in text
+    assert "will install it at the next wake, outside quiet hours and with enough battery" in text
 
 
 def test_quiet_hours_are_named_when_they_hold_the_install(rig):
@@ -240,6 +240,131 @@ def test_a_frame_already_on_the_promoted_release_shows_no_card(rig):
     rig.write_report({uss.OWNED_MAC: (uss.NEW, [])})
     _body, tree = _page(rig)
     assert not tree.select(".update-cta")
+
+
+# --- the release notes -------------------------------------------------------------------
+
+
+@pytest.fixture
+def long_rig(tmp_path):
+    built = uss.build(tmp_path, new_notes=uss.LONG_NOTES)
+    built.promote()
+    built.save_config(update_mode="ask")
+    yield built
+    built.server.stop()
+
+
+def test_a_short_note_reads_under_the_headline_with_no_disclosure(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    card = _card(tree)
+    assert not card.select("details")
+    assert [li.text().strip() for li in card.select("ul.update-notes__list li")] \
+        == ["Wi-Fi reading and a clearer health log"]
+
+
+def test_long_notes_sit_behind_a_whats_new_disclosure_under_the_headline(long_rig):
+    _body, tree = _page(long_rig)
+    card = _card(tree)
+    # The headline stays in view; the full notes are inside one closed disclosure.
+    assert uss.SUMMARY_EN in card.select_one(".update-card__summary").text()
+    details = card.select("details.update-notes")
+    assert len(details) == 1 and "open" not in details[0].attrs
+    assert details[0].select_one("summary").text().strip() == "What's new"
+    items = details[0].select("ul.update-notes__list > li")
+    assert len(items) == len(uss.LONG_NOTES)
+    assert not card.select(".update-card__summary details")
+
+
+def test_a_note_of_two_paragraphs_keeps_both_paragraphs(long_rig):
+    _body, tree = _page(long_rig)
+    paragraphs = [p.text().strip() for p in _card(tree).select("li p")]
+    assert "The frame now keeps the last good picture while it checks for news." in paragraphs
+    assert "If the network drops mid-way, it tries again at the next wake." in paragraphs
+
+
+def test_release_notes_are_shown_as_text_never_as_markup(long_rig):
+    body, tree = _page(long_rig)
+    assert "<script>alert(1)</script>" not in body and "<b>bold</b>" not in body
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in body
+    assert "<b>bold</b>" in _card(tree).text()
+
+
+def test_the_notes_disclosure_is_in_french_and_the_notes_keep_their_own_text(long_rig):
+    _body, tree = _page(long_rig, lang="fr")
+    card = _card(tree)
+    assert card.select_one("details.update-notes summary").text().strip() == "Nouveautés"
+    assert uss.SUMMARY_FR in card.select_one(".update-card__summary").text()
+    assert len(card.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+
+
+def test_a_release_without_a_summary_does_not_repeat_its_first_note(tmp_path):
+    rig = uss.build(tmp_path, new_notes=uss.LONG_NOTES)
+    try:
+        rig.promote(summary_en="", summary_fr="")
+        rig.save_config(update_mode="ask")
+        _body, tree = _page(rig)
+        card = _card(tree)
+        assert card.select_one(".update-card__summary").text().strip() == uss.LONG_NOTES[0]
+        assert len(card.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES) - 1
+    finally:
+        rig.server.stop()
+
+
+def test_the_notes_also_show_on_the_pending_card(long_rig):
+    long_rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    _body, tree = _page(long_rig)
+    assert "Update on its way" in _card(tree).text()
+    assert len(_card(tree).select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+
+
+def test_the_notes_also_show_on_the_important_card(tmp_path):
+    rig = uss.build(tmp_path, new_notes=uss.LONG_NOTES)
+    try:
+        rig.promote(critical=True)
+        rig.save_config(update_mode="ask")
+        _body, tree = _page(rig)
+        assert "Important update" in _card(tree).text()
+        assert len(_card(tree).select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+    finally:
+        rig.server.stop()
+
+
+# --- the card's look ---------------------------------------------------------------------
+
+
+def test_the_card_has_an_icon_badge_a_title_and_the_version_as_a_pill(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    card = _card(tree)
+    assert "update-card--neutral" in card.attrs["class"]
+    assert card.select_one(".update-card__badge svg")
+    assert card.select_one(".update-card__badge").attrs.get("aria-hidden") == "true"
+    assert card.select_one("h2.update-card__title").text().strip() == "Update available"
+    pill = card.select_one(".update-card__version .banner__pill")
+    assert pill.text().strip() == uss.NEW
+
+
+def test_an_important_update_has_its_own_calm_tone_and_no_button(rig):
+    rig.promote(critical=True)
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    card = _card(tree)
+    assert "update-card--important" in card.attrs["class"]
+    assert not card.select("form") and not card.select("button")
+
+
+def test_the_helper_sentences_are_hints_on_the_whole_page(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    assert tree.select_one("p.page-header__purpose.text-hint")
+    assert _card(tree).select_one("p.update-card__hint.text-hint")
+    for label_id in ("frame-settings-frame", "update-updates", "frame-settings-data"):
+        group = tree.select_one('section[aria-labelledby="%s"]' % label_id)
+        assert "group-block--hints" in group.attrs["class"]
 
 
 # --- French ------------------------------------------------------------------------------

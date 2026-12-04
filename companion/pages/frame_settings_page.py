@@ -37,9 +37,9 @@ _ACCESS_DETAIL = i18n.msg(
     "frame_settings.access_detail", "Who can manage this frame")
 _LEAVE_TEXT = i18n.msg("co_managers.leave", "Leave this frame")
 _GROUP_DATA = i18n.msg("frame_settings.group_data", "Your frame's data")
-_FRAME_DATA_TEXT = i18n.msg("account.frame_data", "What your frame reports")
+_FRAME_DATA_TEXT = i18n.msg("frame_settings.data_row", "What your frame reports")
 _FRAME_DATA_DETAIL = i18n.msg(
-    "account.frame_data_detail", "What it sends, how long it is kept, who sees it")
+    "frame_settings.data_detail", "What it sends, how long it is kept, who sees it")
 
 
 class View(NamedTuple):
@@ -81,7 +81,9 @@ def _access_row(view):
 
 def _frame_group(view):
     rows = _name_row(view) + (_access_row(view) if view.access is not None else "")
-    return ui_groups.group(rows, i18n.t(_GROUP_FRAME), "frame-settings-frame")
+    return ui_groups.group(
+        rows, i18n.t(_GROUP_FRAME), "frame-settings-frame",
+        extra_class=update_settings_page.HINTS_CLASS)
 
 
 def _leave_group(view):
@@ -99,7 +101,7 @@ def _data_group():
         ui_groups.row(
             i18n.t(_FRAME_DATA_TEXT), detail=i18n.t(_FRAME_DATA_DETAIL),
             icon="icon-info", href=FRAME_DATA_ROUTE, extra_class="frame-settings-data"),
-        i18n.t(_GROUP_DATA), "frame-settings-data")
+        i18n.t(_GROUP_DATA), "frame-settings-data", extra_class=update_settings_page.HINTS_CLASS)
 
 
 def _dialogs_html(view):
@@ -135,7 +137,8 @@ def render(view, facts):
     path = update_settings_page.frame_path
     return (
         layout.page_header(
-            title, purpose=i18n.t(PURPOSE_TEXT) % view.name, title_html=title_html)
+            title, purpose=i18n.t(PURPOSE_TEXT) % view.name, title_html=title_html,
+            purpose_hint=True)
         + update_settings_page.trouble_html(facts)
         + update_settings_page.card_html(
             facts, path(view.device_id, update_settings_page.ACCEPT_ROUTE))

@@ -447,6 +447,172 @@
   overflow: hidden;
 }
 
+/* The owner's update card on Frame settings: a tinted icon badge beside the
+ * title with the version as a pill under it, the headline, the notes behind
+ * one disclosure when they run long, a hint and one calm Install button. The
+ * badge and the pill are tinted with the accent (graphite in Light, ivory in
+ * Dark); an important update tints them with the warning colour instead, with
+ * no louder border, so it reads as noteworthy, not alarming. */
+.update-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md);
+}
+
+.update-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.update-card__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.update-card--important .update-card__badge {
+  color: color-mix(in srgb, var(--color-status-warn) 55%, var(--color-text));
+  background: color-mix(in srgb, var(--color-status-warn) 20%, transparent);
+}
+
+.update-card__heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.update-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-card-title-size);
+  font-weight: var(--weight-title);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.update-card__version {
+  margin: 0;
+  min-width: 0;
+}
+
+.update-card__summary {
+  margin: 0;
+  font-size: var(--font-body-size);
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.update-card__hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The notes are untrusted release text: readable list type, long unbroken
+ * tokens wrap instead of widening the card. */
+.update-notes {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.update-notes--inline {
+  border: 0;
+  border-radius: 0;
+}
+
+.update-notes__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  font-size: var(--font-label-size);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  list-style: none;
+  cursor: pointer;
+}
+
+.update-notes__summary::before,
+.update-notes__summary::marker {
+  content: none;
+}
+
+.update-notes__summary::-webkit-details-marker {
+  display: none;
+}
+
+.update-notes__summary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+}
+
+.update-notes__chevron {
+  flex: none;
+  transform: rotate(90deg);
+  transition: transform var(--motion-fast) ease;
+}
+
+.update-notes[open] .update-notes__chevron {
+  transform: rotate(-90deg);
+}
+
+.update-notes__list {
+  margin: 0;
+  padding: var(--space-xs) var(--space-md) var(--space-md) calc(var(--space-md) + 20px);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-label-size);
+  line-height: 1.5;
+  list-style: disc;
+}
+
+.update-notes--inline .update-notes__list {
+  padding: 0 0 0 20px;
+  border-top: 0;
+}
+
+.update-notes__list li {
+  margin: var(--space-sm) 0 0;
+  padding-left: var(--space-xs);
+}
+
+.update-notes__list li::marker {
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+
+.update-notes--inline .update-notes__list li:first-child {
+  margin-top: 0;
+}
+
+/* A note of several paragraphs keeps them apart. */
+.update-notes__list li p {
+  margin: 0;
+}
+
+.update-notes__list li p + p {
+  margin-top: var(--space-sm);
+}
+
+/* The helper sentences of Frame settings and the Versions view read as
+ * hints: a row's detail line in the caption size, the same muted ink. */
+.group-block--hints .row__detail {
+  font-size: var(--font-caption-size);
+  line-height: 1.4;
+}
+
 /* The fleet Versions page: one column of blocks, one block per hardware type. */
 .release-policy {
   display: flex;

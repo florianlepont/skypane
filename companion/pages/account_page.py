@@ -47,12 +47,7 @@ _CREDITS_ROW_DETAIL = i18n.msg("account.credits_detail", "Data sources and licen
 _BUILD_LINE = i18n.msg("account.build_line", "SkyPane build %s")
 _BUILD_HINT = i18n.msg("account.build_hint", "Tap to copy for support")
 _BUILD_COPIED = i18n.msg("account.build_copied", "Copied")
-_FRAME_DATA_TEXT = i18n.msg("account.frame_data", "What your frame reports")
-_FRAME_DATA_DETAIL = i18n.msg(
-    "account.frame_data_detail", "What it sends, how long it is kept, who sees it")
 CREDITS_ROUTE = "/credits"
-# The disclosure page's address: a page module does not import a route module.
-FRAME_DATA_ROUTE = "/frame-data"
 
 ROLE_USER = "user"
 ROLE_ADMIN = "admin"
@@ -216,10 +211,7 @@ def render(identity, ui_theme="auto", frames=(), now=None):
     about_html = ui_groups.group(
         ui_groups.row(
             i18n.t(_CREDITS_TEXT), detail=i18n.t(_CREDITS_ROW_DETAIL),
-            href=CREDITS_ROUTE, extra_class="account-credits")
-        + ui_groups.row(
-            i18n.t(_FRAME_DATA_TEXT), detail=i18n.t(_FRAME_DATA_DETAIL),
-            href=FRAME_DATA_ROUTE, extra_class="account-frame-data"),
+            href=CREDITS_ROUTE, extra_class="account-credits"),
         label=i18n.t(_ABOUT_TEXT), label_id="account-about")
     sign_out_html = ui_groups.group(
         '<li class="row row--action row--danger">'

@@ -15,4 +15,7 @@ MESSAGES = {
     "frame_settings.access": "Accès",
     "frame_settings.access_detail": "Qui peut gérer ce cadre",
     "frame_settings.group_data": "Les données de votre cadre",
+    "frame_settings.data_row": "Ce que transmet votre cadre",
+    "frame_settings.data_detail":
+        "Ce qu’il envoie, combien de temps c’est conservé, qui le voit",
 }

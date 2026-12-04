@@ -41,10 +41,12 @@ MESSAGES = {
         "Une fois installée, votre cadre se met à jour à son prochain réveil, hors "
         "heures calmes et si la batterie est suffisante.",
     "update_settings.pending_sentence":
-        "%s s’installera au prochain réveil, hors heures calmes et si la batterie "
-        "est suffisante.",
+        "Votre cadre l’installera au prochain réveil, hors heures calmes et si la "
+        "batterie est suffisante.",
     "update_settings.pending_held_sentence":
-        "%s s’installera à la fin des heures calmes, si la batterie est suffisante.",
+        "Votre cadre l’installera à la fin des heures calmes, si la batterie est "
+        "suffisante.",
+    "update_settings.notes_title": "Nouveautés",
     "update_settings.important_note":
         "Elle s’installe sans votre accord, mais jamais sur batterie faible ni "
         "pendant les heures calmes.",

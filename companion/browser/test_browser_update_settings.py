@@ -1,19 +1,23 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Updates part of a frame's Frame settings page at
 phone width with scripts blocked: reached from the gear on the frame's row on
-Account, no sideways scroll in either language, 44px controls, the Install
-automatically switch posts and comes back off with its toast, and Install on
-the offered release comes back saying the update installs at the next wake.
-There is no way to postpone.
+Account, no sideways scroll in either language, 44px controls, the long release
+notes behind a What's new disclosure that opens without script, the card and the
+helper sentences legible in both themes, the Install automatically switch posts
+and comes back off with its toast, and Install on the offered release comes back
+saying the update installs at the next wake. There is no way to postpone.
 """
 import json
 import os
+import re
 
 import pytest
 
 import release_policy_support as rps
+import update_settings_support as uss
 from co_manager_browser_support import MIN_TAP_PX, SUBPIXEL, Rig, _no_sideways_scroll, _open
-from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED
+from companion.browser.test_browser_ux_helpers import (
+    UI_THEMES_EXPLICIT, VIEWPORT_MIN_SUPPORTED, _set_ui_theme)
 from companion import device_scope
 from server import atomic_io, device_config, hardware
 from server.firmware import registry as firmware_registry
@@ -31,7 +35,7 @@ def rig(app_server_in_process):
     built = Rig(app_server_in_process)
     state_dir = built.state_dir
     rps.publish(state_dir, OLD, notes=["first"], hardware_type=LEGACY)
-    rps.publish(state_dir, NEW, notes=["second"], hardware_type=LEGACY)
+    rps.publish(state_dir, NEW, notes=uss.LONG_NOTES, hardware_type=LEGACY)
     report = {"schema": 1, "next_seq": 5, "devices": {
         "aa:bb:cc:00:00:02": {"fw_version": OLD, "reported_at": rps.NOW, "events": []}}}
     path = firmware_registry.device_report_path(state_dir)
@@ -83,8 +87,112 @@ def test_the_page_fits_at_360px_and_every_control_is_44px(new_context, rig, lang
         assert _no_sideways_scroll(page)
         assert _height(page.locator("button.switch")) >= MIN_TAP_PX - SUBPIXEL
         assert _height(page.locator(".update-cta button")) >= MIN_TAP_PX - SUBPIXEL
-        assert page.locator(".update-cta .update-cta__note").inner_text() \
+        assert page.locator(".update-card__summary").inner_text() \
             == ("Clearer Wi-Fi reading" if lang == "en" else "Lecture Wi-Fi plus claire")
+        summary = page.locator(".update-notes__summary")
+        assert _height(summary) >= MIN_TAP_PX - SUBPIXEL
+        assert summary.inner_text().strip() == ("What's new" if lang == "en" else "Nouveautés")
+        # Closed: the notes are not painted, the headline and Install are.
+        assert page.locator(".update-notes__list").is_hidden()
+        assert page.locator(".update-card__badge").is_visible()
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_whats_new_disclosure_opens_without_scripts_and_reads_well(new_context, rig, lang):
+    frame_dir = {d.id: d.state_dir for d in device_scope.load_devices(rig.state_dir)}[
+        rig.seed.owned_id]
+    device_config.save_device_config(frame_dir, update_mode="ask")
+    context, page = _open(
+        new_context, rig, "owner", path=_page_path(rig), lang=lang,
+        viewport=VIEWPORT_MIN_SUPPORTED, java_script_enabled=False)
+    try:
+        page.locator(".update-notes__summary").click()
+        items = page.locator(".update-notes__list > li")
+        assert page.locator("details.update-notes").get_attribute("open") is not None
+        assert items.count() == len(uss.LONG_NOTES)
+        # Bullets, spacing and a wrapped long token: nothing wider than the phone.
+        assert page.locator(".update-notes__list").evaluate(
+            "el => getComputedStyle(el).listStyleType") == "disc"
+        assert items.first.evaluate("el => getComputedStyle(el).display") == "list-item"
+        assert _no_sideways_scroll(page)
+        card = page.locator(".update-cta").bounding_box()
+        for index in range(items.count()):
+            box = items.nth(index).bounding_box()
+            assert box["x"] >= card["x"] - SUBPIXEL
+            assert box["x"] + box["width"] <= card["x"] + card["width"] + SUBPIXEL
+        assert page.locator(".update-notes__list li p").count() == 2
+        # Markup in a note is shown as text.
+        assert "<b>bold</b>" in page.locator(".update-notes__list").inner_text()
+        assert page.locator(".update-notes__list b, .update-notes__list script").count() == 0
+        assert _height(page.locator(".update-cta button")) >= MIN_TAP_PX - SUBPIXEL
+    finally:
+        context.close()
+
+
+def _channels(css):
+    """(r, g, b, alpha) of a computed colour in rgb() or color(srgb ...) form."""
+    numbers = [float(n) for n in re.findall(r"[-\d.]+", css.split("/")[0])]
+    alpha = float(css.split("/")[1].strip(" )")) if "/" in css else 1.0
+    if css.startswith("rgba(") and len(numbers) == 4:
+        alpha = numbers[3]
+    if css.startswith("color(srgb"):
+        numbers = [n * 255 for n in numbers[:3]]
+    return numbers[0], numbers[1], numbers[2], alpha
+
+
+def _luminance(rgb):
+    def part(value):
+        value /= 255
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+    return 0.2126 * part(rgb[0]) + 0.7152 * part(rgb[1]) + 0.0722 * part(rgb[2])
+
+
+def _contrast(foreground, background):
+    red, green, blue, alpha = _channels(foreground)
+    base = _channels(background)
+    blended = tuple(alpha * c + (1 - alpha) * b for c, b in zip((red, green, blue), base[:3]))
+    lighter, darker = sorted((_luminance(blended), _luminance(base[:3])), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def _style(page, selector, prop):
+    return page.locator(selector).first.evaluate(
+        "(el, prop) => getComputedStyle(el)[prop]", prop)
+
+
+@pytest.mark.parametrize("critical", [False, True], ids=["available", "important"])
+@pytest.mark.parametrize("theme", UI_THEMES_EXPLICIT)
+def test_the_card_and_the_hints_are_legible_in_both_themes(new_context, rig, theme, critical):
+    frame_dir = {d.id: d.state_dir for d in device_scope.load_devices(rig.state_dir)}[
+        rig.seed.owned_id]
+    device_config.save_device_config(frame_dir, update_mode="ask")
+    if critical:
+        firmware_registry.set_critical(rig.state_dir, NEW, True, hardware_type=LEGACY)
+    context, page = _open(
+        new_context, rig, "owner", path=_page_path(rig), theme=theme,
+        viewport=VIEWPORT_MIN_SUPPORTED, java_script_enabled=False)
+    try:
+        page.locator(".update-notes__summary").click()
+        card_bg = _style(page, ".update-cta", "backgroundColor")
+        assert "update-card--important" in page.locator(".update-cta").get_attribute("class") \
+            or not critical
+        # The helper sentences are caption-sized hints in the muted ink, at AA contrast.
+        hints = [".update-card__hint", ".group-block--hints .row__detail"]
+        for selector in hints:
+            assert _style(page, selector, "fontSize") == "13px", selector
+            assert _contrast(_style(page, selector, "color"), card_bg) >= 4.5, selector
+        assert _style(page, ".page-header__purpose", "fontSize") == "13px"
+        canvas = _set_ui_theme(page, theme)["canvas"]
+        assert _contrast(_style(page, ".page-header__purpose", "color"), canvas) >= 4.5
+        # The headline, the notes and the pill read at AA too, and the badge is a tinted circle.
+        for selector in (".update-card__summary", ".update-notes__list li", ".update-card__title",
+                         ".update-card__version .banner__pill"):
+            assert _contrast(_style(page, selector, "color"), card_bg) >= 4.5, selector
+        assert _style(page, ".update-card__badge", "borderRadius") not in ("0px", "")
+        assert _style(page, ".update-card__badge", "backgroundColor") != card_bg
+        assert _no_sideways_scroll(page)
     finally:
         context.close()
 
@@ -115,7 +223,7 @@ def test_install_without_scripts_accepts_the_offered_release(new_context, rig):
         page.locator(".update-cta button").click()
         page.wait_for_url("**/frame-settings?flash=update_accepted")
         card = page.locator(".update-cta").inner_text()
-        assert "will install at the next wake" in " ".join(card.split())
+        assert "will install it at the next wake" in " ".join(card.split())
         assert page.locator(".update-cta button").count() == 0
         texts = page.locator(
             ".update-cta, section[aria-labelledby='update-updates']").all_inner_texts()

@@ -25,6 +25,19 @@ NEW = "fw-v1.1.0"
 NOW = rps.NOW
 SUMMARY_EN = "Clearer Wi-Fi reading"
 SUMMARY_FR = "Lecture Wi-Fi plus claire"
+# A release whose notes are long, as real ones are: a list of notes where one
+# note holds two paragraphs and one carries markup that must show as text.
+LONG_NOTES = [
+    "Clearer Wi-Fi reading in the health log",
+    "The frame now keeps the last good picture while it checks for news.\n\n"
+    "If the network drops mid-way, it tries again at the next wake.",
+    "Battery estimate shown with one decimal",
+    "Quieter fan curve in the sun",
+    "Fixed a rare blank screen after a long sleep",
+    "Text such as <b>bold</b> and <script>alert(1)</script> shows as plain text",
+    "An unbroken token " + "x" * 120,
+    "Smaller download for the next update",
+]
 # The owned frame's address and the other frame's address as the seeded fleet
 # registers them: the pages must never show either.
 OWNED_MAC = fx.MAC_OWNED
@@ -102,9 +115,10 @@ def event(seq, token, version):
         "schedule_id": None, "token": token, "version": version}
 
 
-def build(tmp_path):
+def build(tmp_path, new_notes=None):
     """A running server over a seeded fleet: releases OLD and NEW published
-    for the legacy type, the owned frame running OLD, nothing promoted."""
+    for the legacy type (NEW with `new_notes`, one short note by default),
+    the owned frame running OLD, nothing promoted."""
     state_dir = str(tmp_path / "state")
     server = InProcessAppServer(state_dir)
     seed = fx.seed_fleet(state_dir)
@@ -122,7 +136,9 @@ def build(tmp_path):
     finally:
         conn.close()
     rps.publish(state_dir, OLD, notes=["first"], hardware_type=LEGACY)
-    rps.publish(state_dir, NEW, notes=["Wi-Fi reading and a clearer health log"],
-                hardware_type=LEGACY)
+    rps.publish(
+        state_dir, NEW,
+        notes=new_notes if new_notes is not None else ["Wi-Fi reading and a clearer health log"],
+        hardware_type=LEGACY)
     rig.write_report({OWNED_MAC: (OLD, [])})
     return rig

@@ -74,13 +74,14 @@ _AVAILABLE_NOTE = i18n.msg(
     "and with enough battery.")
 _PENDING_SENTENCE = i18n.msg(
     "update_settings.pending_sentence",
-    "%s will install at the next wake, outside quiet hours and with enough battery.")
+    "Your frame will install it at the next wake, outside quiet hours and with enough battery.")
 _PENDING_HELD_SENTENCE = i18n.msg(
     "update_settings.pending_held_sentence",
-    "%s will install when quiet hours end, with enough battery.")
+    "Your frame will install it when quiet hours end, with enough battery.")
 _IMPORTANT_NOTE = i18n.msg(
     "update_settings.important_note",
     "It installs without your approval, but never on low battery or during quiet hours.")
+_NOTES_TITLE = i18n.msg("update_settings.notes_title", "What's new")
 _INSTALL = i18n.msg("update_settings.install", "Install")
 _INSTALL_ARIA = i18n.msg("update_settings.install_aria", "Install %s")
 
@@ -97,6 +98,11 @@ FLASH_ACCEPTED_TEXT = i18n.msg(
 FLASH_UNAVAILABLE_TEXT = i18n.msg(
     "update_settings.flash_unavailable", "That update is no longer available.")
 
+# On a group: its rows' detail sentences read as hints (caption size, muted ink).
+HINTS_CLASS = "group-block--hints"
+# A release with more notes, or more text, than this sits behind "What's new".
+_NOTES_INLINE_MAX = 3
+_NOTES_INLINE_CHARS = 240
 _MODE_LABEL_ID = "update-mode-label"
 _RESULT_PILLS = {
     "installed": (_RESULT_INSTALLED, "ok", "dot--ok"),
@@ -190,7 +196,8 @@ def mode_group_html(facts, action, view=""):
     """The Updates group of the administrator's Versions view: the Install
     automatically switch alone."""
     return ui_groups.group(
-        mode_row_html(facts, action, view), i18n.t(_GROUP_UPDATES), "update-updates")
+        mode_row_html(facts, action, view), i18n.t(_GROUP_UPDATES), "update-updates",
+        extra_class=HINTS_CLASS)
 
 
 def updates_group_html(facts, mode_action):
@@ -198,23 +205,61 @@ def updates_group_html(facts, mode_action):
     installation and the Install automatically switch."""
     return ui_groups.group(
         _installed_row(facts) + _last_row(facts) + mode_row_html(facts, mode_action),
-        i18n.t(_GROUP_UPDATES), "update-updates")
+        i18n.t(_GROUP_UPDATES), "update-updates", extra_class=HINTS_CLASS)
 
 
-def _card(tone, icon_id, title, lines_html, action_html=""):
-    details = "".join('<p class="update-cta__detail">%s</p>' % line for line in lines_html)
+def _note_html(note):
+    """One note as a list item; a blank line inside it starts a new paragraph."""
+    paragraphs = [part.strip() for part in note.split("\n\n") if part.strip()]
+    if len(paragraphs) < 2:
+        return "<li>%s</li>" % escape_html(" ".join(note.split()))
+    return "<li>%s</li>" % "".join(
+        "<p>%s</p>" % escape_html(" ".join(part.split())) for part in paragraphs)
+
+
+def _notes_html(facts):
+    """The release's notes under its headline: a bulleted list, shown in place
+    when it is short and behind one "What's new" disclosure (a plain
+    `<details>`, which opens with scripts blocked) when it runs past a few
+    lines. A first note that is the headline itself is not repeated."""
+    headline = facts.get("summary") or ""
+    notes = [n for n in facts.get("notes") or [] if n != headline]
+    if not notes:
+        return ""
+    list_html = '<ul class="update-notes__list">%s</ul>' % "".join(
+        _note_html(note) for note in notes)
+    if len(notes) <= _NOTES_INLINE_MAX and sum(map(len, notes)) <= _NOTES_INLINE_CHARS \
+            and not any("\n\n" in note for note in notes):
+        return '<div class="update-notes update-notes--inline">%s</div>' % list_html
+    return (
+        '<details class="update-notes"><summary class="update-notes__summary">'
+        "<span>%s</span>%s</summary>%s</details>"
+    ) % (escape_html(i18n.t(_NOTES_TITLE)),
+         icon_html("icon-chevron-right", 16, "update-notes__chevron"), list_html)
+
+
+def _card(tone, icon_id, title, version, body_html, action_html=""):
+    """The card: a tinted icon badge beside the title with the version as a
+    pill under it, then `body_html` (headline, notes, hint) and the action."""
+    pill = ui_components.pill_html(
+        version, "warn" if tone == "important" else "info", extra_class="mono")
     action = '<div class="update-actions">%s</div>' % action_html if action_html else ""
     return (
-        '<section class="update-cta update-cta--%s" aria-labelledby="update-cta-title">'
-        '<div class="update-cta__row"><div class="update-cta__text">'
-        '<h2 class="update-cta__title" id="update-cta-title">%s<span>%s</span></h2>%s</div>%s'
-        "</div></section>") % (tone, icon_html(icon_id, 22), escape_html(i18n.t(title)),
-                               details, action)
+        '<section class="update-cta update-card update-card--%s" '
+        'aria-labelledby="update-cta-title">'
+        '<div class="update-card__head"><span class="update-card__badge" aria-hidden="true">%s</span>'
+        '<div class="update-card__heading"><h2 class="update-card__title" id="update-cta-title">%s</h2>'
+        '<p class="update-card__version">%s</p></div></div>%s%s</section>'
+    ) % (tone, icon_html(icon_id, 22), escape_html(i18n.t(title)), pill, body_html, action)
 
 
-def _summary_line(facts):
+def _headline_html(facts):
     summary = facts.get("summary")
-    return ['<span class="update-cta__note">%s</span>' % escape_html(summary)] if summary else []
+    return '<p class="update-card__summary">%s</p>' % escape_html(summary) if summary else ""
+
+
+def _hint_html(text_html):
+    return '<p class="update-card__hint text-hint">%s</p>' % text_html
 
 
 def _install_form(version, action):
@@ -236,16 +281,17 @@ def card_html(facts, accept_action):
     version = facts.get("target_version")
     if not version or state not in ("available", "pending", "critical"):
         return ""
+    body = _headline_html(facts) + _notes_html(facts)
     if state == "available":
         return _card(
-            "neutral", "icon-upload", _CARD_AVAILABLE,
-            [_mono(version)] + _summary_line(facts) + [escape_html(i18n.t(_AVAILABLE_NOTE))],
+            "neutral", "icon-upload", _CARD_AVAILABLE, version,
+            body + _hint_html(escape_html(i18n.t(_AVAILABLE_NOTE))),
             _install_form(version, accept_action))
     if state == "critical":
         return _card(
-            "error", "icon-warning", _CARD_IMPORTANT,
-            [_mono(version)] + _summary_line(facts) + [escape_html(i18n.t(_IMPORTANT_NOTE))])
+            "important", "icon-warning", _CARD_IMPORTANT, version,
+            body + _hint_html(escape_html(i18n.t(_IMPORTANT_NOTE))))
     template = _PENDING_HELD_SENTENCE if facts.get("held") else _PENDING_SENTENCE
     return _card(
-        "neutral", "icon-info", _CARD_PENDING,
-        [_fill(template, _mono(version))] + _summary_line(facts))
+        "neutral", "icon-info", _CARD_PENDING, version,
+        body + _hint_html(escape_html(i18n.t(template))))

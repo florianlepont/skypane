@@ -20,7 +20,7 @@ from companion import i18n, layout
 from companion.ui import groups as ui_groups
 from server import history_db, history_diag
 
-FRAME_DATA_ROUTE = "/frame-data"  # equals account_page.FRAME_DATA_ROUTE (a test compares them)
+FRAME_DATA_ROUTE = "/frame-data"  # equals frame_settings_page.FRAME_DATA_ROUTE (a test compares them)
 ACCOUNT_ROUTE = "/account"
 # Marks the page's groups: their row labels wrap in full instead of clipping after two lines.
 GROUP_CLASS = "frame-data-group"
