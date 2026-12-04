@@ -150,14 +150,17 @@ def test_a_missing_csrf_token_is_refused(rig):
     assert _device_count(server, seed.owned_id) == 1
 
 
-def test_the_account_dialog_offers_the_removal_to_the_owner_only(rig):
+def test_the_frame_settings_dialog_offers_the_removal_to_the_owner_only(rig):
     server, seed = rig
-    owner_page = fx.get(server, _owner(server), "/account")[2]
+    settings = "/devices/%s/frame-settings" % seed.owned_id
+    owner_page = fx.get(server, _owner(server), settings)[2]
     slug = "dlg-remove-frame-%s" % seed.owned_id.lower().replace("_", "-")
     assert 'id="%s"' % slug in owner_page and 'href="#%s"' % slug in owner_page
     assert "/devices/%s/frame/remove" % seed.owned_id in owner_page
     co_page = fx.get(
-        server, fx.user_cookie(server.state_dir, email=CO_EMAIL), "/account")[2]
+        server, fx.user_cookie(server.state_dir, email=CO_EMAIL), settings)[2]
     assert "dlg-remove-frame" not in co_page
-    admin_page = fx.get(server, fx.admin_cookie(server.state_dir), "/account")[2]
+    admin_page = fx.get(server, fx.admin_cookie(server.state_dir), settings)[2]
     assert "dlg-remove-frame" not in admin_page
+    account_page = fx.get(server, _owner(server), "/account")[2]
+    assert "dlg-remove-frame" not in account_page

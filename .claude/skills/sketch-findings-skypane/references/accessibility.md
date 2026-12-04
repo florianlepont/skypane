@@ -12,7 +12,7 @@
   leave-frame door, the Fleet header's personal view and Rename, the Location "Show all of France"
   globe and locate button, the round check on an airline suggestion, copy): each is a 44px target,
   has an accessible name that says what it does and, where several rows repeat it, what it acts on
-  ("Manage access: Kitchen"), and a tooltip. The name is the text a screen reader reads; the
+  ("Frame settings: Kitchen"), and a tooltip. The name is the text a screen reader reads; the
   drawn glyph is `aria-hidden`. On a phone a control whose label is hidden by clipping (the Users
   "+ Invite a user" button) keeps its label as the accessible name.
 - A bare un-classed `<button type="submit">` still falls to the legacy 30px base rule (AA met, AAA

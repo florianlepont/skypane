@@ -142,7 +142,7 @@ DEVICE_SCOPED = frozenset(
         "/co-managers/add", "/co-managers/remove", "/co-managers/leave",
         "/frame/remove", "/frame/name")]
     + [("GET", "/frame/name")]
-    + [("GET", "/update-settings")]
+    + [("GET", "/frame-settings"), ("GET", "/update-settings")]
     + [("POST", path) for path in ("/update-settings/mode", "/update-settings/accept")])
 
 # Policy -> principal -> outcome, hand-written. A disabled, deleted or

@@ -874,7 +874,7 @@ def empty_state(heading, body, compact=False):
 
 
 def page_header(title, purpose=None, freshness_html=None, action_html=None,
-                trail_html=None, title_html=None, omit_title=False):
+                trail_html=None, title_html=None, omit_title=False, purpose_hint=False):
     """The shared page-header component every authenticated page's
     render() opens with, in place of a bare <h1>. This exact signature
     and parameter order is called across many page modules — do not
@@ -892,11 +892,13 @@ def page_header(title, purpose=None, freshness_html=None, action_html=None,
     `omit_title` emits no heading at all, for a page whose one `<h1>` lives
     elsewhere in its body; the freshness marker and the flash slot remain, and a header
     left with nothing but the flash slot is not emitted at all (an empty box would never open).
+    `purpose_hint` sets the purpose line as a hint (caption size) instead of body text.
     The returned string ends with FLASH_SLOT_MARKER, which page_shell()
     is the only consumer of.
     """
     purpose_html = (
-        '<p class="page-header__purpose text-body">%s</p>' % escape_html(purpose)
+        '<p class="page-header__purpose %s">%s</p>' % (
+            "text-hint" if purpose_hint else "text-body", escape_html(purpose))
         if purpose else "")
     freshness_block = freshness_html if freshness_html else ""
     action_block = action_html if action_html else ""

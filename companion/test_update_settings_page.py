@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The owner's Update page as served, in English and French: the version the
-frame runs, how its last installation ended, the automatic-updates switch and
-the card for an update that waits for the owner or installs at the next wake.
-There is no way to postpone an update. The page also works with scripts
-blocked: its switch and its Install button are plain forms.
+"""The Updates part of a frame's Frame settings page as served, in English and
+French: the version the frame runs, how its last installation ended, the
+automatic-updates switch and the card for an update that waits for the owner or
+installs at the next wake. There is no way to postpone an update. The page also
+works with scripts blocked: its switch and its Install button are plain forms.
 """
 import re
 
@@ -12,7 +12,8 @@ import pytest
 import update_settings_support as uss
 from companion_markup import parse_html
 
-PAGE = "/update-settings"
+PAGE = "/frame-settings"
+ACTION_PREFIX = "/update-settings/"
 
 
 @pytest.fixture
@@ -41,9 +42,9 @@ def _visible(tree):
 # --- the heading and the running version -------------------------------------------------
 
 
-def test_the_page_is_headed_update_and_names_no_software_page(rig):
+def test_the_page_is_headed_frame_settings_and_names_no_software_page(rig):
     _body, tree = _page(rig)
-    assert [h.text().strip() for h in tree.select("h1")] == ["Update"]
+    assert [h.text().strip() for h in tree.select("h1")] == ["Frame settings"]
     assert "Software page" not in _visible(tree)
 
 
@@ -111,6 +112,7 @@ def test_an_ask_me_frame_shows_the_switch_off(rig):
     _body, tree = _page(rig)
     assert _switch(tree).attrs["aria-checked"] == "false"
     assert "stays offered on this page" in _visible(tree)
+    assert "Updates" in [h.text().strip() for h in tree.select("h2")]
 
 
 def test_an_unknown_stored_mode_reads_as_off(rig):
@@ -160,13 +162,13 @@ def test_with_nothing_promoted_there_is_no_card(rig):
     assert not tree.select(".update-cta")
 
 
-def test_an_ask_me_frame_sees_the_promoted_release_with_its_summary_and_install(rig):
+def test_an_ask_me_frame_sees_the_promoted_release_with_its_notes_and_install(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
     _body, tree = _page(rig)
     card = _card(tree)
     assert "Update available" in card.text()
-    assert uss.NEW in card.text() and uss.SUMMARY_EN in card.text()
+    assert uss.NEW in card.text() and "Wi-Fi reading and a clearer health log" in card.text()
     forms = card.select("form")
     assert len(forms) == 1
     assert forms[0].attrs["action"] == rig.path("/update-settings/accept")
@@ -181,17 +183,20 @@ def test_the_card_has_no_later_choice_and_no_postponement_anywhere(rig):
     rig.save_config(update_mode="ask")
     for lang in (None, "fr"):
         body, _tree = _page(rig, lang=lang)
-        lowered = body.lower()
+        # The dialogs of the Frame group (leave, remove this frame) say "again later".
+        lowered = re.sub(r"<dialog.*?</dialog>", "", body, flags=re.S).lower()
         for word in ("later", "postpone", "plus tard", "reporter", "reporté", "1 day", "30 days"):
             assert word not in lowered, word
 
 
-def test_the_summary_is_in_the_page_language(rig):
+def test_the_administrators_summary_is_not_on_the_owner_card_in_either_language(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
-    _body, tree = _page(rig, lang="fr")
-    assert uss.SUMMARY_FR in _card(tree).text()
-    assert uss.SUMMARY_EN not in _card(tree).text()
+    for lang, summary in ((None, uss.SUMMARY_EN), ("fr", uss.SUMMARY_FR)):
+        body, tree = _page(rig, lang=lang)
+        assert summary not in _card(tree).text()
+        assert not tree.select(".update-card__summary")
+        assert summary not in body
 
 
 def test_an_accepted_release_reads_as_installing_at_the_next_wake(rig):
@@ -201,7 +206,7 @@ def test_an_accepted_release_reads_as_installing_at_the_next_wake(rig):
     card = _card(tree)
     text = " ".join(card.text().split())
     assert uss.NEW in text
-    assert "will install at the next wake, outside quiet hours and with enough battery" in text
+    assert "will install it at the next wake, outside quiet hours and with enough battery" in text
     assert not card.select("form")
 
 
@@ -209,7 +214,7 @@ def test_an_automatic_frame_reads_the_same_sentence(rig):
     rig.promote()
     _body, tree = _page(rig)
     text = " ".join(_card(tree).text().split())
-    assert "will install at the next wake, outside quiet hours and with enough battery" in text
+    assert "will install it at the next wake, outside quiet hours and with enough battery" in text
 
 
 def test_quiet_hours_are_named_when_they_hold_the_install(rig):
@@ -239,6 +244,130 @@ def test_a_frame_already_on_the_promoted_release_shows_no_card(rig):
     assert not tree.select(".update-cta")
 
 
+# --- the release notes -------------------------------------------------------------------
+
+
+@pytest.fixture
+def long_rig(tmp_path):
+    built = uss.build(tmp_path, new_notes=uss.LONG_NOTES)
+    built.promote()
+    built.save_config(update_mode="ask")
+    yield built
+    built.server.stop()
+
+
+def _closed_notes(card):
+    details = card.select("details.update-notes")
+    assert len(details) == 1 and "open" not in details[0].attrs
+    return details[0]
+
+
+def test_even_one_short_note_sits_behind_a_closed_whats_new_bar(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    notes = _closed_notes(_card(tree))
+    assert notes.select_one("summary").text().strip() == "What's new"
+    assert [li.text().strip() for li in notes.select("ul.update-notes__list > li")] \
+        == ["Wi-Fi reading and a clearer health log"]
+    # Nothing but the bar is outside the closed details: no note text in plain view.
+    assert "Wi-Fi reading and a clearer health log" not in _visible_outside(notes, _card(tree))
+
+
+def _visible_outside(details, card):
+    """The card's text without the contents of its details element."""
+    return " ".join(card.text().split()).replace(" ".join(details.text().split()), "")
+
+
+def test_long_notes_are_all_behind_the_closed_bar_and_none_is_in_plain_view(long_rig):
+    _body, tree = _page(long_rig)
+    card = _card(tree)
+    notes = _closed_notes(card)
+    assert len(notes.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+    outside = _visible_outside(notes, card)
+    for note in uss.LONG_NOTES:
+        assert note.split("\n")[0][:30] not in outside
+    assert not card.select(".update-notes__more") and not card.select(".update-notes__title")
+    assert not card.select(".update-card__summary")
+
+
+def test_a_note_of_two_paragraphs_keeps_both_paragraphs(long_rig):
+    _body, tree = _page(long_rig)
+    paragraphs = [p.text().strip() for p in _card(tree).select("li p")]
+    assert "The frame now keeps the last good picture while it checks for news." in paragraphs
+    assert "If the network drops mid-way, it tries again at the next wake." in paragraphs
+
+
+def test_release_notes_are_shown_as_text_never_as_markup(long_rig):
+    body, tree = _page(long_rig)
+    assert "<script>alert(1)</script>" not in body and "<b>bold</b>" not in body
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in body
+    assert "<b>bold</b>" in _card(tree).text()
+
+
+def test_the_notes_title_and_disclosure_are_in_french_and_the_notes_keep_their_own_text(long_rig):
+    _body, tree = _page(long_rig, lang="fr")
+    card = _card(tree)
+    assert card.select_one("details.update-notes summary").text().strip() == "Nouveautés"
+    assert len(card.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+    assert uss.SUMMARY_FR not in card.text()
+
+
+def test_the_notes_also_show_on_the_pending_card(long_rig):
+    long_rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    _body, tree = _page(long_rig)
+    assert "Update on its way" in _card(tree).text()
+    assert len(_card(tree).select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+
+
+def test_the_notes_also_show_on_the_important_card(tmp_path):
+    rig = uss.build(tmp_path, new_notes=uss.LONG_NOTES)
+    try:
+        rig.promote(critical=True)
+        rig.save_config(update_mode="ask")
+        _body, tree = _page(rig)
+        assert "Important update" in _card(tree).text()
+        assert len(_card(tree).select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+    finally:
+        rig.server.stop()
+
+
+# --- the card's look ---------------------------------------------------------------------
+
+
+def test_the_card_has_an_icon_badge_a_title_and_the_version_as_a_pill(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    card = _card(tree)
+    assert "update-card--neutral" in card.attrs["class"]
+    assert card.select_one(".update-card__badge svg")
+    assert card.select_one(".update-card__badge").attrs.get("aria-hidden") == "true"
+    assert card.select_one("h2.update-card__title").text().strip() == "Update available"
+    pill = card.select_one(".update-card__version .banner__pill")
+    assert pill.text().strip() == uss.NEW
+
+
+def test_an_important_update_has_its_own_calm_tone_and_no_button(rig):
+    rig.promote(critical=True)
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    card = _card(tree)
+    assert "update-card--important" in card.attrs["class"]
+    assert not card.select("form") and not card.select("button")
+
+
+def test_the_helper_sentences_are_hints_on_the_whole_page(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    assert tree.select_one("p.page-header__purpose.text-hint")
+    assert _card(tree).select_one("p.update-card__hint.text-hint")
+    for label_id in ("frame-settings-frame", "update-updates", "frame-settings-data"):
+        group = tree.select_one('section[aria-labelledby="%s"]' % label_id)
+        assert "group-block--hints" in group.attrs["class"]
+
+
 # --- French ------------------------------------------------------------------------------
 
 
@@ -249,7 +378,7 @@ def test_the_french_page_is_translated_and_typeset(rig):
     body, tree = _page(rig, lang="fr")
     text = _visible(tree)
     for expected in (
-            "Mise à jour", "Installer automatiquement", "Version installée",
+            "Réglages du cadre", "Mises à jour", "Installer automatiquement", "Version installée",
             "Dernière installation", "Mise à jour disponible", "Installer"):
         assert expected in text, expected
     assert "Install automatically" not in text and "Update available" not in text
@@ -258,7 +387,7 @@ def test_the_french_page_is_translated_and_typeset(rig):
 
 def test_every_french_string_of_the_page_follows_the_typography_rules():
     from companion import i18n_fr
-    own = {k: v for k, v in i18n_fr.BY_ID.items() if k.startswith(("update_settings.", "account.updates"))}
+    own = {k: v for k, v in i18n_fr.BY_ID.items() if k.startswith(("update_settings.", "frame_settings."))}
     assert own
     for key, text in own.items():
         assert "'" not in text, key
@@ -282,7 +411,7 @@ def test_every_action_is_a_plain_form_with_the_anti_forgery_token(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
     _body, tree = _page(rig)
-    forms = [f for f in tree.select("form") if f.attrs["action"] != "/logout"]
+    forms = [f for f in tree.select("form") if ACTION_PREFIX in f.attrs["action"]]
     assert len(forms) == 2
     for form in forms:
         assert form.attrs["method"] == "post"

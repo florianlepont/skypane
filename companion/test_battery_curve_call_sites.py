@@ -88,7 +88,7 @@ def _pending_percent(state_dir, stored_type):
 def _summary_percent(device):
     summary = SignInMixin._frame_summary(
         None, device, __import__("datetime").datetime.now(
-            __import__("datetime").timezone.utc), False, None, None)
+            __import__("datetime").timezone.utc), False, None)
     return summary.battery_percent
 
 

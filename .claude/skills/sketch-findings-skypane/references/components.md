@@ -86,7 +86,7 @@ co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
   not mistaken for a keyboard); the phone sheet rule anchors to it
   (`inset: auto 0 var(--keyboard-inset, 0px)` and a matching `max-height`) and the focused field
   is scrolled into view. Every sheet with a field gets it: invite a user, add a frame, reassign a
-  frame, add a co-manager, manage access, quiet hours, rename an airline. A new sheet with a
+  frame, add a co-manager (Fleet), quiet hours, rename an airline. A new sheet with a
   field inherits it; a rule that sets its own `max-height` must keep the inset.
 - **Compact variant** (`dialog_html(variant="compact" | "compact-top")`): for short questions. The
   title alone in the head (no close cross, no subtitle), 14px between every block, the two buttons
@@ -100,16 +100,16 @@ co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
   detail" / "Plus de détails" is a 44px row with a chevron that turns when it opens; no motion).
   The confirm button names the action (Retire, Delete user, ...) in the danger style, the safe
   button keeps the default focus, and there are exactly two actions. There is no typed-name
-  confirmation and none is added. Manage access shows the typed co-manager address on one line with
-  Add so the French sheet fits 360x800 without an inner scroll.
+  confirmation and none is added. The destructive step of removing a person from a frame's access
+  is not a dialog: Remove is a plain inline action on the person's row, and only Remove this frame
+  and Leave this frame use these confirmations.
 - **Result dialog** (`result_dialog_html`): an open outcome dialog the server renders after a post
   (the Users invitation: a one-time link with Copy and Done, or a failure with Try again). `once`
   makes `modal.js` remove it when closed and `data-modal-return` puts the list address back, so a
   reload never posts again. The response is never cached and sends no referrer.
 - **Question dialog** (`choice_dialog_html`): see below.
-- `dialog.modal.access-sheet` (Manage access): fixed head (title, frame name, 44px close), body that scrolls
-  inside (`max-height: 85dvh`, `overscroll-behavior: contain`), one labelled group of
-  rows, a full-width primary Add and a secondary Done.
+- There is no access sheet any more: the personal side's access list is an inline group on Frame
+  settings (see `page-patterns.md`). The Fleet page keeps its own Access section and its Add dialog.
 - `choice_dialog_html`: a question as the title, one sentence, a primary and a secondary answer
   of equal width and 48px height (one row from 700px, stacked below) and a close cross at the top
   right whose accessible name is the "stay" wording. The cross takes the first focus so Enter never
@@ -166,9 +166,9 @@ uses it (settings, Fleet settings, Location, the Style form pages).
 - A one-line list row centres its status dot on the title; a row with a second line keeps the
   dot on the title's line.
 - Colours come from tokens; the `--seg-*` tokens are the only place the segmented look changes.
-- Icon-only controls (rename pencil, manage access key, leave door, personal view, copy, the round
+- Icon-only controls (rename pencil, leave door, personal view, copy, the round
   check on a suggestion, Show all of France) are 44px targets with an `aria-label` that names the
-  action and the thing ("Manage access: Kitchen") plus a tooltip; their drawn glyph may be smaller.
+  action and the thing ("Frame settings: Kitchen") plus a tooltip; their drawn glyph may be smaller.
 - A destructive action never sits beside a primary action without a gap; a pair of answers has
   equal widths.
 - Focus ring: the global 2px ring at 2px offset around the element's own box. A tap target

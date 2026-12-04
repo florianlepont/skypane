@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""What an owner or a co-manager reads about updates is their own frame's
+"""What an owner or a co-manager reads about updates and frame settings is their own frame's
 and nothing more: no hardware address, no token, no other frame's version and
 none of the release policy's administrator words (attempts, the breaker, a
 paused release). Another frame of the same type has three failed attempts, a
@@ -49,7 +49,7 @@ def rig(tmp_path):
 
 
 def _pages(rig):
-    return ("/account", rig.path("/"), rig.path("/update-settings"))
+    return ("/account", rig.path("/"), rig.path("/frame-settings"))
 
 
 @pytest.mark.parametrize("who", ["owner", "co"])
@@ -66,8 +66,8 @@ def test_no_address_token_or_other_frame_fact_reaches_an_owner_page(rig, who, la
 
 @pytest.mark.parametrize("who", ["owner", "co"])
 @pytest.mark.parametrize("lang", [None, "fr"])
-def test_no_administrator_word_of_the_release_policy_reaches_the_update_page(rig, who, lang):
-    for path in (rig.path("/update-settings"), "/account"):
+def test_no_administrator_word_of_the_release_policy_reaches_the_frame_settings_page(rig, who, lang):
+    for path in (rig.path("/frame-settings"), "/account"):
         _status, _headers, body = rig.get(who, path, lang=lang)
         text = re.sub(r"<[^>]*>", " ", re.sub(r"<script.*?</script>", "", body, flags=re.S)).lower()
         for word in ADMIN_WORDS[lang]:
@@ -75,13 +75,13 @@ def test_no_administrator_word_of_the_release_policy_reaches_the_update_page(rig
         assert PAUSED_VERSION not in text
 
 
-def test_the_update_page_never_names_the_other_frames_failures(rig):
+def test_the_frame_settings_page_never_names_the_other_frames_failures(rig):
     for lang in (None, "fr"):
-        _status, _headers, body = rig.get("owner", rig.path("/update-settings"), lang=lang)
+        _status, _headers, body = rig.get("owner", rig.path("/frame-settings"), lang=lang)
         assert "3/3" not in body and "did not complete" not in body
 
 
 def test_the_other_frames_page_is_closed_to_a_person_without_access(rig):
     unknown = rig.get("owner", "/no-such-page-anywhere")
-    other = rig.get("owner", rig.path("/update-settings", rig.seed.live_id))
+    other = rig.get("owner", rig.path("/frame-settings", rig.seed.live_id))
     assert (other[0], other[2]) == (unknown[0], unknown[2])

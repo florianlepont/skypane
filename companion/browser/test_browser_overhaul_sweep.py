@@ -47,6 +47,10 @@ VIEWPORTS = (
     pytest.param(VIEWPORT_DESKTOP, id="1280"))
 USER_FORBIDDEN = re.compile(
     r"\b(Admin\w*|Console|Fleet|Releases?|Device|Update(?! overdue)|Health|Airline editor)\b")
+# A frame's Frame settings page is the owner's own page for its updates, so it may say
+# "update" and "release"; the other administrator words stay forbidden there.
+USER_FORBIDDEN_SETTINGS = re.compile(
+    r"\b(Admin\w*|Console|Fleet|Device|Health|Airline editor)\b")
 # Words an administrator's personal pages must not carry either, once the space
 # switch and the foreign-frame notice are set aside.
 PERSONAL_FORBIDDEN = re.compile(
@@ -248,10 +252,13 @@ CASES = (
     _case("owner", "/devices/{owned}/airlines", None, "user-collection"),
     _case("co", "/devices/{owned}/detection", None, "co-manager-location"),
     _case("owner", "/account", None, "user-account"),
-    _case("owner", "/account", "dlg-access-{slug}", "user-access-dialog"),
-    _case("owner", "/account", "dlg-remove-frame-{slug}", "user-remove-frame-dialog"),
+    _case("owner", "/devices/{owned}/frame-settings", None, "user-frame-settings"),
+    _case("owner", "/devices/{owned}/frame-settings", "dlg-rename-{slug}", "user-rename-dialog"),
+    _case("owner", "/devices/{owned}/frame-settings", "dlg-remove-frame-{slug}",
+          "user-remove-frame-dialog"),
     _case("co", "/account", None, "co-manager-account"),
-    _case("co", "/account", "dlg-leave-{slug}", "co-manager-leave-dialog"),
+    _case("co", "/devices/{owned}/frame-settings", None, "co-manager-frame-settings"),
+    _case("co", "/devices/{owned}/frame-settings", "dlg-leave-{slug}", "co-manager-leave-dialog"),
 )
 
 
@@ -315,7 +322,8 @@ def test_reworked_pages_hold_the_layout_rules(
         problems.extend(report["bad"])
         problems.extend(page.evaluate(_TARGETS, _target_scopes(dialog, viewport)))
         if persona != "admin":
-            for word in USER_FORBIDDEN.findall(report["body"]):
+            forbidden = USER_FORBIDDEN_SETTINGS if path.endswith("/frame-settings") else USER_FORBIDDEN
+            for word in forbidden.findall(report["body"]):
                 problems.append("administrator word on a user page: " + word)
         elif path in PERSONAL_ADMIN_PATHS:
             for word in PERSONAL_FORBIDDEN.findall(page.evaluate(_PERSONAL_BODY)):

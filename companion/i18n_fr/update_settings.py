@@ -1,19 +1,13 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: AGPL-3.0-only
-"""French strings for the owner's Update page and its Account row. The
-source-side Message of each id is declared in companion/pages/update_settings_page.py
-and companion/pages/account_page.py.
+"""French strings for the Updates part of a frame's Frame settings page. The
+source-side Message of each id is declared in companion/pages/update_settings_page.py.
 
 Copy follows sentence case, the typographic apostrophe (U+2019, never a
 straight quote) and a non-breaking space (U+00A0) before ":" ";" "?" "!".
 """
 
 MESSAGES = {
-    "update_settings.title": "Mise à jour",
-    "update_settings.purpose":
-        "Le logiciel de votre cadre et la façon dont il se met à jour.",
-
-    "update_settings.group_software": "Logiciel",
     "update_settings.row_installed": "Version installée",
     "update_settings.not_reported": "Pas encore signalée",
     "update_settings.row_last": "Dernière installation",
@@ -47,10 +41,12 @@ MESSAGES = {
         "Une fois installée, votre cadre se met à jour à son prochain réveil, hors "
         "heures calmes et si la batterie est suffisante.",
     "update_settings.pending_sentence":
-        "%s s’installera au prochain réveil, hors heures calmes et si la batterie "
-        "est suffisante.",
+        "Votre cadre l’installera au prochain réveil, hors heures calmes et si la "
+        "batterie est suffisante.",
     "update_settings.pending_held_sentence":
-        "%s s’installera à la fin des heures calmes, si la batterie est suffisante.",
+        "Votre cadre l’installera à la fin des heures calmes, si la batterie est "
+        "suffisante.",
+    "update_settings.notes_title": "Nouveautés",
     "update_settings.important_note":
         "Elle s’installe sans votre accord, mais jamais sur batterie faible ni "
         "pendant les heures calmes.",
@@ -60,13 +56,10 @@ MESSAGES = {
     "update_settings.flash_mode_auto": "Les mises à jour automatiques sont activées.",
     "update_settings.flash_mode_ask":
         "Les mises à jour automatiques sont désactivées. Les mises à jour vous "
-        "attendent sur la page Mise à jour.",
+        "attendent dans les réglages du cadre.",
     "update_settings.flash_mode_failed":
         "Impossible de changer ce réglage — rien n’a été modifié.",
     "update_settings.flash_accepted":
         "Mise à jour acceptée. Elle s’installe au prochain réveil autorisé.",
     "update_settings.flash_unavailable": "Cette mise à jour n’est plus disponible.",
-
-    "account.updates": "Mises à jour",
-    "account.updates_detail": "Version et mises à jour automatiques",
 }

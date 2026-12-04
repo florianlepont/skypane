@@ -86,5 +86,5 @@ def test_the_rename_route_opens_the_dialog_on_the_page_it_came_from_instead_of_a
     server, cookie, frame = rig
     status, headers, _body = http_request(
         server.url(frame + "/frame/name"), cookie=cookie)
-    assert status == 303 and headers["Location"] == "/account#dlg-rename-%s" % (
-        frame.rsplit("/", 1)[-1].replace("_", "-"))
+    assert status == 303 and headers["Location"] == "%s/frame-settings#dlg-rename-%s" % (
+        frame, frame.rsplit("/", 1)[-1].replace("_", "-"))

@@ -611,13 +611,6 @@ button.row-menu__item--destructive:hover {
   height: 44px;
   padding: 0 var(--space-md);
 }
-@media (max-width: 699.98px) {
-  dialog.access-sheet,
-  .access-sheet:target:not(.is-modal),
-  .access-sheet[open]:not(.is-modal) {
-    padding-top: var(--radius-sheet);
-  }
-}
 
 
 /* The wake interval is typed as a number or dragged on the slider: the

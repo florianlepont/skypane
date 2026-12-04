@@ -21,7 +21,7 @@ from urllib.parse import parse_qsl, quote
 
 from companion import access, audit, prefs, route_types
 from companion.console import components as console_components, flash as console_flash, routes as console_routes
-from companion.pages import frame_name_page as page
+from companion.pages import co_managers_card, frame_name_page as page
 from server import fleet_db
 
 _STORE_ERRORS = (sqlite3.Error, fleet_db.FleetDbError, OSError)
@@ -67,11 +67,13 @@ def _frame_reachable(h, path):
 
 
 def _back_href(h, device, return_to):
+    """The page that holds the dialog when the form named none: Fleet's
+    Settings tab for an administrator, else the frame's Frame settings."""
     if return_to:
         return return_to
     if _is_admin(h):
         return "%s?frame=%s&tab=settings" % (FLEET_PATH, device.id)
-    return ACCOUNT_PATH
+    return co_managers_card.frame_settings_path(device.id)
 
 
 def _dialog_location(back, device):

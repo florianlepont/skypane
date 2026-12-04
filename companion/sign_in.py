@@ -17,7 +17,7 @@ import os
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import access, auth, battery, co_managers, device_scope, firmware_frames, flash, i18n, layout, login_page, oidc, prefs
+from companion import access, auth, battery, co_managers, device_scope, flash, i18n, layout, login_page, oidc, prefs
 from companion.console import pairing as console_pairing
 from companion.ui import shell as ui_shell
 from companion.pages import account_page, co_managers_card, frame_name_page
@@ -55,7 +55,7 @@ WELCOME_ACCOUNT = "welcome_account"
 WELCOME_NEUTRAL = "welcome_neutral"
 
 
-# The co-manager results an Account toast may show after a Manage access or
+# The co-manager results an Account toast may show after an Access or
 # Leave frame form.
 _ACCOUNT_FLASH_KEYS = (
     co_managers_card.FLASH_ADDED, co_managers_card.FLASH_REMOVED,
@@ -327,9 +327,8 @@ class SignInMixin:
     def _own_frame_summaries(self, principal):
         """The frames the caller owns or co-manages as `FrameSummary` values,
         whatever the role: an admin sees here only those, not every frame. A
-        co-managed frame is marked shared and carries its owner's address; an
-        owned frame carries its Manage access view. The address is always the
-        prefixed Home, never the live frame's bare root."""
+        co-managed frame is marked shared and carries its owner's address. The
+        address is always the prefixed Home, never the live frame's bare root."""
         frames = []
         shared_ids, email_of = self._shared_frame_facts(principal)
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -339,20 +338,18 @@ class SignInMixin:
             if not owned and not shared:
                 continue
             frames.append(self._frame_summary(
-                device, now, shared, email_of(device.owner_user_id) if shared else "",
-                self._access_view(device, principal) if owned else None,
-                self._running_version(device)))
+                device, now, shared, email_of(device.owner_user_id) if shared else ""))
         return frames
 
     def _access_view(self, device, principal):
-        """The Manage access view of a frame the caller owns, None when the
-        store cannot be read."""
+        """The Access view of a frame for its owner or an administrator,
+        None when the store cannot be read or the person may not manage access."""
         try:
             return co_managers.access_view(self._fleet_conn(), device, principal)
         except _STORE_ERRORS:
             return None
 
-    def _frame_summary(self, device, now, shared, owner_email, access_view, running_version=""):
+    def _frame_summary(self, device, now, shared, owner_email):
         profile = hardware.REGISTRY.get(device.hardware_type)
         millivolts = state_store.load_battery_state(device.state_dir)
         state, screen_off, critical = console_pairing.frame_signals(
@@ -374,19 +371,7 @@ class SignInMixin:
                     None if profile is None else profile.battery.curve)),
             offline=status == device_scope.STATUS_OFFLINE,
             state=state, screen_off=screen_off,
-            shared=shared, owner_email=owner_email, access=access_view,
-            running_version=running_version)
-
-    def _running_version(self, device):
-        """The release the frame runs, "" when it has not reported one or the
-        registry cannot be read."""
-        try:
-            facts = firmware_frames.frame_update_for(
-                {"state_dir": self.args.state_dir, "root_state_dir": self.args.state_dir},
-                device)
-        except (ValueError, OSError, sqlite3.Error):
-            return ""
-        return facts["running_version"] or ""
+            shared=shared, owner_email=owner_email)
 
     def _account_flash_html(self):
         """The co-manager or welcome toast when the request carries exactly
@@ -415,10 +400,8 @@ class SignInMixin:
         identity = account_page.Identity(principal.email or _NO_EMAIL, principal.role)
         prefs.set_request_prefs(lang=self._lang_from_request())
         theme = self._resolved_ui_theme()
-        query = parse_qs(urlsplit(self.path).query)
         body = account_page.render(
-            identity, ui_theme=theme, frames=self._own_frame_summaries(principal),
-            open_access=(query.get(co_managers_card.ACCESS_QUERY) or [""])[0])
+            identity, ui_theme=theme, frames=self._own_frame_summaries(principal))
         page = layout.page_shell(
             title=i18n.t(account_page.ACCOUNT_TITLE), active=layout.nav_slug(ACCOUNT_ROUTE),
             body=body, ui_theme=theme, health_alert=None, flash=self._account_flash_html(),

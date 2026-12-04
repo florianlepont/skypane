@@ -5,14 +5,16 @@ and a sequence of the caller's own frame summaries as arguments and reads
 nothing else, so it carries no other account's frame and no MAC, token or
 device id beyond the frame's own address and the forms of its dialogs. A frame
 shows no battery, hardware or last-contact figure, only its status dot and the
-last-seen word; its Updates row shows the release the frame itself runs.
+last-seen word. Each frame row opens the frame's Home and carries one icon
+button to its Frame settings page, where the frame's name, access and updates
+are changed.
 """
 import time
 from typing import NamedTuple
 
 from companion import build_info, frame_status, i18n, layout, prefs
-from companion.ui import components as ui_components, groups as ui_groups, modal as ui_modal, shell as ui_shell
-from companion.pages import co_managers_card, frame_name_page, pair_frame_page, update_settings_page
+from companion.ui import components as ui_components, groups as ui_groups, shell as ui_shell
+from companion.pages import co_managers_card, pair_frame_page
 
 ACCOUNT_TITLE = i18n.msg("account.account", "Account")
 ACCOUNT_PURPOSE = i18n.msg(
@@ -33,9 +35,7 @@ _THEME_HINT = i18n.msg(
 _MY_FRAMES_TEXT = i18n.msg("account.my_frames", "My frames")
 UNNAMED_FRAME_TEXT = i18n.msg("account.unnamed_frame", "Unnamed frame")
 _SHARED_BY_TEXT = i18n.msg("account.shared_by", "Shared by %s")
-_LEAVE_FRAME_ARIA = i18n.msg("account.leave_frame_aria", "Leave frame: %s")
-_MANAGE_ACCESS_ARIA = i18n.msg("account.manage_access_aria", "Manage access: %s")
-_RENAME_FRAME_ARIA = i18n.msg("account.rename_frame_aria", "Rename: %s")
+_FRAME_SETTINGS_ARIA = i18n.msg("account.frame_settings_aria", "Frame settings: %s")
 _PILL_OWNER_TEXT = i18n.msg("account.frame_owner", "Owner")
 _PILL_CO_MANAGER_TEXT = i18n.msg("account.frame_co_manager", "Co-manager")
 _CO_MANAGER_OF_ONE_TEXT = i18n.msg("account.co_manager_of_one", "Co-manager of 1 frame")
@@ -47,14 +47,7 @@ _CREDITS_ROW_DETAIL = i18n.msg("account.credits_detail", "Data sources and licen
 _BUILD_LINE = i18n.msg("account.build_line", "SkyPane build %s")
 _BUILD_HINT = i18n.msg("account.build_hint", "Tap to copy for support")
 _BUILD_COPIED = i18n.msg("account.build_copied", "Copied")
-_UPDATES_TEXT = i18n.msg("account.updates", "Updates")
-_UPDATES_DETAIL = i18n.msg("account.updates_detail", "Version and automatic updates")
-_FRAME_DATA_TEXT = i18n.msg("account.frame_data", "What your frame reports")
-_FRAME_DATA_DETAIL = i18n.msg(
-    "account.frame_data_detail", "What it sends, how long it is kept, who sees it")
 CREDITS_ROUTE = "/credits"
-# The disclosure page's address: a page module does not import a route module.
-FRAME_DATA_ROUTE = "/frame-data"
 
 ROLE_USER = "user"
 ROLE_ADMIN = "admin"
@@ -69,14 +62,11 @@ class Identity(NamedTuple):
 
 class FrameSummary(NamedTuple):
     """One of the caller's own frames as the page shows it: the name, the
-    hardware label (not shown), the address of its Home and the frame id the dialogs post
-    to. `last_seen` (epoch seconds, None when never), `battery_percent`,
+    hardware label (not shown), the address of its Home and the frame id its
+    Frame settings address is built from. `last_seen` (epoch seconds, None when never), `battery_percent`,
     `offline`, `state` and `screen_off` only feed the status dot. A frame the
     caller co-manages is `shared` and carries its owner's address in
-    `owner_email`; an owned frame carries the Manage access dialog's view in
-    `access` (None when there is nothing to offer). `running_version` is the
-    release the frame runs ("" when it has not reported one), shown on its
-    Updates row."""
+    `owner_email`."""
     name: str
     hardware: str
     href: str
@@ -88,8 +78,6 @@ class FrameSummary(NamedTuple):
     screen_off: bool = False
     shared: bool = False
     owner_email: str = ""
-    access: co_managers_card.CardView | None = None
-    running_version: str = ""
 
 
 def _role_text(identity):
@@ -130,23 +118,14 @@ def _role_row(identity, frames):
 
 
 def _frame_action_html(frame):
-    """The actions of a frame row, 44px icon buttons named for assistive
-    technology: Rename (a pencil) on a frame the person owns, then Manage
-    access (a key) on an owned frame or Leave frame (a door and arrow) on a
-    shared one; no access button when an owned frame has no view."""
-    cls = "account-frame__action"
-    if frame.shared:
-        return ui_modal.trigger_html(
-            co_managers_card.leave_dialog_id(frame.device_id),
-            layout.icon_html("icon-sign-out", 20), cls, i18n.t(_LEAVE_FRAME_ARIA) % frame.name)
-    rename = frame_name_page.opener_html(
-        frame.device_id, layout.icon_html("icon-pencil", 20), cls,
-        i18n.t(_RENAME_FRAME_ARIA) % frame.name)
-    if frame.access is None:
-        return rename
-    return rename + ui_modal.trigger_html(
-        co_managers_card.access_dialog_id(frame.device_id),
-        layout.icon_html("icon-key", 20), cls, i18n.t(_MANAGE_ACCESS_ARIA) % frame.name)
+    """The row's one action, a 44px icon button named for assistive technology:
+    the gear that opens the frame's Frame settings page."""
+    name = i18n.t(_FRAME_SETTINGS_ARIA) % frame.name
+    return (
+        '<a class="account-frame__action" href="%s" aria-label="%s" title="%s">%s</a>' % (
+            layout.escape_html(co_managers_card.frame_settings_path(frame.device_id)),
+            layout.escape_html(name), layout.escape_html(name),
+            layout.icon_html("icon-settings", 20)))
 
 
 def _frame_line(frame):
@@ -169,40 +148,23 @@ def _frame_detail_html(frame, now):
 
 def _frame_row_html(frame, now):
     """One frame: the drawn frame, its name with its role pill and its status,
-    a chevron to the frame's Home, and its one action (Manage access or Leave
-    frame) as an icon button at the right."""
+    the row opening the frame's Home, and its Frame settings gear at the
+    right."""
     pill = i18n.t(_PILL_CO_MANAGER_TEXT if frame.shared else _PILL_OWNER_TEXT)
-    action_html = _frame_action_html(frame)
-    # One affordance per row: the row itself opens the frame's Home, and a row
-    # that also carries an action button shows no chevron beside it.
+    # One affordance per row: the row itself opens the frame's Home, and the
+    # gear beside it replaces the chevron.
     return ui_groups.row(
         label_html='%s %s' % (
             layout.escape_html(frame.name),
             ui_components.pill_html(pill, extra_class="account-frame__role")),
         lead_html=ui_shell.frame_pic_html("account-frame"),
         detail_html=_frame_detail_html(frame, now), href=frame.href,
-        trailing_html=action_html, chevron=not action_html, extra_class="account-frame")
-
-
-def _frame_dialog_html(frame, open_access):
-    """The dialog behind a row's action: Manage access (reopened when
-    `open_access` is this frame's id) or Leave this frame."""
-    if frame.shared:
-        return co_managers_card.leave_dialog_html(
-            frame.device_id, frame.name, co_managers_card.RETURN_ACCOUNT)
-    rename = frame_name_page.dialog_html(
-        frame.device_id, frame.name, co_managers_card.RETURN_ACCOUNT)
-    if frame.access is None:
-        return rename
-    return co_managers_card.manage_access_dialog_html(
-        frame.access, frame.device_id, frame.name, co_managers_card.RETURN_ACCOUNT,
-        open_=frame.device_id == open_access) + rename
+        trailing_html=_frame_action_html(frame), chevron=False, extra_class="account-frame")
 
 
 def _frames_card(frames, now):
     """The My frames group: the empty state with no frames, else one row per
-    frame ordered by name, then the Add a frame row. The rows' dialogs come
-    from `_frame_dialogs` and sit after the page's last group."""
+    frame ordered by name, then the Add a frame row."""
     if not frames:
         return ui_groups.group_panel(
             pair_frame_page.empty_state_html(), label=i18n.t(_MY_FRAMES_TEXT),
@@ -214,33 +176,6 @@ def _frames_card(frames, now):
     return ui_groups.group(
         "".join(_frame_row_html(f, now) for f in rows) + add_row,
         label=i18n.t(_MY_FRAMES_TEXT), label_id="account-frames")
-
-
-def _updates_group(frames):
-    """The Updates group: one row per frame, named for it, linking to that
-    frame's Update page and showing the version it runs; nothing without a
-    frame."""
-    if not frames:
-        return ""
-    rows = sorted(frames, key=lambda frame: (frame.name.casefold(), frame.href))
-    return ui_groups.group(
-        "".join(
-            ui_groups.row(
-                frame.name, detail=i18n.t(_UPDATES_DETAIL),
-                value_html=('<span class="mono">%s</span>' % layout.escape_html(
-                    frame.running_version)) if frame.running_version else "",
-                href=update_settings_page.frame_path(
-                    frame.device_id, update_settings_page.UPDATE_SETTINGS_ROUTE),
-                extra_class="account-update")
-            for frame in rows),
-        label=i18n.t(_UPDATES_TEXT), label_id="account-updates")
-
-
-def _frame_dialogs(frames, open_access):
-    """The dialogs behind the frame rows, in the rows' order. They follow the
-    page's groups, so the groups are siblings one after another."""
-    rows = sorted(frames, key=lambda frame: (frame.name.casefold(), frame.href))
-    return "".join(_frame_dialog_html(f, open_access) for f in rows)
 
 
 def _build_line_html():
@@ -259,11 +194,10 @@ def _build_line_html():
             escape(i18n.t(_BUILD_HINT))))
 
 
-def render(identity, ui_theme="auto", frames=(), open_access="", now=None):
+def render(identity, ui_theme="auto", frames=(), now=None):
     """The Account page body for `identity`, listing `frames` (the caller's
-    own `FrameSummary` values). `open_access` is the id of the frame whose
-    Manage access dialog renders open; `now` (epoch seconds) dates the
-    last-seen words."""
+    own `FrameSummary` values). `now` (epoch seconds) dates the last-seen
+    words."""
     frames = tuple(frames)
     identity_html = (
         _value_row(_EMAIL_TEXT, identity.email)
@@ -277,10 +211,7 @@ def render(identity, ui_theme="auto", frames=(), open_access="", now=None):
     about_html = ui_groups.group(
         ui_groups.row(
             i18n.t(_CREDITS_TEXT), detail=i18n.t(_CREDITS_ROW_DETAIL),
-            href=CREDITS_ROUTE, extra_class="account-credits")
-        + ui_groups.row(
-            i18n.t(_FRAME_DATA_TEXT), detail=i18n.t(_FRAME_DATA_DETAIL),
-            href=FRAME_DATA_ROUTE, extra_class="account-frame-data"),
+            href=CREDITS_ROUTE, extra_class="account-credits"),
         label=i18n.t(_ABOUT_TEXT), label_id="account-about")
     sign_out_html = ui_groups.group(
         '<li class="row row--action row--danger">'
@@ -291,7 +222,6 @@ def render(identity, ui_theme="auto", frames=(), open_access="", now=None):
     return (
         layout.page_header(i18n.t(ACCOUNT_TITLE), purpose=i18n.t(ACCOUNT_PURPOSE))
         + _frames_card(frames, time.time() if now is None else now)
-        + _updates_group(frames)
         + ui_groups.group(
             identity_html, label=i18n.t(_IDENTITY_TEXT), label_id="account-identity",
             extra_class="account-identity")
@@ -299,5 +229,4 @@ def render(identity, ui_theme="auto", frames=(), open_access="", now=None):
             preferences_html, label=i18n.t(_PREFERENCES_TEXT), label_id="account-preferences")
         + about_html
         + sign_out_html
-        + _build_line_html()
-        + _frame_dialogs(frames, open_access))
+        + _build_line_html())

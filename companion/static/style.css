@@ -817,6 +817,17 @@ sup {
   line-height: 1.5;
 }
 
+/* A hint: the one sentence that explains a control or a page, in the caption
+ * size and the secondary ink (the same 70% text colour every muted line uses,
+ * so it keeps AA contrast on both themes). After .text-body so it wins on a
+ * line that carries both. */
+.text-hint {
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-regular);
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
 /* The section/card title: the display face at the section size, semibold,
  * on every page. Carries the same family/letter-spacing/margin every
  * heading-role selector below shares (h1, h2 and h3 keep their own copy
@@ -6946,9 +6957,7 @@ a.page-header__action:hover {
 /* The detail sheet fits the viewport: the head with its close button and
  * the Close foot stay in place and only the body scrolls. */
 dialog.collection-sheet[open],
-.collection-sheet:target:not(.is-modal),
-dialog.access-sheet[open],
-.access-sheet:target:not(.is-modal) {
+.collection-sheet:target:not(.is-modal) {
   display: flex;
   flex-direction: column;
   max-height: 85vh;

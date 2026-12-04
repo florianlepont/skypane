@@ -399,11 +399,13 @@ def test_the_add_co_manager_field_is_not_autofilled(new_context, app_server_in_p
     from co_manager_browser_support import Rig, _open
     rig = Rig(app_server_in_process)
     context, page = _open(
-        new_context, rig, "owner", path="/account", viewport=VIEWPORT_MIN_SUPPORTED)
+        new_context, rig, "owner", path="/devices/%s/frame-settings" % rig.seed.owned_id,
+        viewport=VIEWPORT_MIN_SUPPORTED)
     try:
         page.wait_for_function(_COMPLETE, timeout=15000)
-        _assert_no_autofill(page, ".access-sheet input[type=email]", "email")
-        assert page.locator(".access-sheet form.row__form").first.get_attribute(
+        access = 'section[aria-labelledby="frame-settings-access"]'
+        _assert_no_autofill(page, access + " input[type=email]", "email")
+        assert page.locator(access + " form.row__form").first.get_attribute(
             "autocomplete") == "off"
     finally:
         context.close()

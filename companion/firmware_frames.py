@@ -104,6 +104,18 @@ def _first_note(registry, version):
     return ""
 
 
+def _notes(registry, version):
+    """The release's notes as plain strings, in the order they are stored."""
+    for release in registry.get("releases", []):
+        if release.get("version") != version:
+            continue
+        notes = release.get("notes")
+        if not isinstance(notes, list):
+            return []
+        return [note for note in notes if isinstance(note, str) and note.strip()]
+    return []
+
+
 def _summary(registry, state):
     """The owner summary in the request language, else the English one,
     else the release's first note.
@@ -130,7 +142,8 @@ def frame_update_for(ctx, device):
     """One frame's update facts for its owner: the running version, the
     last report time, how its last installation ended, the update state
     (none, available, pending or critical), the target version with its
-    summary in the request language, whether it is critical, the frame's
+    summary in the request language and the release's notes, whether it is
+    critical, the frame's
     mode, the version its owner accepted, whether a due update is held for
     quiet hours, the attempts used on the target and the reason. Plain
     values only, with no identifier of the frame.
@@ -145,6 +158,7 @@ def frame_update_for(ctx, device):
         "owner_state": state.owner_state,
         "target_version": state.target_version,
         "summary": _summary(registry, state) if state.target_version else "",
+        "notes": _notes(registry, state.target_version) if state.target_version else [],
         "critical": state.critical,
         "mode": state.mode,
         "accepted_version": state.accepted_version,

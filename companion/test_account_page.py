@@ -12,7 +12,7 @@ import pytest
 
 from access_matrix_support import seed_matrix_fleet
 from companion import app, routes
-from companion.pages import account_page, frame_data_page
+from companion.pages import account_page
 from companion_app_server import http_request, with_csrf
 from companion_markup import parse_html
 from server import device_dirs, fleet_db, fleet_sessions, hardware
@@ -206,8 +206,7 @@ def _hrefs(body):
 def _is_allowed_user_target(target):
     return (
         target in (
-            "/account", "/logout", "/pair-frame", "/ui-theme", "/ui-lang", "/credits",
-            "/frame-data")
+            "/account", "/logout", "/pair-frame", "/ui-theme", "/ui-lang", "/credits")
         or target.startswith("/static/")
         or target == "/favicon.ico"
         or target.startswith("#"))
@@ -295,7 +294,7 @@ def test_my_frames_is_the_first_card_and_an_empty_account_shows_the_empty_state(
     assert sections[-1].select_one("form[action='/logout'] button").text() == "Sign out"
 
 
-def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_manage_access(
+def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_a_settings_gear(
         fleet_server):
     server, seeded, second, cookies = fleet_server
     status, _headers, body = _get(server, "/account", cookies["owner"])
@@ -321,12 +320,15 @@ def test_a_user_sees_their_own_frames_ordered_by_name_with_a_dot_and_manage_acce
     # The hardware model is shown to nobody on this page.
     assert not attic.select(".account-frame__line")
     assert hardware.REGISTRY[hardware.LEGACY_KEY].label not in attic.text()
-    rename, action = attic.select("a[data-modal-open]")
-    assert rename.attrs["aria-label"] == "Rename: Attic"
-    assert rename.select_one("svg use").attrs["href"] == "#icon-pencil"
-    assert action.text() == ""
-    assert action.attrs["aria-label"] == "Manage access: Attic"
-    assert action.select_one("svg use").attrs["href"] == "#icon-key"
+    # The row's one action is the Frame settings gear; renaming and access moved there.
+    assert not attic.select("a[data-modal-open]")
+    (gear,) = attic.select("a.account-frame__action")
+    assert gear.attrs["href"] == attic.select_one("a.row__main").attrs["href"] + "frame-settings"
+    assert gear.attrs["aria-label"] == "Frame settings: Attic"
+    assert gear.text() == ""
+    assert gear.select_one("svg use").attrs["href"] == "#icon-settings"
+    assert not attic.select(".row__chevron")
+    assert not parse_html(body).select("dialog")
     for banned in ("Last contact", "Battery", "%"):
         assert banned not in card.text()
 
@@ -339,7 +341,7 @@ def test_the_page_never_shows_another_users_frame_or_internals(fleet_server):
         assert secret not in body
     other_body = _get(server, "/account", cookies["other"])[2]
     assert second not in other_body and seeded.owner_device not in other_body
-    assert "dlg-access-" + seeded.owner_device.replace("_", "-") not in other_body
+    assert "frame-settings" in body and "dlg-" not in body
 
 
 def test_an_admin_sees_only_the_frames_they_own_on_the_account_page(fleet_server):
@@ -388,8 +390,7 @@ def test_the_credits_row_is_offered_to_a_user_and_to_an_administrator(server):
         tree = parse_html(_get(server, "/account", cookie)[2])
         (about,) = [s for s in tree.select("section.group-block") if s.select("h2")
                     and s.select_one("h2").text() == "About"]
-        assert [a.attrs["href"] for a in about.select("a.row__main")] == [
-            "/credits", "/frame-data"]
+        assert [a.attrs["href"] for a in about.select("a.row__main")] == ["/credits"]
         status, _headers, page = _get(server, "/credits", cookie)
         assert status == 200
         assert 'href="/account"' in page and "Back to Account" in page
@@ -408,24 +409,19 @@ def test_the_account_credits_row_is_in_french():
     assert "À propos" in body and "Crédits" in body and "Sources de données et licences" in body
 
 
-def test_the_about_group_links_to_the_frame_data_page_in_both_languages(server):
+def test_account_does_not_link_to_the_frame_data_page_in_either_language(server):
     cookie = _seed_session(server.state_dir, "user")
-    tree = parse_html(_get(server, "/account", cookie)[2])
-    (row,) = tree.select("li.account-frame-data")
-    assert row.select_one("a.row__main").attrs["href"] == "/frame-data"
-    assert "What your frame reports" in row.text()
-    assert "What it sends, how long it is kept, who sees it" in row.text()
-    assert account_page.FRAME_DATA_ROUTE == frame_data_page.FRAME_DATA_ROUTE
-    fr_tree = parse_html(_get(server, "/account", cookie + "; sp_ui_lang=fr")[2])
-    (fr_row,) = fr_tree.select("li.account-frame-data")
-    assert "Ce que transmet votre cadre" in fr_row.text()
-    assert "Ce qu’il envoie, combien de temps c’est conservé, qui le voit" in fr_row.text()
-    assert fr_row.select_one("a.row__main").attrs["href"] == "/frame-data"
-    # The row leads to a page that opens for a plain signed-in user.
+    for suffix in ("", "; sp_ui_lang=fr"):
+        body = _get(server, "/account", cookie + suffix)[2]
+        assert "/frame-data" not in body
+        assert "What your frame reports" not in body
+        assert "Ce que transmet votre cadre" not in body
+        assert not parse_html(body).select("li.account-frame-data")
+    # The page itself stays open to a plain signed-in user; Frame settings links to it.
     assert _get(server, "/frame-data", cookie)[0] == 200
 
 
-def test_a_co_manager_gets_leave_frame_and_the_server_refuses_them_access_changes(
+def test_a_co_manager_gets_the_same_gear_and_the_server_refuses_them_access_changes(
         fleet_server):
     server, seeded, second, cookies = fleet_server
     conn = fleet_db.connect(server.state_dir)
@@ -435,10 +431,11 @@ def test_a_co_manager_gets_leave_frame_and_the_server_refuses_them_access_change
         conn.close()
     tree = parse_html(_get(server, "/account", cookies["other"])[2])
     attic = [r for r in tree.select("li.account-frame") if "Attic" in r.text()][0]
-    assert [a.attrs["aria-label"] for a in attic.select("a[data-modal-open]")] == [
-        "Leave frame: Attic"]
+    assert [a.attrs["aria-label"] for a in attic.select("a.account-frame__action")] == [
+        "Frame settings: Attic"]
+    assert not attic.select("a[data-modal-open]")
     assert "Shared by owner@example.test" in attic.text()
-    assert not tree.select("dialog#dlg-access-" + second.replace("_", "-"))
+    assert not tree.select("dialog")
     form = with_csrf(cookies["other"], {"email": "admin@example.com", "return_to": "/account"})
     status, _headers, _body = http_request(
         server.url("/devices/%s/co-managers/add" % second), method="POST",
@@ -457,6 +454,6 @@ def test_the_my_frames_card_is_translated_to_french():
         empty = account_page.render(account_page.Identity("a@b.c", "user"))
     finally:
         prefs.set_request_prefs(lang="en")
-    for text in ("Mes cadres", "Partagé par o@e.fr", "Quitter le cadre"):
+    for text in ("Mes cadres", "Partagé par o@e.fr", "Réglages du cadre"):
         assert text in html
     assert "Vos cadres apparaîtront ici" in empty

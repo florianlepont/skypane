@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the lighter console dialogs at 360x800, English and French, Light and
-Dark: Retire, Re-activate and Reassign (Fleet), Manage access, Leave and Remove this frame
-(Account), Delete user (Users).
+Dark: Retire, Re-activate and Reassign (Fleet), Leave and Remove this frame (Frame settings),
+Delete user (Users).
 
 Each asks one question in one sentence; the rest sits behind a closed native disclosure whose
 summary is at least 44px high. The safety of the destructive ones does not change: the safe
 button has the default focus, the confirm button names the action in the danger style, there are
 exactly two actions and no text input (no typed confirmation exists or is added). The French
-Manage access dialog fits the phone without an inner scroll for an owner and two co-managers.
+Access group of Frame settings fits the phone, in French only, for an owner and two co-managers.
 Escape closes a dialog and gives the focus back to its opener. Nothing animates under reduced
 motion and the texts keep 4.5:1.
 """
@@ -160,37 +160,30 @@ def _account_rig(server):
     return rig
 
 
-def _account_page(new_context, server, lang, theme, who, **kwargs):
+def _settings_page(new_context, server, lang, theme, who, **kwargs):
+    """The Frame settings page of the seeded frame, which hosts the Access group
+    and the leave and remove-frame dialogs."""
     rig = _account_rig(server)
     context = _context(new_context, server, lang, theme, **kwargs)
     context.add_cookies([rig.cookie(who)])
     page = context.new_page()
-    page.goto(server.base_url() + "/account")
+    page.goto(server.base_url() + "/devices/%s/frame-settings" % rig.seed.owned_id)
     page.locator("main").wait_for(state="visible")
     if theme:
         _set_ui_theme(page, theme)
     return context, page, _slug(rig.seed.owned_id)
 
 
-def _manage_access(new_context, server, lang, theme, **kwargs):
-    context, page, slug = _account_page(new_context, server, lang, theme, "owner", **kwargs)
-    return context, page, "#dlg-access-" + slug, lambda: page.locator(
-        'a[href="#dlg-access-%s"]' % slug)
-
-
 def _leave(new_context, server, lang, theme, **kwargs):
-    context, page, slug = _account_page(new_context, server, lang, theme, "co", **kwargs)
+    context, page, slug = _settings_page(new_context, server, lang, theme, "co", **kwargs)
     return context, page, "#dlg-leave-" + slug, lambda: page.locator(
         'a[href="#dlg-leave-%s"]' % slug)
 
 
 def _remove_frame(new_context, server, lang, theme, **kwargs):
-    context, page, slug = _account_page(new_context, server, lang, theme, "owner", **kwargs)
-    access = "#dlg-access-" + slug
-    page.locator('a[href="%s"]' % access).click()
-    page.locator(access + "[open]").wait_for(state="visible")
-    return context, page, "#dlg-remove-frame-" + slug, lambda: page.locator(
-        access + " a.access-remove-frame__link")
+    context, page, slug = _settings_page(new_context, server, lang, theme, "owner", **kwargs)
+    remove = "#dlg-remove-frame-" + slug
+    return context, page, remove, lambda: page.locator('a[href="%s"]' % remove)
 
 
 def _delete_user(new_context, server, lang, theme, **kwargs):
@@ -212,7 +205,7 @@ def _delete_user(new_context, server, lang, theme, **kwargs):
 
 CASES = {
     "retire": _retire, "reactivate": _reactivate, "reassign": _reassign,
-    "manage-access": _manage_access, "leave": _leave, "remove-frame": _remove_frame,
+    "leave": _leave, "remove-frame": _remove_frame,
     "delete-user": _delete_user,
 }
 # The dialogs whose confirm button destroys something: two actions, safe default focus, the
@@ -248,8 +241,7 @@ def test_a_dialog_asks_one_question_in_one_sentence_with_detail_behind_a_44px_di
         for more in facts["more"]:
             assert not more["open"], (where, more)
             assert more["summary"] >= 44, (where, more)
-        if case != "manage-access":
-            assert len(facts["more"]) == 1, (where, facts["more"])
+        assert len(facts["more"]) == 1, (where, facts["more"])
         for ink, flat, name in page.evaluate(_PAIRS, dialog):
             assert skypane_contrast_check.contrast_ratio(ink, flat) >= 4.5, (where, name, ink)
     finally:
@@ -287,8 +279,7 @@ def test_the_confirm_button_names_the_action(new_context, server, case, words, l
         context.close()
 
 
-@pytest.mark.parametrize("case", ["retire", "reactivate", "reassign", "leave", "remove-frame",
-                                  "manage-access"])
+@pytest.mark.parametrize("case", ["retire", "reactivate", "reassign", "leave", "remove-frame"])
 def test_escape_closes_the_dialog_and_returns_the_focus_to_its_opener(
         new_context, server, case):
     context, page, dialog, opener = _opened(new_context, server, case, "en", "light")
@@ -312,19 +303,19 @@ def test_escape_closes_the_delete_user_dialog(new_context, server):
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("lang", LANGS)
-def test_manage_access_fits_the_phone_without_an_inner_scroll(new_context, server, lang, theme):
-    context, page, dialog, _opener = _opened(new_context, server, "manage-access", lang, theme)
+def test_the_access_group_fits_the_phone_and_is_translated(new_context, server, lang, theme):
+    context, page, _slug_ = _settings_page(new_context, server, lang, theme, "owner")
     try:
-        facts = page.evaluate(_FACTS, dialog)
-        assert facts["height"] <= facts["vh"] * 0.85 + 1, (lang, facts)
-        assert not facts["innerScroll"] and not facts["bodyScroll"], (lang, facts)
-        assert not facts["sideways"], (lang, facts)
+        group = page.locator('section[aria-labelledby="frame-settings-access"]')
+        group.wait_for(state="visible")
         assert page.evaluate(
             "document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        assert page.locator("dialog[open]").count() == 0
+        box = group.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= PHONE["width"]
         if lang == "fr":
             english = re.findall(
-                r"\b(Remove|Owner|Add|Done|Co-manager|Invited|Manage access)\b",
-                facts["domText"])
+                r"\b(Remove|Owner|Add|Co-manager|Invited|Access)\b", group.inner_text())
             assert not english, english
     finally:
         context.close()

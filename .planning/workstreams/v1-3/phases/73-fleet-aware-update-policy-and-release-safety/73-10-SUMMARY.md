@@ -121,3 +121,54 @@ None: the three routes are covered by the matrix rows, CSRF, the closed mode set
 ## Self-Check: PASSED
 
 All created files exist, and the six task commits are ancestors of HEAD.
+
+## Design change 2 (2026-12-04, owner decision): a per-frame Frame settings page
+
+The owner replaced the separate "Updates" group on Account with one page per frame that groups the frame's settings.
+
+**New address and entry.** `GET /devices/<id>/frame-settings` ("Frame settings" / "Réglages du cadre"), device-scoped with the same gate as before (owner, co-manager, administrator; `OWNER_DEVICE`). It is reached from one 44px settings gear (`icon-settings`, `aria-label` "Frame settings: <name>") at the right of each frame row in Account's My frames group. The row itself still opens the frame's Home. Account's Updates group, its strings and its tests are gone.
+
+**What moved onto the page.**
+
+- **Frame group:** Name (opens the existing Rename dialog; owner or administrator, a plain value row for a co-manager) and Access (opens the existing Manage access dialog, including its "Remove this frame" confirmation; owner or administrator).
+- **Leave this frame** (a co-manager who is not the owner) opens the existing Leave dialog.
+- **Updates group:** installed version, last installation and the Install automatically switch in one group; the update card and the failure toast sit above the groups. `update_settings_page.py` now holds only this content (`updates_group_html`, `mode_row_html`, `card_html`, `trouble_html`) and the two POST routes; `mode_group_html` stays for the administrator's Versions view.
+- **Your frame's data:** a row to `/frame-data`. After owner feedback this is the only link to it: Account's About group holds Credits alone (the page and its route stay).
+- The rename, access and leave icon buttons and their dialogs left Account. Their POST routes, CSRF, owner-only and owner-or-co-manager gating are unchanged; only the entry point moved. `return_to` for the access forms is now Fleet or the settings page of the frame the form acts on (exact match on the authorised frame, nothing else); `/account` is no longer a return target. A rename form with no `return_to` falls back to the frame's settings page for a non-administrator.
+- `GET /devices/<id>/update-settings` now redirects (303) to the new page; `POST .../update-settings/mode` and `.../accept` keep their addresses and return to the new page (the administrator's Versions view still returns to Versions).
+
+**Home is untouched:** no link, no dialog and no element on Home; its goldens did not change.
+
+**Verification.** Companion non-browser suite: only the five known local failures remain. Browser tests were moved to the new page and kept meaningful (Account gear geometry and tap targets at 360 and 1280px in both languages and themes; settings rows and dialogs; the access, leave and rename flows with and without scripts; the 73-10 update flows). `render_baseline.json` regenerated: the 72 changed pages differ from main only by the added gear symbol in the shared sprite, plus one new unauthenticated entry for `GET /frame-settings`.
+
+**Left.** Nothing new for 73-11. A future per-frame setting joins the Frame settings page as a group; Home still has no entry to it.
+
+### Owner feedback on the Frame settings page (2026-12-04)
+
+- **Release notes.** `frame_update_for` now also returns the target release's `notes` (plain strings, the existing registry data). The card shows them as a bulleted list: the first three in plain view, the rest behind one closed "Show all" / "Tout voir" `<details>` that opens with scripts blocked. A blank line inside a note starts a new paragraph; everything is escaped and wraps. The test fixture carries eight notes, one with two paragraphs and one with markup; a 360px browser test checks no sideways scroll and 44px targets.
+- **Card redesign.** A toned strip, a tinted band with a solid circle badge and the title with the version as a filled pill, the notes with tone-coloured bullets, a hint and a calm full-width Install on a phone. An important update uses the amber tone throughout. No "Later" anywhere; both themes are checked.
+- **Hints.** Helper sentences (the purpose line, the card's sentence, and the detail line of the Frame, Updates and data rows) use the caption size in the secondary ink (`.text-hint`, `.group-block--hints`), at AA contrast in both themes. The pending sentences no longer repeat the version, which now sits in the pill.
+- **One link.** "What your frame reports" lives on Frame settings only; the Account About group keeps Credits. Its strings moved from the `account.` to the `frame_settings.` ids.
+- `render_baseline.json` was regenerated: the only differences are the asset version hash of `style.css` on every page.
+
+### Owner feedback, round 2 (2026-12-04)
+
+- The owner card drops the administrator's one-line summary (it stays on the admin promote and rollout cards); the notes are the content, the first three in view and the rest behind "Show all" / "Tout voir".
+- The card is richer within the tokens: strip, tinted band, solid accent badge, accent-filled version pill and accent bullets (amber for an important update). The design system's accent is deliberately neutral (graphite, ivory), so the card gets its colour from the tone variable, not from a new hue; no new colour value was added.
+- Group label bug: the card had no space under it, so "Frame" / "Cadre" sat against it. The card now keeps one group gap, and a browser test compares the left edge and the space above and under each label with Account's.
+
+### Owner feedback, round 3 (2026-12-04)
+
+- The owner did not like round 2's extra colour. The card is back to the round-1 look: a 44px tinted circle badge with the update icon, the title, the version pill, a hint and a calm Install; an important update keeps the amber badge and pill. The top strip, tinted band, tinted border and accent bullet markers are gone.
+- The administrator's summary stays off the owner card.
+- The release notes are back behind one closed "What's new" / "Nouveautés" bar for any number of notes, with no note text in view until it is opened; the "first three in view" list and the inner "Show all" disclosure are removed.
+- Kept: the quieter hints, the single frame-data link and the 24px space under the card with its label-rhythm browser test.
+
+### Owner feedback, round 4 (2026-12-04): access on the page, no modal
+
+- **Manage access dialog removed.** The Access row and its modal are replaced by an **Access** group on Frame settings, between Frame and Updates: the owner (initials avatar and an Owner pill), each co-manager with a plain Remove action (You and Disabled pills kept), one quiet row when nobody has been added, and the add control as the last row (the picker of invited people for an administrator, the typed address with its one-line hint for an owner, with Add). Avatar, address and pills stay on one line at 360px in both languages; only a long address ellipsises (its full value is the title). Targets are 44px.
+- **Same behaviour.** The forms are inline POSTs to the same `/devices/<id>/co-managers/add|remove` routes with the CSRF token and the same validation errors and toasts; they return to Frame settings (`?flash=`), work with scripts blocked, and show only to the owner or an administrator (a co-manager sees no access items). The `?access=` reopen parameter is gone.
+- **Danger row.** "Remove this frame" (owner or administrator) moved from the modal to a danger row after the data group, with the existing confirmation dialog (Keep this frame returns here); a co-manager still gets "Leave this frame".
+- **Dead code removed.** The dialog builder, its strings (`co_managers.heading/dialog_title/done/section_owner`, `frame_settings.access_detail`), the access-sheet CSS and the split-actions branch of the sections dialog. Fleet's own Access section and Add dialog are untouched.
+- **Tests.** Unit tests cover the group (owner, members, empty state, picker versus typed field, gating, escaping, no dialog, return target). Browser tests were retargeted and kept meaningful: the access group fits 360px and the 44px targets in EN and FR, add and remove work in place with and without scripts, error toasts, the remove-frame danger row, the keyboard and lighter-dialog cases that used the sheet, and the label rhythm now counts four groups. `render_baseline.json` regenerated: the only differences are the asset version hashes of the changed stylesheets.
+- **Verification.** Companion non-browser suite: only the five known local failures. Touched browser files green.
