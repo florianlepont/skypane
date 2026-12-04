@@ -2,17 +2,17 @@
 """The Account page body: the caller's own frames first, then who is signed
 in and the browser preferences. Pure markup: it takes the signed-in identity
 and a sequence of the caller's own frame summaries as arguments and reads
-nothing else, so it carries no other account's frame and no MAC, token,
-firmware version or device id beyond the frame's own address and the forms of
-its dialogs. A frame shows no battery, hardware or last-contact figure, only its status
-dot and the last-seen word.
+nothing else, so it carries no other account's frame and no MAC, token or
+device id beyond the frame's own address and the forms of its dialogs. A frame
+shows no battery, hardware or last-contact figure, only its status dot and the
+last-seen word; its Updates row shows the release the frame itself runs.
 """
 import time
 from typing import NamedTuple
 
 from companion import build_info, frame_status, i18n, layout, prefs
 from companion.ui import components as ui_components, groups as ui_groups, modal as ui_modal, shell as ui_shell
-from companion.pages import co_managers_card, frame_name_page, pair_frame_page
+from companion.pages import co_managers_card, frame_name_page, pair_frame_page, update_settings_page
 
 ACCOUNT_TITLE = i18n.msg("account.account", "Account")
 ACCOUNT_PURPOSE = i18n.msg(
@@ -47,6 +47,8 @@ _CREDITS_ROW_DETAIL = i18n.msg("account.credits_detail", "Data sources and licen
 _BUILD_LINE = i18n.msg("account.build_line", "SkyPane build %s")
 _BUILD_HINT = i18n.msg("account.build_hint", "Tap to copy for support")
 _BUILD_COPIED = i18n.msg("account.build_copied", "Copied")
+_UPDATES_TEXT = i18n.msg("account.updates", "Updates")
+_UPDATES_DETAIL = i18n.msg("account.updates_detail", "Version and automatic updates")
 _FRAME_DATA_TEXT = i18n.msg("account.frame_data", "What your frame reports")
 _FRAME_DATA_DETAIL = i18n.msg(
     "account.frame_data_detail", "What it sends, how long it is kept, who sees it")
@@ -72,7 +74,9 @@ class FrameSummary(NamedTuple):
     `offline`, `state` and `screen_off` only feed the status dot. A frame the
     caller co-manages is `shared` and carries its owner's address in
     `owner_email`; an owned frame carries the Manage access dialog's view in
-    `access` (None when there is nothing to offer)."""
+    `access` (None when there is nothing to offer). `running_version` is the
+    release the frame runs ("" when it has not reported one), shown on its
+    Updates row."""
     name: str
     hardware: str
     href: str
@@ -85,6 +89,7 @@ class FrameSummary(NamedTuple):
     shared: bool = False
     owner_email: str = ""
     access: co_managers_card.CardView | None = None
+    running_version: str = ""
 
 
 def _role_text(identity):
@@ -211,6 +216,26 @@ def _frames_card(frames, now):
         label=i18n.t(_MY_FRAMES_TEXT), label_id="account-frames")
 
 
+def _updates_group(frames):
+    """The Updates group: one row per frame, named for it, linking to that
+    frame's Update page and showing the version it runs; nothing without a
+    frame."""
+    if not frames:
+        return ""
+    rows = sorted(frames, key=lambda frame: (frame.name.casefold(), frame.href))
+    return ui_groups.group(
+        "".join(
+            ui_groups.row(
+                frame.name, detail=i18n.t(_UPDATES_DETAIL),
+                value_html=('<span class="mono">%s</span>' % layout.escape_html(
+                    frame.running_version)) if frame.running_version else "",
+                href=update_settings_page.frame_path(
+                    frame.device_id, update_settings_page.UPDATE_SETTINGS_ROUTE),
+                extra_class="account-update")
+            for frame in rows),
+        label=i18n.t(_UPDATES_TEXT), label_id="account-updates")
+
+
 def _frame_dialogs(frames, open_access):
     """The dialogs behind the frame rows, in the rows' order. They follow the
     page's groups, so the groups are siblings one after another."""
@@ -266,6 +291,7 @@ def render(identity, ui_theme="auto", frames=(), open_access="", now=None):
     return (
         layout.page_header(i18n.t(ACCOUNT_TITLE), purpose=i18n.t(ACCOUNT_PURPOSE))
         + _frames_card(frames, time.time() if now is None else now)
+        + _updates_group(frames)
         + ui_groups.group(
             identity_html, label=i18n.t(_IDENTITY_TEXT), label_id="account-identity",
             extra_class="account-identity")
