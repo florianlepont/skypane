@@ -518,6 +518,10 @@
    "location": "/login",
    "status": 303
   },
+  "GET /update-settings": {
+   "location": "/login?next=%2Fupdate-settings",
+   "status": 303
+  },
   "GET /users": {
    "location": "/login?next=%2Fusers",
    "status": 303
@@ -683,6 +687,14 @@
    "status": 303
   },
   "POST /ui-theme": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /update-settings/accept": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /update-settings/mode": {
    "location": "/login?expired=1",
    "status": 303
   },

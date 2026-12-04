@@ -215,10 +215,8 @@ def _summary_line(facts):
     return ['<span class="update-cta__note">%s</span>' % escape_html(summary)] if summary else []
 
 
-def _install_form(version, action, view):
+def _install_form(version, action):
     hidden = {VERSION_FIELD: version}
-    if view:
-        hidden[VIEW_FIELD] = view
     button = ui_components.button_html(
         i18n.t(_INSTALL), "primary", button_type="submit",
         attrs=' aria-label="%s"' % escape_html(i18n.t(_INSTALL_ARIA) % version))
@@ -226,7 +224,7 @@ def _install_form(version, action, view):
         escape_html(action), _csrf_and_hidden(**hidden), button)
 
 
-def card_html(facts, accept_action, view=""):
+def card_html(facts, accept_action):
     """The one card of an update that concerns the owner, "" for none: the
     promoted release offered with Install (automatic updates off), an update
     that installs at the next wake (automatic updates on, or accepted), or an
@@ -240,7 +238,7 @@ def card_html(facts, accept_action, view=""):
         return _card(
             "neutral", "icon-upload", _CARD_AVAILABLE,
             [_mono(version)] + _summary_line(facts) + [escape_html(i18n.t(_AVAILABLE_NOTE))],
-            _install_form(version, accept_action, view))
+            _install_form(version, accept_action))
     if state == "critical":
         return _card(
             "error", "icon-warning", _CARD_IMPORTANT,

@@ -145,6 +145,7 @@ _UNAUTH_GET_REQUESTS = (
     "/frame-data",
     "/pair-frame",
     "/frame/name",
+    "/update-settings",
     "/fleet",
     "/fleet/export/battery-history",
     "/fleet/prepare",
@@ -221,6 +222,8 @@ _UNAUTH_POST_REQUESTS = (
     "/co-managers/leave",
     "/frame/remove",
     "/frame/name",
+    "/update-settings/mode",
+    "/update-settings/accept",
     _NOT_FOUND_PATH,
 )
 

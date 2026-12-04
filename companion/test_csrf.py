@@ -413,6 +413,9 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
             "/co-managers/add", "/co-managers/remove", "/co-managers/leave",
             "/frame/remove", "/frame/name")}
     quiet_window_post = {("POST", routes.Exact(routes.QUICK_QUIET_HOURS_WINDOW_ROUTE))}
+    update_settings_posts = {
+        ("POST", routes.Exact(path)) for path in (
+            "/update-settings/mode", "/update-settings/accept")}
     pair_frame_post = {("POST", routes.Exact("/pair-frame"))}
     airline_posts = {
         ("POST", routes.Exact(routes.airlines_page.RENAME_MANUAL_ROUTE)),
@@ -427,5 +430,5 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
     assert len(routes.CSRF_ROUTE_KEYS) == 20
     assert flagged == (
         set(routes.CSRF_ROUTE_KEYS) | console_posts | co_manager_posts | quiet_window_post
-        | pair_frame_post | airline_posts | release_policy_posts)
+        | pair_frame_post | airline_posts | release_policy_posts | update_settings_posts)
     assert all(method == "POST" for method, _matcher in console_posts)

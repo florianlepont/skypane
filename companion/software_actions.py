@@ -16,7 +16,7 @@ Security invariants:
   token or another frame's data.
 - Owner settings changes are not audited, like the other frame settings.
 """
-from companion import access, firmware_frames, flash, fleet_moves, i18n, layout, prefs, route_types
+from companion import access, firmware_frames, fleet_moves, i18n, layout, prefs, route_types
 from companion.pages import update_settings_page as page
 from server import device_config, update_settings
 
@@ -40,6 +40,8 @@ def _own_facts(h, device):
 
 
 def handle_get(h, m):
+    # Imported here: flash imports the page modules, which import the route table.
+    from companion import flash
     ctx = h.page_context(m.device)
     prefs.set_request_prefs(lang=h._lang_from_request())
     facts = firmware_frames.frame_update_for(ctx, m.device)
@@ -85,14 +87,13 @@ def handle_accept(h, m):
     prefs.set_request_prefs(lang=h._lang_from_request())
     form = h.read_form()
     version = form.get(page.VERSION_FIELD)
-    view = form.get(page.VIEW_FIELD)
     if not _is_offered(_own_facts(h, m.device), version):
-        return _reply(h, m.device, page.FLASH_UNAVAILABLE, view)
+        return _reply(h, m.device, page.FLASH_UNAVAILABLE, None)
     try:
         device_config.save_device_config(m.device.state_dir, update_accepted_version=version)
     except (ValueError, OSError):
-        return _reply(h, m.device, page.FLASH_MODE_FAILED, view)
-    return _reply(h, m.device, page.FLASH_ACCEPTED, view)
+        return _reply(h, m.device, page.FLASH_MODE_FAILED, None)
+    return _reply(h, m.device, page.FLASH_ACCEPTED, None)
 
 
 ROUTES = (

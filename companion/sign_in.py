@@ -340,7 +340,8 @@ class SignInMixin:
                 continue
             frames.append(self._frame_summary(
                 device, now, shared, email_of(device.owner_user_id) if shared else "",
-                self._access_view(device, principal) if owned else None))
+                self._access_view(device, principal) if owned else None,
+                self._running_version(device)))
         return frames
 
     def _access_view(self, device, principal):
@@ -351,7 +352,7 @@ class SignInMixin:
         except _STORE_ERRORS:
             return None
 
-    def _frame_summary(self, device, now, shared, owner_email, access_view):
+    def _frame_summary(self, device, now, shared, owner_email, access_view, running_version=""):
         profile = hardware.REGISTRY.get(device.hardware_type)
         millivolts = state_store.load_battery_state(device.state_dir)
         state, screen_off, critical = console_pairing.frame_signals(
@@ -374,7 +375,7 @@ class SignInMixin:
             offline=status == device_scope.STATUS_OFFLINE,
             state=state, screen_off=screen_off,
             shared=shared, owner_email=owner_email, access=access_view,
-            running_version=self._running_version(device))
+            running_version=running_version)
 
     def _running_version(self, device):
         """The release the frame runs, "" when it has not reported one or the

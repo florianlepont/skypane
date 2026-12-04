@@ -203,3 +203,27 @@ def test_the_address_names_the_frame_that_accepts(rig):
     rig.post("admin", rig.path(ACCEPT, rig.seed.live_id), {"version": uss.NEW})
     assert rig.config(rig.seed.live_id)["update_accepted_version"] == uss.NEW
     assert rig.config()["update_accepted_version"] is None
+
+
+# --- a store that cannot be written ---------------------------------------------------------
+
+
+def _unwritable(monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise OSError("read-only")
+    monkeypatch.setattr(uss.device_config, "save_device_config", refuse)
+
+
+def test_a_mode_that_cannot_be_stored_says_so_and_changes_nothing(rig, monkeypatch):
+    _unwritable(monkeypatch)
+    status, headers, _body = rig.post("owner", rig.path(MODE), {"mode": "ask"})
+    assert status == 303
+    assert "flash=update_mode_failed" in headers["Location"]
+
+
+def test_an_acceptance_that_cannot_be_stored_says_so(rig, monkeypatch):
+    _ask_with_offer(rig)
+    _unwritable(monkeypatch)
+    status, headers, _body = rig.post("owner", rig.path(ACCEPT), {"version": uss.NEW})
+    assert status == 303
+    assert "flash=update_mode_failed" in headers["Location"]
