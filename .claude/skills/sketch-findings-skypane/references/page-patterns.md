@@ -285,7 +285,7 @@ frame). Console label "Airline editor", bar label "Editor".
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
   compact section: the owner with Reassign, the co-managers, one Add control and Retire with its
   one-line hint (no helper sentences; the long wording lives in the confirmation dialogs). The
-  personal side's Manage access dialog is a separate surface.
+  personal side's access list (the Access group on Frame settings) is a separate surface.
 - **Retired and waiting frames:** a retired frame's page shows only its action: "Re-activate" with
   a sentence that the frame shows its pairing code at its next wake (up to 24 hours) unless Reset is
   pressed, and a header "Retired · Belonged to <owner>"; a pending frame shows "Pair frame". The
@@ -373,18 +373,25 @@ with the chevron "Back to Account" link (the Credits way-back markup), the title
 ("Réglages du cadre") and the purpose line "Everything you can change about <name>." In order: a
 docked error toast when the last installation failed or rolled back ("The last update did not
 complete" and "Your frame stays on <version> and keeps working."); the `.update-cta` card when
-something concerns the owner; a **Frame** group; an **Updates** group; **Your frame's data**; and,
-for a co-manager, a group of its own with the danger row "Leave this frame".
+something concerns the owner; a **Frame** group; an **Access** group; an **Updates** group;
+**Your frame's data**; and a group of its own with the danger row "Leave this frame" (a co-manager)
+or "Remove this frame" (the owner or an administrator).
 
-- **Frame** group (rows shaped by role, each a link row that opens the same dialog Account used to
-  carry, with the same form, route and token): **Name** (the frame's name as the value, opens
-  Rename; owner or administrator, else a plain value row), **Access** ("Who can manage this frame",
-  opens Manage access with its "Remove this frame" link; owner or administrator).
-- **Leave this frame** (a co-manager who is not the owner; danger row, no chevron) opens the Leave
-  dialog; "Stay on this frame" returns to this page.
-- The dialogs sit after the last group. Their forms return to this page (`return_to` is the frame's
-  own settings address, nothing else but Fleet is accepted), and `?access=<frame id>` reopens
-  Manage access after a change.
+- **Frame** group: **Name** (the frame's name as the value, opens Rename; owner or administrator,
+  else a plain value row).
+- **Access** group (owner or administrator only; a co-manager sees none of it): no dialog. The items
+  are rows of one group: the owner (initials avatar and an Owner pill), each co-manager (avatar,
+  You / Disabled pills and a plain Remove action as the trailing control, a 44px target), a quiet
+  row when nobody has been added, and the add control as the last row (the picker of invited people
+  for an administrator, the typed address with its one-line hint for an owner, with Add). Avatar,
+  address and pills stay on one line; only a long address ellipsises. Each form is an inline POST
+  to the existing co-manager routes with the CSRF token and returns here (`?flash=` toast), so it
+  works with scripts blocked.
+- **Danger group** (no chevron): **Leave this frame** for a co-manager who is not the owner, **Remove
+  this frame** for the owner or an administrator. Each opens its confirmation dialog; "Stay on this
+  frame" and "Keep this frame" return to this page.
+- The dialogs (Rename, Leave, Remove this frame) sit after the last group. Their forms return to
+  this page (`return_to` is the frame's own settings address, nothing else but Fleet is accepted).
 - **Updates** group: Installed version (mono, or "Not reported yet"), Last installation (a pill,
   Succeeded / Failed / Rolled back or None, with "Updated to <version> on <date>" or "The update to
   <version> did not complete on <date>." in the detail) and **Install automatically**, the shared
