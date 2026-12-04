@@ -80,6 +80,8 @@ _OUTCOMES = {"ok": _OUTCOME_OK, "denied": _OUTCOME_DENIED, "failed": _OUTCOME_FA
 _ACTION_OTHER = i18n.msg("admin_lifecycle.action_other", "Other action")
 ACTION_LABELS = {
     "frame.register": i18n.msg("admin_lifecycle.action_frame_register", "Frame registered"),
+    "frame.prepare": i18n.msg("admin_prepare.action_frame_prepare", "Frame prepared"),
+    "frame.reset": i18n.msg("admin_prepare.action_frame_reset", "Frame reset"),
     "pairing.issue": i18n.msg("admin_lifecycle.action_pairing_issue", "Pairing code issued"),
     "pairing.claim": i18n.msg("admin_lifecycle.action_pairing_claim", "Pairing code claimed"),
     "device.reassign": i18n.msg("admin_lifecycle.action_device_reassign", "Frame reassigned"),

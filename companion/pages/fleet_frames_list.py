@@ -12,7 +12,7 @@ import datetime
 
 from companion import frame_status, i18n
 from companion.ui import filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time
-from companion.pages import fleet_page, pair_frame_page
+from companion.pages import fleet_page, pair_frame_page, prepare_page
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -159,11 +159,13 @@ def list_panel_html(view, selected_id="", landing=False):
         _group(_GROUP_LIVE, kinds[fleet_page.KIND_LIVE], view, selected_id, "live")
         + _group(_GROUP_PENDING, kinds[fleet_page.KIND_PENDING], view, selected_id, "pending")
         + _group(_GROUP_RETIRED, kinds[fleet_page.KIND_RETIRED], view, selected_id, "retired"))
+    prepare = '<a class="fleet-prepare-link" href="%s">%s<span>%s</span></a>' % (
+        prepare_page.PREPARE_ROUTE, icon_html("icon-device", 20), _t(fleet_page.PREPARE_TITLE))
     return (
         '<div class="fleet-list"><div class="fleet-list__head">'
-        '<div class="fleet-list__title">%s%s</div>%s'
+        '<div class="fleet-list__title">%s%s</div>%s%s'
         '</div><div class="fleet-list__body">%s%s</div></div>') % (
-            _heading_html(landing), add, search, body, empty)
+            _heading_html(landing), add, prepare, search, body, empty)
 
 
 def switch_html(view, selected_id=""):

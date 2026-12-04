@@ -1,0 +1,20 @@
+Inputs
+  export: wake-interim-2026-12-03-frame-a-export.jsonl (sha256 7ea8600878c792ab249e783197967432bcca4b5f57ac3bf8177dc9c74c9a1db5)
+  voltage band: 60 mV (--band-mv), at least 24 usable hours per window (--min-usable-hours), condition limit 100
+  reference window: P1
+  device filter: kept 5373 of 5382 rows; 9 outside the wake_seq range, 0 with null wake_seq, 0 outside the time range
+Assumptions
+  - the quiet window 23:30 to 06:00 (Europe/Paris) is left out of the voltage samples; wake rates use the full wall-clock time
+  - each usable UTC hour (at least 3 polls) is one median voltage sample
+  - after a restart (power-on, other reset, firmware change) 3 h are excluded
+  - unknown wakes (no previous-wake record) are counted and left out of the rates
+  - the 95 percent ranges are approximate: slope errors propagated through the unconstrained least squares, model error ignored
+Windows
+  P1: 2026-11-29T15:30:00+00:00 to 2026-12-02T09:40:00+00:00; usable hours 49; reset-excluded 0.0 h; fall 1.617 mV/h (95% range 1.536 to 1.698); checks 29.985/h, redraws 7.149/h; unknown 0; median 3938 mV
+  P2: 2026-12-02T10:00:00+00:00 to 2026-12-03T19:30:00+00:00; usable hours 28; reset-excluded 0.0 h; fall 0.204 mV/h (95% range 0.168 to 0.241); checks 43.731/h, redraws 0.925/h; unknown 12; median 3892 mV
+REFUSED
+  - only 2 window(s): at least three windows, each one regime held 24 to 72 h, are needed
+  ratio of fall P1 to fall P2: 7.91 (95% range 6.45 to 9.37)
+With two windows C, R and the standing draw cannot be separated; only the two slopes and their ratio are given.
+No C, R or standing-draw figure is given.
+These are relative voltage-slope comparisons in mV per hour on the rated, uncalibrated top-of-charge region of the curve; they are not mAh and not a current measurement.
