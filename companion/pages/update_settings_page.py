@@ -82,7 +82,6 @@ _IMPORTANT_NOTE = i18n.msg(
     "update_settings.important_note",
     "It installs without your approval, but never on low battery or during quiet hours.")
 _NOTES_TITLE = i18n.msg("update_settings.notes_title", "What's new")
-_NOTES_ALL = i18n.msg("update_settings.notes_all", "Show all")
 _INSTALL = i18n.msg("update_settings.install", "Install")
 _INSTALL_ARIA = i18n.msg("update_settings.install_aria", "Install %s")
 
@@ -101,8 +100,6 @@ FLASH_UNAVAILABLE_TEXT = i18n.msg(
 
 # On a group: its rows' detail sentences read as hints (caption size, muted ink).
 HINTS_CLASS = "group-block--hints"
-# The notes in plain view on the card; any further ones sit behind "Show all".
-_NOTES_SHOWN = 3
 _MODE_LABEL_ID = "update-mode-label"
 _RESULT_PILLS = {
     "installed": (_RESULT_INSTALLED, "ok", "dot--ok"),
@@ -218,34 +215,26 @@ def _note_html(note):
 
 
 def _notes_html(facts):
-    """The release's notes: a small "What's new" title, then the first few
-    notes as a bulleted list in plain view and, when there are more, the rest
-    behind one "Show all" disclosure (a plain `<details>`, which opens with
-    scripts blocked). The notes are the card's content: there is no separate
-    headline."""
+    """The release's notes behind one closed "What's new" disclosure (a plain
+    `<details>`, which opens with scripts blocked): no note text shows until it
+    is opened, however few there are. The administrator's one-line summary is
+    not shown here."""
     notes = facts.get("notes") or []
     if not notes:
         return ""
-    shown, rest = notes[:_NOTES_SHOWN], notes[_NOTES_SHOWN:]
-    more = (
-        '<details class="update-notes__more"><summary class="update-notes__summary">'
-        "<span>%s</span>%s</summary>%s</details>"
-    ) % (escape_html(i18n.t(_NOTES_ALL)),
-         icon_html("icon-chevron-right", 16, "update-notes__chevron"), _notes_list(rest)
-         ) if rest else ""
-    return '<div class="update-notes"><h3 class="update-notes__title">%s</h3>%s%s</div>' % (
-        escape_html(i18n.t(_NOTES_TITLE)), _notes_list(shown), more)
-
-
-def _notes_list(notes):
-    return '<ul class="update-notes__list">%s</ul>' % "".join(_note_html(n) for n in notes)
+    return (
+        '<details class="update-notes"><summary class="update-notes__summary">'
+        "<span>%s</span>%s</summary><ul class=\"update-notes__list\">%s</ul></details>"
+    ) % (escape_html(i18n.t(_NOTES_TITLE)),
+         icon_html("icon-chevron-right", 16, "update-notes__chevron"),
+         "".join(_note_html(note) for note in notes))
 
 
 def _card(tone, icon_id, title, version, body_html, action_html=""):
     """The card: a tinted icon badge beside the title with the version as a
-    pill under it in a tinted band, then `body_html` (notes, hint) and the action."""
+    pill under it, then `body_html` (notes, hint) and the action."""
     pill = ui_components.pill_html(
-        version, "warn" if tone == "important" else None, extra_class="mono")
+        version, "warn" if tone == "important" else "info", extra_class="mono")
     action = '<div class="update-actions">%s</div>' % action_html if action_html else ""
     return (
         '<section class="update-cta update-card update-card--%s" '

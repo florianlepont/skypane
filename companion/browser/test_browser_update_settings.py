@@ -91,22 +91,21 @@ def test_the_page_fits_at_360px_and_every_control_is_44px(new_context, rig, lang
         lines = [line.strip() for line in page.locator(".update-cta").inner_text().splitlines()]
         assert ("Clearer Wi-Fi reading" if lang == "en" else "Lecture Wi-Fi plus claire") \
             not in lines
-        assert page.locator(".update-notes__title").inner_text().strip() \
-            == ("What's new" if lang == "en" else "Nouveautés")
-        # The first three notes are in view with no click; the rest wait behind Show all.
-        shown = page.locator(".update-notes > .update-notes__list > li")
-        assert shown.count() == 3 and all(shown.nth(i).is_visible() for i in range(3))
+        # Closed: only the What's new bar is on the card, no note text, a 44px target.
         summary = page.locator(".update-notes__summary")
         assert _height(summary) >= MIN_TAP_PX - SUBPIXEL
-        assert summary.inner_text().strip() == ("Show all" if lang == "en" else "Tout voir")
-        assert page.locator(".update-notes__more .update-notes__list").is_hidden()
+        assert summary.inner_text().strip() == ("What's new" if lang == "en" else "Nouveautés")
+        assert page.locator(".update-notes__list").is_hidden()
+        card_text = page.locator(".update-cta").inner_text()
+        for note in uss.LONG_NOTES:
+            assert note.split("\n")[0][:30] not in card_text
         assert page.locator(".update-card__badge").is_visible()
     finally:
         context.close()
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_show_all_opens_without_scripts_and_the_notes_read_well(new_context, rig, lang):
+def test_the_whats_new_bar_opens_without_scripts_and_the_notes_read_well(new_context, rig, lang):
     frame_dir = {d.id: d.state_dir for d in device_scope.load_devices(rig.state_dir)}[
         rig.seed.owned_id]
     device_config.save_device_config(frame_dir, update_mode="ask")
@@ -116,7 +115,7 @@ def test_show_all_opens_without_scripts_and_the_notes_read_well(new_context, rig
     try:
         page.locator(".update-notes__summary").click()
         items = page.locator(".update-notes__list > li")
-        assert page.locator("details.update-notes__more").get_attribute("open") is not None
+        assert page.locator("details.update-notes").get_attribute("open") is not None
         assert items.count() == len(uss.LONG_NOTES)
         # Bullets, spacing and a wrapped long token: nothing wider than the phone.
         assert page.locator(".update-notes__list").first.evaluate(
@@ -200,24 +199,21 @@ def test_the_card_and_the_hints_are_legible_in_both_themes(new_context, rig, the
         assert _style(page, ".page-header__purpose", "fontSize") == "13px"
         canvas = _set_ui_theme(page, theme)["canvas"]
         assert _contrast(_style(page, ".page-header__purpose", "color"), canvas) >= 4.5
-        # The notes and the "Show all" row read at AA on the card; the title on its tinted band
-        # and the version pill on its own fill do too.
+        # The notes, the What's new bar and the title read at AA on the card; the version pill
+        # on its own tint does too, and the badge icon holds 3:1 on its tinted circle.
         for selector in (".update-notes__list li", ".update-notes__summary",
-                         ".update-notes__title"):
+                         ".update-card__title"):
             assert _contrast(_style(page, selector, "color"), card_bg) >= 4.5, selector
-        band_bg = _over(_style(page, ".update-card__head", "backgroundColor"), card_bg)
-        assert _contrast(_style(page, ".update-card__title", "color"), band_bg) >= 4.5
         pill_bg = _over(_style(page, ".update-card__version .banner__pill", "backgroundColor"), card_bg)
         assert _contrast(_style(page, ".update-card__version .banner__pill", "color"), pill_bg) >= 4.5
-        # The badge is a solid circle whose icon holds 3:1; the band is a tint, not the surface.
-        badge_bg = _style(page, ".update-card__badge", "backgroundColor")
+        badge_bg = _over(_style(page, ".update-card__badge", "backgroundColor"), card_bg)
         assert _style(page, ".update-card__badge", "borderRadius") not in ("0px", "")
         assert _contrast(_style(page, ".update-card__badge", "color"), badge_bg) >= 3.0
-        assert band_bg != _over(card_bg, card_bg)
-        # Bullets take the card's tone: the accent, or the warning colour when important.
-        marker = page.locator(".update-notes__list li").first.evaluate(
-            "el => getComputedStyle(el, '::marker').color")
-        assert _channels(marker)[:3] == _channels(badge_bg)[:3]
+        assert badge_bg != _over(card_bg, card_bg)
+        # No extra colour: the card carries no top strip and no tinted band.
+        assert _style(page, ".update-cta", "boxShadow") == _style(page, ".group", "boxShadow")
+        assert _style(page, ".update-cta", "borderTopColor") == _style(page, ".group", "borderTopColor")
+        assert _style(page, ".update-card__head", "backgroundColor") == "rgba(0, 0, 0, 0)"
         assert _no_sideways_scroll(page)
     finally:
         context.close()

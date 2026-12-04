@@ -256,30 +256,39 @@ def long_rig(tmp_path):
     built.server.stop()
 
 
-def _shown(card):
-    return card.select(".update-notes > ul.update-notes__list > li")
+def _closed_notes(card):
+    details = card.select("details.update-notes")
+    assert len(details) == 1 and "open" not in details[0].attrs
+    return details[0]
 
 
-def test_a_short_release_lists_its_notes_with_no_disclosure(rig):
+def test_even_one_short_note_sits_behind_a_closed_whats_new_bar(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
     _body, tree = _page(rig)
-    card = _card(tree)
-    assert not card.select("details")
-    assert [li.text().strip() for li in _shown(card)] == ["Wi-Fi reading and a clearer health log"]
-    assert card.select_one(".update-notes__title").text().strip() == "What's new"
+    notes = _closed_notes(_card(tree))
+    assert notes.select_one("summary").text().strip() == "What's new"
+    assert [li.text().strip() for li in notes.select("ul.update-notes__list > li")] \
+        == ["Wi-Fi reading and a clearer health log"]
+    # Nothing but the bar is outside the closed details: no note text in plain view.
+    assert "Wi-Fi reading and a clearer health log" not in _visible_outside(notes, _card(tree))
 
 
-def test_the_first_three_notes_are_in_view_and_the_rest_sit_behind_show_all(long_rig):
+def _visible_outside(details, card):
+    """The card's text without the contents of its details element."""
+    return " ".join(card.text().split()).replace(" ".join(details.text().split()), "")
+
+
+def test_long_notes_are_all_behind_the_closed_bar_and_none_is_in_plain_view(long_rig):
     _body, tree = _page(long_rig)
     card = _card(tree)
-    assert [li.text().strip().split(" ")[0] for li in _shown(card)] == ["Clearer", "The", "Battery"]
-    details = card.select("details.update-notes__more")
-    assert len(details) == 1 and "open" not in details[0].attrs
-    assert details[0].select_one("summary").text().strip() == "Show all"
-    rest = details[0].select("ul.update-notes__list > li")
-    assert len(rest) == len(uss.LONG_NOTES) - 3
-    assert len(card.select("details")) == 1
+    notes = _closed_notes(card)
+    assert len(notes.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
+    outside = _visible_outside(notes, card)
+    for note in uss.LONG_NOTES:
+        assert note.split("\n")[0][:30] not in outside
+    assert not card.select(".update-notes__more") and not card.select(".update-notes__title")
+    assert not card.select(".update-card__summary")
 
 
 def test_a_note_of_two_paragraphs_keeps_both_paragraphs(long_rig):
@@ -299,8 +308,7 @@ def test_release_notes_are_shown_as_text_never_as_markup(long_rig):
 def test_the_notes_title_and_disclosure_are_in_french_and_the_notes_keep_their_own_text(long_rig):
     _body, tree = _page(long_rig, lang="fr")
     card = _card(tree)
-    assert card.select_one(".update-notes__title").text().strip() == "Nouveautés"
-    assert card.select_one("details.update-notes__more summary").text().strip() == "Tout voir"
+    assert card.select_one("details.update-notes summary").text().strip() == "Nouveautés"
     assert len(card.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
     assert uss.SUMMARY_FR not in card.text()
 
