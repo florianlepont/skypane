@@ -484,9 +484,10 @@ names, response shapes, telemetry printing) is untouched:
     - The `do_GET` `/device/v1/display` branch's `"firmware": None`
       literal becomes the value this call returns. The offer
       deliberately never passes through `quiet_hours_sleep_s()` or
-      `display_off_sleep_s()` above it — a scheduled update reaches the
-      frame at its next wake whatever the display/quiet-hours mode,
-      unlike `sleep_s`.
+      `display_off_sleep_s()` above it — the operator's scheduled
+      update reaches the frame at its next wake whatever the
+      display/quiet-hours mode, unlike `sleep_s` (the recommended
+      release is held by quiet hours; see item 13).
     - `log_telemetry()`'s allow-listed header loop gains `X-Ota-Result`
       alongside the four it already echoes to stdout.
     - `_serve_firmware_image()` and its `GET /fw/<sha256>.bin` route,
@@ -503,6 +504,18 @@ names, response shapes, telemetry printing) is untouched:
 
     No other endpoint, response field, status code, or telemetry print
     statement was touched by this change.
+
+13. **The offer is decided by `server.firmware.offer_policy.decide_offer`.**
+    `_record_device_report_and_offer()` builds an `OfferInputs` (the
+    frame's report entry, this request's `X-Battery-Mv` reading, the
+    device profile's recover level, the battery-low latch and whether the
+    frame's saved quiet-hours window is active) instead of calling
+    `compute_offer()` directly. The source is either the operator's
+    schedule, with the rules and gates of item 12, or the recommended
+    release of the frame's hardware type; the recommended path is held
+    by quiet hours and by a battery reading below the recover level (an
+    absent reading included), and only ever offers a newer build. The
+    response keys and the `firmware` object are unchanged.
 
 **Everything else is verbatim**, including: `GET /device/v1/display`,
 `POST /device/v1/log`, `GET /img/*`, the `--image`/`--port`/`--sleep`

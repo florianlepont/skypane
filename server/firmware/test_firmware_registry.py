@@ -69,6 +69,10 @@ def test_load_registry_missing_dir_returns_defaults(tmp_path):
         "schema": 1, "floor_version": registry_mod.FLOOR_VERSION,
         "releases": [], "schedule": None, "last_outcome": None,
         "reconciled_seq": 0,
+        "policy": {
+            "recommended": None, "paused": {}, "devices": {},
+            "last_result": {}, "breaker": {},
+        },
     }
 
 
