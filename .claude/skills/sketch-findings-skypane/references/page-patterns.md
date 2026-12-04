@@ -458,6 +458,13 @@ control disabled. The done panel states the recorded pack capacity and the note,
 every five seconds for about ten minutes; its hint about the missing network shows only while the line
 reads Not yet. The new frame also appears at the head of the list with its state on its own line.
 
+A secondary "Prepare another frame" button (`#prepare-another`, same actions row, hidden by default) is
+shown once a frame was written, after success (in place of the Prepare button) and beside "Try again"
+after a failed write, read-back or registration. It returns the page to step 2 for the next frame on the
+same cable: the hardware type and release stay chosen, and the pack note, the address, the alert, the
+status, the technical-details terminal and the finished panel (with its first-contact polling) are
+cleared. Choosing the next port straight after a finished frame does the same.
+
 ## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)
 
 An administrator-only console page the person prints and sticks on a prepared frame. On screen: the
