@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Where could the enrolment secret of a frame be found after the Prepare a
+frame page has done its work? Nowhere: not in a request address, header or
+body, not in a response, not in the page (its text, attributes, field values,
+storages, cookies, history entry, window name, console or errors), not in the
+server's captured output, an audit row, the meta table or the raw bytes of
+fleet.db and its write-ahead log. The SHA-256 of the secret is allowed in the
+body of the commit request and in the database, and nowhere else.
+
+The pages run against a companion in its own process, so its output and
+its database are the real ones. The canary of each frame is its secret as read
+back from the simulated chip's flash, and the scan is the one shown, by its
+own negative controls, to find a value wherever it is put. What stays unproven
+without hardware is a real cable and a real browser's own storage."""
+import hashlib
+
+import pytest
+
+import fleet_console_support as fx
+import frame_prep_browser_support as fp
+import frame_prep_leak_scan as scan
+import nvs_decode
+from companion.console import prepare as console_prepare
+
+pytestmark = pytest.mark.browser
+
+SECOND_MAC = "02:aa:bb:cc:dd:02"
+
+
+@pytest.fixture
+def prepared_server(new_context, make_app_server, tmp_path):
+    """(start, server): `start(mac)` opens a signed-in administrator's page on
+    a companion subprocess that holds one release and a seeded fleet."""
+    files = {}
+    server = make_app_server(
+        seed=lambda state_dir: files.update(fp.seed_state(state_dir, tmp_path)),
+        env_overrides={console_prepare.DEVICE_BASE_URL_ENV: fp.API_BASE})
+    return fp.new_rig_factory(new_context, server, tmp_path, files=files), server
+
+
+def _hash_of(secret):
+    return hashlib.sha256(secret.encode("ascii")).hexdigest()
+
+
+class Run:
+    """A page on the subprocess companion, the scanner recording it, and the
+    secrets of every frame or attempt registered as canaries so far."""
+
+    def __init__(self, rig, server):
+        self.rig = rig
+        self.page = rig.page
+        self.server = server
+        self.scanner = scan.LeakScanner()
+        self.scanner.watch(rig.page)
+        self.secrets = []
+
+    def canary(self, secret):
+        """Register `secret` and its hash and scan the page as it is."""
+        if secret not in self.secrets:
+            self.secrets.append(secret)
+            number = len(self.secrets)
+            self.scanner.add_canary("secret-%d" % number, secret)
+            self.scanner.add_canary(
+                "hash-%d" % number, _hash_of(secret), allow=scan.ALLOW_HASH)
+        self.scanner.scan_page(self.page)
+
+    def written_secret(self):
+        """The secret on the chip's flash; for an attempt that was generated
+        but never reached the chip, the one the page generated last."""
+        try:
+            return fp.chip_secret_items(self.page)[0].value
+        except nvs_decode.NvsError:
+            generated = fp.random_log(self.page)
+            assert generated, "no secret was generated"
+            return generated[-1]
+
+    def chip(self, mac):
+        self.page.evaluate("(mac) => window.__fakeChip.configure({mac})", mac)
+
+    def prepare(self, mac):
+        """Prepare the chip `mac` and register its secret."""
+        self.chip(mac)
+        assert fp.choose_port(self.rig, "ready") == "ready"
+        assert fp.click_prepare(self.rig) == "done"
+        secret = self.written_secret()
+        assert secret in fp.random_log(self.page)
+        self.canary(secret)
+        return secret
+
+    def another(self):
+        self.page.click("#prepare-another")
+        fp.wait_state(self.page, "idle")
+
+    def finish(self):
+        """Scan the page, the live server state, then the server's output
+        once it has stopped and written everything it holds; fail on a find."""
+        self.scanner.scan_page(self.page)
+        self.scanner.scan_state(self.server)
+        self.server.stop()
+        self.scanner.scan_server_output(self.server.read_stdout())
+        self.scanner.scan_database(self.server.state_dir)
+        self.scanner.assert_clean()
+
+
+# ---- a whole run -----------------------------------------------------------------
+
+
+def test_full_flow_two_frames_leave_the_secret_nowhere_and_the_hash_only_where_allowed(
+        prepared_server):
+    start, server = prepared_server
+    run = Run(start(), server)
+    fp.open_page(run.rig)
+
+    first = run.prepare(fp.CHIP_MAC)
+    run.another()
+    second = run.prepare(SECOND_MAC)
+    assert first != second
+    run.page.goto(server.url(run.page.locator("#prepare-label-link").get_attribute("href")))
+    run.canary(second)
+
+    # The scan is live over the real artefacts: with no place allowed, the
+    # hash of each frame is found in the commit body and in the database, and
+    # in nothing else.
+    probe = run.scanner.fork()
+    for number, secret in enumerate((first, second), 1):
+        probe.add_canary("hash-%d" % number, _hash_of(secret))
+    probe.scan_page(run.page)
+    probe.scan_state(server)
+    found = {(finding.channel, finding.where) for finding in probe.findings}
+    assert (scan.REQUEST_BODY, "POST " + scan.COMMIT_PATH) in found, probe.report()
+    assert found & {(scan.DATABASE_FILE, ""), (scan.DATABASE_WAL, "")}, probe.report()
+    assert {channel for channel, _where in found} <= {
+        scan.REQUEST_BODY, scan.DATABASE_FILE, scan.DATABASE_WAL}, probe.report()
+    assert [row["secret_sha256"] for row in fp.pending_rows(server.state_dir, SECOND_MAC)] == [
+        _hash_of(second)]
+
+    run.finish()
+
+
+# ---- the ways a run can go wrong -----------------------------------------------------
+
+
+def _refused_then_good(run):
+    """A chip the server refuses, so no secret is ever generated, then a good one."""
+    run.chip(fx.MAC_OWNED)
+    assert fp.choose_port(run.rig, "refused") == "refused"
+    assert fp.random_log(run.page) == [], "no secret exists for a refused chip"
+    assert fp.chip_snapshot(run.page)["writes"] == []
+    run.scanner.scan_page(run.page)
+    run.prepare(fp.CHIP_MAC)
+
+
+def _failed_then_good(run, make_it_fail, repair=lambda _run: None):
+    """An attempt that generated a secret and failed, then Try again."""
+    assert fp.choose_port(run.rig, "ready") == "ready"
+    make_it_fail(run)
+    assert fp.click_prepare(run.rig) == "failed"
+    run.canary(run.written_secret())
+    repair(run)
+    run.page.click("#prepare-retry")
+    assert fp.wait_state(run.page, "ready") == "ready"
+    assert fp.click_prepare(run.rig) == "done"
+    secret = run.written_secret()
+    assert len(fp.random_log(run.page)) == 2 and secret == fp.random_log(run.page)[-1]
+    run.canary(secret)
+    assert len(run.secrets) == 2, "the retry used a new secret"
+
+
+def _verification_fails(run):
+    fp.flip_readback(run.page, fp.APP_ADDRESS, 3)
+
+
+def _registration_fails(run):
+    run.page.route("**/fleet/prepare/commit", lambda route: route.fulfill(status=500, body="{}"))
+
+
+def _registration_repaired(run):
+    run.page.unroute("**/fleet/prepare/commit")
+
+
+@pytest.mark.parametrize("how", ("refused", "verification", "registration"))
+def test_failure_flows_leave_the_secret_nowhere(prepared_server, how):
+    start, server = prepared_server
+    run = Run(start(), server)
+    fp.open_page(run.rig)
+
+    if how == "refused":
+        _refused_then_good(run)
+    elif how == "verification":
+        _failed_then_good(run, _verification_fails)
+    else:
+        _failed_then_good(run, _registration_fails, _registration_repaired)
+
+    run.finish()
