@@ -102,30 +102,34 @@ def _pending_id(state_dir):
         conn.close()
 
 
-def test_real_server_walk_for_a_reset_registered_frame_waits_for_a_new_check_in(
+def test_real_server_walk_for_a_reset_registered_frame_is_that_of_a_new_pending_frame(
         rig, device_server):
     server, cookie, seed = rig
     profile = hardware.get_profile(LIVE)
     device_dirs.provision_device_dir(
         server.state_dir, seed.owned_id, profile.width, profile.height)
+    old_token = "old-" + "7" * 40
     conn = fleet_db.connect(server.state_dir)
     try:
+        fleet_db.set_device_token(conn, fx.MAC_OWNED, old_token)
         replaced = fleet_ops.prepare_commit(
             conn, server.state_dir, fx.MAC_OWNED, LIVE, TAG, SECRET_HASH, ACTOR, replace=True)
     finally:
         conn.close()
     label = replaced.label_id
     assert _status(server, cookie, label)[2]["state"] == "waiting"
+    assert device_server.display(old_token, {"X-Fw-Version": FIRMWARE})[0] in (401, 403), (
+        "the token the frame held before the reset no longer opens anything")
 
     enrol_status, enrolled = device_server.setup(fx.MAC_OWNED, SECRET_HEX)
     assert enrol_status == 200
-    assert _status(server, cookie, label)[2]["state"] == "waiting"
-    time.sleep(1.1)
+    assert _status(server, cookie, label)[2]["state"] == "enrolled"
     poll_status, _doc = device_server.display(
         enrolled["device_token"], {"X-Battery-Mv": "3900", "X-Fw-Version": FIRMWARE})
     assert poll_status == 200
     answer = _status(server, cookie, label)[2]
-    assert answer["state"] == "seen" and isinstance(answer["seen_at"], int)
+    assert (answer["state"], answer["fw_version"]) == ("seen", FIRMWARE)
+    assert isinstance(answer["seen_at"], int)
 
 
 def test_status_http_is_admin_only_json_and_never_cached(rig):
@@ -199,13 +203,11 @@ def test_polling_the_status_never_writes_fleet_db(rig):
     assert fx.dump_database_text(server.state_dir) == before
 
 
-def test_a_check_in_from_before_the_reset_does_not_count_as_first_contact(rig):
+def test_a_check_in_recorded_in_the_old_directory_does_not_count_as_first_contact(rig):
     server, cookie, seed = rig
     profile = hardware.get_profile(LIVE)
     directory = device_dirs.provision_device_dir(
         server.state_dir, seed.owned_id, profile.width, profile.height)
-    with open(os.path.join(directory, "battery_state.json"), "w") as handle:
-        json.dump({"received_at": time.time() - 3600}, handle)
     conn = fleet_db.connect(server.state_dir)
     try:
         label = fleet_ops.prepare_commit(
@@ -216,8 +218,7 @@ def test_a_check_in_from_before_the_reset_does_not_count_as_first_contact(rig):
     assert _status(server, cookie, label)[2]["state"] == "waiting"
     with open(os.path.join(directory, "battery_state.json"), "w") as handle:
         json.dump({"received_at": time.time() + 5}, handle)
-    answer = _status(server, cookie, label)[2]
-    assert answer["state"] == "seen" and answer["seen_at"] >= int(time.time())
+    assert _status(server, cookie, label)[2]["state"] == "waiting"
 
 
 def test_a_segment_that_is_not_a_lowercase_label_never_reaches_the_database(rig, monkeypatch):

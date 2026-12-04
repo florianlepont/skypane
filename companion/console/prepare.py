@@ -67,6 +67,7 @@ COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
 COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD, "note"}
 NOTE_MAX = 200
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
+HASH_RE = _HASH_RE
 
 # Refused attempts (a refusing verdict, 400, 404 and 409 answers) are counted
 # per session and overall. Accepted attempts and storage errors are not.
@@ -79,6 +80,7 @@ _JSON_TYPE = "application/json; charset=utf-8"
 _BINARY_TYPE = "application/octet-stream"
 
 _INVALID = {"error": "invalid_request"}
+INVALID = _INVALID
 _UNAVAILABLE = {"error": "unavailable"}
 _THROTTLED = {"error": "throttled"}
 
@@ -296,12 +298,14 @@ _OUTCOME_ERRORS = (
     fleet_ops.PrepareRefused, ValueError, sqlite3.Error, fleet_db.FleetDbError)
 
 
-def serve(h, work):
+def serve(h, work, limiter=None):
     """Send the answer of `work()` (an `Answer`) unless the caller is locked,
     which is answered 429 with Retry-After before `work` can open the
-    database. A refused attempt is counted."""
+    database. A refused attempt is counted by `limiter` (the preparation
+    throttle unless another route passes its own)."""
+    limiter = THROTTLE if limiter is None else limiter
     key = pairing.session_key(h)
-    wait = THROTTLE.retry_after(key)
+    wait = limiter.retry_after(key)
     if wait:
         return _json(h, 429, _THROTTLED, (("Retry-After", str(wait)),))
     try:
@@ -309,7 +313,7 @@ def serve(h, work):
     except _OUTCOME_ERRORS as error:
         answer = outcome_answer(error)
     if answer.refused:
-        THROTTLE.record(key)
+        limiter.record(key)
     return _json(h, answer.status, answer.payload)
 
 
