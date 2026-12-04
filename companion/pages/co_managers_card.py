@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Frame co-management: the three POST route paths, the form field names, the
-flash keys and their texts, and the pure markup of the Manage access and Leave
-this frame dialogs, so the handlers, the dialogs and the flash registry all
+flash keys and their texts, and the pure markup of the Access group of Frame
+settings (and the Fleet page's Access section) and of the Leave this frame and
+Remove this frame dialogs, so the handlers, the pages and the flash registry all
 read one definition.
 
-The Manage access dialog takes a `CardView` and reads nothing else. It is for
-an owner or an administrator only (`can_manage`); the invited-user list reaches
-it only through `candidates`, which the view builder fills for an
-administrator alone. Its forms post to the frame's own `/devices/<id>/...`
-routes, so the host page (Fleet or Account) need not be device-scoped, and
-carry the host page path as `return_to` so the dialog reopens after a change.
+The Access group takes a `CardView` and reads nothing else. It is for an owner
+or an administrator only; the invited-user list reaches it only through
+`candidates`, which the view builder fills for an administrator alone. Its
+forms post to the frame's own `/devices/<id>/...` routes and carry the host
+page path as `return_to`, so the person lands back on the page they came from.
 """
 from typing import NamedTuple
 
@@ -34,6 +34,8 @@ RETURN_ACCOUNT = "/account"
 RETURN_PATHS = (RETURN_FLEET,)
 FRAME_SETTINGS_ROUTE = "/frame-settings"
 ACCESS_QUERY = "access"
+# The label id of the Access group of Frame settings.
+ACCESS_LABEL_ID = "frame-settings-access"
 
 FLASH_ADDED = "co_manager_added"
 FLASH_REMOVED = "co_manager_removed"
@@ -77,9 +79,6 @@ FLASH_FRAME_REMOVE_LIVE_TEXT = i18n.msg(
     "co_managers.flash_frame_remove_live",
     "This frame cannot be removed. Ask an administrator.")
 
-_HEADING = i18n.msg("co_managers.heading", "Co-managers")
-_DIALOG_TITLE = i18n.msg("co_managers.dialog_title", "Manage access")
-_DONE = i18n.msg("co_managers.done", "Done")
 _CANCEL = i18n.msg("co_managers.cancel", "Cancel")
 # Same id and English as the Rename frame page's action.
 _LEAVE_TITLE = i18n.msg("co_managers.leave_title", "Leave this frame?")
@@ -103,7 +102,6 @@ _NO_CANDIDATES = i18n.msg(
     "Everyone who is invited is already on this frame.")
 _ADD_BUTTON = i18n.msg("co_managers.add_button", "Add a co-manager")
 _ADD_SHORT = i18n.msg("co_managers.add_short", "Add")
-_SECTION_OWNER = i18n.msg("co_managers.section_owner", "Owner")
 _REMOVE_BUTTON = i18n.msg("co_managers.remove_button", "Remove")
 _REMOVE_ARIA = i18n.msg("co_managers.remove_aria", "Remove %s from this frame")
 _LEAVE_TEXT = i18n.msg("co_managers.leave", "Leave this frame")
@@ -128,7 +126,7 @@ _MAX_EMAIL_CHARS = 254
 
 
 class CardView(NamedTuple):
-    """What the Manage access dialog shows. `members` is a tuple of
+    """What the Access group shows. `members` is a tuple of
     (user_id, email, disabled); `candidates` is a tuple of e-mails, empty for
     anyone who is not an administrator."""
     owner_email: str
@@ -161,10 +159,6 @@ def dialog_id(prefix, device_id):
     """A dialog slug for a frame: device ids carry underscores that a dialog
     slug does not allow."""
     return "%s-%s" % (prefix, str(device_id).lower().replace("_", "-"))
-
-
-def access_dialog_id(device_id):
-    return dialog_id("dlg-access", device_id)
 
 
 def leave_dialog_id(device_id):
@@ -261,10 +255,10 @@ def _pills_html(pills):
     return "".join(_pill(p) for p in pills)
 
 
-def _inline_add_row(view, device_id, return_to, prefix, in_dialog=False):
+def _inline_add_row(view, device_id, return_to, prefix, short=False):
     """The Add control as one row: the field, then the primary Add button.
-    `in_dialog` is the Manage access dialog's form: the button reads "Add",
-    and the picker of an administrator shares one line with it."""
+    `short` is the Frame settings form: the button reads "Add", and the picker
+    of an administrator shares one line with it."""
     if view.is_admin_viewer and not view.candidates:
         return '<li class="fleet-group__item"><p class="text-label">%s</p></li>' % (
             _t(_NO_CANDIDATES))
@@ -272,8 +266,8 @@ def _inline_add_row(view, device_id, return_to, prefix, in_dialog=False):
         field = _select_field_html(device_id, view.candidates, prefix)
     else:
         field = _typed_field_html(device_id, prefix)
-    submit = '<button type="submit">%s</button>' % _t(_ADD_SHORT if in_dialog else _ADD_BUTTON)
-    form_class = "row__form row__form--inline" if in_dialog else "row__form"
+    submit = '<button type="submit">%s</button>' % _t(_ADD_SHORT if short else _ADD_BUTTON)
+    form_class = "row__form row__form--inline" if short else "row__form"
     return (
         '<li class="row row--form"><form method="post" action="%s" '
         'class="%s" autocomplete="off">%s%s<div class="row__form-field">%s</div>%s'
@@ -367,82 +361,40 @@ def _avatar_html(email, owner=False):
         " access-avatar--owner" if owner else "", _esc(_initials(email)))
 
 
-def _owner_group_html(view, device_id):
+def _person_row(email, pills, trailing_html="", owner=False):
     from companion.ui import groups as ui_groups
-    row = ui_groups.row(
-        label_html=_email_html(view.owner_email), value_html=_pills_html((_PILL_OWNER,)),
-        lead_html=_avatar_html(view.owner_email, owner=True), extra_class="access-person")
-    return ui_groups.group(
-        row, label=i18n.t(_SECTION_OWNER),
-        label_id=access_dialog_id(device_id) + "-owner", extra_class="access-section")
+    return ui_groups.row(
+        label_html=_email_html(email), value_html=_pills_html(pills),
+        lead_html=_avatar_html(email, owner=owner), trailing_html=trailing_html,
+        extra_class="access-person")
 
 
-def _members_group_html(view, device_id, return_to):
-    """The co-managers: one row each with its Remove action, or a dashed
-    empty card saying nobody has been added."""
+def access_group_html(view, device_id, return_to, label):
+    """The Access group of a frame's settings page: one labelled glass group of
+    rows, with no dialog. The owner first (initials chip and an Owner pill), then
+    each co-manager with its Remove action as the trailing control, or one quiet
+    row saying nobody has been added, then the Add control as the last row (the
+    picker of invited people for an administrator, the typed address with its
+    helper line for an owner). Every form posts to the frame's own routes and
+    returns to `return_to`, a whitelisted page path (see `safe_return_to`)."""
     from companion.ui import groups as ui_groups
-    label_id = access_dialog_id(device_id) + "-people"
-    if not view.members:
-        return ui_groups.group_panel(
-            _empty_html(view), label=i18n.t(_HEADING), label_id=label_id,
-            extra_class="access-section access-section--empty")
-    rows = []
+    rows = [_person_row(view.owner_email, (_PILL_OWNER,), owner=True)]
     for user_id, email, disabled in view.members:
         pills = []
         if view.viewer_user_id is not None and user_id == view.viewer_user_id:
             pills.append(_PILL_YOU)
         if disabled:
             pills.append(_PILL_DISABLED)
+        rows.append(_person_row(
+            email, pills, _inline_remove_html(device_id, user_id, email, return_to)))
+    if not view.members:
+        body = _EMPTY_BODY_ADMIN if view.is_admin_viewer else _EMPTY_BODY_OWNER
         rows.append(ui_groups.row(
-            label_html=_email_html(email), value_html=_pills_html(pills),
-            lead_html=_avatar_html(email),
-            trailing_html=_inline_remove_html(device_id, user_id, email, return_to),
-            extra_class="access-person"))
+            i18n.t(_EMPTY_HEADING), detail=i18n.t(body), extra_class="access-empty"))
+    rows.append(_inline_add_row(view, device_id, return_to, "co-manager", short=True))
     return ui_groups.group(
-        "".join(rows), label=i18n.t(_HEADING), label_id=label_id,
-        extra_class="access-section")
-
-
-def _add_group_html(view, device_id, return_to):
-    from companion.ui import groups as ui_groups
-    row = _inline_add_row(view, device_id, return_to, "co-manager", in_dialog=True)
-    return ui_groups.group(
-        row, label=i18n.t(_ADD_BUTTON),
-        label_id=access_dialog_id(device_id) + "-add", extra_class="access-section")
-
-
-def manage_access_dialog_html(view, device_id, frame_name, return_to, open_=False):
-    """The Manage access dialog of one frame, a bottom sheet on a phone: the
-    title with the frame name and a close button, then three labelled glass
-    sections (the owner, the co-managers with a Remove action each, the Add
-    form), and an action row with the "Remove this frame" danger link at the
-    left (owners only) and Done at the right.
-    `return_to` is a whitelisted host
-    page path (see `safe_return_to`); the forms send it back so the dialog
-    reopens there after a change. `open_` renders it open."""
-    from companion.ui import modal as ui_modal
-    body = (
-        _owner_group_html(view, device_id)
-        + _members_group_html(view, device_id, return_to)
-        + _add_group_html(view, device_id, return_to))
-    leading = _remove_frame_link_html(device_id) if view.can_remove_frame else ""
-    dialog = ui_modal.sections_dialog_html(
-        access_dialog_id(device_id), i18n.t(_DIALOG_TITLE), frame_name,
-        body, i18n.t(_DONE), return_to, open_=open_,
-        extra_class="access-sheet", leading_action_html=leading)
-    if view.can_remove_frame:
-        dialog += remove_frame_dialog_html(device_id, frame_name, return_to)
-    return dialog
-
-
-def _remove_frame_link_html(device_id):
-    """The danger link at the left of the action row: a link of its own
-    rather than a second surface. It opens the removal confirmation, which
-    stacks over the Manage access dialog."""
-    from companion.ui import modal as ui_modal
-    return ui_modal.trigger_html(
-        remove_frame_dialog_id(device_id), _t(_REMOVE_FRAME_TEXT),
-        "access-remove-frame__link")
+        "".join(rows), label=label, label_id=ACCESS_LABEL_ID,
+        extra_class="frame-access group-block--hints")
 
 
 def remove_frame_dialog_html(device_id, frame_name, keep_href=RETURN_ACCOUNT):

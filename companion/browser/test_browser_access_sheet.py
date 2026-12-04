@@ -1,26 +1,26 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the Manage access sheet on a phone (opened from
-the Access row of Frame settings), the small drawn frame picture in the frame popover and the Account
-rows, and the Owner / Co-manager marks of the Account page."""
+"""Real-browser checks of the Access group of Frame settings on a phone (the
+items sit on the page, no dialog), the small drawn frame picture in the frame
+popover and the Account rows, and the Owner / Co-manager marks of the Account
+page."""
 import pytest
 
 from co_manager_browser_support import (
     INVITED, LONG_CO, MIN_TAP_PX, SUBPIXEL, Rig, _no_sideways_scroll, _open)
-from companion.browser.test_browser_ux_helpers import _SETTLE_PROBE, UI_THEMES_EXPLICIT
+from companion.browser.test_browser_ux_helpers import UI_THEMES_EXPLICIT
 
 pytestmark = pytest.mark.browser
 
 LANGS = ("en", "fr")
 PHONES = ({"width": 390, "height": 844}, {"width": 360, "height": 640})
-ACCESS_TITLE = {"en": "Manage access", "fr": "Gérer l’accès"}
+ACCESS_LABEL = {"en": "Access", "fr": "Accès"}
+REMOVE_FRAME = {"en": "Remove this frame", "fr": "Retirer ce cadre"}
 
 
 class SheetRig(Rig):
     def __init__(self, server):
         super().__init__(server)
-        slug = self.seed.owned_id.lower().replace("_", "-")
-        self.dialog = "#dlg-access-" + slug
-        self.opener = 'a[href="%s"]' % self.dialog
+        self.group = 'section[aria-labelledby="frame-settings-access"]'
 
 
 @pytest.fixture
@@ -28,45 +28,34 @@ def srig(app_server_in_process):
     return SheetRig(app_server_in_process)
 
 
-def _open_sheet(new_context, rig, lang, theme, viewport):
+def _open_access(new_context, rig, lang, theme, viewport):
     context, page = _open(
         new_context, rig, "owner", path="/devices/%s/frame-settings" % rig.seed.owned_id,
         lang=lang, theme=theme, viewport=viewport)
     page.wait_for_function("document.readyState === 'complete'")
-    page.locator(rig.opener).click()
-    page.locator(rig.dialog + "[open]").wait_for(state="visible")
-    page.evaluate(_SETTLE_PROBE, rig.dialog + " .modal__title")
+    page.locator(rig.group).scroll_into_view_if_needed()
     return context, page
 
 
-_SHEET_JS = """
+_GROUP_JS = """
 (sel) => {
-  const d = document.querySelector(sel);
-  const box = d.getBoundingClientRect();
-  const title = d.querySelector('.modal__title').getBoundingClientRect();
-  const radius = parseFloat(getComputedStyle(d).borderTopLeftRadius);
+  const group = document.querySelector(sel);
+  const box = group.getBoundingClientRect();
   const problems = [];
-  if (title.top < box.top + radius - 0.5) problems.push('title under the rounded edge');
-  if (box.top < 0 || box.bottom > innerHeight + 0.5) problems.push('sheet outside the viewport');
-  if (box.left < -0.5 || box.right > innerWidth + 0.5) problems.push('sheet outside sideways');
-  if (d.scrollWidth > d.clientWidth + 1) problems.push('sheet scrolls sideways');
-  d.querySelectorAll('.modal__body *').forEach((el) => {
+  if (box.left < -0.5 || box.right > innerWidth + 0.5) problems.push('group outside sideways');
+  group.querySelectorAll('*').forEach((el) => {
     const r = el.getBoundingClientRect();
     if (r.width && (r.left < box.left - 1 || r.right > box.right + 1)) {
       problems.push('overflows sideways: ' + el.className);
     }
   });
   const controls = [
-    '.modal__close', '.co-manager__remove-btn', '.row__form input[type=email]',
-    '.row__form button[type=submit]', '.modal__dismiss'];
+    '.co-manager__remove-btn', '.row__form input[type=email]',
+    '.row__form button[type=submit]'];
   controls.forEach((c) => {
-    const el = d.querySelector(c);
-    el.scrollIntoView({block: 'nearest'});
+    const el = group.querySelector(c);
     const r = el.getBoundingClientRect();
     if (r.height < 43 || r.width < 43) problems.push('small target: ' + c);
-    if (r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.bottom > innerHeight + 1) {
-      problems.push('not reachable: ' + c);
-    }
   });
   return problems;
 }
@@ -76,50 +65,46 @@ _SHEET_JS = """
 @pytest.mark.parametrize("viewport", PHONES, ids=("390x844", "360x640"))
 @pytest.mark.parametrize("lang", LANGS)
 @pytest.mark.parametrize("theme", UI_THEMES_EXPLICIT)
-def test_the_access_sheet_clears_its_corners_fits_and_keeps_every_control_reachable(
+def test_the_access_group_fits_and_keeps_every_control_44px(
         new_context, srig, viewport, lang, theme):
-    context, page = _open_sheet(new_context, srig, lang, theme, viewport)
+    context, page = _open_access(new_context, srig, lang, theme, viewport)
     try:
-        assert page.locator(srig.dialog + " .modal__title").inner_text() == ACCESS_TITLE[lang]
-        assert page.evaluate(_SHEET_JS, srig.dialog) == []
+        group = page.locator(srig.group)
+        assert group.locator("h2.section-label").inner_text() == ACCESS_LABEL[lang]
+        assert page.evaluate(_GROUP_JS, srig.group) == []
         assert _no_sideways_scroll(page)
-        # Three labelled glass groups (owner, co-managers, add form), no card inside.
-        assert page.locator(srig.dialog + " ul.group").count() == 3
-        assert page.locator(srig.dialog + " .data-card").count() == 0
+        # One labelled glass group of rows (owner, co-managers, add form), no card
+        # inside it, and no dialog anywhere on the way.
+        assert group.locator("ul.group").count() == 1
+        assert group.locator(".data-card").count() == 0
+        assert page.locator("dialog[open]").count() == 0
+        assert page.locator('a[href^="#dlg-access"]').count() == 0
         # Remove is a quiet text button in the danger colour.
-        remove = page.locator(srig.dialog + " .co-manager__remove-btn")
+        remove = group.locator(".co-manager__remove-btn")
         assert remove.evaluate(
             "b => { const s = getComputedStyle(b); return s.borderTopWidth === '0px' &&"
             " s.backgroundColor === 'rgba(0, 0, 0, 0)'; }")
         assert remove.bounding_box()["height"] >= MIN_TAP_PX - SUBPIXEL
-        # Done closes the sheet and focus goes back to the link that opened it.
-        page.locator(srig.dialog + " a.modal__dismiss").click()
-        page.wait_for_function("(s) => !document.querySelector(s).open", arg=srig.dialog)
-        page.wait_for_function(
-            "(s) => document.activeElement === document.querySelector(s)", arg=srig.opener)
     finally:
         context.close()
 
 
 @pytest.mark.parametrize("viewport,lang,theme", [
     (PHONES[0], "en", "light"), (PHONES[1], "fr", "dark")], ids=("390-en", "360-fr"))
-def test_adding_and_removing_a_co_manager_work_in_the_sheet_and_focus_returns(
+def test_adding_and_removing_a_co_manager_work_in_place_on_the_page(
         new_context, srig, viewport, lang, theme):
-    context, page = _open_sheet(new_context, srig, lang, theme, viewport)
+    context, page = _open_access(new_context, srig, lang, theme, viewport)
     try:
-        page.fill(srig.dialog + " input[type=email]", INVITED)
-        page.locator(srig.dialog + " .row__form button[type=submit]").click()
-        page.wait_for_url("**/frame-settings?access=*")
-        page.locator(srig.dialog + "[open]").wait_for(state="visible")
+        page.fill(srig.group + " input[type=email]", INVITED)
+        page.locator(srig.group + " .row__form button[type=submit]").click()
+        page.wait_for_url("**/frame-settings?flash=*")
         assert INVITED in srig.members()
-        assert page.locator(srig.dialog + " .co-manager__email", has_text=INVITED).count() == 1
-        page.locator(srig.dialog + " .co-manager__remove-btn").first.click()
-        page.wait_for_url("**/frame-settings?access=*")
-        page.locator(srig.dialog + "[open]").wait_for(state="visible")
+        assert page.locator(srig.group + " .co-manager__email", has_text=INVITED).count() == 1
+        page.locator(srig.group + " .co-manager__remove-btn").first.click()
+        page.wait_for_url("**/frame-settings?flash=*")
         assert LONG_CO not in srig.members() and INVITED in srig.members()
-        assert page.locator(srig.dialog + " .co-manager__email", has_text=LONG_CO).count() == 0
-        page.locator(srig.dialog + " a.modal__dismiss").click()
-        page.wait_for_function("(s) => !document.querySelector(s).open", arg=srig.dialog)
+        assert page.locator(srig.group + " .co-manager__email", has_text=LONG_CO).count() == 0
+        assert page.locator("dialog[open]").count() == 0
     finally:
         context.close()
 
@@ -127,23 +112,21 @@ def test_adding_and_removing_a_co_manager_work_in_the_sheet_and_focus_returns(
 @pytest.mark.parametrize("viewport", (
     {"width": 1280, "height": 800}, PHONES[1]), ids=("desktop", "360x640"))
 @pytest.mark.parametrize("lang", LANGS)
-def test_the_danger_link_sits_left_of_the_primary_done_and_the_sections_are_labelled(
+def test_remove_this_frame_is_a_danger_row_under_the_other_groups_not_in_access(
         new_context, srig, viewport, lang):
-    context, page = _open_sheet(new_context, srig, lang, "light", viewport)
+    context, page = _open_access(new_context, srig, lang, "light", viewport)
     try:
-        link = page.locator(srig.dialog + " a.access-remove-frame__link")
-        done = page.locator(srig.dialog + " a.modal__dismiss")
-        link_box, done_box = link.bounding_box(), done.bounding_box()
-        assert link_box["x"] < done_box["x"]
-        assert abs(link_box["y"] + link_box["height"] / 2
-                   - done_box["y"] - done_box["height"] / 2) < 6, "one row"
-        assert done.evaluate(
-            "a => getComputedStyle(a).backgroundColor !== 'rgba(0, 0, 0, 0)'")
-        assert link.evaluate("a => getComputedStyle(a).color") != done.evaluate(
-            "a => getComputedStyle(a).color")
-        labels = page.locator(srig.dialog + " .section-label").all_inner_texts()
-        assert len(labels) == 3
-        assert page.evaluate(_SHEET_JS, srig.dialog) == []
+        row = page.locator("li.frame-settings-remove")
+        assert row.inner_text().strip() == REMOVE_FRAME[lang]
+        assert page.locator(srig.group + " li.frame-settings-remove").count() == 0
+        assert row.evaluate("r => r.closest('section, ul').getBoundingClientRect().top") \
+            > page.locator(srig.group).bounding_box()["y"]
+        assert row.locator("a.row__main").bounding_box()["height"] >= MIN_TAP_PX - SUBPIXEL
+        assert row.locator("a.row__main").evaluate(
+            "a => getComputedStyle(a).color") == page.locator(
+            srig.group + " .co-manager__remove-btn").first.evaluate(
+            "b => getComputedStyle(b).color")
+        assert page.evaluate(_GROUP_JS, srig.group) == []
     finally:
         context.close()
 

@@ -6957,9 +6957,7 @@ a.page-header__action:hover {
 /* The detail sheet fits the viewport: the head with its close button and
  * the Close foot stay in place and only the body scrolls. */
 dialog.collection-sheet[open],
-.collection-sheet:target:not(.is-modal),
-dialog.access-sheet[open],
-.access-sheet:target:not(.is-modal) {
+.collection-sheet:target:not(.is-modal) {
   display: flex;
   flex-direction: column;
   max-height: 85vh;

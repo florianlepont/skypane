@@ -13,7 +13,6 @@ MESSAGES = {
     "frame_settings.group_frame": "Cadre",
     "frame_settings.name": "Nom",
     "frame_settings.access": "Accès",
-    "frame_settings.access_detail": "Qui peut gérer ce cadre",
     "frame_settings.group_data": "Les données de votre cadre",
     "frame_settings.data_row": "Ce que transmet votre cadre",
     "frame_settings.data_detail":

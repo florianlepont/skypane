@@ -737,7 +737,7 @@ ICON_IDS = ICON_IDS + (
     "icon-cloud-upload",
 )
 
-# The key of an owned frame's Manage access row on its Frame settings page.
+# The key of the Wi-Fi password line on the "What your frame reports" page.
 ICON_IDS = ICON_IDS + (
     "icon-key",
 )

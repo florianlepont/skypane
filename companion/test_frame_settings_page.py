@@ -55,15 +55,18 @@ def test_the_page_is_headed_frame_settings_with_a_way_back_to_account(rig):
 def test_the_owner_groups_name_access_updates_and_what_the_frame_reports(rig):
     _body, tree = _page(rig)
     labels = _labels(tree)
-    assert [x for x in labels if x in ("Frame", "Updates", "Your frame's data")] == [
-        "Frame", "Updates", "Your frame's data"]
+    assert [x for x in labels if x in ("Frame", "Access", "Updates", "Your frame's data")] == [
+        "Frame", "Access", "Updates", "Your frame's data"]
     name = _row(tree, "Name")
     assert "Kitchen" in name.text()
     assert name.select_one("a.row__main").attrs["href"].startswith("#dlg-rename-")
-    access = _row(tree, "Access")
-    assert "Who can manage this frame" in access.text()
-    assert access.select_one("a.row__main").attrs["href"].startswith("#dlg-access-")
-    assert len(_openers(tree)) == 2
+    # Access is a group of rows on the page, not a row that opens a dialog.
+    group = tree.select_one('section[aria-labelledby="frame-settings-access"]')
+    assert group.select_one("h2").text().strip() == "Access"
+    assert [n.text() for n in group.select("span.co-manager__email")][0] == "owner@example.test"
+    assert not [o for o in _openers(tree) if "access" in o]
+    # The dialogs left are Rename and the removal confirmation.
+    assert sorted(o.split("-")[1] for o in _openers(tree)) == ["remove", "rename"]
     data = _row(tree, "What your frame reports")
     assert data.select_one("a.row__main").attrs["href"] == "/frame-data"
     assert not [r for r in tree.select("li.row") if "Leave" in r.text()]
@@ -98,7 +101,8 @@ def test_a_co_manager_sees_a_plain_name_updates_and_leave_but_no_access(rig):
 
 def test_an_administrator_not_in_the_frame_can_rename_and_manage_access_but_not_leave(rig):
     _body, tree = _page(rig, "admin")
-    assert len(_openers(tree)) == 2
+    assert [o.split("-")[1] for o in _openers(tree)] == ["rename"]
+    assert tree.select_one('section[aria-labelledby="frame-settings-access"]')
     assert not [r for r in tree.select("li.row") if "Leave" in r.text()]
 
 
@@ -140,10 +144,10 @@ def test_the_french_page_is_translated(rig):
     text = " ".join(tree.text().split())
     for expected in (
             "Réglages du cadre", "Tout ce que vous pouvez modifier pour Kitchen.", "Cadre",
-            "Nom", "Accès", "Qui peut gérer ce cadre", "Mises à jour",
+            "Nom", "Accès", "Propriétaire", "Ajouter", "Mises à jour",
             "Les données de votre cadre", "Ce que transmet votre cadre", "Retour au compte"):
         assert expected in text, expected
-    assert "Frame settings" not in text and "Who can manage" not in text
+    assert "Frame settings" not in text and "Owner" not in text
     _body, tree = _page(rig, "co", lang="fr")
     assert "Quitter ce cadre" in " ".join(tree.text().split())
 
@@ -166,4 +170,4 @@ def test_home_carries_no_way_to_the_settings_or_the_dialogs(rig):
     assert "frame-settings" not in body
     assert not [
         d for d in parse_html(body).select("dialog")
-        if d.attrs["id"].startswith(("dlg-rename-", "dlg-access-", "dlg-leave-"))]
+        if d.attrs["id"].startswith(("dlg-rename-", "dlg-access-", "dlg-leave-", "dlg-remove-frame-"))]

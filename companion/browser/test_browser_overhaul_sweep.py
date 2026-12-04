@@ -254,7 +254,6 @@ CASES = (
     _case("owner", "/account", None, "user-account"),
     _case("owner", "/devices/{owned}/frame-settings", None, "user-frame-settings"),
     _case("owner", "/devices/{owned}/frame-settings", "dlg-rename-{slug}", "user-rename-dialog"),
-    _case("owner", "/devices/{owned}/frame-settings", "dlg-access-{slug}", "user-access-dialog"),
     _case("owner", "/devices/{owned}/frame-settings", "dlg-remove-frame-{slug}",
           "user-remove-frame-dialog"),
     _case("co", "/account", None, "co-manager-account"),

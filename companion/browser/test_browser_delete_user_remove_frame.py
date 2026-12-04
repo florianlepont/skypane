@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser flows of the two removal dialogs: an administrator deleting a
 user from the Users "..." menu, and an owner removing their frame from the
-Manage access dialog. Each is checked at 360 and 1280px, in both languages and
+danger row of Frame settings. Each is checked at 360 and 1280px, in both languages and
 themes where the geometry could differ: an opaque dialog, a reachable
 confirm button, 44px targets, the outcome in the database and the toast."""
 import pytest
@@ -167,16 +167,14 @@ def test_the_delete_dialog_is_in_french(new_context, app_server_in_process, view
         context.close()
 
 
-# --- Remove this frame (Manage access, on Frame settings) ---------------------------------------
+# --- Remove this frame (a danger row on Frame settings) ---------------------------------------
 
 
 class RemoveRig(Rig):
     def __init__(self, server):
         super().__init__(server)
         slug = self.seed.owned_id.lower().replace("_", "-")
-        self.access = "#dlg-access-" + slug
         self.confirm = "#dlg-remove-frame-" + slug
-        self.opener = 'a[href="%s"]' % self.access
         self.trigger = 'a[href="%s"]' % self.confirm
 
 
@@ -185,20 +183,18 @@ def rrig(app_server_in_process):
     return RemoveRig(app_server_in_process)
 
 
-def _open_access(new_context, rig, viewport, lang, theme):
+def _open_settings(new_context, rig, viewport, lang, theme):
     context, page = _open(
         new_context, rig, "owner", path="/devices/%s/frame-settings" % rig.seed.owned_id,
         lang=lang, theme=theme, viewport=viewport)
     page.wait_for_function("document.readyState === 'complete'")
-    page.wait_for_function(_OWNS_CENTRE, arg=rig.opener, timeout=10000)
-    page.locator(rig.opener).click()
-    page.locator(rig.access + "[open]").wait_for(state="visible")
-    page.evaluate(_SETTLE_PROBE, rig.access + " .modal__title")
+    page.locator(rig.trigger).scroll_into_view_if_needed()
+    page.wait_for_function(_OWNS_CENTRE, arg=rig.trigger, timeout=10000)
     return context, page
 
 
 def _open_confirm(page, rig):
-    trigger = page.locator(rig.access + " " + rig.trigger)
+    trigger = page.locator(rig.trigger)
     trigger.scroll_into_view_if_needed()
     assert trigger.bounding_box()["height"] >= 43.5
     trigger.click()
@@ -210,16 +206,15 @@ def _open_confirm(page, rig):
 
 @pytest.mark.parametrize("theme", ("light", "dark"))
 @pytest.mark.parametrize("viewport,name", VIEWPORTS)
-def test_an_owner_removes_their_frame_from_the_access_dialog(
+def test_an_owner_removes_their_frame_from_the_danger_row_and_a_confirmation(
         new_context, rrig, viewport, name, theme):
-    context, page = _open_access(new_context, rrig, viewport, "en", theme)
+    context, page = _open_settings(new_context, rrig, viewport, "en", theme)
     try:
-        trigger = rrig.access + " " + rrig.trigger
-        assert page.locator(trigger).inner_text() == "Remove this frame"
-        colour = page.locator(trigger).evaluate(
-            "a => getComputedStyle(a).color")
-        assert colour != page.locator(rrig.access + " .modal__title").evaluate(
-            "t => getComputedStyle(t).color")
+        trigger = rrig.trigger
+        assert page.locator(trigger).inner_text().strip() == "Remove this frame"
+        # A danger row: its ink is not the page's body ink.
+        colour = page.locator(trigger).evaluate("a => getComputedStyle(a).color")
+        assert colour != page.locator("h1").evaluate("t => getComputedStyle(t).color")
         _open_confirm(page, rrig)
         assert page.locator(rrig.confirm + " .modal__title").inner_text() == "Remove this frame?"
         text = page.locator(rrig.confirm).inner_text()
@@ -236,7 +231,7 @@ def test_an_owner_removes_their_frame_from_the_access_dialog(
         toast = page.locator('[role="status"]').first
         toast.wait_for(state="visible")
         assert "Frame removed" in toast.inner_text()
-        assert page.locator(rrig.opener).count() == 0
+        assert page.locator("li.account-frame", has_text="Kitchen").count() == 0
         assert _sql(rrig.server, "SELECT COUNT(*) FROM pending_devices WHERE "
                     "previous_device_id = ? AND status = 'retired'",
                     (rrig.seed.owned_id,)) == [(1,)]
@@ -247,16 +242,13 @@ def test_an_owner_removes_their_frame_from_the_access_dialog(
 @pytest.mark.parametrize("viewport,name", VIEWPORTS)
 def test_keeping_the_frame_closes_only_the_confirmation_and_focus_returns(
         new_context, rrig, viewport, name):
-    context, page = _open_access(new_context, rrig, viewport, "en", "light")
+    context, page = _open_settings(new_context, rrig, viewport, "en", "light")
     try:
         _open_confirm(page, rrig)
         page.locator(rrig.confirm + " a.modal__dismiss").click()
         page.wait_for_function("s => !document.querySelector(s).open", arg=rrig.confirm)
         page.wait_for_function(
-            "s => document.querySelector(s).open", arg=rrig.access)
-        page.wait_for_function(
-            "(s) => document.activeElement === document.querySelector(s)",
-            arg=rrig.access + " " + rrig.trigger)
+            "(s) => document.activeElement === document.querySelector(s)", arg=rrig.trigger)
         assert _sql(rrig.server, "SELECT COUNT(*) FROM devices WHERE id = ?",
                     (rrig.seed.owned_id,)) == [(1,)]
     finally:
@@ -266,9 +258,9 @@ def test_keeping_the_frame_closes_only_the_confirmation_and_focus_returns(
 @pytest.mark.parametrize("theme", ("light", "dark"))
 @pytest.mark.parametrize("viewport,name", VIEWPORTS)
 def test_the_remove_frame_dialogs_are_in_french(new_context, rrig, viewport, name, theme):
-    context, page = _open_access(new_context, rrig, viewport, "fr", theme)
+    context, page = _open_settings(new_context, rrig, viewport, "fr", theme)
     try:
-        assert page.locator(rrig.access + " " + rrig.trigger).inner_text() == "Retirer ce cadre"
+        assert page.locator(rrig.trigger).inner_text().strip() == "Retirer ce cadre"
         _open_confirm(page, rrig)
         assert page.locator(rrig.confirm + " .modal__title").inner_text() == "Retirer ce cadre\u00a0?"
         assert page.locator(rrig.confirm + " a.modal__dismiss").inner_text() == "Garder ce cadre"

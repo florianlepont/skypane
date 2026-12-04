@@ -1,16 +1,13 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: AGPL-3.0-only
-"""French strings for frame co-management: the Manage access and Leave dialogs and
-the flash toasts.
+"""French strings for frame co-management: the Access group of Frame settings, the Leave and
+Remove this frame dialogs and the flash toasts.
 
 The source-side Message for each id is declared in
 companion/pages/co_managers_card.py; this module only carries the French.
 """
 
 MESSAGES = {
-    "co_managers.heading": "Cogestionnaires",
-    "co_managers.dialog_title": "Gérer l’accès",
-    "co_managers.done": "Terminé",
     "co_managers.cancel": "Annuler",
     "co_managers.leave_title": "Quitter ce cadre ?",
     "co_managers.pill_owner": "Propriétaire",
@@ -29,7 +26,6 @@ MESSAGES = {
         "Toutes les personnes invitées sont déjà sur ce cadre.",
     "co_managers.add_button": "Ajouter un cogestionnaire",
     "co_managers.add_short": "Ajouter",
-    "co_managers.section_owner": "Propriétaire",
     "co_managers.remove_button": "Retirer",
     "co_managers.remove_aria": "Retirer %s de ce cadre",
     "co_managers.leave": "Quitter ce cadre",

@@ -160,8 +160,8 @@ class FleetView(NamedTuple):
     """Everything the page renders. `owners` is a (value, label) sequence;
     `register_errors` holds the messages of a refused scripted registration.
     `access` is a tuple of (frame id, co_managers_card.CardView) for the
-    frames whose Manage access dialog is offered; `open_access` is the frame
-    id whose dialog renders open."""
+    frames whose Access section is offered; `open_access` is the frame
+    id whose Access section is selected."""
     rows: tuple
     owners: tuple
     now: datetime.datetime

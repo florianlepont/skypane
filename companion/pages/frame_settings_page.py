@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The Frame settings page of one frame: the one place that groups what a
-person can change about it. The Frame group holds the frame's name (Rename),
-who can manage it (Manage access) and, for a co-manager, Leave this frame; the
-Updates group holds the version, the Install automatically switch and the
-card of an update that waits for the owner; a last group links to what the
-frame reports.
+person can change about it. The Frame group holds the frame's name (Rename);
+the Access group shows who can manage the frame right on the page, with a
+Remove action for each co-manager and the Add control (owner or administrator
+only); the Updates group holds the version, the Install automatically switch
+and the card of an update that waits for the owner; a group links to what the
+frame reports; and a last group holds the danger rows, Leave this frame for a
+co-manager and Remove this frame for the owner.
 
 Pure markup over a `View` and the frame's update facts: it carries the frame's
 own name and address only, no device id beyond the forms' own action
-addresses, no token and no other frame's data. Each row opens the same dialog
+addresses, no token and no other frame's data. A person sees only the rows
+their role may use. Rename, Leave and Remove this frame open the same dialogs
 the Account page used to carry, with the same form, route and anti-forgery
-token; the page only moves the entry point. A person sees only the rows their
-role may use, and every action is a plain form or a hash link, so the page
-works with scripts blocked.
+token; the access forms are plain inline forms. Every action is a plain form
+or a hash link, so the page works with scripts blocked.
 """
 from typing import NamedTuple
 
@@ -32,10 +34,9 @@ _BACK_TEXT = i18n.msg("frame_data.back_to_account", "Back to Account")
 
 _GROUP_FRAME = i18n.msg("frame_settings.group_frame", "Frame")
 _ROW_NAME = i18n.msg("frame_settings.name", "Name")
-_ROW_ACCESS = i18n.msg("frame_settings.access", "Access")
-_ACCESS_DETAIL = i18n.msg(
-    "frame_settings.access_detail", "Who can manage this frame")
+_GROUP_ACCESS = i18n.msg("frame_settings.access", "Access")
 _LEAVE_TEXT = i18n.msg("co_managers.leave", "Leave this frame")
+_REMOVE_FRAME_TEXT = i18n.msg("co_managers.remove_frame", "Remove this frame")
 _GROUP_DATA = i18n.msg("frame_settings.group_data", "Your frame's data")
 _FRAME_DATA_TEXT = i18n.msg("frame_settings.data_row", "What your frame reports")
 _FRAME_DATA_DETAIL = i18n.msg(
@@ -45,15 +46,13 @@ _FRAME_DATA_DETAIL = i18n.msg(
 class View(NamedTuple):
     """What the page shows about one frame for one person: the frame's id (its
     own forms act on it) and name, whether the person may rename it, the Manage
-    access dialog's view (None when they may not manage access), whether they
-    may leave it (a co-manager) and the id of the frame whose Manage access
-    dialog renders open after a change."""
+    Access group's view (None when they may not manage access) and whether they
+    may leave it (a co-manager)."""
     device_id: str
     name: str
     can_rename: bool
     access: co_managers_card.CardView | None
     can_leave: bool
-    open_access: str = ""
 
 
 def _opens(row_html):
@@ -72,28 +71,36 @@ def _name_row(view):
         extra_class="frame-settings-name"))
 
 
-def _access_row(view):
-    return _opens(ui_groups.row(
-        i18n.t(_ROW_ACCESS), icon="icon-key", detail=i18n.t(_ACCESS_DETAIL),
-        href="#" + co_managers_card.access_dialog_id(view.device_id),
-        extra_class="frame-settings-access"))
-
-
 def _frame_group(view):
-    rows = _name_row(view) + (_access_row(view) if view.access is not None else "")
     return ui_groups.group(
-        rows, i18n.t(_GROUP_FRAME), "frame-settings-frame",
+        _name_row(view), i18n.t(_GROUP_FRAME), "frame-settings-frame",
         extra_class=update_settings_page.HINTS_CLASS)
 
 
-def _leave_group(view):
-    if not view.can_leave:
+def _access_group(view):
+    """The Access group, for the owner or an administrator; "" for anyone else."""
+    if view.access is None:
         return ""
-    row = _opens(ui_groups.row(
-        i18n.t(_LEAVE_TEXT), icon="icon-sign-out",
-        href="#" + co_managers_card.leave_dialog_id(view.device_id), chevron=False,
-        extra_class="row--danger frame-settings-leave"))
-    return ui_groups.group(row, extra_class="frame-settings-leave-group")
+    return co_managers_card.access_group_html(
+        view.access, view.device_id, co_managers_card.frame_settings_path(view.device_id),
+        i18n.t(_GROUP_ACCESS))
+
+
+def _danger_group(view):
+    """The danger rows, each opening a confirmation: Leave this frame (a
+    co-manager) and Remove this frame (the frame's owner)."""
+    rows = ""
+    if view.can_leave:
+        rows += _opens(ui_groups.row(
+            i18n.t(_LEAVE_TEXT), icon="icon-sign-out",
+            href="#" + co_managers_card.leave_dialog_id(view.device_id), chevron=False,
+            extra_class="row--danger frame-settings-leave"))
+    if view.access is not None and view.access.can_remove_frame:
+        rows += _opens(ui_groups.row(
+            i18n.t(_REMOVE_FRAME_TEXT), icon="icon-sign-out",
+            href="#" + co_managers_card.remove_frame_dialog_id(view.device_id), chevron=False,
+            extra_class="row--danger frame-settings-remove"))
+    return ui_groups.group(rows, extra_class="frame-settings-leave-group") if rows else ""
 
 
 def _data_group():
@@ -107,18 +114,14 @@ def _data_group():
 def _dialogs_html(view):
     """The dialogs behind the rows, after the page's last group so the groups
     are siblings one after another."""
+    path = co_managers_card.frame_settings_path(view.device_id)
     html = ""
     if view.can_rename:
-        html += frame_name_page.dialog_html(
-            view.device_id, view.name, co_managers_card.frame_settings_path(view.device_id))
-    if view.access is not None:
-        html += co_managers_card.manage_access_dialog_html(
-            view.access, view.device_id, view.name,
-            co_managers_card.frame_settings_path(view.device_id),
-            open_=view.device_id == view.open_access)
+        html += frame_name_page.dialog_html(view.device_id, view.name, path)
     if view.can_leave:
-        html += co_managers_card.leave_dialog_html(
-            view.device_id, view.name, co_managers_card.frame_settings_path(view.device_id))
+        html += co_managers_card.leave_dialog_html(view.device_id, view.name, path)
+    if view.access is not None and view.access.can_remove_frame:
+        html += co_managers_card.remove_frame_dialog_html(view.device_id, view.name, path)
     return html
 
 
@@ -143,8 +146,9 @@ def render(view, facts):
         + update_settings_page.card_html(
             facts, path(view.device_id, update_settings_page.ACCEPT_ROUTE))
         + _frame_group(view)
+        + _access_group(view)
         + update_settings_page.updates_group_html(
             facts, path(view.device_id, update_settings_page.MODE_ROUTE))
         + _data_group()
-        + _leave_group(view)
+        + _danger_group(view)
         + _dialogs_html(view))

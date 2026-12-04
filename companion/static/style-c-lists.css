@@ -279,12 +279,10 @@ details.row-menu[open] > .row-menu__toggle {
   outline-offset: -2px;
 }
 
-.collection-sheet .modal__head,
-.access-sheet .modal__head {
+.collection-sheet .modal__head {
   flex: none;
 }
 
-.access-sheet .modal__body,
 .collection-sheet .modal__body {
   flex: 1 1 auto;
   min-height: 0;
@@ -294,8 +292,7 @@ details.row-menu[open] > .row-menu__toggle {
   overscroll-behavior: contain;
 }
 
-.collection-sheet .modal__actions,
-.access-sheet .modal__actions {
+.collection-sheet .modal__actions {
   flex: none;
   margin-top: var(--space-sm);
 }

@@ -1465,8 +1465,8 @@ div.update-item__summary {
     display: block;
   }}
 
-/* Manage access: the owner and each co-manager are rows of one glass group;
- * a long address wraps inside its own box instead of widening the page. */
+/* Access: the owner and each co-manager are rows of one glass group (a
+ * frame's Frame settings page, the Fleet Access section); a long address wraps inside its own box instead of widening the page. */
 .co-manager__email {
   overflow-wrap: anywhere;
   min-width: 0;
@@ -1913,6 +1913,23 @@ a.row-action {
 
 .group > .row.access-person > .row__main + * {
   margin-left: auto;
+}
+
+/* On a frame's settings page each person leads with an initials avatar: the
+ * avatar, the address and the pills stay on one line, and only the address
+ * gives way (ellipsis, its full value is the element's title). */
+.frame-access .row.access-person > .row__main {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-right: var(--space-md);
+}
+
+.frame-access .row.access-person .row__text {
+  flex: 1 1 0;
+}
+
+.frame-access .row.access-person .access-avatar {
+  flex: none;
 }
 
 .users-table thead {
@@ -2452,25 +2469,6 @@ a.row-action {
   overflow-wrap: anywhere;
 }
 
-/* The Manage access sheet: the head keeps its place, the three labelled
- * sections (owner, co-managers, add form) scroll inside, and the action row
- * sits below them: the "Remove this frame" danger link at the left, Done (the
- * primary) at the right. A phone sheet clears its rounded corners above the
- * title and the home indicator below the buttons. */
-dialog.access-sheet .modal__body {
-  gap: 0;
-  margin-top: var(--space-sm);
-  padding-bottom: var(--space-xs);
-}
-
-.access-sheet .group-block {
-  margin: 0 0 var(--space-md);
-}
-
-.access-sheet .group-block:last-child {
-  margin-bottom: 0;
-}
-
 /* The initials chip of a person row: the owner's is filled with the accent. */
 .access-avatar {
   display: grid;
@@ -2491,36 +2489,25 @@ dialog.access-sheet .modal__body {
   color: var(--color-on-accent);
 }
 
-/* No co-managers yet: a dashed card with no shadow. */
-.access-section--empty .group {
-  border-style: dashed;
-  box-shadow: none;
-}
-
-.access-section--empty .empty-state {
-  margin: 0;
-  padding: var(--space-md);
-}
-
-/* The Add form: the picker and the primary Add button share one 44px line;
- * the typed address of an owner keeps its label and helper line, so its
- * button stacks full width under the field. */
-.access-sheet .row__form {
+/* The Add form of the Access group: the picker and the primary Add button
+ * share one 44px line; the typed address of an owner keeps its label and
+ * helper line, so its button stacks full width under the field. */
+.frame-access .row__form {
   flex-direction: column;
   align-items: stretch;
 }
 
-.access-sheet .row__form--inline {
+.frame-access .row__form--inline {
   flex-direction: row;
   align-items: center;
   flex-wrap: nowrap;
 }
 
-.access-sheet .row__form--inline .row__form-field {
+.frame-access .row__form--inline .row__form-field {
   flex: 1 1 0;
 }
 
-.access-sheet .row__form--inline label {
+.frame-access .row__form--inline label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2530,37 +2517,20 @@ dialog.access-sheet .modal__body {
   white-space: nowrap;
 }
 
-.access-sheet .row__form-field {
+.frame-access .row__form-field {
   flex: none;
 }
 
-.access-sheet .row__form:not(.row__form--inline) > button[type="submit"] {
+.frame-access .row__form:not(.row__form--inline) > button[type="submit"] {
   width: 100%;
 }
 
-/* The action row: the danger link left, Done right. */
-dialog.access-sheet .modal__actions--split {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  padding-top: var(--space-sm);
-  border-top: 1px solid var(--glass-hairline);
-}
-
-a.access-remove-frame__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  min-width: 44px;
-  color: var(--color-status-error);
-  font-weight: var(--weight-regular);
-  text-decoration: underline;
-}
-
-dialog.access-sheet .modal__actions--split a.modal__done {
-  width: auto;
-  margin-left: auto;
+/* The helper line under the typed address is a hint: caption size, muted. */
+.frame-access .section-caption {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-caption-size);
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
 a.modal__dismiss--button {
@@ -2569,10 +2539,6 @@ a.modal__dismiss--button {
   border-radius: var(--radius-control);
   font-weight: var(--weight-semibold);
   text-decoration: none;
-}
-
-dialog.access-sheet .modal__actions {
-  margin-top: var(--space-sm);
 }
 
 /* The System view: one glass group per topic in one column that starts at the

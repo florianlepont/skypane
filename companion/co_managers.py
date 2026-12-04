@@ -71,20 +71,19 @@ def _redirect_home(h, flash_key):
 
 
 def _redirect_back(h, device, flash_key):
-    """Back to where the form came from: the whitelisted host page, with the
-    Manage access dialog reopened (Frame settings) or the frame selected (Fleet),
-    else the frame's Home as before. Fleet shows the result as its console toast, Frame settings through `?flash=`."""
+    """Back to where the form came from: the whitelisted host page (Frame
+    settings, or Fleet with the frame selected), else the frame's Home as before.
+    Fleet shows the result as its console toast, Frame settings through `?flash=`."""
     return_to = card.safe_return_to(h.read_form().get(card.FIELD_RETURN_TO), device.id)
     if return_to is None:
         return _redirect_home(h, flash_key)
-    access_query = "%s=%s" % (card.ACCESS_QUERY, urllib.parse.quote(device.id, safe=""))
     if return_to == card.RETURN_FLEET:
         # Fleet selects the frame on its Access tab, where the result shows.
         return h.redirect(
             "%s?frame=%s&tab=%s" % (
                 return_to, urllib.parse.quote(device.id, safe=""), card.ACCESS_QUERY),
             set_cookie=console_flash.queue_flash(flash_key))
-    return h.redirect("%s?%s&flash=%s" % (return_to, access_query, flash_key))
+    return h.redirect("%s?flash=%s" % (return_to, flash_key))
 
 
 def _actor_via(principal):
@@ -263,7 +262,7 @@ def _owner_email(conn, owner_user_id):
 
 
 def access_view(conn, device, principal):
-    """The Manage access dialog's view for `principal`, or None when there is
+    """The Access group's view for `principal`, or None when there is
     nothing to offer: no fleet row, no owner, or a viewer who is neither the
     owner nor an administrator. Management is decided from the role and the
     owner, never from having reached the page.

@@ -55,7 +55,7 @@ WELCOME_ACCOUNT = "welcome_account"
 WELCOME_NEUTRAL = "welcome_neutral"
 
 
-# The co-manager results an Account toast may show after a Manage access or
+# The co-manager results an Account toast may show after an Access or
 # Leave frame form.
 _ACCOUNT_FLASH_KEYS = (
     co_managers_card.FLASH_ADDED, co_managers_card.FLASH_REMOVED,
@@ -342,7 +342,7 @@ class SignInMixin:
         return frames
 
     def _access_view(self, device, principal):
-        """The Manage access view of a frame for its owner or an administrator,
+        """The Access view of a frame for its owner or an administrator,
         None when the store cannot be read or the person may not manage access."""
         try:
             return co_managers.access_view(self._fleet_conn(), device, principal)

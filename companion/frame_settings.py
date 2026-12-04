@@ -8,18 +8,16 @@ Security invariants:
   a frame.
 - What the page offers follows the role and is decided here, never from having
   reached the page: renaming and managing access are for the owner or an
-  administrator (the routes behind them enforce the same rule), leaving is for
+  administrator (the routes behind them enforce the same rule), the Access group
+  (who can manage the frame, with its Remove and Add forms) is for the owner or
+  an administrator alone, removing the frame is for its owner, leaving is for
   a co-manager who is not the owner, and the update section is for everyone
   who reaches the page.
 - The page reads the frame's facts through `firmware_frames.frame_update_for`,
   which never returns a device address, token or another frame's data.
-- `?access=` only decides which of the page's own dialogs renders open; it
-  names no frame to act on.
 """
-from urllib.parse import parse_qs, urlsplit
-
 from companion import access, firmware_frames, i18n, layout, prefs, route_types
-from companion.pages import account_page, co_managers_card, frame_settings_page as page
+from companion.pages import account_page, frame_settings_page as page
 from companion.ui import shell as ui_shell
 
 OWNER_DEVICE = route_types.OWNER_DEVICE
@@ -40,12 +38,10 @@ def _view(h, device, principal):
     can_leave = (
         not owner and principal.user_id is not None
         and bool(h._co_manager_lookup(device.id, principal.user_id)))
-    query = parse_qs(urlsplit(h.path).query)
     return page.View(
         device_id=device.id, name=_frame_name(device), can_rename=can_manage,
         access=h._access_view(device, principal) if can_manage else None,
-        can_leave=can_leave,
-        open_access=(query.get(co_managers_card.ACCESS_QUERY) or [""])[0])
+        can_leave=can_leave)
 
 
 def handle_get(h, m):

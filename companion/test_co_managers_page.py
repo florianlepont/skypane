@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Manage access and Leave dialogs, the Fleet wiring, the Frame settings
-page that hosts the dialogs and the Account "Shared" mark: dialog markup, the
-view builder's guards, the return_to whitelist, and the leave toast. Assertions read served HTML, never source."""
+"""The Access group of Frame settings, the Leave dialog, the Fleet wiring, the
+Frame settings page that hosts them and the Account "Shared" mark: group markup,
+the view builder's guards, the return_to whitelist, and the leave toast.
+Assertions read served HTML, never source."""
 import html
 import re
 
@@ -43,9 +44,8 @@ def _view(**overrides):
     return card.CardView(**values)
 
 
-def _tree(view, return_to=card.RETURN_FLEET, open_=False):
-    return parse_html(card.manage_access_dialog_html(
-        view, FRAME_ID, "Kitchen", return_to, open_=open_))
+def _tree(view, return_to=card.RETURN_FLEET):
+    return parse_html(card.access_group_html(view, FRAME_ID, return_to, "Access"))
 
 
 def _forms_to(tree, route):
@@ -53,40 +53,29 @@ def _forms_to(tree, route):
 
 
 def _rows(tree):
-    return [row for row in tree.select("dialog.modal ul.group > li.row")
-            if "row--form" not in row.attrs["class"]]
+    return [row for row in tree.select("section.frame-access ul.group > li.row")
+            if "row--form" not in row.attrs["class"] and "access-empty" not in row.attrs["class"]]
 
 
 def _hidden(form):
     return {n.attrs["name"]: n.attrs.get("value") for n in form.select("input")}
 
 
-# --- the dialog: owner ------------------------------------------------------
+# --- the Access group: owner ------------------------------------------------
 
 
-def test_the_dialog_carries_the_frame_name_the_title_and_the_done_dismissal():
+def test_the_access_group_is_one_labelled_group_of_rows_with_no_dialog():
     tree = _tree(_view())
-    dialog = tree.select_one("dialog.modal")
-    assert dialog.attrs["id"] == "dlg-access-d-0a1b2c3d"
-    assert "open" not in dialog.attrs
-    assert tree.select_one("h2.modal__title").text() == "Manage access"
-    assert tree.select_one(".modal__subtitle").text() == "Kitchen"
-    dismiss = tree.select_one("a.modal__dismiss")
-    assert dismiss.text() == "Done"
-    assert dismiss.attrs["href"] == "/fleet"
-    assert dialog.attrs["class"] == "modal access-sheet"
-    labels = [h.text() for h in tree.select("h2.section-label")]
-    assert labels == ["Owner", "Co-managers", "Add a co-manager"]
-    # Three labelled sections, no second surface inside one, no long purpose
-    # paragraph; the Add button is the short "Add".
-    assert len(tree.select("section.group-block")) == 3
+    assert not tree.select("dialog")
+    (group,) = tree.select("section.group-block")
+    assert group.attrs["aria-labelledby"] == card.ACCESS_LABEL_ID
+    assert "frame-access" in group.attrs["class"]
+    assert [h.text() for h in tree.select("h2.section-label")] == ["Access"]
+    # One glass surface: the owner, the co-managers and the Add form are rows of it.
+    assert len(tree.select("ul.group")) == 1
     assert tree.select_one(".row__form button").text() == "Add"
-    for stale in (".data-card", ".data-cards", ".row--purpose"):
+    for stale in (".data-card", ".data-cards", ".row--purpose", "[open]", "[data-modal-open]"):
         assert not tree.select(stale)
-
-
-def test_a_reopened_dialog_renders_open():
-    assert "open" in _tree(_view(), open_=True).select_one("dialog.modal").attrs
 
 
 def test_the_owner_comes_first_then_the_co_managers_in_the_given_order():
@@ -129,15 +118,16 @@ def test_an_owner_types_an_email_in_a_required_bounded_field():
     assert not tree.select("select")
 
 
-def test_an_owner_with_no_co_managers_sees_the_empty_state_after_the_owner_row():
+def test_an_owner_with_no_co_managers_sees_the_empty_row_after_the_owner_row():
     tree = _tree(_view(members=()))
     assert len(_rows(tree)) == 1
+    assert len(tree.select("li.access-empty")) == 1
     assert "No co-managers yet" in tree.text()
     assert "Add someone by e-mail address" in tree.text()
     assert "Choose an invited person" not in tree.text()
 
 
-# --- the dialog: administrator ----------------------------------------------
+# --- the Access group: administrator ----------------------------------------------
 
 
 def test_an_admin_picks_from_the_eligible_people_with_the_email_as_the_value():
@@ -176,9 +166,9 @@ def test_the_disabled_pill_and_the_you_pill_show_on_the_right_rows():
     assert "You" in rows[2].text() and "Disabled" not in rows[2].text()
 
 
-def test_the_dialog_lands_its_first_focus_on_the_add_control():
+def test_the_page_does_not_steal_focus_into_the_add_control():
     tree = _tree(_view())
-    assert "autofocus" in tree.select_one('input[type="email"]').attrs
+    assert "autofocus" not in tree.select_one('input[type="email"]').attrs
 
 
 # --- leave dialog -----------------------------------------------------------
@@ -205,10 +195,10 @@ def test_the_leave_dialog_is_confirm_only_destructive_and_posts_no_id():
 
 def test_every_address_is_escaped():
     nasty = 'a<b>&"c@example.test'
-    raw = card.manage_access_dialog_html(
+    raw = card.access_group_html(
         _view(owner_email=nasty, members=((7, nasty, False),),
               is_admin_viewer=True, candidates=(nasty,)),
-        FRAME_ID, nasty, card.RETURN_FLEET)
+        FRAME_ID, card.RETURN_FLEET, nasty)
     assert nasty not in raw
     assert "<b>" not in raw
     assert html.escape(nasty, quote=True) in raw
@@ -216,15 +206,13 @@ def test_every_address_is_escaped():
     assert tree.select_one("span.co-manager__email").text() == nasty
 
 
-def test_the_french_dialogs_use_the_french_catalogue():
+def test_the_french_access_group_and_leave_dialog_use_the_french_catalogue():
     prefs.set_request_prefs(lang="fr")
     text = _tree(_view(is_admin_viewer=True, candidates=("a@example.test",))).text()
     for expected in (
-            "Gérer l’accès", "Cogestionnaires", "Propriétaire", "Retirer",
-            "Personne invitée", "Choisir une personne", "Ajouter un cogestionnaire",
-            "Terminé"):
+            "Propriétaire", "Retirer", "Personne invitée", "Choisir une personne", "Ajouter"):
         assert expected in text
-    assert "Co-managers" not in text and "Remove" not in text and "Done" not in text
+    assert "Owner" not in text and "Remove" not in text and "Add" not in text
     leave = parse_html(card.leave_dialog_html(FRAME_ID, "Kitchen")).text()
     assert "Quitter ce cadre" in leave
     assert "Rester sur ce cadre" in leave
@@ -456,8 +444,7 @@ def test_the_frame_settings_return_uses_the_flash_query(rig):
     status, headers, _body = rig.post(
         "owner", card.ADD_ROUTE, {"email": INVITED_EMAIL, "return_to": _settings_path(rig)})
     assert status == 303
-    assert headers["Location"] == "%s?access=%s&flash=%s" % (
-        _settings_path(rig), rig.seed.owned_id, card.FLASH_ADDED)
+    assert headers["Location"] == "%s?flash=%s" % (_settings_path(rig), card.FLASH_ADDED)
 
 
 def test_the_account_is_no_longer_a_return_target(rig):
@@ -630,8 +617,14 @@ def _leave_id(rig):
     return "dlg-leave-%s" % rig.seed.owned_id.replace("_", "-")
 
 
-def _access_id(rig):
-    return "dlg-access-%s" % rig.seed.owned_id.replace("_", "-")
+def _access_group(tree):
+    """The Access group of a Frame settings page, or None."""
+    found = tree.select('section[aria-labelledby="%s"]' % card.ACCESS_LABEL_ID)
+    return found[0] if found else None
+
+
+def _remove_id(rig):
+    return "dlg-remove-frame-%s" % rig.seed.owned_id.replace("_", "-")
 
 
 def _role_row_text(tree):
@@ -684,7 +677,7 @@ def test_a_co_manager_leaves_from_the_frame_settings_not_manage_access(rig):
     assert opener.attrs["href"] == "#" + _leave_id(rig)
     assert "Leave this frame" in opener.text()
     assert tree.select_one("dialog#" + _leave_id(rig)) is not None
-    assert not tree.select("dialog#" + _access_id(rig))
+    assert _access_group(tree) is None
     assert not [d for d in tree.select("dialog") if d.attrs["id"].startswith("dlg-rename-")]
     assert "Manage access" not in tree.text()
     (name_row,) = [r for r in tree.select("li.row") if r.select_one(".row__label").text() == "Name"]
@@ -699,37 +692,58 @@ def test_the_leave_dialog_posts_to_the_frame_and_stays_on_its_settings_when_canc
     assert dismiss.attrs["href"] == _settings_path(rig) and dismiss.text() == "Stay on this frame"
 
 
-def test_an_owner_manages_access_and_renames_from_the_frame_settings(rig):
+def test_an_owner_sees_the_access_items_on_the_page_and_renames_from_a_dialog(rig):
     tree = parse_html(_settings(rig, "owner"))
     assert "Shared by" not in tree.text()
-    rename, action = [a for a in tree.select("a.row__main") if "data-modal-open" in a.attrs]
-    assert rename.attrs["href"].startswith("#dlg-rename-") and "Name" in rename.text()
-    assert (action.text().startswith("Access"), action.attrs["href"]) == (
-        True, "#" + _access_id(rig))
-    dialog = tree.select_one("dialog#" + _access_id(rig))
-    assert "open" not in dialog.attrs
-    assert [n.text() for n in dialog.select("span.co-manager__email")] == [
+    openers = [a for a in tree.select("a.row__main") if "data-modal-open" in a.attrs]
+    (rename,) = [a for a in openers if a.attrs["href"].startswith("#dlg-rename-")]
+    assert "Name" in rename.text()
+    # The access items sit on the page itself: no Manage access dialog, no Access link row.
+    assert not [d for d in tree.select("dialog") if "access" in d.attrs["id"]]
+    assert not [a for a in tree.select("a.row__main") if a.text().startswith("Access")]
+    group = _access_group(tree)
+    assert group.select_one("h2.section-label").text() == "Access"
+    assert [n.text() for n in group.select("span.co-manager__email")] == [
         fx.OWNER_EMAIL, CO_EMAIL]
-    assert dialog.select_one('input[type="email"][name="email"]') is not None
+    assert group.select_one('input[type="email"][name="email"]') is not None
     assert not tree.select("dialog#" + _leave_id(rig))
-    forms = [f.attrs["action"] for f in dialog.select("form")]
-    assert all(a.startswith("/devices/%s/co-managers/" % rig.seed.owned_id) for a in forms)
-    returns = {i.attrs["value"] for i in dialog.select('input[name="return_to"]')}
+    forms = [f.attrs["action"] for f in group.select("form")]
+    assert forms and all(
+        a.startswith("/devices/%s/co-managers/" % rig.seed.owned_id) for a in forms)
+    returns = {i.attrs["value"] for i in group.select('input[name="return_to"]')}
     assert returns == {_settings_path(rig)}
+    assert all(f.select_one('input[name="csrf_token"]') for f in group.select("form"))
 
 
-def test_the_settings_access_query_reopens_only_the_named_frames_dialog(rig):
-    opened = parse_html(_settings(rig, "owner", "?access=" + rig.seed.owned_id))
-    assert "open" in opened.select_one("dialog#" + _access_id(rig)).attrs
+def test_an_owner_removes_the_frame_from_a_danger_row_and_a_confirmation(rig):
+    tree = parse_html(_settings(rig, "owner"))
+    (row,) = tree.select("li.frame-settings-remove")
+    assert "row--danger" in row.attrs["class"] and "Remove this frame" in row.text()
+    assert row.select_one("a.row__main").attrs["href"] == "#" + _remove_id(rig)
+    dialog = tree.select_one("dialog#" + _remove_id(rig))
+    assert dialog.select_one("form").attrs["action"].endswith(card.REMOVE_FRAME_ROUTE)
+    assert dialog.select_one("a.modal__dismiss").attrs["href"] == _settings_path(rig)
+    # Neither a co-manager nor the Access group offers it.
+    assert not parse_html(_settings(rig, "co")).select("li.frame-settings-remove")
+    assert not _access_group(tree).select("[data-modal-open]")
+
+
+def test_the_access_query_changes_nothing_on_the_page_and_is_not_echoed(rig):
+    plain = _settings(rig, "owner")
     other = _settings(rig, "owner", "?access=d_not_mine")
-    assert "open" not in parse_html(other).select_one("dialog#" + _access_id(rig)).attrs
+    assert not parse_html(other).select("dialog[open]")
     assert "d_not_mine" not in other
+    assert [n.text() for n in _access_group(parse_html(other)).select("span.co-manager__email")] \
+        == [n.text() for n in _access_group(parse_html(plain)).select("span.co-manager__email")]
 
 
-def test_a_co_manager_never_gets_an_access_dialog_even_when_asking_for_one(rig):
+def test_a_co_manager_never_gets_the_access_group_even_when_asking_for_it(rig):
     tree = parse_html(_settings(rig, "co", "?access=" + rig.seed.owned_id))
-    assert not tree.select("dialog#" + _access_id(rig))
+    assert _access_group(tree) is None
     assert not tree.select("dialog[open]")
+    body = _settings(rig, "co", "?access=" + rig.seed.owned_id)
+    assert "co-manager__email" not in body and fx.OWNER_EMAIL not in body
+    assert INVITED_EMAIL not in body
 
 
 def test_an_admin_sees_leave_on_a_co_managed_frame_and_rename_and_access_on_frames_they_manage(rig):
@@ -740,30 +754,54 @@ def test_an_admin_sees_leave_on_a_co_managed_frame_and_rename_and_access_on_fram
     assert not account.select("a[data-modal-open]")
     kitchen = parse_html(_settings(rig, "admin"))
     assert [a.attrs["href"].split("-")[1] for a in kitchen.select("a[data-modal-open]")] == [
-        "rename", "access", "leave"]
+        "rename", "leave"]
+    assert _access_group(kitchen) is not None
     own = rig.seed.live_id
     status, _headers, body = http_request(
         rig.server.url(card.frame_settings_path(own)), cookie=rig.cookies["admin"])
     assert status == 200
     own_tree = parse_html(body.decode("utf-8"))
-    assert [a.attrs["href"].split("-")[1] for a in own_tree.select("a[data-modal-open]")] == [
-        "rename", "access"]
+    assert [a.attrs["href"].split("-")[1] for a in own_tree.select("a[data-modal-open]")][0] \
+        == "rename"
+    assert _access_group(own_tree) is not None
 
 
-def test_adding_from_the_settings_returns_to_them_with_the_dialog_open_and_a_toast(rig):
+def test_adding_from_the_settings_returns_to_them_with_a_toast_and_the_person_listed(rig):
     cookie = rig.cookies["owner"]
     status, headers, _body = rig.post(
         "owner", card.ADD_ROUTE, {"email": INVITED_EMAIL, "return_to": _settings_path(rig)})
     assert status == 303
-    assert headers["Location"] == "%s?access=%s&flash=%s" % (
-        _settings_path(rig), rig.seed.owned_id, card.FLASH_ADDED)
+    assert headers["Location"] == "%s?flash=%s" % (_settings_path(rig), card.FLASH_ADDED)
     status, _headers, body = http_request(rig.server.url(headers["Location"]), cookie=cookie)
     text = html.unescape(body.decode("utf-8"))
     tree = parse_html(text)
     assert "Co-manager added" in tree.select_one("div.toast-region--flash").text()
-    dialog = tree.select_one("dialog#" + _access_id(rig))
-    assert "open" in dialog.attrs
-    assert INVITED_EMAIL in [n.text() for n in dialog.select("span.co-manager__email")]
+    assert INVITED_EMAIL in [n.text() for n in _access_group(tree).select("span.co-manager__email")]
+    assert not tree.select("dialog[open]")
+
+
+def test_removing_from_the_settings_returns_to_them_with_the_person_gone(rig):
+    status, headers, _body = rig.post(
+        "owner", card.REMOVE_ROUTE, {"user_id": str(rig.co_id), "return_to": _settings_path(rig)})
+    assert status == 303
+    assert headers["Location"] == "%s?flash=%s" % (_settings_path(rig), card.FLASH_REMOVED)
+    status, _headers, body = http_request(
+        rig.server.url(headers["Location"]), cookie=rig.cookies["owner"])
+    tree = parse_html(html.unescape(body.decode("utf-8")))
+    assert "Co-manager removed" in tree.select_one("div.toast-region--flash").text()
+    assert [n.text() for n in _access_group(tree).select("span.co-manager__email")] == [
+        fx.OWNER_EMAIL]
+
+
+def test_a_refused_address_shows_its_error_toast_on_the_settings_page(rig):
+    status, headers, _body = rig.post(
+        "owner", card.ADD_ROUTE, {"email": "nobody-invited@example.test",
+                                  "return_to": _settings_path(rig)})
+    assert status == 303
+    assert headers["Location"] == "%s?flash=%s" % (_settings_path(rig), card.FLASH_ADD_REFUSED)
+    _status, _headers, body = http_request(
+        rig.server.url(headers["Location"]), cookie=rig.cookies["owner"])
+    assert "can't be added" in html.unescape(body.decode("utf-8"))
 
 
 def test_a_return_to_another_frames_settings_page_is_ignored(rig):
