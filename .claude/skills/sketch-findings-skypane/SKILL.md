@@ -99,7 +99,7 @@ lines, a function at most 80 lines.
   the Editor is fleet-wide, with names and artwork shared by every frame.
 - **Users** is one card of rows on a phone and a table on a wide screen; invitations go through
   the identity provider and show their link once.
-- **Account** lists frames with icon actions and an About group; the sign-in card and the 404
+- **Account** lists frames with icon actions, an Updates group (one link per frame to its Update page) and an About group; the sign-in card and the 404
   page share the same quiet voice.
 - A retired or waiting frame is reachable from the Fleet list only, and says what to do next.
 

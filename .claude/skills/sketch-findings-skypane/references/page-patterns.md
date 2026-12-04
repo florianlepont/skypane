@@ -345,7 +345,9 @@ never the hardware type; 44px icon buttons at the row's right, named by `aria-la
 the person owns "Rename: <frame>" (a pencil) then "Manage access: <frame>" (a key; absent when the
 frame has no access view), on a frame shared with them "Leave frame: <frame>" (a door); the last row "Add a frame"), Identity (Email,
 Role; a co-manager sees "Co-manager of N frames"), Preferences (Language and Theme segmented
-controls), **About** (a Credits row and a "What your frame reports" row, for users and administrators
+controls), **Updates** (one row per frame, between My frames and Identity: the frame's name as the
+label, "Version and automatic updates" as the detail, the version the frame runs in mono at the
+right, a chevron; a link to that frame's Update page, absent with no frame), **About** (a Credits row and a "What your frame reports" row, for users and administrators
 alike) and Sign out as a group of
 its own. Leaving a frame opens a dialog with "Stay on this frame". A plain user's tab bar ends with
 this page as its last cell (Account, not More: the More sheet would hold only Account); an
@@ -359,6 +361,36 @@ the `current` symlink is followed), else `SKYPANE_BUILD` (7 to 40 hex characters
 override no deploy file sets), else `dev`. A tap copies the whole line with its own small script
 (`account-build.js`, listed in the personal space's preload list; `copy-button.js` stays a Console
 file); the copied word replaces the hint line in place, in the same ink.
+
+## Update (owner: `pages/update_settings_page.py`, `software_actions.py`, route `/update-settings`)
+
+The frame's own page for its software, device-scoped (`/devices/<id>/update-settings`) for the owner,
+a co-manager and an administrator; the same page for each. It is reached only from the Account
+page's **Updates** group and has no Home element. It opens with the chevron "Back to Account" link
+(the Credits way-back markup), the title "Update" and one purpose line. In order: a docked error
+toast when the last installation failed or rolled back ("The last update did not complete" and
+"Your frame stays on <version> and keeps working."); the `.update-cta` card when something concerns
+the owner; a **Software** group (Installed version in mono, or "Not reported yet"; Last installation
+as a pill, Succeeded / Failed / Rolled back or None, with "Updated to <version> on <date>" or "The
+update to <version> did not complete on <date>." in the detail); an **Updates** group holding one row,
+**Install automatically**, with the shared `.switch` as its trailing control inside a plain POST form
+(`.quick-action__form`, no `data-quick-switch`, so it works with scripts blocked) that posts the
+opposite mode. On is the default and means the frame installs the promoted release at its next
+allowed wake, outside quiet hours and with enough battery; off ("ask me") keeps the promoted release
+offered on this page until it is installed or automatic updates are switched back on. A stored mode
+that is not recognised reads as off. There is **no postponement, no "Later" and no date**.
+
+The card, one at a time: **Update available** (ask-me frame: the version in mono, the administrator's
+summary in the page language, a sentence on when it installs, one primary **Install** form that
+posts the version), **Update on its way** (automatic, or accepted: "<version> will install at the
+next wake, outside quiet hours and with enough battery", or "... when quiet hours end" while quiet
+hours hold it; no button) and **Important update** (critical: tone error, "It installs without your
+approval, but never on low battery or during quiet hours", no button). Nothing shows while no release
+is promoted or the frame already runs it. Every fact comes from `firmware_frames.frame_update_for`,
+so the page carries no hardware address, token, attempt count, breaker or other frame's version
+(`test_update_settings_leakage.py`). The administrator's frame Versions view carries the same
+**Updates** group below its "This frame" facts, its switch returning to that view.
+`style-admin.css` styles it (`page_styles` lists the route); no rule of its own.
 
 ## What your frame reports (`pages/frame_data_page.py`, route `/frame-data`)
 
