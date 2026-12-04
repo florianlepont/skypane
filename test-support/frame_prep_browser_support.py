@@ -22,6 +22,7 @@ import json
 import os
 import re
 
+from playwright import sync_api
 from server import hardware
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -343,7 +344,19 @@ def new_rig_factory(new_context, server, scratch):
 
 
 def wait_state(page, *states, timeout=30000):
-    page.wait_for_function(_STATE_JS, arg=list(states), timeout=timeout)
+    """Wait for the page to reach one of `states` and return the one it
+    reached. A timeout is reported with what the page was showing, so a slow
+    runner and a page that is stuck can be told apart."""
+    try:
+        page.wait_for_function(_STATE_JS, arg=list(states), timeout=timeout)
+    except sync_api.TimeoutError as error:
+        shown = page.evaluate(
+            "() => { const m = document.getElementById('prepare'); const a = "
+            "document.getElementById('prepare-alert'); return m ? [m.dataset.state, "
+            "m.dataset.step || '', a ? a.textContent : ''] : null; }")
+        raise AssertionError(
+            "the page did not reach %s within %d ms; it shows %r" % (states, timeout, shown)
+        ) from error
     return page.locator("#prepare").get_attribute("data-state")
 
 
