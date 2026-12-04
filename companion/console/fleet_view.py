@@ -283,19 +283,23 @@ def _battery_download_html(device):
 def versions_html(ctx, device):
     """The Versions page of a frame: the installed version and whether an
     update is available (with its install action), what this frame reports
-    (version, last installation, attempts), then every release with its
+    (version, last installation, attempts), its Install automatically
+    switch, then every release with its
     Install or Revert action; an administrator ends on the link to the fleet
     release policy."""
     from companion import firmware_frames, user_view
-    from companion.pages import release_policy_card, update_page
+    from companion.pages import release_policy_card, update_page, update_settings_page
     with history_db.connection_scope(device.state_dir):
         device_html, releases_html, _summary = update_page.render_parts(
             ctx, device.hardware_type, device=device)
-        facts_html = release_policy_card.frame_facts_html(
-            firmware_frames.frame_update_for(ctx, device))
+        facts = firmware_frames.frame_update_for(ctx, device)
+        facts_html = release_policy_card.frame_facts_html(facts)
+    mode_html = update_settings_page.mode_group_html(
+        facts, update_settings_page.frame_path(device.id, update_settings_page.MODE_ROUTE),
+        view=update_settings_page.VIEW_VERSIONS)
     link_html = release_policy_card.fleet_link_html() if user_view.platform_visible() else ""
-    return '<div class="fleet-versions">%s%s%s%s</div>' % (
-        device_html, facts_html, releases_html, link_html)
+    return '<div class="fleet-versions">%s%s%s%s%s</div>' % (
+        device_html, facts_html, mode_html, releases_html, link_html)
 
 
 def system_html(ctx):

@@ -46,6 +46,7 @@ import matrix_rows_lifecycle
 import matrix_rows_pairing
 import matrix_rows_place
 import matrix_rows_release_policy
+import matrix_rows_update_settings
 import matrix_rows_users
 from server import fleet_db, fleet_sessions
 
@@ -140,7 +141,9 @@ DEVICE_SCOPED = frozenset(
     + [("POST", path) for path in (
         "/co-managers/add", "/co-managers/remove", "/co-managers/leave",
         "/frame/remove", "/frame/name")]
-    + [("GET", "/frame/name")])
+    + [("GET", "/frame/name")]
+    + [("GET", "/update-settings")]
+    + [("POST", path) for path in ("/update-settings/mode", "/update-settings/accept")])
 
 # Policy -> principal -> outcome, hand-written. A disabled, deleted or
 # expired session resolves to no principal, so it reads as anonymous.
@@ -203,7 +206,8 @@ for _rows in (
         matrix_rows_pairing, matrix_rows_lifecycle, matrix_rows_users,
         matrix_rows_co_managers, matrix_rows_frame_data,
         matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
-        matrix_rows_label, matrix_rows_release_policy):
+        matrix_rows_label, matrix_rows_release_policy,
+        matrix_rows_update_settings):
     ROUTE_POLICY.update(_rows.ROWS)
     SAMPLE_MIDDLE.update(_rows.SAMPLES)
 
@@ -322,7 +326,8 @@ def test_the_console_row_modules_are_merged_into_the_matrix():
             matrix_rows_pairing, matrix_rows_lifecycle, matrix_rows_users,
             matrix_rows_co_managers, matrix_rows_frame_data,
             matrix_rows_landing, matrix_rows_admin_frame, matrix_rows_place,
-            matrix_rows_label, matrix_rows_release_policy):
+            matrix_rows_label, matrix_rows_release_policy,
+            matrix_rows_update_settings):
         for key, kind in module.ROWS.items():
             assert ROUTE_POLICY[key] == kind
         for template, middle in module.SAMPLES.items():

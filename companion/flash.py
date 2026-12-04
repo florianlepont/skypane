@@ -18,7 +18,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from companion import artwork_airline, device_scope, frame_state, i18n, layout, routes, wake
 from companion.pages import (
     airline_sheet, airlines_page, co_managers_card, config_page, detection_page, frame_name_page, pair_frame_page,
-    update_page)
+    update_page, update_settings_page)
 from server import device_config
 from server.plane import calendar_rules, colour_rules
 
@@ -90,6 +90,11 @@ FLASH_KEY_FRAME_REMOVE_REFUSED = co_managers_card.FLASH_FRAME_REMOVE_REFUSED
 FLASH_KEY_FRAME_REMOVE_LIVE = co_managers_card.FLASH_FRAME_REMOVE_LIVE
 FLASH_KEY_FRAME_PAIRED = pair_frame_page.FLASH_FRAME_PAIRED
 FLASH_KEY_FRAME_RENAMED = frame_name_page.FLASH_FRAME_RENAMED
+FLASH_KEY_UPDATE_MODE_AUTO = update_settings_page.FLASH_MODE_AUTO
+FLASH_KEY_UPDATE_MODE_ASK = update_settings_page.FLASH_MODE_ASK
+FLASH_KEY_UPDATE_MODE_FAILED = update_settings_page.FLASH_MODE_FAILED
+FLASH_KEY_UPDATE_ACCEPTED = update_settings_page.FLASH_ACCEPTED
+FLASH_KEY_UPDATE_UNAVAILABLE = update_settings_page.FLASH_UNAVAILABLE
 
 # A fixed key -> copy dictionary — the flash mechanism only ever renders
 # one of these, never a value taken verbatim from the query string.
@@ -368,6 +373,11 @@ FLASH_MESSAGES = {
     FLASH_KEY_FRAME_REMOVE_LIVE: co_managers_card.FLASH_FRAME_REMOVE_LIVE_TEXT,
     FLASH_KEY_FRAME_PAIRED: pair_frame_page.FLASH_FRAME_PAIRED_TEXT,
     FLASH_KEY_FRAME_RENAMED: frame_name_page.FLASH_FRAME_RENAMED_TEXT,
+    FLASH_KEY_UPDATE_MODE_AUTO: update_settings_page.FLASH_MODE_AUTO_TEXT,
+    FLASH_KEY_UPDATE_MODE_ASK: update_settings_page.FLASH_MODE_ASK_TEXT,
+    FLASH_KEY_UPDATE_MODE_FAILED: update_settings_page.FLASH_MODE_FAILED_TEXT,
+    FLASH_KEY_UPDATE_ACCEPTED: update_settings_page.FLASH_ACCEPTED_TEXT,
+    FLASH_KEY_UPDATE_UNAVAILABLE: update_settings_page.FLASH_UNAVAILABLE_TEXT,
 }
 
 _SUCCESS = layout.TOAST_TONE_SUCCESS
@@ -448,6 +458,11 @@ FLASH_TONES = {
     FLASH_KEY_FRAME_REMOVE_LIVE: _ERROR,
     FLASH_KEY_FRAME_PAIRED: _SUCCESS,
     FLASH_KEY_FRAME_RENAMED: _SUCCESS,
+    FLASH_KEY_UPDATE_MODE_AUTO: _SUCCESS,
+    FLASH_KEY_UPDATE_MODE_ASK: _SUCCESS,
+    FLASH_KEY_UPDATE_MODE_FAILED: _ERROR,
+    FLASH_KEY_UPDATE_ACCEPTED: _SUCCESS,
+    FLASH_KEY_UPDATE_UNAVAILABLE: _INFO,
     # The screen switch reaches the frame within about five minutes, at
     # its next wake; quiet hours and the LED wait for the next wake too.
     FLASH_KEY_DISPLAY_ON: _PENDING,

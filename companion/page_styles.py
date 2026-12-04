@@ -28,6 +28,7 @@ _EXACT = {
     "/audit": ("admin",),
     "/console/versions": ("admin",),
     "/update": ("admin",),
+    "/update-settings": ("admin",),
     "/pair-frame": ("admin",),
     "/credits": ("admin",),
 }

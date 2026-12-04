@@ -1,0 +1,309 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The owner's Update page as served, in English and French: the version the
+frame runs, how its last installation ended, the automatic-updates switch and
+the card for an update that waits for the owner or installs at the next wake.
+There is no way to postpone an update. The page also works with scripts
+blocked: its switch and its Install button are plain forms.
+"""
+import re
+
+import pytest
+
+import update_settings_support as uss
+from companion_markup import parse_html
+
+PAGE = "/update-settings"
+
+
+@pytest.fixture
+def rig(tmp_path):
+    built = uss.build(tmp_path)
+    yield built
+    built.server.stop()
+
+
+def _page(rig, who="owner", lang=None, device_id=None):
+    status, _headers, body = rig.get(who, rig.path(PAGE, device_id), lang=lang)
+    assert status == 200, body[:300]
+    return body, parse_html(body)
+
+
+def _switch(tree):
+    switches = tree.select("button.switch")
+    assert len(switches) == 1
+    return switches[0]
+
+
+def _visible(tree):
+    return " ".join(tree.text().split())
+
+
+# --- the heading and the running version -------------------------------------------------
+
+
+def test_the_page_is_headed_update_and_names_no_software_page(rig):
+    _body, tree = _page(rig)
+    assert [h.text().strip() for h in tree.select("h1")] == ["Update"]
+    assert "Software page" not in _visible(tree)
+
+
+def test_the_page_states_the_version_the_frame_runs_in_mono(rig):
+    _body, tree = _page(rig)
+    assert "Installed version" in _visible(tree)
+    assert [m.text() for m in tree.select(".mono") if m.text() == uss.OLD]
+
+
+def test_a_frame_that_has_not_reported_a_version_says_so(rig):
+    rig.write_report({})
+    _body, tree = _page(rig)
+    assert "Not reported yet" in _visible(tree)
+    assert not [m for m in tree.select(".mono") if m.text().startswith("fw-v")]
+
+
+# --- the last installation ---------------------------------------------------------------
+
+
+def test_a_frame_that_never_installed_has_no_result_to_show(rig):
+    _body, tree = _page(rig)
+    text = _visible(tree)
+    assert "Last installation" in text and "None" in text
+    assert "did not complete" not in text and "stays on" not in text
+
+
+def test_a_successful_installation_reads_updated_to(rig):
+    rig.write_report({uss.OWNED_MAC: (uss.NEW, [uss.event(2, "installed", uss.NEW)])})
+    _body, tree = _page(rig)
+    text = _visible(tree)
+    assert "Succeeded" in text and "Updated to %s" % uss.NEW in text
+
+
+def test_a_failed_installation_says_the_frame_stays_on_its_version(rig):
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, [uss.event(2, "fail-hash", uss.NEW)])})
+    _body, tree = _page(rig)
+    text = _visible(tree)
+    assert "The update to %s did not complete" % uss.NEW in text
+    assert "Your frame stays on %s" % uss.OLD in text
+    assert "Failed" in text
+    assert tree.select(".toast")
+
+
+def test_a_rolled_back_installation_reads_the_same_way(rig):
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, [uss.event(2, "rollback", uss.NEW)])})
+    _body, tree = _page(rig)
+    text = _visible(tree)
+    assert "The update to %s was rolled back" % uss.NEW in text
+    assert "Your frame stays on %s" % uss.OLD in text
+
+
+# --- the switch --------------------------------------------------------------------------
+
+
+def test_automatic_updates_are_on_for_a_frame_that_never_chose(rig):
+    _body, tree = _page(rig)
+    switch = _switch(tree)
+    assert switch.attrs["role"] == "switch"
+    assert switch.attrs["aria-checked"] == "true"
+    assert "Install automatically" in _visible(tree)
+
+
+def test_an_ask_me_frame_shows_the_switch_off(rig):
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    assert _switch(tree).attrs["aria-checked"] == "false"
+    assert "stays offered on this page" in _visible(tree)
+
+
+def test_an_unknown_stored_mode_reads_as_off(rig):
+    import json
+    import os
+    path = os.path.join(rig.frame_dir, "device_config.json")
+    with open(path, "w") as fh:
+        json.dump({"update_mode": "sometimes"}, fh)
+    _body, tree = _page(rig)
+    assert _switch(tree).attrs["aria-checked"] == "false"
+
+
+def test_the_switch_is_a_form_that_posts_the_opposite_mode_to_this_frame(rig):
+    body, tree = _page(rig)
+    form = [f for f in tree.select("form") if f.select("button.switch")][0]
+    assert form.attrs["action"] == rig.path("/update-settings/mode")
+    assert form.attrs["method"] == "post"
+    modes = [i.attrs["value"] for i in form.select("input") if i.attrs.get("name") == "mode"]
+    assert modes == ["ask"]
+    assert [i for i in form.select("input") if i.attrs.get("name") == "csrf_token"]
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    form = [f for f in tree.select("form") if f.select("button.switch")][0]
+    assert [i.attrs["value"] for i in form.select("input") if i.attrs.get("name") == "mode"] \
+        == ["auto"]
+
+
+def test_the_switch_carries_an_accessible_name(rig):
+    _body, tree = _page(rig)
+    switch = _switch(tree)
+    label_id = switch.attrs["aria-labelledby"]
+    labels = [n for n in tree.select("span") if n.attrs.get("id") == label_id]
+    assert labels and labels[0].text().strip() == "Install automatically"
+
+
+# --- the card ----------------------------------------------------------------------------
+
+
+def _card(tree):
+    cards = tree.select(".update-cta")
+    assert len(cards) == 1
+    return cards[0]
+
+
+def test_with_nothing_promoted_there_is_no_card(rig):
+    _body, tree = _page(rig)
+    assert not tree.select(".update-cta")
+
+
+def test_an_ask_me_frame_sees_the_promoted_release_with_its_summary_and_install(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    card = _card(tree)
+    assert "Update available" in card.text()
+    assert uss.NEW in card.text() and uss.SUMMARY_EN in card.text()
+    forms = card.select("form")
+    assert len(forms) == 1
+    assert forms[0].attrs["action"] == rig.path("/update-settings/accept")
+    assert [i.attrs["value"] for i in forms[0].select("input") if i.attrs.get("name") == "version"] \
+        == [uss.NEW]
+    button = forms[0].select_one("button")
+    assert button.attrs["type"] == "submit" and uss.NEW in button.attrs["aria-label"]
+
+
+def test_the_card_has_no_later_choice_and_no_postponement_anywhere(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    for lang in (None, "fr"):
+        body, _tree = _page(rig, lang=lang)
+        lowered = body.lower()
+        for word in ("later", "postpone", "plus tard", "reporter", "reporté", "1 day", "30 days"):
+            assert word not in lowered, word
+
+
+def test_the_summary_is_in_the_page_language(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig, lang="fr")
+    assert uss.SUMMARY_FR in _card(tree).text()
+    assert uss.SUMMARY_EN not in _card(tree).text()
+
+
+def test_an_accepted_release_reads_as_installing_at_the_next_wake(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    _body, tree = _page(rig)
+    card = _card(tree)
+    text = " ".join(card.text().split())
+    assert uss.NEW in text
+    assert "will install at the next wake, outside quiet hours and with enough battery" in text
+    assert not card.select("form")
+
+
+def test_an_automatic_frame_reads_the_same_sentence(rig):
+    rig.promote()
+    _body, tree = _page(rig)
+    text = " ".join(_card(tree).text().split())
+    assert "will install at the next wake, outside quiet hours and with enough battery" in text
+
+
+def test_quiet_hours_are_named_when_they_hold_the_install(rig):
+    rig.promote()
+    rig.save_config(
+        quiet_hours_enabled=True, quiet_hours_start="00:00", quiet_hours_end="23:59")
+    _body, tree = _page(rig)
+    text = " ".join(_card(tree).text().split())
+    assert "when quiet hours end" in text
+
+
+def test_a_critical_release_installs_without_asking_and_offers_no_button(rig):
+    rig.promote(critical=True)
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    card = _card(tree)
+    text = " ".join(card.text().split())
+    assert "Important update" in text
+    assert "without your approval" in text and "never on low battery" in text
+    assert not card.select("form")
+
+
+def test_a_frame_already_on_the_promoted_release_shows_no_card(rig):
+    rig.promote()
+    rig.write_report({uss.OWNED_MAC: (uss.NEW, [])})
+    _body, tree = _page(rig)
+    assert not tree.select(".update-cta")
+
+
+# --- French ------------------------------------------------------------------------------
+
+
+def test_the_french_page_is_translated_and_typeset(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, [uss.event(2, "fail-hash", uss.NEW)])})
+    body, tree = _page(rig, lang="fr")
+    text = _visible(tree)
+    for expected in (
+            "Mise à jour", "Installer automatiquement", "Version installée",
+            "Dernière installation", "Mise à jour disponible", "Installer"):
+        assert expected in text, expected
+    assert "Install automatically" not in text and "Update available" not in text
+    assert "Votre cadre reste sur %s" % uss.OLD in text
+
+
+def test_every_french_string_of_the_page_follows_the_typography_rules():
+    from companion import i18n_fr
+    own = {k: v for k, v in i18n_fr.BY_ID.items() if k.startswith(("update_settings.", "account.updates"))}
+    assert own
+    for key, text in own.items():
+        assert "'" not in text, key
+        assert not re.search(r"[^\u00a0\s\d][;:?!]", text), key
+        assert not re.search(r" [;:?!]", text), key
+
+
+def test_no_label_on_the_page_is_uppercase(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    for node in tree.select(".row__label") + tree.select("h1") + tree.select("h2"):
+        text = node.text().strip()
+        assert not (len(text) > 2 and text.isupper()), text
+
+
+# --- the page works without scripts ------------------------------------------------------
+
+
+def test_every_action_is_a_plain_form_with_the_anti_forgery_token(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig)
+    forms = [f for f in tree.select("form") if f.attrs["action"] != "/logout"]
+    assert len(forms) == 2
+    for form in forms:
+        assert form.attrs["method"] == "post"
+        assert [i for i in form.select("input") if i.attrs.get("name") == "csrf_token"]
+
+
+# --- who sees it -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("who", ["co", "admin"])
+def test_a_co_manager_and_an_administrator_see_the_same_page(rig, who):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig, who)
+    assert "Update available" in _visible(tree)
+    assert _switch(tree).attrs["aria-checked"] == "false"
+
+
+def test_the_page_is_the_named_frames_not_another_frames(rig):
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, []), uss.OTHER_MAC: (uss.NEW, [])})
+    _body, tree = _page(rig)
+    assert uss.NEW not in _visible(tree)
+    _body, tree = _page(rig, "admin", device_id=rig.seed.live_id)
+    assert uss.NEW in _visible(tree) and "Installed version" in _visible(tree)

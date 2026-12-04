@@ -17,7 +17,7 @@ import os
 import sqlite3
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from companion import access, auth, battery, co_managers, device_scope, flash, i18n, layout, login_page, oidc, prefs
+from companion import access, auth, battery, co_managers, device_scope, firmware_frames, flash, i18n, layout, login_page, oidc, prefs
 from companion.console import pairing as console_pairing
 from companion.ui import shell as ui_shell
 from companion.pages import account_page, co_managers_card, frame_name_page
@@ -340,7 +340,8 @@ class SignInMixin:
                 continue
             frames.append(self._frame_summary(
                 device, now, shared, email_of(device.owner_user_id) if shared else "",
-                self._access_view(device, principal) if owned else None))
+                self._access_view(device, principal) if owned else None,
+                self._running_version(device)))
         return frames
 
     def _access_view(self, device, principal):
@@ -351,7 +352,7 @@ class SignInMixin:
         except _STORE_ERRORS:
             return None
 
-    def _frame_summary(self, device, now, shared, owner_email, access_view):
+    def _frame_summary(self, device, now, shared, owner_email, access_view, running_version=""):
         profile = hardware.REGISTRY.get(device.hardware_type)
         millivolts = state_store.load_battery_state(device.state_dir)
         state, screen_off, critical = console_pairing.frame_signals(
@@ -373,7 +374,19 @@ class SignInMixin:
                     None if profile is None else profile.battery.curve)),
             offline=status == device_scope.STATUS_OFFLINE,
             state=state, screen_off=screen_off,
-            shared=shared, owner_email=owner_email, access=access_view)
+            shared=shared, owner_email=owner_email, access=access_view,
+            running_version=running_version)
+
+    def _running_version(self, device):
+        """The release the frame runs, "" when it has not reported one or the
+        registry cannot be read."""
+        try:
+            facts = firmware_frames.frame_update_for(
+                {"state_dir": self.args.state_dir, "root_state_dir": self.args.state_dir},
+                device)
+        except (ValueError, OSError, sqlite3.Error):
+            return ""
+        return facts["running_version"] or ""
 
     def _account_flash_html(self):
         """The co-manager or welcome toast when the request carries exactly
