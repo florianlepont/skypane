@@ -14,6 +14,7 @@ import collections
 import re
 from typing import NamedTuple
 
+import companion.firmware_frames as firmware_frames
 import companion.frame_state as frame_state
 import companion.i18n as i18n
 import companion.layout as layout
@@ -841,9 +842,11 @@ def update_page(ctx, view, next_wake_text, wake_held=False, type_choice=None, em
         device_html + versions_html)
 
 
-def _loaded_view(ctx, requested_type, pinned=False):
+def _loaded_view(ctx, requested_type, pinned=False, device=None):
     """(ctx, update view, type choice, next-wake text, wake held) of the frame
-    `ctx` names, read fresh from the registry and the device report."""
+    `ctx` names, read fresh from the registry and the device report. With a
+    `device` that has a fleet row the running version and report time are that
+    frame's own; without one they are the most recently reporting frame's."""
     ctx = page_context.coerce(ctx)
     # The registry and the device report are fleet-wide documents kept in the
     # root state directory; a non-live frame's own directory does not hold them.
@@ -856,13 +859,15 @@ def _loaded_view(ctx, requested_type, pinned=False):
     else:
         choice = resolve_type_choice(state_dir, device_report, requested_type)
     registry = firmware_registry.load_registry(state_dir, choice.selected)
-    view = firmware_registry.update_view(registry, device_report, now)
+    mac = firmware_frames.frame_mac(state_dir, device) if device is not None else None
+    view = firmware_registry.update_view(registry, device_report, now, device_id=mac)
     next_wake_text, wake_held = compute_next_wake_text(ctx)
     return ctx, view, choice, next_wake_text, wake_held
 
 
-def _loaded_parts(ctx, requested_type, pinned=False):
-    ctx, view, choice, next_wake_text, wake_held = _loaded_view(ctx, requested_type, pinned)
+def _loaded_parts(ctx, requested_type, pinned=False, device=None):
+    ctx, view, choice, next_wake_text, wake_held = _loaded_view(
+        ctx, requested_type, pinned, device)
     return update_parts(ctx, view, next_wake_text, wake_held, choice)
 
 
@@ -875,20 +880,22 @@ class FirmwareSummary(NamedTuple):
     tone: str
 
 
-def firmware_summary(ctx, requested_type):
-    """The Firmware tile's facts for the frame's own hardware type."""
+def firmware_summary(ctx, requested_type, device=None):
+    """The Firmware tile's facts for the frame's own hardware type and, given
+    its `device`, for that frame's own running version."""
     ctx, view, _choice, next_wake_text, wake_held = _loaded_view(
-        ctx, requested_type, pinned=True)
+        ctx, requested_type, pinned=True, device=device)
     tone, _icon, headline, _details, _action = _cta_for_state(
         view, _owner_releases(view), ctx.now, next_wake_text, wake_held)
     return FirmwareSummary(view.get("running_version") or "", headline, tone)
 
 
-def render_parts(ctx, requested_type=None):
+def render_parts(ctx, requested_type=None, device=None):
     """The embedded page as (device html, versions html, summary): the Fleet
     page places the card and the version list in one block. `requested_type`
-    is the frame's own hardware type and is always honoured, without a chooser."""
-    return _loaded_parts(ctx, requested_type, pinned=True)
+    is the frame's own hardware type and is always honoured, without a chooser;
+    `device` makes the running version that frame's own."""
+    return _loaded_parts(ctx, requested_type, pinned=True, device=device)
 
 
 def render(ctx, requested_type=None, embedded=False):

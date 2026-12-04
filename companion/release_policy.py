@@ -21,7 +21,7 @@ Security invariants:
 - No device address or token is read or written here: frame counts come from
   the per-frame facts the companion already keys by its own frame id.
 """
-from companion import audit, firmware_frames, i18n, route_types
+from companion import audit, device_scope, firmware_frames, i18n, route_types
 from companion.console import flash as console_flash
 from companion.pages import release_policy_card as card, update_page
 from server import hardware, history_db
@@ -41,6 +41,7 @@ ACTION_CLEAR = "release.recommend_clear"
 ACTION_PAUSE = "release.pause"
 ACTION_RESUME = "release.resume"
 ACTION_CRITICAL = "release.critical"
+ACTION_RETRY = "release.retry"
 
 # (flash key suffix, tone, title, detail) per result of a registry call. The
 # registry's own result words name the key, so a refusal reads as what it was.
@@ -71,6 +72,21 @@ _RESULTS = (
      i18n.msg(
          "release_policy.flash_not_critical_detail",
          "{version} is offered like any promoted release.")),
+    ("reset", "success",
+     i18n.msg("release_policy.flash_reset", "Attempts reset"),
+     i18n.msg(
+         "release_policy.flash_reset_detail",
+         "That frame gets its attempts back on {version}. Other frames do not change.")),
+    ("no_attempts", "error",
+     i18n.msg("release_policy.flash_no_attempts", "Nothing to retry"),
+     i18n.msg(
+         "release_policy.flash_no_attempts_detail",
+         "That frame still has attempts left on this release. Nothing was changed.")),
+    ("unknown_frame", "error",
+     i18n.msg("release_policy.flash_unknown_frame", "Frame not found"),
+     i18n.msg(
+         "release_policy.flash_unknown_frame_detail",
+         "No frame of this type matches. Nothing was changed.")),
     ("invalid", "error",
      i18n.msg("release_policy.flash_invalid", "That request was not valid"),
      i18n.msg("release_policy.flash_invalid_detail", "Nothing was changed.")),
@@ -329,6 +345,22 @@ def handle_critical(h, m):
         h, request, ACTION_CRITICAL, result, ("critical", "not_critical"), critical=turn_on)
 
 
+def handle_retry(h, m):
+    """Give one frame its attempts back on one release. The frame is named by
+    its companion id, checked to be a frame of the posted type; its address is
+    looked up server-side and never read from the request."""
+    request = _request(h)
+    if request is None:
+        return _redirect(h, FLASH_INVALID)
+    device = device_scope.find_device(h.args.state_dir, request.form.get(card.FRAME_FIELD))
+    if device is None or device.hardware_type != request.hardware_type:
+        return _finish(h, request, ACTION_RETRY, "unknown_frame", ())
+    result = _call(
+        firmware_frames.reset_frame_attempts, h.args.state_dir, device, request.version)
+    result = {"none": "no_attempts", "no_frame": "unknown_frame"}.get(result, result)
+    return _finish(h, request, ACTION_RETRY, result, ("reset",), frame=device.id)
+
+
 def handle_page(h, m):
     state_dir = h.args.state_dir
     return h._console_page(
@@ -370,5 +402,8 @@ ROUTES = (
         route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(
         "POST", route_types.Exact(card.CRITICAL_ROUTE), handle_critical,
+        route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.Exact(card.RETRY_ROUTE), handle_retry,
         route_types.ADMIN_ONLY, csrf=True),
 )

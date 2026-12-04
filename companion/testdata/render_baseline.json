@@ -714,6 +714,10 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /update/retry": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /users/1/delete": {
    "location": "/login?expired=1",
    "status": 303

@@ -198,6 +198,7 @@ _UNAUTH_POST_REQUESTS = (
     "/update/pause",
     "/update/resume",
     "/update/critical",
+    "/update/retry",
     companion_app.RULES_DELETE_ROUTE_PREFIX + "callsign/AFR" + companion_app.RULES_DELETE_ROUTE_SUFFIX,
     "/fleet/register",
     "/fleet/prepare/check",

@@ -279,6 +279,7 @@ _POLICY_ACTIONS = (
     ("release.pause", "Release paused", "Version mise en pause"),
     ("release.resume", "Release resumed", "Version reprise"),
     ("release.critical", "Release marked critical", "Version marquée critique"),
+    ("release.retry", "Frame retried", "Cadre relancé"),
 )
 
 
@@ -306,7 +307,7 @@ def test_the_releases_chip_lists_the_policy_rows(rig):
         _append(server.state_dir, 1, action=action, target_type="release", target_id="legacy")
     _append(server.state_dir, 1, action="user.role")
     releases = _page(server, cookie, "?category=releases")[2]
-    assert "5 events<" in releases and "Role changed" not in releases
+    assert "6 events<" in releases and "Role changed" not in releases
 
 
 def test_the_frames_and_failed_chips_list_the_history_rows(rig):

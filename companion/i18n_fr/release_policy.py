@@ -92,6 +92,7 @@ MESSAGES = {
     "release_policy.action_pause": "Version mise en pause",
     "release_policy.action_resume": "Version reprise",
     "release_policy.action_critical": "Version marquée critique",
+    "release_policy.action_retry": "Cadre relancé",
 
     "release_policy.flash_recommended": "Version promue",
     "release_policy.flash_recommended_detail": "{version} est maintenant promue.",
@@ -137,4 +138,36 @@ MESSAGES = {
     "release_policy.flash_failed": "Échec du changement de version",
     "release_policy.flash_failed_detail":
         "Rien n’a été modifié. Réessayez ; la page Activité en garde la trace.",
+
+    "release_policy.this_frame": "Ce cadre",
+    "release_policy.row_installed": "Version installée",
+    "release_policy.row_last": "Dernière installation",
+    "release_policy.row_attempts": "Essais",
+    "release_policy.not_reported": "Non communiquée",
+    "release_policy.result_none": "Aucune",
+    "release_policy.result_installed": "Installée",
+    "release_policy.result_failed": "Échec",
+    "release_policy.result_rollback": "Retour arrière",
+    "release_policy.did_not_install": "%s ne s’est pas installée.",
+    "release_policy.was_rolled_back": "%s a été annulée.",
+    "release_policy.stays_on": "Ce cadre reste sur %s.",
+    "release_policy.attempts_on": "sur %s",
+    "release_policy.fleet_group": "Pour tous les cadres",
+    "release_policy.fleet_link": "Politique de version de la flotte",
+    "release_policy.fleet_link_detail":
+        "Promouvoir, mettre en pause et suivre le déploiement.",
+    "release_policy.errors_label": "Cadres en erreur",
+    "release_policy.retry": "Réessayer",
+    "release_policy.retry_named": "Réessayer %s",
+    "release_policy.error_detail": "%s · %d/%d essais",
+    "release_policy.error_detail_bare": "%d/%d essais",
+    "release_policy.flash_reset": "Essais rétablis",
+    "release_policy.flash_reset_detail":
+        "Ce cadre retrouve ses essais sur {version}. Les autres cadres ne changent pas.",
+    "release_policy.flash_no_attempts": "Rien à relancer",
+    "release_policy.flash_no_attempts_detail":
+        "Ce cadre a encore des essais sur cette version. Rien n’a été modifié.",
+    "release_policy.flash_unknown_frame": "Cadre introuvable",
+    "release_policy.flash_unknown_frame_detail":
+        "Aucun cadre de ce type ne correspond. Rien n’a été modifié.",
 }

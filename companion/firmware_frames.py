@@ -8,6 +8,8 @@ own report entry and rows, and never returned. `frame_update_for` gives an
 owner one frame's facts, `type_rows_for` gives an administrator one row per
 frame of a hardware type. Neither carries a MAC, a token or another frame's
 data.
+`reset_frame_attempts` gives one frame its attempts back on one release from
+the companion frame id, so the address never leaves this module.
 """
 import sqlite3
 import time
@@ -15,7 +17,7 @@ from datetime import datetime, timezone
 
 from companion import device_scope, page_context, prefs
 from server import device_config, fleet_db, history_db, update_settings
-from server.firmware import frame_update
+from server.firmware import frame_update, offer_policy
 from server.firmware import registry as firmware_registry
 
 
@@ -72,6 +74,20 @@ class _Loaded:
         return update_settings.offer_settings(cfg, self.epoch)
 
 
+def _attempts_version(loaded, registry, device, mac, settings):
+    """The release the frame used up its attempts on, or None while it has
+    attempts left (or no registered address)."""
+    if mac is None or loaded.registry is None:
+        return None
+    devices = loaded.report.get("devices")
+    entry = devices.get(mac) if isinstance(devices, dict) else None
+    decision = offer_policy.eligibility(offer_policy.OfferInputs(
+        registry=registry, hardware_type=device.hardware_type, device_id=mac,
+        device_entry=entry if isinstance(entry, dict) else None, now=loaded.now,
+        base_url="", update_mode=settings.mode, accepted_version=settings.accepted_version))
+    return decision.target if decision.reason == "attempts" else None
+
+
 def _result_dict(result):
     if result is None:
         return None
@@ -97,16 +113,17 @@ def _summary(registry, state):
 
 
 def _state_for(loaded, device):
-    """(registry, state) of one frame; a type this host cannot read has an
-    empty registry and nothing due.
+    """(registry, state, release its attempts ran out on) of one frame; a type
+    this host cannot read has an empty registry and nothing due.
     """
     settings = loaded.settings(device)
     registry = loaded.registry
-    if registry is None:
-        registry = {}
+    mac = frame_mac(loaded.root, device)
     state = frame_update.frame_update_state(
-        registry, loaded.report, frame_mac(loaded.root, device), settings, loaded.now)
-    return registry, state
+        registry if registry is not None else {}, loaded.report, mac, settings, loaded.now)
+    return (
+        registry if registry is not None else {}, state,
+        _attempts_version(loaded, registry, device, mac, settings))
 
 
 def frame_update_for(ctx, device):
@@ -120,7 +137,7 @@ def frame_update_for(ctx, device):
     """
     ctx = page_context.coerce(ctx)
     loaded = _Loaded(ctx, device.hardware_type)
-    registry, state = _state_for(loaded, device)
+    registry, state, used_up_on = _state_for(loaded, device)
     return {
         "running_version": state.running_version,
         "reported_at": state.reported_at,
@@ -133,11 +150,12 @@ def frame_update_for(ctx, device):
         "accepted_version": state.accepted_version,
         "held": state.held,
         "attempts_used": state.attempts_used,
+        "attempts_version": used_up_on,
         "reason": state.reason,
     }
 
 
-def _row_for(device, row):
+def _row_for(device, row, used_up_on):
     return {
         "id": device.id,
         "name": device.name,
@@ -146,6 +164,7 @@ def _row_for(device, row):
         "mode": row.mode,
         "last_result": _result_dict(row.last_result),
         "attempts_used": row.attempts_used,
+        "attempts_version": used_up_on,
         "accepted_version": row.accepted_version,
         "reason": row.reason,
     }
@@ -176,5 +195,26 @@ def type_rows_for(ctx, hardware_type):
         if row is None:
             row = frame_update.frame_update_state(
                 registry, loaded.report, mac, loaded.settings(device), loaded.now)
-        rows.append(_row_for(device, row))
+        rows.append(_row_for(device, row, _attempts_version(
+            loaded, loaded.registry, device, mac, loaded.settings(device))))
     return rows
+
+
+def reset_frame_attempts(root_state_dir, device, version):
+    """Give `device` its attempts back on `version`: "reset", "none" when it
+    has not used up its attempts there, or "no_frame" for a frame without a
+    registered address. Raises what the registry raises (an unreadable or
+    locked document).
+    """
+    mac = frame_mac(root_state_dir, device)
+    if mac is None:
+        return "no_frame"
+    loaded = _Loaded(
+        page_context.coerce({"state_dir": root_state_dir, "root_state_dir": root_state_dir}),
+        device.hardware_type)
+    used_up_on = _attempts_version(
+        loaded, loaded.registry, device, mac, loaded.settings(device))
+    if used_up_on != version:
+        return "none"
+    return firmware_registry.reset_attempts(
+        root_state_dir, version, mac, hardware_type=device.hardware_type)
