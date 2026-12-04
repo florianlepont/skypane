@@ -373,6 +373,7 @@ _ACTION_KEYS = (
     ("GET", Exact(update_settings_page.UPDATE_SETTINGS_ROUTE)),
     ("POST", Exact(update_settings_page.MODE_ROUTE)),
     ("POST", Exact(update_settings_page.ACCEPT_ROUTE)),
+    ("POST", Exact(update_settings_page.CANCEL_ROUTE)),
 )
 
 # The routes that act on a single device.

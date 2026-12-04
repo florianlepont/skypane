@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The Updates part of a frame's Frame settings page: the version a frame
 runs, how its last installation ended, the Install automatically switch and
-the card for an update that waits for the owner or installs at the next wake.
+the card for an update that waits for the owner or installs at the next wake,
+which the owner can still cancel until it is installed.
 
 Pure markup over `firmware_frames.frame_update_for` facts: plain values with
 no device address, token or administrator detail. Every action is a plain
@@ -17,6 +18,7 @@ from companion.ui.base import escape_html, icon_html
 UPDATE_SETTINGS_ROUTE = "/update-settings"
 MODE_ROUTE = "/update-settings/mode"
 ACCEPT_ROUTE = "/update-settings/accept"
+CANCEL_ROUTE = "/update-settings/cancel"
 
 MODE_FIELD = "mode"
 MODE_AUTO = "auto"
@@ -31,6 +33,8 @@ FLASH_MODE_ASK = "update_mode_ask"
 FLASH_MODE_FAILED = "update_mode_failed"
 FLASH_ACCEPTED = "update_accepted"
 FLASH_UNAVAILABLE = "update_unavailable"
+FLASH_CANCELLED = "update_cancelled"
+FLASH_CANCEL_UNAVAILABLE = "update_cancel_unavailable"
 
 _ROW_INSTALLED = i18n.msg("update_settings.row_installed", "Installed version")
 _NOT_REPORTED = i18n.msg("update_settings.not_reported", "Not reported yet")
@@ -80,10 +84,13 @@ _PENDING_HELD_SENTENCE = i18n.msg(
     "Your frame will install it when quiet hours end, with enough battery.")
 _IMPORTANT_NOTE = i18n.msg(
     "update_settings.important_note",
-    "It installs without your approval, but never on low battery or during quiet hours.")
+    "It installs without your approval at the next wake, outside quiet hours and "
+    "with enough battery.")
 _NOTES_TITLE = i18n.msg("update_settings.notes_title", "What's new")
 _INSTALL = i18n.msg("update_settings.install", "Install")
 _INSTALL_ARIA = i18n.msg("update_settings.install_aria", "Install %s")
+_CANCEL = i18n.msg("update_settings.cancel", "Cancel")
+_CANCEL_ARIA = i18n.msg("update_settings.cancel_aria", "Cancel the installation of %s")
 
 FLASH_MODE_AUTO_TEXT = i18n.msg(
     "update_settings.flash_mode_auto", "Automatic updates are on.")
@@ -97,6 +104,12 @@ FLASH_ACCEPTED_TEXT = i18n.msg(
     "Update accepted. It installs at the next allowed wake.")
 FLASH_UNAVAILABLE_TEXT = i18n.msg(
     "update_settings.flash_unavailable", "That update is no longer available.")
+FLASH_CANCELLED_TEXT = i18n.msg(
+    "update_settings.flash_cancelled",
+    "Installation cancelled. The update stays offered here.")
+FLASH_CANCEL_UNAVAILABLE_TEXT = i18n.msg(
+    "update_settings.flash_cancel_unavailable",
+    "Nothing to cancel — that update is no longer waiting to install.")
 
 # On a group: its rows' detail sentences read as hints (caption size, muted ink).
 HINTS_CLASS = "group-block--hints"
@@ -258,12 +271,32 @@ def _install_form(version, action):
         escape_html(action), _csrf_and_hidden(**hidden), button)
 
 
-def card_html(facts, accept_action):
+def _cancel_form(version, action):
+    """Cancel an accepted update before it installs: a plain form that names
+    the version the person saw, so a stale page changes nothing."""
+    button = ui_components.button_html(
+        i18n.t(_CANCEL), "secondary", button_type="submit",
+        attrs=' aria-label="%s"' % escape_html(i18n.t(_CANCEL_ARIA) % version))
+    return '<form method="post" action="%s">%s%s</form>' % (
+        escape_html(action), _csrf_and_hidden(**{VERSION_FIELD: version}), button)
+
+
+def is_cancellable(facts):
+    """True while the owner's own acceptance, not the mode or an important
+    update, is what makes the release install: automatic updates off, this
+    release accepted and not installed yet."""
+    return (
+        facts.get("owner_state") == "pending" and facts.get("mode") != MODE_AUTO
+        and not facts.get("critical") and bool(facts.get("target_version"))
+        and facts.get("accepted_version") == facts.get("target_version"))
+
+
+def card_html(facts, accept_action, cancel_action):
     """The one card of an update that concerns the owner, "" for none: the
     promoted release offered with Install (automatic updates off), an update
-    that installs at the next wake (automatic updates on, or accepted), or an
-    important update that installs without asking. It never offers a way to
-    postpone."""
+    that installs at the next wake (automatic updates on, or accepted; an
+    accepted one carries Cancel), or an important update that installs without
+    asking. It never offers a way to postpone."""
     state = facts.get("owner_state")
     version = facts.get("target_version")
     if not version or state not in ("available", "pending", "critical"):
@@ -281,4 +314,5 @@ def card_html(facts, accept_action):
     template = _PENDING_HELD_SENTENCE if facts.get("held") else _PENDING_SENTENCE
     return _card(
         "neutral", "icon-info", _CARD_PENDING, version,
-        body + _hint_html(escape_html(i18n.t(template))))
+        body + _hint_html(escape_html(i18n.t(template))),
+        _cancel_form(version, cancel_action) if is_cancellable(facts) else "")

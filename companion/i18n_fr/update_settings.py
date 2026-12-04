@@ -48,10 +48,12 @@ MESSAGES = {
         "suffisante.",
     "update_settings.notes_title": "Nouveautés",
     "update_settings.important_note":
-        "Elle s’installe sans votre accord, mais jamais sur batterie faible ni "
-        "pendant les heures calmes.",
+        "Elle s’installe sans votre accord au prochain réveil, hors heures calmes "
+        "et si la batterie est suffisante.",
     "update_settings.install": "Installer",
     "update_settings.install_aria": "Installer %s",
+    "update_settings.cancel": "Annuler",
+    "update_settings.cancel_aria": "Annuler l’installation de %s",
 
     "update_settings.flash_mode_auto": "Les mises à jour automatiques sont activées.",
     "update_settings.flash_mode_ask":
@@ -62,4 +64,8 @@ MESSAGES = {
     "update_settings.flash_accepted":
         "Mise à jour acceptée. Elle s’installe au prochain réveil autorisé.",
     "update_settings.flash_unavailable": "Cette mise à jour n’est plus disponible.",
+    "update_settings.flash_cancelled":
+        "Installation annulée. La mise à jour reste proposée ici.",
+    "update_settings.flash_cancel_unavailable":
+        "Rien à annuler — cette mise à jour n’attend plus d’être installée.",
 }

@@ -144,7 +144,8 @@ def render(view, facts):
             purpose_hint=True)
         + update_settings_page.trouble_html(facts)
         + update_settings_page.card_html(
-            facts, path(view.device_id, update_settings_page.ACCEPT_ROUTE))
+            facts, path(view.device_id, update_settings_page.ACCEPT_ROUTE),
+            path(view.device_id, update_settings_page.CANCEL_ROUTE))
         + _frame_group(view)
         + _access_group(view)
         + update_settings_page.updates_group_html(
