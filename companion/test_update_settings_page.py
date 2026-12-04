@@ -162,13 +162,13 @@ def test_with_nothing_promoted_there_is_no_card(rig):
     assert not tree.select(".update-cta")
 
 
-def test_an_ask_me_frame_sees_the_promoted_release_with_its_summary_and_install(rig):
+def test_an_ask_me_frame_sees_the_promoted_release_with_its_notes_and_install(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
     _body, tree = _page(rig)
     card = _card(tree)
     assert "Update available" in card.text()
-    assert uss.NEW in card.text() and uss.SUMMARY_EN in card.text()
+    assert uss.NEW in card.text() and "Wi-Fi reading and a clearer health log" in card.text()
     forms = card.select("form")
     assert len(forms) == 1
     assert forms[0].attrs["action"] == rig.path("/update-settings/accept")
@@ -189,12 +189,14 @@ def test_the_card_has_no_later_choice_and_no_postponement_anywhere(rig):
             assert word not in lowered, word
 
 
-def test_the_summary_is_in_the_page_language(rig):
+def test_the_administrators_summary_is_not_on_the_owner_card_in_either_language(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
-    _body, tree = _page(rig, lang="fr")
-    assert uss.SUMMARY_FR in _card(tree).text()
-    assert uss.SUMMARY_EN not in _card(tree).text()
+    for lang, summary in ((None, uss.SUMMARY_EN), ("fr", uss.SUMMARY_FR)):
+        body, tree = _page(rig, lang=lang)
+        assert summary not in _card(tree).text()
+        assert not tree.select(".update-card__summary")
+        assert summary not in body
 
 
 def test_an_accepted_release_reads_as_installing_at_the_next_wake(rig):
@@ -254,27 +256,30 @@ def long_rig(tmp_path):
     built.server.stop()
 
 
-def test_a_short_note_reads_under_the_headline_with_no_disclosure(rig):
+def _shown(card):
+    return card.select(".update-notes > ul.update-notes__list > li")
+
+
+def test_a_short_release_lists_its_notes_with_no_disclosure(rig):
     rig.promote()
     rig.save_config(update_mode="ask")
     _body, tree = _page(rig)
     card = _card(tree)
     assert not card.select("details")
-    assert [li.text().strip() for li in card.select("ul.update-notes__list li")] \
-        == ["Wi-Fi reading and a clearer health log"]
+    assert [li.text().strip() for li in _shown(card)] == ["Wi-Fi reading and a clearer health log"]
+    assert card.select_one(".update-notes__title").text().strip() == "What's new"
 
 
-def test_long_notes_sit_behind_a_whats_new_disclosure_under_the_headline(long_rig):
+def test_the_first_three_notes_are_in_view_and_the_rest_sit_behind_show_all(long_rig):
     _body, tree = _page(long_rig)
     card = _card(tree)
-    # The headline stays in view; the full notes are inside one closed disclosure.
-    assert uss.SUMMARY_EN in card.select_one(".update-card__summary").text()
-    details = card.select("details.update-notes")
+    assert [li.text().strip().split(" ")[0] for li in _shown(card)] == ["Clearer", "The", "Battery"]
+    details = card.select("details.update-notes__more")
     assert len(details) == 1 and "open" not in details[0].attrs
-    assert details[0].select_one("summary").text().strip() == "What's new"
-    items = details[0].select("ul.update-notes__list > li")
-    assert len(items) == len(uss.LONG_NOTES)
-    assert not card.select(".update-card__summary details")
+    assert details[0].select_one("summary").text().strip() == "Show all"
+    rest = details[0].select("ul.update-notes__list > li")
+    assert len(rest) == len(uss.LONG_NOTES) - 3
+    assert len(card.select("details")) == 1
 
 
 def test_a_note_of_two_paragraphs_keeps_both_paragraphs(long_rig):
@@ -291,25 +296,13 @@ def test_release_notes_are_shown_as_text_never_as_markup(long_rig):
     assert "<b>bold</b>" in _card(tree).text()
 
 
-def test_the_notes_disclosure_is_in_french_and_the_notes_keep_their_own_text(long_rig):
+def test_the_notes_title_and_disclosure_are_in_french_and_the_notes_keep_their_own_text(long_rig):
     _body, tree = _page(long_rig, lang="fr")
     card = _card(tree)
-    assert card.select_one("details.update-notes summary").text().strip() == "Nouveautés"
-    assert uss.SUMMARY_FR in card.select_one(".update-card__summary").text()
+    assert card.select_one(".update-notes__title").text().strip() == "Nouveautés"
+    assert card.select_one("details.update-notes__more summary").text().strip() == "Tout voir"
     assert len(card.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES)
-
-
-def test_a_release_without_a_summary_does_not_repeat_its_first_note(tmp_path):
-    rig = uss.build(tmp_path, new_notes=uss.LONG_NOTES)
-    try:
-        rig.promote(summary_en="", summary_fr="")
-        rig.save_config(update_mode="ask")
-        _body, tree = _page(rig)
-        card = _card(tree)
-        assert card.select_one(".update-card__summary").text().strip() == uss.LONG_NOTES[0]
-        assert len(card.select("ul.update-notes__list > li")) == len(uss.LONG_NOTES) - 1
-    finally:
-        rig.server.stop()
+    assert uss.SUMMARY_FR not in card.text()
 
 
 def test_the_notes_also_show_on_the_pending_card(long_rig):

@@ -47,6 +47,7 @@ MESSAGES = {
         "Votre cadre l’installera à la fin des heures calmes, si la batterie est "
         "suffisante.",
     "update_settings.notes_title": "Nouveautés",
+    "update_settings.notes_all": "Tout voir",
     "update_settings.important_note":
         "Elle s’installe sans votre accord, mais jamais sur batterie faible ni "
         "pendant les heures calmes.",

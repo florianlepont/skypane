@@ -87,20 +87,26 @@ def test_the_page_fits_at_360px_and_every_control_is_44px(new_context, rig, lang
         assert _no_sideways_scroll(page)
         assert _height(page.locator("button.switch")) >= MIN_TAP_PX - SUBPIXEL
         assert _height(page.locator(".update-cta button")) >= MIN_TAP_PX - SUBPIXEL
-        assert page.locator(".update-card__summary").inner_text() \
-            == ("Clearer Wi-Fi reading" if lang == "en" else "Lecture Wi-Fi plus claire")
+        # The administrator's summary is not on the owner's card.
+        lines = [line.strip() for line in page.locator(".update-cta").inner_text().splitlines()]
+        assert ("Clearer Wi-Fi reading" if lang == "en" else "Lecture Wi-Fi plus claire") \
+            not in lines
+        assert page.locator(".update-notes__title").inner_text().strip() \
+            == ("What's new" if lang == "en" else "Nouveautés")
+        # The first three notes are in view with no click; the rest wait behind Show all.
+        shown = page.locator(".update-notes > .update-notes__list > li")
+        assert shown.count() == 3 and all(shown.nth(i).is_visible() for i in range(3))
         summary = page.locator(".update-notes__summary")
         assert _height(summary) >= MIN_TAP_PX - SUBPIXEL
-        assert summary.inner_text().strip() == ("What's new" if lang == "en" else "Nouveautés")
-        # Closed: the notes are not painted, the headline and Install are.
-        assert page.locator(".update-notes__list").is_hidden()
+        assert summary.inner_text().strip() == ("Show all" if lang == "en" else "Tout voir")
+        assert page.locator(".update-notes__more .update-notes__list").is_hidden()
         assert page.locator(".update-card__badge").is_visible()
     finally:
         context.close()
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_whats_new_disclosure_opens_without_scripts_and_reads_well(new_context, rig, lang):
+def test_show_all_opens_without_scripts_and_the_notes_read_well(new_context, rig, lang):
     frame_dir = {d.id: d.state_dir for d in device_scope.load_devices(rig.state_dir)}[
         rig.seed.owned_id]
     device_config.save_device_config(frame_dir, update_mode="ask")
@@ -110,10 +116,10 @@ def test_the_whats_new_disclosure_opens_without_scripts_and_reads_well(new_conte
     try:
         page.locator(".update-notes__summary").click()
         items = page.locator(".update-notes__list > li")
-        assert page.locator("details.update-notes").get_attribute("open") is not None
+        assert page.locator("details.update-notes__more").get_attribute("open") is not None
         assert items.count() == len(uss.LONG_NOTES)
         # Bullets, spacing and a wrapped long token: nothing wider than the phone.
-        assert page.locator(".update-notes__list").evaluate(
+        assert page.locator(".update-notes__list").first.evaluate(
             "el => getComputedStyle(el).listStyleType") == "disc"
         assert items.first.evaluate("el => getComputedStyle(el).display") == "list-item"
         assert _no_sideways_scroll(page)
@@ -124,7 +130,7 @@ def test_the_whats_new_disclosure_opens_without_scripts_and_reads_well(new_conte
             assert box["x"] + box["width"] <= card["x"] + card["width"] + SUBPIXEL
         assert page.locator(".update-notes__list li p").count() == 2
         # Markup in a note is shown as text.
-        assert "<b>bold</b>" in page.locator(".update-notes__list").inner_text()
+        assert "<b>bold</b>" in page.locator(".update-notes").inner_text()
         assert page.locator(".update-notes__list b, .update-notes__list script").count() == 0
         assert _height(page.locator(".update-cta button")) >= MIN_TAP_PX - SUBPIXEL
     finally:
@@ -157,6 +163,14 @@ def _contrast(foreground, background):
     return (lighter + 0.05) / (darker + 0.05)
 
 
+def _over(top, bottom):
+    """The opaque colour of `top` (a computed colour with alpha) painted over `bottom`."""
+    red, green, blue, alpha = _channels(top)
+    base = _channels(bottom)
+    mixed = [alpha * c + (1 - alpha) * b for c, b in zip((red, green, blue), base[:3])]
+    return "rgb(%f, %f, %f)" % tuple(mixed)
+
+
 def _style(page, selector, prop):
     return page.locator(selector).first.evaluate(
         "(el, prop) => getComputedStyle(el)[prop]", prop)
@@ -186,15 +200,82 @@ def test_the_card_and_the_hints_are_legible_in_both_themes(new_context, rig, the
         assert _style(page, ".page-header__purpose", "fontSize") == "13px"
         canvas = _set_ui_theme(page, theme)["canvas"]
         assert _contrast(_style(page, ".page-header__purpose", "color"), canvas) >= 4.5
-        # The headline, the notes and the pill read at AA too, and the badge is a tinted circle.
-        for selector in (".update-card__summary", ".update-notes__list li", ".update-card__title",
-                         ".update-card__version .banner__pill"):
+        # The notes and the "Show all" row read at AA on the card; the title on its tinted band
+        # and the version pill on its own fill do too.
+        for selector in (".update-notes__list li", ".update-notes__summary",
+                         ".update-notes__title"):
             assert _contrast(_style(page, selector, "color"), card_bg) >= 4.5, selector
+        band_bg = _over(_style(page, ".update-card__head", "backgroundColor"), card_bg)
+        assert _contrast(_style(page, ".update-card__title", "color"), band_bg) >= 4.5
+        pill_bg = _over(_style(page, ".update-card__version .banner__pill", "backgroundColor"), card_bg)
+        assert _contrast(_style(page, ".update-card__version .banner__pill", "color"), pill_bg) >= 4.5
+        # The badge is a solid circle whose icon holds 3:1; the band is a tint, not the surface.
+        badge_bg = _style(page, ".update-card__badge", "backgroundColor")
         assert _style(page, ".update-card__badge", "borderRadius") not in ("0px", "")
-        assert _style(page, ".update-card__badge", "backgroundColor") != card_bg
+        assert _contrast(_style(page, ".update-card__badge", "color"), badge_bg) >= 3.0
+        assert band_bg != _over(card_bg, card_bg)
+        # Bullets take the card's tone: the accent, or the warning colour when important.
+        marker = page.locator(".update-notes__list li").first.evaluate(
+            "el => getComputedStyle(el, '::marker').color")
+        assert _channels(marker)[:3] == _channels(badge_bg)[:3]
         assert _no_sideways_scroll(page)
     finally:
         context.close()
+
+
+_LABEL_GEOMETRY = """() => [...document.querySelectorAll('main .group-block')]
+  .filter(block => !block.closest('dialog') && block.querySelector('.section-label'))
+  .map(block => {
+    const label = block.querySelector('.section-label').getBoundingClientRect();
+    const group = block.querySelector('.group').getBoundingClientRect();
+    const before = block.previousElementSibling.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(block.querySelector('.section-label')).paddingLeft);
+    return {text: block.querySelector('.section-label').textContent,
+            textLeft: label.left + inset, groupLeft: group.left,
+            above: label.top - before.bottom, below: group.top - label.bottom};
+  })"""
+
+
+def _settled(page, script):
+    """`script`'s result after every finite animation has ended: the groups ease in from a
+    few pixels lower, after a staggered delay, so an earlier read would measure the offset."""
+    page.evaluate(
+        "() => Promise.all(document.getAnimations()"
+        ".filter(a => Number.isFinite(a.effect.getComputedTiming().endTime))"
+        ".map(a => a.finished.catch(() => null)))")
+    return page.evaluate(script)
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize("width", [360, 1280])
+def test_the_group_labels_share_the_account_pages_inset_and_vertical_rhythm(
+        new_context, rig, lang, width):
+    frame_dir = {d.id: d.state_dir for d in device_scope.load_devices(rig.state_dir)}[
+        rig.seed.owned_id]
+    device_config.save_device_config(frame_dir, update_mode="ask")
+    viewport = {"width": width, "height": 900}
+    measured = {}
+    for name, path in (("settings", _page_path(rig)), ("account", "/account")):
+        context, page = _open(
+            new_context, rig, "owner", path=path, lang=lang, viewport=viewport,
+            java_script_enabled=False)
+        try:
+            measured[name] = _settled(page, _LABEL_GEOMETRY)
+        finally:
+            context.close()
+    account, settings = measured["account"], measured["settings"]
+    assert len(settings) == 3 and len(account) >= 3
+    # The reference: every Account label after the first sits one group gap under the group above.
+    gap_above, gap_below = account[1]["above"], account[1]["below"]
+    inset = account[1]["textLeft"] - account[1]["groupLeft"]
+    assert gap_above > 0 and gap_below > 0
+    for entry in settings:
+        # Same left edge as the Account labels (the group's edge plus the row inset),
+        # the same space above (also when a card sits above) and under the label.
+        assert abs(entry["textLeft"] - account[1]["textLeft"]) <= SUBPIXEL, entry
+        assert abs(entry["textLeft"] - entry["groupLeft"] - inset) <= SUBPIXEL, entry
+        assert abs(entry["above"] - gap_above) <= SUBPIXEL, entry
+        assert abs(entry["below"] - gap_below) <= SUBPIXEL, entry
 
 
 def test_the_switch_posts_without_scripts_and_comes_back_off(new_context, rig):

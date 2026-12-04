@@ -82,6 +82,7 @@ _IMPORTANT_NOTE = i18n.msg(
     "update_settings.important_note",
     "It installs without your approval, but never on low battery or during quiet hours.")
 _NOTES_TITLE = i18n.msg("update_settings.notes_title", "What's new")
+_NOTES_ALL = i18n.msg("update_settings.notes_all", "Show all")
 _INSTALL = i18n.msg("update_settings.install", "Install")
 _INSTALL_ARIA = i18n.msg("update_settings.install_aria", "Install %s")
 
@@ -100,9 +101,8 @@ FLASH_UNAVAILABLE_TEXT = i18n.msg(
 
 # On a group: its rows' detail sentences read as hints (caption size, muted ink).
 HINTS_CLASS = "group-block--hints"
-# A release with more notes, or more text, than this sits behind "What's new".
-_NOTES_INLINE_MAX = 3
-_NOTES_INLINE_CHARS = 240
+# The notes in plain view on the card; any further ones sit behind "Show all".
+_NOTES_SHOWN = 3
 _MODE_LABEL_ID = "update-mode-label"
 _RESULT_PILLS = {
     "installed": (_RESULT_INSTALLED, "ok", "dot--ok"),
@@ -218,31 +218,34 @@ def _note_html(note):
 
 
 def _notes_html(facts):
-    """The release's notes under its headline: a bulleted list, shown in place
-    when it is short and behind one "What's new" disclosure (a plain
-    `<details>`, which opens with scripts blocked) when it runs past a few
-    lines. A first note that is the headline itself is not repeated."""
-    headline = facts.get("summary") or ""
-    notes = [n for n in facts.get("notes") or [] if n != headline]
+    """The release's notes: a small "What's new" title, then the first few
+    notes as a bulleted list in plain view and, when there are more, the rest
+    behind one "Show all" disclosure (a plain `<details>`, which opens with
+    scripts blocked). The notes are the card's content: there is no separate
+    headline."""
+    notes = facts.get("notes") or []
     if not notes:
         return ""
-    list_html = '<ul class="update-notes__list">%s</ul>' % "".join(
-        _note_html(note) for note in notes)
-    if len(notes) <= _NOTES_INLINE_MAX and sum(map(len, notes)) <= _NOTES_INLINE_CHARS \
-            and not any("\n\n" in note for note in notes):
-        return '<div class="update-notes update-notes--inline">%s</div>' % list_html
-    return (
-        '<details class="update-notes"><summary class="update-notes__summary">'
+    shown, rest = notes[:_NOTES_SHOWN], notes[_NOTES_SHOWN:]
+    more = (
+        '<details class="update-notes__more"><summary class="update-notes__summary">'
         "<span>%s</span>%s</summary>%s</details>"
-    ) % (escape_html(i18n.t(_NOTES_TITLE)),
-         icon_html("icon-chevron-right", 16, "update-notes__chevron"), list_html)
+    ) % (escape_html(i18n.t(_NOTES_ALL)),
+         icon_html("icon-chevron-right", 16, "update-notes__chevron"), _notes_list(rest)
+         ) if rest else ""
+    return '<div class="update-notes"><h3 class="update-notes__title">%s</h3>%s%s</div>' % (
+        escape_html(i18n.t(_NOTES_TITLE)), _notes_list(shown), more)
+
+
+def _notes_list(notes):
+    return '<ul class="update-notes__list">%s</ul>' % "".join(_note_html(n) for n in notes)
 
 
 def _card(tone, icon_id, title, version, body_html, action_html=""):
     """The card: a tinted icon badge beside the title with the version as a
-    pill under it, then `body_html` (headline, notes, hint) and the action."""
+    pill under it in a tinted band, then `body_html` (notes, hint) and the action."""
     pill = ui_components.pill_html(
-        version, "warn" if tone == "important" else "info", extra_class="mono")
+        version, "warn" if tone == "important" else None, extra_class="mono")
     action = '<div class="update-actions">%s</div>' % action_html if action_html else ""
     return (
         '<section class="update-cta update-card update-card--%s" '
@@ -251,11 +254,6 @@ def _card(tone, icon_id, title, version, body_html, action_html=""):
         '<div class="update-card__heading"><h2 class="update-card__title" id="update-cta-title">%s</h2>'
         '<p class="update-card__version">%s</p></div></div>%s%s</section>'
     ) % (tone, icon_html(icon_id, 22), escape_html(i18n.t(title)), pill, body_html, action)
-
-
-def _headline_html(facts):
-    summary = facts.get("summary")
-    return '<p class="update-card__summary">%s</p>' % escape_html(summary) if summary else ""
 
 
 def _hint_html(text_html):
@@ -281,7 +279,7 @@ def card_html(facts, accept_action):
     version = facts.get("target_version")
     if not version or state not in ("available", "pending", "critical"):
         return ""
-    body = _headline_html(facts) + _notes_html(facts)
+    body = _notes_html(facts)
     if state == "available":
         return _card(
             "neutral", "icon-upload", _CARD_AVAILABLE, version,
