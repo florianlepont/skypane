@@ -48,10 +48,12 @@ extension spanning the saved quiet-hours window. led_enabled mirrors
 the companion app's saved bring-up-LED setting; --image-url-scheme lets
 image_url advertise https behind a TLS-terminating reverse proxy.
 
-The same response's firmware field is the operator's scheduled release,
-or null, computed by server/firmware/registry.py's compute_offer() from
-the request's own X-Fw-Version/X-Ota-Result headers, which this file
-records into <state-dir>/firmware/device_report.json. A served release
+The same response's firmware field is the release the frame is offered,
+or null: the operator's scheduled release or the recommended release of the
+frame's hardware type, decided by server/firmware/offer_policy.py's
+decide_offer() from the request's own X-Fw-Version/X-Ota-Result/
+X-Battery-Mv headers; this file records the first two into
+<state-dir>/firmware/device_report.json. A served release
 image is fetched from GET /fw/<sha256>.bin, content-addressed against
 that same registry; any other name, or a sha never published, is 404 -
 unlike /img/, nothing here prunes a release image once published.
@@ -102,6 +104,7 @@ from server import (
     device_dirs, fleet_db, fleet_ops, hardware,
     history_db, image_container, state_store,
 )
+from server.firmware import offer_policy
 from server.firmware import registry as firmware_registry
 from server.pairing import code as pairing_code
 from server.pairing import image as pairing_image
@@ -519,22 +522,49 @@ def _record_device_health(device_state_dir, headers, battery_mv):
         pass
 
 
-def _offer_for_type(registry, entry, battery_low_active, base_url, hardware_type):
-    """compute_offer() over one type's document, withheld unless the
-    matched release belongs to `hardware_type` as well.
+def _in_quiet_hours(device_state_dir, now_utc):
+    """True when `now_utc` falls inside the frame's saved quiet-hours
+    window, evaluated in the frame's own zone; False when quiet hours are
+    off. Reads the same saved window sleep_s extends over.
     """
-    if hardware_type is None:
-        return None
+    window = read_quiet_hours(device_state_dir)
+    if window is None:
+        return False
+    remaining = seconds_until_quiet_hours_end(
+        now_utc, window[0], window[1], read_timezone(device_state_dir))
+    return remaining is not None
+
+
+def _schedule_rules(registry, entry, battery_low_active, base_url):
+    """The schedule's rule set as the registry module serves it: the
+    offer from `compute_offer()` with a coarse reason (the device
+    response never carries one).
+    """
     offer = firmware_registry.compute_offer(registry, entry, battery_low_active, base_url)
-    if offer is None:
-        return None
-    sha256 = offer["sha256"][len("sha256:"):]
+    return offer, ("offered" if offer is not None else "no_target")
+
+
+def _offer_for_type(registry, entry, device_id, hardware_type, base_url, **gates):
+    """The offer decision for one frame over one type's document. The
+    decision is withheld unless the matched release belongs to
+    `hardware_type` as well, and a frame of no resolved type gets none.
+    """
+    none = offer_policy.OfferDecision(None, "no_target", None, None)
+    if hardware_type is None:
+        return none
+    inputs = offer_policy.OfferInputs(
+        registry=registry, hardware_type=hardware_type, device_id=device_id,
+        device_entry=entry, now=_utc_now_iso(), base_url=base_url, **gates)
+    decision = offer_policy.decide_offer(inputs, _schedule_rules)
+    if decision.offer is None:
+        return decision
+    sha256 = decision.offer["sha256"][len("sha256:"):]
     release = next(
         (r for r in registry.get("releases", [])
-         if r.get("sha256") == sha256 and r.get("version") == offer["version"]), None)
+         if r.get("sha256") == sha256 and r.get("version") == decision.offer["version"]), None)
     if release is None or release.get("hardware_type") != hardware_type:
-        return None
-    return offer
+        return none
+    return decision
 
 
 def _registry_for_type(state_dir, hardware_type):
@@ -601,9 +631,46 @@ def _write_device_report(state_dir, doc):
     _atomic_write(path, json.dumps(doc, indent=1, sort_keys=True))
 
 
+def _append_result_event(entry, next_seq, registry, ota_result):
+    """Append the "result" event for this request's X-Ota-Result to the
+    report entry; returns the event's seq.
+    """
+    token, result_version = ota_result
+    schedule = registry.get("schedule")
+    schedule_id = schedule.get("id") if schedule is not None else None
+    schedule_version = schedule.get("version") if schedule is not None else None
+    # The firmware resends its last X-Ota-Result on every poll
+    # until a 200 response parses it, so a late or duplicate
+    # delivery is routine, not an edge case. Attribute this
+    # event to the *current* schedule only when the reported
+    # version actually matches it -- otherwise this is a result
+    # for a schedule the operator has since replaced or
+    # cancelled (or the same result outrunning its own 200), and
+    # crediting it to whatever schedule happens to be current
+    # now would move that unrelated schedule's attempt counter
+    # or clear it outright.
+    event_schedule_id = schedule_id if result_version == schedule_version else None
+    # Every reported result counts as an attempt, even when it
+    # repeats the previous one exactly. A repeat can be the same
+    # report resent because its response was lost, or a genuine
+    # new attempt that failed the same way; both arrive between
+    # two offers, so they cannot be told apart here. Counting
+    # both errs towards failing a release one attempt early,
+    # which the operator can reschedule, rather than never
+    # reaching MAX_ATTEMPTS and re-offering a bad image on every
+    # wake.
+    next_seq += 1
+    entry["events"].append({
+        "seq": next_seq, "at": _utc_now_iso(), "kind": "result",
+        "schedule_id": event_schedule_id, "token": token, "version": result_version,
+    })
+    return next_seq
+
+
 def _record_device_report_and_offer(
         state_dir, headers, image_url_scheme, host, device_state_dir=None,
-        hardware_type=_UNSET, withhold_offer=False):
+        hardware_type=_UNSET, withhold_offer=False, battery_mv=None,
+        battery_min_mv=None):
     """The single call GET /device/v1/display makes for the whole OTA
     offer contract: parse this request's X-Fw-Version/X-Ota-Result,
     resolve which device sent it, update firmware/device_report.json
@@ -616,9 +683,11 @@ def _record_device_report_and_offer(
     this function makes are already tolerant and never raise. The OTA
     registry and device report always live under `state_dir`;
     `device_state_dir` (default `state_dir`) only supplies the device's
-    own battery-low flag. `hardware_type` (default: resolved here) lets the
-    display path resolve it once; `withhold_offer` skips the offer while
-    still recording the report.
+    own battery-low flag and quiet-hours window. `hardware_type` (default:
+    resolved here) lets the display path resolve it once; `withhold_offer`
+    skips the offer while still recording the report. `battery_mv` is this
+    request's own reading (None when absent) and `battery_min_mv` the
+    profile level a recommended release needs (default: the recover level).
     """
     fw_version = parse_fw_version_header(headers.get("X-Fw-Version"))
     ota_result = parse_ota_result_header(headers.get("X-Ota-Result"))
@@ -649,11 +718,8 @@ def _record_device_report_and_offer(
     # as "no offer this poll", never a 500.
     with firmware_registry.registry_lock(state_dir), _device_report_lock:
         registry = _registry_for_type(state_dir, hardware_type)
-        battery_low_active = read_battery_low_active(
-            state_dir if device_state_dir is None else device_state_dir)
-        schedule = registry.get("schedule")
-        schedule_id = schedule.get("id") if schedule is not None else None
-        schedule_version = schedule.get("version") if schedule is not None else None
+        frame_dir = state_dir if device_state_dir is None else device_state_dir
+        battery_low_active = read_battery_low_active(frame_dir)
 
         device_report = firmware_registry.load_device_report(state_dir)
         devices = device_report["devices"]
@@ -668,41 +734,29 @@ def _record_device_report_and_offer(
             changed = True
 
         if ota_result is not None:
-            token, result_version = ota_result
-            # The firmware resends its last X-Ota-Result on every poll
-            # until a 200 response parses it, so a late or duplicate
-            # delivery is routine, not an edge case. Attribute this
-            # event to the *current* schedule only when the reported
-            # version actually matches it -- otherwise this is a result
-            # for a schedule the operator has since replaced or
-            # cancelled (or the same result outrunning its own 200), and
-            # crediting it to whatever schedule happens to be current
-            # now would move that unrelated schedule's attempt counter
-            # or clear it outright.
-            event_schedule_id = schedule_id if result_version == schedule_version else None
-            # Every reported result counts as an attempt, even when it
-            # repeats the previous one exactly. A repeat can be the same
-            # report resent because its response was lost, or a genuine
-            # new attempt that failed the same way; both arrive between
-            # two offers, so they cannot be told apart here. Counting
-            # both errs towards failing a release one attempt early,
-            # which the operator can reschedule, rather than never
-            # reaching MAX_ATTEMPTS and re-offering a bad image on every
-            # wake.
-            next_seq += 1
-            entry["events"].append({
-                "seq": next_seq, "at": _utc_now_iso(), "kind": "result",
-                "schedule_id": event_schedule_id, "token": token, "version": result_version,
-            })
+            next_seq = _append_result_event(entry, next_seq, registry, ota_result)
             changed = True
 
-        offer = None if withhold_offer else _offer_for_type(
-            registry, entry, battery_low_active, base_url, hardware_type)
+        decision = offer_policy.OfferDecision(None, "no_target", None, None)
+        if not withhold_offer:
+            decision = _offer_for_type(
+                registry, entry, device_id, hardware_type, base_url,
+                battery_mv=battery_mv, battery_low_active=battery_low_active,
+                battery_min_mv=(
+                    BATTERY_CRITICAL_RECOVER_MV if battery_min_mv is None
+                    else battery_min_mv),
+                in_quiet_hours=_in_quiet_hours(frame_dir, datetime.now(timezone.utc)))
+        offer = decision.offer
         if offer is not None:
             next_seq += 1
+            schedule = registry.get("schedule")
             entry["events"].append({
                 "seq": next_seq, "at": _utc_now_iso(), "kind": "offered",
-                "schedule_id": schedule_id, "token": None, "version": offer["version"],
+                "schedule_id": (
+                    schedule.get("id")
+                    if decision.source == offer_policy.SOURCE_SCHEDULED and schedule is not None
+                    else None),
+                "token": None, "version": offer["version"],
             })
             changed = True
 
@@ -1081,7 +1135,8 @@ class Handler(BaseHTTPRequestHandler):
             offer = _record_device_report_and_offer(
                 self.args.state_dir, self.headers,
                 self.args.image_url_scheme, host, ctx.state_dir,
-                hardware_type=resolved, withhold_offer=contradiction)
+                hardware_type=resolved, withhold_offer=contradiction,
+                battery_mv=battery_mv, battery_min_mv=ctx.recover_mv)
         except OSError:
             # A full or read-only state dir degrades to "no offer",
             # never a 500 - the panel poll above already succeeded
@@ -1111,11 +1166,13 @@ class Handler(BaseHTTPRequestHandler):
                         ctx.state_dir),
                     ctx.state_dir, battery_mv, ctx.recover_mv),
                 ctx.state_dir),
-            # The operator's scheduled release, gated by
-            # server/firmware/registry.py's compute_offer(). Deliberately
-            # does not go through quiet_hours_sleep_s()/display_off_sleep_s()
-            # above - a scheduled update reaches the frame at its next
-            # wake whatever the display/quiet-hours mode.
+            # The offered release, decided by
+            # server/firmware/offer_policy.py's decide_offer(): the
+            # operator's scheduled release (which reaches the frame at its
+            # next wake whatever the display/quiet-hours mode) or the
+            # recommended release of the frame's type (held back inside
+            # quiet hours and below the battery level). Neither goes
+            # through quiet_hours_sleep_s()/display_off_sleep_s() above.
             "firmware": offer,
             "reset": False,
             # The bring-up LED toggle, from the device's own

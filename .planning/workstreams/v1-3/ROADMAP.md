@@ -134,7 +134,22 @@ Plans:
 **Not in this phase**: staged rollout or test groups, a soak delay before automatic offers (SOAK-01, v2), update e-mail or push notifications, permanent refusal of updates.
 **Must not break**: the v1.2 per-type integrity checks (no mismatched manifest served, no older build offered), the `fp_ota_decide()` trial rules, `stub-server/test_phase47_freeze.py`, the live frame's release path.
 **Research**: deeper research needed (registry redesign: persistent per-type target, per-device attempts, a pure offer function and its offer-table test).
-**Plans**: TBD
+**Plans:** 13 plans (10 waves)
+
+Plans:
+- [ ] 73-01-PLAN.md — Tracer: `versions.py` and the typed `offer_policy.py`, the recommended pointer in the type document, the display path through `decide_offer` with several frames of one type; day-one inertness; `73-VALIDATION.md` (wave 1)
+- [ ] 73-02-PLAN.md — Per-frame update settings in `device_config.json` (`update_settings.py`: mode, accepted version, postponement), expand-only (wave 2)
+- [ ] 73-03-PLAN.md — Complete offer decision: pause, per-(frame, release) attempts, trial pending, ask me, postpone, critical; named offer table and invariant sweep (wave 2)
+- [ ] 73-04-PLAN.md — Bounded policy object and the brake setters (clear, pause, resume, critical, attempt reset); previous-release compatibility (wave 2)
+- [ ] 73-05-PLAN.md — Per-frame reconcile and the two-frame breaker; one frame's failures no longer fail the type (wave 3)
+- [ ] 73-06-PLAN.md — Device server reads each frame's update settings; HTTP proof of ask me, accept, postpone, critical, pause and the live frame (wave 3)
+- [ ] 73-07-PLAN.md — Per-frame facts: `frame_update.py`, `update_view(device_id=)`, companion glue that keeps the MAC server-side (wave 4)
+- [ ] 73-08-PLAN.md — Admin Release policy card: promote with EN/FR summary, clear, pause, resume, critical, breaker reason; audited (wave 5)
+- [ ] 73-09-PLAN.md — Admin per-frame table, per-frame Versions view and Software tile, Retry this frame; browser test (wave 6)
+- [ ] 73-10-PLAN.md — Owner Software page: installed version, last result, Automatic or Ask me; Home pill; leakage test (wave 7)
+- [ ] 73-11-PLAN.md — Owner ask-me card: Install, Later (1, 7, 30 days), postponed and critical wordings, Home note; browser test (wave 8)
+- [ ] 73-12-PLAN.md — Strict mypy entries, ARCHITECTURE.md, deploy runbook with docs test, `73-ROLLOUT.md` (wave 9)
+- [ ] 73-13-PLAN.md — Closing: `73-VERIFICATION.md`, validation contract, tracking updates through the GSD tools (wave 10)
 **UI hint**: yes
 
 ### Phase 74: Frame Preparation from the Admin Console
@@ -261,7 +276,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 |-------|-----------|----------------|--------|-----------|
 | 71. Battery History Retention and Fleet Read-Out | v1.3 | 0/10 | Planned | - |
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
-| 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 0/TBD | Not started | - |
+| 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 0/13 | Planned | - |
 | 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |

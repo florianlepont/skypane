@@ -14,7 +14,9 @@ the four surfaces from drifting apart on what "scheduled" or "at the
 floor" means.
 
 The pure functions (offer, reconcile, view, version ordering) are defined
-in `server/firmware/offer.py` and imported here, so every caller keeps
+in `server/firmware/offer.py` (the typed offer decision in
+`server/firmware/offer_policy.py`, the version helpers in
+`server/firmware/versions.py`) and imported here, so every caller keeps
 using this module.
 
 Storage layout under `state_dir`:
@@ -24,6 +26,10 @@ Storage layout under `state_dir`:
   firmware/registry.<key>.json -- the same document for any other hardware
                                    type; schedule, floor and reconcile
                                    counter are independent per document.
+                                   Each document also carries a `policy` object
+                                   (the recommended release of its type);
+                                   it is omitted from disk while empty, so a
+                                   document that never had one keeps its bytes.
   firmware/registry.json.pre-fleet -- the original registry.json bytes,
                                    copied once before its first rewrite.
   firmware/<sha256>.bin        -- release images, content-addressed.
@@ -228,10 +234,73 @@ def _default_registry(hardware_type=hardware.LEGACY_KEY):
         "schedule": None,
         "last_outcome": None,
         "reconciled_seq": 0,
+        "policy": _default_policy(),
     }
     if hardware_type != hardware.LEGACY_KEY:
         doc["hardware_type"] = hardware_type
     return doc
+
+
+def _default_policy():
+    """The empty update policy of one type document: no recommended
+    release and no per-release or per-frame accounting.
+    """
+    return {
+        "recommended": None,
+        "paused": {},
+        "devices": {},
+        "last_result": {},
+        "breaker": {},
+    }
+
+
+# The longest owner-facing summary stored with a recommended release.
+_MAX_SUMMARY_CHARS = 300
+
+
+def _normalise_summary(value):
+    """{"en", "fr"} strings cut to _MAX_SUMMARY_CHARS; anything that is
+    not a mapping of strings reads as empty summaries.
+    """
+    summary = value if isinstance(value, dict) else {}
+    return {
+        lang: summary[lang][:_MAX_SUMMARY_CHARS] if isinstance(summary.get(lang), str) else ""
+        for lang in ("en", "fr")
+    }
+
+
+def _normalise_recommended(value):
+    """The recommended-release pointer, field by field; a malformed one
+    reads as no pointer at all, so a hostile or corrupt file can only ever
+    withdraw the recommendation, never make up a target.
+    """
+    if not isinstance(value, dict):
+        return None
+    version = value.get("version")
+    sha256 = value.get("sha256")
+    set_at = value.get("set_at")
+    if not isinstance(version, str) or len(version) > VERSION_MAX_LEN or not VERSION_RE.match(version):
+        return None
+    if not isinstance(sha256, str) or not SHA256_HEX_RE.match(sha256):
+        return None
+    if not isinstance(set_at, str):
+        return None
+    critical = value.get("critical")
+    return {
+        "version": version, "sha256": sha256, "set_at": set_at,
+        "critical": critical if isinstance(critical, bool) else False,
+        "summary": _normalise_summary(value.get("summary")),
+    }
+
+
+def _normalise_policy(value):
+    """The update policy of a type document. Only the recommended pointer is
+    read from the file; the other keys stay at their empty default.
+    """
+    policy = _default_policy()
+    if isinstance(value, dict):
+        policy["recommended"] = _normalise_recommended(value.get("recommended"))
+    return policy
 
 
 def _normalise_release(value, hardware_type=hardware.LEGACY_KEY):
@@ -359,6 +428,7 @@ def _normalise_registry(data, hardware_type=hardware.LEGACY_KEY):
         "schedule": _normalise_schedule(data.get("schedule")),
         "last_outcome": _normalise_last_outcome(data.get("last_outcome")),
         "reconciled_seq": reconciled_seq,
+        "policy": _normalise_policy(data.get("policy")),
     }
     if hardware_type != hardware.LEGACY_KEY:
         doc["hardware_type"] = hardware_type
@@ -454,11 +524,15 @@ def _write_pre_fleet_copy(path):
 def _serialisable(doc):
     """The legacy document keeps its original shape on disk: release
     entries carry no hardware_type or build there (both are filled in at
-    read time). Other types store the full entries.
+    read time). Other types store the full entries. An empty policy is
+    never written, so a document that never had one keeps its bytes and
+    the previous release, which ignores the key, reads the same file.
     """
-    if _document_type(doc) != hardware.LEGACY_KEY:
-        return doc
     out = dict(doc)
+    if out.get("policy") == _default_policy():
+        del out["policy"]
+    if _document_type(doc) != hardware.LEGACY_KEY:
+        return out
     out["releases"] = [
         {k: v for k, v in r.items() if k not in ("hardware_type", "build")}
         for r in doc.get("releases", [])
@@ -800,6 +874,45 @@ def schedule_release(state_dir, version, running_version, now=None,
         }
         _save_registry(state_dir, registry, hardware_type)
         return "scheduled"
+
+
+def set_recommended(state_dir, version, now=None, hardware_type=hardware.LEGACY_KEY,
+                    summary_en="", summary_fr=""):
+    """Record `version` as the recommended release of `hardware_type`: the
+    release every automatic frame of the type is offered. Recording intent
+    only. Refused with "unknown" (not a release of this type's document),
+    "bench", "below_floor" or "image_missing" (the image file is absent or
+    its size differs from the release's); otherwise "recommended".
+    """
+    now = now if now is not None else _utc_now_iso()
+    _checked_type(hardware_type)
+    with registry_lock(state_dir):
+        registry = _load_registry_for_write(state_dir, hardware_type)
+        release = _find_release(registry, version)
+        if release is None:
+            return "unknown"
+        if release.get("bench"):
+            return "bench"
+        if not at_or_above_floor(version, registry["floor_version"]):
+            return "below_floor"
+        if not _image_matches_release(state_dir, release):
+            return "image_missing"
+        registry["policy"]["recommended"] = {
+            "version": version, "sha256": release["sha256"], "set_at": now,
+            "critical": False,
+            "summary": _normalise_summary({"en": summary_en, "fr": summary_fr}),
+        }
+        _save_registry(state_dir, registry, hardware_type)
+        return "recommended"
+
+
+def _image_matches_release(state_dir, release):
+    """True when firmware/<sha>.bin exists with the release's byte size."""
+    path = firmware_image_path(state_dir, release["sha256"])
+    try:
+        return path is not None and os.path.getsize(path) == release["size"]
+    except OSError:
+        return False
 
 
 def cancel_schedule(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
