@@ -38,7 +38,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from companion import audit, device_scope, page_policy, route_types, throttle
 from companion.console import pairing
-from companion.pages import prepare_page
+from companion.pages import prepare_page, reset_page
 from companion.ui import base as ui_base
 from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
@@ -198,19 +198,27 @@ def _type_name(hardware_type):
     return profile.label if profile is not None else hardware_type
 
 
-def page_view(h):
-    """What the page shows for this request. Whether the device address is
-    usable is read now, so an edit of the setting followed by a restart of the
-    companion is all it takes."""
+def flow_view(h, check_url, commit_url, recent):
+    """What a flow page shows (this one or the reset page, which drives the
+    same script): the releases that can be flashed, the addresses the script
+    calls and whether the device address is usable. It is read now, so an
+    edit of the setting followed by a restart of the companion is all it
+    takes."""
     releases = frame_set.available_releases(h.args.state_dir)
     return prepare_page.PrepareView(
         releases=releases, labels=_labels(releases), packs=_packs(releases),
         urls={
             "manifestUrl": MANIFEST_PATH, "filesPrefix": FILES_PREFIX,
-            "filesSuffix": FILES_SUFFIX, "checkUrl": CHECK_PATH,
-            "commitUrl": COMMIT_PATH, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
-            "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX},
-        address_set=device_api_base() is not None, recent=_recent(h))
+            "filesSuffix": FILES_SUFFIX, "checkUrl": check_url,
+            "commitUrl": commit_url, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
+            "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX,
+            "resetUrl": reset_page.RESET_ROUTE},
+        address_set=device_api_base() is not None, recent=recent)
+
+
+def page_view(h):
+    """What the Prepare a frame page shows for this request."""
+    return flow_view(h, CHECK_PATH, COMMIT_PATH, _recent(h))
 
 
 def handle_page(h, m):

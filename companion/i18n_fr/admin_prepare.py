@@ -150,5 +150,6 @@ MESSAGES = {
     "admin_prepare.contact_seen_firmware": "Vu, logiciel %s",
     "admin_prepare.contact_paired": "Associé à son propriétaire",
     "admin_prepare.action_frame_prepare": "Cadre préparé",
+    "admin_prepare.reset_link": "Réinitialiser ce cadre…",
     "admin_prepare.action_frame_reset": "Cadre réinitialisé",
 }

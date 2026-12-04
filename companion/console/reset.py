@@ -27,11 +27,13 @@ Security invariants:
 - Handler answers are fixed strings: no request field or exception text is
   formatted into a response or a log line.
 """
-from companion import audit, route_types
+from companion import audit, page_policy, route_types
 from companion.console import prepare as console_prepare
+from companion.pages import prepare_page, reset_page
+from companion.ui import base as ui_base
 from server import fleet_ops
 
-RESET_PATH = "/fleet/reset"
+RESET_PATH = reset_page.RESET_ROUTE
 CHECK_PATH = RESET_PATH + "/check"
 COMMIT_PATH = RESET_PATH + "/commit"
 
@@ -80,6 +82,17 @@ def _commit_answer(h):
         "pack_mah": None if record is None else record.pack_nominal_mah})
 
 
+def handle_page(h, m):
+    from companion.console import routes as console_routes
+    view = console_prepare.flow_view(h, CHECK_PATH, COMMIT_PATH, None)
+    return h._console_page(
+        console_routes.FLEET_ROUTE, reset_page.TITLE,
+        lambda: reset_page.render(view), reset_page.PURPOSE,
+        scripts=(ui_base.FRAME_PREP_BOOT_SCRIPT_SRC,) if prepare_page.interactive(view)
+        else (),
+        policy=page_policy.PREPARE_PAGE_POLICY)
+
+
 def handle_check(h, m):
     return console_prepare.serve(h, lambda: _check_answer(h), THROTTLE)
 
@@ -89,6 +102,8 @@ def handle_commit(h, m):
 
 
 ROUTES = (
+    route_types.Route(
+        "GET", route_types.Exact(RESET_PATH), handle_page, route_types.ADMIN_ONLY),
     route_types.Route(
         "POST", route_types.Exact(CHECK_PATH), handle_check, route_types.ADMIN_ONLY,
         csrf=True),
