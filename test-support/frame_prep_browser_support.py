@@ -312,19 +312,32 @@ _STATE_JS = "(states) => states.includes(document.getElementById('prepare').data
 Rig = collections.namedtuple("Rig", "server page watch requests files context")
 
 
-def new_rig_factory(new_context, server, scratch):
+def seed_state(state_dir, scratch):
+    """Seed the state directory of a server with a fleet and one published
+    release with its frame set; return the exact bytes the console serves."""
+    import fleet_console_support as fx
+    import skypane_frame_set as built
+
+    fx.seed_fleet(state_dir)
+    return built.publish_with_frame_set(state_dir, RELEASE_TAG, LIVE_TYPE, scratch / "scratch")
+
+
+def new_rig_factory(new_context, server, scratch, files=None):
     """A factory `make(mac=CHIP_MAC, **chip_options)` -> Rig: a signed-in
     administrator's page on `server`, which holds one published release with
     its frame set and a seeded fleet, and a simulated chip reporting `mac`.
-    The server's device address is set to API_BASE."""
+    The server's device address is set to API_BASE.
+
+    An in-process server is configured and seeded here. A subprocess server
+    reads its environment at start, so its owner starts it with
+    `{console_prepare.DEVICE_BASE_URL_ENV: API_BASE}` and `seed_state`, and
+    passes the bytes `seed_state` returned as `files`."""
     import fleet_console_support as fx
-    import skypane_frame_set as built
     from companion.console import prepare as console_prepare
 
-    server.apply_env({console_prepare.DEVICE_BASE_URL_ENV: API_BASE})
-    fx.seed_fleet(server.state_dir)
-    files = built.publish_with_frame_set(
-        server.state_dir, RELEASE_TAG, LIVE_TYPE, scratch / "scratch")
+    if files is None:
+        server.apply_env({console_prepare.DEVICE_BASE_URL_ENV: API_BASE})
+        files = seed_state(server.state_dir, scratch)
 
     def make(mac=CHIP_MAC, **chip_options):
         context = new_context(viewport={"width": 1280, "height": 900})

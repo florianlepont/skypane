@@ -39,6 +39,7 @@ CONNECT_ID = "prepare-connect"
 ADDRESS_ID = "prepare-address"
 GO_ID = "prepare-go"
 RETRY_ID = "prepare-retry"
+ANOTHER_ID = "prepare-another"
 ALERT_ID = "prepare-alert"
 STATUS_ID = "prepare-status"
 LOG_ID = "prepare-log"
@@ -97,6 +98,7 @@ _NO_NETWORK = i18n.msg(
     "it shows an error screen and does not reach the server.")
 _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
+_ANOTHER = i18n.msg("admin_prepare.another", "Prepare another frame")
 _DETAILS = i18n.msg("admin_prepare.details", "Technical details")
 _NOSCRIPT = i18n.msg(
     "admin_prepare.noscript",
@@ -379,6 +381,8 @@ def _check_step(view):
         i18n.t(_PREPARE), "primary", attrs=' id="%s" disabled' % GO_ID)
     retry = ui_components.button_html(
         i18n.t(_RETRY), "secondary", attrs=' id="%s" hidden' % RETRY_ID)
+    another = ui_components.button_html(
+        i18n.t(_ANOTHER), "secondary", attrs=' id="%s" hidden' % ANOTHER_ID)
     return (
         '<p class="text-label">%s</p>%s%s%s'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>'
@@ -386,7 +390,7 @@ def _check_step(view):
         '<div class="pair-form__actions">%s</div>'
     ) % (
         _t(_CHECK_HELP), _type_name_html(view), _address_row_html(), _note_field_html(),
-        ALERT_ID, _t(_NO_NETWORK), prepare + retry)
+        ALERT_ID, _t(_NO_NETWORK), prepare + retry + another)
 
 
 def _alert_box(alert_id, title, text):

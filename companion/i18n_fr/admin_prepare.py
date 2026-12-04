@@ -127,6 +127,7 @@ MESSAGES = {
         "serveur : aucun cadre ne peut encore être préparé. Rien n’a été "
         "écrit.",
     "admin_prepare.retry": "Réessayer",
+    "admin_prepare.another": "Préparer un autre cadre",
     "admin_prepare.unsupported_browser":
         "Ce navigateur ne peut pas installer un cadre\u00a0: il n’a pas Web "
         "Serial, qui permet à la page de parler au port USB. Utilisez Chrome "

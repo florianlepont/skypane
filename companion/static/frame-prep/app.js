@@ -78,6 +78,7 @@ function elements() {
     connect: byId("prepare-connect"),
     go: byId("prepare-go"),
     retry: byId("prepare-retry"),
+    another: byId("prepare-another"),
     addressRow: byId("prepare-address-row"),
     address: byId("prepare-address"),
     alert: byId("prepare-alert"),
@@ -93,9 +94,16 @@ function elements() {
   };
 }
 
-/** What the page knows between the clicks: the loaded files and the chip. */
+/** What the page knows about the chosen release between the clicks. */
 function newSession() {
-  return { manifest: null, files: null, ready: null, loadToken: 0 };
+  return { manifest: null, files: null, loadToken: 0 };
+}
+
+/** What the page knows about one frame: the chip that was read and the
+ * server's verdict on it. Every frame gets a new one and the old one is
+ * dropped, so no address, verdict or label of one frame reaches the next. */
+function newRun() {
+  return { ready: null };
 }
 
 /** The step to mark as in progress for a page state. */
@@ -116,6 +124,7 @@ function start() {
   const config = JSON.parse(ui.mount.dataset.prepare);
   const texts = config.texts;
   const session = newSession();
+  let run = newRun();
   const lines = [];
   const model = {
     state: "loading", failStep: "", alert: "", status: "", address: "", busy: false,
@@ -160,10 +169,14 @@ function start() {
     ui.release.disabled = locked;
     ui.note.disabled = locked;
     ui.connect.disabled = locked || !session.files;
-    ui.go.disabled = locked || !session.ready;
-    ui.go.hidden = model.state === "refused" && model.failStep === "verdict";
+    ui.go.disabled = locked || !run.ready;
+    ui.go.hidden = model.state === "done"
+      || (model.state === "refused" && model.failStep === "verdict");
+    const written = model.state === "failed" && RETRY_AFTER.has(model.failStep);
     ui.retry.disabled = locked;
-    ui.retry.hidden = !(model.state === "failed" && RETRY_AFTER.has(model.failStep));
+    ui.retry.hidden = !written;
+    ui.another.disabled = locked;
+    ui.another.hidden = !(written || model.state === "done");
   }
 
   const show = (patch) => {
@@ -217,7 +230,7 @@ function start() {
     const token = session.loadToken;
     session.manifest = null;
     session.files = null;
-    session.ready = null;
+    run = newRun();
     show({
       state: "loading", failStep: "", alert: "", address: "", busy: false,
       status: texts.loading,
@@ -243,7 +256,7 @@ function start() {
   }
 
   function fail(error) {
-    session.ready = null;
+    run = newRun();
     show({
       state: "failed", failStep: error.step, alert: failureText(error), status: "",
       address: "", busy: false,
@@ -258,8 +271,24 @@ function start() {
     }
   }
 
+  /** Back to step 2 for the next frame: a new run, the terminal, the note, the
+   * address, the alert and the finished panel cleared. Only the hardware type
+   * and the release (and the files loaded for them) stay. */
+  function beginRun() {
+    run = newRun();
+    hideDone();
+    lines.length = 0;
+    ui.log.textContent = "";
+    ui.note.value = "";
+    show({
+      state: "idle", failStep: "", alert: "", address: "", busy: false,
+      status: texts.ready_to_connect,
+    });
+  }
+
   async function chooseFrame() {
-    session.ready = null;
+    if (model.state === "done") beginRun();
+    run = newRun();
     show({ alert: "", address: "", failStep: "", busy: true });
     let port;
     try {
@@ -318,7 +347,7 @@ function start() {
       });
       return;
     }
-    session.ready = { mac: chip.mac, apiBase: answer.api_base };
+    run.ready = { mac: chip.mac, apiBase: answer.api_base };
     show({ state: "ready", status: texts.ready, address: chip.mac, busy: false });
   }
 
@@ -335,7 +364,7 @@ function start() {
 
   async function prepareFrame() {
     show({ alert: "", failStep: "", busy: true });
-    const target = session.ready;
+    const target = run.ready;
     const note = ui.note.value.trim();
     let secret = newSecretHex();
     let image = null;
@@ -367,7 +396,7 @@ function start() {
       secret = null;
       image = null;
       regions = null;
-      session.ready = null;
+      run = newRun();
       await flasher.finish();
     }
     if (failure) {
@@ -554,12 +583,13 @@ function start() {
   ui.release.addEventListener("change", loadRelease);
   ui.connect.addEventListener("click", guarded(chooseFrame));
   ui.retry.addEventListener("click", guarded(chooseFrame));
+  ui.another.addEventListener("click", beginRun);
   ui.go.addEventListener("click", prepareFrame);
   document.addEventListener("visibilitychange", () => {
     if (contact.visible) contact.visible();
   });
   window.addEventListener("pagehide", () => {
-    session.ready = null;
+    run = newRun();
     stopPolling();
     flasher.finish();
   });
