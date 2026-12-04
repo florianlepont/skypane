@@ -156,3 +156,10 @@ The owner replaced the separate "Updates" group on Account with one page per fra
 - The owner card drops the administrator's one-line summary (it stays on the admin promote and rollout cards); the notes are the content, the first three in view and the rest behind "Show all" / "Tout voir".
 - The card is richer within the tokens: strip, tinted band, solid accent badge, accent-filled version pill and accent bullets (amber for an important update). The design system's accent is deliberately neutral (graphite, ivory), so the card gets its colour from the tone variable, not from a new hue; no new colour value was added.
 - Group label bug: the card had no space under it, so "Frame" / "Cadre" sat against it. The card now keeps one group gap, and a browser test compares the left edge and the space above and under each label with Account's.
+
+### Owner feedback, round 3 (2026-12-04)
+
+- The owner did not like round 2's extra colour. The card is back to the round-1 look: a 44px tinted circle badge with the update icon, the title, the version pill, a hint and a calm Install; an important update keeps the amber badge and pill. The top strip, tinted band, tinted border and accent bullet markers are gone.
+- The administrator's summary stays off the owner card.
+- The release notes are back behind one closed "What's new" / "Nouveautés" bar for any number of notes, with no note text in view until it is opened; the "first three in view" list and the inner "Show all" disclosure are removed.
+- Kept: the quieter hints, the single frame-data link and the 24px space under the card with its label-rhythm browser test.
