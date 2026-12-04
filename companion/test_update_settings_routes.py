@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The owner's Update page and its two actions over real HTTP: who may open
+the page, who may switch a frame's automatic updates or accept the offered
+release, that each action changes only the frame named in the address, and
+that a refused value changes nothing.
+"""
+import pytest
+
+import update_settings_support as uss
+
+PAGE = "/update-settings"
+MODE = "/update-settings/mode"
+ACCEPT = "/update-settings/accept"
+
+
+@pytest.fixture
+def rig(tmp_path):
+    built = uss.build(tmp_path)
+    yield built
+    built.server.stop()
+
+
+# --- the page ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("who", ["owner", "co", "admin"])
+def test_the_page_opens_for_everyone_who_can_reach_the_frame(rig, who):
+    status, _headers, body = rig.get(who, rig.path(PAGE))
+    assert status == 200
+    assert "Update" in body
+
+
+def test_a_person_without_access_to_the_frame_gets_the_unknown_page_answer(rig):
+    unknown = rig.get("stranger", "/no-such-page-anywhere")
+    status, _headers, body = rig.get("stranger", rig.path(PAGE))
+    assert (status, body) == (unknown[0], unknown[2])
+
+
+def test_an_anonymous_visitor_is_sent_to_sign_in(rig):
+    import companion_app_server as cas
+    status, headers, _body = cas.http_request(rig.server.url(rig.path(PAGE)))
+    assert status == 303
+    assert headers["Location"].startswith("/login")
+
+
+# --- the mode switch ---------------------------------------------------------------------
+
+
+def test_switching_automatic_updates_off_stores_ask_for_that_frame_only(rig):
+    status, headers, _body = rig.post("owner", rig.path(MODE), {"mode": "ask"})
+    assert status == 303
+    assert headers["Location"].startswith(rig.path(PAGE))
+    assert rig.config()["update_mode"] == "ask"
+    assert rig.config(rig.seed.live_id)["update_mode"] == "auto"
+
+
+def test_switching_automatic_updates_on_clears_the_acceptance(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    status, _headers, _body = rig.post("owner", rig.path(MODE), {"mode": "auto"})
+    assert status == 303
+    cfg = rig.config()
+    assert cfg["update_mode"] == "auto" and cfg["update_accepted_version"] is None
+
+
+def test_a_co_manager_and_an_administrator_may_switch_the_mode(rig):
+    assert rig.post("co", rig.path(MODE), {"mode": "ask"})[0] == 303
+    assert rig.config()["update_mode"] == "ask"
+    assert rig.post("admin", rig.path(MODE), {"mode": "auto"})[0] == 303
+    assert rig.config()["update_mode"] == "auto"
+
+
+@pytest.mark.parametrize("value", ["never", "", "ASK", "ask ", "auto,ask"])
+def test_a_mode_outside_the_two_values_is_refused_and_nothing_is_saved(rig, value):
+    rig.save_config(update_mode="ask")
+    before = rig.config()
+    status, headers, _body = rig.post("owner", rig.path(MODE), {"mode": value})
+    assert status == 303
+    assert "flash=" in headers["Location"]
+    assert rig.config() == before
+
+
+def test_a_missing_mode_is_refused_and_nothing_is_saved(rig):
+    status, _headers, _body = rig.post("owner", rig.path(MODE), {})
+    assert status == 303
+    assert rig.config()["update_mode"] == "auto"
+
+
+def test_the_mode_post_needs_the_anti_forgery_token(rig):
+    import companion_app_server as cas
+    cookie = rig.cookies["owner"]
+    status, _headers, _body = cas.http_request(
+        rig.server.url(rig.path(MODE)), "POST", data=b"mode=ask", cookie=cookie,
+        extra_headers={"Origin": rig.server.base_url()})
+    assert status in (400, 403)
+    assert rig.config()["update_mode"] == "auto"
+
+
+def test_a_stranger_cannot_change_the_mode_of_someone_elses_frame(rig):
+    status, _headers, _body = rig.post("stranger", rig.path(MODE), {"mode": "ask"})
+    assert status == 404
+    assert rig.config()["update_mode"] == "auto"
+
+
+def test_the_address_names_the_frame_that_changes(rig):
+    rig.post("admin", rig.path(MODE, rig.seed.live_id), {"mode": "ask"})
+    assert rig.config(rig.seed.live_id)["update_mode"] == "ask"
+    assert rig.config()["update_mode"] == "auto"
+
+
+def test_an_administrator_coming_from_the_versions_view_returns_there(rig):
+    status, headers, _body = rig.post(
+        "admin", rig.path(MODE), {"mode": "ask", "view": "versions"})
+    assert status == 303
+    assert headers["Location"].startswith("/fleet?frame=%s&view=versions" % rig.device_id)
+
+
+def test_a_person_who_is_not_an_administrator_never_lands_on_the_console(rig):
+    status, headers, _body = rig.post("owner", rig.path(MODE), {"mode": "ask", "view": "versions"})
+    assert status == 303
+    assert headers["Location"].startswith(rig.path(PAGE))
+
+
+# --- accepting the offered release -------------------------------------------------------
+
+
+def _ask_with_offer(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask")
+
+
+def test_accepting_the_offered_release_stores_it_for_that_frame(rig):
+    _ask_with_offer(rig)
+    status, headers, _body = rig.post("owner", rig.path(ACCEPT), {"version": uss.NEW})
+    assert status == 303
+    assert headers["Location"].startswith(rig.path(PAGE))
+    assert rig.config()["update_accepted_version"] == uss.NEW
+    assert rig.config()["update_mode"] == "ask"
+    assert rig.config(rig.seed.live_id)["update_accepted_version"] is None
+
+
+def test_a_co_manager_may_accept(rig):
+    _ask_with_offer(rig)
+    assert rig.post("co", rig.path(ACCEPT), {"version": uss.NEW})[0] == 303
+    assert rig.config()["update_accepted_version"] == uss.NEW
+
+
+@pytest.mark.parametrize("version", [
+    uss.OLD, "fw-v9.9.9", "<b>", "fw-v1.1.0 ", "", "x" * 40, "fw-v1.1.0\nfw-v1.0.0"])
+def test_a_version_that_is_not_the_offered_release_stores_nothing(rig, version):
+    _ask_with_offer(rig)
+    status, headers, _body = rig.post("owner", rig.path(ACCEPT), {"version": version})
+    assert status == 303
+    assert "flash=" in headers["Location"]
+    assert rig.config()["update_accepted_version"] is None
+
+
+def test_a_stale_version_after_the_pointer_moved_stores_nothing(rig):
+    _ask_with_offer(rig)
+    uss.rps.publish(rig.state_dir, "fw-v1.2.0", hardware_type=uss.LEGACY)
+    rig.promote("fw-v1.2.0")
+    rig.post("owner", rig.path(ACCEPT), {"version": uss.NEW})
+    assert rig.config()["update_accepted_version"] is None
+
+
+def test_nothing_is_accepted_while_no_release_is_promoted(rig):
+    rig.save_config(update_mode="ask")
+    rig.post("owner", rig.path(ACCEPT), {"version": uss.NEW})
+    assert rig.config()["update_accepted_version"] is None
+
+
+def test_nothing_is_stored_when_the_frame_already_runs_the_release(rig):
+    _ask_with_offer(rig)
+    rig.write_report({uss.OWNED_MAC: (uss.NEW, [])})
+    rig.post("owner", rig.path(ACCEPT), {"version": uss.NEW})
+    assert rig.config()["update_accepted_version"] is None
+
+
+def test_the_accept_post_needs_the_anti_forgery_token(rig):
+    import companion_app_server as cas
+    _ask_with_offer(rig)
+    status, _headers, _body = cas.http_request(
+        rig.server.url(rig.path(ACCEPT)), "POST", data=b"version=" + uss.NEW.encode(),
+        cookie=rig.cookies["owner"], extra_headers={"Origin": rig.server.base_url()})
+    assert status in (400, 403)
+    assert rig.config()["update_accepted_version"] is None
+
+
+def test_a_stranger_cannot_accept_for_someone_elses_frame(rig):
+    _ask_with_offer(rig)
+    status, _headers, _body = rig.post("stranger", rig.path(ACCEPT), {"version": uss.NEW})
+    assert status == 404
+    assert rig.config()["update_accepted_version"] is None
+
+
+def test_the_address_names_the_frame_that_accepts(rig):
+    _ask_with_offer(rig)
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, []), uss.OTHER_MAC: (uss.OLD, [])})
+    rig.save_config(update_mode="ask")
+    live_dir = {d.id: d.state_dir for d in uss.device_scope.load_devices(rig.state_dir)}[
+        rig.seed.live_id]
+    uss.device_config.save_device_config(live_dir, update_mode="ask")
+    rig.post("admin", rig.path(ACCEPT, rig.seed.live_id), {"version": uss.NEW})
+    assert rig.config(rig.seed.live_id)["update_accepted_version"] == uss.NEW
+    assert rig.config()["update_accepted_version"] is None
