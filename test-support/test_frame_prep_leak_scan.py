@@ -117,8 +117,12 @@ def _hits(scanner):
 
 
 def _fetch(page, path, **options):
-    page.evaluate(
-        "([path, options]) => fetch(path, options).then(r => r.text())", [path, options])
+    """Fetch `path` and return only once the response has been delivered to
+    the page's listeners, so the scanner has recorded it."""
+    route = urllib.parse.urlsplit(path).path
+    with page.expect_response(lambda response: urllib.parse.urlsplit(response.url).path == route):
+        page.evaluate(
+            "([path, options]) => fetch(path, options).then(r => r.text())", [path, options])
 
 
 def _leak_console(page, _stand_in, value):
