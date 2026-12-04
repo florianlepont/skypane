@@ -1,0 +1,28 @@
+Inputs
+  export: wake-interim-2026-12-03-frame-a-export.jsonl (sha256 7ea8600878c792ab249e783197967432bcca4b5f57ac3bf8177dc9c74c9a1db5)
+  rated capacity: 3000 mAh
+  segments: 48 h each, end windows 12 h, first 24 h ignored
+  device filter: kept 5373 of 5382 rows; 9 outside the wake_seq range, 0 with null wake_seq, 0 outside the time range
+Assumptions
+  - the battery capacity is the rated value given with --capacity-mah, not a measurement
+  - the voltage-to-charge curve is the rated discharge curve, not a measurement
+  - readings above 4000 mV are on an uncalibrated part of the curve; a segment that starts there is not used
+  - the first 24 h after the first row are ignored (settling after a charge)
+  - polls in the quiet window 23:30 to 06:00 (Europe/Paris) are left out of the end points
+  - the 95 percent ranges are approximate: they come from the unconstrained least-squares covariance and a t table, and ignore curve and capacity error
+Wakes by class (from device-reported fields)
+  nochange: 4460
+  redraw: 899
+  deferred: 0
+  failed: 13
+  unknown: 14
+Segments: 1 used, 1 dropped
+  dropped segment 0: starts at 4002 mV, above the 4000 mV limit of the calibrated curve
+REFUSED
+  - only 1 usable 48 h segment(s), at least 6 are needed (1 dropped: segment 0: starts at 4002 mV, above the 4000 mV limit of the calibrated curve); a longer window at one interval (at least 14 days) is needed
+No wake energy figure is given.
+Device-reported awake time (direct measurement, independent of any fit)
+  failed (1 wakes), mean ms: awake 55195, download 52660, draw 0, request 1347, spi 0, tls 0
+  nochange (4460 wakes), mean ms: awake 1451, download 0, draw 0, request 262, spi 0, tls 0
+  redraw (898 wakes), mean ms: awake 37815, download 3550, draw 32586, request 273, spi 3498, tls 82
+These are energy estimates from voltage and timing on a rated capacity, not current measurements.

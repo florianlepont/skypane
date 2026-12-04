@@ -40,6 +40,7 @@ from access_matrix_support import (
 import matrix_rows_admin_frame
 import matrix_rows_co_managers
 import matrix_rows_frame_data
+import matrix_rows_label
 import matrix_rows_landing
 import matrix_rows_lifecycle
 import matrix_rows_pairing

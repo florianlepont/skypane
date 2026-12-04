@@ -13,10 +13,12 @@ ROWS = {
     ("GET", "/fleet/prepare/files/{}.bin"): "admin-only",
     ("POST", "/fleet/prepare/check"): "admin-only",
     ("POST", "/fleet/prepare/commit"): "admin-only",
+    ("GET", "/fleet/prepare/status/{}"): "admin-only",
     # The user-scope claim: any signed-in person pairs a frame for themselves.
     ("GET", "/pair-frame"): "signed-in",
     ("POST", "/pair-frame"): "signed-in",
 }
 SAMPLES = {
     "/fleet/prepare/files/{}.bin": "0" * 64,
+    "/fleet/prepare/status/{}": "00000000-0000-4000-8000-000000000000",
 }

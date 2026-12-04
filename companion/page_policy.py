@@ -2,10 +2,11 @@
 """Content-Security-Policy and Permissions-Policy pairs for HTML responses.
 
 Every response carries DEFAULT_PAGE_POLICY unless the handler that renders it
-passes another pair explicitly. The only other pair belongs to the location
-page: it adds the map tile host (images) and the place-search host
-(connections) and lets that page ask the browser for its position. No policy
-is ever derived from request text.
+passes another pair explicitly. Two pages have their own pair. The location
+page adds the map tile host (images) and the place-search host (connections)
+and lets that page ask the browser for its position. The Prepare a frame page
+keeps the default Content-Security-Policy and names the serial permission, so
+it may ask for a USB port. No policy is ever derived from request text.
 """
 import collections
 
@@ -29,5 +30,8 @@ MAP_CONTENT_SECURITY_POLICY = (
 )
 MAP_PERMISSIONS_POLICY = "geolocation=(self)"
 
+PREPARE_PERMISSIONS_POLICY = "geolocation=(), serial=(self)"
+
 DEFAULT_PAGE_POLICY = PagePolicy(CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY)
 MAP_PAGE_POLICY = PagePolicy(MAP_CONTENT_SECURITY_POLICY, MAP_PERMISSIONS_POLICY)
+PREPARE_PAGE_POLICY = PagePolicy(CONTENT_SECURITY_POLICY, PREPARE_PERMISSIONS_POLICY)
