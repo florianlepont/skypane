@@ -403,23 +403,31 @@ for a co-manager, a group of its own with the danger row "Leave this frame".
   `.text-hint` class (`page_header(..., purpose_hint=True)` for the purpose line). Labels, values
   and card text keep their own sizes.
 
-The card (`.update-cta.update-card`), one at a time: a 44px circle badge tinted with the accent
-(graphite in Light, ivory in Dark; the warning colour for an important update) holding a 22px icon,
-beside the 17px title with the version under it as a mono `info` pill, then the headline (the
-administrator's summary in the page language, 16px 600), the **release notes**, a hint and the
-action. The notes come from the release's own `notes` list (`frame_update_for` returns them as
-plain strings; a first note equal to the headline is not repeated): a bulleted list in 15px with
-spacing between items and a blank line inside a note starting a new paragraph, shown in place while
-it has at most three notes and 240 characters, else behind one closed `<details class="update-notes">`
-titled "What's new" / "Nouveautés" (a bordered 44px summary row with a chevron that turns when open;
-it opens with scripts blocked). Every note is escaped and wraps (`overflow-wrap: anywhere`). The
-states: **Update available** (ask-me frame: "Once you install it, your frame updates at its next
-wake, outside quiet hours and with enough battery." and one primary **Install** form that posts the
-version, full width on a phone), **Update on its way** (automatic, or accepted: "Your frame will
-install it at the next wake, outside quiet hours and with enough battery", or "... when quiet hours
-end" while quiet hours hold it; no button) and **Important update** (critical: the `important` tone,
-amber tinted badge and pill with no louder border, "It installs without your approval, but never on
-low battery or during quiet hours", no button). There is no "Later". Nothing shows while no release
+The card (`.update-cta.update-card`), one at a time, takes its colour from one tone variable
+(`--update-tone`): the accent (graphite in Light, ivory in Dark) or, for an important update, the
+warning colour. A 4px strip of the tone runs along the top (an inset shadow), the border is the
+tone at 30% over the hairline, and a **band** holds a solid 44px circle badge (the tone, the
+on-accent glyph) beside the 17px title with the version under it as a pill filled with the accent
+(the warning pill for an important update), over the tone at 10%. The band is a tint; the body under
+it stays on the solid card surface so its text keeps the token contrast (measured at 4.5:1 for the
+notes, the title on the band, the pill on its fill and 3:1 for the badge glyph, both themes). The
+**owner card has no headline**: the administrator's summary (`summary_en`/`summary_fr`) belongs to
+the admin promote and rollout cards only. The content is the release's own `notes` list
+(`frame_update_for` returns them as plain strings): a small "What's new" / "Nouveautés" label, the
+**first three notes in plain view** as a bulleted list (15px, tone-coloured markers, spacing between
+items, a blank line inside a note starting a new paragraph), and any further notes behind one closed
+"Show all" / "Tout voir" `<details class="update-notes__more">` (a 44px row with a turning chevron;
+it opens with scripts blocked). Every note is escaped and wraps (`overflow-wrap: anywhere`). Then a
+hint and the action. The states: **Update available** (ask-me frame: "Once you install it, your
+frame updates at its next wake, outside quiet hours and with enough battery." and one primary
+**Install** form that posts the version, full width on a phone), **Update on its way** (automatic,
+or accepted: "Your frame will install it at the next wake, outside quiet hours and with enough
+battery", or "... when quiet hours end" while quiet hours hold it; no button) and **Important
+update** (critical: amber strip, band, badge, pill and markers, "It installs without your approval,
+but never on low battery or during quiet hours", no button). There is no "Later". The card keeps a
+24px margin under it, so the first group label after it sits one group gap below, like every label
+on Account (a browser test measures the label's left edge and the space above and under it against
+Account's). Nothing shows while no release
 is promoted or the frame already runs it. Every fact comes from `firmware_frames.frame_update_for`,
 so the page carries no hardware address, token, attempt count, breaker or other frame's version
 (`test_update_settings_leakage.py`). The administrator's frame Versions view carries the **Updates**
