@@ -3,7 +3,7 @@
 template) to a policy kind name from companion/test_access_matrix.py,
 `SAMPLES` maps each templated route to a sample middle segment.
 
-The page, the retired Update page address that redirects to it and the two
+The page, the retired Update page address that redirects to it and the three
 update actions are for the frame's owner, a co-manager of it and an
 administrator, and act on the frame named in the address.
 """
@@ -13,5 +13,6 @@ ROWS = {
     ("GET", "/update-settings"): "owner-device",
     ("POST", "/update-settings/mode"): "owner-device",
     ("POST", "/update-settings/accept"): "owner-device",
+    ("POST", "/update-settings/cancel"): "owner-device",
 }
 SAMPLES = {}

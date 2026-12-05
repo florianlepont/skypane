@@ -415,7 +415,7 @@ def test_only_the_known_routes_and_the_console_posts_are_flagged():
     quiet_window_post = {("POST", routes.Exact(routes.QUICK_QUIET_HOURS_WINDOW_ROUTE))}
     update_settings_posts = {
         ("POST", routes.Exact(path)) for path in (
-            "/update-settings/mode", "/update-settings/accept")}
+            "/update-settings/mode", "/update-settings/accept", "/update-settings/cancel")}
     pair_frame_post = {("POST", routes.Exact("/pair-frame"))}
     airline_posts = {
         ("POST", routes.Exact(routes.airlines_page.RENAME_MANUAL_ROUTE)),

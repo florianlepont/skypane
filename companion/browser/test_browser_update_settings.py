@@ -302,11 +302,66 @@ def test_install_without_scripts_accepts_the_offered_release(new_context, rig):
         page.wait_for_url("**/frame-settings?flash=update_accepted")
         card = page.locator(".update-cta").inner_text()
         assert "will install it at the next wake" in " ".join(card.split())
-        assert page.locator(".update-cta button").count() == 0
+        # Install is gone; the one button left is Cancel.
+        assert page.locator(".update-cta button").all_inner_texts() == ["Cancel"]
         texts = page.locator(
             ".update-cta, section[aria-labelledby='update-updates']").all_inner_texts()
         body = " ".join(texts).lower()
         assert "postpone" not in body and "later" not in body
+        assert device_config.load_device_config(frame_dir)["update_accepted_version"] == NEW
+    finally:
+        context.close()
+
+
+def _accept_without_scripts(new_context, rig, lang="en"):
+    frame_dir = {d.id: d.state_dir for d in device_scope.load_devices(rig.state_dir)}[
+        rig.seed.owned_id]
+    device_config.save_device_config(frame_dir, update_mode="ask")
+    context, page = _open(
+        new_context, rig, "owner", path=_page_path(rig), lang=lang,
+        viewport=VIEWPORT_MIN_SUPPORTED, java_script_enabled=False)
+    page.locator(".update-cta button").click()
+    page.wait_for_url("**/frame-settings?flash=update_accepted")
+    return context, page, frame_dir
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_cancel_without_scripts_restores_the_offer_at_360px(new_context, rig, lang):
+    context, page, frame_dir = _accept_without_scripts(new_context, rig, lang)
+    try:
+        cancel = page.locator(".update-cta form button")
+        assert cancel.count() == 1
+        assert cancel.inner_text().strip() == ("Annuler" if lang == "fr" else "Cancel")
+        assert _height(cancel) >= MIN_TAP_PX - SUBPIXEL
+        assert _no_sideways_scroll(page)
+        cancel.click()
+        page.wait_for_url("**/frame-settings?flash=update_cancelled")
+        card = page.locator(".update-cta")
+        assert card.locator("h2").inner_text().strip() == (
+            "Mise à jour disponible" if lang == "fr" else "Update available")
+        install = card.locator("button")
+        assert install.count() == 1
+        assert _height(install) >= MIN_TAP_PX - SUBPIXEL
+        assert _no_sideways_scroll(page)
+        stored = device_config.load_device_config(frame_dir)
+        assert stored["update_accepted_version"] is None and stored["update_mode"] == "ask"
+        text = page.locator("main").inner_text().lower()
+        assert "postpone" not in text and "plus tard" not in text
+    finally:
+        context.close()
+
+
+def test_a_stale_cancel_form_changes_nothing_and_says_so(new_context, rig):
+    context, page, frame_dir = _accept_without_scripts(new_context, rig)
+    try:
+        # The frame installed the release while the page stayed open.
+        report = {"schema": 1, "next_seq": 6, "devices": {
+            "aa:bb:cc:00:00:02": {"fw_version": NEW, "reported_at": rps.NOW, "events": []}}}
+        atomic_io.atomic_write(
+            firmware_registry.device_report_path(rig.state_dir), json.dumps(report))
+        page.locator(".update-cta form button").click()
+        page.wait_for_url("**/frame-settings?flash=update_cancel_unavailable")
+        assert "Nothing to cancel" in page.locator("main").inner_text()
         assert device_config.load_device_config(frame_dir)["update_accepted_version"] == NEW
     finally:
         context.close()

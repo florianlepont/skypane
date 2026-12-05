@@ -1,16 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The two actions of a frame's Updates settings, switch its automatic
-updates and accept the release it offers, and the retired Update page address,
+"""The three actions of a frame's Updates settings, switch its automatic
+updates, accept the release it offers and cancel an accepted release before
+it installs, and the retired Update page address,
 which sends the person to Frame settings.
 
 Security invariants:
-- All three routes are device-scoped for the frame's owner, a co-manager of
+- All four routes are device-scoped for the frame's owner, a co-manager of
   it or an administrator; the frame comes from the matched path and nothing
   else names a frame. Both POSTs need the anti-forgery token.
 - The mode is one of two values; anything else is refused before the frame's
   configuration is touched, which validates it again.
 - An accepted version is stored only when it equals the release the frame's
   own update facts say is offered to it right now, so a stale or forged value
+  changes nothing.
+- A cancellation clears the stored acceptance only while the frame's own
+  facts say that exact release is accepted and waiting to install (automatic
+  updates off, not an important update); a stale, forged or repeated value
   changes nothing.
 - The actions read the frame's facts through
   `firmware_frames.frame_update_for`, which never returns a device address,
@@ -88,6 +93,22 @@ def handle_accept(h, m):
     return _reply(h, m.device, page.FLASH_ACCEPTED, None)
 
 
+def handle_cancel(h, m):
+    prefs.set_request_prefs(lang=h._lang_from_request())
+    form = h.read_form()
+    version = form.get(page.VERSION_FIELD)
+    facts = _own_facts(h, m.device)
+    if not (isinstance(version, str) and page.is_cancellable(facts)
+            and facts.get("target_version") == version):
+        return _reply(h, m.device, page.FLASH_CANCEL_UNAVAILABLE, None)
+    try:
+        device_config.save_device_config(
+            m.device.state_dir, update_accepted_version=device_config.CLEAR_UPDATE_ACCEPTED)
+    except (ValueError, OSError):
+        return _reply(h, m.device, page.FLASH_MODE_FAILED, None)
+    return _reply(h, m.device, page.FLASH_CANCELLED, None)
+
+
 ROUTES = (
     route_types.Route(
         "GET", route_types.Exact(page.UPDATE_SETTINGS_ROUTE), handle_get, OWNER_DEVICE),
@@ -95,4 +116,6 @@ ROUTES = (
         "POST", route_types.Exact(page.MODE_ROUTE), handle_mode, OWNER_DEVICE, csrf=True),
     route_types.Route(
         "POST", route_types.Exact(page.ACCEPT_ROUTE), handle_accept, OWNER_DEVICE, csrf=True),
+    route_types.Route(
+        "POST", route_types.Exact(page.CANCEL_ROUTE), handle_cancel, OWNER_DEVICE, csrf=True),
 )
