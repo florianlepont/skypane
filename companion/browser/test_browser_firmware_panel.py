@@ -17,7 +17,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from companion import auth
-from companion.browser.test_browser_ux_helpers import _login, on_console_desktop
+from companion.browser.test_browser_ux_helpers import _login
+from companion.browser.test_browser_console_helpers import on_console_desktop
 from server import atomic_io
 from server.firmware import registry as fr
 from skypane_fw_image import build_image

@@ -7,8 +7,10 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow,
-    _login, on_console_desktop, seed_state_dir)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
+    seed_state_dir,
+)
+from companion.browser.test_browser_console_helpers import on_console_desktop
 
 pytestmark = pytest.mark.browser
 

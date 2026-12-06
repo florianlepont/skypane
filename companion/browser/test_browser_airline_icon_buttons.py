@@ -12,8 +12,9 @@ import pytest
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_PHONE, _assert_no_page_overflow, _login, tap_floor,
+    VIEWPORT_DESKTOP, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
 )
+from companion.browser.test_browser_console_helpers import tap_floor
 from server import history_db
 
 pytestmark = pytest.mark.browser

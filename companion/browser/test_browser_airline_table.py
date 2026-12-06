@@ -21,8 +21,9 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
+from companion.browser.test_browser_console_helpers import assert_hit_target
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_hit_target, _assert_no_page_overflow,
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
     _in_both_themes, _login, _no_js_page,
 )
 from server.plane import airline_default_types, illustrations, manual_resolutions
@@ -142,7 +143,7 @@ def test_the_table_fits_and_every_control_is_a_44px_target_in_both_themes(
                     TRANSAVIA + " .airlines-row .row-menu__toggle",
                     GAP_OPEN):
                 _settle(page, selector)
-                _assert_hit_target(page, selector, "airlines %s %s" % (name, lang))
+                assert_hit_target(page, selector, "airlines %s %s" % (name, lang))
     finally:
         context.close()
 

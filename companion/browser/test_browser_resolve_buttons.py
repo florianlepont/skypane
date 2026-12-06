@@ -8,7 +8,9 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _no_js_page, seed_state_dir, tap_floor)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _no_js_page, seed_state_dir,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import manual_resolutions
 
 pytestmark = pytest.mark.browser

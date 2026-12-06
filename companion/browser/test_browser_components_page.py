@@ -9,7 +9,7 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from companion.browser.test_browser_components_helpers import wait_until_measurable
-from companion.browser.test_browser_ux_helpers import tap_floor
+from companion.browser.test_browser_console_helpers import tap_floor
 from companion_app_server import session_cookie_for_state_dir
 from server import fleet_db
 

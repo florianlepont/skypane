@@ -10,7 +10,8 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
-from companion.browser.test_browser_ux_helpers import _login, on_console_desktop
+from companion.browser.test_browser_ux_helpers import _login
+from companion.browser.test_browser_console_helpers import on_console_desktop
 from server import history_db
 
 pytestmark = pytest.mark.browser

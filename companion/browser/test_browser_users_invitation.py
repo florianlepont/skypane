@@ -11,8 +11,9 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_hit_target,
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
     _assert_no_page_overflow, _login, _no_js_page, _set_ui_theme, seed_state_dir)
+from companion.browser.test_browser_console_helpers import assert_hit_target
 from server import device_config
 from skypane_contrast_check import WCAG_AA_NORMAL_TEXT, contrast_ratio
 
@@ -134,8 +135,8 @@ def test_a_short_viewport_keeps_the_whole_sheet_reachable(new_context, app_serve
         _settled(page, INVITE)
         sheet = page.evaluate(_BOXES, INVITE)
         assert sheet["t"] >= 0 and sheet["b"] <= 468 + 1
-        _assert_hit_target(page, INVITE + " #invite-email", "short viewport")
-        _assert_hit_target(page, INVITE + " button[type=submit]", "short viewport")
+        assert_hit_target(page, INVITE + " #invite-email", "short viewport")
+        assert_hit_target(page, INVITE + " button[type=submit]", "short viewport")
     finally:
         context.close()
 
@@ -167,7 +168,7 @@ def test_the_invite_dialog_is_short_and_evenly_spaced(
         assert _gap(page, check, actions) == 14
         assert page.locator(INVITE).evaluate("d => d.scrollWidth <= d.clientWidth")
         for control in ("#invite-email", "#invite-role", "button[type=submit]", "a.modal__dismiss"):
-            _assert_hit_target(page, "%s %s" % (INVITE, control), "invite")
+            assert_hit_target(page, "%s %s" % (INVITE, control), "invite")
         buttons = [page.evaluate(_BOXES, INVITE + " " + s)
                    for s in ("a.modal__dismiss", "button[type=submit]")]
         assert buttons[0]["r"] < buttons[1]["l"], "Cancel first, Invite second, one row"
@@ -266,7 +267,7 @@ def test_the_invitation_dialog_fits_and_every_control_is_44px(
         assert page.locator(READY + " code").inner_text().startswith("http://127.0.0.1")
         assert page.locator(READY + " .copy-btn__label").is_visible()
         for control in ("button[data-copy-value]", "a.modal__done"):
-            _assert_hit_target(page, "%s %s" % (READY, control), where)
+            assert_hit_target(page, "%s %s" % (READY, control), where)
         assert page.locator(READY + " a[href^=http], " + READY + " a[rel]").count() == 0
     finally:
         context.close()
@@ -393,7 +394,7 @@ def test_the_failure_dialog_fits_and_try_again_makes_the_link(
         assert page.locator(FAILED).evaluate("d => d.scrollWidth <= d.clientWidth"), where
         assert page.locator("tr.users-row", has_text="new.person@example.test").count() == 1
         for control in ("button[type=submit]", "a.modal__done"):
-            _assert_hit_target(page, "%s %s" % (FAILED, control), where)
+            assert_hit_target(page, "%s %s" % (FAILED, control), where)
         invitation_auth0.clear_knobs()
         page.locator(FAILED + " button[type=submit]").click()
         page.locator(READY).wait_for(state="visible")

@@ -12,7 +12,9 @@ from skypane_two_device_fleet import sim_hardware_env
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _no_js_page, tap_floor)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _no_js_page,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from companion.test_device_helpers import start_fleet_app
 from server import atomic_io, hardware
 from server.firmware import registry as firmware_registry

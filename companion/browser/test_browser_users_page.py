@@ -12,8 +12,10 @@ import fleet_console_support as fx
 from companion import auth
 from companion.pages import users_page
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_hit_target,
-    _assert_no_page_overflow, _login, _no_js_page, _set_ui_theme, tap_floor)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
+    _login, _no_js_page, _set_ui_theme,
+)
+from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
 from server import fleet_db
 
 pytestmark = pytest.mark.browser
@@ -421,12 +423,12 @@ def test_table_and_cards_fit_and_every_control_is_44px(
         role = owner + (" select" if wide else " .users-menu__role .row-menu__item")
         for control in (
                 "a.page-header__action", owner + " button[role=switch]", owner + " summary"):
-            _assert_hit_target(page, control, where)
+            assert_hit_target(page, control, where)
         if wide:
-            _assert_hit_target(page, role, where)
+            assert_hit_target(page, role, where)
         assert page.locator(owner + " select").is_visible() == wide
         page.locator(owner + " summary").click()
-        _assert_hit_target(
+        assert_hit_target(
             page, role if not wide else owner + " .row-menu__item--destructive", where)
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         page.keyboard.press("Escape")
@@ -437,7 +439,7 @@ def test_table_and_cards_fit_and_every_control_is_44px(
         assert fit["sw"] <= fit["cw"], (where, fit)
         for control in ("#invite-email", "#invite-role", "button[type=submit]",
                         "a.modal__dismiss"):
-            _assert_hit_target(page, "%s %s" % (INVITE, control), where)
+            assert_hit_target(page, "%s %s" % (INVITE, control), where)
         page.keyboard.press("Escape")
         assert not dialog.evaluate("d => d.open")
     finally:
@@ -584,7 +586,7 @@ def test_an_unexpected_error_shows_the_app_s_own_page_with_a_way_back(
         assert page.locator("h1").inner_text().strip() == title
         assert page.locator(back).inner_text().strip() == label
         assert page.locator(".tab-bar").is_visible()
-        _assert_hit_target(page, back, "500 page")
+        assert_hit_target(page, back, "500 page")
         assert not _assert_no_page_overflow(page, "500 page", 360)
         monkeypatch.undo()
         page.locator(back).click()

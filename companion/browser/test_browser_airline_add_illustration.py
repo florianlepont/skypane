@@ -14,7 +14,8 @@ from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor as _seed
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _no_js_page,
-    tap_floor)
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import illustrations
 
 pytestmark = pytest.mark.browser

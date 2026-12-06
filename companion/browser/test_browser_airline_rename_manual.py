@@ -10,7 +10,9 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    _assert_no_page_overflow, _login, seed_state_dir, tap_floor)
+    _assert_no_page_overflow, _login, seed_state_dir,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import illustrations, manual_resolutions
 
 pytestmark = pytest.mark.browser

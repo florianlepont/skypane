@@ -11,7 +11,9 @@ import fleet_console_support as fx
 from companion import auth
 from server import device_config
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, tap_floor)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 
 pytestmark = pytest.mark.browser
 

@@ -10,7 +10,8 @@ blocked."""
 import pytest
 
 from co_manager_browser_support import Rig, _no_sideways_scroll, _open
-from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED, tap_floor
+from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED
+from companion.browser.test_browser_console_helpers import tap_floor
 from server import fleet_db
 
 pytestmark = pytest.mark.browser

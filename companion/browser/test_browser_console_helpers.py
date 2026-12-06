@@ -8,7 +8,8 @@ import json
 import animation_settle
 import fleet_console_support as fx
 from companion import auth
-from companion.browser.test_browser_ux_helpers import seed_state_dir
+from companion.browser.test_browser_ux_helpers import (
+    MIN_HIT_TARGET_PX, _assert_hit_target, seed_state_dir)
 
 __test__ = False
 
@@ -151,6 +152,30 @@ def resolve_in_scope(page, checks, scope=CONSOLE_SCOPE):
     results = page.evaluate(_RESOLVE_IN_SCOPE, {"scope": scope, "checks": checks})
     assert len(results) == len(checks)
     return results
+
+
+# From 960px the administrator Console draws its controls compact (28px) for every pointer and
+# adds its 44px hit area only under a coarse pointer, which the Console token tests measure.
+CONSOLE_COMPACT_PX = 28
+_ON_CONSOLE_DESKTOP = ("() => !!document.querySelector('.dashboard-shell--console')"
+                       " && matchMedia('screen and (min-width: 960px)').matches")
+
+
+def on_console_desktop(page):
+    """True for a Console page at a width where the compact Console controls apply."""
+    return bool(page.evaluate(_ON_CONSOLE_DESKTOP))
+
+
+def tap_floor(page, minimum=MIN_HIT_TARGET_PX):
+    """The least drawn size of a control on this page: `minimum`, or the compact Console size on a
+    Console page from 960px."""
+    return min(minimum, CONSOLE_COMPACT_PX) if on_console_desktop(page) else minimum
+
+
+def assert_hit_target(page, selector, where, minimum=MIN_HIT_TARGET_PX):
+    """The shared hit-area check with the floor of this page: compact on a Console page from
+    960px, `minimum` everywhere else."""
+    return _assert_hit_target(page, selector, where, tap_floor(page, minimum))
 
 
 # --- computed-style capture, sheet toggle, flatness and touch probes ----------------------
