@@ -275,7 +275,7 @@ Plans:
 **Requirements**: CON-01, CON-02, CON-03, CON-04
 **Success Criteria** (what must be TRUE):
 
-  1. A Console-only token set and type scale apply under one Console scope: page title 18px, section headings 13px semi-bold, body 13px, captions 12px, controls 28px high, radius at most 6px, no shadow and no blur; the personal pages and the phone layout serve the same CSS rules as before.
+  1. A Console-only token set and type scale apply under one Console scope: page title 18px, section headings and list group labels 11px bold uppercase, body 13px, captions 12px, controls 28px high, radius at most 6px, no shadow and no blur; the personal pages and the phone layout serve the same CSS rules as before.
   2. The Console sidebar is about 176px wide with 28px items, a plain tint for the current item, a two-segment "My frames | Console" space switch, and Account and Sign out at the bottom; there is still one landmark named Primary navigation and every icon-only control has a name.
   3. The Fleet frame page shows State, Settings and Access as sections of rows (label, value, optional link) separated by hairlines, the Fleet list keeps its 320px list beside the pane from 1200px, and Users, Editor and Activity tables use 32px rows with a plain header and no card.
   4. On touch devices, and on any touch-capable laptop or tablet above 960px, every control keeps a 44px hit area; contrast stays at 4.5:1 in light and dark, and focus stays visible.
@@ -285,7 +285,15 @@ Plans:
 **Not in this phase**: any change to the personal space or the phone layout (bottom tab bar, More sheet, phone page layouts), the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the phone layout, the design-system drift test, the one Primary navigation landmark.
 **Research**: standard patterns, one pass over the shared CSS to find what the Console and the personal pages share.
-**Plans**: TBD (six small pull requests: tokens and type scale; sidebar and shell; Fleet frame rows and key-value sections; tables; System and remaining pages; skill references, drift manifest and catalogue)
+**Plans:** 6 plans (6 waves)
+
+Plans:
+- [ ] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, coarse-pointer hit areas, scope and contrast guards, drift manifest section, owner screenshot instrument (wave 1)
+- [ ] 79-02-PLAN.md — Flat 176px sidebar with 28px items, space switch, Account and Sign out at the bottom, bar and toast offsets (wave 2)
+- [ ] 79-03-PLAN.md — Fleet list and 320px column, "Fleet" back link below 1200px, frame page key-value rows with 14px icons, phone instrument (wave 3)
+- [ ] 79-04-PLAN.md — Users, Editor and Activity as flat lists and 32px tables, Editor thumbnails and dashed add slots (wave 4)
+- [ ] 79-05-PLAN.md — System as a list of expandable rows, Battery, Prepare a frame and frame label flat (wave 5)
+- [ ] 79-06-PLAN.md — Release surfaces flat after Phase 73, wizard style, Components catalogue Console family, closing sweep and final references (wave 6)
 **UI hint**: yes
 
 ## Progress
