@@ -21,6 +21,8 @@ Security invariants:
 - No device address or token is read or written here: frame counts come from
   the per-frame facts the companion already keys by its own frame id.
 """
+from urllib.parse import parse_qs
+
 from companion import audit, device_scope, firmware_frames, i18n, route_types
 from companion.console import flash as console_flash
 from companion.pages import release_policy_card as card, update_page
@@ -167,10 +169,21 @@ def _request(h, with_version=True):
     return _Request(form, hardware_type, version if with_version else "")
 
 
-def _redirect(h, key, version=""):
-    """Send the administrator back to the page with the flash `key` queued."""
+def _redirect(h, key, version="", hardware_type=None):
+    """Send the administrator back to the page, open on `hardware_type` when it
+    is known, with the flash `key` queued."""
     params = {"version": version} if version else {}
-    return h.redirect(card.PAGE_ROUTE, set_cookie=console_flash.queue_flash(key, **params))
+    return h.redirect(
+        card.page_route(hardware_type),
+        set_cookie=console_flash.queue_flash(key, **params))
+
+
+def _invalid(h):
+    """Refuse a request whose type or version is unusable. The page opens on
+    the posted type when that is one of this host's, otherwise on its default."""
+    posted = h.read_form().get(card.TYPE_FIELD)
+    known = posted if posted in hardware.available_types() else None
+    return _redirect(h, FLASH_INVALID, hardware_type=known)
 
 
 def _flash_key(result):
@@ -201,11 +214,11 @@ def _finish(h, request, action, result, success, **detail):
     and None (the registry could not be used) the generic failure."""
     if result is None:
         _audit(h, action, request, "failed", version=request.version, **detail)
-        return _redirect(h, FLASH_FAILED)
+        return _redirect(h, FLASH_FAILED, hardware_type=request.hardware_type)
     ok = result in success
     _audit(h, action, request, "ok" if ok else "failed", version=request.version, **detail)
     key = _flash_key(result) if ok else _refusal_key(result)
-    return _redirect(h, key, request.version)
+    return _redirect(h, key, request.version, request.hardware_type)
 
 
 def _page(h, body_html):
@@ -249,10 +262,10 @@ def _confirm_recommend(h, request):
     state_dir = h.args.state_dir
     registry, release = _release_of(state_dir, request.hardware_type, request.version)
     if registry is None:
-        return _redirect(h, FLASH_FAILED)
+        return _redirect(h, FLASH_FAILED, hardware_type=request.hardware_type)
     refusal = _promotion_refusal(registry, release, request.version)
     if refusal is not None:
-        return _redirect(h, _refusal_key(refusal))
+        return _redirect(h, _refusal_key(refusal), hardware_type=request.hardware_type)
     counts = card.install_counts(
         _frame_rows(state_dir, request.hardware_type), request.version)
     critical = request.form.get(card.CRITICAL_FIELD) == card.CRITICAL_ON
@@ -263,7 +276,7 @@ def _confirm_recommend(h, request):
 def handle_recommend(h, m):
     request = _request(h)
     if request is None:
-        return _redirect(h, FLASH_INVALID)
+        return _invalid(h)
     if not request.confirmed:
         return _confirm_recommend(h, request)
     critical = request.form.get(card.CRITICAL_FIELD) == card.CRITICAL_ON
@@ -284,7 +297,7 @@ def handle_recommend(h, m):
 def handle_clear(h, m):
     request = _request(h, with_version=False)
     if request is None:
-        return _redirect(h, FLASH_INVALID)
+        return _invalid(h)
     result = _call(
         firmware_registry.clear_recommended, h.args.state_dir,
         hardware_type=request.hardware_type)
@@ -296,7 +309,7 @@ def handle_clear(h, m):
 def handle_pause(h, m):
     request = _request(h)
     if request is None:
-        return _redirect(h, FLASH_INVALID)
+        return _invalid(h)
     result = _call(
         firmware_registry.pause_release, h.args.state_dir, request.version,
         history_db.utc_now_iso(), hardware_type=request.hardware_type, by="admin",
@@ -312,9 +325,9 @@ def _paused_by_breaker(registry, version):
 def _confirm_resume(h, request):
     registry, _release = _release_of(h.args.state_dir, request.hardware_type, request.version)
     if registry is None:
-        return _redirect(h, FLASH_FAILED)
+        return _redirect(h, FLASH_FAILED, hardware_type=request.hardware_type)
     if request.version not in registry["policy"]["paused"]:
-        return _redirect(h, _flash_key("not_paused"))
+        return _redirect(h, _flash_key("not_paused"), hardware_type=request.hardware_type)
     return _page(h, card.confirm_resume_html(
         request.hardware_type, request.version, _paused_by_breaker(registry, request.version)))
 
@@ -322,7 +335,7 @@ def _confirm_resume(h, request):
 def handle_resume(h, m):
     request = _request(h)
     if request is None:
-        return _redirect(h, FLASH_INVALID)
+        return _invalid(h)
     if not request.confirmed:
         return _confirm_resume(h, request)
     result = _call(
@@ -334,7 +347,7 @@ def handle_resume(h, m):
 def handle_critical(h, m):
     request = _request(h)
     if request is None:
-        return _redirect(h, FLASH_INVALID)
+        return _invalid(h)
     turn_on = request.form.get(card.CRITICAL_FIELD) == card.CRITICAL_ON
     if turn_on and not request.confirmed:
         return _page(h, card.confirm_critical_html(request.hardware_type, request.version))
@@ -351,7 +364,7 @@ def handle_retry(h, m):
     looked up server-side and never read from the request."""
     request = _request(h)
     if request is None:
-        return _redirect(h, FLASH_INVALID)
+        return _invalid(h)
     device = device_scope.find_device(h.args.state_dir, request.form.get(card.FRAME_FIELD))
     if device is None or device.hardware_type != request.hardware_type:
         return _finish(h, request, ACTION_RETRY, "unknown_frame", ())
@@ -362,14 +375,18 @@ def handle_retry(h, m):
 
 
 def handle_page(h, m):
+    """The page for the `type` of the address (its first value; an unknown one
+    gives the default type, see `card.selected_type`)."""
     state_dir = h.args.state_dir
+    requested = parse_qs(m.query or "").get(card.TYPE_QUERY, [None])[0]
     return h._console_page(
-        card.FLEET_ROUTE, card.PAGE_TITLE, lambda: card.page_html(sections_for(state_dir)))
+        card.FLEET_ROUTE, card.PAGE_TITLE,
+        lambda: card.page_html(sections_for(state_dir), requested))
 
 
 def sections_for(state_dir):
     """The page's blocks: one per hardware type with releases or frames; a type
-    whose document cannot be read is left out."""
+    whose document cannot be read is left out. The page shows one at a time."""
     now = history_db.utc_now_iso()
     report = firmware_registry.load_device_report(state_dir)
     types = firmware_registry.relevant_types(state_dir, report)
@@ -380,7 +397,7 @@ def sections_for(state_dir):
             continue
         view = firmware_registry.update_view(registry, report, now)
         sections.append(card.build_section(
-            hardware_type, hardware.get_profile(hardware_type).label, len(types) > 1,
+            hardware_type, hardware.get_profile(hardware_type).label,
             registry, view, _frame_rows(state_dir, hardware_type)))
     return sections
 

@@ -362,19 +362,20 @@ def test_a_paused_release_that_is_not_promoted_is_listed_with_its_resume(rig):
 # --- several hardware types ---------------------------------------------------------------
 
 
-def test_one_hardware_type_shows_no_type_heading_and_two_show_one_block_each(rig):
+def test_one_hardware_type_shows_no_selector_and_two_show_one_block_and_a_selector(rig):
     server, admin, _frames = rig
     _promote(server.state_dir)
     root = _root(_page(server, admin))
     assert root.select(".release-policy__type") == []
+    assert root.select("nav.release-type-nav") == []
     rps.publish(server.state_dir, OLD, hardware_type=hardware.LEGACY_KEY)
     root = _root(_page(server, admin))
-    headings = [h.text() for h in root.select(".release-policy__type")]
-    assert sorted(headings) == sorted(
+    assert root.select(".release-policy__type") == []
+    assert len(root.select(".release-policy")) == 1
+    links = root.select("nav.release-type-nav a")
+    assert sorted(a.text().split(",")[0] for a in links) == sorted(
         hardware.get_profile(key).label for key in (hardware.LEGACY_KEY, SIM))
-    assert len(root.select(".release-policy")) == 2
-    assert sorted(b.attrs["data-type"] for b in root.select(".release-policy")) == sorted(
-        (hardware.LEGACY_KEY, SIM))
+    assert sorted(a.attrs["data-type"] for a in links) == sorted((hardware.LEGACY_KEY, SIM))
 
 
 # --- chips on the release list ---------------------------------------------------------

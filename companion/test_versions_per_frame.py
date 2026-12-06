@@ -194,12 +194,13 @@ def test_the_attempts_of_that_frame_only_are_shown(rig):
     assert "Attempts" not in other.text()
 
 
-def test_the_view_links_an_administrator_to_the_fleet_page(rig):
+def test_the_view_links_an_administrator_to_the_fleet_page_open_on_the_frames_type(rig):
     server, admin, frame_a, _frame_b = rig
     group = [g for g in parse_html(_frame_page(server, admin, frame_a, "versions")).select(
         ".group-block") if "Fleet release policy" in g.text()]
     assert len(group) == 1
-    assert group[0].select_one("a.row__main").attrs["href"] == "/console/versions"
+    assert group[0].select_one("a.row__main").attrs["href"] == (
+        "/console/versions?type=" + hardware.SIM_CLONE_KEY)
 
 
 def test_no_address_reaches_the_frames_pages(rig):
