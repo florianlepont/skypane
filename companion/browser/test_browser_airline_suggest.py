@@ -21,8 +21,9 @@ from fake_anthropic import DUMMY_KEY, FakeAnthropic, Scripted, airline_body, err
 
 import companion.test_status_pages_helpers as shp
 from companion import auth
+from companion.browser.test_browser_console_helpers import assert_hit_target
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_PHONE, _assert_hit_target, _assert_no_page_overflow, _in_both_themes, _login, _no_js_page,
+    VIEWPORT_PHONE, _assert_no_page_overflow, _in_both_themes, _login, _no_js_page,
     seed_state_dir,
 )
 from server.plane import airline_suggest as ais
@@ -196,7 +197,7 @@ def test_suggestion_rows_fit_and_every_control_is_a_44px_target_in_both_themes(
             assert not _assert_no_page_overflow(page, "suggestions", viewport["width"])
             for selector in (_row("OCN") + " .airlines-check", _row("OCN") + " .airlines-gap__edit",
                              _row("ITI") + " .airlines-check", _row("CMA") + " a[data-modal-open]"):
-                _assert_hit_target(page, selector, "suggestions %s %s" % (name, lang))
+                assert_hit_target(page, selector, "suggestions %s %s" % (name, lang))
             cut = page.evaluate(
                 "sel => { const n = document.querySelector(sel + ' .airlines-gap__name');"
                 " const r = document.querySelector(sel + ' .airlines-gap').getBoundingClientRect();"
@@ -229,7 +230,7 @@ def test_the_edit_dialog_is_a_sheet_on_a_phone_and_a_card_on_a_desktop(
             assert abs(box["y"] + box["height"] / 2 - viewport["height"] / 2) < 4
         remove = dialog.locator(".airlines-remove")
         assert remove.inner_text() == "Remove the suggestion"
-        _assert_hit_target(page, _row("OCN") + " dialog .airlines-remove", "remove %s" % name)
+        assert_hit_target(page, _row("OCN") + " dialog .airlines-remove", "remove %s" % name)
     finally:
         context.close()
 
