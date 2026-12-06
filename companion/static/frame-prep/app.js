@@ -96,7 +96,6 @@ function elements() {
     typeName: byId("prepare-type-name"),
     chip: byId("prepare-chip"),
     facts: byId("prepare-facts"),
-    note: byId("prepare-note"),
     next: byId("prepare-continue"),
     connect: byId("prepare-connect"),
     go: byId("prepare-go"),
@@ -114,7 +113,6 @@ function elements() {
     log: byId("prepare-log"),
     done: byId("prepare-done"),
     donePack: byId("prepare-done-pack"),
-    doneNote: byId("prepare-done-note"),
     labelLink: byId("prepare-label-link"),
     contact: byId("prepare-contact"),
     contactHint: byId("prepare-contact-hint"),
@@ -229,7 +227,6 @@ function start() {
     const locked = unsupported || model.busy;
     ui.type.disabled = locked;
     ui.release.disabled = locked;
-    if (ui.note) ui.note.disabled = locked;
     ui.next.disabled = locked || !session.files;
     ui.connect.disabled = locked || !session.files;
     ui.go.disabled = locked || !run.ready || (reset && !confirmed());
@@ -382,7 +379,7 @@ function start() {
     }
   }
 
-  /** Back to step 2 for the next frame: a new run, the terminal, the note, the
+  /** Back to step 2 for the next frame: a new run, the terminal, the
    * address, the alert and the finished panel cleared (and the address a reset
    * was opened for, which belonged to the frame just done). Only the hardware type
    * and the release (and the files loaded for them) stay. */
@@ -393,7 +390,6 @@ function start() {
     hideDone();
     lines.length = 0;
     ui.log.textContent = "";
-    if (ui.note) ui.note.value = "";
     show({
       state: "idle", failStep: "", alert: "", address: "", chipName: "", busy: false,
       status: texts.ready_to_connect,
@@ -401,7 +397,7 @@ function start() {
   }
 
   /** Back to step 1 with nothing of the last frame kept: the chip, the address,
-   * the note, the alert, the terminal and the finished panel are cleared and the
+   * the alert, the terminal and the finished panel are cleared and the
    * release files are loaded and checked again. */
   function startOver() {
     dropRun();
@@ -409,7 +405,6 @@ function start() {
     hideDone();
     lines.length = 0;
     ui.log.textContent = "";
-    if (ui.note) ui.note.value = "";
     show({
       state: "loading", started: false, failStep: "", alert: "", address: "", chipName: "",
       busy: false, status: "",
@@ -536,7 +531,6 @@ function start() {
   async function prepareFrame() {
     show({ alert: "", failStep: "", busy: true });
     const target = run.ready;
-    const note = ui.note ? ui.note.value.trim() : "";
     let secret = newSecretHex();
     let image = null;
     let regions = null;
@@ -559,7 +553,6 @@ function start() {
         release: ui.release.value,
         secret_sha256: secretHash,
       };
-      if (note) fields.note = note;
       committed = await step("commit", () => post(config.commitUrl, fields));
     } catch (error) {
       failure = error instanceof StepError ? error : new StepError("write");
@@ -574,8 +567,7 @@ function start() {
       fail(failure);
       return;
     }
-    if (ui.note) ui.note.value = "";
-    showDone(committed, note);
+    showDone(committed);
     show({ state: "done", failStep: "", status: texts.done, address: "", busy: false });
   }
 
@@ -695,12 +687,11 @@ function start() {
     }
   }
 
-  function showDone(answer, note) {
+  function showDone(answer) {
     const labelId = LABEL_ID.test((answer && answer.label_id) || "") ? answer.label_id : "";
     const pack = !reset && answer && answer.pack_mah ? answer.pack_mah : null;
     ui.donePack.textContent = pack === null ? "" : fill(texts.pack_value, formatMah(pack));
-    ui.doneNote.textContent = note ? fill(texts.pack_note, note) : "";
-    ui.donePack.parentElement.hidden = pack === null && !note;
+    ui.donePack.parentElement.hidden = pack === null;
     if (labelId) {
       ui.labelLink.href = config.labelPrefix + labelId;
       ui.labelLink.hidden = false;

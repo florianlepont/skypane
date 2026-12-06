@@ -153,7 +153,7 @@ def test_steps_present_each_step_holds_its_own_controls(rig):
     assert 'id="prepare-type"' in first and 'id="prepare-release"' in first
     assert 'id="prepare-connect"' in second and 'id="prepare-go"' not in second
     assert 'id="prepare-go"' in third and 'id="prepare-address"' in third
-    assert 'id="prepare-note"' in third and 'id="prepare-alert"' in third
+    assert 'id="prepare-alert"' in third
     # Step 3 repeats the hardware type's name beside the controls.
     assert re.search(r'<span id="prepare-type-name">XIAO ePaper EE02 13.3in Spectra 6</span>',
                      third)
@@ -248,7 +248,7 @@ def test_address_state_unset_or_invalid_shows_an_error_and_disables_the_flow(
     assert re.search(r'<select id="prepare-release"[^>]*disabled', page)
     assert "/static/frame-prep-boot.js" not in page
     # There is no way to type an address.
-    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == ["note"]
+    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == []
     if value:
         assert html.escape(value) not in page and value not in page
 
@@ -268,7 +268,7 @@ def test_address_state_a_valid_address_is_never_rendered_or_confirmed(rig):
     assert "prepare-address-error" not in page
     assert API_BASE not in page and "devices.example.test" not in page
     assert "/static/frame-prep-boot.js" in page
-    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == ["note"]
+    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == []
     # The script's config names routes and wording only, never the address.
     attribute = html.unescape(re.search(r'data-prepare="([^"]*)"', page).group(1))
     assert "devices.example.test" not in attribute
@@ -320,18 +320,17 @@ def test_pack_identity_capacity_is_written_for_the_language(rig):
     assert "battery pack" not in page
 
 
-def test_pack_identity_the_note_is_optional_short_and_empty_by_default(rig):
+def test_pack_identity_the_page_has_no_battery_note_field(rig):
     server, cookie = rig
-    _status, _headers, page = _page(server, cookie)
-
-    (note,) = _inputs(page)
-    assert 'id="prepare-note"' in note and 'name="note"' in note
-    assert 'maxlength="%d"' % prepare_page.NOTE_MAX_CHARS in note and "80" in note
-    assert "value=" not in note and "required" not in note
-    assert 'autocomplete="off"' in note
-    assert "Battery pack note (optional)" in page
-    assert "Only if this frame&#x27;s battery pack is not the standard one." in page.replace(
-        "&#39;", "&#x27;").replace("'", "&#x27;")
+    for lang in ("en", "fr"):
+        _status, _headers, page = _page(server, cookie, lang=lang)
+        assert _inputs(page) == []
+        assert 'name="note"' not in page and "prepare-note" not in page
+        assert "prepare-done-note" not in page
+    english = _page(server, cookie)[2]
+    assert "Battery pack note" not in english
+    assert "Only if this frame" not in english
+    assert "Note sur la batterie" not in _page(server, cookie, lang="fr")[2]
 
 
 def test_pack_identity_the_page_types_nothing_by_default(rig):
@@ -450,14 +449,14 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
                      r'Details for support</summary>', page)
     assert 'id="prepare-contact" data-contact="waiting">Not yet<' in done
     assert "This frame has no network yet. Its owner sets it up from a phone." in done
-    assert 'id="prepare-done-pack"' in done and 'id="prepare-done-note"' in done
+    assert 'id="prepare-done-pack"' in done and 'id="prepare-done-note"' not in done
 
 
 def test_regions_present_the_page_has_no_address_network_or_confirmation_input(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
 
-    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == ["note"]
+    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == []
     lowered = page.lower()
     for word in ("ssid", "password", "passphrase", "wifi", "wi-fi", "type the address",
                  "type it back", "confirm the address"):
@@ -519,7 +518,7 @@ def test_strings_every_string_of_the_page_has_a_french_value(rig):
         assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
     assert "Plug in the frame" in english and "Branchez le cadre" in french_page
     for text in ("Recently prepared frames", "First contact", "Print the label",
-                 "Battery pack note (optional)", "Details for support", "Prepare the next frame",
+                 "Details for support", "Prepare the next frame",
                  "Start over"):
         assert text in english and text not in french_page, text
     assert ">Continue</button>" in english and ">Continue</button>" not in french_page

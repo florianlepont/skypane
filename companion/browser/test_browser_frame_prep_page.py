@@ -7,6 +7,7 @@ note reaches the commit only when it was filled in.
 
 The flow itself (the chip, the write, the read-back) is covered by the other
 frame-preparation browser tests."""
+import json
 import urllib.parse
 
 import pytest
@@ -130,32 +131,24 @@ def _commit_body(rig):
     return urllib.parse.parse_qs(commits[0].post_data)
 
 
-def _stored_note(state_dir):
+def _stored_record(state_dir):
     conn = fleet_db.connect(state_dir)
     try:
         (record,) = fleet_ops.recent_preparations(conn, 5)
-        return record.pack_note
+        stored = json.loads(fleet_db.meta_get(conn, "frame_prep:" + record.mac))
+        return record, stored
     finally:
         conn.close()
 
 
-def test_a_pack_note_is_sent_trimmed_with_the_commit_and_stored(start):
+def test_the_commit_carries_no_note_and_the_pack_capacity_is_recorded(start):
     rig = start()
     fp.open_page(rig)
     assert fp.choose_port(rig, "ready") == "ready"
-    rig.page.fill("#prepare-note", "  Spare 5000 mAh pack  ")
-    assert fp.click_prepare(rig) == "done"
-
-    assert _commit_body(rig)["note"] == ["Spare 5000 mAh pack"]
-    assert _stored_note(rig.server.state_dir) == "Spare 5000 mAh pack"
-
-
-def test_no_pack_note_is_sent_when_the_field_is_left_empty(start):
-    rig = start()
-    fp.open_page(rig)
-    assert fp.choose_port(rig, "ready") == "ready"
-    rig.page.fill("#prepare-note", "   ")
+    assert rig.page.locator("#prepare-note").count() == 0
     assert fp.click_prepare(rig) == "done"
 
     assert "note" not in _commit_body(rig)
-    assert _stored_note(rig.server.state_dir) == ""
+    record, stored = _stored_record(rig.server.state_dir)
+    assert "pack_note" not in stored
+    assert record.pack_nominal_mah == hardware.get_profile(LIVE).pack.nominal_mah

@@ -5,7 +5,7 @@ time on one cable, and after each frame the page goes back to step 2 keeping
 only the hardware type and release.
 
 The claims pinned here: every frame is read from its own chip and gets its own
-secret and label id; nothing of one run (secret, hash, address, label id, note,
+secret and label id; nothing of one run (secret, hash, address, label id,
 terminal lines) is in the page or in the requests of the next; a chip that is
 already registered is refused whatever came before; and the page has no field
 for a network name, a password or an address, so the secret partition of every
@@ -31,7 +31,6 @@ THIRD_MAC = "02:aa:bb:cc:dd:03"
 COMMIT = "fetch POST /fleet/prepare/commit"
 ANOTHER = "#prepare-another"
 START_OVER = "#prepare-start-over"
-NOTE = "#prepare-note"
 READY_TO_CONNECT = "Plug in the frame, press its Reset button, then choose the USB port."
 
 
@@ -160,7 +159,6 @@ def test_back_to_step_two_keeps_only_the_type_and_release(
     release = _choose_non_default_release(page)
     fp.press_continue(page)
     assert fp.choose_port(rig, "ready") == "ready"
-    page.fill(NOTE, "second-hand pack")
     if outcome == "failure":
         _fail_registration(rig)
     assert fp.click_prepare(rig) == ("done" if outcome == "success" else "failed")
@@ -176,7 +174,6 @@ def test_back_to_step_two_keeps_only_the_type_and_release(
 
     assert page.locator("#prepare-type").input_value() == SECOND
     assert page.locator("#prepare-release").input_value() == release
-    assert page.locator(NOTE).input_value() == ""
     assert page.locator("#prepare-address-row").is_hidden()
     assert page.locator("#prepare-address").text_content() == ""
     assert fp.CHIP_MAC not in page.content(), "the first chip's address is gone"
@@ -259,13 +256,13 @@ def test_address_read_per_frame_a_registered_second_chip_is_refused_and_untouche
 # ---- nothing network-related is typed or written -------------------------------------
 
 
-def test_no_network_inputs_the_page_has_only_the_two_selects_and_the_note(start):
+def test_no_network_inputs_the_page_has_only_the_two_selects(start):
     rig = start()
     page = rig.page
     fp.open_page(rig)
     editable = "input:not([type=hidden]), textarea, select, [contenteditable]"
     assert page.locator(editable).evaluate_all("nodes => nodes.map(node => node.id)") == [
-        "prepare-type", "prepare-release", "prepare-note"]
+        "prepare-type", "prepare-release"]
     hidden = page.locator("input[type=hidden]").evaluate_all(
         "nodes => nodes.map(node => node.name)")
     assert set(hidden) == {"csrf_token"}

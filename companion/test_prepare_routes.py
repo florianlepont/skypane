@@ -216,25 +216,27 @@ def test_commit_http_for_the_same_mac_again_is_a_409_and_keeps_the_first_hash(ri
     assert hashes == [SECRET_HASH]
 
 
-def test_commit_http_keeps_at_most_eighty_characters_of_the_note(rig):
+@pytest.mark.parametrize("note", ["lot A", "", "n" * 201])
+def test_commit_http_refuses_a_note_field_and_stores_nothing(rig, note):
     server, cookie, _files = rig
-    status, _headers, answer = _commit(server, cookie, note="  lot A " + "x" * 190)
+    before = _logical(server.state_dir)
+    status, _headers, answer = _commit(server, cookie, note=note)
+    assert (status, answer) == (400, {"error": "invalid_request"})
+    assert _logical(server.state_dir) == before
+    assert not [k for k in _meta_keys(server.state_dir) if k.startswith("frame_")]
+
+
+def test_commit_http_stores_a_record_with_no_note(rig):
+    server, cookie, _files = rig
+    status, _headers, answer = _commit(server, cookie)
     assert status == 200
     conn = fleet_db.connect_readonly(server.state_dir)
     try:
-        record = fleet_ops.prepared_record(conn, answer["label_id"])
+        record = json.loads(fleet_db.meta_get(conn, "frame_prep:" + MAC))
+        assert fleet_ops.prepared_record(conn, answer["label_id"]) is not None
     finally:
         conn.close()
-    assert record is not None
-    assert record.pack_note.startswith("lot A x") and len(record.pack_note) == 80
-
-
-def test_commit_http_refuses_a_note_over_two_hundred_characters(rig):
-    server, cookie, _files = rig
-    before = _logical(server.state_dir)
-    status, _headers, answer = _commit(server, cookie, note="n" * 201)
-    assert (status, answer) == (400, {"error": "invalid_request"})
-    assert _logical(server.state_dir) == before
+    assert "pack_note" not in record
 
 
 @pytest.mark.parametrize("extra", [
@@ -253,8 +255,8 @@ def test_no_replace_on_prepare_a_replace_field_is_a_400_and_changes_nothing(rig,
 
 @pytest.mark.parametrize("mac", [fx.MAC_PENDING, fx.MAC_OWNED])
 @pytest.mark.parametrize("fields", [
-    {}, {"secret_sha256": OTHER_HASH}, {"note": "lot B"},
-    {"release": TAG, "secret_sha256": "cd" * 32, "note": "x"},
+    {}, {"secret_sha256": OTHER_HASH},
+    {"release": TAG, "secret_sha256": "cd" * 32},
 ])
 def test_no_replace_on_prepare_a_known_mac_is_only_refused(rig, mac, fields):
     server, cookie, _files = rig
@@ -377,7 +379,7 @@ def test_status_mapping_every_json_answer_is_never_cached(rig):
 _DISALLOWED = [
     "secret", "enrol_secret", "provision_secret", "replace", "wifi_ssid", "wifi_pass",
     "ssid", "password", "ip", "gateway", "static_ip", "network", "api_base", "token",
-    "device_token", "MAC", "Mac", "surprise", "",
+    "device_token", "MAC", "Mac", "surprise", "", "note",
 ]
 
 
@@ -439,8 +441,7 @@ def test_allow_list_a_request_missing_a_required_field_is_a_400(rig):
 
 def test_allow_list_the_field_sets_are_the_public_constants(rig):
     assert console_prepare.CHECK_FIELDS == {"csrf_token", "mac", "hardware_type", "release"}
-    assert console_prepare.COMMIT_FIELDS == console_prepare.CHECK_FIELDS | {
-        "secret_sha256", "note"}
+    assert console_prepare.COMMIT_FIELDS == console_prepare.CHECK_FIELDS | {"secret_sha256"}
 
 
 # ---- throttle --------------------------------------------------------------
@@ -594,14 +595,13 @@ def test_csrf_and_access_a_plain_user_gets_the_unknown_path_page(rig, path):
 
 
 _SCANNED_DISALLOWED = (
-    "secret", "enrol_secret", "replace", "wifi_ssid", "wifi_pass", "api_base")
+    "secret", "enrol_secret", "replace", "wifi_ssid", "wifi_pass", "api_base", "note")
 
 
 def _canary_requests(server):
     """Refused requests with the canary in every allowed and a set of
     disallowed fields, on fresh sessions so the throttle never cuts the run
-    short. A note is the one allowed field whose accepted value is stored, so
-    its canary is over the length limit and refused."""
+    short."""
     allowed = ("mac", "hardware_type", "release", "secret_sha256")
     refused = 0
     cookie = None
@@ -612,8 +612,7 @@ def _canary_requests(server):
             status = call(server, cookie, **{name: CANARY})[0]
             assert status in (400, 404)
             refused += 1
-    assert _commit(server, cookie, note=CANARY * 12)[0] == 400
-    assert _commit(server, cookie, mac=fx.MAC_OWNED, note=CANARY)[0] == 409
+    assert _commit(server, cookie, mac=fx.MAC_OWNED, note=CANARY)[0] == 400
 
 
 def test_no_secret_in_output_nothing_canary_shaped_is_stored_or_printed(

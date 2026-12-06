@@ -3,7 +3,7 @@
 Chromium against the real companion routes and a simulated ESP32-S3: a browser
 that cannot flash is told so, the three steps follow the flow, one deliberate
 click prepares a new frame, a frame the server will not accept is explained and
-never touched, a pack note is recorded, and a failure names its step and offers
+never touched, the pack capacity is stated, and a failure names its step and offers
 a fresh start.
 
 What stays unproven without hardware is Chrome's own Web Serial prompt and a
@@ -176,7 +176,6 @@ def test_steps_follow_the_flow_start_over_goes_back_to_step_one_keeping_nothing(
     rig = start()
     fp.open_page(rig)
     assert fp.choose_port(rig, "ready") == "ready"
-    rig.page.fill("#prepare-note", "Spare pack")
     assert _active_steps(rig.page) == ["check"]
 
     # Step 3 has no way to change the release: only Start over leaves it.
@@ -192,7 +191,6 @@ def test_steps_follow_the_flow_start_over_goes_back_to_step_one_keeping_nothing(
     assert _step_states(rig.page) == ["current", "later", "later"]
     assert rig.page.locator("#prepare-address-row").is_hidden()
     assert rig.page.locator("#prepare-go").is_disabled()
-    assert rig.page.locator("#prepare-note").input_value() == ""
     assert rig.page.locator("#prepare-alert").is_hidden()
     assert rig.page.locator("#prepare-continue").is_enabled()
 
@@ -222,7 +220,7 @@ def test_prepare_button_gate(start):
     buttons = page.get_by_role("button", name="Prepare this frame")
     assert buttons.count() == 1 and buttons.is_enabled()
     typed = page.locator("input:not([type=hidden]), textarea")
-    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == ["prepare-note"]
+    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == []
     assert fp.chip_snapshot(page)["writes"] == []
     assert fp.count_in_trace(page, COMMIT) == 0
 
@@ -357,51 +355,37 @@ def test_refusals_when_the_session_is_locked_out_show_the_wait(start, monkeypatc
     assert fp.count_in_trace(page, COMMIT) == 0
 
 
-# ---- the battery pack note -------------------------------------------------------
+# ---- the battery pack capacity -----------------------------------------------------
 
 
 def _expected_capacity(lang):
     capacity = hardware.get_profile(LIVE).pack.nominal_mah
     if lang == "fr":
-        return format(capacity, ",").replace(",", " ") + " mAh"
+        return format(capacity, ",").replace(",", "\u202f") + "\u00a0mAh"
     return format(capacity, ",") + " mAh"
 
 
-@pytest.mark.parametrize("lang, label", (("en", "Note: "), ("fr", "Note : ")))
-def test_pack_note_is_sent_and_stated_with_the_recorded_capacity(start, lang, label):
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_the_recorded_pack_capacity_is_stated_and_no_note_is_offered(start, lang):
     rig = start()
     _set_language(rig, lang)
     fp.open_page(rig)
     assert fp.choose_port(rig, "ready") == "ready"
-    rig.page.fill("#prepare-note", "  Spare pack, lot B  ")
+    assert rig.page.locator("#prepare-note").count() == 0
 
     assert fp.click_prepare(rig) == "done"
 
     page = rig.page
     assert _expected_capacity(lang) in _text(page, "#prepare-done-pack")
-    assert _text(page, "#prepare-done-note") == label + "Spare pack, lot B"
-    assert page.locator("#prepare-note").input_value() == "", "nothing carries over to the next frame"
+    assert page.locator("#prepare-done-note").count() == 0
+    commit = [r for r in rig.requests if r.url.endswith("/fleet/prepare/commit")]
+    assert "note=" not in commit[0].post_data
     conn = fleet_db.connect(rig.server.state_dir)
     try:
         (record,) = fleet_ops.recent_preparations(conn, 5)
     finally:
         conn.close()
-    assert record.pack_note == "Spare pack, lot B"
     assert record.pack_nominal_mah == hardware.get_profile(LIVE).pack.nominal_mah
-
-
-def test_pack_note_left_empty_states_the_capacity_only(start):
-    rig = start()
-    fp.open_page(rig)
-    assert fp.choose_port(rig, "ready") == "ready"
-
-    assert fp.click_prepare(rig) == "done"
-
-    page = rig.page
-    assert _expected_capacity("en") in _text(page, "#prepare-done-pack")
-    assert _text(page, "#prepare-done-note") == ""
-    commit = [r for r in rig.requests if r.url.endswith("/fleet/prepare/commit")]
-    assert "note=" not in commit[0].post_data
 
 
 # ---- a failure names its step and starts again ----------------------------------
