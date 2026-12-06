@@ -4,7 +4,8 @@ Source of truth: `companion/static/style.css` (`:root`, the `prefers-color-schem
 block, and the explicit `html[data-ui-theme="light"|"dark"]` blocks). A token change
 means editing all of those blocks, so keep them equal. Area sheets
 (`style-home.css`, `-flights.css`, `-place.css`, `-airlines.css`, `-display.css`,
-`-admin.css`, `-c-console.css`, `-c-lists.css`) are linked per page by `page_styles.py`
+`-admin.css`, `-c-console.css`, `-c-lists.css`, and `-console.css` for the Console, see the Console
+section) are linked per page by `page_styles.py`
 and use tokens first; the deliberate bypasses are listed under Known exceptions at the end
 of this file (`style-place.css` forced light ink over the light OSM tiles is the main one). One selector is declared once per
 media context across the sheets (`test_stylesheet_structure.py`).
@@ -127,8 +128,9 @@ Circles use 50%. All radius tokens are theme-free: declared once in `:root`.
 
 System sans only, nothing downloaded: `--font-ui` (SF Pro Text, Segoe UI, Roboto...),
 `--font-display` (SF Pro Display...; titles), `--font-mono` (identifiers only: callsign,
-ICAO24, firmware version). No `--font-serif`. No uppercase section-label voice, and tracking is
-only the page title's -0.03em plus the exceptions below.
+ICAO24, firmware version). No `--font-serif`. No uppercase section-label voice (the Console's
+sub-heading voice is the documented exception, see the Console section), and tracking is only the
+page title's -0.03em plus the exceptions below.
 
 | Role | Token / size | Weight |
 |------|--------------|--------|
@@ -148,13 +150,68 @@ They are listed under Known exceptions.
 **Tracking and case in use.** Headings (`h1`-`h3`, `.text-heading`, card and group titles) carry
 -0.01em; display numerals carry -0.02em to -0.04em (`.home-flight__call`, `.home-stats__big`,
 `.battery-gauge__value b`); the splash caption +0.02em. Uppercase with tracking
-appears twice: the More sheet's preference label (`.tab-bar__prefs .section-label`, 0.06em) and the
-pairing-code field (`.pair-card input.mono`, 26px, 0.18em, an identifier read off the frame).
+appears three times: the More sheet's preference label (`.tab-bar__prefs .section-label`, 0.06em),
+the pairing-code field (`.pair-card input.mono`, 26px, 0.18em, an identifier read off the frame) and
+the Console's sub-headings (11px, bold, 0.06em, from 960px; see the Console section).
 
 The generic `.title-action__text` is `--title-size` 28px, 48px from 700px and 24px below 380px;
 Home overrides it to 32px phone, 44px from 700px (`.home-state .title-action`), alone
 (the info "i" is a 28px opaque disc inside a 44px hit area). Wall-clock times use `.time-value` (UI face,
 tabular numerals); mono is for identifiers.
+
+## Console (from 960px)
+
+The administrator Console (Fleet and a frame's pages, Users, Editor, Activity, System, Versions,
+Prepare a frame, the frame label) is flatter and denser from 960px. Personal pages and every layout
+below 960px are untouched.
+
+- **Scope.** The server puts `dashboard-shell--console` on the shell element of a Console page
+  (`_shell_modifier` in `ui/shell.py`, from the page and the principal, never from the request); a
+  personal page, a plain user's page, a bare page and an error page never carry it. There is no body
+  class. A sample that shows Console parts elsewhere carries the class on its own wrapper.
+- **Sheet.** `static/style-console.css`, linked last, on Console routes only (`page_styles.py`; it is
+  the last of `AREA_STYLE_NAMES`, so a Console page with no named route gets it too). Every selector
+  is written under the scope (`.dashboard-shell--console ...`, `.dashboard-shell.dashboard-shell--console`
+  for the shell element itself, and `html:has(.dashboard-shell.dashboard-shell--console)` for the page
+  background and the colour tokens), and every declaration that paints sits in a `screen` media query
+  of 960px or wider. A Console rule never goes in another sheet. `companion/test_console_scope.py`,
+  `companion/test_console_stylesheet.py` (parsed rules, contrast) and
+  `companion/browser/test_browser_console_tokens.py` (computed styles, touch, the phone comparison)
+  hold this.
+- **Colours** (declared on the scope and on `html:has(...)` in the three theme blocks of the model
+  above; text, accent and ok/warn/error stay the existing tokens):
+
+| Token | Light | Dark |
+|-------|-------|------|
+| `--console-page` (the flat page) | `#FFFFFF` | `#161A24` (`--color-canvas`) |
+| `--console-sidebar` | `#F1F3F6` (`--color-canvas`) | `#12151D` (`--sky-top`) |
+| `--console-line` (row separators only) | `#E3E7ED` | `#262C3B` |
+| `--console-tint` (hover, current item, switch track) | `#EAEEF3` | `#202636` |
+| `--console-line-strong` (edge of an input, select or search field) | `#79818F` | `#737B8E` |
+
+  `--console-line-strong` reaches 3:1 against the page, the sidebar and the tint in both themes; the
+  hairline does not (about 1.1 to 1.3:1) and is never the only boundary of a control.
+- **Lengths** (theme-free): `--console-sidebar-w` 176px, `--console-control-h` 28px,
+  `--console-item-h` 28px, `--console-row-h` 34px, `--console-table-row-h` 32px, `--console-list-w`
+  320px, `--console-hit` 44px, `--console-subheading-size` 11px, `--console-subheading-tracking` 0.06em.
+- **Remaps on the scope** (so shared components change without a rule of their own): page title 18px
+  (`--tracking-title` -0.01em), headings and card titles 13px, body and labels 13px, captions 12px;
+  `--radius-control/-card/-sheet/-8/-10/-12` 6px and `--radius-chip` 4px; every `--shadow-*` of glass,
+  control and card `none`; `--glass-bg`, `--glass-solid` and `--color-dominant` the page colour;
+  `--glass-border`, `--glass-hairline` and `--color-border` the hairline; `--color-secondary` the tint;
+  `--glass-highlight` transparent. `--radius-pill` and the `--space-*` scale are not remapped:
+  switches, dots and layout keep their shape.
+- **No blur, no shadow.** Nothing inside the scope blurs what is behind it, a dialog and its
+  `::backdrop` included, and nothing has a box shadow (the focus ring of a field on a touch screen is
+  the one inset shadow, see `accessibility.md`).
+- **Sub-heading voice** (the third documented uppercase exception): section headings and list group
+  labels (`.section-label`) are 11px, bold, uppercase, 0.06em tracking, in the main text colour, not
+  in secondary ink.
+- **Controls** are drawn 28px high from 960px for every pointer: `.btn` (an icon button 28 by 28),
+  inputs other than check boxes and radios, selects and the choices of a segmented track (22px inside
+  a 28px track), with 13px text and a 1px `--console-line-strong` edge on fields. The base rules that
+  force 44px (`.btn`, `input, select`, the capital-centring padding of a text button) are overridden
+  inside the scope at equal or higher specificity.
 
 ## Spacing, layout
 
@@ -226,7 +283,7 @@ literal stays; a change here is a visible change and belongs to a design decisio
   33, 46 and 52px (optical alignment of a picture, the table cell, the filter search input, the
   compact modal). New layout uses `--space-*`.
 - **Spacing as geometry.** Negative hit-area insets and centring offsets (-4 to -48px), the 240px
-  sidebar width, map pin sizes, the Save bar offset beside the fleet column and every `calc()` sized
+  sidebar width (176px in the Console, `--console-sidebar-w`), map pin sizes, the Save bar offset beside the fleet column and every `calc()` sized
   to a fixed width stay literal. Four `calc()` indents are the width of a dot or icon, not a step:
   8px (`.update-item__notes`), 12px (`li.entity-row`), 14px (`.home-state__dot`) and 32px
   (`.health-row__body`); they equal a token's value by accident and the scan reports them.
