@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The Prepare a frame page's own markup in a real Chromium: it reads and fits
-a phone with scripts blocked, the step headings and their marker follow the
-language and the theme, the hardware type's name beside the step-3 controls
-follows the type that is chosen, and the optional pack note reaches the
-commit only when it was filled in.
+a phone with scripts blocked (the steps are listed as text), the step in
+progress is the only one open and its badge shows it, the hardware type's name
+among the step-3 rows follows the type that is chosen, and the optional pack
+note reaches the commit only when it was filled in.
 
 The flow itself (the chip, the write, the read-back) is covered by the other
 frame-preparation browser tests."""
@@ -58,8 +58,12 @@ def test_works_without_scripts_and_fits_a_phone(new_context, start, lang):
     assert "JavaScript" in page.locator("main").inner_text()
     steps = page.locator(".prepare-step")
     assert steps.evaluate_all("nodes => nodes.map(n => n.dataset.prepareStep)") == STEP_NAMES
-    for step in steps.all():
-        assert step.locator("h2").is_visible()
+    # Only the first step is drawn; the notice lists all three with what each asks.
+    assert steps.nth(0).locator("h2").is_visible()
+    assert not steps.nth(1).is_visible() and not steps.nth(2).is_visible()
+    listed = page.locator(".prepare-noscript-steps li")
+    assert listed.count() == 3 and all(item.is_visible() for item in listed.all())
+    assert page.locator("#prepare-continue").is_disabled()
     assert page.locator("#prepare-connect").is_disabled()
     assert page.locator("#prepare-go").is_disabled()
 
@@ -71,18 +75,13 @@ def test_the_step_in_progress_is_marked_for_assistive_technology_and_for_the_eye
 
     marked = page.locator('.prepare-step[aria-current="step"]')
     assert marked.count() == 1 and marked.get_attribute("data-prepare-step") == "type"
-    bar = page.evaluate(
-        "(sel) => getComputedStyle(document.querySelector(sel)).borderInlineStartColor",
-        '.prepare-step[aria-current="step"]')
-    quiet = page.evaluate(
-        "(sel) => getComputedStyle(document.querySelector(sel)).borderInlineStartColor",
-        '.prepare-step[data-reached="false"]')
-    assert bar != quiet
-    reached = page.evaluate(
-        "() => getComputedStyle(document.querySelector(\"[data-reached='true'] .pair-step__title\")).color")
-    upcoming = page.evaluate(
-        "() => getComputedStyle(document.querySelector(\"[data-reached='false'] .pair-step__title\")).color")
-    assert reached != upcoming
+    badge = "(sel) => getComputedStyle(document.querySelector(sel)).backgroundColor"
+    current = page.evaluate(badge, '.prepare-step[aria-current="step"] .prepare-step__badge')
+    later = page.evaluate(badge, '.prepare-step[data-step-state="later"] .prepare-step__badge')
+    assert current != later, "the open step's badge is filled"
+    display = "(sel) => getComputedStyle(document.querySelector(sel)).display"
+    assert page.evaluate(display, '.prepare-step[data-step-state="later"]') == "none"
+    assert page.evaluate(display, '.prepare-step[aria-current="step"]') != "none"
 
 
 def test_the_address_error_disables_the_flow_in_the_browser(new_context, start):
@@ -102,12 +101,12 @@ def test_the_address_error_disables_the_flow_in_the_browser(new_context, start):
     assert page.locator("#prepare-connect").is_disabled()
 
 
-def test_the_type_name_beside_the_prepare_button_follows_the_chosen_type(
+def test_the_type_name_among_the_step_three_rows_follows_the_chosen_type(
         start, tmp_path):
     rig = start()
     rig.server.apply_env({hardware.SECOND_ENV_VAR: "1"})
     built.publish_with_frame_set(rig.server.state_dir, "fw-v1.2.2", SECOND, tmp_path / "second")
-    fp.open_page(rig)
+    fp.open_page(rig, proceed=False)
     page = rig.page
     assert page.locator("#prepare-type-name").inner_text() == hardware.REGISTRY[LIVE].label
 
@@ -116,6 +115,13 @@ def test_the_type_name_beside_the_prepare_button_follows_the_chosen_type(
 
     assert page.locator("#prepare-type-name").inner_text() == hardware.REGISTRY[SECOND].label
     assert page.locator("#prepare-type").input_value() == SECOND
+    # Step 1 collapses to the chosen type and release; step 3 lists the type.
+    fp.press_continue(page)
+    assert page.locator("#prepare-summary-type").inner_text() == (
+        "%s · %s" % (hardware.REGISTRY[SECOND].label, fp.RELEASE_TAG))
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert page.locator("#prepare-type-name").is_visible()
+    assert page.locator("#prepare-type-name").inner_text() == hardware.REGISTRY[SECOND].label
 
 
 def _commit_body(rig):

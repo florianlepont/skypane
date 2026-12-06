@@ -42,6 +42,7 @@ from companion.pages import prepare_page, reset_page
 from companion.ui import base as ui_base
 from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
+from server.firmware import registry as firmware_registry
 
 PREPARE_PATH = prepare_page.PREPARE_ROUTE
 MANIFEST_PATH = PREPARE_PATH + "/manifest"
@@ -193,6 +194,17 @@ def _recent(h):
         for record in records)
 
 
+def _recommended(state_dir, releases):
+    """The version each hardware type's release policy recommends, for the
+    types that have one (a registry that cannot be read has none)."""
+    found = {}
+    for hardware_type in releases:
+        pointer = firmware_registry.load_registry(state_dir, hardware_type)["policy"]["recommended"]
+        if pointer is not None:
+            found[hardware_type] = pointer["version"]
+    return found
+
+
 def _type_name(hardware_type):
     profile = hardware.REGISTRY.get(hardware_type)
     return profile.label if profile is not None else hardware_type
@@ -213,7 +225,8 @@ def flow_view(h, check_url, commit_url, recent):
             "commitUrl": commit_url, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
             "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX,
             "resetUrl": reset_page.RESET_ROUTE},
-        address_set=device_api_base() is not None, recent=recent)
+        address_set=device_api_base() is not None, recent=recent,
+        recommended=_recommended(h.args.state_dir, releases))
 
 
 def page_view(h):

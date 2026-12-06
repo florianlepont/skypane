@@ -242,8 +242,9 @@ def test_label_and_list_the_new_frame_has_its_label_link_and_its_state(start, de
 
     assert _recorded_label(rig.server.state_dir) == [label]
     link = page.locator("#prepare-label-link")
-    assert link.is_visible() and link.inner_text() == "Open the frame label"
+    assert link.is_visible() and link.inner_text() == "Print the label"
     assert link.get_attribute("href") == LABEL + label
+    assert link.get_attribute("target") == "_blank" and "noopener" in link.get_attribute("rel")
     assert rig.context.request.get(rig.server.url(LABEL + label)).status == 200
     row = page.locator(".prepare-recent .row", has=page.locator('a[href="%s"]' % (LABEL + label)))
     row.wait_for()
@@ -265,6 +266,9 @@ def test_label_and_list_a_second_frame_replaces_the_panel_and_joins_the_list(sta
 
     page.clock.resume()
     fp.reconfigure_chip(page, mac="02:aa:bb:cc:dd:02")
+    page.click("#prepare-another")
+    fp.wait_state(page, "idle")
+    assert page.locator("#prepare-done").is_hidden(), "Prepare the next frame clears the panel"
     assert fp.choose_port(rig, "ready") == "ready"
     assert page.locator("#prepare-done").is_hidden(), "the first frame's panel is gone"
     assert fp.click_prepare(rig) == "done"

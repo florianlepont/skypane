@@ -133,6 +133,7 @@ def test_persistent_mismatch_fails_naming_the_region_and_registers_nothing(
     _assert_chip_released(page)
     assert page.locator("#prepare-go").is_disabled()
     assert page.locator("#prepare-connect").is_enabled()
+    assert page.locator("#prepare-retry").is_visible() and page.locator("#prepare-start-over").is_visible()
 
 
 # ---- a link that drops ------------------------------------------------------
@@ -154,6 +155,7 @@ def test_link_drop_during_the_app_write_fails_in_time_and_the_retry_uses_a_new_s
     _assert_nothing_registered(rig)
     _assert_chip_released(page)
     assert page.locator("#prepare-connect").is_enabled(), "the page offers a retry"
+    assert page.locator("#prepare-retry").is_visible(), "Try again is shown beside Start over"
     assert page.locator("#prepare-go").is_disabled()
 
     fp.reconnect_cable(page)
