@@ -38,13 +38,13 @@ decisions:
   - "Segmented-control choices are 22px inside a 28px track; their hit area uses overflow: clip with a clip margin"
 status: complete
 completed: 2026-12-06
-commits: 5
+commits: 7
 plan_head_before: 62be0df509a0977757faf82113da077f476550bb
-plan_head_after: 872fbcf5eaab4bf9b6306b0283acf232cd8a5956
+plan_head_after: dc7f371d437221d8cb5b3b6e13772cd9be2690a0
 actuals:
   tokens: 150000
   tasks: 3
-  commits: 5
+  commits: 7
 requirements: [CON-01, CON-04]
 ---
 
