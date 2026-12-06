@@ -46,7 +46,7 @@ def _decode(value):
     try:
         raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
         payload = json.loads(raw.decode("utf-8"))
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         return None
     return payload if isinstance(payload, dict) else None
 
@@ -86,10 +86,11 @@ def toast_for_key(key, **params):
 
 
 def _toast_for(payload):
-    """The toast markup for a decoded payload, or "" when its key is not
-    registered.
+    """The toast markup for a decoded payload, or "" when its key is not a
+    registered string.
     """
-    entry = _REGISTRY.get(payload.get("k"))
+    key = payload.get("k")
+    entry = _REGISTRY.get(key) if isinstance(key, str) else None
     if entry is None:
         return ""
     tone, title_msg, detail_msg = entry
