@@ -512,6 +512,25 @@ same cable: the hardware type and release stay chosen, and the pack note, the ad
 status, the technical-details terminal and the finished panel (with its first-contact polling) are
 cleared. Choosing the next port straight after a finished frame does the same.
 
+## Reset a frame (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)
+
+An administrator-only console page for giving an already prepared or registered frame a new secret. It is
+reached from a second quiet link under the Fleet list's title ("Reset a frame", the same
+`.fleet-prepare-link`, power icon, beside "Prepare a frame") and from the "Reset this frame..." link in the
+Prepare page's refusal alert (shown only for a waiting frame, or a registered frame of the chosen type). It
+reuses the Prepare page's card, steps, picker, alert, status line, technical details and finished panel (the
+same ids, the same script, `data-intent="reset"` on the mount); only step 3 differs: "Step 3: Check, type the
+address and reset" holds the type's name, the address read from the chip, the address the person came from
+(when the link carried one, a read-only `output`), a `pair-alert` warning box without an alert role (the frame
+gets a new secret, loses its settings including its network, is removed from its owner's account and has to be
+set up from a phone and paired again), the one text field (the chip's address typed back, empty, no autofill
+hints, off until a chip is read) and a `danger` "Reset this frame" button that stays disabled until the typed
+text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the live frame
+first. The type, release and expected address travel in the link's URL fragment, are read once and removed
+from the address bar; a chip whose address differs is refused before the server is asked. The finished panel
+says "Frame reset" and that the frame has no network yet and no account; the pack row stays hidden. The page
+is sent with the same `Permissions-Policy: geolocation=(), serial=(self)` as Prepare a frame.
+
 ## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)
 
 An administrator-only console page the person prints and sticks on a prepared frame. On screen: the
