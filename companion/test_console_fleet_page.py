@@ -94,12 +94,17 @@ def test_the_frame_list_holds_every_frame_and_the_pages_of_the_others(fleet):
     assert "Retired frames" not in page and "need attention" not in page
 
 
-def test_add_a_frame_lives_in_the_list_header_and_there_is_no_register_form(fleet):
+def test_prepare_a_frame_lives_in_the_list_header_and_there_is_no_register_form(fleet):
     server, _seed, cookie = fleet
     _status, _headers, page = fx.get(server, cookie, "/fleet")
-    head = re.search(r'<div class="fleet-list__head">.*?</div></div>', page, re.S).group(0)
-    assert 'class="fleet-add-button" href="/pair-frame"' in head
-    assert page.count('class="fleet-add-button"') == 1
+    head = re.search(r'<div class="fleet-list__head">.*?<div class="fleet-list__body">',
+                     page, re.S).group(0)
+    # An administrator's header has the one primary Prepare button and the quiet Reset link,
+    # and no Add a frame control (adding a frame is on the person's own pages).
+    assert 'class="fleet-prepare-button" href="/fleet/prepare"' in head
+    assert 'class="fleet-prepare-link" href="/fleet/reset"' in head
+    assert page.count('class="fleet-prepare-button"') == 1
+    assert "fleet-add-button" not in page and "Add a frame" not in head
     assert "frame-menu" not in page
     assert '<h1 class="fleet-list__heading fleet-list__heading--narrow">Fleet</h1>' in head
     assert '<h2 class="fleet-list__heading fleet-list__heading--wide">Fleet</h2>' in head
@@ -261,7 +266,7 @@ def test_french_rendering_uses_the_console_terms(fleet):
     _status, _headers, page = fx.get(
         server, cookie, "/fleet?frame=%s" % seed.owned_id,
         headers={"Accept-Language": "fr"})
-    for term in ("Flotte", "Ajouter un cadre", "Retiré",
+    for term in ("Flotte", "Préparer un cadre", "Retiré",
                  "Code affich\u00e9 il y a 20\u00a0min",
                  "Tous les cadres (4)", "En service", "Retirés", "Garder le cadre",
                  "Laisser retiré", "Retirer ce cadre", "Renommer Kitchen",

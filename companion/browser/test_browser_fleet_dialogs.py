@@ -55,16 +55,14 @@ def _open(new_context, server, viewport=VIEWPORT_DESKTOP, lang="en", scheme="lig
 
 
 _RETIRE_LINK = "a.fleet-retire__link"
-_ADD_BUTTON = ".fleet-add-button"
+_PREPARE_BUTTON = ".fleet-prepare-button"
 
 
 def click_add(page):
-    """Choose Add a frame in the list of frames (a phone shows the list on /fleet only);
-    it leads to the Add a frame page."""
-    if not page.locator(_ADD_BUTTON).is_visible():
-        page.goto(page.url.split("/fleet")[0] + "/fleet")
-        page.locator(_ADD_BUTTON).wait_for(state="visible")
-    page.locator(_ADD_BUTTON).click()
+    """Open the Add a frame page. An administrator's list of frames leads to Prepare a
+    frame instead, so the pairing page is reached by its address."""
+    page.goto(page.url.split("/", 3)[0] + "//" + page.url.split("/")[2] + "/pair-frame")
+    page.wait_for_url("**/pair-frame")
 
 
 def _device(server, device_id):
@@ -371,14 +369,15 @@ def test_the_reactivation_question_sits_close_and_the_confirmation_explains_the_
         context.close()
 
 
-def test_the_add_button_leads_to_the_page_that_pairs_without_script(
+def test_the_prepare_button_leads_to_prepare_a_frame_and_pairing_works_without_script(
         new_context, app_server_in_process):
     server = app_server_in_process
     seed = _seed(server)
     with _no_js_page(new_context, server.base_url(), "/fleet",
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
-        page.locator(_ADD_BUTTON).click()
-        page.wait_for_url("**/pair-frame")
+        page.locator(_PREPARE_BUTTON).click()
+        page.wait_for_url("**/fleet/prepare")
+        page.goto(server.base_url() + "/pair-frame")
         page.fill("#pair-code", fx.FAKE_CODE)
         page.select_option("#pair-owner", label=fx.OWNER_EMAIL)
         page.locator("form.pair-form button[type=submit]").click()

@@ -101,8 +101,9 @@ def _user_context(new_context, server, viewport=None):
 
 
 def click_add(page):
-    """Choose Add a frame in the Fleet list (it leads to the Add a frame page)."""
-    page.locator(".fleet-add-button").click()
+    """Open the Add a frame page. An administrator's Fleet list leads to Prepare a frame
+    instead, so the pairing page is reached by its address."""
+    page.goto(page.url.split("/", 3)[0] + "//" + page.url.split("/")[2] + "/pair-frame")
     page.wait_for_url("**/pair-frame")
 
 
@@ -169,7 +170,7 @@ def test_forms_and_confirm_controls_meet_the_touch_target(
     server = app_server_in_process
     context, page = _admin_page(new_context, server, "/fleet", VIEWPORT_MIN_SUPPORTED)
     try:
-        assert _height(page, ".fleet-add-button") >= MIN_TAP_PX
+        assert _height(page, ".fleet-prepare-button") >= MIN_TAP_PX
         assert _height(page, "li.fleet-frame-row > a") >= MIN_TAP_PX
         click_add(page)
         for selector in (

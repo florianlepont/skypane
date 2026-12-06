@@ -420,7 +420,8 @@ def test_the_old_fleet_pair_link_leads_to_the_page(rig):
     assert (status, headers["Location"]) == (303, PAIR_PATH)
     status, _headers, page = fx.get(server, cookie, "/fleet")
     assert status == 200 and "dlg-add-frame" not in page
-    assert 'class="fleet-add-button" href="/pair-frame"' in page
+    assert 'class="fleet-prepare-button" href="/fleet/prepare"' in page
+    assert "fleet-add-button" not in page
 
 
 def test_an_inactive_or_unknown_owner_is_refused(rig):

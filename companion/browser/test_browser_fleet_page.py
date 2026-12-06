@@ -3,7 +3,7 @@
 rows) and the selected frame's header. No table and no sideways scroll at 360 and 1280px,
 English and French, light and dark; one status dot per row with its accessible name, in the same
 place on every row; wrapping frame names; 44px hit areas on the header's icon buttons and the
-list's Add a frame; and the header links with and without script."""
+list's Prepare a frame; and the header links with and without script."""
 import pytest
 
 import fleet_console_support as fx
@@ -72,7 +72,7 @@ def test_the_list_rows_fit_with_one_dot_per_row_in_the_same_place_and_no_table(
         # The status dot and the last-seen word stand in the same place on every row.
         assert len({row["dotX"] for row in rows}) == 1, (where, rows)
         assert len({row["valueRight"] for row in rows if row["valueRight"]}) <= 1, (where, rows)
-        _assert_hit_target(page, ".fleet-add-button", where)
+        _assert_hit_target(page, ".fleet-prepare-button", where)
         assert page.locator(
             "main h1:visible").evaluate("e => !getComputedStyle(e).fontFamily.includes('mono')")
     finally:

@@ -69,7 +69,7 @@ def test_no_frame_chosen_shows_the_list_of_every_frame(fleet):
     main = _main(page)
     assert "Select a frame" in main and "fleet-head" not in main and "fleet-block" not in main
     assert not [1 for _h, current in _tiles(page) if current]
-    assert 'href="/pair-frame"' in _list(page)
+    assert 'href="/fleet/prepare"' in _list(page) and 'href="/pair-frame"' not in _list(page)
     groups = re.findall(r'class="section-label" id="fleet-list-[a-z]+">([^<]*)<', page)
     assert groups == ["Live \u00b7 2", "Waiting to be paired \u00b7 1", "Retired \u00b7 1"]
 
@@ -185,8 +185,8 @@ def test_the_system_view_shows_the_platform_wide_blocks(fleet):
     assert _blocks(page) == [
         "Flight data", "Data sources", "Identification", "Route directories", "Answered by"]
     assert '<h1 class="page-title">System</h1>' in page
-    # System is a page of its own: no frames list, no frame switch, no Add button.
-    for absent in ("fleet-split", "fleet-list", "fleet-switch", "fleet-add-button"):
+    # System is a page of its own: no frames list, no frame switch, no Prepare button.
+    for absent in ("fleet-split", "fleet-list", "fleet-switch", "fleet-prepare-button"):
         assert absent not in page, absent
 
 
