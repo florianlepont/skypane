@@ -14,20 +14,25 @@ MESSAGES = {
     "admin_prepare.release_label": "Version",
     "admin_prepare.no_release":
         "Aucune version ne peut être installée pour l’instant.",
-    "admin_prepare.connect": "Choisir le port USB",
-    "admin_prepare.address_label": "Adresse lue sur la puce",
+    "admin_prepare.connect": "Connecter le cadre",
     "admin_prepare.prepare": "Préparer ce cadre",
-    "admin_prepare.details": "Détails techniques",
+    "admin_prepare.details": "Détails pour le support",
     "admin_prepare.noscript":
         "La préparation d’un cadre demande JavaScript et un navigateur de "
         "bureau compatible avec Web Serial, comme Chrome ou Edge. Les étapes "
         "sont listées ci-dessous, mais elles ne sont pas utilisables dans ce "
         "navigateur en l’état.",
-    "admin_prepare.step_type": "Étape 1\u00a0: type de matériel et version",
-    "admin_prepare.step_port":
-        "Étape 2\u00a0: branchez le cadre et choisissez le port USB",
-    "admin_prepare.step_check": "Étape 3\u00a0: vérifiez et préparez",
-    "admin_prepare.type_line": "Type de matériel\u00a0:",
+    "admin_prepare.step_type": "Type de matériel et version",
+    "admin_prepare.step_port": "Branchez le cadre",
+    "admin_prepare.step_check": "Vérifiez et préparez",
+    "admin_prepare.step_type_help":
+        "Choisissez le type de matériel du cadre et la version à y écrire.",
+    "admin_prepare.port_done": "Cadre connecté",
+    "admin_prepare.continue": "Continuer",
+    "admin_prepare.recommended": "Recommandée",
+    "admin_prepare.fact_chip": "Puce",
+    "admin_prepare.fact_type": "Type de matériel",
+    "admin_prepare.fact_address": "Adresse",
     "admin_prepare.type_option": "%s \u2013 batterie de %s mAh",
     "admin_prepare.pack_hint":
         "Chaque type indique la batterie qui est enregistrée avec le cadre.",
@@ -52,9 +57,9 @@ MESSAGES = {
         "serveur, ou n’est pas valide\u00a0: aucun cadre ne peut encore être "
         "préparé. La personne qui gère le serveur la définit "
         "(SKYPANE_DEVICE_BASE_URL) et redémarre l’application.",
-    "admin_prepare.done_title": "Cadre préparé",
+    "admin_prepare.done_title": "Cadre prêt",
     "admin_prepare.done_pack": "Batterie enregistrée",
-    "admin_prepare.label_link": "Ouvrir l’étiquette du cadre",
+    "admin_prepare.label_link": "Imprimer l’étiquette",
     "admin_prepare.contact_label": "Premier contact",
     "admin_prepare.contact_not_yet": "Pas encore",
     "admin_prepare.contact_hint":
@@ -127,7 +132,11 @@ MESSAGES = {
         "serveur : aucun cadre ne peut encore être préparé. Rien n’a été "
         "écrit.",
     "admin_prepare.retry": "Réessayer",
-    "admin_prepare.another": "Préparer un autre cadre",
+    "admin_prepare.another": "Préparer le cadre suivant",
+    "admin_prepare.start_over": "Recommencer",
+    "admin_prepare.failed_title": "Non préparé",
+    "admin_prepare.unsupported_title":
+        "Ce navigateur ne peut pas atteindre un port USB.",
     "admin_prepare.unsupported_browser":
         "Ce navigateur ne peut pas installer un cadre\u00a0: il n’a pas Web "
         "Serial, qui permet à la page de parler au port USB. Utilisez Chrome "

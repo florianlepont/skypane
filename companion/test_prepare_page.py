@@ -91,17 +91,58 @@ def test_steps_present_in_order_and_the_first_is_the_active_one(rig):
 
     steps = _steps(page)
     assert [name for name, _a, _i in steps] == ["type", "port", "check"]
-    assert _headings(page) == [
-        "Step 1: Hardware type and release",
-        "Step 2: Plug in and choose the USB port",
-        "Step 3: Check and prepare"]
+    assert _headings(page) == ["Hardware type and release", "Plug in the frame", "Check and prepare"]
     assert '<ol class="pair-steps">' in page
-    # One attribute marks the step in progress; the others are not yet reached.
+    # Each step has a numbered badge; one attribute marks the step in progress and
+    # the others are not yet reached and not shown.
+    assert [re.search(r'prepare-step__number">(\d)<', inner).group(1)
+            for _n, _a, inner in steps] == ["1", "2", "3"]
     assert page.count('aria-current="step"') == 1
     reached = {name: ('aria-current="step"' in attrs, 'data-reached="true"' in attrs)
                for name, attrs, _inner in steps}
     assert reached == {"type": (True, True), "port": (False, False), "check": (False, False)}
+    assert [re.search(r'data-step-state="(\w+)"', attrs).group(1)
+            for _n, attrs, _i in steps] == ["current", "later", "later"]
     assert 'data-reached="false"' in steps[1][1] and 'data-reached="false"' in steps[2][1]
+
+
+def test_steps_present_a_finished_step_has_a_line_to_collapse_to(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+    first, second, third = (inner for _n, _a, inner in _steps(page))
+
+    assert re.search(r'<p class="prepare-step__done"><span id="prepare-summary-type"></span></p>',
+                     first)
+    assert '<p class="prepare-step__done">Frame connected</p>' in second
+    assert '<p class="prepare-step__done"></p>' in third
+
+
+def test_steps_present_step_one_ends_with_a_primary_continue_button(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+    first, second, third = (inner for _n, _a, inner in _steps(page))
+
+    assert re.search(r'<button type="button" class="btn btn--primary" id="prepare-continue" '
+                     r'disabled>Continue</button>', first)
+    assert re.search(r'<button type="button" class="btn btn--primary" id="prepare-connect" '
+                     r'disabled>Connect the frame</button>', second)
+    assert "Choose the USB port" not in page
+    assert "Continue" not in second + third
+
+
+def test_steps_present_the_release_pill_is_only_marked_for_a_recommended_release(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+    assert re.search(r'<span class="banner__pill banner__pill--ok" id="prepare-recommended" '
+                     r'hidden>Recommended</span>', page)
+    assert "data-recommended" not in page
+
+    from server.firmware import registry
+    assert registry.set_recommended(server.state_dir, TAG, hardware_type=LIVE) == "recommended"
+    page = _page(server, cookie)[2]
+    assert re.search(r'<option value="%s" data-type="%s" data-recommended>%s</option>' % (
+        TAG, LIVE, TAG), page)
+    assert "Recommandée" in _page(server, cookie, lang="fr")[2]
 
 
 def test_steps_present_each_step_holds_its_own_controls(rig):
@@ -114,8 +155,16 @@ def test_steps_present_each_step_holds_its_own_controls(rig):
     assert 'id="prepare-go"' in third and 'id="prepare-address"' in third
     assert 'id="prepare-note"' in third and 'id="prepare-alert"' in third
     # Step 3 repeats the hardware type's name beside the controls.
-    assert re.search(r'<strong id="prepare-type-name">XIAO ePaper EE02 13.3in Spectra 6</strong>',
+    assert re.search(r'<span id="prepare-type-name">XIAO ePaper EE02 13.3in Spectra 6</span>',
                      third)
+    # Step 3 lists what was read from the chip as plain rows, hidden until a chip is read.
+    facts = re.search(r'<dl class="prepare-facts" id="prepare-facts" hidden>(.*?)</dl>', third, re.S)
+    assert re.findall(r"<dt>(.*?)</dt>", facts.group(1)) == ["Chip", "Type", "Address"]
+    assert 'id="prepare-chip"' in facts.group(1)
+    # Try again and Start over are in step 3, hidden until a frame fails.
+    assert re.search(r'id="prepare-retry" hidden>Try again<', third)
+    assert re.search(r'id="prepare-start-over" hidden>Start over<', third)
+    assert 'id="prepare-another"' not in third
 
 
 def test_steps_present_headings_and_help_are_in_french_on_request(rig):
@@ -123,11 +172,10 @@ def test_steps_present_headings_and_help_are_in_french_on_request(rig):
     _status, _headers, page = _page(server, cookie, lang="fr")
 
     assert _headings(page) == [
-        "Étape 1 : type de matériel et version",
-        "Étape 2 : branchez le cadre et choisissez le port USB",
-        "Étape 3 : vérifiez et préparez"]
-    assert "Préparer ce cadre" in page and "Choisir le port USB" in page
-    assert "Step 1" not in page and "Prepare this frame" not in page
+        "Type de mat\u00e9riel et version", "Branchez le cadre", "V\u00e9rifiez et pr\u00e9parez"]
+    assert "Pr\u00e9parer ce cadre" in page and "Connecter le cadre" in page
+    assert "Continuer" in page and "Recommencer" in page and "Puce" in page
+    assert "Hardware type and release" not in page and "Prepare this frame" not in page
 
 
 def test_steps_present_the_page_says_what_a_frame_does_without_a_network(rig):
@@ -149,6 +197,11 @@ def test_noscript_state_explains_the_need_and_keeps_the_steps_as_text(rig):
     assert "Chrome or Edge" in notice
     # The picker and the three steps are in the markup, the controls are off.
     assert len(_steps(page)) == 3
+    # The steps are also listed as text inside the notice, with what each asks.
+    listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
+    assert [title for title, _text in listing] == [
+        "Hardware type and release", "Plug in the frame", "Check and prepare"]
+    assert "press its Reset button" in listing[1][1] and "address is read" in listing[2][1]
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     assert re.search(r'id="prepare-connect"[^>]*disabled', page)
     assert re.search(r'id="prepare-go"[^>]*disabled', page)
@@ -161,6 +214,7 @@ def test_noscript_state_is_in_french_on_request(rig):
     notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
     assert "JavaScript" in notice and "Web Serial" in notice
     assert "needs JavaScript" not in notice
+    assert "<strong>Branchez le cadre</strong>" in notice
 
 
 # ---- the device address ------------------------------------------------------
@@ -310,7 +364,8 @@ def test_prepared_list_shows_the_label_link_id_type_and_date_of_each_frame(rig):
         assert '<span class="mono prepare-recent__id">%s</span>' % label_id in page
     assert "Prepared 14 Nov 2023, 23:13" in page
     assert "Prepared 16 Nov 2023, 03:00" in page
-    assert page.count("XIAO ePaper EE02 13.3in Spectra 6</span>") == 2
+    recent = page[page.index('id="prepare-recent-title"'):]
+    assert recent.count("XIAO ePaper EE02 13.3in Spectra 6</span>") == 2
     assert "No frame has been prepared yet." not in page
     # Neither the chip address nor the secret's hash is on the page.
     for text in (_mac(1), _mac(2), SECRET_HASH):
@@ -378,7 +433,7 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
 
-    assert re.search(r'<div class="modal__field" id="prepare-address-row" hidden>', page)
+    assert re.search(r'<div class="prepare-facts__row" id="prepare-address-row" hidden>', page)
     assert '<output id="prepare-address"' in page
     assert re.search(r'<div class="pair-alert" id="prepare-alert" role="alert" hidden></div>', page)
     assert re.search(r'<p class="text-label" id="prepare-status" role="status" '
@@ -386,7 +441,13 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
     assert 'id="prepare-log"' in page
     done = re.search(r'<section class="prepare-done" id="prepare-done"[^>]*hidden>(.*?)</section>',
                      page, re.S).group(1)
-    assert re.search(r'<a class="prepare-done__link" id="prepare-label-link" hidden>', done)
+    assert re.search(r'<a class="btn btn--primary" href="#" id="prepare-label-link" '
+                     r'target="_blank" rel="noopener" hidden>Print the label</a>', done)
+    assert re.search(r'<button type="button" class="btn btn--secondary" id="prepare-another">'
+                     r'Prepare the next frame</button>', done)
+    assert re.search(r'<h2 class="pair-step__title" id="prepare-done-title">Frame ready</h2>', done)
+    assert re.search(r'<details class="prepare-details" id="prepare-details" hidden><summary>'
+                     r'Details for support</summary>', page)
     assert 'id="prepare-contact" data-contact="waiting">Not yet<' in done
     assert "This frame has no network yet. Its owner sets it up from a phone." in done
     assert 'id="prepare-done-pack"' in done and 'id="prepare-done-note"' in done
@@ -456,10 +517,12 @@ def test_strings_every_string_of_the_page_has_a_french_value(rig):
     for key in own:
         assert french.MESSAGES.get(key), key
         assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
-    assert "Step 1" in english and "Étape 1" in french_page
-    for text in ("Recently prepared frames", "First contact", "Open the frame label",
-                 "Battery pack note (optional)", "Technical details"):
-        assert text in english and text not in french_page
+    assert "Plug in the frame" in english and "Branchez le cadre" in french_page
+    for text in ("Recently prepared frames", "First contact", "Print the label",
+                 "Battery pack note (optional)", "Details for support", "Prepare the next frame",
+                 "Start over"):
+        assert text in english and text not in french_page, text
+    assert ">Continue</button>" in english and ">Continue</button>" not in french_page
 
 
 def test_strings_the_page_is_never_cached(rig):
@@ -475,10 +538,37 @@ def test_entry_link_an_administrator_finds_the_flow_from_the_fleet_page(rig):
     server, cookie = rig
     status, _headers, page = _page(server, cookie, "/fleet")
     assert status == 200
-    assert re.search(r'<a class="fleet-prepare-link" href="/fleet/prepare">.*?'
-                     r'<span>Prepare a frame</span></a>', page, re.S)
+    title = re.search(r'<div class="fleet-list__title">.*?</div>', page, re.S).group(0)
+    # Prepare a frame is the list header's one primary button, beside the title.
+    assert re.search(r'<a class="fleet-prepare-button" href="/fleet/prepare">.*?'
+                     r'<span>Prepare a frame</span></a>', title, re.S)
+    assert page.count('class="fleet-prepare-button"') == 1
     french_fleet = _page(server, cookie, "/fleet", lang="fr")[2]
     assert "<span>Préparer un cadre</span>" in french_fleet
+
+
+def test_entry_link_an_administrator_no_longer_has_add_a_frame_in_the_fleet_header(rig):
+    server, cookie = rig
+    for lang, word in (("en", "Add a frame"), ("fr", "Ajouter un cadre")):
+        page = _page(server, cookie, "/fleet", lang=lang)[2]
+        head = re.search(r'<div class="fleet-list__head">.*?<div class="fleet-list__body">',
+                         page, re.S).group(0)
+        assert "fleet-add-button" not in page and word not in head
+        assert 'href="/pair-frame"' not in head
+
+
+@pytest.mark.parametrize("email", [fx.OWNER_EMAIL, fx.USER_EMAIL])
+def test_entry_link_a_person_who_is_not_an_administrator_still_finds_add_a_frame(rig, email):
+    server, _cookie = rig
+    cookie = fx.user_cookie(server.state_dir, email)
+    status, _headers, page = http_request(server.url("/account"), cookie=cookie)
+    body = page.decode("utf-8")
+    assert status == 200
+    # An owner's frame list ends with Add a frame; a person with no frame yet gets Add your frame.
+    assert re.search(r'href="/pair-frame"[^>]*>', body)
+    assert re.search(r"Add (a|your) frame", body)
+    assert "fleet-prepare-button" not in body and "/fleet/prepare" not in body
+    assert "Prepare a frame" not in body
 
 
 @pytest.mark.parametrize("email", [fx.OWNER_EMAIL, fx.USER_EMAIL])

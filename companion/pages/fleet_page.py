@@ -99,7 +99,6 @@ _RETIRE_HINT = i18n.msg(
     "The frame stops showing anything and its owner is released.")
 _RETIRE_ACTION = i18n.msg("admin_fleet.retire_this_frame_action", "Retire…")
 
-_ADD_TITLE = i18n.msg("admin_fleet.add_a_frame", "Add a frame")
 _PREPARE_TITLE = i18n.msg("admin_fleet.prepare_a_frame", "Prepare a frame")
 _RESET_TITLE = i18n.msg("admin_fleet.reset_a_frame", "Reset a frame")
 PAIR_OWNER_LABEL = i18n.msg("admin_fleet.pair_owner", "Owner")
@@ -358,7 +357,6 @@ OPEN_PERSONAL_ARIA = _OPEN_PERSONAL_ARIA
 ACTION_REACTIVATE = _ACTION_REACTIVATE
 PAIR_SUBMIT = _PAIR_SUBMIT
 WAITING_FOR_PAIRING = _WAITING_FOR_PAIRING
-ADD_TITLE = _ADD_TITLE
 PREPARE_TITLE = _PREPARE_TITLE
 RESET_TITLE = _RESET_TITLE
 slug = _slug

@@ -181,7 +181,7 @@ frame). Console label "Airline editor", bar label "Editor".
 - **List** (`/fleet`): the page opens on the list of frames, never on the first frame; from 1200px the pane beside
   the list is a neutral "Select a frame" state (icon, short heading, one muted line, no frame data, no
   selected row) until a row is chosen, and the list's title is the only `h1`. One name per page: the list's title reads Fleet / Flotte, the same as the navigation entry and the page title. A list
-  panel with the title, "Add a frame", a search field from 8 frames, groups Live / Waiting to be
+  panel with the title, a primary "Prepare a frame" button (an administrator's list has no "Add a frame"; a quiet "Reset a frame" link sits below it), a search field from 8 frames, groups Live / Waiting to be
   paired / Retired with counts, and a System row; each row is one link (status dot, name, state and
   owner, last seen, chevron; the name and the detail line are one line each and end in an ellipsis
   rather than wrap or clip the row, as does the System tiles' meta line; the selected row is `aria-current` and is scrolled into view in its
@@ -498,60 +498,68 @@ needs three lines at 320px).
 
 ## Prepare a frame (`pages/prepare_page.py`, route `/fleet/prepare`, `style-admin.css`)
 
-An administrator-only console page, reached from a quiet "Prepare a frame" link under the Fleet list's
-title (`.fleet-prepare-link`, accent ink, 44px, beside no button). One card (the `pair-card` of Add a
-frame) holds three numbered steps in an `ol.pair-steps`: Step 1 Hardware type and release, Step 2 Plug in
-and choose the USB port, Step 3 Check and prepare. Each step is a `li.prepare-step` with a
-`data-prepare-step` name; the step in progress carries `aria-current="step"` and a 2px accent bar
-(`--color-accent`), the others carry `data-reached="false"` and a heading in secondary ink. With no script
-the first step is the active one. The type picker lists each hardware type with the battery pack recorded
-for it ("name - 10,000 mAh battery pack"); step 3 repeats the type's name, shows the address read from the
-chip (a read-only `output`, never an input), the one optional field (a battery pack note, 80 characters,
-empty by default), the refusal alert and the Prepare this frame button, with a plain line that a frame
-prepared here has no network yet. Hidden regions the script fills: the status line, the technical-details
-disclosure and a done panel (recorded pack, label link, first-contact line reading "Not yet" with a hint
-that the owner sets the network from a phone). A missing or invalid device address shows the `pair-alert`
-error box at the top of the card, keeps every control disabled and does not load the script; scripts
-blocked show a `noscript` notice in error ink and leave the steps readable. Below the card, "Recently
-prepared frames" is a group of at most 20 rows (type name, date, label id in mono on its own line, a
-Label button) with an empty-state sentence. The picker is one function (`picker_html`) another page can
-reuse. The page alone is sent with `Permissions-Policy: geolocation=(), serial=(self)`.
+An administrator-only console page, reached from the primary "Prepare a frame" button in the Fleet list's
+header (`.fleet-prepare-button`, the filled accent button the Add a frame button used to be; an administrator's
+list header no longer carries "Add a frame", which stays on Account and in the frame menu, and a person who
+is not an administrator never sees the Fleet list). One card (the `pair-card` of Add a frame) holds three
+numbered steps in an `ol.pair-steps`, and ONE step is shown at a time. Each step is a `li.prepare-step` with a
+`data-prepare-step` name (type, port, check) and a `data-step-state`:
+- `current`: open, carries `aria-current="step"`, its round 28px badge is filled with the accent and shows
+  the step number, and its title and body are shown;
+- `done`: collapsed to one line (`p.prepare-step__done`) next to a green check badge: step 1 reads
+  "13.3 inch . fw-v1.2.2" (the type's name and the release), step 2 reads "Frame connected" and then the
+  Chip / Type / Address rows once the chip is read;
+- `later`: not shown (`display: none`).
+Step 1 "Hardware type and release" holds a one-sentence help, the type picker, the release picker (with a
+"Recommended" pill beside its label when the shown release is the registry's recommended one, from the
+policy data and never invented) and a full-width primary "Continue" button. Step 2 "Plug in the frame" holds
+the plug-in instructions and a full-width primary "Connect the frame" button (it opens the browser's port
+chooser). Step 3 "Check and prepare" holds a `dl.prepare-facts` of three rows (Chip, Type, Address; the
+address is a read-only `output`, never an input), the one optional field (a battery pack note, 80
+characters, empty by default), the refusal or failure alert, and the actions row: "Prepare this frame",
+plus, hidden until a frame fails or is refused, a secondary "Try again" and a secondary "Start over" (back to
+step 1 with nothing of the run kept). The type picker lists each hardware type with the battery pack recorded
+for it ("name - 10,000 mAh battery pack"). Hidden regions the script fills: the status line (read aloud, drawn
+only while it is not redundant), the "Details for support" disclosure (the technical terminal, shown only
+after a failure at step 3) and the finished panel. A missing or invalid device address shows the `pair-alert`
+error box at the top of the card, keeps every control disabled and does not load the script. With scripts
+blocked a `noscript` notice in error ink says the flow needs JavaScript and lists the three steps (title and
+what each asks) as text; the first step is drawn, disabled. Below the card, "Recently prepared frames" is a
+group of at most 20 rows (type name, date, label id in mono on its own line, a Label button) with an
+empty-state sentence. The picker and the steps are functions (`picker_html`, `type_step_html`, `facts_html`,
+`check_actions_html`) the Reset page reuses. The page alone is sent with
+`Permissions-Policy: geolocation=(), serial=(self)`.
 
-The script moves the steps from the page state: step 1 while the release loads (or cannot), step 2 once it
-is loaded and while the chip is read, step 3 once the chip's address and the server's verdict are in, and
-back to step 2 when a frame is done. The one alert box (`#prepare-alert`) sits in the step in progress. A
-verdict that refuses the frame (registered, waiting for pairing, retired, live) shows the alert and hides
-the Prepare this frame button; it carries no link and no control. A failed write, read-back or
-registration shows its alert with a secondary "Try again" button beside the Prepare button (a
-`.btn[hidden]` rule hides it otherwise). A browser with no Web Serial gets the alert in step 1 and every
-control disabled. The done panel states the recorded pack capacity and the note, the label link and a
-"First contact" line (Not yet, Enrolled, Seen with the firmware version, Paired) that the script polls
-every five seconds for about ten minutes; its hint about the missing network shows only while the line
-reads Not yet. The new frame also appears at the head of the list with its state on its own line.
-
-A secondary "Prepare another frame" button (`#prepare-another`, same actions row, hidden by default) is
-shown once a frame was written, after success (in place of the Prepare button) and beside "Try again"
-after a failed write, read-back or registration. It returns the page to step 2 for the next frame on the
-same cable: the hardware type and release stay chosen, and the pack note, the address, the alert, the
-status, the technical-details terminal and the finished panel (with its first-contact polling) are
-cleared. Choosing the next port straight after a finished frame does the same.
+The script moves the steps from the page state: step 1 until Continue is pressed (and while the release
+loads, or cannot), step 2 until the chip is read, step 3 once the chip's address and the server's verdict
+are in. A failure or refusal at step 3 titles its alert "Not prepared" (bold, then the explanation) and shows
+Try again and Start over; the badge of the step turns to the error tint. A write, read-back or registration
+that fails shows the same alert. A browser with no Web Serial gets a bold "This browser cannot reach a USB
+port." title and the explanation sentence under it, every control disabled and nothing written. The finished
+panel is headed "Frame ready" with a check badge, states the recorded pack capacity and the note, a "First
+contact" line (Not yet, Enrolled, Seen with the firmware version, Paired) that the script polls every five
+seconds for about ten minutes (its hint about the missing network shows only while the line reads Not yet),
+and an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
+"Prepare the next frame" button, which returns to step 2 for the next frame on the same cable (the
+hardware type and release stay chosen; the note, address, alert, status, terminal and finished panel are
+cleared). The new frame also appears at the head of the list with its state on its own line.
 
 ## Reset a frame (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)
 
 An administrator-only console page for giving an already prepared or registered frame a new secret. It is
-reached from a second quiet link under the Fleet list's title ("Reset a frame", the same
-`.fleet-prepare-link`, power icon, beside "Prepare a frame") and from the "Reset this frame..." link in the
+reached from a quiet link under the Fleet list's Prepare a frame button ("Reset a frame",
+`.fleet-prepare-link`, power icon) and from the "Reset this frame..." link in the
 Prepare page's refusal alert (shown only for a waiting frame, or a registered frame of the chosen type). It
 reuses the Prepare page's card, steps, picker, alert, status line, technical details and finished panel (the
-same ids, the same script, `data-intent="reset"` on the mount); only step 3 differs: "Step 3: Check, type the
-address and reset" holds the type's name, the address read from the chip, the address the person came from
+same ids, the same script, `data-intent="reset"` on the mount); it also shows one step at a time, with the same badges and the same Continue and Connect the frame buttons; only step 3 differs: "Check, type the
+address and reset" holds the Chip / Type / Address rows (the address read from the chip), the address the person came from
 (when the link carried one, a read-only `output`), a `pair-alert` warning box without an alert role (the frame
 gets a new secret, loses its settings including its network, is removed from its owner's account and has to be
 set up from a phone and paired again), the one text field (the chip's address typed back, empty, no autofill
 hints, off until a chip is read) and a `danger` "Reset this frame" button that stays disabled until the typed
 text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the live frame
 first. The type, release and expected address travel in the link's URL fragment, are read once and removed
-from the address bar; a chip whose address differs is refused before the server is asked. The finished panel
+from the address bar; a chip whose address differs is refused before the server is asked. A failure or refusal is titled "Not reset" and offers Try again and Start over. The finished panel
 says "Frame reset" and that the frame has no network yet and no account; the pack row stays hidden. The page
 is sent with the same `Permissions-Policy: geolocation=(), serial=(self)` as Prepare a frame.
 

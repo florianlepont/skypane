@@ -85,18 +85,20 @@ RELEASED_AGO_TEMPLATE = i18n.msg("update.released_ago_s", "Released %s")
 # be named (overdue, or never seen): no made-up or past time is shown.
 SCHEDULED_SENTENCE_NO_TIME = i18n.msg(
     "update.scheduled_installs_at_the_next_wake",
-    "Scheduled — installs at the next wake.")
+    "Scheduled — installs at the next wake if the battery is sufficient.")
 SCHEDULED_SENTENCE_TEMPLATE = i18n.msg(
     "update.scheduled_installs_at_the_next_wake_around_s",
-    "Scheduled — installs at the next wake, around %s.")
+    "Scheduled — installs at the next wake, around %s, if the battery is sufficient.")
 # The quiet-hours variant of the sentence above: frame_state.STATE_HELD
-# means the computed wake time already accounts for the frame deferring
-# through quiet hours (wake.next_wake_status()'s own hold_reason), so
-# "at the next wake" would misdescribe why it is later than the base
-# interval.
+# means the computed wake time already accounts for the frame resting
+# through quiet hours (wake.next_wake_status()'s own hold_reason), so it
+# is later than the base interval. The schedule itself is not held by quiet
+# hours (the frame is simply asleep), so the sentence names the wake that
+# follows them and keeps the battery condition.
 SCHEDULED_SENTENCE_HELD_TEMPLATE = i18n.msg(
     "update.scheduled_installs_when_quiet_hours_end_around_s",
-    "Scheduled — installs when quiet hours end, around %s.")
+    "Scheduled — installs at the next wake after quiet hours, around %s, "
+    "if the battery is sufficient.")
 ROLLBACK_SENTENCE_TEMPLATE = i18n.msg(
     "update.firmware_rolled_back",
     "Firmware rolled back — the update to %s failed on trial boot; "
@@ -127,13 +129,16 @@ CRITICAL_CHIP_TEXT = i18n.msg("release_policy.chip_critical", "Critical")
 ROLLBACK_CONFIRM_HEADING_TEMPLATE = i18n.msg("update.roll_back_to_s_question", "Revert to %s?")
 ROLLBACK_CONFIRM_SENTENCE_TEMPLATE = i18n.msg(
     "update.rollback_confirm_around_s",
-    "The frame goes back to %s at its next wake, around %s. Its settings are kept.")
+    "The frame goes back to %s at its next wake, around %s, if its battery is "
+    "sufficient. Its settings are kept.")
 ROLLBACK_CONFIRM_SENTENCE_HELD_TEMPLATE = i18n.msg(
     "update.rollback_confirm_held_around_s",
-    "The frame goes back to %s when quiet hours end, around %s. Its settings are kept.")
+    "The frame goes back to %s at its next wake after quiet hours, around %s, "
+    "if its battery is sufficient. Its settings are kept.")
 ROLLBACK_CONFIRM_SENTENCE_NO_TIME = i18n.msg(
     "update.rollback_confirm_no_time",
-    "The frame goes back to %s at its next wake. Its settings are kept.")
+    "The frame goes back to %s at its next wake if its battery is sufficient. "
+    "Its settings are kept.")
 
 # The server-side confirmation page's own copy (the real install gate,
 # not the question dialog) -- companion/app.py's
@@ -143,20 +148,22 @@ INSTALL_CONFIRM_HEADING_TEMPLATE = i18n.msg(
 INSTALL_CONFIRM_SENTENCE_TEMPLATE = i18n.msg(
     "update.the_frame_will_download_and_install_this",
     "The frame will download and install this version at its next "
-    "wake, around %s. It will keep the update after one successful "
-    "check-in — otherwise it rolls back automatically.")
+    "wake, around %s, if its battery is sufficient. It will keep the "
+    "update after one successful check-in — otherwise it rolls back "
+    "automatically.")
 # The quiet-hours variant, matching SCHEDULED_SENTENCE_HELD_TEMPLATE's
 # own reasoning above.
 INSTALL_CONFIRM_SENTENCE_HELD_TEMPLATE = i18n.msg(
     "update.the_frame_will_download_and_install_this_held",
-    "The frame will download and install this version when quiet "
-    "hours end, around %s. It will keep the update after one "
-    "successful check-in — otherwise it rolls back automatically.")
+    "The frame will download and install this version at its next wake "
+    "after quiet hours, around %s, if its battery is sufficient. It will "
+    "keep the update after one successful check-in — otherwise it rolls "
+    "back automatically.")
 INSTALL_CONFIRM_SENTENCE_NO_TIME = i18n.msg(
     "update.the_frame_will_download_and_install_this_no_time",
     "The frame will download and install this version at its next "
-    "wake. It will keep the update after one successful check-in — "
-    "otherwise it rolls back automatically.")
+    "wake if its battery is sufficient. It will keep the update after "
+    "one successful check-in — otherwise it rolls back automatically.")
 BENCH_CONFIRM_NOTE_TEXT = i18n.msg(
     "update.this_is_a_bench_build", "This is a bench build.")
 

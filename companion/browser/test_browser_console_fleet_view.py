@@ -275,7 +275,7 @@ def test_the_list_is_a_full_height_column_attached_to_the_sidebar(
         assert abs(after["list"]["y"] - listing["y"]) <= 1, (where, after["list"], listing)
         assert abs(after["head"]["y"] - box["head"]["y"]) <= 1, (where, after["head"], box["head"])
         assert abs(after["side"]["y"] - side["y"]) <= 1, (where, after["side"], side)
-        for control in (".fleet-add-button", "#fleet-frame-search"):
+        for control in (".fleet-prepare-button", "#fleet-frame-search"):
             top = page.locator(control).bounding_box()
             assert listing["y"] <= top["y"] and top["y"] + top["height"] <= listing["y"] + listing["h"], (
                 where, control, top)

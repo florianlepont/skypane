@@ -252,6 +252,55 @@ def test_unknown_tampered_or_oversize_values_render_nothing(value):
     assert clear is not None
 
 
+def _cookie_for(payload):
+    return "sp_flash=" + console_flash._encode(payload)
+
+
+@pytest.mark.parametrize("payload", [
+    {"k": ["test_ok"], "p": {}},
+    {"k": {"a": 1}, "p": {}},
+    {"k": 7, "p": {}},
+    {"k": 1.5, "p": {}},
+    {"k": None, "p": {}},
+    {"k": True, "p": {}},
+    {"p": {"name": "x"}},
+    "test_ok",
+    ["test_ok"],
+    7,
+    None,
+])
+def test_non_string_keys_and_non_dict_payloads_render_nothing(payload):
+    markup, clear = console_flash.take_flash(_cookie_for(payload))
+    assert markup == ""
+    assert clear is not None and "Max-Age=0" in clear
+
+
+@pytest.mark.parametrize("params", [
+    ["name", "Kitchen"],
+    "name=Kitchen",
+    7,
+    None,
+    {"name": ["Kitchen"], "owner": {"a": 1}},
+    {"name": 7, "owner": None},
+    {"name": True},
+])
+def test_malformed_parameters_are_ignored_and_the_toast_still_renders(params):
+    markup, clear = console_flash.take_flash(
+        _cookie_for({"k": "test_ok", "p": params}))
+    assert "Moved " in markup and "Kitchen" not in markup
+    assert "Max-Age=0" in clear
+
+
+def test_a_decoder_recursion_failure_is_treated_as_malformed(monkeypatch):
+    def too_deep(_text):
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(console_flash.json, "loads", too_deep)
+    markup, clear = console_flash.take_flash(_cookie_for({"k": "test_ok"}))
+    assert markup == ""
+    assert clear is not None
+
+
 def test_parameters_are_html_escaped_and_no_format_string_runs():
     header = console_flash.queue_flash(
         "test_ok", name="<script>alert(1)</script>", owner="{name.__class__}")
