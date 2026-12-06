@@ -382,22 +382,96 @@ def test_replace_pending_swaps_the_row_and_drops_the_old_pairing_directory(conn,
         fleet_ops.claim_pairing_code(conn, root, fx.FAKE_CODE, seed.owner_id, ACTOR)
 
 
-def test_replace_registered_changes_only_the_secret_and_revokes_the_token(conn, root):
+def test_replace_registered_takes_the_frame_off_its_owner_and_parks_it_pending(conn, root):
     seed = fx.seed_fleet(root)
     fleet_db.set_device_token(conn, fx.MAC_OWNED, "issued-device-token")
-    before = dict(fleet_db.get_device_by_mac(conn, fx.MAC_OWNED))
+    device_dir = os.path.join(root, device_dirs.DEVICES_DIRNAME, seed.owned_id)
+    os.makedirs(device_dir)
+    with open(os.path.join(device_dir, "config.json"), "w", encoding="utf-8") as handle:
+        handle.write("{}")
 
     result = _commit(conn, root, mac=fx.MAC_OWNED, replace=True)
 
-    assert (result.mode, result.pending_id, result.device_id) == (
-        "replace_registered", None, seed.owned_id)
-    after = dict(fleet_db.get_device_by_mac(conn, fx.MAC_OWNED))
-    assert after["secret_sha256"] == HASH
-    assert after["token"] is None
-    for column in before:
-        if column not in ("secret_sha256", "token"):
-            assert after[column] == before[column], column
-    assert fleet_db.get_pending_by_mac(conn, fx.MAC_OWNED) is None
+    assert (result.mode, result.device_id) == ("replace_registered", None)
+    assert result.pending_id is not None
+    assert fleet_db.get_device_by_mac(conn, fx.MAC_OWNED) is None, "the owner link is gone"
+    assert fleet_db.get_device(conn, seed.owned_id) is None
+    pending = conn.execute(
+        "SELECT secret_sha256, token, status, hardware_type, code_hash FROM pending_devices "
+        "WHERE mac = ?", (fx.MAC_OWNED,)).fetchone()
+    assert dict(pending) == {
+        "secret_sha256": HASH, "token": None, "status": "pending",
+        "hardware_type": HW, "code_hash": None}
+    assert os.path.exists(os.path.join(device_dir, "config.json")), "no data was deleted"
+    assert conn.execute(
+        "SELECT COUNT(*) FROM devices WHERE owner_user_id = ?", (seed.owner_id,)
+    ).fetchone()[0] == 0
+
+
+def test_a_reset_frame_can_be_paired_by_someone_else_with_a_new_directory(conn, root):
+    seed = fx.seed_fleet(root)
+    result = _commit(conn, root, mac=fx.MAC_OWNED, replace=True)
+    fx.issue_code(root, result.pending_id)
+
+    claimed = fleet_ops.claim_pairing_code(conn, root, fx.FAKE_CODE, seed.admin2_id, ACTOR)
+
+    device = fleet_db.get_device_by_mac(conn, fx.MAC_OWNED)
+    assert device is not None and device["owner_user_id"] == seed.admin2_id
+    assert claimed.device_id != seed.owned_id and device["name"] is None
+
+
+def test_a_reset_removes_the_co_managers_with_the_owner_and_says_so(conn, root):
+    seed = fx.seed_fleet(root)
+    fleet_db.add_co_manager(conn, seed.owned_id, seed.user_id, seed.admin_id)
+
+    _commit(conn, root, mac=fx.MAC_OWNED, replace=True)
+
+    assert conn.execute("SELECT COUNT(*) FROM device_co_managers").fetchone()[0] == 0
+    removals = [json.loads(r["detail"]) for r in _audit(conn, "device.co_manager_remove")]
+    assert removals == [{"co_manager_user_id": seed.user_id, "via": "reset"}]
+    detail = json.loads(_audit(conn, fleet_ops.ACTION_RESET)[0]["detail"])
+    assert detail["co_managers_removed"] == 1
+
+
+def test_the_reset_audit_row_records_the_detachment_and_nothing_secret(conn, root):
+    seed = fx.seed_fleet(root)
+    fleet_db.set_device_token(conn, fx.MAC_OWNED, "issued-device-token")
+
+    result = _commit(conn, root, mac=fx.MAC_OWNED, replace=True)
+
+    rows = _audit(conn, fleet_ops.ACTION_RESET)
+    assert [(r["outcome"], r["target_type"], r["target_id"]) for r in rows] == [
+        ("ok", "device", seed.owned_id)]
+    detail = json.loads(rows[0]["detail"])
+    assert detail == {
+        "mac": fx.MAC_OWNED, "hardware_type": HW, "release": RELEASE,
+        "mode": "replace_registered", "pack_mah": 10000, "detached": True,
+        "previous_device_id": seed.owned_id, "previous_owner_user_id": seed.owner_id,
+        "co_managers_removed": 0, "pending_id": result.pending_id}
+    text = rows[0]["detail"]
+    for forbidden in (HASH, "issued-device-token", fx.OWNER_EMAIL, "Kitchen"):
+        assert forbidden not in text
+    assert _audit(conn, fleet_ops.ACTION_PREPARE) == []
+
+
+def test_replacing_a_pending_frame_detaches_nothing_and_says_so(conn, root):
+    fx.seed_fleet(root)
+    _commit(conn, root, mac=fx.MAC_PENDING, replace=True)
+    detail = json.loads(_audit(conn, fleet_ops.ACTION_RESET)[0]["detail"])
+    assert "detached" not in detail and "previous_owner_user_id" not in detail
+
+
+def test_a_second_identical_reset_of_a_registered_frame_is_a_replay_and_writes_nothing(
+        conn, root):
+    fx.seed_fleet(root)
+    first = _commit(conn, root, mac=fx.MAC_OWNED, replace=True)
+    before = _frozen(conn)
+
+    again = _commit(conn, root, mac=fx.MAC_OWNED, replace=True)
+
+    assert again.label_id == first.label_id and again.pending_id == first.pending_id
+    assert _frozen(conn) == before
+    assert len(_audit(conn, fleet_ops.ACTION_RESET)) == 1
 
 
 def test_replace_registered_under_another_type_is_refused(conn, root):
@@ -672,12 +746,14 @@ def test_a_reset_over_a_claimed_frame_keeps_its_label_too(conn, root):
     owner = fleet_db.add_user(conn, "owner@example.test", "user")
     original = _commit(conn, root)
     fx.issue_code(root, original.pending_id)
-    claimed = fleet_ops.claim_pairing_code(conn, root, fx.FAKE_CODE, owner, ACTOR)
+    fleet_ops.claim_pairing_code(conn, root, fx.FAKE_CODE, owner, ACTOR)
 
     result = _commit(conn, root, secret_sha256="cd" * 32, release="fw-v1.3.0", replace=True)
 
     assert (result.mode, result.label_id, result.device_id) == (
-        "replace_registered", original.label_id, claimed.device_id)
+        "replace_registered", original.label_id, None)
+    assert fleet_db.get_device_by_mac(conn, MAC) is None
+    assert fleet_db.get_pending_by_mac(conn, MAC) is not None
     assert _record(conn)["mode"] == "replace_registered"
     assert fleet_ops.prepared_record(conn, original.label_id) is not None
 

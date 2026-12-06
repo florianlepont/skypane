@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Response policy headers: only the location and detection page widens the
 Content-Security-Policy and allows geolocation, only the Prepare a frame page
-names the serial permission, and every other response keeps the default pair
-and names neither external map host."""
+and the Reset a frame page name the serial permission, and every other response
+keeps the default pair and names neither external map host."""
 import os
 import urllib.parse
 
@@ -27,6 +27,7 @@ DEFAULT_PERMISSIONS = "geolocation=()"
 MAP_PERMISSIONS = "geolocation=(self)"
 PREPARE_PERMISSIONS = "geolocation=(), serial=(self)"
 PREPARE_PATH = "/fleet/prepare"
+RESET_PATH = "/fleet/reset"
 HOSTS = ("tile.openstreetmap.org", "nominatim.openstreetmap.org")
 
 
@@ -138,7 +139,7 @@ def _plain_get_paths():
         if route.method != "GET" or not isinstance(route.matcher, route_types.Exact):
             continue
         if route.matcher.path in (
-                "/detection", PREPARE_PATH, "/api/export/battery-history",
+                "/detection", PREPARE_PATH, RESET_PATH, "/api/export/battery-history",
                 *routes.EXPORT_EXTRA_ROUTES):
             continue
         paths.append(route.matcher.path)
@@ -182,7 +183,13 @@ def test_the_prepare_page_sends_its_own_policy(rig):
     _assert_prepare_policy(headers)
 
 
-def test_the_prepare_page_is_the_only_page_with_the_serial_permission(rig):
+def test_the_reset_page_sends_the_same_policy_as_the_prepare_page(rig):
+    status, headers, _body = rig.get("admin", RESET_PATH)
+    assert status == 200
+    _assert_prepare_policy(headers)
+
+
+def test_the_prepare_and_reset_pages_are_the_only_pages_with_the_serial_permission(rig):
     for who in ("admin", "anonymous"):
         for path in _plain_get_paths():
             _status, headers, _body = rig.get(who, path)
@@ -197,4 +204,11 @@ def test_a_person_who_may_not_open_the_prepare_page_gets_the_default_policy(rig)
     _assert_default_policy(headers)
     status, headers, _body = rig.get("anonymous", PREPARE_PATH)
     assert status == 303
+    _assert_default_policy(headers)
+
+
+@pytest.mark.parametrize("who, status", [("owner", 404), ("anonymous", 303)])
+def test_a_person_who_may_not_open_the_reset_page_gets_the_default_policy(rig, who, status):
+    answered, headers, _body = rig.get(who, RESET_PATH)
+    assert answered == status
     _assert_default_policy(headers)

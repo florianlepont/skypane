@@ -60,6 +60,8 @@ REASON_LABELS = {
         "Frame reassigned to a new owner"),
     (_REMOVE_ACTION, "retire"): i18n.msg(
         "admin_lifecycle.audit_reason_remove_retire", "Frame retired"),
+    (_REMOVE_ACTION, "reset"): i18n.msg(
+        "admin_lifecycle.audit_reason_remove_reset", "Frame reset"),
     (_REMOVE_ACTION, "delete"): i18n.msg(
         "admin_lifecycle.audit_reason_remove_delete", "Frame deleted"),
     (_REMOVE_ACTION, "user_deleted"): i18n.msg(

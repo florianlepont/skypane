@@ -671,9 +671,10 @@ class PrepareVerdict(NamedTuple):
 
 
 class PrepareResult(NamedTuple):
-    """A committed preparation. Exactly one of `pending_id` and `device_id`
-    is set: a frame awaiting its pairing code, or a registered frame whose
-    secret was replaced."""
+    """A committed preparation. A new or reset frame has a `pending_id` and
+    awaits its pairing code (a reset registered frame has left its owner's
+    account and is pending again); `device_id` is set only for the stored
+    result of an earlier commit that found a registered frame."""
 
     label_id: str
     pending_id: str | None
@@ -989,6 +990,40 @@ def _build_record(
     return record
 
 
+class _Applied(NamedTuple):
+    """What a mode wrote: the pending id of the new row, the replaced pending
+    id whose pairing directory must go after commit, and the frame that was
+    taken off its owner's account (its id and owner) or None."""
+
+    pending_id: str
+    replaced: str | None
+    detached: tuple[str, int, int] | None
+
+
+def _detach_registered(
+    conn: sqlite3.Connection,
+    mac: str,
+    hardware_type: str,
+    secret_sha256: str,
+    actor: fleet_db.AuditActor,
+    environ: Mapping[str, str] | None,
+) -> _Applied:
+    """Take a registered frame off its owner's account and park it as a new
+    pending frame that nobody has paired yet. The co-managers go with the
+    owner. The frame's data directory stays where it is, untouched: a later
+    pairing makes a new device with a new directory, and the audit row of the
+    reset names the old device id."""
+    device = fleet_db.get_device_by_mac(conn, mac)
+    if device is None:
+        raise PrepareRefused(REASON_NOT_REGISTERED)
+    device_id = str(device["id"])
+    co_managers = len(fleet_db.list_co_managers(conn, device_id))
+    fleet_db.remove_device(conn, mac, actor, via="reset")
+    pending_id = fleet_db.register_pending(
+        conn, mac, secret_sha256, hardware_type, actor.user_id, environ)
+    return _Applied(pending_id, None, (device_id, int(device["owner_user_id"]), co_managers))
+
+
 def _apply_mode(
     conn: sqlite3.Connection,
     mode: str,
@@ -997,18 +1032,11 @@ def _apply_mode(
     secret_sha256: str,
     actor: fleet_db.AuditActor,
     environ: Mapping[str, str] | None,
-) -> tuple[str | None, str | None, str | None]:
-    """Write the fleet rows for a mode; returns (pending id, device id,
-    the replaced pending id whose pairing directory must go after commit)."""
+) -> _Applied:
+    """Write the fleet rows for a mode."""
     if mode == MODE_REPLACE_REGISTERED:
-        device = fleet_db.get_device_by_mac(conn, mac)
-        if device is None:
-            raise PrepareRefused(REASON_NOT_REGISTERED)
-        # The chip's main nvs is erased, so it enrols again: the old token
-        # no longer belongs to this frame.
-        fleet_db.set_device_secret(conn, mac, secret_sha256)
-        fleet_db.set_device_token(conn, mac, None)
-        return None, str(device["id"]), None
+        return _detach_registered(
+            conn, mac, hardware_type, secret_sha256, actor, environ)
     replaced: str | None = None
     if mode == MODE_REPLACE_PENDING:
         old = fleet_db.get_pending_by_mac(conn, mac)
@@ -1018,7 +1046,30 @@ def _apply_mode(
         fleet_db.delete_pending(conn, replaced)
     pending_id = fleet_db.register_pending(
         conn, mac, secret_sha256, hardware_type, actor.user_id, environ)
-    return pending_id, None, replaced
+    return _Applied(pending_id, replaced, None)
+
+
+def _reset_detail(
+    mac: str,
+    hardware_type: str,
+    release: str,
+    mode: str,
+    record: Mapping[str, object],
+    applied: _Applied,
+) -> dict[str, object]:
+    """The audit detail of a commit: what was written and, for a registered
+    frame that left its owner's account, who it left (the user id only) and
+    how many co-managers went with it. Never a secret, a hash or a name."""
+    detail: dict[str, object] = {
+        "mac": mac, "hardware_type": hardware_type, "release": release,
+        "mode": mode, "pack_mah": record["pack_nominal_mah"]}
+    if applied.detached is not None:
+        device_id, owner, co_managers = applied.detached
+        detail.update(
+            detached=True, previous_device_id=device_id,
+            previous_owner_user_id=owner, co_managers_removed=co_managers,
+            pending_id=applied.pending_id)
+    return detail
 
 
 def _commit_in_transaction(
@@ -1041,7 +1092,7 @@ def _commit_in_transaction(
         if prior is not None:
             return prior, None
     mode = _decide_mode(verdict, replace, preparable)
-    pending_id, device_id, replaced = _apply_mode(
+    applied = _apply_mode(
         conn, mode, mac, hardware_type, secret_sha256, actor, environ)
     record = _build_record(
         _load_record(conn, mac), hardware_type, release, mode, note, actor,
@@ -1049,12 +1100,14 @@ def _commit_in_transaction(
     label_id = str(record["label_id"])
     fleet_db.meta_set(conn, PREPARE_META_PREFIX + mac, json.dumps(record, sort_keys=True))
     fleet_db.meta_set(conn, LABEL_META_PREFIX + label_id, mac)
+    target_type, target_id = (
+        ("device", applied.detached[0]) if applied.detached is not None
+        else ("pending", applied.pending_id))
     fleet_db.audit_append(
         conn, actor, ACTION_RESET if replace else ACTION_PREPARE,
-        "device" if device_id else "pending", device_id or pending_id, "ok",
-        {"mac": mac, "hardware_type": hardware_type, "release": release,
-         "mode": mode, "pack_mah": record["pack_nominal_mah"]})
-    return PrepareResult(label_id, pending_id, device_id, mode), replaced
+        target_type, target_id, "ok",
+        _reset_detail(mac, hardware_type, release, mode, record, applied))
+    return PrepareResult(label_id, applied.pending_id, None, mode), applied.replaced
 
 
 def _drop_pairing_directory(state_root: str, pending_id: str) -> None:
@@ -1085,7 +1138,10 @@ def prepare_commit(
     The verdict is recomputed inside the transaction; a MAC the mode does not
     allow raises PrepareRefused (a denied audit row, reason word only). Only
     the Reset routes pass `replace=True`, and only over a pending frame or a
-    registered frame of the same type; the live frame is never touched. The
+    registered frame of the same type; the live frame is never touched. A
+    registered frame is taken off its owner's account (co-managers, name and
+    location go with the device row) and becomes a pending frame again, with
+    the same label id, and the audit row names the device and owner it left. The
     SHA-256 of the secret is the only secret-derived value stored, in the
     pending or device row and nowhere else. Repeating the same MAC, hash,
     type and release returns the stored result and writes nothing. A

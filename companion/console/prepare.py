@@ -38,7 +38,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from companion import audit, device_scope, page_policy, route_types, throttle
 from companion.console import pairing
-from companion.pages import prepare_page
+from companion.pages import prepare_page, reset_page
 from companion.ui import base as ui_base
 from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
@@ -67,6 +67,7 @@ COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
 COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD, "note"}
 NOTE_MAX = 200
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
+HASH_RE = _HASH_RE
 
 # Refused attempts (a refusing verdict, 400, 404 and 409 answers) are counted
 # per session and overall. Accepted attempts and storage errors are not.
@@ -79,6 +80,7 @@ _JSON_TYPE = "application/json; charset=utf-8"
 _BINARY_TYPE = "application/octet-stream"
 
 _INVALID = {"error": "invalid_request"}
+INVALID = _INVALID
 _UNAVAILABLE = {"error": "unavailable"}
 _THROTTLED = {"error": "throttled"}
 
@@ -196,19 +198,27 @@ def _type_name(hardware_type):
     return profile.label if profile is not None else hardware_type
 
 
-def page_view(h):
-    """What the page shows for this request. Whether the device address is
-    usable is read now, so an edit of the setting followed by a restart of the
-    companion is all it takes."""
+def flow_view(h, check_url, commit_url, recent):
+    """What a flow page shows (this one or the reset page, which drives the
+    same script): the releases that can be flashed, the addresses the script
+    calls and whether the device address is usable. It is read now, so an
+    edit of the setting followed by a restart of the companion is all it
+    takes."""
     releases = frame_set.available_releases(h.args.state_dir)
     return prepare_page.PrepareView(
         releases=releases, labels=_labels(releases), packs=_packs(releases),
         urls={
             "manifestUrl": MANIFEST_PATH, "filesPrefix": FILES_PREFIX,
-            "filesSuffix": FILES_SUFFIX, "checkUrl": CHECK_PATH,
-            "commitUrl": COMMIT_PATH, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
-            "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX},
-        address_set=device_api_base() is not None, recent=_recent(h))
+            "filesSuffix": FILES_SUFFIX, "checkUrl": check_url,
+            "commitUrl": commit_url, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
+            "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX,
+            "resetUrl": reset_page.RESET_ROUTE},
+        address_set=device_api_base() is not None, recent=recent)
+
+
+def page_view(h):
+    """What the Prepare a frame page shows for this request."""
+    return flow_view(h, CHECK_PATH, COMMIT_PATH, _recent(h))
 
 
 def handle_page(h, m):
@@ -296,12 +306,14 @@ _OUTCOME_ERRORS = (
     fleet_ops.PrepareRefused, ValueError, sqlite3.Error, fleet_db.FleetDbError)
 
 
-def serve(h, work):
+def serve(h, work, limiter=None):
     """Send the answer of `work()` (an `Answer`) unless the caller is locked,
     which is answered 429 with Retry-After before `work` can open the
-    database. A refused attempt is counted."""
+    database. A refused attempt is counted by `limiter` (the preparation
+    throttle unless another route passes its own)."""
+    limiter = THROTTLE if limiter is None else limiter
     key = pairing.session_key(h)
-    wait = THROTTLE.retry_after(key)
+    wait = limiter.retry_after(key)
     if wait:
         return _json(h, 429, _THROTTLED, (("Retry-After", str(wait)),))
     try:
@@ -309,7 +321,7 @@ def serve(h, work):
     except _OUTCOME_ERRORS as error:
         answer = outcome_answer(error)
     if answer.refused:
-        THROTTLE.record(key)
+        limiter.record(key)
     return _json(h, answer.status, answer.payload)
 
 

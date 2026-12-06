@@ -1,13 +1,19 @@
 /*
  * SkyPane companion - frame-prep/app.js.
  *
- * The Prepare a frame page. In order: load the manifest and the files of the
+ * The Prepare a frame page and the Reset a frame page, which share this state
+ * machine (the mount's data-intent is "reset" on the second). In order: load the manifest and the files of the
  * chosen release, check each SHA-256 and the signing key of the app image; on
  * a click, ask for the USB port and read the chip's address, family and flash
  * size (nothing is written) and refuse a board that is not the chosen type;
  * ask the server whether that chip may be prepared; show the address; on the
  * second click make the enrolment secret, write the frame, read every region
  * back, and only then register the frame with the SHA-256 of the secret.
+ * A reset differs in three places only: the page may be opened with the type,
+ * the release and the expected address of the frame in its URL fragment (read
+ * once, never sent, then removed from the address bar), the chip's address
+ * must equal the expected one before the server is asked, and nothing is
+ * written until the administrator has typed the chip's address back.
  * Every way out of a preparation, success or not, resets the chip, closes the
  * port and drops the secret. Once the frame is registered the page shows its
  * label link and polls the first-contact status of its label id.
@@ -38,6 +44,14 @@ const POLL_INTERVAL_MS = 5000;
 const POLL_GIVE_UP_MS = 600000;
 const LABEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WAIT_SECONDS = /^[0-9]{1,6}$/;
+const ADDRESS = /^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i;
+const RESETTABLE = new Set(["pending", "registered"]);
+
+/** An address without its case, spaces, colons and hyphens, so that what is
+ * typed and what the chip reports compare the same. */
+function normalizeAddress(text) {
+  return String(text).toLowerCase().replace(/[\s:-]/g, "");
+}
 
 class StepError extends Error {
   constructor(step, region, cause) {
@@ -81,6 +95,9 @@ function elements() {
     another: byId("prepare-another"),
     addressRow: byId("prepare-address-row"),
     address: byId("prepare-address"),
+    expectedRow: byId("prepare-expected-row"),
+    expected: byId("prepare-expected"),
+    confirm: byId("prepare-confirm"),
     alert: byId("prepare-alert"),
     status: byId("prepare-status"),
     log: byId("prepare-log"),
@@ -123,11 +140,14 @@ function start() {
   if (!ui.mount) return;
   const config = JSON.parse(ui.mount.dataset.prepare);
   const texts = config.texts;
+  const reset = ui.mount.dataset.intent === "reset";
   const session = newSession();
   let run = newRun();
+  const prefill = { address: "" };
   const lines = [];
   const model = {
-    state: "loading", failStep: "", alert: "", status: "", address: "", busy: false,
+    state: "loading", failStep: "", alert: "", alertLink: "", status: "", address: "",
+    busy: false,
   };
   const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
   const contact = {
@@ -159,7 +179,7 @@ function start() {
     if (model.failStep) ui.mount.dataset.step = model.failStep;
     else delete ui.mount.dataset.step;
     placeAlert(step);
-    ui.alert.textContent = model.alert;
+    paintAlert();
     ui.alert.hidden = !model.alert;
     ui.status.textContent = model.status;
     ui.address.textContent = model.address;
@@ -167,19 +187,56 @@ function start() {
     const locked = unsupported || model.busy;
     ui.type.disabled = locked;
     ui.release.disabled = locked;
-    ui.note.disabled = locked;
+    if (ui.note) ui.note.disabled = locked;
     ui.connect.disabled = locked || !session.files;
-    ui.go.disabled = locked || !run.ready;
+    ui.go.disabled = locked || !run.ready || (reset && !confirmed());
+    if (ui.confirm) ui.confirm.disabled = locked || !run.ready;
+    if (ui.expectedRow) ui.expectedRow.hidden = !prefill.address;
     ui.go.hidden = model.state === "done"
       || (model.state === "refused" && model.failStep === "verdict");
     const written = model.state === "failed" && RETRY_AFTER.has(model.failStep);
     ui.retry.disabled = locked;
     ui.retry.hidden = !written;
-    ui.another.disabled = locked;
-    ui.another.hidden = !(written || model.state === "done");
+    if (ui.another) {
+      ui.another.disabled = locked;
+      ui.another.hidden = !(written || model.state === "done");
+    }
+  }
+
+  /** The alert's words and, when the verdict allows a reset, the link to it. */
+  function paintAlert() {
+    const key = model.alert + "\n" + model.alertLink;
+    if (ui.alert.dataset.painted === key) return;
+    ui.alert.dataset.painted = key;
+    ui.alert.textContent = "";
+    if (!model.alert) return;
+    if (!model.alertLink) {
+      ui.alert.textContent = model.alert;
+      return;
+    }
+    const line = document.createElement("span");
+    const link = document.createElement("a");
+    link.href = model.alertLink;
+    link.textContent = texts.reset_link;
+    line.append(model.alert + " ", link);
+    ui.alert.append(line);
+  }
+
+  /** The administrator has typed back the address the chip reported. */
+  function confirmed() {
+    const typed = ui.confirm ? normalizeAddress(ui.confirm.value) : "";
+    return Boolean(run.ready) && typed !== "" && typed === normalizeAddress(run.ready.mac);
+  }
+
+  /** A new run: nothing read from a chip, nothing typed, for the next attempt. */
+  function dropRun() {
+    run = newRun();
+    if (ui.confirm) ui.confirm.value = "";
   }
 
   const show = (patch) => {
+    // An alert set without a link has none: the link belongs to one verdict.
+    if ("alert" in patch && !("alertLink" in patch)) patch.alertLink = "";
     Object.assign(model, patch);
     render();
   };
@@ -230,7 +287,7 @@ function start() {
     const token = session.loadToken;
     session.manifest = null;
     session.files = null;
-    run = newRun();
+    dropRun();
     show({
       state: "loading", failStep: "", alert: "", address: "", busy: false,
       status: texts.loading,
@@ -256,7 +313,7 @@ function start() {
   }
 
   function fail(error) {
-    run = newRun();
+    dropRun();
     show({
       state: "failed", failStep: error.step, alert: failureText(error), status: "",
       address: "", busy: false,
@@ -272,14 +329,17 @@ function start() {
   }
 
   /** Back to step 2 for the next frame: a new run, the terminal, the note, the
-   * address, the alert and the finished panel cleared. Only the hardware type
+   * address, the alert and the finished panel cleared (and the address a reset
+   * was opened for, which belonged to the frame just done). Only the hardware type
    * and the release (and the files loaded for them) stay. */
   function beginRun() {
-    run = newRun();
+    dropRun();
+    // The address the page was opened for belonged to the frame just done.
+    prefill.address = "";
     hideDone();
     lines.length = 0;
     ui.log.textContent = "";
-    ui.note.value = "";
+    if (ui.note) ui.note.value = "";
     show({
       state: "idle", failStep: "", alert: "", address: "", busy: false,
       status: texts.ready_to_connect,
@@ -288,8 +348,8 @@ function start() {
 
   async function chooseFrame() {
     if (model.state === "done") beginRun();
-    run = newRun();
-    show({ alert: "", address: "", failStep: "", busy: true });
+    dropRun();
+    show({ alert: "", alertLink: "", address: "", failStep: "", busy: true });
     let port;
     try {
       port = await navigator.serial.requestPort();
@@ -322,6 +382,14 @@ function start() {
       });
       return;
     }
+    if (reset && prefill.address && normalizeAddress(chip.mac) !== prefill.address) {
+      await flasher.finish();
+      show({
+        state: "refused", failStep: "verdict", alert: texts.refused_prefill_mismatch,
+        status: "", busy: false,
+      });
+      return;
+    }
     show({ state: "checking", status: texts.checking });
     const answer = await step("check", () => post(config.checkUrl, {
       mac: chip.mac,
@@ -331,12 +399,36 @@ function start() {
     await settleVerdict(answer, chip);
   }
 
+  /** The words for a verdict that does not allow a reset, or "" for one this
+   * page does not know. */
+  function resetRefusal(answer) {
+    if (answer.verdict === "registered") return texts.refused_type_mismatch;
+    if (answer.verdict === "pending") return texts.refused_unknown_type;
+    return texts["refused_" + answer.verdict] || "";
+  }
+
+  /** The link from a refused preparation to the reset page, with the type, the
+   * release and the chip's address in its fragment (never sent to the server). */
+  function resetLinkFor(answer, chip) {
+    if (!config.resetUrl || !answer.reset_allowed || !RESETTABLE.has(answer.verdict)) return "";
+    const fragment = new URLSearchParams({
+      type: ui.type.value, release: ui.release.value, address: chip.mac,
+    });
+    return config.resetUrl + "#" + fragment;
+  }
+
   async function settleVerdict(answer, chip) {
-    const refusal = texts["refused_" + answer.verdict];
-    if (answer.verdict !== "new") {
+    const allowed = reset
+      ? answer.reset_allowed === true && RESETTABLE.has(answer.verdict)
+      : answer.verdict === "new";
+    if (!allowed) {
       await flasher.finish();
+      const refusal = reset ? resetRefusal(answer) : texts["refused_" + answer.verdict];
       if (!refusal) throw new StepError("check");
-      show({ state: "refused", failStep: "verdict", alert: refusal, status: "", busy: false });
+      show({
+        state: "refused", failStep: "verdict", alert: refusal,
+        alertLink: reset ? "" : resetLinkFor(answer, chip), status: "", busy: false,
+      });
       return;
     }
     if (!answer.api_base) {
@@ -365,7 +457,7 @@ function start() {
   async function prepareFrame() {
     show({ alert: "", failStep: "", busy: true });
     const target = run.ready;
-    const note = ui.note.value.trim();
+    const note = ui.note ? ui.note.value.trim() : "";
     let secret = newSecretHex();
     let image = null;
     let regions = null;
@@ -396,14 +488,14 @@ function start() {
       secret = null;
       image = null;
       regions = null;
-      run = newRun();
+      dropRun();
       await flasher.finish();
     }
     if (failure) {
       fail(failure);
       return;
     }
-    ui.note.value = "";
+    if (ui.note) ui.note.value = "";
     showDone(committed, note);
     show({ state: "done", failStep: "", status: texts.done, address: "", busy: false });
   }
@@ -526,7 +618,7 @@ function start() {
 
   function showDone(answer, note) {
     const labelId = LABEL_ID.test((answer && answer.label_id) || "") ? answer.label_id : "";
-    const pack = answer && answer.pack_mah ? answer.pack_mah : null;
+    const pack = !reset && answer && answer.pack_mah ? answer.pack_mah : null;
     ui.donePack.textContent = pack === null ? "" : fill(texts.pack_value, formatMah(pack));
     ui.doneNote.textContent = note ? fill(texts.pack_note, note) : "";
     ui.donePack.parentElement.hidden = pack === null && !note;
@@ -576,6 +668,30 @@ function start() {
     if (chosen) ui.typeName.textContent = chosen.dataset.name;
   }
 
+  /** The type, release and expected address a link carries in its URL
+   * fragment: only values this page knows are used, and the fragment is
+   * removed from the address bar once it has been read. */
+  function applyPrefill() {
+    const fragment = window.location.hash.replace(/^#/, "");
+    if (!fragment) return;
+    const params = new URLSearchParams(fragment);
+    const type = params.get("type") || "";
+    const release = params.get("release") || "";
+    const address = params.get("address") || "";
+    if (Array.from(ui.type.options).some((option) => option.value === type)) {
+      ui.type.value = type;
+      showType();
+      const known = Array.from(ui.release.options).some(
+        (option) => option.dataset.type === type && option.value === release);
+      if (known) ui.release.value = release;
+    }
+    if (ADDRESS.test(address)) {
+      prefill.address = normalizeAddress(address);
+      ui.expected.textContent = prefill.address.match(/../g).join(":");
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+
   ui.type.addEventListener("change", () => {
     showType();
     loadRelease();
@@ -583,17 +699,19 @@ function start() {
   ui.release.addEventListener("change", loadRelease);
   ui.connect.addEventListener("click", guarded(chooseFrame));
   ui.retry.addEventListener("click", guarded(chooseFrame));
-  ui.another.addEventListener("click", beginRun);
+  if (ui.another) ui.another.addEventListener("click", beginRun);
+  if (ui.confirm) ui.confirm.addEventListener("input", render);
   ui.go.addEventListener("click", prepareFrame);
   document.addEventListener("visibilitychange", () => {
     if (contact.visible) contact.visible();
   });
   window.addEventListener("pagehide", () => {
-    run = newRun();
+    dropRun();
     stopPolling();
     flasher.finish();
   });
   showType();
+  if (reset) applyPrefill();
   // Web Serial is detected, not inferred from a browser name.
   if (!("serial" in navigator)) {
     show({ state: "unsupported", alert: texts.unsupported_browser, status: "" });
