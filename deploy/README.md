@@ -953,7 +953,9 @@ installs anything it was not offered by an administrator's schedule.
    day the policy first ships: nothing is recommended for any type.
 2. Install it explicitly on a frame of the second hardware type first, then
    on the live frame, from the Releases page (an explicit install keeps
-   ignoring quiet hours, as before).
+   ignoring quiet hours, as before, but a frame reporting a battery reading
+   below 3700 mV on that request is not offered it until a later poll reads at
+   least 3700 mV; an unknown reading does not hold it).
 3. When both are healthy, promote the release for each type on the Versions
    page: "Promote". The owner note is the release's first note, shown as it
    is; it cannot be edited there. Frames set to Install automatically take
