@@ -104,6 +104,7 @@ _CONSOLE_ICON_IDS = {
     "users": "icon-corroboration",
     "audit": "icon-nav-history",
     "releases": "icon-nav-update",
+    "release_policy": "icon-nav-update",
     "editor": "icon-nav-airlines",
     "system": "icon-nav-health",
 }
@@ -373,7 +374,7 @@ def _console_sidebar_parts(active, health_alert):
             for key in keys if key in entries]
 
     parts = [_group_html(links("fleet", "users"), eyebrow, " nav-group--console")]
-    parts.append(_group_html(links("editor", "audit", "system")))
+    parts.append(_group_html(links("editor", "audit", "release_policy", "system")))
     parts.append(_group_html([_sidebar_link_html(_account_entry(active))]))
     return parts
 
@@ -584,16 +585,16 @@ def _tab_bar_cell_link(entry, label=None, extra_html=""):
 
 def _console_bar(active, health_alert):
     """(cells, sheet entries) of the Console bar: Fleet (carrying the severity
-    dot), Users, the airline editor and System, with Account and the audit log
-    in More, followed by the switch back to the personal space."""
+    dot), Users, the airline editor and System, with Account, the audit log and
+    the release policy in More, followed by the switch back to the personal space."""
     entries = _console_entries(active)
     cells = [
         _tab_bar_cell_link(
             entries[key], _CONSOLE_BAR_LABELS.get(key),
             extra_html=_health_dot(health_alert) if key == "fleet" else "")
         for key in _CONSOLE_BAR_KEYS if key in entries]
-    audit = [entries["audit"]] if "audit" in entries else []
-    return cells, [_account_entry(active)] + audit
+    more = [entries[key] for key in ("audit", "release_policy") if key in entries]
+    return cells, [_account_entry(active)] + more
 
 
 def _personal_bar(active):

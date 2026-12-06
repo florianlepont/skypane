@@ -28,9 +28,11 @@ PERSONAL_SIDEBAR_FR = PERSONAL_BAR_FR + ["Compte"]
 CONSOLE_BAR_EN = ["Fleet", "Users", "Editor", "System"]
 CONSOLE_BAR_FR = ["Flotte", "Équipe", "Éditeur", "Système"]
 SWITCH_TO_PERSONAL = {"en": "My frames", "fr": "Mes cadres"}
-CONSOLE_SIDEBAR_EN = ["Fleet", "Users", "Editor", "Activity", "System", "Account"]
+CONSOLE_SIDEBAR_EN = [
+    "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "Account"]
 CONSOLE_SIDEBAR_FR = [
-    "Flotte", "Utilisateurs", "Éditeur", "Activité", "Système", "Compte"]
+    "Flotte", "Utilisateurs", "Éditeur", "Activité", "Politique de version", "Système",
+    "Compte"]
 
 
 @pytest.fixture
@@ -153,9 +155,9 @@ def test_the_console_navigation_lists_the_console_pages_for_the_frame_in_view(
     assert [href for href, _text in _unscoped(cells)] == [
         "/fleet", "/users", "/airlines/manage", "/fleet?view=system"]
     assert [href for href, _text in _unscoped(sheet)] == [
-        "/account", "/audit", "/"]
+        "/account", "/audit", "/console/versions", "/"]
     assert [text for _href, text in sheet] == [
-        sidebar_labels[5], sidebar_labels[3], SWITCH_TO_PERSONAL[lang]]
+        sidebar_labels[6], sidebar_labels[3], sidebar_labels[4], SWITCH_TO_PERSONAL[lang]]
 
     sidebar = _sidebar_anchors(page)
     assert [text for _href, text in sidebar] == sidebar_labels

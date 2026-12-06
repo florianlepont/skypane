@@ -38,6 +38,10 @@ AUDIT_ROUTE = "/audit"
 
 UPDATE_ROUTE = "/update"
 
+# The fleet release policy page (promote, pause, follow the rollout); equal to
+# companion/pages/release_policy_card.PAGE_ROUTE, pinned by a test.
+RELEASE_POLICY_ROUTE = "/console/versions"
+
 ROUTES = (
     console_pairing.ROUTES
     + console_lifecycle.ROUTES
@@ -54,6 +58,8 @@ USERS_LABEL = i18n.msg("nav.users", "Users")
 AUDIT_LABEL = i18n.msg("nav.audit_log", "Activity")
 SYSTEM_LABEL = i18n.msg("nav.system", "System")
 RELEASES_LABEL = i18n.msg("nav.releases", "Releases")
+# Distinct from RELEASES_LABEL ("Versions", the /update page).
+RELEASE_POLICY_LABEL = i18n.msg("nav.release_policy", "Release policy")
 SECTION_NAV_LABEL = i18n.msg("nav.administration_sections", "Administration sections")
 
 # The System view is a view of the Fleet page, named by a query: its entry
@@ -70,6 +76,7 @@ CONSOLE_NAV_ENTRIES = (
     ("editor", AIRLINE_EDITOR_ROUTE, AIRLINE_EDITOR_LABEL),
     ("audit", AUDIT_ROUTE, AUDIT_LABEL),
     ("releases", UPDATE_ROUTE, RELEASES_LABEL),
+    ("release_policy", RELEASE_POLICY_ROUTE, RELEASE_POLICY_LABEL),
     ("system", SYSTEM_ROUTE, SYSTEM_LABEL),
 )
 

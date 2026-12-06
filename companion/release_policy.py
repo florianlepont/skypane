@@ -209,7 +209,7 @@ def _finish(h, request, action, result, success, **detail):
 
 
 def _page(h, body_html):
-    return h._console_page(card.FLEET_ROUTE, card.PAGE_TITLE, body_html, omit_title=True)
+    return h._console_page(card.PAGE_ROUTE, card.PAGE_TITLE, body_html, omit_title=True)
 
 
 def _release_of(state_dir, hardware_type, version):
@@ -364,7 +364,7 @@ def handle_retry(h, m):
 def handle_page(h, m):
     state_dir = h.args.state_dir
     return h._console_page(
-        card.FLEET_ROUTE, card.PAGE_TITLE, lambda: card.page_html(sections_for(state_dir)))
+        card.PAGE_ROUTE, card.PAGE_TITLE, lambda: card.page_html(sections_for(state_dir)))
 
 
 def sections_for(state_dir):
