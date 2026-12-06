@@ -55,7 +55,7 @@ Progress: [██░░░░░░░░] 22%
 - Frame preparation (flash, provision, register, label) is done from the admin console (Phase 74); browser flashing over USB is that phase's first research question (the research had deferred it).
 - Phase 79 (Flat Console, sidebar direction A) added on the owner's decision of 2026-12-06: a new phase of v1.3, Console only from 960px, personal pages and phone untouched.
 - The open owner decisions of `research/SUMMARY.md` are settled at the discuss step of the phase the roadmap assigns them to.
-- [Phase 73]: Phase 73 is deployed to production: manual workflow dispatches on 2026-12-06 (the latest at 448ecd44 carries every merged Phase 73 change). 73-VERIFICATION.md does not reflect these deploys and still says nothing is deployed; it is sealed and describes the state when it was written. Verified passed, security audit SECURED (73-SECURITY.md). Three behaviours stay unverified on the real host and phone (see its behavior_unverified items).
+- [Phase 73]: Phase 73 is deployed to production: three manual workflow dispatches on 2026-12-06 (08:15Z, 14:50Z, 16:42Z), released ahead of the 47.1 baseline window on the owner's explicit release, with the owner approving the `production` environment each time (the latest at 448ecd44 carries every merged Phase 73 change). 73-VERIFICATION.md does not reflect these deploys and still says nothing is deployed; it is sealed and describes the state when it was written. Verified passed, security audit SECURED (73-SECURITY.md). Three behaviours stay unverified on the real host and phone (see its behavior_unverified items).
 
 ### Pending Todos
 
@@ -63,7 +63,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 47.1 gate] Phase 73 was deployed to production on 2026-12-06 by manual workflow dispatch (the basis for releasing it ahead of the 47.1 baseline window is not recorded here). Production deploys of Phases 71 and 72 and any v1.3 firmware on the live frame wait until the 47.1 baseline window is recorded (47.1-09) or the owner releases them; `stub-server/test_phase47_freeze.py` and the golden hashes stay green in every phase.
+- [Phase 47.1 gate] Phase 73 was deployed to production on 2026-12-06 by manual workflow dispatch, released ahead of the 47.1 baseline window on the owner's explicit release (the owner said to deploy after being told the window was not closed and what it could cost the measurement); each run was dispatched from the orchestrating session and the owner approved the `production` environment on GitHub each time. The 47.1 measurement log should note the three deploy times of 2026-12-06 (08:15Z, 14:50Z, 16:42Z) so the owner can judge whether the window stays usable. Production deploys of Phases 71 and 72 and any v1.3 firmware on the live frame wait until the 47.1 baseline window is recorded (47.1-09) or the owner releases them; `stub-server/test_phase47_freeze.py` and the golden hashes stay green in every phase.
 - [v1.2 Phase 67.1] The second audit is still to come; a v1.3 phase that edits files a 67.1 fix touches is sequenced after that fix.
 - [Phase 74] Flashing from the browser: the server has no USB, Docker or signing key, Web Serial is desktop Chrome and Edge only and needs JavaScript (companion pages otherwise work with scripts blocked). A frame prepared before Phase 76 also needs a first network without its password reaching the console or the server.
 - [Phase 72] The owner's legal reading (CNIL or equivalent) on telemetry about other households is needed before the first frame leaves the owner's home.
