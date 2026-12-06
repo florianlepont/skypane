@@ -94,7 +94,7 @@ Plans:
 | 45. Controlled Second Discharge Study | v1.1 | 4/4 | Complete | 2026-10-12 |
 | 46. Two-Run Battery Analysis and Operating Decision | v1.1 | 4/4 | Complete | 2026-10-23 |
 | 47. Integrated Field Validation and Decision Record | v1.1 | 6/6 | Complete 2026-11-11 (pack validation and VAL-03 open on purpose, see hardware/FIELD-VALIDATION.md) | 2026-11-11 |
-| 47.1. Wake-energy instrumentation and awake-time reduction | v1.1 | 7/9 | In Progress|  |
+| 47.1. Wake-energy instrumentation and awake-time reduction | v1.1 | 9/9 | Complete (owner-closed 2026-12-06)|  |
 | 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 0/TBD | Not planned (plans written after the 47.1 baseline) | - |
 
 ### Phase 47.1: Wake-energy instrumentation and awake-time reduction (INSERTED)
@@ -116,8 +116,8 @@ Plans:
 - [x] 47.1-05-PLAN.md - firmware: wake-path timings and the RTC record at the single sleep exit
 - [x] 47.1-06-PLAN.md - firmware: header, SPI timing with a checked timer-reads-only diff, build (no release)
 - [x] 47.1-07-PLAN.md - model tool, non-negative fit that fits or refuses (WAKE-02)
-- [ ] 47.1-08-PLAN.md - owner-gated instrumentation release after the 2026-11-07 bilan
-- [ ] 47.1-09-PLAN.md - baseline from device data, gap hypothesis decided, fit or refusal recorded
+- [x] 47.1-08-PLAN.md - owner-gated instrumentation release after the 2026-11-07 bilan
+- [x] 47.1-09-PLAN.md - baseline from device data, gap hypothesis decided, fit or refusal recorded
 
 ### Phase 47.2: Redraw-wake energy reduction and replacement-pack check (INSERTED)
 
