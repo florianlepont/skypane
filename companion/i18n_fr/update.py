@@ -40,14 +40,16 @@ MESSAGES = {
     "update.released_ago_s": "Sortie %s",
 
     "update.scheduled_installs_at_the_next_wake":
-        "Planifiée — installation au prochain réveil.",
+        "Planifiée — installation au prochain réveil si la batterie est "
+        "suffisante.",
     "update.the_frame_will_download_and_install_this_no_time":
         "Le cadre téléchargera et installera cette version à son "
-        "prochain réveil. Il conservera la mise à jour après un "
-        "premier contact réussi — sinon, il revient automatiquement en "
+        "prochain réveil si sa batterie est suffisante. Il conservera la mise "
+        "à jour après un premier contact réussi — sinon, il revient automatiquement en "
         "arrière.",
     "update.scheduled_installs_at_the_next_wake_around_s":
-        "Planifiée — installation au prochain réveil, vers %s.",
+        "Planifiée — installation au prochain réveil, vers %s, si la batterie "
+        "est suffisante.",
     "update.scheduled_installs_when_quiet_hours_end_around_s":
         "Planifiée — installation à la fin des heures calmes, vers %s.",
     "update.firmware_rolled_back":
@@ -63,8 +65,8 @@ MESSAGES = {
     "update.install_firmware_s": "Installer le firmware %s ?",
     "update.the_frame_will_download_and_install_this":
         "Le cadre téléchargera et installera cette version à son "
-        "prochain réveil, vers %s. Il conservera la mise à jour après un "
-        "premier contact réussi — sinon, il revient automatiquement en "
+        "prochain réveil, vers %s, si sa batterie est suffisante. Il conservera "
+        "la mise à jour après un premier contact réussi — sinon, il revient automatiquement en "
         "arrière.",
     "update.the_frame_will_download_and_install_this_held":
         "Le cadre téléchargera et installera cette version à la fin des "
@@ -93,10 +95,12 @@ MESSAGES = {
     "update.hardware_type": "Type de matériel",
     "update.roll_back_to_s_question": "Revenir à %s\u00a0?",
     "update.rollback_confirm_around_s": (
-        "Le cadre revient à %s à son prochain réveil, vers %s. Ses réglages sont conservés."),
+        "Le cadre revient à %s à son prochain réveil, vers %s, si sa batterie est suffisante. "
+        "Ses réglages sont conservés."),
     "update.rollback_confirm_held_around_s": (
         "Le cadre revient à %s à la fin des heures calmes, vers %s. "
         "Ses réglages sont conservés."),
     "update.rollback_confirm_no_time": (
-        "Le cadre revient à %s à son prochain réveil. Ses réglages sont conservés."),
+        "Le cadre revient à %s à son prochain réveil si sa batterie est suffisante. "
+        "Ses réglages sont conservés."),
 }

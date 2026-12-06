@@ -967,10 +967,12 @@ def test_a_frame_with_no_known_next_wake_gets_a_sentence_without_a_time():
         releases=[_release("fw-v1.0.0"), _release("fw-v1.2.0")],
         schedule=_schedule("fw-v1.0.0"))
     card = _cta(update_page.update_page(_ctx(), view, ""))
-    assert "Scheduled — installs at the next wake." in card.text()
+    assert ("Scheduled — installs at the next wake if the battery is sufficient."
+            in card.text())
     assert "unknown" not in card.text()
     confirm = update_page.update_install_confirm_page(_ctx(), "fw-v1.2.0", "")
-    assert "at its next wake. It will keep the update" in confirm
+    assert ("at its next wake if its battery is sufficient. It will keep the update"
+            in confirm)
     assert "unknown" not in confirm and "around" not in confirm
     prefs.set_request_prefs(lang="fr")
     try:
@@ -980,3 +982,25 @@ def test_a_frame_with_no_known_next_wake_gets_a_sentence_without_a_time():
     assert "inconnue" not in fr_confirm and "réveil, vers" not in fr_confirm
     with_time = update_page.update_install_confirm_page(_ctx(), "fw-v1.2.0", "08:14")
     assert "around 08:14" in with_time
+
+
+def test_the_scheduled_wording_names_the_battery_condition_in_both_languages():
+    """the administrator's schedule is held below the install level on a known
+    battery reading, so no scheduled or confirmation sentence promises an
+    unconditional install at the next wake"""
+    view = _view(
+        releases=[_release("fw-v1.0.0"), _release("fw-v1.2.0")],
+        schedule=_schedule("fw-v1.0.0"))
+    wanted = {"en": "battery is sufficient", "fr": "batterie est suffisante"}
+    for lang, phrase in wanted.items():
+        try:
+            prefs.set_request_prefs(lang=lang)
+            for clock in ("", "08:14"):
+                card = _cta(update_page.update_page(_ctx(), view, clock)).text()
+                assert phrase in card
+                assert (phrase in update_page.update_install_confirm_page(
+                    _ctx(), "fw-v1.2.0", clock))
+                assert (phrase in update_page.update_install_confirm_page(
+                    _ctx(), "fw-v0.9.0", clock, rollback=True))
+        finally:
+            prefs.set_request_prefs(lang="en")
