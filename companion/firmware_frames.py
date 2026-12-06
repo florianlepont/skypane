@@ -13,15 +13,21 @@ the companion frame id, so the address never leaves this module.
 """
 import sqlite3
 import time
+from collections.abc import Mapping
 from datetime import datetime, timezone
+from typing import Any
 
 from companion import device_scope, page_context, prefs
 from server import device_config, fleet_db, history_db, update_settings
 from server.firmware import frame_update, offer_policy
 from server.firmware import registry as firmware_registry
 
+# A row of facts about one frame: the administrator rows and the single-frame
+# state carry the same fields these helpers read.
+_Facts = frame_update.FrameRow | frame_update.FrameUpdateState
 
-def frame_mac(root_state_dir, device):
+
+def frame_mac(root_state_dir: str, device: Any) -> str | None:
     """The frame's registered MAC from fleet.db, or None for a frame
     without a row (the synthetic live frame included) or when the database
     cannot be read. The address is a lookup key for this module only.
@@ -40,7 +46,7 @@ def frame_mac(root_state_dir, device):
     return mac if isinstance(mac, str) and mac else None
 
 
-def _clock(ctx):
+def _clock(ctx: Any) -> tuple[str, float]:
     """(ISO time, epoch seconds) of the request: the context's own clock
     when it parses, else the wall clock.
     """
@@ -59,25 +65,29 @@ class _Loaded:
     the device report, from the root state directory.
     """
 
-    def __init__(self, ctx, hardware_type):
+    def __init__(self, ctx: Any, hardware_type: str) -> None:
         self.ctx = ctx
-        self.root = ctx.root_state_dir or ctx.state_dir
+        self.root: str = ctx.root_state_dir or ctx.state_dir
         self.now, self.epoch = _clock(ctx)
-        self.report = firmware_registry.load_device_report(self.root)
+        self.report: Mapping[str, Any] = firmware_registry.load_device_report(self.root)
+        self.registry: Mapping[str, Any] | None
         try:
             self.registry = firmware_registry.load_registry(self.root, hardware_type)
         except ValueError:
             self.registry = None
 
-    def settings(self, device):
+    def settings(self, device: Any) -> update_settings.OfferSettings:
         cfg = device_config.load_device_config(device.state_dir)
         return update_settings.offer_settings(cfg, self.epoch)
 
 
-def _attempts_version(loaded, registry, device, mac, settings):
+def _attempts_version(
+    loaded: _Loaded, device: Any, mac: str | None, settings: update_settings.OfferSettings,
+) -> str | None:
     """The release the frame used up its attempts on, or None while it has
     attempts left (or no registered address)."""
-    if mac is None or loaded.registry is None:
+    registry = loaded.registry
+    if mac is None or registry is None:
         return None
     devices = loaded.report.get("devices")
     entry = devices.get(mac) if isinstance(devices, dict) else None
@@ -88,13 +98,13 @@ def _attempts_version(loaded, registry, device, mac, settings):
     return decision.target if decision.reason == "attempts" else None
 
 
-def _result_dict(result):
+def _result_dict(result: frame_update.LastResult | None) -> dict[str, str] | None:
     if result is None:
         return None
     return {"kind": result.kind, "version": result.version, "at": result.at}
 
 
-def _first_note(registry, version):
+def _first_note(registry: Mapping[str, Any], version: str | None) -> str:
     for release in registry.get("releases", []):
         if release.get("version") != version:
             continue
@@ -104,7 +114,7 @@ def _first_note(registry, version):
     return ""
 
 
-def _notes(registry, version):
+def _notes(registry: Mapping[str, Any], version: str | None) -> list[str]:
     """The release's notes as plain strings, in the order they are stored."""
     for release in registry.get("releases", []):
         if release.get("version") != version:
@@ -116,7 +126,7 @@ def _notes(registry, version):
     return []
 
 
-def _summary(registry, state):
+def _summary(registry: Mapping[str, Any], state: frame_update.FrameUpdateState) -> str:
     """The owner summary in the request language, else the English one,
     else the release's first note.
     """
@@ -124,7 +134,9 @@ def _summary(registry, state):
     return chosen or state.summary_en or _first_note(registry, state.target_version)
 
 
-def _state_for(loaded, device):
+def _state_for(
+    loaded: _Loaded, device: Any,
+) -> tuple[Mapping[str, Any], frame_update.FrameUpdateState, str | None]:
     """(registry, state, release its attempts ran out on) of one frame; a type
     this host cannot read has an empty registry and nothing due.
     """
@@ -135,10 +147,10 @@ def _state_for(loaded, device):
         registry if registry is not None else {}, loaded.report, mac, settings, loaded.now)
     return (
         registry if registry is not None else {}, state,
-        _attempts_version(loaded, registry, device, mac, settings))
+        _attempts_version(loaded, device, mac, settings))
 
 
-def frame_update_for(ctx, device):
+def frame_update_for(ctx: Any, device: Any) -> dict[str, Any]:
     """One frame's update facts for its owner: the running version, the
     last report time, how its last installation ended, the update state
     (none, available, pending or critical), the target version with its
@@ -169,7 +181,7 @@ def frame_update_for(ctx, device):
     }
 
 
-def _row_for(device, row, used_up_on):
+def _row_for(device: Any, row: _Facts, used_up_on: str | None) -> dict[str, Any]:
     return {
         "id": device.id,
         "name": device.name,
@@ -184,7 +196,7 @@ def _row_for(device, row, used_up_on):
     }
 
 
-def type_rows_for(ctx, hardware_type):
+def type_rows_for(ctx: Any, hardware_type: str) -> list[dict[str, Any]]:
     """One administrator row per companion frame of `hardware_type`, keyed
     by the companion frame id and name, never by the MAC. A frame the
     device report does not list yet has a row with nothing running.
@@ -205,16 +217,16 @@ def type_rows_for(ctx, hardware_type):
     rows = []
     for device in devices:
         mac = macs[device.id]
-        row = listed.get(mac) if mac is not None else None
+        row: _Facts | None = listed.get(mac) if mac is not None else None
         if row is None:
             row = frame_update.frame_update_state(
                 registry, loaded.report, mac, loaded.settings(device), loaded.now)
         rows.append(_row_for(device, row, _attempts_version(
-            loaded, loaded.registry, device, mac, loaded.settings(device))))
+            loaded, device, mac, loaded.settings(device))))
     return rows
 
 
-def reset_frame_attempts(root_state_dir, device, version):
+def reset_frame_attempts(root_state_dir: str, device: Any, version: str) -> str:
     """Give `device` its attempts back on `version`: "reset", "none" when it
     has not used up its attempts there, or "no_frame" for a frame without a
     registered address. Raises what the registry raises (an unreadable or
@@ -227,8 +239,9 @@ def reset_frame_attempts(root_state_dir, device, version):
         page_context.coerce({"state_dir": root_state_dir, "root_state_dir": root_state_dir}),
         device.hardware_type)
     used_up_on = _attempts_version(
-        loaded, loaded.registry, device, mac, loaded.settings(device))
+        loaded, device, mac, loaded.settings(device))
     if used_up_on != version:
         return "none"
-    return firmware_registry.reset_attempts(
+    outcome: str = firmware_registry.reset_attempts(
         root_state_dir, version, mac, hardware_type=device.hardware_type)
+    return outcome
