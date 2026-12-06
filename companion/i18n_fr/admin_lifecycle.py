@@ -76,6 +76,7 @@ MESSAGES = {
     "admin_lifecycle.audit_reason_remove_admin": "Retiré par un administrateur",
     "admin_lifecycle.audit_reason_remove_reassign": "Cadre réattribué à un nouveau propriétaire",
     "admin_lifecycle.audit_reason_remove_retire": "Cadre retiré",
+    "admin_lifecycle.audit_reason_remove_reset": "Cadre réinitialisé",
     "admin_lifecycle.audit_reason_remove_delete": "Cadre supprimé",
     "admin_lifecycle.audit_reason_remove_owner_disabled": "Le propriétaire du cadre a été désactivé",
     "admin_lifecycle.action_airline_resolve": "Compagnie nommée",

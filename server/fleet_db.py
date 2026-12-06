@@ -1020,16 +1020,20 @@ def device_coordinates(conn: sqlite3.Connection) -> dict[str, tuple[float, float
 
 
 def remove_device(
-    conn: sqlite3.Connection, mac: str, actor: AuditActor | None = None
+    conn: sqlite3.Connection,
+    mac: str,
+    actor: AuditActor | None = None,
+    via: str = "delete",
 ) -> bool:
-    """Hard-delete a frame by MAC, clearing and auditing its co-managers first."""
+    """Hard-delete a frame by MAC, clearing and auditing its co-managers first
+    (the audit rows name `via` as the operation that removed them)."""
     with _atomic(conn):
         row = conn.execute("SELECT id FROM devices WHERE mac = ?", (mac,)).fetchone()
         if row is not None:
             removed = clear_co_managers(conn, str(row["id"]))
             audit_co_manager_removals(
                 conn, actor or AuditActor(None, "system", None),
-                str(row["id"]), removed, "delete",
+                str(row["id"]), removed, via,
             )
         return conn.execute("DELETE FROM devices WHERE mac = ?", (mac,)).rowcount > 0
 

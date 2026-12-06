@@ -31,7 +31,9 @@ fragment of it can occur by chance in random data.
 `allow` on `add_canary` lists where a canary may legitimately occur: a channel
 name (anywhere in that channel) or a `(channel, where)` pair. Anything else is
 a finding. `ALLOW_HASH` is the rule for the SHA-256 of an enrolment secret:
-the body of the commit request and the database files, nowhere else.
+the body of the commit request and the database files, nowhere else;
+`ALLOW_HASH_RESET` is the same rule for the commit request of the Reset a
+frame page.
 
 Channels (`CHANNELS`): request url, request header, request body, response
 header, response body, console message, page error, dom text, dom attribute,
@@ -80,8 +82,11 @@ CHANNELS = (
 BROWSER_CHANNELS = CHANNELS[:15]
 SERVER_CHANNELS = CHANNELS[15:]
 COMMIT_PATH = "/fleet/prepare/commit"
+RESET_COMMIT_PATH = "/fleet/reset/commit"
 ALLOW_HASH = (
     (REQUEST_BODY, "POST " + COMMIT_PATH), DATABASE_FILE, DATABASE_WAL)
+ALLOW_HASH_RESET = (
+    (REQUEST_BODY, "POST " + RESET_COMMIT_PATH), DATABASE_FILE, DATABASE_WAL)
 MIN_CANARY_CHARS = 24
 
 Finding = collections.namedtuple("Finding", "channel canary where")

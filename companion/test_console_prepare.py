@@ -141,7 +141,7 @@ def test_the_script_config_names_only_routes_and_wording(rig):
         "filesSuffix": console_prepare.FILES_SUFFIX, "checkUrl": console_prepare.CHECK_PATH,
         "commitUrl": console_prepare.COMMIT_PATH,
         "statusPrefix": console_prepare.STATUS_PREFIX,
-        "labelPrefix": prepare_label.LABEL_PREFIX}
+        "labelPrefix": prepare_label.LABEL_PREFIX, "resetUrl": "/fleet/reset"}
 
 
 # ---- the manifest and the files --------------------------------------------

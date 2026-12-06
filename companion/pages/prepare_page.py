@@ -78,6 +78,7 @@ _PACK_HINT = i18n.msg(
 _RELEASE_LABEL = i18n.msg("admin_prepare.release_label", "Release")
 _NO_RELEASE = i18n.msg(
     "admin_prepare.no_release", "No release can be flashed yet.")
+NO_RELEASE_MESSAGE = _NO_RELEASE
 _PORT_HELP = i18n.msg(
     "admin_prepare.port_help",
     "Plug the frame into this computer with a USB cable and press its Reset "
@@ -98,6 +99,7 @@ _NO_NETWORK = i18n.msg(
     "it shows an error screen and does not reach the server.")
 _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
+RETRY_MESSAGE = _RETRY
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare another frame")
 _DETAILS = i18n.msg("admin_prepare.details", "Technical details")
 _NOSCRIPT = i18n.msg(
@@ -234,14 +236,20 @@ _SCRIPT_TEXTS = {
     "contact_seen_firmware": i18n.msg(
         "admin_prepare.contact_seen_firmware", "Seen, firmware %s"),
     "contact_paired": i18n.msg("admin_prepare.contact_paired", "Paired with its owner"),
+    "reset_link": i18n.msg("admin_prepare.reset_link", "Reset this frame\u2026"),
 }
+SCRIPT_TEXTS = _SCRIPT_TEXTS
 
 
-def _script_config(urls):
+def script_config(urls, messages=None):
     """The JSON the script reads from the mount element: the route addresses
-    and the wording in the visitor's language."""
+    and the wording in the visitor's language. `messages` replaces the
+    default wording (another page that drives the same script passes its own
+    set)."""
     config = dict(urls)
-    config["texts"] = {key: i18n.t(message) for key, message in _SCRIPT_TEXTS.items()}
+    config["texts"] = {
+        key: i18n.t(message)
+        for key, message in (_SCRIPT_TEXTS if messages is None else messages).items()}
     return json.dumps(config, separators=(",", ":"))
 
 
@@ -312,7 +320,7 @@ def _release_options(flashable, first_type):
     return "".join(out)
 
 
-def _field(field_id, label, control, help_message=None):
+def field_html(field_id, label, control, help_message=None):
     help_html = '<p class="text-label">%s</p>' % _t(help_message) if help_message else ""
     return (
         '<div class="modal__field"><label for="%s">%s</label>%s%s</div>'
@@ -329,31 +337,32 @@ def picker_html(releases, labels, packs, *, disabled=False):
     off = " disabled" if disabled else ""
     first_type = next(iter(flashable))
     return (
-        _field(TYPE_ID, _TYPE_LABEL, '<select id="%s"%s>%s</select>' % (
+        field_html(TYPE_ID, _TYPE_LABEL, '<select id="%s"%s>%s</select>' % (
             TYPE_ID, off, _type_options(flashable, labels, packs)), _PACK_HINT)
-        + _field(RELEASE_ID, _RELEASE_LABEL, '<select id="%s"%s>%s</select>' % (
+        + field_html(RELEASE_ID, _RELEASE_LABEL, '<select id="%s"%s>%s</select>' % (
             RELEASE_ID, off, _release_options(flashable, first_type))))
 
 
-def _step(name, body, current):
+def step_html(name, body, current, title=None):
     """One step: a numbered heading and its content. The step in progress
-    carries `aria-current="step"`; the others are marked not yet reached."""
+    carries `aria-current="step"`; the others are marked not yet reached.
+    `title` replaces the step's heading."""
     state = ' aria-current="step" data-reached="true"' if current else ' data-reached="false"'
     return (
         '<li class="pair-step prepare-step" %s="%s"%s>'
         '<h2 class="pair-step__title">%s</h2>%s</li>'
-    ) % (STEP_ATTRIBUTE, name, state, _t(_STEP_TITLES[name]), body)
+    ) % (STEP_ATTRIBUTE, name, state, _t(title or _STEP_TITLES[name]), body)
 
 
-def _port_step():
+def port_step_html(help_message=None):
     connect = ui_components.button_html(
         i18n.t(_CONNECT), "secondary", attrs=' id="%s" disabled' % CONNECT_ID)
     return (
         '<p class="text-label">%s</p><div class="pair-form__actions">%s</div>'
-        % (_t(_PORT_HELP), connect))
+        % (_t(help_message or _PORT_HELP), connect))
 
 
-def _type_name_html(view):
+def type_name_html(view):
     first = next((key for key, items in view.releases.items() if items), None)
     name = _esc(view.labels[first]) if first is not None else ""
     return (
@@ -361,7 +370,7 @@ def _type_name_html(view):
         % (_t(_TYPE_LINE), TYPE_NAME_ID, name))
 
 
-def _address_row_html():
+def address_row_html():
     return (
         '<div class="modal__field" id="%s-row" hidden>'
         '<span id="%s-label">%s</span>'
@@ -373,7 +382,7 @@ def _note_field_html():
     control = (
         '<input type="text" id="%s" name="note" maxlength="%d" autocomplete="off" '
         'spellcheck="false" data-1p-ignore data-lpignore="true">' % (NOTE_ID, NOTE_MAX_CHARS))
-    return _field(NOTE_ID, _NOTE_LABEL, control, _NOTE_HELP)
+    return field_html(NOTE_ID, _NOTE_LABEL, control, _NOTE_HELP)
 
 
 def _check_step(view):
@@ -389,7 +398,7 @@ def _check_step(view):
         '<p class="text-label prepare-no-network">%s</p>'
         '<div class="pair-form__actions">%s</div>'
     ) % (
-        _t(_CHECK_HELP), _type_name_html(view), _address_row_html(), _note_field_html(),
+        _t(_CHECK_HELP), type_name_html(view), address_row_html(), _note_field_html(),
         ALERT_ID, _t(_NO_NETWORK), prepare + retry + another)
 
 
@@ -401,8 +410,8 @@ def _alert_box(alert_id, title, text):
     ) % (alert_id, icon_html("icon-toast-error", 20, "pair-alert__icon"), _t(title), _t(text))
 
 
-def noscript_html():
-    return '<noscript><p class="field-error prepare-noscript">%s</p></noscript>' % _t(_NOSCRIPT)
+def noscript_html(message=_NOSCRIPT):
+    return '<noscript><p class="field-error prepare-noscript">%s</p></noscript>' % _t(message)
 
 
 def address_error_html():
@@ -411,7 +420,7 @@ def address_error_html():
     return _alert_box(ADDRESS_ERROR_ID, _ADDRESS_MISSING_TITLE, _ADDRESS_MISSING)
 
 
-def _done_html():
+def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
     """The panel the script reveals once a frame is registered: the recorded
     pack and note, the link to the label and the first-contact line."""
     return (
@@ -424,9 +433,9 @@ def _done_html():
         '<span id="%s" data-contact="waiting">%s</span></p>'
         '<p class="text-label" id="%s-hint">%s</p></section>'
     ) % (
-        DONE_ID, DONE_ID, DONE_ID, _t(_DONE_TITLE), _t(_DONE_PACK), DONE_ID, DONE_ID,
+        DONE_ID, DONE_ID, DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID, DONE_ID,
         LABEL_LINK_ID, _t(_LABEL_LINK), _t(_CONTACT_LABEL), CONTACT_ID,
-        _t(_CONTACT_NOT_YET), CONTACT_ID, _t(_CONTACT_HINT))
+        _t(_CONTACT_NOT_YET), CONTACT_ID, _t(hint))
 
 
 def _date_text(epoch):
@@ -461,23 +470,32 @@ def recent_html(recent):
         extra_class="prepare-recent")
 
 
-def _card_html(view):
-    steps = "".join((
-        _step(STEP_TYPE, picker_html(
-            view.releases, view.labels, view.packs, disabled=not view.address_set), True),
-        _step(STEP_PORT, _port_step(), False),
-        _step(STEP_CHECK, _check_step(view), False)))
+def shell_html(view, steps, done, config, intent="", noscript=_NOSCRIPT):
+    """The card that holds a flow: the notices, the steps, the status line,
+    the finished panel and the technical details, mounted for the page
+    script. `config` is `script_config(...)`; `intent` names the flow when it
+    is not preparation and `noscript` is the notice shown with scripts blocked."""
     address_error = "" if view.address_set else address_error_html()
+    intent_attr = ' data-intent="%s"' % _esc(intent) if intent else ""
     return (
-        '<div class="pair-form pair-card reveal" id="%s" data-prepare="%s">'
+        '<div class="pair-form pair-card reveal" id="%s" data-prepare="%s"%s>'
         '<div class="pair-card__main">%s%s%s<ol class="pair-steps">%s</ol>'
         '<p class="text-label" id="%s" role="status" aria-live="polite"></p>%s'
         '<details class="prepare-details"><summary>%s</summary>'
         '<pre class="prepare-log mono" id="%s"></pre></details>'
         "</div></div>"
     ) % (
-        MOUNT_ID, _esc(_script_config(view.urls)), noscript_html(), address_error,
-        ui_components.csrf_field(), steps, STATUS_ID, _done_html(), _t(_DETAILS), LOG_ID)
+        MOUNT_ID, _esc(config), intent_attr, noscript_html(noscript), address_error,
+        ui_components.csrf_field(), steps, STATUS_ID, done, _t(_DETAILS), LOG_ID)
+
+
+def _card_html(view):
+    steps = "".join((
+        step_html(STEP_TYPE, picker_html(
+            view.releases, view.labels, view.packs, disabled=not view.address_set), True),
+        step_html(STEP_PORT, port_step_html(), False),
+        step_html(STEP_CHECK, _check_step(view), False)))
+    return shell_html(view, steps, done_html(), script_config(view.urls))
 
 
 def render(view):

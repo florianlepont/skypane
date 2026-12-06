@@ -105,9 +105,20 @@ def test_a_label_whose_frame_is_gone_has_no_reading(conn, root):
     assert fleet_ops.prepare_contact(conn, root, result.label_id) is None
 
 
-def test_a_reset_registered_frame_is_read_from_its_device_directory(conn, root):
-    fx.seed_fleet(root)
+def _pair_again(conn, root, pending_id, owner_id):
+    fx.issue_code(root, pending_id)
+    return fleet_ops.claim_pairing_code(conn, root, fx.FAKE_CODE, owner_id, ACTOR)
+
+
+def test_a_reset_registered_frame_is_waiting_until_it_is_paired_again(conn, root):
+    seed = fx.seed_fleet(root)
     original = _prepare(conn, root, mac=fx.MAC_OWNED, replace=True)
+    reading = fleet_ops.prepare_contact(conn, root, original.label_id)
+    assert reading is not None and fleet_db.get_device_by_mac(conn, fx.MAC_OWNED) is None
+    assert (reading.kind, reading.state_path, reading.since) == ("waiting", None, None)
+
+    _pair_again(conn, root, original.pending_id, seed.admin2_id)
+
     reading = fleet_ops.prepare_contact(conn, root, original.label_id)
     device = fleet_db.get_device_by_mac(conn, fx.MAC_OWNED)
     assert reading is not None and device is not None
@@ -118,13 +129,16 @@ def test_a_reset_registered_frame_is_read_from_its_device_directory(conn, root):
 
 
 def test_the_reset_date_wins_over_the_preparation_date(conn, root):
-    fx.seed_fleet(root)
-    fleet_ops.prepare_commit(
+    seed = fx.seed_fleet(root)
+    first = fleet_ops.prepare_commit(
         conn, root, fx.MAC_OWNED, HW, RELEASE, HASH, ACTOR, now=1700000000, replace=True)
+    _pair_again(conn, root, first.pending_id, seed.admin2_id)
     later = fleet_ops.prepare_commit(
         conn, root, fx.MAC_OWNED, HW, RELEASE, "cd" * 32, ACTOR, now=1700009000, replace=True)
+    _pair_again(conn, root, later.pending_id, seed.owner_id)
     reading = fleet_ops.prepare_contact(conn, root, later.label_id)
-    assert reading is not None and reading.since == 1700009000
+    assert reading is not None and reading.kind == "registered"
+    assert reading.since == 1700009000
 
 
 def test_the_reading_never_carries_the_token_the_hash_or_the_mac(conn, root):

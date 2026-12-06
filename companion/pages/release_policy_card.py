@@ -10,11 +10,13 @@ token, and every action is a plain form that works with scripts blocked. The
 owner note is the release's own first note: shown read-only, never typed.
 """
 import re
+import urllib.parse
 from typing import NamedTuple
 
 from companion import i18n
 from companion.pages import update_page
-from companion.ui import components as ui_components, groups as ui_groups, modal as ui_modal
+from companion.ui import (
+    components as ui_components, groups as ui_groups, modal as ui_modal, segmented as ui_segmented)
 from companion.ui.base import escape_html, escaped_message, icon_html
 from server.firmware import offer as firmware_offer, versions
 
@@ -27,6 +29,7 @@ CRITICAL_ROUTE = "/update/critical"
 RETRY_ROUTE = "/update/retry"
 
 TYPE_FIELD = update_page.TYPE_FORM_FIELD
+TYPE_QUERY = update_page.TYPE_QUERY_PARAM
 VERSION_FIELD = "version"
 CONFIRM_FIELD = "confirm"
 FRAME_FIELD = "frame"
@@ -154,6 +157,15 @@ _ATTEMPTS_USED_UP = versions.MAX_ATTEMPTS
 _HOUR_S = 3600
 
 
+def page_route(hardware_type=None):
+    """The page's address, naming `hardware_type` as the type to show when one
+    is given (an administrator's choice survives a link, a reload and the
+    redirect after a POST)."""
+    if not hardware_type:
+        return PAGE_ROUTE
+    return "%s?%s=%s" % (PAGE_ROUTE, TYPE_QUERY, urllib.parse.quote(hardware_type, safe=""))
+
+
 def owner_note(release):
     """The owner note of a release: its first note (the tag or commit message)
     without a trailing draft tag, control characters removed and cut to
@@ -186,7 +198,8 @@ def _hidden(name, value):
     return '<input type="hidden" name="%s" value="%s">' % (name, escape_html(value))
 
 
-def _confirm_page(heading, sentence, extra_html, detail_html, action, hidden_html, button):
+def _confirm_page(
+        heading, sentence, extra_html, detail_html, action, hidden_html, button, hardware_type):
     """One card: the question in one sentence, what it changes, the detail
     behind a disclosure, then Cancel beside the confirming form."""
     return (
@@ -199,7 +212,7 @@ def _confirm_page(heading, sentence, extra_html, detail_html, action, hidden_htm
     ) % (
         escape_html(heading), escape_html(sentence), extra_html,
         ui_modal.more_html(detail_html) if detail_html else "",
-        "btn btn--secondary", PAGE_ROUTE, escaped_message(_CANCEL),
+        "btn btn--secondary", escape_html(page_route(hardware_type)), escaped_message(_CANCEL),
         action, hidden_html, _hidden(CONFIRM_FIELD, "yes"), ui_components.csrf_field(),
         escape_html(button))
 
@@ -230,7 +243,7 @@ def confirm_recommend_html(hardware_type, version, note, critical, counts):
         escape_html(i18n.t(_COUNT_AUTO) % auto), escape_html(i18n.t(_COUNT_ASK) % ask))
     return _confirm_page(
         i18n.t(_PROMOTE_TITLE) % version, i18n.t(_PROMOTE_SENTENCE), counts_html, detail,
-        RECOMMEND_ROUTE, hidden, i18n.t(_PROMOTE_BUTTON))
+        RECOMMEND_ROUTE, hidden, i18n.t(_PROMOTE_BUTTON), hardware_type)
 
 
 def confirm_resume_html(hardware_type, version, by_breaker):
@@ -240,7 +253,7 @@ def confirm_resume_html(hardware_type, version, by_breaker):
     hidden = _type_field(hardware_type) + _hidden(VERSION_FIELD, version)
     return _confirm_page(
         i18n.t(_RESUME_TITLE) % version, i18n.t(_RESUME_SENTENCE), "", detail,
-        RESUME_ROUTE, hidden, i18n.t(_RESUME_BUTTON))
+        RESUME_ROUTE, hidden, i18n.t(_RESUME_BUTTON), hardware_type)
 
 
 def confirm_critical_html(hardware_type, version):
@@ -250,7 +263,7 @@ def confirm_critical_html(hardware_type, version):
         + _hidden(CRITICAL_FIELD, CRITICAL_ON))
     return _confirm_page(
         i18n.t(_CRITICAL_TITLE) % version, i18n.t(_CRITICAL_STAYS), "", "",
-        CRITICAL_ROUTE, hidden, i18n.t(_CRITICAL_BUTTON))
+        CRITICAL_ROUTE, hidden, i18n.t(_CRITICAL_BUTTON), hardware_type)
 
 
 class Section(NamedTuple):
@@ -260,7 +273,6 @@ class Section(NamedTuple):
 
     hardware_type: str
     label: str
-    multi: bool
     recommended: dict | None
     paused: list
     breaker_frames: int
@@ -268,7 +280,7 @@ class Section(NamedTuple):
     rows: list
 
 
-def build_section(hardware_type, label, multi, registry, view, rows):
+def build_section(hardware_type, label, registry, view, rows):
     """The `Section` of one type from its registry document, its update view
     and the per-frame rows of `firmware_frames.type_rows_for`."""
     policy = view.get("policy") or {}
@@ -284,8 +296,7 @@ def build_section(hardware_type, label, multi, registry, view, rows):
         and versions.at_or_above_floor(release["version"], floor)]
     evidence = (registry.get("policy") or {}).get("breaker") or {}
     seen = len(evidence.get(recommended["version"], {})) if recommended else 0
-    return Section(
-        hardware_type, label, multi, recommended, paused, seen, candidates, list(rows))
+    return Section(hardware_type, label, recommended, paused, seen, candidates, list(rows))
 
 
 class Progress(NamedTuple):
@@ -580,10 +591,8 @@ def errors_html(section):
 def section_html(section):
     """One hardware type's block: the rollout card, then either the promote
     card (nothing promoted) or the policy rows and actions, then the other
-    paused releases. A heading names the type only when several are shown."""
+    paused releases and the frames in error."""
     parts = []
-    if section.multi:
-        parts.append('<h2 class="release-policy__type">%s</h2>' % escape_html(section.label))
     if section.recommended is None:
         parts.append(promote_card_html(section))
     else:
@@ -595,16 +604,74 @@ def section_html(section):
         escape_html(section.hardware_type), "".join(parts))
 
 
-def page_html(sections):
+def selected_type(sections, requested):
+    """The hardware type whose block the page shows: `requested` (the `type`
+    of the address) when it names one of `sections`, otherwise the first type
+    that has a frame, otherwise the first type; None with no section. Anything
+    else a request sends falls back to that default and is never used again."""
+    types = [section.hardware_type for section in sections]
+    if requested in types:
+        return requested
+    return next((section.hardware_type for section in sections if section.rows),
+                types[0] if types else None)
+
+
+def _type_hint(section):
+    """(words, dot class) for a type that needs the administrator's eye, or
+    None: nothing is promoted, or the promoted release is paused (by an
+    administrator or by the breaker)."""
+    if section.recommended is None:
+        return _EMPTY_TITLE, "dot--warn"
+    pause = _pause_of(section, section.recommended["version"])
+    if pause is None:
+        return None
+    if pause.get("by") == "breaker":
+        return _ROLLOUT_STOPPED, "dot--error"
+    return _ROLLOUT_PAUSED, "dot--warn"
+
+
+def _type_link(section, selected):
+    """One segment of the selector: the type's label, a status dot with its
+    words (read out, not only coloured) when the type needs attention."""
+    hint = _type_hint(section)
+    inner = escape_html(section.label)
+    title = section.label
+    if hint is not None:
+        words, dot = hint
+        inner += (
+            '<i class="dot %s release-type-nav__dot" aria-hidden="true"></i>'
+            '<span class="visually-hidden">, %s</span>') % (dot, escaped_message(words))
+        title = "%s: %s" % (section.label, i18n.t(words))
+    return (
+        escape_html(page_route(section.hardware_type)), "<span>%s</span>" % inner,
+        section.hardware_type == selected,
+        ' data-type="%s" title="%s"' % (escape_html(section.hardware_type), escape_html(title)))
+
+
+def type_selector_html(sections, selected):
+    """The hardware-type switch: the app's segmented strip of plain links, one
+    per type, the shown one marked current. Links, so it works without script
+    and every choice is an address."""
+    return ui_segmented.segmented_links_html(
+        [_type_link(section, selected) for section in sections],
+        i18n.t(update_page.TYPE_CHOOSER_LABEL_TEXT), "release-type-nav",
+        nav_attrs=' data-tabs="release-type"')
+
+
+def page_html(sections, requested=None):
     """The fleet Versions page body under the page title: the way back to the
-    Fleet page, then one block per hardware type."""
+    Fleet page, then the block of one hardware type with, above it, the
+    switch between types when there are several. `requested` is the raw `type`
+    of the address."""
     back = '<a class="fleet-back" href="%s">%s<span>%s</span></a>' % (
         FLEET_ROUTE, icon_html("icon-chevron-left", 20), escaped_message(_FLEET_LABEL))
     if not sections:
         return back + ui_components.empty_state(
             i18n.t(_NO_RELEASES_HEADING), i18n.t(_NO_RELEASES_BODY), compact=True)
-    return back + '<div class="release-policy-page">%s</div>' % "".join(
-        section_html(section) for section in sections)
+    selected = selected_type(sections, requested)
+    shown = next(section for section in sections if section.hardware_type == selected)
+    selector = type_selector_html(sections, selected) if len(sections) > 1 else ""
+    return back + '<div class="release-policy-page">%s%s</div>' % (selector, section_html(shown))
 
 
 # result kind -> (word, pill tone, status dot)
@@ -660,9 +727,10 @@ def frame_facts_html(facts):
     return ui_groups.group(rows, i18n.t(_THIS_FRAME), "frame-facts-label", "frame-facts")
 
 
-def fleet_link_html():
+def fleet_link_html(hardware_type=None):
     """The group that leads an administrator from one frame's view to the fleet
-    page, where releases are promoted and paused."""
+    page, where releases are promoted and paused, opened on the frame's type."""
     link = ui_groups.row(
-        i18n.t(_FLEET_LINK), detail=i18n.t(_FLEET_LINK_DETAIL), href=PAGE_ROUTE)
+        i18n.t(_FLEET_LINK), detail=i18n.t(_FLEET_LINK_DETAIL),
+        href=page_route(hardware_type))
     return ui_groups.group(link, i18n.t(_FLEET_GROUP), "frame-fleet-link-label")

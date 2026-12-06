@@ -592,7 +592,8 @@
   line-height: 1.4;
 }
 
-/* The fleet Versions page: one column of blocks, one block per hardware type. */
+/* The fleet Versions page: one column, the hardware-type switch (when there
+ * are several types) above the block of the type that is shown. */
 .release-policy {
   display: flex;
   flex-direction: column;
@@ -605,12 +606,14 @@
   gap: var(--space-xl);
 }
 
-.release-policy__type {
+/* The page's column already spaces the switch from the block below it. */
+.release-policy-page > .release-type-nav {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--font-heading-size);
-  font-weight: var(--weight-title);
-  letter-spacing: -0.01em;
+}
+
+/* A status dot after a type's name: it follows the label, never the edge. */
+.release-type-nav__dot {
+  margin: 0 0 0 var(--space-sm);
 }
 
 .release-policy .group-block,
