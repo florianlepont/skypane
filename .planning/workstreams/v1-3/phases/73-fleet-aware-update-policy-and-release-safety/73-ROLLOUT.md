@@ -111,7 +111,9 @@ Do these in order, only after the gate (section 1) allows a deploy.
    Frame settings shows its installed version and no card.
 4. Do not promote anything yet. Install the release explicitly (Releases page)
    on the second hardware type's frame first, then on the live frame, as
-   before. An explicit install ignores quiet hours.
+   before. An explicit install ignores quiet hours, but a frame reporting a
+   battery reading below 3700 mV on that request is not offered it until a
+   later poll reads at least 3700 mV (an unknown reading does not hold it).
 5. When both are healthy, promote it per type on the Versions page. Automatic
    frames take it at their next allowed wake (outside quiet hours, battery
    reading of at least 3700 mV on that request). Frames set to ask first show
@@ -181,6 +183,10 @@ Use a scratch state directory, never the production one. Tick each item.
       it at its next poll outside quiet hours with a reported battery of at
       least 3700 mV, and not with a lower or missing reading or inside quiet
       hours.
+- [ ] Schedule a release for a frame (Releases page): a poll reporting a
+      battery of 3650 mV is offered nothing and the schedule stays
+      cancellable; a poll reporting at least 3700 mV, or no reading at all, is
+      offered it, also inside quiet hours.
 - [ ] With two frames of the type, let one install: the other is still
       offered it.
 - [ ] Switch one frame to ask first on its Frame settings page: the Update
