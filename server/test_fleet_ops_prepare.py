@@ -11,7 +11,6 @@ import os
 import re
 import sqlite3
 import threading
-import unicodedata
 import uuid
 
 import fleet_console_support as fx
@@ -613,15 +612,15 @@ def test_concurrent_commits_with_one_hash_all_return_the_same_label(root):
 def test_meta_snapshot_holds_the_pack_the_type_had_at_commit_time(conn, root, monkeypatch):
     admin = _admin(conn)
     actor = fleet_db.AuditActor(admin, "admin", "127.0.0.1")
-    result = _commit(conn, root, actor=actor, note="  lot 7  ")
+    result = _commit(conn, root, actor=actor)
 
     record = _record(conn)
     assert sorted(record) == sorted([
-        "label_id", "hardware_type", "release", "pack_nominal_mah", "pack_note",
-        "prepared_at", "prepared_by", "mode"])
+        "label_id", "hardware_type", "release", "pack_nominal_mah", "prepared_at",
+        "prepared_by", "mode"])
     assert record["label_id"] == result.label_id and UUID_V4.match(record["label_id"])
     assert (record["hardware_type"], record["release"], record["mode"]) == (HW, RELEASE, "new")
-    assert (record["pack_nominal_mah"], record["pack_note"]) == (10000, "lot 7")
+    assert record["pack_nominal_mah"] == 10000
     assert (record["prepared_at"], record["prepared_by"]) == (1700000000, admin)
     assert fleet_db.meta_get(conn, "frame_label:" + result.label_id) == MAC
 
@@ -633,14 +632,28 @@ def test_meta_snapshot_holds_the_pack_the_type_had_at_commit_time(conn, root, mo
     assert _record(conn, "aa:bb:cc:dd:ee:02")["pack_nominal_mah"] == 1234
 
 
-def test_the_note_is_cleaned_trimmed_and_capped(conn, root):
-    _commit(conn, root, note="\x00 lot\x1b[31m 7\r\n‮" + "x" * 200)
-    note = _record(conn)["pack_note"]
-    assert note.startswith("lot[31m 7")
-    assert len(note) == 80
-    assert not any(unicodedata.category(c).startswith("C") for c in note)
-    _commit(conn, root, mac="aa:bb:cc:dd:ee:02")
-    assert _record(conn, "aa:bb:cc:dd:ee:02")["pack_note"] == ""
+def test_a_record_stored_before_the_note_was_removed_is_read_without_it(conn, root):
+    result = _commit(conn, root)
+    stored = _record(conn)
+    stored["pack_note"] = "lot 7"
+    fleet_db.meta_set(conn, "frame_prep:" + MAC, json.dumps(stored))
+
+    found = fleet_ops.prepared_record(conn, result.label_id)
+
+    assert found is not None
+    assert (found.label_id, found.hardware_type, found.pack_nominal_mah) == (
+        result.label_id, HW, 10000)
+    assert "pack_note" not in found._fields
+    assert [r.mac for r in fleet_ops.recent_preparations(conn, 5)] == [MAC]
+    assert _record(conn)["pack_note"] == "lot 7", "reading does not rewrite the record"
+
+
+def test_a_commit_takes_no_note_and_stores_none(conn, root):
+    with pytest.raises(TypeError):
+        _commit(conn, root, note="lot 7")
+    assert fleet_db.meta_get(conn, "frame_prep:" + MAC) is None
+    _commit(conn, root)
+    assert "pack_note" not in _record(conn)
 
 
 def test_a_type_without_a_pack_records_null(conn, root, monkeypatch):
@@ -681,10 +694,9 @@ def test_recent_preparations_are_newest_first_and_capped(conn, root):
 
 
 def test_audit_rows_carry_allow_listed_facts_and_no_secret(conn, root):
-    note = "private lot note"
-    _commit(conn, root, note=note)
+    _commit(conn, root)
     with pytest.raises(fleet_ops.PrepareRefused):
-        _commit(conn, root, secret_sha256="cd" * 32, note=note)
+        _commit(conn, root, secret_sha256="cd" * 32)
 
     rows = [dict(r) for r in conn.execute("SELECT * FROM audit_log ORDER BY id")]
     assert [(r["action"], r["outcome"]) for r in rows] == [
@@ -693,7 +705,7 @@ def test_audit_rows_carry_allow_listed_facts_and_no_secret(conn, root):
         "hardware_type", "mac", "mode", "pack_mah", "release"]
     assert json.loads(rows[1]["detail"]) == {"reason": "already_registered"}
     text = json.dumps(rows)
-    for secret in (HASH, "cd" * 32, note):
+    for secret in (HASH, "cd" * 32):
         assert secret not in text
     meta_text = json.dumps([tuple(r) for r in conn.execute("SELECT key, value FROM meta")])
     assert HASH not in meta_text and "cd" * 32 not in meta_text
@@ -724,16 +736,16 @@ def test_a_reset_over_a_frame_with_a_record_keeps_its_label_and_pack(conn, root)
     first = fleet_db.AuditActor(admin, "admin", "127.0.0.1")
     second_admin = _admin(conn, "admin2@example.test")
     second = fleet_db.AuditActor(second_admin, "admin2", "127.0.0.1")
-    original = _commit(conn, root, actor=first, note="lot A")
+    original = _commit(conn, root, actor=first)
     before = fleet_ops.prepared_record(conn, original.label_id)
 
     result = _commit(
         conn, root, secret_sha256="cd" * 32, release="fw-v1.3.0", now=1700005000,
-        actor=second, replace=True, note="ignored on reset")
+        actor=second, replace=True)
 
     assert result.label_id == original.label_id and result.mode == "replace_pending"
     record = _record(conn)
-    assert (record["pack_nominal_mah"], record["pack_note"]) == (10000, "lot A")
+    assert record["pack_nominal_mah"] == 10000
     assert (record["prepared_at"], record["prepared_by"]) == (1700000000, admin)
     assert (record["release"], record["mode"]) == ("fw-v1.3.0", "replace_pending")
     assert (record["reset_at"], record["reset_by"]) == (1700005000, second_admin)
@@ -762,11 +774,11 @@ def test_a_reset_over_a_frame_with_no_record_writes_a_full_new_one(conn, root):
     fleet_ops.register_frame(conn, MAC, "cd" * 32, HW, ACTOR)
     assert fleet_db.meta_get(conn, "frame_prep:" + MAC) is None
 
-    result = _commit(conn, root, replace=True, note="fresh")
+    result = _commit(conn, root, replace=True)
 
     record = _record(conn)
     assert record["label_id"] == result.label_id and UUID_V4.match(result.label_id)
-    assert (record["pack_nominal_mah"], record["pack_note"]) == (10000, "fresh")
+    assert record["pack_nominal_mah"] == 10000
     assert (record["prepared_at"], record["reset_at"]) == (1700000000, 1700000000)
     assert fleet_ops.prepared_record(conn, result.label_id) is not None
 

@@ -65,8 +65,7 @@ CSRF_FIELD = "csrf_token"
 FRAME_FIELDS = frozenset({"mac", "hardware_type", "release"})
 CHECK_FIELDS = FRAME_FIELDS | {CSRF_FIELD}
 COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
-COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD, "note"}
-NOTE_MAX = 200
+COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD}
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
 HASH_RE = _HASH_RE
 
@@ -362,15 +361,15 @@ def _commit_answer(h):
     parsed = parse_request(h, COMMIT_REQUIRED, COMMIT_FIELDS)
     if isinstance(parsed, Answer):
         return parsed
-    secret, note = parsed.form["secret_sha256"], parsed.form.get("note", "")
-    if not _HASH_RE.fullmatch(secret) or len(note) > NOTE_MAX:
+    secret = parsed.form["secret_sha256"]
+    if not _HASH_RE.fullmatch(secret):
         return Answer(400, _INVALID, True)
     actor = audit.actor_for(h)
 
     def commit(conn):
         done = fleet_ops.prepare_commit(
             conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
-            secret, actor, note=note)
+            secret, actor)
         return done, fleet_ops.prepared_record(conn, done.label_id)
 
     done, record = in_fleet(h, commit)
