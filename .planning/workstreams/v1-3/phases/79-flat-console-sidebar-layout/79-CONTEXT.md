@@ -33,6 +33,16 @@ From 960px up, the administrator Console (Fleet, Users, Editor, Activity, System
 - **D-13:** Six small draft PRs, one concern each, in the owner's order: (1) Console tokens and type scale; (2) sidebar and shell; (3) Fleet frame rows and key-value sections; (4) tables (Users, Editor, Activity); (5) System and remaining Console pages; (6) skill references, drift manifest, Components catalogue. Research may reorder.
 - **D-14:** Files owned by other phases are not touched: `companion/console/prepare*.py`, `flash.py` and the frame-preparation static files (Phase 74), and the update-policy UI (Phase 73). Where a Console page they edit needs flat styling, the style goes in CSS only and any conflict is flagged, not overwritten.
 
+### Owner review of the realistic mockups (2026-12-06, locked)
+The owner reviewed an interactive set of mockups of every Console view (light and dark, 1280px and 960px) and gave these changes. They override anything earlier that conflicts.
+- **D-15:** Sub-headings must stand out: Fleet list group labels and section headings are 11px, bold, uppercase with slight letter-spacing, in the main text colour; list groups get a hairline above.
+- **D-16:** Icons: every key-value row label gets a 14px thin-stroke decorative icon (aria-hidden; the label stays the accessible name).
+- **D-17:** Fleet and its frame page are one navigation entry. Below 1200px the list and the selected frame are two screens, and the frame screen has a "Fleet" back link at the top (also on a pending frame and on System). From 1200px the list sits beside the frame and there is no back link.
+- **D-18:** A frame waiting to be paired is a step-by-step wizard (one step on screen with Back and Continue, a progress bar of the steps). Step content is indicative and follows the getting-started wizard of Phase 77 and the Wi-Fi setup of Phase 76; this phase only styles it, it adds no step logic.
+- **D-19:** System is a compact list, one row per real block (Server, Data sources, Identification, Route directories, Answered by, Off-box backup), with the state in words; a click on a row toggles its detail open (native details/summary, keyboard accessible). The first view of a block with a warning is open by default.
+- **D-20:** Editor shows illustrations: a thumbnail (about 44x26px, tinted) before each airline and each aircraft type, and a dashed slot with a plus for a missing illustration.
+- **D-21:** The Releases view in the mockups is only an approximation; the real surfaces are each frame's Versions page and the release policy card (Phase 73, in progress). Phase 79 styles them flat after Phase 73 lands, in the last plans, and does not change their content.
+
 ### Process constraints (from the repository)
 - Tests first for behaviour; browser tests assert served CSS or a real browser, never source text. Keep ruff, mypy, the 80-line function gate, the coverage floor, `check_comment_history` and SPDX gates green. No history IDs in comments.
 - Every PR that changes companion CSS, navigation, a component or a page layout updates the matching `sketch-findings-skypane` reference and its "as of" line in the same PR.
