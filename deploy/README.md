@@ -985,15 +985,18 @@ installs anything it was not offered by an administrator's schedule.
   used them is listed under "Frames in error" with the version it runs and
   `3/3 attempts`; **Retry** gives that one frame its attempts back on that
   release and no other frame's.
-- **Breaker**: when two different frames of one type report an early
-  failure or a rollback of the same release within 72 hours of its
+- **Breaker**: when frames of two different owners of one type report an
+  early failure or a rollback of the same release within 72 hours of its
   promotion (or of the administrator's schedule of it), the release pauses
-  itself. Every counted failure token counts, download failures included.
-  One frame's failures never pause the release for the type, they only stop
-  that frame after its own attempts. The page says "Paused automatically"
-  with the number of frames. Read the failures before resuming: Resume clears
-  the evidence, so a release that still fails trips the breaker again only
-  after two new failures.
+  itself. The owner is the one the fleet database records for the frame
+  (co-managers are not owners); a frame the fleet database does not know
+  counts as an owner of its own. Every counted failure token counts, download failures included.
+  One frame's failures, or those of one owner's frames, never pause the
+  release for the type, they only stop each frame after its own attempts.
+  With a single owner the breaker cannot trip. The page says "Paused
+  automatically" with the number of owners. Read the failures before
+  resuming: Resume clears the evidence, so a release that still fails trips
+  the breaker again only after failures from two owners.
 
 #### Reading Frames in error
 
