@@ -484,16 +484,19 @@ Not a rename/migration phase: omitted (no stored data, service config, OS regist
 | A4 | Apply compact visuals from 960px for every pointer, gating only input font size by pointer | Pattern 2, D-09 | CONTEXT D-09 can also be read as "compact only for `pointer: fine`"; see Open Question 1 |
 | A5 | Light `ok`/`warn` coloured text must not be used as body text in Console | Q4 | If the mockup colours status words, contrast fails in Light |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **D-09 reading: do touch tablets at 960px+ get the compact visual?**
    - Known: D-09 says compact "only on desktop (pointer: fine, from 960px)" and, in the next sentence, "under coarse the compact visual is drawn but a 44px hit area is kept". SC4 says "touch-capable laptop or tablet above 960px".
-   - Unclear: whether primary-coarse tablets (iPad landscape) draw compact or the old 44px.
-   - Recommendation: compact visuals from 960px for all pointers, a 44px hit area (or 44px row pitch for stacked rows) under `(any-pointer: coarse)`, inputs at 16px under `(pointer: coarse)`. Confirm at plan time.
-2. **Components page chrome.** `/components` (active `components`) renders the personal sidebar for an administrator; the catalogue cannot show real Console chrome. Recommendation: leave the page in the personal space, show Console variants in a nested `.dashboard-shell--console` sample wrapper, tested at 1280px only. Moving it into `_CONSOLE_SLUGS` would change navigation for an existing page and is out of scope.
-3. **Space-switch cue (Q5 option 1).** Dropping the check glyph in the Console sidebar changes a documented non-colour cue. Needs a one-line owner or plan-time decision and a note in navigation.md.
-4. **Light-theme input edges.** 28px inputs on `--console-line` (1.2:1) fail 3:1 for component boundaries. Decide whether Console inputs keep `--seg-edge`-style darker edges (recommended) or the mockup hairline.
-5. **Sheet over 1500 lines.** If `style-console.css` grows past 1500 lines add a `TRACKED_FILE_EXCEPTIONS` reason or split by PR (`console-tables` linked only on table pages).
+   - RESOLVED by the owner (D-22): from 960px every pointer gets the same flat compact visual. Under `(any-pointer: coarse)` or `(pointer: coarse)` only an invisible 44px hit area is added (a pseudo-element on buttons, links and summaries; a transparent border with a negative margin on fields, which cannot draw a pseudo-element). Fields keep their compact height and text size, and sidebar items and rows are not spaced further apart. The phone layout is untouched. Plans 79-01 to 79-05 carry it.
+2. **Components page chrome.**
+   - RESOLVED at plan time (plan 79-06, flagged as OD-11): the page stays in the personal space; the Console variants are shown in a nested `<div class="console-sample dashboard-shell--console">` wrapper and checked at 1280px. D-24 adds the full interactive wizard sample (progress bar, one step, Back and Continue) to this family.
+3. **Space-switch cue (Q5 option 1).**
+   - RESOLVED at plan time (plan 79-02, flagged as OD-2): the current segment is tint + semi-bold + `aria-current`; the check glyph stays only if English and French both fit at 960 and 1280px, otherwise 12px labels and no glyph, with a note in navigation.md and accessibility.md.
+4. **Light-theme input edges.**
+   - RESOLVED at plan time (plan 79-01, flagged as OD-3, owner sign-off required before that PR merges): Console inputs, selects and search fields use a new `--console-line-strong` edge (`#79818F` light, `#737B8E` dark, at least 3:1 against page, sidebar and tint); the mockup hairline stays for row separators. Shown in the 79-01 screenshots.
+5. **Sheet over 1500 lines.**
+   - RESOLVED at plan time (OD-4): no `TRACKED_FILE_EXCEPTIONS` entry; a PR that would pass 1500 lines moves its own block into `style-console-<concern>.css`, registered right after `console`.
 
 ## Environment Availability
 

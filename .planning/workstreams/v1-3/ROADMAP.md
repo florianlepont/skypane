@@ -285,15 +285,16 @@ Plans:
 **Not in this phase**: any change to the personal space or the phone layout (bottom tab bar, More sheet, phone page layouts), the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the phone layout, the design-system drift test, the one Primary navigation landmark.
 **Research**: standard patterns, one pass over the shared CSS to find what the Console and the personal pages share.
-**Plans:** 6 plans (6 waves)
+**Plans:** 7 plans (7 waves)
 
 Plans:
-- [ ] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, coarse-pointer hit areas, scope and contrast guards, drift manifest section, owner screenshot instrument (wave 1)
-- [ ] 79-02-PLAN.md — Flat 176px sidebar with 28px items, space switch, Account and Sign out at the bottom, bar and toast offsets (wave 2)
-- [ ] 79-03-PLAN.md — Fleet list and 320px column, "Fleet" back link below 1200px, frame page key-value rows with 14px icons, phone instrument (wave 3)
-- [ ] 79-04-PLAN.md — Users, Editor and Activity as flat lists and 32px tables, Editor thumbnails and dashed add slots (wave 4)
-- [ ] 79-05-PLAN.md — System as a list of expandable rows, Battery, Prepare a frame and frame label flat (wave 5)
-- [ ] 79-06-PLAN.md — Release surfaces flat after Phase 73, wizard style, Components catalogue Console family, closing sweep and final references (wave 6)
+- [ ] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
+- [ ] 79-02-PLAN.md — Flat 176px sidebar with 28px items, space switch, Account and Sign out at the bottom, bar and toast offsets, stack recipe for touch hit areas (wave 2)
+- [ ] 79-03-PLAN.md — Fleet list and 320px column, "Fleet" back link below 1200px, frame page key-value rows with 14px icons (none on action rows), pending screen in the wizard layout, phone instrument (wave 3)
+- [ ] 79-04-PLAN.md — Users, Editor and Activity as flat lists and 32px tables, Editor thumbnails and dashed add slots with the inherited picture kept (wave 4)
+- [ ] 79-05-PLAN.md — System as a list of expandable rows with unique ids, /device check, Battery, Prepare a frame and frame label flat (wave 5)
+- [ ] 79-06-PLAN.md — Components catalogue Console family with the interactive wizard sample, drift manifest console section, closing sweep and references (wave 6)
+- [ ] 79-07-PLAN.md — Release surfaces (Versions, release policy card, Releases) flat after Phase 73 has landed, final references (wave 7)
 **UI hint**: yes
 
 ## Progress
