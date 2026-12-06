@@ -381,7 +381,7 @@ def handle_page(h, m):
     requested = parse_qs(m.query or "").get(card.TYPE_QUERY, [None])[0]
     return h._console_page(
         card.PAGE_ROUTE, card.PAGE_TITLE,
-        lambda: card.page_html(sections_for(state_dir), requested))
+        lambda: card.page_html(sections_for(state_dir), requested), scripts=card.PAGE_SCRIPTS)
 
 
 def sections_for(state_dir):

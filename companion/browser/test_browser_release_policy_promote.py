@@ -2,14 +2,17 @@
 """Real-browser checks of the promote card on the fleet Versions page, at 360 and 1280 px in both
 languages: the newest release leads in large type, the card and its list fit without sideways
 scrolling, every row and the primary button meet the target floor, and a keyboard (with scripts
-running or blocked) opens the list, picks an older release with the arrow keys, sees the button
-stop naming the newest and submits to the confirmation page of the chosen release."""
+running or blocked) opens the list and picks an older release with the arrow keys. With scripts
+running the button names the exact chosen release; blocked, it reads "the selected version"
+instead of the newest, and either way the form submits to the confirmation page of the chosen
+release."""
 import json
 
 import pytest
 import release_policy_support as rps
 from skypane_two_device_fleet import sim_hardware_env
 
+from companion import auth
 from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_release_policy_helpers import (
     HIT_FLOOR, ROUTE, SIM, VIEWPORTS, open_page)
@@ -137,19 +140,20 @@ def _visible_button_text(page):
 
 
 def _assert_confirmation_of(page, lang, version):
-    assert page.locator("h1").first.inner_text() == TITLES[lang][1] % version
+    heading = page.locator("h1").first.inner_text().replace("\xa0", " ")
+    assert heading == TITLES[lang][1] % version
     assert page.locator('form[action="/update/recommend"] input[name="version"]').get_attribute(
         "value") == version
 
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
-def test_a_keyboard_chooses_an_older_release_and_the_button_stops_naming_the_newest(
+def test_a_keyboard_chooses_an_older_release_and_the_button_names_it(
         new_context, promote_app, lang):
     context, page = _open_card(new_context, promote_app, VIEWPORT_MIN_SUPPORTED, lang)
     try:
         assert _visible_button_text(page) == TITLES[lang][0] % NEW
         _choose_older_by_keyboard(page)
-        assert _visible_button_text(page) == SELECTED[lang]
+        assert _visible_button_text(page) == TITLES[lang][0] % MID
         assert page.locator(".promote-hero__version").inner_text() == NEW
         assert page.locator(".promote-opt:has(input:checked) .promote-opt__version").inner_text() == MID
         page.keyboard.press("ArrowUp")
@@ -159,20 +163,49 @@ def test_a_keyboard_chooses_an_older_release_and_the_button_stops_naming_the_new
         context.close()
 
 
+@pytest.mark.parametrize("lang", ("en", "fr"))
+@pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS], ids=[v[0] for v in VIEWPORTS])
+def test_checking_a_release_makes_the_button_name_exactly_that_release(
+        new_context, promote_app, viewport, lang):
+    context, page = _open_card(new_context, promote_app, viewport, lang)
+    try:
+        where = "promote button %d/%s" % (viewport["width"], lang)
+        assert _visible_button_text(page) == TITLES[lang][0] % NEW
+        page.locator(".promote-more__summary").click()
+        for version in (OLD, MID, NEW):
+            page.locator(".promote-opt", has=page.locator('input[value="%s"]' % version)).click()
+            assert _visible_button_text(page) == TITLES[lang][0] % version, (where, version)
+            assert SELECTED[lang] not in page.locator(".promote-actions button").inner_text()
+            assert not _assert_no_page_overflow(page, where, viewport["width"])
+        button = page.locator(".promote-actions button")
+        assert button.evaluate("b => b.scrollWidth <= b.clientWidth"), (where, "label clipped")
+        with page.expect_navigation():
+            page.locator(".promote-opt", has=page.locator('input[value="%s"]' % OLD)).click()
+            button.click()
+        _assert_confirmation_of(page, lang, OLD)
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
 def test_the_choice_works_with_scripts_blocked_and_goes_to_its_confirmation(
-        new_context, writable_app):
+        new_context, writable_app, lang):
+    base = writable_app.server.base_url()
     with _no_js_page(
-            new_context, writable_app.server.base_url(), CARD_ROUTE, VIEWPORT_MIN_SUPPORTED,
-            reduced_motion="reduce") as page:
+            new_context, base, CARD_ROUTE, VIEWPORT_MIN_SUPPORTED, reduced_motion="reduce",
+            cookies=[{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base}]) as page:
+        assert _visible_button_text(page) == TITLES[lang][0] % NEW
         _choose_older_by_keyboard(page)
-        assert _visible_button_text(page) == SELECTED["en"]
+        assert _visible_button_text(page) == SELECTED[lang]
         page.locator(".promote-critical").click()
         assert page.locator('input[name="critical"]').is_checked()
         with page.expect_navigation():
             page.locator(".promote-actions button").click()
-        _assert_confirmation_of(page, "en", MID)
+        _assert_confirmation_of(page, lang, MID)
         assert page.locator('form[action="/update/recommend"] input[name="critical"]').get_attribute(
             "value") == "on"
+        if lang == "fr":
+            return
         with page.expect_navigation():
             page.get_by_role("button", name="Promote", exact=True).click()
         assert page.url.endswith("%s?type=%s" % (ROUTE, SIM))

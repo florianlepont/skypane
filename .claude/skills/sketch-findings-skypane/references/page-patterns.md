@@ -287,7 +287,9 @@ frame). Console label "Airline editor", bar label "Editor".
     checked; it works with scripts blocked, and a long list scrolls inside the card. The critical release
     is a settings row (warning-tinted bolt badge, title, one-line `.text-hint`, the app's switch at the
     right, the whole 64px row is the label). The one primary button ends the card: "Promote <version>" for
-    the newest, "Promote the selected version" once another radio is checked (a `:has()` rule, no script).
+    the newest, naming the exact checked version when `promote-label.js` runs ("Promote <version>", from the
+    button's `data-promote-template`); with scripts blocked a `:has()` rule reads "Promote the selected
+    version" once another radio is checked.
   - **Breaker sentence:** a tripped release is a warning card "Paused automatically" saying how many
     different frames failed within how many hours of the promotion; the policy rows show the window and
     the `failed/needed` count.

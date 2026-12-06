@@ -219,6 +219,50 @@ def test_the_confirmation_page_follows_the_form_with_the_chosen_release(rig):
     assert 'name="critical" value="on"' in body
 
 
+# --- the button names the chosen release when a script runs --------------------------------
+
+
+def _named_buttons(root):
+    return _form(root).select("button[data-promote-template]")
+
+
+def test_the_button_carries_the_wording_to_name_the_chosen_release(rig):
+    root, _body = _root(rig, _query())
+    [button] = _named_buttons(root)
+    assert button.attrs["data-promote-template"] == "Promote #"
+    assert "%" not in button.attrs["data-promote-template"]
+    assert button.select_one(".promote-btn__named").text() == "Promote %s" % NEW
+    assert button.select_one(".promote-btn__other").text() == "Promote the selected version"
+
+
+def test_the_wording_is_taken_from_the_page_language(rig):
+    root, body = _root(rig, _query(), lang="fr")
+    assert [b.attrs["data-promote-template"] for b in _named_buttons(root)] == ["Promouvoir #"]
+    assert "%s" not in body
+
+
+def test_with_one_release_the_button_has_no_wording_to_swap(rig):
+    server, _cookie = rig
+    for version in (MID, OLD):
+        firmware_registry.pause_release(
+            server.state_dir, version, now=rps.NOW, hardware_type=SIM)
+    root, _body = _root(rig, _query())
+    assert _named_buttons(root) == []
+
+
+def test_only_the_release_policy_page_links_the_script_that_uses_it(rig):
+    server, cookie = rig
+    src = "/static/promote-label.js"
+    _root_html, body = _root(rig, _query())
+    assert body.count('<script src="%s' % src) == 1
+    status, _headers, confirmation = fx.post(
+        server, cookie, card.RECOMMEND_ROUTE, {"version": MID, "hardware_type": SIM})
+    assert status == 200 and '<script src="%s' % src not in confirmation
+    status, headers, script = fx.get(server, cookie, src)
+    assert status == 200 and headers["Content-Type"].startswith("text/javascript")
+    assert "data-promote-template" in script and "innerHTML" not in script
+
+
 # --- French ------------------------------------------------------------------------------
 
 
