@@ -1,0 +1,22 @@
+Inputs
+  export: wake-interim-2026-12-06-frame-a-export.jsonl (sha256 f04e551c029ca2e7ed94980ef6d32466f640f29686ef731aed9156d4417c5105)
+  voltage band: 80 mV (--band-mv), at least 24 usable hours per window (--min-usable-hours), condition limit 100
+  reference window: P1
+  device filter: kept 6216 of 6225 rows; 9 outside the wake_seq range, 0 with null wake_seq, 0 outside the time range
+Assumptions
+  - the quiet window 23:30 to 06:00 (Europe/Paris) is left out of the voltage samples; wake rates use the full wall-clock time
+  - each usable UTC hour (at least 3 polls) is one median voltage sample
+  - after a restart (power-on, other reset, firmware change) 3 h are excluded
+  - unknown wakes (no previous-wake record) are counted and left out of the rates
+  - the 95 percent ranges are approximate: slope errors propagated through the unconstrained least squares, model error ignored
+Windows
+  P1: 2026-11-29T15:30:00+00:00 to 2026-12-02T09:40:00+00:00; usable hours 49; reset-excluded 0.0 h; fall 1.617 mV/h (95% range 1.536 to 1.698); checks 29.985/h, redraws 7.149/h; unknown 0; median 3938 mV
+  P2: 2026-12-02T10:00:00+00:00 to 2026-12-04T09:40:00+00:00; usable hours 36; reset-excluded 0.0 h; fall 0.212 mV/h (95% range 0.190 to 0.235); checks 39.734/h, redraws 0.860/h; unknown 13; median 3892 mV
+  P3: 2026-12-04T22:00:00+00:00 to 2026-12-06T21:03:00+00:00; usable hours 35; reset-excluded 0.0 h; fall 0.483 mV/h (95% range 0.428 to 0.539); checks 0.956/h, redraws 6.950/h; unknown 0; median 3870 mV
+Fit (mV per hour and mV per wake)
+  standing draw s: 0.0000 mV/h (95% range 0.0000 to 0.1457)
+  check wake C: 0.0103 mV per wake (95% range 0.0071 to 0.0136)
+  redraw wake R: 0.1245 mV per wake (95% range 0.1068 to 0.1421)
+  R/C: 12.04 (95% range 9.59 to 14.48)
+  R / fall of window P1: 0.08 (95% range 0.07 to 0.08)
+These are relative voltage-slope comparisons in mV per hour on the rated, uncalibrated top-of-charge region of the curve; they are not mAh and not a current measurement.
