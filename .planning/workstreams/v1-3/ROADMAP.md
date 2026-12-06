@@ -56,6 +56,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
+- [ ] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 13px text), while the personal pages and the phone layout stay exactly as they are.
 
 ## Phase Details
 
@@ -267,6 +268,26 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 79: Flat Console (Sidebar Layout)
+
+**Goal**: From 960px up, the administrator Console (Fleet, Users, Editor, Activity, System and the Fleet frame pages) is flatter and denser: a thin sidebar, a smaller type scale, flat rows and key-value sections in place of tiles and cards, and compact controls, with the personal pages and the whole phone layout rendering exactly as before.
+**Depends on**: Nothing for its design. It touches Console files, so it keeps clear of Phase 74 (`companion/console/prepare*.py`, `flash.py` and the frame-preparation static files) and of Phase 73's update-policy UI, and rebases onto their merged work often.
+**Requirements**: CON-01, CON-02, CON-03, CON-04
+**Success Criteria** (what must be TRUE):
+
+  1. A Console-only token set and type scale apply under one Console scope: page title 18px, section headings 13px semi-bold, body 13px, captions 12px, controls 28px high, radius at most 6px, no shadow and no blur; the personal pages and the phone layout serve the same CSS rules as before.
+  2. The Console sidebar is about 176px wide with 28px items, a plain tint for the current item, a two-segment "My frames | Console" space switch, and Account and Sign out at the bottom; there is still one landmark named Primary navigation and every icon-only control has a name.
+  3. The Fleet frame page shows State, Settings and Access as sections of rows (label, value, optional link) separated by hairlines, the Fleet list keeps its 320px list beside the pane from 1200px, and Users, Editor and Activity tables use 32px rows with a plain header and no card.
+  4. On touch devices, and on any touch-capable laptop or tablet above 960px, every control keeps a 44px hit area; contrast stays at 4.5:1 in light and dark, and focus stays visible.
+  5. The skill references and their "as of" lines, the design-system drift manifest and the Components catalogue page describe the new Console in the same pull requests that change the CSS.
+
+**Open decisions** (settled at discuss-phase): the name of the Console scope (body class or shell element), the token names mapped onto existing tokens, and how the Components catalogue shows the Console variants.
+**Not in this phase**: any change to the personal space or the phone layout (bottom tab bar, More sheet, phone page layouts), the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
+**Must not break**: the personal pages' served CSS, the phone layout, the design-system drift test, the one Primary navigation landmark.
+**Research**: standard patterns, one pass over the shared CSS to find what the Console and the personal pages share.
+**Plans**: TBD (six small pull requests: tokens and type scale; sidebar and shell; Fleet frame rows and key-value sections; tables; System and remaining pages; skill references, drift manifest and catalogue)
+**UI hint**: yes
+
 ## Progress
 
 **Execution Order:**
@@ -282,3 +303,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
+| 79. Flat Console (Sidebar Layout) | v1.3 | 0/TBD | Not started | - |

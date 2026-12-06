@@ -53,6 +53,7 @@ Progress: [█░░░░░░░░░] 13%
 - Owner decisions of 2026-11-29: automatic updates for every frame, the live one included; the safety net is an admin-promoted recommended release per type, a pause per release and type, and a breaker. No staged rollout, no soak delay (SOAK-01 is v2).
 - Two firmware releases with one risk class each: Phase 75 observability only, Phase 76 Wi-Fi setup only. Each runs on the EE04 first, then on the live frame, then is promoted to recommended.
 - Frame preparation (flash, provision, register, label) is done from the admin console (Phase 74); browser flashing over USB is that phase's first research question (the research had deferred it).
+- Phase 79 (Flat Console, sidebar direction A) added on the owner's decision of 2026-12-06: a new phase of v1.3, Console only from 960px, personal pages and phone untouched.
 - The open owner decisions of `research/SUMMARY.md` are settled at the discuss step of the phase the roadmap assigns them to.
 
 ### Pending Todos
