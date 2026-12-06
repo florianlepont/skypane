@@ -1004,3 +1004,31 @@ def test_the_scheduled_wording_names_the_battery_condition_in_both_languages():
                     _ctx(), "fw-v0.9.0", clock, rollback=True))
         finally:
             prefs.set_request_prefs(lang="en")
+
+
+def test_the_quiet_hours_wording_does_not_say_quiet_hours_hold_the_install():
+    """the administrator's schedule is not held by quiet hours: the frame rests
+    through them, so its next wake falls after them and the install happens there,
+    still subject to the battery. No sentence says the install waits for quiet hours
+    to end"""
+    view = _view(
+        releases=[_release("fw-v1.0.0"), _release("fw-v1.2.0")],
+        schedule=_schedule("fw-v1.0.0"))
+    wanted = {"en": ("next wake after quiet hours", "battery is sufficient"),
+              "fr": ("réveil après les heures calmes", "batterie est suffisante")}
+    banned = ("when quiet hours end", "à la fin des heures calmes")
+    for lang, phrases in wanted.items():
+        try:
+            prefs.set_request_prefs(lang=lang)
+            texts = [
+                _cta(update_page.update_page(_ctx(), view, "07:00", wake_held=True)).text(),
+                update_page.update_install_confirm_page(
+                    _ctx(), "fw-v1.2.0", "07:00", wake_held=True),
+                update_page.update_install_confirm_page(
+                    _ctx(), "fw-v0.9.0", "07:00", rollback=True, wake_held=True),
+            ]
+        finally:
+            prefs.set_request_prefs(lang="en")
+        for text in texts:
+            assert all(phrase in text for phrase in phrases)
+            assert not any(phrase in text for phrase in banned)
