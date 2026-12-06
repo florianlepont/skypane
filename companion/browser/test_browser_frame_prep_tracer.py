@@ -264,11 +264,11 @@ def test_no_write_before_prepare_click_and_no_address_is_typed(start):
     rig = start()
     _open(rig)
     page = rig.page
-    # Before any chip is read the button cannot be pressed, and the only field
-    # is the optional battery pack note: no address is typed.
+    # Before any chip is read the button cannot be pressed, and nothing is
+    # typed: no address and no other field.
     assert page.locator("#prepare-go").is_disabled()
     typed = page.locator("input:not([type=hidden]), textarea")
-    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == ["prepare-note"]
+    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == []
 
     assert _choose_port(rig, "ready") == "ready"
     assert page.locator("#prepare-address").inner_text() == CHIP_MAC

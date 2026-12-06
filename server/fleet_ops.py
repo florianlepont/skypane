@@ -33,7 +33,6 @@ import secrets
 import shutil
 import sqlite3
 import time
-import unicodedata
 import uuid
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
@@ -655,7 +654,6 @@ MODE_REPLACE_REGISTERED = "replace_registered"
 
 PREPARE_META_PREFIX = "frame_prep:"
 LABEL_META_PREFIX = "frame_label:"
-PREPARE_NOTE_MAX = 80
 PREPARE_RECENT_MAX = 50
 _RELEASE_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 _UUID4_RE = re.compile(
@@ -690,7 +688,6 @@ class PreparedRecord(NamedTuple):
     hardware_type: str
     release: str
     pack_nominal_mah: int | None
-    pack_note: str
     prepared_at: int
     prepared_by: int | None
     mode: str
@@ -769,13 +766,6 @@ def prepare_verdict(
     return PrepareVerdict(known.verdict, hardware_type, replaceable)
 
 
-def clean_pack_note(note: str) -> str:
-    """The optional pack note as stored: control and format characters
-    removed, trimmed, at most PREPARE_NOTE_MAX characters."""
-    kept = "".join(c for c in note if not unicodedata.category(c).startswith("C"))
-    return kept.strip()[:PREPARE_NOTE_MAX].strip()
-
-
 def _load_record(conn: sqlite3.Connection, mac: str) -> dict[str, object] | None:
     """The stored record dict of a MAC, or None when absent or unusable."""
     text = fleet_db.meta_get(conn, PREPARE_META_PREFIX + mac)
@@ -804,10 +794,9 @@ def _to_prepared(mac: str, record: dict[str, object]) -> PreparedRecord | None:
     if not (isinstance(label, str) and isinstance(kind, str) and isinstance(release, str)
             and isinstance(mode, str) and prepared_at is not None):
         return None
-    note = record.get("pack_note")
     return PreparedRecord(
         mac, label, kind, release, _opt_int(record.get("pack_nominal_mah")),
-        note if isinstance(note, str) else "", prepared_at,
+        prepared_at,
         _opt_int(record.get("prepared_by")), mode,
         _opt_int(record.get("reset_at")), _opt_int(record.get("reset_by")))
 
@@ -961,13 +950,12 @@ def _build_record(
     hardware_type: str,
     release: str,
     mode: str,
-    note: str,
     actor: fleet_db.AuditActor,
     ts: int,
     environ: Mapping[str, str] | None,
 ) -> dict[str, object]:
     """The record to store. A replacement over a frame that already has one
-    keeps its label id and first-preparation facts, and its pack and note
+    keeps its label id and first-preparation facts, and its pack
     while the hardware type is unchanged, so a printed label stays valid."""
     replacing = mode != MODE_NEW
     pack = _pack_snapshot(hardware_type, environ)
@@ -975,14 +963,12 @@ def _build_record(
         record = dict(prior)
         if prior.get("hardware_type") != hardware_type:
             record["pack_nominal_mah"] = pack
-            record["pack_note"] = clean_pack_note(note)
         record.update(hardware_type=hardware_type, release=release, mode=mode,
                       reset_at=ts, reset_by=actor.user_id)
         return record
     record = {
         "label_id": str(uuid.uuid4()), "hardware_type": hardware_type,
-        "release": release, "pack_nominal_mah": pack,
-        "pack_note": clean_pack_note(note), "prepared_at": ts,
+        "release": release, "pack_nominal_mah": pack, "prepared_at": ts,
         "prepared_by": actor.user_id, "mode": mode,
     }
     if replacing:
@@ -1083,7 +1069,6 @@ def _commit_in_transaction(
     now: int | None,
     environ: Mapping[str, str] | None,
     replace: bool,
-    note: str,
 ) -> tuple[PrepareResult, str | None]:
     verdict = prepare_verdict(conn, state_root, mac, hardware_type, environ)
     preparable = _preparable_type(hardware_type, environ)
@@ -1095,7 +1080,7 @@ def _commit_in_transaction(
     applied = _apply_mode(
         conn, mode, mac, hardware_type, secret_sha256, actor, environ)
     record = _build_record(
-        _load_record(conn, mac), hardware_type, release, mode, note, actor,
+        _load_record(conn, mac), hardware_type, release, mode, actor,
         _now(now), environ)
     label_id = str(record["label_id"])
     fleet_db.meta_set(conn, PREPARE_META_PREFIX + mac, json.dumps(record, sort_keys=True))
@@ -1131,7 +1116,6 @@ def prepare_commit(
     environ: Mapping[str, str] | None = None,
     *,
     replace: bool = False,
-    note: str = "",
 ) -> PrepareResult:
     """Register a frame whose flash was verified, in one transaction.
 
@@ -1158,7 +1142,7 @@ def prepare_commit(
         with fleet_db.transaction(conn):
             result, replaced = _commit_in_transaction(
                 conn, state_root, mac, hardware_type, release, secret_sha256,
-                actor, now, environ, replace, note)
+                actor, now, environ, replace)
     except PrepareRefused as refusal:
         _audit_standalone(
             conn, actor, action, "pending", None, "denied", {"reason": refusal.reason})

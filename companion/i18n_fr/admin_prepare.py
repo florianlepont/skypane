@@ -43,9 +43,6 @@ MESSAGES = {
     "admin_prepare.check_help":
         "L’adresse est lue sur la puce. La préparation écrit la version sur "
         "le cadre et l’enregistre.",
-    "admin_prepare.note_label": "Note sur la batterie (facultatif)",
-    "admin_prepare.note_help":
-        "Seulement si la batterie de ce cadre n’est pas la batterie standard.",
     "admin_prepare.no_network":
         "Ce cadre n’a pas encore de réseau. Tant que son propriétaire n’en a "
         "pas défini un depuis un téléphone, il affiche un écran d’erreur et "
@@ -152,7 +149,6 @@ MESSAGES = {
         "écrit. Attendez un peu avant de réessayer.",
     "admin_prepare.number_sample": "10\u202f000",
     "admin_prepare.pack_value": "%s\u00a0mAh",
-    "admin_prepare.pack_note": "Note\u00a0: %s",
     "admin_prepare.contact_enrolled":
         "Enregistré\u00a0: le cadre s’est présenté au serveur",
     "admin_prepare.contact_seen": "Vu",

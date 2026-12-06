@@ -11,8 +11,7 @@ moves the steps; with no script the first step is the one shown and a notice
 lists the steps as text. Nothing about the network is typed on this page and
 the address every frame will call is server configuration that is never
 rendered: a missing or invalid one is shown as an error that disables the
-flow. The one field is an optional note about a battery pack that is not the
-standard one.
+flow. The page has no typed field.
 
 The markup carries no secret, MAC address or hash. The script receives its
 addresses and wording as one JSON attribute on the mount element. Every
@@ -53,13 +52,11 @@ DETAILS_ID = "prepare-details"
 ALERT_ID = "prepare-alert"
 STATUS_ID = "prepare-status"
 LOG_ID = "prepare-log"
-NOTE_ID = "prepare-note"
 TYPE_NAME_ID = "prepare-type-name"
 DONE_ID = "prepare-done"
 LABEL_LINK_ID = "prepare-label-link"
 CONTACT_ID = "prepare-contact"
 ADDRESS_ERROR_ID = "prepare-address-error"
-NOTE_MAX_CHARS = 80
 RECENT_MAX = 20
 
 # The three steps, in order, with the attribute the script moves between them.
@@ -104,10 +101,6 @@ _CHECK_HELP = i18n.msg(
     "admin_prepare.check_help",
     "The address is read from the chip. Preparing writes the release to the "
     "frame and registers it.")
-_NOTE_LABEL = i18n.msg("admin_prepare.note_label", "Battery pack note (optional)")
-_NOTE_HELP = i18n.msg(
-    "admin_prepare.note_help",
-    "Only if this frame's battery pack is not the standard one.")
 _NO_NETWORK = i18n.msg(
     "admin_prepare.no_network",
     "This frame has no network yet. Until its owner sets one up from a phone "
@@ -245,7 +238,6 @@ _SCRIPT_TEXTS = {
         "Wait a little before trying again."),
     "number_sample": i18n.msg("admin_prepare.number_sample", "10,000"),
     "pack_value": i18n.msg("admin_prepare.pack_value", "%s mAh"),
-    "pack_note": i18n.msg("admin_prepare.pack_note", "Note: %s"),
     "contact_label": _CONTACT_LABEL,
     "contact_enrolled": i18n.msg(
         "admin_prepare.contact_enrolled",
@@ -457,13 +449,6 @@ def facts_html(view):
             ADDRESS_ID + "-row"))
 
 
-def _note_field_html():
-    control = (
-        '<input type="text" id="%s" name="note" maxlength="%d" autocomplete="off" '
-        'spellcheck="false" data-1p-ignore data-lpignore="true">' % (NOTE_ID, NOTE_MAX_CHARS))
-    return field_html(NOTE_ID, _NOTE_LABEL, control, _NOTE_HELP)
-
-
 def check_actions_html(go_html):
     """Step 3's buttons: the one that writes (`go_html`), Try again and
     Start over; the script shows each when it applies."""
@@ -478,11 +463,11 @@ def _check_step(view):
     prepare = ui_components.button_html(
         i18n.t(_PREPARE), "primary", attrs=' id="%s" disabled' % GO_ID)
     return (
-        '<div class="prepare-review"><p class="text-label">%s</p>%s%s'
+        '<div class="prepare-review"><p class="text-label">%s</p>%s'
         '<p class="text-label prepare-no-network">%s</p></div>'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>%s'
     ) % (
-        _t(_CHECK_HELP), facts_html(view), _note_field_html(), _t(_NO_NETWORK), ALERT_ID,
+        _t(_CHECK_HELP), facts_html(view), _t(_NO_NETWORK), ALERT_ID,
         check_actions_html(prepare))
 
 
@@ -513,7 +498,7 @@ def address_error_html():
 
 def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
     """The panel the script reveals once a frame is registered: the title, the
-    recorded pack and note, the first-contact line, then the label and
+    recorded pack, the first-contact line, then the label and
     next-frame buttons."""
     label = ui_components.button_html(
         i18n.t(_LABEL_LINK), "primary", href="#",
@@ -523,15 +508,14 @@ def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
     return (
         '<section class="prepare-done" id="%s" aria-labelledby="%s-title" hidden>'
         '<div class="prepare-done__head">%s<h2 class="pair-step__title" id="%s-title">%s</h2></div>'
-        '<p class="text-label"><span>%s</span> <span id="%s-pack"></span> '
-        '<span id="%s-note"></span></p>'
+        '<p class="text-label"><span>%s</span> <span id="%s-pack"></span></p>'
         '<p class="prepare-contact"><span>%s</span> '
         '<span id="%s" data-contact="waiting">%s</span></p>'
         '<p class="text-label" id="%s-hint">%s</p>'
         '<div class="prepare-actions">%s%s</div></section>'
     ) % (
         DONE_ID, DONE_ID, _badge_html() % ("", icon_html("icon-check", 16)),
-        DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID, DONE_ID,
+        DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID,
         _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET), CONTACT_ID, _t(hint),
         label, another)
 
