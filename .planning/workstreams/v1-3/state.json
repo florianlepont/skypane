@@ -16,7 +16,7 @@
     {
       "number": "73",
       "name": "Fleet-Aware Update Policy and Release Safety",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "74",
@@ -47,7 +47,7 @@
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 1 of 8 · 13% · executing"
+    "reason": "Phase 1 of 8 · 25% · executing"
   },
-  "updated_at": "2026-12-03T09:14:37.903Z"
+  "updated_at": "2026-12-06T08:32:47.706Z"
 }

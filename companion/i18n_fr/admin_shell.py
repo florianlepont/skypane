@@ -13,5 +13,6 @@ MESSAGES = {
     "nav.audit_log": "Activité",
     "nav.system": "Système",
     "nav.releases": "Versions",
+    "nav.release_policy": "Politique de version",
     "nav.administration_sections": "Sections d’administration",
 }

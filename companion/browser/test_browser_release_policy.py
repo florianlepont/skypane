@@ -45,6 +45,29 @@ def test_the_page_fits_the_screen_and_its_controls_are_44px(new_context, rollout
         context.close()
 
 
+@pytest.mark.parametrize("lang,label", (("en", "Release policy"), ("fr", "Politique de version")))
+@pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS], ids=[v[0] for v in VIEWPORTS])
+def test_the_navigation_entry_is_visible_current_and_fits(
+        new_context, rollout_app, viewport, lang, label):
+    context, page = _open(new_context, rollout_app, viewport, lang)
+    try:
+        where = "release policy nav %d/%s" % (viewport["width"], lang)
+        wide = viewport["width"] >= 960
+        if not wide:
+            page.locator("summary.tab-bar__link").click()
+        scope = page.locator(".sidebar-nav" if wide else ".tab-bar__more-panel")
+        link = scope.locator('a[href="%s"]' % ROUTE)
+        assert link.inner_text().strip() == label, where
+        assert link.get_attribute("aria-current") == "page", where
+        box = link.bounding_box()
+        assert box is not None and box["x"] >= 0, (where, box)
+        assert box["x"] + box["width"] <= viewport["width"] + 0.5, (where, box)
+        assert box["height"] >= HIT_FLOOR - 0.5, (where, box)
+        assert not _assert_no_page_overflow(page, where, viewport["width"])
+    finally:
+        context.close()
+
+
 def test_the_frames_in_error_row_names_the_frame_and_links_to_it(new_context, rollout_app):
     context, page = _open(new_context, rollout_app, VIEWPORT_MIN_SUPPORTED)
     try:
@@ -66,7 +89,7 @@ def test_pause_completes_with_scripts_blocked_and_lands_on_the_versions_page(
         with page.expect_navigation():
             page.get_by_role("button", name="Pause", exact=True).click()
         assert page.url.endswith("%s?type=%s" % (ROUTE, SIM))
-        assert page.locator("h1").first.inner_text() == "Versions"
+        assert page.locator("h1").first.inner_text() == "Release policy"
         assert "Release paused" in page.locator(".toast").first.inner_text()
         assert NEW in page.locator(".toast").first.inner_text()
 
@@ -79,6 +102,6 @@ def test_retry_completes_with_scripts_blocked_and_the_frame_leaves_the_block(
         with page.expect_navigation():
             page.get_by_role("button", name="Retry sim-1").click()
         assert page.url.endswith("%s?type=%s" % (ROUTE, SIM))
-        assert page.locator("h1").first.inner_text() == "Versions"
+        assert page.locator("h1").first.inner_text() == "Release policy"
         assert "Attempts reset" in page.locator(".toast").first.inner_text()
         assert page.locator(".release-policy-errors").count() == 0

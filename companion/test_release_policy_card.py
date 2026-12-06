@@ -108,7 +108,7 @@ def _button_texts(node):
 def test_with_nothing_promoted_the_page_says_so_and_offers_the_promote_form(rig):
     server, admin, _frames = rig
     root = _root(_page(server, admin))
-    assert root.select_one("h1").text() == "Versions"
+    assert root.select_one("h1").text() == "Release policy"
     toast = root.select_one(".toast.toast--docked")
     assert "No promoted release" in toast.text()
     assert "Automatic frames get nothing until you promote one" in toast.text()

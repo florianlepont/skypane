@@ -932,7 +932,8 @@ imported stay in the state directory and nothing is deleted.
 This part is the operator's guide to the update policy. Importing a release
 (above) only makes it **available**. A frame follows a release on its own
 only after an administrator **promotes** it as the recommended release of
-that frame's hardware type, on the fleet Versions page (the "Fleet release
+that frame's hardware type, on the fleet release policy page (the "Release
+policy" entry of the console navigation, also reached by the "Fleet release
 policy" row under "For all frames" on a frame's Versions view in Fleet, at
 `/console/versions` on `<companion-host>`). The administrator's own explicit
 install or revert, on the Releases page, is a separate path and stays as it
@@ -953,7 +954,9 @@ installs anything it was not offered by an administrator's schedule.
    day the policy first ships: nothing is recommended for any type.
 2. Install it explicitly on a frame of the second hardware type first, then
    on the live frame, from the Releases page (an explicit install keeps
-   ignoring quiet hours, as before).
+   ignoring quiet hours, as before, but a frame reporting a battery reading
+   below 3700 mV on that request is not offered it until a later poll reads at
+   least 3700 mV; an unknown reading does not hold it).
 3. When both are healthy, promote the release for each type on the Versions
    page: "Promote". The owner note is the release's first note, shown as it
    is; it cannot be edited there. Frames set to Install automatically take

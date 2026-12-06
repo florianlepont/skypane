@@ -41,7 +41,8 @@ CRITICAL_OFF = "off"
 MAX_NOTE_CHARS = 300
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
-PAGE_TITLE = update_page.HISTORY_HEADING_TEXT
+# Named like its navigation entry (companion/console/routes.RELEASE_POLICY_LABEL).
+PAGE_TITLE = i18n.msg("nav.release_policy", "Release policy")
 _FLEET_LABEL = i18n.msg("nav.fleet", "Fleet")
 FLEET_ROUTE = "/fleet"
 

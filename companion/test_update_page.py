@@ -745,14 +745,15 @@ def test_frame_tools_group_lists_update_alone():
 
 
 def test_console_sidebar_holds_fleet_users_editor_and_audit_and_no_per_frame_entries():
-    """the Console sidebar lists Fleet, Users, the Airline editor, Audit log and the System view:
+    """the Console sidebar lists Fleet, Users, the Airline editor, Audit log, Release policy and
+    the System view:
     Health, Device and Releases are folded into the Fleet view, and the personal sidebar offers
     none of them"""
     markup = layout.sidebar_nav("fleet")
     hrefs = re.findall(r'<a class="[^"]*" href="([^"]+)"', markup)
     assert hrefs == [
-        "/fleet", "/users", "/airlines/manage", "/audit", "/fleet?view=system",
-        layout.ACCOUNT_ROUTE]
+        "/fleet", "/users", "/airlines/manage", "/audit", "/console/versions",
+        "/fleet?view=system", layout.ACCOUNT_ROUTE]
     assert "nav-group--frame-tools" not in markup
     personal = layout.sidebar_nav("flights")
     for route in ("/health", layout.DEVICE_ROUTE, layout.UPDATE_ROUTE):
@@ -761,7 +762,7 @@ def test_console_sidebar_holds_fleet_users_editor_and_audit_and_no_per_frame_ent
 
 def test_tab_bar_more_sheets_list_the_overflow_destinations():
     """the personal More sheet holds Account alone (the space switch aside), while the Console
-    More sheet holds Account and the Audit log; the personal bar has five destination cells and
+    More sheet holds Account, the Audit log and the Release policy; the personal bar has five destination cells and
     the Console bar four of its own (Fleet, Users, Editor, System)"""
     device_cfg = {"display_enabled": True, "quiet_hours_enabled": False}
     doc = layout.page_shell(
@@ -783,7 +784,7 @@ def test_tab_bar_more_sheets_list_the_overflow_destinations():
     console_bar = console_bar[:console_bar.index("</nav>")]
     console_sheet = console_bar[console_bar.index('<div class="tab-bar__more-panel">'):]
     assert re.findall(r'<a class="mobile-nav__link[^"]*" href="([^"]+)"', console_sheet) == [
-        layout.ACCOUNT_ROUTE, "/audit"]
+        layout.ACCOUNT_ROUTE, "/audit", "/console/versions"]
     assert re.findall(r'<a class="tab-bar__link[^"]*" href="([^"]+)"', console_bar) == [
         "/fleet", "/users", "/airlines/manage", "/fleet?view=system"]
 
