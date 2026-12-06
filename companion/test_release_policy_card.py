@@ -114,11 +114,12 @@ def test_with_nothing_promoted_the_page_says_so_and_offers_the_promote_form(rig)
     assert "Automatic frames get nothing until you promote one" in toast.text()
     assert root.select(".update-cta--rollout") == []
     form = _forms(root, card.RECOMMEND_ROUTE)[0]
-    options = [o.attrs["value"] for o in form.find_all("option")]
+    options = [o.attrs["value"] for o in form.find_all("input", attrs={"type": "radio"})]
     assert options == [NEW, OLD]
     assert BENCH not in options
-    assert form.find("select").attrs["name"] == "version"
-    assert "Promote release" in _button_texts(form)
+    assert form.find_all("input", attrs={"type": "radio", "name": "version"}) != []
+    assert form.find_all("select") == []
+    assert "Promote %s" % NEW in _button_texts(form)[0]
     assert form.find("input", attrs={"name": "csrf_token"})
     assert form.find("input", attrs={"name": "hardware_type", "value": SIM})
 
@@ -137,10 +138,9 @@ def test_the_promote_card_has_the_critical_switch_and_no_note_field(rig):
 def test_a_paused_or_promoted_release_is_not_offered_for_promotion(rig):
     server, admin, _frames = rig
     firmware_registry.pause_release(server.state_dir, OLD, now=rps.NOW, hardware_type=SIM)
-    options = [
-        o.attrs["value"] for o in
-        _forms(_root(_page(server, admin)), card.RECOMMEND_ROUTE)[0].find_all("option")]
-    assert options == [NEW]
+    form = _forms(_root(_page(server, admin)), card.RECOMMEND_ROUTE)[0]
+    assert form.find_all("input", attrs={"type": "radio"}) == []
+    assert form.find("input", attrs={"type": "hidden", "name": "version", "value": NEW})
 
 
 def test_with_no_release_that_can_be_promoted_the_form_gives_way_to_a_sentence(rig):
@@ -511,7 +511,7 @@ def test_the_french_promote_form_and_pauses_read_in_french(rig):
     root = _root(body)
     assert "Aucune version promue" in root.text()
     form = _forms(root, card.RECOMMEND_ROUTE)[0]
-    assert "Promouvoir la version" in _button_texts(form)
+    assert "Promouvoir %s" % NEW in _button_texts(form)[0]
     _promote(server.state_dir)
     firmware_registry.pause_release(
         server.state_dir, NEW, now=rps.NOW, hardware_type=SIM, by="breaker",
