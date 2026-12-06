@@ -225,7 +225,7 @@ def _open_second_type(rig_start, server, tmp_path, mac):
     pytest.param(fx.MAC_PENDING, "already waiting to be paired", id="pending"),
     pytest.param(fx.MAC_OWNED, "already registered", id="owned"),
 ))
-def test_already_registered_alert_never_offers_a_way_in(
+def test_already_registered_alert_offers_no_way_in_only_the_link_to_reset(
         start, app_server_in_process, tmp_path, mac, wording, hardware_type):
     server = app_server_in_process
     if hardware_type == LIVE:
@@ -241,12 +241,14 @@ def test_already_registered_alert_never_offers_a_way_in(
     alert = page.locator("#prepare-alert")
     assert wording in alert.inner_text() and "Nothing was written" in alert.inner_text()
     assert alert.get_attribute("role") == "alert" and alert.is_visible()
-    assert alert.locator("a, button").count() == 0, "no link and no control in the alert"
+    assert alert.locator("button").count() == 0, "no control in the alert"
+    # A pending frame can be reset under any type; a registered frame only
+    # under its own, so the link is not offered for it under the other type.
+    offered = mac == fx.MAC_PENDING or hardware_type == LIVE
+    assert alert.locator("a").count() == (1 if offered else 0)
     page_text = page.locator("main").inner_text()
-    for word in ("Replace", "replace", "Reset this frame"):
-        assert word not in page_text
+    assert "Replace" not in page_text and "replace" not in page_text
     assert fx.OWNER_EMAIL not in page.content(), "the owner is never named"
-    assert page.locator("a[href*='reset']").count() == 0
     assert page.locator("#prepare-go").is_hidden(), _go_button(page)
     assert page.locator("#prepare-address-row").is_hidden()
     _assert_nothing_written(rig)
