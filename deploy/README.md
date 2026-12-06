@@ -932,7 +932,8 @@ imported stay in the state directory and nothing is deleted.
 This part is the operator's guide to the update policy. Importing a release
 (above) only makes it **available**. A frame follows a release on its own
 only after an administrator **promotes** it as the recommended release of
-that frame's hardware type, on the fleet Versions page (the "Fleet release
+that frame's hardware type, on the fleet release policy page (the "Release
+policy" entry of the console navigation, also reached by the "Fleet release
 policy" row under "For all frames" on a frame's Versions view in Fleet, at
 `/console/versions` on `<companion-host>`). The administrator's own explicit
 install or revert, on the Releases page, is a separate path and stays as it
