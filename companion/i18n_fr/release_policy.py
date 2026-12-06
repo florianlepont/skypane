@@ -61,8 +61,11 @@ MESSAGES = {
     "release_policy.empty_detail":
         "Les cadres en mode automatique ne reçoivent rien tant que vous n’en promouvez pas une.",
     "release_policy.promote_label": "Promouvoir une version",
-    "release_policy.field_release": "Version",
-    "release_policy.promote_release": "Promouvoir la version",
+    "release_policy.promote_named": "Promouvoir %s",
+    "release_policy.choose_other": "Choisir une autre version",
+    "release_policy.promote_selected": "Promouvoir la version choisie",
+    "release_policy.newest": "Dernière",
+    "release_policy.frames_running": "Cadres qui l’utilisent\u00a0: %d sur %d",
     "release_policy.no_candidates": "Aucune version ne peut être promue pour le moment.",
     "release_policy.critical_label": "Version critique",
     "release_policy.critical_detail":
