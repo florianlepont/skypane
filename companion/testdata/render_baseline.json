@@ -710,6 +710,10 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /update-settings/cancel": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /update-settings/mode": {
    "location": "/login?expired=1",
    "status": 303

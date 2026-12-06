@@ -426,9 +426,12 @@ escaped and wraps (`overflow-wrap: anywhere`). The states: **Update available** 
 frame updates at its next wake, outside quiet hours and with enough battery." and one primary
 **Install** form that posts the version, full width on a phone), **Update on its way** (automatic,
 or accepted: "Your frame will install it at the next wake, outside quiet hours and with enough
-battery", or "... when quiet hours end" while quiet hours hold it; no button) and **Important
-update** (critical: amber badge and pill, "It installs without your approval,
-but never on low battery or during quiet hours", no button). There is no "Later". The card keeps a
+battery", or "... when quiet hours end" while quiet hours hold it; an accepted one, with automatic
+updates off, carries one secondary full-width **Cancel** form that posts the version and brings the
+**Update available** card back, while an automatic frame has no button) and **Important
+update** (critical: amber badge and pill, "It installs without your approval at the next wake,
+outside quiet hours and with enough battery", overrides the mode, no button, never cancellable). There
+is no "Later". The card keeps a
 24px margin under it, so the first group label after it sits one group gap below, like every label
 on Account (a browser test measures the label's left edge and the space above and under it against
 Account's). Nothing shows while no release

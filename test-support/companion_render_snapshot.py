@@ -228,6 +228,7 @@ _UNAUTH_POST_REQUESTS = (
     "/frame/name",
     "/update-settings/mode",
     "/update-settings/accept",
+    "/update-settings/cancel",
     _NOT_FOUND_PATH,
 )
 

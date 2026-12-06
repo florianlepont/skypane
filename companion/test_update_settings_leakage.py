@@ -85,3 +85,24 @@ def test_the_other_frames_page_is_closed_to_a_person_without_access(rig):
     unknown = rig.get("owner", "/no-such-page-anywhere")
     other = rig.get("owner", rig.path("/frame-settings", rig.seed.live_id))
     assert (other[0], other[2]) == (unknown[0], unknown[2])
+
+
+@pytest.mark.parametrize("who", ["owner", "co"])
+@pytest.mark.parametrize("lang", [None, "fr"])
+def test_the_cancel_state_and_its_replies_leak_nothing(rig, who, lang):
+    rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    pages = [rig.get(who, rig.path("/frame-settings"), lang=lang)]
+    pages.append(rig.post(who, rig.path("/update-settings/cancel"), {"version": uss.NEW}))
+    for status, headers, body in pages:
+        assert status in (200, 303)
+        blob = body + " ".join(headers.values())
+        assert not MAC_PATTERN.search(blob)
+        for secret in (fx.SECRET_HASH, uss.OWNED_MAC, uss.OTHER_MAC, OTHER_VERSION, PAUSED_VERSION):
+            assert secret not in blob
+    # A refused cancellation says nothing about any other frame either.
+    _status, headers, _body = rig.post(who, rig.path("/update-settings/cancel"), {"version": "fw-v9.9.9"})
+    assert not MAC_PATTERN.search(" ".join(headers.values()))
+    _status, _headers, page = rig.get(who, rig.path("/frame-settings"), lang=lang)
+    text = re.sub(r"<[^>]*>", " ", page).lower()
+    for word in ADMIN_WORDS[lang]:
+        assert word not in text

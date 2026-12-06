@@ -207,7 +207,45 @@ def test_an_accepted_release_reads_as_installing_at_the_next_wake(rig):
     text = " ".join(card.text().split())
     assert uss.NEW in text
     assert "will install it at the next wake, outside quiet hours and with enough battery" in text
-    assert not card.select("form")
+    assert [f.attrs["action"] for f in card.select("form")] == [
+        rig.path("/update-settings/cancel")]
+
+
+def test_an_accepted_release_offers_a_cancel_form_that_names_the_version(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    _body, tree = _page(rig)
+    forms = _card(tree).select("form")
+    assert len(forms) == 1
+    assert forms[0].attrs["method"] == "post"
+    assert forms[0].attrs["action"] == rig.path("/update-settings/cancel")
+    names = {i.attrs.get("name"): i.attrs.get("value") for i in forms[0].select("input")}
+    assert names["version"] == uss.NEW and names["csrf_token"]
+    button = forms[0].select_one("button")
+    assert button.attrs["type"] == "submit" and button.text().strip() == "Cancel"
+    assert uss.NEW in button.attrs["aria-label"]
+
+
+def test_an_automatic_frame_has_no_cancel_because_it_accepted_nothing(rig):
+    rig.promote()
+    _body, tree = _page(rig)
+    assert not _card(tree).select("form") and not _card(tree).select("button")
+
+
+def test_an_accepted_release_that_is_important_has_no_cancel(rig):
+    rig.promote(critical=True)
+    rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    _body, tree = _page(rig)
+    assert not _card(tree).select("form")
+
+
+def test_the_cancel_is_named_in_french(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    _body, tree = _page(rig, lang="fr")
+    button = _card(tree).select_one("form button")
+    assert button.text().strip() == "Annuler"
+    assert uss.NEW in button.attrs["aria-label"] and "Annuler" in button.attrs["aria-label"]
 
 
 def test_an_automatic_frame_reads_the_same_sentence(rig):
@@ -233,8 +271,30 @@ def test_a_critical_release_installs_without_asking_and_offers_no_button(rig):
     card = _card(tree)
     text = " ".join(card.text().split())
     assert "Important update" in text
-    assert "without your approval" in text and "never on low battery" in text
+    assert "without your approval at the next wake" in text
+    assert "outside quiet hours and with enough battery" in text
     assert not card.select("form")
+
+
+def test_a_critical_release_overrides_the_mode_and_never_offers_a_later_choice(rig):
+    rig.promote(critical=True)
+    for mode in ("ask", "auto"):
+        rig.save_config(update_mode=mode)
+        for lang in (None, "fr"):
+            body, tree = _page(rig, lang=lang)
+            card = _card(tree)
+            assert not card.select("button") and not card.select("form")
+            lowered = re.sub(r"<dialog.*?</dialog>", "", body, flags=re.S).lower()
+            assert "later" not in lowered and "plus tard" not in lowered
+
+
+def test_the_french_critical_card_says_when_it_installs(rig):
+    rig.promote(critical=True)
+    rig.save_config(update_mode="ask")
+    _body, tree = _page(rig, lang="fr")
+    text = " ".join(_card(tree).text().split())
+    assert "sans votre accord au prochain réveil" in text
+    assert "hors heures calmes" in text and "batterie est suffisante" in text
 
 
 def test_a_frame_already_on_the_promoted_release_shows_no_card(rig):
@@ -436,3 +496,25 @@ def test_the_page_is_the_named_frames_not_another_frames(rig):
     assert uss.NEW not in _visible(tree)
     _body, tree = _page(rig, "admin", device_id=rig.seed.live_id)
     assert uss.NEW in _visible(tree) and "Installed version" in _visible(tree)
+
+
+def test_a_failed_installation_says_the_frame_keeps_its_previous_firmware_in_both_languages(rig):
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, [uss.event(2, "fail-hash", uss.NEW)])})
+    _body, tree = _page(rig)
+    assert "Your frame stays on %s and keeps working." % uss.OLD in _visible(tree)
+    _body, tree = _page(rig, lang="fr")
+    assert "Votre cadre reste sur %s et continue de fonctionner." % uss.OLD in _visible(tree)
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, [uss.event(3, "rollback", uss.NEW)])})
+    _body, tree = _page(rig)
+    assert "Your frame stays on %s and keeps working." % uss.OLD in _visible(tree)
+
+
+def test_the_accepted_state_has_two_plain_forms_the_switch_and_the_cancel(rig):
+    rig.promote()
+    rig.save_config(update_mode="ask", update_accepted_version=uss.NEW)
+    _body, tree = _page(rig)
+    forms = [f for f in tree.select("form") if ACTION_PREFIX in f.attrs["action"]]
+    assert sorted(f.attrs["action"].rsplit("/", 1)[1] for f in forms) == ["cancel", "mode"]
+    for form in forms:
+        assert form.attrs["method"] == "post"
+        assert [i for i in form.select("input") if i.attrs.get("name") == "csrf_token"]

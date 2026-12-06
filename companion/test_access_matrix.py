@@ -143,7 +143,8 @@ DEVICE_SCOPED = frozenset(
         "/frame/remove", "/frame/name")]
     + [("GET", "/frame/name")]
     + [("GET", "/frame-settings"), ("GET", "/update-settings")]
-    + [("POST", path) for path in ("/update-settings/mode", "/update-settings/accept")])
+    + [("POST", path) for path in (
+        "/update-settings/mode", "/update-settings/accept", "/update-settings/cancel")])
 
 # Policy -> principal -> outcome, hand-written. A disabled, deleted or
 # expired session resolves to no principal, so it reads as anonymous.
