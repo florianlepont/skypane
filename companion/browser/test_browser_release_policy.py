@@ -3,58 +3,15 @@
 both languages, the rollout card, the release policy rows and the Frames in error block fit
 without sideways scrolling and every button and select is at least 44px tall; with scripts
 blocked, Pause and Retry complete their POST and land back on the Versions page with the toast."""
-import json
-
 import pytest
 
-import release_policy_support as rps
-from skypane_two_device_fleet import sim_hardware_env
-
-from companion import auth
+from companion.browser.test_browser_release_policy_helpers import (
+    HIT_FLOOR, NEW, ROUTE, SIM, VIEWPORTS, open_page as _open, seed_rollout as _seed_rollout)
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _no_js_page)
+    VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _no_js_page)
 from companion.test_device_helpers import start_fleet_app
-from server import atomic_io, hardware
-from server.firmware import registry as firmware_registry
 
 pytestmark = pytest.mark.browser
-
-SIM = hardware.SIM_CLONE_KEY
-OLD = "fw-v1.1.0"
-NEW = "fw-v1.2.0"
-PAUSED = "fw-v1.3.0"
-ROUTE = "/console/versions"
-HIT_FLOOR = 44
-VIEWPORTS = (
-    ("360", VIEWPORT_MIN_SUPPORTED),
-    ("1280", VIEWPORT_DESKTOP),
-)
-
-
-def _seed_rollout(fleet):
-    """The simulated type with a promoted release, a paused release and one frame
-    (sim-1) that used its three attempts on the promoted release; sim-2 is waiting."""
-    root = fleet.live.state_dir
-    with sim_hardware_env():
-        for version in (OLD, NEW, PAUSED):
-            rps.publish(root, version, notes=["note of %s" % version], hardware_type=SIM)
-        assert firmware_registry.set_recommended(
-            root, NEW, now=rps.NOW, hardware_type=SIM, summary_en="note", summary_fr="note",
-        ) == "recommended"
-        assert firmware_registry.pause_release(
-            root, PAUSED, now=rps.NOW, hardware_type=SIM) == "paused"
-        devices = {
-            mac: {"fw_version": OLD, "reported_at": rps.NOW, "events": [], "hardware_type": SIM}
-            for mac in (fleet.dev_a.mac, fleet.dev_b.mac)}
-        atomic_io.atomic_write(
-            firmware_registry.device_report_path(root),
-            json.dumps({"schema": 1, "next_seq": 40, "devices": devices}))
-        path = firmware_registry.registry_path(root, SIM)
-        with open(path) as fh:
-            document = json.load(fh)
-        document["policy"]["devices"].setdefault(NEW, {})[fleet.dev_a.mac] = {
-            "attempts": 3, "last_token": "fail-hash", "last_at": rps.NOW, "installed_at": None}
-        atomic_io.atomic_write(path, json.dumps(document))
 
 
 @pytest.fixture(scope="module")
@@ -65,20 +22,6 @@ def rollout_app(module_app_server_factory):
 @pytest.fixture
 def writable_app(make_app_server):
     return start_fleet_app(make_app_server, seed_extra=_seed_rollout)
-
-
-def _open(new_context, app, viewport, lang="en"):
-    from companion_app_server import session_cookie_for_state_dir
-    context = new_context(viewport=viewport)
-    base = app.server.base_url()
-    name, value = session_cookie_for_state_dir(app.server.state_dir).split("=", 1)
-    context.add_cookies([
-        {"name": name, "value": value, "url": base, "httpOnly": True, "sameSite": "Strict"},
-        {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base}])
-    page = context.new_page()
-    page.goto(base + ROUTE)
-    page.locator(".release-policy").first.wait_for(state="visible")
-    return context, page
 
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
@@ -145,7 +88,7 @@ def test_pause_completes_with_scripts_blocked_and_lands_on_the_versions_page(
             reduced_motion="reduce") as page:
         with page.expect_navigation():
             page.get_by_role("button", name="Pause", exact=True).click()
-        assert page.url.endswith(ROUTE)
+        assert page.url.endswith("%s?type=%s" % (ROUTE, SIM))
         assert page.locator("h1").first.inner_text() == "Release policy"
         assert "Release paused" in page.locator(".toast").first.inner_text()
         assert NEW in page.locator(".toast").first.inner_text()
@@ -158,7 +101,7 @@ def test_retry_completes_with_scripts_blocked_and_the_frame_leaves_the_block(
             reduced_motion="reduce") as page:
         with page.expect_navigation():
             page.get_by_role("button", name="Retry sim-1").click()
-        assert page.url.endswith(ROUTE)
+        assert page.url.endswith("%s?type=%s" % (ROUTE, SIM))
         assert page.locator("h1").first.inner_text() == "Release policy"
         assert "Attempts reset" in page.locator(".toast").first.inner_text()
         assert page.locator(".release-policy-errors").count() == 0

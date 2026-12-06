@@ -252,10 +252,20 @@ frame). Console label "Airline editor", bar label "Editor".
   A frame with nothing to report gets no group. An administrator ends on a "For all frames" group with
   one row, Fleet release policy, linking to `/console/versions`.
 - **Release policy card** (`/console/versions`, `pages/release_policy_card.py`, `release_policy.py`,
-  administrator only, one section per hardware type, reached from the link at the foot of a frame's Versions page): the fleet-wide
-  page where an administrator decides which release the frames install on their own. Everything is
-  built from the shared helpers (`ui.groups`, `ui.components`, the `.update-cta` card, `.theme-form`),
-  44px controls and tokens only.
+  administrator only, reached from the link at the foot of a frame's Versions page, which opens it on
+  that frame's type): the fleet-wide page where an administrator decides which release the frames
+  install on their own. Everything is built from the shared helpers (`ui.groups`, `ui.components`, the
+  `.update-cta` card, `.theme-form`), 44px controls and tokens only.
+  - **Type selector:** the page shows one hardware type's block at a time. With several types a
+    segmented strip of plain links (`ui.segmented.segmented_links_html`, `.release-type-nav`, 44px
+    segments, one per type, the shown one `aria-current="page"`) sits under the back link; with one type
+    there is no strip and no type heading. The choice is the address (`?type=<hardware type>`), so it is
+    linkable, works with scripts blocked and survives the redirect after every POST (a refused request
+    returns to the posted type too). No `type`, or one the page does not know, shows the first type that
+    has a frame, else the first type; the unknown value is never rendered. A type that needs attention
+    carries a status dot after its name (warn: nothing promoted or the promoted release paused; error:
+    the breaker stopped it) with the same words read out, never a colour alone. Promotion, critical,
+    pause, breaker and retries stay strictly per type.
   - **Rollout card** on top (`.update-cta--rollout`), titled "Rollout in progress", "Rollout paused",
     "Rollout stopped" or "Rollout complete", with the `n/N` frames up to date, a segmented bar
     (`.rollout-bar`: up to date, in error, waiting) and three count pills. The bar stripes and the card
