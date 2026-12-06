@@ -125,7 +125,7 @@ def test_the_confirmation_page_has_no_note_field(rig):
 def test_promote_stores_the_pointer_with_the_release_note_and_an_activity_row(rig):
     server, admin = rig
     status, headers, _body = _recommend(server, admin)
-    assert status == 303 and headers["Location"] == card.PAGE_ROUTE
+    assert status == 303 and headers["Location"] == card.page_route(LEGACY)
     pointer = rps.policy_of(server.state_dir)["recommended"]
     assert pointer["version"] == NEW and pointer["critical"] is False
     assert pointer["summary"] == {"en": NOTE, "fr": NOTE}
@@ -229,7 +229,7 @@ def test_a_refused_promotion_shows_the_named_error_and_stores_nothing(rig, kind)
     version, sentence = _refusal_rig(server, kind)
     before = rps.registry_bytes(server.state_dir)
     status, headers, _body = _recommend(server, admin, version=version)
-    assert status == 303 and headers["Location"] == card.PAGE_ROUTE
+    assert status == 303 and headers["Location"] == card.page_route(LEGACY)
     assert sentence in _flash_page(server, admin, headers)
     assert rps.registry_bytes(server.state_dir) == before
     rows = _rows(server, "release.recommend")
@@ -259,7 +259,7 @@ def test_cancelling_the_promotion_clears_it_in_one_click_and_is_audited(rig):
     server, admin = rig
     _recommend(server, admin)
     status, headers, _body = fx.post(server, admin, card.CLEAR_ROUTE, {})
-    assert status == 303 and headers["Location"] == card.PAGE_ROUTE
+    assert status == 303 and headers["Location"] == card.page_route(LEGACY)
     assert rps.policy_of(server.state_dir)["recommended"] is None
     rows = _rows(server, "release.recommend_clear")
     assert [row["outcome"] for row in rows] == ["ok"]
@@ -285,7 +285,7 @@ def test_pause_is_one_click_while_a_frame_runs_an_older_release(rig):
     with open(firmware_registry.device_report_path(server.state_dir), "w") as fh:
         json.dump(document, fh)
     status, headers, _body = fx.post(server, admin, card.PAUSE_ROUTE, {"version": NEW})
-    assert status == 303 and headers["Location"] == card.PAGE_ROUTE
+    assert status == 303 and headers["Location"] == card.page_route(LEGACY)
     paused = rps.policy_of(server.state_dir)["paused"]
     assert paused[NEW]["by"] == "admin" and paused[NEW]["reason"] == "admin"
     rows = _rows(server, "release.pause")
@@ -336,7 +336,7 @@ def test_a_confirmed_resume_lifts_the_pause_and_clears_the_breaker_evidence(rig)
     _breaker_pause(server)
     status, headers, _body = fx.post(
         server, admin, card.RESUME_ROUTE, {"version": NEW, "confirm": "yes"})
-    assert status == 303 and headers["Location"] == card.PAGE_ROUTE
+    assert status == 303 and headers["Location"] == card.page_route(LEGACY)
     assert rps.policy_of(server.state_dir)["paused"] == {}
     assert [row["outcome"] for row in _rows(server, "release.resume")] == ["ok"]
     assert "Release resumed" in _flash_page(server, admin, headers)
@@ -480,7 +480,7 @@ def _retry(server, cookie, frame, version=NEW, hardware_type=SIM):
 def test_retry_gives_that_frame_its_attempts_back_and_nobody_elses(retry_rig):
     server, admin, fleet = retry_rig
     status, headers, _body = _retry(server, admin, fleet.dev_a.id)
-    assert status == 303 and headers["Location"] == card.PAGE_ROUTE
+    assert status == 303 and headers["Location"] == card.page_route(SIM)
     assert _attempts_of(server.state_dir, NEW, fleet.dev_a.mac) is None
     assert _attempts_of(server.state_dir, NEW, fleet.dev_b.mac) == 3
     page = _flash_page(server, admin, headers)

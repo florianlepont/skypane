@@ -297,7 +297,9 @@ def versions_html(ctx, device):
     mode_html = update_settings_page.mode_group_html(
         facts, update_settings_page.frame_path(device.id, update_settings_page.MODE_ROUTE),
         view=update_settings_page.VIEW_VERSIONS)
-    link_html = release_policy_card.fleet_link_html() if user_view.platform_visible() else ""
+    link_html = (
+        release_policy_card.fleet_link_html(device.hardware_type)
+        if user_view.platform_visible() else "")
     return '<div class="fleet-versions">%s%s%s%s%s</div>' % (
         device_html, facts_html, mode_html, releases_html, link_html)
 
