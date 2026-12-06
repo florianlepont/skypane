@@ -49,6 +49,8 @@ _MEASURE = """() => {
     saveText: document.querySelector('.dirty-bar__save').textContent.trim(),
     role: bar.getAttribute('role'), label: bar.getAttribute('aria-label'),
     scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth,
+    compact: !!document.querySelector('.dashboard-shell--console')
+      && matchMedia('screen and (min-width: 960px)').matches,
   };
 }"""
 
@@ -175,7 +177,9 @@ def test_every_page_shows_the_same_save_bar(new_context, server, viewport, lang,
         assert m["role"] == "region" and m["label"], where
         assert m["cancel"]["right"] <= m["save"]["left"] + SUBPIXEL, where
         for button in ("cancel", "save"):
-            assert m[button]["height"] >= 44 - SUBPIXEL and m[button]["width"] >= 44, (where, button)
+            floor = 28 if m["compact"] else 44
+            assert m[button]["height"] >= floor - SUBPIXEL and m[button]["width"] >= floor, (
+                where, button)
         assert m["scrollW"] <= m["clientW"], where
         if name == "location" or "special" not in name and name != "calendar-connect":
             assert m["messageText"] == UNSAVED[lang], (where, m["messageText"])
@@ -187,19 +191,25 @@ def test_every_page_shows_the_same_save_bar(new_context, server, viewport, lang,
         # from the bottom, but narrower and further right (checked against the list in
         # test_browser_console_fleet_view).
         beside_list = name == "fleet" and viewport["width"] >= 1200
+        # The Console draws its buttons compact from 960px, so its bar is shorter by exactly
+        # the difference of the two button heights and nothing else changes.
+        shrink = (reference["cancel"]["height"] - m["cancel"]["height"]) if m["compact"] else 0
         for key in ("width", "height", "left", "right", "fromBottom"):
             if compact:
                 break
             if beside_list and key in ("width", "left", "right"):
                 continue
-            assert abs(m[key] - reference[key]) <= SUBPIXEL, (
-                where, key, m[key], "differs from the fleet page's", reference[key])
+            expected = reference[key] - (shrink if key == "height" else 0)
+            assert abs(m[key] - expected) <= SUBPIXEL, (
+                where, key, m[key], "differs from the fleet page's", expected)
         if compact:
             assert m["height"] >= 44 - SUBPIXEL and m["right"] <= viewport["width"], (where, m)
+        if m["compact"]:
+            assert shrink == 16 and m["cancel"]["height"] == m["save"]["height"] == 28, (where, m)
         for key in ("width", "height"):
             for button in ("cancel", "save"):
-                assert abs(m[button][key] - reference[button][key]) <= SUBPIXEL or key == "width", (
-                    where, button, key)
+                assert (abs(m[button][key] - reference[button][key] + (shrink if key == "height" else 0))
+                        <= SUBPIXEL or key == "width"), (where, button, key)
     if viewport["width"] < 960:
         bar_width = reference["width"]
         assert abs(bar_width - (viewport["width"] - 32)) <= SUBPIXEL, reference

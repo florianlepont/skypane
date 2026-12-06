@@ -14,7 +14,7 @@ from fake_anthropic import FakeAnthropic
 import companion.test_status_pages_helpers as shp
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    _assert_no_page_overflow, _login, seed_state_dir,
+    _assert_no_page_overflow, _login, seed_state_dir, tap_floor,
 )
 from server.plane import airline_suggest as ais
 from server.plane import illustrations, manual_resolutions
@@ -193,7 +193,9 @@ def test_the_block_fits_and_its_controls_are_44px_targets(new_context, make_app_
         row = page.locator(KNOWN, has_text="Zephyr Air")
         for control in (row.locator(".airlines-missing__add"), row.locator(".row-menu__toggle")):
             box = control.bounding_box()
-            assert box["width"] >= 44 and box["height"] >= 44 and box["x"] + box["width"] <= size[0], box
+            floor = tap_floor(page, 44)
+            assert box["width"] >= floor and box["height"] >= floor and (
+                box["x"] + box["width"] <= size[0]), box
         row.locator(".row-menu__toggle").click()
         panel = row.locator(".row-menu__panel").bounding_box()
         assert panel["x"] >= 0 and panel["x"] + panel["width"] <= size[0], panel

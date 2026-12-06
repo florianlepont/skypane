@@ -10,7 +10,7 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from server import device_config
-from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, _login
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, _login, tap_floor
 
 pytestmark = pytest.mark.browser
 
@@ -91,7 +91,8 @@ def test_the_bar_is_docked_inside_the_viewport_and_never_overlaps_the_tab_bar(
             assert bar["width"] >= 300, bar
         for selector in (BAR + " .dirty-bar__save", BAR + " .dirty-bar__cancel"):
             box = page.evaluate(_RECT, selector)
-            assert box["width"] >= 44 and box["height"] >= 44, (selector, box)
+            floor = tap_floor(page, 44)
+            assert box["width"] >= floor and box["height"] >= floor, (selector, box)
     finally:
         context.close()
 

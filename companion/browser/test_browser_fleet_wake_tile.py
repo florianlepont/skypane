@@ -10,7 +10,8 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from server import device_config
-from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login
+from companion.browser.test_browser_ux_helpers import (
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, tap_floor)
 
 pytestmark = pytest.mark.browser
 
@@ -67,7 +68,11 @@ def test_the_settings_tiles_fit_and_the_interval_tile_has_more_room(
         for control in ("[data-minutes-step='-1']", "[data-minutes-step='1']", MINUTES,
                         "[data-minutes-preset='60']"):
             box = page.locator(control).bounding_box()
-            assert box["height"] >= 44 - 0.5, (control, box)
+            # A preset is a choice of a segmented track: 22px inside the 28px Console track.
+            floor = tap_floor(page, 44)
+            if "preset" in control and floor < 44:
+                floor = 22
+            assert box["height"] >= floor - 0.5, (control, box)
             assert box["x"] >= interval["x"] and box["x"] + box["width"] <= (
                 interval["x"] + interval["width"] + 0.5), (control, box, interval)
         assert state["height"] > 0

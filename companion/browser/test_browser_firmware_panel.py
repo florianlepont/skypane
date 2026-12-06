@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from companion import auth
-from companion.browser.test_browser_ux_helpers import _login
+from companion.browser.test_browser_ux_helpers import _login, on_console_desktop
 from server import atomic_io
 from server.firmware import registry as fr
 from skypane_fw_image import build_image
@@ -135,7 +135,9 @@ def test_the_card_names_the_state_the_version_and_the_hardware(
             style = version.evaluate(
                 "el => { const s = getComputedStyle(el);"
                 " return [parseFloat(s.fontSize), s.fontFamily]; }")
-            assert style[0] >= 17, "version too small at %s: %r" % (where, style)
+            # The Console type scale from 960px sets the version at the 13px body size.
+            minimum = 13 if on_console_desktop(page) else 17
+            assert style[0] >= minimum, "version too small at %s: %r" % (where, style)
             assert "mono" in style[1].lower(), "version not monospace at %s" % where
             assert labels[3] not in block.inner_text(), where
             assert block.locator(".update-sum").count() == 0, where

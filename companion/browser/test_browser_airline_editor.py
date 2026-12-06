@@ -218,7 +218,12 @@ def test_missing_illustrations_are_rows_with_an_illustration_button_and_a_chip(
         for index in range(rows.count()):
             button = page.locator(KNOWN_ADD).nth(index)
             box = button.bounding_box()
-            assert box["height"] >= 44 and box["width"] >= 44
+            if viewport["width"] >= 960:
+                # The Console draws its buttons 28px from 960px; the 44px target is an
+                # invisible hit area for a touch pointer (see the Console token checks).
+                assert abs(box["height"] - 28) <= 1 and abs(box["width"] - 28) <= 1
+            else:
+                assert box["height"] >= 44 and box["width"] >= 44
             assert button.evaluate(_CENTRED_TEXT) <= 2
         chip_text = "Missing illustrations" if lang == "en" else "Illustrations manquantes"
         chips = page.locator(".filter-bar__chips")

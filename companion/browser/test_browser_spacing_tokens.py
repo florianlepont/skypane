@@ -239,7 +239,7 @@ def test_the_new_tokens_are_declared_once_in_root_and_in_no_theme_block(new_cont
         finally:
             context.close()
     sheets = list(served.values())
-    assert len(sheets) == 9, sorted(served)
+    assert len(sheets) == 10, sorted(served)
     for token in NEW_TOKENS:
         declared = []
         for sheet in sheets:
@@ -247,6 +247,9 @@ def test_the_new_tokens_are_declared_once_in_root_and_in_no_theme_block(new_cont
             for match in re.finditer(re.escape(token) + r"\s*:", css):
                 declared.append((sheet["href"].split("?")[0].rsplit("/", 1)[-1],
                                  _enclosing_selector(css, match.start())))
+        # The Console scope re-declares a few of them for its flatter scale; that scope is not a
+        # theme block.
+        declared = [d for d in declared if d != ("style-console.css", ".dashboard-shell--console")]
         assert declared == [("style.css", ":root")], (token, declared)
 
 

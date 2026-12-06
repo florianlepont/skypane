@@ -10,7 +10,7 @@ blocked."""
 import pytest
 
 from co_manager_browser_support import Rig, _no_sideways_scroll, _open
-from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED
+from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED, tap_floor
 from server import fleet_db
 
 pytestmark = pytest.mark.browser
@@ -123,7 +123,8 @@ def test_the_dialog_is_a_sheet_on_a_phone_and_a_card_on_a_desktop_with_the_field
         assert geo["inside"] and geo["left"] >= -0.5 and geo["right"] <= geo["vw"] + 0.5, geo
         # Save and Cancel share the row at exactly equal widths, both tall enough to tap.
         assert abs(geo["save"][0] - geo["cancel"][0]) <= 0.5, geo
-        assert geo["save"][1] >= 43.5 and geo["cancel"][1] >= 43.5 and geo["field"][2] >= 43.5, geo
+        floor = tap_floor(page, 43.5)
+        assert geo["save"][1] >= floor and geo["cancel"][1] >= floor and geo["field"][2] >= floor, geo
         assert geo["field"][0] >= geo["left"] and geo["field"][1] <= geo["right"], geo
         if viewport["width"] < 700:
             assert abs(geo["bottom"] - geo["vh"]) <= 1 and geo["width"] >= geo["vw"] - 1, geo

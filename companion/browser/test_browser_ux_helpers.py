@@ -1225,10 +1225,31 @@ def _upload_zone_state(page, selector):
         "          action: i.form.getAttribute('action')}; }", selector)
 
 
+# From 960px the administrator Console draws its controls compact (28px) for every pointer and
+# adds its 44px hit area only under a coarse pointer, which the Console token tests measure.
+CONSOLE_COMPACT_PX = 28
+_ON_CONSOLE_DESKTOP = ("() => !!document.querySelector('.dashboard-shell--console')"
+                       " && matchMedia('screen and (min-width: 960px)').matches")
+
+
+def on_console_desktop(page):
+    """True for a Console page at a width where the compact Console controls apply."""
+    return bool(page.evaluate(_ON_CONSOLE_DESKTOP))
+
+
+def tap_floor(page, minimum=MIN_HIT_TARGET_PX):
+    """The least drawn size of a control on this page: `minimum`, or the compact Console size on a
+    Console page from 960px."""
+    return min(minimum, CONSOLE_COMPACT_PX) if on_console_desktop(page) else minimum
+
+
 def _assert_hit_target(page, selector, where, minimum=MIN_HIT_TARGET_PX):
     """`_hit_area()` plus the floor comparison, so callers do not each retype it. Returns the
-    measurement; raises when either axis is under `minimum`.
+    measurement; raises when either axis is under `minimum` (the compact Console floor on a
+    Console page from 960px).
     """
+    if on_console_desktop(page):
+        minimum = min(minimum, CONSOLE_COMPACT_PX)
     seen = _hit_area(page, selector)
     w, h = seen["hit"]
     if w < minimum or h < minimum:

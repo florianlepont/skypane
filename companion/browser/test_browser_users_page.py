@@ -13,7 +13,7 @@ from companion import auth
 from companion.pages import users_page
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_hit_target,
-    _assert_no_page_overflow, _login, _no_js_page, _set_ui_theme)
+    _assert_no_page_overflow, _login, _no_js_page, _set_ui_theme, tap_floor)
 from server import fleet_db
 
 pytestmark = pytest.mark.browser
@@ -170,7 +170,8 @@ def test_a_changed_role_is_saved_only_after_its_confirmation(
             arg=dialog, timeout=5000)
         for control in (dialog + " button[type=submit]", dialog + " .modal__dismiss"):
             box = page.locator(control).bounding_box()
-            assert box["height"] >= 44 and box["width"] >= 44, (control, box)
+            floor = tap_floor(page)
+            assert box["height"] >= floor and box["width"] >= floor, (control, box)
         page.locator(dialog + " button[type=submit]").click()  # 2
         _wait_db(page, server, seed.owner_id, 0, "admin")
         page.wait_for_url("**/users")

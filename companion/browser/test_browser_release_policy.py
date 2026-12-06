@@ -12,7 +12,7 @@ from skypane_two_device_fleet import sim_hardware_env
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _no_js_page)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _no_js_page, tap_floor)
 from companion.test_device_helpers import start_fleet_app
 from server import atomic_io, hardware
 from server.firmware import registry as firmware_registry
@@ -97,7 +97,7 @@ def test_the_page_fits_the_screen_and_its_controls_are_44px(new_context, rollout
         assert controls.count() >= 4
         for index in range(controls.count()):
             box = controls.nth(index).bounding_box()
-            assert box["height"] >= HIT_FLOOR - 0.5, (where, index, box)
+            assert box["height"] >= tap_floor(page, HIT_FLOOR) - 0.5, (where, index, box)
     finally:
         context.close()
 

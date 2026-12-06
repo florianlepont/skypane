@@ -9,6 +9,7 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from companion.browser.test_browser_components_helpers import wait_until_measurable
+from companion.browser.test_browser_ux_helpers import tap_floor
 from companion_app_server import session_cookie_for_state_dir
 from server import fleet_db
 
@@ -347,7 +348,7 @@ def test_the_rename_field_fills_its_dialog_and_the_dialog_has_a_visible_save(
             " const b = d.querySelector('button[type=submit]').getBoundingClientRect();"
             " return {gap: c.right - i.right, left: i.left - c.left, button: b.height}; }")
         assert abs(geometry["gap"] - geometry["left"]) <= 2, geometry
-        assert geometry["button"] >= 43.5, geometry
+        assert geometry["button"] >= tap_floor(page, 43.5), geometry
     finally:
         context.close()
 

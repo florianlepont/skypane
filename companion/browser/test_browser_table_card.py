@@ -53,8 +53,14 @@ TABLES = (("users", USERS), ("editor", EDITOR))
 _CORNER_HITS = """card => {
   const root = document.querySelector(card);
   const r = root.getBoundingClientRect();
-  const points = {tl: [r.left + 1, r.top + 1], tr: [r.right - 2, r.top + 1],
-                  bl: [r.left + 1, r.bottom - 2], br: [r.right - 2, r.bottom - 2]};
+  // A point this far in from a corner lies outside the rounded corner: 1px for the personal
+  // radius, proportionally less for the Console's smaller one (a diagonal point is outside the
+  // arc up to 29% of the radius).
+  const radius = parseFloat(getComputedStyle(root).borderTopLeftRadius) || 0;
+  const near = Math.min(1, radius * 0.05);
+  const far = near + 1;
+  const points = {tl: [r.left + near, r.top + near], tr: [r.right - far, r.top + near],
+                  bl: [r.left + near, r.bottom - far], br: [r.right - far, r.bottom - far]};
   const out = {};
   for (const [name, [x, y]] of Object.entries(points)) {
     const hit = document.elementFromPoint(x, y);

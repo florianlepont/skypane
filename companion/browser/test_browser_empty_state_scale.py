@@ -18,14 +18,18 @@ pytestmark = pytest.mark.browser
 _MEASURE = """() => {
   const probe = document.createElement('p');
   probe.className = 'text-body';
-  document.body.appendChild(probe);
+  // A Console page remaps the type scale on its own scope element, so the reference text is
+  // measured inside it.
+  const scope = document.querySelector('.dashboard-shell--console');
+  (scope || document.body).appendChild(probe);
   const body = getComputedStyle(probe);
   const ref = {size: body.fontSize, family: body.fontFamily};
   probe.className = 'text-heading';
   const heading = getComputedStyle(probe);
   const display = {size: heading.fontSize, family: heading.fontFamily};
   probe.remove();
-  return {ref, display, blocks: [...document.querySelectorAll('main .empty-state')].map(el => {
+  return {ref, display, console: !!scope && matchMedia('screen and (min-width: 960px)').matches,
+          blocks: [...document.querySelectorAll('main .empty-state')].map(el => {
     const h = getComputedStyle(el.querySelector('.empty-state__heading'));
     const cs = getComputedStyle(el);
     const rect = el.getBoundingClientRect();
@@ -63,8 +67,10 @@ def test_empty_state_headings_use_the_emphasis_scale(new_context, server, viewpo
             measured = page.evaluate(_MEASURE)
             assert measured["blocks"], "%s shows no empty state" % path
             for block in measured["blocks"]:
-                assert block["size"] == measured["ref"]["size"] != measured["display"]["size"], (
-                    path, block)
+                assert block["size"] == measured["ref"]["size"], (path, block)
+                # The Console's heading and body sizes are both 13px (weight tells them apart).
+                if not measured["console"]:
+                    assert block["size"] != measured["display"]["size"], (path, block)
                 assert block["family"] == measured["ref"]["family"] != measured["display"]["family"], (
                     path, block)
                 assert block["left"] >= 0 and block["right"] <= block["width"], (path, block)

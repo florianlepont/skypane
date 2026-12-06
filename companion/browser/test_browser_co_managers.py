@@ -8,7 +8,8 @@ import pytest
 from co_manager_browser_support import (
     INVITED, LONG_CO, LONG_OWNER, MIN_TAP_PX, SUBPIXEL, UNKNOWN, Rig, _no_sideways_scroll,
     _open)
-from companion.browser.test_browser_ux_helpers import UI_THEMES_EXPLICIT, VIEWPORT_MIN_SUPPORTED
+from companion.browser.test_browser_ux_helpers import (
+    UI_THEMES_EXPLICIT, VIEWPORT_MIN_SUPPORTED, tap_floor)
 from server import fleet_db
 
 pytestmark = pytest.mark.browser
@@ -177,8 +178,9 @@ def test_the_section_fits_and_meets_the_tap_targets(
         for selector in (
                 "li.access-add a.row__main", "a.row-action", "form.co-manager__remove button"):
             target = section.locator(selector).first
-            assert target.bounding_box()["height"] >= MIN_TAP_PX - SUBPIXEL, selector
-            assert target.bounding_box()["width"] >= MIN_TAP_PX - SUBPIXEL, selector
+            floor = tap_floor(page, MIN_TAP_PX)
+            assert target.bounding_box()["height"] >= floor - SUBPIXEL, selector
+            assert target.bounding_box()["width"] >= floor - SUBPIXEL, selector
         # The owner's row and its Reassign button never overlap: the button stays beside the
         # address on the row's one line, on a narrow screen and on a wide one.
         owner_row = section.locator("li.access-person", has_text=LONG_OWNER).first
@@ -192,7 +194,7 @@ def test_the_section_fits_and_meets_the_tap_targets(
         for selector in (frig.person, frig.dialog + " " + _ADD_BUTTON):
             target = page.locator(selector).first
             target_box = target.bounding_box()
-            assert target_box["height"] >= MIN_TAP_PX - SUBPIXEL, selector
+            assert target_box["height"] >= tap_floor(page, MIN_TAP_PX) - SUBPIXEL, selector
             assert target_box["x"] >= -SUBPIXEL
             assert target_box["x"] + target_box["width"] <= viewport["width"] + SUBPIXEL, selector
     finally:

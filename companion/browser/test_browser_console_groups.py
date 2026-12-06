@@ -109,7 +109,7 @@ _TABLE = """(sel) => {
 @pytest.mark.parametrize("scheme", THEMES)
 @pytest.mark.parametrize("lang", LANGS)
 @pytest.mark.parametrize("path,sel,head_size", [
-    ("/users", ".users-table", "12px"), ("/airlines/manage", ".airlines-table", "13px")])
+    ("/users", ".users-table", "12px"), ("/airlines/manage", ".airlines-table", "12px")])
 def test_console_tables_have_the_quiet_header_and_tall_rows(
         new_context, server, path, sel, head_size, lang, scheme):
     context, page = _open(new_context, server, "admin", path, None, VIEWPORT_DESKTOP, lang, scheme)
