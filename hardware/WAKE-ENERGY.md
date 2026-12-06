@@ -198,3 +198,15 @@ Points to handle in the data: the first hours after the 2026-11-12 charge are re
         --window w2=2026-11-17T08:00Z,2026-11-19T08:00Z
 
 With two windows this exits 2 by design and prints the two falls and their ratio.
+
+## Baseline (interim, December 2026)
+
+Source: exports of two frames downloaded by the owner on 2026-12-03 and 2026-12-06, committed under `hardware/logs/wake-interim-*` with the tool outputs verbatim. Windows are the owner's regime periods, three per frame (check 60 s with redraw 5 min, check 60 s with redraw 60 min, then 5 min / 5 min without the experiment). Every figure is an estimate from voltage and device-reported timing, not a current measurement; the rated capacities (3000 and 10000 mAh) are not measurements.
+
+Device-reported awake time, mean: no-change wake 1.4 s on both frames; redraw wake 33.5 s on the first frame (draw 31.2 s) and 37.7 s on the second (draw 32.6 s, SPI 3.5 s).
+
+Voltage fall (mV/h): first frame 1.25, 0.63, 0.75; second frame 1.62, 0.21, 0.48 over the three periods. With a widened voltage band (80 and 100 mV, printed in the outputs) `rates` gives a redraw wake about 11 to 12 times a check wake (ranges 9.6 to 14.5) on both frames. The fitted costs reproduce the windows poorly and the ranges ignore model error, so this is an order of magnitude, not a result. `fit` (mAh) refuses on both frames: it needs six 48 h segments at one interval.
+
+Redraw share of daytime wakes (06:00 to 23:30 Paris): 83 to 88 percent at 5 min / 5 min, 19 percent at check 60 s with redraw 5 min, 2 percent at redraw 60 min. At a 5 minute cadence almost every daytime wake finds a new image; this does not show a plane every 30 s.
+
+Gap hypothesis (the gap between wakes minus the configured sleep as awake time): the gap minus device awake time minus sleep is about -0.5 s per 100 s of sleep (median -1.4 s at 300 s on both frames; between -0.3 and +0.4 s at 60 s). The sleep timer runs about 0.5 percent short, which fits the earlier hypothesis; time outside the app's own clock is at most a fraction of a second at 60 s. Not tested at 900 s and 3600 s.
