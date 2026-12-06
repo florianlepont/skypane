@@ -927,6 +927,109 @@ To close the switch again, remove the `SKYPANE_ENABLE_SECOND_HARDWARE`
 line (or set it to anything but `1`), restart the same services and deploy once more. Releases already
 imported stay in the state directory and nothing is deleted.
 
+### Recommended release, pause and breaker
+
+This part is the operator's guide to the update policy. Importing a release
+(above) only makes it **available**. A frame follows a release on its own
+only after an administrator **promotes** it as the recommended release of
+that frame's hardware type, on the fleet Versions page (the "Fleet release
+policy" row under "For all frames" on a frame's Versions view in Fleet, at
+`/console/versions` on `<companion-host>`). The administrator's own explicit
+install or revert, on the Releases page, is a separate path and stays as it
+was.
+
+**Nothing in this change deploys anything.** No workflow is triggered and no
+host is touched by merging it. The production deploy waits for the
+baseline-measurement gate that is still open, or for the owner's explicit
+release. When that deploy happens, the registry keeps working as it is: a
+fresh deploy recommends nothing, so no frame (the live frame included)
+installs anything it was not offered by an administrator's schedule.
+
+#### Order for a new firmware release
+
+1. Publish and deploy the release as described above. It is imported as
+   available and no frame is offered it. A type with no promoted release
+   gives its frames no automatic offer at all, and that is the state on the
+   day the policy first ships: nothing is recommended for any type.
+2. Install it explicitly on a frame of the second hardware type first, then
+   on the live frame, from the Releases page (an explicit install keeps
+   ignoring quiet hours, as before).
+3. When both are healthy, promote the release for each type on the Versions
+   page: "Promote". The owner note is the release's first note, shown as it
+   is; it cannot be edited there. Frames set to Install automatically take
+   the release at their next allowed wake (outside quiet hours, with a
+   battery reading of at least 3700 mV on that request); frames set to ask
+   first show it on their Frame settings page and wait for their owner to
+   press Install.
+4. Follow the rollout card ("Rollout in progress", with frames up to date,
+   waiting and in error). Promotion is per hardware type: promote the second
+   type only when you decide to.
+
+#### The brakes
+
+- **Pause** stops offers of one release for one type through every path,
+  also for frames that already received the offer. A paused release cannot
+  be promoted. **Resume** brings the offers back; "Resume and clear the
+  failures" also clears the early-failure evidence and every frame's
+  attempts on that release.
+- **Cancel promotion** returns the type to "nothing recommended"; frames keep
+  what they run.
+- **Critical** lifts only the ask-first wait of a frame whose owner chose
+  to be asked. It never reaches a frame in quiet hours, never a frame whose
+  battery reading is below 3700 mV on that request (or missing), and never a
+  paused release or a frame that used its attempts.
+- **Attempts**: a frame gets 3 counted attempts per release. A frame that
+  used them is listed under "Frames in error" with the version it runs and
+  `3/3 attempts`; **Retry** gives that one frame its attempts back on that
+  release and no other frame's.
+- **Breaker**: when two different frames of one type report an early
+  failure or a rollback of the same release within 72 hours of its
+  promotion (or of the administrator's schedule of it), the release pauses
+  itself. Every counted failure token counts, download failures included.
+  One frame's failures never pause the release for the type, they only stop
+  that frame after its own attempts. The page says "Paused automatically"
+  with the number of frames. Read the failures before resuming: Resume clears
+  the evidence, so a release that still fails trips the breaker again only
+  after two new failures.
+
+#### Reading Frames in error
+
+The block lists, for each hardware type, only the frames that used their
+three attempts on a release they do not run. Each row names the frame (a
+link to its Versions view), the version it still runs and `3/3 attempts`.
+A frame still waiting for its owner, or one with attempts left, is not
+listed. After finding the cause (see the frame's Versions view for its last
+installation), press Retry on that row.
+
+#### Before a deploy, and after a rollback
+
+- **Check for an active schedule.** On the Releases page, a type with an
+  update shown as scheduled or installing means an administrator's install is
+  in progress. Deploying then gives every frame 3 fresh attempts on it,
+  because attempts are now counted per frame and release instead of per
+  schedule. Prefer to wait until the install ends, or accept the extra
+  attempts.
+- **Rolling back to the previous server release** (see "Rolling back") is
+  safe for frames and has these consequences: the previous release ignores
+  the policy object and drops it on its next registry write, so the
+  recommended pointer, every pause, the breaker's evidence and each frame's
+  history are lost. A pause that coincides with the scheduled release is the
+  one that matters: the schedule is offered again to every frame, paused or
+  not. An owner's "ask first" choice and accepted version are dropped on the
+  next save of that frame's settings, so the frame reads as automatic again.
+  Every loss leaves frames with no automatic offer, and a schedule can fail
+  type-wide again because the previous release counts attempts per schedule.
+  After rolling forward, open the Versions page again, check what is
+  promoted and paused, and ask the owners who had chosen to be asked first to
+  check their choice before you promote anything again.
+- The registry and each frame's configuration only ever gain keys: the
+  recommended pointer and the policy object are never written while empty,
+  an untouched frame keeps its bytes, and the policy holds at most 64
+  releases and 512 frame rows per release.
+- The policy rows are keyed by the frames' device addresses, which makes the
+  registry private state. Pages and logs never show them; do not paste a
+  registry document into a public issue.
+
 ### Fleet-wide airline names and artwork
 
 The airline vocabulary is one per fleet. `manual_resolutions.json` (names
@@ -1710,7 +1813,8 @@ See "Ship the code" above: `activate.sh` already rolls a *failing* deploy
 back to the previous release automatically, and prints the manual command
 for deliberately reverting to an older, already-working release (a
 release from before `fleet.db` schema 5 cannot run on today's state; see
-"Schema v5 and rollback"). Code and
+"Schema v5 and rollback"; what a server rollback does to the release policy is
+under "Recommended release, pause and breaker"). Code and
 configuration are reproducible from this repository at any commit — but
 `/opt/skypane/state` (flight history, device tokens, settings, uploaded
 illustrations, `gallery/`) is not, which is exactly why it is backed up
