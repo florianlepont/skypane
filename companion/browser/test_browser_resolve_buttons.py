@@ -8,7 +8,9 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _no_js_page, seed_state_dir)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _no_js_page, seed_state_dir,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import manual_resolutions
 
 pytestmark = pytest.mark.browser
@@ -30,11 +32,11 @@ def _seed(state_dir):
         raise AssertionError("could not seed the manual entry")
 
 
-def _assert_shared_buttons(found, expected_count):
+def _assert_shared_buttons(found, expected_count, floor=43.5):
     assert len(found) >= expected_count, found
     for button in found:
         assert "btn" in button["cls"].split(), button
-        assert button["h"] >= 43.5 and button["w"] >= 43.5, button
+        assert button["h"] >= floor and button["w"] >= floor, button
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
@@ -45,7 +47,8 @@ def test_the_resolve_panel_buttons_are_shared_buttons_without_scripts(
     cookies = [{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}]
     with _no_js_page(
             new_context, server.base_url(), ROUTE, viewport=viewport, cookies=cookies) as page:
-        _assert_shared_buttons(page.evaluate(_MEASURE, "[data-resolve-fallback]"), 2)
+        _assert_shared_buttons(
+            page.evaluate(_MEASURE, "[data-resolve-fallback]"), 2, tap_floor(page, 43.5))
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
@@ -65,7 +68,8 @@ def test_the_resolve_dialog_buttons_are_shared_buttons(
         page.locator("#panel-lookup-dialog[open]").wait_for(state="visible")
         page.wait_for_function(
             animation_settle.SETTLED, timeout=15000)
-        _assert_shared_buttons(page.evaluate(_MEASURE, "#panel-lookup-dialog"), 1)
+        _assert_shared_buttons(
+            page.evaluate(_MEASURE, "#panel-lookup-dialog"), 1, tap_floor(page, 43.5))
         # Delete my name is the row's menu item since the airline is listed
         # in the missing-illustrations section; it is a 44px target as well.
         page.keyboard.press("Escape")

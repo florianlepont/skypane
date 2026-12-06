@@ -11,8 +11,9 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_hit_target,
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED,
     _assert_no_page_overflow, _login, _no_js_page, _set_ui_theme)
+from companion.browser.test_browser_console_helpers import assert_hit_target
 from server import fleet_db
 
 pytestmark = pytest.mark.browser
@@ -353,7 +354,7 @@ def test_the_reactivation_question_sits_close_and_the_confirmation_explains_the_
         assert gaps["margin"] == "0px"
         assert 0 <= gaps["above"] <= 12 and 0 <= gaps["below"] <= 28, gaps
         for selector in ("button[type=submit]", "a.modal__dismiss"):
-            _assert_hit_target(page, "#dlg-reactivate-%s %s" % (_slug(seed.retired_id), selector),
+            assert_hit_target(page, "#dlg-reactivate-%s %s" % (_slug(seed.retired_id), selector),
                                "the re-activation dialog")
         fit = dialog.evaluate(_FIT)
         assert fit["sw"] <= fit["cw"]
@@ -431,7 +432,7 @@ def test_dialogs_fit_and_every_control_is_44px(
             assert fit["sw"] <= fit["cw"], (where, dialog_id, fit)
             assert not _assert_no_page_overflow(page, where, viewport["width"])
             for control in controls:
-                _assert_hit_target(page, "#%s %s" % (dialog_id, control), where)
+                assert_hit_target(page, "#%s %s" % (dialog_id, control), where)
             title = dialog.locator("h2").evaluate("e => getComputedStyle(e).fontFamily")
             assert "mono" not in title.lower()
             page.keyboard.press("Escape")
@@ -443,6 +444,6 @@ def test_dialogs_fit_and_every_control_is_44px(
         for control in (
                 "#pair-code", "#pair-owner", "form.pair-form button[type=submit]",
                 "a.pair-form__cancel"):
-            _assert_hit_target(page, control, where)
+            assert_hit_target(page, control, where)
     finally:
         context.close()

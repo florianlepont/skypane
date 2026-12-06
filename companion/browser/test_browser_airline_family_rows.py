@@ -16,6 +16,7 @@ from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
     _no_js_page,
 )
+from companion.browser.test_browser_console_helpers import tap_floor
 from server import history_db
 from server.plane import airline_default_types, manual_resolutions
 
@@ -109,8 +110,9 @@ def test_a_type_row_is_labelled_with_its_family_name_and_a_text_free_star(
         assert "mono" not in style["font"].lower() and style["weight"] == "600"
         assert style["color"] == page.evaluate("() => getComputedStyle(document.body).color")
         if name == "1280":
-            assert style["size"] == "16px", style
-            assert _box(label)["h"] >= 44
+            # From 960px the Console sets its text at the 13px body size and draws it compact.
+            assert style["size"] == "13px", style
+            assert _box(label)["h"] >= tap_floor(page, 44)
         star = page.locator(TRANSAVIA + " .airlines-star")
         assert star.count() == 1
         assert star.inner_text().strip() == "" and star.get_attribute("aria-label") == STAR[lang]

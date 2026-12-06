@@ -3,11 +3,23 @@
 ## Targets, focus, keyboard
 
 - Every control is a 44px target (WCAG 2.5.8 AA is met; the project holds 44px). `.btn` has
-  `min-height: 44px`; the sidebar keeps no compact variant; switches, chips, segments, icon
+  `min-height: 44px`; the sidebar keeps no compact variant outside the Console; switches, chips, segments, icon
   buttons, list rows and sort menus are 44px or more. An icon-only control with a smaller visible
   box (the 22px `.copy-btn`) draws a 44px hit area with `::before`. The quiet dial handles use
   `inset: -12px` (about 45px measured, because they land on fractional pixels): a shared hit-area
   entry may be overridden upward, never downward.
+- **Console, from 960px.** Every pointer sees the same compact controls (28px high, 13px text; see
+  the Console section of `tokens-and-theming.md`). Under `(any-pointer: coarse)` or `(pointer: coarse)`
+  the only addition is an invisible 44px hit area: a pseudo-element centred on a button, a link or a
+  segmented choice (`::after`, or `::before` where `::after` already carries a hover label), and for
+  inputs and selects, which cannot draw one, a transparent 8px border above and below with an equal
+  negative margin, `background-clip: padding-box`, the 1px edge and the focus ring redrawn as inset
+  shadows on the 28px drawn box (under forced colours a field returns to a plain bordered box, so
+  its target is its drawn height there). Nothing drawn grows, no text grows, nothing is spaced
+  further apart. Fields keep 13px text, so iPad Safari may zoom the page on focus: accepted.
+  Neighbouring hit areas may overlap; a tap inside any drawn control still reaches that control.
+  `assert_touch_target` in `browser/test_browser_console_helpers.py` measures the area and
+  hit-tests its outer band and the inside of the drawn box. Phones and personal pages keep 44px.
 - **Icon-only buttons** (the Home "i", Account's manage-access key and
   leave-frame door, the Fleet header's personal view and Rename, the Location "Show all of France"
   globe and locate button, the round check on an airline suggestion, copy): each is a 44px target,
@@ -71,6 +83,12 @@ Executable, not prose. Modules and tests:
   Versions and System. The secondary ink (text at 70%) holds 4.5:1 on a card; a label on a tinted
   panel uses 80%.
 - The Copied label on a console copy button uses `--color-status-ok-text` (`#15803D` in Light, 5.02:1 on white; Dark is the status hue, 9.16:1), so the green text meets 4.5:1; the status hue of dots and icons is unchanged (3.30:1 as text on white, so it is not used for text).
+- Console surfaces (page, sidebar, tint, both themes): text, secondary ink and the accent reach 4.5:1
+  on each, error text on the page and the tint (`companion/test_console_stylesheet.py`, read from the
+  served sheet). The control edge `--console-line-strong` is 3.93 / 3.53 / 3.37:1 (Light) and 4.10 /
+  4.30 / 3.56:1 (Dark) against the page, sidebar and tint, so an input, select or search field keeps a
+  3:1 boundary; the row hairline (`--console-line`, about 1.1 to 1.3:1) is for separators only and
+  is the only boundary of nothing a person has to find.
 - Known, accepted: warn as body text on a white card is 3.19:1 (`STATUS_WARN_ON_CARD_PAIRS`); the state
   is carried by wording and a dot. The accent-versus-status separation floors were designed for a
   terracotta accent; with graphite and ivory they are met trivially and not revisited.

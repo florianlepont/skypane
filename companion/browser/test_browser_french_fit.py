@@ -155,7 +155,8 @@ _ROLE_SELECTS = """() => [...document.querySelectorAll('.users-table select[name
 
 def test_the_role_select_of_the_users_table_shows_its_longest_role(new_context, rig):
     """Users, in French on a desktop: every role select is at least as wide as its longest
-    option needs ("Administrateur"), stays inside its cell and keeps a 44px target."""
+    option needs ("Administrateur"), stays inside its cell and is drawn 28px high (the Console's
+    compact height; its 44px target is an invisible hit area for a touch pointer)."""
     context, page = _french_admin(new_context, rig, VIEWPORT_DESKTOP, "/users")
     try:
         assert page.evaluate(
@@ -165,7 +166,7 @@ def test_the_role_select_of_the_users_table_shows_its_longest_role(new_context, 
         for select in selects:
             assert "Administrateur" in select["options"], select
             assert select["shown"] >= select["natural"] - 0.5, select
-            assert select["inside"] and select["height"] >= 44, select
+            assert select["inside"] and abs(select["height"] - 28) <= 1, select
         assert not _assert_no_page_overflow(page, "Users", 1280)
     finally:
         context.close()

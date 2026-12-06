@@ -182,9 +182,11 @@ def test_audited_surfaces_use_the_glass_token_not_the_beige_fill(
     try:
         glass = page.evaluate(
             """() => { const p = document.createElement('div');
-              p.style.background = 'var(--glass-bg)'; document.body.appendChild(p);
+              p.style.background = 'var(--glass-bg)';
+              // The Console scope re-declares the glass fill, so it is read inside the scope.
+              (document.querySelector('.dashboard-shell--console') || document.body).appendChild(p);
               const c = getComputedStyle(p).backgroundColor; p.remove(); return c; }""")
-        assert glass.startswith("rgba(") or glass.startswith("color("), glass
+        assert glass.startswith(("rgba(", "color(", "rgb(")), glass
         assert page.evaluate(_SURFACES, glass) == []
         assert page.locator("." + present).count() >= 1, "the audited %s is not on %s" % (present, path)
         assert page.evaluate(

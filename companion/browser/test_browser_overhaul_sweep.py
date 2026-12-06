@@ -262,7 +262,18 @@ CASES = (
 )
 
 
-def _open(new_context, server, persona, path, dialog, viewport, lang, scheme):
+# The administrator's Console pages. From 960px they draw compact controls with a 44px hit area
+# that only a touch pointer gets, so the target and box checks on them run on a touch screen.
+CONSOLE_PATHS = ("/fleet", "/users", "/audit", "/update", "/airlines/manage")
+
+
+def _console_desktop(persona, path, viewport):
+    """True for a Console page at a width where the Console look applies."""
+    return (persona == "admin" and path.split("?")[0] in CONSOLE_PATHS
+            and viewport["width"] >= 960)
+
+
+def _open(new_context, server, persona, path, dialog, viewport, lang, scheme, touch=False):
     ids = _ids(server)
     state_dir = server.state_dir
     pair = {
@@ -270,7 +281,7 @@ def _open(new_context, server, persona, path, dialog, viewport, lang, scheme):
         "owner": lambda: fx.user_cookie(state_dir, fx.OWNER_EMAIL),
         "co": lambda: fx.user_cookie(state_dir, fx.USER_EMAIL)}[persona]()
     name, value = pair.split("=", 1)
-    context = new_context(viewport=viewport, color_scheme=scheme)
+    context = new_context(viewport=viewport, color_scheme=scheme, has_touch=touch)
     context.add_cookies([
         {"name": name, "value": value, "url": server.base_url(),
          "httpOnly": True, "sameSite": "Strict"},
@@ -309,7 +320,8 @@ def _target_scopes(dialog, viewport):
 @pytest.mark.parametrize("persona,path,dialog", CASES)
 def test_reworked_pages_hold_the_layout_rules(
         new_context, server, persona, path, dialog, viewport, lang, scheme):
-    context, page = _open(new_context, server, persona, path, dialog, viewport, lang, scheme)
+    context, page = _open(new_context, server, persona, path, dialog, viewport, lang, scheme,
+                          touch=_console_desktop(persona, path, viewport))
     where = "%s%s#%s/%d/%s/%s" % (persona, path, dialog, viewport["width"], lang, scheme)
     try:
         problems = []
@@ -719,8 +731,10 @@ _FREEZE_AT = """
 }
 """
 
+# A Console control is drawn 28px high (a segmented choice 22px inside its 28px track) from
+# 960px; its 44px target is the hit area the touch context measures.
 _BOX_HEIGHTS = """
-(scopes) => {
+([scopes, compact]) => {
   const sel = 'a.calendar-manage, a.login-signin, button, select, summary, '
     + 'input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([type=file])';
   const found = new Set();
@@ -732,7 +746,8 @@ _BOX_HEIGHTS = """
     if (el.matches('.skip-link, .brand__link') || el.closest('.dashboard-sidebar')) continue;
     if (getComputedStyle(el).display === 'inline') continue;
     const height = Math.round(el.getBoundingClientRect().height * 100) / 100;
-    if (height < 44) bad.push(el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]
+    const floor = !compact ? 44 : (el.matches('.theme-option') ? 22 : 28);
+    if (height < floor - 0.5) bad.push(el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]
       + ' ' + height);
   }
   return bad;
@@ -744,7 +759,8 @@ _BOX_HEIGHTS = """
 @pytest.mark.parametrize("persona,path,dialog", PAGES)
 def test_controls_keep_44px_at_every_point_of_the_entrance(
         new_context, server, persona, path, dialog, viewport):
-    context, page = _open(new_context, server, persona, path, dialog, viewport, "fr", "dark")
+    context, page = _open(new_context, server, persona, path, dialog, viewport, "fr", "dark",
+                          touch=_console_desktop(persona, path, viewport))
     try:
         # Reload so the entrance restarts, then freeze it at each phase.
         page.reload(wait_until="commit")
@@ -753,7 +769,8 @@ def test_controls_keep_44px_at_every_point_of_the_entrance(
         problems = []
         for fraction in PHASES:
             page.evaluate(_FREEZE_AT, fraction)
-            problems += ["%s: %s" % (fraction, p) for p in page.evaluate(_BOX_HEIGHTS, scopes)]
+            problems += ["%s: %s" % (fraction, p) for p in page.evaluate(
+                _BOX_HEIGHTS, [scopes, _console_desktop(persona, path, viewport)])]
             problems += ["%s: %s" % (fraction, p) for p in page.evaluate(_TARGETS, scopes)]
         assert not problems, (path, viewport["width"], problems)
     finally:
@@ -819,7 +836,13 @@ def test_cards_tables_and_empty_states_are_glass_on_the_radius_scale(
         new_context, server, persona, path, dialog, viewport):
     context, page = _open(new_context, server, persona, path, dialog, viewport, "en", "light")
     try:
+        flat = _console_desktop(persona, path, viewport)
         for surface in page.evaluate(_SURFACES):
+            if flat:
+                # The Console draws flat, solid surfaces on a radius of at most 6px.
+                assert float(surface["radius"][:-2]) <= 6, (path, surface)
+                assert surface["blur"] == "none", (path, surface)
+                continue
             assert surface["radius"] == "22px", (path, surface)
             assert surface["alpha"] < 1, (path, surface)
         blurred = page.evaluate(_BLURRED)
@@ -965,25 +988,31 @@ def _only(*ids):
     return [c for c in RULE_PAGES if c.id in ids]
 
 # The type scale a heading may use, read from the tokens themselves.
+# On a Console page the tokens are read inside its scope (they are remapped there from 960px)
+# and the Console's own sub-heading size is one more size a heading may use.
 _TOKENS = """
 () => {
+  const scope = document.querySelector('.dashboard-shell--console');
+  const host = scope || document.body;
   const probe = (css) => {
     const e = document.createElement('span');
     e.style.cssText = 'position:absolute;visibility:hidden;font-size:' + css;
-    document.body.appendChild(e);
+    host.appendChild(e);
     const v = getComputedStyle(e).fontSize;
     e.remove();
     return v;
   };
   return {
+    compact: !!scope && window.innerWidth >= 960,
     title: probe('var(--font-page-title-size)'),
     label: probe('var(--font-caption-size)'),
     card: probe('var(--font-card-title-size)'),
     sub: probe('var(--font-heading-size)'),
+    subheading: scope ? probe('var(--console-subheading-size)') : null,
     radius: (() => {
       const e = document.createElement('span');
       e.style.cssText = 'position:absolute;visibility:hidden;border-radius:var(--radius-control)';
-      document.body.appendChild(e);
+      host.appendChild(e);
       const v = getComputedStyle(e).borderRadius;
       e.remove();
       return v;
@@ -1000,7 +1029,8 @@ _HEADINGS = """
     return r.width > 2 && r.height > 2 && !e.closest('[hidden]') &&
       !e.closest('dialog:not([open])') && getComputedStyle(e).visibility !== 'hidden';
   };
-  const allowed = [tokens.label, tokens.card, tokens.sub];
+  const allowed = [tokens.label, tokens.card, tokens.sub].concat(
+    tokens.compact ? [tokens.subheading] : []);
   for (const h of document.querySelectorAll('main h1')) {
     // Home's title is the frame name in the hero, sized by its own contract
     // (48px desktop, 28px phone, 24px under 380px).
@@ -1028,7 +1058,11 @@ _CONTROLS = """
     if (r.width < 2 || r.height < 2 || e.closest('[hidden]') || e.closest('dialog:not([open])')) continue;
     const c = getComputedStyle(e);
     if (c.position === 'absolute' && c.clip !== 'auto') continue;
-    if (r.height < 43.5) bad.push(e.tagName + '.' + e.className + ' height ' + r.height);
+    // A Console field is 28px high from 960px; everywhere else a field is 44px.
+    const floor = tokens.compact ? 27.5 : 43.5;
+    if (r.height < floor || (tokens.compact && r.height > 28.5)) {
+      bad.push(e.tagName + '.' + e.className + ' height ' + r.height);
+    }
     if (c.borderRadius !== tokens.radius) bad.push(e.tagName + '.' + e.className + ' radius ' + c.borderRadius);
   }
   return bad;

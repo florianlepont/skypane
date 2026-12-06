@@ -31,7 +31,10 @@ _REACHABLE = """sel => { const d = document.querySelector(sel);
   d.querySelectorAll('.modal__actions button, .modal__actions a, .modal__close').forEach(el => {
     el.scrollIntoView({block: 'nearest'});
     const r = el.getBoundingClientRect();
-    if (r.height < 43.5 || r.width < 43.5) out.push('small ' + el.className);
+    // The Console draws its buttons 28px from 960px.
+    const floor = document.querySelector('.dashboard-shell--console')
+      && matchMedia('screen and (min-width: 960px)').matches ? 27.5 : 43.5;
+    if (r.height < floor || r.width < floor) out.push('small ' + el.className);
     if (r.top < box.top - 1 || r.bottom > Math.min(box.bottom, innerHeight) + 1) {
       out.push('unreachable ' + el.className);
     }

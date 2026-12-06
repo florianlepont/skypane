@@ -1,0 +1,281 @@
+/* The administrator Console, from 960px: flatter, denser, one hairline and one tint.
+ *
+ * This sheet is linked last and only by Console pages. Every rule is written under the
+ * `dashboard-shell--console` class that page_shell() puts on the shell element of a Console
+ * page, so no personal page and no phone layout can match one. Every declaration that is not
+ * a custom property sits inside a `screen` media query of 960px or wider. A colour literal
+ * appears only in a custom-property definition, like in every other sheet.
+ *
+ * The compact look is mostly a re-declaration of the existing design tokens on the scope
+ * (type sizes, radii, shadows, glass fills), so every shared component flattens without a
+ * rule of its own; the few structural rules sit after the remap.
+ */
+
+/* Light, and the default: the Console colours and lengths. They are declared on the scope
+ * and on the page element that holds it, so the toast regions outside the shell read them too. */
+html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
+  --console-page: #FFFFFF;
+  --console-sidebar: var(--color-canvas);
+  --console-line: #E3E7ED;
+  --console-tint: #EAEEF3;
+  /* The edge of an input, select or search field: at least 3:1 against the page, the sidebar
+   * and the tint. The hairline above is for row separators only. */
+  --console-line-strong: #79818F;
+  --console-sidebar-w: 176px;
+  --console-control-h: 28px;
+  --console-item-h: 28px;
+  --console-row-h: 34px;
+  --console-table-row-h: 32px;
+  --console-list-w: 320px;
+  --console-hit: 44px;
+  --console-subheading-size: 11px;
+  --console-subheading-tracking: 0.06em;
+}
+
+/* Auto-dark: the colours only; the lengths do not depend on the theme. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-ui-theme="light"]):has(.dashboard-shell.dashboard-shell--console), html:not([data-ui-theme="light"]) .dashboard-shell--console {
+    --console-page: var(--color-canvas);
+    --console-sidebar: var(--sky-top);
+    --console-line: #262C3B;
+    --console-tint: #202636;
+    --console-line-strong: #737B8E;
+  }
+}
+
+/* Dark, chosen explicitly. */
+html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[data-ui-theme="dark"] .dashboard-shell--console {
+  --console-page: var(--color-canvas);
+  --console-sidebar: var(--sky-top);
+  --console-line: #262C3B;
+  --console-tint: #202636;
+  --console-line-strong: #737B8E;
+}
+
+@media screen and (min-width: 960px) {
+  /* The Console type scale (page title 18, headings and body 13, captions 12), the flat
+   * radius and shadow scale, and one flat fill and hairline for every surface. A shared
+   * component reads these tokens, so it flattens without a rule of its own. Sizes that
+   * inherit are computed at the body, so the scope sets its own text size too. The pill
+   * radius and the spacing scale are deliberately not remapped: switches, dots and layout
+   * keep their shape. */
+  .dashboard-shell--console {
+    --font-page-title-size: 18px;
+    --font-heading-size: 13px;
+    --font-card-title-size: 13px;
+    --font-body-size: 13px;
+    --font-label-size: 13px;
+    --font-caption-size: 12px;
+    --tracking-title: -0.01em;
+    --radius-control: 6px;
+    --radius-card: 6px;
+    --radius-sheet: 6px;
+    --radius-8: 6px;
+    --radius-10: 6px;
+    --radius-12: 6px;
+    --radius-chip: 4px;
+    --shadow-glass: none;
+    --shadow-control: none;
+    --shadow-control-hover: none;
+    --shadow-card: none;
+    --shadow-card-hover: none;
+    --shadow-pop: none;
+    --glass-bg: var(--console-page);
+    --glass-solid: var(--console-page);
+    --color-dominant: var(--console-page);
+    --glass-border: var(--console-line);
+    --glass-hairline: var(--console-line);
+    --color-border: var(--console-line);
+    --color-secondary: var(--console-tint);
+    --glass-highlight: transparent;
+    font-size: var(--font-body-size);
+  }
+
+  /* The page behind a Console page is one flat colour, not the sky gradient. */
+  html:has(.dashboard-shell.dashboard-shell--console) {
+    background: var(--console-page);
+  }
+
+  /* No surface blurs what is behind it, whatever rule asks for it. */
+  .dashboard-shell.dashboard-shell--console,
+  .dashboard-shell.dashboard-shell--console * {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .dashboard-shell--console dialog::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Section headings and list group labels: small, bold, uppercase, in the main text
+   * colour. The one place the app uses an uppercase label voice besides its two older
+   * exceptions. */
+  .dashboard-shell--console .section-label {
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .row__detail,
+  .dashboard-shell--console .text-hint {
+    font-size: var(--font-caption-size);
+  }
+
+  /* The release list's head is as tall as its 22px chip whether or not a row has one, so the
+   * version and the count under it sit at the same offset in every row at the smaller type. */
+  .dashboard-shell--console .update-item__head {
+    min-height: 22px;
+  }
+
+  /* Compact controls: every button, input and select is drawn 28px high, whatever the
+   * pointer. The base rules force 44px on both axes, so both minimums are overridden. */
+  .dashboard-shell--console .btn {
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    min-width: var(--console-control-h);
+    padding-inline: var(--space-12);
+  }
+
+  .dashboard-shell--console .btn.btn--icon,
+  .dashboard-shell--console .btn.airlines-act--icon {
+    width: var(--console-control-h);
+    min-width: var(--console-control-h);
+    padding: 0;
+  }
+
+  .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]),
+  .dashboard-shell.dashboard-shell--console select {
+    box-sizing: border-box;
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    min-width: var(--console-control-h);
+    padding-block: 0;
+    border: 1px solid var(--console-line-strong);
+    font-size: var(--font-body-size);
+  }
+
+  .dashboard-shell--console textarea {
+    border-color: var(--console-line-strong);
+  }
+
+  /* The Save, Cancel and Confirm row of a dialog is compact like every other button. */
+  .dashboard-shell--console dialog.modal .modal__actions > button,
+  .dashboard-shell--console dialog.modal .modal__actions > form > button,
+  .dashboard-shell--console dialog.modal .modal__actions > a.modal__dismiss {
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    min-width: 0;
+    padding-block: 0;
+  }
+
+  /* A segmented control (a track of two to five choices) is 28px: 22px choices inside the
+   * 2px padding and 1px edge of the track. */
+  .dashboard-shell--console .theme-form .theme-option {
+    height: calc(var(--console-control-h) - 6px);
+  }
+}
+
+/* The base rule that centres a text-only button's capitals pads by a 44px box; the compact
+ * button pads by its own 28px. */
+@media screen and (min-width: 960px) {
+  @supports (text-box: trim-both cap alphabetic) and (padding: 1cap) {
+    .dashboard-shell--console .btn:not(:has(> *)) {
+      padding-block: calc((var(--console-control-h) - 1cap) / 2 - var(--btn-border, 1px));
+    }
+  }
+}
+
+/* Touch laptops and tablets from 960px draw exactly the same compact controls. Only the
+ * target grows, invisibly, to 44px: a pseudo-element on buttons and segmented choices, a
+ * transparent border on fields (which cannot draw a pseudo-element). Nothing drawn moves and
+ * nothing is spaced further apart; where controls sit closer than the target, the hit areas
+ * overlap and the drawn controls stay on top. */
+@media screen and (min-width: 960px) and (any-pointer: coarse), screen and (min-width: 960px) and (pointer: coarse) {
+  .dashboard-shell--console .btn,
+  .dashboard-shell--console dialog.modal .modal__actions > button,
+  .dashboard-shell--console dialog.modal .modal__actions > form > button,
+  .dashboard-shell--console dialog.modal .modal__actions > a.modal__dismiss {
+    position: relative;
+  }
+
+  /* The 44px target centred on the control: it reaches past the padding box by half of
+   * what is missing, so a bordered and a borderless button both end 44px tall, and a control
+   * narrower than 44px grows sideways too. */
+  .dashboard-shell--console .btn::after,
+  .dashboard-shell--console dialog.modal .modal__actions > button::after,
+  .dashboard-shell--console dialog.modal .modal__actions > form > button::after,
+  .dashboard-shell--console dialog.modal .modal__actions > a.modal__dismiss::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
+  }
+
+  /* The hover label of a picture button owns its ::after. */
+  .dashboard-shell--console .btn.airlines-act--icon::after {
+    content: none;
+  }
+
+  .dashboard-shell--console .btn.airlines-act--icon::before {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2);
+  }
+
+  /* The choice clips its label with an ellipsis; the clip margin lets its target reach
+   * past the box without letting the label out. */
+  .dashboard-shell--console .theme-form .theme-option {
+    position: relative;
+    overflow: clip;
+    overflow-clip-margin: 11px;
+  }
+
+  .dashboard-shell--console .theme-form .theme-option::after {
+    content: "";
+    position: absolute;
+    inset: -11px 0;
+  }
+
+  /* A field draws its 28px box with the edge inside the padding box (an inset shadow) and
+   * carries the hit area as a transparent border above and below, pulled back by the same
+   * negative margin so nothing around it moves. The radius is elliptical so the padding
+   * box keeps its 6px corners inside the 8px border. */
+  .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]),
+  .dashboard-shell.dashboard-shell--console select {
+    height: var(--console-hit);
+    min-height: var(--console-hit);
+    margin-block: -8px;
+    border-width: 8px 0;
+    border-color: transparent;
+    padding-inline-start: calc(var(--space-sm) + 1px);
+    border-radius: var(--radius-control) / calc(var(--radius-control) + 8px);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--console-line-strong);
+  }
+
+  /* The focus ring is redrawn on the drawn box; the transparent outline is what forced
+   * colours show. */
+  .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]):focus-visible,
+  .dashboard-shell.dashboard-shell--console select:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+}
+
+/* Forced colours paint a transparent border, so the field's hit-area border would show as a
+ * heavy band. A field then goes back to a plain, bordered 28px box. */
+@media screen and (min-width: 960px) and (any-pointer: coarse) and (forced-colors: active), screen and (min-width: 960px) and (pointer: coarse) and (forced-colors: active) {
+  .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]),
+  .dashboard-shell.dashboard-shell--console select {
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    margin-block: 0;
+    border: 1px solid ButtonBorder;
+    border-radius: var(--radius-control);
+    padding-inline-start: var(--space-sm);
+    background-clip: border-box;
+    box-shadow: none;
+  }
+}

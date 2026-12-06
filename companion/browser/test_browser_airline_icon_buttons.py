@@ -14,6 +14,7 @@ from companion.browser.test_browser_airline_helpers import seed_airline_editor
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
 )
+from companion.browser.test_browser_console_helpers import tap_floor
 from server import history_db
 
 pytestmark = pytest.mark.browser
@@ -153,7 +154,8 @@ def test_the_missing_illustrations_rows_use_the_same_icon_button(
         buttons = section.locator("button.airlines-act--icon")
         assert buttons.count() > 0
         first = buttons.first
-        assert _box(first)["w"] >= 44 and _box(first)["h"] >= 44
+        floor = tap_floor(page, 44)
+        assert _box(first)["w"] >= floor and _box(first)["h"] >= floor
         assert first.inner_text().strip() == ""
         label = first.get_attribute("aria-label")
         assert label.startswith(ADD_ARIA[lang].split(" Air France")[0]) and "," in label, label

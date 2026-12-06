@@ -14,7 +14,9 @@ import pytest
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, _assert_no_page_overflow, _login, _no_js_page)
+    VIEWPORT_DESKTOP, _assert_no_page_overflow, _login, _no_js_page,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from server import history_db
 from server.plane import illustrations, manual_resolutions
 
@@ -78,7 +80,8 @@ def test_the_section_fits_the_screen_with_44px_buttons(new_context, make_app_ser
             """sel => [...document.querySelectorAll(sel + ' .airlines-missing__add')].map(
               e => { const b = e.getBoundingClientRect();
                      return [b.width, b.height, b.left, b.right]; })""", SECTION)
-        assert boxes and all(w >= 44 - 0.5 and h >= 44 - 0.5 for w, h, _l, _r in boxes), boxes
+        floor = tap_floor(page, 44) - 0.5
+        assert boxes and all(w >= floor and h >= floor for w, h, _l, _r in boxes), boxes
         assert all(left >= 0 and right <= size[0] + 0.5 for _w, _h, left, right in boxes), boxes
         inside = page.evaluate(
             """sel => { const list = document.querySelector(sel + ' .airlines-missing__list').getBoundingClientRect();

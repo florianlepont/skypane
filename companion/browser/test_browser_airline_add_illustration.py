@@ -13,7 +13,9 @@ import pytest
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor as _seed
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _no_js_page)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _no_js_page,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import illustrations
 
 pytestmark = pytest.mark.browser
@@ -103,7 +105,8 @@ def test_the_actions_are_cancel_and_upload_and_upload_waits_for_a_picture(
         upload = dialog.locator(".lightbox__upload")
         assert upload.is_disabled() and upload.get_attribute("aria-disabled") == "true"
         cancel, send = (b.bounding_box() for b in (actions.nth(0), actions.nth(1)))
-        assert cancel["x"] < send["x"] and min(cancel["height"], send["height"]) >= 44 - 0.5
+        assert cancel["x"] < send["x"] and min(cancel["height"], send["height"]) >= (
+            tap_floor(page, 44) - 0.5)
         panel = dialog.bounding_box()
         assert send["x"] + send["width"] <= panel["x"] + panel["width"] + 0.5
         # The end of the row, not its start.

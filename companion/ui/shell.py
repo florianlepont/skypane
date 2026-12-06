@@ -536,6 +536,21 @@ def _splash_preload(active, bare, device_config):
         active, prefs.current_request_path() or "", device_config)
 
 
+def _shell_modifier(active, bare):
+    """The modifier class of the shell element.
+
+    A bare page carries no navigation, so it takes the bare modifier alone. A Console page
+    carries the scope the Console stylesheet is written under. An empty `active` (an error
+    page) carries none, because no area stylesheet is linked there and the scope would name
+    rules the page does not have.
+    """
+    if bare:
+        return " dashboard-shell--bare"
+    if active and current_space(active) == CONSOLE_SPACE:
+        return " dashboard-shell--console"
+    return ""
+
+
 def page_shell(
         title, active, body, ui_theme="auto", flash=None, banner=None,
         health_alert=None, lang=None, device_config=None, scripts=(),
@@ -639,7 +654,7 @@ def page_shell(
         "splash": ui_splash.splash_html(_splash_preload(active, bare, device_config)),
         "splash_boot_src": SPLASH_BOOT_SCRIPT_SRC,
         "splash_src": SPLASH_SCRIPT_SRC,
-        "shell_modifier": " dashboard-shell--bare" if bare else "",
+        "shell_modifier": _shell_modifier(active, bare),
         "sidebar_aside": "" if bare else _sidebar_aside_html(
             active, frame_notice, brand_inner_sidebar, sidebar_html, sidebar_footer_html),
         "main_id": SKIP_LINK_TARGET_ID,

@@ -9,7 +9,10 @@ import shutil
 import pytest
 
 from companion import auth
-from companion.browser.test_browser_ux_helpers import _assert_no_page_overflow, _login, seed_state_dir
+from companion.browser.test_browser_ux_helpers import (
+    _assert_no_page_overflow, _login, seed_state_dir,
+)
+from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import illustrations, manual_resolutions
 
 pytestmark = pytest.mark.browser
@@ -88,7 +91,7 @@ def test_the_menu_lists_rename_first_and_the_dialog_fits(new_context, make_app_s
         assert field.input_value() == LONG_NAME
         for button in (dialog.locator("button[type=submit]"), dialog.locator("[data-modal-close]").last):
             box = button.bounding_box()
-            assert box["height"] >= 43
+            assert box["height"] >= tap_floor(page, 43) - 0.5
         _assert_no_page_overflow(page, "rename dialog")
     finally:
         context.close()

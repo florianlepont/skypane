@@ -7,8 +7,10 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow,
-    _login, seed_state_dir)
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
+    seed_state_dir,
+)
+from companion.browser.test_browser_console_helpers import on_console_desktop
 
 pytestmark = pytest.mark.browser
 
@@ -72,7 +74,9 @@ def test_page_title_is_visible_on_every_page_and_close_to_the_app_bar(
                 " === Infinity)", timeout=10000)
             state = _title_state(page)
             assert state["count"] == 1 and state["text"], (route, state)
-            assert state["width"] > 40 and state["height"] > 20, (route, state)
+            # The Console page title is 18px from 960px, so its line is a little under 20px tall.
+            min_height = 16 if on_console_desktop(page) else 20
+            assert state["width"] > 40 and state["height"] > min_height, (route, state)
             assert state["clip"] == "none", (route, state)
             assert state["hidden"] is False, (route, state)
             # Home's title sits in the hero, below its notification, not under the app bar.
