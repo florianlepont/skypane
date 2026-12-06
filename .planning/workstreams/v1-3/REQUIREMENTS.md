@@ -11,7 +11,7 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 ### Update policy (SEED-018)
 
 - [x] **UPD-01**: An owner can set a frame's update mode to automatic (the default, for every frame including the live one) or ask me.
-- [x] **UPD-02**: In ask-me mode the owner sees an "update available" card with release notes in English and French and can accept it or postpone it for a bounded time.
+- [x] **UPD-02**: In ask-me mode the owner sees an "update available" card on the frame's Frame settings page (`/devices/<id>/frame-settings`) and can install the release, or cancel an accepted update before the frame installs it; the release notes are shown in English behind a "What's new" disclosure, and the interface around them is in English and French. A critical update installs without approval at the next wake, outside quiet hours and with enough battery.
 - [x] **UPD-03**: An administrator can pause a release per hardware type at any time, including after frames have acknowledged it; a paused release is no longer offered.
 - [x] **UPD-04**: An administrator can mark a release critical; it overrides a frame's mode but never the low-battery rule or quiet hours.
 - [x] **UPD-05**: A release pauses itself after too many early failures or rollbacks across frames, and one frame's failures no longer fail the whole hardware type.
