@@ -28,8 +28,8 @@ addresses or secrets appear here; hosts are written `<public-host>` and
   to Install automatically follow it; nothing is promoted by default.
 - An administrator can pause a release for a type (also after frames received
   it), mark it critical, cancel a promotion, and give one frame its attempts
-  back ("Retry"). A breaker pauses a release by itself when two different
-  frames of a type fail early on it.
+  back ("Retry"). A breaker pauses a release by itself when frames of two
+  different owners of a type fail early on it.
 - Each frame has its own page, Frame settings (`/devices/<id>/frame-settings`
   on `<companion-host>`), reached from the gear on the frame's row in
   Account, My frames. It groups the frame's name, who can manage it (inline,
@@ -78,8 +78,8 @@ Read these before the first deploy and before any rollback.
 5. **Frames do not affect each other.** The first frame to install a release
    does not cancel the offer for the other frames of the type, and one frame's
    failures stop only that frame after its 3 attempts; they never fail the
-   type. Only two different frames failing early on the same release trips the
-   breaker.
+   type. Only frames of two different owners failing early on the same release trips
+   the breaker.
 
 ## 4. Migration notes
 
@@ -129,12 +129,16 @@ Do these in order, only after the gate (section 1) allows a deploy.
   failures" also clears the failure evidence and every frame's attempts on it.
   A frame in the middle of installing finishes (the offer was already
   delivered); frames not yet offered get nothing.
-- **Breaker.** Two different frames of one type reporting an early failure or a
-  rollback of the same release within 72 hours of its promotion (or of the
-  administrator's schedule of it) pause it automatically, with the reason
-  "Paused automatically after failures on N frames". Every counted failure
-  counts, a failed download included. One frame alone never pauses it. Read
-  the failures before you resume: resuming clears the evidence.
+- **Breaker.** Frames of two different owners of one type reporting an early
+  failure or a rollback of the same release within 72 hours of its promotion
+  (or of the administrator's schedule of it) pause it automatically, with the
+  reason "Paused automatically after failures for N owners". The owner is the
+  one the fleet database records (co-managers are not owners); a frame it does
+  not know counts as an owner of its own. Every counted failure counts, a
+  failed download included. One frame, or one owner's frames, never pause it:
+  with a single owner the breaker cannot trip, and each frame still stops after
+  its own 3 attempts. Read the failures before you resume: resuming clears the
+  evidence.
 - **Critical.** Mark a release critical only for an urgent fix. It lifts one
   thing: a frame whose owner chose to be asked first no longer waits for the
   owner. It never reaches a frame in quiet hours, never a frame whose battery
@@ -194,9 +198,10 @@ Use a scratch state directory, never the production one. Tick each item.
       Cancel on the "Update on its way" card brings the offer back.
 - [ ] Pause the release: both frames, including one that already received the
       offer, get nothing on their next poll. Resume: they are offered it again.
-- [ ] Make two different frames fail the release inside 72 hours (report a
-      failure token for each): the release is paused with "Paused
-      automatically". One frame failing alone does not pause it.
+- [ ] Make frames of two different owners fail the release inside 72 hours
+      (report a failure token for each): the release is paused with "Paused
+      automatically". One frame failing alone, or two frames of one owner, does
+      not pause it.
 - [ ] Make one frame fail 3 times: it appears under Frames in error with
       `3/3 attempts`; the other frame is unaffected; Retry clears only that row.
 - [ ] Mark the release critical: an ask-first frame is offered it without
@@ -216,5 +221,5 @@ Use a scratch state directory, never the production one. Tick each item.
 - Whether to promote the first release per type immediately after the deploy
   or after the explicit installs on the second type and the live frame (the
   order in section 5 assumes the latter).
-- Whether to keep the 72-hour breaker window and the two-frame threshold
+- Whether to keep the 72-hour breaker window and the two-owner threshold
   (both are constants and can be changed in a later change).

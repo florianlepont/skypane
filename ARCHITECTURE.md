@@ -841,11 +841,18 @@ the battery gate, a pause, the attempt limit or the upgrade-only rule.
 A release can be paused for its type, even after frames received it; a paused
 release is offered to nobody through either source. Failures are accounted per
 frame and release: a frame stops after three counted failures on one release,
-and one frame's failures never stop another frame or fail the type. When two
-different frames of one type report an early failure or a rollback on the same
-release within 72 hours of its promotion or schedule, the release pauses
-itself (the breaker); an administrator resumes it, which clears that
-evidence. The first frame to install a release does not withdraw the offer for
+and one frame's failures never stop another frame or fail the type. When
+frames of two different owners of one type report an early failure or a
+rollback on the same release within 72 hours of its promotion or schedule, the
+release pauses itself (the breaker); an administrator resumes it, which clears
+that evidence. The owner is the one `fleet.db` holds for the frame (read by the
+poll process, never taken from the device report; co-managers are not owners),
+and a frame `fleet.db` does not know counts as an owner of its own. With a
+single owner the breaker cannot trip; each of that owner's frames still stops
+after its own three attempts. The evidence rows of the `policy` object gain an
+optional `owner` user id (expand-only: rows without one still load and count
+per frame until `fleet.db` names their owner). The first frame to install a
+release does not withdraw the offer for
 the other frames of the type.
 
 **Wake interval.** Each frame has its own saved `wake_interval_s`
@@ -1025,7 +1032,7 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | `devices.json`, `byos_state.json` (retired) | root, until quarantined | nothing: the release neither reads nor writes them | `server/fleet_migrate.py` (one-time import) and `server/retire_legacy_state.py` only | yes while present | retired identity files; the owner-run `python3 -m server.retire_legacy_state` moves them into `retired-legacy/<UTC date>/`, see "Duplicated or overlapping data" |
 | `retired-legacy/<UTC date>/` | root | `server/retire_legacy_state.py --apply` (rename only, never deletes) | nobody (kept for recovery) | yes | the quarantine directory: the retired identity files at its top and any per-frame copies under `devices/<id>/` |
 | `live_frame_macs.json` | root | `server/device_dirs.py` | device server | yes | the one record of which frame is the live one that survives an unreadable `fleet.db` (only used in the short window where `fleet.db` stops answering after a request was authenticated); rewritten with the current live set at each claim and each auto-directory add, so a MAC that is no longer live leaves it at the next such write |
-| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; companion Update page (schedule and cancel of a release in `registry.json`); companion Versions page (the registry's `policy` object: recommended release, pauses, critical flag, retry of one frame's attempts); poll process (reconcile of the device reports into `registry.json`, including each frame's attempts, last result and the breaker's evidence); device server (`device_report.json` only) | device server; companion Update, Versions and Frame settings pages; poll process | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers; the `policy` object is expand-only and omitted from the file while empty, and holds at most 64 releases per map and 512 frame rows per release; its frame rows are keyed by the device's report key, so it is private state and no page echoes the key; a previous release ignores the object and drops it on its next registry write |
+| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; companion Update page (schedule and cancel of a release in `registry.json`); companion Versions page (the registry's `policy` object: recommended release, pauses, critical flag, retry of one frame's attempts); poll process (reconcile of the device reports into `registry.json`, including each frame's attempts, last result and the breaker's evidence); device server (`device_report.json` only) | device server; companion Update, Versions and Frame settings pages; poll process | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers; the `policy` object is expand-only and omitted from the file while empty, and holds at most 64 releases per map and 512 frame rows per release; its frame rows are keyed by the device's report key (the breaker's evidence rows also hold the frame owner's user id), so it is private state and no page echoes the key; a previous release ignores the object and drops it on its next registry write |
 | `illustration_overrides/`, `illustration_conflicts/`, `gallery/` | root (gallery also per frame) | companion (overrides); poll process (gallery) | poll process, companion | yes (root) | read and written at the fleet root for every frame; a per-frame override directory is no longer read or backed up, and is moved into `retired-legacy/` by `server/retire_legacy_state.py`; no code writes `illustration_conflicts/` any more, it is archived while it exists |
 | Regenerable or short-lived: `panel.bin`, `fleet_status.json`, `request_ledger.json`, `adsbdb_shared_cache.json*`, `check_interval_experiment.json`, `pairing/`, `img/`, `theme_previews/`, `frame_previews/`, `*.lock`, `caddy-access*.log*` | root and per frame | various | various | no, by design | rebuilt by the next poll, or expire within hours |
 

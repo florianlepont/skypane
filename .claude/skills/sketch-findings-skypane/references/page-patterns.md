@@ -289,8 +289,8 @@ frame). Console label "Airline editor", bar label "Editor".
     right, the whole 64px row is the label). The one primary button ends the card: "Promote <version>" for
     the newest, "Promote the selected version" once another radio is checked (a `:has()` rule, no script).
   - **Breaker sentence:** a tripped release is a warning card "Paused automatically" saying how many
-    different frames failed within how many hours of the promotion; the policy rows show the window and
-    the `failed/needed` count.
+    different owners had a frame fail within how many hours of the promotion; the policy rows show the window and
+    the `owners failed/needed` count.
   - **Owner note:** one read-only block, prefilled from the release tag or commit message (any language),
     with a help line that it cannot be edited here. No hardware-type chooser: promotion applies to the
     section's type. No postponement control anywhere.

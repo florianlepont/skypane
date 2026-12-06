@@ -117,7 +117,7 @@ _CRITICAL_DETAIL = i18n.msg(
 _POLICY_LABEL = i18n.msg("release_policy.policy_label", "Release policy")
 _ROW_PROMOTED = i18n.msg("release_policy.row_promoted", "Promoted")
 _ROW_BREAKER = i18n.msg("release_policy.row_breaker", "Breaker")
-_BREAKER_VALUE = i18n.msg("release_policy.breaker_value", "%d h · %d/%d failed")
+_BREAKER_VALUE = i18n.msg("release_policy.breaker_value", "%d h · %d/%d owners failed")
 _PAUSE = i18n.msg("release_policy.pause", "Pause")
 _CLEAR = i18n.msg("release_policy.clear", "Cancel promotion")
 _RESUME_CLEAR = i18n.msg("release_policy.resume_clear", "Resume and clear the failures")
@@ -127,11 +127,12 @@ _PAUSED_DETAIL = i18n.msg(
     "No more offers, even for frames that already received it.")
 _TRIP_TITLE = i18n.msg("release_policy.trip_title", "Paused automatically")
 _TRIP_DETAIL = i18n.msg(
-    "release_policy.trip_detail", "%d different frames failed within %d h of promotion.")
+    "release_policy.trip_detail",
+    "%d different owners had a frame fail within %d h of promotion.")
 _PAUSED_LABEL = i18n.msg("release_policy.paused_label", "Paused releases")
 _PAUSED_BY_ADMIN = i18n.msg("release_policy.paused_by_admin", "Paused by an administrator")
 _PAUSED_BY_BREAKER = i18n.msg(
-    "release_policy.paused_by_breaker", "Paused automatically after failures on %d frames")
+    "release_policy.paused_by_breaker", "Paused automatically after failures for %d owners")
 
 _ERRORS_LABEL = i18n.msg("release_policy.errors_label", "Frames in error")
 _RETRY = i18n.msg("release_policy.retry", "Retry")
@@ -281,7 +282,7 @@ class Candidate(NamedTuple):
 
 class Section(NamedTuple):
     """One hardware type's facts for the page: the promoted release, the paused
-    releases, the breaker's count of failed frames on the promoted release, the
+    releases, the breaker's count of owners with a failed frame on the promoted release, the
     `Candidate`s that can be promoted (newest first), one row per frame and the
     instant the ages are measured from."""
 
@@ -289,7 +290,7 @@ class Section(NamedTuple):
     label: str
     recommended: dict | None
     paused: list
-    breaker_frames: int
+    breaker_owners: int
     candidates: list
     rows: list
     now: str = ""
@@ -312,7 +313,7 @@ def build_section(hardware_type, label, registry, view, rows, now=""):
         if not release.get("bench") and release["version"] not in skip
         and versions.at_or_above_floor(release["version"], floor)]
     evidence = (registry.get("policy") or {}).get("breaker") or {}
-    seen = len(evidence.get(recommended["version"], {})) if recommended else 0
+    seen = firmware_offer.breaker_owner_count(evidence.get(recommended["version"])) if recommended else 0
     return Section(
         hardware_type, label, recommended, paused, seen, candidates, list(rows), now)
 
@@ -443,13 +444,13 @@ def _critical_row(section):
 
 
 # The hours after promotion in which the breaker counts failures, and how many
-# different failing frames pause a release on their own.
+# different owners of failing frames pause a release on their own.
 _BREAKER_HOURS = firmware_offer.BREAKER_EARLY_WINDOW_S // _HOUR_S
-_BREAKER_FRAMES = firmware_offer.BREAKER_DISTINCT_FRAMES
+_BREAKER_OWNERS = firmware_offer.BREAKER_DISTINCT_OWNERS
 
 
 def _breaker_value(section):
-    return i18n.t(_BREAKER_VALUE) % (_BREAKER_HOURS, section.breaker_frames, _BREAKER_FRAMES)
+    return i18n.t(_BREAKER_VALUE) % (_BREAKER_HOURS, section.breaker_owners, _BREAKER_OWNERS)
 
 
 def _policy_rows(section):

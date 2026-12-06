@@ -318,7 +318,7 @@ def test_release_policy_runbook_names_every_brake():
     _assert_all_present(_policy_section(), (
         "Promote", "Cancel promotion", "Pause", "Resume", "Critical", "Retry",
         "Frames in error", "Breaker", "72 hours", "3700 mV", "3 counted attempts",
-        "two different frames", "quiet hours",
+        "two different owners", "quiet hours",
         "installs anything it was not offered",
     ))
 

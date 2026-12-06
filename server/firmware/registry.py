@@ -50,11 +50,12 @@ import json
 import os
 import re
 import secrets
+import sqlite3
 import sys
 import time
 from datetime import datetime, timezone
 
-from server import atomic_io, hardware
+from server import atomic_io, fleet_db, hardware
 from server.firmware import image as firmware_image
 from server.firmware.offer import (  # noqa: F401
     COUNTED_FAILURES,
@@ -74,6 +75,7 @@ from server.firmware.offer import (  # noqa: F401
     _newest_event_for_schedule,
     _newest_release_published_at,
     _release_views,
+    _valid_owner,
     acknowledged,
     at_or_above_floor,
     compute_offer,
@@ -422,11 +424,18 @@ def _normalise_last_result_row(value):
 
 
 def _normalise_breaker_row(value):
+    """One evidence row: the failure token and time, and the owner id the
+    frame had when it failed, when one was recorded. A malformed owner is
+    dropped and the evidence kept, so an older document still loads.
+    """
     if not isinstance(value, dict):
         return None
     if value.get("token") not in RESULT_TOKENS or not isinstance(value.get("at"), str):
         return None
-    return {"token": value["token"], "at": value["at"]}
+    row = {"token": value["token"], "at": value["at"]}
+    if _valid_owner(value.get("owner")):
+        row["owner"] = value["owner"]
+    return row
 
 
 def _normalise_breaker(raw):
@@ -1099,7 +1108,8 @@ def pause_release(state_dir, version, now=None, hardware_type=hardware.LEGACY_KE
     not a frame has already been offered it: "paused", "already_paused"
     (the first record is kept) or "unknown" (not a release of this
     document). `by` is "admin" or "breaker", `reason` "admin" or
-    "early_failures"; `frames` and `tokens` carry the breaker's evidence.
+    "early_failures"; `frames` and `tokens` carry the breaker's evidence
+    (`frames` is the number of distinct owners counted).
     """
     if by not in _PAUSE_ACTORS or reason not in _PAUSE_REASONS:
         raise ValueError("unknown pause actor or reason")
@@ -1197,17 +1207,40 @@ def cancel_schedule(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
 # The locked read-modify-write around reconcile() and the type listing the
 # Update page reads. The pure decision functions are in server/firmware/offer.py.
 
+def fleet_owners(state_dir):
+    """Frame key (MAC) to owner user id, as fleet.db holds it. Read-only and
+    never raises: with no fleet.db, an unmigrated or unreadable one, the
+    map is empty and every frame is unowned. Co-managers are not owners.
+    Nothing a device reports is consulted.
+    """
+    try:
+        conn = fleet_db.connect_readonly(state_dir)
+    except (fleet_db.FleetDbError, sqlite3.Error, OSError):
+        return {}
+    try:
+        if fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is None:
+            return {}
+        return fleet_db.owner_ids_by_mac(conn)
+    except (fleet_db.FleetDbError, sqlite3.Error, OSError):
+        return {}
+    finally:
+        conn.close()
+
+
 def apply_reconcile(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
     """The one locked I/O wrapper around reconcile(), used by the poll
     loop. Writes only when reconcile changed the document, and logs a
-    release the breaker paused by version and type only.
+    release the breaker paused by version and type only. The owners the
+    breaker counts are read from fleet.db before the registry lock is
+    taken, so no database read runs while it is held.
     """
     now = now if now is not None else _utc_now_iso()
     _checked_type(hardware_type)
+    owners = fleet_owners(state_dir)
     with registry_lock(state_dir):
         registry = _load_registry_for_write(state_dir, hardware_type)
         device_report = load_device_report(state_dir)
-        new_registry, outcomes = reconcile(registry, device_report, now)
+        new_registry, outcomes = reconcile(registry, device_report, now, owners)
         if new_registry != registry:
             _save_registry(state_dir, new_registry, hardware_type)
         for kind, version, reason in outcomes:
