@@ -294,3 +294,31 @@ def test_the_administrators_schedule_still_reaches_an_ask_me_frame(fleet, server
         quiet_hours_start=_paris_hm(-1), quiet_hours_end=_paris_hm(+2))
     offer = _poll(server, frame, battery_mv=None)["firmware"]
     assert offer["version"] == OTHER
+
+
+def test_the_administrators_schedule_needs_a_known_battery_reading_at_the_level(fleet, server):
+    state_dir = fleet.live.state_dir
+    publish_for_type(state_dir, OTHER, SIM_TYPE)
+    assert firmware_registry.schedule_release(
+        state_dir, OTHER, OLD, hardware_type=SIM_TYPE) == "scheduled"
+    frame = fleet.frames[0]
+    assert _poll(server, frame, battery_mv="3650")["firmware"] is None
+    assert _offered_events(state_dir, frame) == []
+    assert _poll(server, frame, battery_mv="3700")["firmware"]["version"] == OTHER
+    # The recommended path refuses an unknown reading; the schedule does not.
+    assert _poll(server, frame, battery_mv="0")["firmware"]["version"] == OTHER
+    assert _poll(server, frame, battery_mv=None)["firmware"]["version"] == OTHER
+
+
+def test_the_administrators_schedule_is_withheld_below_the_level_inside_quiet_hours(
+        fleet, server):
+    state_dir = fleet.live.state_dir
+    publish_for_type(state_dir, OTHER, SIM_TYPE)
+    assert firmware_registry.schedule_release(
+        state_dir, OTHER, OLD, hardware_type=SIM_TYPE) == "scheduled"
+    frame = fleet.frames[0]
+    device_config.save_device_config(
+        frame.state_dir, quiet_hours_enabled=True,
+        quiet_hours_start=_paris_hm(-1), quiet_hours_end=_paris_hm(+2))
+    assert _poll(server, frame, battery_mv="3650")["firmware"] is None
+    assert _poll(server, frame, battery_mv="3900")["firmware"]["version"] == OTHER

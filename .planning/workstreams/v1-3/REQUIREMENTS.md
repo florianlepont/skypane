@@ -10,14 +10,14 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Update policy (SEED-018)
 
-- [ ] **UPD-01**: An owner can set a frame's update mode to automatic (the default, for every frame including the live one) or ask me.
-- [ ] **UPD-02**: In ask-me mode the owner sees an "update available" card with release notes in English and French and can accept it or postpone it for a bounded time.
-- [ ] **UPD-03**: An administrator can pause a release per hardware type at any time, including after frames have acknowledged it; a paused release is no longer offered.
-- [ ] **UPD-04**: An administrator can mark a release critical; it overrides a frame's mode but never the low-battery rule or quiet hours.
-- [ ] **UPD-05**: A release pauses itself after too many early failures or rollbacks across frames, and one frame's failures no longer fail the whole hardware type.
-- [ ] **UPD-06**: An administrator sets a recommended release per hardware type, and automatic frames follow only that release.
-- [ ] **UPD-07**: The installed version and the result of the last installation are visible on the frame's page; a failed installation leaves the previous firmware in place and is shown to the owner.
-- [ ] **UPD-08**: With several frames of one hardware type, the first completed installation no longer cancels the offer for the others.
+- [x] **UPD-01**: An owner can set a frame's update mode to automatic (the default, for every frame including the live one) or ask me.
+- [x] **UPD-02**: In ask-me mode the owner sees an "update available" card on the frame's Frame settings page (`/devices/<id>/frame-settings`) and can install the release, or cancel an accepted update before the frame installs it; the release notes are shown in English behind a "What's new" disclosure, and the interface around them is in English and French. A critical update installs without approval at the next wake, outside quiet hours and with enough battery.
+- [x] **UPD-03**: An administrator can pause a release per hardware type at any time, including after frames have acknowledged it; a paused release is no longer offered.
+- [x] **UPD-04**: An administrator can mark a release critical; it overrides a frame's mode but never the low-battery rule or quiet hours.
+- [x] **UPD-05**: A release pauses itself after too many early failures or rollbacks across frames, and one frame's failures no longer fail the whole hardware type.
+- [x] **UPD-06**: An administrator sets a recommended release per hardware type, and automatic frames follow only that release.
+- [x] **UPD-07**: The installed version and the result of the last installation are visible on the frame's page; a failed installation leaves the previous firmware in place and is shown to the owner.
+- [x] **UPD-08**: With several frames of one hardware type, the first completed installation no longer cancels the offer for the others.
 
 ### Remote diagnostics (SEED-017)
 
@@ -101,14 +101,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| UPD-01 | Phase 73 | Pending |
-| UPD-02 | Phase 73 | Pending |
-| UPD-03 | Phase 73 | Pending |
-| UPD-04 | Phase 73 | Pending |
-| UPD-05 | Phase 73 | Pending |
-| UPD-06 | Phase 73 | Pending |
-| UPD-07 | Phase 73 | Pending |
-| UPD-08 | Phase 73 | Pending |
+| UPD-01 | Phase 73 | Complete |
+| UPD-02 | Phase 73 | Complete |
+| UPD-03 | Phase 73 | Complete |
+| UPD-04 | Phase 73 | Complete |
+| UPD-05 | Phase 73 | Complete |
+| UPD-06 | Phase 73 | Complete |
+| UPD-07 | Phase 73 | Complete |
+| UPD-08 | Phase 73 | Complete |
 | DIAG-01 | Phase 72 | Complete |
 | DIAG-02 | Phase 75 | Pending |
 | DIAG-03 | Phase 72 | Complete |

@@ -20,8 +20,11 @@ document, never another frame's.
 
 `eligibility` applies the policy gates alone, which is what a page needs to
 say whether a release is due for a frame. `decide_offer` adds the gates that
-depend on this request (quiet hours and the battery reading) for the sources
-that are subject to them, and is what the device server calls.
+depend on this request for the sources that are subject to them, and is what
+the device server calls: quiet hours hold the recommended release only; the
+battery reading holds both sources below the install level, the schedule only
+on a known reading (an unknown one passes), the recommended release also on an
+unknown one.
 
 Imports only the standard library and `server.firmware.versions`, so the
 offer, registry and device-server code depend on it and never the reverse.
@@ -49,11 +52,18 @@ REASONS = (
     "quiet_hours", "battery", "offered",
 )
 
-# The sources that are also held by quiet hours and by this request's battery
-# reading. The administrator's explicit schedule keeps its existing gates (the
-# battery-low latch in `scheduled_rules` and the device's own battery refusal)
-# and is not held by quiet hours: it is a deliberate, supervised action.
-_POLICY_GATED_SOURCES = (SOURCE_RECOMMENDED,)
+# The sources held by quiet hours: the recommended release only. The
+# administrator's explicit schedule is a deliberate, supervised action and
+# goes out at the frame's next wake whatever the quiet-hours window.
+_QUIET_HOURS_GATED_SOURCES = (SOURCE_RECOMMENDED,)
+
+# The sources held by this request's battery reading. Both are held below the
+# install level; they differ on an unknown reading. The recommended release
+# is refused without a reading (an unattended update is never started blind).
+# The schedule is refused only by a KNOWN reading below the level (or by the
+# battery-low latch in `scheduled_rules`), so a frame that reports no reading
+# or the unknown sentinel is not stranded without its scheduled update.
+_BATTERY_GATED_SOURCES = (SOURCE_RECOMMENDED, SOURCE_SCHEDULED)
 
 # The battery level an installation needs on the server side, in millivolts
 # (the hardware profile's recover level at the time of writing); callers pass
@@ -286,8 +296,9 @@ def _device_attempts(
 
 def _scheduled_decision(inputs: OfferInputs, rules: ScheduleRules) -> OfferDecision:
     """The schedule's gates: integrity, pause, the schedule rule set, then a
-    pending trial. The frame's mode, quiet hours and the server battery gate
-    do not apply, and the target may be older than the running build.
+    pending trial. The frame's mode and quiet hours do not apply (the request's
+    battery reading is applied by `decide_offer`), and the target may be older
+    than the running build.
     """
     schedule = inputs.registry["schedule"]
     target: str = schedule.get("version")
@@ -411,27 +422,33 @@ def eligibility(
     return _recommended_decision(inputs, pointer)
 
 
-def _battery_refuses(inputs: OfferInputs) -> bool:
-    """True unless this request carries a reading at the install level and
-    the battery-low latch is off. An unknown reading is refused.
+def _battery_refuses(inputs: OfferInputs, source: str | None) -> bool:
+    """True when this request's battery reading holds the offer of `source`.
+    A reading below the install level always holds it, and so does the
+    battery-low latch. An unknown reading (absent, or the device's zero
+    sentinel) holds the recommended release but not the schedule.
     """
-    if inputs.battery_low_active or inputs.battery_mv is None:
+    if inputs.battery_low_active:
         return True
-    return inputs.battery_mv < inputs.battery_min_mv
+    mv = inputs.battery_mv
+    if mv is None or mv <= 0:
+        return source != SOURCE_SCHEDULED
+    return mv < inputs.battery_min_mv
 
 
 def decide_offer(
     inputs: OfferInputs, schedule_rules: ScheduleRules = scheduled_rules,
 ) -> OfferDecision:
-    """`eligibility`, then the gates of this request for the sources that
-    are subject to them: quiet hours first, then the battery reading. A
-    withheld decision keeps its source and target and has no offer.
+    """`eligibility`, then the gates of this request: quiet hours first (the
+    recommended source only), then the battery reading (both sources, see
+    `_BATTERY_GATED_SOURCES`). A withheld decision keeps its source and
+    target and has no offer.
     """
     decision = eligibility(inputs, schedule_rules)
-    if decision.offer is None or decision.source not in _POLICY_GATED_SOURCES:
+    if decision.offer is None:
         return decision
-    if inputs.in_quiet_hours:
+    if inputs.in_quiet_hours and decision.source in _QUIET_HOURS_GATED_SOURCES:
         return replace(decision, offer=None, reason="quiet_hours")
-    if _battery_refuses(inputs):
+    if decision.source in _BATTERY_GATED_SOURCES and _battery_refuses(inputs, decision.source):
         return replace(decision, offer=None, reason="battery")
     return decision
