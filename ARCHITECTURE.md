@@ -361,8 +361,13 @@ Fleet data:
   wiped or orphaned) and `server/history_export.py` (the administrator
   read-out, streaming hourly and raw rows as NDJSON).
 - `server/hardware.py`: hardware profiles. `server/firmware/` (`registry.py`,
-  `offer.py`, `image.py`, `cli.py`): OTA; `offer.py` holds the pure offer,
-  reconcile and view functions, `registry.py` the storage and the wrappers.
+  `offer.py`, `offer_policy.py`, `frame_update.py`, `versions.py`, `image.py`,
+  `cli.py`): OTA; `offer.py` holds the reconcile and view functions,
+  `registry.py` the storage and the wrappers, `versions.py` the version and
+  result-token vocabulary, `offer_policy.py` the pure offer decision (every
+  gate in one ordered rule set) and `frame_update.py` one frame's update facts
+  built from that same decision. `server/update_settings.py` reads a frame's
+  update mode and accepted version from its `device_config.json`, fail-open.
 - `server/pairing/` (`pairings.py`, `code.py`, `image.py`): the pairing flow
   and the field/lettering pairings.
 - `server/polling/` (`fleet_cycle.py`, `fleet_zones.py`, `zone_fetch.py`,
@@ -389,6 +394,22 @@ handlers in `companion/settings/`; the request handler's response
 mechanics are in `companion/response_helpers.py` and its static file and
 image serving in `companion/static_serving.py`, both mixins of its
 `Handler`), and `deploy/backup/skypane_backup.py`.
+
+The release policy has two companion surfaces, and neither shows a device
+address. `companion/firmware_frames.py` is the one place that maps a companion
+frame to its report key; it hands pages plain facts (`frame_update_for` for one
+frame, `type_rows_for` for the administrator's rows of a type, and
+`reset_frame_attempts`). The administrator's surface is
+`companion/release_policy.py` (the fleet Versions page and its promote, cancel,
+pause, resume, critical and retry actions) with
+`companion/pages/release_policy_card.py` (the rollout card, the policy rows,
+the paused releases and the Frames in error block). The owner's surface is the
+per-frame Frame settings page, `companion/frame_settings.py` with
+`companion/pages/frame_settings_page.py`, which groups the frame's name, who
+can manage it, its updates, a link to the frame data page and the danger rows;
+its Updates group is `companion/pages/update_settings_page.py`, and the
+actions behind it (switch Install automatically, Install, cancel an accepted
+update) are `companion/software_actions.py`. Home carries no update element.
 
 The companion shows the diagnostic data three ways. The Diagnostics block, the
 last section of a frame's Fleet page and visible to administrators only
@@ -782,18 +803,47 @@ secret stays under the administrator-only Fleet routes
 (`companion/console/pairing.py`).
 
 **OTA.** `server/firmware/registry.py` is the one definition of what has
-been published, what is scheduled for each hardware type and what the last
-attempts reported (`registry.json` in the state root's `firmware/` directory, one
-document per type, images content-addressed as `<sha256>.bin`). The device server composes the
-offer from `compute_offer()` (defined in `server/firmware/offer.py`, with
-`reconcile()` and `update_view()`, and re-exported by the registry module),
-the poll process reconciles device reports,
-the companion's Update page schedules and cancels, and the deploy step
-imports published releases (`server/firmware/cli.py`). `server/firmware/image.py`
-parses and validates ESP application images; the RSA signature is checked
-by the device at boot, and the committed public key is
-`firmware/signing/skypane-signing-pubkey.pem` (key handling in
-`firmware/SIGNING.md`). An offer is not subject to quiet hours or display-off.
+been published, what is scheduled for each hardware type, which release the
+administrator recommends and what the last attempts reported (`registry.json`
+in the state root's `firmware/` directory, one document per type, images
+content-addressed as `<sha256>.bin`). The device server decides each offer
+with `decide_offer()` in `server/firmware/offer_policy.py`, a pure function
+over the type document, the frame's report entry and its update settings;
+`compute_offer()` (in `server/firmware/offer.py`, with `reconcile()` and
+`update_view()`, and re-exported by the registry module) stays the rule set of
+the administrator's schedule. The poll process reconciles device reports, the
+companion's Update page schedules and cancels, the Versions page promotes and
+brakes, and the deploy step imports published releases
+(`server/firmware/cli.py`). `server/firmware/image.py` parses and validates ESP
+application images; the RSA signature is checked by the device at boot, and
+the committed public key is `firmware/signing/skypane-signing-pubkey.pem` (key
+handling in `firmware/SIGNING.md`).
+
+An offer has one of two sources. The administrator's schedule is an explicit
+install, may downgrade (a revert), and is not subject to quiet hours,
+display-off or the server's battery gate. The recommended release of a hardware
+type is the automatic source: it is offered only to a frame running an older
+build, and only while the frame is awake outside its quiet hours with a battery reading of
+at least 3700 mV on that very request (an unknown reading is refused). No type
+has a recommended release until an administrator promotes one, so a fresh
+deploy offers no frame anything automatic. A frame set to Install
+automatically follows the recommended release; a frame set to ask first
+(its owner's choice, and the reading of any unrecognised stored value) is
+offered it only after its owner pressed Install for exactly that version, which
+the owner can cancel before the frame installs. There is no postponement: with
+automatic installs off, the release simply stays offered on Frame settings. A
+critical release lifts only the ask-first wait; it never overrides quiet hours,
+the battery gate, a pause, the attempt limit or the upgrade-only rule.
+
+A release can be paused for its type, even after frames received it; a paused
+release is offered to nobody through either source. Failures are accounted per
+frame and release: a frame stops after three counted failures on one release,
+and one frame's failures never stop another frame or fail the type. When two
+different frames of one type report an early failure or a rollback on the same
+release within 72 hours of its promotion or schedule, the release pauses
+itself (the breaker); an administrator resumes it, which clears that
+evidence. The first frame to install a release does not withdraw the offer for
+the other frames of the type.
 
 **Wake interval.** Each frame has its own saved `wake_interval_s`
 (`server/device_config.py`, edited by `companion/settings/wake_interval.py`),
@@ -966,13 +1016,13 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | `fleet.db` (SQLite, WAL, mode 0600, `user_version` 5) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames, the enrolment-secret hash of a frame it registers); device server (device and pending bearer tokens, the pairing-code hash with its audit row, a pending frame's last-seen, battery and firmware fields; no enrolment secret); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (every request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
 | `history.db` (SQLite, WAL, `user_version` 3) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash and each failed wake; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate, reassign of a non-live frame) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
-| `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py` |
+| `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config, including the two update keys from the owner's Frame settings actions); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py`; `update_mode` (stored only as `ask`) and `update_accepted_version` are omitted while at their default, read fail-open by `server/update_settings.py` (an unrecognised mode reads as ask first), and dropped, fail-safe, when a previous release rewrites the file |
 | Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion; poll process (`calendar_rules.json`, rewritten each cycle through `refresh_calendar_registry`) | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
 | Migration markers: `airline_default_types_migration.json`, `airline_default_types_set_migration.json`; older markers `airline_registry_migration.json`, `illustration_migration.json` | root | `server/plane/fleet_default_types.py` and `fleet_set_defaults.py` (run by `server/fleet_migrate.py`); nothing writes the two older markers any more | the same two modules; `server/retire_legacy_state.py` reads the two older markers | yes | idempotency markers: restore them together with the data they guard; the two older ones only matter while a per-frame copy still exists |
 | `devices.json`, `byos_state.json` (retired) | root, until quarantined | nothing: the release neither reads nor writes them | `server/fleet_migrate.py` (one-time import) and `server/retire_legacy_state.py` only | yes while present | retired identity files; the owner-run `python3 -m server.retire_legacy_state` moves them into `retired-legacy/<UTC date>/`, see "Duplicated or overlapping data" |
 | `retired-legacy/<UTC date>/` | root | `server/retire_legacy_state.py --apply` (rename only, never deletes) | nobody (kept for recovery) | yes | the quarantine directory: the retired identity files at its top and any per-frame copies under `devices/<id>/` |
 | `live_frame_macs.json` | root | `server/device_dirs.py` | device server | yes | the one record of which frame is the live one that survives an unreadable `fleet.db` (only used in the short window where `fleet.db` stops answering after a request was authenticated); rewritten with the current live set at each claim and each auto-directory add, so a MAC that is no longer live leaves it at the next such write |
-| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; companion Update page (schedule and cancel of a release in `registry.json`); poll process (reconcile of the device reports into `registry.json`); device server (`device_report.json` only) | device server; companion Update page; poll process | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers |
+| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; companion Update page (schedule and cancel of a release in `registry.json`); companion Versions page (the registry's `policy` object: recommended release, pauses, critical flag, retry of one frame's attempts); poll process (reconcile of the device reports into `registry.json`, including each frame's attempts, last result and the breaker's evidence); device server (`device_report.json` only) | device server; companion Update, Versions and Frame settings pages; poll process | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers; the `policy` object is expand-only and omitted from the file while empty, and holds at most 64 releases per map and 512 frame rows per release; its frame rows are keyed by the device's report key, so it is private state and no page echoes the key; a previous release ignores the object and drops it on its next registry write |
 | `illustration_overrides/`, `illustration_conflicts/`, `gallery/` | root (gallery also per frame) | companion (overrides); poll process (gallery) | poll process, companion | yes (root) | read and written at the fleet root for every frame; a per-frame override directory is no longer read or backed up, and is moved into `retired-legacy/` by `server/retire_legacy_state.py`; no code writes `illustration_conflicts/` any more, it is archived while it exists |
 | Regenerable or short-lived: `panel.bin`, `fleet_status.json`, `request_ledger.json`, `adsbdb_shared_cache.json*`, `check_interval_experiment.json`, `pairing/`, `img/`, `theme_previews/`, `frame_previews/`, `*.lock`, `caddy-access*.log*` | root and per frame | various | various | no, by design | rebuilt by the next poll, or expire within hours |
 
