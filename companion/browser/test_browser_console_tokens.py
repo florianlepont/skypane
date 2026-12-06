@@ -327,7 +327,9 @@ def _first_difference(with_sheet, without_sheet):
         if a != b:
             changed = sorted(k for k in set(a["style"]) | set(b["style"])
                              if a["style"].get(k) != b["style"].get(k))
-            return "%s %s %s: %s" % (a["tag"], a["index"], a["pseudo"], changed[:6])
+            return "%s %s %s: %s" % (
+                a["tag"], a["index"], a["pseudo"],
+                [(k, a["style"].get(k), b["style"].get(k)) for k in changed[:6]])
     return None
 
 
@@ -338,5 +340,7 @@ def test_below_960px_a_console_page_computes_the_same_with_and_without_its_sheet
                               routes=PHONE_ROUTES):
         with_sheet = capture_computed(page)
         assert set_console_sheets_enabled(page, False) == 1, route
+        # A transition the toggle starts must have ended before the second capture.
+        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
         without_sheet = capture_computed(page)
         assert _first_difference(with_sheet, without_sheet) is None, route
