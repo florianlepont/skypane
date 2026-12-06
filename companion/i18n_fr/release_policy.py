@@ -75,7 +75,7 @@ MESSAGES = {
     "release_policy.policy_label": "Politique de version",
     "release_policy.row_promoted": "Promue",
     "release_policy.row_breaker": "Disjoncteur",
-    "release_policy.breaker_value": "%d\u00a0h · %d/%d en échec",
+    "release_policy.breaker_value": "%d\u00a0h · %d/%d propriétaires en échec",
     "release_policy.pause": "Mettre en pause",
     "release_policy.clear": "Annuler la promotion",
     "release_policy.resume_clear": "Reprendre et effacer les échecs",
@@ -84,11 +84,12 @@ MESSAGES = {
         "Plus aucune offre, même pour les cadres qui l’avaient déjà reçue.",
     "release_policy.trip_title": "Mise en pause automatique",
     "release_policy.trip_detail":
-        "%d cadres différents ont échoué dans les %d\u00a0h suivant la promotion.",
+        "%d propriétaires différents ont eu un cadre en échec dans les %d\u00a0h "
+        "suivant la promotion.",
     "release_policy.paused_label": "Versions en pause",
     "release_policy.paused_by_admin": "Mise en pause par un administrateur",
     "release_policy.paused_by_breaker":
-        "Mise en pause automatique après des échecs sur %d cadres",
+        "Mise en pause automatique après des échecs chez %d propriétaires",
 
     "release_policy.action_recommend": "Version promue",
     "release_policy.action_recommend_clear": "Promotion annulée",
