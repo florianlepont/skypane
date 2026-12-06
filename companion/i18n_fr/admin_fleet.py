@@ -17,7 +17,6 @@ MESSAGES = {
     "admin_fleet.keep_retired": "Laisser retiré",
     "admin_fleet.retire_frame_title": "Retirer «\u00a0%s\u00a0»\u00a0?",
     "admin_fleet.re_activate_frame_title": "Réactiver «\u00a0%s\u00a0»\u00a0?",
-    "admin_fleet.add_a_frame": "Ajouter un cadre",
     "admin_fleet.prepare_a_frame": "Préparer un cadre",
     "admin_fleet.reset_a_frame": "Réinitialiser un cadre",
     "admin_fleet.group_live": "En service",

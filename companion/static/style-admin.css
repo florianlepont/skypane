@@ -1962,33 +1962,213 @@ a.pair-link--primary:hover {
   overflow-wrap: anywhere;
 }
 
-/* The three steps: the one in progress (aria-current="step") has an accent bar
- * beside it; a step not yet reached keeps its heading in secondary ink. */
+/* The three steps are one at a time on one card. Each has a round badge: the
+ * step in progress is open with a filled accent badge, a finished step is one
+ * line with a green check badge, a later step is not shown. */
 .prepare-step {
-  padding-inline-start: var(--space-md);
-  border-inline-start: 2px solid transparent;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: var(--space-12);
+  align-items: flex-start;
 }
 
-.prepare-step[aria-current="step"] {
-  border-inline-start-color: var(--color-accent);
-}
-
-.prepare-step[data-reached="false"] .pair-step__title {
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-/* The buttons of a step that the page script hides: the author display of
- * .btn beats the UA [hidden] rule. */
-.prepare-step .btn[hidden] {
+.prepare-step[data-step-state="later"] {
   display: none;
 }
 
-.prepare-target {
+#prepare .pair-steps {
+  gap: var(--space-md);
+}
+
+.prepare-step__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
+  font-size: var(--font-label-size);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}
+
+.prepare-step__badge .icon {
+  display: none;
+}
+
+.prepare-step[aria-current="step"] .prepare-step__badge {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+#prepare[data-state="failed"] .prepare-step[aria-current="step"] .prepare-step__badge,
+#prepare[data-state="refused"] .prepare-step[aria-current="step"] .prepare-step__badge {
+  background: color-mix(in srgb, var(--color-status-error) 16%, transparent);
+  color: color-mix(in srgb, var(--color-status-error) 55%, var(--color-text));
+}
+
+.prepare-step[data-step-state="done"] .prepare-step__badge,
+.prepare-done__head .prepare-step__badge {
+  background: color-mix(in srgb, var(--color-status-ok) 16%, transparent);
+  color: color-mix(in srgb, var(--color-status-ok) 55%, var(--color-text));
+}
+
+.prepare-step[data-step-state="done"] .prepare-step__number,
+.prepare-done__head .prepare-step__number {
+  display: none;
+}
+
+.prepare-step[data-step-state="done"] .prepare-step__badge .icon,
+.prepare-done__head .prepare-step__badge .icon {
+  display: block;
+}
+
+.prepare-step__content {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.prepare-step__content > .pair-step__title {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
   margin: 0;
+}
+
+.prepare-step__done {
+  display: none;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.prepare-step[data-step-state="done"] .prepare-step__done {
+  display: flex;
+}
+
+.prepare-step[data-step-state="done"] .pair-step__title,
+.prepare-step[data-step-state="done"] .prepare-step__body {
+  display: none;
+}
+
+.prepare-step__body {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+/* The buttons of a step. The main action fills the width; two quiet ones sit
+ * side by side where there is room. The author display of .btn beats the UA
+ * [hidden] rule, so a hidden one is turned off here. */
+.prepare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.prepare-actions .btn {
+  flex: 1 1 12rem;
+}
+
+.prepare-actions .btn--primary {
+  flex-basis: 100%;
+}
+
+.prepare-actions .btn[hidden] {
+  display: none;
+}
+
+.prepare-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.prepare-review {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+#prepare[data-state="failed"] .prepare-review,
+#prepare[data-state="refused"] .prepare-review {
+  display: none;
+}
+
+/* What was read from the frame: plain rows, label left and value right. */
+.prepare-facts {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.prepare-facts[hidden],
+.prepare-facts__row[hidden] {
+  display: none;
+}
+
+.prepare-facts__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-10) 0;
+  border-bottom: 1px solid var(--glass-hairline);
+}
+
+.prepare-facts dt {
+  flex: none;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.prepare-facts dd {
+  min-width: 0;
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.prepare-facts .prepare-address {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .prepare-noscript {
   margin: 0;
+}
+
+/* The status line sits under the step content, not under the badge. */
+#prepare-status {
+  padding-inline-start: 40px;
+}
+
+.prepare-noscript-steps {
+  margin: var(--space-sm) 0 0;
+  padding-inline-start: var(--space-lg);
+}
+
+.prepare-noscript-steps li + li {
+  margin-top: var(--space-xs);
+}
+
+#prepare-alert > .pair-alert__title {
+  margin: 0 0 var(--space-xs);
+  font-weight: var(--weight-semibold);
+}
+
+#prepare-alert > .pair-alert__detail {
+  margin: 0;
+}
+
+#prepare-alert:has(> .pair-alert__title) {
+  flex-direction: column;
+  gap: 0;
 }
 
 .prepare-done {
@@ -1998,16 +2178,15 @@ a.pair-link--primary:hover {
   border-top: 1px solid var(--color-border);
 }
 
-.prepare-done[hidden],
-.prepare-done__link[hidden] {
+.prepare-done[hidden] {
   display: none;
 }
 
-.prepare-done__link {
-  display: inline-flex;
+.prepare-done__head {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: var(--space-12);
   align-items: center;
-  min-height: 44px;
-  color: var(--color-accent);
 }
 
 .prepare-contact {
@@ -3344,7 +3523,7 @@ a.modal__dismiss--button {
   font-size: var(--font-label-size);
 }
 
-.fleet-add-button,
+.fleet-prepare-button,
 a.fleet-action-button {
   display: inline-flex;
   flex: none;

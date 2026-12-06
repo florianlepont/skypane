@@ -47,6 +47,11 @@ def _active_steps(page):
         "nodes => nodes.map(node => node.dataset.prepareStep)")
 
 
+def _step_states(page):
+    return page.locator(".prepare-step").evaluate_all(
+        "nodes => nodes.map(node => node.dataset.stepState)")
+
+
 def _text(page, selector):
     return page.locator(selector).inner_text()
 
@@ -123,45 +128,73 @@ def test_steps_follow_the_flow(start):
     assert _active_steps(page) == ["type"]
     assert page.locator("#prepare-connect").is_disabled()
 
-    # A type and a release are chosen: step 2, with the port control enabled.
+    # A type and a release are chosen: step 1 stays open until Continue is pressed.
     page.unroute("**/fleet/prepare/manifest*")
     page.select_option("#prepare-release", fp.RELEASE_TAG)
     fp.wait_state(page, "idle")
+    assert _active_steps(page) == ["type"]
+    assert _step_states(page) == ["current", "later", "later"]
+    assert page.locator("#prepare-continue").is_enabled()
+    assert page.locator("#prepare-connect").is_hidden()
+
+    # Continue: step 2, with the first step collapsed to its one line and the port control enabled.
+    fp.press_continue(page)
     assert _active_steps(page) == ["port"]
+    assert _step_states(page) == ["done", "current", "later"]
+    assert _text(page, "#prepare-summary-type") == "%s \u00b7 %s" % (
+        hardware.REGISTRY[LIVE].label, fp.RELEASE_TAG)
     assert page.locator("#prepare-connect").is_enabled()
     assert page.locator("#prepare-go").is_disabled()
 
-    # The chip and the verdict are in: step 3.
+    # The chip and the verdict are in: step 3, the first two collapsed.
     assert fp.choose_port(rig, "ready") == "ready"
     assert _active_steps(page) == ["check"]
+    assert _step_states(page) == ["done", "done", "current"]
     reached = page.locator(".prepare-step").evaluate_all(
         "nodes => nodes.map(node => node.dataset.reached)")
     assert reached == ["true", "true", "true"]
-    headings = page.locator(".prepare-step .pair-step__title")
-    assert headings.count() == 3
-    for heading in headings.all():
-        assert heading.is_visible() and heading.inner_text().startswith("Step ")
+    done_lines = page.locator(".prepare-step__done")
+    assert [line.is_visible() for line in done_lines.all()] == [True, True, False]
+    assert _text(page, ".prepare-step[data-prepare-step=port] .prepare-step__done") == (
+        "Frame connected")
+    assert page.locator(".prepare-step[data-prepare-step=check] .pair-step__title").is_visible()
+    assert page.locator("#prepare-continue").is_hidden() and page.locator("#prepare-connect").is_hidden()
+    assert page.locator("#prepare-facts dt").all_inner_texts() == ["Chip", "Type", "Address"]
+    assert page.locator("#prepare-chip").inner_text().startswith("ESP32-S3")
 
-    # A frame is done: back to the port step for the next one.
+    # A frame is done: the steps stay collapsed and the finished panel takes over.
     assert fp.click_prepare(rig) == "done"
-    assert _active_steps(page) == ["port"]
-    reached = page.locator(".prepare-step").evaluate_all(
-        "nodes => nodes.map(node => node.dataset.reached)")
-    assert reached == ["true", "true", "false"]
+    assert _active_steps(page) == []
+    assert _step_states(page) == ["done", "done", "later"]
+    assert page.locator("#prepare-done").is_visible()
+    assert _text(page, "#prepare-done-title") == "Frame ready"
+    assert page.locator("#prepare-label-link").is_visible()
+    assert page.locator("#prepare-another").is_visible()
 
 
-def test_steps_follow_the_flow_a_new_choice_goes_back_to_step_one(start):
+def test_steps_follow_the_flow_start_over_goes_back_to_step_one_keeping_nothing(start):
     rig = start()
     fp.open_page(rig)
     assert fp.choose_port(rig, "ready") == "ready"
+    rig.page.fill("#prepare-note", "Spare pack")
     assert _active_steps(rig.page) == ["check"]
 
-    rig.page.select_option("#prepare-release", fp.RELEASE_TAG)
+    # Step 3 has no way to change the release: only Start over leaves it.
+    assert rig.page.locator("#prepare-release").is_hidden()
+    fp.flip_readback(rig.page, fp.APP_ADDRESS, 3)
+    assert fp.click_prepare(rig) == "failed"
+    assert _text(rig.page, "#prepare-alert .pair-alert__title") == "Not prepared"
+    assert rig.page.locator("#prepare-retry").is_visible()
+    rig.page.click("#prepare-start-over")
 
     fp.wait_state(rig.page, "idle")
-    assert _active_steps(rig.page) == ["port"]
+    assert _active_steps(rig.page) == ["type"]
+    assert _step_states(rig.page) == ["current", "later", "later"]
     assert rig.page.locator("#prepare-address-row").is_hidden()
     assert rig.page.locator("#prepare-go").is_disabled()
+    assert rig.page.locator("#prepare-note").input_value() == ""
+    assert rig.page.locator("#prepare-alert").is_hidden()
+    assert rig.page.locator("#prepare-continue").is_enabled()
 
 
 # ---- the address and the one button -----------------------------------------
@@ -214,9 +247,10 @@ def _open_second_type(rig_start, server, tmp_path, mac):
     built.publish_with_frame_set(server.state_dir, fp.RELEASE_TAG, SECOND, tmp_path / "second")
     flash = frame_set.manifest(server.state_dir, SECOND, fp.RELEASE_TAG)["chip"]["flash_mb"]
     rig = rig_start(mac, flashMb=flash)
-    fp.open_page(rig)
+    fp.open_page(rig, proceed=False)
     rig.page.select_option("#prepare-type", SECOND)
     fp.wait_state(rig.page, "idle")
+    fp.press_continue(rig.page)
     return rig
 
 

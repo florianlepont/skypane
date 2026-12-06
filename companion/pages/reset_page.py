@@ -2,11 +2,12 @@
 """The Reset a frame page: markup only.
 
 An administrator gives a frame that is already prepared or registered a new
-secret in three steps: the hardware type and release, plugging the frame in and
-choosing its USB port, then checking the address read from the chip, typing it
-back and resetting. The page drives the same script as the Prepare a frame
-page (its mount carries `data-intent="reset"`), so the steps, the notices and
-the finished panel are the same markup; only the third step differs: it shows
+secret in three steps, one shown at a time: the hardware type and release,
+plugging the frame in and choosing its USB port, then checking the address
+read from the chip, typing it back and resetting. The page drives the same
+script as the Prepare a frame page (its mount carries `data-intent="reset"`),
+so the steps, the notices and the finished panel are the same markup; only the
+third step differs: it shows
 the warning, the address the administrator came from when there is one, and the
 field in which the chip's address is typed back before anything is written.
 
@@ -34,7 +35,10 @@ PURPOSE = i18n.msg(
     "Give a frame that is already prepared a new secret over USB, after "
     "typing its address back.")
 _STEP_CHECK_TITLE = i18n.msg(
-    "admin_reset.step_check", "Step 3: Check, type the address and reset")
+    "admin_reset.step_check", "Check, type the address and reset")
+_TYPE_HELP = i18n.msg(
+    "admin_reset.step_type_help",
+    "Choose the hardware type of the frame to reset and the release to write to it.")
 _PORT_HELP = i18n.msg(
     "admin_reset.port_help",
     "Unplug the live frame first: it must not be on the cable. Plug the frame "
@@ -92,6 +96,7 @@ _SCRIPT_OVERRIDES = {
         "admin_reset.failed_commit",
         "The frame was written but its record could not be updated. Start "
         "over: it will get a new secret."),
+    "failed_title": i18n.msg("admin_reset.failed_title", "Not reset"),
     "refused_new": i18n.msg(
         "admin_reset.refused_new",
         "This frame is not registered, so there is nothing to reset. Nothing "
@@ -141,30 +146,32 @@ def _confirm_field_html():
 def _check_step(view):
     reset = ui_components.button_html(
         i18n.t(_RESET), "danger", attrs=' id="%s" disabled' % prepare_page.GO_ID)
-    retry = ui_components.button_html(
-        i18n.t(prepare_page.RETRY_MESSAGE), "secondary",
-        attrs=' id="%s" hidden' % prepare_page.RETRY_ID)
     return (
-        '<p class="text-label">%s</p>%s%s%s%s%s'
-        '<div class="pair-alert" id="%s" role="alert" hidden></div>'
-        '<div class="pair-form__actions">%s</div>'
+        '<p class="text-label">%s</p>%s%s%s%s'
+        '<div class="pair-alert" id="%s" role="alert" hidden></div>%s'
     ) % (
-        _t(_CHECK_HELP), prepare_page.type_name_html(view), prepare_page.address_row_html(),
-        _expected_row_html(), _warning_html(), _confirm_field_html(),
-        prepare_page.ALERT_ID, reset + retry)
+        _t(_CHECK_HELP), prepare_page.facts_html(view), _expected_row_html(),
+        _warning_html(), _confirm_field_html(), prepare_page.ALERT_ID,
+        prepare_page.check_actions_html(reset))
 
 
 def _card_html(view):
     steps = "".join((
-        prepare_page.step_html(prepare_page.STEP_TYPE, prepare_page.picker_html(
-            view.releases, view.labels, view.packs, disabled=not view.address_set), True),
         prepare_page.step_html(
-            prepare_page.STEP_PORT, prepare_page.port_step_html(_PORT_HELP), False),
+            prepare_page.STEP_TYPE, prepare_page.type_step_html(view, _TYPE_HELP), True,
+            collapsed_html=prepare_page.type_done_html()),
+        prepare_page.step_html(
+            prepare_page.STEP_PORT, prepare_page.port_step_html(_PORT_HELP), False,
+            collapsed_html=prepare_page.port_done_html()),
         prepare_page.step_html(
             prepare_page.STEP_CHECK, _check_step(view), False, _STEP_CHECK_TITLE)))
+    listed = (
+        (prepare_page.step_title(prepare_page.STEP_TYPE), _TYPE_HELP),
+        (prepare_page.step_title(prepare_page.STEP_PORT), _PORT_HELP),
+        (_STEP_CHECK_TITLE, _CHECK_HELP))
     return prepare_page.shell_html(
         view, steps, prepare_page.done_html(_DONE_TITLE, _DONE_HINT),
-        prepare_page.script_config(view.urls, script_messages()), INTENT, _NOSCRIPT)
+        prepare_page.script_config(view.urls, script_messages()), INTENT, _NOSCRIPT, listed)
 
 
 def render(view):

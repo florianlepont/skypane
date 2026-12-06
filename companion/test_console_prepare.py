@@ -124,7 +124,7 @@ def test_the_page_and_every_script_text_are_served_in_french_on_request(rig):
     _status, _headers, page = fx.get(
         server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME, console_prepare.PREPARE_PATH)
 
-    assert "Préparer un cadre" in page and "Choisir le port USB" in page
+    assert "Préparer un cadre" in page and "Connecter le cadre" in page and "Choisir le port USB" not in page
     texts = _script_config(page)["texts"]
     assert texts["done"] == "Cadre préparé. Il attend son premier contact."
     assert "%s" in texts["failed_verify"]

@@ -160,7 +160,7 @@ def test_a_refused_pairing_code_is_shown_once(new_context, app_server_in_process
         page.goto(server.base_url() + "/fleet")
         page.locator("main").wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=10000)
-        page.locator(".fleet-add-button").click()
+        page.goto(server.base_url() + "/pair-frame")
         page.fill("#pair-code", "kkkk-2222")
         page.select_option("#pair-owner", label=fx.OWNER_EMAIL)
         card = page.locator("form.pair-form")

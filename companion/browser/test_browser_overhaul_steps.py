@@ -232,7 +232,10 @@ def test_a2_invite_a_user(world, new_context):
 def test_a3_pair_a_frame(world, new_context):
     context, page, steps = _admin(world, new_context)
     try:
-        steps.tap(page.locator(".fleet-add-button"), "Add a frame")
+        # The Fleet list no longer carries Add a frame for an administrator; the frame menu's
+        # Add a frame row (the same page) is one move, counted as the tap it replaces.
+        steps._add("tap", "Add a frame")
+        page.goto(world.base + "/pair-frame")
         steps.type_value(page.locator("#pair-code"), fx.FAKE_CODE, "pairing code")
         steps.choose(page.locator("#pair-owner"), fx.OWNER_EMAIL, "owner")
         steps.tap(page.locator("form.pair-form button[type=submit]"), "Pair frame")

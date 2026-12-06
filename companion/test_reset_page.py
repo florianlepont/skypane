@@ -74,13 +74,17 @@ def test_reset_page_states_scripts_blocked_explain_the_need_and_keep_the_steps_a
     assert [name for name, _attrs, _inner in steps] == ["type", "port", "check"]
     headings = [re.search(r"<h2[^>]*>(.*?)</h2>", inner).group(1) for _n, _a, inner in steps]
     assert headings == [
-        "Step 1: Hardware type and release", "Step 2: Plug in and choose the USB port",
-        "Step 3: Check, type the address and reset"]
+        "Hardware type and release", "Plug in the frame", "Check, type the address and reset"]
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     for control in ("prepare-connect", "prepare-go", "prepare-confirm"):
         assert re.search(r'id="%s"[^>]*disabled' % control, page), control
     assert "Unplug the live frame first" in steps[1][2]
-    assert _steps(page)[0][1].strip() == 'aria-current="step" data-reached="true"'
+    assert _steps(page)[0][1].strip() == (
+        'aria-current="step" data-reached="true" data-step-state="current"')
+    # The same one-step-at-a-time card: Continue, Connect the frame, the chip rows and the
+    # Start over button, with the warning and the typed address in the last step.
+    assert 'id="prepare-continue"' in steps[0][2] and 'id="prepare-connect"' in steps[1][2]
+    assert 'id="prepare-facts"' in steps[2][2] and 'id="prepare-start-over"' in steps[2][2]
     assert 'data-intent="reset"' in page
 
 
@@ -253,7 +257,8 @@ def test_wording_french_uses_typographic_apostrophes_and_no_break_spaces(rig):
         assert "'" not in value, key
         assert not re.search(r"[^\u00a0\u202f\s][:;?!](?:\s|$)", value), key
     page = _page(*rig, lang="fr")[2]
-    assert "Étape 3" in page and "Réinitialiser ce cadre" in page
+    assert "Vérifiez, saisissez l’adresse et réinitialisez" in page
+    assert "Réinitialiser ce cadre" in page
     assert "Reset this frame" not in page
 
 
