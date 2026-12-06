@@ -948,8 +948,9 @@
   white-space: nowrap;
 }
 
-/* The button names the newest release while that one is checked and "the selected
- * version" once another is. Without :has() support it keeps the second, true wording. */
+/* Without a script the button names the newest release while that one is checked and
+ * "the selected version" once another is; without :has() support it keeps the second, true
+ * wording. promote-label.js replaces both with the exact checked version. */
 .promote-btn__named {
   display: none;
 }

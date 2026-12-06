@@ -18,10 +18,13 @@ from companion.pages import update_page
 from companion.ui import (
     components as ui_components, groups as ui_groups, modal as ui_modal,
     segmented as ui_segmented, time as ui_time)
-from companion.ui.base import escape_html, escaped_message, icon_html
+from companion.ui.base import PROMOTE_LABEL_SCRIPT_SRC, escape_html, escaped_message, icon_html
 from server.firmware import offer as firmware_offer, versions
 
 PAGE_ROUTE = "/console/versions"
+# The scripts the page loads beyond the shared ones: promote-label.js names the
+# chosen release on the Promote button.
+PAGE_SCRIPTS = (PROMOTE_LABEL_SCRIPT_SRC,)
 RECOMMEND_ROUTE = "/update/recommend"
 CLEAR_ROUTE = "/update/recommend/clear"
 PAUSE_ROUTE = "/update/pause"
@@ -103,6 +106,9 @@ _EMPTY_DETAIL = i18n.msg(
     "release_policy.empty_detail", "Automatic frames get nothing until you promote one.")
 _PROMOTE_LABEL = i18n.msg("release_policy.promote_label", "Promote a release")
 _PROMOTE_NAMED = i18n.msg("release_policy.promote_named", "Promote %s")
+# Stands for the version in the button's wording template ("%s" would read as a
+# catalogue mistake in the served page).
+_VERSION_TOKEN = "#"
 _CHOOSE_OTHER = i18n.msg("release_policy.choose_other", "Choose another version")
 _PROMOTE_SELECTED = i18n.msg("release_policy.promote_selected", "Promote the selected version")
 _NEWEST = i18n.msg("release_policy.newest", "Newest")
@@ -586,14 +592,17 @@ def _choices_html(section):
 def _promote_button_html(candidates):
     """The one primary button. With a choice, it names the newest release while
     that one is checked and reads "the selected version" once another is (a
-    style rule on the checked radio swaps the two, with no script)."""
+    style rule on the checked radio swaps the two, with no script). With
+    promote-label.js running, it names the exact checked release from its
+    `data-promote-template`."""
     newest = i18n.t(_PROMOTE_NAMED) % candidates[0].version
     if len(candidates) < 2:
         return ui_components.button_html(newest, "primary", button_type="submit")
     label = (
         '<span class="promote-btn__named">%s</span><span class="promote-btn__other">%s</span>'
         % (escape_html(newest), escaped_message(_PROMOTE_SELECTED)))
-    return '<button type="submit" class="btn btn--primary">%s</button>' % label
+    return '<button type="submit" class="btn btn--primary" data-promote-template="%s">%s</button>' % (
+        escape_html(i18n.t(_PROMOTE_NAMED) % _VERSION_TOKEN), label)
 
 
 def _critical_row_html(field_id):
