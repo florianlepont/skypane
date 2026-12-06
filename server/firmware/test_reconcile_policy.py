@@ -15,7 +15,7 @@ from server import hardware
 from server.firmware import offer_policy
 from server.firmware import registry as registry_mod
 from server.firmware.offer import (
-    BREAKER_DISTINCT_FRAMES,
+    BREAKER_DISTINCT_OWNERS,
     BREAKER_EARLY_WINDOW_S,
     compute_offer,
     reconcile,
@@ -441,7 +441,7 @@ def test_every_counted_token_is_recorded_as_a_failure_or_a_rollback(token):
 
 def test_the_breaker_constants_are_the_documented_ones():
     assert BREAKER_EARLY_WINDOW_S == 72 * 3600
-    assert BREAKER_DISTINCT_FRAMES == 2
+    assert BREAKER_DISTINCT_OWNERS == 2
 
 
 def test_two_frames_failing_the_recommended_release_early_pause_it():

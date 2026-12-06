@@ -994,6 +994,16 @@ def get_device_owner(conn: sqlite3.Connection, device_id: str) -> int | None:
     return None if row is None else int(row["owner_user_id"])
 
 
+def owner_ids_by_mac(conn: sqlite3.Connection) -> dict[str, int]:
+    """Every registered frame's MAC with its owner's user id. Reads only
+    those two columns; co-managers are not owners and never appear.
+    """
+    return {
+        str(row["mac"]): int(row["owner_user_id"])
+        for row in conn.execute("SELECT mac, owner_user_id FROM devices")
+    }
+
+
 def list_devices(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     """Devices with owner email and location name; no token, no full hash."""
     return list(conn.execute(
