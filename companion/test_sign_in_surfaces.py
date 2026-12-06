@@ -349,9 +349,10 @@ def test_unrecognised_principal_clears_to_default():
 
 
 # The digest of the personal pages and the Update page. The Health and Device pages were removed, so
-# their two shells left the list; every remaining shell is byte-identical to before the removal.
+# their two shells left the list; every remaining shell is byte-identical to before the removal,
+# except the Update page's console navigation, which gained the Release policy entry.
 _SHELL_BASELINE_DIGEST = (
-    "82f3d0fc4779784b1f9808129af1b8de771c661152e70245d5ffdbabf01c0915")
+    "5d5db4aff4b649d931f82b1bb759bb0c41d82eebfc0a210e7de5a817d4df8e9a")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():

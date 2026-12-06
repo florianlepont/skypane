@@ -10,14 +10,14 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Update policy (SEED-018)
 
-- [ ] **UPD-01**: An owner can set a frame's update mode to automatic (the default, for every frame including the live one) or ask me.
-- [ ] **UPD-02**: In ask-me mode the owner sees an "update available" card with release notes in English and French and can accept it or postpone it for a bounded time.
-- [ ] **UPD-03**: An administrator can pause a release per hardware type at any time, including after frames have acknowledged it; a paused release is no longer offered.
-- [ ] **UPD-04**: An administrator can mark a release critical; it overrides a frame's mode but never the low-battery rule or quiet hours.
-- [ ] **UPD-05**: A release pauses itself after too many early failures or rollbacks across frames, and one frame's failures no longer fail the whole hardware type.
-- [ ] **UPD-06**: An administrator sets a recommended release per hardware type, and automatic frames follow only that release.
-- [ ] **UPD-07**: The installed version and the result of the last installation are visible on the frame's page; a failed installation leaves the previous firmware in place and is shown to the owner.
-- [ ] **UPD-08**: With several frames of one hardware type, the first completed installation no longer cancels the offer for the others.
+- [x] **UPD-01**: An owner can set a frame's update mode to automatic (the default, for every frame including the live one) or ask me.
+- [x] **UPD-02**: In ask-me mode the owner sees an "update available" card on the frame's Frame settings page (`/devices/<id>/frame-settings`) and can install the release, or cancel an accepted update before the frame installs it; the release notes are shown in English behind a "What's new" disclosure, and the interface around them is in English and French. A critical update installs without approval at the next wake, outside quiet hours and with enough battery.
+- [x] **UPD-03**: An administrator can pause a release per hardware type at any time, including after frames have acknowledged it; a paused release is no longer offered.
+- [x] **UPD-04**: An administrator can mark a release critical; it overrides a frame's mode but never the low-battery rule or quiet hours.
+- [x] **UPD-05**: A release pauses itself after too many early failures or rollbacks across frames, and one frame's failures no longer fail the whole hardware type.
+- [x] **UPD-06**: An administrator sets a recommended release per hardware type, and automatic frames follow only that release.
+- [x] **UPD-07**: The installed version and the result of the last installation are visible on the frame's page; a failed installation leaves the previous firmware in place and is shown to the owner.
+- [x] **UPD-08**: With several frames of one hardware type, the first completed installation no longer cancels the offer for the others.
 
 ### Remote diagnostics (SEED-017)
 
@@ -63,6 +63,13 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **BAT-05**: The percentage in the companion matches the frame's profile for each type; no curve change without the owner's sign-off; unmeasured values stay marked provisional.
 - [ ] **BAT-06**: The live frame's new pack is discharged fully by the owner and the result is analysed.
 
+### Flat Console (owner request of 2026-12-06)
+
+- [ ] **CON-01**: From 960px up, the Console has its own tokens and type scale (title 18px, body 13px, captions 12px, controls 28px, radius at most 6px, no shadow or blur), scoped so the personal pages and the phone layout serve the same CSS as before.
+- [ ] **CON-02**: The Console navigation is a 176px sidebar with 28px items, a "My frames | Console" space switch, and Account and Sign out at the bottom, with one landmark named Primary navigation.
+- [ ] **CON-03**: The Fleet frame page and the Console lists and tables use hairline-separated rows and key-value sections instead of tiles and cards; the Fleet list keeps its 320px column from 1200px.
+- [ ] **CON-04**: Every Console control keeps a 44px hit area on touch and coarse-pointer devices, contrast stays at 4.5:1 in light and dark, and the skill references, drift manifest and Components catalogue match the new Console.
+
 ## v2 Requirements
 
 Deferred; tracked but not in the current roadmap.
@@ -94,14 +101,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| UPD-01 | Phase 73 | Pending |
-| UPD-02 | Phase 73 | Pending |
-| UPD-03 | Phase 73 | Pending |
-| UPD-04 | Phase 73 | Pending |
-| UPD-05 | Phase 73 | Pending |
-| UPD-06 | Phase 73 | Pending |
-| UPD-07 | Phase 73 | Pending |
-| UPD-08 | Phase 73 | Pending |
+| UPD-01 | Phase 73 | Complete |
+| UPD-02 | Phase 73 | Complete |
+| UPD-03 | Phase 73 | Complete |
+| UPD-04 | Phase 73 | Complete |
+| UPD-05 | Phase 73 | Complete |
+| UPD-06 | Phase 73 | Complete |
+| UPD-07 | Phase 73 | Complete |
+| UPD-08 | Phase 73 | Complete |
 | DIAG-01 | Phase 72 | Complete |
 | DIAG-02 | Phase 75 | Pending |
 | DIAG-03 | Phase 72 | Complete |
@@ -131,12 +138,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BAT-04 | Phase 78 | Pending |
 | BAT-05 | Phase 78 | Pending |
 | BAT-06 | Phase 78 | Pending |
+| CON-01 | Phase 79 | Pending |
+| CON-02 | Phase 79 | Pending |
+| CON-03 | Phase 79 | Pending |
+| CON-04 | Phase 79 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 37 total
-- Mapped to phases: 37
+- v1.3 requirements: 41 total
+- Mapped to phases: 41
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-11-29 after roadmap creation (Phases 71–78)*
+*Last updated: 2026-12-06 after adding Phase 79 (Flat Console)*

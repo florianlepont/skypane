@@ -50,12 +50,13 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 
 - [ ] **Phase 71: Battery History Retention and Fleet Read-Out** - Every frame's battery history, the live one included, is bounded, archived before a wipe and readable for the whole fleet from a recorded clean date.
 - [x] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
-- [ ] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly.
+- [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
 - [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
 - [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
+- [ ] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 13px text), while the personal pages and the phone layout stay exactly as they are.
 
 ## Phase Details
 
@@ -125,31 +126,31 @@ Plans:
 **Requirements**: UPD-01, UPD-02, UPD-03, UPD-04, UPD-05, UPD-06, UPD-07, UPD-08
 **Success Criteria** (what must be TRUE):
 
-  1. An owner sets a frame's update mode to automatic (the default, the live frame included) or ask me on the frame's page; in ask-me mode an "update available" card shows the release notes in English and French and lets the owner accept the release or postpone it for a bounded time; the frame's page shows the installed version and the result of the last installation, and a failed installation is shown to the owner while the frame keeps its previous firmware.
+  1. An owner sets a frame's update mode to automatic (the default, the live frame included) or ask me with a switch on the frame's own Frame settings page (`/devices/<id>/frame-settings`, reached from the gear on the frame's row in Account > My frames); in ask-me mode an "update available" card lets the owner install the release, and cancel an accepted update before the frame installs it, with the release notes shown in English behind a "What's new" disclosure (the interface around them is in English and French); a critical update installs without approval at the next wake, outside quiet hours and with enough battery; the page shows the installed version and the result of the last installation, and a failed installation is shown to the owner while the frame keeps its previous firmware.
   2. Automatic frames are offered only the release an administrator set as recommended for their hardware type; on the day the policy ships no frame, the live one included, starts an installation the owner did not choose, because no type's recommended release is newer than what its frames run until an administrator promotes one.
   3. An administrator can pause a release for one hardware type at any time, even after frames have acknowledged it, and it is no longer offered; a release marked critical is offered to ask-me frames too, but never to a frame on low battery or inside its quiet hours.
   4. With two or more frames of one type, the first completed installation no longer cancels the offer for the others, one frame's repeated failures no longer fail the whole type, and a release with too many early failures or rollbacks across frames pauses itself and the administrator sees why.
 
-**Open decisions** (settled at discuss-phase): where the per-frame update settings live (`device_config.json` or `fleet.db`, research summary 5); the postpone ceiling (about 30 days suggested); when an automatic install runs inside the allowed hours (next wake or a calm state, research summary 3); the low-battery margin for installs (sourced from `hardware/BATTERY-MODEL.md`); the breaker thresholds; the initial recommended release of each type.
+**Open decisions** (settled at discuss-phase): where the per-frame update settings live (`device_config.json` or `fleet.db`, research summary 5); the owner's update controls on the frame's page (settled: an automatic/ask switch, Install, and cancel of an accepted update); when an automatic install runs inside the allowed hours (next wake or a calm state, research summary 3); the low-battery margin for installs (sourced from `hardware/BATTERY-MODEL.md`); the breaker thresholds; the initial recommended release of each type.
 **Not in this phase**: staged rollout or test groups, a soak delay before automatic offers (SOAK-01, v2), update e-mail or push notifications, permanent refusal of updates.
-**Must not break**: the v1.2 per-type integrity checks (no mismatched manifest served, no older build offered), the `fp_ota_decide()` trial rules, `stub-server/test_phase47_freeze.py`, the live frame's release path.
+**Must not break**: the v1.2 per-type integrity checks (no mismatched manifest served, no older build offered), the `fp_ota_decide()` trial rules, `stub-server/test_measured_fields_freeze.py`, the live frame's release path.
 **Research**: deeper research needed (registry redesign: persistent per-type target, per-device attempts, a pure offer function and its offer-table test).
-**Plans:** 13 plans (10 waves)
+**Plans:** 13/13 plans complete (10 waves)
 
 Plans:
-- [ ] 73-01-PLAN.md — Tracer: `versions.py` and the typed `offer_policy.py`, the recommended pointer in the type document, the display path through `decide_offer` with several frames of one type; day-one inertness; `73-VALIDATION.md` (wave 1)
-- [ ] 73-02-PLAN.md — Per-frame update settings in `device_config.json` (`update_settings.py`: mode, accepted version, postponement), expand-only (wave 2)
-- [ ] 73-03-PLAN.md — Complete offer decision: pause, per-(frame, release) attempts, trial pending, ask me, postpone, critical; named offer table and invariant sweep (wave 2)
-- [ ] 73-04-PLAN.md — Bounded policy object and the brake setters (clear, pause, resume, critical, attempt reset); previous-release compatibility (wave 2)
-- [ ] 73-05-PLAN.md — Per-frame reconcile and the two-frame breaker; one frame's failures no longer fail the type (wave 3)
-- [ ] 73-06-PLAN.md — Device server reads each frame's update settings; HTTP proof of ask me, accept, postpone, critical, pause and the live frame (wave 3)
-- [ ] 73-07-PLAN.md — Per-frame facts: `frame_update.py`, `update_view(device_id=)`, companion glue that keeps the MAC server-side (wave 4)
-- [ ] 73-08-PLAN.md — Admin Release policy card: promote with EN/FR summary, clear, pause, resume, critical, breaker reason; audited (wave 5)
-- [ ] 73-09-PLAN.md — Admin per-frame table, per-frame Versions view and Software tile, Retry this frame; browser test (wave 6)
-- [ ] 73-10-PLAN.md — Owner Software page: installed version, last result, Automatic or Ask me; Home pill; leakage test (wave 7)
-- [ ] 73-11-PLAN.md — Owner ask-me card: Install, Later (1, 7, 30 days), postponed and critical wordings, Home note; browser test (wave 8)
-- [ ] 73-12-PLAN.md — Strict mypy entries, ARCHITECTURE.md, deploy runbook with docs test, `73-ROLLOUT.md` (wave 9)
-- [ ] 73-13-PLAN.md — Closing: `73-VERIFICATION.md`, validation contract, tracking updates through the GSD tools (wave 10)
+- [x] 73-01-PLAN.md — Tracer: `versions.py` and the typed `offer_policy.py`, the recommended pointer in the type document, the display path through `decide_offer` with several frames of one type; day-one inertness; `73-VALIDATION.md` (wave 1)
+- [x] 73-02-PLAN.md — Per-frame update settings in `device_config.json` (`update_settings.py`: mode and accepted version), expand-only (wave 2)
+- [x] 73-03-PLAN.md — Complete offer decision: pause, per-(frame, release) attempts, trial pending, ask me, critical; named offer table and invariant sweep (wave 2)
+- [x] 73-04-PLAN.md — Bounded policy object and the brake setters (clear, pause, resume, critical, attempt reset); previous-release compatibility (wave 2)
+- [x] 73-05-PLAN.md — Per-frame reconcile and the two-frame breaker; one frame's failures no longer fail the type (wave 3)
+- [x] 73-06-PLAN.md — Device server reads each frame's update settings; HTTP proof of ask me, accept, critical, pause and the live frame (wave 3)
+- [x] 73-07-PLAN.md — Per-frame facts: `frame_update.py`, `update_view(device_id=)`, companion glue that keeps the MAC server-side (wave 4)
+- [x] 73-08-PLAN.md — Admin Release policy card: promote with the release's first note as a read-only owner note, clear, pause, resume, critical, breaker reason; audited (wave 5)
+- [x] 73-09-PLAN.md — Admin per-frame table, per-frame Versions view and Software tile, Retry this frame; browser test (wave 6)
+- [x] 73-10-PLAN.md — Owner update settings on the per-frame Frame settings page: installed version, last result, automatic/ask switch; leakage test (wave 7)
+- [x] 73-11-PLAN.md — Owner ask-me card on the Frame settings page: Install, cancel an accepted update, critical wording; browser test (wave 8)
+- [x] 73-12-PLAN.md — Strict mypy entries, ARCHITECTURE.md, deploy runbook with docs test, `73-ROLLOUT.md` (wave 9)
+- [x] 73-13-PLAN.md — Closing: `73-VERIFICATION.md`, validation contract, tracking updates through the GSD tools (wave 10)
 **UI hint**: yes
 
 ### Phase 74: Frame Preparation from the Admin Console
@@ -267,6 +268,35 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 79: Flat Console (Sidebar Layout)
+
+**Goal**: From 960px up, the administrator Console (Fleet, Users, Editor, Activity, System and the Fleet frame pages) is flatter and denser: a thin sidebar, a smaller type scale, flat rows and key-value sections in place of tiles and cards, and compact controls, with the personal pages and the whole phone layout rendering exactly as before.
+**Depends on**: Nothing for its design. It touches Console files, so it keeps clear of Phase 74 (`companion/console/prepare*.py`, `flash.py` and the frame-preparation static files) and of Phase 73's update-policy UI, and rebases onto their merged work often.
+**Requirements**: CON-01, CON-02, CON-03, CON-04
+**Success Criteria** (what must be TRUE):
+
+  1. A Console-only token set and type scale apply under one Console scope: page title 18px, section headings and list group labels 11px bold uppercase, body 13px, captions 12px, controls 28px high, radius at most 6px, no shadow and no blur; the personal pages and the phone layout serve the same CSS rules as before.
+  2. The Console sidebar is about 176px wide with 28px items, a plain tint for the current item, a two-segment "My frames | Console" space switch, and Account and Sign out at the bottom; there is still one landmark named Primary navigation and every icon-only control has a name.
+  3. The Fleet frame page shows State, Settings and Access as sections of rows (label, value, optional link) separated by hairlines, the Fleet list keeps its 320px list beside the pane from 1200px, and Users, Editor and Activity tables use 32px rows with a plain header and no card.
+  4. On touch devices, and on any touch-capable laptop or tablet above 960px, every control keeps a 44px hit area; contrast stays at 4.5:1 in light and dark, and focus stays visible.
+  5. The skill references and their "as of" lines, the design-system drift manifest and the Components catalogue page describe the new Console in the same pull requests that change the CSS.
+
+**Open decisions** (settled at discuss-phase): the name of the Console scope (body class or shell element), the token names mapped onto existing tokens, and how the Components catalogue shows the Console variants.
+**Not in this phase**: any change to the personal space or the phone layout (bottom tab bar, More sheet, phone page layouts), the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
+**Must not break**: the personal pages' served CSS, the phone layout, the design-system drift test, the one Primary navigation landmark.
+**Research**: standard patterns, one pass over the shared CSS to find what the Console and the personal pages share.
+**Plans:** 7 plans (7 waves)
+
+Plans:
+- [ ] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
+- [ ] 79-02-PLAN.md — Flat 176px sidebar with 28px items, space switch, Account and Sign out at the bottom, bar and toast offsets, stack recipe for touch hit areas (wave 2)
+- [ ] 79-03-PLAN.md — Fleet list and 320px column, "Fleet" back link below 1200px, frame page key-value rows with 14px icons (none on action rows), pending screen in the wizard layout, phone instrument (wave 3)
+- [ ] 79-04-PLAN.md — Users, Editor and Activity as flat lists and 32px tables, Editor thumbnails and dashed add slots with the inherited picture kept (wave 4)
+- [ ] 79-05-PLAN.md — System as a list of expandable rows with unique ids, /device check, Battery, Prepare a frame and frame label flat (wave 5)
+- [ ] 79-06-PLAN.md — Components catalogue Console family with the interactive wizard sample, drift manifest console section, closing sweep and references (wave 6)
+- [ ] 79-07-PLAN.md — Release surfaces (Versions, release policy card, Releases) flat after Phase 73 has landed, final references (wave 7)
+**UI hint**: yes
+
 ## Progress
 
 **Execution Order:**
@@ -276,9 +306,10 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 |-------|-----------|----------------|--------|-----------|
 | 71. Battery History Retention and Fleet Read-Out | v1.3 | 0/10 | Planned | - |
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
-| 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 0/13 | Planned | - |
+| 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
+| 79. Flat Console (Sidebar Layout) | v1.3 | 0/TBD | Not started | - |

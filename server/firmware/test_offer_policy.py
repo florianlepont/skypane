@@ -246,6 +246,82 @@ def test_schedule_still_offered_in_quiet_hours_without_battery_header():
     assert decision.offer["version"] == TARGET
 
 
+@pytest.mark.parametrize("battery_mv, reason", [
+    pytest.param(3699, "battery", id="known-one-below-the-level"),
+    pytest.param(3000, "battery", id="known-low"),
+    pytest.param(3700, "offered", id="at-the-level"),
+    pytest.param(4100, "offered", id="full"),
+    pytest.param(None, "offered", id="absent-reading-passes"),
+    pytest.param(0, "offered", id="zero-sentinel-passes"),
+])
+def test_schedule_is_held_only_by_a_known_reading_below_the_level(battery_mv, reason):
+    registry = _document(schedule=_schedule())
+    decision = offer_policy.decide_offer(_inputs(registry, battery_mv=battery_mv))
+    assert decision.reason == reason
+    assert (decision.offer is not None) == (reason == "offered")
+    assert decision.source == offer_policy.SOURCE_SCHEDULED
+    assert decision.target == TARGET
+
+
+def test_schedule_battery_level_is_the_one_the_caller_passes():
+    registry = _document(schedule=_schedule())
+    assert offer_policy.decide_offer(
+        _inputs(registry, battery_mv=3600, battery_min_mv=3500)).reason == "offered"
+    assert offer_policy.decide_offer(
+        _inputs(registry, battery_mv=3600, battery_min_mv=3800)).reason == "battery"
+
+
+def test_schedule_is_not_held_by_quiet_hours_even_with_a_good_reading():
+    registry = _document(schedule=_schedule())
+    decision = offer_policy.decide_offer(
+        _inputs(registry, in_quiet_hours=True, battery_mv=3900))
+    assert decision.reason == "offered"
+
+
+def test_schedule_below_the_level_is_withheld_in_quiet_hours_as_battery():
+    registry = _document(schedule=_schedule())
+    decision = offer_policy.decide_offer(
+        _inputs(registry, in_quiet_hours=True, battery_mv=3000))
+    assert (decision.offer, decision.reason) == (None, "battery")
+
+
+def test_eligibility_does_not_apply_the_battery_gate_to_the_schedule():
+    registry = _document(schedule=_schedule())
+    decision = offer_policy.eligibility(_inputs(registry, battery_mv=3000))
+    assert decision.reason == "offered"
+
+
+def test_a_low_frame_with_a_pending_trial_is_still_a_trial_not_a_battery_hold():
+    registry = _document(schedule=_schedule())
+    entry = _entry(RUNNING, [
+        {"seq": 1, "at": NOW, "kind": "result", "schedule_id": "s1",
+         "token": "trial", "version": RUNNING}])
+    decision = offer_policy.decide_offer(
+        _inputs(registry, device_entry=entry, battery_mv=3000))
+    assert (decision.offer, decision.reason) == (None, "trial_pending")
+
+
+def test_a_low_frame_that_installed_the_schedule_follows_the_recommended_rules():
+    registry = _document(
+        recommended=_pointer(), schedule=_schedule(installed_by={"frame-a": NOW}))
+    decision = offer_policy.decide_offer(_inputs(registry, battery_mv=3000))
+    assert (decision.reason, decision.source) == ("battery", offer_policy.SOURCE_RECOMMENDED)
+    decision = offer_policy.decide_offer(_inputs(registry, battery_mv=3900))
+    assert decision.reason == "offered"
+
+
+def test_critical_recommended_release_is_still_held_by_battery_and_quiet_hours():
+    registry = _document(recommended=_pointer(critical=True))
+    held = offer_policy.decide_offer(
+        _inputs(registry, update_mode="ask", battery_mv=3000))
+    assert (held.offer, held.reason) == (None, "battery")
+    quiet = offer_policy.decide_offer(
+        _inputs(registry, update_mode="ask", in_quiet_hours=True))
+    assert quiet.reason == "quiet_hours"
+    ok = offer_policy.decide_offer(_inputs(registry, update_mode="ask"))
+    assert ok.reason == "offered"
+
+
 def test_schedule_is_withheld_by_the_battery_low_latch():
     registry = _document(schedule=_schedule())
     decision = offer_policy.decide_offer(_inputs(registry, battery_low_active=True))

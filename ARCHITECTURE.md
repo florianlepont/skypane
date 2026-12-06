@@ -820,8 +820,11 @@ the committed public key is `firmware/signing/skypane-signing-pubkey.pem` (key
 handling in `firmware/SIGNING.md`).
 
 An offer has one of two sources. The administrator's schedule is an explicit
-install, may downgrade (a revert), and is not subject to quiet hours,
-display-off or the server's battery gate. The recommended release of a hardware
+install, may downgrade (a revert), and is not subject to quiet hours or
+display-off, but it is held by the server's battery gate: a frame whose own
+request reports a known reading below 3700 mV is not offered it until a later
+poll reads at least 3700 mV (an unknown reading, absent or zero, does not hold
+it, so a frame that cannot read its battery is not stranded). The recommended release of a hardware
 type is the automatic source: it is offered only to a frame running an older
 build, and only while the frame is awake outside its quiet hours with a battery reading of
 at least 3700 mV on that very request (an unknown reading is refused). No type
