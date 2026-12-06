@@ -50,7 +50,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 
 - [ ] **Phase 71: Battery History Retention and Fleet Read-Out** - Every frame's battery history, the live one included, is bounded, archived before a wipe and readable for the whole fleet from a recorded clean date.
 - [x] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
-- [ ] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly.
+- [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
 - [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
 - [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
@@ -132,9 +132,9 @@ Plans:
 
 **Open decisions** (settled at discuss-phase): where the per-frame update settings live (`device_config.json` or `fleet.db`, research summary 5); the postpone ceiling (about 30 days suggested); when an automatic install runs inside the allowed hours (next wake or a calm state, research summary 3); the low-battery margin for installs (sourced from `hardware/BATTERY-MODEL.md`); the breaker thresholds; the initial recommended release of each type.
 **Not in this phase**: staged rollout or test groups, a soak delay before automatic offers (SOAK-01, v2), update e-mail or push notifications, permanent refusal of updates.
-**Must not break**: the v1.2 per-type integrity checks (no mismatched manifest served, no older build offered), the `fp_ota_decide()` trial rules, `stub-server/test_phase47_freeze.py`, the live frame's release path.
+**Must not break**: the v1.2 per-type integrity checks (no mismatched manifest served, no older build offered), the `fp_ota_decide()` trial rules, `stub-server/test_measured_fields_freeze.py`, the live frame's release path.
 **Research**: deeper research needed (registry redesign: persistent per-type target, per-device attempts, a pure offer function and its offer-table test).
-**Plans:** 13/13 plans executed (10 waves)
+**Plans:** 13/13 plans complete (10 waves)
 
 Plans:
 - [x] 73-01-PLAN.md — Tracer: `versions.py` and the typed `offer_policy.py`, the recommended pointer in the type document, the display path through `decide_offer` with several frames of one type; day-one inertness; `73-VALIDATION.md` (wave 1)
@@ -276,7 +276,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 |-------|-----------|----------------|--------|-----------|
 | 71. Battery History Retention and Fleet Read-Out | v1.3 | 0/10 | Planned | - |
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
-| 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | In Progress | - |
+| 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
