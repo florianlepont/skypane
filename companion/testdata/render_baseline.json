@@ -398,6 +398,10 @@
    "location": "/login",
    "status": 303
   },
+  "GET /fleet/reset": {
+   "location": "/login?next=%2Ffleet%2Freset",
+   "status": 303
+  },
   "GET /flights": {
    "location": "/login?next=%2Fflights",
    "status": 303
@@ -603,6 +607,14 @@
    "status": 303
   },
   "POST /fleet/register": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /fleet/reset/check": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /fleet/reset/commit": {
    "location": "/login?expired=1",
    "status": 303
   },
