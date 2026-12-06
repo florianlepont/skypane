@@ -33,7 +33,7 @@ STYLE_ROUTE = "/static/style.css"
 # the page-family sheets. Link order is cascade order.
 COMPONENT_STYLE_NAMES = ("c-console", "c-lists")
 AREA_STYLE_NAMES = COMPONENT_STYLE_NAMES + (
-    "home", "flights", "airlines", "place", "display", "admin")
+    "home", "flights", "airlines", "place", "display", "admin", "console")
 AREA_STYLE_ROUTES = tuple("/static/style-%s.css" % name for name in AREA_STYLE_NAMES)
 # Each *_SCRIPT_ROUTE is the authoritative value a matching
 # *_SCRIPT_SRC constant in companion/layout.py must equal exactly; a

@@ -26,16 +26,49 @@ def _sheets(server, route):
     ("/", ["home"]),
     ("/flights", ["c-lists", "flights"]),
     ("/airlines", ["c-lists", "airlines"]),
-    ("/airlines/manage", ["c-lists", "airlines"]),
+    ("/airlines/manage", ["c-lists", "airlines", "console"]),
     ("/display", ["c-console", "c-lists", "display"]),
     ("/display/special-looks", ["c-console", "c-lists", "display"]),
     ("/account", ["c-console", "c-lists", "admin"]),
-    ("/users", ["c-console", "c-lists", "admin"]),
-    ("/fleet", ["c-console", "c-lists", "display", "admin"]),
+    ("/users", ["c-console", "c-lists", "admin", "console"]),
+    ("/fleet", ["c-console", "c-lists", "display", "admin", "console"]),
+    ("/audit", ["c-console", "c-lists", "admin", "console"]),
+    ("/console/versions", ["c-console", "c-lists", "admin", "console"]),
 ])
 def test_a_page_links_the_core_sheet_its_component_sheets_and_its_own_area(server, route, sheets):
     assert _sheets(server, route) == ["/static/style.css"] + [
         "/static/style-%s.css" % name for name in sheets]
+
+
+@pytest.mark.parametrize("route", [
+    "/", "/flights", "/airlines", "/display", "/account", "/detection", "/pair-frame",
+    "/frame-settings", "/update-settings", "/credits"])
+def test_a_personal_page_links_no_console_sheet(route):
+    assert "console" not in page_styles.areas_for(route)
+    assert "/static/style-console.css" not in page_styles.area_hrefs(route)
+
+
+@pytest.mark.parametrize("route", ["/", "/flights", "/airlines", "/display", "/account"])
+def test_a_served_personal_page_links_no_console_sheet(server, route):
+    assert not [href for href in _sheets(server, route) if "/style-console" in href]
+
+
+def test_a_retired_console_address_is_still_named_for_the_console_sheet():
+    assert page_styles.areas_for("/update")[-1] == "console"
+
+
+@pytest.mark.parametrize("route", ["/fleet/prepare", "/fleet/prepare/label/d_1234", "/device"])
+def test_a_console_page_with_no_named_route_links_the_console_sheet_last(route):
+    assert page_styles.areas_for(route)[-1] == "console"
+
+
+def test_the_prepare_page_links_the_console_sheet_last(server):
+    assert _sheets(server, "/fleet/prepare")[-1] == "/static/style-console.css"
+
+
+def test_the_console_sheet_is_the_last_area_sheet():
+    assert static_files.AREA_STYLE_NAMES[-1] == "console"
+    assert page_styles.areas_for("/components")[-1] == "console"
 
 
 def test_the_home_page_links_no_component_sheet(server):
