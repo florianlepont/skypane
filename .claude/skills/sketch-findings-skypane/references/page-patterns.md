@@ -513,8 +513,8 @@ Step 1 "Hardware type and release" holds a one-sentence help, the type picker, t
 policy data and never invented) and a full-width primary "Continue" button. Step 2 "Plug in the frame" holds
 the plug-in instructions and a full-width primary "Connect the frame" button (it opens the browser's port
 chooser). Step 3 "Check and prepare" holds a `dl.prepare-facts` of three rows (Chip, Type, Address; the
-address is a read-only `output`, never an input), the one optional field (a battery pack note, 80
-characters, empty by default), the refusal or failure alert, and the actions row: "Prepare this frame",
+address is a read-only `output`, never an input), no typed field (the page has none; there is no battery pack
+note), the refusal or failure alert, and the actions row: "Prepare this frame",
 plus, hidden until a frame fails or is refused, a secondary "Try again" and a secondary "Start over" (back to
 step 1 with nothing of the run kept). The type picker lists each hardware type with the battery pack recorded
 for it ("name - 10,000 mAh battery pack"). Hidden regions the script fills: the status line (read aloud, drawn
