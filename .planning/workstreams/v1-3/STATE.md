@@ -5,16 +5,16 @@ current_phase: 71
 current_phase_name: Battery History Retention and Fleet Read-Out
 current_plan: N/A
 status: executing
-stopped_at: Completed 73-13-PLAN.md (Phase 73 complete, nothing deployed)
-last_updated: "2026-12-06T08:32:59.950Z"
+stopped_at: Completed 73-13-PLAN.md (Phase 73 complete; deployed to production 2026-12-06 by manual workflow dispatch)
+last_updated: "2026-12-06T17:17:51.659Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 73 complete, transitioned to Phase 71
-state_head: f98f4fa13ccf87f93c4d4f087825fdfe4f5a68b8
+last_activity_desc: Phase 73 complete, verified, secured and deployed to production
+state_head: 77b1876315d70db6e986142f9ff148e70df542d0
 progress:
-  total_phases: 8
+  total_phases: 9
   completed_phases: 2
-  total_plans: 48
-  completed_plans: 40
+  total_plans: 55
+  completed_plans: 42
 milestone_name: Ready to give
 ---
 
@@ -32,18 +32,18 @@ See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/R
 Phase: 71 — Battery History Retention and Fleet Read-Out
 Plan: 10
 Status: Ready to execute
-Last activity: 2026-12-06 — Phase 73 complete, transitioned to Phase 71
+Last activity: 2026-12-06 — Phase 73 complete, verified, secured and deployed to production
 
-Progress: [███░░░░░░░] 25%
+Progress: [██░░░░░░░░] 22%
 
 ## Progress
 
-**Phases Complete:** 0 of 8
+**Phases Complete:** 2 of 9
 **Current Plan:** N/A
 
 ## Performance Metrics
 
-- Total plans completed: 0 (no plan executed in this milestone yet)
+- Total plans completed: 42 of 55 plans on disk (Phase 71: 9 of 10, Phase 72: 8 of 8, Phase 73: 13 of 13, Phase 74: 11 of 17, Phase 79: 1 of 7); Phases 75 to 78 have no plan yet. Counted from the plan and summary files on 2026-12-06.
 
 ## Accumulated Context
 
@@ -55,6 +55,7 @@ Progress: [███░░░░░░░] 25%
 - Frame preparation (flash, provision, register, label) is done from the admin console (Phase 74); browser flashing over USB is that phase's first research question (the research had deferred it).
 - Phase 79 (Flat Console, sidebar direction A) added on the owner's decision of 2026-12-06: a new phase of v1.3, Console only from 960px, personal pages and phone untouched.
 - The open owner decisions of `research/SUMMARY.md` are settled at the discuss step of the phase the roadmap assigns them to.
+- [Phase 73]: Phase 73 is deployed to production: manual workflow dispatches on 2026-12-06 (the latest at 448ecd44 carries every merged Phase 73 change). 73-VERIFICATION.md does not reflect these deploys and still says nothing is deployed; it is sealed and describes the state when it was written. Verified passed, security audit SECURED (73-SECURITY.md). Three behaviours stay unverified on the real host and phone (see its behavior_unverified items).
 
 ### Pending Todos
 
@@ -62,7 +63,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 47.1 gate] Production deploys of Phases 71, 72 and 73 and any v1.3 firmware on the live frame wait until the 47.1 baseline window is recorded (47.1-09) or the owner releases them; `stub-server/test_phase47_freeze.py` and the golden hashes stay green in every phase.
+- [Phase 47.1 gate] Phase 73 was deployed to production on 2026-12-06 by manual workflow dispatch (the basis for releasing it ahead of the 47.1 baseline window is not recorded here). Production deploys of Phases 71 and 72 and any v1.3 firmware on the live frame wait until the 47.1 baseline window is recorded (47.1-09) or the owner releases them; `stub-server/test_phase47_freeze.py` and the golden hashes stay green in every phase.
 - [v1.2 Phase 67.1] The second audit is still to come; a v1.3 phase that edits files a 67.1 fix touches is sequenced after that fix.
 - [Phase 74] Flashing from the browser: the server has no USB, Docker or signing key, Web Serial is desktop Chrome and Edge only and needs JavaScript (companion pages otherwise work with scripts blocked). A frame prepared before Phase 76 also needs a first network without its password reaching the console or the server.
 - [Phase 72] The owner's legal reading (CNIL or equivalent) on telemetry about other households is needed before the first frame leaves the owner's home.
@@ -76,6 +77,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-06T08:32:59.756Z
-Stopped at: Completed 73-13-PLAN.md (Phase 73 complete, nothing deployed)
+Last session: 2026-12-06T17:17:50.356Z
+Stopped at: Completed 73-13-PLAN.md (Phase 73 complete; deployed to production 2026-12-06 by manual workflow dispatch)
 Resume file: None
