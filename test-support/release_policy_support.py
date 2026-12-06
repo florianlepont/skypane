@@ -18,7 +18,7 @@ NOW = "2026-12-01T12:00:00+00:00"
 
 
 def publish(state_dir, version, notes=(), bench=False, hardware_type=hardware.LEGACY_KEY,
-            published_at=NOW):
+            published_at=NOW, released_at="2026-11-20T09:00:00+00:00"):
     """Publish a structurally valid release of `hardware_type`; its sha256."""
     os.makedirs(state_dir, exist_ok=True)
     image = build_image(version)
@@ -28,7 +28,7 @@ def publish(state_dir, version, notes=(), bench=False, hardware_type=hardware.LE
     sha256 = hashlib.sha256(image).hexdigest()
     manifest = {
         "version": version, "sha256": sha256, "size": len(image),
-        "released_at": "2026-11-20T09:00:00+00:00", "commit": "a" * 40,
+        "released_at": released_at, "commit": "a" * 40,
         "notes": list(notes), "hardware_type": hardware_type,
     }
     firmware_registry.publish_release(

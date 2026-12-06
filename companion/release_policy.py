@@ -398,7 +398,7 @@ def sections_for(state_dir):
         view = firmware_registry.update_view(registry, report, now)
         sections.append(card.build_section(
             hardware_type, hardware.get_profile(hardware_type).label,
-            registry, view, _frame_rows(state_dir, hardware_type)))
+            registry, view, _frame_rows(state_dir, hardware_type), now))
     return sections
 
 

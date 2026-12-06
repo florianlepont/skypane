@@ -279,6 +279,15 @@ frame). Console label "Airline editor", bar label "Editor".
     first, Cancel beside the action) for Promote, Resume and Mark as critical. The critical switch lives in
     the promote card, and says it still never installs on a low battery or in quiet hours. Resume after the
     breaker tripped says in one sentence that it clears the failures and every frame's attempts.
+  - **Promote card** (nothing promoted, `.promote`): one card with no inner padding, in bands separated
+    by the list hairline. The newest release leads (a "Newest" pill, its version at 28px mono, "Released
+    <date> · <age>", the frames that run it and its owner note as a read-only quote). Under it a closed
+    "Choose another version" disclosure (44px summary, secondary ink) holds one radio row per release
+    that can be promoted (version, Newest pill, date and age, one-line note) of the same form, newest
+    checked; it works with scripts blocked, and a long list scrolls inside the card. The critical release
+    is a settings row (warning-tinted bolt badge, title, one-line `.text-hint`, the app's switch at the
+    right, the whole 64px row is the label). The one primary button ends the card: "Promote <version>" for
+    the newest, "Promote the selected version" once another radio is checked (a `:has()` rule, no script).
   - **Breaker sentence:** a tripped release is a warning card "Paused automatically" saying how many
     different frames failed within how many hours of the promotion; the policy rows show the window and
     the `failed/needed` count.
