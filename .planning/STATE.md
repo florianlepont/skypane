@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Battery and Companion!
 status: executing
-stopped_at: Completed 47.1-07-PLAN.md
+stopped_at: Completed 47.1-09-PLAN.md (phase closed by the owner 2026-12-06)
 last_updated: "2026-11-03T18:56:51.620Z"
 last_activity: 2026-11-15
 progress:
@@ -56,10 +56,10 @@ See: .planning/PROJECT.md (updated 2026-09-30)
 
 ## Current Position
 
-Phase: 47.1 (wake-energy-instrumentation-and-awake-time-reduction) — EXECUTING
-Plan: 8 of 9
-Status: Ready to execute
-Last activity: 2026-11-03
+Phase: 47.1 (wake-energy-instrumentation-and-awake-time-reduction) — COMPLETE (owner-closed 2026-12-06)
+Plan: 9 of 9
+Status: Phase complete; the baseline window is closed. WAKE-02 is closed on a recorded refusal of the mAh fit; see 47.1-09-SUMMARY.md and 47.1-DECISIONS.md.
+Last activity: 2026-12-06
 Phase 45: 45-01 and 45-02 complete; Run 2 Protocol CONFIRMED by the owner 2026-10-05 (cadence 60 s, ceiling 21 days, D-07/D-09/D-10) together with the reference-interval rule for the continuity gates (D-11: mean poll-to-poll gap of the first 48 h, gaps above 3x excluded, whole seconds, frozen in the params file and committed before any continuity verdict; thresholds unchanged). Implemented on branch claude/phase-45-reference-interval (not merged): optional `reference_interval_s` in `logtools.py run-report` and the `logtools.py reference-interval` helper, with synthetic-data tests. The owner also accepted two comparability limitations (post-Phase-34 firmware vs run one; unknown refresh share), recorded in the Protocol for Phase 46 (D-12). 45-03 (physical discharge, owner action, including the 48 h freeze step) is IN PROGRESS and paused at its long-wait checkpoint: the owner reports the pack was disconnected at 16h08 Paris time on 2026-10-05 (recorded as 2026-10-05T14:08:00Z) at 60 s; the start values and their provenance are in the `## Run 2 Start Record` and `hardware/logs/battery-run2-params.json`. The owner reported the cadence check from server history ("les écarts sont bons, environ 70 s"; approximate, exact time and output not captured). Not captured: the exact protocol-confirmation time (`protocol_confirmed_utc` stays null). Quiet hours (enabled 23:30-06:00) were disabled for the study and must be restored with the 300 s interval at the end. The 48 h reference-interval freeze was done on 2026-10-08 from the owner's own helper run: `reference_interval_s` = 70 (unrounded mean 69.980 s over the first 48 h), recorded with its source note and the export sha256 in the params file and in `## Run 2 Start Record`; the export file stays on the owner's machine, uncommitted. The value is frozen and is not edited afterwards; no `run-report` has been run and no run data is in the repo. The run is still in progress; 45-03 stays paused at its long-wait checkpoint until the run ends (not complete). Next owner action: nothing until the run ends; then restore the 300 s interval and quiet hours 23:30-06:00, inspect the pack before recharging, and export the full history. 45-04 not started (blocked on 45-03). Phase 45 stays in progress; no run measurement, end value or result exists.
 
 Phase 45 update (2026-10-12): 45-03 and 45-04 are complete. The pack ran from 2026-10-05T14:08Z; the owner stopped it on 2026-10-12 at the BATTERY EMPTY park (last reading 3296 mV, not 0 %), restored 300 s and quiet hours 23:30-06:00, found the pack normal and exported the full history (hardware/logs/battery-run2-export.jsonl, 6194 rows). `run-report` (reference interval 70 s) gives continuity FAIL (coverage 0.946, largest gap 5.97 intervals; diagnosed, thresholds not retuned), voltage validity PASS, baseline PASS; the boot witness is not computable. Results are in `## Run 2 Results` and hardware/logs/battery-run2-report.json. Phase 45 was verified on 2026-10-12 (status passed; the owner confirmed the owner-reported facts and accepted the park end as the recorded end reason); Phase 46 (two-run analysis) is next and must compare like windows.
