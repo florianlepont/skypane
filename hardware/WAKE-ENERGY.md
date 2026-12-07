@@ -210,3 +210,67 @@ Voltage fall (mV/h): first frame 1.25, 0.63, 0.75; second frame 1.62, 0.21, 0.48
 Redraw share of daytime wakes (06:00 to 23:30 Paris): 83 to 88 percent at 5 min / 5 min, 19 percent at check 60 s with redraw 5 min, 2 percent at redraw 60 min. At a 5 minute cadence almost every daytime wake finds a new image; this does not show a plane every 30 s.
 
 Gap hypothesis (the gap between wakes minus the configured sleep as awake time): the gap minus device awake time minus sleep is about -0.5 s per 100 s of sleep (median -1.4 s at 300 s on both frames; between -0.3 and +0.4 s at 60 s). The sleep timer runs about 0.5 percent short, which fits the earlier hypothesis; time outside the app's own clock is at most a fraction of a second at 60 s. Not tested at 900 s and 3600 s.
+
+## Claim rules
+
+These rules were fixed before any reduction was built. A reduction stays on only if it is demonstrated under them; a reduction that does nothing is switched off again. No figure below is a current measurement: every claim is on a device-reported duration or on a voltage slope.
+
+### What is judged together
+
+Three changes to the frame are judged as one bundle: the compressed image, the cached Wi-Fi channel (channel only, never the access point's address) and a cheaper panel wait. They ship in one firmware release and are measured once. The verdict is global: a change that does nothing stays on with the others, its effect on its own is never attributed, and if the bundle as a whole is not demonstrated all three are switched off again in a settle release.
+
+The redraw period (a short check interval with a long redraw interval, server and companion only, default off) changes the number of redraws and would hide the other effects, so it is tested apart, before the bundle, and its window never overlaps the bundle window on the same frame. Its outcome decides only the redraw-period setting.
+
+Static IP is not built: the owner dropped it on 2026-12-07.
+
+### Duration comparison
+
+    python3 hardware/wakeclaim.py duration EXPORT --pre START,END --post START,END \
+        --metric {p_aw,wifi_ms} [--frame {13.3,7.3} | --d-min-ms N] [--out FILE]
+
+It compares two windows of one export on a device-reported duration: the awake time of redraw wakes (`p_aw`, from the previous-wake record of the next row) or the Wi-Fi time of every wake (`wifi_ms`). The download, draw and SPI medians are printed but never decide.
+
+| Element | Rule |
+|---------|------|
+| Window | at least 48 h, at least 100 redraw wakes (`p_aw`) or 200 wakes (`wifi_ms`) |
+| Left out and counted | wakes within 3 h after a firmware change or a restart that is not a timer wake |
+| Same regime | the median gap between polls within 5 percent and the daytime redraw share (06:00 to 23:30 Paris) within 10 percentage points; otherwise the tool refuses |
+| Demonstrated | `median(reference) - median(test) >= max(3 x SE, minimum effect)`, `SE = 1.2533 x sigma x sqrt(1/n_reference + 1/n_test)`, `sigma = 1.4826 x MAD(reference)` |
+| Minimum effect | `p_aw`: 1000 ms on the 13.3 inch frame, 300 ms on the 7.3 inch frame; `wifi_ms`: 50 ms. Each is at least five times the day-to-day wander of the daily medians and at least the smallest worthwhile saving |
+| Failure share | the share of wakes that did not end `ok` may not exceed the larger of twice the reference share and the reference share plus one percentage point |
+| New failure outcome | no failure outcome may appear that the reference sample lacks |
+| Retry share | the share of wakes that needed more than one Wi-Fi attempt may not exceed the reference share plus one percentage point |
+| On-glass check, behaviour suites | the owner's check of the first refreshes and the green hash-skip, quiet-hours, display-off, battery-critical and freeze-list suites are recorded outside the tool |
+
+Exit code 0 is a verdict (`demonstrated`, `not demonstrated` or `rejected`: any breach above gives `rejected`), 2 a refusal (a window too short, too few wakes, a different regime, or an export that cannot be read as wakes), 1 a usage error. A refusal is not a verdict and counts as not demonstrated. `--out` writes JSON that is byte-identical on two runs. The functions behind it take two lists of wakes, so the same statistics apply to the two arms of one interleaved window.
+
+On the committed export of the 13.3 inch frame the two halves of 2026-11-28 to 2026-12-06 give `not demonstrated`.
+
+### Energy comparison
+
+The panel wait cannot change the device-reported draw time, which is set by the panel controller, so its effect can only show in the voltage fall. The bundle is therefore compared with the days interleaved: the bundle acts on odd UTC days and not on even days, by one runtime switch for the three changes. Per arm, the voltage fall is the pooled within-day slope of hourly medians; polls within 1 h of a day boundary, the 3 h after a restart and the 24 h after a charge are left out; the voltage stays within 30 mV in every day. The energy comparison is demonstrated if the 95 percent range of the difference of the falls (off minus on) excludes zero and the difference is at least 10 percent of the fall with the bundle off. The smallest effect this can resolve in 96 h is about 25 to 30 percent of the fall on the 13.3 inch frame and 15 to 20 percent on the 7.3 inch frame; that is an assumption, not a result.
+
+### Bundle claim, per frame
+
+- Interleaved by default: both arms share the same weeks, traffic, weather and battery level, so one window gives one clean comparison of the bundle on against off. The window starts 3 h after the bundle's firmware version first appears on the frame, holds at least four usable 24 h days (two on, two off), is extended day by day until the minimum counts are reached, and is capped at 14 days. The check interval, the redraw period and the quiet hours stay constant, and no charge is planned inside.
+- Three components, each with its own threshold fixed in advance: the duration comparison of redraw wakes, the duration comparison of Wi-Fi time, and the energy comparison. A component short of its counts at the cap is refused and the verdict rests on the others.
+- Any breach of the failure share, the new failure outcome, the retry share, the on-glass check of the first three refreshes, the behaviour suites, a draw longer with the bundle on by more than 0.3 s, or a watchdog or panic reset in the window gives `rejected`; so does a component that is worse with the bundle on by at least its own threshold.
+- Otherwise the bundle is `demonstrated` if at least one of the three components is demonstrated, and `not demonstrated` if none is. The chance of a wrong "demonstrated" under this union rule is at most about 3 percent (arithmetic, not a measured rate), and it is accepted.
+- Only if the interleaved form cannot be released is a sequential form used (a pre window of at least 48 h under the previous release against a post window of at least 48 h from 3 h after the install, same regime). That is decided before the release, never after seeing data. The sequential energy comparison on a falling pack is biased towards a saving; the check-only hours of the same window are the control and reduce this bias but do not remove it.
+- After the interleaved form a short settle release always follows. If the bundle is demonstrated, the three changes stay on every day; otherwise all three are removed. The settle release measures nothing.
+
+### Redraw-period claim
+
+Before the setting is switched on for a frame, the predicted voltage fall of a 48 h window and its range are written down, computed from the fitted relative costs of a check wake and a redraw wake. It is demonstrated if the observed 95 percent range overlaps the predicted range, or the observed fall lies below the reference window's range by at least the combined half-widths. The counts must also match: redraws per daytime hour within 10 percent of 3600 divided by the period in seconds, checks per hour within 10 percent of 3600 divided by the check interval.
+
+### Panel-wait mechanism and the bench check
+
+Two ways of making the panel wait cheaper are built and host-checked: light sleep woken by the panel's BUSY line, and a reduced CPU clock (80 MHz) during the wait. Both default off. Before the bundle release, the owner's bench check on the 7.3 inch frame decides which one the bundle carries. It passes if the owner sees at least three consecutive refreshes correct on the glass, the device-reported draw of every redraw stays within 0.3 s of the frame's baseline median (31.171 s), and no watchdog or panic reset occurs while the frame keeps waking normally for at least an hour. Light sleep is checked first; if it fails the reduced clock is checked the same way; if neither passes the bundle carries no panel-wait mechanism. A failure that points at the compressed image or the channel hint (a download or verify failure, or a glass that keeps the previous picture) stops the bench session and never makes the reduced clock the carried mechanism. If the owner declines the bench session, the bundle carries no panel-wait mechanism.
+
+### Releases and batteries
+
+Each release is the owner's own action with approval at each gate. At most one firmware release is in flight at a time, and none lands inside an open measurement window on that frame without the owner's agreement. The 7.3 inch frame is installed first; the 13.3 inch frame follows only after three correct refreshes on the 7.3 inch frame on a day with the bundle on. An explicit install is offered only when the battery reports at least 3700 mV, and the update is refused at or below 3500 mV. A charge is a break in a window (24 h left out), so a recharge is placed just before an install, never inside a window.
+
+### Compression ratios
+
+`server/.venv/bin/python3 scripts/measure_panel_compression.py` renders every shipped production screen (138 panels), packs each and raw-deflates it at levels 1, 6 and 9. Its full output is committed as `hardware/logs/panel-compression-output.txt`; no compression ratio is quoted anywhere that is not in that file. The report says per case whether the rendered bytes equal the golden render manifest; a report with cases that do not must be regenerated in the build image (`--require-golden` exits 2 on any such case) before its ratios are quoted as final.
