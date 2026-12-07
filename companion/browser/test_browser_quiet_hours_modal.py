@@ -32,6 +32,8 @@ DIALOG = "dialog#dlg-quiet-hours"
 START = "#quiet-window-start"
 END = "#quiet-window-end"
 ENABLED = "#quiet-window-enabled"
+SWITCH = DIALOG + " .quiet-switch-row button.switch"
+BODY = DIALOG + " .quiet-body"
 SAVE = DIALOG + " button[type=submit]"
 CARDS = DIALOG + " .quiet-cards button"
 PRESSED = CARDS + "[aria-pressed=true]"
@@ -107,14 +109,14 @@ def _wait_at_rest(page, selector):
         }""" % _ANIMATIONS_DONE, arg=selector, timeout=10000)
 
 
-def _open_dialog(page):
+def _open_dialog(page, rest=START):
     page.click(LINK)
     page.wait_for_function(
         "() => { const d = document.querySelector('%s');"
         " return d.open && d.classList.contains('is-modal')"
         " && document.activeElement && document.activeElement.matches('%s .modal__title'); }"
         % (DIALOG, DIALOG), timeout=10000)
-    _wait_at_rest(page, START)
+    _wait_at_rest(page, rest)
 
 
 def _value(page, selector):
@@ -180,7 +182,7 @@ def test_dialog_and_row_fit_and_every_control_is_44px_in_both_themes(
     try:
         selectors = [
             DIALOG + " a.modal__close", START, END, DIALOG + " label.quiet-tile",
-            CARDS + ":nth-child(1)", CARDS + ":nth-child(2)", DIALOG + " .quiet-timezone-note a",
+            CARDS + ":nth-child(1)", CARDS + ":nth-child(2)", SWITCH, DIALOG + " .quiet-timezone-note a",
             SAVE, DIALOG + " a.modal__dismiss"]
         for _theme in _in_both_themes(page):
             _wait_at_rest(page, LINK)
@@ -319,7 +321,7 @@ def test_saving_in_three_taps_changes_only_the_three_keys_and_home_follows(
         context.close()
 
 
-def test_a_schedule_stored_off_with_custom_hours_opens_with_no_card_selected(
+def test_a_schedule_stored_off_with_custom_hours_opens_with_the_switch_off_and_no_card(
         new_context, make_app_server):
     def seed_off(state_dir):
         seed_state_dir(state_dir)
@@ -330,12 +332,136 @@ def test_a_schedule_stored_off_with_custom_hours_opens_with_no_card_selected(
     server = make_app_server(seed=seed_off, fake_providers=True)
     context, page = _open_home(new_context, server.base_url())
     try:
-        _open_dialog(page)
+        _open_dialog(page, rest=SWITCH)
         assert page.locator(CARDS).count() == 2
         _wait_pressed(page, None)
+        assert page.get_attribute(SWITCH, "aria-checked") == "false"
         _wait_value(page, START, "21:00")
         _wait_value(page, END, "05:30")
         assert not page.is_checked(ENABLED)
+    finally:
+        context.close()
+
+
+def _body_opacity(page):
+    return page.eval_on_selector(BODY, "el => parseFloat(getComputedStyle(el).opacity)")
+
+
+def _wait_body_dimmed(page, dimmed):
+    page.wait_for_function(
+        "arg => (parseFloat(getComputedStyle(document.querySelector(arg[0])).opacity) < 0.5) === arg[1]",
+        arg=[BODY, dimmed], timeout=5000)
+
+
+def test_switching_off_dims_and_locks_the_body_saves_off_with_the_times_and_on_restores_them(
+        new_context, make_app_server):
+    """Switch the row off: the caption changes, no card keeps a selected border, the intro, cards and
+    hours dim and leave the tab order, the times stay; Save posts quiet hours off with the same times
+    and the pill reads Off; the dialog reopens with the switch off; switching on restores Night."""
+    server = make_app_server(seed=_seed, fake_providers=True)
+    context, page = _open_home(new_context, server.base_url())
+    try:
+        _open_dialog(page)
+        _wait_pressed(page, 0)
+        assert page.get_attribute(SWITCH, "aria-checked") == "true"
+        assert _body_opacity(page) == 1
+        page.click(SWITCH)
+        page.wait_for_function(
+            "() => document.querySelector('%s').getAttribute('aria-checked') === 'false'" % SWITCH,
+            timeout=5000)
+        assert not page.is_checked(ENABLED)
+        _wait_pressed(page, None)
+        _wait_body_dimmed(page, True)
+        assert page.get_attribute(BODY, "inert") is not None
+        assert "stays on day and night" in page.inner_text(DIALOG + " .quiet-switch-row")
+        assert (_value(page, START), _value(page, END)) == ("23:00", "07:00")
+        # Nothing under the row can be clicked or reached while quiet hours are off.
+        assert page.evaluate(
+            """sel => { const el = document.querySelector(sel);
+              const r = el.getBoundingClientRect();
+              const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return !!hit && !hit.closest('.quiet-body'); }""", CARDS + ":nth-child(2)")
+        with page.expect_navigation():
+            page.click(SAVE)
+        page.wait_for_function(
+            "() => document.querySelector('%s').textContent.indexOf('Quiet hours \\u00b7 Off') !== -1"
+            % LINK, timeout=10000)
+        stored = _config(server)
+        assert stored["quiet_hours_enabled"] is False
+        assert (stored["quiet_hours_start"], stored["quiet_hours_end"]) == ("23:00", "07:00")
+        # The flash toast's countdown is still running, so the dialog is not waited for "at rest".
+        page.click(LINK)
+        page.wait_for_function(
+            "() => document.querySelector('%s').open" % DIALOG, timeout=10000)
+        assert page.get_attribute(SWITCH, "aria-checked") == "false"
+        _wait_pressed(page, None)
+        _wait_body_dimmed(page, True)
+        # On again: Night comes back from the kept times, the dimming goes and the save posts on.
+        page.click(SWITCH)
+        _wait_pressed(page, 0)
+        _wait_body_dimmed(page, False)
+        assert page.is_checked(ENABLED)
+        assert page.get_attribute(BODY, "inert") is None
+        with page.expect_navigation():
+            page.click(SAVE)
+        page.wait_for_function(
+            "() => document.querySelector('%s').textContent.indexOf('23:00 \u2013 07:00') !== -1"
+            % LINK, timeout=10000)
+        assert _config(server)["quiet_hours_enabled"] is True
+    finally:
+        context.close()
+
+
+def test_the_switch_can_be_used_from_the_keyboard_and_the_body_leaves_the_tab_order_while_off(
+        new_context, make_app_server):
+    server = make_app_server(seed=_seed, fake_providers=True)
+    context, page = _open_home(new_context, server.base_url())
+    try:
+        _open_dialog(page)
+        page.focus(SWITCH)
+        page.keyboard.press("Space")
+        _wait_body_dimmed(page, True)
+        assert page.get_attribute(SWITCH, "aria-checked") == "false"
+        page.evaluate(
+            """() => { window.__seen = [];
+              document.addEventListener('focusin', (e) => window.__seen.push(
+                !!e.target.closest('.quiet-body'))); }""")
+        for _ in range(6):
+            page.keyboard.press("Tab")
+        assert page.evaluate("() => window.__seen.length") > 0
+        assert not page.evaluate("() => window.__seen.some(Boolean)")
+        page.focus(SWITCH)
+        page.keyboard.press("Space")
+        _wait_body_dimmed(page, False)
+        assert page.get_attribute(SWITCH, "aria-checked") == "true"
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+@pytest.mark.parametrize("viewport_name,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
+def test_the_switch_row_sits_on_top_with_its_switch_at_the_right_in_both_themes(
+        new_context, make_app_server, lang, viewport_name, viewport):
+    server = make_app_server(seed=_seed, fake_providers=True)
+    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    try:
+        for _theme in _in_both_themes(page):
+            _open_dialog(page)
+            boxes = page.evaluate(
+                """arg => { const box = (s) => { const r = document.querySelector(s).getBoundingClientRect();
+                    return {left: r.left, right: r.right, top: r.top, bottom: r.bottom}; };
+                  return {row: box(arg[0]), sw: box(arg[1]), intro: box(arg[2]), cards: box(arg[3]),
+                    text: box(arg[4])}; }""",
+                [DIALOG + " .quiet-switch-row", SWITCH, DIALOG + " .quiet-intro",
+                 DIALOG + " .quiet-cards", DIALOG + " .quiet-switch-row__text"])
+            assert boxes["row"]["bottom"] <= boxes["intro"]["top"] + 1 <= boxes["cards"]["top"] + 1
+            assert boxes["sw"]["right"] <= boxes["row"]["right"] + 0.5
+            assert boxes["sw"]["left"] >= boxes["text"]["right"] - 0.5
+            assert boxes["sw"]["top"] >= boxes["row"]["top"] - 0.5
+            assert boxes["sw"]["bottom"] <= boxes["row"]["bottom"] + 0.5
+            page.keyboard.press("Escape")
+            page.wait_for_function(
+                "() => !document.querySelector('%s').open" % DIALOG, timeout=10000)
     finally:
         context.close()
 
@@ -443,8 +569,8 @@ SMALL_PHONES = (("390x844", {"width": 390, "height": 844}),
 @pytest.mark.parametrize("name,viewport", SMALL_PHONES, ids=[v[0] for v in SMALL_PHONES])
 def test_the_quiet_hours_sheet_fits_a_small_phone_without_scrolling(
         new_context, make_app_server, lang, name, viewport):
-    """Everything (both presets, both times, Save and Close) is visible at once on a 390x844
-    and a 375x667 phone, the presets side by side and the times side by side."""
+    """Everything (the switch row, both presets, both times, Save and Close) is visible at once on
+    a 390x844 and a 375x667 phone, the presets side by side and the times side by side."""
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open_home(new_context, server.base_url(), lang, viewport)
     try:

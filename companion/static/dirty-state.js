@@ -41,6 +41,14 @@
     }
   })();
 
+  (function () {
+    var toggles = document.querySelectorAll("[data-quiet-switch]");
+    var i;
+    for (i = 0; i < toggles.length; i++) {
+      attachQuietSwitch(toggles[i]);
+    }
+  })();
+
   function attachPresetClickHandler(button) {
     button.addEventListener("click", function () {
       var target = button.form || form;
@@ -70,7 +78,7 @@
 
   // The Quiet hours dialog's preset cards carry their selection in
   // aria-pressed: a window card is selected when quiet hours are on with
-  // exactly its hours, "Always active" when they are off. Re-evaluated
+  // exactly its hours and none when they are off. Re-evaluated
   // after a card tap and whenever a field of the form changes.
   // A 12-hour browser's time field is read in 24-hour form by the twin the
   // server draws over it; the twin follows the field's value.
@@ -80,6 +88,46 @@
     if (twin && field.value && twin.textContent !== field.value) {
       twin.textContent = field.value;
     }
+  }
+
+  // The "Use quiet hours" switch row of the dialog follows the posted
+  // checkbox: the switch's state, the caption for that state and the block
+  // under the row. With quiet hours off that block is dimmed by the
+  // stylesheet and made inert here, so it leaves the tab order; its fields
+  // keep their values and still post.
+  function syncQuietSwitch(target, on) {
+    var toggle = target.querySelector("[data-quiet-switch]");
+    var body = target.querySelector(".quiet-body");
+    var captions = target.querySelectorAll("[data-quiet-caption]");
+    var i;
+    if (toggle) {
+      toggle.setAttribute("aria-checked", on ? "true" : "false");
+    }
+    for (i = 0; i < captions.length; i++) {
+      captions[i].hidden = (captions[i].getAttribute("data-quiet-caption") === "on") !== on;
+    }
+    if (body) {
+      if (on) {
+        body.removeAttribute("data-quiet-off");
+        body.removeAttribute("inert");
+      } else {
+        body.setAttribute("data-quiet-off", "");
+        body.setAttribute("inert", "");
+      }
+    }
+  }
+
+  function attachQuietSwitch(toggle) {
+    toggle.addEventListener("click", function () {
+      var target = toggle.form;
+      var enabledField = target && target.elements["quiet_hours_enabled"];
+      if (!enabledField) {
+        return;
+      }
+      enabledField.checked = !enabledField.checked;
+      syncPresetCards(target);
+      notifyDirty();
+    });
   }
 
   function syncPresetCards(target) {
@@ -97,6 +145,7 @@
       return;
     }
     on = enabledField.checked;
+    syncQuietSwitch(target, on);
     for (i = 0; i < cards.length; i++) {
       card = cards[i];
       if (card.getAttribute("data-preset-enabled") !== null) {
@@ -122,6 +171,7 @@
         handler = (function (f) {
           return function () { syncPresetCards(f); };
         })(cardForm);
+        syncPresetCards(cardForm);
         cardForm.addEventListener("input", handler);
         cardForm.addEventListener("change", handler);
       }
