@@ -142,7 +142,7 @@ def test_header_field_offsets() -> None:
 
 @pytest.mark.parametrize(
     "raw,expected",
-    [("1", 1), ("001", 1), ("2", 1), ("999", 1),
+    [("1", 1), ("001", 1), ("2", 2), ("999", 2),
      ("0", None), ("", None), ("abc", None), ("-1", None), ("+1", None),
      (" 1", None), ("1 ", None), ("1,2", None), ("1000", None),
      ("9" * 100, None), ("١", None), (None, None), (b"1", None)],
@@ -177,4 +177,111 @@ def test_encoder_rejects_bad_inputs() -> None:
     with pytest.raises(ValueError):
         ic.encode_container(b"\x00" * 15, 8, 4)
     with pytest.raises(ValueError):
-        ic.encode_container(b"\x00" * 16, 8, 4, version=2)
+        ic.encode_container(b"\x00" * 16, 8, 4, version=3)
+
+
+V2_FIXTURE_COMPRESSED_SHA256 = (
+    "48e742038317fd9ca6cbb8d2b0ab1a075716bb5d88cd666d3f4434d77c79dcc2")
+
+
+def fixture_panel(width: int = 64, height: int = 32) -> bytes:
+    """Deterministic packed panel with structure, built without the renderer."""
+    legal = (0, 1, 2, 3, 5, 6)
+    return bytes(
+        (legal[(i // 16) % 6] << 4) | legal[(i // 80) % 6]
+        for i in range(ic.payload_size(width, height)))
+
+
+def split_v2(body: bytes) -> tuple[tuple[object, ...], bytes]:
+    fields = struct.unpack_from(ic.HEADER_FORMAT_V2, body, 0)
+    return fields, body[ic.HEADER_LEN_V2:]
+
+
+def test_v2_header_and_roundtrip() -> None:
+    pixels = fixture_panel()
+    body = ic.encode_negotiated(pixels, 64, 32, 2)
+    fields, stream = split_v2(body)
+    (magic, version, header_len, flags, width, height, pixel_format, palette,
+     reserved, payload_len, crc, compressed_len) = fields
+    assert (magic, version, header_len, flags) == (b"SPIM", 2, 28, 1)
+    assert (width, height, pixel_format, palette, reserved) == (64, 32, 1, 1, 0)
+    assert payload_len == len(pixels)
+    assert crc == zlib.crc32(pixels)
+    assert compressed_len == len(stream)
+    assert zlib.decompress(stream, wbits=-15) == pixels
+    v1 = ic.encode_container(pixels, 64, 32)
+    assert zlib.decompress(stream, wbits=-15) == v1[24:]
+    assert struct.unpack_from("<I", v1, 20)[0] == crc
+
+
+def test_v1_and_absent_are_unchanged() -> None:
+    pixels = fixture_panel()
+    assert ic.encode_negotiated(pixels, 64, 32, 1) == ic.encode_container(
+        pixels, 64, 32)
+
+
+def test_incompressible_panel_falls_back_to_v1() -> None:
+    import random
+    rng = random.Random(7)
+    pixels = bytes(rng.randrange(256) for _ in range(ic.payload_size(64, 32)))
+    body = ic.encode_negotiated(pixels, 64, 32, 2)
+    assert body == ic.encode_container(pixels, 64, 32)
+    assert ic.decode_container(body, 64, 32).payload == pixels
+
+
+def test_worthwhile_rule_boundaries() -> None:
+    assert ic.v2_worthwhile(1000, 750)
+    assert not ic.v2_worthwhile(1000, 751)
+    assert ic.v2_worthwhile(960000, 524288)
+    assert not ic.v2_worthwhile(960000, 524289)
+    assert not ic.v2_worthwhile(1200000, 524289)
+
+
+def test_oversized_compressed_stream_is_served_as_v1(monkeypatch) -> None:
+    pixels = fixture_panel()
+    monkeypatch.setattr(ic, "MAX_COMPRESSED_LEN", 8)
+    ic._v2_cache.clear()
+    assert ic.encode_negotiated(pixels, 64, 32, 2) == ic.encode_container(
+        pixels, 64, 32)
+
+
+def test_compressed_bytes_are_pinned() -> None:
+    # A failure here means the server's zlib output changed. Every served v2
+    # hash would change with it and each frame would redraw once, so update
+    # this pin only deliberately.
+    stream = ic.deflate_payload(fixture_panel())
+    assert hashlib.sha256(stream).hexdigest() == V2_FIXTURE_COMPRESSED_SHA256
+
+
+def test_same_panel_is_compressed_once(monkeypatch) -> None:
+    pixels = fixture_panel()
+    ic._v2_cache.clear()
+    calls = []
+    real = ic.deflate_payload
+    monkeypatch.setattr(
+        ic, "deflate_payload", lambda data: calls.append(1) or real(data))
+    first = ic.encode_negotiated(pixels, 64, 32, 2)
+    second = ic.encode_negotiated(pixels, 64, 32, 2)
+    assert first == second
+    assert len(calls) == 1
+
+
+def test_fallback_decision_is_cached_too(monkeypatch) -> None:
+    import random
+    rng = random.Random(3)
+    pixels = bytes(rng.randrange(256) for _ in range(ic.payload_size(64, 32)))
+    ic._v2_cache.clear()
+    calls = []
+    real = ic.deflate_payload
+    monkeypatch.setattr(
+        ic, "deflate_payload", lambda data: calls.append(1) or real(data))
+    ic.encode_negotiated(pixels, 64, 32, 2)
+    ic.encode_negotiated(pixels, 64, 32, 2)
+    assert len(calls) == 1
+
+
+def test_cache_is_bounded() -> None:
+    ic._v2_cache.clear()
+    for n in range(ic._CACHE_ENTRIES + 3):
+        ic.encode_negotiated(bytes([n]) * ic.payload_size(64, 32), 64, 32, 2)
+    assert len(ic._v2_cache) == ic._CACHE_ENTRIES

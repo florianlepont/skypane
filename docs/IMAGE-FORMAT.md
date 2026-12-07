@@ -61,7 +61,7 @@ Struct format `<4sBBHHHBBHII`, 24 bytes, every field naturally aligned.
 ## Flags
 
 Bit 0 is reserved for future compression and must be 0 in v1. A reader
-rejects any set flag bit. There is no compression in v1.
+rejects any set flag bit. There is no compression in v1 (see Version 2).
 
 ## Lengths and checksum
 
@@ -95,7 +95,7 @@ Error classes are shared by the Python decoder and the C reader
 2. If the body starts with `SPIM`:
    1. truncated: shorter than the 24-byte header.
    2. header_len: below 24 or beyond the body length.
-   3. version: not 1.
+   3. version: not 1 (or 2, see Version 2).
    4. flags: any bit set.
    5. reserved: not 0.
    6. pixel_format: not 1.
@@ -118,6 +118,51 @@ keep their meaning: SHA-256 over the exact bytes served, header included. When
 a frame switches format its hash changes, which costs that frame one extra
 full refresh once. This is accepted. The canonical artifact the renderer
 produces remains the pixel buffer; the container is applied at serve time.
+
+## Version 2: compressed payload
+
+Version 2 is the v1 header with one extension field and the payload sent as a
+raw deflate stream (RFC 1951, no zlib or gzip wrapper).
+
+| Offset | Size | Field          | Type | Meaning |
+|-------:|-----:|----------------|------|---------|
+| 0..23  | 24   | v1 fields      |      | as v1, with the differences below |
+| 4      | 1    | version        | u8   | 2 |
+| 5      | 1    | header_len     | u8   | 28 |
+| 6      | 2    | flags          | u16  | bit 0 set: the payload is a raw deflate stream |
+| 24     | 4    | compressed_len | u32  | length of the deflate stream, at most 524288 |
+
+`payload_len` and `crc32` still describe the uncompressed payload, so their
+meaning is the same as in v1. The whole body length equals
+`header_len + compressed_len`.
+
+Reader rules:
+
+- Allocate an output buffer of exactly `payload_len` bytes (it must equal
+  `ceil(width * height / 2)`). Inflating must produce exactly `payload_len`
+  bytes and consume exactly `compressed_len` bytes, then the CRC-32 of the
+  output must match. Any failure is a verify failure and the image is not
+  shown.
+- `compressed_len` above 524288, or a body length other than
+  `header_len + compressed_len`, is a length failure.
+- A reader still rejects any flag bit it does not know, and rejects bit 0 in a
+  version 1 header.
+- A version 2 header whose flag bit 0 is clear is rejected.
+
+Negotiation: a frame announces `X-Img-Fmt: 2` only if its firmware can read
+version 2. The server then serves version 2 only when compression saves at
+least a quarter (`compressed_len * 4 <= payload_len * 3`) and the stream fits
+the cap of 524288 bytes; otherwise it serves version 1 to that frame. Frames
+that announce 1, or nothing, are unaffected.
+
+Hash: `image_hash` is the SHA-256 of the served bytes. The first poll after a
+frame starts announcing 2 therefore sees a new hash and redraws once. A change
+of the server's deflate output for the same panel would do the same; a test
+pins the compressed bytes of a fixture panel so such a change fails CI.
+
+Deflate parameters (deterministic, so the same panel always gives the same
+bytes): level 9, window bits -15 (raw), memLevel 8, default strategy, no
+preset dictionary.
 
 ## Golden fixtures
 
