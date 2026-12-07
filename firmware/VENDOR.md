@@ -372,6 +372,38 @@ Files in `firmware/` that are not vendored from upstream at all:
   version 1 flag `imgfmt_bad` and the raw fallback are unchanged. The
   announce, the length window and the latch decisions are pure functions in
   `main/validate.c`.
+- `main/busy_wait_plan.c` / `busy_wait_plan.h` and `main/panel_wait.c` /
+  `panel_wait.h` — how the processor waits while the panel draws, behind the
+  Kconfig choice `SKYPANE_PANEL_WAIT` with three members: poll (the default,
+  today's behaviour), light sleep woken by the panel's BUSY line
+  (`SKYPANE_PANEL_WAIT_LIGHT_SLEEP`) and a reduced CPU clock
+  (`SKYPANE_PANEL_WAIT_REDUCED_CLOCK`). No board defaults file sets the
+  choice. Both mechanisms are compiled into every build and the choice only
+  selects which one runs. A mechanism acts only on wakes the shared day
+  switch allows (see `main/lever_arm.c`), in slices of at most 20 seconds
+  (the light-sleep slice of `main/wake_guard.h`, below the task watchdog)
+  and never more than the time left before the driver's own busy timeout; the
+  driver's own delay and timeout stay in force, the waited time is counted
+  from what the slice reports, and the watchdog is fed around every slice
+  (every tick for the reduced clock). The light-sleep slice wakes on the BUSY
+  line at high level or on a timer cap and disables both wake sources again.
+  The reduced-clock member is the only one that enables power management
+  (it `select`s `PM_ENABLE`), because the clock can only be changed through
+  it: each slice configures a maximum of the default CPU frequency and a
+  minimum of 80 MHz, which keeps the APB clock at 80 MHz so timers, UART and
+  SPI clocks do not change, with light sleep off, and configures the default
+  frequency back before the driver continues. A build that selects it
+  without power management, with `PM_DFS_INIT_AUTO` (scaling at boot) or with
+  `FREERTOS_USE_TICKLESS_IDLE` fails with a compile error in `panel_wait.c`.
+  If the clock change is refused the slice runs at full clock and the failure
+  is logged once under the `fp_diag` tag. The decisions and the slice loop
+  are pure and host-tested in `tests/test_busy_wait_plan.c` on both board
+  profiles; the device operations are proven by the CI firmware build and,
+  on the glass, by the bench check before any release. The 7.3" driver's
+  wait loop spins in a ROM delay, so the idle task never runs during its
+  refresh: following the owner's answer, the helper yields one tick there on
+  the wakes the day switch allows, only together with a sleeping mechanism, so
+  the default build waits exactly as before.
 
 ## Deliberately Not Vendored
 
@@ -407,13 +439,29 @@ in `main/panel.c`:
   repository (see "Second hardware driver" below). Selected only by
   `CONFIG_FP_PANEL_7IN3E`.
 
-`firmware/tests/check_panel_diff.sh` pins exactly two files against the
-base commit: `main/epd13in3e.c` and `main/panel.c`. Their diff may add
-only timer reads and the `panel_driver.h` include that selects the
-driver, so the live frame's refresh behaviour cannot change by accident.
-`main/epd7in3e.c` is not pinned by that gate; it is a new file and is
-covered by its own host tests and by never being compiled into the
-EE02 build.
+`firmware/tests/check_panel_diff.sh` pins all three files against a base
+commit and checks both drivers:
+
+- `main/epd13in3e.c` and `main/panel.c` against the last commit before the
+  wake instrumentation. Their diff may add only timer reads, the
+  `panel_driver.h` include that selects the driver, and, in `epd13in3e.c`
+  only, the `panel_wait.h` include and one call of `fp_panel_wait_step` in
+  `busy_wait`'s loop (matched as a whole line and required exactly once).
+  Any removed line or other added line fails.
+- `main/epd7in3e.c` against the commit of the last published firmware
+  release when the wait helper was added (the second base, overridable with
+  `PANEL_DIFF_BASE_7IN3E` like `PANEL_DIFF_BASE`), with comments removed
+  from both sides. Its code may differ only by the `panel_wait.h` include and
+  one call of `fp_panel_wait_step` in `wait_ready`'s loop (matched as a whole
+  line, exactly once); no code line may be removed or changed. Comments may
+  change freely because they are not compared.
+
+The register sequences, delays, SPI writes, sleep logic and power rails of
+both drivers therefore stay exactly as they were. `sh check_panel_diff.sh
+selftest` proves the check still bites: in a scratch worktree of `HEAD` that
+is always removed, it checks that the untouched tree passes, then that a
+changed register write and a removed code line each make the check fail in
+each driver. `run_host_tests.sh` runs both the check and the selftest.
 
 ## Second hardware driver
 
