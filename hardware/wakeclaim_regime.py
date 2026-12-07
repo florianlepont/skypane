@@ -22,9 +22,14 @@ regime), both one regime, at least 24 usable hours and within 60 mV:
                        range, or the observed fall lies below the reference
                        fall by at least the two half-widths
 
-and checks, from the wake counts, that redraws per daytime hour are within 10
+and checks, from the wake counts, that redraws per active hour are within 10
 percent of 3600 / redraw period and wakes per daytime hour within 10 percent of
-3600 / check interval; otherwise the verdict is rejected.
+3600 / check interval; otherwise the verdict is rejected. An active hour is an
+hour of the day (Europe/Paris clock) in which the reference window recorded at
+least one redraw: a frame that never changes image overnight cannot redraw
+then, whatever its period. The set is read from the reference window of the same
+export and printed. A reference with no redraw, or a window with no active
+hour, is refused.
 
 Every figure is a relative voltage-based estimate, not a current measurement.
 Exit 0 is a verdict, 2 a refusal, 1 a usage error.
@@ -36,6 +41,7 @@ import importlib.util
 import json
 import os
 import sys
+import zoneinfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_COSTS = os.path.join(HERE, "wake-relative-costs.json")
@@ -49,6 +55,7 @@ lt = wc.lt
 
 COUNT_TOLERANCE = 0.10
 STEP = datetime.timedelta(minutes=5)
+CLOCK = zoneinfo.ZoneInfo("Europe/Paris")
 RELATIVE_LINE = ("These figures are relative voltage-based estimates in mV per hour, "
                  "not current measurements.")
 
@@ -117,28 +124,67 @@ def print_prediction(pred, out=print):
 # --- Judgement ---------------------------------------------------------------------
 
 
-def _daytime_hours(window, excluded, quiet):
+def _hour_of_day(ts):
+    return ts.astimezone(CLOCK).hour
+
+
+def _counted(ts, excluded, quiet):
+    return not wm._inside(ts, excluded) and not (quiet and lt.is_trend_quiet(ts, quiet))
+
+
+def _daytime_hours(window, excluded, quiet, only=None):
+    """Hours of the window not excluded and not quiet; with `only`, just those
+    whose hour of the day is in the set."""
     start, end = window
     hours, ts = 0.0, start
     while ts < end:
-        if not wm._inside(ts, excluded) and not (quiet and lt.is_trend_quiet(ts, quiet)):
+        if _counted(ts, excluded, quiet) and (only is None or _hour_of_day(ts) in only):
             hours += STEP.total_seconds() / 3600
         ts += STEP
     return hours
 
 
-def observed_counts(wakes, window, resets, frame_costs):
-    """Wakes and redraws per daytime hour of a window, reset hours left out."""
-    p = wm.RATES_DEFAULTS
-    excluded = wm._excluded_intervals(window[0], window[1], resets, p["reset_hours"])
+def _counted_wakes(wakes, window, resets, frame_costs):
+    """(wakes of the window outside reset and quiet hours, excluded, quiet)."""
+    excluded = wm._excluded_intervals(window[0], window[1], resets,
+                                      wm.RATES_DEFAULTS["reset_hours"])
     quiet = tuple(frame_costs["quiet_hours"]) if frame_costs["quiet_hours"] else None
+    day = [w for w in wakes if window[0] <= w["ts"] < window[1] and _counted(w["ts"], excluded, quiet)]
+    return day, excluded, quiet
+
+
+def active_hours_of_day(wakes, window, resets, frame_costs):
+    """Hours of the day (Europe/Paris clock) in which at least one wake of the
+    window reported a redraw: the hours in which an image change is possible.
+    Read from the reference window, the frame's own recording at the reference
+    setting, never chosen by hand."""
+    day, _, _ = _counted_wakes(wakes, window, resets, frame_costs)
+    return {_hour_of_day(w["ts"]) for w in day if w["cls"] == "redraw"}
+
+
+def observed_counts(wakes, window, resets, frame_costs, active_hours):
+    """Wakes per daytime hour and redraws per active hour of a window, reset
+    and quiet hours left out. A redraw outside the active hours is not counted
+    and neither is the time they take."""
+    day, excluded, quiet = _counted_wakes(wakes, window, resets, frame_costs)
     hours = _daytime_hours(window, excluded, quiet)
-    day = [w for w in wakes if window[0] <= w["ts"] < window[1]
-           and not wm._inside(w["ts"], excluded)
-           and not (quiet and lt.is_trend_quiet(w["ts"], quiet))]
-    per = (lambda n: n / hours) if hours > 0 else (lambda n: 0.0)  # noqa: E731
-    return {"daytime_hours": hours, "wakes_per_hour": per(len(day)),
-            "redraws_per_hour": per(sum(1 for w in day if w["cls"] == "redraw"))}
+    active = _daytime_hours(window, excluded, quiet, active_hours)
+    redraws = sum(1 for w in day if w["cls"] == "redraw" and _hour_of_day(w["ts"]) in active_hours)
+    return {"daytime_hours": hours, "active_hours": active,
+            "wakes_per_hour": len(day) / hours if hours > 0 else 0.0,
+            "redraws_per_active_hour": redraws / active if active > 0 else 0.0}
+
+
+def count_reasons(reference_name, window_name, active_hours, counts):
+    """Why the counts cannot be judged (fail closed), or an empty list."""
+    if not active_hours:
+        return ["reference window %s recorded no redraw, so the hours in which the image "
+                "can change cannot be derived and the redraw counts cannot be judged"
+                % reference_name]
+    if counts["active_hours"] <= 0:
+        return ["window %s has no hour of the day in which reference window %s recorded a "
+                "redraw, so the redraw counts cannot be judged" % (window_name, reference_name)]
+    return []
 
 
 def _span_mv(polls, window, resets):
@@ -183,7 +229,13 @@ def judge(rows, polls, prediction, frame_costs, window, reference):
                           for k, v in stats.items()}, "span_mv": spans}
     if reasons:
         return result
-    return _verdict(result, stats, prediction, observed_counts(wakes, window[1:], resets, frame_costs))
+    active = active_hours_of_day(wakes, reference[1:], resets, frame_costs)
+    counts = observed_counts(wakes, window[1:], resets, frame_costs, active)
+    reasons = count_reasons(reference[0], window[0], active, counts)
+    if reasons:
+        return dict(result, refused=True, reasons=reasons)
+    result["active_hours_of_day"] = sorted(active)
+    return _verdict(result, stats, prediction, counts)
 
 
 def _verdict(result, stats, prediction, counts):
@@ -192,7 +244,7 @@ def _verdict(result, stats, prediction, counts):
     overlap = high >= pred["low"] and low <= pred["high"]
     below = ref["fall"] - obs["fall"] >= obs["half_width"] + ref["half_width"]
     expected = {"wakes_per_hour": prediction["assumed"]["daytime_wakes_per_hour"],
-                "redraws_per_hour": prediction["assumed"]["daytime_redraws_per_hour"]}
+                "redraws_per_active_hour": prediction["assumed"]["daytime_redraws_per_hour"]}
     proof = all(_within(counts[k], expected[k]) for k in expected)
     result.update({"observed_range": [low, high], "overlaps_prediction": overlap,
                    "below_reference": below, "counts": counts, "expected_counts": expected,
@@ -200,6 +252,17 @@ def _verdict(result, stats, prediction, counts):
     result["verdict"] = ("rejected" if not proof
                          else "demonstrated" if overlap or below else "not demonstrated")
     return result
+
+
+def _ranges(hours):
+    """'1, 6-23' from a sorted list of hours of the day."""
+    runs = []
+    for h in hours:
+        if runs and h == runs[-1][1] + 1:
+            runs[-1][1] = h
+        else:
+            runs.append([h, h])
+    return ", ".join(str(a) if a == b else "%d-%d" % (a, b) for a, b in runs)
 
 
 def print_judgement(result, prediction, costs_sha, out=print):
@@ -225,10 +288,13 @@ def print_judgement(result, prediction, costs_sha, out=print):
     out("observed fall below the reference by the half-widths: %s"
         % ("yes" if result["below_reference"] else "no"))
     c, e = result["counts"], result["expected_counts"]
-    out("wakes per daytime hour: %.2f observed, %.2f expected; redraws per daytime hour: "
+    out("active hours of the day (Europe/Paris), hours with a redraw in the reference: %s; "
+        "%.1f active hours in the window" % (_ranges(result["active_hours_of_day"]),
+                                             c["active_hours"]))
+    out("wakes per daytime hour: %.2f observed, %.2f expected; redraws per active hour: "
         "%.2f observed, %.2f expected (within %d percent: %s)"
-        % (c["wakes_per_hour"], e["wakes_per_hour"], c["redraws_per_hour"],
-           e["redraws_per_hour"], COUNT_TOLERANCE * 100,
+        % (c["wakes_per_hour"], e["wakes_per_hour"], c["redraws_per_active_hour"],
+           e["redraws_per_active_hour"], COUNT_TOLERANCE * 100,
            "yes" if result["functional_proof"] else "no"))
     out("verdict: %s" % result["verdict"])
 

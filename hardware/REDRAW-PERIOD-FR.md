@@ -116,3 +116,7 @@ Ne touchez ni aux réglages, ni à la batterie, ni au câble de charge du petit 
 ### 6. Le chemin du retour
 
 À tout moment : dans la liste « Rafraîchissement de l'image », choisissez **Désactivé** et enregistrez. Au réveil suivant, le cadre montre l'avion le plus récent et se comporte comme avant.
+
+### Comment le résultat est jugé
+
+Deux contrôles. Le premier est le comptage : le cadre doit se réveiller toutes les 5 min et redessiner une fois par heure **active**, chacun à 10 % près. Une heure active est une heure de la journée (heure de Paris) où le même cadre a redessiné au moins une fois pendant son enregistrement de référence (5 min / 5 min). Le petit cadre ne change jamais d'image la nuit : il ne peut pas redessiner alors, quelle que soit la période, et la nuit n'est donc pas comptée. Les heures actives sont lues dans les données par l'outil, jamais choisies à la main, et il les affiche. Si le comptage est faux, le résultat est « rejeté », quelle que soit la baisse de tension. Le second contrôle est la baisse de tension, comparée à ma prévision et à l'enregistrement de référence ; il n'a pas changé.
