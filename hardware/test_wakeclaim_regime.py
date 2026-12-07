@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import zoneinfo
 
 import pytest
 
@@ -208,3 +209,115 @@ def test_out_json_is_byte_identical(setup, tmp_path):
     for name in ("a.json", "b.json"):
         assert judge(text, later, "--out", str(tmp_path / name))[0] == 0
     assert (tmp_path / "a.json").read_bytes() == (tmp_path / "b.json").read_bytes()
+
+
+# --- Redraw counts over the hours in which an image change is possible --------------
+
+PARIS = zoneinfo.ZoneInfo("Europe/Paris")
+ACTIVE_PARIS_HOURS = range(6, 23)  # a frame that never changes image overnight
+WIN_START = START + datetime.timedelta(hours=54)
+
+
+def _active(ts):
+    return ts.astimezone(PARIS).hour in ACTIVE_PARIS_HOURS
+
+
+def build_night_quiet(every, win_hours=48, ref_active=_active):
+    """A 5 min / 5 min reference and a window in which the image changes only in
+    the active hours of the day; inside them one redraw every `every` wakes."""
+    ref = synth.build_export(START, 48, rate=lambda ts: 0.75,
+                             redraw=lambda ts, i: ref_active(ts) and i % 3 != 0,
+                             hour_sigma=0.8, seed=11)
+    win = synth.build_export(WIN_START, win_hours, rate=lambda ts: 0.22,
+                             redraw=lambda ts, i: _active(ts) and i % every == 0,
+                             mv0=3960, hour_sigma=0.8, seed=12, seq_start=100 + 48 * 12)
+    return ref, win
+
+
+def judge_text(setup, ref, win, tmp_path, win_hours=48):
+    judge, _ = setup
+    out = tmp_path / "judged.json"
+    code, text, err = judge(ref + win, WIN_START, "--out", str(out), win_hours=win_hours)
+    return code, text, err, (json.loads(out.read_text(encoding="utf-8")) if out.exists() else None)
+
+
+def test_night_quiet_window_with_the_right_rate_in_active_hours_passes_the_counts(setup, tmp_path):
+    ref, win = build_night_quiet(12)
+    code, out, _, report = judge_text(setup, ref, win, tmp_path)
+    assert code == 0
+    assert "within 10 percent: yes" in out
+    assert "verdict: demonstrated" in out
+    counts = report["counts"]
+    assert counts["active_hours"] == pytest.approx(34.0)
+    assert counts["redraws_per_active_hour"] == pytest.approx(1.0)
+    assert report["active_hours_of_day"] == list(ACTIVE_PARIS_HOURS)
+    assert counts["wakes_per_hour"] == pytest.approx(12.0, abs=0.2)
+    assert report["functional_proof"] is True
+
+
+def test_old_defect_scenario_no_longer_rejects(setup, tmp_path):
+    ref, win = build_night_quiet(12)
+    redraws = sum(1 for line in win.splitlines() if json.loads(line).get("prev_redraw") == 1)
+    assert 0.70 < redraws / 48 < 0.72  # about 0.71 per hour over 24 h of the day
+    code, out, _, report = judge_text(setup, ref, win, tmp_path)
+    assert code == 0
+    assert report["verdict"] != "rejected"
+    assert "verdict: rejected" not in out
+
+
+@pytest.mark.parametrize("every, rate", [(6, 2.0), (8, 1.5), (16, 0.75), (24, 0.5)])
+def test_wrong_redraw_rate_in_active_hours_fails_the_counts(setup, tmp_path, every, rate):
+    ref, win = build_night_quiet(every)
+    code, out, _, report = judge_text(setup, ref, win, tmp_path)
+    assert code == 0
+    assert report["counts"]["redraws_per_active_hour"] == pytest.approx(rate, rel=0.15)
+    assert report["functional_proof"] is False
+    assert "within 10 percent: no" in out
+    assert "verdict: rejected" in out
+
+
+def test_rate_just_inside_the_tolerance_passes(setup, tmp_path):
+    ref, win = build_night_quiet(11)  # 12 / 11 = 1.09 redraws per active hour
+    code, out, _, report = judge_text(setup, ref, win, tmp_path)
+    assert code == 0 and report["functional_proof"] is True
+
+
+def test_reference_without_a_redraw_fails_closed(setup, tmp_path):
+    ref, win = build_night_quiet(12, ref_active=lambda ts: False)
+    code, out, _, report = judge_text(setup, ref, win, tmp_path)
+    assert code == 2
+    assert "refused: reference window ref recorded no redraw" in out
+    assert "verdict:" not in out
+    assert report["refused"] is True and report["verdict"] is None
+
+
+def test_window_without_an_active_hour_fails_closed():
+    wakes = [{"ts": START + datetime.timedelta(minutes=5 * k), "cls": "nochange", "row": k}
+             for k in range(12)]
+    window = (START, START + datetime.timedelta(hours=1))
+    counts = regime.observed_counts(wakes, window, [], {"quiet_hours": None}, {12})
+    assert counts["active_hours"] == 0
+    reasons = regime.count_reasons("ref", "new", {12}, counts)
+    assert len(reasons) == 1
+    assert "window new has no hour of the day in which reference window ref recorded a redraw" in reasons[0]
+
+
+def test_active_hours_follow_the_reference_wakes_not_a_fixed_clock():
+    wakes = [{"ts": datetime.datetime(2026, 3, 2, h, m, tzinfo=UTC), "cls": cls, "row": 0}
+             for h in range(0, 24) for m, cls in ((0, "redraw" if h in (7, 9, 22) else "nochange"),
+                                                  (5, "nochange"))]
+    window = (START, START + datetime.timedelta(days=1))
+    # 07:00 and 09:00 UTC are 08:00 and 10:00 in Paris; 22:00 UTC is 23:00.
+    assert regime.active_hours_of_day(wakes, window, [], {"quiet_hours": None}) == {8, 10, 23}
+
+
+def test_active_hours_of_the_committed_7_3_inch_export():
+    raw = open(os.path.join(HERE, "logs", "wake-interim-2026-12-06-frame-b-export.jsonl"),
+               encoding="utf-8").read()
+    rows, polls, _ = regime.wm._load(raw)
+    wakes = regime.wm.join_wakes(rows, polls)
+    window = (datetime.datetime(2026, 12, 2, 18, tzinfo=UTC),
+              datetime.datetime(2026, 12, 4, 17, 38, tzinfo=UTC))
+    hours = regime.active_hours_of_day(wakes, window, [], costs()["frames"]["b"])
+    assert hours == {1} | set(range(6, 24))
+    assert not hours & {0, 2, 3, 4, 5}
