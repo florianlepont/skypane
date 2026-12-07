@@ -153,7 +153,7 @@ selftest() {
     need_base "${BASE}"
     need_base "${BASE_7IN3E}"
     root=$(mktemp -d)
-    trap 'git worktree remove --force "${root}/wt" >/dev/null 2>&1 || true; git worktree prune; rm -rf "${root}"' EXIT
+    trap 'git worktree remove --force "${root}/wt" >/dev/null 2>&1 || true; rm -rf "${root}"' EXIT
     git worktree add --detach "${root}/wt" HEAD >/dev/null 2>&1 \
         || { echo "panel-diff selftest: FAIL: cannot create a scratch worktree"; exit 1; }
     wt_check="${root}/wt/firmware/tests/check_panel_diff.sh"
