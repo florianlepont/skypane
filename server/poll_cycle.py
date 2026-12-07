@@ -55,6 +55,7 @@ import server.plane.render as render
 import server.plane.route_sanity as route_sanity
 import server.plane.runway_config as runway_config
 import server.polling.request_budget as request_budget
+import server.redraw_policy as redraw_policy
 import server.screen_layouts as screen_layouts
 import server.state_store as state_store
 import server.wake as wake
@@ -243,6 +244,7 @@ def pop_fresh_pending(
     pending: list[_Record], now: float, max_staleness_s: float | None = None,
     defer: Callable[[_Record], bool] | None = None,
     dropped_entries: list[_Record] | None = None,
+    period_active: bool = False,
 ) -> tuple[_Record | None, list[Any]]:
     """Pop the most recently seen still-fresh entry, dropping any entry that
     exceeded `max_staleness_s` on the way. Returns `(flight_or_None,
@@ -254,14 +256,17 @@ def pop_fresh_pending(
     their order, until they are drawn or go stale. An entry for which
     `defer(flight)` is true is skipped the same way, so it can still be
     shown once `defer` stops holding for it. The dropped entries are also
-    appended to `dropped_entries` when given.
+    appended to `dropped_entries` when given. While a redraw period holds the
+    picture, an aircraft ages from its last sighting (see
+    `redraw_policy.pending_age_s`), so the one still overhead when the period
+    ends is not discarded.
     """
     if max_staleness_s is None:
         max_staleness_s = MAX_STALENESS_S
     dropped: list[Any] = []
     fresh: list[_Record] = []
     for entry in pending:
-        if (now - entry["first_seen"]) > max_staleness_s:
+        if redraw_policy.pending_age_s(entry, now, period_active) > max_staleness_s:
             dropped.append(entry["flight"].get("hex"))
             if dropped_entries is not None:
                 dropped_entries.append(entry)
@@ -444,8 +449,14 @@ class CycleContext:
     battery_mv: int | None = None
     # The check-interval experiment's interval while it is active, else None.
     check_interval_s: int | None = None
-    # True while the experiment holds the flight image until the saved wake
-    # interval has elapsed since the last flight-path panel change.
+    # The saved redraw period while it is in force, else None. It and the
+    # experiment never apply together: the experiment yields to a saved period.
+    redraw_period_s: int | None = None
+    # Signature of the render inputs this cycle; set only while a period is
+    # in force.
+    settings_signature: str | None = None
+    # True while the experiment or the saved period holds the flight image
+    # until its spacing has elapsed since the last flight-path panel change.
     redraw_blocked: bool = False
     battery_critical: bool = False
     battery_low: bool = False
@@ -519,29 +530,49 @@ def _critical_thresholds(profile: hardware.HardwareProfile | None) -> dict[str, 
     return {"critical_mv": profile.battery.critical_mv, "recover_mv": profile.battery.critical_recover_mv}
 
 
+def _frame_check_interval_s(device_cfg: _Record) -> int | None:
+    """How often the frame wakes: its saved wake interval, else the deployed
+    fallback; None when neither is known."""
+    saved = device_cfg["wake_interval_s"]
+    return cast("int | None", saved if saved is not None else wake.env_sleep_s())
+
+
 def _resolve_check_interval(
     state_dir: str, device_cfg: _Record, poll_state: _Record, battery_mv: int | None,
-) -> int | None:
-    """The active check-interval experiment's interval, or None. While
-    inactive the redraw timestamp is removed from `poll_state`, so the
-    persisted key set is exactly what it is without the experiment.
+) -> tuple[int | None, int | None]:
+    """`(experiment interval, saved redraw period)`: the active check-interval
+    experiment's interval and the active saved period, each None when
+    inactive (at most one is set). While neither is active the redraw
+    timestamp and the settings signature are removed from `poll_state`, so
+    the persisted key set is exactly what it is without them.
     """
-    active = check_interval.active_check_interval_s(
+    experiment = check_interval.active_check_interval_s(
         state_dir, device_cfg["wake_interval_s"], battery_mv, now_s())
-    if active is None:
+    period = redraw_policy.active_period_s(
+        device_cfg["redraw_interval_s"], _frame_check_interval_s(device_cfg))
+    if experiment is None and period is None:
         poll_state.pop(check_interval.LAST_FLIGHT_REDRAW_KEY, None)
-    return active
+        poll_state.pop(redraw_policy.SETTINGS_SIGNATURE_KEY, None)
+    return experiment, period
 
 
 def _redraw_blocked(ctx: CycleContext) -> bool:
-    """Whether the experiment forbids changing the flight image this cycle:
-    it is active and less than the saved wake interval has passed since the
-    last flight-path panel change.
+    """Whether the flight image may not change this cycle: the saved redraw
+    period or the experiment is active and less than its spacing has passed
+    since the last flight-path panel change. A change of any render setting
+    releases a saved period's hold at once.
     """
-    if ctx.check_interval_s is None:
+    if ctx.redraw_period_s is not None:
+        spacing: float = ctx.redraw_period_s
+    elif ctx.check_interval_s is not None:
+        spacing = ctx.device_cfg["wake_interval_s"]
+    else:
         return False
     last = _as_timestamp(ctx.poll_state.get(check_interval.LAST_FLIGHT_REDRAW_KEY))
-    return not check_interval.redraw_due(last, ctx.now, ctx.device_cfg["wake_interval_s"])
+    if check_interval.redraw_due(last, ctx.now, spacing):
+        return False
+    return ctx.redraw_period_s is None or not redraw_policy.settings_changed(
+        ctx.poll_state.get(redraw_policy.SETTINGS_SIGNATURE_KEY), str(ctx.settings_signature))
 
 
 def load_cycle_context(
@@ -595,7 +626,7 @@ def load_cycle_context(
     battery_mv = state_store.load_battery_state(state_dir)
     # Resolved before the hold decision so a hold cycle also drops a stale
     # redraw timestamp left by an experiment that has since ended.
-    check_interval_s = _resolve_check_interval(state_dir, device_cfg, poll_state, battery_mv)
+    check_interval_s, redraw_period_s = _resolve_check_interval(state_dir, device_cfg, poll_state, battery_mv)
     # Stored back into poll_state immediately, before
     # wake.effective_wake_interval_s() below, so it sees this cycle's own
     # decision, not last cycle's stale one.
@@ -632,6 +663,9 @@ def load_cycle_context(
         manual_registry=manual_registry, name_overrides=name_overrides_registry,
         poll_state=poll_state, poll_state_baseline=poll_state_baseline,
         battery_mv=battery_mv, check_interval_s=check_interval_s, battery_critical=battery_critical,
+        redraw_period_s=redraw_period_s,
+        settings_signature=None if redraw_period_s is None else redraw_policy.settings_signature(
+            device_cfg, {"colour_rules": colour_rules_registry, "name_overrides": name_overrides_registry}),
         # Default assignment, not a resolution: render_state/current_flight
         # aren't settled yet, so the colour_rules/calendar resolvers can't
         # run here without either raising or resolving against stale
@@ -1051,7 +1085,9 @@ def advance_display_queue(ctx: CycleContext) -> None:
     # aircraft would sit there until it expired. `promoted is None` guards
     # the bootstrap case above, which has already advanced.
     if promoted is None and pending and not ctx.redraw_blocked and advance_is_due(ctx.last_advance_at, now):
-        promoted, expired = pop_fresh_pending(pending, now, defer=defer, dropped_entries=ctx.dropped_entries)
+        promoted, expired = pop_fresh_pending(
+            pending, now, defer=defer, dropped_entries=ctx.dropped_entries,
+            period_active=ctx.redraw_period_s is not None)
         dropped.extend(expired)
         queue_dirty = True
 
@@ -1256,10 +1292,14 @@ def _render_promoted(ctx: CycleContext) -> None:
 
     publish_canvas(ctx, canvas)
     poll_state = ctx.poll_state
-    if ctx.check_interval_s is not None and ctx.panel_changed:
+    if ctx.panel_changed and (ctx.check_interval_s is not None or ctx.redraw_period_s is not None):
         # Only a flight-path change restarts the redraw spacing; hold and
         # badge repaints do not.
         poll_state[check_interval.LAST_FLIGHT_REDRAW_KEY] = ctx.now
+    if ctx.redraw_period_s is not None:
+        # The inputs this picture was drawn from: a later change of any of
+        # them releases the hold.
+        poll_state[redraw_policy.SETTINGS_SIGNATURE_KEY] = ctx.settings_signature
     poll_state["last_flight"] = current_flight
     poll_state["last_confirmed_state"] = confirmed_state
     poll_state["last_route"] = ctx.route

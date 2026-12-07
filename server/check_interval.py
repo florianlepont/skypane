@@ -17,6 +17,8 @@ It is inactive (every consumer behaves exactly as without the file) when:
 
 * the file is missing, unreadable, or holds invalid values;
 * `expires_at` has passed, or is more than 72 hours away;
+* the frame has a saved redraw period in device_config.json (the product
+  setting takes precedence; the experiment applies again once it is cleared);
 * no valid `wake_interval_s` is saved in device_config.json (the fallback
   sleep is not a redraw period the owner chose);
 * `check_interval_s` is not shorter than `wake_interval_s`;
@@ -86,6 +88,20 @@ def read_experiment(state_dir: str, now: float) -> tuple[int, float] | None:
     return check, float(expires)
 
 
+def _has_saved_redraw_period(state_dir: str) -> bool:
+    """Whether the frame's saved configuration holds a redraw period. A
+    config that cannot be read counts as none: the experiment then runs as
+    it always did.
+    """
+    # Local import keeps this module light for the byos import chain.
+    from server import device_config
+
+    try:
+        return device_config.load_device_config(state_dir).get("redraw_interval_s") is not None
+    except Exception:
+        return False
+
+
 def active_check_interval_s(
     state_dir: str, wake_interval_s: object, battery_mv: object, now: float,
 ) -> int | None:
@@ -94,6 +110,11 @@ def active_check_interval_s(
     """
     experiment = read_experiment(state_dir, now)
     if experiment is None:
+        return None
+    if _has_saved_redraw_period(state_dir):
+        # The saved product setting takes precedence over the experiment:
+        # the frame keeps its saved wake interval and the poll cycle holds
+        # by the saved period.
         return None
     check = experiment[0]
     if not _is_int(wake_interval_s) or not isinstance(wake_interval_s, int):

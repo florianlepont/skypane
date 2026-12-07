@@ -1,6 +1,6 @@
 # Redraw period: design, visible cost and evidence
 
-Status: design and evidence only. Nothing in this document is built yet. The owner-facing statement in plain French is `hardware/REDRAW-PERIOD-FR.md`.
+Status: the server side is built (`server/redraw_policy.py`, the `redraw_interval_s` key in `device_config.json`, the hold in `server/poll_cycle.py`); the key accepts only the offered periods and is absent by default. The companion control and the release are separate steps and not part of this change. The owner-facing statement in plain French is `hardware/REDRAW-PERIOD-FR.md`.
 
 ## What the feature does
 

@@ -9,7 +9,7 @@ writer touching poll_state.json would race server/poll_loop.py's own
 read-modify-write cycle every 30s.
 
 Leaf module: stdlib plus `server.atomic_io`, `server.device_dirs`,
-`server.device_policy`, `server.themes` and `server.update_settings` only; must never import `server.plane.detect`,
+`server.device_policy`, `server.redraw_policy`, `server.themes` and `server.update_settings` only; must never import `server.plane.detect`,
 `server.plane.render`, or `server.poll_loop`.
 
 Theme registry and its presentation accessors live in `server.themes`;
@@ -29,7 +29,7 @@ import zoneinfo
 from functools import lru_cache
 from typing import Any
 
-from server import atomic_io, device_dirs, device_policy, screen_layouts, update_settings
+from server import atomic_io, device_dirs, device_policy, redraw_policy, screen_layouts, update_settings
 from server.device_policy import (  # noqa: F401
     BATTERY_CRITICAL_SLEEP_S,
     DEFAULT_QUIET_HOURS_END,
@@ -89,6 +89,10 @@ CLEAR_DETECTION = object()
 # Same idiom for the accepted update version: `None` carries the stored
 # value forward, this sentinel removes the key, a release tag sets it.
 CLEAR_UPDATE_ACCEPTED = object()
+
+# Same idiom for the redraw period: `None` carries the stored value forward,
+# this sentinel removes the key (the period is off), a listed value sets it.
+CLEAR_REDRAW_INTERVAL = object()
 
 _ICAO_RE = re.compile(r"[A-Z]{2}[A-Z0-9]{2}\Z", re.ASCII)
 _DESIGNATOR_PAIR_RE = re.compile(r"\d{2}[LRC]?/\d{2}[LRC]?\Z", re.ASCII)
@@ -271,10 +275,17 @@ def normalise_detection(value: Any) -> dict[str, Any] | None:
     return None
 
 
+def normalise_redraw_interval_s(value: Any) -> int | None:
+    """`value` when it is one of the offered redraw periods, else None,
+    which means "off" (the key was never set), not a degraded default.
+    """
+    return redraw_policy.normalise_period_s(value)
+
+
 def load_device_config(state_dir: str) -> dict[str, Any]:
     """Read device_config.json; a missing/unreadable/malformed/non-dict
     file falls back to an empty dict, never raises. Always returns all
-    fifteen keys with valid values via the normalise_*() functions above,
+    sixteen keys with valid values via the normalise_*() functions above,
     so a hostile or stale value on disk never reaches a caller.
     `theme_arriving`, `calendar_theme_id` are read with
     `.get()` so an older file missing them resolves to their documented
@@ -282,6 +293,7 @@ def load_device_config(state_dir: str) -> dict[str, Any]:
     the three keys whose valid value set includes `None`; `detection`
     (a shape-checked object or `None`) is a fourth, and
     `update_accepted_version` (a release tag or `None`) a fifth.
+    `redraw_interval_s` (an offered period or `None`) is a sixth.
     `update_mode` is "auto" when the key is absent and "ask" for any
     stored value other than "auto": an unrecognised value never installs
     anything without the owner's accept.
@@ -314,6 +326,7 @@ def load_device_config(state_dir: str) -> dict[str, Any]:
         "layout": screen_layouts.normalise_layout_id(data.get("layout")),
         "update_mode": update_settings.normalise_update_mode(data.get("update_mode")),
         "update_accepted_version": update_settings.normalise_accepted_version(data.get("update_accepted_version")),
+        "redraw_interval_s": normalise_redraw_interval_s(data.get("redraw_interval_s")),
     }
 
 
@@ -420,6 +433,20 @@ def _validate_wake_interval(wake_interval_s: Any) -> None:
         )
 
 
+def _validate_redraw_interval(redraw_interval_s: Any) -> None:
+    """`redraw_interval_s`'s own validation: `None` and
+    `CLEAR_REDRAW_INTERVAL` pass; anything else must be one of the offered
+    periods (floor and cap included), or the save is refused.
+    """
+    if redraw_interval_s is None or redraw_interval_s is CLEAR_REDRAW_INTERVAL:
+        return
+    if normalise_redraw_interval_s(redraw_interval_s) is None:
+        raise ValueError(
+            "redraw_interval_s must be one of %s seconds, got %r"
+            % (", ".join(str(v) for v in redraw_policy.REDRAW_INTERVAL_CHOICES_S), redraw_interval_s)
+        )
+
+
 def _merged_update_keys(current: dict[str, Any], update_mode: Any, update_accepted_version: Any) -> dict[str, Any]:
     """The update keys `save_device_config()` writes: `update_mode` only
     as "ask" (automatic is the absence of the key) and
@@ -449,11 +476,12 @@ def _merged_config(
     quiet_hours_end: Any = None, wake_interval_s: Any = None, display_enabled: Any = None,
     timezone: Any = None, detection: Any = None,
     layout: Any = None, update_mode: Any = None, update_accepted_version: Any = None,
+    redraw_interval_s: Any = None,
 ) -> dict[str, Any]:
     """The dict `save_device_config()` writes (ten keys, plus `timezone`
     only when it differs from `DEFAULT_TIMEZONE` and `detection` only
     when set, `layout` only when it differs from the default, and the
-    update keys only when an owner set them): every supplied
+    update keys and `redraw_interval_s` only when an owner set them): every supplied
     (non-`None`) field wins, everything else carries `current`'s value
     forward. `theme_arriving`'s three-state contract (sentinel clears,
     non-None sets, None carries forward) is unchanged from before the
@@ -492,6 +520,14 @@ def _merged_config(
     if new_layout != screen_layouts.DEFAULT_LAYOUT_ID:
         merged["layout"] = new_layout
     merged.update(_merged_update_keys(current, update_mode, update_accepted_version))
+    if redraw_interval_s is CLEAR_REDRAW_INTERVAL:
+        new_redraw = None
+    elif redraw_interval_s is not None:
+        new_redraw = redraw_interval_s
+    else:
+        new_redraw = current["redraw_interval_s"]
+    if new_redraw is not None:
+        merged["redraw_interval_s"] = new_redraw
     return merged
 
 
@@ -502,6 +538,7 @@ def save_device_config(
     calendar_theme_id: Any = None, timezone: Any = None,
     detection: Any = None, layout: Any = None,
     update_mode: Any = None, update_accepted_version: Any = None,
+    redraw_interval_s: Any = None,
 ) -> None:
     """Validate and persist any subset of the device settings; `None`
     means "not supplied, carry the current on-disk value forward" for
@@ -529,6 +566,11 @@ def save_device_config(
     release tag an owner accepted: `None` carries forward,
     `CLEAR_UPDATE_ACCEPTED` removes the key, a tag sets it.
 
+    `redraw_interval_s` is the period for which the flight picture is held,
+    one of `redraw_policy.REDRAW_INTERVAL_CHOICES_S`; like `timezone` it is
+    written only when set: `None` carries forward, `CLEAR_REDRAW_INTERVAL`
+    removes the key, so a frame that never chose one keeps its file bytes.
+
     `theme_arriving` has a three-state contract instead of two: `None`
     carries forward, `CLEAR_THEME_ARRIVING` (an identity-compared
     sentinel) clears the override to `None`, any other value must be a
@@ -555,6 +597,7 @@ def save_device_config(
     _validate_detection(detection)
     _validate_layout(layout)
     _validate_update_settings(update_mode, update_accepted_version)
+    _validate_redraw_interval(redraw_interval_s)
 
     os.makedirs(state_dir, exist_ok=True)
     with _SAVE_LOCK:
@@ -571,6 +614,7 @@ def save_device_config(
                 wake_interval_s=wake_interval_s, display_enabled=display_enabled,
                 timezone=timezone, detection=detection, layout=layout,
                 update_mode=update_mode, update_accepted_version=update_accepted_version,
+                redraw_interval_s=redraw_interval_s,
             )
             atomic_io.atomic_write(device_config_path(state_dir), json.dumps(new_config, indent=1))
 
