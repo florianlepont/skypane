@@ -1,0 +1,75 @@
+38f09a68fa173e7c5fac89b14043726a6971b7f83922f4e43257cb2309c6c821  pack-10000-full-history-export.jsonl
+
+Record of pack-10000-full-history-export.jsonl
+
+What it is
+  The battery-history rows of the 13.3 inch frame on the 10000 mAh pack, from the
+  pack connection (2026-11-11, 22:55 Paris, owner-reported) to 2026-12-07. Rows are
+  byte-identical to the source export and in its original order. Nothing was edited.
+  The file is a subset of the source; the rows left out are listed below.
+
+Source (read-only export, owner-made, 2026-12-07)
+  Eighteen keys per row (hardware/WAKE-ENERGY.md "Export keys"): ts, battery_mv,
+  fw_version, boot_reason, rssi, wake_seq, boot_ms, wifi_ms, wifi_attempts,
+  prev_seq, prev_awake_ms, prev_request_ms, prev_download_ms, prev_draw_ms,
+  prev_spi_ms, prev_tls_ms, prev_redraw, prev_outcome.
+  Source rows: 25447, 2026-11-11T21:06:36+00:00 to 2026-12-07T09:23:10+00:00.
+  Source SHA-256: 787fb8a6b79d68a92ae1f2ec5dd16137e9ae27716535d366c6fa93d0e9bb37eb
+  The source holds no device identifier and mixes two devices. The device was
+  therefore recovered from the data, as below.
+
+Kept
+  Rows: 19878
+  First: 2026-11-11T21:55:54+00:00 (boot_reason power-on, 3900 mV)
+  Last:  2026-12-07T09:23:10+00:00
+  battery_mv: 3858 to 4180
+  Keys: exactly the eighteen above; the check script confirmed the key order and
+  value types on every row, and found no host name, address, MAC, SSID or token.
+
+Filter (applied in this order, each row counted once)
+  1. ts before 2026-11-11T21:55:00+00:00           dropped    4
+     Before the pack connection: old 3000 mAh pack, 3886 to 3896 mV.
+  2. battery_mv, wake_seq and fw_version all null   dropped  106
+     Rows with a timestamp only (2026-11-11T23:21:39 to 2026-11-29T10:21:32).
+     They carry no voltage and nothing to place them on a device.
+  3. wake_seq below 19058                           dropped 5459
+     The other device (seq 2 to 5565, 2026-11-15T13:08:21 to 2026-11-29T09:01:48).
+  4. everything else                                kept    19878
+     Of which 6 rows have a null wake_seq (firmware before the telemetry, 2026-11-11T21:55:54
+     to 2026-11-12T05:12:44) and 19872 rows have wake_seq 19058 to 38974.
+  Total: 4 + 106 + 5459 + 19878 = 25447.
+
+Why wake_seq 19058 and above is the 13.3 inch frame
+  - The rows with wake_seq of 19058 and above form one counter run: strictly
+    increasing, each row following the previous by 1, or by 2 at 44 places (a
+    restart increments the counter; the prev_seq field of the row after such a gap
+    does not name the row before it). It starts 2026-11-12T05:14:22 and has no
+    other start.
+  - All 6216 rows with wake_seq of 20000 and above in the committed frame-a export
+    (hardware/logs/wake-interim-2026-12-06-frame-a-export.jsonl, the 13.3 inch
+    frame) are in this run and byte-identical to it. Nothing else in this run is
+    in the committed frame-b export.
+  - A second counter (seq 2 to 5565) runs at the same time: between 2026-11-15
+    and 2026-11-17 the source has 2307 rows of the first run and 4355 of the
+    second. One device cannot send two counters at once, so they are two devices.
+  - The second counter is the 7.3 inch frame: its rows at 4782 to 5565 equal the
+    committed frame-b rows with the same seq in every field except ts, which is
+    one second later in the source, and it reaches 4402 on 2026-11-27 where the
+    committed frame-b export starts at 4532 on 2026-11-28.
+  - The six rows before the counter exist (kept with a null wake_seq) are placed on
+    this frame by timing and level, not by seq: firmware fw-v1.0.2, the same
+    15 min 34 s check-in rhythm as the old-pack rows before them, a power-on row at
+    21:55:54 as the pack was connected, and 4088 mV on the last of them, 98 s before
+    the first row of the run (4088 mV, same level). Confidence: high, not proven.
+    They are 6 rows of 19878.
+
+Uncertainty and what is not claimed
+  - The 106 timestamp-only rows may belong to either device; they are left out.
+  - How rows of the second device came into an export of this frame is not
+    explained by the data (the 7.3 inch frame's rows appear in full on
+    2026-11-15 to 2026-11-18 and as 9 sparse rows after that). The filter removes them.
+  - The threshold 19058 is this export's first telemetry row; it is not a general
+    rule for other exports. It separates the devices cleanly here because the second
+    counter never exceeds 5565 in this export.
+  - Counter 19058 at the first telemetry row is the source's value; the frame's
+    counter was already running before that row.
