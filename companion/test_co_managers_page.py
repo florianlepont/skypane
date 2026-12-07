@@ -745,16 +745,22 @@ def test_an_owner_sees_the_access_items_on_the_page_and_renames_from_a_dialog(ri
     assert all(f.select_one('input[name="csrf_token"]') for f in group.select("form"))
 
 
-def test_an_owner_removes_the_frame_from_a_danger_row_and_a_confirmation(rig):
+def test_an_owner_removes_the_frame_from_the_danger_zone_and_a_confirmation(rig):
     tree = parse_html(_settings(rig, "owner"))
-    (row,) = tree.select("li.frame-settings-remove")
-    assert "row--danger" in row.attrs["class"] and "Remove this frame" in row.text()
-    assert row.select_one("a.row__main").attrs["href"] == "#" + _remove_id(rig)
+    (zone,) = tree.select("section.frame-settings-remove")
+    assert zone.select_one("h2").text() == "Remove this frame"
+    assert zone.select_one("p").text() == "It will no longer be linked to your account."
+    # The zone sits outside every card: no row, no group.
+    assert not zone.select("li.row") and not zone.select("ul.group")
+    button = zone.select_one("a.btn.btn--danger")
+    assert button.text() == "Remove this frame"
+    assert button.attrs["href"] == "#" + _remove_id(rig)
+    assert "data-modal-open" in button.attrs
     dialog = tree.select_one("dialog#" + _remove_id(rig))
     assert dialog.select_one("form").attrs["action"].endswith(card.REMOVE_FRAME_ROUTE)
     assert dialog.select_one("a.modal__dismiss").attrs["href"] == _settings_path(rig)
     # Neither a co-manager nor the Access group offers it.
-    assert not parse_html(_settings(rig, "co")).select("li.frame-settings-remove")
+    assert not parse_html(_settings(rig, "co")).select(".frame-settings-remove")
     assert not _access_group(tree).select("[data-modal-open]")
 
 

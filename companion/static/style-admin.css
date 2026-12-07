@@ -3016,6 +3016,28 @@ a.row-action {
   }
 }
 
+/* The danger zone closes the page, outside the cards: a larger gap and a
+ * hairline set it apart from the settings above. */
+.frame-danger {
+  margin: var(--space-2xl) 0 var(--space-lg);
+  padding: var(--space-lg) var(--space-md) 0;
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.frame-danger__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-card-title-size);
+  font-weight: var(--weight-title);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--color-status-error);
+}
+
+.frame-danger__text {
+  margin: var(--space-xs) 0 var(--space-md);
+}
+
 a.modal__dismiss--button {
   background: var(--glass-solid);
   border: 1px solid var(--color-border);
