@@ -119,6 +119,11 @@ if ! sh "${SCRIPT_DIR}/check_bench_floor_option.sh"; then
     FAIL=1
 fi
 
+echo "== check_bench_panel_wait_option =="
+if ! sh "${SCRIPT_DIR}/check_bench_panel_wait_option.sh"; then
+    FAIL=1
+fi
+
 echo "== check_provision_guard =="
 if ! sh "${SCRIPT_DIR}/check_provision_guard.sh"; then
     FAIL=1

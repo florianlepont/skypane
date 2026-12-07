@@ -29,6 +29,14 @@
 # the server still serves. Refused outside SKYPANE_PROFILE=dev; a production
 # image always keeps the committed floor.
 #
+# SKYPANE_BENCH_PANEL_WAIT: unset (default) | light-sleep | reduced-clock.
+# Builds a bench image in which the chosen panel-wait mechanism, the
+# compressed image container and the cached Wi-Fi channel act on every wake
+# (the shared day switch is set to "on every wake"), so the on-glass check of
+# a mechanism does not depend on the UTC day. Meant for the 7.3 inch board
+# (SKYPANE_BOARD=second). Refused outside SKYPANE_PROFILE=dev and for any
+# other value; a production image never carries it.
+#
 # SKYPANE_RELEASE_TAG: unset (default) | a release tag matching fw-vX.Y.Z.
 # When set, HEAD must already carry exactly that tag on a clean tree, and
 # the reported version is the tag itself, not a git-describe string -- a
@@ -50,6 +58,7 @@ IMAGE="espressif/idf:v5.3.1"
 SKYPANE_PROFILE="${SKYPANE_PROFILE:-prod}"
 SKYPANE_FAULT="${SKYPANE_FAULT:-none}"
 SKYPANE_BENCH_FLOOR="${SKYPANE_BENCH_FLOOR:-}"
+SKYPANE_BENCH_PANEL_WAIT="${SKYPANE_BENCH_PANEL_WAIT:-}"
 SKYPANE_BOARD="${SKYPANE_BOARD:-ee02}"
 
 case "${SKYPANE_BOARD}" in
@@ -93,6 +102,20 @@ if [ -n "${SKYPANE_BENCH_FLOOR}" ]; then
     fi
 fi
 
+if [ -n "${SKYPANE_BENCH_PANEL_WAIT}" ]; then
+    if [ "${SKYPANE_PROFILE}" != "dev" ]; then
+        echo "ERROR: SKYPANE_BENCH_PANEL_WAIT is dev-only; set SKYPANE_PROFILE=dev to use it" >&2
+        exit 2
+    fi
+    case "${SKYPANE_BENCH_PANEL_WAIT}" in
+        light-sleep|reduced-clock) ;;
+        *)
+            echo "ERROR: SKYPANE_BENCH_PANEL_WAIT must be 'light-sleep' or 'reduced-clock' (got '${SKYPANE_BENCH_PANEL_WAIT}')" >&2
+            exit 2
+            ;;
+    esac
+fi
+
 SKYPANE_RELEASE_TAG="${SKYPANE_RELEASE_TAG:-}"
 SKYPANE_VERSION_LABEL="${SKYPANE_VERSION_LABEL:-}"
 
@@ -125,6 +148,17 @@ if [ "${SKYPANE_PROFILE}" = "dev" ]; then
         mkdir -p "${SCRIPT_DIR}/${BUILD_DIR}"
         echo "CONFIG_SKYPANE_OTA_FLOOR_VERSION=\"${SKYPANE_BENCH_FLOOR}\"" > "${SCRIPT_DIR}/${BUILD_DIR}/sdkconfig.floor.defaults"
         SDKCONFIG_DEFAULTS="${SDKCONFIG_DEFAULTS};${BUILD_DIR}/sdkconfig.floor.defaults"
+    fi
+    if [ -n "${SKYPANE_BENCH_PANEL_WAIT}" ]; then
+        MEMBER=$(printf '%s' "${SKYPANE_BENCH_PANEL_WAIT}" | tr '[:lower:]-' '[:upper:]_')
+        mkdir -p "${SCRIPT_DIR}/${BUILD_DIR}"
+        {
+            echo "CONFIG_SKYPANE_PANEL_WAIT_${MEMBER}=y"
+            echo "CONFIG_SKYPANE_LEVER_ARM_ALWAYS=y"
+            echo "CONFIG_SKYPANE_IMAGE_V2=y"
+            echo "CONFIG_SKYPANE_WIFI_CHANNEL_HINT=y"
+        } > "${SCRIPT_DIR}/${BUILD_DIR}/sdkconfig.panelwait.defaults"
+        SDKCONFIG_DEFAULTS="${SDKCONFIG_DEFAULTS};${BUILD_DIR}/sdkconfig.panelwait.defaults"
     fi
 else
     BUILD_DIR="build-${SKYPANE_BOARD}"
