@@ -810,8 +810,8 @@ def test_in_flight_states_fit_and_offer_only_what_the_server_would_accept(
 
 def test_desktop_sidebar_frame_tools_group_fits_with_no_overlap(new_context, server):
     """At 1280px, the Console sidebar has no Frame tools group (Health, Device and
-    Releases are in the Fleet view) and its seven links (Fleet, Users, Airline editor,
-    Audit log, Release policy, System, Account) stack with no overlap.
+    Releases are in the Fleet view) and its eight links (Fleet, Users, Airline editor,
+    Audit log, Release policy, System, My frames, Account) stack with no overlap.
     """
     context = new_context(viewport=VIEWPORT_DESKTOP)
     try:
@@ -821,7 +821,7 @@ def test_desktop_sidebar_frame_tools_group_fits_with_no_overlap(new_context, ser
         assert page.locator(".nav-group--frame-tools").count() == 0
         links = page.locator(".sidebar-nav a.sidebar-link")
         count = links.count()
-        assert count == 7, "expected exactly 7 Console sidebar links, got %d" % (count,)
+        assert count == 8, "expected exactly 8 Console sidebar links, got %d" % (count,)
         boxes = [links.nth(i).bounding_box() for i in range(count)]
         for index in range(count - 1):
             upper, lower = boxes[index], boxes[index + 1]

@@ -97,8 +97,9 @@ def test_authenticated_route_matrix_has_primary_content_and_no_page_overflow(
             raise AssertionError("%s/%s: route rendered no primary heading" % (route_name, lang))
         active_routes = page.locator('a[aria-current="page"]').evaluate_all(
             "els => els.map(el => el.getAttribute('href'))")
-        # Both views of the Fleet page mark the Fleet entry current.
-        expected_active = "/fleet" if route_name in ("fleet", "system") else route
+        # The Fleet view marks Fleet current and the System view marks System current; a
+        # Console page has no space switch whose Console segment would also be current.
+        expected_active = route
         if expected_active not in active_routes:
             raise AssertionError("%s/%s: navigation exposes no active route" % (route_name, lang))
         overflow = _assert_no_page_overflow(

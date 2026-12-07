@@ -753,7 +753,7 @@ def test_console_sidebar_holds_fleet_users_editor_and_audit_and_no_per_frame_ent
     hrefs = re.findall(r'<a class="[^"]*" href="([^"]+)"', markup)
     assert hrefs == [
         "/fleet", "/users", "/airlines/manage", "/audit", "/console/versions",
-        "/fleet?view=system", layout.ACCOUNT_ROUTE]
+        "/fleet?view=system", "/", layout.ACCOUNT_ROUTE]
     assert "nav-group--frame-tools" not in markup
     personal = layout.sidebar_nav("flights")
     for route in ("/health", layout.DEVICE_ROUTE, layout.UPDATE_ROUTE):
