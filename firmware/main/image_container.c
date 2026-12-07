@@ -9,6 +9,10 @@
 
 #define IMGC_HEADER_LEN 24u
 #define IMGC_VERSION 1u
+#define IMGC_VERSION_2 2u
+#define IMGC_HEADER_LEN_V2 28u
+#define IMGC_FLAG_RAW_DEFLATE 0x0001u
+#define IMGC_MAX_COMPRESSED_LEN 524288u
 #define IMGC_PIXEL_FORMAT_NIBBLE 1u
 #define IMGC_PALETTE_SPECTRA6 1u
 
@@ -112,6 +116,111 @@ static bool has_magic(const uint8_t *body, size_t len)
            body[3] == 'M';
 }
 
+/* Fields shared by both versions, read once from the fixed header. */
+typedef struct {
+    uint8_t version;
+    uint64_t header_len;
+    uint16_t flags;
+    uint16_t width;
+    uint16_t height;
+    uint8_t pixel_format;
+    uint8_t palette_id;
+    uint16_t reserved;
+    uint64_t payload_len;
+    uint32_t crc;
+} imgc_header_t;
+
+static void read_header(const uint8_t *body, imgc_header_t *h)
+{
+    h->version = body[4];
+    h->header_len = body[5];
+    h->flags = rd16(body + 6);
+    h->width = rd16(body + 8);
+    h->height = rd16(body + 10);
+    h->pixel_format = body[12];
+    h->palette_id = body[13];
+    h->reserved = rd16(body + 14);
+    h->payload_len = rd32(body + 16);
+    h->crc = rd32(body + 20);
+}
+
+/* Checks that hold for both versions once the version-specific header and
+ * flag rules have passed. */
+static imgc_status_t check_common(const imgc_header_t *h, uint32_t panel_w,
+                                  uint32_t panel_h, uint64_t expected)
+{
+    if (h->reserved != 0) {
+        return IMGC_ERR_RESERVED;
+    }
+    if (h->pixel_format != IMGC_PIXEL_FORMAT_NIBBLE) {
+        return IMGC_ERR_FORMAT;
+    }
+    if (h->palette_id != IMGC_PALETTE_SPECTRA6) {
+        return IMGC_ERR_PALETTE;
+    }
+    if (h->width != panel_w || h->height != panel_h) {
+        return IMGC_ERR_DIMENSIONS;
+    }
+    if (h->payload_len != expected) {
+        return IMGC_ERR_LENGTH;
+    }
+    return IMGC_OK;
+}
+
+static imgc_status_t parse_v1(const uint8_t *body, size_t len,
+                              const imgc_header_t *h, imgc_view_t *out)
+{
+    /* header_len <= len here, so the subtraction cannot wrap. */
+    if (h->payload_len != (uint64_t)len - h->header_len) {
+        return fail(out, IMGC_ERR_LENGTH);
+    }
+    const uint8_t *payload = body + h->header_len;
+    if (imgc_crc32(payload, (size_t)h->payload_len) != h->crc) {
+        return fail(out, IMGC_ERR_CRC);
+    }
+    memset(out, 0, sizeof(*out));
+    out->payload = payload;
+    out->payload_len = (size_t)h->payload_len;
+    out->palette_id = h->palette_id;
+    out->legacy = false;
+    return IMGC_OK;
+}
+
+static imgc_status_t parse_v2(const uint8_t *body, size_t len,
+                              const imgc_header_t *h, imgc_view_t *out)
+{
+    /* header_len is exactly 28 and <= len, so the read below is in bounds. */
+    uint64_t compressed_len = rd32(body + IMGC_HEADER_LEN);
+    if (compressed_len > IMGC_MAX_COMPRESSED_LEN) {
+        return fail(out, IMGC_ERR_LENGTH);
+    }
+    if (compressed_len != (uint64_t)len - h->header_len) {
+        return fail(out, IMGC_ERR_LENGTH);
+    }
+    memset(out, 0, sizeof(*out));
+    out->payload_len = (size_t)h->payload_len;
+    out->stream = body + h->header_len;
+    out->stream_len = (size_t)compressed_len;
+    out->crc = h->crc;
+    out->palette_id = h->palette_id;
+    out->legacy = false;
+    return IMGC_V2_BODY;
+}
+
+static imgc_status_t check_version_rules(const imgc_header_t *h)
+{
+    if (h->version == IMGC_VERSION) {
+        return h->flags != 0 ? IMGC_ERR_FLAGS : IMGC_OK;
+    }
+    if (h->version == IMGC_VERSION_2) {
+        if (h->header_len != IMGC_HEADER_LEN_V2) {
+            return IMGC_ERR_HEADER_LEN;
+        }
+        return h->flags != IMGC_FLAG_RAW_DEFLATE ? IMGC_ERR_FLAGS : IMGC_OK;
+    }
+    return IMGC_ERR_VERSION;
+}
+
 static imgc_status_t parse_framed(const uint8_t *body, size_t len,
                                   uint32_t panel_w, uint32_t panel_h,
                                   uint64_t expected, imgc_view_t *out)
@@ -119,53 +228,36 @@ static imgc_status_t parse_framed(const uint8_t *body, size_t len,
     if (len < IMGC_HEADER_LEN) {
         return fail(out, IMGC_ERR_TRUNCATED);
     }
-    uint8_t version = body[4];
-    uint64_t header_len = body[5];
-    uint16_t flags = rd16(body + 6);
-    uint16_t width = rd16(body + 8);
-    uint16_t height = rd16(body + 10);
-    uint8_t pixel_format = body[12];
-    uint8_t palette_id = body[13];
-    uint16_t reserved = rd16(body + 14);
-    uint64_t payload_len = rd32(body + 16);
-    uint32_t crc = rd32(body + 20);
-
-    if (header_len < IMGC_HEADER_LEN || header_len > (uint64_t)len) {
+    imgc_header_t h;
+    read_header(body, &h);
+    if (h.header_len < IMGC_HEADER_LEN || h.header_len > (uint64_t)len) {
         return fail(out, IMGC_ERR_HEADER_LEN);
     }
-    if (version != IMGC_VERSION) {
-        return fail(out, IMGC_ERR_VERSION);
+    imgc_status_t st = check_version_rules(&h);
+    if (st == IMGC_OK) {
+        st = check_common(&h, panel_w, panel_h, expected);
     }
-    if (flags != 0) {
-        return fail(out, IMGC_ERR_FLAGS);
+    if (st != IMGC_OK) {
+        return fail(out, st);
     }
-    if (reserved != 0) {
-        return fail(out, IMGC_ERR_RESERVED);
+    return h.version == IMGC_VERSION ? parse_v1(body, len, &h, out)
+                                     : parse_v2(body, len, &h, out);
+}
+
+imgc_status_t imgc_decode(const imgc_view_t *view, uint8_t *out, size_t out_cap,
+                          imgc_inflate_fn inflate, void *ctx)
+{
+    if (view == NULL || out == NULL || inflate == NULL ||
+        view->stream == NULL || out_cap != view->payload_len) {
+        return IMGC_ERR_ARG;
     }
-    if (pixel_format != IMGC_PIXEL_FORMAT_NIBBLE) {
-        return fail(out, IMGC_ERR_FORMAT);
+    int64_t got = inflate(ctx, out, out_cap, view->stream, view->stream_len);
+    if (got < 0 || (uint64_t)got != (uint64_t)view->payload_len) {
+        return IMGC_ERR_INFLATE;
     }
-    if (palette_id != IMGC_PALETTE_SPECTRA6) {
-        return fail(out, IMGC_ERR_PALETTE);
+    if (imgc_crc32(out, out_cap) != view->crc) {
+        return IMGC_ERR_CRC;
     }
-    if (width != panel_w || height != panel_h) {
-        return fail(out, IMGC_ERR_DIMENSIONS);
-    }
-    if (payload_len != expected) {
-        return fail(out, IMGC_ERR_LENGTH);
-    }
-    /* header_len <= len here, so the subtraction cannot wrap. */
-    if (payload_len != (uint64_t)len - header_len) {
-        return fail(out, IMGC_ERR_LENGTH);
-    }
-    const uint8_t *payload = body + header_len;
-    if (imgc_crc32(payload, (size_t)payload_len) != crc) {
-        return fail(out, IMGC_ERR_CRC);
-    }
-    out->payload = payload;
-    out->payload_len = (size_t)payload_len;
-    out->palette_id = palette_id;
-    out->legacy = false;
     return IMGC_OK;
 }
 
@@ -183,6 +275,7 @@ imgc_status_t imgc_parse(const uint8_t *body, size_t len, uint32_t panel_w,
         return parse_framed(body, len, panel_w, panel_h, expected, out);
     }
     if ((uint64_t)len == expected) {
+        memset(out, 0, sizeof(*out));
         out->payload = body;
         out->payload_len = len;
         out->palette_id = IMGC_PALETTE_SPECTRA6;

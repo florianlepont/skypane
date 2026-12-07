@@ -75,6 +75,42 @@ def framed(payload: bytes, extra: bytes = b"", **fields: int) -> bytes:
     return raw_header(**fields) + extra + payload
 
 
+def framed_v2(stream: bytes, payload: bytes, **fields: int) -> bytes:
+    """Hand-packed version 2 container around an already deflated stream."""
+    fields.setdefault("crc", zlib.crc32(payload))
+    fields.setdefault("compressed_len", len(stream))
+    fields.setdefault("payload_len", len(payload))
+    compressed_len = fields.pop("compressed_len")
+    fields.setdefault("version", 2)
+    fields.setdefault("header_len", 28)
+    fields.setdefault("flags", 1)
+    return raw_header(**fields) + struct.pack("<I", compressed_len) + stream
+
+
+def v2_cases(pay: bytes) -> "dict[str, Case]":
+    stream = ic.deflate_payload(pay)
+    cases: dict[str, Case] = {
+        "valid_v2_8x4": (
+            ic.encode_container_v2(pay, PANEL_W, PANEL_H, stream),
+            "ok", 1, 16, None),
+        "bad_v2_truncated_stream": (
+            framed_v2(stream[:-4], pay), "inflate", 0, 0, None),
+        "bad_v2_output_short": (
+            framed_v2(ic.deflate_payload(pay[:-4]), pay),
+            "inflate", 0, 0, None),
+        "bad_v2_output_long": (
+            framed_v2(ic.deflate_payload(pay + bytes(4096)), pay),
+            "inflate", 0, 0, None),
+        "bad_v2_crc": (
+            framed_v2(stream, pay, crc=zlib.crc32(pay) ^ 1),
+            "crc", 0, 0, None),
+        "bad_v2_compressed_len_past_buffer": (
+            framed_v2(stream, pay, compressed_len=len(stream) + 10),
+            "length", 0, 0, None),
+    }
+    return cases
+
+
 def build_cases() -> dict[str, Case]:
     pay = small_payload(16)
     good = ic.encode_container(pay, PANEL_W, PANEL_H)
@@ -90,7 +126,7 @@ def build_cases() -> dict[str, Case]:
             (ODD_W, ODD_H)),
         "legacy_7x3": (odd, "legacy", 1, 11, (ODD_W, ODD_H)),
         "bad_magic": (framed(pay, magic=b"SPIN"), "magic", 0, 0, None),
-        "bad_version": (framed(pay, version=2), "version", 0, 0, None),
+        "bad_version": (framed(pay, version=3), "version", 0, 0, None),
         "bad_header_len_short": (
             framed(pay, header_len=20), "header_len", 0, 0, None),
         "bad_header_len_past_buffer": (
@@ -119,6 +155,7 @@ def build_cases() -> dict[str, Case]:
         "bad_payload_len_overflow": (
             framed(pay, payload_len=0xFFFFFFFF), "length", 0, 0, None),
     }
+    cases.update(v2_cases(pay))
     return cases
 
 
