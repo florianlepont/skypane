@@ -1,0 +1,15 @@
+# Day-arm cases: unix time, expected arm, comment after a hash.
+# The analysis tool (hardware/wakeclaim_arms.py) and the firmware day switch are
+# tested against these same lines. A day is ON when floor(unix_time / 86400) is
+# odd and the time is on or after 2026-01-01T00:00:00Z (1767225600); else OFF.
+1767225600 OFF # 2026-01-01T00:00:00Z, even day 20454, first instant of the rule
+1767311999 OFF # 23:59:59 of the even day before the first odd day
+1767312000 ON  # 2026-01-02T00:00:00Z, odd day 20455
+1767355200 ON  # noon of the odd day
+1767398399 ON  # 23:59:59 of the odd day
+1767398400 OFF # 2026-01-03T00:00:00Z, even day
+1767484799 OFF # 23:59:59 of the even day
+1767484800 ON  # 2026-01-04T00:00:00Z, odd day
+1767225599 OFF # 2025-12-31T23:59:59Z, odd day but before the rule starts
+1766966500 OFF # 2025-12-29, odd day before the rule starts
+0 OFF          # the epoch

@@ -55,6 +55,7 @@ from companion.flash import (
     FLASH_KEY_MANUAL_RESOLVED,
     FLASH_KEY_MANUAL_SAVE_FAILED,
     FLASH_KEY_QUICK_FAILED,
+    FLASH_KEY_QUIET_OFF,
     FLASH_KEY_QUIET_WINDOW_SAVED,
     FLASH_KEY_RENAME_FULL,
     FLASH_KEY_RENAME_TAKEN,
@@ -213,19 +214,28 @@ parse_single_uploaded_file = upload_form.parse_single_uploaded_file
 # so a hostile body cannot inflate the re-rendered page.
 _QUIET_WINDOW_FIELDS = ("quiet_hours_enabled", "quiet_hours_start", "quiet_hours_end")
 _QUIET_WINDOW_ECHO_CAP = 16
+_QUIET_TIME_FIELDS = ("quiet_hours_start", "quiet_hours_end")
 
 
 def _quiet_window_from_form(form):
     """(errors, keywords): the field errors that refuse the posted quiet
-    window, or the three device-config keywords to write. Both times are
-    required here (the shared resolvers treat an absent time as
-    unchanged); an unchecked box posts nothing, which means off."""
+    window, or the device-config keywords to write. With quiet hours on,
+    both times are required (the shared resolvers treat an absent time as
+    unchanged). With them off, an absent or empty time is not written, so
+    the stored hours stay, while a posted time is still shape-checked and
+    kept. An unchecked box posts nothing, which means off."""
+    switched_on = form.get("quiet_hours_enabled") is not None
+    if not switched_on:
+        form = {
+            name: value for name, value in form.items()
+            if name not in _QUIET_TIME_FIELDS or value != ""}
     errors = {}
     times = form_post.resolve_quiet_hours_times(form, errors)
     enabled = form_post.resolve_quiet_hours_enabled(form, errors)
-    for name in ("quiet_hours_start", "quiet_hours_end"):
-        if form.get(name) is None:
-            errors.setdefault(name, form_post.ERROR_QUIET_HOURS_TIME_SHAPE)
+    if switched_on:
+        for name in _QUIET_TIME_FIELDS:
+            if form.get(name) is None:
+                errors.setdefault(name, form_post.ERROR_QUIET_HOURS_TIME_SHAPE)
     if not errors and enabled["quiet_hours_enabled"] and (
             times["quiet_hours_start"] == times["quiet_hours_end"]):
         # A zero-length window rests the screen never; refusing it keeps the
@@ -233,11 +243,11 @@ def _quiet_window_from_form(form):
         errors["quiet_hours_end"] = form_post.ERROR_QUIET_HOURS_SAME_TIME
     if errors:
         return errors, None
-    return None, {
-        "quiet_hours_enabled": enabled["quiet_hours_enabled"] is True,
-        "quiet_hours_start": times["quiet_hours_start"],
-        "quiet_hours_end": times["quiet_hours_end"],
-    }
+    window = {"quiet_hours_enabled": enabled["quiet_hours_enabled"] is True}
+    for name in _QUIET_TIME_FIELDS:
+        if times[name] is not None:
+            window[name] = times[name]
+    return None, window
 
 
 class SettingsActionsMixin:
@@ -687,4 +697,5 @@ class SettingsActionsMixin:
             device_config.save_device_config(device.state_dir, **window)
         except (ValueError, OSError):
             return self.redirect("%s?flash=%s" % (home, quote(FLASH_KEY_QUICK_FAILED)))
-        return self.redirect("%s?flash=%s" % (home, quote(FLASH_KEY_QUIET_WINDOW_SAVED)))
+        saved = FLASH_KEY_QUIET_WINDOW_SAVED if window["quiet_hours_enabled"] else FLASH_KEY_QUIET_OFF
+        return self.redirect("%s?flash=%s" % (home, quote(saved)))

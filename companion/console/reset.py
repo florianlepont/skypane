@@ -37,8 +37,8 @@ RESET_PATH = reset_page.RESET_ROUTE
 CHECK_PATH = RESET_PATH + "/check"
 COMMIT_PATH = RESET_PATH + "/commit"
 
-# The only field names each POST reads. The commit has no note: a reset keeps
-# the pack record of the frame.
+# The only field names each POST reads. They are the prepare lists: a reset
+# keeps the pack record of the frame.
 CHECK_FIELDS = console_prepare.CHECK_FIELDS
 COMMIT_REQUIRED = console_prepare.COMMIT_REQUIRED
 COMMIT_FIELDS = COMMIT_REQUIRED | {console_prepare.CSRF_FIELD}

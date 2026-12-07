@@ -26,7 +26,7 @@ from skypane_update_fleet import (  # noqa: E402
     seed_same_type_frames,
 )
 
-from server import hardware  # noqa: E402
+from server import fleet_db, hardware  # noqa: E402
 from server.firmware import registry as firmware_registry  # noqa: E402
 
 SIM_ENV = {"SKYPANE_SIM_HARDWARE": "1"}
@@ -69,6 +69,16 @@ def _fail(server, state_dir, frame, token="fail-download"):
     return doc
 
 
+def _give_new_owner(state_dir, frame, email="second-owner@example.test"):
+    """Make `frame` belong to a user of its own, as fleet.db records it."""
+    conn = fleet_db.connect(state_dir)
+    try:
+        user_id = fleet_db.add_user(conn, email, "user")
+        assert fleet_db.assign_owner(conn, frame.mac, user_id)
+    finally:
+        conn.close()
+
+
 def _policy(state_dir):
     return firmware_registry.load_registry(state_dir, SIM_TYPE)["policy"]
 
@@ -95,10 +105,24 @@ def test_one_frames_failures_stop_only_that_frame(fleet, server):
     assert policy["last_result"][frame_d.mac]["token"] == "fail-download"
 
 
-def test_two_frames_failing_early_pause_the_release_for_the_whole_type(
+def test_two_frames_of_one_owner_failing_early_do_not_pause_the_release(fleet, server):
+    state_dir = fleet.live.state_dir
+    frame_a, frame_b, frame_c, _frame_d = fleet.frames
+    _promote(state_dir)
+    for frame in (frame_a, frame_b, frame_c):
+        assert _poll(server, frame)["firmware"]["version"] == NEW
+    _poll(server, frame_b, ota_result="rollback;" + NEW)
+    _poll(server, frame_c, ota_result="fail-hash;" + NEW)
+    assert firmware_registry.apply_reconcile_all(state_dir) == []
+    assert _policy(state_dir)["paused"] == {}
+    assert _poll(server, frame_a)["firmware"]["version"] == NEW
+
+
+def test_two_owners_failing_early_pause_the_release_for_the_whole_type(
         fleet, server, capsys):
     state_dir = fleet.live.state_dir
     frame_a, frame_b, frame_c, frame_d = fleet.frames
+    _give_new_owner(state_dir, frame_c)
     _promote(state_dir)
     for frame in (frame_a, frame_d):
         assert _poll(server, frame)["firmware"]["version"] == NEW

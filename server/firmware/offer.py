@@ -158,20 +158,34 @@ def _a_frame_is_still_due(registry, device_report, hardware_type):
 # schedule is settled.
 
 # The breaker: a release pauses itself for a type when this many distinct
-# frames fail it, or roll back from it, within this many seconds of its
-# promotion (or, with no promotion, of its schedule).
+# owners have a frame that fails it, or rolls back from it, within this many
+# seconds of its promotion (or, with no promotion, of its schedule). The owner
+# is the one fleet.db holds for the frame, never anything a device sends; a
+# frame with no known owner counts as an owner of its own. One owner can
+# therefore never trip the breaker, however many frames they own; the
+# per-frame attempts bound still stops each of those frames. The count is of
+# owners so that a single account cannot pause a release for everyone else.
 BREAKER_EARLY_WINDOW_S = 72 * 3600
-BREAKER_DISTINCT_FRAMES = 2
+BREAKER_DISTINCT_OWNERS = 2
+_MAX_OWNER_ID = 2 ** 53
 
 # The most attempts one frame's row can hold: the loader's own bound.
 _MAX_ROW_ATTEMPTS = MAX_ATTEMPTS * 4
 _MAX_DEVICE_ID_CHARS = 64
 
 
-class _Batch:
-    """What one reconcile pass collects besides the document's changes."""
+def _valid_owner(value):
+    return (isinstance(value, int) and not isinstance(value, bool)
+            and 0 <= value <= _MAX_OWNER_ID)
 
-    def __init__(self):
+
+class _Batch:
+    """What one reconcile pass collects besides the document's changes,
+    and the owner map it reads (frame key to user id).
+    """
+
+    def __init__(self, owners=None):
+        self.owners = owners if isinstance(owners, dict) else {}
         self.outcomes = []
         self.installed_seen = False
         self.exhausted = False
@@ -223,10 +237,11 @@ def _record_install(registry, device_id, version, now):
     release["installed_at"].append(now)
 
 
-def _record_failure(registry, device_id, version, token, event, now):
+def _record_failure(registry, device_id, version, token, event, now, owner=None):
     """Count a failure or rollback on the frame's row for the release and
     keep it as the frame's last result. The new attempt count, or None
-    when the release or the frame id is not one to account.
+    when the release or the frame id is not one to account. `owner` is the
+    frame's owner as the fleet database knows it, or None.
     """
     if _find_release(registry, version) is None or not _usable_device_id(device_id):
         return None
@@ -239,7 +254,7 @@ def _record_failure(registry, device_id, version, token, event, now):
         "kind": "rollback" if token == "rollback" else "failed",
         "version": version, "token": token, "at": now,
     }
-    _note_early_failure(registry, device_id, version, token, event, now)
+    _note_early_failure(registry, device_id, version, token, event, now, owner)
     return row["attempts"]
 
 
@@ -271,10 +286,10 @@ def _early_anchor(registry, version):
     return None
 
 
-def _note_early_failure(registry, device_id, version, token, event, now):
+def _note_early_failure(registry, device_id, version, token, event, now, owner=None):
     """Keep this frame's failure as breaker evidence when the event's own
-    time falls in the release's window. An unreadable event time counts
-    as the time of the reconcile.
+    time falls in the release's window, with its owner when one is known.
+    An unreadable event time counts as the time of the reconcile.
     """
     anchor = _early_anchor(registry, version)
     if anchor is None:
@@ -285,12 +300,42 @@ def _note_early_failure(registry, device_id, version, token, event, now):
             seconds=BREAKER_EARLY_WINDOW_S):
         return
     policy = _policy_for_write(registry)
-    policy["breaker"].setdefault(version, {})[device_id] = {"token": token, "at": at}
+    row = {"token": token, "at": at}
+    if _valid_owner(owner):
+        row["owner"] = owner
+    policy["breaker"].setdefault(version, {})[device_id] = row
+
+
+def breaker_owner_count(rows):
+    """How many distinct owners the breaker's evidence rows of one release
+    stand for: rows of one stored owner count once, a row with no stored
+    owner counts on its own.
+    """
+    if not isinstance(rows, dict):
+        return 0
+    return len({
+        ("owner", row["owner"]) if _valid_owner(row.get("owner")) else ("frame", device_id)
+        for device_id, row in rows.items() if isinstance(row, dict)
+    })
+
+
+def _fill_missing_owners(rows, owners):
+    """Give evidence recorded before owners were kept the owner the fleet
+    database now reports for its frame; a frame it does not know stays
+    unowned.
+    """
+    for device_id, row in rows.items():
+        if not isinstance(row, dict):
+            continue
+        if not _valid_owner(row.get("owner")) and _valid_owner(owners.get(device_id)):
+            row["owner"] = owners[device_id]
 
 
 def _trip_breakers(registry, now, batch):
-    """Pause every release with evidence from enough distinct frames that
-    is not paused already (an administrator's pause is left as it is).
+    """Pause every release with evidence from enough distinct owners that
+    is not paused already (an administrator's pause is left as it is). The
+    pause's `frames` field holds the number of owners counted (the name is
+    kept so the stored document stays readable by earlier releases).
     """
     policy = registry.get("policy")
     if not isinstance(policy, dict) or not isinstance(policy.get("breaker"), dict):
@@ -298,11 +343,13 @@ def _trip_breakers(registry, now, batch):
     policy = _policy_for_write(registry)
     for version in sorted(policy["breaker"]):
         rows = policy["breaker"][version]
-        if len(rows) < BREAKER_DISTINCT_FRAMES or version in policy["paused"]:
+        _fill_missing_owners(rows, batch.owners)
+        owner_count = breaker_owner_count(rows)
+        if owner_count < BREAKER_DISTINCT_OWNERS or version in policy["paused"]:
             continue
         policy["paused"][version] = {
             "by": "breaker", "at": now, "reason": "early_failures",
-            "frames": len(rows),
+            "frames": owner_count,
             "tokens": sorted({row["token"] for row in rows.values()}),
         }
         batch.outcomes.append(("paused", version, "early_failures"))
@@ -324,7 +371,8 @@ def _fold_installed(registry, schedule, device_id, version, now, batch):
 
 def _fold_failure(registry, schedule, device_id, version, event, fw_version, now, batch):
     token = event.get("token")
-    attempts = _record_failure(registry, device_id, version, token, event, now)
+    attempts = _record_failure(
+        registry, device_id, version, token, event, now, batch.owners.get(device_id))
     if schedule is not None:
         schedule["attempts"] = schedule.get("attempts", 0) + 1
         schedule["last_result"] = token
@@ -382,7 +430,7 @@ def _settle_schedule(registry, device_report, hardware_type, now, batch):
     }
 
 
-def reconcile(registry, device_report, now):
+def reconcile(registry, device_report, now, owners=None):
     """Turn every unreconciled device report event into a registry
     update and a list of outcomes. Deep-copies `registry` -- neither input
     is ever mutated. A result for a release of the document is recorded
@@ -395,10 +443,13 @@ def reconcile(registry, device_report, now):
     for it, so a release scheduled for a hardware type reaches every frame
     of that type. reconciled_seq always advances to the highest seq seen,
     offered events included, so a replay with unchanged input produces
-    no new outcome and no change.
+    no new outcome and no change. `owners` maps a frame's report key to the
+    user id that owns it in the fleet database (resolved by the caller,
+    never from the device report); a frame it does not list is unowned and
+    counts as an owner of its own in the breaker.
     """
     new_registry = copy.deepcopy(registry)
-    batch = _Batch()
+    batch = _Batch(owners)
     highest_seq = new_registry.get("reconciled_seq", 0)
     doc_type = _document_type(new_registry)
 

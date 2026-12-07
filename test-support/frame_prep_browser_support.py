@@ -373,16 +373,31 @@ def wait_state(page, *states, timeout=60000):
     return page.locator("#prepare").get_attribute("data-state")
 
 
-def open_page(rig, *states):
-    """Open the Prepare page and wait for one of `states` (default: idle)."""
+def press_continue(page):
+    """Leave step 1 for step 2 and wait for the port control to be shown."""
+    page.click("#prepare-continue")
+    page.locator("#prepare-connect").wait_for(state="visible")
+
+
+def open_page(rig, *states, proceed=True):
+    """Open the Prepare page and wait for one of `states` (default: idle).
+    The page then shows step 1; with `proceed` (the default) Continue is
+    pressed when the release has loaded, so the page is at step 2."""
     response = rig.page.goto(rig.server.url("/fleet/prepare"))
-    wait_state(rig.page, *(states or ("idle",)))
+    reached = wait_state(rig.page, *(states or ("idle",)))
+    if proceed and reached == "idle":
+        press_continue(rig.page)
     return response
 
 
 def choose_port(rig, *states):
-    rig.page.click("#prepare-connect")
-    return wait_state(rig.page, *states)
+    """Ask for the USB port with the control the page offers: Connect the
+    frame at step 2, or Try again once a frame was refused or failed at
+    step 3 (step 2 is then collapsed)."""
+    page = rig.page
+    page.click("#prepare-connect" if page.locator("#prepare-connect").is_visible()
+               else "#prepare-retry")
+    return wait_state(page, *states)
 
 
 def click_prepare(rig):

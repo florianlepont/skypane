@@ -74,7 +74,7 @@ def _pending_count(state_dir, mac=MAC):
 # ---- the page --------------------------------------------------------------
 
 
-def test_the_page_offers_the_release_and_two_buttons_and_only_the_note_field(rig):
+def test_the_page_offers_the_release_and_two_buttons_and_no_typed_field(rig):
     server, cookie, _files = rig
     status, headers, page = fx.get(server, cookie, console_prepare.PREPARE_PATH)
 
@@ -89,11 +89,11 @@ def test_the_page_offers_the_release_and_two_buttons_and_only_the_note_field(rig
     assert re.search(r'<input type="hidden" name="csrf_token" value="[^"]+">', page)
     assert "<noscript>" in page
     assert "/static/frame-prep-boot.js" in page
-    # The one typed field is the optional battery pack note: no password,
-    # search, email or address input and no textarea.
+    # Nothing is typed: no text, password, search, email or address input and
+    # no textarea.
     typed = [kind for kind in re.findall(r'<input[^>]+type="([a-z]+)"', page) if kind != "hidden"]
-    assert typed == ["text"]
-    assert 'name="note"' in page and "<textarea" not in page
+    assert typed == []
+    assert 'name="note"' not in page and "<textarea" not in page
     # The configured device address is never rendered.
     assert API_BASE not in page
 
@@ -124,7 +124,7 @@ def test_the_page_and_every_script_text_are_served_in_french_on_request(rig):
     _status, _headers, page = fx.get(
         server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME, console_prepare.PREPARE_PATH)
 
-    assert "Préparer un cadre" in page and "Choisir le port USB" in page
+    assert "Préparer un cadre" in page and "Connecter le cadre" in page and "Choisir le port USB" not in page
     texts = _script_config(page)["texts"]
     assert texts["done"] == "Cadre préparé. Il attend son premier contact."
     assert "%s" in texts["failed_verify"]

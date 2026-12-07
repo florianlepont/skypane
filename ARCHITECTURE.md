@@ -800,7 +800,8 @@ and wrong, expired and used codes give the same refusal. In-memory
 failure-count lockouts bound guessing (`companion/throttle.py`). A
 retired frame shows a FRAME RETIRED screen. Registration by MAC or enrolment
 secret stays under the administrator-only Fleet routes
-(`companion/console/pairing.py`).
+(`companion/console/pairing.py`), and the browser-driven Prepare a frame flow
+below registers a new pending frame the same way.
 
 **OTA.** `server/firmware/registry.py` is the one definition of what has
 been published, what is scheduled for each hardware type, which release the
@@ -841,12 +842,155 @@ the battery gate, a pause, the attempt limit or the upgrade-only rule.
 A release can be paused for its type, even after frames received it; a paused
 release is offered to nobody through either source. Failures are accounted per
 frame and release: a frame stops after three counted failures on one release,
-and one frame's failures never stop another frame or fail the type. When two
-different frames of one type report an early failure or a rollback on the same
-release within 72 hours of its promotion or schedule, the release pauses
-itself (the breaker); an administrator resumes it, which clears that
-evidence. The first frame to install a release does not withdraw the offer for
+and one frame's failures never stop another frame or fail the type. When
+frames of two different owners of one type report an early failure or a
+rollback on the same release within 72 hours of its promotion or schedule, the
+release pauses itself (the breaker); an administrator resumes it, which clears
+that evidence. The owner is the one `fleet.db` holds for the frame (read by the
+poll process, never taken from the device report; co-managers are not owners),
+and a frame `fleet.db` does not know counts as an owner of its own. With a
+single owner the breaker cannot trip; each of that owner's frames still stops
+after its own three attempts. The evidence rows of the `policy` object gain an
+optional `owner` user id (expand-only: rows without one still load and count
+per frame until `fleet.db` names their owner). The first frame to install a
+release does not withdraw the offer for
 the other frames of the type.
+
+**Frame preparation from the console.** An administrator turns a blank board
+into a pending frame from the browser, with no command line, on the Prepare a
+frame page (`/fleet/prepare`, owned by `companion/console/prepare.py`; the
+primary button of Fleet's header). The page shows one numbered step at a time
+and drives the whole flow from `companion/static/frame-prep/` (`app.js` is
+the state machine; `plan.js`, `flasher.js`, `nvs-image.js`, `api-base.js` and
+`signing-key.js` hold the pure parts and the flasher wrapper):
+
+1. Choose a hardware type and a release. Only a real (not simulated) type that
+   is available here, and a published release that has both its app image and
+   its frame set (below), is offered; the recommended release is marked.
+2. Plug the board in, press its Reset button and choose its USB port. The page
+   connects over Web Serial through the vendored esptool-js
+   (`companion/static/vendor/esptool-js/`, with its provenance in `VENDOR.md`),
+   having fetched the manifest and the four files of the release and checked
+   each size and SHA-256, and the signature block of the app image against the
+   committed release key. It reads the chip family, the flash size and the
+   chip's hardware address. Nothing is written in this step, and a board that
+   is not an ESP32-S3 or has another flash size than the type's is refused
+   before the server is asked.
+3. The server's verdict on that address is shown and "Prepare this frame"
+   writes the board: the three boot files, the app image, an erase of the main
+   `nvs` region and the `secret` partition image. The browser reads every
+   region back and compares SHA-256 values (a region that differs is written
+   again at most twice), and only then commits the frame. Every way out, success
+   or failure, resets the chip, closes the port and drops the secret.
+
+No address is typed back for a new frame, and no network is written: the
+image holds the enrolment secret and the device address (`api_base`) only, in
+the `skypane` namespace the firmware reads at boot (`nvs-image.js` takes no
+other input). The enrolment secret, 32 random bytes shown as 64 hex
+characters, is made in the page and exists only there and on the chip: it is
+in function scope, never in the DOM, storage, an address or a log line. The
+server receives the SHA-256 of its hex text (`secret_sha256`) and stores that,
+exactly as for a frame registered by `firmware/provision.sh`. The device
+address is `SKYPANE_DEVICE_BASE_URL`, read by the companion when the page is
+served and released only in the verdict answer; it is never rendered in
+markup, and an unset or invalid value shows an error and keeps the flow off.
+
+The routes, all administrator-only in the default-deny table
+(`companion/routes.py` collects `ROUTES` of each module through
+`companion/console/routes.py`), with CSRF on the POSTs:
+
+| Route | Module | What it does |
+|-------|--------|--------------|
+| `GET /fleet/prepare` | `prepare.py` | The page, and the newest prepared frames below it, each with a link to its label. |
+| `GET /fleet/prepare/manifest?type=&release=` | `prepare.py` | The release's four files (offset, size, SHA-256), the `nvs` and `secret` regions, the chip family and flash size; 404 for anything that cannot be flashed. |
+| `GET /fleet/prepare/files/<sha256>.bin` | `prepare.py` | The bytes of one registered frame-set file or release image, looked up by its bare hash (`frame_set.file_path`); no path is built from request text. |
+| `POST /fleet/prepare/check` | `prepare.py` | The verdict on the chip's address, whether a reset applies, and the device address. Writes nothing. |
+| `POST /fleet/prepare/commit` | `prepare.py` | Registers the frame as pending from the chip's address, the type, the release and `secret_sha256`; answers the label id and the type's standard battery capacity. |
+| `GET /fleet/prepare/status/<label-id>` | `prepare.py` | A prepared frame's first-contact state. |
+| `GET /fleet/prepare/label/<label-id>` | `prepare_label.py` | The printable identity label. |
+| `GET /fleet/reset` | `reset.py` | The Reset a frame page (a quiet link under Fleet's primary button), driven by the same script. |
+| `POST /fleet/reset/check`, `POST /fleet/reset/commit` | `reset.py` | The reset verdict and the reset commit, with throttles of their own. |
+
+Each POST reads a fixed list of field names and refuses any other name before
+a value is looked at, so a secret, a network value or a replace flag cannot
+reach the operation, the audit log or an answer. Refused attempts (a refusing
+verdict, 400, 404 and 409) are counted per session and overall, and a locked
+caller is answered 429 before the database is opened, so probing cannot grow
+the audit table. Answers are fixed strings; no request field or exception text
+is formatted into one.
+
+The decision is `server/fleet_ops.py` (`prepare_verdict`, `prepare_commit`),
+made before any write and again inside the commit's `BEGIN IMMEDIATE`
+transaction, and it fails closed: a database that cannot be read answers 503
+and authorises nothing. The live frame is recognised by a `devices` row at
+state path `.` or by the address in `live_frame_macs.json`, which survives an
+unreadable `fleet.db`. A chip's address gives one verdict:
+
+| Verdict | Prepare | Reset a frame |
+|---------|---------|---------------|
+| `new` (unknown address, preparable type) | registers a pending frame | refused: nothing to reset |
+| `pending` | an alert with a link to Reset | resets it |
+| `registered` | an alert with a link to Reset | resets it when its stored type is the chosen one, else refused |
+| `retired` | refused | refused |
+| `live` | refused | refused |
+
+A reset is the only replace: `prepare_commit(replace=True)` is called from
+`reset.py` alone, and the page asks the administrator to type the chip's
+address back before anything is written (the Prepare alert's link carries the
+type, release and address in the URL fragment, which is never sent to the
+server). A reset of a pending frame replaces its row (new secret hash, token
+and pairing code). A reset of a registered frame also detaches it: the
+`devices` row is deleted, which takes the frame off its owner's account,
+removes its co-managers (each audited, naming the reset) and revokes its
+token; a new pending row with the new secret hash takes its place, and the
+frame's data directory stays on disk untouched, so a later pairing makes a new
+device with a new directory. The frame keeps only its label id. The
+`frame.reset` audit row names the detached device, the previous owner's user
+id, the number of co-managers removed and the new pending id, and never a
+secret, a hash, a name or a location; a refused attempt writes a `denied` row
+with the reason word only. Repeating a commit with the same address, secret
+hash, type and release returns the stored result and writes nothing.
+
+A frame prepared or reset this way carries no network. Until a later release
+lets its owner give it one from a phone it stops at the configuration step.
+The first-contact state is read from state the device server already writes:
+`waiting` (no contact), `enrolled` (the chip's secret matched and it has a
+token), `seen` (a poll has arrived, with its firmware version) from the pending
+row, `paired` once the claim left a `devices` row, and for a frame that was
+reset and paired again, the first check-in after the reset read from the
+frame's own state directory.
+
+The label identifies the frame: a random label id (`frame_label:<uuid>` in
+`meta` points back to the frame), the type's name and a QR code to the Add a
+frame page, built from the configured public origin and never from a request's
+host. It holds no secret, hash, hardware address, pairing code, name or owner.
+`server/label_qr.py` draws the QR from the vendored encoder
+`server/vendor/qrcodegen.py` (provenance in `server/vendor/VENDOR.md`); the
+page uses no script and prints at 62 mm by 29 mm through the browser's own
+print command.
+
+**Frame sets.** The boot files a console-prepared frame needs (the
+bootloader, the partition table and the initial `ota_data` image) are shared
+by every hardware type of a release and published beside the app images. The
+registry holds app images only and rebuilds its records on every rewrite, so
+`server/firmware/frame_set.py` keeps them in a document of its own,
+`firmware/frame-sets.json` (one entry per type and tag), with the files
+content-addressed as `firmware/frame-set/<sha256>.bin`. The deploy's
+`import-dir` writes them, after checking the bootloader header, the
+partition table (its MD5 entry, alignment and the `nvs`, `otadata`, `secret`
+and `factory` partitions) and the `ota_data` image, with no signing key; the
+flash offsets are read from the published table, never constants of the
+caller. A set is immutable per type and tag, and an older importer ignores
+the files. The console reads it only.
+
+Tests stand in for hardware with `test-support/fake_esp32s3.js`, a model of
+the chip's loader behind a Web Serial port that the real esptool-js runs
+against unmodified. Only the wire is simulated; timing, USB re-enumeration and
+silicon behaviour are not.
+
+Nothing in the repository deploys this. The flows, the routes and the
+setting reach the VPS only through the manual production deploy, and when that
+happens is the owner's decision.
 
 **Wake interval.** Each frame has its own saved `wake_interval_s`
 (`server/device_config.py`, edited by `companion/settings/wake_interval.py`),
@@ -1019,13 +1163,15 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | `fleet.db` (SQLite, WAL, mode 0600, `user_version` 5) | root | companion (users, roles, sessions, audit, co-managers, pairing, frames, the enrolment-secret hash of a frame it registers); device server (device and pending bearer tokens, the pairing-code hash with its audit row, a pending frame's last-seen, battery and firmware fields; no enrolment secret); `stub-server/fleet_cli.py`; `server/fleet_migrate.py` (deploy step) | companion; device server (every request, the only identity source); poll process (`server/polling/fleet_cycle.py`) | yes: online copy through the sqlite3 backup API, then an integrity check | tables `users`, `locations`, `devices`, `meta`, `sessions`, `pending_devices`, `audit_log`, `device_co_managers` |
 | `history.db` (SQLite, WAL, `user_version` 3) | root (live frame) and `devices/<id>/` | poll process (runway events, poll cycles, route lookups, meta); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash and each failed wake; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles`, `route_lookups` |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate, reassign of a non-live frame) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
-| `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config, including the two update keys from the owner's Frame settings actions); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py`; `update_mode` (stored only as `ask`) and `update_accepted_version` are omitted while at their default, read fail-open by `server/update_settings.py` (an unrecognised mode reads as ask first), and dropped, fail-safe, when a previous release rewrites the file |
+| `device_config.json`, `poll_state.json`, `battery_state.json` | root and `devices/<id>/` | companion (config, including the two update keys from the owner's Frame settings actions); poll process (poll state); device server (latest battery reading) | all three processes | yes, root and per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py`; `update_mode` (stored only as `ask`) and `update_accepted_version` are omitted while at their default, read fail-open by `server/update_settings.py` (an unrecognised mode reads as ask first), and dropped, fail-safe, when a previous release rewrites the file; `redraw_interval_s` (one of the offered periods from `server/redraw_policy.py`) is likewise omitted while off, and while a period is active `poll_state.json` also carries the last redraw time and a signature of the render inputs |
 | Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion; poll process (`calendar_rules.json`, rewritten each cycle through `refresh_calendar_registry`) | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
 | Migration markers: `airline_default_types_migration.json`, `airline_default_types_set_migration.json`; older markers `airline_registry_migration.json`, `illustration_migration.json` | root | `server/plane/fleet_default_types.py` and `fleet_set_defaults.py` (run by `server/fleet_migrate.py`); nothing writes the two older markers any more | the same two modules; `server/retire_legacy_state.py` reads the two older markers | yes | idempotency markers: restore them together with the data they guard; the two older ones only matter while a per-frame copy still exists |
 | `devices.json`, `byos_state.json` (retired) | root, until quarantined | nothing: the release neither reads nor writes them | `server/fleet_migrate.py` (one-time import) and `server/retire_legacy_state.py` only | yes while present | retired identity files; the owner-run `python3 -m server.retire_legacy_state` moves them into `retired-legacy/<UTC date>/`, see "Duplicated or overlapping data" |
 | `retired-legacy/<UTC date>/` | root | `server/retire_legacy_state.py --apply` (rename only, never deletes) | nobody (kept for recovery) | yes | the quarantine directory: the retired identity files at its top and any per-frame copies under `devices/<id>/` |
 | `live_frame_macs.json` | root | `server/device_dirs.py` | device server | yes | the one record of which frame is the live one that survives an unreadable `fleet.db` (only used in the short window where `fleet.db` stops answering after a request was authenticated); rewritten with the current live set at each claim and each auto-directory add, so a MAC that is no longer live leaves it at the next such write |
-| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; companion Update page (schedule and cancel of a release in `registry.json`); companion Versions page (the registry's `policy` object: recommended release, pauses, critical flag, retry of one frame's attempts); poll process (reconcile of the device reports into `registry.json`, including each frame's attempts, last result and the breaker's evidence); device server (`device_report.json` only) | device server; companion Update, Versions and Frame settings pages; poll process | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers; the `policy` object is expand-only and omitted from the file while empty, and holds at most 64 releases per map and 512 frame rows per release; its frame rows are keyed by the device's report key, so it is private state and no page echoes the key; a previous release ignores the object and drops it on its next registry write |
+| `firmware/` (`registry.json`, `device_report.json`, images) | root | `server/firmware/cli.py`; companion Update page (schedule and cancel of a release in `registry.json`); companion Versions page (the registry's `policy` object: recommended release, pauses, critical flag, retry of one frame's attempts); poll process (reconcile of the device reports into `registry.json`, including each frame's attempts, last result and the breaker's evidence); device server (`device_report.json` only) | device server; companion Update, Versions and Frame settings pages; poll process | yes, the directory (lock files excluded) | `registry.lock` serialises registry writers; the `policy` object is expand-only and omitted from the file while empty, and holds at most 64 releases per map and 512 frame rows per release; its frame rows are keyed by the device's report key (the breaker's evidence rows also hold the frame owner's user id), so it is private state and no page echoes the key; a previous release ignores the object and drops it on its next registry write |
+| `firmware/frame-sets.json`, `firmware/frame-set/<sha256>.bin` | root | `server/firmware/frame_set.py`, called by `server/firmware/cli.py` (`import-dir`, the deploy step), under the registry lock | companion (Prepare a frame: manifest, file download, releases offered) | yes (inside the `firmware/` directory) | the boot files of a release, shared by every type, as one immutable set per type and tag; files are content-addressed, so one shared by two types is stored once; a missing or malformed document reads as no sets, and an older importer ignores the files |
+| `meta` keys `frame_prep:<mac>` and `frame_label:<uuid>` | `fleet.db` | companion (Prepare and Reset commits, in the commit transaction, through `server/fleet_ops.py`) | companion (label, first-contact status, the list of recent frames, the verdict) | yes (inside `fleet.db`) | `frame_prep:<mac>` is a JSON record: label id, hardware type, release, the type's standard battery capacity, when and by whom it was prepared and, after a reset, when and by whom; `frame_label:<uuid>` points a printed label back to the frame; they hold no secret and no secret hash, which stays in the pending or device row; no schema step: only `meta` rows are added |
 | `illustration_overrides/`, `illustration_conflicts/`, `gallery/` | root (gallery also per frame) | companion (overrides); poll process (gallery) | poll process, companion | yes (root) | read and written at the fleet root for every frame; a per-frame override directory is no longer read or backed up, and is moved into `retired-legacy/` by `server/retire_legacy_state.py`; no code writes `illustration_conflicts/` any more, it is archived while it exists |
 | Regenerable or short-lived: `panel.bin`, `fleet_status.json`, `request_ledger.json`, `adsbdb_shared_cache.json*`, `check_interval_experiment.json`, `pairing/`, `img/`, `theme_previews/`, `frame_previews/`, `*.lock`, `caddy-access*.log*` | root and per frame | various | various | no, by design | rebuilt by the next poll, or expire within hours |
 
@@ -1180,7 +1326,9 @@ the migration before the swap, after the Caddy validation and the staging of
 the units, so that only the move of the staged files, `daemon-reload`,
 `enable`, the swap and the restarts can still fail behind it; its automatic
 swap-back after a failed probe restores the previous code only and does not
-restore the data.
+restore the data. Frame preparation adds only `meta` rows to `fleet.db` (the
+`frame_prep:` and `frame_label:` keys) and no schema step, so the previous
+release still opens the file and ignores those rows.
 
 ### Backup coverage
 
@@ -1260,3 +1408,9 @@ These are choices, not omissions:
   (`server/wake.py`, `companion/health_signals.py`). The auto-refresh of
   `companion/static/freshness.js` is about the companion page staying current,
   not about the panel.
+- **The server never sees an enrolment secret made in the console.** A frame
+  prepared from the browser gets its secret in the page, writes it to the
+  chip and sends the server only its SHA-256. The consequence is that the
+  server cannot show, resend or recover a secret: a frame whose secret is
+  lost is reset (a new secret) rather than repaired, and a reset also takes
+  the frame off its owner's account.

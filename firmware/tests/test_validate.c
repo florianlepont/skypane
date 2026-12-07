@@ -288,6 +288,83 @@ static void imgfmt_cases(void)
     assert(!fp_imgfmt_latch_bad(false, true, 0, 960000));
 }
 
+static void imgfmt_announce_version_cases(void)
+{
+    /* The sticky version 1 failure flag silences every announcement. */
+    assert(fp_imgfmt_announce_version(false, false, true, false) == 0);
+    assert(fp_imgfmt_announce_version(true, true, true, false) == 0);
+    assert(fp_imgfmt_announce_version(true, true, true, true) == 0);
+    /* Switch off: exactly today's behaviour, whatever the other inputs. */
+    assert(fp_imgfmt_announce_version(false, false, false, false) == 1);
+    assert(fp_imgfmt_announce_version(false, true, false, false) == 1);
+    assert(fp_imgfmt_announce_version(false, true, false, true) == 1);
+    /* Switch on, day switch off: still 1. */
+    assert(fp_imgfmt_announce_version(true, false, false, false) == 1);
+    assert(fp_imgfmt_announce_version(true, false, false, true) == 1);
+    /* Switch on, day switch on: 2 until the version 2 flag is set. */
+    assert(fp_imgfmt_announce_version(true, true, false, false) == 2);
+    assert(fp_imgfmt_announce_version(true, true, false, true) == 1);
+}
+
+static void body_len_plausible_for_cases(void)
+{
+    /* Both board profiles: 13.3 inch (cap bound) and 7.3 inch (3/4 bound). */
+    const size_t big = 960000, small = 192000;
+    for (int announced = 0; announced <= 1; announced++) {
+        /* Nothing or 1 announced: exactly today's window. */
+        assert(fp_body_len_plausible_for(announced, big, big, 256));
+        assert(!fp_body_len_plausible_for(announced, big - 1, big, 256));
+        assert(fp_body_len_plausible_for(announced, big + 24, big, 256));
+        assert(!fp_body_len_plausible_for(announced, big + 256, big, 256));
+        assert(!fp_body_len_plausible_for(announced, 100000, big, 256));
+        assert(!fp_body_len_plausible_for(announced, 29, big, 256));
+        assert(!fp_body_len_plausible_for(announced, 0, big, 256));
+    }
+    /* 2 announced keeps today's window and adds the compressed one. */
+    assert(fp_body_len_plausible_for(2, big, big, 256));
+    assert(fp_body_len_plausible_for(2, big + 24, big, 256));
+    assert(!fp_body_len_plausible_for(2, big + 256, big, 256));
+    assert(!fp_body_len_plausible_for(2, big - 1, big, 256));
+    /* 13.3 inch: 28 + 524288 is the last plausible compressed length. */
+    assert(!fp_body_len_plausible_for(2, 0, big, 256));
+    assert(!fp_body_len_plausible_for(2, 28, big, 256));
+    assert(fp_body_len_plausible_for(2, 29, big, 256));
+    assert(fp_body_len_plausible_for(2, 28 + 524288, big, 256));
+    assert(!fp_body_len_plausible_for(2, 28 + 524288 + 1, big, 256));
+    /* 7.3 inch: 28 + 192000 * 3 / 4 is the last one. */
+    assert(fp_body_len_plausible_for(2, 28 + 144000, small, 256));
+    assert(!fp_body_len_plausible_for(2, 28 + 144000 + 1, small, 256));
+    assert(fp_body_len_plausible_for(2, small, small, 256));
+    assert(!fp_body_len_plausible_for(2, small - 1, small, 256));
+    /* A tiny legacy size still leaves the header-only body implausible. */
+    assert(!fp_body_len_plausible_for(2, 28, 32, 256));
+    assert(fp_body_len_plausible_for(2, 29, 40, 256));
+}
+
+static void imgfmt_latch_step_cases(void)
+{
+    /* 2 announced: a fully received rejected body sets the version 2 flag only. */
+    assert(fp_imgfmt_latch_for_download(2, true, 300000, 960000) == FP_IMGFMT_LATCH_V2);
+    assert(fp_imgfmt_latch_for_download(2, true, 960024, 960000) == FP_IMGFMT_LATCH_V2);
+    assert(fp_imgfmt_latch_for_download(2, true, 960000, 960000) == FP_IMGFMT_LATCH_NONE);
+    assert(fp_imgfmt_latch_for_download(2, true, 0, 960000) == FP_IMGFMT_LATCH_NONE);
+    /* An incomplete transfer never latches, whatever was announced. */
+    assert(fp_imgfmt_latch_for_download(2, false, 300000, 960000) == FP_IMGFMT_LATCH_NONE);
+    assert(fp_imgfmt_latch_for_download(2, false, 0, 960000) == FP_IMGFMT_LATCH_NONE);
+    assert(fp_imgfmt_latch_for_download(1, false, 960024, 960000) == FP_IMGFMT_LATCH_NONE);
+    /* 1 announced: the existing rule, unchanged. */
+    assert(fp_imgfmt_latch_for_download(1, true, 960024, 960000) == FP_IMGFMT_LATCH_V1);
+    assert(fp_imgfmt_latch_for_download(1, true, 960000, 960000) == FP_IMGFMT_LATCH_NONE);
+    assert(fp_imgfmt_latch_for_download(1, true, 0, 960000) == FP_IMGFMT_LATCH_NONE);
+    /* Nothing announced: nothing to blame on the format. */
+    assert(fp_imgfmt_latch_for_download(0, true, 960024, 960000) == FP_IMGFMT_LATCH_NONE);
+    /* A received body that fails the container checks: one step down from 2,
+     * the existing latch otherwise. */
+    assert(fp_imgfmt_latch_for_body(2) == FP_IMGFMT_LATCH_V2);
+    assert(fp_imgfmt_latch_for_body(1) == FP_IMGFMT_LATCH_V1);
+    assert(fp_imgfmt_latch_for_body(0) == FP_IMGFMT_LATCH_V1);
+}
+
 int main(void)
 {
     hex_lower_valid_cases();
@@ -305,6 +382,9 @@ int main(void)
     body_len_plausible_cases();
     hw_type_valid_cases();
     imgfmt_cases();
+    imgfmt_announce_version_cases();
+    body_len_plausible_for_cases();
+    imgfmt_latch_step_cases();
     printf("validate: all cases pass\n");
     return 0;
 }

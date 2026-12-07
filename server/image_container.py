@@ -24,15 +24,35 @@ The CRC detects corruption only, it does not authenticate the body.
 """
 from __future__ import annotations
 
+import hashlib
 import struct
+import threading
 import zlib
+from collections import OrderedDict
 from dataclasses import dataclass
 
 MAGIC = b"SPIM"
 HEADER_FORMAT = "<4sBBHHHBBHII"
 HEADER_LEN = struct.calcsize(HEADER_FORMAT)
 VERSION_1 = 1
-SUPPORTED_MAX = 1
+VERSION_2 = 2
+SUPPORTED_MAX = 2
+# Version 2 appends a little-endian u32 compressed_len to the v1 header.
+HEADER_FORMAT_V2 = HEADER_FORMAT + "I"
+HEADER_LEN_V2 = struct.calcsize(HEADER_FORMAT_V2)
+FLAG_RAW_DEFLATE = 0x0001
+# Deterministic deflate parameters: the served hash of a panel depends on them.
+DEFLATE_LEVEL = 9
+DEFLATE_WBITS = -15
+DEFLATE_MEM_LEVEL = 8
+# Serve v2 only when compression saves at least a quarter: below that the
+# frame's inflate time eats the download it saves.
+MAX_RATIO_NUM = 3
+MAX_RATIO_DEN = 4
+# The frame's compressed download buffer, in bytes.
+MAX_COMPRESSED_LEN = 524288
+# A held panel is served at every check wake; deflating it once is enough.
+_CACHE_ENTRIES = 4
 PIXEL_FORMAT_NIBBLE = 1
 PALETTE_SPECTRA6 = 1
 
@@ -96,12 +116,96 @@ def encode_container(
     return header + pixels
 
 
+def deflate_payload(pixels: bytes) -> bytes:
+    """Raw deflate of ``pixels`` with the fixed, deterministic parameters."""
+    comp = zlib.compressobj(
+        DEFLATE_LEVEL, zlib.DEFLATED, DEFLATE_WBITS, DEFLATE_MEM_LEVEL,
+        zlib.Z_DEFAULT_STRATEGY)
+    return comp.compress(pixels) + comp.flush()
+
+
+def v2_worthwhile(raw_len: int, compressed_len: int) -> bool:
+    """True when the compressed form is small enough to be served."""
+    return (compressed_len * MAX_RATIO_DEN <= raw_len * MAX_RATIO_NUM
+            and compressed_len <= MAX_COMPRESSED_LEN)
+
+
+def encode_container_v2(
+    pixels: bytes,
+    width: int,
+    height: int,
+    compressed: bytes,
+    *,
+    palette_id: int = PALETTE_SPECTRA6,
+) -> bytes:
+    """Return the 28-byte v2 header followed by the raw deflate stream.
+
+    payload_len and crc32 describe the uncompressed pixels, as in v1.
+    """
+    if not (0 < width <= 0xFFFF and 0 < height <= 0xFFFF):
+        raise ValueError("dimensions: out of range")
+    if len(pixels) != payload_size(width, height):
+        raise ValueError("length: payload does not match dimensions")
+    header = struct.pack(
+        HEADER_FORMAT_V2,
+        MAGIC,
+        VERSION_2,
+        HEADER_LEN_V2,
+        FLAG_RAW_DEFLATE,
+        width,
+        height,
+        PIXEL_FORMAT_NIBBLE,
+        palette_id,
+        0,
+        len(pixels),
+        zlib.crc32(pixels),
+        len(compressed),
+    )
+    return header + compressed
+
+
+_v2_cache: OrderedDict[tuple[bytes, int, int], bytes | None] = OrderedDict()
+_v2_cache_lock = threading.Lock()
+
+
+def encode_negotiated(
+    pixels: bytes, width: int, height: int, version: int
+) -> bytes:
+    """Container for the negotiated ``version``.
+
+    Version 2 falls back to version 1 when compression does not pay or the
+    stream exceeds the frame's buffer. The compressed form of a panel is
+    computed once and kept in a small bounded cache.
+    """
+    if version != VERSION_2:
+        return encode_container(pixels, width, height, version=version)
+    key = (hashlib.sha256(pixels).digest(), width, height)
+    with _v2_cache_lock:
+        if key in _v2_cache:
+            _v2_cache.move_to_end(key)
+            served = _v2_cache[key]
+            if served is not None:
+                return served
+            return encode_container(pixels, width, height)
+    compressed = deflate_payload(pixels)
+    served = None
+    if v2_worthwhile(len(pixels), len(compressed)):
+        served = encode_container_v2(pixels, width, height, compressed)
+    with _v2_cache_lock:
+        _v2_cache[key] = served
+        while len(_v2_cache) > _CACHE_ENTRIES:
+            _v2_cache.popitem(last=False)
+    if served is not None:
+        return served
+    return encode_container(pixels, width, height)
+
+
 def decode_container(body: bytes, panel_w: int, panel_h: int) -> ContainerView:
     """Validate ``body`` for a panel of the given size.
 
     Raises ImageContainerError with ``reason`` one of: argument, truncated,
     magic, header_len, version, flags, reserved, pixel_format, palette,
-    dimensions, length, crc.
+    dimensions, length, inflate, crc.
     """
     if panel_w <= 0 or panel_h <= 0:
         raise ImageContainerError("argument", "panel size")
@@ -131,10 +235,16 @@ def _decode_framed(
         HEADER_FORMAT, body, 0)
     if header_len < HEADER_LEN or header_len > len(body):
         raise ImageContainerError("header_len", str(header_len))
-    if version != VERSION_1:
+    if version == VERSION_1:
+        if flags != 0:
+            raise ImageContainerError("flags", hex(flags))
+    elif version == VERSION_2:
+        if header_len != HEADER_LEN_V2:
+            raise ImageContainerError("header_len", str(header_len))
+        if flags != FLAG_RAW_DEFLATE:
+            raise ImageContainerError("flags", hex(flags))
+    else:
         raise ImageContainerError("version", str(version))
-    if flags != 0:
-        raise ImageContainerError("flags", hex(flags))
     if reserved != 0:
         raise ImageContainerError("reserved", str(reserved))
     if pixel_format != PIXEL_FORMAT_NIBBLE:
@@ -145,9 +255,12 @@ def _decode_framed(
         raise ImageContainerError("dimensions", f"{width}x{height}")
     if payload_len != expected:
         raise ImageContainerError("length", f"payload_len {payload_len}")
-    if len(body) != header_len + payload_len:
-        raise ImageContainerError("length", f"total {len(body)}")
-    payload = bytes(body[header_len:])
+    if version == VERSION_2:
+        payload = _inflate_v2(body, header_len, payload_len)
+    else:
+        if len(body) != header_len + payload_len:
+            raise ImageContainerError("length", f"total {len(body)}")
+        payload = bytes(body[header_len:])
     if zlib.crc32(payload) != crc:
         raise ImageContainerError("crc", "payload checksum mismatch")
     return ContainerView(
@@ -159,12 +272,32 @@ def _decode_framed(
     )
 
 
+def _inflate_v2(body: bytes, header_len: int, payload_len: int) -> bytes:
+    """Inflate the v2 stream; exactly payload_len bytes, whole stream used."""
+    (compressed_len,) = struct.unpack_from("<I", body, HEADER_LEN)
+    if compressed_len > MAX_COMPRESSED_LEN:
+        raise ImageContainerError("length", f"compressed_len {compressed_len}")
+    if len(body) != header_len + compressed_len:
+        raise ImageContainerError("length", f"total {len(body)}")
+    stream = zlib.decompressobj(DEFLATE_WBITS)
+    try:
+        out = stream.decompress(body[header_len:], payload_len + 1)
+    except zlib.error as exc:
+        raise ImageContainerError("inflate", str(exc)) from exc
+    if not stream.eof or stream.unused_data or stream.unconsumed_tail:
+        raise ImageContainerError("inflate", "stream not fully consumed")
+    if len(out) != payload_len:
+        raise ImageContainerError("inflate", f"output {len(out)}")
+    return out
+
+
 def negotiate_version(raw: object) -> int | None:
     """Parse a frame's container-version announcement; never raises.
 
     Only 1-3 ASCII digits with a non-zero value count. Anything else means
     the frame gets the legacy raw body (None). A version above what this
-    server writes selects the server maximum.
+    server writes selects the server maximum. Version 2 is a request, not a
+    promise: encode_negotiated may still answer with version 1.
     """
     if not isinstance(raw, str):
         return None

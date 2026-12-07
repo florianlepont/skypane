@@ -60,6 +60,8 @@ MESSAGES = {
     "home.quiet_intro": "Quand l’écran doit-il se reposer\u00a0?",
     "home.quiet_presets_label": "Préréglages des heures calmes",
     "home.quiet_or_choose": "Ou choisir ses heures",
+    "home.quiet_switch_caption_on": "L’écran se repose pendant les heures choisies.",
+    "home.quiet_switch_caption_off": "L’écran reste actif jour et nuit.",
     "home.battery_label": "Batterie",
     "home.battery_low": "Faible",
     "home.battery_critical": "Très faible",

@@ -110,8 +110,10 @@ def test_the_splash_plays_at_each_opening_and_not_on_in_app_navigation(new_conte
         second.goto(server.base_url() + layout.HOME_ROUTE, wait_until="commit")
         second.wait_for_function(SPLASH_ON, timeout=5000)
         second.wait_for_function(SPLASH_DONE, timeout=SPLASH_SAFETY_CAP_MS + 4000)
+        # The splash leaves nothing inert; the quiet-hours dialog's own inert block (quiet hours
+        # are off in this seed) is not the splash's.
         assert second.evaluate(
-            "() => document.querySelectorAll('[inert]').length") == 0
+            "() => document.querySelectorAll('[inert]:not(.quiet-body)').length") == 0
     finally:
         context.close()
 

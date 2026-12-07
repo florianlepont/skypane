@@ -381,7 +381,7 @@ def handle_page(h, m):
     requested = parse_qs(m.query or "").get(card.TYPE_QUERY, [None])[0]
     return h._console_page(
         card.PAGE_ROUTE, card.PAGE_TITLE,
-        lambda: card.page_html(sections_for(state_dir), requested))
+        lambda: card.page_html(sections_for(state_dir), requested), scripts=card.PAGE_SCRIPTS)
 
 
 def sections_for(state_dir):
@@ -398,7 +398,7 @@ def sections_for(state_dir):
         view = firmware_registry.update_view(registry, report, now)
         sections.append(card.build_section(
             hardware_type, hardware.get_profile(hardware_type).label,
-            registry, view, _frame_rows(state_dir, hardware_type)))
+            registry, view, _frame_rows(state_dir, hardware_type), now))
     return sections
 
 

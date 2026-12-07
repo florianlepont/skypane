@@ -73,6 +73,7 @@ _TARGETS = """
   for (const el of found) {
     if (!el.checkVisibility() || (!inDialog && el.closest('dialog'))) continue;
     if (el.matches('.skip-link, .brand__link') || el.closest('.dashboard-sidebar')) continue;
+    if (el.closest('[inert]')) continue;
     if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') continue;
     el.scrollIntoView({block: 'center', inline: 'center'});
     const r = el.getBoundingClientRect();

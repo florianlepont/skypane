@@ -242,6 +242,12 @@ def test_a_dialog_asks_one_question_in_one_sentence_with_detail_behind_a_44px_di
             assert not more["open"], (where, more)
             assert more["summary"] >= 44, (where, more)
         assert len(facts["more"]) == 1, (where, facts["more"])
+        # One chevron per disclosure: the global summary::before arrow must not
+        # draw a second one beside the dialog's own icon.
+        pseudo = page.evaluate(
+            "sel => getComputedStyle(document.querySelector(sel + ' .modal__more-summary'),"
+            " '::before').content", dialog)
+        assert pseudo in ("none", "normal"), (where, pseudo)
         for ink, flat, name in page.evaluate(_PAIRS, dialog):
             assert skypane_contrast_check.contrast_ratio(ink, flat) >= 4.5, (where, name, ink)
     finally:

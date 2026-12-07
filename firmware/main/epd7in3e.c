@@ -141,6 +141,7 @@ epd7_status_t epd7_pack_4bpp(const uint8_t *pixels, size_t pixel_count,
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
+#include "panel_wait.h"
 
 static const char *TAG = "epd7in3e";
 
@@ -196,7 +197,13 @@ static esp_err_t send_cmd_data(const epd7_cmd_t *c)
 
 /* The controller drives BUSY high when idle. The first sample is taken
  * after a short pause because BUSY can still read high just after a command.
- * The task watchdog is fed by the yield in delay_ms. */
+ * The 10 ms delay before the first sample yields to the scheduler, but the
+ * 1 ms delay inside the loop is a ROM spin: it never yields, so on its own it
+ * neither lets the idle task run nor feeds the task watchdog. With the default
+ * poll choice the loop is exactly that spin, bounded by BUSY_TIMEOUT_MS. With
+ * light sleep or the reduced clock the helper below sleeps or ticks through
+ * the wait and feeds the watchdog around it, and on the wakes where it takes
+ * no slice it yields one tick. */
 static esp_err_t wait_ready(void)
 {
     delay_ms(10);
@@ -206,6 +213,7 @@ static esp_err_t wait_ready(void)
             ESP_LOGE(TAG, "BUSY timeout");
             return ESP_ERR_TIMEOUT;
         }
+        fp_panel_wait_step(s_pins.busy, BUSY_TIMEOUT_MS - (int32_t)((esp_timer_get_time() - start) / 1000), FP_BUSY_DRIVER_7IN3E);
         delay_ms(1);
     }
     return ESP_OK;

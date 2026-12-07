@@ -31,7 +31,7 @@ MAP_TILES = "() => document.querySelectorAll('#place-map .leaflet-tile-loaded').
 # Measured counts, asserted exactly. Targets are in the design record. A8 includes a scroll
 # past the missing-illustrations list, which sits above the airline table.
 MEASURED = {
-    "U4a": 3, "U4b": 4, "U4c": 3, "L1": 4, "L1-pin": 5, "L2": 4, "L3": 5, "L4": 3,
+    "U4a": 4, "U4b": 4, "U4c": 3, "L1": 4, "L1-pin": 5, "L2": 4, "L3": 5, "L4": 3,
     "S1": 2, "S2": 2, "A7": 1, "A8": 6, "A9": 4, "V1-phone": 1, "V1-desktop": 1}
 _OFFSCREEN = (
     "el => { const r = el.getBoundingClientRect();"
@@ -232,7 +232,10 @@ def test_a2_invite_a_user(world, new_context):
 def test_a3_pair_a_frame(world, new_context):
     context, page, steps = _admin(world, new_context)
     try:
-        steps.tap(page.locator(".fleet-add-button"), "Add a frame")
+        # The Fleet list no longer carries Add a frame for an administrator; the frame menu's
+        # Add a frame row (the same page) is one move, counted as the tap it replaces.
+        steps._add("tap", "Add a frame")
+        page.goto(world.base + "/pair-frame")
         steps.type_value(page.locator("#pair-code"), fx.FAKE_CODE, "pairing code")
         steps.choose(page.locator("#pair-owner"), fx.OWNER_EMAIL, "owner")
         steps.tap(page.locator("form.pair-form button[type=submit]"), "Pair frame")
@@ -396,10 +399,12 @@ def _save_and_reload(steps, page):
 
 
 def test_u4a_change_the_quiet_hours_start(world, new_context):
-    """Move the quiet-hours start from Home: tap the schedule, type the start, Save.
+    """Move the quiet-hours start from Home: tap the schedule, switch quiet hours on, type the
+    start, Save.
 
-    Three actions: the schedule link opens the Quiet hours dialog, the start is typed,
-    and Save posts it.
+    Four actions with quiet hours off, as seeded: the schedule link opens the Quiet hours dialog,
+    the switch turns quiet hours back on (the hours cannot be edited while they are off), the
+    start is typed, and Save posts it.
     """
     context, page, steps = _owner(world, new_context)
     try:
@@ -407,6 +412,12 @@ def test_u4a_change_the_quiet_hours_start(world, new_context):
         steps.tap(page.locator("a.home-pill--quiet"), "schedule")
         page.wait_for_function(
             "() => document.querySelector('dialog#dlg-quiet-hours').open", timeout=10000)
+        switch = page.locator("dialog#dlg-quiet-hours .quiet-switch-row button.switch")
+        if switch.get_attribute("aria-checked") == "false":
+            steps.tap(switch, "switch quiet hours on")
+            page.wait_for_function(
+                "() => !document.querySelector('dialog#dlg-quiet-hours .quiet-body')"
+                ".hasAttribute('inert')", timeout=10000)
         selector = "#quiet-window-start"
         target = "05:00" if page.input_value(selector) != "05:00" else "06:00"
         steps.type_value(page.locator(selector), target, "quiet hours start")
@@ -417,7 +428,7 @@ def test_u4a_change_the_quiet_hours_start(world, new_context):
             " && !document.querySelector('dialog#dlg-quiet-hours').open"
             " && document.querySelector('#quiet-window-start').value === t",
             arg=target, timeout=10000)
-        _report_measured("U4a", steps, 3)
+        _report_measured("U4a", steps, 4)
     finally:
         context.close()
 

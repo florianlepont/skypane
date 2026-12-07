@@ -11,7 +11,11 @@ MESSAGES = {
         "Donnez un nouveau secret à un cadre déjà préparé, par USB, après "
         "avoir saisi son adresse.",
     "admin_reset.step_check":
-        "Étape 3 : vérifiez, saisissez l’adresse et réinitialisez",
+        "Vérifiez, saisissez l’adresse et réinitialisez",
+    "admin_reset.step_type_help":
+        "Choisissez le type de matériel du cadre à réinitialiser et la "
+        "version à y écrire.",
+    "admin_reset.failed_title": "Non réinitialisé",
     "admin_reset.port_help":
         "Débranchez d’abord le cadre en service : il ne doit pas être sur "
         "le câble. Branchez le cadre à réinitialiser à cet ordinateur avec un "

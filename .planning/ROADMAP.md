@@ -94,8 +94,8 @@ Plans:
 | 45. Controlled Second Discharge Study | v1.1 | 4/4 | Complete | 2026-10-12 |
 | 46. Two-Run Battery Analysis and Operating Decision | v1.1 | 4/4 | Complete | 2026-10-23 |
 | 47. Integrated Field Validation and Decision Record | v1.1 | 6/6 | Complete 2026-11-11 (pack validation and VAL-03 open on purpose, see hardware/FIELD-VALIDATION.md) | 2026-11-11 |
-| 47.1. Wake-energy instrumentation and awake-time reduction | v1.1 | 7/9 | In Progress|  |
-| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 0/TBD | Not planned (plans written after the 47.1 baseline) | - |
+| 47.1. Wake-energy instrumentation and awake-time reduction | v1.1 | 9/9 | Complete (owner-closed 2026-12-06)|  |
+| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 0/22 | Planned | - |
 
 ### Phase 47.1: Wake-energy instrumentation and awake-time reduction (INSERTED)
 
@@ -116,8 +116,8 @@ Plans:
 - [x] 47.1-05-PLAN.md - firmware: wake-path timings and the RTC record at the single sleep exit
 - [x] 47.1-06-PLAN.md - firmware: header, SPI timing with a checked timer-reads-only diff, build (no release)
 - [x] 47.1-07-PLAN.md - model tool, non-negative fit that fits or refuses (WAKE-02)
-- [ ] 47.1-08-PLAN.md - owner-gated instrumentation release after the 2026-11-07 bilan
-- [ ] 47.1-09-PLAN.md - baseline from device data, gap hypothesis decided, fit or refusal recorded
+- [x] 47.1-08-PLAN.md - owner-gated instrumentation release after the 2026-11-07 bilan
+- [x] 47.1-09-PLAN.md - baseline from device data, gap hypothesis decided, fit or refusal recorded
 
 ### Phase 47.2: Redraw-wake energy reduction and replacement-pack check (INSERTED)
 
@@ -127,10 +127,31 @@ Plans:
 **Success Criteria** (what must be TRUE) (closure rules agreed by the owner on 2026-11-03, owner-reported):
   1. Each reduction the owner chooses is built, measured before and after under a claim rule fixed before the change, and recorded as demonstrated or not demonstrated; only demonstrated reductions stay on. A duration-only claim on device-reported seconds per redraw wake satisfies this when the energy fit refuses. The image shown, the hash-skip behaviour, quiet hours, display-off and battery-critical overrides are unchanged.
   2. The replacement pack's discharge curve and the predicted autonomy at the chosen interval are stated with their range once data exist; the phase may close with WAKE-04 recorded as pending data, with the reason.
-**Plans**: 0 plans (detailed plans are written just in time after the 47.1 baseline; the design notes salvaged from the 47.1 planning are in `.planning/phases/47.2-redraw-wake-energy-reduction-and-replacement-pack-check/drafts/`)
+**Plans**: 22 plans (12 waves; one firmware release for the three frame changes with one global measurement, the redraw period measured apart, a settle release only if needed, each release owner-gated)
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 47.2 after the 47.1 baseline is recorded)
+- [ ] 47.2-01-PLAN.md - claim rules fixed before any change (global bundle rule CR-G, redraw-period rule CR-F), duration-claim tool, compression measurement
+- [ ] 47.2-02-PLAN.md - owner decision and export of the 10000 mAh pack's full history
+- [ ] 47.2-03-PLAN.md - server serves the compressed image container (version 2) to frames that announce it
+- [ ] 47.2-04-PLAN.md - day-arm energy comparison, global bundle verdict and redraw-period claim tools, relative costs
+- [ ] 47.2-05-PLAN.md - redraw-period replay and the owner's French statement
+- [ ] 47.2-06-PLAN.md - owner decisions: redraw-period form, battery floor, 7.3 inch tick wait
+- [ ] 47.2-07-PLAN.md - WAKE-04 relative autonomy table with ranges, no month figure, pending data
+- [ ] 47.2-08-PLAN.md - firmware version 2 reader, host tested on server-made fixtures
+- [ ] 47.2-09-PLAN.md - firmware version 2 wiring behind a switch, fail-closed host-tested, CI build proves the ROM inflate wiring
+- [ ] 47.2-10-PLAN.md - server redraw-period setting, hold, settings release, freshest flight
+- [ ] 47.2-11-PLAN.md - firmware channel-only Wi-Fi hint behind a switch
+- [ ] 47.2-12-PLAN.md - companion redraw-period control, EN/FR, same access rule
+- [ ] 47.2-13-PLAN.md - firmware shared day switch (always, or interleaved for the measurement)
+- [ ] 47.2-14-PLAN.md - firmware panel wait: light sleep and reduced-clock fallback behind switches, amended panel gate
+- [ ] 47.2-15-PLAN.md - dev-only bench image option and CI build proof of both bundle configurations
+- [ ] 47.2-16-PLAN.md - redraw-period online and test start on the 7.3 inch frame, prediction committed first (owner-gated)
+- [ ] 47.2-17-PLAN.md - redraw-period outcome
+- [ ] 47.2-18-PLAN.md - owner's bench check on the 7.3 inch frame: which panel-wait mechanism the bundle carries (owner-gated)
+- [ ] 47.2-19-PLAN.md - bundle release of the three frame changes, interleaved days, 7.3 inch frame first (owner-gated)
+- [ ] 47.2-20-PLAN.md - global bundle outcome per frame
+- [ ] 47.2-21-PLAN.md - settle or corrective release, only if needed (owner-gated)
+- [ ] 47.2-22-PLAN.md - verification and closure, docs-only
 
 ## Backlog
 

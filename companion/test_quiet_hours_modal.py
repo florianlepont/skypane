@@ -207,6 +207,141 @@ def test_the_quiet_hours_pill_is_a_link_that_opens_the_dialog(rig):
         assert switch_forms == []
 
 
+# --- the switch row ----------------------------------------------------------
+
+
+def _store(rig, **config):
+    device_config.save_device_config(rig.owner_dir, **config)
+
+
+def _row(dialog):
+    return dialog.select_one(".quiet-switch-row")
+
+
+def test_the_dialog_leads_with_a_switch_row_above_the_intro_and_the_cards(rig):
+    _status, body = rig.get("owner")
+    dialog = _dialog(body)
+    row = _row(dialog)
+    assert row is not None and "js-gate" in row.attrs["class"]
+    switch = row.select_one("button.switch")
+    assert switch.attrs["role"] == "switch" and switch.attrs["type"] == "button"
+    assert switch.attrs["aria-checked"] == "true"
+    label = row.select_one(".quiet-switch-row__label")
+    assert label.text() == "Use quiet hours"
+    assert switch.attrs["aria-labelledby"] == label.attrs["id"]
+    assert row.select_one(".quiet-switch-row__caption").attrs["id"] == switch.attrs["aria-describedby"]
+    assert [c.text() for c in row.select("[data-quiet-caption]") if "hidden" not in c.attrs] == [
+        "The screen rests during the hours you choose."]
+    markup = str(body)
+    assert markup.index("quiet-switch-row") < markup.index("quiet-intro") < markup.index(
+        "quiet-cards")
+    assert dialog.select_one(".quiet-body .quiet-intro") is not None
+    assert dialog.select_one(".quiet-body .quiet-cards") is not None
+    assert dialog.select_one(".quiet-body .quiet-custom") is not None
+    assert dialog.select(".quiet-body .quiet-switch-row") == []
+
+
+def test_the_hidden_checkbox_is_still_the_posted_field_beside_the_switch(rig):
+    _status, body = rig.get("owner")
+    dialog = _dialog(body)
+    box = dialog.select_one("#quiet-window-enabled")
+    assert box.attrs["type"] == "checkbox" and box.attrs["name"] == "quiet_hours_enabled"
+    assert dialog.select_one(".quiet-enabled-field #quiet-window-enabled") is not None
+    assert dialog.select(".quiet-switch-row input") == []
+
+
+def test_with_quiet_hours_off_the_switch_is_off_nothing_is_pressed_and_the_hours_are_kept(rig):
+    _store(rig, quiet_hours_enabled=False)
+    _status, body = rig.get("owner")
+    dialog = _dialog(body)
+    assert _row(dialog).select_one("button.switch").attrs["aria-checked"] == "false"
+    assert [c.text() for c in _row(dialog).select("[data-quiet-caption]")
+            if "hidden" not in c.attrs] == ["The screen stays on day and night."]
+    assert [b.attrs["aria-pressed"] for b in dialog.select(".quiet-cards button")] == [
+        "false", "false"]
+    assert "checked" not in dialog.select_one("#quiet-window-enabled").attrs
+    assert dialog.select_one("#quiet-window-start").attrs["value"] == "22:00"
+    assert dialog.select_one("#quiet-window-end").attrs["value"] == "06:30"
+    assert "data-quiet-off" in dialog.select_one(".quiet-body").attrs
+
+
+def test_off_with_the_night_hours_stored_presses_no_card(rig):
+    _store(rig, quiet_hours_enabled=False, quiet_hours_start="23:00", quiet_hours_end="07:00")
+    _status, body = rig.get("owner")
+    assert [b.attrs["aria-pressed"] for b in _dialog(body).select(".quiet-cards button")] == [
+        "false", "false"]
+
+
+def test_with_quiet_hours_on_the_block_is_not_marked_off_and_the_matching_card_is_pressed(rig):
+    _store(rig, quiet_hours_start="23:00", quiet_hours_end="07:00")
+    _status, body = rig.get("owner")
+    dialog = _dialog(body)
+    assert [b.attrs["aria-pressed"] for b in dialog.select(".quiet-cards button")] == [
+        "true", "false"]
+    assert "data-quiet-off" not in dialog.select_one(".quiet-body").attrs
+
+
+def test_the_switch_row_is_french_in_french_for_both_states(rig):
+    _status, body = rig.get("owner", lang="fr")
+    row = _row(_dialog(body))
+    assert row.select_one(".quiet-switch-row__label").text() == "Utiliser les heures calmes"
+    assert [c.text() for c in row.select("[data-quiet-caption]") if "hidden" not in c.attrs] == [
+        "L’écran se repose pendant les heures choisies."]
+    _store(rig, quiet_hours_enabled=False)
+    _status, body = rig.get("owner", lang="fr")
+    assert [c.text() for c in _row(_dialog(body)).select("[data-quiet-caption]")
+            if "hidden" not in c.attrs] == ["L’écran reste actif jour et nuit."]
+
+
+def test_the_pill_reads_off_once_quiet_hours_are_saved_off(rig):
+    rig.post("owner", _valid(quiet_hours_enabled=None))
+    _status, body = rig.get("owner")
+    assert parse_html(body).select_one("a.home-pill--quiet").text() == "Quiet hours · Off"
+    _status, french = rig.get("owner", lang="fr")
+    assert parse_html(french).select_one("a.home-pill--quiet").text() == "Heures calmes · Éteintes"
+
+
+def test_saving_off_keeps_the_posted_times_and_says_quiet_hours_are_off(rig):
+    status, response, _body = rig.post("owner", _valid(quiet_hours_enabled=None))
+    assert status == 303
+    assert response["Location"] == "%s/?flash=quiet_off" % rig.scope()
+    stored = rig.config()
+    assert stored["quiet_hours_enabled"] is False
+    assert (stored["quiet_hours_start"], stored["quiet_hours_end"]) == ("21:15", "05:45")
+    _status, body = rig.get("owner", "/?flash=quiet_off")
+    assert flash_toast_title_detail(body) == (
+        "Quiet hours turned off", "Applies the next time the frame wakes up.")
+    _status, french = rig.get("owner", "/?flash=quiet_off", lang="fr")
+    assert flash_toast_title_detail(french) == (
+        "Heures calmes désactivées", "S’applique au prochain réveil du cadre.")
+
+
+@pytest.mark.parametrize("missing", [None, ""])
+def test_off_without_times_keeps_the_stored_hours_instead_of_refusing(rig, missing):
+    status, _response, _body = rig.post("owner", {
+        "quiet_hours_start": missing, "quiet_hours_end": missing}
+        if missing is not None else {})
+    assert status == 303
+    stored = rig.config()
+    assert stored["quiet_hours_enabled"] is False
+    assert (stored["quiet_hours_start"], stored["quiet_hours_end"]) == ("22:00", "06:30")
+
+
+def test_off_with_a_malformed_time_is_still_refused(rig):
+    before = rig.config()
+    status, _response, _body = rig.post("owner", _valid(
+        quiet_hours_enabled=None, quiet_hours_start="25:00"))
+    assert status == 400
+    assert rig.config() == before
+
+
+def test_on_without_times_is_still_refused(rig):
+    before = rig.config()
+    status, _response, _body = rig.post("owner", {"quiet_hours_enabled": "on"})
+    assert status == 400
+    assert rig.config() == before
+
+
 # --- the save ----------------------------------------------------------------
 
 

@@ -195,3 +195,48 @@ bool fp_imgfmt_latch_bad(bool announced, bool transport_complete, size_t got,
 {
     return announced && transport_complete && got > 0 && got != legacy_len;
 }
+
+int fp_imgfmt_announce_version(bool switch_on, bool day_switch_acts,
+                               bool v1_bad, bool v2_bad)
+{
+    if (v1_bad) {
+        return 0;
+    }
+    if (switch_on && day_switch_acts && !v2_bad) {
+        return 2;
+    }
+    return 1;
+}
+
+bool fp_body_len_plausible_for(int announced, size_t got, size_t legacy_len,
+                               size_t max_header)
+{
+    if (fp_body_len_plausible(got, legacy_len, max_header)) {
+        return true;
+    }
+    if (announced != 2) {
+        return false;
+    }
+    size_t stream_max = legacy_len / 4 * 3 + legacy_len % 4 * 3 / 4;
+    if (stream_max > FP_CONTAINER_V2_STREAM_MAX) {
+        stream_max = FP_CONTAINER_V2_STREAM_MAX;
+    }
+    return got > FP_CONTAINER_V2_HEADER &&
+           got <= FP_CONTAINER_V2_HEADER + stream_max;
+}
+
+fp_imgfmt_latch_t fp_imgfmt_latch_for_download(int announced,
+                                               bool transport_complete,
+                                               size_t got, size_t legacy_len)
+{
+    if (announced < 1 ||
+        !fp_imgfmt_latch_bad(true, transport_complete, got, legacy_len)) {
+        return FP_IMGFMT_LATCH_NONE;
+    }
+    return announced == 2 ? FP_IMGFMT_LATCH_V2 : FP_IMGFMT_LATCH_V1;
+}
+
+fp_imgfmt_latch_t fp_imgfmt_latch_for_body(int announced)
+{
+    return announced == 2 ? FP_IMGFMT_LATCH_V2 : FP_IMGFMT_LATCH_V1;
+}

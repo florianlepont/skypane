@@ -83,13 +83,36 @@ recorded. Prices are the ones displayed, VAT included.
 |---|---|---|---|---|
 | IKEA RÖDALM frame, 13 x 18 cm, black | with glass and mat; the mat is not cut | 1 | 4.99 EUR as listed on the IKEA France page on 2026-11-26; the amount paid is not shown; out of stock at the shop shown | owner's screenshot of the IKEA page |
 | Printed parts: tray and shim in one part, lid, stand | Bambu Lab PLA, printed on the owner's workplace Bambu Lab X1 Carbon; brown for these prints, probably black later (owner, 2026-11-26); grams used not reported | 1 of each, from a 1 kg spool | 11 EUR per 1 kg spool (owner, 2026-11-26); the cost of the three parts is not computed | owner |
-| LiPo battery pack 3000 mAh | Kubii "Batterie 3000mAh Li-Po", 8 x 50 x 60 mm | 1 | 7.13 EUR excl. VAT (8.55 incl. 20 % VAT), looked up 2026-08-04 (the pack of the first bill of materials) | this file |
+| LiPo battery pack 3000 mAh | Kubii "Batterie 3000mAh Li-Po", 8 x 50 x 60 mm | 1 | 10.88 EUR paid per pack, shipping and VAT included (Kubii invoice of 2026-11-24, see "Paid cost of one 7.3 inch frame" below); the price looked up on 2026-08-04 was 7.13 EUR excl. VAT (8.55 incl. VAT), before the November price of 8.25 EUR excl. VAT | owner's Kubii invoice |
 | M2 self-tapping screws | VooGenzek, box of 800 (M2 x 4, 5, 6, 8, 10, 12, 16 and 20 mm, 100 of each), cross head, black; used for the board on the four standoffs | 8 screws from 1 box | 8.98 EUR for the box on the Amazon page the owner showed (was 9.98 EUR), displayed as 0.01 EUR per screw; the owner's order of 2026-11-19 (delivered 2026-11-20) totals 16.97 EUR together with the magnets, the price paid for the screws alone is not shown; 8 screws used: 4 of M2 x 4 mm and 4 of M2 x 6 mm (owner, 2026-11-26), about 0.08 EUR at the displayed unit price (arithmetic); what each length holds is not stated (the board is screwed on its four standoffs, reported on 2026-11-23) | owner's screenshots |
 | Neodymium magnets 6 x 2 mm | box of 100; bought on 2026-11-19 in the same order as the screws; not used in the current design (kept as a fallback for the stand) | 1 box | included in the 16.97 EUR above | owner's screenshot |
 | JST-PH 2.0 mm extension cables, 19.8 cm | 20 cables, 2 pins, male to female; ordered 2026-11-19 (delivered 2026-11-23); used in the frame (owner, 2026-11-26); what for is not stated | 1 lot | 15.99 EUR (order total) | owner's screenshot |
 | Anti-slip pads | foot of the stand; the owner has some, format and price not reported, and did not use them (2026-11-26) | not used | not reported | owner |
 
 No printer purchase is recorded.
+
+## Paid cost of one 7.3 inch frame
+
+Two orders of 2026-11-24 bought four of each part, one per frame. The amounts are the ones on the Seeed order page and the Kubii invoice that the owner showed on 2026-12-06; the other lines come from the table above. Order and invoice numbers and the delivery address are not recorded.
+
+| Order | Lines | Total paid | Per frame (total / 4) |
+|---|---|---|---|
+| Seeed Studio, 4 x XIAO ePaper DIY Kit EE04 (board + 7.3 inch Spectra 6 panel), paid through PayPal | kits 4 x 47.44 = 189.76 EUR, shipping 24.15 EUR, PayPal fee 5.35 EUR | 219.26 EUR | 54.82 EUR (kit 47.44, shipping 6.04, fee 1.34) |
+| Kubii, 4 x "Batterie 3000mAh Li-Po", Mondial Relay delivery | batteries 4 x 8.25 = 33.00 EUR excl. VAT, shipping 3.25 EUR excl. VAT, VAT 7.25 EUR | 43.50 EUR | 10.88 EUR |
+
+The Seeed order page does not say whether its prices include VAT, and customs or import charges at delivery, if any were asked, are not recorded.
+
+| Cost of one frame | EUR |
+|---|---|
+| Kit EE04, shipping and PayPal fee included | 54.82 |
+| Battery pack, shipping and VAT included | 10.88 |
+| IKEA RÖDALM frame (listed price; amount paid and shipping not recorded) | 4.99 |
+| JST-PH extension cable (15.99 EUR for 20, divided by 20; shipping not recorded) | 0.80 |
+| M2 screws (8 at the displayed unit price; shipping not recorded) | 0.08 |
+| Printed parts, material only (slicer estimates: tray 0.79, lid 0.72, stand and shim 0.16) | 1.67 |
+| **Total, about** | **73.24** |
+
+Material-only printing: no electricity or machine wear is counted, and the printer is the owner's workplace machine. Without the printed parts the total is 71.57 EUR. Shipping of the IKEA, extension-cable and screw orders is not included, so the total is a floor. Three kits and three battery packs of these orders remain for further frames.
 
 ## Battery pack per hardware type
 

@@ -5,7 +5,7 @@ time on one cable, and after each frame the page goes back to step 2 keeping
 only the hardware type and release.
 
 The claims pinned here: every frame is read from its own chip and gets its own
-secret and label id; nothing of one run (secret, hash, address, label id, note,
+secret and label id; nothing of one run (secret, hash, address, label id,
 terminal lines) is in the page or in the requests of the next; a chip that is
 already registered is refused whatever came before; and the page has no field
 for a network name, a password or an address, so the secret partition of every
@@ -30,7 +30,7 @@ SECOND_MAC = "02:aa:bb:cc:dd:02"
 THIRD_MAC = "02:aa:bb:cc:dd:03"
 COMMIT = "fetch POST /fleet/prepare/commit"
 ANOTHER = "#prepare-another"
-NOTE = "#prepare-note"
+START_OVER = "#prepare-start-over"
 READY_TO_CONNECT = "Plug in the frame, press its Reset button, then choose the USB port."
 
 
@@ -48,9 +48,17 @@ def _next_chip(page, mac):
 
 
 def _another(rig):
-    """Press Prepare another frame and wait for the page to be back at step 2."""
+    """Press Prepare the next frame and wait for the page to be back at step 2."""
     rig.page.click(ANOTHER)
     fp.wait_state(rig.page, "idle")
+
+
+def _start_over(rig):
+    """Press Start over (back to step 1, the release files loaded again), then
+    Continue, so that the page is at step 2 again."""
+    rig.page.click(START_OVER)
+    fp.wait_state(rig.page, "idle")
+    fp.press_continue(rig.page)
 
 
 def _spellings(value):
@@ -145,30 +153,34 @@ def test_back_to_step_two_keeps_only_the_type_and_release(
     flash = _publish_second_type(app_server_in_process, tmp_path)
     rig = start(flashMb=flash)
     page = rig.page
-    fp.open_page(rig)
+    fp.open_page(rig, proceed=False)
     page.select_option("#prepare-type", SECOND)
     fp.wait_state(page, "idle")
     release = _choose_non_default_release(page)
-    page.fill(NOTE, "second-hand pack")
+    fp.press_continue(page)
     assert fp.choose_port(rig, "ready") == "ready"
     if outcome == "failure":
         _fail_registration(rig)
     assert fp.click_prepare(rig) == ("done" if outcome == "success" else "failed")
-    assert page.locator(ANOTHER).is_visible()
     assert fp.chip_secret_items(page), "the frame was written"
-
-    _another(rig)
+    if outcome == "success":
+        assert page.locator(ANOTHER).is_visible()
+        _another(rig)
+    else:
+        # A frame that failed offers Try again and Start over, not the next frame.
+        assert page.locator(ANOTHER).is_hidden()
+        assert page.locator("#prepare-retry").is_visible() and page.locator(START_OVER).is_visible()
+        _start_over(rig)
 
     assert page.locator("#prepare-type").input_value() == SECOND
     assert page.locator("#prepare-release").input_value() == release
-    assert page.locator(NOTE).input_value() == ""
     assert page.locator("#prepare-address-row").is_hidden()
     assert page.locator("#prepare-address").text_content() == ""
     assert fp.CHIP_MAC not in page.content(), "the first chip's address is gone"
     assert page.locator("#prepare-alert").is_hidden()
     assert page.locator("#prepare-alert").text_content() == ""
     assert page.locator("#prepare-status").inner_text() == READY_TO_CONNECT
-    for hidden in ("#prepare-done", "#prepare-retry", ANOTHER):
+    for hidden in ("#prepare-done", "#prepare-retry", START_OVER, ANOTHER):
         assert page.locator(hidden).is_hidden(), hidden
     assert page.locator('.prepare-step[aria-current="step"]').evaluate_all(
         "nodes => nodes.map(node => node.dataset.prepareStep)") == ["port"]
@@ -184,10 +196,10 @@ def test_back_to_step_two_is_in_french_too(start):
     fp.open_page(rig)
     _prepare_one(rig)
     another = rig.page.locator(ANOTHER)
-    assert another.is_visible() and another.inner_text() == "Préparer un autre cadre"
+    assert another.is_visible() and another.inner_text() == "Préparer le cadre suivant"
 
 
-def test_prepare_another_frame_is_only_offered_once_a_frame_was_written(start):
+def test_prepare_the_next_frame_is_only_offered_once_a_frame_was_registered(start):
     rig = start()
     page = rig.page
     fp.open_page(rig)
@@ -244,13 +256,13 @@ def test_address_read_per_frame_a_registered_second_chip_is_refused_and_untouche
 # ---- nothing network-related is typed or written -------------------------------------
 
 
-def test_no_network_inputs_the_page_has_only_the_two_selects_and_the_note(start):
+def test_no_network_inputs_the_page_has_only_the_two_selects(start):
     rig = start()
     page = rig.page
     fp.open_page(rig)
     editable = "input:not([type=hidden]), textarea, select, [contenteditable]"
     assert page.locator(editable).evaluate_all("nodes => nodes.map(node => node.id)") == [
-        "prepare-type", "prepare-release", "prepare-note"]
+        "prepare-type", "prepare-release"]
     hidden = page.locator("input[type=hidden]").evaluate_all(
         "nodes => nodes.map(node => node.name)")
     assert set(hidden) == {"csrf_token"}

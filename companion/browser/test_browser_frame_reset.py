@@ -50,12 +50,16 @@ def _fragment(address, hardware_type=LIVE, release=fp.RELEASE_TAG):
         {"type": hardware_type, "release": release, "address": address})
 
 
-def _open_reset(rig, address=None, **options):
+def _open_reset(rig, address=None, proceed=True, **options):
     """Open the Reset page, with the fragment a link from the Prepare alert
-    would carry when `address` is given, and wait for the release to load."""
+    would carry when `address` is given, and wait for the release to load.
+    Continue is then pressed (unless `proceed` is false), so the page is at
+    step 2."""
     url = RESET_PAGE + (_fragment(address, **options) if address else "")
     rig.page.goto(rig.server.url(url))
     fp.wait_state(rig.page, "idle")
+    if proceed:
+        fp.press_continue(rig.page)
 
 
 def _type_back(rig, text):
@@ -151,9 +155,10 @@ def _open_second_type(start, server, tmp_path, mac):
     built.publish_with_frame_set(server.state_dir, fp.RELEASE_TAG, SECOND, tmp_path / "second")
     flash = frame_set.manifest(server.state_dir, SECOND, fp.RELEASE_TAG)["chip"]["flash_mb"]
     rig = start(mac, flashMb=flash)
-    fp.open_page(rig)
+    fp.open_page(rig, proceed=False)
     rig.page.select_option("#prepare-type", SECOND)
     fp.wait_state(rig.page, "idle")
+    fp.press_continue(rig.page)
     return rig
 
 
@@ -187,13 +192,17 @@ def test_link_from_prepare_alert_opens_the_reset_page_prefilled_and_sends_nothin
     assert page.locator("#prepare-type").input_value() == LIVE
     assert page.locator("#prepare-release").input_value() == fp.RELEASE_TAG
     assert page.locator("#prepare-expected").inner_text() == mac
-    assert page.locator("#prepare-expected-row").is_visible()
     assert page.locator("#prepare-confirm").input_value() == ""
     spellings = {mac, mac.replace(":", ""), mac.upper(), mac.replace(":", "-")}
     for request in rig.requests[seen:]:
         carried = request.url + (request.post_data or "") + str(request.all_headers())
         for spelling in spellings:
             assert spelling not in carried, request.url
+    # The address the person came from is shown in step 3, once the chip has been read.
+    fp.press_continue(page)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert page.locator("#prepare-expected-row").is_visible()
+    assert page.locator("#prepare-expected").inner_text() == mac
 
 
 @pytest.mark.parametrize("mac, in_live_file", (
@@ -233,6 +242,7 @@ def test_link_from_the_fleet_page_opens_the_reset_page_empty(start):
 
     assert rig.page.url == rig.server.url(RESET_PAGE)
     assert rig.page.locator("#prepare-expected-row").is_hidden()
+    assert rig.page.locator("#prepare-expected").inner_text() == ""
     assert rig.page.locator("#prepare-confirm").input_value() == ""
 
 
@@ -246,6 +256,7 @@ def test_a_fragment_that_names_nothing_this_page_knows_is_ignored(start, fragmen
 
     assert rig.page.locator("#prepare-type").input_value() == LIVE
     assert rig.page.locator("#prepare-expected-row").is_hidden()
+    assert rig.page.locator("#prepare-expected").inner_text() == ""
     assert rig.page.evaluate("() => window.location.hash") == ""
     assert rig.watch.page_errors == []
 
@@ -307,6 +318,8 @@ def test_typed_address_gate_the_typed_field_is_empty_again_for_the_next_frame(st
     assert rig.page.locator("#prepare-confirm").input_value() == ""
 
     rig.page.evaluate("(mac) => window.__fakeChip.configure({mac})", fx.MAC_OWNED)
+    rig.page.click("#prepare-another")
+    fp.wait_state(rig.page, "idle")
     assert fp.choose_port(rig, "ready") == "ready"
 
     assert rig.page.locator("#prepare-confirm").input_value() == ""
@@ -449,6 +462,7 @@ def test_reset_refused_cases_a_registered_frame_of_another_hardware_type(
     rig = _open_second_type(start, server, tmp_path, fx.MAC_OWNED)
     rig.page.goto(server.url(RESET_PAGE + _fragment(fx.MAC_OWNED, SECOND)))
     fp.wait_state(rig.page, "idle")
+    fp.press_continue(rig.page)
     assert rig.page.locator("#prepare-type").input_value() == SECOND
     before = _database(server.state_dir)
 
@@ -595,6 +609,8 @@ def _reset_frame(rig, scanner, mac, number):
     number `number`."""
     page = rig.page
     page.evaluate("(mac) => window.__fakeChip.configure({mac})", mac)
+    page.click("#prepare-another")
+    fp.wait_state(page, "idle")
     page.click("#prepare-connect")
     assert fp.wait_state(page, "ready") == "ready"
     _type_back(rig, mac)

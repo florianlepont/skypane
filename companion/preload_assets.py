@@ -11,7 +11,7 @@ the same for whoever looks, so a plain user is never told the Console's files. E
 immutable cache hit.
 """
 from companion import layout, page_styles, static_files
-from companion.pages import airlines_page, detection_page, place_page
+from companion.pages import airlines_page, detection_page, place_page, release_policy_card
 from companion.settings import layout_picker
 
 # Each tab's own extra scripts, on top of layout.GLOBAL_PAGE_SCRIPTS
@@ -80,6 +80,8 @@ def _console_scripts(route):
                 + console_fleet_view.page_scripts(True))
     if route == console_routes.USERS_ROUTE:
         return console_users.PAGE_SCRIPTS
+    if route == console_routes.RELEASE_POLICY_ROUTE:
+        return release_policy_card.PAGE_SCRIPTS
     return ()
 
 

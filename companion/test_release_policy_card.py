@@ -114,11 +114,12 @@ def test_with_nothing_promoted_the_page_says_so_and_offers_the_promote_form(rig)
     assert "Automatic frames get nothing until you promote one" in toast.text()
     assert root.select(".update-cta--rollout") == []
     form = _forms(root, card.RECOMMEND_ROUTE)[0]
-    options = [o.attrs["value"] for o in form.find_all("option")]
+    options = [o.attrs["value"] for o in form.find_all("input", attrs={"type": "radio"})]
     assert options == [NEW, OLD]
     assert BENCH not in options
-    assert form.find("select").attrs["name"] == "version"
-    assert "Promote release" in _button_texts(form)
+    assert form.find_all("input", attrs={"type": "radio", "name": "version"}) != []
+    assert form.find_all("select") == []
+    assert "Promote %s" % NEW in _button_texts(form)[0]
     assert form.find("input", attrs={"name": "csrf_token"})
     assert form.find("input", attrs={"name": "hardware_type", "value": SIM})
 
@@ -137,10 +138,9 @@ def test_the_promote_card_has_the_critical_switch_and_no_note_field(rig):
 def test_a_paused_or_promoted_release_is_not_offered_for_promotion(rig):
     server, admin, _frames = rig
     firmware_registry.pause_release(server.state_dir, OLD, now=rps.NOW, hardware_type=SIM)
-    options = [
-        o.attrs["value"] for o in
-        _forms(_root(_page(server, admin)), card.RECOMMEND_ROUTE)[0].find_all("option")]
-    assert options == [NEW]
+    form = _forms(_root(_page(server, admin)), card.RECOMMEND_ROUTE)[0]
+    assert form.find_all("input", attrs={"type": "radio"}) == []
+    assert form.find("input", attrs={"type": "hidden", "name": "version", "value": NEW})
 
 
 def test_with_no_release_that_can_be_promoted_the_form_gives_way_to_a_sentence(rig):
@@ -230,7 +230,7 @@ def test_the_policy_rows_show_the_promoted_release_its_note_and_the_breaker(rig)
     assert note_row.select_one(".row__detail").text() == NOTE
     assert note_row.find_all("input") == [] and note_row.find_all("textarea") == []
     assert note_row.find_all("button") == []
-    assert re.fullmatch(r"72.h · 0/2 failed", rows["Breaker"].select_one(".row__value").text())
+    assert re.fullmatch(r"72.h · 0/2 owners failed", rows["Breaker"].select_one(".row__value").text())
 
 
 def test_the_breaker_row_counts_the_failures_it_has_seen(rig):
@@ -243,7 +243,21 @@ def test_the_breaker_row_counts_the_failures_it_has_seen(rig):
     atomic_io.atomic_write(path, json.dumps(document))
     rows = {r.select_one(".row__label").text(): r
             for r in _root(_page(server, admin)).select(".release-policy .row")}
-    assert "1/2 failed" in rows["Breaker"].select_one(".row__value").text()
+    assert "1/2 owners failed" in rows["Breaker"].select_one(".row__value").text()
+
+
+def test_the_breaker_row_counts_owners_not_frames(rig):
+    server, admin, frames = rig
+    _promote(server.state_dir)
+    path = firmware_registry.registry_path(server.state_dir, SIM)
+    with open(path) as fh:
+        document = json.load(fh)
+    row = {"token": "fail-hash", "at": rps.NOW, "owner": 7}
+    document["policy"]["breaker"] = {NEW: {frames[0].mac: row, frames[1].mac: dict(row)}}
+    atomic_io.atomic_write(path, json.dumps(document))
+    rows = {r.select_one(".row__label").text(): r
+            for r in _root(_page(server, admin)).select(".release-policy .row")}
+    assert "1/2 owners failed" in rows["Breaker"].select_one(".row__value").text()
 
 
 def test_the_critical_switch_inside_the_card_flips_the_flag_through_its_own_form(rig):
@@ -326,7 +340,7 @@ def test_an_administrator_pause_shows_the_pause_and_resume_after_a_confirmation(
     assert resume.find_all("input", attrs={"name": "confirm"}) == []
 
 
-def test_a_breaker_pause_says_why_with_the_number_of_frames(rig):
+def test_a_breaker_pause_says_why_with_the_number_of_owners(rig):
     server, admin, _frames = rig
     _promote(server.state_dir)
     firmware_registry.pause_release(
@@ -337,7 +351,7 @@ def test_a_breaker_pause_says_why_with_the_number_of_frames(rig):
     assert "Rollout stopped" in cta.text() and "update-cta--error" in cta.attrs["class"]
     toast = root.select_one(".toast.toast--docked")
     assert "Paused automatically" in toast.text()
-    assert "3 different frames failed within 72 h of promotion" in toast.text()
+    assert "3 different owners had a frame fail within 72 h of promotion" in toast.text()
     assert _button_texts(_forms(root, card.RESUME_ROUTE)[0]) == ["Resume and clear the failures"]
 
 
@@ -352,7 +366,7 @@ def test_a_paused_release_that_is_not_promoted_is_listed_with_its_resume(rig):
     rows = {r.select_one(".row__label").text(): r for r in group.select(".row")}
     assert set(rows) == {OLD, NEW}
     assert "Paused by an administrator" in rows[OLD].text()
-    assert "Paused automatically after failures on 2 frames" in rows[NEW].text()
+    assert "Paused automatically after failures for 2 owners" in rows[NEW].text()
     versions = [f.find("input", attrs={"name": "version"}).attrs["value"]
                 for f in group.find_all("form")]
     assert sorted(versions) == [OLD, NEW]
@@ -501,7 +515,7 @@ def test_the_french_page_has_no_english_leftover_in_the_card(rig):
     for english in ("Rollout", "frames up to date", "Release policy", "Owner note",
                     "Critical release", "Breaker", "Cancel promotion", "waiting", "in error"):
         assert english not in text, english
-    assert re.search(r"72\sh\s·\s0/2\sen échec", text)
+    assert re.search(r"72\sh\s·\s0/2\spropriétaires\sen échec", text)
     assert " :" not in text.replace(" :", "")
 
 
@@ -511,7 +525,7 @@ def test_the_french_promote_form_and_pauses_read_in_french(rig):
     root = _root(body)
     assert "Aucune version promue" in root.text()
     form = _forms(root, card.RECOMMEND_ROUTE)[0]
-    assert "Promouvoir la version" in _button_texts(form)
+    assert "Promouvoir %s" % NEW in _button_texts(form)[0]
     _promote(server.state_dir)
     firmware_registry.pause_release(
         server.state_dir, NEW, now=rps.NOW, hardware_type=SIM, by="breaker",

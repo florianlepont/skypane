@@ -4820,6 +4820,73 @@ html:not(.map-ready) .place-details__close {
   padding-top: var(--space-md);
 }
 
+/* The banded row on top of the dialog: the label and one caption line on the
+ * left, the app's switch on the right. */
+.quiet-switch-row {
+  --js-gate-display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-secondary);
+  border-radius: var(--radius-control);
+}
+
+.quiet-switch-row__text {
+  display: grid;
+  min-width: 0;
+}
+
+.quiet-switch-row__label {
+  font-weight: var(--weight-semibold);
+}
+
+.quiet-switch-row__caption {
+  text-wrap: balance;
+  font-size: var(--font-label-size);
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.quiet-body {
+  display: grid;
+  gap: var(--space-md);
+}
+
+/* On a short screen the sheet tightens its rows so the switch row, both
+ * presets, both times and the two buttons still show without scrolling. */
+@media (max-height: 700px) {
+  .quiet-body,
+  .modal__body:has(> .quiet-body) {
+    gap: var(--space-sm);
+  }
+
+  .quiet-switch-row {
+    min-height: 48px;
+  }
+
+  .modal .quiet-card {
+    min-height: 56px;
+  }
+
+  .quiet-custom {
+    padding-top: var(--space-sm);
+  }
+
+  .quiet-tile {
+    padding-block: var(--space-xs);
+  }
+}
+
+/* With quiet hours off, everything under the switch row reads as inactive and
+ * takes no pointer (dirty-state.js also makes it inert, so it leaves the tab
+ * order); the stored hours stay in the form and are still posted. */
+.js .quiet-body[data-quiet-off] {
+  opacity: .4;
+  pointer-events: none;
+}
+
 .quiet-custom__label {
   margin: 0 0 var(--space-sm);
   font-size: var(--font-label-size);
@@ -6202,6 +6269,7 @@ dialog.modal:has(.modal__question) .modal__body {
   cursor: pointer;
 }
 
+.modal__more-summary::before,
 .modal__more-summary::marker {
   content: none;
 }

@@ -1,0 +1,112 @@
+{
+  "note": "Parameters of hardware/autonomy.py. Every parameter has a value, a range and a source: a committed output or document, an owner-reported fact with its date, or a labelled assumption. The costs of a standing draw, a check wake and a redraw wake are not copied here: they stay in hardware/wake-relative-costs.json and are read from it. Everything is a relative estimate from voltage slopes; nothing here is a current measurement and no figure comes from a rated discharge curve.",
+  "costs_file": "wake-relative-costs.json",
+  "reference": {
+    "check_s": 300,
+    "redraw_s": 300,
+    "source": "hardware/WAKE-ENERGY.md Baseline: the 5 min / 5 min regime ran on both frames and is the regime every row is compared with"
+  },
+  "frames": {
+    "a": {
+      "inches": "13.3",
+      "pack_label": "10000 mAh pack, rated, not measured"
+    },
+    "b": {
+      "inches": "7.3",
+      "pack_label": "3000 mAh pack, rated, not measured"
+    }
+  },
+  "redraw_share": {
+    "60": {
+      "point": 0.32, "low": 0.19, "high": 0.55,
+      "source": "assumption: a single 60 s interval was never run. Point is 1 - 0.15^(60/300) = 0.32 from the 5 min share of 0.85, taking each 5 min block as changed with probability 0.85 on its own. Low is 0.19, the share measured at check 60 s with redraw 5 min in hardware/WAKE-ENERGY.md Baseline, which that 5 min cap held down. High 0.55 is a judgement"
+    },
+    "300": {
+      "point": 0.85, "low": 0.83, "high": 0.88,
+      "source": "hardware/WAKE-ENERGY.md Baseline: redraw share of daytime wakes 83 to 88 percent at 5 min / 5 min"
+    },
+    "600": {
+      "point": 0.98, "low": 0.9, "high": 1.0,
+      "source": "assumption: 1 - 0.15^2 = 0.98 from the 5 min share of 0.85 (each 5 min block changed on its own), low 0.9 is a judgement; never run at 600 s"
+    },
+    "900_and_above": {
+      "point": 1.0, "low": 0.95, "high": 1.0,
+      "source": "assumption: near 1, from the owner-reported fact of 2026-11-03 that a plane can pass about every 30 s, so the image has almost always changed after 15 min or more; the 5 min share of 83 to 88 percent in hardware/WAKE-ENERGY.md Baseline already shows it saturating. Never run at these intervals"
+    }
+  },
+  "intervals": [
+    {"seconds": 60, "measured": true,
+     "note": "the cost of a wake was measured at 60 s checks; the redraw share at a single 60 s interval was not (the measured 60 s regimes held redraws back to 5 min or 60 min), so its share carries a wide range"},
+    {"seconds": 300, "measured": true},
+    {"seconds": 600, "measured": false},
+    {"seconds": 900, "measured": false},
+    {"seconds": 1800, "measured": false},
+    {"seconds": 3600, "measured": false}
+  ],
+  "pairs": [
+    {"check_s": 300, "redraw_s": 900, "measured": false},
+    {"check_s": 300, "redraw_s": 1800, "measured": false},
+    {"check_s": 300, "redraw_s": 3600, "measured": false},
+    {"check_s": 300, "redraw_s": 7200, "measured": false},
+    {"check_s": 300, "redraw_s": 10800, "measured": false},
+    {"check_s": 300, "redraw_s": 21600, "measured": false},
+    {"check_s": 300, "redraw_s": 43200, "measured": false},
+    {"check_s": 60, "redraw_s": 3600, "measured": true,
+     "note": "the 60 s check with 60 min redraw regime ran on both frames (hardware/WAKE-ENERGY.md Baseline)"}
+  ],
+  "check_windows": {
+    "a": [
+      {"name": "P1 check 60 s, redraw 5 min", "checks_per_h": 29.985, "redraws_per_h": 7.149,
+       "fall": 1.617, "fall_low": 1.536, "fall_high": 1.698,
+       "source": "hardware/logs/wake-interim-2026-12-06-frame-a-rates-band80-output.txt line 13"},
+      {"name": "P2 check 60 s, redraw 60 min", "checks_per_h": 39.734, "redraws_per_h": 0.860,
+       "fall": 0.212, "fall_low": 0.190, "fall_high": 0.235,
+       "source": "hardware/logs/wake-interim-2026-12-06-frame-a-rates-band80-output.txt line 14"},
+      {"name": "P3 check 5 min, redraw 5 min", "checks_per_h": 0.956, "redraws_per_h": 6.950,
+       "fall": 0.483, "fall_low": 0.428, "fall_high": 0.539,
+       "source": "hardware/logs/wake-interim-2026-12-06-frame-a-rates-band80-output.txt line 15"}
+    ],
+    "b": [
+      {"name": "P1 check 60 s, redraw 5 min", "checks_per_h": 47.357, "redraws_per_h": 7.264,
+       "fall": 1.254, "fall_low": 1.141, "fall_high": 1.367,
+       "source": "hardware/logs/wake-interim-2026-12-06-frame-b-rates-band100-output.txt line 12"},
+      {"name": "P2 check 60 s, redraw 60 min", "checks_per_h": 57.124, "redraws_per_h": 0.714,
+       "fall": 0.627, "fall_low": 0.587, "fall_high": 0.666,
+       "source": "hardware/logs/wake-interim-2026-12-06-frame-b-rates-band100-output.txt line 13"},
+      {"name": "P3 check 5 min, redraw 5 min", "checks_per_h": 4.535, "redraws_per_h": 6.529,
+       "fall": 0.753, "fall_low": 0.705, "fall_high": 0.801,
+       "source": "hardware/logs/wake-interim-2026-12-06-frame-b-rates-band100-output.txt line 14"}
+    ]
+  },
+  "unmeasured_reasons": [
+    "no window on an instrumented frame ran at this interval",
+    "TLS session resumption after a long sleep is untested",
+    "the sleep timer runs about 0.5 percent short, measured only at 60 s and 300 s",
+    "the redraw share at this interval is assumed, not observed"
+  ],
+  "pair_reasons": [
+    "this pair of check and redraw intervals never ran on an instrumented frame, although both kinds of wake were measured at 60 s and 300 s checks"
+  ],
+  "widening": {
+    "600": {
+      "factor": 1.2,
+      "source": "assumption: a stated width, not derived; it grows with the distance from the measured 300 s regime and is applied to both ends of the range"
+    },
+    "900": {
+      "factor": 1.3,
+      "source": "assumption: a stated width, not derived; it grows with the distance from the measured 300 s regime and is applied to both ends of the range"
+    },
+    "1800": {
+      "factor": 1.5,
+      "source": "assumption: a stated width, not derived; it grows with the distance from the measured 300 s regime and is applied to both ends of the range"
+    },
+    "3600": {
+      "factor": 1.7,
+      "source": "assumption: a stated width, not derived; it grows with the distance from the measured 300 s regime and is applied to both ends of the range"
+    },
+    "unobserved_pair": {
+      "factor": 1.15,
+      "source": "assumption: a stated width, not derived; smaller than the interval rows because both wake kinds were measured at these check intervals"
+    }
+  }
+}

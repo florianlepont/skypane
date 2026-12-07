@@ -9,6 +9,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "esp_attr.h"
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -19,6 +20,8 @@
 
 #include "api_client.h"
 #include "enrol_secret.h"
+#include "lever_arm.h"
+#include "wifi_hint.h"
 
 static const char *TAG = "fp_wifi";
 static EventGroupHandle_t s_events;
@@ -29,6 +32,58 @@ static bool s_join_started;
 static bool s_platform_ready;
 static bool s_wifi_started;
 static esp_netif_t *s_sta_netif;
+
+/* Compile-time form of the channel-hint switch: the hint lines below are
+ * built in every configuration and are no-ops while the switch is off. */
+#if defined(CONFIG_SKYPANE_WIFI_CHANNEL_HINT) && CONFIG_SKYPANE_WIFI_CHANNEL_HINT
+#define WIFI_HINT_SWITCH true
+#else
+#define WIFI_HINT_SWITCH false
+#endif
+
+/* The channel of the last good join, kept across deep sleep in RTC memory
+ * only (never flash) and lost on power-on. See wifi_hint.h for what it may
+ * hold. */
+RTC_DATA_ATTR static fp_wifi_hint_t s_hint;
+
+/* Channel to start the scan on, or 0 to scan as usual. The day switch is
+ * consulted only when a hint exists, so a wake without one never fixes the
+ * arm before the clock is set. */
+static uint8_t hint_start_channel(void)
+{
+    if (!WIFI_HINT_SWITCH) {
+        return 0;
+    }
+    uint8_t channel = fp_wifi_hint_channel(&s_hint);
+    if (channel == 0 || !fp_lever_arm_acts_this_wake()) {
+        return 0;
+    }
+    return channel;
+}
+
+/* Forgets the hint after any failed or interrupted join. */
+static void hint_forget(void)
+{
+    if (WIFI_HINT_SWITCH) {
+        fp_wifi_hint_clear(&s_hint);
+    }
+}
+
+/* Remembers the channel the station joined. Only the primary channel field
+ * is read from the access-point record, and the record is wiped after. */
+static void hint_learn(void)
+{
+    if (!WIFI_HINT_SWITCH) {
+        return;
+    }
+    wifi_ap_record_t ap;
+    if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        fp_wifi_hint_record(&s_hint, ap.primary);
+    } else {
+        fp_wifi_hint_clear(&s_hint);
+    }
+    memset(&ap, 0, sizeof(ap));
+}
 
 /* Optional fallback, applied only when fp_wifi_connect()'s loaded creds
  * carry a static-IP set (creds->has_static): stops the DHCP client on
@@ -81,6 +136,13 @@ static esp_err_t apply_static_ip(esp_netif_t *netif,
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        /* Only a disconnect before the IP is obtained distrusts the hint;
+         * the one raised by stopping a joined radio at the end of a wake
+         * must not wipe a good channel. The retries below keep the
+         * configuration they have and rely on the driver's fallback scan. */
+        if (!(xEventGroupGetBits(s_events) & CONNECTED_BIT)) {
+            hint_forget();
+        }
         if (s_retries++ < 3) {
             esp_wifi_connect();
         } else {
@@ -191,6 +253,7 @@ esp_err_t fp_wifi_connect(int timeout_ms)
     strlcpy((char *)cfg.sta.ssid, creds.ssid, sizeof(cfg.sta.ssid));
     strlcpy((char *)cfg.sta.password, creds.pass, sizeof(cfg.sta.password));
     memset(&creds, 0, sizeof(creds)); /* SSID/password copied into cfg above */
+    cfg.sta.channel = hint_start_channel(); /* 0 scans every channel */
 
     s_retries = 0;
     xEventGroupClearBits(s_events, CONNECTED_BIT | FAILED_BIT);
@@ -210,6 +273,7 @@ esp_err_t fp_wifi_connect(int timeout_ms)
         err = esp_wifi_connect();
     }
     if (err != ESP_OK) {
+        hint_forget();
         return err;
     }
 
@@ -218,8 +282,10 @@ esp_err_t fp_wifi_connect(int timeout_ms)
         pdMS_TO_TICKS(timeout_ms));
     if (!(bits & CONNECTED_BIT)) {
         ESP_LOGW(TAG, "join failed/timeout");
+        hint_forget();
         return ESP_FAIL;
     }
+    hint_learn();
 
     if (sync_time() != ESP_OK) {
         return ESP_FAIL;

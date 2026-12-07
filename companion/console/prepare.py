@@ -42,6 +42,7 @@ from companion.pages import prepare_page, reset_page
 from companion.ui import base as ui_base
 from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
+from server.firmware import registry as firmware_registry
 
 PREPARE_PATH = prepare_page.PREPARE_ROUTE
 MANIFEST_PATH = PREPARE_PATH + "/manifest"
@@ -64,8 +65,7 @@ CSRF_FIELD = "csrf_token"
 FRAME_FIELDS = frozenset({"mac", "hardware_type", "release"})
 CHECK_FIELDS = FRAME_FIELDS | {CSRF_FIELD}
 COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
-COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD, "note"}
-NOTE_MAX = 200
+COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD}
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
 HASH_RE = _HASH_RE
 
@@ -193,6 +193,17 @@ def _recent(h):
         for record in records)
 
 
+def _recommended(state_dir, releases):
+    """The version each hardware type's release policy recommends, for the
+    types that have one (a registry that cannot be read has none)."""
+    found = {}
+    for hardware_type in releases:
+        pointer = firmware_registry.load_registry(state_dir, hardware_type)["policy"]["recommended"]
+        if pointer is not None:
+            found[hardware_type] = pointer["version"]
+    return found
+
+
 def _type_name(hardware_type):
     profile = hardware.REGISTRY.get(hardware_type)
     return profile.label if profile is not None else hardware_type
@@ -213,7 +224,8 @@ def flow_view(h, check_url, commit_url, recent):
             "commitUrl": commit_url, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
             "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX,
             "resetUrl": reset_page.RESET_ROUTE},
-        address_set=device_api_base() is not None, recent=recent)
+        address_set=device_api_base() is not None, recent=recent,
+        recommended=_recommended(h.args.state_dir, releases))
 
 
 def page_view(h):
@@ -349,15 +361,15 @@ def _commit_answer(h):
     parsed = parse_request(h, COMMIT_REQUIRED, COMMIT_FIELDS)
     if isinstance(parsed, Answer):
         return parsed
-    secret, note = parsed.form["secret_sha256"], parsed.form.get("note", "")
-    if not _HASH_RE.fullmatch(secret) or len(note) > NOTE_MAX:
+    secret = parsed.form["secret_sha256"]
+    if not _HASH_RE.fullmatch(secret):
         return Answer(400, _INVALID, True)
     actor = audit.actor_for(h)
 
     def commit(conn):
         done = fleet_ops.prepare_commit(
             conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
-            secret, actor, note=note)
+            secret, actor)
         return done, fleet_ops.prepared_record(conn, done.label_id)
 
     done, record = in_fleet(h, commit)

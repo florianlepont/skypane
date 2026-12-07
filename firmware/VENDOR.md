@@ -329,6 +329,81 @@ Files in `firmware/` that are not vendored from upstream at all:
 - `spike-7in3/` — the paper-spike trial of the same driver and its build
   scripts, kept as the evidence behind `hardware/SECOND-HARDWARE-SPIKE.md`;
   not part of any shipped image.
+- `main/lever_arm.c` / `lever_arm.h` — the one day switch shared by the
+  energy levers (Kconfig choice `SKYPANE_LEVER_ARM`, default "on every
+  wake"). In the interleaved member the levers act only on odd UTC days
+  and only when the clock is on or after 2026-01-01T00:00:00Z; an unset
+  clock leaves them off. The pure decision is host-tested against
+  `tests/fixtures/lever_arm/arm-cases.txt`, the same cases the analysis
+  tool uses, which derives the arm from the server timestamp (no new
+  header field or stats key). The device accessor reads the clock once per
+  wake so every lever of that wake sees the same arm. No board defaults
+  file sets the choice, and it has no effect while no lever switch is on.
+- `main/wifi_hint.c` / `wifi_hint.h` — the channel-only Wi-Fi hint behind
+  the Kconfig switch `SKYPANE_WIFI_CHANNEL_HINT` (default off; no board
+  defaults file sets it). With it on, `main/wifi.c` records the channel of
+  every good join in one RTC-memory record (a validity word and the channel
+  byte, size asserted at compile time; no flash write, lost on power-on) and
+  starts the next scan on that channel only on wakes the shared day switch
+  allows (see `main/lever_arm.c`). A wrong channel costs only the driver's
+  normal scan; a disconnect before the IP is obtained, or a failed join,
+  forgets the channel. Nothing that identifies the network or its access
+  point is stored, logged or sent, and no stats key is added. The static-IP
+  code in `wifi.c` is untouched. The record rules are host-tested in
+  `tests/test_wifi_hint.c`; the wiring is compiled in every build, with the
+  switch constant making it a no-op while off, and the CI firmware build is
+  its proof.
+- `main/image_inflate.c` / `image_inflate.h` — the compressed image
+  container reader behind the Kconfig switch `SKYPANE_IMAGE_V2` (default
+  off; no board defaults file sets it). With it on, the frame announces
+  container version 2 only on wakes the shared day switch allows (see
+  `main/lever_arm.c`), accepts a body within the compressed length window,
+  inflates it once the radio is off and checks the exact length and the
+  CRC-32 before anything is drawn. The inflate is the ESP32-S3 ROM
+  `tinfl_decompress` (declared in the IDF `miniz.h`), so no decompressor
+  source is vendored; its state is allocated on the heap and the output goes
+  to a second PSRAM buffer of exactly the panel size. The fail-closed
+  sequence (allocate, inflate, length, CRC, free) is a pure function over
+  injected operations, host-tested with failing allocators in
+  `tests/test_image_inflate.c`; only the thin PSRAM and ROM operations are
+  device-only, and the CI firmware build is their proof. A fully received
+  version 2 body that fails any check sets the NVS flag `imgfmt2_bad` and the
+  frame announces version 1 from the next wake on (one step down); the
+  version 1 flag `imgfmt_bad` and the raw fallback are unchanged. The
+  announce, the length window and the latch decisions are pure functions in
+  `main/validate.c`.
+- `main/busy_wait_plan.c` / `busy_wait_plan.h` and `main/panel_wait.c` /
+  `panel_wait.h` — how the processor waits while the panel draws, behind the
+  Kconfig choice `SKYPANE_PANEL_WAIT` with three members: poll (the default,
+  today's behaviour), light sleep woken by the panel's BUSY line
+  (`SKYPANE_PANEL_WAIT_LIGHT_SLEEP`) and a reduced CPU clock
+  (`SKYPANE_PANEL_WAIT_REDUCED_CLOCK`). No board defaults file sets the
+  choice. Both mechanisms are compiled into every build and the choice only
+  selects which one runs. A mechanism acts only on wakes the shared day
+  switch allows (see `main/lever_arm.c`), in slices of at most 20 seconds
+  (the light-sleep slice of `main/wake_guard.h`, below the task watchdog)
+  and never more than the time left before the driver's own busy timeout; the
+  driver's own delay and timeout stay in force, the waited time is counted
+  from what the slice reports, and the watchdog is fed around every slice
+  (every tick for the reduced clock). The light-sleep slice wakes on the BUSY
+  line at high level or on a timer cap and disables both wake sources again.
+  The reduced-clock member is the only one that enables power management
+  (it `select`s `PM_ENABLE`), because the clock can only be changed through
+  it: each slice configures a maximum of the default CPU frequency and a
+  minimum of 80 MHz, which keeps the APB clock at 80 MHz so timers, UART and
+  SPI clocks do not change, with light sleep off, and configures the default
+  frequency back before the driver continues. A build that selects it
+  without power management, with `PM_DFS_INIT_AUTO` (scaling at boot) or with
+  `FREERTOS_USE_TICKLESS_IDLE` fails with a compile error in `panel_wait.c`.
+  If the clock change is refused the slice runs at full clock and the failure
+  is logged once under the `fp_diag` tag. The decisions and the slice loop
+  are pure and host-tested in `tests/test_busy_wait_plan.c` on both board
+  profiles; the device operations are proven by the CI firmware build and,
+  on the glass, by the bench check before any release. The 7.3" driver's
+  wait loop spins in a ROM delay, so the idle task never runs during its
+  refresh: following the owner's answer, the helper yields one tick there on
+  the wakes the day switch allows, only together with a sleeping mechanism, so
+  the default build waits exactly as before.
 
 ## Deliberately Not Vendored
 
@@ -364,13 +439,29 @@ in `main/panel.c`:
   repository (see "Second hardware driver" below). Selected only by
   `CONFIG_FP_PANEL_7IN3E`.
 
-`firmware/tests/check_panel_diff.sh` pins exactly two files against the
-base commit: `main/epd13in3e.c` and `main/panel.c`. Their diff may add
-only timer reads and the `panel_driver.h` include that selects the
-driver, so the live frame's refresh behaviour cannot change by accident.
-`main/epd7in3e.c` is not pinned by that gate; it is a new file and is
-covered by its own host tests and by never being compiled into the
-EE02 build.
+`firmware/tests/check_panel_diff.sh` pins all three files against a base
+commit and checks both drivers:
+
+- `main/epd13in3e.c` and `main/panel.c` against the last commit before the
+  wake instrumentation. Their diff may add only timer reads, the
+  `panel_driver.h` include that selects the driver, and, in `epd13in3e.c`
+  only, the `panel_wait.h` include and one call of `fp_panel_wait_step` in
+  `busy_wait`'s loop (matched as a whole line and required exactly once).
+  Any removed line or other added line fails.
+- `main/epd7in3e.c` against the commit of the last published firmware
+  release when the wait helper was added (the second base, overridable with
+  `PANEL_DIFF_BASE_7IN3E` like `PANEL_DIFF_BASE`), with comments removed
+  from both sides. Its code may differ only by the `panel_wait.h` include and
+  one call of `fp_panel_wait_step` in `wait_ready`'s loop (matched as a whole
+  line, exactly once); no code line may be removed or changed. Comments may
+  change freely because they are not compared.
+
+The register sequences, delays, SPI writes, sleep logic and power rails of
+both drivers therefore stay exactly as they were. `sh check_panel_diff.sh
+selftest` proves the check still bites: in a scratch worktree of `HEAD` that
+is always removed, it checks that the untouched tree passes, then that a
+changed register write and a removed code line each make the check fail in
+each driver. `run_host_tests.sh` runs both the check and the selftest.
 
 ## Second hardware driver
 
@@ -494,6 +585,8 @@ re-deriving what each tag means.
 | `fp_boot` | `nvs unusable err=<name>` | NVS could not be brought up at boot; `<name>` is `esp_err_to_name()` of the failing call. Logged immediately before the `poll fail step=nvs` contract line. |
 | `fp_boot` | `reset reason=<label>` | The classified reset reason, logged once per boot immediately after the `wake reason=` contract line and before the abnormal-reset backoff check runs. |
 | `fp_diag` | `wake timing total_ms=<n> wifi_ms=<n> setup_ms=<n> display_ms=<n> download_ms=<n> draw_ms=<n>` | Per-stage wall-clock breakdown of the whole wake, logged immediately before every `sleep enter` line. A stage this wake never reached reads 0. |
+| `fp_diag` | `image format=<container\|legacy> status=<n> crc_ms=<n> version=<0\|1\|2> inflate_ms=<n> psram_max_free=<bytes>` | The image body check, logged once per downloaded picture before the draw. `status` is the `imgc_status_t` of the parse (14 for a framed version 2 body), `crc_ms` the version 1 parse time, `version` the container version that was drawn (0 for the raw image), `inflate_ms` the whole version 2 decode (allocations, inflate, length, CRC; 0 otherwise) and `psram_max_free` the largest free PSRAM block while the download and decoded buffers are both held. |
+| `fp_diag` | `v2 decode failed status=<n>` | A framed version 2 body failed its decode (`fp_v2_status_t`: 1 argument, 2 output allocation, 3 state allocation, 4 inflate or length, 5 CRC); the frame keeps the last image and announces version 1 from the next wake. |
 | `fp_api` | `http connects=<n> first_connect_ms=<n> tls_offered=<0\|1> tls_saved_len=<n>` | Logged once per wake: how many real TCP+TLS connects this wake made (`1` means the keep-alive connection held for the whole wake), how long the first one took, and the saved-TLS-session offer/save state. |
 | `fp_tls` | `offering a saved TLS session (<n> bytes)` | A session saved by a previous wake was handed to the transport before this wake's first connect (best effort — the server may still decline the resumption). |
 | `fp_tls` | `TLS session saved (<n> bytes)` | This wake's TLS session was persisted to RTC memory for the next wake to offer. |

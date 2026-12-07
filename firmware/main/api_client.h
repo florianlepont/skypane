@@ -121,9 +121,16 @@ void fp_api_set_wake_current(const fp_wake_current_t *cur);
  * resets its own counter; 0 when no connect was timed. */
 uint32_t fp_api_first_connect_ms(void);
 
+/* Container version this wake announces in its display request: 0 for
+ * none, 1 or 2. Decided on the first call of a wake and returned unchanged
+ * afterwards, so the request headers, the download length gate and the
+ * failure latch of one wake all use the same value. */
+int fp_api_imgfmt_announced(void);
+
 /* Stream image_url into buf (capacity cap, FP_IMAGE_BUF_BYTES). The body
  * is either the legacy raw image (FP_IMAGE_BYTES) or a container whose
- * length is within the window fp_body_len_plausible accepts; the SHA-256
+ * length is within the window fp_body_len_plausible_for accepts for the
+ * announced version; the SHA-256
  * is computed over every received byte. Returns ESP_OK only when the
  * length gate passes AND the hash matches expected_hash ("sha256:<hex>")
  * - the gate that keeps an unverified buffer from ever reaching the

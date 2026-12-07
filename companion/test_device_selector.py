@@ -181,10 +181,11 @@ def test_live_frame_is_current_by_default_with_its_default_name(fleet_app):
     assert current[0].select_one(".frame-row__name").text().strip() == "Orly frame"
 
 
-def test_the_fleet_page_has_no_frame_button_and_adds_a_frame_from_its_list(fleet_app):
+def test_the_fleet_page_has_no_frame_button_and_prepares_a_frame_from_its_list(fleet_app):
     _, _, page = _fleet_get(fleet_app, "/fleet")
     assert "frame-menu" not in page
-    assert re.findall(r'<a class="fleet-add-button" href="(/pair-frame)">', page)
+    assert re.findall(r'<a class="fleet-prepare-button" href="(/fleet/prepare)">', page)
+    assert "fleet-add-button" not in page
     assert "dlg-add-frame" not in page
 
 

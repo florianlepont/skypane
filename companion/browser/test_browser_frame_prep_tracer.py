@@ -113,14 +113,23 @@ def _wait(page, *states, timeout=30000):
 
 
 def _open(rig):
+    """Open the page, wait for the release to load, press Continue (step 2)."""
     response = rig.page.goto(rig.server.url("/fleet/prepare"))
     assert _wait(rig.page, "idle") == "idle"
+    fp.press_continue(rig.page)
     return response
 
 
 def _choose_port(rig, *states):
-    rig.page.click("#prepare-connect")
-    return _wait(rig.page, *states)
+    """Ask for the USB port with Connect the frame, or with Try again once a
+    frame was refused or failed at step 3; after a finished frame the next one
+    is started first."""
+    page = rig.page
+    if page.locator("#prepare-another").is_visible():
+        page.click("#prepare-another")
+    page.click("#prepare-connect" if page.locator("#prepare-connect").is_visible()
+               else "#prepare-retry")
+    return _wait(page, *states)
 
 
 def _prepare(rig):
@@ -255,11 +264,11 @@ def test_no_write_before_prepare_click_and_no_address_is_typed(start):
     rig = start()
     _open(rig)
     page = rig.page
-    # Before any chip is read the button cannot be pressed, and the only field
-    # is the optional battery pack note: no address is typed.
+    # Before any chip is read the button cannot be pressed, and nothing is
+    # typed: no address and no other field.
     assert page.locator("#prepare-go").is_disabled()
     typed = page.locator("input:not([type=hidden]), textarea")
-    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == ["prepare-note"]
+    assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == []
 
     assert _choose_port(rig, "ready") == "ready"
     assert page.locator("#prepare-address").inner_text() == CHIP_MAC

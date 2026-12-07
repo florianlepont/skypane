@@ -16,11 +16,15 @@ from typing import NamedTuple
 from companion import i18n
 from companion.pages import update_page
 from companion.ui import (
-    components as ui_components, groups as ui_groups, modal as ui_modal, segmented as ui_segmented)
-from companion.ui.base import escape_html, escaped_message, icon_html
+    components as ui_components, groups as ui_groups, modal as ui_modal,
+    segmented as ui_segmented, time as ui_time)
+from companion.ui.base import PROMOTE_LABEL_SCRIPT_SRC, escape_html, escaped_message, icon_html
 from server.firmware import offer as firmware_offer, versions
 
 PAGE_ROUTE = "/console/versions"
+# The scripts the page loads beyond the shared ones: promote-label.js names the
+# chosen release on the Promote button.
+PAGE_SCRIPTS = (PROMOTE_LABEL_SCRIPT_SRC,)
 RECOMMEND_ROUTE = "/update/recommend"
 CLEAR_ROUTE = "/update/recommend/clear"
 PAUSE_ROUTE = "/update/pause"
@@ -101,8 +105,14 @@ _EMPTY_TITLE = i18n.msg("release_policy.empty_title", "No promoted release")
 _EMPTY_DETAIL = i18n.msg(
     "release_policy.empty_detail", "Automatic frames get nothing until you promote one.")
 _PROMOTE_LABEL = i18n.msg("release_policy.promote_label", "Promote a release")
-_FIELD_RELEASE = i18n.msg("release_policy.field_release", "Release")
-_PROMOTE_RELEASE = i18n.msg("release_policy.promote_release", "Promote release")
+_PROMOTE_NAMED = i18n.msg("release_policy.promote_named", "Promote %s")
+# Stands for the version in the button's wording template ("%s" would read as a
+# catalogue mistake in the served page).
+_VERSION_TOKEN = "#"
+_CHOOSE_OTHER = i18n.msg("release_policy.choose_other", "Choose another version")
+_PROMOTE_SELECTED = i18n.msg("release_policy.promote_selected", "Promote the selected version")
+_NEWEST = i18n.msg("release_policy.newest", "Newest")
+_FRAMES_RUNNING = i18n.msg("release_policy.frames_running", "Frames running it: %d of %d")
 _NO_CANDIDATES = i18n.msg(
     "release_policy.no_candidates", "No release can be promoted yet.")
 _CRITICAL_LABEL = i18n.msg("release_policy.critical_label", "Critical release")
@@ -113,7 +123,7 @@ _CRITICAL_DETAIL = i18n.msg(
 _POLICY_LABEL = i18n.msg("release_policy.policy_label", "Release policy")
 _ROW_PROMOTED = i18n.msg("release_policy.row_promoted", "Promoted")
 _ROW_BREAKER = i18n.msg("release_policy.row_breaker", "Breaker")
-_BREAKER_VALUE = i18n.msg("release_policy.breaker_value", "%d h · %d/%d failed")
+_BREAKER_VALUE = i18n.msg("release_policy.breaker_value", "%d h · %d/%d owners failed")
 _PAUSE = i18n.msg("release_policy.pause", "Pause")
 _CLEAR = i18n.msg("release_policy.clear", "Cancel promotion")
 _RESUME_CLEAR = i18n.msg("release_policy.resume_clear", "Resume and clear the failures")
@@ -123,11 +133,12 @@ _PAUSED_DETAIL = i18n.msg(
     "No more offers, even for frames that already received it.")
 _TRIP_TITLE = i18n.msg("release_policy.trip_title", "Paused automatically")
 _TRIP_DETAIL = i18n.msg(
-    "release_policy.trip_detail", "%d different frames failed within %d h of promotion.")
+    "release_policy.trip_detail",
+    "%d different owners had a frame fail within %d h of promotion.")
 _PAUSED_LABEL = i18n.msg("release_policy.paused_label", "Paused releases")
 _PAUSED_BY_ADMIN = i18n.msg("release_policy.paused_by_admin", "Paused by an administrator")
 _PAUSED_BY_BREAKER = i18n.msg(
-    "release_policy.paused_by_breaker", "Paused automatically after failures on %d frames")
+    "release_policy.paused_by_breaker", "Paused automatically after failures for %d owners")
 
 _ERRORS_LABEL = i18n.msg("release_policy.errors_label", "Frames in error")
 _RETRY = i18n.msg("release_policy.retry", "Retry")
@@ -266,23 +277,35 @@ def confirm_critical_html(hardware_type, version):
         CRITICAL_ROUTE, hidden, i18n.t(_CRITICAL_BUTTON), hardware_type)
 
 
+class Candidate(NamedTuple):
+    """A release that can be promoted: its version, when it was released
+    (an ISO instant or None) and its owner note ("" when it has none)."""
+
+    version: str
+    released_at: str | None
+    note: str
+
+
 class Section(NamedTuple):
     """One hardware type's facts for the page: the promoted release, the paused
-    releases, the breaker's count of failed frames on the promoted release, the
-    releases that can be promoted (newest first) and one row per frame."""
+    releases, the breaker's count of owners with a failed frame on the promoted release, the
+    `Candidate`s that can be promoted (newest first), one row per frame and the
+    instant the ages are measured from."""
 
     hardware_type: str
     label: str
     recommended: dict | None
     paused: list
-    breaker_frames: int
+    breaker_owners: int
     candidates: list
     rows: list
+    now: str = ""
 
 
-def build_section(hardware_type, label, registry, view, rows):
-    """The `Section` of one type from its registry document, its update view
-    and the per-frame rows of `firmware_frames.type_rows_for`."""
+def build_section(hardware_type, label, registry, view, rows, now=""):
+    """The `Section` of one type from its registry document, its update view,
+    the per-frame rows of `firmware_frames.type_rows_for` and the current
+    instant."""
     policy = view.get("policy") or {}
     recommended = policy.get("recommended")
     paused = list(policy.get("paused") or [])
@@ -291,12 +314,14 @@ def build_section(hardware_type, label, registry, view, rows):
     if recommended:
         skip.add(recommended["version"])
     candidates = [
-        release["version"] for release in view.get("releases") or []
+        Candidate(release["version"], release.get("released_at"), owner_note(release))
+        for release in view.get("releases") or []
         if not release.get("bench") and release["version"] not in skip
         and versions.at_or_above_floor(release["version"], floor)]
     evidence = (registry.get("policy") or {}).get("breaker") or {}
-    seen = len(evidence.get(recommended["version"], {})) if recommended else 0
-    return Section(hardware_type, label, recommended, paused, seen, candidates, list(rows))
+    seen = firmware_offer.breaker_owner_count(evidence.get(recommended["version"])) if recommended else 0
+    return Section(
+        hardware_type, label, recommended, paused, seen, candidates, list(rows), now)
 
 
 class Progress(NamedTuple):
@@ -425,13 +450,13 @@ def _critical_row(section):
 
 
 # The hours after promotion in which the breaker counts failures, and how many
-# different failing frames pause a release on their own.
+# different owners of failing frames pause a release on their own.
 _BREAKER_HOURS = firmware_offer.BREAKER_EARLY_WINDOW_S // _HOUR_S
-_BREAKER_FRAMES = firmware_offer.BREAKER_DISTINCT_FRAMES
+_BREAKER_OWNERS = firmware_offer.BREAKER_DISTINCT_OWNERS
 
 
 def _breaker_value(section):
-    return i18n.t(_BREAKER_VALUE) % (_BREAKER_HOURS, section.breaker_frames, _BREAKER_FRAMES)
+    return i18n.t(_BREAKER_VALUE) % (_BREAKER_HOURS, section.breaker_owners, _BREAKER_OWNERS)
 
 
 def _policy_rows(section):
@@ -485,24 +510,134 @@ def policy_html(section):
     return _pause_notice_html(section) + group + _actions_html(section)
 
 
+def _when_html(candidate, now, released_template=None):
+    """The date a release came out and, when the instant is known, its age."""
+    when = ui_time.absolute_time_html(candidate.released_at)
+    if released_template is not None:
+        when = _fill(released_template, when)
+    if now:
+        when += " · " + ui_time.relative_time_html(
+            candidate.released_at, now, fallback="", with_title=True)
+    return when
+
+
+def _frames_running_html(section, candidate):
+    """How many of the type's frames run this release; "" with no frame."""
+    if not section.rows:
+        return ""
+    running = sum(1 for row in section.rows if row.get("running_version") == candidate.version)
+    return '<p class="text-hint promote-hero__facts">%s</p>' % escape_html(
+        i18n.t(_FRAMES_RUNNING) % (running, len(section.rows)))
+
+
+def _newest_pill():
+    return ui_components.pill_html(i18n.t(_NEWEST), tone="ok")
+
+
+def _hero_html(section, candidate):
+    """The newest release, which leads the card: its Newest mark, its version
+    large, when it came out, the frames that run it and its owner note."""
+    when = (
+        '<p class="text-hint promote-hero__facts">%s</p>' % _when_html(
+            candidate, section.now, update_page.RELEASED_AGO_TEMPLATE)
+        if candidate.released_at else "")
+    note = (
+        '<div class="promote-hero__note"><p class="text-hint promote-hero__note-label">%s</p>'
+        '<blockquote class="release-note">%s</blockquote></div>' % (
+            escaped_message(_OWNER_NOTE), escape_html(candidate.note))
+        if candidate.note else "")
+    return (
+        '<div class="promote-hero"><p class="promote-hero__eyebrow">%s</p>'
+        '<p class="promote-hero__version mono">%s</p>%s%s%s</div>'
+    ) % (_newest_pill(), escape_html(candidate.version), when,
+         _frames_running_html(section, candidate), note)
+
+
+def _choice_html(section, index, candidate):
+    """One release of the list: a radio row of the form's `version` field with
+    its version, its Newest mark, its date and age and its owner note. The
+    newest is the one checked until another is chosen."""
+    first = index == 0
+    when = (
+        '<span class="text-hint promote-opt__meta">%s</span>' % _when_html(candidate, section.now)
+        if candidate.released_at else "")
+    note = (
+        '<span class="text-hint promote-opt__note">%s</span>' % escape_html(candidate.note)
+        if candidate.note else "")
+    return (
+        '<li><label class="promote-opt">'
+        '<input type="radio" class="promote-opt__radio%s" name="%s" value="%s"%s>'
+        '<span class="promote-opt__text"><span class="promote-opt__head">'
+        '<span class="promote-opt__version mono">%s</span>%s</span>%s%s</span></label></li>'
+    ) % (
+        " promote-opt__radio--newest" if first else "", VERSION_FIELD,
+        escape_html(candidate.version), " checked" if first else "",
+        escape_html(candidate.version), _newest_pill() if first else "", when, note)
+
+
+def _choices_html(section):
+    """The secondary control: a closed disclosure holding every release that can
+    be promoted, newest first, as radio rows of the same form. The browser
+    submits the checked one, with or without a script."""
+    items = "".join(
+        _choice_html(section, index, candidate)
+        for index, candidate in enumerate(section.candidates))
+    return (
+        '<details class="promote-more"><summary class="promote-more__summary">'
+        '<span>%s</span>%s</summary><ul class="promote-list">%s</ul></details>'
+    ) % (escaped_message(_CHOOSE_OTHER),
+         icon_html("icon-chevron-right", 16, "promote-more__chevron"), items)
+
+
+def _promote_button_html(candidates):
+    """The one primary button. With a choice, it names the newest release while
+    that one is checked and reads "the selected version" once another is (a
+    style rule on the checked radio swaps the two, with no script). With
+    promote-label.js running, it names the exact checked release from its
+    `data-promote-template`."""
+    newest = i18n.t(_PROMOTE_NAMED) % candidates[0].version
+    if len(candidates) < 2:
+        return ui_components.button_html(newest, "primary", button_type="submit")
+    label = (
+        '<span class="promote-btn__named">%s</span><span class="promote-btn__other">%s</span>'
+        % (escape_html(newest), escaped_message(_PROMOTE_SELECTED)))
+    return '<button type="submit" class="btn btn--primary" data-promote-template="%s">%s</button>' % (
+        escape_html(i18n.t(_PROMOTE_NAMED) % _VERSION_TOKEN), label)
+
+
+def _critical_row_html(field_id):
+    """The critical release as a settings row: a warning-tinted badge, the title,
+    the one-line hint and the switch (a native checkbox drawn as the app's
+    switch) at the right. The whole row is the switch's label."""
+    return (
+        '<label class="settings-checkbox promote-critical" for="%(id)s">'
+        '<span class="row__chip promote-critical__badge" aria-hidden="true">%(icon)s</span>'
+        '<span class="promote-critical__text">'
+        '<span class="promote-critical__title" id="%(id)s-title">%(title)s</span>'
+        '<span class="text-hint" id="%(id)s-hint">%(hint)s</span></span>'
+        '<input type="checkbox" id="%(id)s" name="%(name)s" value="%(on)s" '
+        'aria-labelledby="%(id)s-title" aria-describedby="%(id)s-hint"></label>'
+    ) % {
+        "id": escape_html(field_id), "icon": icon_html("icon-bolt", 18), "name": CRITICAL_FIELD,
+        "on": CRITICAL_ON, "title": escaped_message(_CRITICAL_LABEL),
+        "hint": escaped_message(_CRITICAL_DETAIL)}
+
+
 def _promote_form_html(section):
-    """The promote card: a release to choose, the critical switch and the
-    button. The note owners see is the release's own message, shown on the
-    confirmation page, never typed here."""
-    field_id = "promote-%s" % escape_html(section.hardware_type)
-    options = "".join(
-        '<option value="%s">%s</option>' % (escape_html(v), escape_html(v))
-        for v in section.candidates)
-    select = (
-        '<div class="modal__field"><label for="%s">%s</label>'
-        '<select id="%s" name="%s">%s</select></div>') % (
-            field_id, escaped_message(_FIELD_RELEASE), field_id, VERSION_FIELD, options)
-    critical = ui_components.form_switch_html(
-        field_id + "-critical", CRITICAL_FIELD, i18n.t(_CRITICAL_LABEL))
-    detail = '<p class="text-label">%s</p>' % escaped_message(_CRITICAL_DETAIL)
-    actions = '<div class="update-actions">%s</div>' % _button(_PROMOTE_RELEASE, "primary")
+    """The promote card's form: the newest release with its facts, the other
+    releases behind a disclosure of radio rows, the critical switch and the one
+    primary button. The note owners see is the release's own message, shown on
+    the confirmation page, never typed here."""
+    newest = section.candidates[0]
+    many = len(section.candidates) > 1
+    body = (
+        _hero_html(section, newest)
+        + (_choices_html(section) if many else _hidden(VERSION_FIELD, newest.version))
+        + _critical_row_html("promote-%s-critical" % section.hardware_type)
+        + '<div class="update-actions promote-actions">%s</div>' % _promote_button_html(
+            section.candidates))
     return _post_form(
-        RECOMMEND_ROUTE, section.hardware_type, "", select + critical + detail + actions)
+        RECOMMEND_ROUTE, section.hardware_type, "", body, css="promote-form")
 
 
 def promote_card_html(section):
@@ -514,7 +649,7 @@ def promote_card_html(section):
         _promote_form_html(section) if section.candidates
         else '<p class="text-label">%s</p>' % escaped_message(_NO_CANDIDATES))
     return notice + ui_groups.group_panel(
-        body, i18n.t(_PROMOTE_LABEL), "promote-label-%s" % section.hardware_type)
+        body, i18n.t(_PROMOTE_LABEL), "promote-label-%s" % section.hardware_type, "promote")
 
 
 def _paused_detail(row):

@@ -18,15 +18,17 @@
  * port and drops the secret. Once the frame is registered the page shows its
  * label link and polls the first-contact status of its label id.
  *
- * The page keeps one small model (state, failed step, alert, status, address,
- * busy) and `render()` derives everything visible from it: the step marked
- * `aria-current="step"`, the enabled controls, where the alert sits. A browser
- * with no Web Serial is told so and nothing else is attempted.
+ * The page keeps one small model (state, whether Continue was pressed, failed
+ * step, alert, status, address, busy) and `render()` derives everything
+ * visible from it: the one open step (marked `aria-current="step"`), the steps
+ * before it collapsed to one line, the steps after it not shown, the enabled
+ * controls, where the alert sits. A browser with no Web Serial is told so and
+ * nothing else is attempted.
  *
  * The secret and the image that holds it live in function scope only: not in
  * the DOM, a data attribute, storage, history, an address, a header or a log
  * line. The terminal of the flasher library receives progress lines for the
- * "Technical details" area and never a written byte. Status and label requests
+ * "Details for support" area and never a written byte. Status and label requests
  * carry only the random label id.
  */
 import * as flasher from "/static/frame-prep/flasher.js";
@@ -34,12 +36,11 @@ import * as plan from "/static/frame-prep/plan.js";
 import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
 
 const MAX_LOG_LINES = 200;
+const MAX_CHIP_NAME = 80;
 const CANCELLED_PORT = "NotFoundError";
 const STEP_ORDER = ["type", "port", "check"];
 // Where a failure is shown: a step not listed here is the last one.
 const STEP_OF_FAILURE = { download: "type", signature: "type", connect: "port", check: "port" };
-// The failures that offer "Try again" (a frame that was being written).
-const RETRY_AFTER = new Set(["plan", "write", "verify", "commit"]);
 const POLL_INTERVAL_MS = 5000;
 const POLL_GIVE_UP_MS = 600000;
 const LABEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -79,20 +80,29 @@ function fill(text, value) {
 function elements() {
   const byId = (id) => document.getElementById(id);
   const steps = {};
+  const bodies = {};
   for (const name of STEP_ORDER) {
     steps[name] = document.querySelector('[data-prepare-step="' + name + '"]');
+    bodies[name] = steps[name].querySelector(".prepare-step__body");
   }
   return {
     mount: byId("prepare"),
     steps,
+    bodies,
     type: byId("prepare-type"),
     release: byId("prepare-release"),
+    recommended: byId("prepare-recommended"),
+    summary: byId("prepare-summary-type"),
     typeName: byId("prepare-type-name"),
-    note: byId("prepare-note"),
+    chip: byId("prepare-chip"),
+    facts: byId("prepare-facts"),
+    next: byId("prepare-continue"),
     connect: byId("prepare-connect"),
     go: byId("prepare-go"),
     retry: byId("prepare-retry"),
+    startOver: byId("prepare-start-over"),
     another: byId("prepare-another"),
+    details: byId("prepare-details"),
     addressRow: byId("prepare-address-row"),
     address: byId("prepare-address"),
     expectedRow: byId("prepare-expected-row"),
@@ -103,7 +113,6 @@ function elements() {
     log: byId("prepare-log"),
     done: byId("prepare-done"),
     donePack: byId("prepare-done-pack"),
-    doneNote: byId("prepare-done-note"),
     labelLink: byId("prepare-label-link"),
     contact: byId("prepare-contact"),
     contactHint: byId("prepare-contact-hint"),
@@ -123,16 +132,34 @@ function newRun() {
   return { ready: null };
 }
 
-/** The step to mark as in progress for a page state. */
+/** The step that is open for a page state: step 1 until Continue is pressed
+ * (and while the release loads, or cannot), then the step the state belongs to. */
 function activeStep(model) {
   const { state, failStep } = model;
-  if (state === "unsupported" || state === "loading") return "type";
+  if (!model.started || state === "unsupported" || state === "loading") return "type";
   if (state === "failed") return STEP_OF_FAILURE[failStep] || "check";
   if (state === "refused") return failStep === "board" ? "port" : "check";
-  if (state === "idle" || state === "connecting" || state === "checking" || state === "done") {
-    return "port";
-  }
+  if (state === "idle" || state === "connecting" || state === "checking") return "port";
   return "check";
+}
+
+/** How each step is shown: "current" (open), "done" (one line) or "later" (not
+ * shown). A finished frame collapses the first two and leaves the rest to the
+ * finished panel. */
+function stepStates(model) {
+  if (model.state === "done") return { type: "done", port: "done", check: "later" };
+  const index = STEP_ORDER.indexOf(activeStep(model));
+  const states = {};
+  STEP_ORDER.forEach((name, position) => {
+    states[name] = position < index ? "done" : position === index ? "current" : "later";
+  });
+  return states;
+}
+
+/** True for a state that ends a frame without registering it, at step 3. */
+function failedAtCheck(model) {
+  const { state } = model;
+  return (state === "failed" || state === "refused") && activeStep(model) === "check";
 }
 
 function start() {
@@ -146,8 +173,8 @@ function start() {
   const prefill = { address: "" };
   const lines = [];
   const model = {
-    state: "loading", failStep: "", alert: "", alertLink: "", status: "", address: "",
-    busy: false,
+    state: "loading", started: false, failStep: "", alert: "", alertTitle: "", alertLink: "",
+    status: "", address: "", chipName: "", busy: false,
   };
   const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
   const contact = {
@@ -160,66 +187,86 @@ function start() {
       if (ui.alert.parentNode !== alertHome.parent) {
         alertHome.parent.insertBefore(ui.alert, alertHome.next);
       }
-    } else if (ui.alert.parentNode !== ui.steps[step]) {
-      ui.steps[step].appendChild(ui.alert);
+    } else if (ui.alert.parentNode !== ui.bodies[step]) {
+      ui.bodies[step].appendChild(ui.alert);
     }
+  }
+
+  /** The line a finished first step collapses to: the type and the release. */
+  function summaryText() {
+    const chosen = ui.type.selectedOptions[0];
+    return (chosen ? chosen.dataset.name : "") + " \u00b7 " + ui.release.value;
   }
 
   /** Everything visible, as a function of the model and the session. */
   function render() {
     const unsupported = model.state === "unsupported";
-    const step = activeStep(model);
-    const index = STEP_ORDER.indexOf(step);
+    const states = stepStates(model);
     for (const name of STEP_ORDER) {
-      if (name === step) ui.steps[name].setAttribute("aria-current", "step");
+      if (states[name] === "current") ui.steps[name].setAttribute("aria-current", "step");
       else ui.steps[name].removeAttribute("aria-current");
-      ui.steps[name].dataset.reached = String(STEP_ORDER.indexOf(name) <= index);
+      ui.steps[name].dataset.reached = String(states[name] !== "later");
+      ui.steps[name].dataset.stepState = states[name];
     }
     ui.mount.dataset.state = model.state;
     if (model.failStep) ui.mount.dataset.step = model.failStep;
     else delete ui.mount.dataset.step;
-    placeAlert(step);
+    placeAlert(activeStep(model));
     paintAlert();
     ui.alert.hidden = !model.alert;
     ui.status.textContent = model.status;
+    // The finished panel says what the status line says: keep it for assistive technology only.
+    ui.status.classList.toggle("visually-hidden", model.state === "done");
+    ui.summary.textContent = summaryText();
+    ui.recommended.hidden = !(ui.release.selectedOptions[0]
+      && ui.release.selectedOptions[0].hasAttribute("data-recommended"));
     ui.address.textContent = model.address;
+    ui.chip.textContent = model.chipName;
     ui.addressRow.hidden = !model.address;
+    ui.facts.hidden = !model.address;
     const locked = unsupported || model.busy;
     ui.type.disabled = locked;
     ui.release.disabled = locked;
-    if (ui.note) ui.note.disabled = locked;
+    ui.next.disabled = locked || !session.files;
     ui.connect.disabled = locked || !session.files;
     ui.go.disabled = locked || !run.ready || (reset && !confirmed());
     if (ui.confirm) ui.confirm.disabled = locked || !run.ready;
     if (ui.expectedRow) ui.expectedRow.hidden = !prefill.address;
-    ui.go.hidden = model.state === "done"
-      || (model.state === "refused" && model.failStep === "verdict");
-    const written = model.state === "failed" && RETRY_AFTER.has(model.failStep);
+    const failed = failedAtCheck(model);
+    ui.go.hidden = model.state === "done" || failed;
     ui.retry.disabled = locked;
-    ui.retry.hidden = !written;
-    if (ui.another) {
-      ui.another.disabled = locked;
-      ui.another.hidden = !(written || model.state === "done");
-    }
+    ui.retry.hidden = !failed;
+    ui.startOver.disabled = locked;
+    ui.startOver.hidden = !failed;
+    ui.details.hidden = !failed;
+    ui.another.disabled = locked;
   }
 
   /** The alert's words and, when the verdict allows a reset, the link to it. */
   function paintAlert() {
-    const key = model.alert + "\n" + model.alertLink;
+    const key = model.alertTitle + "\n" + model.alert + "\n" + model.alertLink;
     if (ui.alert.dataset.painted === key) return;
     ui.alert.dataset.painted = key;
     ui.alert.textContent = "";
     if (!model.alert) return;
-    if (!model.alertLink) {
-      ui.alert.textContent = model.alert;
+    const line = document.createElement(model.alertTitle ? "p" : "span");
+    if (model.alertLink) {
+      const link = document.createElement("a");
+      link.href = model.alertLink;
+      link.textContent = texts.reset_link;
+      line.append(model.alert + " ", link);
+    } else {
+      line.textContent = model.alert;
+    }
+    if (!model.alertTitle) {
+      ui.alert.append(line);
       return;
     }
-    const line = document.createElement("span");
-    const link = document.createElement("a");
-    link.href = model.alertLink;
-    link.textContent = texts.reset_link;
-    line.append(model.alert + " ", link);
-    ui.alert.append(line);
+    const title = document.createElement("p");
+    title.className = "field-error pair-alert__title";
+    title.textContent = model.alertTitle;
+    line.className = "pair-alert__detail";
+    ui.alert.append(title, line);
   }
 
   /** The administrator has typed back the address the chip reported. */
@@ -235,8 +282,11 @@ function start() {
   }
 
   const show = (patch) => {
-    // An alert set without a link has none: the link belongs to one verdict.
-    if ("alert" in patch && !("alertLink" in patch)) patch.alertLink = "";
+    // An alert set without a link or a title has none: both belong to one verdict.
+    if ("alert" in patch) {
+      if (!("alertLink" in patch)) patch.alertLink = "";
+      if (!("alertTitle" in patch)) patch.alertTitle = "";
+    }
     Object.assign(model, patch);
     render();
   };
@@ -289,15 +339,15 @@ function start() {
     session.files = null;
     dropRun();
     show({
-      state: "loading", failStep: "", alert: "", address: "", busy: false,
-      status: texts.loading,
+      state: "loading", started: false, failStep: "", alert: "", address: "", chipName: "",
+      busy: false, status: texts.loading,
     });
     try {
       const loaded = await loadFiles(ui.type.value, ui.release.value);
       if (token !== session.loadToken) return;
       session.manifest = loaded.manifest;
       session.files = loaded.files;
-      show({ state: "idle", status: texts.ready_to_connect });
+      show({ state: "idle", status: "" });
     } catch (error) {
       if (token !== session.loadToken) return;
       fail(error instanceof StepError ? error : new StepError("download"));
@@ -315,8 +365,9 @@ function start() {
   function fail(error) {
     dropRun();
     show({
-      state: "failed", failStep: error.step, alert: failureText(error), status: "",
-      address: "", busy: false,
+      state: "failed", failStep: error.step, alert: failureText(error),
+      alertTitle: STEP_OF_FAILURE[error.step] ? "" : texts.failed_title, status: "",
+      address: "", chipName: "", busy: false,
     });
   }
 
@@ -328,7 +379,7 @@ function start() {
     }
   }
 
-  /** Back to step 2 for the next frame: a new run, the terminal, the note, the
+  /** Back to step 2 for the next frame: a new run, the terminal, the
    * address, the alert and the finished panel cleared (and the address a reset
    * was opened for, which belonged to the frame just done). Only the hardware type
    * and the release (and the files loaded for them) stay. */
@@ -339,17 +390,31 @@ function start() {
     hideDone();
     lines.length = 0;
     ui.log.textContent = "";
-    if (ui.note) ui.note.value = "";
     show({
-      state: "idle", failStep: "", alert: "", address: "", busy: false,
+      state: "idle", failStep: "", alert: "", address: "", chipName: "", busy: false,
       status: texts.ready_to_connect,
     });
   }
 
-  async function chooseFrame() {
-    if (model.state === "done") beginRun();
+  /** Back to step 1 with nothing of the last frame kept: the chip, the address,
+   * the alert, the terminal and the finished panel are cleared and the
+   * release files are loaded and checked again. */
+  function startOver() {
     dropRun();
-    show({ alert: "", alertLink: "", address: "", failStep: "", busy: true });
+    prefill.address = "";
+    hideDone();
+    lines.length = 0;
+    ui.log.textContent = "";
+    show({
+      state: "loading", started: false, failStep: "", alert: "", address: "", chipName: "",
+      busy: false, status: "",
+    });
+    loadRelease();
+  }
+
+  async function chooseFrame() {
+    dropRun();
+    show({ alert: "", address: "", chipName: "", failStep: "", busy: true });
     let port;
     try {
       port = await navigator.serial.requestPort();
@@ -386,7 +451,7 @@ function start() {
       await flasher.finish();
       show({
         state: "refused", failStep: "verdict", alert: texts.refused_prefill_mismatch,
-        status: "", busy: false,
+        alertTitle: texts.failed_title, status: "", busy: false,
       });
       return;
     }
@@ -417,6 +482,12 @@ function start() {
     return config.resetUrl + "#" + fragment;
   }
 
+  /** What the chip calls itself (the library's description), or its family. */
+  function chipName(chip) {
+    const named = typeof chip.chip === "string" ? chip.chip.trim() : "";
+    return (named || String(chip.family || "")).slice(0, MAX_CHIP_NAME);
+  }
+
   async function settleVerdict(answer, chip) {
     const allowed = reset
       ? answer.reset_allowed === true && RESETTABLE.has(answer.verdict)
@@ -426,7 +497,7 @@ function start() {
       const refusal = reset ? resetRefusal(answer) : texts["refused_" + answer.verdict];
       if (!refusal) throw new StepError("check");
       show({
-        state: "refused", failStep: "verdict", alert: refusal,
+        state: "refused", failStep: "verdict", alert: refusal, alertTitle: texts.failed_title,
         alertLink: reset ? "" : resetLinkFor(answer, chip), status: "", busy: false,
       });
       return;
@@ -434,13 +505,16 @@ function start() {
     if (!answer.api_base) {
       await flasher.finish();
       show({
-        state: "refused", failStep: "verdict", alert: texts.address_not_set, status: "",
-        busy: false,
+        state: "refused", failStep: "verdict", alert: texts.address_not_set,
+        alertTitle: texts.failed_title, status: "", busy: false,
       });
       return;
     }
     run.ready = { mac: chip.mac, apiBase: answer.api_base };
-    show({ state: "ready", status: texts.ready, address: chip.mac, busy: false });
+    show({
+      state: "ready", status: texts.ready, address: chip.mac, chipName: chipName(chip),
+      busy: false,
+    });
   }
 
   async function writeAndVerify(regions) {
@@ -457,7 +531,6 @@ function start() {
   async function prepareFrame() {
     show({ alert: "", failStep: "", busy: true });
     const target = run.ready;
-    const note = ui.note ? ui.note.value.trim() : "";
     let secret = newSecretHex();
     let image = null;
     let regions = null;
@@ -480,7 +553,6 @@ function start() {
         release: ui.release.value,
         secret_sha256: secretHash,
       };
-      if (note) fields.note = note;
       committed = await step("commit", () => post(config.commitUrl, fields));
     } catch (error) {
       failure = error instanceof StepError ? error : new StepError("write");
@@ -495,8 +567,7 @@ function start() {
       fail(failure);
       return;
     }
-    if (ui.note) ui.note.value = "";
-    showDone(committed, note);
+    showDone(committed);
     show({ state: "done", failStep: "", status: texts.done, address: "", busy: false });
   }
 
@@ -616,12 +687,11 @@ function start() {
     }
   }
 
-  function showDone(answer, note) {
+  function showDone(answer) {
     const labelId = LABEL_ID.test((answer && answer.label_id) || "") ? answer.label_id : "";
     const pack = !reset && answer && answer.pack_mah ? answer.pack_mah : null;
     ui.donePack.textContent = pack === null ? "" : fill(texts.pack_value, formatMah(pack));
-    ui.doneNote.textContent = note ? fill(texts.pack_note, note) : "";
-    ui.donePack.parentElement.hidden = pack === null && !note;
+    ui.donePack.parentElement.hidden = pack === null;
     if (labelId) {
       ui.labelLink.href = config.labelPrefix + labelId;
       ui.labelLink.hidden = false;
@@ -697,9 +767,11 @@ function start() {
     loadRelease();
   });
   ui.release.addEventListener("change", loadRelease);
+  ui.next.addEventListener("click", () => show({ started: true, status: texts.ready_to_connect }));
   ui.connect.addEventListener("click", guarded(chooseFrame));
   ui.retry.addEventListener("click", guarded(chooseFrame));
-  if (ui.another) ui.another.addEventListener("click", beginRun);
+  ui.startOver.addEventListener("click", startOver);
+  ui.another.addEventListener("click", beginRun);
   if (ui.confirm) ui.confirm.addEventListener("input", render);
   ui.go.addEventListener("click", prepareFrame);
   document.addEventListener("visibilitychange", () => {
@@ -714,7 +786,10 @@ function start() {
   if (reset) applyPrefill();
   // Web Serial is detected, not inferred from a browser name.
   if (!("serial" in navigator)) {
-    show({ state: "unsupported", alert: texts.unsupported_browser, status: "" });
+    show({
+      state: "unsupported", alert: texts.unsupported_browser,
+      alertTitle: texts.unsupported_title, status: "",
+    });
     return;
   }
   loadRelease();

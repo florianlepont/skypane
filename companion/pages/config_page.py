@@ -453,6 +453,7 @@ def _render_current_values(ctx):
         "quiet_start": device_cfg.get("quiet_hours_start", device_config.DEFAULT_QUIET_HOURS_START),
         "quiet_end": device_cfg.get("quiet_hours_end", device_config.DEFAULT_QUIET_HOURS_END),
         "wake_interval_s": wake_interval_s,
+        "redraw_interval_s": device_cfg.get("redraw_interval_s"),
         "calendar_theme_id": device_cfg.get("calendar_theme_id"),
         "timezone": device_cfg.get("timezone", device_config.DEFAULT_TIMEZONE),
     }
@@ -513,7 +514,8 @@ def _group_builders(ctx, values, errors, submitted, next_wake_clock):
         screens.GROUP_WAKE_INTERVAL: lambda: wake_interval_group(
             values["wake_interval_s"], errors=errors, submitted=submitted,
             next_wake_clock=next_wake_clock,
-            default_interval_s=ctx.wake_interval_env_default),
+            default_interval_s=ctx.wake_interval_env_default,
+            redraw_interval_s=values["redraw_interval_s"]),
     }
 
 
@@ -809,6 +811,7 @@ def handle_post(form, ctx, errors=None):
         lambda: form_post.resolve_led(form, errors),
         lambda: _resolve_quiet_hours(form, scope, errors, times=False),
         lambda: form_post.resolve_wake_interval(form, errors),
+        lambda: form_post.resolve_redraw_period(form, errors),
         lambda: form_post.resolve_display(form, errors),
         lambda: _resolve_timezone(
             form, scope, errors, (ctx.device_config or {}).get(
