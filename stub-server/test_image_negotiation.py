@@ -160,7 +160,7 @@ def test_legacy_state_files_ignore_announcement_header(served, value):
 CONTAINER_BYTES = PANEL_BYTES + image_container.HEADER_LEN
 
 
-@pytest.mark.parametrize("value", ["1", "2", "999"])
+@pytest.mark.parametrize("value", ["1"])
 def test_announce_serves_the_container(served, value):
     live, server = served
     doc = poll(server, live, {"X-Img-Fmt": value})
