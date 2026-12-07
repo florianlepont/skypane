@@ -131,6 +131,24 @@ MESSAGES = {
     "display.wake_interval_shortcuts": "Raccourcis",
     "display.wake_interval_decrease": "Diminuer d’une minute",
     "display.wake_interval_increase": "Augmenter d’une minute",
+    # The redraw period: choices keep a non-breaking space before the unit.
+    "display.redraw_period": "Rafraîchissement de l’image",
+    "display.redraw_period_off": "Désactivé",
+    "display.redraw_period_15_min": "15\u00a0min",
+    "display.redraw_period_30_min": "30\u00a0min",
+    "display.redraw_period_1_h": "1\u00a0h",
+    "display.redraw_period_2_h": "2\u00a0h",
+    "display.redraw_period_3_h": "3\u00a0h",
+    "display.redraw_period_6_h": "6\u00a0h",
+    "display.redraw_period_12_h": "12\u00a0h",
+    "display.redraw_period_cost":
+        "Un nouvel avion apparaît au plus tard après %s\u00a0; un changement de "
+        "réglage au plus tard après %s.",
+    "display.redraw_period_cost_only_period":
+        "Un nouvel avion apparaît au plus tard après %s.",
+    "display.redraw_period_no_effect":
+        "Cette durée n’est pas plus longue que l’intervalle de réveil\u00a0: "
+        "rien ne change.",
     # The two gauges: "#" is the quantity's place in both, and the unit
     # is always whole minutes in both languages, which keeps these
     # sentences free of a plural form. U+00A0 between the number and
