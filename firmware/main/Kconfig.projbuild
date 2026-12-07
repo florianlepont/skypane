@@ -94,6 +94,21 @@ menu "SkyPane"
             bool "on odd UTC days only, for the bundle measurement"
     endchoice
 
+    config SKYPANE_IMAGE_V2
+        bool "Announce and read the compressed image container"
+        default n
+        help
+            When on, the frame announces container version 2 in its display
+            request, accepts a deflate-compressed body, inflates it with the
+            ESP32-S3 ROM routine once the radio is off, checks the length and
+            the CRC and only then draws. It acts only on wakes where the
+            shared day switch (SKYPANE_LEVER_ARM) lets the levers act. A
+            version 2 body that fails the checks keeps the last picture and
+            makes the frame announce version 1 from the next wake on. When
+            off, the frame sends exactly the requests it always sent. The
+            release notes in hardware/WAKE-ENERGY.md record when a board
+            turns it on.
+
     config FP_HW_REV
         string "Hardware revision sent during setup"
         default "proto-e1004"

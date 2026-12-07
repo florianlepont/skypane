@@ -32,6 +32,10 @@
 
 /* Smallest valid container header, in bytes. */
 #define FP_CONTAINER_MIN_HEADER 24u
+/* Header of a version 2 container, and the largest compressed stream the
+ * server will send and the frame will accept (the server's own cap). */
+#define FP_CONTAINER_V2_HEADER 28u
+#define FP_CONTAINER_V2_STREAM_MAX 524288u
 
 /* True iff s is exactly expected_len lowercase hex characters (0-9, a-f).
  * NULL, wrong length, or any uppercase/non-hex byte is false. The one
@@ -127,3 +131,40 @@ bool fp_imgfmt_announce(bool imgfmt_bad);
  * other than legacy_len was rejected. Incomplete transfers never latch. */
 bool fp_imgfmt_latch_bad(bool announced, bool transport_complete, size_t got,
                          size_t legacy_len);
+
+/* Container version the display request announces: 0 for none, 1 or 2.
+ * The sticky version 1 failure flag silences everything (as before). With
+ * the compressed-image switch off the answer is 1. With it on, 2 is chosen
+ * only on a wake where the shared day switch lets the levers act and the
+ * version 2 failure flag is clear; otherwise 1. */
+int fp_imgfmt_announce_version(bool switch_on, bool day_switch_acts,
+                               bool v1_bad, bool v2_bad);
+
+/* fp_body_len_plausible for the announced version: with 2 announced a body
+ * is also plausible when it is longer than the version 2 header and at most
+ * that header plus min(FP_CONTAINER_V2_STREAM_MAX, legacy_len * 3 / 4), the
+ * server's own rule for sending a compressed body at all. With 0 or 1
+ * announced the window is exactly fp_body_len_plausible's. */
+bool fp_body_len_plausible_for(int announced, size_t got, size_t legacy_len,
+                               size_t max_header);
+
+/* Which sticky flag a rejected image should set. */
+typedef enum {
+    FP_IMGFMT_LATCH_NONE = 0,
+    FP_IMGFMT_LATCH_V1,  /* stop announcing the container at all          */
+    FP_IMGFMT_LATCH_V2,  /* stop announcing version 2, keep announcing 1  */
+} fp_imgfmt_latch_t;
+
+/* The download itself was rejected (length gate or hash). With 2 announced a
+ * fully received, non-empty body of a size other than legacy_len sets the
+ * version 2 flag only; with 1 announced the existing rule
+ * (fp_imgfmt_latch_bad) applies; an incomplete transfer, or nothing
+ * announced, never latches. */
+fp_imgfmt_latch_t fp_imgfmt_latch_for_download(int announced,
+                                               bool transport_complete,
+                                               size_t got, size_t legacy_len);
+
+/* A fully received, hash-verified body failed the container checks or the
+ * decode. One step down from version 2; version 1 and nothing announced keep
+ * setting the version 1 flag exactly as before. */
+fp_imgfmt_latch_t fp_imgfmt_latch_for_body(int announced);

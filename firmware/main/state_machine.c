@@ -19,6 +19,7 @@
 #include "epd13in3e.h"
 #include "fault_inject.h"
 #include "image_container.h"
+#include "image_inflate.h"
 #include "led.h"
 #include "nvs_schema.h"
 #include "nvs_util.h"
@@ -61,6 +62,32 @@ static const char *step_for(esp_err_t err)
 static uint32_t elapsed_ms_since(int64_t start_us)
 {
     return (uint32_t)((esp_timer_get_time() - start_us) / 1000);
+}
+
+/* Sets the sticky container flag the pure latch decision asked for. */
+static void latch_imgfmt(fp_imgfmt_latch_t latch)
+{
+    if (latch == FP_IMGFMT_LATCH_V2) {
+        fp_nvs_set_str(FP_NVS_IMGFMT_V2_BAD, "1");
+    } else if (latch == FP_IMGFMT_LATCH_V1) {
+        fp_nvs_set_str(FP_NVS_IMGFMT_BAD, "1");
+    }
+}
+
+/* Inflates a framed version 2 body into a new PSRAM buffer of exactly the
+ * panel size, with the radio already off. Returns true and the buffer only
+ * when the stream, the exact length and the CRC all checked out; the
+ * download buffer is never touched. *ms covers the whole sequence. */
+static bool decode_v2_body(const imgc_view_t *view, uint8_t **out, uint32_t *ms)
+{
+    int64_t t0 = esp_timer_get_time();
+    fp_v2_status_t st = fp_v2_decode_run(fp_v2_device_ops(), view,
+                                         FP_IMAGE_BYTES, out);
+    *ms = elapsed_ms_since(t0);
+    if (st != FP_V2_OK) {
+        ESP_LOGW("fp_diag", "v2 decode failed status=%d", (int)st);
+    }
+    return st == FP_V2_OK;
 }
 
 /* Draws the on-device UPDATING hold screen for an OTA attempt that is
@@ -290,11 +317,9 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
         *fail_step_out = "download";
         return FP_POLL_FAILED;
     }
-    /* Whether this wake announced the container format; decided before the
-     * request is made, exactly as the display request did. */
-    char bad_flag[4] = "";
-    bool announced = fp_imgfmt_announce(
-        fp_nvs_get_str(FP_NVS_IMGFMT_BAD, bad_flag, sizeof(bad_flag)) == ESP_OK);
+    /* The container version this wake announced; decided before the
+     * request was made and returned unchanged here. */
+    int announced = fp_api_imgfmt_announced();
     size_t body_len = 0;
     bool complete = false;
     int64_t t_download = esp_timer_get_time();
@@ -305,11 +330,11 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
     }
     if (err != ESP_OK) {
         /* A fully received body that the length gate or hash rejected,
-         * after the container was announced, stops further announcing so
-         * the next wake gets the raw image. Network failures never latch. */
-        if (fp_imgfmt_latch_bad(announced, complete, body_len, FP_IMAGE_BYTES)) {
-            fp_nvs_set_str(FP_NVS_IMGFMT_BAD, "1");
-        }
+         * after the container was announced, stops further announcing: one
+         * step down from version 2, the raw image after version 1. Network
+         * failures never latch. */
+        latch_imgfmt(fp_imgfmt_latch_for_download(announced, complete,
+                                                  body_len, FP_IMAGE_BYTES));
         heap_caps_free(buf);
         *fail_step_out = err == FP_ERR_IMAGE_VERIFY ? "verify" : "download";
         return FP_POLL_FAILED;
@@ -333,12 +358,35 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
     imgc_view_t view;
     int64_t t_parse = esp_timer_get_time();
     imgc_status_t parse_st = imgc_parse(buf, body_len, FP_PANEL_W, FP_PANEL_H, &view);
-    ESP_LOGI("fp_diag", "image format=%s status=%d crc_ms=%u",
-             parse_st == IMGC_OK ? "container" : "legacy", (int)parse_st,
-             (unsigned)elapsed_ms_since(t_parse));
-    if (parse_st != IMGC_OK && parse_st != IMGC_LEGACY_OK) {
+    uint32_t parse_ms = elapsed_ms_since(t_parse);
+    /* A framed version 2 body is only ever decoded when this wake announced
+     * version 2; the compressed bytes are never drawn. On success the
+     * download buffer is released and the decoded buffer takes its place, so
+     * the draw and the free below stay as they are. */
+    uint32_t inflate_ms = 0;
+    uint8_t *decoded = NULL;
+    bool decoded_v2 = false;
+    if (parse_st == IMGC_V2_BODY && announced == 2) {
+        decoded_v2 = decode_v2_body(&view, &decoded, &inflate_ms);
+    }
+    /* Read while the download and the decoded buffers are both held: the
+     * smallest the largest free PSRAM block gets on this wake. */
+    unsigned psram_max_free =
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    if (decoded_v2) {
         heap_caps_free(buf);
-        fp_nvs_set_str(FP_NVS_IMGFMT_BAD, "1");
+        buf = decoded;
+        view.payload = decoded;
+    }
+    ESP_LOGI("fp_diag",
+             "image format=%s status=%d crc_ms=%u version=%d inflate_ms=%u psram_max_free=%u",
+             (parse_st == IMGC_OK || parse_st == IMGC_V2_BODY) ? "container" : "legacy",
+             (int)parse_st, (unsigned)parse_ms,
+             decoded_v2 ? 2 : (parse_st == IMGC_OK ? 1 : 0), (unsigned)inflate_ms,
+             psram_max_free);
+    if (!decoded_v2 && parse_st != IMGC_OK && parse_st != IMGC_LEGACY_OK) {
+        heap_caps_free(buf);
+        latch_imgfmt(fp_imgfmt_latch_for_body(announced));
         *fail_step_out = "verify";
         return FP_POLL_FAILED;
     }
