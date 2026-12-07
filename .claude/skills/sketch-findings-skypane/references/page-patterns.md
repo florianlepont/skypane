@@ -44,8 +44,18 @@ offline (no contact).
   one fixed tip, in four states (restarted, power, Wi-Fi, screen). It names no code, figure or step
   and no administrator, and never appears beside the amber or red notification or the administrator
   attention row. Owners and co-managers see only this; the raw values stay in the Fleet console.
-- Quiet-hours dialog (`settings/quiet_hours.py`): preset cards Night, Day, Always on; Start and
-  End time tiles; a 24-hour dial driven by `value-controls.js`. The dial arc is server-drawn
+- Quiet-hours dialog (`settings/quiet_hours.py`): a banded switch row on top (script only: a
+  semibold "Use quiet hours" label, a caption line for the state - "The screen rests during the hours
+  you choose." / "The screen stays on day and night." - and the app's `.switch`, a `role="switch"`
+  button that drives the hidden `quiet-window-enabled` checkbox, which stays the posted field and, with
+  scripts blocked, the visible control with the cards hidden); under it the intro and the block
+  `.quiet-body` holding preset cards Night and Day, the "Or choose your hours" block, Start and
+  End time tiles. With the switch off `.quiet-body` carries `data-quiet-off`, is dimmed to 40%,
+  takes no pointer and is `inert` (set by `dirty-state.js`, so it leaves the tab order): no card is
+  selected, the stored times are kept and still posted, and switching on restores the matching
+  card. A dialog opened with quiet hours off shows the switch off; saving it off says quiet hours
+  are off and the Home pill reads "Quiet hours · Off". On a screen up to 700px high the rows tighten
+  so everything still fits without scrolling. A 24-hour dial driven by `value-controls.js`. The dial arc is server-drawn
   (correct without script); only the two handles are script-gated; handle hit area `inset: -12px`
   (about 45px measured, set above 44 on purpose because the handle lands on fractional pixels). Its
   note links to Location ("Location" / "Lieu") with a 44px tap area. It is a sheet with a field,

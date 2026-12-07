@@ -637,12 +637,22 @@ QUIET_DIALOG_ID = "dlg-quiet-hours"
 QUIET_DIALOG_START_ID = "quiet-window-start"
 QUIET_DIALOG_END_ID = "quiet-window-end"
 QUIET_DIALOG_ENABLED_ID = "quiet-window-enabled"
+QUIET_DIALOG_SWITCH_LABEL_ID = "quiet-switch-label"
+QUIET_DIALOG_SWITCH_CAPTION_ID = "quiet-switch-caption"
 QUIET_DIALOG_TIME_STEP_S = 300
 QUIET_DIALOG_ENABLED_LABEL = i18n.msg("home.use_quiet_hours", "Use quiet hours")
 QUIET_DIALOG_SAVE_LABEL = i18n.msg("home.save_quiet_hours", "Save quiet hours")
 QUIET_DIALOG_INTRO = i18n.msg("home.quiet_intro", "When should the screen rest?")
 QUIET_DIALOG_CARDS_LABEL = i18n.msg("home.quiet_presets_label", "Quiet hours presets")
 QUIET_DIALOG_CUSTOM_LABEL = i18n.msg("home.quiet_or_choose", "Or choose your hours")
+QUIET_DIALOG_CAPTION_ON = i18n.msg(
+    "home.quiet_switch_caption_on", "The screen rests during the hours you choose.")
+QUIET_DIALOG_CAPTION_OFF = i18n.msg(
+    "home.quiet_switch_caption_off", "The screen stays on day and night.")
+# Set on the block under the switch row while quiet hours are off; the
+# stylesheet dims it (with a script) and dirty-state.js keeps it, and the
+# switch, in step with the hidden checkbox.
+QUIET_DIALOG_OFF_ATTR = "data-quiet-off"
 QUIET_DIALOG_ZONE_SENTENCE = i18n.msg(
     "home.quiet_hours_zone_sentence",
     "Time zone: {zone}. Change it in {card}.")
@@ -712,12 +722,38 @@ def _dialog_cards_html(start, end, enabled):
             enabled and (start, end) == day, window_attrs % day))
 
 
+def _dialog_switch_row_html(enabled):
+    """The banded row at the top of the dialog (script only): the "Use quiet
+    hours" label with a one-line caption for the current state, and the app's
+    switch on the right. The switch drives the hidden checkbox that is posted;
+    both captions are server-rendered and translated, exactly one `hidden`,
+    so dirty-state.js carries no copy."""
+    return (
+        '<div class="js-gate quiet-switch-row" data-quiet-switch-row>'
+        '<span class="quiet-switch-row__text">'
+        '<span class="quiet-switch-row__label" id="%s">%s</span>'
+        '<span class="quiet-switch-row__caption" id="%s">'
+        '<span data-quiet-caption="on"%s>%s</span>'
+        '<span data-quiet-caption="off"%s>%s</span></span></span>%s</div>'
+    ) % (
+        QUIET_DIALOG_SWITCH_LABEL_ID, escape_html(i18n.t(QUIET_DIALOG_ENABLED_LABEL)),
+        QUIET_DIALOG_SWITCH_CAPTION_ID,
+        "" if enabled else " hidden", escape_html(i18n.t(QUIET_DIALOG_CAPTION_ON)),
+        " hidden" if enabled else "", escape_html(i18n.t(QUIET_DIALOG_CAPTION_OFF)),
+        ui_components.switch_button_html(
+            enabled,
+            ' data-quiet-switch aria-labelledby="%s" aria-describedby="%s"' % (
+                QUIET_DIALOG_SWITCH_LABEL_ID, QUIET_DIALOG_SWITCH_CAPTION_ID),
+            button_type="button"))
+
+
 def quiet_hours_dialog_body_html(cfg, detection_href, errors=None, submitted=None):
-    """The fields of the Quiet hours dialog: the preset cards, the "Use
-    quiet hours" checkbox (the field the cards drive; with a script it is
-    hidden, without one it is the visible control and the cards are
-    hidden), the Start and End tiles and the time-zone sentence with its
-    link. `cfg` is the stored device config; `submitted` (the posted form)
+    """The fields of the Quiet hours dialog: the "Use quiet hours" switch
+    row (script only), the intro, the preset cards, the "Use quiet hours"
+    checkbox (the posted field the switch and the cards drive; with a script
+    it is hidden, without one it is the visible control and the cards and the
+    switch row are hidden), the Start and End tiles and the time-zone
+    sentence with its link. `cfg` is the stored device config; `submitted` (the posted form)
     repopulates the fields after a refusal, escaped, and `errors` maps a
     field name to its message."""
     start = _submitted_or_current(
@@ -731,13 +767,16 @@ def quiet_hours_dialog_body_html(cfg, detection_href, errors=None, submitted=Non
     sentence = escape_html(i18n.t(QUIET_DIALOG_ZONE_SENTENCE)).replace(
         "{zone}", escape_html(timezone_label_text(zone))).replace("{card}", link)
     return (
+        '%s<div class="quiet-body"%s>'
         '<p class="text-label quiet-intro">%s</p>'
         '<div class="js-gate">%s</div>'
         '<div class="modal__field quiet-enabled-field">%s%s</div>'
         '<div class="quiet-custom"><p class="quiet-custom__label">%s</p>'
-        '<div class="%s">%s%s</div></div>'
+        '<div class="%s">%s%s</div></div></div>'
         '<p class="text-label quiet-timezone-note">%s</p>'
     ) % (
+        _dialog_switch_row_html(enabled),
+        "" if enabled else " " + QUIET_DIALOG_OFF_ATTR,
         escape_html(i18n.t(QUIET_DIALOG_INTRO)),
         _dialog_cards_html(start, end, enabled),
         ui_components.form_switch_html(
