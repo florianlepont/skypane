@@ -59,7 +59,7 @@ def test_level_nine_ratio_is_below_a_quarter_on_the_subset(subset_results):
 def _committed_case_lines():
     with open(COMMITTED, encoding="utf-8") as fh:
         lines = fh.read().splitlines()
-    start = lines.index("case group size raw level1 level6 level9 ratio9") + 1
+    start = lines.index("case group size raw level1 level6 level9 ratio9 golden") + 1
     out = []
     for line in lines[start:]:
         if not line:
@@ -79,6 +79,24 @@ def test_committed_level_nine_sizes_match_a_fresh_render_within_two_percent(subs
     committed = {f[0]: int(f[6]) for f in _committed_case_lines()}
     for r in subset_results:
         assert abs(committed[r["name"]] - r["level"][9]) <= 0.02 * committed[r["name"]]
+
+
+def test_each_case_reports_whether_it_reproduces_the_golden_bytes(subset_results):
+    assert all(isinstance(r["golden"], bool) for r in subset_results)
+    text = mpc.report_text(subset_results)
+    matching = sum(1 for r in subset_results if r["golden"])
+    assert "golden manifest bytes reproduced: %d of 3 cases" % matching in text
+    assert ("WARNING" in text) == (matching != 3)
+    assert all(line.split()[-1] in ("yes", "no")
+               for line in text.splitlines() if line.startswith(tuple(SUBSET)))
+
+
+def test_require_golden_exits_two_exactly_when_a_case_differs(capsys, subset_results):
+    code, _, err = run(capsys, "--cases", ",".join(SUBSET), "--require-golden")
+    if all(r["golden"] for r in subset_results):
+        assert code == 0
+    else:
+        assert code == 2 and "golden manifest" in err
 
 
 def test_committed_output_states_the_runtime_and_parameters():
@@ -122,16 +140,18 @@ def test_a_case_of_the_wrong_size_is_refused():
 
 def test_packed_bytes_pass_through_and_canvas_bytes_are_packed():
     packed = bytes(960000)
-    assert mpc.packed_panel(lambda: packed, (1200, 1600)) is packed
+    data, digest = mpc.packed_panel(lambda: packed, (1200, 1600))
+    assert data is packed and len(digest) == 64
     canvas = bytes(384000)
-    assert len(mpc.packed_panel(lambda: canvas, (800, 480))) == 192000
+    data, digest = mpc.packed_panel(lambda: canvas, (800, 480))
+    assert len(data) == 192000 and digest != ""
 
 
 def test_group_lines_cover_every_group_and_level():
     results = [{"name": "a", "group": "classic", "size": (1200, 1600), "raw": 960000,
-                "level": {1: 100000, 6: 60000, 9: 50000}},
+                "golden": True, "level": {1: 100000, 6: 60000, 9: 50000}},
                {"name": "b", "group": "classic", "size": (1200, 1600), "raw": 960000,
-                "level": {1: 120000, 6: 80000, 9: 70001}}]
+                "golden": False, "level": {1: 120000, 6: 80000, 9: 70001}}]
     text = mpc.report_text(results)
     assert "group classic 1200x1600: n 2, raw 960000 bytes" in text
     assert "level 9 bytes min 50000 median 60000.5 max 70001 (largest: b)" in text
