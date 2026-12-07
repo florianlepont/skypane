@@ -64,6 +64,16 @@ browser test. Tokens: `tokens-and-theming.md`.
   region (`session-guard.js`, `ui/shell.py`). The Users Active switch answers with an
   `X-Quick-Switch-Result` header and a toast.
 
+## Console variants (from 960px)
+
+Components that look different inside the Console (`dashboard-shell--console`, `style-console.css`);
+the base entry above stays the contract everywhere else. Each later Console plan adds its entry.
+
+- **Toasts:** flat (no shadow, 6px radius via `--console-radius`, no blur) and offset from the
+  176px sidebar column (`left: var(--console-sidebar-w)`), not from the personal sidebar. The
+  toast regions sit outside the shell, so their rules are written under
+  `html:has(.dashboard-shell.dashboard-shell--console)`. A personal page keeps the floating toast.
+
 ## Foreign-frame marker
 
 `ui.components.frame_notice_markup(email, href)`, shown by `ui.shell.frame_notice_html` only to an

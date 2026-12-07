@@ -193,7 +193,13 @@ below 960px are untouched.
   hairline does not (about 1.1 to 1.3:1) and is never the only boundary of a control.
 - **Lengths** (theme-free): `--console-sidebar-w` 176px, `--console-control-h` 28px,
   `--console-item-h` 28px, `--console-row-h` 34px, `--console-table-row-h` 32px, `--console-list-w`
-  320px, `--console-hit` 44px, `--console-subheading-size` 11px, `--console-subheading-tracking` 0.06em.
+  320px, `--console-hit` 44px, `--console-radius` 6px (for surfaces outside the shell, such as
+  toasts), `--console-subheading-size` 11px, `--console-subheading-tracking` 0.06em,
+  `--console-field-touch-size` 16px (the text size of an input or select under a coarse pointer, so
+  iPad Safari does not zoom on focus; fine pointers keep the 13px body size).
+- **Sidebar and offsets.** `--console-sidebar-w` is the one source of the sidebar width: the shell
+  grid column, the docked unsaved-changes bar and the toast regions read it. See "Console sidebar"
+  in `navigation.md`.
 - **Remaps on the scope** (so shared components change without a rule of their own): page title 18px
   (`--tracking-title` -0.01em), headings and card titles 13px, body and labels 13px, captions 12px;
   `--radius-control/-card/-sheet/-8/-10/-12` 6px and `--radius-chip` 4px; every `--shadow-*` of glass,

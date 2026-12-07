@@ -4,7 +4,8 @@ Code: `companion/ui/nav.py` (bars, More panel, sidebar, space switch), `ui/base.
 labels), `ui/shell.py` (shell, sidebar footer, foreign-frame marker), `console/routes.py`
 (Console entries), `static/motion.js` (sliding pill, active-tab tap), `static/modal.js` (More
 panel behaviour), `companion/i18n_fr/nav.py` (French). Below 960px the bottom tab bar is the
-navigation; from 960px the glass sidebar is. Exactly one is in the accessibility tree (CSS hides
+navigation; from 960px the sidebar is (a glass panel in the personal space, a flat column in the
+Console: see "Console sidebar"). Exactly one is in the accessibility tree (CSS hides
 the other), both named "Primary navigation".
 
 There is no hamburger, no gear toggle, no `.nav-status` strip and no space-switch cell in the
@@ -71,7 +72,7 @@ Home loops stand still. Whether the dim also reads in Safari (versus the install
 owner device check. Tests: `test_browser_more_sheet.py`, `test_browser_more_scrim_cover.py`,
 `test_browser_tab_bar_tablet_cap.py`.
 
-## Desktop sidebar (from 960px)
+## Desktop sidebar (from 960px), outside the Console
 
 A floating glass panel (16px margin, `view-transition-name: skypane-sidebar`), full names, 44px
 links, current item a solid graphite (ivory in Dark) pill.
@@ -79,12 +80,42 @@ links, current item a solid graphite (ivory in Dark) pill.
 - Console: eyebrow "Admin" over Fleet, Users, Editor, Activity, System; then Account.
 - Administrators also get the space switch (`space_switch_html`) above the sidebar navigation as
   its own landmark: a two-segment control reading **My frames | Console** in that order, the
-  current segment marked with a check and `aria-current`.
+  current segment marked with a check and `aria-current`. The Console sidebar has no switch (see
+  below).
 - Footer: Sign out only. Language and Theme live on the Account page; the desktop sidebar has
   no theme or language control.
 Health, Device and Releases have no navigation entry: their pages mark Fleet as current
 (`_FLEET_FOLDED_SLUGS`), and their old addresses redirect (see `page-patterns.md`).
 `nav.frame_tools` ("Frame tools") is a dead string.
+
+## Console sidebar (from 960px)
+
+Every Console page (the shell carries `dashboard-shell--console`) draws a flat column instead of
+the glass panel. Only `static/style-console.css` styles it; the markup is the personal sidebar's
+(`sidebar-nav`, `nav-group`, `sidebar-link`, the footer) except for the two points below.
+- 176px wide (`--console-sidebar-w`, the one token the shell grid, the docked unsaved-changes
+  bar and the toast regions all read), full viewport height, sticky, on `--console-sidebar`
+  (#F1F3F6 Light, #12151D Dark, on the #FFFFFF / #161A24 page) with one hairline on its right
+  edge. No margin, radius, shadow or blur.
+- Items are 28px high at 13px with a 16px icon. The current item is a plain tint
+  (`--console-tint`) with semi-bold text and `aria-current="page"`: never the accent fill. Hover
+  is a lighter tint.
+- The group label ("Admin") uses the sub-heading voice: 11px, bold, uppercase, slight tracking,
+  text colour. The only hairline is the one between two groups.
+- **No space switch.** The bottom group holds, in order, a "My frames" link ("Mes frames" in
+  French; a decorative chevron and the text as the accessible name; it goes to the personal Home
+  and is never current), then Account. Sign out is the last item, in the footer. The link is
+  always shown on a Console page. The personal sidebar and the phone More sheet keep their switch
+  and row.
+- One landmark named "Primary navigation" is exposed (the Console sidebar renders no second
+  `nav`). Every label fits at 960 and 1280px in both languages.
+- Touch: a touch laptop or tablet draws the same sidebar (same 28px items at the same
+  positions, no extra spacing). Each item gains an invisible 44px hit area (a pseudo-element
+  under the drawn controls inside an isolated sidebar; the wrappers let taps through), so a tap
+  inside a drawn item always reaches that item.
+- The docked unsaved-changes bar fills the content column beside the sidebar, and the toasts
+  start at its right edge and are flat (no shadow, 6px radius).
+- Tests: `test_browser_console_sidebar.py`, `test_console_sidebar_link.py`.
 
 ## Foreign-frame marker and "Back to Fleet"
 
@@ -113,7 +144,8 @@ shorter bar word except the two Console ones noted).
 | Console: Airline editor | Airline editor / Éditeur de compagnies | Editor / Éditeur |
 | Console: Audit | Activity / Activité | (More) |
 | Console: System | System / Système | same |
-| Space switch and the Console's way back | My frames / Mes cadres | |
+| Space switch and the More sheet's way back | My frames / Mes cadres | |
+| Console sidebar's way back (bottom group) | My frames / Mes frames | |
 
 Concept words: frame / cadre, look / allure ("special look" is "allure spéciale"), airline /
 compagnie (the French page and tab stay "Airlines" so the label fits the six-tab bar). Style is never called "Personalisation".
@@ -130,6 +162,7 @@ A new page picks its name and, only if it must fit the bar, a short word. French
   for routing; the renderer filters them out of the bars.
 - Opening a page from the Console More sheet leaves the bar where a direct load puts it and the
   scroll at the top (tested at 390px, both languages).
+- A change to the Console sidebar updates the "Console sidebar" section in the same PR.
 - Tests: `test_nav_personal_console.py`, `test_nav_spaces.py`, `test_browser_nav_spaces.py`,
   `test_browser_tab_bar_roles.py`, `test_browser_nav_alignment.py`,
   `test_browser_navigation_assist.py`.
