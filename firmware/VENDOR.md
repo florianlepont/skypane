@@ -339,6 +339,20 @@ Files in `firmware/` that are not vendored from upstream at all:
   header field or stats key). The device accessor reads the clock once per
   wake so every lever of that wake sees the same arm. No board defaults
   file sets the choice, and it has no effect while no lever switch is on.
+- `main/wifi_hint.c` / `wifi_hint.h` — the channel-only Wi-Fi hint behind
+  the Kconfig switch `SKYPANE_WIFI_CHANNEL_HINT` (default off; no board
+  defaults file sets it). With it on, `main/wifi.c` records the channel of
+  every good join in one RTC-memory record (a validity word and the channel
+  byte, size asserted at compile time; no flash write, lost on power-on) and
+  starts the next scan on that channel only on wakes the shared day switch
+  allows (see `main/lever_arm.c`). A wrong channel costs only the driver's
+  normal scan; a disconnect before the IP is obtained, or a failed join,
+  forgets the channel. Nothing that identifies the network or its access
+  point is stored, logged or sent, and no stats key is added. The static-IP
+  code in `wifi.c` is untouched. The record rules are host-tested in
+  `tests/test_wifi_hint.c`; the wiring is compiled in every build, with the
+  switch constant making it a no-op while off, and the CI firmware build is
+  its proof.
 - `main/image_inflate.c` / `image_inflate.h` — the compressed image
   container reader behind the Kconfig switch `SKYPANE_IMAGE_V2` (default
   off; no board defaults file sets it). With it on, the frame announces

@@ -61,6 +61,14 @@ static uint8_t hint_start_channel(void)
     return channel;
 }
 
+/* Forgets the hint after any failed or interrupted join. */
+static void hint_forget(void)
+{
+    if (WIFI_HINT_SWITCH) {
+        fp_wifi_hint_clear(&s_hint);
+    }
+}
+
 /* Remembers the channel the station joined. Only the primary channel field
  * is read from the access-point record, and the record is wiped after. */
 static void hint_learn(void)
@@ -128,6 +136,13 @@ static esp_err_t apply_static_ip(esp_netif_t *netif,
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        /* Only a disconnect before the IP is obtained distrusts the hint;
+         * the one raised by stopping a joined radio at the end of a wake
+         * must not wipe a good channel. The retries below keep the
+         * configuration they have and rely on the driver's fallback scan. */
+        if (!(xEventGroupGetBits(s_events) & CONNECTED_BIT)) {
+            hint_forget();
+        }
         if (s_retries++ < 3) {
             esp_wifi_connect();
         } else {
@@ -258,6 +273,7 @@ esp_err_t fp_wifi_connect(int timeout_ms)
         err = esp_wifi_connect();
     }
     if (err != ESP_OK) {
+        hint_forget();
         return err;
     }
 
@@ -266,6 +282,7 @@ esp_err_t fp_wifi_connect(int timeout_ms)
         pdMS_TO_TICKS(timeout_ms));
     if (!(bits & CONNECTED_BIT)) {
         ESP_LOGW(TAG, "join failed/timeout");
+        hint_forget();
         return ESP_FAIL;
     }
     hint_learn();
