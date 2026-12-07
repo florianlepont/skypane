@@ -115,8 +115,8 @@ def duration(path, pre=PRE, post=POST, *extra):
                            "--metric", "p_aw", "--d-min-ms", "300", *extra])
 
 
-# Pre window 2026-03-02 .. 03-04 and post window 2026-03-05 .. 03-07, 5 minute
-# spacing and a redraw every third wake: 192 redraws in each 48 h window.
+# Two 48 h windows (PRE and POST above) with a 24 h gap between them, 5 minute
+# spacing and a redraw every third wake: 192 redraws in each window.
 def two_windows(post_awake=37000, **post_kw):
     return (seg(0, 48, awake_ms=37000, seed=1),
             seg(48, 24, awake_ms=37000, seed=7),
@@ -297,8 +297,8 @@ def test_out_json_is_byte_identical_on_two_runs(export_path, tmp_path):
 def test_refusal_still_writes_json(export_path, tmp_path):
     path = export_path(*two_windows())
     out = str(tmp_path / "r.json")
-    code, _, _ = duration(path, post=("2026-03-05T00:00:00", "2026-03-06T00:00:00"),
-                          *("--out", out))
+    code, _, _ = duration(path, PRE, ("2026-03-05T00:00:00", "2026-03-06T00:00:00"),
+                          "--out", out)
     assert code == 2
     assert json.loads(open(out, encoding="utf-8").read())["refused"] is True
 
@@ -368,8 +368,8 @@ def test_usage_errors_exit_one(export_path):
     path = export_path(*two_windows())
     assert run_in_process(["duration", path, "--pre", "garbage", "--post", ",".join(POST),
                            "--metric", "p_aw", "--d-min-ms", "300"])[0] == 1
-    assert run_in_process(["duration", path, "--pre", ",".join(POST), "--post", ",".join(PRE),
-                           "--metric", "p_aw", "--d-min-ms", "300"])[0] == 1
+    assert run_in_process(["duration", path, "--pre", ",".join(PRE[::-1]), "--post",
+                           ",".join(POST), "--metric", "p_aw", "--d-min-ms", "300"])[0] == 1
     assert run_in_process(["duration", "/nonexistent/export.jsonl", "--pre", ",".join(PRE),
                            "--post", ",".join(POST), "--metric", "p_aw",
                            "--d-min-ms", "300"])[0] == 1
@@ -399,13 +399,38 @@ def test_runs_as_a_script(export_path):
     assert proc.returncode == 0 and "verdict: not demonstrated" in proc.stdout
 
 
-def test_committed_export_in_one_regime_is_not_demonstrated():
-    # Two consecutive windows from the first days of the interim export, both in
-    # the 60 s check / 5 min redraw regime, with no change between them.
+def test_committed_export_halves_are_not_demonstrated():
+    # The two halves of the interim export (2026-11-28 to 2026-12-06, one device).
     code, out, _ = run_in_process([
         "duration", REAL_EXPORT, "--seq-min", "20000",
-        "--pre", "2026-11-28T05:00:00,2026-11-30T17:00:00",
-        "--post", "2026-11-30T17:00:00,2026-12-02T17:00:00",
+        "--pre", "2026-11-28T04:58:00,2026-12-02T13:44:00",
+        "--post", "2026-12-02T13:44:00,2026-12-06T22:31:00",
         "--metric", "p_aw", "--d-min-ms", "1000"])
     assert code == 0, out
     assert "verdict: not demonstrated" in out
+
+
+def test_device_filter_that_keeps_nothing_is_refused(export_path):
+    path = export_path(*two_windows())
+    code, out, _ = duration(path, PRE, POST, "--seq-min", "999999")
+    assert code == 2 and "no row left" in out
+
+
+def test_wifi_metric_default_d_min_is_fifty_ms(export_path):
+    path = export_path(seg(0, 48, seed=1), seg(48, 24, seed=3),
+                       seg(72, 48, wifi_ms=1040, seed=2), seg(120, 2, seed=9))
+    code, out, _ = run_in_process(["duration", path, "--pre", ",".join(PRE), "--post",
+                                   ",".join(POST), "--metric", "wifi_ms"])
+    assert code == 0 and "d_min 50 ms" in out
+
+
+def test_bad_window_text_and_missing_arguments_exit_one(export_path):
+    path = export_path(*two_windows())
+    assert run_in_process(["duration", path, "--pre", "x,y", "--post", ",".join(POST),
+                           "--metric", "p_aw", "--d-min-ms", "300"])[0] == 1
+    assert run_in_process(["duration", path, "--metric", "p_aw"])[0] == 1
+
+
+def test_guard_rails_on_empty_lists_do_not_breach():
+    rails = wc.guard_rails([], [])
+    assert not any(g["breach"] for g in rails.values())
