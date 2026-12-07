@@ -1,0 +1,24 @@
+Redraw period replay: upper bound of savings and staleness, replay of a recorded window
+command: python3 hardware/redraw_replay.py hardware/logs/wake-interim-2026-12-06-frame-b-export.jsonl --window 2026-12-02T18:00:00,2026-12-04T17:38:00 --periods 15,30,60,120,180,360,720 --day-start 06:00 --day-end 23:30 --tz Europe/Paris
+Inputs
+  export: wake-interim-2026-12-06-frame-b-export.jsonl (sha256 313d47fe6c4990f1725bad630440446dd49ac90ed88bfee391d6a6e23e13f2a9)
+  window: 2026-12-02T18:00:00+00:00 to 2026-12-04T17:38:00+00:00
+  daytime: 06:00 to 23:30 (Europe/Paris), 34.6 h in the window
+  daytime wakes: 380, of which 9 with no previous-wake record (not counted as image changes)
+Rule
+  an image change is a wake whose record reports a redraw
+  period 0 is the recording itself: every image change drawn
+  for a period P, the first image change at least P after the last redraw is drawn, every other is not
+  age of the picture: time since the redraw that put it on the glass, taken at every daytime wake once a redraw has happened
+  lag: how much older the picture on the glass is than the newest image change at that wake
+  never shown: image changes not drawn, except a last one still waiting at the end of the window
+Periods
+  period 0 min: redraws 309 of 309 (8.92 per hour); removed 0.0%; never shown 0.0%; age max 50.5 min, mean 2.5 min; lag max 0.0 min; checks 10.97 per hour
+  period 15 min: redraws 115 of 309 (3.32 per hour); removed 62.8%; never shown 62.8%; age max 61.0 min, mean 7.5 min; lag max 11.1 min; checks 10.97 per hour
+  period 30 min: redraws 61 of 309 (1.76 per hour); removed 80.3%; never shown 79.9%; age max 61.0 min, mean 14.9 min; lag max 27.8 min; checks 10.97 per hour
+  period 60 min: redraws 34 of 309 (0.98 per hour); removed 89.0%; never shown 88.7%; age max 96.5 min, mean 29.8 min; lag max 59.8 min; checks 10.97 per hour
+  period 120 min: redraws 19 of 309 (0.55 per hour); removed 93.9%; never shown 93.5%; age max 166.8 min, mean 59.8 min; lag max 119.1 min; checks 10.97 per hour
+  period 180 min: redraws 13 of 309 (0.38 per hour); removed 95.8%; never shown 95.5%; age max 179.9 min, mean 84.1 min; lag max 179.9 min; checks 10.97 per hour
+  period 360 min: redraws 7 of 309 (0.20 per hour); removed 97.7%; never shown 97.4%; age max 359.2 min, mean 168.3 min; lag max 358.8 min; checks 10.97 per hour
+  period 720 min: redraws 4 of 309 (0.12 per hour); removed 98.7%; never shown 98.4%; age max 727.4 min, mean 318.3 min; lag max 718.8 min; checks 10.97 per hour
+These figures are counts and durations replayed on a recorded window, not energy and not a current measurement.
