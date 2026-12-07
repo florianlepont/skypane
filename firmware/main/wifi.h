@@ -8,9 +8,17 @@
  * loads STA credentials from NVS because a BLE provisioning flow put them
  * there; this project loads them from NVS too, but from its own "secret"
  * partition, written by firmware/provision.sh rather than a BLE flow —
- * see enrol_secret.h's fp_device_creds_load(). Fast-connect hints
- * (remembered BSSID/channel) are dropped along with the NVS keys they
- * depended on — see firmware/main/nvs_schema.h. */
+ * see enrol_secret.h's fp_device_creds_load().
+ *
+ * Upstream's fast-connect hints (a remembered access point and channel kept
+ * in NVS) are dropped along with the NVS keys they depended on — see
+ * firmware/main/nvs_schema.h. The only hint kept now is the channel number
+ * of the last good join, in RTC memory (never flash, lost on power-on),
+ * behind the Kconfig switch SKYPANE_WIFI_CHANNEL_HINT and only on wakes the
+ * shared day switch allows (lever_arm.h). It is the channel and nothing
+ * else on purpose: nothing that identifies the network or its access point
+ * is stored, logged or sent, and a wrong channel only costs the normal scan.
+ * See wifi_hint.h. */
 #pragma once
 
 #include <stdint.h>

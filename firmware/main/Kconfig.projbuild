@@ -109,6 +109,22 @@ menu "SkyPane"
             release notes in hardware/WAKE-ENERGY.md record when a board
             turns it on.
 
+    config SKYPANE_WIFI_CHANNEL_HINT
+        bool "Start the Wi-Fi scan on the last joined channel"
+        default n
+        help
+            When on, the frame keeps the channel number of its last good Wi-Fi
+            join in RTC memory (never flash, lost on power-on) and starts the
+            next scan there. It acts only on wakes where the shared day switch
+            (SKYPANE_LEVER_ARM) lets the levers act, and the channel is still
+            recorded after every good join so the next allowed wake has a
+            fresh one. Only the channel is kept: nothing that identifies the
+            network or its access point. A wrong or stale channel costs only
+            the normal scan, and any disconnect or failed join forgets it.
+            When off, the join is exactly the one the frame always made. The
+            release notes in hardware/WAKE-ENERGY.md record when a board
+            turns it on.
+
     config FP_HW_REV
         string "Hardware revision sent during setup"
         default "proto-e1004"
