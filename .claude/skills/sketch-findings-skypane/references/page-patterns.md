@@ -115,7 +115,11 @@ offline (no contact).
 - A tab or link press with an unsaved change asks first in the question dialog ("Leave without
   saving?": two equal answers and a cross; see `components.md`), on the bottom bar, the desktop
   sidebar, a link in the open More sheet and the browser's own back. Without script the tabs are
-  plain links. Wake interval slider and wake settings live in `settings/wake_interval.py`.
+  plain links. Wake interval slider and wake settings live in `settings/wake_interval.py`. The
+  Wake interval card ends with the Redraw period (`settings/redraw_period.py`): a label, a native
+  list of named choices (Off, 15 min to 12 h, Off by default) and one caption-size sentence of the
+  cost (a new plane appears at most one period later, a settings change at most one wake interval
+  later); it adds no stylesheet rule and inherits the card's access rule.
 
 ## Airlines (`pages/airline_collection_page.py`, `airline_types_fragment.py`, `style-airlines.css`)
 
