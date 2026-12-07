@@ -129,6 +129,11 @@ if ! sh "${SCRIPT_DIR}/check_panel_diff.sh"; then
     FAIL=1
 fi
 
+echo "== check_panel_diff selftest =="
+if ! sh "${SCRIPT_DIR}/check_panel_diff.sh" selftest; then
+    FAIL=1
+fi
+
 if [ "${COUNT}" -eq 0 ]; then
     echo "== summary: no test_*.c suites found =="
     FAIL=1

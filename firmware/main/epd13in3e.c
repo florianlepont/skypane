@@ -28,6 +28,7 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#include "panel_wait.h"
 #include "wake_guard.h"
 
 static const char *TAG = "epd13in3e";
@@ -143,6 +144,7 @@ static esp_err_t busy_wait(const char *what, int timeout_ms)
         /* The DRF wait alone allows up to 60 s - well past the task
          * watchdog's ceiling - so this poll loop must feed it itself. */
         fp_wake_feed();
+        waited += fp_panel_wait_step(PIN_BUSY, timeout_ms - waited, FP_BUSY_DRIVER_13IN3E);
         vTaskDelay(pdMS_TO_TICKS(10));
         waited += 10;
         if (waited > timeout_ms) {
