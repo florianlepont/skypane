@@ -442,9 +442,20 @@ def test_the_desktop_sidebar_controls_have_44px_hit_areas(
         new_context, server, persona, path, lang, scheme):
     context, page = _open(new_context, server, persona, path, None, VIEWPORT_DESKTOP, lang, scheme)
     try:
-        result = page.evaluate(_DESKTOP_CHROME, _SIDEBAR_CONTROLS)
-        assert result["seen"] >= 6, result
-        assert not result["bad"], (persona, path, lang, scheme, result["bad"])
+        if _console_desktop(persona, path, VIEWPORT_DESKTOP):
+            # The Console sidebar is a flush stack of 28px items for every pointer; the
+            # invisible 44px hit areas under a touch pointer are measured by
+            # test_browser_console_sidebar.py, where a flush stack is hit-tested correctly.
+            heights = page.evaluate(
+                "sels => [...document.querySelectorAll(sels.join(', '))]"
+                ".filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().height)",
+                _SIDEBAR_CONTROLS)
+            assert len(heights) >= 6, heights
+            assert all(abs(height - 28) <= 1 for height in heights), heights
+        else:
+            result = page.evaluate(_DESKTOP_CHROME, _SIDEBAR_CONTROLS)
+            assert result["seen"] >= 6, result
+            assert not result["bad"], (persona, path, lang, scheme, result["bad"])
         # The taller rows still fit the sticky sidebar in the viewport.
         assert page.evaluate(
             "() => { const s = document.querySelector('.dashboard-sidebar');"

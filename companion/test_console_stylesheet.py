@@ -21,7 +21,7 @@ _SCOPE_FORM = re.compile(
     r"^" + THEME_PREFIX + r"\." + SCOPE + r"(?![\w-])"
     r"|^\.dashboard-shell\." + SCOPE + r"(?![\w-])"
     r"|^html(?:\[data-ui-theme=\"dark\"\]|:not\(\[data-ui-theme=\"light\"\]\))?"
-    r":has\(\.dashboard-shell\." + SCOPE + r"\)$")
+    r":has\(\.dashboard-shell\." + SCOPE + r"\)(?: |$)")
 _MIN_WIDTH = re.compile(r"\(min-width:\s*([\d.]+)(px|rem)\)")
 FLOOR_PX = 960
 

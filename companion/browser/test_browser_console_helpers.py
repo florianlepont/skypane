@@ -263,17 +263,58 @@ _TOUCH_TARGET = """el => {
 TOUCH_TARGET_MIN_PX = 44
 
 
-def assert_touch_target(page, locator):
+def assert_touch_target(page, locator, stacked=False):
     """The control keeps a hit area of at least 44 by 44px (a pseudo-element, or the border
     box of a field); a point in the outer band of the hit area, on a side with no neighbouring
     control, reaches the control; and a point 2px inside each edge of the drawn box reaches
-    the control or a descendant, so no neighbour's hit area covers it."""
+    the control or a descendant, so no neighbour's hit area covers it.
+
+    `stacked=True` is for a control drawn flush against its neighbours (a sidebar item): the
+    outer band of its area lies inside a neighbour's drawn box on both sides, so it cannot
+    reach the control; the check then only requires that the band belongs to the control or to
+    a neighbouring control, never to something else, and that the drawn box is the control's."""
     found = locator.evaluate(_TOUCH_TARGET)
     area = found["area"]
     assert area["width"] >= TOUCH_TARGET_MIN_PX - 0.5, found
     assert area["height"] >= TOUCH_TARGET_MIN_PX - 0.5, found
     stolen = [s for s in found["sides"] if not s["owns"] and not s["neighbour"]]
     assert not stolen, ("the outer band reaches something that is not a control", found)
-    assert any(s["owns"] for s in found["sides"]), ("no free side reaches the control", found)
+    if not stacked:
+        assert any(s["owns"] for s in found["sides"]), ("no free side reaches the control", found)
     assert all(found["inner"]), ("a neighbour covers the drawn box", found)
     return found
+
+
+# --- the drawn boxes of a set of elements, for fine against coarse comparisons --------------
+
+_DRAWN_RECTS = """selector => [...document.querySelectorAll(selector)]
+  .filter(e => e.getClientRects().length > 0)
+  .map(e => {
+    const r = e.getBoundingClientRect();
+    const own = getComputedStyle(e);
+    const label = (e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 24);
+    return {label: label, left: r.left, top: r.top + window.scrollY, width: r.width,
+            height: r.height, pad: own.paddingTop + own.marginTop};
+  })"""
+
+
+def drawn_rects(page, selector):
+    """The bounding box of every visible match of `selector`, in document coordinates and
+    rounded to 0.5px, in document order. The padding and margin above each element ride along,
+    so a coarse context that spaced items further apart differs even where boxes agree."""
+    rows = page.evaluate(_DRAWN_RECTS, selector)
+    return [{key: (round(value * 2) / 2 if isinstance(value, (int, float)) else value)
+             for key, value in row.items()} for row in rows]
+
+
+def assert_same_drawing(fine, coarse, tolerance=0.5):
+    """Two `drawn_rects` lists draw the same boxes (within `tolerance` px); the message names
+    the first element that differs."""
+    assert len(fine) == len(coarse), ("different number of elements", len(fine), len(coarse))
+    assert fine, "nothing was drawn, so there is nothing to compare"
+    for index, (one, other) in enumerate(zip(fine, coarse)):
+        assert one["label"] == other["label"], ("element %d differs" % index, one, other)
+        assert one["pad"] == other["pad"], ("element %d is spaced differently" % index, one, other)
+        for key in ("left", "top", "width", "height"):
+            assert abs(one[key] - other[key]) <= tolerance, (
+                "element %d (%s) differs in %s" % (index, one["label"], key), one, other)

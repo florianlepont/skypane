@@ -122,30 +122,26 @@ _SIDEBAR_LINKS = (
     " return {text: c.textContent.trim(), h: e.getBoundingClientRect().height}; })")
 
 CONSOLE_SIDEBAR_LABELS = [
-    "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "Account"]
+    "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "My frames", "Account"]
+CONSOLE_ITEM_PX = 28
 PERSONAL_SIDEBAR_LABELS = [
     "Home", "Flights", "Airlines", "Style",
     "Location", "Account"]
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_desktop_sidebars_put_the_switch_first(
+def test_the_console_sidebar_has_no_switch_and_leads_back_to_my_frames(
         new_context, app_server_in_process, scheme):
     context, page = _admin_page(
         new_context, app_server_in_process, "/fleet", VIEWPORT_DESKTOP, scheme=scheme)
     try:
-        switch = page.locator(".dashboard-sidebar > .space-switch")
-        assert switch.count() == 1
-        assert page.locator(
-            ".dashboard-sidebar > :not(.brand)").first.get_attribute("class") == "space-switch"
-        assert [a.strip() for a in switch.locator("a").all_inner_texts()] == [
-            "My frames", "Console"]
+        assert page.locator(".dashboard-sidebar .space-switch").count() == 0
         assert page.locator(".sidebar-nav .nav-group__label").first.inner_text(
             ).strip().lower() == "admin"
         links = page.evaluate(_SIDEBAR_LINKS)
         assert [link["text"] for link in links] == CONSOLE_SIDEBAR_LABELS
-        assert all(link["h"] >= MIN_TAP_PX for link in links), links
-        switch.locator("a", has_text="My frames").click()
+        assert all(abs(link["h"] - CONSOLE_ITEM_PX) <= 1 for link in links), links
+        page.locator(".sidebar-nav a", has_text="My frames").click()
         page.wait_for_function("() => !location.pathname.endsWith('/fleet')")
         page.wait_for_function(
             "() => { const a = document.querySelector('.dashboard-sidebar .space-switch"

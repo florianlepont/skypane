@@ -28,6 +28,9 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   --console-table-row-h: 32px;
   --console-list-w: 320px;
   --console-hit: 44px;
+  --console-radius: 6px;
+  /* Text size of a field under a coarse pointer: below 16px iPad Safari zooms the page on focus. */
+  --console-field-touch-size: 16px;
   --console-subheading-size: 11px;
   --console-subheading-tracking: 0.06em;
 }
@@ -111,7 +114,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   /* Section headings and list group labels: small, bold, uppercase, in the main text
    * colour. The one place the app uses an uppercase label voice besides its two older
    * exceptions. */
-  .dashboard-shell--console .section-label {
+  .dashboard-shell--console .section-label,
+  .dashboard-shell--console .nav-group__label {
     font-size: var(--console-subheading-size);
     font-weight: var(--weight-title);
     letter-spacing: var(--console-subheading-tracking);
@@ -128,6 +132,141 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * version and the count under it sit at the same offset in every row at the smaller type. */
   .dashboard-shell--console .update-item__head {
     min-height: 22px;
+  }
+
+  /* The shell grid: the sidebar column is the sidebar width and the page follows it. The
+   * sidebar is sticky, so the grid keeps aligning items to the start. */
+  .dashboard-shell--console.dashboard-shell {
+    grid-template-columns: var(--console-sidebar-w) minmax(0, 1fr);
+    column-gap: 0;
+    align-items: start;
+  }
+
+  /* The sidebar is a flat, full-height column on its own colour with one hairline on its
+   * right edge: no margin, radius, shadow or glass. Its width includes the hairline. */
+  .dashboard-shell--console .dashboard-sidebar {
+    box-sizing: border-box;
+    height: calc(100dvh - var(--notice-h, 0px));
+    min-height: 0;
+    margin: 0;
+    padding: var(--space-md) var(--space-sm) var(--space-sm);
+    gap: var(--space-xs);
+    overflow-y: auto;
+    background: var(--console-sidebar);
+    border: 0;
+    border-right: 1px solid var(--console-line);
+    border-radius: 0;
+    box-shadow: none;
+    top: var(--notice-h, 0px);
+  }
+
+  /* The title row keeps its height; its mark lines up with the icons of the items below. */
+  .dashboard-shell--console .dashboard-sidebar > .brand {
+    padding-inline: var(--space-sm);
+  }
+
+  /* The groups below the title row carry the navigation. */
+  .dashboard-shell--console .sidebar-nav {
+    flex: 1;
+    gap: 0;
+    min-height: 0;
+  }
+
+  /* A group is a run of items; the only hairline is the one between two groups. The last
+   * group (the way back to the personal space, then Account) sits at the foot of the column,
+   * just above Sign out. */
+  .dashboard-shell--console .nav-group {
+    gap: 0;
+    margin-top: var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .nav-group:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .sidebar-nav > .nav-group:last-child {
+    margin-top: auto;
+  }
+
+  .dashboard-shell--console .nav-group .nav-group__label {
+    padding: 0 var(--space-sm);
+    margin-bottom: var(--space-xs);
+  }
+
+  .dashboard-shell--console .sidebar-footer {
+    margin-top: 0;
+    padding-top: 0;
+    gap: 0;
+    border-top: 0;
+  }
+
+  /* An item is 28px high at the label size; the current one is a plain tint with semi-bold
+   * text, never an accent fill. The item rules sit on the scope and not on the sidebar, so a
+   * sample of the item outside the sidebar looks the same. */
+  .dashboard-shell--console .sidebar-link {
+    box-sizing: border-box;
+    min-height: var(--console-item-h);
+    height: var(--console-item-h);
+    padding: 0 var(--space-sm);
+    gap: var(--space-sm);
+    font-size: var(--font-label-size);
+    font-weight: var(--weight-regular);
+    border-radius: var(--radius-control);
+  }
+
+  .dashboard-shell--console .sidebar-link .sidebar-link__icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .dashboard-shell--console .sidebar-link.sidebar-link--active {
+    background: var(--console-tint);
+    color: var(--color-text);
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .sidebar-link.sidebar-link--active:focus-visible {
+    outline-color: var(--color-accent);
+  }
+
+  .dashboard-shell--console .sidebar-link:not(.sidebar-link--active):hover,
+  .dashboard-shell--console .sidebar-footer .logout-form button:hover {
+    background: color-mix(in srgb, var(--console-tint) 60%, transparent);
+  }
+
+  /* Sign out is the last item of the column: the same 28px item, left aligned, no edge,
+   * no fill. */
+  .dashboard-shell--console .sidebar-footer .logout-form button {
+    box-sizing: border-box;
+    min-height: var(--console-item-h);
+    height: var(--console-item-h);
+    padding: 0 var(--space-sm);
+    gap: var(--space-sm);
+    font-size: var(--font-label-size);
+    font-weight: var(--weight-regular);
+    border-radius: var(--radius-control);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  /* The docked unsaved-changes bar fills the content column beside the sidebar. */
+  .dashboard-shell--console .dirty-bar {
+    left: var(--console-sidebar-w);
+    right: 0;
+    width: min(
+      calc(1440px - 2 * var(--space-3xl)),
+      calc(100% - var(--console-sidebar-w) - 2 * var(--space-3xl)));
   }
 
   /* Compact controls: every button, input and select is drawn 28px high, whatever the
@@ -178,6 +317,24 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
+/* The toast regions sit outside the shell: they start at the content column and the toast
+ * itself is flat. The condition mirrors the base rule that offsets them. */
+@media screen and (scripting: enabled) and (min-width: 960px) {
+  html:has(.dashboard-shell.dashboard-shell--console) .toast-region--flash,
+  html:has(.dashboard-shell.dashboard-shell--console) .toast-region--live {
+    left: var(--console-sidebar-w);
+  }
+}
+
+@media screen and (min-width: 960px) {
+  html:has(.dashboard-shell.dashboard-shell--console) :is(.toast-region--flash, .toast-region--live) .toast {
+    border-radius: var(--console-radius);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 /* The base rule that centres a text-only button's capitals pads by a 44px box; the compact
  * button pads by its own 28px. */
 @media screen and (min-width: 960px) {
@@ -211,6 +368,36 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
+  }
+
+  /* The sidebar is the first dense stack: items 28px apart with a 44px target each, so the
+   * targets overlap. The extension sits under the drawn controls (z-index -1 inside the
+   * isolated sidebar), and every wrapper between the sidebar and its controls lets a tap
+   * through, so a tap inside a drawn control reaches it and an extension takes only free
+   * space. Later stacks add their container, wrappers and controls to these rules. */
+  .dashboard-shell--console .dashboard-sidebar {
+    isolation: isolate;
+  }
+
+  .dashboard-shell--console .sidebar-nav,
+  .dashboard-shell--console .nav-group,
+  .dashboard-shell--console .sidebar-footer,
+  .dashboard-shell--console .sidebar-footer .logout-form {
+    pointer-events: none;
+  }
+
+  .dashboard-shell--console .sidebar-link,
+  .dashboard-shell--console .sidebar-footer .logout-form button {
+    position: relative;
+    pointer-events: auto;
+  }
+
+  .dashboard-shell--console .sidebar-link::after,
+  .dashboard-shell--console .sidebar-footer .logout-form button::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) 0;
+    z-index: -1;
   }
 
   /* The hover label of a picture button owns its ::after. */
@@ -251,6 +438,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-color: transparent;
     padding-inline-start: calc(var(--space-sm) + 1px);
     border-radius: var(--radius-control) / calc(var(--radius-control) + 8px);
+    font-size: var(--console-field-touch-size);
     background-clip: padding-box;
     box-shadow: inset 0 0 0 1px var(--console-line-strong);
   }
