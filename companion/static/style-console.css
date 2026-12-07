@@ -135,11 +135,10 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   /* The shell grid: the sidebar column is the sidebar width and the page follows it. The
-   * sidebar is sticky, so the grid keeps aligning items to the start. */
+   * sidebar is sticky, so the base rule's alignment of items to the start stays. */
   .dashboard-shell--console.dashboard-shell {
     grid-template-columns: var(--console-sidebar-w) minmax(0, 1fr);
     column-gap: 0;
-    align-items: start;
   }
 
   /* The sidebar is a flat, full-height column on its own colour with one hairline on its
@@ -332,6 +331,24 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+
+/* From 1200px the Fleet list is a column beside the frame. It stays attached to the sidebar:
+ * the same top and height, no margin, no rounded corners, and the unsaved-changes bar starts at
+ * the frame column, which begins after the sidebar and the list. */
+@media screen and (min-width: 1200px) {
+  .dashboard-shell--console .fleet-split__list {
+    top: var(--notice-h, 0px);
+    height: calc(100dvh - var(--notice-h, 0px));
+    margin: 0;
+    border-width: 0 1px 0 0;
+    border-color: var(--console-line);
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console:has(.fleet-split) .dirty-bar {
+    left: calc(var(--console-sidebar-w) + var(--fleet-list-width, 350px) + var(--space-xl));
   }
 }
 
