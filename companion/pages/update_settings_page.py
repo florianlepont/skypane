@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The Updates part of a frame's Frame settings page: the version a frame
-runs, how its last installation ended, the Install automatically switch and
+runs with how its last installation ended (one row), the Install automatically switch and
 the card for an update that waits for the owner or installs at the next wake,
 which the owner can still cancel until it is installed.
 
@@ -38,13 +38,11 @@ FLASH_CANCEL_UNAVAILABLE = "update_cancel_unavailable"
 
 _ROW_INSTALLED = i18n.msg("update_settings.row_installed", "Installed version")
 _NOT_REPORTED = i18n.msg("update_settings.not_reported", "Not reported yet")
-_ROW_LAST = i18n.msg("update_settings.row_last", "Last installation")
-_RESULT_NONE = i18n.msg("update_settings.result_none", "None")
 _RESULT_INSTALLED = i18n.msg("update_settings.result_installed", "Succeeded")
 _RESULT_FAILED = i18n.msg("update_settings.result_failed", "Failed")
 _RESULT_ROLLBACK = i18n.msg("update_settings.result_rollback", "Rolled back")
 # "%s" are a version (its own monospace element) and a local date and time.
-_DETAIL_INSTALLED = i18n.msg("update_settings.detail_installed", "Updated to %s on %s")
+_DETAIL_INSTALLED = i18n.msg("update_settings.detail_last_install", "Last install on %s")
 _DETAIL_FAILED = i18n.msg(
     "update_settings.detail_failed", "The update to %s did not complete on %s.")
 _DETAIL_ROLLBACK = i18n.msg(
@@ -63,8 +61,7 @@ _GROUP_UPDATES = i18n.msg("update_settings.group_updates", "Updates")
 _MODE_LABEL = i18n.msg("update_settings.mode_label", "Install automatically")
 _MODE_ON = i18n.msg(
     "update_settings.mode_on",
-    "On: your frame installs the promoted release at its next allowed wake, outside "
-    "quiet hours and with enough battery.")
+    "Installs the recommended version at the next allowed wake.")
 _MODE_OFF = i18n.msg(
     "update_settings.mode_off",
     "Off: the update stays offered on this page. You install it whenever you want.")
@@ -113,14 +110,15 @@ FLASH_CANCEL_UNAVAILABLE_TEXT = i18n.msg(
 
 # On a group: its rows' detail sentences read as hints (caption size, muted ink).
 HINTS_CLASS = "group-block--hints"
+# On the installed-version row: its value holds the version and the badge.
+INSTALLED_CLASS = "update-installed"
 _MODE_LABEL_ID = "update-mode-label"
 _RESULT_PILLS = {
     "installed": (_RESULT_INSTALLED, "ok", "dot--ok"),
     "failed": (_RESULT_FAILED, "warn", "dot--warn"),
     "rollback": (_RESULT_ROLLBACK, "warn", "dot--warn"),
 }
-_RESULT_DETAILS = {
-    "installed": _DETAIL_INSTALLED, "failed": _DETAIL_FAILED, "rollback": _DETAIL_ROLLBACK}
+_RESULT_DETAILS = {"failed": _DETAIL_FAILED, "rollback": _DETAIL_ROLLBACK}
 _TROUBLE_TITLES = {"failed": _TOAST_FAILED, "rollback": _TOAST_ROLLBACK}
 
 
@@ -151,22 +149,26 @@ def _csrf_and_hidden(**fields):
 
 
 def _installed_row(facts):
+    """The installed version and how the last installation ended, as one row:
+    the title, a muted line saying when the last installation happened (or, for
+    one that did not complete, which version it was for), and on the right the
+    version in monospace beside the outcome badge. A frame that never
+    installed shows the version alone."""
     running = facts.get("running_version")
-    value = _mono(running) if running else escape_html(i18n.t(_NOT_REPORTED))
-    return ui_groups.row(i18n.t(_ROW_INSTALLED), value_html=value)
-
-
-def _last_row(facts):
+    value_html = _mono(running) if running else escape_html(i18n.t(_NOT_REPORTED))
     result = facts.get("last_result")
     if not result:
-        return ui_groups.row(i18n.t(_ROW_LAST), value_html=escape_html(i18n.t(_RESULT_NONE)))
+        return ui_groups.row(
+            i18n.t(_ROW_INSTALLED), value_html=value_html, extra_class=INSTALLED_CLASS)
     word, tone, dot = _RESULT_PILLS[result["kind"]]
-    detail_html = _fill(
-        _RESULT_DETAILS[result["kind"]], _mono(result["version"]),
-        layout.absolute_time_html(result.get("at")))
+    at_html = layout.absolute_time_html(result.get("at"))
+    if result["kind"] == "installed":
+        detail_html = _fill(_DETAIL_INSTALLED, at_html)
+    else:
+        detail_html = _fill(_RESULT_DETAILS[result["kind"]], _mono(result["version"]), at_html)
     return ui_groups.row(
-        i18n.t(_ROW_LAST), detail_html=detail_html,
-        value_html=ui_components.pill_html(i18n.t(word), tone, dot_class=dot))
+        i18n.t(_ROW_INSTALLED), detail_html=detail_html, extra_class=INSTALLED_CLASS,
+        value_html=value_html + ui_components.pill_html(i18n.t(word), tone, dot_class=dot))
 
 
 def trouble_html(facts):
@@ -211,10 +213,10 @@ def mode_group_html(facts, action, view=""):
 
 
 def updates_group_html(facts, mode_action):
-    """The Updates group of Frame settings: the installed version, the last
-    installation and the Install automatically switch."""
+    """The Updates group of Frame settings: the installed version with its last
+    installation, and the Install automatically switch."""
     return ui_groups.group(
-        _installed_row(facts) + _last_row(facts) + mode_row_html(facts, mode_action),
+        _installed_row(facts) + mode_row_html(facts, mode_action),
         i18n.t(_GROUP_UPDATES), "update-updates", extra_class=HINTS_CLASS)
 
 
