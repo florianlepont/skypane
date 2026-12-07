@@ -1,6 +1,6 @@
 # Redraw period: design, visible cost and evidence
 
-Status: the server side is built (`server/redraw_policy.py`, the `redraw_interval_s` key in `device_config.json`, the hold in `server/poll_cycle.py`); the key accepts only the offered periods and is absent by default. The companion control and the release are separate steps and not part of this change. The owner-facing statement in plain French is `hardware/REDRAW-PERIOD-FR.md`.
+Status: the server side (`server/redraw_policy.py`, the `redraw_interval_s` key in `device_config.json`, the hold in `server/poll_cycle.py`) and the companion control (a list beside the wake interval) are built and merged; the key accepts only the offered periods and is absent by default. Putting them online and testing the setting is the owner's own action, described in "Release and test" below. The owner-facing statement in plain French is `hardware/REDRAW-PERIOD-FR.md`.
 
 ## What the feature does
 
@@ -66,3 +66,36 @@ Reading: at a 60 s check the checks themselves cost most (about 57 checks per ho
 2. Battery floor: no separate floor, or switch the period off below a battery voltage.
 
 Both are asked one at a time, later; the release is asked separately with the visible cost restated.
+
+## Release and test
+
+This section covers putting the change online and testing one setting on the 7.3 inch frame. Nothing in it is done by the assistant: the deploy, the setting and the start of the window are the owner's actions, and the assistant only reads (the deploy run result and the export).
+
+### What goes online
+
+- The server rule (the hold) and the companion control. Both are off by default: a frame whose setting is absent behaves exactly as today.
+- A deploy ships everything merged on the main branch, not only these two changes. That includes the server side of the compressed image container, which is window-neutral: a frame that does not announce container version 2 receives the same bytes as before. It has to be online before the bench check of the firmware levers anyway.
+- No firmware changes and nothing is flashed.
+- The deploy is the manual workflow described in `deploy/README.md` ("Production deploy (started by hand)"), approved by the owner on the `production` environment. Skip it if the deployed commit already contains the server rule and the companion control.
+
+### The test setting and why
+
+Check every 5 min and redraw period 1 h on the 7.3 inch frame. Its relative costs are committed (`hardware/wake-relative-costs.json`) and it has no quiet hours, so the counts are simple. The 13.3 inch frame keeps its settings.
+
+### Prediction, committed first
+
+`python3 hardware/wakeclaim_regime.py predict --frame b --check-s 300 --redraw-s 3600` gives the predicted fall of the test window. The output is committed verbatim as `hardware/logs/redraw-period-prediction-frame-b-output.txt`, and the same prediction as JSON (the form `judge` reads) as `hardware/logs/redraw-period-prediction-frame-b.json`; both are byte-identical on a rerun.
+
+Prediction: 0.216 mV/h, range 0.166 to 0.428 mV/h, for 11 checks and 1 redraw per hour. It is a prediction, a relative voltage-based estimate, not a current measurement and not a charge figure; no mAh figure is given because the energy fit refuses on the available data. For comparison, the same frame fell 0.753 mV/h in its 5 min / 5 min recording. The prediction records the SHA-256 of the costs file it used (`b9019e77...b853`); `judge` refuses a prediction made with different costs. A different setting needs a new prediction, committed before the setting is switched on.
+
+### The window and the rule it is judged by
+
+- 48 h from the saved time, one regime, nothing else changed on this frame.
+- It must not overlap any firmware measurement window or bench session on the same frame; the bench check and the bundle release wait until the outcome is recorded.
+- A recharge needed soon is placed before the window: the tool leaves out the 24 h after a charge and the 3 h after a restart.
+- Judged by `wakeclaim_regime.py judge` against the 5 min / 5 min recording of the same frame: demonstrated if the observed 95 percent range overlaps the predicted range, or the observed fall is below the reference by at least the two half-widths. The outcome decides only the redraw-period setting.
+- Functional proof from counts: wakes per hour within 10 percent of 12 and redraws per daytime hour within 10 percent of 1. Otherwise the verdict is rejected, whatever the fall.
+
+### The way back
+
+Choose Off in the companion's redraw period list and save. The next check shows the newest picture. A settings change (theme, layout, mode) is shown within one check interval whatever the period.

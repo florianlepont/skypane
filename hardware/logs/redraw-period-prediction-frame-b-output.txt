@@ -1,0 +1,5 @@
+prediction, frame b, check every 300 s, redraw every 3600 s
+These figures are relative voltage-based estimates in mV per hour, not current measurements.
+daytime (24 h a day): 11.00 checks and 1.00 redraws per hour; night: 12.00 wakes per hour
+predicted fall: 0.216 mV/h (range 0.166 to 0.428)
+costs file SHA-256: b9019e7749a925b9e6025eb5e9c5573be2d28bbb4387c53b3ce40e73adf4b853
