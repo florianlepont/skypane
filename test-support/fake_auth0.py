@@ -66,6 +66,7 @@ class FakeAuth0:
         self._identity = {"sub": "auth0|fake-user", "email": "user@example.test",
                           "email_verified": True}
         self._server = None
+        self._port = None
         self._thread = None
         self.mgmt = None
 
@@ -74,6 +75,9 @@ class FakeAuth0:
     def start(self):
         handler = _make_handler(self)
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        # Request threads may still read the port after stop(), so it is kept
+        # separately from the server object that stop() clears.
+        self._port = self._server.server_address[1]
         # A short poll interval makes shutdown() return in milliseconds, not 0.5 s.
         self._thread = threading.Thread(
             target=self._server.serve_forever,
@@ -89,7 +93,7 @@ class FakeAuth0:
 
     @property
     def port(self):
-        return self._server.server_address[1]
+        return self._port
 
     @property
     def domain(self):
