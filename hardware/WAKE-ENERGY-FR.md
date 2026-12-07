@@ -125,3 +125,108 @@ Revenir à la version d'avant est permis et sans danger : les anciennes versions
 | Lire l'export et dire si les chiffres sont plausibles | moi |
 
 Dans tous les cas : aucun mot de passe, aucune clé et aucun jeton ne passe par le chat.
+
+---
+
+## Partie B : comment on saura si les changements ont marché
+
+Cette partie ne vous demande rien. Elle explique comment les résultats seront jugés, avant que quoi que ce soit ne soit construit. Les questions, une à la fois, viendront plus tard, au moment où il faudra y répondre. Ce qui est **mesuré** est dit tel quel. Ce qui est **calculé** ou **supposé** est dit aussi.
+
+Quelques mots :
+
+- **Lot** : les trois changements qui partent ensemble dans une seule mise à jour du cadre.
+- **Durée rapportée par le cadre** : le temps que le cadre note lui-même pour chaque phase de son réveil. Ce n'est ni une énergie ni un courant.
+- **Tension** : la tension de la batterie, en mV. Elle baisse un peu chaque heure. On compare la vitesse de cette baisse.
+
+### 1. Trois changements, une seule mise à jour, un seul jugement
+
+Trois changements doivent réduire ce que le cadre consomme quand il redessine l'écran :
+
+1. **Image compressée.** Le serveur envoie l'image dans une forme plus petite, que le cadre décompresse. Sur les 138 écrans mesurés, l'image compressée fait toujours moins d'un cinquième de la taille d'origine. C'est une mesure sur le serveur. Le temps gagné sur le cadre n'est **pas encore mesuré**.
+2. **Canal Wi-Fi retenu.** Le cadre se souvient du canal de votre box et le cherche en premier. Il ne retient pas l'adresse de la box, seulement le canal.
+3. **Attente de l'écran moins coûteuse.** Pendant que l'écran se dessine, le cadre attend environ 31 secondes. Aujourd'hui, il reste pleinement éveillé pendant cette attente. Le but est de le laisser se reposer.
+
+Ces trois changements arrivent **ensemble**, dans **une seule** mise à jour, et ils sont jugés **une seule fois**. Vous avez choisi cela le 7 décembre 2026. La règle de jugement est écrite **avant** la construction, pour que personne, moi compris, ne puisse la changer après avoir vu les chiffres.
+
+### 2. Les trois résultats possibles
+
+Le jugement porte sur le lot entier, cadre par cadre. Il y a trois résultats :
+
+- **Démontré.** Au moins une des trois mesures (durée du réveil avec dessin, durée du Wi-Fi, vitesse de baisse de la tension) montre un gain net, et rien n'a mal tourné. Le lot reste en place.
+- **Non démontré.** Aucune mesure ne montre de gain net. Le lot ne reste pas : les trois changements sont retirés (voir 3).
+- **Rejeté.** Quelque chose a mal tourné : plus d'échecs qu'avant, un échec d'un genre nouveau, plus de nouvelles tentatives Wi-Fi, un dessin plus long, un redémarrage inattendu, une image fausse sur l'écran à votre vérification, ou une mesure qui s'aggrave. Le lot est retiré, même si une autre mesure semblait bonne.
+
+Parfois, la règle **refuse** de conclure : trop peu de réveils, une période trop courte, ou un réglage qui a changé en cours de route. Un refus n'est pas un résultat. Il compte comme « non démontré » pour la suite.
+
+### 3. Un changement qui ne fait rien
+
+Je ne mesure pas chaque changement séparément. Si un des trois ne fait rien, il reste en place avec les autres, tant que le lot est démontré. Son effet seul n'est jamais annoncé. Vous avez accepté cette conséquence.
+
+Si le lot **n'est pas** démontré, ou s'il est rejeté, je prépare une **dernière mise à jour** qui retire les trois changements. Le cadre revient alors à son comportement d'avant.
+
+### 4. Un jour avec, un jour sans
+
+Pendant la mesure, le lot agit un jour sur deux : jour avec (les jours impairs du calendrier UTC), jour sans (les jours pairs). Le cadre le décide tout seul, avec son horloge. Ainsi, les deux moitiés vivent les mêmes semaines, le même trafic aérien et le même niveau de batterie. La comparaison est plus propre.
+
+La mesure dure au moins quatre jours (deux avec, deux sans) et au plus quatorze. Pendant ce temps, ne changez ni l'intervalle de réveil, ni les heures calmes, ni la période de redessin, et ne rechargez pas la batterie. Un changement ou une recharge au milieu rendrait la mesure inutilisable.
+
+**C'est pourquoi une dernière mise à jour suit toujours**, quel que soit le résultat. Elle ne mesure rien. Si le lot est démontré, les trois changements restent actifs **tous les jours**. S'il ne l'est pas, ils sont retirés. Je vous le rappellerai au moment de décider de la mise à jour du lot.
+
+Ce que cette méthode peut voir en quatre jours : un gain d'environ 25 à 30 % de la baisse de tension sur le grand cadre, d'environ 15 à 20 % sur le petit. C'est une **supposition** de calcul, pas un résultat. Un gain plus petit ne sera pas démontré par la tension (les deux mesures de durée restent possibles).
+
+### 5. Avant la mise à jour du lot : un essai sur le petit cadre
+
+L'attente de l'écran moins coûteuse peut se faire de deux façons. Les deux sont construites et vérifiées sur ordinateur, et les deux sont **éteintes** par défaut :
+
+- **Le sommeil léger** : le cadre dort pendant l'attente et l'écran le réveille quand il a fini.
+- **Le processeur ralenti** : le cadre reste éveillé mais tourne moins vite pendant l'attente.
+
+Avant la mise à jour du lot, vous ferez un **essai sur le petit cadre** (7,3 pouces), avec une image d'essai. L'essai est réussi si :
+
+- vous voyez au moins **trois rafraîchissements de suite corrects** (image entière, bonnes couleurs, pas de rayures, pas d'image à moitié dessinée) ;
+- le dessin ne dure pas plus de **0,3 seconde** de plus que d'habitude (environ 31 secondes) ;
+- le cadre ne redémarre pas tout seul et continue de se réveiller normalement pendant **au moins une heure**.
+
+On essaie **d'abord le sommeil léger**. S'il échoue, on essaie le processeur ralenti, de la même façon. **Si aucun des deux ne réussit, la mise à jour du lot ne contient que les deux autres changements** (image compressée et canal Wi-Fi). Je vous le dirai au moment de décider. Si vous préférez ne pas faire l'essai, le lot ne contient pas non plus de changement de l'attente.
+
+Si l'essai échoue parce que l'image est mal téléchargée ou que l'écran garde l'ancienne image, ce n'est pas la faute de l'attente : on s'arrête, je corrige, et on refait l'essai.
+
+### 6. La période de redessin est testée à part
+
+La **période de redessin** est l'idée du 11 novembre : le cadre vérifie souvent s'il y a du nouveau, mais l'écran n'est redessiné qu'à la fin d'une période que vous choisissez. Elle change le **nombre** de redessins. Si on la mesurait en même temps que le lot, elle cacherait les autres effets. Elle est donc testée **à part et avant** le lot, sur le petit cadre, et sa mesure ne se mélange jamais avec celle du lot sur le même cadre. Le réglage que vous laissez à la fin de son essai reste le même pendant toute la mesure du lot.
+
+Elle est jugée par une prévision écrite d'avance (la baisse de tension attendue, avec sa fourchette), puis par une mesure de 48 heures. Son résultat décide seulement de ce réglage, jamais du lot.
+
+Ce qu'elle coûte : entre deux redessins, l'écran montre un avion un peu plus ancien. Je vous donnerai la limite haute de ce retard, calculée sur les vraies données, avant que vous décidiez.
+
+### 7. Chaque mise en ligne est votre action
+
+Rien ne part sans vous. Comme pour la Partie A : je ne fusionne rien, je ne crée aucune version, je n'approuve aucune étape à votre place. **Vous** approuvez chaque porte (signature, puis mise en ligne) et **vous** cliquez sur Installer. Il n'y a jamais plus d'une mise à jour du cadre en cours à la fois. Aucune mise à jour, aucun essai ni aucun changement de réglage n'a lieu pendant une mesure ouverte sans votre accord.
+
+Le petit cadre est installé en premier. Le grand cadre ne l'est qu'après **trois rafraîchissements corrects** sur le petit cadre, un jour où le lot agit. À chaque installation, vous regardez les trois premiers rafraîchissements sur l'écran et vous me dites s'ils sont corrects.
+
+### 8. L'attente du petit cadre, et pourquoi je recommande de l'inclure
+
+Aujourd'hui, pendant qu'un écran de 7,3 pouces se dessine, le processeur tourne à pleine vitesse pendant environ 31 secondes sans rien faire d'utile. D'après ma lecture du code, une attente d'un seul « tic » de l'horloge lui permettrait de se reposer entre deux vérifications. Le gain d'énergie n'est **pas mesuré**. La durée du dessin ne peut pas baisser : seule la consommation pendant cette durée peut baisser, et elle ne se voit que dans la baisse de tension.
+
+**Ma recommandation :** inclure cette attente dans le lot, avec les deux autres changements. Elle fait partie de l'attente moins coûteuse de la partie 1. Le prix de cette inclusion est le même que pour les autres : si le lot est démontré, il reste en entier, sans qu'on sache lequel a aidé. La question vous sera posée, seule, au moment où elle devra être tranchée. Si vous préférez ne pas l'inclure, vous le direz alors.
+
+### 9. Les batteries
+
+- Le cadre accepte une installation seulement si la batterie est à **3700 mV ou plus**. À **3500 mV ou moins**, il la refuse.
+- Le petit cadre perd environ **18 mV par jour**. Il devrait atteindre 3700 mV vers la **mi-décembre 2026**. Le grand cadre perd environ 12 mV par jour. Ce sont des ordres de grandeur, pas des garanties.
+- Une **recharge** coupe une mesure (les 24 heures qui suivent sont écartées). Elle est donc placée **juste avant** une installation, jamais au milieu d'une mesure.
+- Avant d'installer, je vous donnerai la tension de chaque cadre, un plan de recharge et la marge de batterie pour toute la durée de la mesure du lot (jusqu'à quatorze jours).
+
+### Récapitulatif de la Partie B
+
+| Sujet | Ce qui est décidé |
+|-------|-------------------|
+| Les trois changements | une seule mise à jour, un seul jugement |
+| Résultats | démontré, non démontré, rejeté ; un refus compte comme non démontré |
+| Un changement qui ne fait rien | il reste avec les autres, jamais mesuré seul |
+| Lot non démontré ou rejeté | une dernière mise à jour retire les trois |
+| Méthode | un jour avec, un jour sans ; une dernière mise à jour suit toujours |
+| Attente de l'écran | essai sur le petit cadre : sommeil léger, puis processeur ralenti, sinon rien |
+| Période de redessin | testée à part, avant le lot |
+| Mises en ligne | votre action, avec votre approbation à chaque porte |
