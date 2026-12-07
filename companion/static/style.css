@@ -6202,6 +6202,7 @@ dialog.modal:has(.modal__question) .modal__body {
   cursor: pointer;
 }
 
+.modal__more-summary::before,
 .modal__more-summary::marker {
   content: none;
 }
