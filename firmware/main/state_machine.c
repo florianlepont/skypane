@@ -19,6 +19,7 @@
 #include "epd13in3e.h"
 #include "fault_inject.h"
 #include "image_container.h"
+#include "image_inflate.h"
 #include "led.h"
 #include "nvs_schema.h"
 #include "nvs_util.h"
@@ -71,6 +72,22 @@ static void latch_imgfmt(fp_imgfmt_latch_t latch)
     } else if (latch == FP_IMGFMT_LATCH_V1) {
         fp_nvs_set_str(FP_NVS_IMGFMT_BAD, "1");
     }
+}
+
+/* Inflates a framed version 2 body into a new PSRAM buffer of exactly the
+ * panel size, with the radio already off. Returns true and the buffer only
+ * when the stream, the exact length and the CRC all checked out; the
+ * download buffer is never touched. *ms covers the whole sequence. */
+static bool decode_v2_body(const imgc_view_t *view, uint8_t **out, uint32_t *ms)
+{
+    int64_t t0 = esp_timer_get_time();
+    fp_v2_status_t st = fp_v2_decode_run(fp_v2_device_ops(), view,
+                                         FP_IMAGE_BYTES, out);
+    *ms = elapsed_ms_since(t0);
+    if (st != FP_V2_OK) {
+        ESP_LOGW("fp_diag", "v2 decode failed status=%d", (int)st);
+    }
+    return st == FP_V2_OK;
 }
 
 /* Draws the on-device UPDATING hold screen for an OTA attempt that is
@@ -341,10 +358,33 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
     imgc_view_t view;
     int64_t t_parse = esp_timer_get_time();
     imgc_status_t parse_st = imgc_parse(buf, body_len, FP_PANEL_W, FP_PANEL_H, &view);
-    ESP_LOGI("fp_diag", "image format=%s status=%d crc_ms=%u",
-             parse_st == IMGC_OK ? "container" : "legacy", (int)parse_st,
-             (unsigned)elapsed_ms_since(t_parse));
-    if (parse_st != IMGC_OK && parse_st != IMGC_LEGACY_OK) {
+    uint32_t parse_ms = elapsed_ms_since(t_parse);
+    /* A framed version 2 body is only ever decoded when this wake announced
+     * version 2; the compressed bytes are never drawn. On success the
+     * download buffer is released and the decoded buffer takes its place, so
+     * the draw and the free below stay as they are. */
+    uint32_t inflate_ms = 0;
+    uint8_t *decoded = NULL;
+    bool decoded_v2 = false;
+    if (parse_st == IMGC_V2_BODY && announced == 2) {
+        decoded_v2 = decode_v2_body(&view, &decoded, &inflate_ms);
+    }
+    /* Read while the download and the decoded buffers are both held: the
+     * smallest the largest free PSRAM block gets on this wake. */
+    unsigned psram_max_free =
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    if (decoded_v2) {
+        heap_caps_free(buf);
+        buf = decoded;
+        view.payload = decoded;
+    }
+    ESP_LOGI("fp_diag",
+             "image format=%s status=%d crc_ms=%u version=%d inflate_ms=%u psram_max_free=%u",
+             (parse_st == IMGC_OK || parse_st == IMGC_V2_BODY) ? "container" : "legacy",
+             (int)parse_st, (unsigned)parse_ms,
+             decoded_v2 ? 2 : (parse_st == IMGC_OK ? 1 : 0), (unsigned)inflate_ms,
+             psram_max_free);
+    if (!decoded_v2 && parse_st != IMGC_OK && parse_st != IMGC_LEGACY_OK) {
         heap_caps_free(buf);
         latch_imgfmt(fp_imgfmt_latch_for_body(announced));
         *fail_step_out = "verify";
