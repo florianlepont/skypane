@@ -18,8 +18,16 @@ the same bytes.
 `--list` prints the case names and raw sizes without rendering anything.
 Exit 2 when the installed Pillow differs from the one the golden manifests
 record, because the rendered pixels would then not be the shipped ones.
+
+Each case is also compared byte for byte with the golden manifest of its suite
+and the report says which cases reproduce it. A machine whose text layout
+differs from the build image (Pillow without libraqm, for example) renders
+different pixels; `--require-golden` exits 2 on any such case, and a report
+with mismatching cases must be regenerated in the build image before any ratio
+from it is quoted.
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -44,7 +52,7 @@ MEM_LEVEL = 8
 # canvas bytes (one byte per pixel) -> (width, height), the two panel sizes
 CANVAS_SIZES = {1200 * 1600: (1200, 1600), 800 * 480: (800, 480)}
 PACKED_SIZES = {(1200, 1600): 960000, (800, 480): 192000}
-MANIFESTS = ("legacy_render_baseline.json", "giant_render_baseline.json")
+MANIFESTS = {"classic": "legacy_render_baseline.json", "giant": "giant_render_baseline.json"}
 
 
 def _load_module(name):
@@ -75,7 +83,8 @@ def _expected_size(source, name):
 def enumerate_cases():
     """[(name, group, (width, height), produce)] for every golden case, without
     rendering. `produce` returns the case's bytes: a packed panel (classic) or
-    the canvas bytes (giant)."""
+    the canvas bytes (giant). The golden manifest of the suite a case comes from
+    is found by `_source_of(group)`."""
     classic = _load_module("test_golden_render")
     giant = _load_module("test_golden_giant_render")
     cases = []
@@ -86,13 +95,23 @@ def enumerate_cases():
     return cases
 
 
+def _source_of(group):
+    return "classic" if group == "classic" else "giant"
+
+
+def load_manifests():
+    """{"classic": manifest, "giant": manifest}: the golden manifests, parsed."""
+    out = {}
+    for source, name in MANIFESTS.items():
+        with open(os.path.join(SERVER_DIR, "fixtures", "golden", name),
+                  encoding="utf-8") as fh:
+            out[source] = json.load(fh)
+    return out
+
+
 def check_pillow():
     """Error text when the installed Pillow is not the golden manifests' one."""
-    recorded = set()
-    for manifest in MANIFESTS:
-        with open(os.path.join(SERVER_DIR, "fixtures", "golden", manifest),
-                  encoding="utf-8") as fh:
-            recorded.add(json.load(fh)["pillow_version"])
+    recorded = {m["pillow_version"] for m in load_manifests().values()}
     if recorded != {PIL.__version__}:
         return ("installed Pillow %s differs from the golden manifests' %s; the rendered "
                 "pixels would not be the shipped ones" % (PIL.__version__, ",".join(sorted(recorded))))
@@ -100,14 +119,16 @@ def check_pillow():
 
 
 def packed_panel(produce, size):
-    """The packed panel (two pixels per byte) of one case."""
+    """(packed panel, sha256 of the case's own bytes): the panel is two pixels
+    per byte, the hash is what the golden manifest records for the case."""
     data = produce()
+    digest = hashlib.sha256(data).hexdigest()
     if len(data) == PACKED_SIZES[size]:
-        return data  # render_panel already packs
+        return data, digest  # render_panel already packs
     if CANVAS_SIZES.get(len(data)) != size:
         raise ValueError("case produced %d bytes, expected a %dx%d panel or canvas"
                          % (len(data), size[0], size[1]))
-    return panel_format.pack_panel(Image.frombytes("P", size, data))
+    return panel_format.pack_panel(Image.frombytes("P", size, data)), digest
 
 
 def deflate(data, level):
@@ -117,14 +138,18 @@ def deflate(data, level):
 
 
 def measure(cases):
-    """One result per case: name, group, size, raw bytes, compressed bytes per level."""
+    """One result per case: name, group, size, raw bytes, compressed bytes per
+    level, and `golden` (the case's bytes equal the golden manifest's)."""
+    manifests = load_manifests()
     results = []
     for name, group, size, produce in cases:
-        packed = packed_panel(produce, size)
+        packed, digest = packed_panel(produce, size)
+        recorded = manifests[_source_of(group)]["cases"].get(name, {}).get("sha256")
         if len(packed) != PACKED_SIZES[size]:
             raise ValueError("%s packed to %d bytes, expected %d"
                              % (name, len(packed), PACKED_SIZES[size]))
         results.append({"name": name, "group": group, "size": size, "raw": len(packed),
+                        "golden": digest == recorded,
                         "level": {lv: len(deflate(packed, lv)) for lv in LEVELS}})
     return results
 
@@ -160,12 +185,19 @@ def report_text(results):
                  sys.version.split()[0], PIL.__version__, zlib.ZLIB_RUNTIME_VERSION),
              "parameters: zlib wbits %d, memLevel %d, default strategy, levels %s"
              % (WBITS, MEM_LEVEL, " ".join(str(lv) for lv in LEVELS)),
-             "cases: %d" % len(results), "",
-             "case group size raw level1 level6 level9 ratio9"]
+             "cases: %d" % len(results)]
+    matching = sum(1 for r in results if r["golden"])
+    lines.append("golden manifest bytes reproduced: %d of %d cases" % (matching, len(results)))
+    if matching != len(results):
+        lines.append("WARNING: %d cases render differently from the golden manifest on this "
+                     "machine (text layout); regenerate in the build image before quoting a "
+                     "ratio from them" % (len(results) - matching))
+    lines += ["", "case group size raw level1 level6 level9 ratio9 golden"]
     for r in results:
-        lines.append("%s %s %dx%d %d %d %d %d %.3f" % (
+        lines.append("%s %s %dx%d %d %d %d %d %.3f %s" % (
             r["name"], r["group"], r["size"][0], r["size"][1], r["raw"],
-            r["level"][1], r["level"][6], r["level"][9], r["level"][9] / r["raw"]))
+            r["level"][1], r["level"][6], r["level"][9], r["level"][9] / r["raw"],
+            "yes" if r["golden"] else "no"))
     lines.append("")
     lines.extend(_group_lines(results))
     return "\n".join(lines) + "\n"
@@ -195,6 +227,8 @@ def main(argv=None):
     parser.add_argument("--out", help="also write the report to this file")
     parser.add_argument("--list", action="store_true",
                         help="print case names and raw sizes without rendering")
+    parser.add_argument("--require-golden", action="store_true",
+                        help="exit 2 when any case differs from its golden manifest bytes")
     args = parser.parse_args(argv)
     cases = enumerate_cases()
     try:
@@ -209,11 +243,15 @@ def main(argv=None):
     if problem:
         print(problem, file=sys.stderr)
         return 2
-    text = report_text(measure(cases))
+    results = measure(cases)
+    text = report_text(results)
     sys.stdout.write(text)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(text)
+    if args.require_golden and not all(r["golden"] for r in results):
+        print("some cases differ from the golden manifest bytes", file=sys.stderr)
+        return 2
     return 0
 
 

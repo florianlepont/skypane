@@ -273,4 +273,4 @@ Each release is the owner's own action with approval at each gate. At most one f
 
 ### Compression ratios
 
-`server/.venv/bin/python3 scripts/measure_panel_compression.py` renders every shipped production screen (138 panels), packs each and raw-deflates it at levels 1, 6 and 9. Its full output is committed as `hardware/logs/panel-compression-output.txt`; no compression ratio is quoted anywhere that is not in that file.
+`server/.venv/bin/python3 scripts/measure_panel_compression.py` renders every shipped production screen (138 panels), packs each and raw-deflates it at levels 1, 6 and 9. Its full output is committed as `hardware/logs/panel-compression-output.txt`; no compression ratio is quoted anywhere that is not in that file. The report says per case whether the rendered bytes equal the golden render manifest; a report with cases that do not must be regenerated in the build image (`--require-golden` exits 2 on any such case) before its ratios are quoted as final.

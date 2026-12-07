@@ -142,7 +142,7 @@ Quelques mots :
 
 Trois changements doivent réduire ce que le cadre consomme quand il redessine l'écran :
 
-1. **Image compressée.** Le serveur envoie l'image dans une forme plus petite, que le cadre décompresse. Sur les 138 écrans mesurés, l'image compressée fait toujours moins d'un cinquième de la taille d'origine. C'est une mesure sur le serveur. Le temps gagné sur le cadre n'est **pas encore mesuré**.
+1. **Image compressée.** Le serveur envoie l'image dans une forme plus petite, que le cadre décompresse. Sur les 138 écrans mesurés, l'image compressée fait toujours moins d'un cinquième de la taille d'origine. C'est une mesure faite sur mon poste de travail, que je refais dans l'environnement de test officiel avant de m'en servir pour une décision. Le temps gagné sur le cadre n'est **pas encore mesuré**.
 2. **Canal Wi-Fi retenu.** Le cadre se souvient du canal de votre box et le cherche en premier. Il ne retient pas l'adresse de la box, seulement le canal.
 3. **Attente de l'écran moins coûteuse.** Pendant que l'écran se dessine, le cadre attend environ 31 secondes. Aujourd'hui, il reste pleinement éveillé pendant cette attente. Le but est de le laisser se reposer.
 
