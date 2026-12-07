@@ -1,6 +1,6 @@
 # Période de redessin : ce que vous verrez sur l'écran (en français)
 
-Rien n'est encore construit. Ce texte vous donne ce qu'il faut pour décider, avant toute mise en ligne. Les chiffres viennent de rejeux sur des périodes déjà enregistrées (deux jours chacune) ; ce sont des estimations hautes, pas des promesses.
+Le réglage est construit côté serveur et dans l'application, mais pas encore en ligne. Ce texte vous donne ce qu'il faut pour décider, avant toute mise en ligne ; la dernière partie, « La mise en service et le test », est le pas-à-pas. Les chiffres viennent de rejeux sur des périodes déjà enregistrées (deux jours chacune) ; ce sont des estimations hautes, pas des promesses.
 
 ## Ce que fait le réglage
 
@@ -72,3 +72,47 @@ Je vous les poserai une par une, plus tard. La mise en ligne elle-même sera dem
 - Recommandé : pas de seuil séparé. Les protections actuelles (batterie faible, batterie vide) continuent de jouer, et une longue période économise justement de l'énergie quand la batterie est basse.
 - Autre option : couper la période sous 3700 mV, comme le fait l'essai actuel du serveur (plus de redessins quand la batterie est basse).
 - Autre option : une autre valeur.
+
+## La mise en service et le test
+
+Le test se fait sur le **petit cadre (7,3 pouces)**, avec une vérification toutes les 5 min et un rafraîchissement de l'image toutes les 1 h. Le grand cadre garde ses réglages. Rien n'est lancé par moi : la mise en ligne et le réglage sont vos gestes ; je lis seulement le résultat.
+
+**Ma prévision, écrite avant le test.** Sur 48 h, la tension du petit cadre devrait baisser d'environ 0,22 mV par heure, dans une fourchette de 0,17 à 0,43 mV par heure. C'est une **prévision**, une estimation relative de la baisse de tension, pas une mesure de courant, et je ne donne aucun chiffre en mAh. Pour comparaison, le même cadre a baissé de 0,75 mV par heure avec des vérifications et des redessins toutes les 5 min. Cette prévision est enregistrée dans le dépôt avant que vous allumiez quoi que ce soit ; le test la confirmera ou non.
+
+### 1. Ce qui change et ce que vous verrez
+
+- Pendant le test, le petit cadre vérifie toujours toutes les 5 min, mais l'écran ne change qu'au plus une fois par heure. Entre deux redessins, il montre un avion plus ancien : sur la fenêtre rejouée, environ 89 % des changements d'image ne sont jamais affichés avec 1 h. C'est voulu.
+- Un changement de réglage dans l'application (thème, mise en page) apparaît en un réveil, soit au plus 5 min.
+- Les heures calmes, l'écran éteint et l'écran « batterie vide » fonctionnent comme aujourd'hui.
+- Rien n'est installé sur le cadre : pas de nouveau logiciel embarqué.
+
+### 2. Mettre en ligne (seulement si ce n'est pas déjà fait)
+
+Je vous dis d'abord si la version en ligne contient déjà le réglage. Si oui, passez à l'étape 3. Sinon :
+
+1. Ouvrez le dépôt sur GitHub, onglet **Actions**, puis le flux **Deploy to production**.
+2. Cliquez sur **Run workflow**, gardez la branche **main** et saisissez dans la case de confirmation les 7 premiers caractères du dernier commit de **main** (je vous les donne au moment voulu, et le champ de contrôle CI si le flux le demande).
+3. Lancez, puis approuvez l'étape **production** quand GitHub vous la propose.
+4. Attendez que le flux soit vert. Je vérifie le résultat en lecture seule.
+
+Cette mise en ligne envoie tout ce qui est déjà fusionné sur **main**, y compris la compression des images côté serveur. Elle ne change rien pour un cadre qui ne l'a pas demandée : il reçoit exactement les mêmes images qu'avant. Je ne lance jamais ce flux moi-même.
+
+### 3. Allumer le réglage sur le petit cadre
+
+1. Ouvrez l'application de réglage du **petit cadre**.
+2. Dans la carte « Intervalle de réveil », vérifiez que l'intervalle est **5 min** (changez-le sinon).
+3. Dans la liste « Rafraîchissement de l'image », choisissez **1 h**. La phrase sous la liste doit dire qu'un nouvel avion apparaît au plus tard après 1 h, et un changement de réglage au plus tard après 5 min.
+4. Enregistrez.
+5. **Notez l'heure exacte** de l'enregistrement et dites-la-moi : c'est le début des 48 h.
+
+### 4. Facultatif : vérifier qu'un changement de réglage passe tout de suite
+
+Changez le thème, attendez le réveil suivant (au plus 5 min), vérifiez que le nouveau thème est affiché, puis remettez le thème d'origine.
+
+### 5. Pendant 48 h, ne rien changer sur ce cadre
+
+Ne touchez ni aux réglages, ni à la batterie, ni au câble de charge du petit cadre pendant 48 h. Une recharge ou un redémarrage fausserait la mesure ; si une recharge est nécessaire, elle se fait **avant** de commencer. Rien d'autre ne sera mesuré ni changé sur ce cadre pendant ce temps : la vérification sur banc et la mise à jour des trois changements attendent le résultat du test.
+
+### 6. Le chemin du retour
+
+À tout moment : dans la liste « Rafraîchissement de l'image », choisissez **Désactivé** et enregistrez. Au réveil suivant, le cadre montre l'avion le plus récent et se comporte comme avant.
