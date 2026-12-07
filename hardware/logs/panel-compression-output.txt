@@ -1,0 +1,170 @@
+panel compression: packed panel, raw deflate
+python 3.11.15, Pillow 13.0.0, zlib 1.2.12
+parameters: zlib wbits -15, memLevel 8, default strategy, levels 1 6 9
+cases: 138
+
+case group size raw level1 level6 level9 ratio9
+theme_white_departing classic 1200x1600 960000 31840 24951 24325 0.025
+theme_black_departing classic 1200x1600 960000 31681 24853 24100 0.025
+theme_grey_departing classic 1200x1600 960000 236027 176724 163369 0.170
+theme_yellow_departing classic 1200x1600 960000 32213 25087 24366 0.025
+theme_yellow_light_departing classic 1200x1600 960000 236330 177185 164140 0.171
+theme_red_departing classic 1200x1600 960000 32168 24972 24314 0.025
+theme_red_light_departing classic 1200x1600 960000 239201 179747 165905 0.173
+theme_green_departing classic 1200x1600 960000 31668 24817 24117 0.025
+theme_green_light_departing classic 1200x1600 960000 236098 176978 163743 0.171
+theme_blue_departing classic 1200x1600 960000 31869 24812 24114 0.025
+theme_blue_light_departing classic 1200x1600 960000 236952 177626 163668 0.170
+theme_band_blue_departing classic 1200x1600 960000 41473 34467 27394 0.029
+theme_band_blue_light_departing classic 1200x1600 960000 111436 86467 81588 0.085
+theme_band_green_light_departing classic 1200x1600 960000 111295 86163 82128 0.086
+theme_band_red_departing classic 1200x1600 960000 41582 34727 27486 0.029
+theme_band_black_departing classic 1200x1600 960000 40368 32137 27439 0.029
+theme_band_blue_field_departing classic 1200x1600 960000 181620 137728 126053 0.131
+theme_band_red_field_departing classic 1200x1600 960000 183023 139236 127781 0.133
+theme_band_yellow_departing classic 1200x1600 960000 40524 32311 27539 0.029
+theme_band_green_departing classic 1200x1600 960000 40436 32197 27449 0.029
+theme_band_black_light_departing classic 1200x1600 960000 111302 85851 81745 0.085
+theme_band_yellow_light_departing classic 1200x1600 960000 111154 86434 82341 0.086
+theme_band_red_light_departing classic 1200x1600 960000 111811 87309 82394 0.086
+theme_band_black_field_departing classic 1200x1600 960000 181083 137118 126426 0.132
+theme_band_yellow_field_departing classic 1200x1600 960000 181137 137412 126749 0.132
+theme_band_green_field_departing classic 1200x1600 960000 181322 137506 126799 0.132
+theme_band_black_on_full_departing classic 1200x1600 960000 110327 84604 81043 0.084
+theme_band_yellow_on_full_departing classic 1200x1600 960000 110761 85252 81726 0.085
+theme_band_red_on_full_departing classic 1200x1600 960000 111224 85970 81822 0.085
+theme_band_green_on_full_departing classic 1200x1600 960000 110529 84878 81360 0.085
+theme_band_blue_on_full_departing classic 1200x1600 960000 110408 84966 80905 0.084
+arriving_previous_white classic 1200x1600 960000 41781 33579 32672 0.034
+arriving_previous_band_blue classic 1200x1600 960000 50757 43526 35551 0.037
+arriving_previous_red_light classic 1200x1600 960000 245165 186491 172649 0.180
+arriving_previous_band_red_field classic 1200x1600 960000 189123 146341 134741 0.140
+departing_battery_low classic 1200x1600 960000 31973 25015 24368 0.025
+departing_source_fault classic 1200x1600 960000 32909 25738 25070 0.026
+departing_both_overlays classic 1200x1600 960000 32963 25792 25108 0.026
+arriving_battery_low classic 1200x1600 960000 31398 24691 24000 0.025
+arriving_source_fault classic 1200x1600 960000 32347 25414 24708 0.026
+arriving_both_overlays classic 1200x1600 960000 32397 25468 24745 0.026
+empty_default classic 1200x1600 960000 10126 4551 4251 0.004
+empty_runway_06_24 classic 1200x1600 960000 10551 4821 4486 0.005
+empty_battery_low classic 1200x1600 960000 10260 4619 4295 0.004
+empty_source_fault classic 1200x1600 960000 11263 5397 5069 0.005
+quiet_hours_0700 classic 1200x1600 960000 224017 164035 149952 0.156
+quiet_hours_none classic 1200x1600 960000 223694 163457 149318 0.156
+quiet_hours_battery_low classic 1200x1600 960000 224103 164097 150014 0.156
+display_off classic 1200x1600 960000 225131 165309 151607 0.158
+display_off_source_fault classic 1200x1600 960000 225446 165842 152291 0.159
+battery_empty classic 1200x1600 960000 225087 165192 151404 0.158
+long_names_departing classic 1200x1600 960000 36929 29856 29239 0.030
+long_names_arriving_previous classic 1200x1600 960000 49212 40452 39624 0.041
+run_once_panel_bin classic 1200x1600 960000 29990 23924 23220 0.024
+a_grey_departing giant 1200x1600 960000 214171 165064 153334 0.160
+a_grey_arriving giant 1200x1600 960000 183667 143345 134735 0.140
+a_blue_light_departing giant 1200x1600 960000 213718 165144 152110 0.158
+a_blue_light_arriving giant 1200x1600 960000 183540 142877 133450 0.139
+a_red_light_departing giant 1200x1600 960000 215820 167290 154153 0.161
+a_red_light_arriving giant 1200x1600 960000 185352 144761 135590 0.141
+a_yellow_light_departing giant 1200x1600 960000 118125 82192 72093 0.075
+a_yellow_light_arriving giant 1200x1600 960000 101367 78951 71305 0.074
+a_white_departing giant 1200x1600 960000 107692 73084 64541 0.067
+a_white_arriving giant 1200x1600 960000 92899 72008 64855 0.068
+b_grey_departing giant 1200x1600 960000 196165 147295 136149 0.142
+b_grey_arriving giant 1200x1600 960000 162343 122700 113103 0.118
+b_blue_light_departing giant 1200x1600 960000 195301 147953 135633 0.141
+b_blue_light_arriving giant 1200x1600 960000 162156 122470 112460 0.117
+b_red_light_departing giant 1200x1600 960000 197089 149680 137308 0.143
+b_red_light_arriving giant 1200x1600 960000 163751 124417 114187 0.119
+b_yellow_light_departing giant 1200x1600 960000 86919 52994 43471 0.045
+b_yellow_light_arriving giant 1200x1600 960000 68802 49594 42439 0.044
+b_white_departing giant 1200x1600 960000 73112 43642 35608 0.037
+b_white_arriving giant 1200x1600 960000 60315 42372 35728 0.037
+c_grey_departing giant 1200x1600 960000 205837 154499 143533 0.150
+c_grey_arriving giant 1200x1600 960000 180697 136405 125993 0.131
+c_blue_light_departing giant 1200x1600 960000 205873 154434 143020 0.149
+c_blue_light_arriving giant 1200x1600 960000 180738 136882 125568 0.131
+c_red_light_departing giant 1200x1600 960000 207602 156300 145015 0.151
+c_red_light_arriving giant 1200x1600 960000 182806 138801 127004 0.132
+c_yellow_light_departing giant 1200x1600 960000 78165 51458 42686 0.044
+c_yellow_light_arriving giant 1200x1600 960000 63896 47563 41384 0.043
+c_white_departing giant 1200x1600 960000 65448 41032 34491 0.036
+c_white_arriving giant 1200x1600 960000 54755 39441 34397 0.036
+a_diagonal_grey_departing giant 1200x1600 960000 201493 155713 144476 0.150
+a_diagonal_grey_arriving giant 1200x1600 960000 184525 143279 134717 0.140
+a_diagonal_blue_light_departing giant 1200x1600 960000 200983 155980 143638 0.150
+a_diagonal_blue_light_arriving giant 1200x1600 960000 184589 144269 133843 0.139
+a_diagonal_red_light_departing giant 1200x1600 960000 202369 157712 145377 0.151
+a_diagonal_red_light_arriving giant 1200x1600 960000 185825 145647 135387 0.141
+a_diagonal_yellow_light_departing giant 1200x1600 960000 126937 89124 74902 0.078
+a_diagonal_yellow_light_arriving giant 1200x1600 960000 107709 84754 73514 0.077
+a_diagonal_white_departing giant 1200x1600 960000 107692 73084 64541 0.067
+a_diagonal_white_arriving giant 1200x1600 960000 92899 72008 64855 0.068
+a_names_long giant 1200x1600 960000 220079 169432 156170 0.163
+a_names_short giant 1200x1600 960000 187663 145310 135569 0.141
+a_names_accented giant 1200x1600 960000 188568 145602 135884 0.142
+a_names_hyphenated giant 1200x1600 960000 203712 157559 145920 0.152
+a_names_airline_only giant 1200x1600 960000 209756 161355 148914 0.155
+b_names_long giant 1200x1600 960000 200523 150996 138268 0.144
+b_names_short giant 1200x1600 960000 164479 124261 113802 0.119
+b_names_accented giant 1200x1600 960000 166763 124739 114556 0.119
+b_names_hyphenated giant 1200x1600 960000 179852 135596 123461 0.129
+b_names_airline_only giant 1200x1600 960000 191067 143418 131493 0.137
+c_names_long giant 1200x1600 960000 211720 158434 146589 0.153
+c_names_short giant 1200x1600 960000 183734 139098 126953 0.132
+c_names_accented giant 1200x1600 960000 185745 139898 127909 0.133
+c_names_hyphenated giant 1200x1600 960000 196573 148071 135874 0.142
+c_names_airline_only giant 1200x1600 960000 202524 151345 139757 0.146
+a_diagonal_names_long giant 1200x1600 960000 207231 160707 148704 0.155
+a_diagonal_names_short giant 1200x1600 960000 185783 144785 134317 0.140
+a_diagonal_names_accented giant 1200x1600 960000 189104 146541 135775 0.141
+a_diagonal_names_hyphenated giant 1200x1600 960000 204045 158652 146046 0.152
+a_diagonal_names_airline_only giant 1200x1600 960000 202369 156806 144584 0.151
+a_landscape_blue_light giant 800x480 192000 47063 35915 33634 0.175
+a_landscape_white giant 800x480 192000 21293 14566 13303 0.069
+b_landscape_blue_light giant 800x480 192000 46077 35146 33047 0.172
+b_landscape_white giant 800x480 192000 19010 13097 12021 0.063
+c_landscape_blue_light giant 800x480 192000 42948 32485 30120 0.157
+c_landscape_white giant 800x480 192000 15829 9584 8405 0.044
+a_diagonal_landscape_blue_light giant 800x480 192000 44968 34664 32654 0.170
+a_diagonal_landscape_white giant 800x480 192000 21217 14564 13306 0.069
+status_watching_portrait status 1200x1600 960000 23599 10222 7141 0.007
+status_watching_landscape status 800x480 192000 4922 2714 2325 0.012
+status_quiet_hours_portrait status 1200x1600 960000 207671 152629 138990 0.145
+status_quiet_hours_landscape status 800x480 192000 43331 31682 29204 0.152
+status_display_off_portrait status 1200x1600 960000 211018 154753 141707 0.148
+status_display_off_landscape status 800x480 192000 43704 32367 30189 0.157
+status_battery_empty_portrait status 1200x1600 960000 206082 151228 138103 0.144
+status_battery_empty_landscape status 800x480 192000 43656 32266 29967 0.156
+status_no_connection_portrait status 1200x1600 960000 215360 157821 144067 0.150
+status_no_connection_landscape status 800x480 192000 43479 31988 29730 0.155
+status_updating_portrait status 1200x1600 960000 207372 152532 139330 0.145
+status_updating_landscape status 800x480 192000 43511 32175 29885 0.156
+status_retired_portrait status 1200x1600 960000 203501 149708 136836 0.143
+status_retired_landscape status 800x480 192000 43511 32106 29765 0.155
+giant_flat_no_connection status 1200x1600 960000 20974 8876 6743 0.007
+giant_flat_updating status 1200x1600 960000 29678 11012 7508 0.008
+
+group classic 1200x1600: n 54, raw 960000 bytes
+  level 1 ratio min 0.011 median 0.115 max 0.255
+  level 6 ratio min 0.005 median 0.088 max 0.194
+  level 9 ratio min 0.004 median 0.084 max 0.180
+  level 9 bytes min 4251 median 80974 max 172649 (largest: arriving_previous_red_light)
+group giant 1200x1600: n 60, raw 960000 bytes
+  level 1 ratio min 0.057 median 0.193 max 0.229
+  level 6 ratio min 0.041 median 0.149 max 0.176
+  level 9 ratio min 0.036 median 0.140 max 0.163
+  level 9 bytes min 34397 median 134080 max 156170 (largest: a_names_long)
+group giant 800x480: n 8, raw 192000 bytes
+  level 1 ratio min 0.082 median 0.167 max 0.245
+  level 6 ratio min 0.050 median 0.123 max 0.187
+  level 9 ratio min 0.044 median 0.113 max 0.175
+  level 9 bytes min 8405 median 21713 max 33634 (largest: a_landscape_blue_light)
+group status 1200x1600: n 9, raw 960000 bytes
+  level 1 ratio min 0.022 median 0.215 max 0.224
+  level 6 ratio min 0.009 median 0.158 max 0.164
+  level 9 ratio min 0.007 median 0.144 max 0.150
+  level 9 bytes min 6743 median 138103 max 144067 (largest: status_no_connection_portrait)
+group status 800x480: n 7, raw 192000 bytes
+  level 1 ratio min 0.026 median 0.227 max 0.228
+  level 6 ratio min 0.014 median 0.167 max 0.169
+  level 9 ratio min 0.012 median 0.155 max 0.157
+  level 9 bytes min 2325 median 29765 max 30189 (largest: status_display_off_landscape)
