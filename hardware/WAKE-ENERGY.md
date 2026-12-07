@@ -271,6 +271,41 @@ Two ways of making the panel wait cheaper are built and host-checked: light slee
 
 Each release is the owner's own action with approval at each gate. At most one firmware release is in flight at a time, and none lands inside an open measurement window on that frame without the owner's agreement. The 7.3 inch frame is installed first; the 13.3 inch frame follows only after three correct refreshes on the 7.3 inch frame on a day with the bundle on. An explicit install is offered only when the battery reports at least 3700 mV, and the update is refused at or below 3500 mV. A charge is a break in a window (24 h left out), so a recharge is placed just before an install, never inside a window.
 
+## Claim tools
+
+Four tools judge the changes under the claim rules above. They use the standard library only, exit 0 for any verdict, 2 for a refusal and 1 for a usage error, and `--out` writes JSON that is byte-identical on two runs. Every voltage figure they print is a relative estimate, not a current measurement, and no tool gives a charge or capacity figure; durations are device-reported.
+
+### wakeclaim.py (duration)
+
+Compares a device-reported duration of two windows; see "Duration comparison" above. Its statistics, exclusions, regime check and guard rails are plain functions that the bundle tool applies to the two arms of one interleaved window.
+
+### wakeclaim_arms.py (energy, by UTC day)
+
+    python3 hardware/wakeclaim_arms.py energy EXPORT --since START --until END [--fw VERSION] [--out FILE]
+    python3 hardware/wakeclaim_arms.py energy EXPORT --sequential --pre START,END --post START,END [--pre-fw V] [--post-fw V]
+
+The bundle acts on odd UTC days: a day is ON when `floor(unix_time / 86400)` is odd and the time is on or after 2026-01-01T00:00:00Z. The arm comes from each poll's own server timestamp, so no telemetry key or header field carries it. The panel wait cannot change any device-reported duration, because the panel controller sets the draw time, so the energy comparison is the only component that can see it; the duration components see the download and the Wi-Fi join.
+
+Per 24 h block the hourly median voltages are fitted by a line, the blocks of one arm are pooled (one common slope, one level per block) and the two falls are compared. It is demonstrated if the 95 percent range of the difference (off minus on) excludes zero and the difference is at least 10 percent of the off fall. Left out and counted: polls within 1 h of a block boundary, within 3 h after a restart or firmware change, within 24 h after a charge (a rise above 30 mV within one hour) and inside the quiet hours (`--no-quiet-hours` keeps them). A block whose hourly medians span more than 30 mV, or that has fewer than 6 usable hours, is left out and reported. Fewer than four usable blocks (two of each arm) is a refusal that names how many are missing. The usable blocks must also have run one regime (median gap between polls and daytime redraw share within the duration comparison's limits); the whole committed export of the 7.3 inch frame, which changes regime from day to day, is therefore refused instead of being read as a bundle effect.
+
+The sequential form divides each window's fall by the fall of its own check-only hours (fitted inside runs of consecutive hours without a redraw) and compares the post and pre ratios; it needs 24 usable control hours per window and windows within 60 mV (`--seq-band-mv`). It is demonstrated if the 95 percent range of the post over pre ratio lies below 1 and the point is at most 0.9. It prints the bias statement: a falling pack gives a smaller fall lower on the curve for the same current, so sequential windows are biased towards a saving and the control reduces but does not remove it.
+
+The day cases are listed in `firmware/tests/fixtures/lever_arm/arm-cases.txt` (unix time, expected arm, comment). The tool's tests read every line, and the firmware day switch is tested against the same lines, so the frame and the analysis cannot disagree about which days are on.
+
+### wakeclaim_bundle.py (global verdict per frame)
+
+    python3 hardware/wakeclaim_bundle.py EXPORT --frame {a,b} --since START --until END --fw VERSION [--out FILE]
+    python3 hardware/wakeclaim_bundle.py EXPORT --frame {a,b} --sequential --pre START,END --post START,END [--pre-fw V] [--post-fw V]
+
+Frame `a` is the 13.3 inch frame, `b` the 7.3 inch frame. It computes the redraw awake-time comparison (minimum effect 1000 ms on `a`, 300 ms on `b`, at least 100 redraw wakes per arm), the Wi-Fi time comparison (50 ms, at least 200 wakes per arm) and the energy comparison, applies the failure share, new failure outcome and retry share rails over the whole arms, a draw-time rail (the on arm's median draw not longer by more than 300 ms) and a rail for any watchdog or panic restart in the window, and prints one line per component, one per rail and the single verdict. A component that is worse with the bundle on by at least its own threshold gives `rejected`. A component short of its counts is refused and the verdict rests on the others; with every component refused the tool exits 2. Component figures are facts of the bundle window: no output attributes an effect to one change.
+
+### wakeclaim_regime.py (redraw period)
+
+    python3 hardware/wakeclaim_regime.py predict --frame {a,b} --check-s N --redraw-s N [--out FILE]
+    python3 hardware/wakeclaim_regime.py judge EXPORT --window NAME=START,END --reference NAME=START,END --prediction FILE
+
+`predict` writes the predicted fall of a regime pair from `hardware/wake-relative-costs.json` (the standing fall and the check and redraw wake costs per frame, each with a range and the committed output line it comes from; the values are relative fits with widened bands, not measurements), the wake counts it assumed and the SHA-256 of the costs file. The prediction must be written down and committed before the setting is switched on for a frame, because a prediction made after seeing the window would prove nothing; `judge` prints the costs hash it read and refuses a prediction made with different costs. `judge` is demonstrated if the observed 95 percent range overlaps the predicted range, or the observed fall is below the reference window's fall by at least the two half-widths; it is `rejected` if redraws per daytime hour are not within 10 percent of 3600 divided by the redraw period, or wakes per daytime hour not within 10 percent of 3600 divided by the check interval. Windows need at least 24 usable hours and a span within 60 mV, otherwise it refuses. Its outcome decides only the redraw-period setting. The function `relative_rate()` is importable by other tools.
+
 ### Compression ratios
 
 `server/.venv/bin/python3 scripts/measure_panel_compression.py` renders every shipped production screen (138 panels), packs each and raw-deflates it at levels 1, 6 and 9. Its full output is committed as `hardware/logs/panel-compression-output.txt`; no compression ratio is quoted anywhere that is not in that file. The report says per case whether the rendered bytes equal the golden render manifest; a report with cases that do not must be regenerated in the build image (`--require-golden` exits 2 on any such case) before its ratios are quoted as final.
