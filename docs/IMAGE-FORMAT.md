@@ -164,6 +164,33 @@ Deflate parameters (deterministic, so the same panel always gives the same
 bytes): level 9, window bits -15 (raw), memLevel 8, default strategy, no
 preset dictionary.
 
+Frame behaviour (version 2, behind a build switch):
+
+- The Kconfig switch `SKYPANE_IMAGE_V2` is off by default and no board
+  defaults file sets it; with it off the frame sends exactly the requests and
+  handles every body exactly as described below for version 1.
+- With the switch on, the frame announces `X-Img-Fmt: 2` only on the wakes
+  where the shared day switch (`SKYPANE_LEVER_ARM`) lets the levers act, and
+  only while the version 2 failure flag is clear; otherwise it announces 1.
+  The decision is taken once per wake and the request header and the download
+  length gate use the same value.
+- With 2 announced, the length gate also accepts a body longer than the
+  28-byte header and at most 28 + min(524288, `legacy_len * 3 / 4`) bytes,
+  which is the server's own limit for sending a compressed body.
+- After the radio is off, the frame inflates the stream with the ESP32-S3
+  ROM routine into a second PSRAM buffer of exactly the panel size, checks the
+  length and the CRC-32, frees the download buffer and only then draws. The
+  decompressor state is allocated on the heap, never on the task stack, and a
+  failed allocation is a version 2 failure like any other.
+- A version 2 body that was fully received and fails any check keeps the last
+  image on the glass, reports step `verify` and sets the sticky `imgfmt2_bad`
+  flag, so the frame announces 1 from the next wake on (one step down, not to
+  the raw image). Only an NVS erase or a later firmware release clears it.
+  Version 1 and raw handling, including the existing `imgfmt_bad` flag, are
+  unchanged. A network failure or truncated transfer never sets a flag.
+- A frame whose announced version changes is served a different body, hence
+  a different hash, and redraws once.
+
 ## Golden fixtures
 
 `firmware/tests/fixtures/image_container/` holds small binary bodies, one per

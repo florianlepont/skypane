@@ -339,6 +339,25 @@ Files in `firmware/` that are not vendored from upstream at all:
   header field or stats key). The device accessor reads the clock once per
   wake so every lever of that wake sees the same arm. No board defaults
   file sets the choice, and it has no effect while no lever switch is on.
+- `main/image_inflate.c` / `image_inflate.h` — the compressed image
+  container reader behind the Kconfig switch `SKYPANE_IMAGE_V2` (default
+  off; no board defaults file sets it). With it on, the frame announces
+  container version 2 only on wakes the shared day switch allows (see
+  `main/lever_arm.c`), accepts a body within the compressed length window,
+  inflates it once the radio is off and checks the exact length and the
+  CRC-32 before anything is drawn. The inflate is the ESP32-S3 ROM
+  `tinfl_decompress` (declared in the IDF `miniz.h`), so no decompressor
+  source is vendored; its state is allocated on the heap and the output goes
+  to a second PSRAM buffer of exactly the panel size. The fail-closed
+  sequence (allocate, inflate, length, CRC, free) is a pure function over
+  injected operations, host-tested with failing allocators in
+  `tests/test_image_inflate.c`; only the thin PSRAM and ROM operations are
+  device-only, and the CI firmware build is their proof. A fully received
+  version 2 body that fails any check sets the NVS flag `imgfmt2_bad` and the
+  frame announces version 1 from the next wake on (one step down); the
+  version 1 flag `imgfmt_bad` and the raw fallback are unchanged. The
+  announce, the length window and the latch decisions are pure functions in
+  `main/validate.c`.
 
 ## Deliberately Not Vendored
 
@@ -504,6 +523,8 @@ re-deriving what each tag means.
 | `fp_boot` | `nvs unusable err=<name>` | NVS could not be brought up at boot; `<name>` is `esp_err_to_name()` of the failing call. Logged immediately before the `poll fail step=nvs` contract line. |
 | `fp_boot` | `reset reason=<label>` | The classified reset reason, logged once per boot immediately after the `wake reason=` contract line and before the abnormal-reset backoff check runs. |
 | `fp_diag` | `wake timing total_ms=<n> wifi_ms=<n> setup_ms=<n> display_ms=<n> download_ms=<n> draw_ms=<n>` | Per-stage wall-clock breakdown of the whole wake, logged immediately before every `sleep enter` line. A stage this wake never reached reads 0. |
+| `fp_diag` | `image format=<container\|legacy> status=<n> crc_ms=<n> version=<0\|1\|2> inflate_ms=<n> psram_max_free=<bytes>` | The image body check, logged once per downloaded picture before the draw. `status` is the `imgc_status_t` of the parse (14 for a framed version 2 body), `crc_ms` the version 1 parse time, `version` the container version that was drawn (0 for the raw image), `inflate_ms` the whole version 2 decode (allocations, inflate, length, CRC; 0 otherwise) and `psram_max_free` the largest free PSRAM block while the download and decoded buffers are both held. |
+| `fp_diag` | `v2 decode failed status=<n>` | A framed version 2 body failed its decode (`fp_v2_status_t`: 1 argument, 2 output allocation, 3 state allocation, 4 inflate or length, 5 CRC); the frame keeps the last image and announces version 1 from the next wake. |
 | `fp_api` | `http connects=<n> first_connect_ms=<n> tls_offered=<0\|1> tls_saved_len=<n>` | Logged once per wake: how many real TCP+TLS connects this wake made (`1` means the keep-alive connection held for the whole wake), how long the first one took, and the saved-TLS-session offer/save state. |
 | `fp_tls` | `offering a saved TLS session (<n> bytes)` | A session saved by a previous wake was handed to the transport before this wake's first connect (best effort — the server may still decline the resumption). |
 | `fp_tls` | `TLS session saved (<n> bytes)` | This wake's TLS session was persisted to RTC memory for the next wake to offer. |
