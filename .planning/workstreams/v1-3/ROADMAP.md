@@ -33,11 +33,11 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 
 - **May proceed now** (no production effect): all design, code, tests and CI work in Phases 71–78, bench work on the EE04 or a spare board, and the owner's reference measurements on non-live units.
 - **Must wait until the Phase 47.1 baseline window is recorded (47.1-09), or until the owner explicitly releases it:**
-  - Any production deploy that changes the live frame's poll responses, offers, wake cadence, stored telemetry or battery history: Phases 71 (the prune and roll-up of the live frame's history), 72 (`X-Diag` handling on the display path) and 73 (the update policy) ship to production only after this gate. Companion-only deploys of other phases may go earlier if the owner allows it. `stub-server/test_phase47_freeze.py` is the guard that a deploy cannot change what Phase 47.1 measures; it is amended only with the owner's agreement, as 47.1-03 did.
+  - Any production deploy that changes the live frame's poll responses, offers, wake cadence, stored telemetry or battery history: Phases 71 (the prune and roll-up of the live frame's history), 72 (`X-Diag` handling on the display path) and 73 (the update policy) ship to production only after this gate. Companion-only deploys of other phases may go earlier if the owner allows it. `stub-server/test_measured_fields_freeze.py` is the guard that a deploy cannot change what Phase 47.1 measures; it is amended only with the owner's agreement, as 47.1-03 did.
   - Any v1.3 firmware on the live frame (Phases 75 and 76). No firmware change reaches the live frame before this gate, and never before the same release has run on the owner's EE04.
   - The full discharge of the live frame's new pack (BAT-06, Phase 78), which must not overlap the baseline window. Phase 47.2's WAKE-04 waits for the same pack's discharge data, so it is one physical run, recorded once and referenced by both.
 - Every deploy before then, if the owner allows it, must run the previous release correctly on post-migration state (forward-only, expand-only).
-- Every phase keeps `stub-server/test_phase47_freeze.py` and every golden hash of the legacy render green.
+- Every phase keeps `stub-server/test_measured_fields_freeze.py` and every golden hash of the legacy render green.
 
 **v1.2 Phase 67.1 (second audit)** is still to come in its own workstream. A v1.3 phase that edits files a 67.1 fix touches is sequenced after that fix, not run at the same time.
 
@@ -74,7 +74,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 
 **Open decisions** (settled at discuss-phase): the raw-retention window; when and where pruning runs (batched nightly job, incremental vacuum); archive format, location and backup coverage; the cut-off date itself (owner, from the repair report).
 **Not in this phase**: export tokens scoped to frames or hardware types (TOK-01, v2); any change to a displayed battery curve.
-**Must not break**: `stub-server/test_phase47_freeze.py`, the live frame's battery display, and the rows the Phase 47.1 baseline reads.
+**Must not break**: `stub-server/test_measured_fields_freeze.py`, the live frame's battery display, and the rows the Phase 47.1 baseline reads.
 **Research**: standard patterns (stdlib `sqlite3` roll-ups, `VACUUM INTO`, the existing `poll_cycles` pruning).
 **Plans:** 10 plans (4 waves)
 
@@ -103,7 +103,7 @@ Plans:
   4. A page "what your frame reports and who sees it" in English and French and a `COMPLIANCE.md` section list every reported field, how long it is kept and who sees it, state that no SSID, BSSID, password or location is ever sent, and are published before any frame leaves the owner's home.
 
 **Open decisions** (settled at discuss-phase): the field allow-list and byte bound of `X-Diag`; how long diagnostics are kept; whether the disclosure page is public or behind sign-in; the owner's legal reading (CNIL or equivalent guidance on telemetry about other households) before the first frame leaves home (research summary, open decision 16).
-**Must not break**: `X-Wake-Stats` v=1 parsing, `stub-server/test_phase47_freeze.py`, golden hashes, the route x role x owner matrix.
+**Must not break**: `X-Wake-Stats` v=1 parsing, `stub-server/test_measured_fields_freeze.py`, golden hashes, the route x role x owner matrix.
 **Research**: standard patterns.
 **Plans:** 8/8 plans complete (6 waves)
 
@@ -206,7 +206,7 @@ Plans:
 
 **Open decisions** (settled at discuss-phase): crash program-counter capture (`--wrap=esp_panic_handler`, bench-only proof) or a stage breadcrumb only (research summary 9); the failed-wake ring in `nvs` or in RTC memory (research summary 10); the energy bound (DIAG-05); how long the owner lets it run on his two frames before promoting it.
 **Not in this phase**: Wi-Fi setup (Phase 76), on-request log upload (LOG-01, v2), full core dumps, any partition-table change.
-**Must not break**: NVS key names, the `secret` partition, `X-Wake-Stats` v=1, golden hashes and `stub-server/test_phase47_freeze.py`, the OTA slot size gate (90 percent of 0x250000).
+**Must not break**: NVS key names, the `secret` partition, `X-Wake-Stats` v=1, golden hashes and `stub-server/test_measured_fields_freeze.py`, the OTA slot size gate (90 percent of 0x250000).
 **Research**: deeper research needed (crash-cause capture in IDF 5.3.1, RTC_NOINIT survival across panic, watchdog and brownout on the ESP32-S3, header energy).
 **Plans**: TBD
 
@@ -225,7 +225,7 @@ Plans:
 
 **Open decisions** (settled at discuss-phase, some from bench measurement): the entry thresholds and the total budget of setup windows (research summary 14); the window length; the deliberate entry gesture (WIFI-04); the access-point current, measured with the Phase 47.1 method; QR version and digit font; image-size headroom.
 **Not in this phase**: Bluetooth provisioning (BLE-01, v2), memory of several networks beyond the last known-good one (NET-01, v2), a permanently available setup access point, credentials typed into the companion or the server.
-**Must not break**: the NVS key names and the `skypane` namespace, the `secret` partition (read-only for the application), radio and panel never powered together, golden hashes and `stub-server/test_phase47_freeze.py`, the OTA slot size gate.
+**Must not break**: the NVS key names and the `skypane` namespace, the `secret` partition (read-only for the application), radio and panel never powered together, golden hashes and `stub-server/test_measured_fields_freeze.py`, the OTA slot size gate.
 **Research**: deeper research needed (captive-portal behaviour on current iOS and Android and with Private DNS, on-device QR and font, entry thresholds, setup wake budget, image size headroom).
 **Plans**: TBD
 **UI hint**: yes
@@ -263,7 +263,7 @@ Plans:
 
 **Open decisions** (settled at discuss-phase): the measurement plan (instrument, points and cells per type); censoring and sampling rules for the discharge analysis; when the discharge runs; whether a curve change is proposed to the owner.
 **Not in this phase**: per-frame calibration (CAL-01, v2), a machine-learned state of charge.
-**Must not break**: the golden hashes, `stub-server/test_phase47_freeze.py`, the live frame's displayed percentage until the owner signs off.
+**Must not break**: the golden hashes, `stub-server/test_measured_fields_freeze.py`, the live frame's displayed percentage until the owner signs off.
 **Research**: deeper research needed (measurement plan).
 **Plans**: TBD
 **UI hint**: yes
