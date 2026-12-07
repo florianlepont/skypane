@@ -79,6 +79,21 @@ menu "SkyPane"
             bool "treat nvs_flash_init() as failed at boot"
     endchoice
 
+    choice SKYPANE_LEVER_ARM
+        prompt "When the enabled energy levers act"
+        default SKYPANE_LEVER_ARM_ALWAYS
+        help
+            One day switch shared by every energy lever. The claim-rule
+            section of hardware/WAKE-ENERGY.md explains why the bundle
+            measurement interleaves days. The choice has no effect while no
+            lever switch is on.
+
+        config SKYPANE_LEVER_ARM_ALWAYS
+            bool "on every wake"
+        config SKYPANE_LEVER_ARM_INTERLEAVED
+            bool "on odd UTC days only, for the bundle measurement"
+    endchoice
+
     config FP_HW_REV
         string "Hardware revision sent during setup"
         default "proto-e1004"

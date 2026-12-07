@@ -329,6 +329,16 @@ Files in `firmware/` that are not vendored from upstream at all:
 - `spike-7in3/` — the paper-spike trial of the same driver and its build
   scripts, kept as the evidence behind `hardware/SECOND-HARDWARE-SPIKE.md`;
   not part of any shipped image.
+- `main/lever_arm.c` / `lever_arm.h` — the one day switch shared by the
+  energy levers (Kconfig choice `SKYPANE_LEVER_ARM`, default "on every
+  wake"). In the interleaved member the levers act only on odd UTC days
+  and only when the clock is on or after 2026-01-01T00:00:00Z; an unset
+  clock leaves them off. The pure decision is host-tested against
+  `tests/fixtures/lever_arm/arm-cases.txt`, the same cases the analysis
+  tool uses, which derives the arm from the server timestamp (no new
+  header field or stats key). The device accessor reads the clock once per
+  wake so every lever of that wake sees the same arm. No board defaults
+  file sets the choice, and it has no effect while no lever switch is on.
 
 ## Deliberately Not Vendored
 
