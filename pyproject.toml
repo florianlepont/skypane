@@ -168,6 +168,7 @@ files = [
     "server/fleet_migrate.py",
     "server/retire_legacy_state.py",
     "server/repair_live_battery_history.py",
+    "scripts/frame_prep_bench.py",
     "server/atomic_io.py",
     "server/device_dirs.py",
     "server/plane/runway_config.py",
