@@ -63,6 +63,16 @@ static uint32_t elapsed_ms_since(int64_t start_us)
     return (uint32_t)((esp_timer_get_time() - start_us) / 1000);
 }
 
+/* Sets the sticky container flag the pure latch decision asked for. */
+static void latch_imgfmt(fp_imgfmt_latch_t latch)
+{
+    if (latch == FP_IMGFMT_LATCH_V2) {
+        fp_nvs_set_str(FP_NVS_IMGFMT_V2_BAD, "1");
+    } else if (latch == FP_IMGFMT_LATCH_V1) {
+        fp_nvs_set_str(FP_NVS_IMGFMT_BAD, "1");
+    }
+}
+
 /* Draws the on-device UPDATING hold screen for an OTA attempt that is
  * about to start, modelled on app_main.c's maybe_draw_fault_screen():
  * radio down before the panel (fp_api_release() is safe/idempotent with
@@ -290,11 +300,9 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
         *fail_step_out = "download";
         return FP_POLL_FAILED;
     }
-    /* Whether this wake announced the container format; decided before the
-     * request is made, exactly as the display request did. */
-    char bad_flag[4] = "";
-    bool announced = fp_imgfmt_announce(
-        fp_nvs_get_str(FP_NVS_IMGFMT_BAD, bad_flag, sizeof(bad_flag)) == ESP_OK);
+    /* The container version this wake announced; decided before the
+     * request was made and returned unchanged here. */
+    int announced = fp_api_imgfmt_announced();
     size_t body_len = 0;
     bool complete = false;
     int64_t t_download = esp_timer_get_time();
@@ -305,11 +313,11 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
     }
     if (err != ESP_OK) {
         /* A fully received body that the length gate or hash rejected,
-         * after the container was announced, stops further announcing so
-         * the next wake gets the raw image. Network failures never latch. */
-        if (fp_imgfmt_latch_bad(announced, complete, body_len, FP_IMAGE_BYTES)) {
-            fp_nvs_set_str(FP_NVS_IMGFMT_BAD, "1");
-        }
+         * after the container was announced, stops further announcing: one
+         * step down from version 2, the raw image after version 1. Network
+         * failures never latch. */
+        latch_imgfmt(fp_imgfmt_latch_for_download(announced, complete,
+                                                  body_len, FP_IMAGE_BYTES));
         heap_caps_free(buf);
         *fail_step_out = err == FP_ERR_IMAGE_VERIFY ? "verify" : "download";
         return FP_POLL_FAILED;
@@ -338,7 +346,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
              (unsigned)elapsed_ms_since(t_parse));
     if (parse_st != IMGC_OK && parse_st != IMGC_LEGACY_OK) {
         heap_caps_free(buf);
-        fp_nvs_set_str(FP_NVS_IMGFMT_BAD, "1");
+        latch_imgfmt(fp_imgfmt_latch_for_body(announced));
         *fail_step_out = "verify";
         return FP_POLL_FAILED;
     }

@@ -23,6 +23,7 @@
 #include "api_base.h"
 #include "battery.h"
 #include "enrol_secret.h"
+#include "lever_arm.h"
 #include "nvs_schema.h"
 #include "nvs_util.h"
 #include "ota.h"
@@ -302,15 +303,40 @@ static void wake_stats_header(esp_http_client_handle_t http)
     }
 }
 
-/* Display request only: announces the container image format (unless an
- * earlier container failure latched the sticky flag) and the compiled-in
+/* Compile-time form of the compressed-image switch; the code behind it is
+ * built in every configuration. */
+#if defined(CONFIG_SKYPANE_IMAGE_V2) && CONFIG_SKYPANE_IMAGE_V2
+#define IMAGE_V2_SWITCH true
+#else
+#define IMAGE_V2_SWITCH false
+#endif
+
+int fp_api_imgfmt_announced(void)
+{
+    /* Fixed by the first call: every wake is a fresh boot, and the request
+     * headers, the length gate and the latch of the wake must agree. */
+    static int announced = -1;
+    if (announced < 0) {
+        char flag[4] = "";
+        bool v1_bad = fp_nvs_get_str(FP_NVS_IMGFMT_BAD, flag, sizeof(flag)) == ESP_OK;
+        bool v2_bad = fp_nvs_get_str(FP_NVS_IMGFMT_V2_BAD, flag, sizeof(flag)) == ESP_OK;
+        announced = fp_imgfmt_announce_version(
+            IMAGE_V2_SWITCH, IMAGE_V2_SWITCH && fp_lever_arm_acts_this_wake(),
+            v1_bad, v2_bad);
+    }
+    return announced;
+}
+
+/* Display request only: announces the container image format version this
+ * wake chose (none after a version 1 failure) and the compiled-in
  * hardware key. A key that fails the grammar sends no header, so a bad
  * build configuration never puts a malformed value on the wire. */
 static void capability_headers(esp_http_client_handle_t http)
 {
-    char flag[4] = "";
-    bool imgfmt_bad = fp_nvs_get_str(FP_NVS_IMGFMT_BAD, flag, sizeof(flag)) == ESP_OK;
-    if (fp_imgfmt_announce(imgfmt_bad)) {
+    int announced = fp_api_imgfmt_announced();
+    if (announced == 2) {
+        esp_http_client_set_header(http, "X-Img-Fmt", "2");
+    } else if (announced == 1) {
         esp_http_client_set_header(http, "X-Img-Fmt", "1");
     }
     if (fp_hw_type_valid(CONFIG_SKYPANE_HW_TYPE)) {
@@ -824,7 +850,8 @@ open_again:
      * included. */
     unsigned char digest[32] = {0};
     char hex[FP_IMAGE_HASH_BUF] = "";
-    bool length_ok = fp_body_len_plausible(got, FP_IMAGE_BYTES, FP_IMAGE_MAX_HEADER);
+    bool length_ok = fp_body_len_plausible_for(fp_api_imgfmt_announced(), got,
+                                               FP_IMAGE_BYTES, FP_IMAGE_MAX_HEADER);
     bool transfer_ok = status == 200 && length_ok && !oversize;
     if (transfer_ok) {
         mbedtls_sha256(buf, got, digest, 0);

@@ -80,3 +80,11 @@
  * request; present means it asks for the raw image only. Cleared only by
  * an NVS erase or by a later release. */
 #define FP_NVS_IMGFMT_BAD "imgfmt_bad"
+
+/* String key, set to "1" once after a version 2 container body that was fully
+ * received failed its checks or its decode. Absent means the frame may
+ * announce version 2 (when the build and the day switch allow it); present
+ * means it announces version 1. Version 1 handling is unchanged and keeps its
+ * own FP_NVS_IMGFMT_BAD flag. Cleared only by an NVS erase or by a later
+ * release. */
+#define FP_NVS_IMGFMT_V2_BAD "imgfmt2_bad"
