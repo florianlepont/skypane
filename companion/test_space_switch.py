@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The two-segment Console / My frame switch as served: only an administrator
-gets it, it sits in two places (phone strip and sidebar top), the current
-space is marked by aria-current and a check glyph, and both segments are
-fixed-destination GET links."""
+gets it, on the personal space's sidebar and the phone More sheet (the Console
+sidebar links back to the personal space instead), the current space is marked
+by aria-current and a check glyph, and both segments are fixed-destination GET
+links."""
 import hashlib
 import re
 
@@ -56,32 +57,53 @@ def _label(segment_inner):
     return re.sub(r"<[^>]+>", "", re.sub(r"<svg.*?</svg>", "", segment_inner, flags=re.S)).strip()
 
 
-@pytest.mark.parametrize("path_of,current", [
-    (lambda s: "/fleet", "Console"),
-    (lambda s: "/users", "Console"),
-])
-def test_an_administrator_sees_both_segments_and_the_current_one_is_marked(
-        served, path_of, current):
-    status, markup = _get(served, path_of(served), "admin")
+@pytest.mark.parametrize("path", ["/fleet", "/users"])
+def test_a_console_page_has_no_switch_and_links_back_to_the_personal_space(served, path):
+    status, markup = _get(served, path, "admin")
     assert status == 200
-    switches = _switches(markup)
-    # The sidebar copy only: a phone gets the tab bar's leading cell instead.
+    assert _switches(markup) == []
+    sidebar = markup[markup.index("<aside"):markup.index("</aside>")]
+    assert 'class="sidebar-link sidebar-link--to-personal" href="/"' in sidebar
+
+
+@pytest.fixture
+def own_frame_scope():
+    """An administrator with a frame of their own in scope: the personal pages exist."""
+    from companion import device_scope, prefs
+    frame = device_scope.Device(
+        id="abc123", name="Kitchen", hardware_type="x", state_path="devices/abc123",
+        state_dir="", is_live=False)
+    prefs.set_request_principal("admin", "admin")
+    prefs.set_request_prefs(lang="en")
+    device_scope.set_request_scope(frame, [frame])
+    yield
+    prefs.set_request_principal(None)
+    prefs.set_request_prefs(lang="en")
+    device_scope.set_request_scope(None, ())
+
+
+def test_an_administrators_personal_page_shows_both_segments_with_my_frames_current(
+        own_frame_scope):
+    from companion.ui import nav as ui_nav
+    switches = _switches(ui_nav.space_switch_html("home"))
     assert len(switches) == 1
     assert 'aria-label="Space"' in switches[0]
     segments = _segments(switches[0])
     assert [_label(inner) for _c, _h, _a, _x, inner in segments] == ["My frames", "Console"]
     assert [href for _c, href, _a, _x, _i in segments] == ["/", "/fleet"]
     for css, _href, _aria, attrs, inner in segments:
-        is_current = _label(inner) == current
+        is_current = _label(inner) == "My frames"
         assert ("aria-current=\"page\"" in attrs) is is_current
         assert ("space-switch__segment--current" in css) is is_current
         assert ("icon-check" in inner) is is_current
     assert "icon-shield" in segments[1][4]
 
 
-def test_the_switch_labels_and_names_are_french_in_french(served):
-    _status, markup = _get(served, "/fleet", "admin", "fr")
-    switch = _switches(markup)[0]
+def test_the_switch_labels_and_names_are_french_in_french(own_frame_scope):
+    from companion import prefs
+    from companion.ui import nav as ui_nav
+    prefs.set_request_prefs(lang="fr")
+    switch = _switches(ui_nav.space_switch_html("home"))[0]
     assert 'aria-label="Espace"' in switch
     segments = _segments(switch)
     assert [_label(inner) for _c, _h, _a, _x, inner in segments] == ["Mes cadres", "Console"]
@@ -100,7 +122,7 @@ def test_the_phone_switch_is_a_more_panel_row_and_the_sidebar_keeps_its_own(serv
     row = row[:row.index("</a>")]
     assert 'href="/"' in row and (">Mes cadres<" in row or ">My frames<" in row)
     sidebar = markup[markup.index("<aside"):markup.index("</aside>")]
-    assert sidebar.index('class="space-switch"') < sidebar.index('class="sidebar-nav"')
+    assert 'class="space-switch"' not in sidebar
 
 
 def test_the_old_header_text_link_is_gone(served):

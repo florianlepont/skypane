@@ -516,10 +516,13 @@ def _expect_link(marker_id, wanted):
 def _sidebar_aside_html(active, frame_notice, brand_inner, sidebar_html, footer_html):
     """The sidebar block. Consulting someone else's frame, the only way out is
     the notice's Back to Fleet: the space switch would be a second, ambiguous
-    one."""
+    one. The Console sidebar has no switch at all: its bottom group links back
+    to the personal space."""
     return SIDEBAR_ASIDE_TEMPLATE.format_map({
         "brand_inner_sidebar": brand_inner,
-        "sidebar_switch": "" if frame_notice else space_switch_html(active),
+        "sidebar_switch": (
+            "" if frame_notice or current_space(active) == CONSOLE_SPACE
+            else space_switch_html(active)),
         "sidebar": sidebar_html,
         "sidebar_footer": footer_html})
 

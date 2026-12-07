@@ -145,13 +145,15 @@ def test_admin_sidebar_lists_the_administration_group_in_order(served):
     sidebar = _sidebar(page)
     assert _unscoped(_hrefs(sidebar)) == [
         "/fleet", "/users", "/airlines/manage", "/audit", "/console/versions",
-        "/fleet?view=system", "/account"]
+        "/fleet?view=system", "/", "/account"]
     group = _console_group(sidebar)
     assert "Admin" in group
     assert "Releases<" not in sidebar
     aside = page[page.index("<aside"):page.index("</aside>")]
+    assert "space-switch" not in aside
     assert re.search(
-        r'class="space-switch__segment" href="/"[^>]*>(<[^>]*>)*My frames<', aside)
+        r'class="sidebar-link sidebar-link--to-personal" href="/"[^>]*>(<[^>]*>)*My frames<',
+        aside)
     assert "nav-group--frame-tools" not in sidebar
 
 
@@ -173,7 +175,7 @@ def test_the_console_sidebar_lists_the_console_pages_for_the_frame_in_view(
     assert _hrefs(_console_group(sidebar)) == ["/fleet", "/users"]
     assert _unscoped(_hrefs(sidebar)) == [
         "/fleet", "/users", "/airlines/manage", "/audit", "/console/versions",
-        "/fleet?view=system", "/account"]
+        "/fleet?view=system", "/", "/account"]
 
 
 def test_a_user_sees_no_administration_navigation_and_no_console_page(served):

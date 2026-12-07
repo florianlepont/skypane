@@ -92,6 +92,12 @@ _CONSOLE_BAR_KEYS = ("fleet", "users", "editor", "system")
 _PERSONAL_SHORTCUT_LABEL = i18n.msg("nav.my_frames", "My frames")
 _PERSONAL_LABEL = _PERSONAL_SHORTCUT_LABEL
 _CONSOLE_LABEL = i18n.msg("nav.console", "Console")
+# The Console sidebar's way back to the administrator's own frames.
+_BACK_TO_PERSONAL_LABEL = i18n.msg("nav.back_to_my_frames", "My frames")
+_BACK_TO_PERSONAL_ICON_ID = "icon-chevron-left"
+# Marks the link as a way out of the space, like the space switch: its destination is
+# resolved by the server (the administrator's own frame), not scoped to the frame in view.
+_BACK_TO_PERSONAL_CLASS = "sidebar-link--to-personal"
 _SETTINGS_TEXT = i18n.msg("nav.settings", "Settings")
 _CONSOLE_SUBTITLE = i18n.msg("nav.console_subtitle", "Fleet, users, audit")
 _SWITCH_TO_PERSONAL_TEXT = i18n.msg(
@@ -332,9 +338,11 @@ def user_brand_href():
     return ACCOUNT_ROUTE
 
 
-def _sidebar_link_html(entry, alert_html=""):
+def _sidebar_link_html(entry, alert_html="", extra_class=""):
     css_class = (
         "sidebar-link sidebar-link--active" if entry.is_active else "sidebar-link")
+    if extra_class:
+        css_class += " " + extra_class
     aria_current = ' aria-current="page"' if entry.is_active else ""
     return '<a class="%s" href="%s"%s>%s%s%s</a>' % (
         css_class, escape_html(entry.href), aria_current,
@@ -375,7 +383,13 @@ def _console_sidebar_parts(active, health_alert):
 
     parts = [_group_html(links("fleet", "users"), eyebrow, " nav-group--console")]
     parts.append(_group_html(links("editor", "audit", "release_policy", "system")))
-    parts.append(_group_html([_sidebar_link_html(_account_entry(active))]))
+    # The bottom group: the way back to the personal space, then Account. It replaces the
+    # space switch, which the Console sidebar does not render.
+    back = _Entry(
+        HOME_ROUTE, _BACK_TO_PERSONAL_LABEL, "", _BACK_TO_PERSONAL_ICON_ID, False)
+    parts.append(_group_html([
+        _sidebar_link_html(back, extra_class=_BACK_TO_PERSONAL_CLASS),
+        _sidebar_link_html(_account_entry(active))]))
     return parts
 
 

@@ -41,6 +41,7 @@ MESSAGES = {
     "nav.airlines_short": "Éditeur",
     "nav.users_short": "Équipe",
     "nav.my_frames": "Mes cadres",
+    "nav.back_to_my_frames": "Mes frames",
     "nav.console": "Console",
     "nav.settings": "Réglages",
     "nav.console_subtitle": "Flotte, utilisateurs, audit",
