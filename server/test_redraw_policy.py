@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The pure redraw-period rules: which saved values are valid, when a period
+is in force, what counts as a render input, and how a queued detection ages.
+"""
+import os
+import sys
+
+import pytest
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+import server.device_config as device_config  # noqa: E402
+import server.redraw_policy as redraw_policy  # noqa: E402
+
+CHOICES = (900, 1800, 3600, 7200, 10800, 21600, 43200)
+
+
+def test_the_offered_choices_are_the_owner_list():
+    assert redraw_policy.REDRAW_INTERVAL_CHOICES_S == CHOICES
+    assert redraw_policy.REDRAW_INTERVAL_MIN_S == 300
+    assert redraw_policy.REDRAW_INTERVAL_MAX_S == 12 * 3600
+
+
+@pytest.mark.parametrize("value", CHOICES)
+def test_every_listed_choice_is_valid(value):
+    assert redraw_policy.normalise_period_s(value) == value
+
+
+@pytest.mark.parametrize("value", [
+    None, 0, 299, 300, 1000, 43201, 86400, -900, True, False, 900.0, "900", [900], {"s": 900},
+    float("nan"), float("inf"), 10 ** 30])
+def test_anything_else_is_not_a_period(value):
+    assert redraw_policy.normalise_period_s(value) is None
+
+
+def test_a_period_longer_than_the_check_interval_is_active():
+    assert redraw_policy.active_period_s(3600, 300) == 3600
+
+
+@pytest.mark.parametrize("check", [3600, 7200, 43200])
+def test_a_period_not_longer_than_the_check_interval_changes_nothing(check):
+    assert redraw_policy.active_period_s(3600, check) is None
+
+
+@pytest.mark.parametrize("check", [None, 0, -5, True, "300", 300.5])
+def test_an_unknown_check_interval_leaves_the_period_off(check):
+    assert redraw_policy.active_period_s(3600, check) is None
+
+
+def test_no_saved_period_is_never_active():
+    assert redraw_policy.active_period_s(None, 300) is None
+    assert redraw_policy.active_period_s(1000, 300) is None
+
+
+BASE_CFG = {
+    "theme": "classic", "theme_arriving": None, "calendar_theme_id": "",
+    "tracked_runway": "3", "timezone": "Europe/Paris", "detection": None, "layout": "b",
+    "led_enabled": True, "update_mode": "auto", "wake_interval_s": 300,
+    "quiet_hours_enabled": False, "quiet_hours_start": "23:00", "quiet_hours_end": "07:00",
+    "display_enabled": True, "update_accepted_version": None, "redraw_interval_s": 3600,
+}
+
+
+def signature(**changes):
+    return redraw_policy.settings_signature(dict(BASE_CFG, **changes))
+
+
+@pytest.mark.parametrize("changes", [
+    {"theme": "other"},
+    {"theme_arriving": "other"},
+    {"calendar_theme_id": "holiday"},
+    {"tracked_runway": "06-24"},
+    {"timezone": "Europe/Lisbon"},
+    {"detection": {"mode": "position", "radius_km": 5}},
+    {"layout": "c"},
+])
+def test_a_render_input_changes_the_signature(changes):
+    assert signature(**changes) != signature()
+
+
+@pytest.mark.parametrize("changes", [
+    {"led_enabled": False},
+    {"update_mode": "ask"},
+    {"update_accepted_version": "v1.2.3"},
+    {"wake_interval_s": 900},
+    {"quiet_hours_enabled": True, "quiet_hours_start": "22:00"},
+    {"display_enabled": False},
+    {"redraw_interval_s": 7200},
+])
+def test_an_input_that_is_not_drawn_leaves_the_signature(changes):
+    assert signature(**changes) == signature()
+
+
+def test_the_signature_is_stable_and_order_free():
+    detection_a = {"mode": "runway", "airport": "LFPO", "runway": "07/25"}
+    detection_b = {"runway": "07/25", "airport": "LFPO", "mode": "runway"}
+    assert signature(detection=detection_a) == signature(detection=detection_b)
+    assert signature() == signature()
+    assert len(signature()) == 64
+
+
+def test_extra_inputs_such_as_display_rules_change_the_signature():
+    plain = redraw_policy.settings_signature(BASE_CFG)
+    ruled = redraw_policy.settings_signature(BASE_CFG, {"colour_rules": {"airline": {"AFR": "red"}}})
+    assert plain != ruled
+    again = redraw_policy.settings_signature(BASE_CFG, {"colour_rules": {"airline": {"AFR": "red"}}})
+    assert ruled == again
+
+
+def test_the_signature_reads_only_the_render_keys_of_a_real_config(tmp_path):
+    state_dir = str(tmp_path)
+    before = redraw_policy.settings_signature(device_config.load_device_config(state_dir))
+    device_config.save_device_config(state_dir, led_enabled=False, update_mode="ask")
+    assert redraw_policy.settings_signature(device_config.load_device_config(state_dir)) == before
+    device_config.save_device_config(state_dir, layout="c")
+    assert redraw_policy.settings_signature(device_config.load_device_config(state_dir)) != before
+
+
+@pytest.mark.parametrize("stored,expected", [
+    (None, True), ("", True), (5, True), ("abc", True),
+])
+def test_a_missing_or_foreign_stored_signature_counts_as_changed(stored, expected):
+    assert redraw_policy.settings_changed(stored, signature()) is expected
+
+
+def test_the_same_signature_is_not_a_change():
+    assert redraw_policy.settings_changed(signature(), signature()) is False
+    assert redraw_policy.settings_changed(signature(), signature(theme="other")) is True
+
+
+def test_a_queued_detection_ages_from_first_sight_without_a_period():
+    entry = {"first_seen": 100.0, "last_seen": 900.0}
+    assert redraw_policy.pending_age_s(entry, 1000.0, False) == 900.0
+
+
+def test_a_queued_detection_ages_from_last_sight_while_a_period_holds():
+    entry = {"first_seen": 100.0, "last_seen": 900.0}
+    assert redraw_policy.pending_age_s(entry, 1000.0, True) == 100.0
+
+
+def test_an_entry_without_last_sight_ages_from_first_sight():
+    assert redraw_policy.pending_age_s({"first_seen": 100.0}, 1000.0, True) == 900.0
