@@ -311,7 +311,7 @@ def _served_image(announced, image, width=WIDTH, height=HEIGHT):
     version = image_container.negotiate_version(announced)
     if version is None:
         return image
-    return image_container.encode_container(image, width, height, version=version)
+    return image_container.encode_negotiated(image, width, height, version)
 
 
 def _publish_image(state_dir, digest, image):
