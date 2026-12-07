@@ -321,3 +321,15 @@ def test_active_hours_of_the_committed_7_3_inch_export():
     hours = regime.active_hours_of_day(wakes, window, [], costs()["frames"]["b"])
     assert hours == {1} | set(range(6, 24))
     assert not hours & {0, 2, 3, 4, 5}
+
+
+def test_active_hours_of_the_committed_13_3_inch_export():
+    raw = open(os.path.join(HERE, "logs", "wake-interim-2026-12-06-frame-a-export.jsonl"),
+               encoding="utf-8").read()
+    rows, polls, _ = regime.wm._load(raw)
+    wakes = regime.wm.join_wakes(rows, polls)
+    window = (datetime.datetime(2026, 12, 4, 22, tzinfo=UTC),
+              datetime.datetime(2026, 12, 6, 21, 3, tzinfo=UTC))
+    hours = regime.active_hours_of_day(wakes, window, [], costs()["frames"]["a"])
+    assert hours == set(range(6, 24))
+    assert not hours & set(range(0, 6))

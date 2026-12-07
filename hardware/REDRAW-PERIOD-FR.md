@@ -75,15 +75,17 @@ Je vous les poserai une par une, plus tard. La mise en ligne elle-même sera dem
 
 ## La mise en service et le test
 
-Le test se fait sur le **petit cadre (7,3 pouces)**, avec une vérification toutes les 5 min et un rafraîchissement de l'image toutes les 1 h. Le grand cadre garde ses réglages. Rien n'est lancé par moi : la mise en ligne et le réglage sont vos gestes ; je lis seulement le résultat.
+Le test se fait sur **les deux cadres en parallèle**, le petit (7,3 pouces) et le grand (13,3 pouces), avec pour chacun une vérification toutes les 5 min et un rafraîchissement de l'image toutes les 1 h. Chaque cadre a sa propre fenêtre de 48 h, sa prévision et son résultat. Rien n'est lancé par moi : la mise en ligne et les réglages sont vos gestes ; je lis seulement le résultat.
 
-**Ma prévision, écrite avant le test.** Sur 48 h, la tension du petit cadre devrait baisser d'environ 0,22 mV par heure, dans une fourchette de 0,17 à 0,43 mV par heure. C'est une **prévision**, une estimation relative de la baisse de tension, pas une mesure de courant, et je ne donne aucun chiffre en mAh. Pour comparaison, le même cadre a baissé de 0,75 mV par heure avec des vérifications et des redessins toutes les 5 min. Cette prévision est enregistrée dans le dépôt avant que vous allumiez quoi que ce soit ; le test la confirmera ou non.
+**Mes prévisions, écrites avant le test.** Sur 48 h, la tension du petit cadre devrait baisser d'environ 0,22 mV par heure, dans une fourchette de 0,17 à 0,43 mV par heure. Celle du grand cadre devrait baisser d'environ 0,17 mV par heure, dans une fourchette de 0,13 à 0,36 mV par heure. Ce sont des **prévisions**, des estimations relatives de la baisse de tension, pas des mesures de courant, et je ne donne aucun chiffre en mAh. Pour comparaison, le petit cadre a baissé de 0,75 mV par heure avec des vérifications et des redessins toutes les 5 min, et le grand cadre de 0,48 mV par heure. Ces prévisions sont enregistrées dans le dépôt avant que vous allumiez quoi que ce soit ; le test les confirmera ou non.
+
+**Hypothèse de la prévision du grand cadre : il GARDE ses heures calmes pendant toute la fenêtre** (de 23 h 30 à 6 h, heure de Paris, il ne se réveille pas du tout). Si vous coupiez ses heures calmes, la prévision ne vaudrait plus : il faudrait m'en prévenir avant, pour que j'en enregistre une nouvelle.
 
 ### 1. Ce qui change et ce que vous verrez
 
-- Pendant le test, le petit cadre vérifie toujours toutes les 5 min, mais l'écran ne change qu'au plus une fois par heure. Entre deux redessins, il montre un avion plus ancien : sur la fenêtre rejouée, environ 89 % des changements d'image ne sont jamais affichés avec 1 h. C'est voulu.
+- Pendant le test, chaque cadre vérifie toujours toutes les 5 min, mais son écran ne change qu'au plus une fois par heure. Entre deux redessins, il montre un avion plus ancien : sur les fenêtres rejouées, environ 89 % des changements d'image ne sont jamais affichés avec 1 h, sur les deux cadres. C'est voulu.
 - Un changement de réglage dans l'application (thème, mise en page) apparaît en un réveil, soit au plus 5 min.
-- Les heures calmes, l'écran éteint et l'écran « batterie vide » fonctionnent comme aujourd'hui.
+- Les heures calmes, l'écran éteint et l'écran « batterie vide » fonctionnent comme aujourd'hui : le grand cadre garde les siennes, le petit n'en a pas.
 - Rien n'est installé sur le cadre : pas de nouveau logiciel embarqué.
 
 ### 2. Mettre en ligne (seulement si ce n'est pas déjà fait)
@@ -97,26 +99,31 @@ Je vous dis d'abord si la version en ligne contient déjà le réglage. Si oui, 
 
 Cette mise en ligne envoie tout ce qui est déjà fusionné sur **main**, y compris la compression des images côté serveur. Elle ne change rien pour un cadre qui ne l'a pas demandée : il reçoit exactement les mêmes images qu'avant. Je ne lance jamais ce flux moi-même.
 
-### 3. Allumer le réglage sur le petit cadre
+### 3. Allumer le réglage sur chacun des deux cadres
 
-1. Ouvrez l'application de réglage du **petit cadre**.
+Faites les étapes ci-dessous **pour chaque cadre**, l'un après l'autre. Chaque cadre a son propre début de fenêtre.
+
+1. Ouvrez l'application de réglage du cadre (petit, puis grand).
 2. Dans la carte « Intervalle de réveil », vérifiez que l'intervalle est **5 min** (changez-le sinon).
 3. Dans la liste « Rafraîchissement de l'image », choisissez **1 h**. La phrase sous la liste doit dire qu'un nouvel avion apparaît au plus tard après 1 h, et un changement de réglage au plus tard après 5 min.
 4. Enregistrez.
-5. **Notez l'heure exacte** de l'enregistrement et dites-la-moi : c'est le début des 48 h.
+5. **Notez l'heure exacte** de l'enregistrement de ce cadre et dites-la-moi : c'est le début de ses 48 h. Vous me donnez donc deux heures, une par cadre (« petit cadre : heure X », « grand cadre : heure Y »).
+6. Sur le grand cadre, ne touchez pas à ses heures calmes : elles restent allumées.
+
+Les deux fenêtres de 48 h peuvent se chevaucher : les deux cadres sont indépendants, vous pouvez donc allumer les deux le même jour, à des heures différentes.
 
 ### 4. Facultatif : vérifier qu'un changement de réglage passe tout de suite
 
 Changez le thème, attendez le réveil suivant (au plus 5 min), vérifiez que le nouveau thème est affiché, puis remettez le thème d'origine.
 
-### 5. Pendant 48 h, ne rien changer sur ce cadre
+### 5. Pendant 48 h, ne rien changer sur chaque cadre
 
-Ne touchez ni aux réglages, ni à la batterie, ni au câble de charge du petit cadre pendant 48 h. Une recharge ou un redémarrage fausserait la mesure ; si une recharge est nécessaire, elle se fait **avant** de commencer. Rien d'autre ne sera mesuré ni changé sur ce cadre pendant ce temps : la vérification sur banc et la mise à jour des trois changements attendent le résultat du test.
+Ne touchez ni aux réglages, ni à la batterie, ni au câble de charge d'un cadre pendant les 48 h de sa fenêtre. Une recharge ou un redémarrage fausserait la mesure ; si une recharge est nécessaire, elle se fait **avant** de commencer. Aucune mesure du logiciel embarqué ni session sur banc ne doit chevaucher une fenêtre : la vérification sur banc et la mise à jour des trois changements attendent les deux résultats du test.
 
 ### 6. Le chemin du retour
 
-À tout moment : dans la liste « Rafraîchissement de l'image », choisissez **Désactivé** et enregistrez. Au réveil suivant, le cadre montre l'avion le plus récent et se comporte comme avant.
+À tout moment, sur chaque cadre : dans la liste « Rafraîchissement de l'image », choisissez **Désactivé** et enregistrez. Au réveil suivant, le cadre montre l'avion le plus récent et se comporte comme avant.
 
 ### Comment le résultat est jugé
 
-Deux contrôles. Le premier est le comptage : le cadre doit se réveiller toutes les 5 min et redessiner une fois par heure **active**, chacun à 10 % près. Une heure active est une heure de la journée (heure de Paris) où le même cadre a redessiné au moins une fois pendant son enregistrement de référence (5 min / 5 min). Le petit cadre ne change jamais d'image la nuit : il ne peut pas redessiner alors, quelle que soit la période, et la nuit n'est donc pas comptée. Les heures actives sont lues dans les données par l'outil, jamais choisies à la main, et il les affiche. Si le comptage est faux, le résultat est « rejeté », quelle que soit la baisse de tension. Le second contrôle est la baisse de tension, comparée à ma prévision et à l'enregistrement de référence ; il n'a pas changé.
+Chaque cadre est jugé séparément, une fois par cadre, avec sa propre prévision et son propre enregistrement de référence. Deux contrôles. Le premier est le comptage : le cadre doit se réveiller toutes les 5 min et redessiner une fois par heure **active**, chacun à 10 % près. Une heure active est une heure de la journée (heure de Paris) où le même cadre a redessiné au moins une fois pendant son enregistrement de référence (5 min / 5 min). Le petit cadre ne change jamais d'image la nuit, et le grand cadre ne se réveille pas pendant ses heures calmes : ils ne peuvent pas redessiner alors, quelle que soit la période, et la nuit n'est donc pas comptée (pour le grand cadre, les heures actives sont de 6 h à 23 h). Les heures actives sont lues dans les données par l'outil, jamais choisies à la main, et il les affiche. Si le comptage est faux, le résultat est « rejeté », quelle que soit la baisse de tension. Le second contrôle est la baisse de tension, comparée à ma prévision et à l'enregistrement de référence ; il n'a pas changé.

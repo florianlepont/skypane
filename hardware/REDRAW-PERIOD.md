@@ -1,6 +1,6 @@
 # Redraw period: design, visible cost and evidence
 
-Status: the server side (`server/redraw_policy.py`, the `redraw_interval_s` key in `device_config.json`, the hold in `server/poll_cycle.py`) and the companion control (a list beside the wake interval) are built and merged; the key accepts only the offered periods and is absent by default. Putting them online and testing the setting is the owner's own action, described in "Release and test" below. The owner-facing statement in plain French is `hardware/REDRAW-PERIOD-FR.md`.
+Status: the server side (`server/redraw_policy.py`, the `redraw_interval_s` key in `device_config.json`, the hold in `server/poll_cycle.py`) and the companion control (a list beside the wake interval) are built and merged; the key accepts only the offered periods and is absent by default. Putting them online and testing the setting on both frames is the owner's own action, described in "Release and test" below. The owner-facing statement in plain French is `hardware/REDRAW-PERIOD-FR.md`.
 
 ## What the feature does
 
@@ -69,7 +69,7 @@ Both are asked one at a time, later; the release is asked separately with the vi
 
 ## Release and test
 
-This section covers putting the change online and testing one setting on the 7.3 inch frame. Nothing in it is done by the assistant: the deploy, the setting and the start of the window are the owner's actions, and the assistant only reads (the deploy run result and the export).
+This section covers putting the change online and testing one setting on both frames in parallel, the 7.3 inch frame (frame b) and the 13.3 inch frame (frame a). Nothing in it is done by the assistant: the deploy, the settings and the start of each window are the owner's actions, and the assistant only reads (the deploy run result and the export).
 
 ### What goes online
 
@@ -80,22 +80,33 @@ This section covers putting the change online and testing one setting on the 7.3
 
 ### The test setting and why
 
-Check every 5 min and redraw period 1 h on the 7.3 inch frame. Its relative costs are committed (`hardware/wake-relative-costs.json`) and it has no quiet hours, so the counts are simple. The 13.3 inch frame keeps its settings.
+Check every 5 min and redraw period 1 h on both frames, each in its own 48 h window. The relative costs of both frames are committed (`hardware/wake-relative-costs.json`). The 7.3 inch frame has no quiet hours, so its counts are simple. The 13.3 inch frame keeps its quiet hours (23:30 to 06:00 Paris), so it wakes 17.5 h a day and not at all at night. The two frames are independent: each has its own prediction, its own window, its own reference recording and its own verdict.
 
-### Prediction, committed first
+### Predictions, committed first
 
-`python3 hardware/wakeclaim_regime.py predict --frame b --check-s 300 --redraw-s 3600` gives the predicted fall of the test window. The output is committed verbatim as `hardware/logs/redraw-period-prediction-frame-b-output.txt`, and the same prediction as JSON (the form `judge` reads) as `hardware/logs/redraw-period-prediction-frame-b.json`; both are byte-identical on a rerun.
+`python3 hardware/wakeclaim_regime.py predict --frame b --check-s 300 --redraw-s 3600` gives the predicted fall of the 7.3 inch test window. The output is committed verbatim as `hardware/logs/redraw-period-prediction-frame-b-output.txt`, and the same prediction as JSON (the form `judge` reads, written with `--out`) as `hardware/logs/redraw-period-prediction-frame-b.json`; both are byte-identical on a rerun. The 13.3 inch frame has the same pair of files with `--frame a`: `hardware/logs/redraw-period-prediction-frame-a-output.txt` and `hardware/logs/redraw-period-prediction-frame-a.json`.
+
+#### Frame b, 7.3 inch
 
 Prediction: 0.216 mV/h, range 0.166 to 0.428 mV/h, for 11 checks and 1 redraw per hour. It is a prediction, a relative voltage-based estimate, not a current measurement and not a charge figure; no mAh figure is given because the energy fit refuses on the available data. For comparison, the same frame fell 0.753 mV/h in its 5 min / 5 min recording. The prediction records the SHA-256 of the costs file it used (`b9019e77...b853`); `judge` refuses a prediction made with different costs. A different setting needs a new prediction, committed before the setting is switched on.
 
+#### Frame a, 13.3 inch
+
+Prediction: 0.173 mV/h, range 0.135 to 0.358 mV/h, for 11 checks and 1 redraw per daytime hour, 17.5 daytime hours a day and no wake at night (8.02 checks and 0.73 redraws per wall-clock hour). It is a relative voltage-based estimate, not a current measurement and not a charge figure, and no mAh figure is given. For comparison, the same frame fell 0.483 mV/h in its 5 min / 5 min recording. The prediction records the same costs-file SHA-256 as frame b (`b9019e77...b853`), so `judge` refuses it if the costs file changed.
+
+Assumption of the frame a prediction: the 13.3 inch frame KEEPS its quiet hours during the window. The night count of 0 wakes per hour is part of the prediction. Switching the quiet hours off would invalidate it; that needs a new prediction, committed before the change.
+
 ### The window and the rule it is judged by
 
-- 48 h from the saved time, one regime, nothing else changed on this frame.
-- It must not overlap any firmware measurement window or bench session on the same frame; the bench check and the bundle release wait until the outcome is recorded.
+Each frame has its own window and its own verdict; the rules below apply to each frame separately.
+
+- 48 h from the saved time of that frame, one regime, nothing else changed on that frame.
+- The two windows may overlap each other, because the two frames are independent. A window must not overlap any firmware measurement window or bench session; the bench check and the bundle release wait until both outcomes are recorded.
 - A recharge needed soon is placed before the window: the tool leaves out the 24 h after a charge and the 3 h after a restart.
+- `judge` is run once per frame, with that frame's prediction and that frame's reference window. The reference windows committed with the exports are 2026-12-02T18:00Z to 2026-12-04T17:38Z for the 7.3 inch frame (`hardware/logs/wake-interim-2026-12-06-frame-b-export.jsonl`) and 2026-12-04T22:00Z to 2026-12-06T21:03Z for the 13.3 inch frame (`hardware/logs/wake-interim-2026-12-06-frame-a-export.jsonl`); `judge` reads one export file per frame, which has to contain both that frame's reference window and its new window.
 - Judged by `wakeclaim_regime.py judge` against the 5 min / 5 min recording of the same frame: demonstrated if the observed 95 percent range overlaps the predicted range, or the observed fall is below the reference by at least the two half-widths. The outcome decides only the redraw-period setting.
 - Functional proof from counts: wakes per hour within 10 percent of 12 and redraws per active hour within 10 percent of 1. Otherwise the verdict is rejected, whatever the fall.
-- Active hours: the hours of the day (Europe/Paris clock) in which the same frame's reference window (5 min / 5 min) recorded at least one redraw. This frame never changes image overnight, so it cannot redraw then whatever its period; counting the night would reject a correct test on counts alone (the replay at 60 min gives about 34 redraws in 47.7 h, 0.71 per hour over all hours). The set is derived by `judge` from the export it already reads, printed in its output, and never chosen by hand. On the committed 7.3 inch recording it is the hours 1 and 6 to 23. Redraws outside these hours are not counted and neither is their time. Wake counts per hour are unchanged. A reference with no redraw, or a window with no active hour, is refused, not judged.
+- Active hours: the hours of the day (Europe/Paris clock) in which the same frame's reference window (5 min / 5 min) recorded at least one redraw. This frame never changes image overnight, so it cannot redraw then whatever its period; counting the night would reject a correct test on counts alone (the replay at 60 min gives about 34 redraws in 47.7 h, 0.71 per hour over all hours). The set is derived by `judge` from the export it already reads, printed in its output, and never chosen by hand. On the committed 7.3 inch recording it is the hours 1 and 6 to 23; on the committed 13.3 inch recording it is the hours 6 to 23, because that frame keeps its quiet hours and never redraws between 23:30 and 06:00. Redraws outside these hours are not counted and neither is their time. Wake counts per hour are unchanged. A reference with no redraw, or a window with no active hour, is refused, not judged.
 - This refines the counts check only. The fall comparison (overlap with the predicted range, or below the reference by the half-widths) is unchanged, and so are the committed prediction and the costs file it records.
 
 ### The way back
