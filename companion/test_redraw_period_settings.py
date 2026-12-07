@@ -10,10 +10,11 @@ import pytest
 
 from companion import access, prefs, user_view
 from companion.pages import config_page
+import fleet_console_support as fx
 from companion_app_server import (
     get, http_request, login, session_cookie_for_state_dir, with_csrf)
 from companion_markup import parse_html
-from server import device_config
+from server import device_config, device_dirs, fleet_db, hardware
 
 FIELD = "redraw_interval_s"
 SELECT = "redraw-period"
@@ -33,6 +34,12 @@ def _render_device(cfg, lang="en", errors=None, submitted=None):
             ctx, scope=config_page.SCOPE_DEVICE, errors=errors, submitted=submitted)
     finally:
         prefs.set_request_prefs(lang="en")
+
+
+def _plain(text):
+    """`text` with each no-break space written as a plain space, the way
+    the markup parser reports text."""
+    return text.replace("\u00a0", " ")
 
 
 def _control(markup):
@@ -55,7 +62,11 @@ def _post(server, cookie, form, path="/settings"):
 
 
 def _config_bytes(state_dir):
-    with open(os.path.join(state_dir, "device_config.json"), "rb") as handle:
+    """The frame's saved settings file, `None` while the frame has none."""
+    path = os.path.join(state_dir, "device_config.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as handle:
         return handle.read()
 
 
@@ -69,7 +80,7 @@ def _device_form(**extra):
 def test_the_control_lists_the_named_choices_with_off_selected_by_default(lang, labels):
     _doc, select, options = _control(_render_device({}, lang=lang))
     assert select.attrs["name"] == FIELD
-    assert [o.text() for o in options] == labels
+    assert [o.text() for o in options] == [_plain(label) for label in labels]
     assert [o.attrs["value"] for o in options] == CHOICE_VALUES
     assert _selected_value(options) == "off"
 
@@ -110,7 +121,7 @@ def test_choosing_off_removes_the_saved_value(make_app_server):
     status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "off"}))
     assert status == 303
     assert device_config.load_device_config(server.state_dir)[FIELD] is None
-    assert FIELD.encode() not in _config_bytes(server.state_dir)
+    assert FIELD.encode() not in (_config_bytes(server.state_dir) or b"")
     _doc, _select, options = _control(
         get(server, DEVICE_PAGE, cookie=cookie)[2].decode("utf-8"))
     assert _selected_value(options) == "off"
@@ -186,28 +197,56 @@ def test_the_redraw_field_follows_the_wake_interval_placement(monkeypatch):
     assert cleaned[FIELD] == "3600"
 
 
-def test_a_crafted_post_from_a_plain_user_changes_nothing_on_disk(make_app_server):
-    server = make_app_server()
-    user_cookie = session_cookie_for_state_dir(
-        server.state_dir, email="plain-user@example.test", role="user")
+@pytest.fixture
+def owned_frame(make_app_server):
+    """A server, the plain user who owns a frame on it, that user's session
+    and the frame's address prefix and state directory."""
+    holder = {}
+
+    def seed(state_dir):
+        users = fx.seed_users(state_dir)
+        conn = fleet_db.connect(state_dir)
+        try:
+            device_id = fleet_db.add_device(
+                conn, fx.MAC_OWNED, fx.SECRET_HASH, hardware.LEGACY_KEY, users.owner_id,
+                name="Kitchen", state_path="auto")
+        finally:
+            conn.close()
+        profile = hardware.get_profile(hardware.LEGACY_KEY)
+        device_dirs.provision_device_dir(
+            state_dir, device_id, profile.width, profile.height, fill=0x22)
+        holder["id"] = device_id
+
+    server = make_app_server(seed=seed)
+    cookie = session_cookie_for_state_dir(
+        server.state_dir, email=fx.OWNER_EMAIL, role="user")
+    frame_dir = os.path.join(server.state_dir, "devices", holder["id"])
+    return server, cookie, "/devices/%s" % holder["id"], frame_dir
+
+
+def test_a_crafted_post_from_a_plain_user_changes_nothing_on_disk(owned_frame):
+    server, cookie, prefix, state_dir = owned_frame
     for form in (
             {FIELD: "3600", "theme": "white"},
-            {FIELD: "3600", "scope": "device", "wake_interval_s": "900"}):
-        status, _headers, _ = _post(server, user_cookie, form)
-        assert status in (200, 303)
-        stored = device_config.load_device_config(server.state_dir)
+            {FIELD: "3600", "scope": "device", "wake_interval_s": "1200"},
+            {FIELD: "off", "scope": "all"}):
+        status, _headers, _ = _post(server, cookie, form, path=prefix + "/settings")
+        assert status == 303
+        stored = device_config.load_device_config(state_dir)
         assert stored[FIELD] is None
-        assert stored["wake_interval_s"] != 900
-    assert FIELD.encode() not in _config_bytes(server.state_dir)
+        assert stored["wake_interval_s"] != 1200
+    assert FIELD.encode() not in (_config_bytes(state_dir) or b"")
+    # The post was handled, not refused: the field a user may change saved.
+    assert device_config.load_device_config(state_dir)["theme"] == "white"
 
 
-def test_a_plain_user_is_never_offered_the_control(make_app_server):
-    server = make_app_server()
-    user_cookie = session_cookie_for_state_dir(
-        server.state_dir, email="plain-user@example.test", role="user")
-    for path in ("/display", DEVICE_PAGE):
-        _status, _headers, body = get(server, path, cookie=user_cookie)
+def test_a_plain_user_is_never_offered_the_control(owned_frame):
+    server, cookie, prefix, _state_dir = owned_frame
+    for path in ("/display", "/device", "/fleet?tab=settings"):
+        status, _headers, body = get(server, prefix + path, cookie=cookie)
+        assert status in (200, 303, 404)
         assert b'name="redraw_interval_s"' not in body
+    assert get(server, prefix + "/display", cookie=cookie)[0] == 200
 
 
 # --- wording ----------------------------------------------------------------
@@ -226,7 +265,7 @@ def test_with_a_period_set_the_card_states_both_delays_in_english():
 
 def test_with_a_period_set_the_card_states_both_delays_in_french():
     markup = _render_device({FIELD: 10800, "wake_interval_s": 600}, lang="fr")
-    assert _hint(markup) == (
+    assert _hint(markup) == _plain(
         "Un nouvel avion apparaît au plus tard après 3 h ; un changement de "
         "réglage au plus tard après 10 min.")
 

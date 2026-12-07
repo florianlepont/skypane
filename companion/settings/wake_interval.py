@@ -11,6 +11,7 @@ import companion.ui.time as ui_time
 from companion.ui.base import escape_html, icon_html
 from server import device_config, history_db
 
+from companion.settings import redraw_period
 from companion.settings.form import (
     DIRTY_SECTION_ATTR, _field_error_attrs, _field_error_html)
 
@@ -146,6 +147,30 @@ def wake_freshness_text(interval_s):
         return ""
     return i18n.t(WAKE_FRESHNESS_TEXT).replace(
         ui_base.VALUE_CONTROL_TEXT_TOKEN, str(_wake_minutes(interval_s)))
+
+
+def _minutes_text(interval_s):
+    """"5 min": the wake interval as the card's own whole-minute wording."""
+    return i18n.t(WAKE_INTERVAL_MINUTES_TEXT).replace(
+        ui_base.VALUE_CONTROL_TEXT_TOKEN, str(_wake_minutes(interval_s)))
+
+
+def wake_redraw_text(period_s, interval_s):
+    """The sentence under the redraw-period list. With no period chosen it is
+    the wake interval's own freshness sentence, unchanged. With one, it states
+    both bounds: a new plane appears at most one period later, a settings
+    change at most one wake interval later. A period that is not longer than
+    the wake interval changes nothing, and says so. `""` when there is
+    nothing to say.
+    """
+    if period_s is None:
+        return wake_freshness_text(interval_s)
+    period = redraw_period.choice_label(period_s)
+    if interval_s is None:
+        return i18n.t(redraw_period.REDRAW_COST_ONLY_PERIOD_TEXT) % period
+    if period_s <= interval_s:
+        return i18n.t(redraw_period.REDRAW_NO_EFFECT_TEXT)
+    return i18n.t(redraw_period.REDRAW_COST_TEXT) % (period, _minutes_text(interval_s))
 
 
 def wake_battery_observed_text(interval_s, battery_rows=None):
@@ -365,8 +390,21 @@ def _wake_stepper_html(minutes_value, placeholder, error_attrs):
                 'class="fleet-step"', 'class="fleet-step js-gate"')))
 
 
+def _redraw_hint(redraw_interval_s, wake_interval_s, submitted):
+    """The sentence for the redraw list, written for the period the person
+    would see selected (their own rejected submission included)."""
+    shown = redraw_interval_s
+    if submitted is not None and redraw_period.REDRAW_FIELD_NAME in submitted:
+        try:
+            shown = redraw_period.posted_choice(
+                str(submitted[redraw_period.REDRAW_FIELD_NAME]))
+        except ValueError:
+            pass
+    return wake_redraw_text(shown, wake_interval_s)
+
+
 def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, next_wake_clock=None,
-                        battery_rows=None, default_interval_s=None):
+                        battery_rows=None, default_interval_s=None, redraw_interval_s=None):
     """The Wake interval tile: one control in whole minutes (1 to 60) over
     the stored seconds. The minutes field posts `wake_interval_min`; a hidden
     `wake_interval_s` carries minutes x 60 for scripts and the server
@@ -416,7 +454,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         '<span class="fleet-tile__meta" id="%s">%s</span></span>'
         '<span class="fleet-tile__ui">%s'
         '<input type="hidden" name="%s" value="%s" data-minutes-seconds>%s'
-        '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s</span>'
+        '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s%s</span>'
         "</div>"
     ) % (
         DIRTY_SECTION_ATTR, heading,
@@ -433,4 +471,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         escape_html(WAKE_INTERVAL_FIELD_NAME), escape_html(seconds_value),
         _wake_presets_html(minutes),
         escape_html(i18n.t(WAKE_INTERVAL_HINT)), escape_html(default_hint), error_html,
+        redraw_period.redraw_period_control_html(
+            redraw_interval_s, _redraw_hint(redraw_interval_s, current_wake_interval_s, submitted),
+            errors=errors, submitted=submitted),
     )
