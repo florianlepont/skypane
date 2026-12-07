@@ -1,17 +1,19 @@
 ---
-gsd_state_version: 1.0
+gsd_state_version: "1.0"
 milestone: v1.1
-milestone_name: Battery and Companion!
+current_phase: "47.1"
+current_phase_name: wake-energy-instrumentation-and-awake-time-reduction
 status: executing
-stopped_at: Completed 47.1-09-PLAN.md (phase closed by the owner 2026-12-06)
-last_updated: "2026-11-03T18:56:51.620Z"
-last_activity: 2026-11-15
+stopped_at: Phase 47.2 context gathered
+last_updated: "2026-12-06T23:37:55.794Z"
+last_activity: 2026-12-06
+state_head: c6249b898adde7b1c48dd7dae67d6f7f011e0747
 progress:
   total_phases: 6
-  completed_phases: 3
+  completed_phases: 5
   total_plans: 35
-  completed_plans: 31
-  percent: 50
+  completed_plans: 33
+milestone_name: Battery and Companion!
 ---
 
 > **Structural repair, 2026-09-13.** This file carried TWO YAML frontmatter
@@ -1407,10 +1409,10 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-11-03T18:56:51.550Z
-Stopped at: Completed 47.1-07-PLAN.md
+Last session: 2026-12-06T23:37:55.653Z
+Stopped at: Phase 47.2 context gathered
 
-Resume file: 
+Resume file: .planning/phases/47.2-redraw-wake-energy-reduction-and-replacement-pack-check/47.2-CONTEXT.md
 
 None
 
