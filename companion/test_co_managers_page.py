@@ -118,13 +118,32 @@ def test_an_owner_types_an_email_in_a_required_bounded_field():
     assert not tree.select("select")
 
 
-def test_an_owner_with_no_co_managers_sees_the_empty_row_after_the_owner_row():
-    tree = _tree(_view(members=()))
+def test_an_owner_with_no_co_managers_sees_one_row_that_says_so_and_adds():
+    tree = _tree(_view(members=()), return_to=card.frame_settings_path(FRAME_ID))
     assert len(_rows(tree)) == 1
-    assert len(tree.select("li.access-empty")) == 1
-    assert "No co-managers yet" in tree.text()
-    assert "Add someone by e-mail address" in tree.text()
-    assert "Choose an invited person" not in tree.text()
+    (row,) = tree.select("li.access-empty")
+    assert row.select_one(".row__label").text() == "Co-managers"
+    assert row.select_one(".row__detail").text() == (
+        "None yet. An invited person can also manage this frame.")
+    # The row is also the Add form: the typed address and an outline Add button.
+    (form,) = _forms_to(tree, card.ADD_ROUTE)
+    assert form.select_one(".row__text") is not None
+    field = form.select_one('input[type="email"]')
+    assert field.attrs["placeholder"] == "E-mail address"
+    assert "aria-describedby" not in field.attrs
+    button = form.select_one('button[type="submit"]')
+    assert button.text() == "Add" and "btn--secondary" in button.attrs["class"]
+    assert "No co-managers yet" not in tree.text()
+    assert "must already be invited" not in tree.text()
+    assert len(tree.select("li.row")) == 2
+
+
+def test_with_co_managers_the_add_row_stays_a_separate_outline_button_row():
+    tree = _tree(_view())
+    assert not tree.select("li.access-empty")
+    assert "Co-managers" not in tree.text()
+    button = tree.select_one('.row__form button[type="submit"]')
+    assert button.text() == "Add" and "btn--secondary" in button.attrs["class"]
 
 
 # --- the Access group: administrator ----------------------------------------------
@@ -152,10 +171,21 @@ def test_an_admin_with_nobody_left_to_add_sees_a_line_and_no_control():
     assert not _forms_to(tree, card.ADD_ROUTE)
 
 
-def test_an_admin_with_no_co_managers_gets_the_admin_empty_body():
+def test_an_admin_with_no_co_managers_gets_the_picker_in_the_same_row():
     tree = _tree(_view(members=(), is_admin_viewer=True, candidates=("a@example.test",)))
-    assert "Choose an invited person" in tree.text()
-    assert "Add someone by e-mail address" not in tree.text()
+    (row,) = tree.select("li.access-empty")
+    assert row.select_one(".row__label").text() == "Co-managers"
+    assert row.select("select") and not tree.select('input[type="email"]')
+    assert row.select_one('button[type="submit"]').text() == "Add"
+    assert "Choose an invited person" not in tree.text()
+
+
+def test_an_admin_with_no_co_managers_and_nobody_to_add_gets_the_line_and_the_note():
+    tree = _tree(_view(members=(), is_admin_viewer=True, candidates=()))
+    (row,) = tree.select("li.access-empty")
+    assert "None yet." in row.text()
+    assert "Everyone who is invited is already on this frame." in tree.text()
+    assert not _forms_to(tree, card.ADD_ROUTE)
 
 
 def test_the_disabled_pill_and_the_you_pill_show_on_the_right_rows():

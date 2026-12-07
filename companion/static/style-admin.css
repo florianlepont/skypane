@@ -2947,6 +2947,13 @@ a.row-action {
   flex: 1 1 0;
 }
 
+/* A block control has no line-box gap under it, so the field and Add centre
+ * on the same line. */
+.frame-access .row__form--inline .row__form-field input,
+.frame-access .row__form--inline .row__form-field select {
+  display: block;
+}
+
 .frame-access .row__form--inline label {
   position: absolute;
   width: 1px;
@@ -2971,6 +2978,23 @@ a.row-action {
   font-size: var(--font-caption-size);
   line-height: 1.4;
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+/* The empty Access state is one row: the label with its muted line, then the
+ * picker (or typed address) and Add. They share a line when the card is wide
+ * enough and stack under the text when it is not; the field never grows past
+ * a comfortable width. */
+.frame-access .access-empty .row__form--inline {
+  flex-wrap: wrap;
+}
+
+.frame-access .access-empty .row__text {
+  flex: 1 1 15rem;
+}
+
+.frame-access .access-empty .row__form-field {
+  flex: 1 1 9rem;
+  max-width: 16rem;
 }
 
 a.modal__dismiss--button {
