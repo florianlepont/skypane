@@ -1,5 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Florian Lepont
  * SPDX-License-Identifier: Apache-2.0 */
+/* HOST_TEST_LIBS: -lz */
 /* Host-side unit test for the image container reader.
  *
  * The golden fixtures in tests/fixtures/image_container/ are shared with the
@@ -7,8 +8,11 @@
  * FIXTURE_DIR names that directory (run_host_tests.sh exports it); the test
  * exits non-zero if it is unset or a fixture cannot be read.
  *
+ * The version 2 stream is inflated through the injected function backed by
+ * the system zlib (raw inflate), the device build uses the ROM routine.
+ *
  *   cc -fsanitize=address,undefined main/image_container.c \
- *      tests/test_image_container.c -o /tmp/ti && \
+ *      tests/test_image_container.c -lz -o /tmp/ti && \
  *      FIXTURE_DIR=tests/fixtures/image_container /tmp/ti
  */
 #include <assert.h>
@@ -16,6 +20,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <zlib.h>
 
 #include "../main/image_container.h"
 
@@ -25,6 +31,39 @@
 #define HEADER 24u
 
 static const char *fixture_dir;
+
+/* Raw inflate through zlib: bytes produced, or -1 on any failure, truncated
+ * input, trailing input, or output that would not fit out_len. */
+static int64_t zlib_inflate(void *ctx, uint8_t *out, size_t out_len,
+                            const uint8_t *in, size_t in_len)
+{
+    (void)ctx;
+    z_stream zs;
+    memset(&zs, 0, sizeof zs);
+    if (inflateInit2(&zs, -15) != Z_OK) {
+        return -1;
+    }
+    zs.next_in = (Bytef *)(uintptr_t)in;
+    zs.avail_in = (uInt)in_len;
+    zs.next_out = out;
+    zs.avail_out = (uInt)out_len;
+    int rc = inflate(&zs, Z_FINISH);
+    int64_t produced = (int64_t)zs.total_out;
+    int clean = rc == Z_STREAM_END && zs.avail_in == 0;
+    inflateEnd(&zs);
+    return clean ? produced : -1;
+}
+
+/* A hostile routine that claims more bytes than it was allowed to write. */
+static int64_t overclaiming_inflate(void *ctx, uint8_t *out, size_t out_len,
+                                    const uint8_t *in, size_t in_len)
+{
+    (void)ctx;
+    (void)in;
+    (void)in_len;
+    memset(out, 0, out_len);
+    return (int64_t)out_len + 1;
+}
 
 static void die(const char *msg, const char *detail)
 {
@@ -102,6 +141,7 @@ static imgc_status_t status_for_class(const char *cls)
         {"length", IMGC_ERR_LENGTH},
         {"crc", IMGC_ERR_CRC},
         {"truncated", IMGC_ERR_TRUNCATED},
+        {"inflate", IMGC_ERR_INFLATE},
     };
     for (size_t i = 0; i < sizeof table / sizeof table[0]; i++) {
         if (strcmp(table[i].name, cls) == 0) {
@@ -137,6 +177,23 @@ static uint32_t manifest_hex(const char *key)
     fclose(f);
     die("manifest key missing", key);
     return 0;
+}
+
+/* A v2 case that decodes must equal the payload of the v1 twin fixture. */
+static void check_decoded_v2(const imgc_view_t *view, imgc_status_t got,
+                             const uint8_t *decoded, unsigned palette,
+                             unsigned payload)
+{
+    assert(!view->legacy && view->payload == NULL);
+    if (got != IMGC_OK) {
+        return;
+    }
+    assert(view->palette_id == palette && view->payload_len == payload);
+    size_t v1_len;
+    uint8_t *v1 = read_file("valid_v1_8x4.bin", &v1_len);
+    assert(v1_len == HEADER + payload);
+    assert(memcmp(decoded, v1 + HEADER, payload) == 0);
+    free(v1);
 }
 
 static void manifest_cases_match_the_declared_class(void)
@@ -178,12 +235,24 @@ static void manifest_cases_match_the_declared_class(void)
         imgc_view_t view;
         memset(&view, 0xA5, sizeof view);
         imgc_status_t got = imgc_parse(body, len, w, h, &view);
+        uint8_t *decoded = NULL;
+        if (got == IMGC_V2_BODY) {
+            assert(view.payload == NULL);
+            decoded = malloc(view.payload_len);
+            if (decoded == NULL) {
+                die("out of memory", NULL);
+            }
+            got = imgc_decode(&view, decoded, view.payload_len, zlib_inflate,
+                              NULL);
+        }
         if (got != status_for_class(cls)) {
             fprintf(stderr, "%s: expected %s got status %d\n", file, cls,
                     (int)got);
             abort();
         }
-        if (got == IMGC_OK || got == IMGC_LEGACY_OK) {
+        if (decoded != NULL) {
+            check_decoded_v2(&view, got, decoded, palette, payload);
+        } else if (got == IMGC_OK || got == IMGC_LEGACY_OK) {
             assert(view.palette_id == palette);
             assert(view.payload_len == payload);
             assert(view.legacy == (got == IMGC_LEGACY_OK));
@@ -192,11 +261,12 @@ static void manifest_cases_match_the_declared_class(void)
         } else {
             assert(view_is_zero(&view));
         }
+        free(decoded);
         free(body);
         cases++;
     }
     fclose(f);
-    assert(cases >= 20);
+    assert(cases >= 28);
 }
 
 static void crc32_matches_the_standard_check_value(void)
@@ -436,6 +506,108 @@ static void odd_pixel_count_pads_one_nibble(void)
     free(b);
 }
 
+static uint8_t *v2_view_of(const char *name, size_t *len, imgc_view_t *v)
+{
+    uint8_t *body = read_file(name, len);
+    assert(imgc_parse(body, *len, 8, 4, v) == IMGC_V2_BODY);
+    return body;
+}
+
+static void v2_output_is_never_written_past_payload_len(void)
+{
+    static const char *const names[] = {
+        "valid_v2_8x4.bin", "bad_v2_truncated_stream.bin",
+        "bad_v2_output_short.bin", "bad_v2_output_long.bin",
+        "bad_v2_crc.bin"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        size_t len;
+        imgc_view_t v;
+        uint8_t *body = v2_view_of(names[i], &len, &v);
+        uint8_t buf[16 + 32];
+        memset(buf, 0xA5, sizeof buf);
+        imgc_status_t st = imgc_decode(&v, buf, v.payload_len, zlib_inflate,
+                                       NULL);
+        assert((st == IMGC_OK) == (i == 0));
+        for (size_t k = v.payload_len; k < sizeof buf; k++) {
+            assert(buf[k] == 0xA5);
+        }
+        free(body);
+    }
+}
+
+static void v2_decode_rejects_bad_calls_and_hostile_routines(void)
+{
+    size_t len;
+    imgc_view_t v;
+    uint8_t *body = v2_view_of("valid_v2_8x4.bin", &len, &v);
+    uint8_t buf[17];
+    assert(imgc_decode(&v, buf, v.payload_len - 1, zlib_inflate, NULL) ==
+           IMGC_ERR_ARG);
+    assert(imgc_decode(&v, buf, v.payload_len + 1, zlib_inflate, NULL) ==
+           IMGC_ERR_ARG);
+    assert(imgc_decode(&v, NULL, v.payload_len, zlib_inflate, NULL) ==
+           IMGC_ERR_ARG);
+    assert(imgc_decode(&v, buf, v.payload_len, NULL, NULL) == IMGC_ERR_ARG);
+    assert(imgc_decode(NULL, buf, v.payload_len, zlib_inflate, NULL) ==
+           IMGC_ERR_ARG);
+    assert(imgc_decode(&v, buf, v.payload_len, overclaiming_inflate, NULL) ==
+           IMGC_ERR_INFLATE);
+    imgc_view_t legacy_like = v;
+    legacy_like.stream = NULL;
+    assert(imgc_decode(&legacy_like, buf, v.payload_len, zlib_inflate, NULL) ==
+           IMGC_ERR_ARG);
+    free(body);
+}
+
+static void v2_compressed_len_above_the_cap_is_rejected_at_parse(void)
+{
+    size_t len;
+    imgc_view_t v;
+    uint8_t *body = v2_view_of("valid_v2_8x4.bin", &len, &v);
+    /* compressed_len 524289 with a body of exactly that stream length. */
+    size_t big = 524289u;
+    uint8_t *huge = calloc(28 + big, 1);
+    if (huge == NULL) {
+        die("out of memory", NULL);
+    }
+    memcpy(huge, body, 28);
+    put32(huge + 24, (uint32_t)big);
+    uint8_t *exact = exact_copy(huge, 28 + big);
+    assert(imgc_parse(exact, 28 + big, 8, 4, &v) == IMGC_ERR_LENGTH);
+    assert(view_is_zero(&v));
+    /* compressed_len 0xFFFFFFFF must not wrap either. */
+    put32(body + 24, 0xFFFFFFFFu);
+    assert(imgc_parse(body, len, 8, 4, &v) == IMGC_ERR_LENGTH);
+    free(exact);
+    free(huge);
+    free(body);
+}
+
+static void v2_header_rules(void)
+{
+    size_t len;
+    imgc_view_t v;
+    uint8_t *body = v2_view_of("valid_v2_8x4.bin", &len, &v);
+    body[6] = 0; /* flag bit 0 clear in a v2 header */
+    assert(imgc_parse(body, len, 8, 4, &v) == IMGC_ERR_FLAGS);
+    body[6] = 3; /* unknown extra flag bit */
+    assert(imgc_parse(body, len, 8, 4, &v) == IMGC_ERR_FLAGS);
+    body[6] = 1;
+    body[5] = 24; /* v2 with the v1 header length */
+    assert(imgc_parse(body, len, 8, 4, &v) == IMGC_ERR_HEADER_LEN);
+    body[5] = 28;
+    body[4] = 3; /* unknown version */
+    assert(imgc_parse(body, len, 8, 4, &v) == IMGC_ERR_VERSION);
+    body[4] = 1; /* v1 header carrying the compression flag */
+    assert(imgc_parse(body, len, 8, 4, &v) == IMGC_ERR_FLAGS);
+    free(body);
+    for (size_t n = 0; n < 28; n++) { /* v2 cut inside the header */
+        body = read_file("valid_v2_8x4.bin", &len);
+        assert(imgc_parse(body, n, 8, 4, &v) != IMGC_V2_BODY);
+        free(body);
+    }
+}
+
 static void argument_errors(void)
 {
     imgc_view_t v;
@@ -464,6 +636,10 @@ int main(void)
     every_prefix_of_a_valid_fixture_is_rejected_safely();
     odd_pixel_count_pads_one_nibble();
     argument_errors();
+    v2_output_is_never_written_past_payload_len();
+    v2_decode_rejects_bad_calls_and_hostile_routines();
+    v2_compressed_len_above_the_cap_is_rejected_at_parse();
+    v2_header_rules();
     printf("test_image_container: all passed\n");
     return 0;
 }
