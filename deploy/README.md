@@ -484,9 +484,11 @@ administrators only) or with `fleet_cli.py`. Nothing here deploys anything.
    <serial-port>`. It prints the frame's MAC and the SHA-256 of its secret.
 2. **Register it as pending** on the VPS with
    `$FLEET devices register-pending --mac <mac> --secret-sha256 <hash>
-   [--hardware <type>]`. The console has no form for this step (it only
-   pairs frames that are already registered); only the command line
-   registers a frame. The frame has no owner yet. `$FLEET devices pending-list` shows pending and retired
+   [--hardware <type>]`. The Pair a frame form only pairs frames that are
+   already registered. A frame provisioned with `provision.sh` is registered
+   with this command; a blank board prepared from the console is registered
+   by the Prepare a frame page instead (see "Preparing a frame from the
+   console"). The frame has no owner yet. `$FLEET devices pending-list` shows pending and retired
    frames.
 
    For a second hardware type, `fleet_cli.py` reads the second-hardware
@@ -542,6 +544,183 @@ backup. To look inside one, restore it from a backup if needed, then
 accepted: when an active frame is reassigned, a reading that arrives between
 the archive and the move-aside of its directory is in neither the archive nor
 the new owner's data.
+
+## Preparing a frame from the console
+
+An administrator can turn a blank board into a registered, pending frame from
+the companion console, over USB, without a command line. Nothing here
+deploys anything: none of this is started by a workflow in this repository,
+and when it reaches the VPS is the owner's decision (see the last paragraph of
+this part).
+
+**What you need**
+
+- An administrator account on the companion console.
+- A desktop Chromium-family browser (Chrome or Edge) that reaches the console
+  over `https`, or at `http://127.0.0.1` for a local run: the page talks to
+  the USB port through Web Serial, which other browsers lack. A browser
+  without it is told so and nothing else is attempted.
+- The board on a USB cable that carries data, not a charge-only cable.
+- The live frame **off the cable**. It must not be plugged into the
+  computer you prepare from.
+- A published release that carries the three shared boot files (see
+  "Per-hardware-type releases" above) and has been imported by a deploy. A
+  release without them is not offered, and with none the page says that no
+  release can be flashed yet.
+- The setting below.
+
+**The one setting: `SKYPANE_DEVICE_BASE_URL`.** It is the `https` address the
+prepared frames will call, written to each frame. It is not
+`SKYPANE_PUBLIC_HOST`: set it on purpose to the device host the frames should
+reach, for example `https://frames.example.org`. It must be an `https` address
+of at most 127 bytes in printable ASCII, with no comma, space or double quote;
+plain `http` is refused. Put it in `/opt/skypane/skypane.env` by hand, like the
+other settings (`sudo -e /opt/skypane/skypane.env`), then
+`sudo systemctl restart skypane-companion`: the companion reads the value each
+time the page is served, but systemd hands it the file only when the service
+starts. `deploy/skypane.env.example` carries the same name and rule, commented
+out so that a copied file cannot prepare frames for an address nobody chose.
+When the value is unset or invalid the page shows an error that names the
+setting and the flow stays off, and no frame is written. The page never
+displays the address, and nobody types one in.
+
+**Prepare a frame.** Fleet's primary button, "Prepare a frame", opens the page.
+It shows one step at a time, numbered, with Continue between the first two:
+
+1. **Hardware type and release.** Choose the type (each type lists the
+   standard battery capacity recorded with the frame) and a release; the
+   recommended one is marked. The page fetches the release's files and checks
+   each size and SHA-256 and the signature of the app image against the
+   release key. A release that fails a check is not used and nothing is
+   written.
+2. **Plug in the frame.** Plug the board into the computer, press its Reset
+   button, then "Connect the frame" and choose its USB port. Nothing is
+   written in this step. The page reads the chip, its flash size and its
+   hardware address, and refuses a board that is not an ESP32-S3 or has
+   another flash size than the type uses.
+3. **Check and prepare.** The page asks the server about that address and
+   shows the chip, the type and the address. Press "Prepare this frame" once;
+   no address is typed back for a new frame. The page writes the three boot
+   files, the app image, a fresh enrolment secret and the device address, and
+   erases the main configuration region of the board (the `nvs` partition,
+   where an earlier firmware keeps its settings, a network included). It then
+   reads everything back and compares it, and only when every region reads
+   back correctly does it register the frame, sending the server the SHA-256 of
+   the secret and not the secret. Keep the tab in front and the cable plugged
+   in until it says "Frame ready".
+
+Nothing else is written: no network name, no password and no static address.
+The finished panel shows the type's recorded battery capacity, a "Print the
+label" button and the first-contact line. Below the page a list of the most
+recently prepared frames, each with a link to its label, lets you print one
+again.
+
+**What the page refuses, and why.** Whatever it refuses, nothing is written,
+the page resets the chip and closes the port, and a board that was running
+runs again.
+
+- *The live frame*, recognised by the server from its registered address, and
+  also by the live-frame record under the state root that survives an
+  unreadable `fleet.db`. It is enforced again when the preparation is
+  committed.
+- *A frame that is registered or already pending.* It is shown as an alert
+  that points to "Reset this frame…", and preparation does not replace it.
+  Replacing a frame is the job of Reset a frame, below.
+- *A retired frame.* Re-activate it first (see "Pairing, retiring and
+  re-activating a frame").
+- *A board that is a different chip or has another flash size* than the chosen
+  type.
+- *A type that cannot be prepared* (a simulated one) and *no device address*
+  set on the server.
+- *Too many refused attempts.* Refused attempts are counted per session and
+  overall, and a locked caller waits a few minutes before it can try again.
+
+Unlike `firmware/provision.sh` and `firmware/flash-second.sh`, the page has no
+check by serial port (`SKYPANE_LIVE_FRAME_PORT`), because a browser is never
+told a stable port path, and no address typed back for a new frame. The live
+frame is protected by the server's verdict on the chip's address (also
+enforced in the commit transaction), by the hard reset after any refusal, by
+the board check and by the live frame not being on the cable. The last of
+these is yours: unplug it.
+
+**When a step fails.** Nothing is registered until every region read back
+correctly, so a failure before "Frame ready" leaves no record. Unplug the
+board, plug it in again, press Reset on it and start over; each run makes a
+new secret, so the secret of a failed run is never reused. If the page says the
+frame was written but could not be registered, start over in the same way.
+The "Details for support" area shows the flasher's progress lines (never a
+written byte).
+
+**Several frames in a row.** One board at a time on one cable. "Prepare the
+next frame" returns to the connection step and keeps the type and release you
+chose.
+
+**The label.** "Print the label" opens the frame's identity label in a new tab.
+Print it with the browser's print command at the default size, 62 mm by 29 mm;
+only the label is printed. It shows the type, a QR code and a short printed
+address, and holds no secret, no pairing code, no hardware address, no name and
+no owner. Scan the QR code to check it: it opens the Add a frame page, which
+the person who owns the frame uses to pair it. The label is built from the
+companion's public address setting (`SKYPANE_COMPANION_PUBLIC_URL`, else
+`SKYPANE_COMPANION_HOST`), never from the request, and when none is set the
+label page says it cannot be made yet.
+
+**First contact.** A frame prepared by this page carries no network. The
+first-contact line therefore reads "Not yet", and the page checks the server
+every few seconds for a while to show "Enrolled" (the frame has introduced
+itself) and "Seen" once it has polled. Until its owner sets a network from a
+phone, which needs a later firmware release, the frame stops at the
+configuration step and shows an error screen, and does not reach the server.
+That is expected. Once it can reach the server it shows a pairing code, and
+its owner pairs it from the Add a frame page.
+
+### Resetting a frame
+
+Use "Reset a frame" to give a frame that is already pending or registered a
+new secret over USB: a frame whose secret was lost, a board that is being
+handed on, or a frame to start over. It is a quiet link under "Prepare a
+frame" in Fleet's header; the alert of the Prepare page also links to it with
+the type, the release and the chip's address filled in (carried in the part
+of the address after `#`, which the browser never sends to the server).
+
+The steps are the same three, and the connection step asks you to unplug the
+live frame first. The differences are in the last step:
+
+- The page shows a warning, and the address read from the chip must be **typed
+  back** (any case, with or without colons or hyphens) before the "Reset this
+  frame" button works. If you came from the Prepare alert and the chip's
+  address is not the one you came from, the page refuses before the server is
+  asked.
+- The frame gets a new secret and loses its settings, its network included.
+- A **registered** frame is also taken off its owner's account: it is detached,
+  its co-managers are removed (each audited) and its old token is revoked. It
+  becomes a pending frame again with the new secret. Its owner must set it up
+  from a phone and pair it again. Its data directory stays on disk untouched;
+  pairing it again makes a new device with a new directory. The frame keeps
+  only its label id, so a printed label stays valid.
+- A **pending** frame's row is replaced with the new secret and a new pairing
+  code.
+- The audit log records `frame.reset`. For a detached frame it names the
+  frame and the previous owner by id and counts the co-managers removed; it
+  never holds a secret, a hash, a name or a location.
+
+The page refuses the live frame, a retired frame, a frame the server does not
+know (use Prepare), and a registered frame of another hardware type than the
+one chosen (choose its own type). Resetting several frames in a row never locks
+the page: an expected verdict is not counted against the throttle, and the
+reset page has a throttle of its own.
+
+**Status.** The browser tests run the flow against a simulated chip: they
+prove the page's logic and the bytes it writes, not the timing of a real board
+or a real USB cable. No session on real hardware is recorded in this
+repository.
+
+**Deploying.** No workflow in this repository deploys the Prepare and Reset
+pages, the frame sets or the setting, and nothing here starts one. The code
+reaches the VPS only through the manual production deploy ("Production
+deploy (started by hand)"), and when that happens is the owner's decision.
+The pages need that deploy, a published release with the boot files, and the
+setting above; without the setting they show an error and write nothing.
 
 ## Ship the code
 
@@ -801,6 +980,17 @@ What changed is what a release carries:
   involved). A tag without the three files, or with an incomplete set, is
   imported as before; a refused set fails the deploy only for a tag that
   was not registered before it.
+- Those three files are what the console's Prepare a frame page writes to a
+  blank board next to the app image (see "Preparing a frame from the
+  console"). The deploy's download step takes the three names from
+  `scripts/fw_release_assets.py`, which prints them only when all three
+  exist and at least one app pair is wanted; the same `import-dir` step
+  stores them, in a state document of their own,
+  `firmware/frame-sets.json`, with the files under
+  `firmware/frame-set/<sha256>.bin`. A set is immutable per type and tag
+  (a different set for a registered tag is refused), and an older importer
+  ignores the files. A release without a complete frame set stays available
+  for over-the-air updates but is not offered by the Prepare page.
 
 The first time a type's registry is rewritten in the new format the
 previous file is kept beside it as `registry.json.pre-fleet`.
