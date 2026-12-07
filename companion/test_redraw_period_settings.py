@@ -1,0 +1,262 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The redraw period on the Device settings page: the list of named choices
+inside the wake-interval card, saving and clearing it, the access rule and the
+wording in both languages. Every assertion reads the served page or the
+frame's saved files, never the source text.
+"""
+import os
+
+import pytest
+
+from companion import access, prefs, user_view
+from companion.pages import config_page
+from companion_app_server import (
+    get, http_request, login, session_cookie_for_state_dir, with_csrf)
+from companion_markup import parse_html
+from server import device_config
+
+FIELD = "redraw_interval_s"
+SELECT = "redraw-period"
+DEVICE_PAGE = "/fleet?frame=live&tab=settings"
+ENGLISH_CHOICES = ["Off", "15 min", "30 min", "1 h", "2 h", "3 h", "6 h", "12 h"]
+FRENCH_CHOICES = [
+    "Désactivé", "15 min", "30 min", "1 h", "2 h", "3 h",
+    "6 h", "12 h"]
+CHOICE_VALUES = ["off", "900", "1800", "3600", "7200", "10800", "21600", "43200"]
+
+
+def _render_device(cfg, lang="en", errors=None, submitted=None):
+    ctx = {"device_config": cfg, "wake_interval_env_default": 300}
+    prefs.set_request_prefs(lang=lang)
+    try:
+        return config_page.render(
+            ctx, scope=config_page.SCOPE_DEVICE, errors=errors, submitted=submitted)
+    finally:
+        prefs.set_request_prefs(lang="en")
+
+
+def _control(markup):
+    doc = parse_html(markup)
+    select = doc.find("select", attrs={"id": SELECT})
+    options = select.find_all("option")
+    return doc, select, options
+
+
+def _selected_value(options):
+    chosen = [o.attrs["value"] for o in options if "selected" in o.attrs]
+    assert len(chosen) == 1, chosen
+    return chosen[0]
+
+
+def _post(server, cookie, form, path="/settings"):
+    return http_request(
+        server.base_url() + path, method="POST", cookie=cookie,
+        data=with_csrf(cookie, form))
+
+
+def _config_bytes(state_dir):
+    with open(os.path.join(state_dir, "device_config.json"), "rb") as handle:
+        return handle.read()
+
+
+def _device_form(**extra):
+    form = {"scope": "device", "return_to": "/device", "wake_interval_s": "600"}
+    form.update(extra)
+    return form
+
+
+@pytest.mark.parametrize("lang,labels", [("en", ENGLISH_CHOICES), ("fr", FRENCH_CHOICES)])
+def test_the_control_lists_the_named_choices_with_off_selected_by_default(lang, labels):
+    _doc, select, options = _control(_render_device({}, lang=lang))
+    assert select.attrs["name"] == FIELD
+    assert [o.text() for o in options] == labels
+    assert [o.attrs["value"] for o in options] == CHOICE_VALUES
+    assert _selected_value(options) == "off"
+
+
+def test_the_control_sits_inside_the_wake_interval_card_and_has_a_label():
+    doc, select, _options = _control(_render_device({}))
+    card = doc.find("div", cls="fleet-tile--control")
+    assert select in card.find_all("select")
+    label = doc.find("label", attrs={"for": SELECT})
+    assert label in card.find_all("label")
+    assert label.text() == "Redraw period"
+
+
+@pytest.mark.parametrize("seconds", [900, 1800, 3600, 7200, 10800, 21600, 43200])
+def test_a_saved_period_is_the_selected_choice(seconds):
+    _doc, _select, options = _control(_render_device({FIELD: seconds}))
+    assert _selected_value(options) == str(seconds)
+
+
+def test_choosing_a_period_saves_it_and_the_served_page_shows_it(make_app_server):
+    server = make_app_server()
+    cookie = login(server)
+    status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "7200"}))
+    assert status == 303
+    assert device_config.load_device_config(server.state_dir)[FIELD] == 7200
+    status, _headers, body = get(server, DEVICE_PAGE, cookie=cookie)
+    assert status == 200
+    _doc, _select, options = _control(body.decode("utf-8"))
+    assert _selected_value(options) == "7200"
+
+
+def test_choosing_off_removes_the_saved_value(make_app_server):
+    def seed(state_dir):
+        device_config.save_device_config(state_dir, redraw_interval_s=3600)
+    server = make_app_server(seed=seed)
+    cookie = login(server)
+    assert device_config.load_device_config(server.state_dir)[FIELD] == 3600
+    status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "off"}))
+    assert status == 303
+    assert device_config.load_device_config(server.state_dir)[FIELD] is None
+    assert FIELD.encode() not in _config_bytes(server.state_dir)
+    _doc, _select, options = _control(
+        get(server, DEVICE_PAGE, cookie=cookie)[2].decode("utf-8"))
+    assert _selected_value(options) == "off"
+
+
+def test_a_frame_that_never_chose_a_period_keeps_its_config_bytes(make_app_server):
+    def seed(state_dir):
+        device_config.save_device_config(state_dir, wake_interval_s=600)
+    server = make_app_server(seed=seed)
+    cookie = login(server)
+    before = _config_bytes(server.state_dir)
+    for form in (_device_form(**{FIELD: "off"}), _device_form()):
+        status, _headers, _ = _post(server, cookie, form)
+        assert status == 303
+        assert _config_bytes(server.state_dir) == before
+
+
+@pytest.mark.parametrize("bad", ["99", "900.0", "-900", "0", "", "1e3", "<script>alert(1)</script>"])
+def test_an_unlisted_value_saves_nothing_and_names_the_field(make_app_server, bad):
+    server = make_app_server()
+    cookie = login(server)
+    before = _config_bytes(server.state_dir)
+    status, _headers, body = _post(
+        server, cookie, _device_form(wake_interval_s="900", **{FIELD: bad}))
+    assert status == 200
+    assert _config_bytes(server.state_dir) == before
+    page = body.decode("utf-8")
+    assert "<script>alert(1)</script>" not in page
+    doc, select, options = _control(page)
+    assert select.attrs.get("aria-invalid") == "true"
+    assert doc.find("p", attrs={"id": SELECT + "-error"}).text() == (
+        "That is not one of the available choices.")
+    assert device_config.load_device_config(server.state_dir)["wake_interval_s"] != 900
+
+
+def test_a_rejected_period_keeps_the_other_fields_unsaved_too(tmp_path):
+    state_dir = str(tmp_path)
+    device_config.save_device_config(state_dir, wake_interval_s=600)
+    before = _config_bytes(state_dir)
+    errors = {}
+    flash = config_page.handle_post(
+        {"scope": "device", "wake_interval_s": "900", FIELD: "1234"},
+        {"state_dir": state_dir}, errors=errors)
+    assert flash == config_page.FLASH_SAVE_FAILED
+    assert FIELD in errors
+    assert _config_bytes(state_dir) == before
+
+
+def test_the_choice_never_echoes_a_hostile_submission(tmp_path):
+    hostile = '"><img src=x onerror=alert(1)>'
+    markup = _render_device(
+        {}, errors={FIELD: config_page.form_post.ERROR_INVALID_CHOICE},
+        submitted={FIELD: hostile})
+    assert "onerror" not in markup
+    _doc, _select, options = _control(markup)
+    assert [o.attrs["value"] for o in options] == CHOICE_VALUES
+    assert _selected_value(options) == "off"
+
+
+# --- the access rule --------------------------------------------------------
+
+def test_the_form_of_a_plain_user_loses_the_redraw_field_an_admin_keeps_it():
+    form = {FIELD: "3600", "theme": "white"}
+    assert FIELD not in user_view.sanitise_settings_form(form, access.USER)
+    assert user_view.sanitise_settings_form(form, access.ADMIN)[FIELD] == "3600"
+    assert FIELD in user_view.ADMIN_ONLY_SETTING_FIELDS
+
+
+def test_the_redraw_field_follows_the_wake_interval_placement(monkeypatch):
+    from companion import screens
+    monkeypatch.setattr(screens, "WAKE_INTERVAL_PLACEMENT", screens.DISPLAY_ALL)
+    cleaned = user_view.sanitise_settings_form({FIELD: "3600"}, access.USER)
+    assert cleaned[FIELD] == "3600"
+
+
+def test_a_crafted_post_from_a_plain_user_changes_nothing_on_disk(make_app_server):
+    server = make_app_server()
+    user_cookie = session_cookie_for_state_dir(
+        server.state_dir, email="plain-user@example.test", role="user")
+    for form in (
+            {FIELD: "3600", "theme": "white"},
+            {FIELD: "3600", "scope": "device", "wake_interval_s": "900"}):
+        status, _headers, _ = _post(server, user_cookie, form)
+        assert status in (200, 303)
+        stored = device_config.load_device_config(server.state_dir)
+        assert stored[FIELD] is None
+        assert stored["wake_interval_s"] != 900
+    assert FIELD.encode() not in _config_bytes(server.state_dir)
+
+
+def test_a_plain_user_is_never_offered_the_control(make_app_server):
+    server = make_app_server()
+    user_cookie = session_cookie_for_state_dir(
+        server.state_dir, email="plain-user@example.test", role="user")
+    for path in ("/display", DEVICE_PAGE):
+        _status, _headers, body = get(server, path, cookie=user_cookie)
+        assert b'name="redraw_interval_s"' not in body
+
+
+# --- wording ----------------------------------------------------------------
+
+def _hint(markup):
+    doc, select, _options = _control(markup)
+    hint_id = select.attrs["aria-describedby"].split()[0]
+    return doc.find("span", attrs={"id": hint_id}).text()
+
+
+def test_with_a_period_set_the_card_states_both_delays_in_english():
+    markup = _render_device({FIELD: 3600, "wake_interval_s": 300})
+    assert _hint(markup) == (
+        "A new plane appears at most 1 h later; a settings change at most 5 min later.")
+
+
+def test_with_a_period_set_the_card_states_both_delays_in_french():
+    markup = _render_device({FIELD: 10800, "wake_interval_s": 600}, lang="fr")
+    assert _hint(markup) == (
+        "Un nouvel avion apparaît au plus tard après 3 h ; un changement de "
+        "réglage au plus tard après 10 min.")
+
+
+def test_with_off_the_sentence_is_the_wake_interval_one():
+    markup = _render_device({"wake_interval_s": 300})
+    assert _hint(markup) == "A plane reaches the frame at most 5 min later."
+    fr = _render_device({"wake_interval_s": 300}, lang="fr")
+    assert _hint(fr) == "Un avion apparaît sur le cadre au plus 5 min plus tard."
+
+
+def test_a_period_not_longer_than_the_wake_interval_says_it_changes_nothing():
+    markup = _render_device({FIELD: 900, "wake_interval_s": 3600})
+    assert _hint(markup) == (
+        "This period is not longer than the wake interval, so nothing changes.")
+
+
+@pytest.mark.parametrize("seconds", [900, 3600, 43200])
+def test_no_english_text_leaks_on_the_french_page(seconds):
+    english = _render_device({FIELD: seconds, "wake_interval_s": 300})
+    french = _render_device({FIELD: seconds, "wake_interval_s": 300}, lang="fr")
+    for text in ("Redraw period", "A new plane", "settings change"):
+        assert text in english
+        assert text not in french
+    assert ">Off<" in english and ">Off<" not in french
+    assert "Rafraîchissement de l’image" in french
+    assert "%s" not in french and "%d" not in french
+
+
+def test_every_choice_is_reachable_by_keyboard_and_named():
+    _doc, select, _options = _control(_render_device({}))
+    assert "disabled" not in select.attrs
+    assert select.attrs.get("tabindex") in (None, "0")
