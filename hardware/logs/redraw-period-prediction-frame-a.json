@@ -1,0 +1,21 @@
+{
+  "assumed": {
+    "checks_per_wall_hour": 8.020833,
+    "daytime_checks_per_hour": 11.0,
+    "daytime_hours_per_day": 17.5,
+    "daytime_redraws_per_hour": 1.0,
+    "daytime_wakes_per_hour": 12.0,
+    "night_wakes_per_hour": 0.0,
+    "redraws_per_wall_hour": 0.729167
+  },
+  "check_s": 300.0,
+  "costs_sha256": "b9019e7749a925b9e6025eb5e9c5573be2d28bbb4387c53b3ce40e73adf4b853",
+  "frame": "a",
+  "predicted": {
+    "high": 0.358398,
+    "low": 0.134823,
+    "point": 0.173396
+  },
+  "redraw_s": 3600.0,
+  "relative_estimate": true
+}
