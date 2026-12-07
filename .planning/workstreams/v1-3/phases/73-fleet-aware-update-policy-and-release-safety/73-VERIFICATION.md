@@ -4,14 +4,10 @@ verified: 2026-12-06T08:40:00Z
 status: passed
 score: 4/4 must-haves verified
 overrides_applied: 0
-behavior_unverified: 3
+behavior_unverified: 1
 behavior_unverified_items:
-  - truth: "On the day the policy ships on the production host, no frame (the live one included) is offered anything"
-    why_human: "Nothing is deployed. Proven on a real device server with a legacy registry and a live-like frame (test_the_live_frame_is_offered_nothing_while_its_type_has_no_pointer), not on the production host; the check belongs to the first deploy (73-ROLLOUT.md section 5, step 3)"
   - truth: "A real frame installs a promoted release through the new path and keeps its previous firmware when the install fails"
     why_human: "No firmware change in this phase and no release has passed through the policy yet; the first real run is the Phase 75 release"
-  - truth: "The owner's Frame settings page, Versions page and Frames in error block on a real phone"
-    why_human: "Browser tests at 360 and 1280 px pass (50 tests, English and French); a look on a real handset is the owner's"
 covered_files:
   - server/firmware/versions.py
   - server/firmware/offer_policy.py
@@ -220,8 +216,8 @@ Existing assertions were extended, never weakened, skipped or deleted. Every cas
 Not blocking the status; the rollout checklist is `73-ROLLOUT.md` section 9.
 
 1. Owner review items 1 to 3 are resolved by the owner (2026-12-06); item 4(a) is resolved by the tracking correction of the same date; item 4(b) stays with the sessions of the other phases. The battery-gate follow-up of item 1 is a separate pull request.
-2. Owner looks at Frame settings, the Versions page and Frames in error on a real phone, English and French.
-3. At the first deploy (after the baseline-measurement gate or the owner's release): confirm the day-one state on the production host (each type reads "No promoted release", frames receive no offer), then promote per type as `73-ROLLOUT.md` section 5 orders.
+2. **Owner-reported, 2026-12-07:** the owner tested the day-one state on the production host after the deploy (item 3 below, now done), and had already checked Frame settings, the Versions page and Frames in error on a real phone. Neither is unverified any more.
+3. Still untested: a real frame installs a promoted release through the new path and keeps its previous firmware when the install fails. No firmware release has passed through the policy yet; the first real run is the Phase 75 release.
 
 ---
 
