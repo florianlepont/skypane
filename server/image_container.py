@@ -205,7 +205,7 @@ def decode_container(body: bytes, panel_w: int, panel_h: int) -> ContainerView:
 
     Raises ImageContainerError with ``reason`` one of: argument, truncated,
     magic, header_len, version, flags, reserved, pixel_format, palette,
-    dimensions, length, crc.
+    dimensions, length, inflate, crc.
     """
     if panel_w <= 0 or panel_h <= 0:
         raise ImageContainerError("argument", "panel size")
@@ -235,10 +235,16 @@ def _decode_framed(
         HEADER_FORMAT, body, 0)
     if header_len < HEADER_LEN or header_len > len(body):
         raise ImageContainerError("header_len", str(header_len))
-    if version != VERSION_1:
+    if version == VERSION_1:
+        if flags != 0:
+            raise ImageContainerError("flags", hex(flags))
+    elif version == VERSION_2:
+        if header_len != HEADER_LEN_V2:
+            raise ImageContainerError("header_len", str(header_len))
+        if flags != FLAG_RAW_DEFLATE:
+            raise ImageContainerError("flags", hex(flags))
+    else:
         raise ImageContainerError("version", str(version))
-    if flags != 0:
-        raise ImageContainerError("flags", hex(flags))
     if reserved != 0:
         raise ImageContainerError("reserved", str(reserved))
     if pixel_format != PIXEL_FORMAT_NIBBLE:
@@ -249,9 +255,12 @@ def _decode_framed(
         raise ImageContainerError("dimensions", f"{width}x{height}")
     if payload_len != expected:
         raise ImageContainerError("length", f"payload_len {payload_len}")
-    if len(body) != header_len + payload_len:
-        raise ImageContainerError("length", f"total {len(body)}")
-    payload = bytes(body[header_len:])
+    if version == VERSION_2:
+        payload = _inflate_v2(body, header_len, payload_len)
+    else:
+        if len(body) != header_len + payload_len:
+            raise ImageContainerError("length", f"total {len(body)}")
+        payload = bytes(body[header_len:])
     if zlib.crc32(payload) != crc:
         raise ImageContainerError("crc", "payload checksum mismatch")
     return ContainerView(
@@ -261,6 +270,25 @@ def _decode_framed(
         width=width,
         height=height,
     )
+
+
+def _inflate_v2(body: bytes, header_len: int, payload_len: int) -> bytes:
+    """Inflate the v2 stream; exactly payload_len bytes, whole stream used."""
+    (compressed_len,) = struct.unpack_from("<I", body, HEADER_LEN)
+    if compressed_len > MAX_COMPRESSED_LEN:
+        raise ImageContainerError("length", f"compressed_len {compressed_len}")
+    if len(body) != header_len + compressed_len:
+        raise ImageContainerError("length", f"total {len(body)}")
+    stream = zlib.decompressobj(DEFLATE_WBITS)
+    try:
+        out = stream.decompress(body[header_len:], payload_len + 1)
+    except zlib.error as exc:
+        raise ImageContainerError("inflate", str(exc)) from exc
+    if not stream.eof or stream.unused_data or stream.unconsumed_tail:
+        raise ImageContainerError("inflate", "stream not fully consumed")
+    if len(out) != payload_len:
+        raise ImageContainerError("inflate", f"output {len(out)}")
+    return out
 
 
 def negotiate_version(raw: object) -> int | None:

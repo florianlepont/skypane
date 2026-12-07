@@ -67,7 +67,7 @@ PANEL, CASES, CONSTS = _parse_manifest()
 def test_manifest_lists_every_fixture_file() -> None:
     on_disk = sorted(p.name for p in FIXTURE_DIR.glob("*.bin"))
     assert sorted(c[0] for c in CASES) == on_disk
-    assert len(CASES) >= 22
+    assert len(CASES) >= 28
     assert PANEL == (8, 4)
 
 
@@ -285,3 +285,45 @@ def test_cache_is_bounded() -> None:
     for n in range(ic._CACHE_ENTRIES + 3):
         ic.encode_negotiated(bytes([n]) * ic.payload_size(64, 32), 64, 32, 2)
     assert len(ic._v2_cache) == ic._CACHE_ENTRIES
+
+
+def test_v2_decodes_to_the_same_payload_as_v1() -> None:
+    v2 = ic.decode_container(
+        (FIXTURE_DIR / "valid_v2_8x4.bin").read_bytes(), 8, 4)
+    v1 = ic.decode_container(
+        (FIXTURE_DIR / "valid_v1_8x4.bin").read_bytes(), 8, 4)
+    assert v2.payload == v1.payload and not v2.legacy
+
+
+def test_v2_compressed_len_above_the_cap_is_a_length_failure() -> None:
+    good = (FIXTURE_DIR / "valid_v2_8x4.bin").read_bytes()
+    stream = bytes(ic.MAX_COMPRESSED_LEN + 1)
+    big = good[:24] + struct.pack("<I", len(stream)) + stream
+    with pytest.raises(ic.ImageContainerError) as info:
+        ic.decode_container(big, 8, 4)
+    assert info.value.reason == "length"
+    wrapped = good[:24] + struct.pack("<I", 0xFFFFFFFF) + good[28:]
+    with pytest.raises(ic.ImageContainerError) as info:
+        ic.decode_container(wrapped, 8, 4)
+    assert info.value.reason == "length"
+
+
+@pytest.mark.parametrize(
+    "offset,value,reason",
+    [(6, 0, "flags"), (6, 3, "flags"), (5, 24, "header_len"),
+     (4, 3, "version")],
+)
+def test_v2_header_rules(offset: int, value: int, reason: str) -> None:
+    body = bytearray((FIXTURE_DIR / "valid_v2_8x4.bin").read_bytes())
+    body[offset] = value
+    with pytest.raises(ic.ImageContainerError) as info:
+        ic.decode_container(bytes(body), 8, 4)
+    assert info.value.reason == reason
+
+
+def test_v1_header_with_the_compression_flag_is_rejected() -> None:
+    body = bytearray((FIXTURE_DIR / "valid_v2_8x4.bin").read_bytes())
+    body[4] = 1
+    with pytest.raises(ic.ImageContainerError) as info:
+        ic.decode_container(bytes(body), 8, 4)
+    assert info.value.reason == "flags"
