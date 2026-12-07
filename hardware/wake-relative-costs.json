@@ -1,0 +1,39 @@
+{
+  "note": "Relative costs fitted from voltage slopes of the December 2026 baseline windows, with the widened voltage bands printed in the cited outputs. They are relative estimates in mV, not current measurements, and the ranges ignore model error. Frames are keyed a (13.3 inch) and b (7.3 inch).",
+  "frames": {
+    "a": {
+      "inches": "13.3",
+      "daytime_hours_per_day": 17.5,
+      "quiet_hours": ["23:30", "06:00"],
+      "standing_mv_per_h": {
+        "point": 0.0, "low": 0.0, "high": 0.1457,
+        "source": "hardware/logs/wake-interim-2026-12-06-frame-a-rates-band80-output.txt line 17, standing draw s"
+      },
+      "check_mv_per_wake": {
+        "point": 0.0103, "low": 0.0071, "high": 0.0136,
+        "source": "hardware/logs/wake-interim-2026-12-06-frame-a-rates-band80-output.txt line 18, check wake C"
+      },
+      "redraw_mv_per_wake": {
+        "point": 0.1245, "low": 0.1068, "high": 0.1421,
+        "source": "hardware/logs/wake-interim-2026-12-06-frame-a-rates-band80-output.txt line 19, redraw wake R"
+      }
+    },
+    "b": {
+      "inches": "7.3",
+      "daytime_hours_per_day": 24.0,
+      "quiet_hours": null,
+      "standing_mv_per_h": {
+        "point": 0.0, "low": 0.0, "high": 0.1635,
+        "source": "hardware/logs/wake-interim-2026-12-06-frame-b-rates-band100-output.txt line 16, standing draw s"
+      },
+      "check_mv_per_wake": {
+        "point": 0.0097, "low": 0.0071, "high": 0.0122,
+        "source": "hardware/logs/wake-interim-2026-12-06-frame-b-rates-band100-output.txt line 17, check wake C"
+      },
+      "redraw_mv_per_wake": {
+        "point": 0.1092, "low": 0.0876, "high": 0.1308,
+        "source": "hardware/logs/wake-interim-2026-12-06-frame-b-rates-band100-output.txt line 18, redraw wake R"
+      }
+    }
+  }
+}
