@@ -125,6 +125,48 @@ menu "SkyPane"
             release notes in hardware/WAKE-ENERGY.md record when a board
             turns it on.
 
+    choice SKYPANE_PANEL_WAIT
+        prompt "How the processor waits while the panel draws"
+        default SKYPANE_PANEL_WAIT_POLL
+        help
+            The panel's busy wait lasts 31 to 33 seconds. It cannot get
+            shorter; this choice only makes it cheaper. Light sleep and the
+            reduced clock act only on wakes where the shared day switch
+            (SKYPANE_LEVER_ARM) lets the levers act, and the claim-rule
+            section of hardware/WAKE-ENERGY.md judges them as part of the
+            bundle, never alone. Both mechanisms are compiled into every
+            build; this choice only selects which one runs. A mechanism
+            stays on only if it passes the on-glass bench check; the release
+            notes in hardware/WAKE-ENERGY.md record which one a board uses.
+
+        config SKYPANE_PANEL_WAIT_POLL
+            bool "poll, as the frame always did"
+            help
+                The driver's own delay loop, unchanged.
+
+        config SKYPANE_PANEL_WAIT_LIGHT_SLEEP
+            bool "light sleep woken by the panel's BUSY line, on the wakes the day switch allows"
+            help
+                The frame light-sleeps through the wait in slices of at most
+                20 seconds, woken by the BUSY line going idle or by a timer
+                cap that keeps the task watchdog fed. Power management stays
+                off.
+
+        config SKYPANE_PANEL_WAIT_REDUCED_CLOCK
+            bool "processor slowed to 80 MHz while the panel draws, on the wakes the day switch allows; the replacement if light sleep fails its bench check"
+            select PM_ENABLE
+            help
+                Slices of at most 20 seconds run with the processor allowed
+                to drop to 80 MHz, then the clock is configured back to its
+                default before the driver continues. This is the only member
+                that enables power management, because the clock can only be
+                changed through it. The build refuses this member with
+                automatic frequency scaling at boot (PM_DFS_INIT_AUTO) or
+                tickless idle, so nothing scales the clock outside the wait.
+                A minimum of 80 MHz keeps the APB clock at 80 MHz, so
+                timers, UART and SPI clocks do not change.
+    endchoice
+
     config FP_HW_REV
         string "Hardware revision sent during setup"
         default "proto-e1004"
