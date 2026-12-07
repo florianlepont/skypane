@@ -249,3 +249,12 @@ def test_register_with_env(fake):
     assert env["SKYPANE_AUTH0_DOMAIN"] == fake.domain
     assert env["SKYPANE_AUTH0_ALLOW_INSECURE_LOOPBACK"] == "1"
     assert env["SKYPANE_AUTH0_CLIENT_ID"] == CLIENT_ID
+
+
+def test_port_and_domain_stay_readable_after_stop():
+    """A request thread still finishing when stop() runs must not hit a cleared server."""
+    server = FakeAuth0(CLIENT_ID, SECRET, REDIRECT, [LOGIN]).start()
+    port = server.port
+    server.stop()
+    assert server.port == port
+    assert server.domain == "127.0.0.1:%d" % port
