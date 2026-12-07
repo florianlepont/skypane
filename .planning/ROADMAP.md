@@ -95,7 +95,7 @@ Plans:
 | 46. Two-Run Battery Analysis and Operating Decision | v1.1 | 4/4 | Complete | 2026-10-23 |
 | 47. Integrated Field Validation and Decision Record | v1.1 | 6/6 | Complete 2026-11-11 (pack validation and VAL-03 open on purpose, see hardware/FIELD-VALIDATION.md) | 2026-11-11 |
 | 47.1. Wake-energy instrumentation and awake-time reduction | v1.1 | 9/9 | Complete (owner-closed 2026-12-06)|  |
-| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 0/TBD | Not planned (plans written after the 47.1 baseline) | - |
+| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 0/23 | Planned | - |
 
 ### Phase 47.1: Wake-energy instrumentation and awake-time reduction (INSERTED)
 
@@ -127,10 +127,32 @@ Plans:
 **Success Criteria** (what must be TRUE) (closure rules agreed by the owner on 2026-11-03, owner-reported):
   1. Each reduction the owner chooses is built, measured before and after under a claim rule fixed before the change, and recorded as demonstrated or not demonstrated; only demonstrated reductions stay on. A duration-only claim on device-reported seconds per redraw wake satisfies this when the energy fit refuses. The image shown, the hash-skip behaviour, quiet hours, display-off and battery-critical overrides are unchanged.
   2. The replacement pack's discharge curve and the predicted autonomy at the chosen interval are stated with their range once data exist; the phase may close with WAKE-04 recorded as pending data, with the reason.
-**Plans**: 0 plans (detailed plans are written just in time after the 47.1 baseline; the design notes salvaged from the 47.1 planning are in `.planning/phases/47.2-redraw-wake-energy-reduction-and-replacement-pack-check/drafts/`)
+**Plans**: 23 plans (14 waves; one firmware release in flight at a time, each owner-gated)
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 47.2 after the 47.1 baseline is recorded)
+- [ ] 47.2-01-PLAN.md - claim rules fixed before any change, duration-claim tool, compression measurement
+- [ ] 47.2-02-PLAN.md - owner decision and export of the 10000 mAh pack's full history
+- [ ] 47.2-03-PLAN.md - server serves the compressed image container (version 2) to frames that announce it
+- [ ] 47.2-04-PLAN.md - interleaved energy-claim and redraw-period claim tools, relative costs
+- [ ] 47.2-05-PLAN.md - redraw-period replay and the owner's French statement
+- [ ] 47.2-06-PLAN.md - owner decisions: redraw-period form, battery floor, 7.3 inch tick wait
+- [ ] 47.2-07-PLAN.md - WAKE-04 relative autonomy table with ranges and pending data
+- [ ] 47.2-08-PLAN.md - firmware version 2 reader, host tested on server-made fixtures
+- [ ] 47.2-09-PLAN.md - firmware version 2 wiring behind a switch, one-step fallback
+- [ ] 47.2-10-PLAN.md - server redraw-period setting, hold, settings release, freshest flight
+- [ ] 47.2-11-PLAN.md - firmware channel-only Wi-Fi hint behind a switch
+- [ ] 47.2-12-PLAN.md - companion redraw-period control, EN/FR, same access rule
+- [ ] 47.2-13-PLAN.md - compressed-image release (owner-gated)
+- [ ] 47.2-14-PLAN.md - firmware panel-wait light sleep behind a switch, amended panel gate
+- [ ] 47.2-15-PLAN.md - compressed-image outcome per frame
+- [ ] 47.2-16-PLAN.md - redraw-period online and test start, prediction committed first (owner-gated)
+- [ ] 47.2-17-PLAN.md - Wi-Fi channel release (owner-gated)
+- [ ] 47.2-18-PLAN.md - redraw-period outcome
+- [ ] 47.2-19-PLAN.md - Wi-Fi channel outcome per frame
+- [ ] 47.2-20-PLAN.md - panel-wait release, interleaved days, 7.3 inch frame first (owner-gated)
+- [ ] 47.2-21-PLAN.md - panel-wait outcome per frame
+- [ ] 47.2-22-PLAN.md - settle release: only demonstrated levers stay on (owner-gated)
+- [ ] 47.2-23-PLAN.md - verification and closure, docs-only
 
 ## Backlog
 
