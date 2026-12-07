@@ -209,9 +209,12 @@ def test_wake_interval_group_markup_in_range_value():
 def test_wake_interval_group_shows_minutes_only_for_an_in_range_non_bool_int():
     """wake_interval_group() fills the minutes field and the seconds field only for an in-range,
     non-bool int (None/True/False/a str/30/59/3601/7200 leave both empty); an interval that is
-    not a whole minute shows its minutes rounded up and keeps its exact seconds"""
+    not a whole minute shows its minutes rounded up and keeps its exact seconds. The redraw
+    period list ends the card and its options carry values of their own, so it is left out of
+    the check on the wake fields."""
     for case in (None, True, False, "120", 30, 59, 3601, 7200):
-        rendered = config_page.wake_interval_group(case)
+        rendered = re.sub(
+            r"<select.*?</select>", "", config_page.wake_interval_group(case), flags=re.S)
         assert ' value="' not in rendered.replace(' value=""', ""), (
             "expected wake_interval_group(%r) to fill no field" % (case,))
         assert 'name="wake_interval_s" value=""' in rendered
