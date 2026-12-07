@@ -14,7 +14,7 @@ value. With no principal set (unit tests, pre-sign-in pages) nothing is
 reduced.
 """
 from companion import access, health_signals, prefs, screens
-from companion.settings import wake_interval
+from companion.settings import redraw_period, wake_interval
 
 
 def can_change_wake_interval(role):
@@ -31,9 +31,10 @@ def can_change_wake_interval(role):
 _ALWAYS_HIDDEN_FIELDS = ("led_enabled", "tracked_runway")
 
 # Every form field a user may not change: the diagnostic LED, the tracked
-# runway and, unless the placement opens it to everyone, the wake interval.
+# runway and, unless the placement opens it to everyone, the wake interval
+# and the redraw period that sits in its card.
 ADMIN_ONLY_SETTING_FIELDS = (
-    ((wake_interval.WAKE_INTERVAL_FIELD_NAME,)
+    ((wake_interval.WAKE_INTERVAL_FIELD_NAME, redraw_period.REDRAW_FIELD_NAME)
      if not can_change_wake_interval(access.USER) else ())
     + _ALWAYS_HIDDEN_FIELDS
 )
@@ -80,6 +81,7 @@ def sanitise_settings_form(form, role):
         cleaned.pop(name, None)
     if not can_change_wake_interval(role):
         cleaned.pop(wake_interval.WAKE_INTERVAL_FIELD_NAME, None)
+        cleaned.pop(redraw_period.REDRAW_FIELD_NAME, None)
     cleaned[config_page.SCOPE_FIELD_NAME] = config_page.SCOPE_DISPLAY
     return cleaned
 
