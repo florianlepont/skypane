@@ -43,7 +43,11 @@ run_suite() {
     bin="${TMP_DIR}/${name}"
 
     echo "== ${name} =="
-    if ! "${CC}" -Wall -Wextra -std=c11 "$@" "${test_src}" -o "${bin}"; then
+    # HOST_LIBS goes after every source: GNU ld resolves libraries left to
+    # right, so a library named before the sources that need it is dropped.
+    # shellcheck disable=SC2086  # HOST_LIBS is a word-split list
+    if ! "${CC}" -Wall -Wextra -std=c11 "$@" "${test_src}" ${HOST_LIBS:-} \
+        -o "${bin}"; then
         echo "${name}: COMPILE FAILED"
         FAIL=1
         return
@@ -99,14 +103,14 @@ for test_src in "${SCRIPT_DIR}"/test_*.c; do
     fi
 
     # shellcheck disable=SC2086  # $impl_args and $extra are word-split lists
-    run_suite "${name}" "${test_src}" ${impl_args} ${extra} ${libs}
+    HOST_LIBS="${libs}" run_suite "${name}" "${test_src}" ${impl_args} ${extra}
 
     if grep -q 'HOST_TEST_PROFILES:[[:space:]]*second' "${test_src}" 2>/dev/null; then
         COUNT=$((COUNT + 1))
         # shellcheck disable=SC2086
-        run_suite "${name}_second" "${test_src}" \
+        HOST_LIBS="${libs}" run_suite "${name}_second" "${test_src}" \
             -DCONFIG_FP_PANEL_7IN3E=1 -DCONFIG_FP_PANEL_BUFFER_BYTES=192000 \
-            ${impl_args} ${extra} ${libs}
+            ${impl_args} ${extra}
     fi
 done
 
