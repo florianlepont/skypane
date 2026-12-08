@@ -506,11 +506,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     margin-bottom: 0;
   }
 
-  /* The Add row is an action: it carries no icon of its own, like Reassign and Retire. */
-  .dashboard-shell--console .fleet-frame .access-add .row__chip {
-    display: none;
-  }
-
   /* A section of rows is a run of hairline-separated rows between two hairlines, on the page
    * colour: the group loses its frame and radius, its rows keep their separators. */
   .dashboard-shell--console .fleet-frame .group,

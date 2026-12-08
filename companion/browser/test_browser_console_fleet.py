@@ -259,7 +259,7 @@ def test_every_key_value_row_has_a_14px_decorative_icon_before_its_label(new_con
 
 
 _ACTION_ICONS = """() => [
-  ['.access-add', '.access-add'], ['.fleet-retire', '.fleet-retire'],
+  ['.fleet-retire', '.fleet-retire'],
   ['a.row-action', 'a.row-action'], ['.fleet-retire__link', '.fleet-retire__link']].map(
   ([sel, scope]) => {
     const el = document.querySelector(sel);
@@ -274,6 +274,12 @@ def test_action_rows_have_no_icon(new_context, rig):
         for fact in page.evaluate(_ACTION_ICONS):
             assert fact["found"], fact
             assert fact["visibleIcons"] == 0, fact
+
+
+def test_the_add_row_keeps_its_plus_chip(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE) as page:
+        chip = page.locator(".fleet-frame .access-add .row__chip")
+        assert chip.count() == 1 and chip.is_visible()
 
 
 @pytest.mark.parametrize("which", ("live_id", "owned_id"))
