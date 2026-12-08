@@ -67,7 +67,7 @@ human_verification:
 
 **Objectif de la phase :** l'historique batterie de chaque trame, la trame live comprise, reste dans une taille fixée, survit au retrait ou à la réactivation d'une trame, et peut être lu par un administrateur pour toute la flotte à partir d'une date propre enregistrée.
 **Vérifié le :** 2026-12-08
-**Statut :** `human_needed`
+**Statut :** `passed` (d'abord `human_needed`; phase close par le propriétaire le 2026-12-08, voir « Acceptation du propriétaire »)
 **Re-vérification :** non, première vérification.
 **Branche vérifiée :** `docs/71-clean-cutoff-record` (taillée sur `origin/main`, qui contient déjà la phase 71, PR #700).
 
@@ -181,3 +181,5 @@ Le propriétaire clôt la phase malgré le statut `human_needed`, dans ces terme
 4. Lecture de toute la flotte ou par type : sans lien dans l'interface par décision du propriétaire ; l'adresse directe est documentée. Non testée avec une vraie session administrateur.
 
 Suivis non bloquants : le commentaire périmé de `hardware/logtools.py` (lignes 743-747) ; une date `since` qui n'est pas à l'heure ronde exclut l'heure cumulée qui la contient dans l'export.
+
+Mise à jour du 2026-12-08 : le statut du rapport est `passed`. Les points 2 et 3 sont acceptés par le propriétaire. Les points 1 et 4 restent des suivis reportés (`71-UAT.md`) : relire le journal du service de maintenance vers 2027-03-02, et essayer la lecture de toute la flotte avec une vraie session administrateur. Le suivi signalé plus haut est corrigé : BAT-01 à BAT-03 sont `[x]` dans `REQUIREMENTS.md` du flux v1-3 et le `ROADMAP.md` marque la phase 71 et ses 10 plans comme terminés.

@@ -304,7 +304,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 71. Battery History Retention and Fleet Read-Out | v1.3 | 11/10 | Complete    | 2026-12-08 |
+| 71. Battery History Retention and Fleet Read-Out | v1.3 | 10/10 | Complete    | 2026-12-08 |
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
