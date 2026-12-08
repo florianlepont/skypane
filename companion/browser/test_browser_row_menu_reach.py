@@ -66,7 +66,9 @@ def test_the_retired_frames_action_is_reachable_and_opens_its_confirmation(
         for result in results:
             assert all(result["hits"]), result
         box = action.bounding_box()
-        assert box["height"] >= 44 and box["width"] >= 44
+        # The Console from 960px draws a compact 28px button for a pointer (44px under touch).
+        floor = 28 if viewport["width"] >= 960 else 44
+        assert box["height"] >= floor and box["width"] >= floor
         action.click()
         page.locator("dialog[open]").wait_for(state="visible")
     finally:

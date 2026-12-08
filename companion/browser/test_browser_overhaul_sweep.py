@@ -73,6 +73,12 @@ _TARGETS = """
   for (const el of found) {
     if (!el.checkVisibility() || (!inDialog && el.closest('dialog'))) continue;
     if (el.matches('.skip-link, .brand__link') || el.closest('.dashboard-sidebar')) continue;
+    // Controls drawn within 44px of each other on a Console page (the Fleet list, the frame's
+    // sections and its header buttons) keep a 44px extension under their neighbours' drawn
+    // boxes, so this sampling stops at the neighbour; test_browser_console_fleet.py measures
+    // every control of these stacks with the stacked touch check.
+    if (el.closest('.dashboard-shell--console') &&
+        el.closest('.fleet-list__body, .fleet-list__head, .fleet-frame .fleet-blocks, .fleet-head__buttons')) continue;
     if (el.closest('[inert]')) continue;
     if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') continue;
     el.scrollIntoView({block: 'center', inline: 'center'});

@@ -14,9 +14,13 @@ page path as `return_to`, so the person lands back on the page they came from.
 from typing import NamedTuple
 
 from companion import i18n
+from companion.ui import console_only
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import validation_attrs
+
+# The Console's key-value rows lead with this decorative icon for each person.
+_PERSON_ICON = "icon-person"
 
 ADD_ROUTE = "/co-managers/add"
 REMOVE_ROUTE = "/co-managers/remove"
@@ -360,9 +364,10 @@ def access_rows_html(
     when `add_as_dialog`). `compact` is the Fleet page's Access section: the
     people and the actions only, with no empty-state text."""
     from companion.ui import groups as ui_groups
+    lead = console_only.row_icon_html(_PERSON_ICON) if compact else ""
     rows = []
     rows.append(ui_groups.row(
-        label_html=_email_html(view.owner_email),
+        label_html=_email_html(view.owner_email), lead_html=lead,
         value_html=_pills_html((_PILL_OWNER,)), trailing_html=owner_action_html,
         extra_class="access-person" if owner_action_html else ""))
     for user_id, email, disabled in view.members:
@@ -372,7 +377,7 @@ def access_rows_html(
         if disabled:
             pills.append(_PILL_DISABLED)
         rows.append(ui_groups.row(
-            label_html=_email_html(email),
+            label_html=_email_html(email), lead_html=lead,
             value_html=_pills_html(pills),
             trailing_html=_inline_remove_html(device_id, user_id, email, return_to),
             extra_class="access-person"))

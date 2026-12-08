@@ -65,14 +65,17 @@ def test_the_list_rows_fit_with_one_dot_per_row_in_the_same_place_and_no_table(
         assert len(rows) == 4
         for row in rows:
             assert row["dots"] == 1 and row["label"], (where, row)
-            assert row["h"] >= MIN_TAP_PX and not row["clipped"], (where, row)
+            # The Console list from 960px has compact 34px rows (44px under a coarse pointer).
+            floor = 34 if viewport["width"] >= 960 else MIN_TAP_PX
+            assert row["h"] >= floor - 0.5 and not row["clipped"], (where, row)
             assert "mono" not in row["family"].lower(), (where, row)
             if lang == "en":
                 assert row["label"] in _EN_WORDS, (where, row)
         # The status dot and the last-seen word stand in the same place on every row.
         assert len({row["dotX"] for row in rows}) == 1, (where, rows)
         assert len({row["valueRight"] for row in rows if row["valueRight"]}) <= 1, (where, rows)
-        _assert_hit_target(page, ".fleet-prepare-button", where)
+        floor_button = 28 if viewport["width"] >= 960 else MIN_TAP_PX
+        _assert_hit_target(page, ".fleet-prepare-button", where, minimum=floor_button)
         assert page.locator(
             "main h1:visible").evaluate("e => !getComputedStyle(e).fontFamily.includes('mono')")
     finally:
@@ -118,14 +121,17 @@ def test_the_header_offers_two_44px_icon_buttons_named_for_assistive_technology(
         new_context, app_server_in_process, viewport, path="/fleet?frame={owned}")
     try:
         links = ".fleet-head a.fleet-icon-button"
-        _assert_hit_target(page, links + ":nth-of-type(1)", "personal view")
-        _assert_hit_target(page, links + ":nth-of-type(2)", "rename")
+        # The Console from 960px draws 28px icon buttons for a pointer; the 44px floor there
+        # belongs to a coarse pointer and is covered by the Console Fleet touch tests.
+        floor = 28 if viewport["width"] >= 960 else MIN_TAP_PX
+        _assert_hit_target(page, links + ":nth-of-type(1)", "personal view", minimum=floor)
+        _assert_hit_target(page, links + ":nth-of-type(2)", "rename", minimum=floor)
         assert page.locator(links).evaluate_all("els => els.map(e => e.getAttribute('aria-label'))") == [
             "Open the personal view of Kitchen", "Rename Kitchen"]
         assert page.locator(".fleet-head details").count() == 0
         for index in range(2):
             box = page.locator(links).nth(index).bounding_box()
-            assert box["height"] >= MIN_TAP_PX - 0.5 and box["width"] >= MIN_TAP_PX - 0.5
+            assert box["height"] >= floor - 0.5 and box["width"] >= floor - 0.5
         assert not _assert_no_page_overflow(page, "header-links", viewport["width"])
         assert page.locator("main h1").count() == 1
         assert page.locator("main h1").inner_text() == "Kitchen"
@@ -143,7 +149,7 @@ def test_the_header_links_work_without_script(new_context, app_server_in_process
         assert page.locator('dialog:target input[name="name"]').input_value() == "Kitchen"
 
 
-_TEXT_INSET = """(selector) => {
+_TEXT_INSET = """([selector, inset]) => {
   const bad = [];
   const blocks = [...document.querySelectorAll(selector)]
       .filter((b) => b.getClientRects().length > 0);
@@ -156,7 +162,7 @@ _TEXT_INSET = """(selector) => {
       range.selectNodeContents(node);
       for (const r of range.getClientRects()) {
         if (r.width === 0) continue;
-        if (r.left < box.left + 16 - 0.5 || r.right > box.right - 16 + 0.5) {
+        if (r.left < box.left + inset - 0.5 || r.right > box.right - inset + 0.5) {
           bad.push(node.textContent.trim().slice(0, 30) + ' ' + Math.round(r.left - box.left)
                    + '/' + Math.round(box.right - r.right));
         }
@@ -191,7 +197,10 @@ def test_a_frame_that_never_woke_keeps_its_state_text_inside_the_card_and_its_bu
         # The State section is three tiles and the Settings section two, whose text stays inside
         # them; the Access group keeps its text inside too.
         assert page.locator(".fleet-tile").count() == 5
-        read = page.evaluate(_TEXT_INSET, ".fleet-group, .fleet-tile")
+        # A card keeps 16px between its edge and its text; the flat Console rows from 960px have
+        # no card edge to inset from, so there the text only has to stay inside the block.
+        read = page.evaluate(
+            _TEXT_INSET, [".fleet-group, .fleet-tile", 0 if viewport["width"] >= 960 else 16])
         assert read["blocks"] >= 5 and not read["bad"], (where, read)
         head = page.evaluate(_HEAD)
         # The title, then the state line directly under it, both at the same left edge; the two
@@ -215,13 +224,14 @@ def test_the_versions_page_and_system_view_keep_their_text_inside_their_cards(
         new_context, app_server_in_process, viewport, "en", "dark", path="/fleet?view=system")
     try:
         page.wait_for_function("() => document.readyState === 'complete'")
-        read = page.evaluate(_TEXT_INSET, ".fleet-group")
+        read = page.evaluate(_TEXT_INSET, [".fleet-group", 16])
         assert read["blocks"] >= 1 and not read["bad"], read
         for view in ("versions", "battery"):
             page.goto(page.url.split("?")[0] + "?frame=%s&view=%s" % (seed.owned_id, view))
             page.locator(".fleet-back").wait_for(state="visible")
             read = page.evaluate(
-                _TEXT_INSET, ".fleet-group, .update-cta, .update-hist__list, .update-hist__empty")
+                _TEXT_INSET,
+                [".fleet-group, .update-cta, .update-hist__list, .update-hist__empty", 16])
             assert read["blocks"] >= 1 and not read["bad"], (view, read)
     finally:
         context.close()

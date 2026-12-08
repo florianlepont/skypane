@@ -134,11 +134,15 @@ def test_the_retired_pages_action_and_the_list_text_have_readable_ink(
         page.locator("main").wait_for(state="visible")
         page.evaluate("t => document.documentElement.setAttribute('data-ui-theme', t)", scheme)
         page.wait_for_function(_SETTLED)
-        # The list's owner and status line sits on the solid group.
+        # The list's owner and status line sits on the solid group, or on the first filled ancestor
+        # where the Console's flat group has no fill of its own.
         detail = page.locator(".fleet-frame-row .row__detail").first
         # The ink is a translucent mix: composite it over the group's solid fill.
         ink, fill = detail.evaluate(
-            "el => { const g = el.closest('ul.group');"
+            "el => { let g = el.closest('ul.group');"
+            " const clear = (e) => /^rgba\\(.*, 0\\)$|^transparent$/.test("
+            "   getComputedStyle(e).backgroundColor);"
+            " while (g.parentElement && clear(g)) g = g.parentElement;"
             " const bg = getComputedStyle(g).backgroundColor;"
             " const x = document.createElement('canvas').getContext('2d');"
             " x.fillStyle = bg; x.fillRect(0, 0, 1, 1);"

@@ -347,6 +347,25 @@ frame). Console label "Airline editor", bar label "Editor".
   "Answered by" with the share of flights each directory answered over 7 days. The page footer
   links to `/components`.
 
+**Console from 960px:** the Fleet page is flat. List rows are one 34px line (a status dot, the name, the state
+and owner, the last-seen word; the name is semi-bold only on the selected row, which carries the plain tint);
+group labels use the sub-heading voice (11px bold uppercase in the text colour) with a hairline above each group;
+from 1200px the list is a flat 320px column beside the frame (a hairline on its right edge, no radius, shadow or
+blur) and the docked unsaved-changes bar starts after it. From 960 to 1199px the list and a frame are two
+screens, and a frame screen (live, pending or retired) opens with a "Fleet" back link (`.console-back`, 28px)
+that replaces the phone's frame chips; the link is not shown from 1200px or on a phone. A frame's State and
+Settings are rows, not tiles: a 14px decorative icon and the label, the value (the state in words, with a small
+dot that is never the only cue) and its muted line, an optional Details link and, on the two Settings rows,
+the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
+no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
+in `components.md`); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
+A pending frame's screen shows the wizard layout: the count in words ("Step 3 of 4"), a four-step progress
+(Prepare, Flash, Pair, Online; Prepare and Flash done, Pair current by `aria-current="step"`, semi-bold and the
+accent bar) above the one panel with its Pair frame action. It is a picture of where the frame stands: no Back
+or Continue and no step logic. A touch pointer draws exactly the same rows and controls as a mouse; only an
+invisible 44px hit area is added, and rows, steppers and actions are stacks whose drawn controls always stay on
+top of their neighbours' hit areas.
+
 ## Users (`pages/users_page.py`, `style-admin.css`)
 
 - Header: the title and a 44px dark "+" button beside it on a phone (its label "Invite a user" is
