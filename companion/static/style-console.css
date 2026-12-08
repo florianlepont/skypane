@@ -991,6 +991,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-radius: var(--radius-chip);
   }
 
+  /* The Battery card is a block between two hairlines: no side edges, no corners. */
+  .dashboard-shell--console .health-rows {
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
   /* The Percentage and Voltage switch is a 28px track of 24px choices, like the other segmented
    * controls. */
   .dashboard-shell--console .battery-unit {

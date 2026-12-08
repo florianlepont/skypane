@@ -271,6 +271,10 @@ def test_battery_is_flat_with_a_28px_back_link(new_context, rig, viewport, theme
         back = page.locator(".fleet-back")
         assert back.is_visible() and round(back.bounding_box()["height"]) == 28
         assert page.locator(".health-row").first.is_visible()
+        edges = page.locator(".health-rows").evaluate(
+            "el => { const s = getComputedStyle(el); return [s.borderLeftWidth, s.borderRightWidth,"
+            " s.borderTopLeftRadius]; }")
+        assert edges == ["0px", "0px", "0px"], edges
         assert page.locator(".battery-chart svg:not(.icon)").first.is_visible()
         assert page.get_by_role("link", name="Download the battery history").is_visible()
         _assert_flat(page)
@@ -329,6 +333,9 @@ PHONE_PAGES = (SYSTEM, BATTERY, PREPARE, "/fleet/prepare/label/%s")
 def test_a_phone_computes_the_same_with_and_without_the_console_sheets(new_context, rig, path):
     path = path % (rig.seed.live_id if "frame=" in path else rig.label_id) if "%s" in path else path
     with console_page(new_context, rig.server, path, PHONE, theme="light") as page:
+        if path == PREPARE:
+            # The page script has loaded the releases and enabled its first step.
+            page.wait_for_function("() => document.getElementById('prepare').dataset.state === 'idle'")
         with_sheets = capture_computed(page)
         assert set_console_sheets_enabled(page, False) >= 1
         without = capture_computed(page)
