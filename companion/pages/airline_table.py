@@ -33,6 +33,7 @@ import companion.illustration_normalize as illustration_normalize
 import companion.layout as layout
 from companion.layout import csrf_field, escape_html
 from companion.pages import airline_families, airline_missing, airline_rows, airline_sheet
+from companion.ui import console_only
 from server.plane import airline_default_types
 from server.plane import airline_suggest
 from server.plane import illustrations
@@ -304,6 +305,15 @@ def _expand_cell(row):
     ) % escape_html(i18n.t(EXPAND_ARIA) % row["name"])
 
 
+def _lead_thumb_html(page, row):
+    """The Console's small picture before an airline's name: the default type's picture, or the
+    dashed empty frame. Decorative: the row's name is its label. It does not carry the
+    `airlines-thumb` class, whose display rule would show it where the attribute hides it."""
+    return console_only.wrap_html(
+        "span", "airlines-thumb--lead",
+        _thumb_html(page, row["default_key"] or row["key"], row["state_dir"]))
+
+
 def _row_prefixes(row):
     return " ".join(row["sheet"]["prefixes"]) if row["sheet"] else (
         row["manual_info"][0] if row["manual_info"] else row["promoted_prefix"])
@@ -314,14 +324,14 @@ def _main_row_html(page, row):
     return (
         '<tr class="airlines-row">'
         '<th scope="row" class="airlines-cell airlines-cell--name">'
-        '<div class="airlines-namebox">%s%s%s</div></th>'
+        '<div class="airlines-namebox">%s%s%s%s</div></th>'
         '<td class="airlines-cell airlines-cell--prefixes mono">%s%s</td>'
         '<td class="airlines-cell airlines-cell--art">%s</td>'
         '<td class="airlines-cell airlines-cell--views">%s</td>'
         '<td class="airlines-cell airlines-cell--seen">%s%s</td>'
         '<td class="airlines-cell airlines-cell--menu">%s</td></tr>'
     ) % (
-        _expand_cell(row), _name_cell(row), _meta_html(row, prefixes),
+        _expand_cell(row), _lead_thumb_html(page, row), _name_cell(row), _meta_html(row, prefixes),
         _hidden_label(i18n.t(COL_PREFIXES)), escape_html(prefixes or NO_VALUE),
         _artwork_cell(row), escape_html(views_text(row["views"])),
         _hidden_label(i18n.t(COL_LAST_SEEN)), row["last_seen_html"],
