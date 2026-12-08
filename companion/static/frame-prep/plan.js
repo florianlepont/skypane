@@ -129,13 +129,15 @@ export async function checkSignature(data, expectedHex = PUBLIC_MODULUS_HEX) {
 }
 
 /**
- * The chip that answered is the manifest's family and flash size.
+ * The chip that answered is the manifest's family, and its flash is at least
+ * the manifest's size (a board may carry more flash than the image header
+ * declares; the image is written with its own flash parameters unchanged).
  * `expected` is the manifest's chip ({family, flash_mb}); `found` is what the
  * flasher read ({family, flashMb}, either may be null when it could not tell).
  */
 export function checkBoard(expected, found) {
   if (found.family !== expected.family) return refusal("wrong_chip");
-  if (found.flashMb !== expected.flash_mb) return refusal("wrong_flash");
+  if (found.flashMb === null || found.flashMb < expected.flash_mb) return refusal("wrong_flash");
   return { ok: true };
 }
 

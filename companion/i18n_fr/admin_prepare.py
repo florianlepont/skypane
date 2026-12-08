@@ -120,8 +120,8 @@ MESSAGES = {
         "La carte branchée n’est pas un ESP32-S3, la puce des cadres. Rien "
         "n’a été écrit.",
     "admin_prepare.refused_wrong_flash":
-        "La taille de la mémoire flash de la carte branchée n’est pas celle "
-        "de ce type de matériel. Rien n’a été écrit.",
+        "La mémoire flash de la carte branchée est plus petite que celle dont "
+        "ce type de matériel a besoin. Rien n’a été écrit.",
     "admin_prepare.refused_unknown_type":
         "Ce type de matériel ne peut pas être préparé. Rien n’a été écrit.",
     "admin_prepare.address_not_set":
