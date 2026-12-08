@@ -173,22 +173,22 @@ Plans:
 **Plans:** 16 plans (9 waves)
 
 Plans:
-- [ ] 74-01-PLAN.md — Real flasher library and a simulated chip: vendored esptool-js with its credit, the fake ESP32-S3 and the seam test (wave 1)
-- [ ] 74-02-PLAN.md — Frame-set core: storage, manifest, file lookup and the releases-with-frame-set listing, with the real partition table as fixture (wave 1)
+- [x] 74-01-PLAN.md — Real flasher library and a simulated chip: vendored esptool-js with its credit, the fake ESP32-S3 and the seam test (wave 1)
+- [x] 74-02-PLAN.md — Frame-set core: storage, manifest, file lookup and the releases-with-frame-set listing, with the real partition table as fixture (wave 1)
 - [ ] 74-03-PLAN.md — Tracer: one new frame flashed on the fake chip and registered after the verified write, plus the three failure paths (wave 2)
 - [ ] 74-04-PLAN.md — Frame-set import complete: deploy download list, validation, import-dir hook, shared-boot-files CI check (wave 2)
-- [ ] 74-05-PLAN.md — Prepare operation complete: pack identity per type, verdict table, replace modes, live refusal, label identity, audit, idempotency (wave 3)
-- [ ] 74-06-PLAN.md — NVS golden vectors and credential validators judged by the real generator and the real provision.sh, CI drift jobs (wave 3)
-- [ ] 74-07-PLAN.md — Routes complete and first contact: status route, route contract pins, throttles, field allow-lists, Activity label, access-matrix rows (wave 4)
-- [ ] 74-08-PLAN.md — Flasher complete: download hashes, signing-key modulus, board guard, retries, fault injection (wave 4)
+- [x] 74-05-PLAN.md — Prepare operation complete: pack identity per type, verdict table, replace modes, live refusal, label identity, audit, idempotency (wave 3)
+- [x] 74-06-PLAN.md — NVS golden vectors and credential validators judged by the real generator and the real provision.sh, CI drift jobs (wave 3)
+- [x] 74-07-PLAN.md — Routes complete and first contact: status route, route contract pins, throttles, field allow-lists, Activity label, access-matrix rows (wave 4)
+- [x] 74-08-PLAN.md — Flasher complete: download hashes, signing-key modulus, board guard, retries, fault injection (wave 4)
 - [ ] 74-09-PLAN.md — Vendored qrcodegen and the QR renderer: legitimacy checkpoint, byte pin, coverage and lint exclusions, credit (wave 2, checkpoint)
-- [ ] 74-10-PLAN.md — Identity label: public origin, label page and route, print layout (wave 4)
-- [ ] 74-11-PLAN.md — Guided page, server-rendered: states, address confirmation, pack identity, Fleet entry, prepare-page policy pair, English and French (wave 5)
-- [ ] 74-12-PLAN.md — Guided page, browser flow: verdicts, replacement, refusals, first-contact panel (wave 6)
-- [ ] 74-13-PLAN.md — Several frames in a row, optional Wi-Fi in page memory, leak scanner with negative controls (wave 7)
-- [ ] 74-14-PLAN.md — Bench launcher and the owner's hardware session on the EE04 or a spare board, recorded in the hardware log (wave 8, checkpoint)
-- [ ] 74-15-PLAN.md — Architecture and operator documentation (wave 8)
-- [ ] 74-16-PLAN.md — Verification record with guard parity, stale test name corrected, tracking updates through the GSD tools (wave 9)
+- [x] 74-10-PLAN.md — Identity label: public origin, label page and route, print layout (wave 4)
+- [x] 74-11-PLAN.md — Guided page, server-rendered: states, address confirmation, pack identity, Fleet entry, prepare-page policy pair, English and French (wave 5)
+- [x] 74-12-PLAN.md — Guided page, browser flow: verdicts, replacement, refusals, first-contact panel (wave 6)
+- [x] 74-13-PLAN.md — Several frames in a row, optional Wi-Fi in page memory, leak scanner with negative controls (wave 7)
+- [x] 74-14-PLAN.md — Bench launcher and the owner's hardware session on the EE04 or a spare board, recorded in the hardware log (wave 8, checkpoint)
+- [x] 74-15-PLAN.md — Architecture and operator documentation (wave 8)
+- [x] 74-16-PLAN.md — Verification record with guard parity, stale test name corrected, tracking updates through the GSD tools (wave 9)
 
 **UI hint**: yes
 
@@ -288,8 +288,8 @@ Plans:
 **Plans:** 7 plans (7 waves)
 
 Plans:
-- [ ] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
-- [ ] 79-02-PLAN.md — Flat 176px sidebar with 28px items, space switch, Account and Sign out at the bottom, bar and toast offsets, stack recipe for touch hit areas (wave 2)
+- [x] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
+- [x] 79-02-PLAN.md — Flat 176px sidebar with 28px items, space switch, Account and Sign out at the bottom, bar and toast offsets, stack recipe for touch hit areas (wave 2)
 - [ ] 79-03-PLAN.md — Fleet list and 320px column, "Fleet" back link below 1200px, frame page key-value rows with 14px icons (none on action rows), pending screen in the wizard layout, phone instrument (wave 3)
 - [ ] 79-04-PLAN.md — Users, Editor and Activity as flat lists and 32px tables, Editor thumbnails and dashed add slots with the inherited picture kept (wave 4)
 - [ ] 79-05-PLAN.md — System as a list of expandable rows with unique ids, /device check, Battery, Prepare a frame and frame label flat (wave 5)
@@ -307,9 +307,9 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 71. Battery History Retention and Fleet Read-Out | v1.3 | 10/10 | Complete    | 2026-12-08 |
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
-| 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
+| 74. Frame Preparation from the Admin Console | v1.3 | 14/17 | In progress | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
-| 79. Flat Console (Sidebar Layout) | v1.3 | 0/TBD | Not started | - |
+| 79. Flat Console (Sidebar Layout) | v1.3 | 2/7 | In progress | - |

@@ -95,7 +95,7 @@ Plans:
 | 46. Two-Run Battery Analysis and Operating Decision | v1.1 | 4/4 | Complete | 2026-10-23 |
 | 47. Integrated Field Validation and Decision Record | v1.1 | 6/6 | Complete 2026-11-11 (pack validation and VAL-03 open on purpose, see hardware/FIELD-VALIDATION.md) | 2026-11-11 |
 | 47.1. Wake-energy instrumentation and awake-time reduction | v1.1 | 9/9 | Complete (owner-closed 2026-12-06)|  |
-| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 0/22 | Planned | - |
+| 47.2. Redraw-wake energy reduction and replacement-pack check | v1.1 | 16/22 | In progress | - |
 
 ### Phase 47.1: Wake-energy instrumentation and awake-time reduction (INSERTED)
 
@@ -130,22 +130,22 @@ Plans:
 **Plans**: 22 plans (12 waves; one firmware release for the three frame changes with one global measurement, the redraw period measured apart, a settle release only if needed, each release owner-gated)
 
 Plans:
-- [ ] 47.2-01-PLAN.md - claim rules fixed before any change (global bundle rule CR-G, redraw-period rule CR-F), duration-claim tool, compression measurement
-- [ ] 47.2-02-PLAN.md - owner decision and export of the 10000 mAh pack's full history
-- [ ] 47.2-03-PLAN.md - server serves the compressed image container (version 2) to frames that announce it
-- [ ] 47.2-04-PLAN.md - day-arm energy comparison, global bundle verdict and redraw-period claim tools, relative costs
-- [ ] 47.2-05-PLAN.md - redraw-period replay and the owner's French statement
-- [ ] 47.2-06-PLAN.md - owner decisions: redraw-period form, battery floor, 7.3 inch tick wait
-- [ ] 47.2-07-PLAN.md - WAKE-04 relative autonomy table with ranges, no month figure, pending data
-- [ ] 47.2-08-PLAN.md - firmware version 2 reader, host tested on server-made fixtures
-- [ ] 47.2-09-PLAN.md - firmware version 2 wiring behind a switch, fail-closed host-tested, CI build proves the ROM inflate wiring
-- [ ] 47.2-10-PLAN.md - server redraw-period setting, hold, settings release, freshest flight
-- [ ] 47.2-11-PLAN.md - firmware channel-only Wi-Fi hint behind a switch
-- [ ] 47.2-12-PLAN.md - companion redraw-period control, EN/FR, same access rule
-- [ ] 47.2-13-PLAN.md - firmware shared day switch (always, or interleaved for the measurement)
-- [ ] 47.2-14-PLAN.md - firmware panel wait: light sleep and reduced-clock fallback behind switches, amended panel gate
-- [ ] 47.2-15-PLAN.md - dev-only bench image option and CI build proof of both bundle configurations
-- [ ] 47.2-16-PLAN.md - redraw-period online and test start on the 7.3 inch frame, prediction committed first (owner-gated)
+- [x] 47.2-01-PLAN.md - claim rules fixed before any change (global bundle rule CR-G, redraw-period rule CR-F), duration-claim tool, compression measurement
+- [x] 47.2-02-PLAN.md - owner decision and export of the 10000 mAh pack's full history
+- [x] 47.2-03-PLAN.md - server serves the compressed image container (version 2) to frames that announce it
+- [x] 47.2-04-PLAN.md - day-arm energy comparison, global bundle verdict and redraw-period claim tools, relative costs
+- [x] 47.2-05-PLAN.md - redraw-period replay and the owner's French statement
+- [x] 47.2-06-PLAN.md - owner decisions: redraw-period form, battery floor, 7.3 inch tick wait
+- [x] 47.2-07-PLAN.md - WAKE-04 relative autonomy table with ranges, no month figure, pending data
+- [x] 47.2-08-PLAN.md - firmware version 2 reader, host tested on server-made fixtures
+- [x] 47.2-09-PLAN.md - firmware version 2 wiring behind a switch, fail-closed host-tested, CI build proves the ROM inflate wiring
+- [x] 47.2-10-PLAN.md - server redraw-period setting, hold, settings release, freshest flight
+- [x] 47.2-11-PLAN.md - firmware channel-only Wi-Fi hint behind a switch
+- [x] 47.2-12-PLAN.md - companion redraw-period control, EN/FR, same access rule
+- [x] 47.2-13-PLAN.md - firmware shared day switch (always, or interleaved for the measurement)
+- [x] 47.2-14-PLAN.md - firmware panel wait: light sleep and reduced-clock fallback behind switches, amended panel gate
+- [x] 47.2-15-PLAN.md - dev-only bench image option and CI build proof of both bundle configurations
+- [x] 47.2-16-PLAN.md - redraw-period online and test start on the 7.3 inch frame, prediction committed first (owner-gated)
 - [ ] 47.2-17-PLAN.md - redraw-period outcome
 - [ ] 47.2-18-PLAN.md - owner's bench check on the 7.3 inch frame: which panel-wait mechanism the bundle carries (owner-gated)
 - [ ] 47.2-19-PLAN.md - bundle release of the three frame changes, interleaved days, 7.3 inch frame first (owner-gated)
