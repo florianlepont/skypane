@@ -7,7 +7,7 @@ simulated ESP32-S3 where the flow is involved:
 - a downloaded file that differs from the manifest, or an app image that
   carries another signing key's modulus, stops the flow before the serial
   port is requested;
-- a chip of another family or another flash size is refused after the chip is
+- a chip of another family or a smaller flash is refused after the chip is
   read and before the server is asked or a byte is written, and the chip is
   restarted and the port closed;
 - the write plan is built from the manifest alone, in a fixed order, and a
@@ -330,7 +330,8 @@ def test_signing_key_the_same_route_with_the_committed_key_is_accepted(start):
     ({"family": "esp32c3", "flashMb": 8}, {"ok": False, "code": "wrong_chip"}),
     ({"family": None, "flashMb": 8}, {"ok": False, "code": "wrong_chip"}),
     ({"family": "esp32s3", "flashMb": 4}, {"ok": False, "code": "wrong_flash"}),
-    ({"family": "esp32s3", "flashMb": 16}, {"ok": False, "code": "wrong_flash"}),
+    ({"family": "esp32s3", "flashMb": 16}, {"ok": True}),
+    ({"family": "esp32s3", "flashMb": 32}, {"ok": True}),
     ({"family": "esp32s3", "flashMb": None}, {"ok": False, "code": "wrong_flash"}),
 ))
 def test_board_guard_check_board_table(modules, found, expected):
@@ -364,14 +365,20 @@ def test_board_guard_another_chip_family_is_refused_before_anything_else(start):
     _expect_board_refused(rig, "not an ESP32-S3")
 
 
-@pytest.mark.parametrize("flash_mb", (4, 16))
-def test_board_guard_a_flash_of_another_size_is_refused(start, flash_mb):
-    rig = start(flashMb=flash_mb)
+def test_board_guard_a_smaller_flash_is_refused(start):
+    rig = start(flashMb=4)
     fp.open_page(rig)
 
     assert fp.choose_port(rig, "refused") == "refused"
 
-    _expect_board_refused(rig, "flash size")
+    _expect_board_refused(rig, "smaller")
+
+
+def test_board_guard_a_larger_flash_than_the_image_declares_goes_on(start):
+    rig = start(flashMb=16)
+    fp.open_page(rig)
+
+    assert fp.choose_port(rig, "ready") == "ready"
 
 
 def test_board_guard_the_matching_board_goes_on_to_the_server_check(start):

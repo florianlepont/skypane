@@ -192,8 +192,8 @@ _SCRIPT_TEXTS = {
         "Nothing was written."),
     "refused_wrong_flash": i18n.msg(
         "admin_prepare.refused_wrong_flash",
-        "The flash size of the board on this cable is not the one this "
-        "hardware type uses. Nothing was written."),
+        "The flash memory of the board on this cable is smaller than this "
+        "hardware type needs. Nothing was written."),
     "refused_unknown_type": i18n.msg(
         "admin_prepare.refused_unknown_type",
         "This hardware type cannot be prepared. Nothing was written."),
