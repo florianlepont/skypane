@@ -117,6 +117,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * colour. The one place the app uses an uppercase label voice besides its two older
    * exceptions. */
   .dashboard-shell--console .section-label,
+  .dashboard-shell--console .update-hist__title,
   .dashboard-shell--console .nav-group__label {
     font-size: var(--console-subheading-size);
     font-weight: var(--weight-title);
@@ -520,6 +521,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * colour: the group loses its frame and radius, its rows keep their separators. */
   .dashboard-shell--console .fleet-frame .group,
   .dashboard-shell--console .fleet-other .group,
+  .dashboard-shell--console .fleet-versions .group,
+  .dashboard-shell--console .release-policy .group,
   .dashboard-shell--console .console-sample .group {
     overflow: visible;
     background: transparent;
@@ -527,11 +530,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-radius: 0;
   }
 
-  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .console-sample) .group > .row {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy, .console-sample) .group > .row {
     min-height: var(--console-row-h);
   }
 
-  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .console-sample) .group .row .row__main {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy, .console-sample) .group .row .row__main {
     min-height: var(--console-row-h);
     padding: var(--space-xs) var(--space-sm);
   }
@@ -540,7 +543,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding-block: var(--space-xs);
   }
 
-  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .console-sample) .group .row .row__text {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy, .console-sample) .group .row .row__text {
     flex-direction: row;
     align-items: baseline;
     flex-wrap: wrap;
@@ -548,7 +551,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     row-gap: 0;
   }
 
-  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .console-sample) .group .row .row__label {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy, .console-sample) .group .row .row__label {
     -webkit-line-clamp: unset;
   }
 
@@ -1157,6 +1160,89 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
+/* The release surfaces from 960px: a frame's Versions page, the fleet release policy page with
+ * its rollout bar, and Releases. A card is a section between two hairlines (the rollout card in
+ * the colour of its state), the versions are plain rows and every button is 28px. The colours of
+ * the rollout segments, chips, dots and buttons are the pages' own. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .switch__thumb {
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console :is(.update-cta, .update-hist__list, .update-hist__empty, .update-rollback, .update-confirm, .promote .group--panel) {
+    overflow: visible;
+    background: transparent;
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console .update-cta__row {
+    padding: var(--space-sm);
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console :is(.fleet-versions, .release-policy) .section-label,
+  .dashboard-shell--console .update-versions .update-hist__title {
+    margin: 0 0 var(--space-xs);
+    padding: 0 var(--space-sm);
+  }
+
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+  }
+
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page) :is(.group-block, .update-versions) {
+    margin: 0;
+  }
+
+  /* A version is one line: the version and its chips, the date and the notes toggle. */
+  .dashboard-shell--console .update-item__summary {
+    min-height: var(--console-row-h);
+    padding: var(--space-xs) 0 var(--space-xs) var(--space-sm);
+  }
+
+  .dashboard-shell--console .update-item__text,
+  .dashboard-shell--console .update-item__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .update-item__notes {
+    padding-inline: calc(var(--space-sm) * 2 + 8px) var(--space-sm);
+  }
+
+  .dashboard-shell--console .update-item__action button[type="submit"],
+  .dashboard-shell--console .update-actions button[type="submit"] {
+    min-height: var(--console-control-h);
+    min-width: 0;
+    padding: 0 var(--space-12);
+  }
+
+  /* The hardware type switches are 28px tracks of 22px choices (24px links). */
+  .dashboard-shell--console .update-type-chooser .theme-option {
+    min-height: calc(var(--console-control-h) - 6px);
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console .release-type-nav .personalisation-nav__link {
+    min-height: var(--console-control-h);
+    padding: 2px;
+  }
+
+  .dashboard-shell--console .release-type-nav .personalisation-nav__link > span {
+    min-height: calc(var(--console-control-h) - 4px);
+    line-height: calc(var(--console-control-h) - 4px);
+  }
+
+  .dashboard-shell--console .promote {
+    --promote-version-size: var(--font-page-title-size);
+  }
+}
+
 /* Touch laptops and tablets from 960px draw exactly the same compact controls. Only the
  * target grows, invisibly, to 44px: a pseudo-element on buttons and segmented choices, a
  * transparent border on fields (which cannot draw a pseudo-element). Nothing drawn moves and
@@ -1272,14 +1358,16 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-list__head,
   .dashboard-shell--console .fleet-list__body,
   .dashboard-shell--console .fleet-frame .fleet-blocks,
-  .dashboard-shell--console .fleet-other {
+  .dashboard-shell--console .fleet-other,
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) {
     isolation: isolate;
   }
 
   .dashboard-shell--console .fleet-list__head *,
   .dashboard-shell--console .fleet-list__body *,
   .dashboard-shell--console .fleet-frame .fleet-blocks *,
-  .dashboard-shell--console .fleet-other * {
+  .dashboard-shell--console .fleet-other *,
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) * {
     pointer-events: none;
   }
 
@@ -1287,6 +1375,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-list__body :is(a[href], button, input, select, textarea, summary, label),
   .dashboard-shell--console .fleet-frame .fleet-blocks :is(a[href], button, input, select, textarea, summary, label, .co-manager__email),
   .dashboard-shell--console .fleet-other :is(a[href], button, input, select, textarea, summary, label),
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(a[href], button, input, select, textarea, summary, label),
   .dashboard-shell--console .fleet-frame .fleet-blocks dialog,
   .dashboard-shell--console .fleet-frame .fleet-blocks dialog * {
     pointer-events: auto;
@@ -1304,6 +1393,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-icon-button,
   .dashboard-shell--console .console-back,
   .dashboard-shell--console .fleet-back,
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link),
   .dashboard-shell--console .battery-unit__option {
     position: relative;
   }
@@ -1316,7 +1406,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-other a.fleet-action-button::after,
   .dashboard-shell--console .fleet-frame a.row-action::after,
   .dashboard-shell--console .fleet-frame a.fleet-retire__link::after,
-  .dashboard-shell--console .fleet-frame .fleet-step::after {
+  .dashboard-shell--console .fleet-frame .fleet-step::after,
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link)::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
