@@ -26,7 +26,7 @@
     width: 100%;
     height: 100%;
     aspect-ratio: auto;
-    object-fit: contain;
+    object-fit: cover;
   }
 
   .dashboard-shell--console .airlines-lead .airline-card__placeholder {
@@ -65,7 +65,7 @@
     width: 100%;
     height: 100%;
     aspect-ratio: auto;
-    object-fit: contain;
+    object-fit: cover;
   }
 
   .dashboard-shell--console .airlines-subrow .airlines-thumb--inherited .airline-card__placeholder {
