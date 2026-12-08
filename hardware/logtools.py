@@ -740,18 +740,23 @@ def cmd_from_journal(args):
 # connections (Pitfall 9), so a read landing mid-commit waits briefly
 # instead of raising "database is locked".
 #
-# Why regenerating the whole window is unconditionally safe on this
-# channel: `device_health` has keep-forever retention (see
-# server/history_db.py:18) and is never pruned, and
+# Why regenerating the whole window is safe on this channel:
 # record_device_health() inserts with INSERT OR IGNORE against a
 # UNIQUE(ts, battery_mv) constraint, so re-reading an overlapping range
 # cannot double-count. Neither of the two hazards the journald bridge
 # (cmd_from_journal, above) has to defend against - an earliest-entries
 # rotation that silently shortens the window, and duplicated polls from
-# appending overlapping reads - can occur against a keep-forever table
-# with a uniqueness constraint on the insert. No rotation-triggered
-# repair path is needed or provided here; this is a genuine
-# simplification relative to from-journal, not an omission.
+# appending overlapping reads - can occur against a table with a
+# uniqueness constraint on the insert. No rotation-triggered repair path
+# is needed or provided here; this is a genuine simplification relative
+# to from-journal, not an omission.
+#
+# Retention limit: `device_health` keeps raw rows for 90 days
+# (server/history_db.py RAW_RETENTION_DAYS); older readings are rolled up
+# into `device_health_hourly` by the nightly history maintenance. The query
+# above reads raw rows only, so a window that reaches back more than 90
+# days is incomplete: those hours are missing here, not lost. Read them
+# with the administrator's battery-history export instead.
 def history_row_to_line(row):
     """Return the bracketed [ISO-8601] telemetry line for one parsed
     device_health row, or None when the row carries no usable measurement:
