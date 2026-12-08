@@ -178,21 +178,6 @@ def _packs(releases):
     return packs
 
 
-def _recent(h):
-    """The latest prepared frames, or None when the fleet database cannot be
-    read (the page then omits the list rather than claiming there are none)."""
-    try:
-        records = in_fleet(h, lambda conn: fleet_ops.recent_preparations(
-            conn, prepare_page.RECENT_MAX))
-    except (sqlite3.Error, fleet_db.FleetDbError):
-        return None
-    return tuple(prepare_page.RecentRow(
-        record.label_id, _type_name(record.hardware_type),
-        max(record.prepared_at, record.reset_at or 0),
-        record.reset_at is not None and record.reset_at >= record.prepared_at)
-        for record in records)
-
-
 def _recommended(state_dir, releases):
     """The version each hardware type's release policy recommends, for the
     types that have one (a registry that cannot be read has none)."""
@@ -209,7 +194,7 @@ def _type_name(hardware_type):
     return profile.label if profile is not None else hardware_type
 
 
-def flow_view(h, check_url, commit_url, recent):
+def flow_view(h, check_url, commit_url):
     """What a flow page shows (this one or the reset page, which drives the
     same script): the releases that can be flashed, the addresses the script
     calls and whether the device address is usable. It is read now, so an
@@ -224,13 +209,13 @@ def flow_view(h, check_url, commit_url, recent):
             "commitUrl": commit_url, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
             "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX,
             "resetUrl": reset_page.RESET_ROUTE},
-        address_set=device_api_base() is not None, recent=recent,
+        address_set=device_api_base() is not None,
         recommended=_recommended(h.args.state_dir, releases))
 
 
 def page_view(h):
     """What the Prepare a frame page shows for this request."""
-    return flow_view(h, CHECK_PATH, COMMIT_PATH, _recent(h))
+    return flow_view(h, CHECK_PATH, COMMIT_PATH)
 
 
 def handle_page(h, m):

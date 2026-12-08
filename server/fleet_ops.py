@@ -654,7 +654,6 @@ MODE_REPLACE_REGISTERED = "replace_registered"
 
 PREPARE_META_PREFIX = "frame_prep:"
 LABEL_META_PREFIX = "frame_label:"
-PREPARE_RECENT_MAX = 50
 _RELEASE_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 _UUID4_RE = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
@@ -823,23 +822,6 @@ def prepared_record(conn: sqlite3.Connection, label_id: str) -> PreparedRecord |
         return None
     found = _prepared_for_mac(conn, mac)
     return found if found is not None and found.label_id == label_id else None
-
-
-def recent_preparations(conn: sqlite3.Connection, limit: int) -> list[PreparedRecord]:
-    """The newest preparations (a reset counts at its reset date), at most
-    PREPARE_RECENT_MAX, newest first."""
-    wanted = max(0, min(int(limit), PREPARE_RECENT_MAX))
-    rows = conn.execute(
-        "SELECT key FROM meta WHERE substr(key, 1, ?) = ?",
-        (len(PREPARE_META_PREFIX), PREPARE_META_PREFIX)).fetchall()
-    found: list[PreparedRecord] = []
-    for row in rows:
-        mac = str(row["key"])[len(PREPARE_META_PREFIX):]
-        item = _prepared_for_mac(conn, mac) if fleet_db.is_mac(mac) else None
-        if item is not None:
-            found.append(item)
-    found.sort(key=lambda r: (-max(r.prepared_at, r.reset_at or 0), r.mac))
-    return found[:wanted]
 
 
 CONTACT_WAITING = "waiting"

@@ -2,7 +2,7 @@
 """The server-rendered half of the Prepare a frame page: the three steps, the
 states a person meets without JavaScript, the missing-device-address error,
 the battery pack each hardware type records, the regions the page script
-fills, the list of prepared frames, the entry from the Fleet page and the
+fills, the absence of any list of prepared frames, the entry from the Fleet page and the
 page's own response policy. Everything is asserted on the served page over
 HTTP; the browser flow itself is in companion/browser."""
 import html
@@ -310,7 +310,21 @@ def test_pack_identity_each_type_states_the_pack_that_is_recorded(
     assert options[SECOND] == (
         str(hardware.REGISTRY[SECOND].pack.nominal_mah),
         "Seeed EE04 7.3in Spectra 6 (800x480) – 3,000 mAh battery pack")
-    assert "Each type shows the battery pack that is recorded with the frame." in page
+
+
+def test_pack_identity_the_page_carries_no_sentence_about_the_recorded_pack(rig):
+    server, cookie = rig
+    for lang, sentence in (
+            ("en", "Each type shows the battery pack that is recorded with the frame."),
+            ("fr", "Chaque type indique la batterie qui est enregistrée avec le cadre.")):
+        _status, _headers, page = _page(server, cookie, lang=lang)
+        assert "that is recorded with the frame" not in page
+        assert sentence not in page
+        assert "enregistrée avec le cadre" not in page
+    assert "admin_prepare.pack_hint" not in prepare_page.i18n.REGISTRY
+    assert "admin_prepare.pack_hint" not in french.MESSAGES
+    # The option text still names the pack.
+    assert "mAh battery pack</option>" in _page(server, cookie)[2]
 
 
 def test_pack_identity_capacity_is_written_for_the_language(rig):
@@ -340,68 +354,34 @@ def test_pack_identity_the_page_types_nothing_by_default(rig):
     assert "<textarea" not in page
 
 
-# ---- the prepared frames -----------------------------------------------------
+# ---- no list of prepared frames ----------------------------------------------
+
+_LIST_TEXTS = {
+    "en": ("Recently prepared frames", "No frame has been prepared yet.", "prepare-recent"),
+    "fr": ("Cadres préparés récemment", "Aucun cadre n’a encore été préparé.", "prepare-recent"),
+}
 
 
-def test_prepared_list_is_empty_state_worded_when_nothing_was_prepared(rig):
+def test_no_list_the_page_shows_no_prepared_frames_in_either_language(rig):
     server, cookie = rig
-    _status, _headers, page = _page(server, cookie)
-    assert "Recently prepared frames" in page
-    assert "No frame has been prepared yet." in page
-    assert 'href="%s' % prepare_label.LABEL_PREFIX not in page
+    label_id = _prepare_frame(server.state_dir, _mac(1))
+    for lang, texts in _LIST_TEXTS.items():
+        _status, _headers, page = _page(server, cookie, lang=lang)
+        for text in texts:
+            assert text not in page, (lang, text)
+        assert label_id not in page
+        assert 'href="%s' % prepare_label.LABEL_PREFIX not in page
+        assert len(_steps(page)) == 3
 
 
-def test_prepared_list_shows_the_label_link_id_type_and_date_of_each_frame(rig):
+def test_no_list_the_empty_fleet_page_has_no_empty_state_either(rig):
     server, cookie = rig
-    first = _prepare_frame(server.state_dir, _mac(1), now=1_700_000_000)
-    second = _prepare_frame(server.state_dir, _mac(2), now=1_700_100_000)
-    _status, _headers, page = _page(server, cookie)
-
-    assert page.index(second) < page.index(first)
-    for label_id in (first, second):
-        assert 'href="%s%s"' % (prepare_label.LABEL_PREFIX, label_id) in page
-        assert '<span class="mono prepare-recent__id">%s</span>' % label_id in page
-    assert "Prepared 14 Nov 2023, 23:13" in page
-    assert "Prepared 16 Nov 2023, 03:00" in page
-    recent = page[page.index('id="prepare-recent-title"'):]
-    assert recent.count("XIAO ePaper EE02 13.3in Spectra 6</span>") == 2
-    assert "No frame has been prepared yet." not in page
-    # Neither the chip address nor the secret's hash is on the page.
-    for text in (_mac(1), _mac(2), SECRET_HASH):
-        assert text not in page
+    for lang, texts in _LIST_TEXTS.items():
+        _status, _headers, page = _page(server, cookie, lang=lang)
+        assert all(text not in page for text in texts), lang
 
 
-def test_prepared_list_is_capped_at_twenty_frames(rig):
-    server, cookie = rig
-    for index in range(1, 23):
-        _prepare_frame(server.state_dir, _mac(index), now=1_700_000_000 + index * 60)
-    _status, _headers, page = _page(server, cookie)
-    assert page.count('href="%s' % prepare_label.LABEL_PREFIX) == prepare_page.RECENT_MAX == 20
-
-
-def test_prepared_list_follows_the_language(rig):
-    server, cookie = rig
-    _prepare_frame(server.state_dir, _mac(1))
-    _status, _headers, page = _page(server, cookie, lang="fr")
-    assert "Cadres préparés récemment" in page and "Préparé le 14 nov" in page
-    assert "Recently prepared frames" not in page
-
-
-def test_prepared_list_is_left_out_when_the_database_cannot_be_read(rig, monkeypatch):
-    server, cookie = rig
-
-    def unreadable(*_args):
-        raise fleet_db.FleetDbError("unreadable")
-
-    monkeypatch.setattr(fleet_ops, "recent_preparations", unreadable)
-    status, _headers, page = _page(server, cookie)
-    assert status == 200
-    assert "Recently prepared frames" not in page
-    assert "No frame has been prepared yet." not in page
-    assert len(_steps(page)) == 3
-
-
-def test_prepared_list_is_still_shown_when_no_release_can_be_flashed(
+def test_no_list_the_page_without_a_release_only_says_so(
         app_server_in_process, monkeypatch):
     monkeypatch.setenv(console_prepare.DEVICE_BASE_URL_ENV, API_BASE)
     server = app_server_in_process
@@ -410,16 +390,24 @@ def test_prepared_list_is_still_shown_when_no_release_can_be_flashed(
     _status, _headers, page = _page(server, fx.admin_cookie(server.state_dir))
     assert "No release can be flashed yet." in page
     assert _steps(page) == []
-    assert label_id in page
+    assert label_id not in page
+    assert "Recently prepared frames" not in page
     assert "/static/frame-prep-boot.js" not in page
 
 
-def test_prepared_list_escapes_every_value(monkeypatch):
+def test_no_list_the_label_page_of_a_prepared_frame_still_opens(rig):
+    server, cookie = rig
+    label_id = _prepare_frame(server.state_dir, _mac(1))
+    status, _headers, page = _page(server, cookie, path=prepare_label.LABEL_PREFIX + label_id)
+    assert status == 200
+    assert label_id in page
+
+
+def test_render_escapes_every_value(monkeypatch):
     hostile = '"><script>alert(1)</script>'
     view = prepare_page.PrepareView(
         releases={hostile: [{"version": hostile}]}, labels={hostile: hostile},
-        packs={hostile: 1}, urls={}, address_set=True,
-        recent=(prepare_page.RecentRow(hostile, hostile, 1_700_000_000),))
+        packs={hostile: 1}, urls={}, address_set=True)
     page = prepare_page.render(view)
     assert "<script" not in page and "alert(1)</script>" not in page
     assert page.count("&lt;script&gt;") >= 4
@@ -517,7 +505,7 @@ def test_strings_every_string_of_the_page_has_a_french_value(rig):
         assert french.MESSAGES.get(key), key
         assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
     assert "Plug in the frame" in english and "Branchez le cadre" in french_page
-    for text in ("Recently prepared frames", "First contact", "Print the label",
+    for text in ("First contact", "Print the label",
                  "Details for support", "Prepare the next frame",
                  "Start over"):
         assert text in english and text not in french_page, text

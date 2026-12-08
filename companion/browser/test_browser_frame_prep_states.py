@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The finished panel of the Prepare a frame page in a real Chromium: the label
-link, the prepared-frames list and the first-contact line, polled on a fake
+link and the first-contact line, polled on a fake
 clock against the real companion routes. The real device server (the one a
 frame will call once it has a network) stands in for that network: the secret
 read from the simulated chip enrols the frame and a display poll makes it
@@ -9,7 +9,7 @@ seen, so the line moves exactly as the status route reports.
 The claims pinned here: right after the commit the line reads "Not yet" and says
 why in plain words; it polls about every five seconds and stops at seen or
 paired; it gives up after about ten minutes and still reads "Not yet"; the
-label link and the new list row come from the commit answer; and no status or
+label link comes from the commit answer; and no status or
 label request carries the frame's address, a pending id or the secret's hash.
 What stays unproven without hardware is a real frame reaching a real network."""
 import datetime
@@ -20,7 +20,7 @@ import pytest
 import frame_prep_browser_support as fp
 from companion import auth
 from skypane_frame_server import FrameServer
-from server import fleet_db, fleet_ops
+from server import fleet_db
 
 pytestmark = pytest.mark.browser
 
@@ -224,18 +224,14 @@ def test_give_up_after_about_ten_minutes_keeps_the_line_and_the_hint(start):
     assert "Reset" not in page.locator("#prepare-done").inner_text()
 
 
-# ---- the label link and the list ----------------------------------------------------
+# ---- the label link ------------------------------------------------------------------
 
 
 def _recorded_label(state_dir):
-    conn = fleet_db.connect(state_dir)
-    try:
-        return [record.label_id for record in fleet_ops.recent_preparations(conn, 5)]
-    finally:
-        conn.close()
+    return [record.label_id for record in fp.prepared_records(state_dir)]
 
 
-def test_label_and_list_the_new_frame_has_its_label_link_and_its_state(start, device_server):
+def test_label_the_new_frame_has_its_label_link_and_no_list_follows(start):
     rig = start()
     page = _prepared(rig)
     label = _label_id(page)
@@ -246,23 +242,14 @@ def test_label_and_list_the_new_frame_has_its_label_link_and_its_state(start, de
     assert link.get_attribute("href") == LABEL + label
     assert link.get_attribute("target") == "_blank" and "noopener" in link.get_attribute("rel")
     assert rig.context.request.get(rig.server.url(LABEL + label)).status == 200
-    row = page.locator(".prepare-recent .row", has=page.locator('a[href="%s"]' % (LABEL + label)))
-    row.wait_for()
-    assert label in row.inner_text()
-    assert "First contact: Not yet" in row.inner_text()
-    assert row.locator("a").get_attribute("href") == LABEL + label
-
-    token = _enrol(device_server, page)
-    device_server.display(token, {"X-Battery-Mv": "3900", "X-Fw-Version": FIRMWARE})
-    _poll(page)
-    assert "First contact: Seen, firmware " + FIRMWARE in row.inner_text()
+    assert page.locator(".prepare-recent").count() == 0
+    assert page.locator('a[href^="%s"]' % LABEL).count() == 1, "only the panel's own link"
 
 
-def test_label_and_list_a_second_frame_replaces_the_panel_and_joins_the_list(start):
+def test_label_a_second_frame_replaces_the_panel_and_its_link(start):
     rig = start()
     page = _prepared(rig)
     first = _label_id(page)
-    page.locator('.prepare-recent a[href="%s"]' % (LABEL + first)).wait_for()
 
     page.clock.resume()
     fp.reconfigure_chip(page, mac="02:aa:bb:cc:dd:02")
@@ -275,26 +262,22 @@ def test_label_and_list_a_second_frame_replaces_the_panel_and_joins_the_list(sta
 
     second = _label_id(page)
     assert second != first
-    page.locator('.prepare-recent a[href="%s"]' % (LABEL + second)).wait_for()
-    links = page.locator(".prepare-recent a").evaluate_all(
-        "nodes => nodes.map(node => node.getAttribute('href'))")
-    # Two frames prepared within one second share a date, so their order is
-    # not asserted; both must be there.
-    assert {LABEL + first, LABEL + second} <= set(links)
+    assert page.locator("#prepare-label-link").get_attribute("href") == LABEL + second
+    assert set(_recorded_label(rig.server.state_dir)) == {first, second}
+    assert page.locator('a[href^="%s"]' % LABEL).count() == 1
     assert _text(page, "#prepare-contact") == "Not yet"
 
 
 # ---- what a request may carry ---------------------------------------------------------
 
 
-def test_no_mac_in_requests_for_the_status_the_label_or_the_list(start, device_server):
+def test_no_mac_in_requests_for_the_status_or_the_label(start, device_server):
     rig = start()
     page = _prepared(rig)
     _poll(page)
     token = _enrol(device_server, page)
     device_server.display(token, {"X-Fw-Version": FIRMWARE})
     _poll(page)
-    page.locator(".prepare-recent .row").first.wait_for()
     conn = fleet_db.connect(rig.server.state_dir)
     try:
         pending_id = fleet_db.get_pending_by_mac(conn, fp.CHIP_MAC)["id"]

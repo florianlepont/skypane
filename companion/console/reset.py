@@ -84,7 +84,7 @@ def _commit_answer(h):
 
 def handle_page(h, m):
     from companion.console import routes as console_routes
-    view = console_prepare.flow_view(h, CHECK_PATH, COMMIT_PATH, None)
+    view = console_prepare.flow_view(h, CHECK_PATH, COMMIT_PATH)
     return h._console_page(
         console_routes.FLEET_ROUTE, reset_page.TITLE,
         lambda: reset_page.render(view), reset_page.PURPOSE,
