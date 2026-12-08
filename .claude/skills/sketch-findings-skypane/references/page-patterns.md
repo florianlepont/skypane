@@ -605,8 +605,8 @@ the plug-in instructions and a full-width primary "Connect the frame" button (it
 chooser). Step 3 "Check and prepare" holds a `dl.prepare-facts` of three rows (Chip, Type, Address; the
 address is a read-only `output`, never an input), no typed field (the page has none; there is no battery pack
 note), the refusal or failure alert, and the actions row: "Prepare this frame",
-plus, hidden until a frame fails or is refused, a secondary "Try again" and a secondary "Start over" (back to
-step 1 with nothing of the run kept). The type picker lists each hardware type with the battery pack recorded
+plus, hidden until a frame fails or is refused, a secondary "Try again" (the only way back: there is no
+Start over; it clears the chip, the typed address and the terminal and asks for the port again, and the next write makes a new secret). The type picker lists each hardware type with the battery pack recorded
 for it ("name - 10,000 mAh battery pack") in the option text alone: no sentence sits under the picker to
 explain it (a hint saying each type records its pack was removed, on the Reset page too). Hidden regions the script fills: the status line (read aloud, drawn
 only while it is not redundant), the "Details for support" disclosure (the technical terminal, shown only
@@ -622,7 +622,7 @@ finished panel's "Print the label" link. The picker and the steps are functions 
 The script moves the steps from the page state: step 1 until Continue is pressed (and while the release
 loads, or cannot), step 2 until the chip is read, step 3 once the chip's address and the server's verdict
 are in. A failure or refusal at step 3 titles its alert "Not prepared" (bold, then the explanation) and shows
-Try again and Start over; the badge of the step turns to the error tint. A write, read-back or registration
+Try again; the badge of the step turns to the error tint. A write, read-back or registration
 that fails shows the same alert. A browser with no Web Serial gets a bold "This browser cannot reach a USB
 port." title and the explanation sentence under it, every control disabled and nothing written. The finished
 panel is headed "Frame ready" with a check badge, states the recorded pack capacity, a "First
@@ -654,7 +654,7 @@ set up from a phone and paired again), the one text field (the chip's address ty
 hints, off until a chip is read) and a `danger` "Reset this frame" button that stays disabled until the typed
 text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the live frame
 first. The type, release and expected address travel in the link's URL fragment, are read once and removed
-from the address bar; a chip whose address differs is refused before the server is asked. A failure or refusal is titled "Not reset" and offers Try again and Start over. The finished panel
+from the address bar; a chip whose address differs is refused before the server is asked. A failure or refusal is titled "Not reset" and offers Try again only. The finished panel
 says "Frame reset" and that the frame has no network yet and no account; the pack row stays hidden. The page
 is sent with the same `Permissions-Policy: geolocation=(), serial=(self)` as Prepare a frame.
 

@@ -41,10 +41,6 @@ MESSAGES = {
     "admin_prepare.check_help":
         "L’adresse est lue sur la puce. La préparation écrit la version sur "
         "le cadre et l’enregistre.",
-    "admin_prepare.no_network":
-        "Ce cadre n’a pas encore de réseau. Tant que son propriétaire n’en a "
-        "pas défini un depuis un téléphone, il affiche un écran d’erreur et "
-        "n’atteint pas le serveur.",
     "admin_prepare.address_missing_title":
         "L’adresse des cadres n’est pas définie",
     "admin_prepare.address_missing":
@@ -66,8 +62,6 @@ MESSAGES = {
         "port USB.",
     "admin_prepare.connecting": "Connexion au cadre…",
     "admin_prepare.checking": "Vérification de ce cadre auprès du serveur…",
-    "admin_prepare.ready":
-        "Vérifiez l’adresse, puis préparez le cadre.",
     "admin_prepare.writing":
         "Écriture sur le cadre. Gardez cet onglet au premier plan et le câble "
         "branché.",
@@ -92,13 +86,13 @@ MESSAGES = {
         "Le serveur n’a pas pu vérifier ce cadre. Rien n’a été écrit.",
     "admin_prepare.failed_write":
         "L’écriture sur le cadre a échoué. Rien n’a été enregistré. "
-        "Débranchez le cadre, rebranchez-le et recommencez.",
+        "Débranchez le cadre, rebranchez-le et réessayez.",
     "admin_prepare.failed_verify":
         "Le cadre ne se relit pas correctement (%s). Rien n’a été "
-        "enregistré. Recommencez.",
+        "enregistré. Réessayez.",
     "admin_prepare.failed_commit":
         "Le cadre a été écrit mais n’a pas pu être enregistré. "
-        "Recommencez : il recevra un nouveau secret.",
+        "Réessayez : il recevra un nouveau secret.",
     "admin_prepare.refused_registered":
         "Ce cadre est déjà enregistré. Rien n’a été écrit.",
     "admin_prepare.refused_pending":
@@ -122,7 +116,6 @@ MESSAGES = {
         "écrit.",
     "admin_prepare.retry": "Réessayer",
     "admin_prepare.another": "Préparer le cadre suivant",
-    "admin_prepare.start_over": "Recommencer",
     "admin_prepare.failed_title": "Non préparé",
     "admin_prepare.unsupported_title":
         "Ce navigateur ne peut pas atteindre un port USB.",
