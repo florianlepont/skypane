@@ -44,6 +44,20 @@ def _seed(server, with_counters):
                 history_db.record_runway_event(conn, ts=_ago(hours=1), route_directory=directory)
 
 
+def _route_cards(page, viewport):
+    """The two directory cards and the answered-by card. Below 960px they are the topic
+    groups; from 960px the Console shows them as the detail of its list rows, which are opened
+    first."""
+    if viewport["width"] < 960:
+        return (page.locator("#system-card-route-directory-vrs"),
+                page.locator("#system-card-route-directory-adsbdb"),
+                page.locator("#system-card-route-answers"))
+    page.evaluate("() => document.querySelectorAll('.system-list__row').forEach(r => { r.open = true; })")
+    directories = page.locator('.system-list__row[data-topic="route-directories"] .sys-card')
+    answers = page.locator('.system-list__row[data-topic="route-answers"] .sys-card')
+    return directories.nth(0), directories.nth(1), answers
+
+
 def _open(new_context, server, viewport, lang, theme, with_counters=True):
     _seed(server, with_counters)
     context = new_context(viewport=viewport)
@@ -69,14 +83,13 @@ def test_the_route_cards_show_both_directories_and_overflow_nowhere(
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         reachable, down = VERDICTS[lang]
-        vrs = page.locator("#system-card-route-directory-vrs")
-        adsbdb = page.locator("#system-card-route-directory-adsbdb")
+        vrs, adsbdb, answers = _route_cards(page, viewport)
         assert vrs.locator(".sys-card__value").inner_text() == reachable, where
         assert adsbdb.locator(".sys-card__value").inner_text() == down, where
         for card in (vrs, adsbdb):
             assert card.locator(".sys-card__facts").is_visible(), where
             assert card.locator(".sys-card__facts > div").count() == 4, where
-        bar = page.locator("#system-card-route-answers .route-bar")
+        bar = answers.locator(".route-bar")
         box = bar.bounding_box()
         assert box["width"] > 100 and box["height"] >= 8, (where, box)
         segments = bar.locator(".route-bar__seg")
@@ -93,9 +106,9 @@ def test_a_frame_with_no_counters_yet_says_so_without_overflow(
         new_context, app_server_in_process, viewport, "en", "light", with_counters=False)
     try:
         assert not _assert_no_page_overflow(page, "route-sources-empty", viewport["width"])
-        for directory in ("vrs", "adsbdb"):
-            card = page.locator("#system-card-route-directory-" + directory)
+        vrs, adsbdb, answers = _route_cards(page, viewport)
+        for card in (vrs, adsbdb):
             assert card.locator(".sys-card__value").inner_text() == "No request yet"
-        assert page.locator("#system-card-route-answers .route-bar").count() == 0
+        assert answers.locator(".route-bar").count() == 0
     finally:
         context.close()

@@ -157,7 +157,7 @@ def test_flights_are_split_by_the_directory_that_answered(make_app_server, lang)
 
 def test_the_topics_follow_identification_and_precede_the_backup(make_app_server):
     root, _html = _system(make_app_server, _seed_degraded, "en")
-    ids = [card.attrs["id"] for card in root.select(".sys-card")]
+    ids = [card.attrs["id"] for card in root.select(".system-topics .sys-card")]
     assert ids.index("system-card-identification") < ids.index("system-card-route-directory-vrs")
     assert ids.index("system-card-route-directory-vrs") < ids.index("system-card-route-directory-adsbdb")
     assert ids.index("system-card-route-directory-adsbdb") < ids.index("system-card-route-answers")
