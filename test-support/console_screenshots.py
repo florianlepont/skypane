@@ -4,8 +4,8 @@
 
 Seeds a temporary state directory (the shared browser fixture plus the seeded fleet),
 starts the real companion in this process under a frozen clock, signs in as the
-administrator and writes three full-page PNGs per path: 1280px light, 1280px dark and
-960px light. Run it on a checkout before a visual change and again after it to compare.
+administrator and writes four full-page PNGs per path: 1280px light, 1280px dark, 960px light and
+960px dark. Run it on a checkout before a visual change and again after it to compare.
 
     python3 test-support/console_screenshots.py --out DIR PATH [PATH ...]
 
@@ -39,8 +39,8 @@ from companion.browser.test_browser_ux_helpers import seed_state_dir  # noqa: E4
 
 EXIT_INSIDE_REPOSITORY = 2
 HEIGHT = 900
-# (width, theme) of the three captures per path.
-SHOTS = ((1280, "light"), (1280, "dark"), (960, "light"))
+# (width, theme) of the four captures per path.
+SHOTS = ((1280, "light"), (1280, "dark"), (960, "light"), (960, "dark"))
 SEPARATOR = "::"
 SKIP_SPLASH = "try { window.sessionStorage.setItem('skypane.splash', '1'); } catch (e) {}"
 _FRAME_WORDS = {"frame": "live_id", "pending": "pending_id", "retired": "retired_id"}
@@ -74,7 +74,7 @@ def _cookies(base_url, session, theme, lang):
 
 
 def shoot(browser, base_url, session, target, out_dir, slug, lang):
-    """Write the three screenshots of one resolved path."""
+    """Write the screenshots of one resolved path."""
     path, selector = target
     written = []
     for width, theme in SHOTS:
