@@ -333,7 +333,7 @@ def test_bad_digest_registers_nothing(start):
     assert _pending_rows(rig.server.state_dir, CHIP_MAC) == []
     assert _device_rows(rig.server.state_dir, CHIP_MAC) == []
     assert _port_is_closed(page)
-    # The page lets the administrator start over with a fresh secret.
+    # The page lets the administrator try again with a fresh secret.
     assert page.locator("#prepare-go").is_disabled()
     assert page.locator("#prepare-connect").is_enabled()
 

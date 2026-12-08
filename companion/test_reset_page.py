@@ -82,10 +82,22 @@ def test_reset_page_states_scripts_blocked_explain_the_need_and_keep_the_steps_a
     assert _steps(page)[0][1].strip() == (
         'aria-current="step" data-reached="true" data-step-state="current"')
     # The same one-step-at-a-time card: Continue, Connect the frame, the chip rows and the
-    # Start over button, with the warning and the typed address in the last step.
+    # Try again button, with the warning and the typed address in the last step.
     assert 'id="prepare-continue"' in steps[0][2] and 'id="prepare-connect"' in steps[1][2]
-    assert 'id="prepare-facts"' in steps[2][2] and 'id="prepare-start-over"' in steps[2][2]
+    assert 'id="prepare-facts"' in steps[2][2] and 'id="prepare-retry"' in steps[2][2]
+    assert 'id="prepare-start-over"' not in page
     assert 'data-intent="reset"' in page
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_reset_page_states_a_failed_frame_offers_try_again_and_no_start_over(rig, lang):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie, lang=lang)
+
+    assert 'id="prepare-retry"' in page
+    assert "prepare-start-over" not in page
+    for words in ("Start over", "start over", "Recommencer", "Recommencez"):
+        assert words not in page, words
 
 
 def test_reset_page_states_the_device_address_error_disables_the_flow(rig, monkeypatch):
@@ -123,7 +135,7 @@ def test_reset_page_states_the_script_is_pointed_at_the_reset_routes_and_wording
     for shared in ("manifestUrl", "filesPrefix", "filesSuffix", "statusPrefix", "labelPrefix"):
         assert config[shared] == prepare_config[shared]
     assert set(config["texts"]) - set(prepare_config["texts"]) == {
-        "refused_new", "refused_type_mismatch", "refused_prefill_mismatch"}
+        "ready", "refused_new", "refused_type_mismatch", "refused_prefill_mismatch"}
     assert set(prepare_config["texts"]) <= set(config["texts"])
     assert config["texts"]["done"] != prepare_config["texts"]["done"]
     assert "Frame reset" in config["texts"]["done"]

@@ -161,9 +161,9 @@ def test_steps_present_each_step_holds_its_own_controls(rig):
     facts = re.search(r'<dl class="prepare-facts" id="prepare-facts" hidden>(.*?)</dl>', third, re.S)
     assert re.findall(r"<dt>(.*?)</dt>", facts.group(1)) == ["Chip", "Type", "Address"]
     assert 'id="prepare-chip"' in facts.group(1)
-    # Try again and Start over are in step 3, hidden until a frame fails.
+    # Try again is in step 3, hidden until a frame fails, and is the only way back.
     assert re.search(r'id="prepare-retry" hidden>Try again<', third)
-    assert re.search(r'id="prepare-start-over" hidden>Start over<', third)
+    assert 'id="prepare-start-over"' not in third
     assert 'id="prepare-another"' not in third
 
 
@@ -174,15 +174,16 @@ def test_steps_present_headings_and_help_are_in_french_on_request(rig):
     assert _headings(page) == [
         "Type de mat\u00e9riel et version", "Branchez le cadre", "V\u00e9rifiez et pr\u00e9parez"]
     assert "Pr\u00e9parer ce cadre" in page and "Connecter le cadre" in page
-    assert "Continuer" in page and "Recommencer" in page and "Puce" in page
+    assert "Continuer" in page and "R\u00e9essayer" in page and "Puce" in page
     assert "Hardware type and release" not in page and "Prepare this frame" not in page
 
 
-def test_steps_present_the_page_says_what_a_frame_does_without_a_network(rig):
+def test_steps_present_the_page_carries_no_network_notice_and_no_ready_line(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    assert "This frame has no network yet" in page
-    assert "its owner sets one up from a phone" in page
+    assert "it shows an error screen and does not reach the server" not in page
+    assert "Check the address, then prepare the frame" not in page
+    assert "prepare-no-network" not in page
 
 
 # ---- with scripts blocked ----------------------------------------------------
@@ -506,10 +507,20 @@ def test_strings_every_string_of_the_page_has_a_french_value(rig):
         assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
     assert "Plug in the frame" in english and "Branchez le cadre" in french_page
     for text in ("First contact", "Print the label",
-                 "Details for support", "Prepare the next frame",
-                 "Start over"):
+                 "Details for support", "Prepare the next frame"):
         assert text in english and text not in french_page, text
     assert ">Continue</button>" in english and ">Continue</button>" not in french_page
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_strings_a_failed_frame_offers_try_again_and_no_start_over(rig, lang):
+    server, cookie = rig
+    page = _page(server, cookie, lang=lang)[2]
+
+    assert 'id="prepare-retry"' in page
+    assert "prepare-start-over" not in page
+    for words in ("Start over", "start over", "Recommencer", "Recommencez"):
+        assert words not in page, words
 
 
 def test_strings_the_page_is_never_cached(rig):
