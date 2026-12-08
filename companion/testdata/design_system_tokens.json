@@ -161,6 +161,39 @@
     ],
     "not_checked": "The status hue as body text (ok 3.30:1 and warn 3.19:1 on a Light card) is known and not used for ok text (the Copied label uses --color-status-ok-text); warn is accepted in the skill, so neither is in the pairs."
   },
+  "console": {
+    "_note": "The administrator Console's own tokens (companion/static/style-console.css) with their Light and Dark values, in the same value forms as the sections above. Checked by the Console tests (companion/test_console_stylesheet.py for completeness against the served sheets, companion/browser/test_browser_console_tokens.py for the served values on a Console page and on the Console components page), not by the drift test, which reads only its named sections. A PR that changes a Console token updates this section, the skill and its 'as of' line together.",
+    "colors": {
+      "light": {
+        "--console-page": "#FFFFFF",
+        "--console-sidebar": "#F1F3F6",
+        "--console-line": "#E3E7ED",
+        "--console-tint": "#EAEEF3",
+        "--console-line-strong": "#79818F"
+      },
+      "dark": {
+        "--console-page": "#161A24",
+        "--console-sidebar": "#12151D",
+        "--console-line": "#262C3B",
+        "--console-tint": "#202636",
+        "--console-line-strong": "#737B8E"
+      }
+    },
+    "lengths": {
+      "--console-sidebar-w": "176px",
+      "--console-control-h": "28px",
+      "--console-item-h": "28px",
+      "--console-row-h": "34px",
+      "--console-table-row-h": "32px",
+      "--console-list-w": "320px",
+      "--console-key-w": "11rem",
+      "--console-hit": "44px",
+      "--console-radius": "6px",
+      "--console-field-touch-size": "16px",
+      "--console-subheading-size": "11px",
+      "--console-subheading-tracking": "0.06em"
+    }
+  },
   "targets": {
     "min_px": 44,
     "min_viewport_width": 360,

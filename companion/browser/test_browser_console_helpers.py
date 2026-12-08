@@ -7,6 +7,7 @@ import json
 
 import animation_settle
 import fleet_console_support as fx
+from console_manifest import console_checks
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     MIN_HIT_TARGET_PX, _assert_hit_target, seed_state_dir)
@@ -157,6 +158,14 @@ def resolve_in_scope(page, checks, scope=CONSOLE_SCOPE):
     return results
 
 
+def console_mismatches(page, section, theme, scope=CONSOLE_SCOPE):
+    """The checks of `section` for `theme` that the served page does not satisfy, each with its
+    token and both values: a value that differs, a token that is not defined, or an expected
+    value the browser cannot parse."""
+    results = resolve_in_scope(page, console_checks(section, theme), scope=scope)
+    return [r for r in results if r["problem"] or r["actual"] != r["expected"]]
+
+
 # From 960px the administrator Console draws its controls compact (28px) for every pointer and
 # adds its 44px hit area only under a coarse pointer, which the Console token tests measure.
 CONSOLE_COMPACT_PX = 28
@@ -184,7 +193,8 @@ def assert_hit_target(page, selector, where, minimum=MIN_HIT_TARGET_PX):
 # --- computed-style capture, sheet toggle, flatness and touch probes ----------------------
 
 SWEPT_CONSOLE_ROUTES = (
-    "/fleet", "/users", "/audit", "/airlines/manage", "/fleet?view=system", "/fleet/prepare")
+    "/fleet", "/users", "/audit", "/airlines/manage", "/fleet?view=system", "/fleet/prepare",
+    "/components/console")
 
 
 def capture_computed(page):

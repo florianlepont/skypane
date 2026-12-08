@@ -3,13 +3,16 @@
 the Console tokens resolve on the scope in every theme, and the type scale arrives from 960px.
 The two probes the rest of the checks lean on (a touch context, a scoped token probe) are
 proven first, so no later check can pass vacuously."""
+import copy
+
 import animation_settle
 import pytest
+from console_manifest import console_manifest
 
 from companion.browser.test_browser_console_helpers import (
     COARSE_QUERIES, CONSOLE_SHEET_PREFIX, assert_touch_target, backdrop_offenders,
-    capture_computed, console_page, console_rig, resolve_in_scope,
-    set_console_sheets_enabled)
+    capture_computed, console_mismatches, console_page, console_rig,
+    resolve_in_scope, set_console_sheets_enabled)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -358,3 +361,47 @@ def test_below_960px_a_console_page_computes_the_same_with_and_without_its_sheet
         page.wait_for_function(animation_settle.SETTLED, timeout=15000)
         without_sheet = capture_computed(page)
         assert _first_difference(with_sheet, without_sheet) is None, route
+
+
+# --- the drift manifest's console section equals what the Console serves ------------------
+
+MANIFEST_PAGES = ("/fleet", "/components/console")
+
+
+@pytest.mark.parametrize("path", MANIFEST_PAGES)
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_served_console_tokens_equal_the_manifest_in_light_and_dark(
+        new_context, rig, path, theme):
+    with console_page(new_context, rig.server, path, VIEWPORT_DESKTOP, theme=theme) as page:
+        assert console_mismatches(page, console_manifest(), theme) == []
+
+
+@pytest.mark.parametrize("path", MANIFEST_PAGES)
+def test_the_auto_dark_theme_serves_the_manifests_dark_console_tokens(new_context, rig, path):
+    with console_page(new_context, rig.server, path, VIEWPORT_DESKTOP,
+                      color_scheme="dark") as page:
+        assert page.evaluate("() => document.documentElement.dataset.uiTheme") == "auto"
+        assert console_mismatches(page, console_manifest(), "dark") == []
+
+
+def test_the_manifest_has_a_value_for_every_token_in_both_themes():
+    section = console_manifest()
+    assert set(section["colors"]["light"]) == set(section["colors"]["dark"])
+    assert set(section["colors"]["light"]) and set(section["lengths"])
+    assert all(token.startswith("--console-") for token in section["lengths"])
+
+
+def test_a_drifted_manifest_value_is_reported_by_the_same_comparison(new_context, rig):
+    drifted = copy.deepcopy(console_manifest())
+    drifted["colors"]["light"]["--console-tint"] = "#EAEEF4"
+    drifted["lengths"]["--console-row-h"] = "35px"
+    drifted["lengths"]["--console-not-a-token"] = "4px"
+    drifted["colors"]["light"]["--console-page"] = "not a colour"
+    with console_page(new_context, rig.server, "/fleet", VIEWPORT_DESKTOP,
+                      theme="light") as page:
+        found = console_mismatches(page, drifted, "light")
+        intact = console_mismatches(page, console_manifest(), "light")
+    assert sorted(r["token"] for r in found) == sorted((
+        "--console-tint", "--console-row-h", "--console-not-a-token", "--console-page"))
+    assert intact == []
+    assert {r["token"] for r in found if r["problem"]} == {"--console-page"}
