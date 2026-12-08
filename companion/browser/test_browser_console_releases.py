@@ -68,10 +68,11 @@ _BIG_RADIUS = """() => [...document.querySelectorAll('.dashboard-shell--console 
             radius: radius, drawn: drawn, round: round};
   }).filter(f => f.drawn && f.radius > 6 && !f.round)"""
 
-# The sections that carry the page: a hairline at most, never a thick edge.
+# The sections that carry the page: a hairline at most, never a thick edge (the rollout card
+# keeps the heavier outline of its state, pinned below).
 _THICK_EDGES = """() => [...document.querySelectorAll(
-    '.dashboard-shell--console main :is(.update-cta, .update-card, .release-policy, '
-    + '.release-policy-errors, .update-versions, .update-confirm, .rollout-bar)')]
+    '.dashboard-shell--console main :is(.update-cta:not(.update-cta--rollout), .update-card, '
+    + '.release-policy, .release-policy-errors, .update-versions, .update-confirm)')]
   .filter(e => e.getClientRects().length > 0)
   .map(e => {
     const s = getComputedStyle(e);
@@ -80,9 +81,9 @@ _THICK_EDGES = """() => [...document.querySelectorAll(
   }).filter(f => Math.max(...f.widths) > 1)"""
 
 
-# The cards of the pages (the rollout card included): their edges and fill as drawn.
+# The cards of the pages: their edges and fill as drawn (the rollout card is drawn apart).
 _CARDS = """() => [...document.querySelectorAll(
-    '.dashboard-shell--console main :is(.update-cta, .update-hist__list, .release-policy .group, '
+    '.dashboard-shell--console main :is(.update-cta:not(.update-cta--rollout), .update-hist__list, .release-policy .group, '
     + '.fleet-versions .group, .promote .group--panel)')]
   .filter(e => e.getClientRects().length > 0)
   .map(e => {
@@ -123,13 +124,16 @@ def test_every_visible_button_and_field_of_a_release_page_is_28px(
             assert abs(control["height"] - COMPACT_PX) <= 1, (name, control)
 
 
-# The Releases page's switch between hardware types is a 28px track. The policy page's own switch
-# (a strip of links, 44px segments) is pinned by the release policy tests and is drawn as it is
-# without the Console sheets.
+# The switch between hardware types is a 28px track on both pages: the Releases page's chooser
+# and the policy page's strip of links.
 _TRACK = """() => {
   const e = document.querySelector('.dashboard-shell--console main :is(.theme-form, .release-type-nav)');
   return e.getBoundingClientRect().height;
 }"""
+
+_STRIP_LINKS = """() => [...document.querySelectorAll(
+    '.dashboard-shell--console main .release-type-nav a.personalisation-nav__link')]
+  .map(e => e.getBoundingClientRect().height)"""
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)
@@ -139,12 +143,13 @@ def test_the_releases_type_switch_is_a_28px_track(new_context, rig, viewport):
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_policy_type_switch_keeps_its_44px_segments(new_context, rig, viewport):
+def test_the_policy_type_strip_is_a_28px_track_of_28px_segments(new_context, rig, viewport):
     with _open(new_context, rig, "policy", viewport) as page:
-        drawn = page.evaluate(_TRACK)
-        assert set_console_sheets_enabled(page, False) > 0
-        assert page.evaluate(_TRACK) == drawn
-    assert drawn >= 44
+        assert abs(page.evaluate(_TRACK) - COMPACT_PX) <= 1
+        heights = page.evaluate(_STRIP_LINKS)
+        assert len(heights) == 2
+        for height in heights:
+            assert abs(height - COMPACT_PX) <= 1, heights
 
 
 # What the page says: the text of main, as a person reads it, whatever the stylesheets.
@@ -295,3 +300,36 @@ def test_a_card_is_a_section_between_hairlines_not_a_box(new_context, rig, name,
         assert card["sides"] == [0, 0], card
         assert 0 < card["top"] <= 1 and 0 < card["bottom"] <= 1, card
         assert card["radius"] == 0 and card["fill"] == "rgba(0, 0, 0, 0)", card
+
+
+# The rollout card keeps the heavier outline in the colour of its state: 2px on all four sides,
+# the colour it has without the Console sheets, a corner of at most 6px and no shadow.
+_ROLLOUT_EDGE = """() => {
+  const e = document.querySelector('.dashboard-shell--console main .update-cta--rollout');
+  const s = getComputedStyle(e);
+  const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+  const painted = colour => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = colour;
+    probe.fillRect(0, 0, 1, 1); return Array.from(probe.getImageData(0, 0, 1, 1).data); };
+  return {widths: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]
+            .map(parseFloat),
+          styles: [s.borderTopStyle, s.borderRightStyle, s.borderBottomStyle, s.borderLeftStyle],
+          colours: [s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftColor]
+            .map(painted),
+          radius: parseFloat(s.borderTopLeftRadius), shadow: s.boxShadow};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_rollout_card_keeps_a_2px_outline_in_the_colour_of_its_state(
+        new_context, rig, viewport, theme):
+    with _open(new_context, rig, "policy", viewport, theme) as page:
+        drawn = page.evaluate(_ROLLOUT_EDGE)
+        assert set_console_sheets_enabled(page, False) > 0
+        bare = page.evaluate(_ROLLOUT_EDGE)
+    assert drawn["widths"] == [2, 2, 2, 2], drawn
+    assert drawn["styles"] == ["solid"] * 4, drawn
+    assert drawn["colours"] == bare["colours"], (drawn, bare)
+    assert len({tuple(c) for c in drawn["colours"]}) == 1, drawn
+    assert drawn["colours"][0][3] == 255, drawn
+    assert drawn["radius"] <= 6 and drawn["shadow"] == "none", drawn
