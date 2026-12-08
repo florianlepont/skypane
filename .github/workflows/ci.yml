@@ -175,6 +175,12 @@ jobs:
         run: |
           set -euo pipefail
           for u in deploy/*.service; do
+            # The owner command endpoint stands in for an SSH login with
+            # sudo, so it is unsandboxed on purpose (owner decision) and
+            # scores UNSAFE; deploy/tests/test_units.py pins its shape.
+            if [ "$u" = deploy/skypane-ops.service ]; then
+              continue
+            fi
             systemd-analyze security --offline=true --threshold=20 "$u"
           done
 
