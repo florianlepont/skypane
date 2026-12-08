@@ -644,7 +644,6 @@ def test_a_record_stored_before_the_note_was_removed_is_read_without_it(conn, ro
     assert (found.label_id, found.hardware_type, found.pack_nominal_mah) == (
         result.label_id, HW, 10000)
     assert "pack_note" not in found._fields
-    assert [r.mac for r in fleet_ops.recent_preparations(conn, 5)] == [MAC]
     assert _record(conn)["pack_note"] == "lot 7", "reading does not rewrite the record"
 
 
@@ -679,18 +678,6 @@ def test_label_lookup_resolves_only_a_record_whose_frame_still_exists(conn, root
 
     assert fleet_db.delete_pending(conn, result.pending_id)
     assert fleet_ops.prepared_record(conn, result.label_id) is None
-
-
-def test_recent_preparations_are_newest_first_and_capped(conn, root):
-    for index in range(55):
-        _commit(conn, root, mac="aa:bb:cc:01:00:%02x" % index, now=1700000000 + index)
-    recent = fleet_ops.recent_preparations(conn, 500)
-    assert len(recent) == 50
-    assert recent[0].mac == "aa:bb:cc:01:00:36"
-    assert [r.prepared_at for r in recent] == sorted((r.prepared_at for r in recent), reverse=True)
-    assert [r.mac for r in fleet_ops.recent_preparations(conn, 2)] == [
-        "aa:bb:cc:01:00:36", "aa:bb:cc:01:00:35"]
-    assert fleet_ops.recent_preparations(conn, 0) == []
 
 
 def test_audit_rows_carry_allow_listed_facts_and_no_secret(conn, root):

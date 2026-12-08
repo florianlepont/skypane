@@ -1130,8 +1130,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     min-width: 0;
   }
 
-  .dashboard-shell--console a.pair-link,
-  .dashboard-shell--console .prepare-recent a.fleet-action-button {
+  .dashboard-shell--console a.pair-link {
     height: var(--console-control-h);
     min-height: var(--console-control-h);
     min-width: 0;
@@ -1147,17 +1146,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding-block: var(--space-xs);
   }
 
-  .dashboard-shell--console .prepare-recent {
-    margin-top: var(--space-md);
-  }
-
-  .dashboard-shell--console .prepare-recent .group {
-    overflow: visible;
-    border-width: 1px 0;
-    border-color: var(--console-line);
-    border-radius: 0;
-    background: transparent;
-  }
 }
 
 /* The release surfaces from 960px: a frame's Versions page, the fleet release policy page with
@@ -1441,29 +1429,24 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     z-index: -1;
   }
 
-  /* Prepare a frame: the steps, their controls and the list of prepared frames are one stack. */
-  .dashboard-shell--console .pair-card,
-  .dashboard-shell--console .prepare-recent {
+  /* Prepare a frame: the steps and their controls are one stack. */
+  .dashboard-shell--console .pair-card {
     isolation: isolate;
   }
 
-  .dashboard-shell--console .pair-card *,
-  .dashboard-shell--console .prepare-recent * {
+  .dashboard-shell--console .pair-card * {
     pointer-events: none;
   }
 
-  .dashboard-shell--console .pair-card :is(a[href], button, input, select, textarea, summary, label),
-  .dashboard-shell--console .prepare-recent :is(a[href], button, input, select, textarea, summary, label) {
+  .dashboard-shell--console .pair-card :is(a[href], button, input, select, textarea, summary, label) {
     pointer-events: auto;
   }
 
-  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary),
-  .dashboard-shell--console .prepare-recent a.fleet-action-button {
+  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary) {
     position: relative;
   }
 
-  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary)::after,
-  .dashboard-shell--console .prepare-recent a.fleet-action-button::after {
+  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary)::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));

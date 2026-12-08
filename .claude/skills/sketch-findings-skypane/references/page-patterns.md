@@ -607,14 +607,15 @@ address is a read-only `output`, never an input), no typed field (the page has n
 note), the refusal or failure alert, and the actions row: "Prepare this frame",
 plus, hidden until a frame fails or is refused, a secondary "Try again" and a secondary "Start over" (back to
 step 1 with nothing of the run kept). The type picker lists each hardware type with the battery pack recorded
-for it ("name - 10,000 mAh battery pack"). Hidden regions the script fills: the status line (read aloud, drawn
+for it ("name - 10,000 mAh battery pack") in the option text alone: no sentence sits under the picker to
+explain it (a hint saying each type records its pack was removed, on the Reset page too). Hidden regions the script fills: the status line (read aloud, drawn
 only while it is not redundant), the "Details for support" disclosure (the technical terminal, shown only
 after a failure at step 3) and the finished panel. A missing or invalid device address shows the `pair-alert`
 error box at the top of the card, keeps every control disabled and does not load the script. With scripts
 blocked a `noscript` notice in error ink says the flow needs JavaScript and lists the three steps (title and
-what each asks) as text; the first step is drawn, disabled. Below the card, "Recently prepared frames" is a
-group of at most 20 rows (type name, date, label id in mono on its own line, a Label button) with an
-empty-state sentence. The picker and the steps are functions (`picker_html`, `type_step_html`, `facts_html`,
+what each asks) as text; the first step is drawn, disabled. Nothing sits below the card: the page has no list
+of prepared frames and no empty-state sentence (the list was removed); a frame's label is reached only from the
+finished panel's "Print the label" link. The picker and the steps are functions (`picker_html`, `type_step_html`, `facts_html`,
 `check_actions_html`) the Reset page reuses. The page alone is sent with
 `Permissions-Policy: geolocation=(), serial=(self)`.
 
@@ -624,18 +625,17 @@ are in. A failure or refusal at step 3 titles its alert "Not prepared" (bold, th
 Try again and Start over; the badge of the step turns to the error tint. A write, read-back or registration
 that fails shows the same alert. A browser with no Web Serial gets a bold "This browser cannot reach a USB
 port." title and the explanation sentence under it, every control disabled and nothing written. The finished
-panel is headed "Frame ready" with a check badge, states the recorded pack capacity and the note, a "First
+panel is headed "Frame ready" with a check badge, states the recorded pack capacity, a "First
 contact" line (Not yet, Enrolled, Seen with the firmware version, Paired) that the script polls every five
 seconds for about ten minutes (its hint about the missing network shows only while the line reads Not yet),
 and an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
 "Prepare the next frame" button, which returns to step 2 for the next frame on the same cable (the
-hardware type and release stay chosen; the note, address, alert, status, terminal and finished panel are
-cleared). The new frame also appears at the head of the list with its state on its own line.
+hardware type and release stay chosen; the address, alert, status, terminal and finished panel are
+cleared).
 
 **Console from 960px:** Prepare a frame is plain steps without the card: no border, fill, shadow or radius, a hairline above
 each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (11px
-bold uppercase in the text colour); the numbered badge keeps its 28px circle. Buttons, the "Label" link of a
-recently prepared frame, the technical-details summary and the pickers are 28px; the read-only address line is
+bold uppercase in the text colour); the numbered badge keeps its 28px circle. Buttons, the technical-details summary and the pickers are 28px; the read-only address line is
 a 28px box. A touch pointer draws the same boxes and adds only an invisible 44px hit area and 16px field
 text. These rules live in the Console sheet only, so the page for a phone is as before.
 

@@ -178,12 +178,16 @@ function start() {
   };
   const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
   const contact = {
-    generation: 0, timer: null, started: 0, active: false, inFlight: false, listState: null,
-    labelId: "", notYet: ui.contact.textContent,
+    generation: 0, timer: null, started: 0, active: false, inFlight: false,
+    notYet: ui.contact.textContent,
   };
 
   function placeAlert(step) {
-    if (step === "check") {
+    if (model.state === "unsupported") {
+      // A browser that cannot run the flow is told above every step.
+      const steps = ui.mount.querySelector(".pair-steps");
+      if (steps && ui.alert.nextSibling !== steps) steps.parentNode.insertBefore(ui.alert, steps);
+    } else if (step === "check") {
       if (ui.alert.parentNode !== alertHome.parent) {
         alertHome.parent.insertBefore(ui.alert, alertHome.next);
       }
@@ -597,10 +601,6 @@ function start() {
     ui.contact.textContent = words;
     ui.contact.dataset.contact = state;
     ui.contactHint.hidden = state !== "waiting";
-    if (contact.listState) {
-      contact.listState.textContent = texts.contact_label + ": " + words;
-      contact.listState.dataset.contact = state;
-    }
     if (state === "seen" || state === "paired") stopPolling();
   }
 
@@ -654,39 +654,6 @@ function start() {
     contact.timer = setTimeout(() => tickPolling(labelId, generation), POLL_INTERVAL_MS);
   }
 
-  /** Replace the page's list of prepared frames with the server's own
-   * rendering of it, then keep the new frame's first-contact state beside it. */
-  async function refreshRecent(labelId) {
-    const current = document.querySelector(".prepare-recent");
-    if (!current) return;
-    try {
-      const response = await fetch(window.location.pathname, {
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      if (!response.ok) return;
-      const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
-      // Another frame was started while this was loading: its panel owns the list now.
-      if (contact.labelId !== labelId) return;
-      const fresh = parsed.querySelector(".prepare-recent");
-      if (!fresh) return;
-      const adopted = document.importNode(fresh, true);
-      const link = adopted.querySelector('a[href$="/' + labelId + '"]');
-      const detail = link && link.closest(".row") && link.closest(".row").querySelector(".row__detail");
-      if (detail) {
-        const state = document.createElement("span");
-        state.className = "prepare-recent__id";
-        state.dataset.contact = ui.contact.dataset.contact;
-        state.textContent = texts.contact_label + ": " + ui.contact.textContent;
-        detail.appendChild(state);
-        contact.listState = state;
-      }
-      current.replaceWith(adopted);
-    } catch (_error) {
-      // The list is a convenience: the label link above it is what matters.
-    }
-  }
-
   function showDone(answer) {
     const labelId = LABEL_ID.test((answer && answer.label_id) || "") ? answer.label_id : "";
     const pack = !reset && answer && answer.pack_mah ? answer.pack_mah : null;
@@ -701,19 +668,12 @@ function start() {
     ui.contact.textContent = contact.notYet;
     ui.contact.dataset.contact = "waiting";
     ui.contactHint.hidden = false;
-    contact.listState = null;
     ui.done.hidden = false;
-    contact.labelId = labelId;
-    if (labelId) {
-      startPolling(labelId);
-      refreshRecent(labelId);
-    }
+    if (labelId) startPolling(labelId);
   }
 
   function hideDone() {
     stopPolling();
-    contact.listState = null;
-    contact.labelId = "";
     ui.done.hidden = true;
   }
 

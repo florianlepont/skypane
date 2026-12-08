@@ -355,6 +355,8 @@ def test_ops_service_shape():
     service = _parse_unit("skypane-ops.service")
     assert service["Unit"]["ConditionPathExists"] == "/etc/skypane/ops-token"
     assert service["Service"]["User"] == "ubuntu"
+    # provision.sh makes /opt/skypane root:skypane 0750.
+    assert service["Service"]["SupplementaryGroups"] == "skypane"
     assert service["Service"]["LoadCredential"] == "ops-token:/etc/skypane/ops-token"
     cmd = shlex.split(_execstart_full_command("skypane-ops.service"))
     assert cmd[:2] == ["/usr/bin/python3", "/opt/skypane/current/deploy/ops/skypane_ops.py"]

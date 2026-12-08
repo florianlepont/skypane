@@ -107,12 +107,15 @@ def test_unsupported_browser_is_told_plainly_and_nothing_is_attempted(start, lan
     agent = page.evaluate("() => navigator.userAgent")
     assert agent not in page.content()
     assert page.locator("#prepare-alert").get_attribute("role") == "alert"
+    assert page.evaluate(
+        "() => document.getElementById('prepare-alert').nextElementSibling"
+        ".classList.contains('pair-steps')"), "the notice sits above the steps"
     assert _active_steps(page) == ["type"]
     for control in ("#prepare-connect", "#prepare-go", "#prepare-type", "#prepare-release"):
         assert page.locator(control).is_disabled(), control
     asked = [entry for entry in fp.trace(page) if "/fleet/prepare/" in entry or "Port" in entry]
     assert asked == [], "no release file was asked for and no port was requested"
-    assert page.locator(".prepare-recent").count() == 1, "the rest of the page is intact"
+    assert page.locator(".pair-card").count() == 1, "the rest of the page is intact"
     assert rig.watch.page_errors == []
 
 
@@ -380,11 +383,7 @@ def test_the_recorded_pack_capacity_is_stated_and_no_note_is_offered(start, lang
     assert page.locator("#prepare-done-note").count() == 0
     commit = [r for r in rig.requests if r.url.endswith("/fleet/prepare/commit")]
     assert "note=" not in commit[0].post_data
-    conn = fleet_db.connect(rig.server.state_dir)
-    try:
-        (record,) = fleet_ops.recent_preparations(conn, 5)
-    finally:
-        conn.close()
+    (record,) = fp.prepared_records(rig.server.state_dir)
     assert record.pack_nominal_mah == hardware.get_profile(LIVE).pack.nominal_mah
 
 

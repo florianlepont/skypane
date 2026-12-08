@@ -612,9 +612,8 @@ It shows one step at a time, numbered, with Continue between the first two:
 
 Nothing else is written: no network name, no password and no static address.
 The finished panel shows the type's recorded battery capacity, a "Print the
-label" button and the first-contact line. Below the page a list of the most
-recently prepared frames, each with a link to its label, lets you print one
-again.
+label" button and the first-contact line. The page keeps no list of earlier
+frames.
 
 **What the page refuses, and why.** Whatever it refuses, nothing is written,
 the page resets the chip and closes the port, and a board that was running

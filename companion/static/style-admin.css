@@ -2194,16 +2194,6 @@ a.pair-link--primary:hover {
   margin: 0;
 }
 
-.prepare-recent {
-  max-width: 35rem;
-  margin-top: var(--space-lg);
-}
-
-.prepare-recent__id {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
 .prepare-details > summary {
   display: flex;
   align-items: center;

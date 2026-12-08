@@ -20,6 +20,9 @@ Type=simple
 # (no NoNewPrivileges, no ProtectSystem), unlike every other SkyPane unit.
 User=ubuntu
 Group=ubuntu
+# /opt/skypane is root:skypane 0750, so the script under it is only
+# reachable through the skypane group.
+SupplementaryGroups=skypane
 # The token file stays root-only (0600); systemd copies it into a
 # per-service credential directory that only this unit can read.
 LoadCredential=ops-token:/etc/skypane/ops-token
