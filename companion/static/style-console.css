@@ -1176,6 +1176,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-radius: 0;
   }
 
+  /* The rollout card keeps its heavier outline in the colour of its state. */
+  .dashboard-shell--console .update-cta.update-cta--rollout {
+    border-width: 2px;
+  }
+
   .dashboard-shell--console .update-cta__row {
     padding: var(--space-sm);
     gap: var(--space-sm);
@@ -1220,6 +1225,17 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     min-height: var(--console-control-h);
     min-width: 0;
     padding: 0 var(--space-12);
+  }
+
+  /* The hardware type switch of the policy page is a 28px track of 24px links. */
+  .dashboard-shell--console .release-type-nav .personalisation-nav__link {
+    min-height: var(--console-control-h);
+    padding: 2px;
+  }
+
+  .dashboard-shell--console .release-type-nav .personalisation-nav__link > span {
+    min-height: calc(var(--console-control-h) - 4px);
+    line-height: calc(var(--console-control-h) - 4px);
   }
 
   /* The hardware type switch of Releases is a 28px track of 22px choices. */
@@ -1379,7 +1395,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-icon-button,
   .dashboard-shell--console .console-back,
   .dashboard-shell--console .fleet-back,
-  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main),
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link),
   .dashboard-shell--console .battery-unit__option {
     position: relative;
   }
@@ -1393,7 +1409,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame a.row-action::after,
   .dashboard-shell--console .fleet-frame a.fleet-retire__link::after,
   .dashboard-shell--console .fleet-frame .fleet-step::after,
-  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main)::after {
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link)::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
