@@ -33,7 +33,7 @@ key-files:
     - .claude/skills/sketch-findings-skypane/references/tokens-and-theming.md
     - .claude/skills/sketch-findings-skypane/references/i18n-bilingual.md
 decisions:
-  - "D-25: no space switch in the Console sidebar; a My frames link (Mes frames) sits at the bottom, directly above Account, always shown on a Console page"
+  - "D-25: no space switch in the Console sidebar; a My frames link (Mes cadres) sits at the bottom, directly above Account, always shown on a Console page"
   - "D-26: input and select text is 16px under a coarse pointer only; drawn height stays 28px"
   - "OD-3 (owner validated): --console-line-strong stays #79818F light / #737B8E dark"
   - "The link is marked sidebar-link--to-personal so the device-address crawl tests treat it like the old switch (a destination the server resolves)"
@@ -57,7 +57,7 @@ From 960px every Console page has a flat 176px full-height sidebar on the sideba
 
 ## Owner decisions applied (2026-12-07)
 
-- **D-25 (replaces the two-segment switch, and OD-2):** no space switch in the Console sidebar. A link row "My frames" (French "Mes frames", `nav.back_to_my_frames`) is in the bottom group directly above Account (order: My frames, Account, Sign out). It is an ordinary 28px `.sidebar-link` to `/`, never current, always rendered on a Console page (no condition on the administrator having frames). The arrow is the existing decorative left chevron icon (`aria-hidden`); the text is the accessible name. The personal sidebar and the More sheet keep their switch.
+- **D-25 (replaces the two-segment switch, and OD-2):** no space switch in the Console sidebar. A link row "My frames" (French "Mes cadres", `nav.back_to_my_frames`) is in the bottom group directly above Account (order: My frames, Account, Sign out). It is an ordinary 28px `.sidebar-link` to `/`, never current, always rendered on a Console page (no condition on the administrator having frames). The arrow is the existing decorative left chevron icon (`aria-hidden`); the text is the accessible name. The personal sidebar and the More sheet keep their switch.
 - **D-26:** under a coarse pointer, Console `input` and `select` text is 16px (`--console-field-touch-size`) so iPad Safari does not zoom on focus; the drawn height stays 28px with 79-01's 44px hit-area recipe. Fine pointers keep 13px.
 - **OD-3:** `--console-line-strong` unchanged.
 - D-25, D-26 and OD-3 are recorded in `79-CONTEXT.md`; `79-02-PLAN.md` is amended (first commit, then once more for "always shown").
@@ -67,7 +67,7 @@ From 960px every Console page has a flat 176px full-height sidebar on the sideba
 - **Markup (Console pages only).** `companion/ui/nav.py`: the Console sidebar's bottom group is the My frames link then Account. `companion/ui/shell.py`: no sidebar space switch when the page's space is the Console. Strings in `companion/i18n_fr/nav.py`. Personal pages render byte-identically (the render baseline changes for 7 page keys x 4 only: the fleet pages, the calendar-disconnect page, the not-found page and two `/display/*` pages, all of which render the Console chrome for an administrator with no frame).
 - **Sheet (`style-console.css`, 469 lines).** Shell grid column from `--console-sidebar-w`; flat sidebar (no margin, radius, shadow, blur); 28px items, 16px icon, tint for the current item; sub-heading voice for the group label; the bottom group at the foot; Sign out as a 28px item; the docked bar and the toast regions read `--console-sidebar-w`; flat toasts (`--console-radius`, no shadow); coarse block with the stack recipe and 16px fields; from 1200px the Fleet list stays attached to the sidebar and the Fleet unsaved-changes bar starts after the list.
 - **Tests first.** `test_console_sidebar_link.py` (19 server tests), `test_browser_console_sidebar.py` (36 browser tests: sidebar box, items, personal control, no switch, bottom order and fit, landmark, group label, focus ring, bar and toast offsets with a mutation check, same drawing under touch, 16px fields), `drawn_rects` / `assert_same_drawing` and `assert_touch_target(stacked=True)` in the Console helpers.
-- **Skill.** `navigation.md` (Console sidebar section, no-switch rule, new name row), `accessibility.md` (Console space switch note, Stacked controls, 16px touch fields), `tokens-and-theming.md` (new tokens, offsets), `components.md` (Console variants: toasts), `i18n-bilingual.md` (Mes frames), `SKILL.md` (as-of line 2026-12-08, Navigation and Targets clauses).
+- **Skill.** `navigation.md` (Console sidebar section, no-switch rule, new name row), `accessibility.md` (Console space switch note, Stacked controls, 16px touch fields), `tokens-and-theming.md` (new tokens, offsets), `components.md` (Console variants: toasts), `i18n-bilingual.md` (Mes cadres), `SKILL.md` (as-of line 2026-12-08, Navigation and Targets clauses).
 
 ## Measured
 
@@ -108,13 +108,17 @@ None.
 
 None. The My frames link is a fixed GET link to `/` on Console pages only.
 
+## Owner answers (after the first review of the PR)
+
+1. Keep the existing left chevron for the "My frames" link.
+2. French wording is "Mes cadres", the same as the personal switch and the More row (not "Mes frames"). Applied: `nav.back_to_my_frames` in `companion/i18n_fr/nav.py`, the four tests that assert the label, the render baseline (12 French Console keys only) and the `navigation.md` and `i18n-bilingual.md` notes. Personal pages are untouched.
+3. Fleet list at 350px flush to the sidebar until plan 3: accepted as is.
+4. The one-line edit to the Phase 73 release-policy browser test: accepted, kept.
+5. PR base `main`: confirmed. The group label stays "Admin".
+
 ## Open questions for the owner
 
-1. The arrow of "← My frames" is the existing left chevron, not a new arrow glyph: a new icon would change the shared icon sprite and so every page's HTML. OK, or accept that change?
-2. French is "Mes frames" in the Console sidebar only; the switch and the phone More row still say "Mes cadres". Align them?
-3. Fleet list at 1200px and up: attached flush to the sidebar for now (350px wide, own hairline); its flat look and 320px width come with the Fleet plan. Confirm.
-4. The Phase 73 release-policy browser test was edited by one line (height floor). Confirm that is acceptable or hand it to the Phase 73 owner.
-5. The PR is opened against `main`, not `phase-79-01-console-tokens`, because #801 is already merged.
+None.
 
 ## Self-Check: PASSED
 

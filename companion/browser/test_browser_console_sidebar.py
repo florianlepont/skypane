@@ -151,7 +151,7 @@ def test_my_frames_account_and_sign_out_sit_at_the_bottom_in_that_order(
         assert abs(found["signOut"]["height"] - 28) <= 1 and found["font"] == "13px", found
 
 
-@pytest.mark.parametrize("lang,label", (("en", "My frames"), ("fr", "Mes frames")))
+@pytest.mark.parametrize("lang,label", (("en", "My frames"), ("fr", "Mes cadres")))
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=_viewport_id)
 def test_every_sidebar_label_fits_including_the_my_frames_link(
         new_context, rig, viewport, lang, label):

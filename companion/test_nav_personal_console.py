@@ -32,7 +32,7 @@ CONSOLE_SIDEBAR_EN = [
     "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "My frames", "Account"]
 CONSOLE_SIDEBAR_FR = [
     "Flotte", "Utilisateurs", "Éditeur", "Activité", "Politique de version", "Système",
-    "Mes frames", "Compte"]
+    "Mes cadres", "Compte"]
 
 
 @pytest.fixture

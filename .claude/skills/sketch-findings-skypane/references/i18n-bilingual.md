@@ -9,9 +9,9 @@
   `:` `;` `?` `!`. "FR"/"EN" are identifiers, not translated.
 - Page names: see `navigation.md`; one name per page, the same on the tab, the sidebar and the
   title (Flights / Vols, Location / Lieu, Airlines / Airlines, My frames / Mes cadres, System /
-  Système). The Console sidebar's link back to the personal space is the one place the owner
-  wants the loan word: My frames / Mes frames (`nav.back_to_my_frames`), while the switch and the
-  More sheet keep Mes cadres. Concept words: frame / cadre, look / allure, airline / compagnie. The French word
+  Système). The Console sidebar's link back to the personal space uses the same name as the
+  switch and the More sheet: My frames / Mes cadres (`nav.back_to_my_frames`).
+  Concept words: frame / cadre, look / allure, airline / compagnie. The French word
   "Airlines" never appears in a French value (a catalogue test refuses it). Console bar labels stay
   short (Équipe, Éditeur).
 - Words the latest pages fixed: a retired frame's header reads "Retired · Belonged to <address>" /

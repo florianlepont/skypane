@@ -77,5 +77,5 @@ def test_the_my_frames_link_is_a_plain_never_current_sidebar_link_with_a_decorat
 def test_the_my_frames_link_is_named_in_french():
     prefs.set_request_prefs(lang="fr")
     aside = _aside(_page("fleet"))
-    assert _labels(aside)[-2] == ("/", "Mes frames")
-    assert "Mes cadres" not in aside
+    assert _labels(aside)[-2] == ("/", "Mes cadres")
+    assert aside.count("Mes cadres") == 1 and "space-switch" not in aside

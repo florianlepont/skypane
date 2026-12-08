@@ -102,7 +102,7 @@ the glass panel. Only `static/style-console.css` styles it; the markup is the pe
   is a lighter tint.
 - The group label ("Admin") uses the sub-heading voice: 11px, bold, uppercase, slight tracking,
   text colour. The only hairline is the one between two groups.
-- **No space switch.** The bottom group holds, in order, a "My frames" link ("Mes frames" in
+- **No space switch.** The bottom group holds, in order, a "My frames" link ("Mes cadres" in
   French; a decorative chevron and the text as the accessible name; it goes to the personal Home
   and is never current), then Account. Sign out is the last item, in the footer. The link is
   always shown on a Console page. The personal sidebar and the phone More sheet keep their switch
@@ -145,7 +145,7 @@ shorter bar word except the two Console ones noted).
 | Console: Audit | Activity / Activité | (More) |
 | Console: System | System / Système | same |
 | Space switch and the More sheet's way back | My frames / Mes cadres | |
-| Console sidebar's way back (bottom group) | My frames / Mes frames | |
+| Console sidebar's way back (bottom group) | My frames / Mes cadres | |
 
 Concept words: frame / cadre, look / allure ("special look" is "allure spéciale"), airline /
 compagnie (the French page and tab stay "Airlines" so the label fits the six-tab bar). Style is never called "Personalisation".
