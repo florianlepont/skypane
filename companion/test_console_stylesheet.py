@@ -69,7 +69,7 @@ def scope_offenders(css_text):
 
 
 def test_the_console_sheet_is_registered_and_served(_module_server):
-    assert _console_routes() == ["/static/style-console.css"]
+    assert _console_routes() == ["/static/style-console.css", "/static/style-console-lists.css"]
     assert css_rules(_sheet(_module_server, "/static/style-console.css"))
 
 

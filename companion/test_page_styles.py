@@ -26,13 +26,13 @@ def _sheets(server, route):
     ("/", ["home"]),
     ("/flights", ["c-lists", "flights"]),
     ("/airlines", ["c-lists", "airlines"]),
-    ("/airlines/manage", ["c-lists", "airlines", "console"]),
+    ("/airlines/manage", ["c-lists", "airlines", "console", "console-lists"]),
     ("/display", ["c-console", "c-lists", "display"]),
     ("/display/special-looks", ["c-console", "c-lists", "display"]),
     ("/account", ["c-console", "c-lists", "admin"]),
-    ("/users", ["c-console", "c-lists", "admin", "console"]),
+    ("/users", ["c-console", "c-lists", "admin", "console", "console-lists"]),
     ("/fleet", ["c-console", "c-lists", "display", "admin", "console"]),
-    ("/audit", ["c-console", "c-lists", "admin", "console"]),
+    ("/audit", ["c-console", "c-lists", "admin", "console", "console-lists"]),
     ("/console/versions", ["c-console", "c-lists", "admin", "console"]),
 ])
 def test_a_page_links_the_core_sheet_its_component_sheets_and_its_own_area(server, route, sheets):
@@ -59,16 +59,17 @@ def test_a_retired_console_address_is_still_named_for_the_console_sheet():
 
 @pytest.mark.parametrize("route", ["/fleet/prepare", "/fleet/prepare/label/d_1234", "/device"])
 def test_a_console_page_with_no_named_route_links_the_console_sheet_last(route):
-    assert page_styles.areas_for(route)[-1] == "console"
+    assert page_styles.areas_for(route)[-2:] == ("console", "console-lists")
 
 
-def test_the_prepare_page_links_the_console_sheet_last(server):
-    assert _sheets(server, "/fleet/prepare")[-1] == "/static/style-console.css"
+def test_the_prepare_page_links_the_console_sheets_last(server):
+    assert _sheets(server, "/fleet/prepare")[-2:] == [
+        "/static/style-console.css", "/static/style-console-lists.css"]
 
 
-def test_the_console_sheet_is_the_last_area_sheet():
-    assert static_files.AREA_STYLE_NAMES[-1] == "console"
-    assert page_styles.areas_for("/components")[-1] == "console"
+def test_the_console_sheets_are_the_last_area_sheets():
+    assert static_files.AREA_STYLE_NAMES[-2:] == ("console", "console-lists")
+    assert page_styles.areas_for("/components")[-2:] == ("console", "console-lists")
 
 
 def test_the_home_page_links_no_component_sheet(server):

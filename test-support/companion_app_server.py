@@ -41,7 +41,7 @@ _STYLE_ROUTE = "/static/style.css"
 _AREA_STYLE_ROUTES = tuple(
     "/static/style-%s.css" % name
     for name in ("c-console", "c-lists",
-                 "home", "flights", "airlines", "place", "display", "admin", "console"))
+                 "home", "flights", "airlines", "place", "display", "admin", "console", "console-lists"))
 
 
 def pick_free_port():
