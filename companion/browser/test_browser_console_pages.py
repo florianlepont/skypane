@@ -329,6 +329,18 @@ def test_the_printed_label_is_the_same_with_and_without_the_console_sheets(
 PHONE_PAGES = (SYSTEM, BATTERY, PREPARE, "/fleet/prepare/label/%s")
 
 
+_FREEZE_TIMES = """() => document.querySelectorAll('time[data-relative]').forEach(t => {
+  t.removeAttribute('data-relative');
+  t.textContent = '1m ago';
+})"""
+
+
+def _freeze_relative_times(page):
+    """Give every relative time ("2s ago") a fixed text. The page script rewrites them as the
+    clock runs, which changes their width between two captures; that is time, not styling."""
+    page.evaluate(_FREEZE_TIMES)
+
+
 @pytest.mark.parametrize("path", PHONE_PAGES, ids=["system", "battery", "prepare", "label"])
 def test_a_phone_computes_the_same_with_and_without_the_console_sheets(new_context, rig, path):
     path = path % (rig.seed.live_id if "frame=" in path else rig.label_id) if "%s" in path else path
@@ -336,6 +348,7 @@ def test_a_phone_computes_the_same_with_and_without_the_console_sheets(new_conte
         if path == PREPARE:
             # The page script has loaded the releases and enabled its first step.
             page.wait_for_function("() => document.getElementById('prepare').dataset.state === 'idle'")
+        _freeze_relative_times(page)
         with_sheets = capture_computed(page)
         assert set_console_sheets_enabled(page, False) >= 1
         without = capture_computed(page)

@@ -138,7 +138,7 @@ def test_section_labels_are_visible_and_each_card_has_a_header_and_right_aligned
     assert "Last off-box backup" in cards["backup"][1]
     # The two route directory topics add three cards (VRS, adsbdb, answered by). The Console-only
     # list after the topic groups repeats the cards, so the topic groups are counted alone.
-    topic_groups = page.split('<div class="system-list"')[0]
+    topic_groups = page.split('<div class="system-list ')[0]
     assert topic_groups.count('class="sys-card__head"') == 7
     assert topic_groups.count('<dl class="sys-card__facts">') == 2
 
