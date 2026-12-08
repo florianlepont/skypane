@@ -183,7 +183,8 @@ def assert_hit_target(page, selector, where, minimum=MIN_HIT_TARGET_PX):
 
 # --- computed-style capture, sheet toggle, flatness and touch probes ----------------------
 
-SWEPT_CONSOLE_ROUTES = ("/fleet", "/users", "/audit", "/airlines/manage")
+SWEPT_CONSOLE_ROUTES = (
+    "/fleet", "/users", "/audit", "/airlines/manage", "/fleet?view=system", "/fleet/prepare")
 
 
 def capture_computed(page):

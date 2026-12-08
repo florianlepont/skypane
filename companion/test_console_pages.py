@@ -217,3 +217,15 @@ def test_a_device_page_does_not_exist_so_the_console_has_none_to_style(system_se
     """A failure here reads: a /device page exists and needs its own Console styling."""
     assert _get(system_server, "/device") == _get(system_server, "/no-such-page")
     assert _get(system_server, "/device")[0] == 404
+
+
+@pytest.mark.parametrize("lang, name", [("en", "Fleet"), ("fr", "Flotte")])
+def test_the_system_page_opens_with_one_hidden_back_link_to_the_fleet_list(
+        system_server, lang, name):
+    _status, html = _get(system_server, "/fleet?view=system", lang)
+    links = companion_markup.parse_html(html).select("a.console-back")
+    assert len(links) == 1
+    link = links[0]
+    assert link.attrs["href"] == "/fleet" and "hidden" in link.attrs
+    assert "data-console-only" in link.attrs and link.text().strip() == name
+    assert html.index('class="console-back"') < html.index("fleet-blocks--system")

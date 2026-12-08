@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from companion import auth, battery
+from companion.browser.test_browser_console_helpers import on_console_desktop
 from companion.browser.test_browser_battery_helpers import _seed_charging
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, _assert_no_page_overflow, _login, _set_ui_theme,
@@ -96,7 +97,10 @@ def test_the_card_overflows_nowhere_and_keeps_its_targets_at_44px(
                 where, selector, box, card)
         for unit in ("percent", "mv"):
             box = page.locator('.battery-unit__option[data-unit="%s"]' % unit).bounding_box()
-            assert box["height"] >= 44 - 0.5 and box["width"] >= 44, (where, unit, box)
+            # The Console draws the switch as a 28px track of 24px choices and adds the 44px
+            # hit area only under a coarse pointer.
+            floor = 24 if on_console_desktop(page) else 44
+            assert box["height"] >= floor - 0.5 and box["width"] >= 44, (where, unit, box)
         readings = page.locator(ROW + " .battery-readings").bounding_box()
         assert abs(readings["width"] - card["width"]) <= 2, "the readings run the card's full width"
         assert page.locator(ROW + " .battery-readings table").is_visible(), "no tap needed"

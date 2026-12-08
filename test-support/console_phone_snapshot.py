@@ -3,7 +3,8 @@
 """Phone and tablet computed-style probe of the Console routes: a measuring instrument, not a test.
 
 Visits the Fleet list, the seeded live, pending and retired frame screens, the System view,
-Users, Activity and the Editor as the administrator, at 390px and 768px in both explicit UI
+the live frame's Battery page, Prepare a frame, the label page of a prepared frame, Users,
+Activity and the Editor as the administrator, at 390px and 768px in both explicit UI
 themes, and serialises every element's resolved `getComputedStyle()` (plus its `::before` and
 `::after`) into one JSON document keyed "route|width|theme". Run on a base checkout and on a
 branch, the two captures prove the Console layouts below 960px compute exactly what they did:
@@ -44,7 +45,8 @@ from companion.browser.test_browser_ux_helpers import seed_state_dir  # noqa: E4
 WIDTHS = (390, 768)
 HEIGHT = 900
 THEMES = ("light", "dark")
-_FRAME_WORDS = {"live": "live_id", "pending": "pending_id", "retired": "retired_id"}
+_FRAME_WORDS = {
+    "live": "live_id", "pending": "pending_id", "retired": "retired_id", "label": "label_id"}
 # (name, path) of every captured route; a frame screen's path is built from the seed.
 ROUTES = (
     ("/fleet", "/fleet"),
@@ -52,6 +54,9 @@ ROUTES = (
     ("frame:pending", "/fleet?frame={pending}"),
     ("frame:retired", "/fleet?frame={retired}"),
     ("/fleet?view=system", "/fleet?view=system"),
+    ("frame:live battery", "/fleet?frame={live}&view=battery"),
+    ("/fleet/prepare", "/fleet/prepare"),
+    ("label", "/fleet/prepare/label/{label}"),
     ("/users", "/users"),
     ("/audit", "/audit"),
     ("/airlines/manage", "/airlines/manage"),
@@ -114,6 +119,22 @@ def snapshot(base_url, session, seed):
     return result
 
 
+def _prepare_one_frame(state_dir, seed):
+    """Prepare a frame so Prepare a frame lists it and its label page exists; its label id goes on
+    `seed`. The public address is set in the environment, as a deployed server has it."""
+    from companion import oidc
+    from server import fleet_db, fleet_ops, hardware
+
+    os.environ[oidc.ENV_PUBLIC_URL] = "https://frames.example.test"
+    conn = fleet_db.connect(state_dir)
+    try:
+        seed.label_id = fleet_ops.prepare_commit(
+            conn, state_dir, "02:00:00:00:00:01", hardware.LEGACY_KEY, "fw-v1.2.2", "ab" * 32,
+            fx.ACTOR).label_id
+    finally:
+        conn.close()
+
+
 def capture(out_path):
     """Seed, serve under the frozen clock, capture, write `out_path` as JSON."""
     now_iso = companion_render_snapshot.FROZEN_NOW
@@ -122,6 +143,7 @@ def capture(out_path):
         with companion_render_snapshot.frozen_clock(now_iso):
             seed_state_dir(state_dir)
             seed = fx.seed_fleet(state_dir)
+            _prepare_one_frame(state_dir, seed)
             server = companion_app_server.InProcessAppServer(state_dir)
             try:
                 data = snapshot(server.base_url(), fx.admin_cookie(state_dir), seed)

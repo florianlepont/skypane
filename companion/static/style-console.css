@@ -976,6 +976,107 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
+/* The remaining Console pages from 960px: the way back from Battery and Versions to the frame is
+ * a 28px link, and Prepare a frame is plain steps (no card around them, a hairline between
+ * them) with 28px controls. Nothing is hidden or reordered, and the markup is the page's own. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-back {
+    min-height: var(--console-control-h);
+    height: var(--console-control-h);
+    margin-bottom: var(--space-sm);
+  }
+
+  .dashboard-shell--console .battery-status,
+  .dashboard-shell--console .battery-latest {
+    border-radius: var(--radius-chip);
+  }
+
+  /* The Percentage and Voltage switch is a 28px track of 24px choices, like the other segmented
+   * controls. */
+  .dashboard-shell--console .battery-unit {
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-control);
+  }
+
+  .dashboard-shell--console .battery-unit__option {
+    height: calc(var(--console-control-h) - 4px);
+    min-height: 0;
+    min-width: 0;
+    padding: 0 var(--space-12);
+    border-radius: var(--radius-chip);
+  }
+
+  .dashboard-shell--console .pair-card {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .pair-card__main {
+    padding: 0;
+  }
+
+  .dashboard-shell--console #prepare .pair-steps {
+    gap: 0;
+  }
+
+  .dashboard-shell--console .prepare-step {
+    padding-block: var(--space-sm);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .prepare-step__content > .pair-step__title {
+    font-family: inherit;
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .prepare-done {
+    border-top-color: var(--console-line);
+  }
+
+  .dashboard-shell--console .pair-form__actions button,
+  .dashboard-shell--console a.pair-form__cancel {
+    min-height: var(--console-control-h);
+    min-width: 0;
+  }
+
+  .dashboard-shell--console a.pair-link,
+  .dashboard-shell--console .prepare-recent a.fleet-action-button {
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    min-width: 0;
+    padding: 0 var(--space-12);
+  }
+
+  .dashboard-shell--console .prepare-details > summary {
+    min-height: var(--console-control-h);
+  }
+
+  .dashboard-shell--console .prepare-address {
+    min-height: var(--console-control-h);
+    padding-block: var(--space-xs);
+  }
+
+  .dashboard-shell--console .prepare-recent {
+    margin-top: var(--space-md);
+  }
+
+  .dashboard-shell--console .prepare-recent .group {
+    overflow: visible;
+    border-width: 1px 0;
+    border-color: var(--console-line);
+    border-radius: 0;
+    background: transparent;
+  }
+}
+
 /* Touch laptops and tablets from 960px draw exactly the same compact controls. Only the
  * target grows, invisibly, to 44px: a pseudo-element on buttons and segmented choices, a
  * transparent border on fields (which cannot draw a pseudo-element). Nothing drawn moves and
@@ -1121,7 +1222,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame a.fleet-retire__link,
   .dashboard-shell--console .fleet-frame .fleet-step,
   .dashboard-shell--console .fleet-icon-button,
-  .dashboard-shell--console .console-back {
+  .dashboard-shell--console .console-back,
+  .dashboard-shell--console .fleet-back,
+  .dashboard-shell--console .battery-unit__option {
     position: relative;
   }
 
@@ -1165,9 +1268,40 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     z-index: -1;
   }
 
+  /* Prepare a frame: the steps, their controls and the list of prepared frames are one stack. */
+  .dashboard-shell--console .pair-card,
+  .dashboard-shell--console .prepare-recent {
+    isolation: isolate;
+  }
+
+  .dashboard-shell--console .pair-card *,
+  .dashboard-shell--console .prepare-recent * {
+    pointer-events: none;
+  }
+
+  .dashboard-shell--console .pair-card :is(a[href], button, input, select, textarea, summary, label),
+  .dashboard-shell--console .prepare-recent :is(a[href], button, input, select, textarea, summary, label) {
+    pointer-events: auto;
+  }
+
+  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary),
+  .dashboard-shell--console .prepare-recent a.fleet-action-button {
+    position: relative;
+  }
+
+  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary)::after,
+  .dashboard-shell--console .prepare-recent a.fleet-action-button::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
+    z-index: -1;
+  }
+
   /* The header's icon buttons and the back link are not in a stack: nothing drawn is near them. */
   .dashboard-shell--console .fleet-icon-button::after,
-  .dashboard-shell--console .console-back::after {
+  .dashboard-shell--console .console-back::after,
+  .dashboard-shell--console .fleet-back::after,
+  .dashboard-shell--console .battery-unit__option::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
