@@ -190,6 +190,15 @@ frame). Console label "Airline editor", bar label "Editor".
   name or picture reopens its dialog on that row.
 - Artwork has no "Revert to default" and no separate Customise: one upload entry per type.
 
+**Console from 960px:** the table is flat (no card, no corners, a hairline under every row) and its rows are 32px
+under a plain header. Each airline row leads, after the expand control, with a decorative 44x26 thumbnail on the
+tint (the default type's picture, or a dashed empty frame); the thumbnail carries `data-console-only` and the name
+stays the row's label. A type row keeps its own 44x26 picture, or, without one, the dimmed inherited picture of the
+airline; a type that can take a picture shows a dashed 44x26 add slot with the picture button inside it. The
+70rem switch is unchanged: below 70rem the rows are flat card-form rows, from 70rem the rows are grid lines of the
+same tracks with the table's own tags and roles kept. The "Missing illustrations" label uses the sub-heading voice
+and its rows are 34px. Row menus, chips and the search field use the compact 28px sizes.
+
 ## Fleet (administrator: `console/fleet_view.py`, `fleet_page.py`, `pages/fleet_*.py`, `style-admin.css`)
 
 - **List** (`/fleet`): the page opens on the list of frames, never on the first frame; from 1200px the pane beside
@@ -384,12 +393,25 @@ top of their neighbours' hit areas.
   hours. The role and delete confirmations have even margins and one sentence.
 - The Active switch acts in place with a toast.
 
+**Console from 960px:** the list is flat, with no card, shadow or radius. Below 79.5rem each person is one 34px
+hairline row (a 22px avatar, the address, the status pill, "Role · frames", the Active switch and the "..." menu);
+from 79.5rem it is a table of 32px rows under a plain header (no fill, no card). Pills are 4px-radius, the Active
+switch is a 40x24 track, the menu trigger is 28px and the menu items are 28px with the danger entry kept. A touch
+pointer draws the same rows and controls; only an invisible 44px hit area is added around each control, through the
+stack recipe described in `components.md`.
+
 ## Audit (`pages/audit_page.py`, `style-c-lists.css`)
 
 One glass list. The category filter is a single line on a phone that scrolls sideways (the
 current category filled and opened into view, the right edge faded); from 700px it is the full-width
 track. An opened event shows its details in a tinted panel, label left (a 6rem column, 80% text
 ink) and value right.
+
+**Console from 960px:** Activity is a list of flat 34px hairline rows with no card (the event, then the relative
+time, then the actor), the head labels and the pager are 28px controls with a strong edge, the category chips and
+the search field are 28px, and the details of an opened event keep the tinted panel. Group labels, where a page has
+them, use the sub-heading voice (11px bold uppercase). A touch pointer draws the same rows and adds only the
+invisible 44px hit areas.
 
 ## Account (`pages/account_page.py`)
 
