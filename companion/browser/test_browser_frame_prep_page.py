@@ -16,7 +16,7 @@ import fleet_console_support as fx
 import frame_prep_browser_support as fp
 import skypane_frame_set as built
 from companion import auth
-from server import fleet_db, fleet_ops, hardware
+from server import fleet_db, hardware
 
 pytestmark = pytest.mark.browser
 
@@ -132,9 +132,9 @@ def _commit_body(rig):
 
 
 def _stored_record(state_dir):
+    (record,) = fp.prepared_records(state_dir)
     conn = fleet_db.connect(state_dir)
     try:
-        (record,) = fleet_ops.recent_preparations(conn, 5)
         stored = json.loads(fleet_db.meta_get(conn, "frame_prep:" + record.mac))
         return record, stored
     finally:

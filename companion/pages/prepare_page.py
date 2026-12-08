@@ -17,14 +17,11 @@ The markup carries no secret, MAC address or hash. The script receives its
 addresses and wording as one JSON attribute on the mount element. Every
 dynamic value is escaped here.
 """
-import datetime
 import json
 from typing import NamedTuple
 
 from companion import i18n, prefs
 from companion.ui import components as ui_components
-from companion.ui import groups as ui_groups
-from companion.ui import time as ui_time
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -57,7 +54,6 @@ DONE_ID = "prepare-done"
 LABEL_LINK_ID = "prepare-label-link"
 CONTACT_ID = "prepare-contact"
 ADDRESS_ERROR_ID = "prepare-address-error"
-RECENT_MAX = 20
 
 # The three steps, in order, with the attribute the script moves between them.
 STEP_TYPE, STEP_PORT, STEP_CHECK = "type", "port", "check"
@@ -85,9 +81,6 @@ _FACT_ADDRESS = i18n.msg("admin_prepare.fact_address", "Address")
 _TYPE_LABEL = i18n.msg("admin_prepare.type_label", "Hardware type")
 _TYPE_OPTION = i18n.msg(
     "admin_prepare.type_option", "%s \u2013 %s mAh battery pack")
-_PACK_HINT = i18n.msg(
-    "admin_prepare.pack_hint",
-    "Each type shows the battery pack that is recorded with the frame.")
 _RELEASE_LABEL = i18n.msg("admin_prepare.release_label", "Release")
 _NO_RELEASE = i18n.msg(
     "admin_prepare.no_release", "No release can be flashed yet.")
@@ -130,14 +123,6 @@ _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
 _CONTACT_HINT = i18n.msg(
     "admin_prepare.contact_hint",
     "This frame has no network yet. Its owner sets it up from a phone.")
-_RECENT_TITLE = i18n.msg("admin_prepare.recent_title", "Recently prepared frames")
-_RECENT_EMPTY = i18n.msg(
-    "admin_prepare.recent_empty", "No frame has been prepared yet.")
-_RECENT_PREPARED = i18n.msg("admin_prepare.recent_prepared", "Prepared %s")
-_RECENT_RESET = i18n.msg("admin_prepare.recent_reset", "Reset %s")
-_RECENT_LINK = i18n.msg("admin_prepare.recent_link", "Label")
-_RECENT_LINK_ARIA = i18n.msg(
-    "admin_prepare.recent_link_aria", "Open the label of frame %s")
 
 # The wording the script shows, by key. The failure texts name the step that
 # failed; the verify text takes the name of the region that did not read back.
@@ -238,7 +223,6 @@ _SCRIPT_TEXTS = {
         "Wait a little before trying again."),
     "number_sample": i18n.msg("admin_prepare.number_sample", "10,000"),
     "pack_value": i18n.msg("admin_prepare.pack_value", "%s mAh"),
-    "contact_label": _CONTACT_LABEL,
     "contact_enrolled": i18n.msg(
         "admin_prepare.contact_enrolled",
         "Enrolled: the frame has introduced itself to the server"),
@@ -265,31 +249,19 @@ def script_config(urls, messages=None):
 
 
 
-class RecentRow(NamedTuple):
-    """One prepared frame in the list: its label id, its type's name, when it
-    was last prepared (epoch seconds) and whether that was a reset."""
-
-    label_id: str
-    type_name: str
-    when: int
-    reset: bool = False
-
-
 class PrepareView(NamedTuple):
     """What the page shows. `releases` maps each hardware type to the
     releases that can be flashed, `labels` and `packs` map a type to its name
     and its standard battery pack in mAh, `urls` carries the addresses the
     script calls, `address_set` is whether the device address is configured
-    and valid, `recent` is the latest prepared frames (None when the fleet
-    database could not be read) and `recommended` maps a type to the version
-    its release policy recommends (None or a missing type: none is)."""
+    and valid and `recommended` maps a type to the version its release
+    policy recommends (None or a missing type: none is)."""
 
     releases: dict
     labels: dict
     packs: dict
     urls: dict
     address_set: bool
-    recent: tuple | None
     recommended: dict | None = None
 
 
@@ -361,7 +333,7 @@ def picker_html(releases, labels, packs, *, disabled=False, recommended=None):
         i18n.t(_RECOMMENDED), "ok", attrs=' id="%s" hidden' % RECOMMENDED_ID)
     return (
         field_html(TYPE_ID, _TYPE_LABEL, '<select id="%s"%s>%s</select>' % (
-            TYPE_ID, off, _type_options(flashable, labels, packs)), _PACK_HINT)
+            TYPE_ID, off, _type_options(flashable, labels, packs)))
         + field_html(RELEASE_ID, _RELEASE_LABEL, '<select id="%s"%s>%s</select>' % (
             RELEASE_ID, off, _release_options(flashable, first_type, recommended or {})),
             head_extra=pill))
@@ -520,38 +492,6 @@ def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
         label, another)
 
 
-def _date_text(epoch):
-    local = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).astimezone(
-        ui_time.display_zone())
-    return "%d %s %d, %s" % (
-        local.day, ui_time.month_abbr(local.month), local.year, local.strftime("%H:%M"))
-
-
-def _recent_row(row):
-    when = i18n.t(_RECENT_RESET if row.reset else _RECENT_PREPARED) % _date_text(row.when)
-    detail = '%s<span class="mono prepare-recent__id">%s</span>' % (_esc(when), _esc(row.label_id))
-    link = '<a class="fleet-action-button row__trailing" href="%s" aria-label="%s">%s</a>' % (
-        _esc(LABEL_ROUTE_PREFIX + row.label_id),
-        _esc(i18n.t(_RECENT_LINK_ARIA) % row.label_id), _t(_RECENT_LINK))
-    return ui_groups.row(row.type_name, detail_html=detail, trailing_html=link)
-
-
-def recent_html(recent):
-    """The latest prepared frames, each with its label link; an empty state
-    when there are none. `recent` None (an unreadable database) shows nothing."""
-    if recent is None:
-        return ""
-    rows = "".join(_recent_row(row) for row in recent[:RECENT_MAX])
-    if not rows:
-        return ui_groups.group_panel(
-            '<p class="text-label">%s</p>' % _t(_RECENT_EMPTY),
-            label=i18n.t(_RECENT_TITLE), label_id="prepare-recent-title",
-            extra_class="prepare-recent")
-    return ui_groups.group(
-        rows, label=i18n.t(_RECENT_TITLE), label_id="prepare-recent-title",
-        extra_class="prepare-recent")
-
-
 def shell_html(view, steps, done, config, intent="", noscript=_NOSCRIPT, noscript_steps=()):
     """The card that holds a flow: the notices, the steps, the status line,
     the finished panel and the details for support, mounted for the page
@@ -585,10 +525,8 @@ def _card_html(view):
 
 
 def render(view):
-    """The page body: the three steps and, below them, the prepared frames.
-    With no flashable release there is nothing to step through, so the page
-    says so and lists the frames already prepared."""
+    """The page body: the three steps. With no flashable release there is
+    nothing to step through, so the page says so."""
     if not any(view.releases.values()):
-        return (
-            '<p class="text-label">%s</p>' % _t(_NO_RELEASE)) + recent_html(view.recent)
-    return _card_html(view) + recent_html(view.recent)
+        return '<p class="text-label">%s</p>' % _t(_NO_RELEASE)
+    return _card_html(view)

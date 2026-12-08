@@ -34,8 +34,6 @@ MESSAGES = {
     "admin_prepare.fact_type": "Type de matériel",
     "admin_prepare.fact_address": "Adresse",
     "admin_prepare.type_option": "%s \u2013 batterie de %s mAh",
-    "admin_prepare.pack_hint":
-        "Chaque type indique la batterie qui est enregistrée avec le cadre.",
     "admin_prepare.port_help":
         "Branchez le cadre à cet ordinateur avec un câble USB et appuyez sur "
         "son bouton Reset, puis choisissez son port USB. Rien n’est écrit à "
@@ -62,12 +60,6 @@ MESSAGES = {
     "admin_prepare.contact_hint":
         "Ce cadre n’a pas encore de réseau. Son propriétaire le définit "
         "depuis un téléphone.",
-    "admin_prepare.recent_title": "Cadres préparés récemment",
-    "admin_prepare.recent_empty": "Aucun cadre n’a encore été préparé.",
-    "admin_prepare.recent_prepared": "Préparé le %s",
-    "admin_prepare.recent_reset": "Réinitialisé le %s",
-    "admin_prepare.recent_link": "Étiquette",
-    "admin_prepare.recent_link_aria": "Ouvrir l’étiquette du cadre %s",
     "admin_prepare.loading": "Chargement des fichiers de la version…",
     "admin_prepare.ready_to_connect":
         "Branchez le cadre, appuyez sur son bouton Reset, puis choisissez le "

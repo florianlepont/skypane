@@ -446,6 +446,21 @@ def _rows(state_dir, table, mac):
         conn.close()
 
 
+def prepared_records(state_dir):
+    """The preparation records of the frames whose label the fleet database
+    still resolves, in no particular order."""
+    from server import fleet_db, fleet_ops
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        prefix = fleet_ops.LABEL_META_PREFIX
+        keys = [row["key"] for row in conn.execute(
+            "SELECT key FROM meta WHERE substr(key, 1, ?) = ?", (len(prefix), prefix))]
+        found = (fleet_ops.prepared_record(conn, key[len(prefix):]) for key in keys)
+        return [record for record in found if record is not None]
+    finally:
+        conn.close()
+
+
 def pending_rows(state_dir, mac):
     return _rows(state_dir, "pending_devices", mac)
 
