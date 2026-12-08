@@ -1,20 +1,21 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: 71
-current_phase_name: Battery History Retention and Fleet Read-Out
+current_phase: 74
+current_phase_name: Frame Preparation from the Admin Console
 current_plan: N/A
 status: executing
-stopped_at: Completed 73-13-PLAN.md (Phase 73 complete; deployed to production 2026-12-06 by manual workflow dispatch)
-last_updated: "2026-12-06T17:17:51.659Z"
-last_activity: 2026-12-06
-last_activity_desc: Phase 73 complete, verified, secured and deployed to production
-state_head: 77b1876315d70db6e986142f9ff148e70df542d0
+stopped_at: Phase 71 complete, ready to execute Phase 74
+last_updated: "2026-12-08T06:08:40.674Z"
+last_activity: 2026-12-08
+last_activity_desc: Phase 71 complete, transitioned to Phase 74
+state_head: b6e92a5a33179415f739dfa69a9ff9a863f95b6a
 progress:
   total_phases: 9
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 55
-  completed_plans: 42
+  completed_plans: 46
+  percent: 33
 milestone_name: Ready to give
 ---
 
@@ -29,12 +30,12 @@ See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/R
 
 ## Current Position
 
-Phase: 71 — Battery History Retention and Fleet Read-Out
-Plan: 10
+Phase: 74 — Frame Preparation from the Admin Console
+Plan: 15
 Status: Ready to execute
-Last activity: 2026-12-06 — Phase 73 complete, verified, secured and deployed to production
+Last activity: 2026-12-08 — Phase 71 complete, transitioned to Phase 74
 
-Progress: [██░░░░░░░░] 22%
+Progress: [███░░░░░░░] 33%
 
 ## Progress
 
@@ -78,5 +79,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-06T17:17:50.356Z
-Stopped at: Completed 73-13-PLAN.md (Phase 73 complete; deployed to production 2026-12-06 by manual workflow dispatch)
+Stopped at: Phase 71 complete, ready to execute Phase 74
 Resume file: None

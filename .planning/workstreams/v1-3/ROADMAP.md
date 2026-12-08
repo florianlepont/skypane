@@ -48,7 +48,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - Integer phases are planned milestone work, continuing from v1.2 (Phase 70). Phase 70.1 belongs to v1.4 and is not used here.
 - Decimal phases are urgent insertions created only when needed.
 
-- [ ] **Phase 71: Battery History Retention and Fleet Read-Out** - Every frame's battery history, the live one included, is bounded, archived before a wipe and readable for the whole fleet from a recorded clean date.
+- [x] **Phase 71: Battery History Retention and Fleet Read-Out** - Every frame's battery history, the live one included, is bounded, archived before a wipe and readable for the whole fleet from a recorded clean date. (completed 2026-12-08)
 - [x] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
 - [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
 - [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
@@ -76,19 +76,19 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 **Not in this phase**: export tokens scoped to frames or hardware types (TOK-01, v2); any change to a displayed battery curve.
 **Must not break**: `stub-server/test_measured_fields_freeze.py`, the live frame's battery display, and the rows the Phase 47.1 baseline reads.
 **Research**: standard patterns (stdlib `sqlite3` roll-ups, `VACUUM INTO`, the existing `poll_cycles` pruning).
-**Plans:** 10 plans (4 waves)
+**Plans:** 11/10 plans complete (4 waves)
 
 Plans:
-- [ ] 71-01-PLAN.md — Tracer: history.db step 2 (`device_health_hourly`), roll-up core, one-frame admin read-out route; roll-up correctness; schema contract (wave 1)
-- [ ] 71-02-PLAN.md — Clean cut-off date: repair report dates, `--record-clean-since` with audit, `fleet.db` meta reader, runbook (wave 1)
-- [ ] 71-03-PLAN.md — Nightly job complete: live gate on the cut-off, every frame file, horizon cases, CLI and dry run, conversion, reclaim, concurrency and scale (wave 2)
-- [ ] 71-04-PLAN.md — Archive before wipe: `history_archive`, reactivate/reassign/remove through `fleet_ops` and `fleet_cli`, backup `history-archive/` (wave 2)
-- [ ] 71-05-PLAN.md — Read-out complete: frame list, frame/type/date filters, exactly once beyond 100,000 rows, live clean start, audit of reads (wave 2)
-- [ ] 71-06-PLAN.md — Readers unchanged after a prune: daily averages merge, retention guard, docs (wave 2)
-- [ ] 71-07-PLAN.md — Console: archive refusal message and Activity labels, EN/FR (wave 3)
-- [ ] 71-08-PLAN.md — Console: System "Battery history" tile and block, Battery page link, browser and real-device check (wave 3)
-- [ ] 71-09-PLAN.md — systemd unit and timer (not auto-enabled), `activate.sh`, README, ARCHITECTURE, mypy list (wave 3)
-- [ ] 71-10-PLAN.md — Production after the Phase 47.1 gate: owner records the cut-off, dry run on the VPS, owner enables the timer, BATTERY-MODEL record (wave 4, checkpoints)
+- [x] 71-01-PLAN.md — Tracer: history.db step 2 (`device_health_hourly`), roll-up core, one-frame admin read-out route; roll-up correctness; schema contract (wave 1)
+- [x] 71-02-PLAN.md — Clean cut-off date: repair report dates, `--record-clean-since` with audit, `fleet.db` meta reader, runbook (wave 1)
+- [x] 71-03-PLAN.md — Nightly job complete: live gate on the cut-off, every frame file, horizon cases, CLI and dry run, conversion, reclaim, concurrency and scale (wave 2)
+- [x] 71-04-PLAN.md — Archive before wipe: `history_archive`, reactivate/reassign/remove through `fleet_ops` and `fleet_cli`, backup `history-archive/` (wave 2)
+- [x] 71-05-PLAN.md — Read-out complete: frame list, frame/type/date filters, exactly once beyond 100,000 rows, live clean start, audit of reads (wave 2)
+- [x] 71-06-PLAN.md — Readers unchanged after a prune: daily averages merge, retention guard, docs (wave 2)
+- [x] 71-07-PLAN.md — Console: archive refusal message and Activity labels, EN/FR (wave 3)
+- [x] 71-08-PLAN.md — Console: System "Battery history" tile and block, Battery page link, browser and real-device check (wave 3)
+- [x] 71-09-PLAN.md — systemd unit and timer (not auto-enabled), `activate.sh`, README, ARCHITECTURE, mypy list (wave 3)
+- [x] 71-10-PLAN.md — Production after the Phase 47.1 gate: owner records the cut-off, dry run on the VPS, owner enables the timer, BATTERY-MODEL record (wave 4, checkpoints)
 
 ### Phase 72: Diagnostics Server and Privacy Disclosure
 
@@ -304,7 +304,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 71. Battery History Retention and Fleet Read-Out | v1.3 | 0/10 | Planned | - |
+| 71. Battery History Retention and Fleet Read-Out | v1.3 | 11/10 | Complete    | 2026-12-08 |
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 0/TBD | Not started | - |
