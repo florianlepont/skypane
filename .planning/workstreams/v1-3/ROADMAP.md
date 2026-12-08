@@ -293,7 +293,7 @@ Plans:
 **Not in this phase**: any change to the personal space or the phone layout (bottom tab bar, More sheet, phone page layouts), the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the phone layout, the design-system drift test, the one Primary navigation landmark.
 **Research**: standard patterns, one pass over the shared CSS to find what the Console and the personal pages share.
-**Plans:** 6/8 plans executed (8 waves)
+**Plans:** 7/8 plans executed (8 waves)
 
 Plans:
 - [x] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
@@ -302,7 +302,7 @@ Plans:
 - [x] 79-04-PLAN.md — Users, Editor and Activity as flat lists and 32px tables, Editor thumbnails and dashed add slots with the inherited picture kept (wave 4)
 - [x] 79-05-PLAN.md — System as a list of expandable rows with unique ids, /device check, Battery, Prepare a frame and frame label flat (wave 5)
 - [x] 79-06-PLAN.md — new admin-only Console components page (the existing Components page stays unchanged) with the interactive wizard sample, drift manifest console section, closing sweep and references (wave 6)
-- [ ] 79-07-PLAN.md — Release surfaces (Versions, release policy card, Releases) flat after Phase 73 has landed, final references (wave 7)
+- [x] 79-07-PLAN.md — Release surfaces (Versions, release policy card, Releases) flat after Phase 73 has landed, final references (wave 7)
 - [ ] 79-08-PLAN.md — Console design system reference: one skill reference (`references/console.md`) for tokens, type scale, components, touch rules, contrast and usage, linked to the token manifest and the Console components page (wave 8, outline only)
 **Deferred from Phase 79**: show how far a frame's flashing has got on the pending screen. Flashing runs from the Prepare a frame flow (Phase 74), so the app has no flash progress to read today; the pending screen shows Flash as a plain done step. Pick this up with or after Phase 74, by having the Prepare flow report its progress to the server.
 **UI hint**: yes
@@ -322,4 +322,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
-| 79. Flat Console (Sidebar Layout) | v1.3 | 6/8 | In Progress | - |
+| 79. Flat Console (Sidebar Layout) | v1.3 | 7/8 | In Progress | - |

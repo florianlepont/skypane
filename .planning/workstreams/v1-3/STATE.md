@@ -5,16 +5,16 @@ current_phase: 74
 current_phase_name: Frame Preparation from the Admin Console
 current_plan: N/A
 status: executing
-stopped_at: Completed 79-06-PLAN.md
-last_updated: "2026-12-08T15:13:26.000Z"
+stopped_at: Completed 79-07-PLAN.md
+last_updated: "2026-12-08T18:30:00.000Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 71 complete, transitioned to Phase 74
-state_head: 95e237975368832eac477c51101fc9ef5a03f69e
+state_head: ed5a0f5b4e409823fa589d995a6567bbc86f46a9
 progress:
   total_phases: 9
   completed_phases: 3
   total_plans: 56
-  completed_plans: 51
+  completed_plans: 52
 milestone_name: Ready to give
 ---
 
@@ -53,6 +53,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 79 P04 | long | 3 tasks | 35 files |
 | Phase 79 P05 | long | 3 tasks | 25 files |
 | Phase 79 P06 | long | 3 tasks | 21 files |
+| Phase 79 P07 | one session | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -69,6 +70,7 @@ Progress: [███░░░░░░░] 33%
 - [Phase 79]: 79-04: Console tables live in style-console-lists.css; Editor rows are grids that keep the table tags (no explicit roles needed); lead picture is airlines-lead, outside the row-picture contract
 - [Phase 79]: 79-05: System list wrapper uses the reveal class (motion budget forbids new --motion-enter users); rows carry data-topic and strip_card_ids handles multi-card topics
 - [Phase 79]: 79-06: the Console components page is /components/console (Fleet slug, admin only, console-only System footer link); the manifest console section is checked by the Console tests, not the drift test; the sweep treats an inset zero-blur spread as an edge
+- [Phase 79]: 79-07: release surfaces are flat by CSS only; the policy type strip (44px) and the promote version (28px) stay as Phase 73's tests pin them; cards are two 1px hairlines, the rollout card in its state colour
 
 ### Pending Todos
 
@@ -90,6 +92,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-08T15:13:26.000Z
-Stopped at: Completed 79-06-PLAN.md
+Last session: 2026-12-08T18:30:00.000Z
+Stopped at: Completed 79-07-PLAN.md
 Resume file: None

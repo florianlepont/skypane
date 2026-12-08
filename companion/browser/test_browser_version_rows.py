@@ -90,7 +90,11 @@ def test_every_status_chip_sits_beside_its_version_at_the_same_offset(
         assert len(actions) == 2 and actions[0] == pytest.approx(actions[1], abs=0.5), rows
         notes = [row for row in rows if row["notesLeft"] is not None]
         for row in notes:
-            assert row["notesLeft"] == pytest.approx(notes[0]["notesLeft"], abs=0.5), rows
+            # From 960px the Console row is one line and the notes toggle follows the date,
+            # so only its height above the version is shared; below it the toggle has its
+            # own line and its left edge is shared too.
+            if width < 960:
+                assert row["notesLeft"] == pytest.approx(notes[0]["notesLeft"], abs=0.5), rows
             assert row["notesTop"] == pytest.approx(notes[0]["notesTop"], abs=0.5), rows
     finally:
         context.close()

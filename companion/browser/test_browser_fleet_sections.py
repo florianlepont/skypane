@@ -11,6 +11,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_ux_helpers import (
     RELEASE_SEED_AVAILABLE_VERSION, RELEASE_SEED_RUNNING_VERSION, UI_THEMES_EXPLICIT,
     VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _set_ui_theme,
@@ -136,7 +137,7 @@ def test_the_version_history_is_a_flat_list_with_the_action_in_every_row(
         # The newer version is installed from the update card above; its row repeats no button.
         card_button = page.locator(".update-cta form button[type=submit]")
         assert card_button.is_visible() and card_button.inner_text() == "Install fw-v1.1.0"
-        assert card_button.bounding_box()["height"] >= 44 - 0.5
+        assert card_button.bounding_box()["height"] >= tap_floor(page, 44) - 0.5
         assert page.locator("main form[action='/update/install']").count() == 1
     finally:
         context.close()

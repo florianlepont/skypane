@@ -4,10 +4,12 @@ on a Console route (with a touch-pointer option), and a probe that resolves a cu
 on the Console scope element rather than on `<body>`."""
 import contextlib
 import json
+import re
 
 import animation_settle
 import fleet_console_support as fx
 from console_manifest import console_checks
+from console_release_support import FRAMELESS_TYPE
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     MIN_HIT_TARGET_PX, _assert_hit_target, seed_state_dir)
@@ -36,9 +38,9 @@ class ConsoleRig:
         self.seed = seed
 
 
-def console_rig(module_app_server_factory, extra_seed=None):
+def console_rig(module_app_server_factory, extra_seed=None, env_overrides=None):
     """Start a module-wide server seeded by `seed_console`, then by `extra_seed(state_dir)`
-    when given."""
+    when given, with `env_overrides` in its environment."""
     seeds = []
 
     def seed(state_dir):
@@ -46,7 +48,8 @@ def console_rig(module_app_server_factory, extra_seed=None):
         if extra_seed is not None:
             extra_seed(state_dir)
 
-    server = module_app_server_factory(seed=seed, fake_providers=True)
+    server = module_app_server_factory(
+        seed=seed, fake_providers=True, env_overrides=env_overrides)
     return ConsoleRig(server, seeds[0])
 
 
@@ -194,7 +197,7 @@ def assert_hit_target(page, selector, where, minimum=MIN_HIT_TARGET_PX):
 
 SWEPT_CONSOLE_ROUTES = (
     "/fleet", "/users", "/audit", "/airlines/manage", "/fleet?view=system", "/fleet/prepare",
-    "/components/console")
+    "/components/console", "/console/versions", "/update?type=" + FRAMELESS_TYPE)
 
 
 def capture_computed(page):
@@ -332,3 +335,78 @@ def assert_same_drawing(fine, coarse, tolerance=0.5):
         for key in ("left", "top", "width", "height"):
             assert abs(one[key] - other[key]) <= tolerance, (
                 "element %d (%s) differs in %s" % (index, one["label"], key), one, other)
+
+
+# --- shared probes of the flat Console contract: shadows, radii, control heights, hit areas ----
+
+# A shadow is anything that lifts a box: an offset, a blur or an outer layer. An inset spread
+# with no offset and no blur is an edge (a segmented control's 1px outline, a hollow status dot's
+# ring), so it is not one.
+SHADOWS_JS = """() => {
+  const edge = /^(?:(?:rgba?|color)\\([^)]*\\) 0px 0px 0px [\\d.]+px inset(?:, )?)+$/;
+  return [...document.querySelectorAll('.dashboard-shell--console, .dashboard-shell--console *')]
+    .filter(e => { const s = getComputedStyle(e).boxShadow; return s !== 'none' && !edge.test(s); })
+    .map(e => e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\\s+/).join('.'));
+}"""
+
+# The surfaces and the rectangular controls. A pill, a switch, a dot and an avatar keep their
+# round shape by design, so a fully rounded box is not a rectangular control.
+RADII_JS = """() => [...document.querySelectorAll(
+    ['.group', 'section', '[class*="card"]', '.btn', 'button', 'input', 'select', 'textarea',
+     'dialog', '[class*="menu__panel"]', '.toast', '.sidebar-link']
+    .map(s => '.dashboard-shell--console ' + s).join(', '))]
+  .filter(e => e.getClientRects().length > 0
+    && !e.matches('.switch, .switch *, .dot, .users-avatar, [class*="pill"], [type=checkbox], [type=radio]'))
+  .map(e => {
+    const s = getComputedStyle(e), r = e.getBoundingClientRect();
+    const radius = Math.max(...[s.borderTopLeftRadius, s.borderTopRightRadius,
+      s.borderBottomLeftRadius, s.borderBottomRightRadius].map(parseFloat));
+    const round = radius >= Math.min(r.width, r.height) / 2 - 0.5;
+    return {name: e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\\s+/).join('.'),
+            radius: radius, round: round};
+  }).filter(f => f.radius > 6 && !f.round)"""
+
+
+CONTROLS_JS = """() => [...document.querySelectorAll(
+    '.dashboard-shell--console main :is(button, input, select), '
+    + '.dashboard-shell--console .dashboard-sidebar :is(button, input, select)')]
+  .filter(e => e.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true})
+    && !e.matches('[type=checkbox], [type=radio], [type=hidden], [type=range], [type=file], .switch'))
+  .map(e => {
+    // A segmented choice sits inside the 28px track that is the control.
+    const host = e.matches('.theme-option, .battery-unit__option')
+      ? e.closest('.theme-form, .battery-unit') || e : e;
+    const s = getComputedStyle(host), r = host.getBoundingClientRect();
+    // Only a field's 8px hit-area border is not part of what is drawn.
+    const padded = s.borderTopColor === 'rgba(0, 0, 0, 0)' && parseFloat(s.borderTopWidth) >= 4;
+    const height = padded ? r.height - parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth)
+                          : r.height;
+    return {name: e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\\s+/).join('.'),
+            height: height, slot: !!e.closest('.airlines-subrow .airlines-act-gate')};
+  })"""
+
+
+NO_FREE_SIDE = "no free side reaches the control"
+
+
+def assert_hit_area(page, locator):
+    """The 44px hit area of one control. A control in a dense stack (a sidebar item, a row of a
+    table) has a neighbour's drawn box under both of its outer bands: it is then checked as a
+    stacked control, whose bands may only belong to a neighbouring control."""
+    try:
+        assert_touch_target(page, locator)
+    except AssertionError as error:
+        if NO_FREE_SIDE not in str(error):
+            raise
+        assert_touch_target(page, locator, stacked=True)
+
+
+LABEL_KEPT = 12
+
+
+def same_drawing_label(rects):
+    """The rects with the digits of each label blanked and the label cut to its first
+    LABEL_KEPT characters: a relative time ("2 min ago") moves on between two loads of a page,
+    and a changed digit count shifts where the captured label ends; neither says anything about
+    how the control is drawn."""
+    return [dict(rect, label=re.sub(r"\d+", "#", rect["label"])[:LABEL_KEPT]) for rect in rects]

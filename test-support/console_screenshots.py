@@ -11,8 +11,10 @@ administrator and writes four full-page PNGs per path: 1280px light, 1280px dark
 
 A path may end with `::<css selector>`: that control is clicked before the capture (a
 dialog trigger, for example). The words `frame`, `pending` and `retired` stand for the page
-of the seeded live, pending and retired frame, `battery` for the Battery page of the live frame
-and `label` for the printable label page of a seeded prepared frame. `--lang fr` captures the French pages. The
+of the seeded live, pending and retired frame, `battery` for the Battery page and `versions` for the
+Versions page of the live frame and `label` for the printable label page of a seeded prepared
+frame. `--releases` seeds a rollout and a type with no frame first (the release policy page, a
+frame's Versions page and `/update?type=seeed-ee04-7in3-spectra6`). `--lang fr` captures the French pages. The
 output folder must lie outside the repository work tree, because the screenshots show
 seeded fixture data and never belong in the public repository (exit status 2 otherwise).
 
@@ -34,6 +36,7 @@ for _path in (REPO_ROOT, HERE):
 import animation_settle  # noqa: E402
 import companion_app_server  # noqa: E402
 import companion_render_snapshot  # noqa: E402
+import console_release_support  # noqa: E402
 import fleet_console_support as fx  # noqa: E402
 from companion import auth  # noqa: E402
 from companion.browser.test_browser_ux_helpers import seed_state_dir  # noqa: E402
@@ -86,6 +89,8 @@ def resolve_path(spec, seed):
         path = "/fleet?frame=%s" % getattr(seed, _FRAME_WORDS[path])
     elif path == "battery":
         path = "/fleet?frame=%s&view=battery" % seed.live_id
+    elif path == "versions":
+        path = "/fleet?frame=%s&view=versions" % seed.live_id
     elif path == "label":
         path = "/fleet/prepare/label/%s" % seed.label_id
     return path, (selector or None)
@@ -120,7 +125,7 @@ def shoot(browser, base_url, session, target, out_dir, slug, lang):
     return written
 
 
-def capture(out_dir, specs, lang):
+def capture(out_dir, specs, lang, releases=False):
     """Seed, serve, capture every spec; the list of files written."""
     from playwright.sync_api import sync_playwright
 
@@ -132,6 +137,9 @@ def capture(out_dir, specs, lang):
             seed_state_dir(state_dir)
             seed = fx.seed_fleet(state_dir)
             seed.label_id = seed_label(state_dir)
+            if releases:
+                os.environ.update(console_release_support.SECOND_HARDWARE_ENV)
+                console_release_support.seed_release_pages(state_dir)
             server = companion_app_server.InProcessAppServer(state_dir)
             try:
                 session = fx.admin_cookie(state_dir)
@@ -153,6 +161,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", required=True, help="folder for the PNG files, outside the repository")
     parser.add_argument("--lang", default="en", choices=("en", "fr"))
+    parser.add_argument("--releases", action="store_true",
+                        help="seed a rollout and a type with no frame first")
     parser.add_argument("paths", nargs="+", help="page paths; see the module docstring")
     args = parser.parse_args(argv)
     if inside_repository(args.out):
@@ -160,7 +170,7 @@ def main(argv=None):
               file=sys.stderr)
         return EXIT_INSIDE_REPOSITORY
     os.makedirs(args.out, exist_ok=True)
-    for file_path in capture(args.out, args.paths, args.lang):
+    for file_path in capture(args.out, args.paths, args.lang, args.releases):
         print(file_path)
     return 0
 

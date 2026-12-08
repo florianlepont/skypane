@@ -326,6 +326,17 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
     Retry this frame posts the companion frame id, the version and the type (never an address), gives
     that frame its attempts back on that release and on no other frame, writes the Activity row
     "Frame retried" and answers with a toast; it works with scripts blocked.
+
+**Console from 960px:** the frame's Versions page, the fleet release policy page and Releases are flat with
+their markup, text and actions unchanged. A card (`.update-cta`, the version list, the confirmation card, the promote
+panel) is a section between two hairlines with no fill, shadow or corner; the rollout card keeps the colour of its
+state on those two hairlines. The "This frame", "Updates" and "For all frames" groups and the policy rows are hairline
+key-value rows of 34px, the section headings use the 11px bold uppercase voice, and the sections are spaced by one
+gap. A version is one 34px line (status dot, mono version, its chips, date and age, the notes toggle, the quiet
+Install or Revert at the right). Every button is 28px and the Releases type chooser is a 28px track (the policy
+page's own type strip keeps its 44px segments, and the promote version keeps its 28px mono size); the rollout bar keeps every segment colour and the three counts in words, with
+Pause, Cancel promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Under a
+coarse pointer the pages are drawn the same and each control gets an invisible 44px hit area in an isolated stack.
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
   compact section: the owner with Reassign, the co-managers, one Add control and Retire with its
   one-line hint (no helper sentences; the long wording lives in the confirmation dialogs). The
