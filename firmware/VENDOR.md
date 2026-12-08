@@ -184,6 +184,22 @@ Files in `firmware/` that are not vendored from upstream at all:
   `X-Wake-Stats` header value (clamped to the server's bounds) and the
   checksummed previous-wake record, tested on the host
   (`tests/test_wake_telemetry.c`).
+- `main/diag_format.h` / `main/diag_format.c` — new files of this
+  project, not derived from upstream: the pure formatter of the `X-Diag`
+  header value (counters and codes in the server's grammar, clamped to its
+  bounds, tokens only from closed vocabularies), tested on the host
+  (`tests/test_diag_format.c`) and against the server parser
+  (`server/test_diag_firmware_agreement.py`).
+- `main/diag_ring.h` / `main/diag_ring.c` — new files of this project:
+  the pure storage formats behind `X-Diag`, the versioned, CRC-checked
+  failed-wake ring blob kept in NVS and the checksummed stage breadcrumb
+  kept in RTC memory, tested on the host (`tests/test_diag_ring.c`).
+- `main/diag_state.h` / `main/diag_state.c` — new files of this project:
+  the ESP-IDF glue for the above, the `RTC_NOINIT_ATTR` breadcrumb that
+  outlives a panic or watchdog reset, the abnormal-reset counter
+  (`diag_rst_n`) and the ring (`diag_ring`) in the default NVS namespace;
+  flash is written only after an abnormal reset, a failed wake or to clear
+  a non-empty ring.
 - `main/wake_record.h` / `main/wake_record.c` — new files of this
   project: the RTC-memory holder of the previous-wake record (survives
   deep sleep, never touches flash).
