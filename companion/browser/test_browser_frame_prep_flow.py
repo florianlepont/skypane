@@ -107,6 +107,9 @@ def test_unsupported_browser_is_told_plainly_and_nothing_is_attempted(start, lan
     agent = page.evaluate("() => navigator.userAgent")
     assert agent not in page.content()
     assert page.locator("#prepare-alert").get_attribute("role") == "alert"
+    assert page.evaluate(
+        "() => document.getElementById('prepare-alert').nextElementSibling"
+        ".classList.contains('pair-steps')"), "the notice sits above the steps"
     assert _active_steps(page) == ["type"]
     for control in ("#prepare-connect", "#prepare-go", "#prepare-type", "#prepare-release"):
         assert page.locator(control).is_disabled(), control
