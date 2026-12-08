@@ -124,7 +124,7 @@ def test_the_row_body_is_the_topic_card_without_its_id():
 
 def test_the_wrapper_is_console_only_and_hidden():
     markup = system_list.list_html((_tile("a", "ok"),), [("a", "A", _card("a"))])
-    assert markup.startswith('<div class="system-list" data-console-only hidden>')
+    assert markup.startswith('<div class="system-list reveal" data-console-only hidden>')
 
 
 def test_an_empty_tile_list_renders_nothing():

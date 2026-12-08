@@ -136,9 +136,11 @@ def test_section_labels_are_visible_and_each_card_has_a_header_and_right_aligned
     assert set(cards) == {"flight-data", "sources", "identification", "backup"}
     assert "Last run" in cards["flight-data"][1] and "Last detection" in cards["flight-data"][1]
     assert "Last off-box backup" in cards["backup"][1]
-    # The two route directory topics add three cards (VRS, adsbdb, answered by).
-    assert page.count('class="sys-card__head"') == 7
-    assert page.count('<dl class="sys-card__facts">') == 2
+    # The two route directory topics add three cards (VRS, adsbdb, answered by). The Console-only
+    # list after the topic groups repeats the cards, so the topic groups are counted alone.
+    topic_groups = page.split('<div class="system-list"')[0]
+    assert topic_groups.count('class="sys-card__head"') == 7
+    assert topic_groups.count('<dl class="sys-card__facts">') == 2
 
 
 def test_sources_outcomes_are_three_rows_with_one_short_sentence(

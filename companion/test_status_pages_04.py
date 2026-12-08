@@ -538,7 +538,9 @@ def test_flight_data_card_renders_last_detection_timestamp(tmp_path):
     })
     rendered = health_page.system_html(shp.ctx(state_dir, now_iso))
     expected_detail = layout.relative_time_html(detection_iso, now_iso, fallback="never")
-    assert rendered.count(expected_detail) == 1, (
+    # The Console-only list repeats each card after the topic groups; the topic groups are one copy.
+    topic_groups = rendered.split('<div class="system-list"')[0]
+    assert topic_groups.count(expected_detail) == 1, (
         "expected the flight data card to render the relative time byte-identically for "
         "the seeded META_LAST_DETECTION value exactly once")
     facts = parse_html(rendered).select_one("#system-card-flight-data").select(".sys-card__facts > div")

@@ -5,8 +5,9 @@ One native `<details>` per System tile: the summary names the block (a 14px deco
 its label, its state in words and its headline) and the body is the block's topic card, so a
 click, Enter or Space opens the detail with no script. A block that needs attention is open
 on first view. The list is Console-only markup: hidden everywhere except under the Console
-sheet from 960px, where the tiles and the topic groups it repeats are the ones hidden. The
-cards in the bodies drop their ids, so the page keeps one element per id.
+sheet from 960px, where the tiles and the topic groups it repeats are the ones hidden; it takes
+part in the page opening in their place (the `reveal` class). The cards in the bodies drop their
+ids, so the page keeps one element per id.
 
 Every text is escaped; the card markup is the caller's own already-safe markup.
 """
@@ -63,4 +64,4 @@ def list_html(tiles, cards):
         return ""
     by_key = {key: card_html for key, _label, card_html in cards}
     rows = "".join(_row_html(tile, by_key.get(tile.key)) for tile in tiles)
-    return console_only.wrap_html("div", "system-list", rows)
+    return console_only.wrap_html("div", "system-list reveal", rows)

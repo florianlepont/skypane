@@ -151,13 +151,14 @@ def test_the_sidebar_focus_ring_hugs_its_item(new_context, app_server_in_process
 
 
 def test_system_cards_start_at_the_page_column(new_context, app_server_in_process):
+    # From 960px the Console shows each block as a row of one list; the rows start at the column.
     server = app_server_in_process
     context, page, _seed = _open(
         new_context, server, "/fleet?view=system", VIEWPORT_DESKTOP, "fr", theme="dark")
     try:
         lefts = page.evaluate(
             "() => [document.querySelector('h1').getBoundingClientRect().left,"
-            " ...[...document.querySelectorAll('.system-topic')].map(e => e.getBoundingClientRect().left)]")
+            " ...[...document.querySelectorAll('.system-list__row')].map(e => e.getBoundingClientRect().left)]")
         assert len(lefts) > 1 and all(abs(left - lefts[0]) <= 1 for left in lefts), lefts
     finally:
         context.close()

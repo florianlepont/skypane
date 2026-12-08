@@ -803,6 +803,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-bottom: 1px solid var(--console-line);
   }
 
+  /* The list takes the tiles' place in the page opening: one step after the header. */
+  .dashboard-shell--console .dashboard-main .system-list.reveal {
+    --reveal-index: 1;
+  }
+
   .dashboard-shell--console .system-list__row {
     --list-tone: color-mix(in srgb, var(--color-text) 50%, transparent);
     border-top: 1px solid var(--console-line);
