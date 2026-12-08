@@ -310,14 +310,18 @@ def system_html(ctx):
     from companion.pages import health_page
     with history_db.connection_scope(ctx.state_dir):
         body = health_page.system_html(ctx)
-    from companion.pages import components_page
+    from companion.pages import components_console, components_page
     blocks = body or _block(
         _SYSTEM_HEADING, _item('<p class="text-label">%s</p>' % _t(_SYSTEM_EMPTY)),
         " fleet-block--wide", "system")
     return console_only.back_link_html() + (
         '<div class="fleet-blocks fleet-blocks--system">%s</div>'
-        '<p class="fleet-system-footer"><a class="text-link" href="%s">%s</a></p>'
-    ) % (blocks, components_page.COMPONENTS_ROUTE, _t(components_page.LINK_TEXT))
+        '<p class="fleet-system-footer"><a class="text-link" href="%s">%s</a>%s</p>'
+    ) % (blocks, components_page.COMPONENTS_ROUTE, _t(components_page.LINK_TEXT),
+         console_only.wrap_html(
+             "span", "fleet-system-footer__console",
+             '<a class="text-link" href="%s">%s</a>' % (
+                 components_console.COMPONENTS_CONSOLE_ROUTE, _t(components_console.LINK_TEXT))))
 
 
 def _unknown_frame_notice(query, found):

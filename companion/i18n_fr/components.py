@@ -242,4 +242,86 @@ MESSAGES = {
     "components.sample_header_purpose":
         "Tous les avions que le cadre a montrés, du plus récent au plus ancien.",
     "components.sample_unsaved": "2 modifications non enregistrées",
+    "components.console_title": "Composants de la console",
+    "components.console_purpose":
+        "Les composants de la console d’administration dans son propre style, tels qu’ils "
+        "apparaissent à partir de 960\u00a0pixels de large. La page des composants "
+        "d’interface à côté garde le style partagé.",
+    "components.console_link": "Composants de la console",
+    "components.console_back": "Retour",
+    "components.console_continue": "Continuer",
+    "components.console_finish": "Terminer",
+    "components.console_item_current": "Élément courant",
+    "components.console_item_other": "Autre élément",
+    "components.console_group_state": "État",
+    "components.console_group_access": "Accès",
+    "components.console_group_frames": "Cadres",
+    "components.console_row_last_report": "Dernier rapport",
+    "components.console_row_memory": "Mémoire",
+    "components.console_row_wifi": "Wi-Fi",
+    "components.console_value_last_report": "il y a 2\u00a0minutes",
+    "components.console_value_memory": "196\u00a0Ko libres",
+    "components.console_value_wifi": "Signal fort",
+    "components.console_row_action": "Ajouter un cogestionnaire",
+    "components.console_frame_kitchen": "Cadre de la cuisine",
+    "components.console_frame_study": "Cadre du bureau",
+    "components.console_frame_detail": "En ligne · propriétaire d’exemple",
+    "components.console_frame_seen": "il y a 2\u00a0min",
+    "components.console_frame_online": "En ligne",
+    "components.console_frame_late": "En retard",
+    "components.console_col_person": "Personne",
+    "components.console_col_role": "Rôle",
+    "components.console_col_frames": "Cadres",
+    "components.console_col_seen": "Dernière connexion",
+    "components.console_table_caption": "Personnes d’exemple",
+    "components.console_role_admin": "Administrateur",
+    "components.console_role_user": "Utilisateur",
+    "components.console_tile_server": "Serveur",
+    "components.console_tile_sources": "Sources de données",
+    "components.console_tile_server_value": "En marche",
+    "components.console_tile_sources_value": "Une source en retard",
+    "components.console_tile_detail": "Le détail du bloc s’ouvre sous sa ligne.",
+    "components.console_caption_picture": "Image",
+    "components.console_caption_empty": "Pas encore d’image",
+    "components.console_caption_inherited": "Image héritée",
+    "components.console_caption_slot": "Ajouter une image",
+    "components.console_toast_title": "Cadre renommé",
+    "components.console_toast_detail": "Le nouveau nom s’affiche partout.",
+    "components.console_family_sidebar": "Élément de la barre latérale",
+    "components.console_family_sidebar_desc":
+        "Un élément de 28\u00a0px\u00a0: l’élément courant est une teinte unie avec un texte demi-gras.",
+    "components.console_family_rows": "Lignes clé-valeur",
+    "components.console_family_rows_desc":
+        "Une petite icône décorative, le libellé et sa valeur entre deux filets\u00a0; "
+        "une ligne d’action n’a pas d’icône.",
+    "components.console_family_lists": "Lignes de liste",
+    "components.console_family_lists_desc":
+        "Une ligne de 34\u00a0px\u00a0: pastille d’état, nom, légende et dernière apparition.",
+    "components.console_family_table": "Tableau",
+    "components.console_family_table_desc": "Un en-tête simple et des lignes de 32\u00a0px, sans carte.",
+    "components.console_family_details": "Lignes dépliables",
+    "components.console_family_details_desc":
+        "Une ligne native par bloc\u00a0: fermée, ou ouverte quand le bloc demande de l’attention.",
+    "components.console_family_back": "Lien de retour",
+    "components.console_family_back_desc":
+        "Affiché ici pour l’exemple\u00a0; sur l’écran d’un cadre, il apparaît de 960 à 1199\u00a0pixels.",
+    "components.console_family_editor": "Images de l’éditeur",
+    "components.console_family_editor_desc":
+        "Une vignette de 44 sur 26\u00a0pixels, un cadre vide en pointillés, une image héritée "
+        "atténuée et un emplacement d’ajout en pointillés.",
+    "components.console_family_toast": "Notification",
+    "components.console_family_toast_desc":
+        "À plat\u00a0: sans ombre, avec un filet fin et un petit arrondi.",
+    "components.console_family_wizard": "Assistant",
+    "components.console_family_wizard_desc":
+        "Quatre états, chacun avec la progression des quatre étapes et l’étape courante. "
+        "Retour et Continuer passent d’un état à l’autre\u00a0; l’exemple n’a aucune logique d’étape.",
+    "components.console_wizard_1_title": "Préparer le cadre",
+    "components.console_wizard_1_text": "Choisissez la version du logiciel du nouveau cadre.",
+    "components.console_wizard_2_title": "Flasher le cadre",
+    "components.console_wizard_2_text": "Écrivez le logiciel sur le cadre par USB.",
+    "components.console_wizard_3_title": "Associer le cadre",
+    "components.console_wizard_3_text": "Saisissez le code affiché sur l’écran du cadre.",
+    "components.console_wizard_4_title": "Attendre le cadre",
+    "components.console_wizard_4_text": "Le cadre se signale dès qu’il est en ligne.",
 }
