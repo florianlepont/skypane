@@ -33,6 +33,7 @@ from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_hit_target, _login, _no_js_page,
     seed_two_releases as _seed_two_releases,
 )
+from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
 from server import atomic_io
 from server.firmware import registry as fr
 from skypane_fw_image import build_image
@@ -565,7 +566,8 @@ def test_running_row_and_its_notes_work_at_phone_and_desktop_widths(
         assert not notes_list.is_visible(), "notes list should start closed at %s" % where
         summary = notes.locator("summary")
         box = summary.bounding_box()
-        assert box["height"] >= 44 - 0.5, "summary is %r tall at %s" % (box["height"], where)
+        assert box["height"] >= tap_floor(page, 44) - 0.5, (
+            "summary is %r tall at %s" % (box["height"], where))
         assert box["x"] >= -0.5 and box["x"] + box["width"] <= viewport["width"] + 0.5
 
         summary.click()
@@ -624,7 +626,7 @@ def test_card_and_eligible_releases_at_every_width(
 
         selector = ".update-cta form button[type=submit]"
         install = page.locator(selector)
-        _assert_hit_target(page, selector, where)
+        assert_hit_target(page, selector, where)
         # A key press first: after the pointer opened the dialog, a script focus alone does
         # not match :focus-visible.
         page.keyboard.press("Tab")
@@ -686,7 +688,8 @@ def test_twelve_releases_fit_at_every_width_with_unbroken_versions_and_full_targ
         assert wrapped == [], "versions wrapped mid-token at %s: %r" % (where, wrapped)
         for button in page.locator(".update-item form button[type=submit]").all():
             button_box = button.bounding_box()
-            assert button_box["height"] >= 44 - 0.5, "button %r at %s" % (button_box, where)
+            assert button_box["height"] >= tap_floor(page, 44) - 0.5, (
+                "button %r at %s" % (button_box, where))
             assert button_box["x"] + button_box["width"] <= width + 0.5, (
                 "action outside the viewport at %s: %r" % (where, button_box))
 
@@ -796,13 +799,13 @@ def test_in_flight_states_fit_and_offer_only_what_the_server_would_accept(
         if scenario == "failed":
             assert page.locator(".update-cta--error").count() == 1
             assert page.locator(".update-cta form button[type=submit]").inner_text().startswith("Install")
-            _assert_hit_target(page, ".update-cta form button[type=submit]", where)
+            assert_hit_target(page, ".update-cta form button[type=submit]", where)
         elif scenario == "in_progress":
             assert page.locator(".update-cta--warn").count() == 1
             assert installs.count() == 0 and cancels.count() == 0
         else:
             assert cancels.count() == 1
-            _assert_hit_target(page, ".update-cta form button[type=submit]", where)
+            assert_hit_target(page, ".update-cta form button[type=submit]", where)
             assert cancels.locator("button").get_attribute("class") == update_page._QUIET_BUTTON_CLASS
     finally:
         context.close()

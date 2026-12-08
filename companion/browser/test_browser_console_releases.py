@@ -1,0 +1,289 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Real-browser checks of the release surfaces of the administrator Console from 960px: the fleet
+release policy page with its rollout bar, a frame's Versions page and the Releases page. At 1280
+and 1000px in Light and Dark they are flat (no shadow, no surface radius above 6px, hairline
+borders) with 28px controls, and their text and their emphasis (segment, chip and button colours,
+Pause, Cancel promotion, the critical chip, the rollout counts in words) are exactly what the page
+shows without the Console stylesheets. Under a touch pointer every control is drawn as it is for a
+mouse and keeps a 44px hit area that never covers a neighbour."""
+import re
+
+import console_release_support as crs
+import pytest
+
+from companion.browser.test_browser_console_helpers import (
+    CONTROLS_JS, RADII_JS, SHADOWS_JS, ConsoleRig, assert_hit_area, assert_same_drawing,
+    backdrop_offenders, console_page, drawn_rects, same_drawing_label, seed_console,
+    set_console_sheets_enabled)
+
+pytestmark = pytest.mark.browser
+
+WIDE = {"width": 1280, "height": 900}
+VIEWPORTS = (pytest.param(WIDE, id="1280"), pytest.param({"width": 1000, "height": 800}, id="1000"))
+THEMES = ("light", "dark")
+PAGES = ("policy", "promote", "versions", "releases")
+COMPACT_PX = 28
+
+
+@pytest.fixture(scope="module")
+def rig(module_app_server_factory):
+    """The Console fleet and a rollout: a promoted critical release, a paused one and a frame in
+    error, plus a firmware type no frame has (the Releases page is served for it)."""
+    seeds = []
+
+    def seed(state_dir):
+        seeds.append(seed_console(state_dir))
+        crs.seed_release_pages(state_dir)
+
+    server = module_app_server_factory(
+        seed=seed, fake_providers=True, env_overrides=crs.SECOND_HARDWARE_ENV)
+    return ConsoleRig(server, seeds[0])
+
+
+def _path(rig, name):
+    return {
+        "policy": crs.POLICY_ROUTE,
+        "promote": "%s?type=%s" % (crs.POLICY_ROUTE, crs.FRAMELESS_TYPE),
+        "versions": "/fleet?frame=%s&view=versions" % rig.seed.live_id,
+        "releases": crs.RELEASES_ROUTE,
+    }[name]
+
+
+def _open(new_context, rig, name, viewport=WIDE, theme="light", **kwargs):
+    return console_page(new_context, rig.server, _path(rig, name), viewport, theme=theme, **kwargs)
+
+
+# Every visible element of the page that is not fully round and draws a border or a fill with a
+# corner radius above 6px (a pill, a dot and a switch are round by design).
+_BIG_RADIUS = """() => [...document.querySelectorAll('.dashboard-shell--console main *')]
+  .filter(e => e.getClientRects().length > 0 && !e.matches('.switch, .switch *, .dot, [class*="pill"]'))
+  .map(e => {
+    const s = getComputedStyle(e), r = e.getBoundingClientRect();
+    const radius = Math.max(...[s.borderTopLeftRadius, s.borderTopRightRadius,
+      s.borderBottomLeftRadius, s.borderBottomRightRadius].map(parseFloat));
+    const drawn = parseFloat(s.borderTopWidth) > 0 || parseFloat(s.borderLeftWidth) > 0
+      || s.backgroundColor !== 'rgba(0, 0, 0, 0)';
+    const round = radius >= Math.min(r.width, r.height) / 2 - 0.5;
+    return {name: e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\\s+/).join('.'),
+            radius: radius, drawn: drawn, round: round};
+  }).filter(f => f.drawn && f.radius > 6 && !f.round)"""
+
+# The sections that carry the page: a hairline at most, never a thick edge.
+_THICK_EDGES = """() => [...document.querySelectorAll(
+    '.dashboard-shell--console main :is(.update-cta, .update-card, .release-policy, '
+    + '.release-policy-errors, .update-versions, .update-confirm, .rollout-bar)')]
+  .filter(e => e.getClientRects().length > 0)
+  .map(e => {
+    const s = getComputedStyle(e);
+    return {name: e.className, widths: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth,
+                                       s.borderLeftWidth].map(parseFloat)};
+  }).filter(f => Math.max(...f.widths) > 1)"""
+
+
+# The cards of the pages (the rollout card included): their edges and fill as drawn.
+_CARDS = """() => [...document.querySelectorAll(
+    '.dashboard-shell--console main :is(.update-cta, .update-hist__list, .release-policy .group, '
+    + '.fleet-versions .group, .promote .group--panel)')]
+  .filter(e => e.getClientRects().length > 0)
+  .map(e => {
+    const s = getComputedStyle(e);
+    return {name: e.className, top: parseFloat(s.borderTopWidth),
+            bottom: parseFloat(s.borderBottomWidth),
+            sides: [parseFloat(s.borderLeftWidth), parseFloat(s.borderRightWidth)],
+            radius: parseFloat(s.borderTopLeftRadius), fill: s.backgroundColor};
+  })"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+@pytest.mark.parametrize("name", PAGES)
+def test_the_release_page_is_flat(new_context, rig, name, viewport, theme):
+    with _open(new_context, rig, name, viewport, theme) as page:
+        assert backdrop_offenders(page) == []
+        assert page.evaluate(SHADOWS_JS) == []
+        assert page.evaluate(RADII_JS) == []
+        assert page.evaluate(_BIG_RADIUS) == []
+        assert page.evaluate(_THICK_EDGES) == []
+
+
+_LINK_BUTTONS = """() => [...document.querySelectorAll('.dashboard-shell--console main a.btn')]
+  .filter(e => e.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true}))
+  .map(e => ({name: e.className, height: e.getBoundingClientRect().height}))"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+@pytest.mark.parametrize("name", PAGES)
+def test_every_visible_button_and_field_of_a_release_page_is_28px(
+        new_context, rig, name, viewport, theme):
+    with _open(new_context, rig, name, viewport, theme) as page:
+        controls = page.evaluate(CONTROLS_JS) + page.evaluate(_LINK_BUTTONS)
+        assert controls, name
+        for control in controls:
+            assert abs(control["height"] - COMPACT_PX) <= 1, (name, control)
+
+
+# The segmented switches between hardware types are 28px tracks.
+_TRACKS = """() => [...document.querySelectorAll(
+    '.dashboard-shell--console main :is(.theme-form, .release-type-nav)')]
+  .filter(e => e.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true}))
+  .map(e => ({name: e.className, height: e.getBoundingClientRect().height}))"""
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+@pytest.mark.parametrize("name", ("policy", "releases"))
+def test_the_hardware_type_switch_is_a_28px_track(new_context, rig, name, viewport):
+    with _open(new_context, rig, name, viewport) as page:
+        tracks = page.evaluate(_TRACKS)
+        assert len(tracks) == 1, tracks
+        assert abs(tracks[0]["height"] - COMPACT_PX) <= 1, tracks
+
+
+# What the page says: the text of main, as a person reads it, whatever the stylesheets.
+_TEXT = "() => document.querySelector('main').textContent.replace(/\\s+/g, ' ').trim()"
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_the_text_of_a_release_page_is_what_it_is_without_the_console_sheets(
+        new_context, rig, name):
+    with _open(new_context, rig, name) as page:
+        with_sheets = page.evaluate(_TEXT)
+        assert set_console_sheets_enabled(page, False) > 0
+        assert page.evaluate(_TEXT) == with_sheets
+    assert len(with_sheets) > 50
+
+
+# The colours of what carries a warning or a state: rollout segments and counts, chips, dots and
+# every button. A button keeps its fill, its text colour and its border colour.
+_EMPHASIS = """() => {
+  // A colour as the pixel it paints, so two spellings of one colour (srgb and oklab) agree.
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  const pixel = value => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = value;
+    ctx.fillRect(0, 0, 1, 1);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data).join(',');
+  };
+  return [...document.querySelectorAll(
+    '.dashboard-shell--console main :is(.rollout-bar__seg, .rollout-pills > *, .rollout-pills .dot, '
+    + '.row__chip, .banner__pill, .update-item__dot, .dot, .btn, button, .switch)')]
+  .filter(e => e.getClientRects().length > 0)
+  .map(e => {
+    const s = getComputedStyle(e);
+    return [e.tagName.toLowerCase() + '.' + String(e.className).trim(),
+            (e.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 30),
+            pixel(s.color), pixel(s.backgroundColor), pixel(s.borderTopColor)].join(' | ');
+  });
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("name", PAGES)
+def test_segments_chips_and_buttons_keep_their_colours(new_context, rig, name, theme):
+    with _open(new_context, rig, name, theme=theme) as page:
+        with_sheets = page.evaluate(_EMPHASIS)
+        assert set_console_sheets_enabled(page, False) > 0
+        assert page.evaluate(_EMPHASIS) == with_sheets
+    assert len(with_sheets) >= 4, name
+
+
+_ROLLOUT = """() => {
+  const bar = document.querySelector('.rollout-bar');
+  const visible = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const pills = document.querySelector('.rollout-pills');
+  return {
+    bar: visible(bar), bar_h: bar.getBoundingClientRect().height,
+    segments: [...bar.querySelectorAll('.rollout-bar__seg')].map(
+      e => ({w: e.getBoundingClientRect().width, fill: getComputedStyle(e).backgroundColor})),
+    pills: [...pills.children].map(e => e.textContent.trim().replace(/\\s+/g, ' ')),
+    pills_visible: visible(pills),
+  };
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_rollout_bar_shows_every_segment_and_its_count_in_words(
+        new_context, rig, viewport, theme):
+    with _open(new_context, rig, "policy", viewport, theme) as page:
+        facts = page.evaluate(_ROLLOUT)
+    assert facts["bar"] and facts["pills_visible"]
+    assert facts["bar_h"] >= 4
+    assert len(facts["segments"]) >= 2
+    assert all(segment["w"] > 0 for segment in facts["segments"]), facts
+    assert all(segment["fill"] != "rgba(0, 0, 0, 0)" for segment in facts["segments"]), facts
+    # Each count is a number followed by its state in words.
+    assert facts["pills"] == ["0 up to date", "1 waiting", "1 in error"], facts
+
+
+def test_pause_cancel_and_the_critical_chip_keep_their_words(new_context, rig):
+    with _open(new_context, rig, "policy") as page:
+        for name in ("Pause", "Cancel promotion"):
+            button = page.get_by_role("button", name=name, exact=True)
+            assert button.is_visible(), name
+        assert page.get_by_text("Critical release", exact=True).is_visible()
+    with _open(new_context, rig, "versions") as page:
+        for word in ("Running", "Promoted", "Critical", "Paused"):
+            assert page.locator(".banner__pill", has_text=re.compile("^%s$" % word)).is_visible()
+
+
+_SUBMIT_INSTALL_FORM = (
+    "() => HTMLFormElement.prototype.submit.call("
+    "document.querySelector('.update-cta form'))")
+
+
+def test_the_install_confirmation_page_is_flat_with_28px_buttons(new_context, rig):
+    with _open(new_context, rig, "versions") as page:
+        # The server's own confirmation (the gate without scripts): the form is submitted
+        # past the dialog the script would open, and nothing is scheduled by it.
+        with page.expect_navigation():
+            page.evaluate(_SUBMIT_INSTALL_FORM)
+        assert page.locator(".update-confirm").is_visible()
+        assert page.evaluate(SHADOWS_JS) == []
+        assert page.evaluate(_BIG_RADIUS) == []
+        assert page.evaluate(_THICK_EDGES) == []
+        for control in page.evaluate(CONTROLS_JS):
+            assert abs(control["height"] - COMPACT_PX) <= 1, control
+
+
+# --- touch: the same drawing and an invisible 44px hit area -------------------------------
+
+_DRAWN = ("main button", "main a.btn", "main summary", "main a.personalisation-nav__link")
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("name", PAGES)
+def test_touch_draws_the_release_controls_as_a_mouse_does_with_a_44px_hit_area(
+        new_context, rig, name, theme):
+    with _open(new_context, rig, name, theme=theme) as fine:
+        fine_rects = {selector: drawn_rects(fine, selector) for selector in _DRAWN}
+    with _open(new_context, rig, name, theme=theme, coarse=True) as coarse:
+        coarse_rects = {selector: drawn_rects(coarse, selector) for selector in _DRAWN}
+        for selector in _DRAWN:
+            if fine_rects[selector] or coarse_rects[selector]:
+                assert_same_drawing(
+                    same_drawing_label(fine_rects[selector]),
+                    same_drawing_label(coarse_rects[selector]))
+        touched = 0
+        for selector in _DRAWN:
+            for index in range(coarse.locator(selector).count()):
+                control = coarse.locator(selector).nth(index)
+                if control.is_visible():
+                    assert_hit_area(coarse, control)
+                    touched += 1
+    assert touched >= 2, name
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("name", PAGES)
+def test_a_card_is_a_section_between_hairlines_not_a_box(new_context, rig, name, theme):
+    with _open(new_context, rig, name, theme=theme) as page:
+        cards = page.evaluate(_CARDS)
+    assert cards, name
+    for card in cards:
+        assert card["sides"] == [0, 0], card
+        assert 0 < card["top"] <= 1 and 0 < card["bottom"] <= 1, card
+        assert card["radius"] == 0 and card["fill"] == "rgba(0, 0, 0, 0)", card
