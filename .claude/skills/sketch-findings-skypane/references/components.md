@@ -86,10 +86,25 @@ the base entry above stays the contract everywhere else. Each later Console plan
   chevron at the top of a frame screen, displayed only from 960 to 1199px under the Console scope; elsewhere its
   `hidden` attribute keeps it out of layout and out of the accessibility tree. Between those widths it replaces
   the phone's `.fleet-switch` chips.
-- **Wizard progress:** `.console-wizard__progress`, built by `ui.console_only.wizard_progress_html`: a count in
-  words ("Step 3 of 4"), then one bar and label per step; steps before the current one carry `data-step="done"`,
-  the current one `aria-current="step"` (semi-bold, text colour) and the bars of done and current steps are
-  drawn in the accent colour. The pending Fleet screen uses it without Back or Continue.
+- **Wizard:** the progress (`.console-wizard__progress`, built by `ui.console_only.wizard_progress_html`) is a
+  count in words ("Step 3 of 4"), then one bar and label per step; steps before the current one carry
+  `data-step="done"`, the current one `aria-current="step"` (semi-bold, text colour), and the bars of done and
+  current steps are drawn in the accent colour, the others in `--console-line`. The words are the cue that does
+  not rely on colour. A full wizard step adds `.console-wizard__panel` (the step's heading and one line of content
+  between two hairlines) and `.console-wizard__actions` (right-aligned, Back as a secondary and Continue or
+  Finish as a primary button, 28px, each with the invisible 44px hit area under a touch pointer). The pending
+  Fleet screen uses the progress alone, with no actions. The interactive four-state sample lives on the Console
+  components page; its Back, Continue and Finish are in-page links and the sample has no step logic, which comes
+  with the screens that own the steps.
+- **Console components page:** `/components/console` (`pages/components_console.py`, administrator only, linked
+  from the System view next to the Components link, not in the navigation) shows each Console variant above in
+  the real Console look: a sidebar item (current and not), key-value rows with their icon and an action row
+  without one, list rows, a 32px table, details rows (closed and open), the back link (made visible for the
+  sample), the Editor thumbnail, dashed empty frame, dimmed inherited picture and dashed add slot, a flat toast
+  and the four wizard states. It is separate from the companion catalogue (`/components`), which keeps the shared
+  look. The page is itself a Console page, so a sample carries no scope class; `.console-sample` only spaces it.
+  A new Console variant adds a sample there, in English and French, and the sweep
+  (`companion/browser/test_browser_console_sweep.py`) covers the page like every other Console route.
 - **Console-only elements:** every element that exists only on the Console desktop carries `data-console-only`
   and `hidden`; the Console sheet shows it with a `display` rule under its scope (an author `display` beats the
   user-agent `[hidden]` rule), so a phone and a personal page render as if it were absent, and the phone

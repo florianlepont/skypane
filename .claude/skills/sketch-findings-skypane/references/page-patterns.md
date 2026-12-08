@@ -694,6 +694,10 @@ It does not render `.page-section`, the fleet tiles (`.fleet-tile`, regular and 
 `.dot--off` and `.dot--hollow` dots or the result dialog; those are read from the stylesheet and the
 pages that use them (`components.md`).
 
+The Console family has its own page, `/components/console` (`pages/components_console.py`), a Console
+page in the real Console look with every Console variant and the interactive four-state wizard sample
+(Back, Continue and Finish are in-page links, no step logic); `components.md` lists its samples.
+
 ## Opening splash
 
 "Cadre" splash (`splash-boot.js` decides before first paint, `splash.js` plays): once per
