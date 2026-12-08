@@ -183,7 +183,11 @@ function start() {
   };
 
   function placeAlert(step) {
-    if (step === "check") {
+    if (model.state === "unsupported") {
+      // A browser that cannot run the flow is told above every step.
+      const steps = ui.mount.querySelector(".pair-steps");
+      if (steps && ui.alert.nextSibling !== steps) steps.parentNode.insertBefore(ui.alert, steps);
+    } else if (step === "check") {
       if (ui.alert.parentNode !== alertHome.parent) {
         alertHome.parent.insertBefore(ui.alert, alertHome.next);
       }
