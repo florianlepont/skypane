@@ -285,12 +285,12 @@ Plans:
 **Not in this phase**: any change to the personal space or the phone layout (bottom tab bar, More sheet, phone page layouts), the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the phone layout, the design-system drift test, the one Primary navigation landmark.
 **Research**: standard patterns, one pass over the shared CSS to find what the Console and the personal pages share.
-**Plans:** 8 plans (8 waves)
+**Plans:** 3/8 plans executed (8 waves)
 
 Plans:
-- [ ] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
-- [ ] 79-02-PLAN.md — Flat 176px sidebar with 28px items, My frames link (no space switch), Account and Sign out at the bottom, bar and toast offsets, stack recipe for touch hit areas (wave 2)
-- [ ] 79-03-PLAN.md — Fleet list and 320px column, "Fleet" back link below 1200px, frame page key-value rows with 14px icons (none on action rows), pending screen in the wizard layout (Prepare, Flash, Pair, Online), phone instrument (wave 3)
+- [x] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
+- [x] 79-02-PLAN.md — Flat 176px sidebar with 28px items, My frames link (no space switch), Account and Sign out at the bottom, bar and toast offsets, stack recipe for touch hit areas (wave 2)
+- [x] 79-03-PLAN.md — Fleet list and 320px column, "Fleet" back link below 1200px, frame page key-value rows with 14px icons (none on action rows), pending screen in the wizard layout (Prepare, Flash, Pair, Online), phone instrument (wave 3)
 - [ ] 79-04-PLAN.md — Users, Editor and Activity as flat lists and 32px tables, Editor thumbnails and dashed add slots with the inherited picture kept (wave 4)
 - [ ] 79-05-PLAN.md — System as a list of expandable rows with unique ids, /device check, Battery, Prepare a frame and frame label flat (wave 5)
 - [ ] 79-06-PLAN.md — new admin-only Console components page (the existing Components page stays unchanged) with the interactive wizard sample, drift manifest console section, closing sweep and references (wave 6)
@@ -313,4 +313,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
-| 79. Flat Console (Sidebar Layout) | v1.3 | 0/TBD | Not started | - |
+| 79. Flat Console (Sidebar Layout) | v1.3 | 3/8 | In Progress | - |
