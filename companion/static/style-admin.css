@@ -2947,6 +2947,13 @@ a.row-action {
   flex: 1 1 0;
 }
 
+/* A block control has no line-box gap under it, so the field and Add centre
+ * on the same line. */
+.frame-access .row__form--inline .row__form-field input,
+.frame-access .row__form--inline .row__form-field select {
+  display: block;
+}
+
 .frame-access .row__form--inline label {
   position: absolute;
   width: 1px;
@@ -2971,6 +2978,64 @@ a.row-action {
   font-size: var(--font-caption-size);
   line-height: 1.4;
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+/* The empty Access state is one row: the label with its muted line, then the
+ * picker (or typed address) and Add. They share a line when the card is wide
+ * enough and stack under the text when it is not; the field never grows past
+ * a comfortable width. */
+.frame-access .access-empty .row__form--inline {
+  flex-wrap: wrap;
+}
+
+.frame-access .access-empty .row__text {
+  flex: 1 1 15rem;
+}
+
+.frame-access .access-empty .row__form-field {
+  flex: 1 1 9rem;
+  max-width: 16rem;
+}
+
+/* The installed version and the outcome of its installation share the row's
+ * value, so it may hold both instead of clipping at half the row; on a narrow
+ * phone the badge sits under the version. */
+.update-installed .row__value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  max-width: none;
+  overflow: visible;
+}
+
+@media (max-width: 26rem) {
+  .update-installed .row__value {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-xs);
+  }
+}
+
+/* The danger zone closes the page, outside the cards: a larger gap and a
+ * hairline set it apart from the settings above. */
+.frame-danger {
+  margin: var(--space-2xl) 0 var(--space-lg);
+  padding: var(--space-lg) var(--space-md) 0;
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.frame-danger__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-card-title-size);
+  font-weight: var(--weight-title);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--color-status-error);
+}
+
+.frame-danger__text {
+  margin: var(--space-xs) 0 var(--space-md);
 }
 
 a.modal__dismiss--button {

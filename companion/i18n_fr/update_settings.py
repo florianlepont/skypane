@@ -10,12 +10,10 @@ straight quote) and a non-breaking space (U+00A0) before ":" ";" "?" "!".
 MESSAGES = {
     "update_settings.row_installed": "Version installée",
     "update_settings.not_reported": "Pas encore signalée",
-    "update_settings.row_last": "Dernière installation",
-    "update_settings.result_none": "Aucune",
     "update_settings.result_installed": "Réussie",
     "update_settings.result_failed": "Échec",
     "update_settings.result_rollback": "Retour arrière",
-    "update_settings.detail_installed": "Mise à jour vers %s le %s",
+    "update_settings.detail_last_install": "Dernière installation le %s",
     "update_settings.detail_failed": "La mise à jour vers %s n’a pas abouti le %s.",
     "update_settings.detail_rollback": "La mise à jour vers %s a été annulée le %s.",
     "update_settings.toast_failed": "La dernière mise à jour n’a pas abouti",
@@ -28,8 +26,7 @@ MESSAGES = {
     "update_settings.group_updates": "Mises à jour",
     "update_settings.mode_label": "Installer automatiquement",
     "update_settings.mode_on":
-        "Activé : votre cadre installe la version recommandée à son prochain réveil "
-        "autorisé, hors heures calmes et si la batterie est suffisante.",
+        "Installe la version recommandée au prochain réveil autorisé.",
     "update_settings.mode_off":
         "Désactivé : la mise à jour reste proposée sur cette page. Vous l’installez "
         "quand vous voulez.",

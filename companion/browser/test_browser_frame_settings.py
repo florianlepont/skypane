@@ -37,7 +37,7 @@ class SettingsRig(Rig):
         self.email = "#co-manager-%s-email" % self.slug
 
     def opener(self, page, dialog):
-        return page.locator('li.row a.row__main[href="%s"]' % dialog)
+        return page.locator('a[data-modal-open][href="%s"]' % dialog)
 
 
 @pytest.fixture
@@ -175,9 +175,9 @@ def test_the_rows_and_their_dialog_fit_and_meet_the_tap_targets(
     try:
         assert page.locator("h1").inner_text().strip() == labels["title"]
         assert _no_sideways_scroll(page)
-        openers = page.locator("li.row a.row__main[data-modal-open]")
+        openers = page.locator("a[data-modal-open]")
         assert openers.count() == (2 if who == "owner" else 1)
-        rows = page.locator("li.row a.row__main")
+        rows = page.locator("li.row a.row__main, .frame-danger a.btn")
         for index in range(rows.count()):
             box = rows.nth(index).bounding_box()
             assert box["height"] >= MIN_TAP_PX - SUBPIXEL, rows.nth(index).inner_text()
@@ -200,7 +200,7 @@ def test_the_rows_and_their_dialog_fit_and_meet_the_tap_targets(
                 assert long_owner.evaluate("e => e.scrollWidth > e.clientWidth"), (
                     "the long address is cut with an ellipsis, its title holds the whole")
         action = page.locator(
-            'li.row a.row__main[href="%s"]' % (srig.remove if who == "owner" else srig.leave))
+            '.frame-danger a.btn[href="%s"]' % (srig.remove if who == "owner" else srig.leave))
         action.click()
         dialog = page.locator(srig.remove if who == "owner" else srig.leave)
         dialog.wait_for(state="visible")

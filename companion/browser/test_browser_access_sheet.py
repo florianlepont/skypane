@@ -5,6 +5,7 @@ popover and the Account rows, and the Owner / Co-manager marks of the Account
 page."""
 import pytest
 
+import animation_settle
 from co_manager_browser_support import (
     INVITED, LONG_CO, MIN_TAP_PX, SUBPIXEL, Rig, _no_sideways_scroll, _open)
 from companion.browser.test_browser_ux_helpers import UI_THEMES_EXPLICIT
@@ -32,7 +33,7 @@ def _open_access(new_context, rig, lang, theme, viewport):
     context, page = _open(
         new_context, rig, "owner", path="/devices/%s/frame-settings" % rig.seed.owned_id,
         lang=lang, theme=theme, viewport=viewport)
-    page.wait_for_function("document.readyState === 'complete'")
+    animation_settle.wait_settled(page)
     page.locator(rig.group).scroll_into_view_if_needed()
     return context, page
 
@@ -112,21 +113,33 @@ def test_adding_and_removing_a_co_manager_work_in_place_on_the_page(
 @pytest.mark.parametrize("viewport", (
     {"width": 1280, "height": 800}, PHONES[1]), ids=("desktop", "360x640"))
 @pytest.mark.parametrize("lang", LANGS)
-def test_remove_this_frame_is_a_danger_row_under_the_other_groups_not_in_access(
+def test_remove_this_frame_closes_the_page_outside_the_cards_not_in_access(
         new_context, srig, viewport, lang):
     context, page = _open_access(new_context, srig, lang, "light", viewport)
     try:
-        row = page.locator("li.frame-settings-remove")
-        assert row.inner_text().strip() == REMOVE_FRAME[lang]
-        assert page.locator(srig.group + " li.frame-settings-remove").count() == 0
-        assert row.evaluate("r => r.closest('section, ul').getBoundingClientRect().top") \
-            > page.locator(srig.group).bounding_box()["y"]
-        assert row.locator("a.row__main").bounding_box()["height"] >= MIN_TAP_PX - SUBPIXEL
-        assert row.locator("a.row__main").evaluate(
-            "a => getComputedStyle(a).color") == page.locator(
+        zone = page.locator("section.frame-settings-remove")
+        assert zone.locator("h2").inner_text().strip() == REMOVE_FRAME[lang]
+        assert zone.locator("a.btn.btn--danger").inner_text().strip() == REMOVE_FRAME[lang]
+        assert page.locator(srig.group + " .frame-settings-remove").count() == 0
+        # Outside every card, after the last group, a hairline above it.
+        assert zone.evaluate("z => !z.closest('ul.group') && !z.querySelector('.group')")
+        gap = zone.evaluate(
+            "z => { const groups = document.querySelectorAll('section.group-block');"
+            " return z.getBoundingClientRect().top"
+            " - groups[groups.length - 1].getBoundingClientRect().bottom; }")
+        assert gap >= 40, "a larger gap than the 24px between the cards"
+        assert zone.evaluate("z => getComputedStyle(z).borderTopWidth") == "1px"
+        button = zone.locator("a.btn")
+        assert button.bounding_box()["height"] >= MIN_TAP_PX - SUBPIXEL
+        # An outline button: no fill, the danger colour for its text and the title.
+        assert button.evaluate(
+            "b => getComputedStyle(b).backgroundColor") == "rgba(0, 0, 0, 0)"
+        assert button.evaluate("b => getComputedStyle(b).color") == zone.locator(
+            "h2").evaluate("h => getComputedStyle(h).color") == page.locator(
             srig.group + " .co-manager__remove-btn").first.evaluate(
             "b => getComputedStyle(b).color")
         assert page.evaluate(_GROUP_JS, srig.group) == []
+        assert _no_sideways_scroll(page)
     finally:
         context.close()
 
