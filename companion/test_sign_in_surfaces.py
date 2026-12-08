@@ -352,9 +352,9 @@ def test_unrecognised_principal_clears_to_default():
 # their two shells left the list; every remaining shell is byte-identical to before the removal,
 # except the Update page's console navigation, which gained the Release policy entry, and its shell
 # element, which carries the Console scope class, and its sidebar, whose bottom group gained the
-# My frames link (the Console sidebar has no space switch).
+# My frames link, named Mes cadres in French (the Console sidebar has no space switch).
 _SHELL_BASELINE_DIGEST = (
-    "94443a4a23616d626ae1a9fe166708fc25273321eb9c472b40b4f030f35da7ea")
+    "194a1c8cf800ea5d98e1c745261f331e7244c68f55b8c6033eebac74a589df3a")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():
