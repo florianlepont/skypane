@@ -409,35 +409,42 @@ with the chevron "Back to Account" link (the Credits way-back markup), the title
 docked error toast when the last installation failed or rolled back ("The last update did not
 complete" and "Your frame stays on <version> and keeps working."); the `.update-cta` card when
 something concerns the owner; a **Frame** group; an **Access** group; an **Updates** group;
-**Your frame's data**; and a group of its own with the danger row "Leave this frame" (a co-manager)
-or "Remove this frame" (the owner or an administrator).
+**Your frame's data**; and, outside every card after a larger gap and a hairline, the danger zone
+for "Leave this frame" (a co-manager) or "Remove this frame" (the owner or an administrator).
 
 - **Frame** group: **Name** (the frame's name as the value, opens Rename; owner or administrator,
   else a plain value row).
 - **Access** group (owner or administrator only; a co-manager sees none of it): no dialog. The items
   are rows of one group: the owner (initials avatar and an Owner pill), each co-manager (avatar,
-  You / Disabled pills and a plain Remove action as the trailing control, a 44px target), a quiet
-  row when nobody has been added, and the add control as the last row (the picker of invited people
-  for an administrator, the typed address with its one-line hint for an owner, with Add). Avatar,
+  You / Disabled pills and a plain Remove action as the trailing control, a 44px target), and the
+  add control as the last row (the picker of invited people for an administrator, the typed address
+  with its one-line hint for an owner, with an outline Add button). With nobody added the empty
+  state and the add control are ONE row: "Co-managers" with the muted line "None yet. An invited
+  person can also manage this frame." on the left, the picker or typed address (its label as the
+  placeholder) and Add on the right, stacked under the text on a narrow card. Avatar,
   address and pills stay on one line; only a long address ellipsises. Each form is an inline POST
   to the existing co-manager routes with the CSRF token and returns here (`?flash=` toast), so it
   works with scripts blocked.
-- **Danger group** (no chevron): **Leave this frame** for a co-manager who is not the owner, **Remove
-  this frame** for the owner or an administrator. Each opens its confirmation dialog; "Stay on this
-  frame" and "Keep this frame" return to this page.
+- **Danger zone** (`.frame-danger`, no card): a 48px gap and a hairline above it, then a red title
+  (the card-title size in the display face), the muted line "It will no longer be linked to your account." and an
+  outline red `.btn--danger` link. **Leave this frame** for a co-manager who is not the owner,
+  **Remove this frame** for the owner or an administrator. Each button opens its confirmation
+  dialog; "Stay on this frame" and "Keep this frame" return to this page.
 - The dialogs (Rename, Leave, Remove this frame) sit after the last group. Their forms return to
   this page (`return_to` is the frame's own settings address, nothing else but Fleet is accepted).
-- **Updates** group: Installed version (mono, or "Not reported yet"), Last installation (a pill,
-  Succeeded / Failed / Rolled back or None, with "Updated to <version> on <date>" or "The update to
-  <version> did not complete on <date>." in the detail) and **Install automatically**, the shared
+- **Updates** group: one **Installed version** row (the version in mono on the right, or "Not
+  reported yet", beside the outcome pill Succeeded / Failed / Rolled back; the pill sits under the
+  version on a phone; the detail reads "Last install on <date>", or "The update to <version> did
+  not complete on <date>." for a failure, and is absent for a frame that never installed) and
+  **Install automatically**, the shared
   `.switch` as its trailing control inside a plain POST form (`.quick-action__form`, no
   `data-quick-switch`, so it works with scripts blocked) that posts the opposite mode. On is the
-  default and means the frame installs the promoted release at its next allowed wake, outside quiet
-  hours and with enough battery; off ("ask me") keeps the promoted release offered here until it is
-  installed or automatic updates are switched back on. A stored mode that is not recognised reads
+  default and its caption reads "Installs the recommended version at the next allowed wake."; off
+  ("ask me") keeps the promoted release offered here until it is installed or automatic updates are
+  switched back on. A stored mode that is not recognised reads
   as off. There is **no postponement, no "Later" and no date**.
-- **Your frame's data**: one row to `/frame-data`, the only place that links to it (Account's About
-  group holds Credits alone; the page itself and its route stay).
+- **Your frame's data**: one title-only row (chevron, no subtitle) to `/frame-data`, the only place
+  that links to it (Account's About group holds Credits alone; the page itself and its route stay).
 - **Hints.** Every helper sentence of the page is a hint: the purpose line ("Everything you can
   change about <name>."), the card's sentence on when it installs, and the detail line of the Frame,
   Updates and data rows (their groups carry `group-block--hints`). A hint is the caption size

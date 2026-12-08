@@ -92,6 +92,10 @@ _EMPTY_BODY_OWNER = i18n.msg(
 _EMPTY_BODY_ADMIN = i18n.msg(
     "co_managers.empty_body_admin",
     "Choose an invited person to let them manage this frame too.")
+_ROW_TITLE = i18n.msg("co_managers.row_title", "Co-managers")
+_EMPTY_INLINE = i18n.msg(
+    "co_managers.empty_inline",
+    "None yet. An invited person can also manage this frame.")
 _LABEL_EMAIL = i18n.msg("co_managers.label_email", "E-mail address")
 _HELPER_EMAIL = i18n.msg(
     "co_managers.helper_email", "The person must already be invited to SkyPane.")
@@ -217,21 +221,23 @@ def _field_ids(device_id, prefix="co-manager"):
     return slug + "-email", slug + "-person", slug + "-email-help"
 
 
-def _typed_field_html(device_id, prefix="co-manager", helper=True):
+def _typed_field_html(device_id, prefix="co-manager", helper=True, placeholder=False):
     """The typed e-mail field, with the line saying the person must already be
-    invited when `helper`."""
+    invited when `helper`, and its label as the placeholder when `placeholder`
+    (where the label itself is hidden)."""
     input_id, _person_id, help_id = _field_ids(device_id, prefix)
     described = ' aria-describedby="%s"' % help_id if helper else ""
     caption = (
         '<p class="text-label section-caption" id="%s">%s</p>' % (help_id, _t(_HELPER_EMAIL))
         if helper else "")
+    hint = ' placeholder="%s"' % _t(_LABEL_EMAIL) if placeholder else ""
     return (
         '<p><label for="%s">%s</label>'
         '<input type="email" id="%s" name="%s" autocomplete="off" '
         'data-1p-ignore data-lpignore="true" data-bwignore="true" data-form-type="other" '
-        'autocapitalize="none" spellcheck="false" required maxlength="%d"%s%s></p>%s' % (
+        'autocapitalize="none" spellcheck="false" required maxlength="%d"%s%s%s></p>%s' % (
             input_id, _t(_LABEL_EMAIL), input_id, FIELD_EMAIL,
-            _MAX_EMAIL_CHARS, described, validation_attrs("email"), caption))
+            _MAX_EMAIL_CHARS, described, hint, validation_attrs("email"), caption))
 
 
 def _select_field_html(device_id, candidates, prefix="co-manager"):
@@ -255,25 +261,54 @@ def _pills_html(pills):
     return "".join(_pill(p) for p in pills)
 
 
-def _inline_add_row(view, device_id, return_to, prefix, short=False):
-    """The Add control as one row: the field, then the primary Add button.
-    `short` is the Frame settings form: the button reads "Add", and the picker
-    of an administrator shares one line with it."""
-    if view.is_admin_viewer and not view.candidates:
-        return '<li class="fleet-group__item"><p class="text-label">%s</p></li>' % (
-            _t(_NO_CANDIDATES))
+def _add_form_html(view, device_id, return_to, prefix, short, lead_html="", note_free=False):
+    """The Add form as one list item. `short` is the Frame settings form: the
+    button reads "Add" and is an outline button, and the picker of an
+    administrator shares one line with it. `lead_html` is what stands before
+    the field inside the form (the empty state's label and line); `note_free`
+    drops the typed address's helper line (the lead already says it)."""
+    from companion.ui import components as ui_components
     if view.is_admin_viewer:
         field = _select_field_html(device_id, view.candidates, prefix)
     else:
-        field = _typed_field_html(device_id, prefix)
-    submit = '<button type="submit">%s</button>' % _t(_ADD_SHORT if short else _ADD_BUTTON)
+        field = _typed_field_html(
+            device_id, prefix, helper=not note_free, placeholder=note_free)
+    if short:
+        submit = ui_components.button_html(i18n.t(_ADD_SHORT), "secondary", button_type="submit")
+    else:
+        submit = '<button type="submit">%s</button>' % _t(_ADD_BUTTON)
     form_class = "row__form row__form--inline" if short else "row__form"
     return (
-        '<li class="row row--form"><form method="post" action="%s" '
-        'class="%s" autocomplete="off">%s%s<div class="row__form-field">%s</div>%s'
+        '<li class="row row--form%s"><form method="post" action="%s" '
+        'class="%s" autocomplete="off">%s%s%s<div class="row__form-field">%s</div>%s'
         "</form></li>" % (
+            " access-empty" if lead_html else "",
             _esc(_frame_route(device_id, ADD_ROUTE)), form_class, _csrf_field(),
-            _return_field(return_to), field, submit))
+            _return_field(return_to), lead_html, field, submit))
+
+
+def _inline_add_row(view, device_id, return_to, prefix, short=False):
+    """The Add control as one row: the field, then the Add button."""
+    if view.is_admin_viewer and not view.candidates:
+        return '<li class="fleet-group__item"><p class="text-label">%s</p></li>' % (
+            _t(_NO_CANDIDATES))
+    return _add_form_html(view, device_id, return_to, prefix, short)
+
+
+def _empty_add_row(view, device_id, return_to):
+    """The Access group's empty state and its Add control as ONE row: the
+    "Co-managers" label with a muted line saying nobody has been added, and the
+    picker (or typed address) with its Add button beside it, stacked under the
+    text on a narrow card. An administrator with nobody left to add gets the
+    label and line, then the note saying so."""
+    text = (
+        '<div class="row__text"><span class="row__label">%s</span>'
+        '<span class="row__detail">%s</span></div>' % (_t(_ROW_TITLE), _t(_EMPTY_INLINE)))
+    if view.is_admin_viewer and not view.candidates:
+        return '<li class="row access-empty">%s</li>' % text + _inline_add_row(
+            view, device_id, return_to, "co-manager", short=True)
+    return _add_form_html(
+        view, device_id, return_to, "co-manager", True, lead_html=text, note_free=True)
 
 
 def add_dialog_id(device_id):
@@ -372,10 +407,10 @@ def _person_row(email, pills, trailing_html="", owner=False):
 def access_group_html(view, device_id, return_to, label):
     """The Access group of a frame's settings page: one labelled glass group of
     rows, with no dialog. The owner first (initials chip and an Owner pill), then
-    each co-manager with its Remove action as the trailing control, or one quiet
-    row saying nobody has been added, then the Add control as the last row (the
-    picker of invited people for an administrator, the typed address with its
-    helper line for an owner). Every form posts to the frame's own routes and
+    each co-manager with its Remove action as the trailing control, then the Add
+    control as the last row (the picker of invited people for an administrator,
+    the typed address with its helper line for an owner). With no co-manager the
+    Add control and the line saying so are one row. Every form posts to the frame's own routes and
     returns to `return_to`, a whitelisted page path (see `safe_return_to`)."""
     from companion.ui import groups as ui_groups
     rows = [_person_row(view.owner_email, (_PILL_OWNER,), owner=True)]
@@ -387,11 +422,9 @@ def access_group_html(view, device_id, return_to, label):
             pills.append(_PILL_DISABLED)
         rows.append(_person_row(
             email, pills, _inline_remove_html(device_id, user_id, email, return_to)))
-    if not view.members:
-        body = _EMPTY_BODY_ADMIN if view.is_admin_viewer else _EMPTY_BODY_OWNER
-        rows.append(ui_groups.row(
-            i18n.t(_EMPTY_HEADING), detail=i18n.t(body), extra_class="access-empty"))
-    rows.append(_inline_add_row(view, device_id, return_to, "co-manager", short=True))
+    rows.append(
+        _inline_add_row(view, device_id, return_to, "co-manager", short=True)
+        if view.members else _empty_add_row(view, device_id, return_to))
     return ui_groups.group(
         "".join(rows), label=label, label_id=ACCESS_LABEL_ID,
         extra_class="frame-access group-block--hints")

@@ -18,6 +18,9 @@ MESSAGES = {
         "Ajoutez quelqu’un par adresse e-mail pour qu’il puisse aussi gérer ce cadre.",
     "co_managers.empty_body_admin":
         "Choisissez une personne invitée pour qu’elle puisse aussi gérer ce cadre.",
+    "co_managers.row_title": "Cogestionnaires",
+    "co_managers.empty_inline":
+        "Aucun pour l’instant. Une personne invitée peut aussi gérer ce cadre.",
     "co_managers.label_email": "Adresse e-mail",
     "co_managers.helper_email": "La personne doit déjà être invitée sur SkyPane.",
     "co_managers.label_person": "Personne invitée",

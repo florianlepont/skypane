@@ -64,18 +64,51 @@ def test_a_frame_that_has_not_reported_a_version_says_so(rig):
 # --- the last installation ---------------------------------------------------------------
 
 
+def _installed_row(tree):
+    (row,) = [
+        r for r in tree.select("li.row")
+        if r.select(".row__label") and r.select_one(".row__label").text() == "Installed version"]
+    return row
+
+
 def test_a_frame_that_never_installed_has_no_result_to_show(rig):
     _body, tree = _page(rig)
     text = _visible(tree)
-    assert "Last installation" in text and "None" in text
+    row = _installed_row(tree)
+    assert not row.select(".row__detail") and not row.select(".banner__pill")
+    assert "Last install" not in text and "Last installation" not in text
     assert "did not complete" not in text and "stays on" not in text
 
 
-def test_a_successful_installation_reads_updated_to(rig):
+def test_a_successful_installation_is_one_row_with_the_version_and_a_badge(rig):
     rig.write_report({uss.OWNED_MAC: (uss.NEW, [uss.event(2, "installed", uss.NEW)])})
     _body, tree = _page(rig)
-    text = _visible(tree)
-    assert "Succeeded" in text and "Updated to %s" % uss.NEW in text
+    row = _installed_row(tree)
+    assert row.select_one(".row__detail").text().startswith("Last install on ")
+    assert [m.text() for m in row.select(".row__value .mono")] == [uss.NEW]
+    assert row.select_one(".row__value .banner__pill").text() == "Succeeded"
+    assert "Last installation" not in _visible(tree)
+
+
+def test_the_one_row_reads_in_french(rig):
+    rig.write_report({uss.OWNED_MAC: (uss.NEW, [uss.event(2, "installed", uss.NEW)])})
+    _body, tree = _page(rig, lang="fr")
+    (row,) = [
+        r for r in tree.select("li.row")
+        if r.select(".row__label") and r.select_one(".row__label").text() == "Version installée"]
+    assert row.select_one(".row__detail").text().startswith("Dernière installation le ")
+    assert row.select_one(".row__value .banner__pill").text() == "Réussie"
+
+
+def test_install_automatically_keeps_its_own_row_with_a_short_caption(rig):
+    _body, tree = _page(rig)
+    (row,) = [
+        r for r in tree.select("li.row")
+        if r.select(".row__label") and r.select_one(".row__label").text() == "Install automatically"]
+    assert row.select_one(".row__detail").text() == (
+        "Installs the recommended version at the next allowed wake.")
+    assert row.select_one('button[role="switch"]')
+    assert not row.select(".mono")
 
 
 def test_a_failed_installation_says_the_frame_stays_on_its_version(rig):
@@ -84,7 +117,9 @@ def test_a_failed_installation_says_the_frame_stays_on_its_version(rig):
     text = _visible(tree)
     assert "The update to %s did not complete" % uss.NEW in text
     assert "Your frame stays on %s" % uss.OLD in text
-    assert "Failed" in text
+    row = _installed_row(tree)
+    assert row.select_one(".row__value .banner__pill").text() == "Failed"
+    assert [m.text() for m in row.select(".row__value .mono")] == [uss.OLD]
     assert tree.select(".toast")
 
 
@@ -439,8 +474,9 @@ def test_the_french_page_is_translated_and_typeset(rig):
     text = _visible(tree)
     for expected in (
             "Réglages du cadre", "Mises à jour", "Installer automatiquement", "Version installée",
-            "Dernière installation", "Mise à jour disponible", "Installer"):
+            "Échec", "Mise à jour disponible", "Installer"):
         assert expected in text, expected
+    assert "La mise à jour vers %s n’a pas abouti" % uss.NEW in text
     assert "Install automatically" not in text and "Update available" not in text
     assert "Votre cadre reste sur %s" % uss.OLD in text
 

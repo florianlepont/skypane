@@ -3,10 +3,12 @@
 person can change about it. The Frame group holds the frame's name (Rename);
 the Access group shows who can manage the frame right on the page, with a
 Remove action for each co-manager and the Add control (owner or administrator
-only); the Updates group holds the version, the Install automatically switch
-and the card of an update that waits for the owner; a group links to what the
-frame reports; and a last group holds the danger rows, Leave this frame for a
-co-manager and Remove this frame for the owner.
+only); the Updates group holds the version with its last installation, the
+Install automatically switch and the card of an update that waits for the
+owner; a group links to what the frame reports; and the page ends, apart from
+the cards, with the danger zone: Leave this frame for a co-manager and Remove
+this frame for the owner, each a title, one line and an outline button that
+opens a confirmation.
 
 Pure markup over a `View` and the frame's update facts: it carries the frame's
 own name and address only, no device id beyond the forms' own action
@@ -20,7 +22,7 @@ from typing import NamedTuple
 
 from companion import i18n, layout
 from companion.pages import co_managers_card, frame_name_page, update_settings_page
-from companion.ui import groups as ui_groups
+from companion.ui import components as ui_components, groups as ui_groups
 from companion.ui.base import escape_html, icon_html
 
 FRAME_SETTINGS_ROUTE = co_managers_card.FRAME_SETTINGS_ROUTE
@@ -39,8 +41,8 @@ _LEAVE_TEXT = i18n.msg("co_managers.leave", "Leave this frame")
 _REMOVE_FRAME_TEXT = i18n.msg("co_managers.remove_frame", "Remove this frame")
 _GROUP_DATA = i18n.msg("frame_settings.group_data", "Your frame's data")
 _FRAME_DATA_TEXT = i18n.msg("frame_settings.data_row", "What your frame reports")
-_FRAME_DATA_DETAIL = i18n.msg(
-    "frame_settings.data_detail", "What it sends, how long it is kept, who sees it")
+_DANGER_LINE = i18n.msg(
+    "frame_settings.danger_line", "It will no longer be linked to your account.")
 
 
 class View(NamedTuple):
@@ -86,28 +88,41 @@ def _access_group(view):
         i18n.t(_GROUP_ACCESS))
 
 
-def _danger_group(view):
-    """The danger rows, each opening a confirmation: Leave this frame (a
-    co-manager) and Remove this frame (the frame's owner)."""
-    rows = ""
+def _danger_section(label, line, dialog_id, extra_class):
+    """One danger section: a red title, one muted line and an outline red
+    button that opens the confirmation dialog `dialog_id` (a hash link, so it
+    works without script)."""
+    title_id = "%s-title" % extra_class
+    button = ui_components.button_html(
+        label, "danger", href="#" + dialog_id, attrs=" data-modal-open")
+    return (
+        '<section class="frame-danger %s" aria-labelledby="%s">'
+        '<h2 class="frame-danger__title" id="%s">%s</h2>'
+        '<p class="frame-danger__text text-hint">%s</p>%s</section>') % (
+            extra_class, title_id, title_id, escape_html(label), escape_html(line), button)
+
+
+def _danger_zone(view):
+    """The danger zone at the page's end, outside the cards: Leave this frame
+    (a co-manager) and Remove this frame (the frame's owner)."""
+    html = ""
+    line = i18n.t(_DANGER_LINE)
     if view.can_leave:
-        rows += _opens(ui_groups.row(
-            i18n.t(_LEAVE_TEXT), icon="icon-sign-out",
-            href="#" + co_managers_card.leave_dialog_id(view.device_id), chevron=False,
-            extra_class="row--danger frame-settings-leave"))
+        html += _danger_section(
+            i18n.t(_LEAVE_TEXT), line, co_managers_card.leave_dialog_id(view.device_id),
+            "frame-settings-leave")
     if view.access is not None and view.access.can_remove_frame:
-        rows += _opens(ui_groups.row(
-            i18n.t(_REMOVE_FRAME_TEXT), icon="icon-sign-out",
-            href="#" + co_managers_card.remove_frame_dialog_id(view.device_id), chevron=False,
-            extra_class="row--danger frame-settings-remove"))
-    return ui_groups.group(rows, extra_class="frame-settings-leave-group") if rows else ""
+        html += _danger_section(
+            i18n.t(_REMOVE_FRAME_TEXT), line,
+            co_managers_card.remove_frame_dialog_id(view.device_id), "frame-settings-remove")
+    return html
 
 
 def _data_group():
     return ui_groups.group(
         ui_groups.row(
-            i18n.t(_FRAME_DATA_TEXT), detail=i18n.t(_FRAME_DATA_DETAIL),
-            icon="icon-info", href=FRAME_DATA_ROUTE, extra_class="frame-settings-data"),
+            i18n.t(_FRAME_DATA_TEXT), icon="icon-info", href=FRAME_DATA_ROUTE,
+            extra_class="frame-settings-data"),
         i18n.t(_GROUP_DATA), "frame-settings-data", extra_class=update_settings_page.HINTS_CLASS)
 
 
@@ -151,5 +166,5 @@ def render(view, facts):
         + update_settings_page.updates_group_html(
             facts, path(view.device_id, update_settings_page.MODE_ROUTE))
         + _data_group()
-        + _danger_group(view)
+        + _danger_zone(view)
         + _dialogs_html(view))

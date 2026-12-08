@@ -41,7 +41,13 @@ def _row(tree, label):
 
 
 def _openers(tree):
-    return [a.attrs["href"] for a in tree.select("a.row__main") if "data-modal-open" in a.attrs]
+    return [a.attrs["href"] for a in tree.select("a[data-modal-open]")]
+
+
+def _danger(tree, kind):
+    """The danger zone section (`remove` or `leave`) as parsed, or None."""
+    found = tree.select("section.frame-settings-%s" % kind)
+    return found[0] if found else None
 
 
 def test_the_page_is_headed_frame_settings_with_a_way_back_to_account(rig):
@@ -75,12 +81,13 @@ def test_the_owner_groups_name_access_updates_and_what_the_frame_reports(rig):
 def test_the_frame_data_link_is_here_in_both_languages_and_the_page_is_still_open(rig):
     _body, tree = _page(rig)
     row = _row(tree, "What your frame reports")
-    assert "What it sends, how long it is kept, who sees it" in row.text()
+    assert row.select_one(".row__label").text().strip() == "What your frame reports"
+    assert not row.select(".row__detail") and "What it sends" not in row.text()
     assert row.select_one("a.row__main").attrs["href"] == frame_settings_page.FRAME_DATA_ROUTE
     assert frame_settings_page.FRAME_DATA_ROUTE == frame_data_page.FRAME_DATA_ROUTE
     _body, fr_tree = _page(rig, lang="fr")
     fr_row = _row(fr_tree, "Ce que transmet votre cadre")
-    assert "Ce qu’il envoie, combien de temps c’est conservé, qui le voit" in fr_row.text()
+    assert not fr_row.select(".row__detail") and "Ce qu’il envoie" not in fr_row.text()
     assert fr_row.select_one("a.row__main").attrs["href"] == "/frame-data"
     assert rig.get("owner", "/frame-data")[0] == 200
 
@@ -92,9 +99,11 @@ def test_a_co_manager_sees_a_plain_name_updates_and_leave_but_no_access(rig):
     assert not [
         r for r in tree.select("li.row")
         if r.select(".row__label") and r.select_one(".row__label").text() == "Access"]
-    leave = _row(tree, "Leave this frame")
-    assert leave.select_one("a.row__main").attrs["href"].startswith("#dlg-leave-")
-    assert "row--danger" in leave.attrs["class"] and not leave.select(".row__chevron")
+    assert not [r for r in tree.select("li.row") if "Leave" in r.text()]
+    leave = _danger(tree, "leave")
+    assert leave.select_one("h2").text() == "Leave this frame"
+    assert leave.select_one("a.btn.btn--danger").attrs["href"].startswith("#dlg-leave-")
+    assert "data-modal-open" in leave.select_one("a.btn").attrs
     assert "Updates" in _labels(tree)
     assert [d.attrs["id"].split("-")[1] for d in tree.select("dialog")] == ["leave"]
 
@@ -106,13 +115,58 @@ def test_an_administrator_not_in_the_frame_can_rename_and_manage_access_but_not_
     assert not [r for r in tree.select("li.row") if "Leave" in r.text()]
 
 
-def test_the_row_order_is_the_frame_group_then_updates_then_data_then_leave(rig):
-    _body, tree = _page(rig, "co")
+@pytest.mark.parametrize("who, kind", [("co", "leave"), ("owner", "remove")])
+def test_the_danger_zone_closes_the_page_after_every_card(rig, who, kind):
+    body, tree = _page(rig, who)
     order = [
         r.select_one(".row__label").text().strip() for r in tree.select("li.row")
         if r.select(".row__label")]
     assert order.index("Name") < order.index("Installed version") < order.index(
-        "What your frame reports") < order.index("Leave this frame")
+        "What your frame reports")
+    zone = _danger(tree, kind)
+    assert body.index('class="frame-danger') > body.index("What your frame reports")
+    assert body.index('class="frame-danger') > body.index("Install automatically")
+    assert zone.select_one("p").text() == "It will no longer be linked to your account."
+    assert not zone.select("li.row")
+    # Not a card: the zone is a sibling of the groups, never inside one.
+    assert not [g for g in tree.select("section.group-block") if g.select(".frame-danger")]
+
+
+def test_an_administrator_who_is_not_the_owner_sees_no_danger_zone(rig):
+    _body, tree = _page(rig, "admin")
+    assert not tree.select(".frame-danger")
+
+
+def test_the_french_danger_zone_is_translated(rig):
+    _body, tree = _page(rig, "owner", lang="fr")
+    zone = _danger(tree, "remove")
+    assert zone.select_one("h2").text() == "Retirer ce cadre"
+    assert zone.select_one("a.btn").text() == "Retirer ce cadre"
+    assert zone.select_one("p").text() == "Il ne sera plus lié à votre compte."
+    _body, tree = _page(rig, "co", lang="fr")
+    assert _danger(tree, "leave").select_one("h2").text() == "Quitter ce cadre"
+
+
+def test_with_no_co_manager_the_access_card_has_one_co_managers_row(rig):
+    conn = uss.fleet_db.connect(rig.state_dir)
+    try:
+        conn.execute("DELETE FROM device_co_managers WHERE device_id = ?", (rig.device_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    _body, tree = _page(rig)
+    group = tree.select_one('section[aria-labelledby="frame-settings-access"]')
+    assert len(group.select("li.row")) == 2
+    row = _row(group, "Co-managers")
+    assert row.select_one(".row__detail").text() == (
+        "None yet. An invited person can also manage this frame.")
+    assert row.select_one("form").attrs["action"].endswith("/co-managers/add")
+    assert row.select_one('button[type="submit"]').text() == "Add"
+    _body, fr_tree = _page(rig, lang="fr")
+    fr_row = _row(fr_tree, "Cogestionnaires")
+    assert "Aucun pour l’instant. Une personne invitée peut aussi gérer ce cadre." in (
+        fr_row.text())
+    assert fr_row.select_one('button[type="submit"]').text() == "Ajouter"
 
 
 def test_a_person_without_access_gets_the_unknown_page_answer(rig):

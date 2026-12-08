@@ -15,6 +15,5 @@ MESSAGES = {
     "frame_settings.access": "Accès",
     "frame_settings.group_data": "Les données de votre cadre",
     "frame_settings.data_row": "Ce que transmet votre cadre",
-    "frame_settings.data_detail":
-        "Ce qu’il envoie, combien de temps c’est conservé, qui le voit",
+    "frame_settings.danger_line": "Il ne sera plus lié à votre compte.",
 }
