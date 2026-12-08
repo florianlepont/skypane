@@ -158,6 +158,7 @@ _UNAUTH_GET_REQUESTS = (
     "/audit",
     "/console/versions",
     "/components",
+    "/components/console",
     "/users",
     "/locations",
     companion_app.SETTINGS_ROUTE,
