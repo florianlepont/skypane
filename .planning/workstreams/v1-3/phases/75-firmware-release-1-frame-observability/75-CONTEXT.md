@@ -1,7 +1,7 @@
 # Phase 75: Firmware Release 1 (Frame Observability) - Context
 
 **Gathered:** 2026-12-08
-**Status:** D-01 to D-03 settled by the owner; D-04 (soak length) asked, recommendation recorded until the owner answers
+**Status:** D-01 to D-04 settled by the owner
 
 <domain>
 ## Phase Boundary
@@ -17,7 +17,7 @@ Not in this phase: Wi-Fi setup (Phase 76), on-request log upload (LOG-01, v2), c
 - **D-01 Crash cause (owner, 2026-12-08): stage breadcrumb only.** A `RTC_NOINIT_ATTR` record with magic and checksum holds the current stage (`STAGE_TOKENS` of `server/diag_report.py`), written at each stage entry and at the existing `fp_wake_checkpoint()` calls; plus `esp_reset_reason()` and an abnormal-reset count. No `--wrap=esp_panic_handler`, no private IDF header, no `.elf` asset needed. A breadcrumb that fails its checksum (power loss, possibly a brownout) is sent as `cs=none` with the real reset reason.
 - **D-02 Failed-wake ring (owner, 2026-12-08): NVS (flash).** At most 8 entries (step token, backoff count) under a new key in the `skypane` namespace, written only on a failed wake, from normal task context, never from the panic path; the newest 4 are sent; cleared with one write after a check-in the server answered with 200. Existing NVS key names unchanged.
 - **D-03 Energy bound (owner, 2026-12-08), DIAG-05.** `awake_ms` and `wifi_ms` from `X-Wake-Stats`, check wakes and redraw wakes reported separately, at least 48 h before and 48 h after on each of the owner's frames at the same interval (Phase 47.1 method). Accepted: median at most +5 percent and 95th percentile at most +10 percent. Above either bound on either frame, the release is not promoted.
-- **D-04 Soak before promotion (asked 2026-12-08; recommendation until the owner answers).** 7 days on the EE04, then 7 days on the live frame, then promotion to recommended. The 48 h measurement windows of D-03 sit inside these soaks.
+- **D-04 Soak before promotion (owner, 2026-12-08): one day of observation in total.** The owner has no fleet yet and wants no heavier precaution. Order kept by the success criteria: EE04 first, then the live frame, then promotion, all within about one day (for example half a day each). The 48 h "after" windows of D-03 therefore end after the promotion: the energy verdict is given when they close, and a breach of the bound pauses the release with the Phase 73 pause and is reported to the owner. With no other frame on the policy, a promotion before that verdict reaches no one else.
 
 ### Claude's Discretion
 
