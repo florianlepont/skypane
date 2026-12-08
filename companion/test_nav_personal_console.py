@@ -29,10 +29,10 @@ CONSOLE_BAR_EN = ["Fleet", "Users", "Editor", "System"]
 CONSOLE_BAR_FR = ["Flotte", "Équipe", "Éditeur", "Système"]
 SWITCH_TO_PERSONAL = {"en": "My frames", "fr": "Mes cadres"}
 CONSOLE_SIDEBAR_EN = [
-    "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "Account"]
+    "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "My frames", "Account"]
 CONSOLE_SIDEBAR_FR = [
     "Flotte", "Utilisateurs", "Éditeur", "Activité", "Politique de version", "Système",
-    "Compte"]
+    "Mes cadres", "Compte"]
 
 
 @pytest.fixture
@@ -157,7 +157,7 @@ def test_the_console_navigation_lists_the_console_pages_for_the_frame_in_view(
     assert [href for href, _text in _unscoped(sheet)] == [
         "/account", "/audit", "/console/versions", "/"]
     assert [text for _href, text in sheet] == [
-        sidebar_labels[6], sidebar_labels[3], sidebar_labels[4], SWITCH_TO_PERSONAL[lang]]
+        sidebar_labels[7], sidebar_labels[3], sidebar_labels[4], SWITCH_TO_PERSONAL[lang]]
 
     sidebar = _sidebar_anchors(page)
     assert [text for _href, text in sidebar] == sidebar_labels
@@ -173,7 +173,9 @@ def test_console_frame_pages_render_in_the_console_chrome_for_each_frame(served,
         sidebar = _nav(markup, '<nav class="sidebar-nav"')
         assert "Admin<" in sidebar and "Frame tools" not in sidebar
         aside = markup[markup.index("<aside"):markup.index("</aside>")]
-        assert 'class="space-switch__segment" href="/"' in aside
+        # The Console sidebar has no space switch: a link row leads back to the personal space.
+        assert "space-switch" not in aside
+        assert 'class="sidebar-link sidebar-link--to-personal" href="/"' in aside
         assert ">My frames<" in aside
         tools = {
             text: href for href, text in _anchors(sidebar)

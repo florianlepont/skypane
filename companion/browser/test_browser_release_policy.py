@@ -63,7 +63,7 @@ def test_the_navigation_entry_is_visible_current_and_fits(
         box = link.bounding_box()
         assert box is not None and box["x"] >= 0, (where, box)
         assert box["x"] + box["width"] <= viewport["width"] + 0.5, (where, box)
-        assert box["height"] >= HIT_FLOOR - 0.5, (where, box)
+        assert box["height"] >= tap_floor(page, HIT_FLOOR) - 0.5, (where, box)
         assert not _assert_no_page_overflow(page, where, viewport["width"])
     finally:
         context.close()

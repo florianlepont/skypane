@@ -60,7 +60,7 @@ def test_admin_console_sidebar_follows_the_spec():
     sidebar = layout.sidebar_nav("users", health_alert="error", device_config={})
     assert _hrefs(sidebar) == [
         "/fleet", "/users", "/airlines/manage", "/audit", "/console/versions",
-        "/fleet?view=system", "/account"]
+        "/fleet?view=system", "/", "/account"]
     assert "space-switch" not in sidebar and ">Admin<" in sidebar
     assert ">Frame tools<" not in sidebar and "Advanced" not in sidebar
     assert sidebar.count("sidebar-link--active") == 1

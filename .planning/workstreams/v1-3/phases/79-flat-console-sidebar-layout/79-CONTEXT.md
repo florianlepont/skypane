@@ -46,6 +46,11 @@ The owner reviewed an interactive set of mockups of every Console view (light an
 - **D-23:** The inherited, dimmed picture on Editor type rows is not removed (no unrequested visual change). Action rows (Add co-manager, Reassign, Retire, Pair, Re-activate) get no icon.
 - **D-24:** The pending-frame screen uses the wizard layout (progress bar of steps plus the one current step) with no Back or Continue and no step logic, which belongs to Phases 76 and 77. The full interactive sample lives on the Components page.
 
+### Owner decisions after plan 1 (2026-12-07, locked)
+- **D-25 (replaces the two-segment space switch of D-02):** the Console sidebar has NO space switch. A quiet link row "← My frames" (French "← Mes cadres") sits at the BOTTOM of the sidebar, in the bottom group with Account and Sign out, directly above Account (order: My frames link, Account, Sign out). It goes to the personal Home. It is a normal sidebar item: 28px high, hairline style, 13px text, an invisible 44px hit area under a coarse pointer, the arrow is a decorative icon (aria-hidden) and the text is the accessible name. Both strings live in `companion/i18n_fr`. The personal sidebar and the phone More panel keep their existing space switch row unchanged. This supersedes OD-2 (switch cue and glyph).
+- **D-26:** under a coarse pointer only, Console text fields (input, select) use 16px text so iPad Safari does not zoom on focus; their drawn height stays 28px with the existing invisible 44px hit-area recipe. Fine pointers keep the compact 13px.
+- **OD-3 (validated by the owner):** `--console-line-strong` stays #79818F (light) and #737B8E (dark).
+
 ### Process constraints (from the repository)
 - Tests first for behaviour; browser tests assert served CSS or a real browser, never source text. Keep ruff, mypy, the 80-line function gate, the coverage floor, `check_comment_history` and SPDX gates green. No history IDs in comments.
 - Every PR that changes companion CSS, navigation, a component or a page layout updates the matching `sketch-findings-skypane` reference and its "as of" line in the same PR.

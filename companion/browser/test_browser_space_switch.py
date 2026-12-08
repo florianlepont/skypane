@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser proof of the Console / My frame switch. Desktop: the two-segment
-switch at the top of the sidebar, both segments 44px high and hit-testable, the
+switch at the top of the personal sidebar (the Console sidebar has none: it links
+back with a "My frames" row), both segments 44px high and hit-testable, the
 current one marked by aria-current and a different fill, no wrapping and no
 horizontal overflow. Phone: a row of the More panel beside Account, naming the
 space it leads to, at least 44px, legible at 360 px. Both in English and French, light and dark; one tap moves between
@@ -131,17 +132,27 @@ def _assert_switch(page, lang, current_label, where):
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("name,viewport", _DESKTOP)
-@pytest.mark.parametrize("space", ["console", "personal"])
 def test_the_sidebar_switch_shows_both_spaces_and_marks_the_current_one(
-        new_context, app_server_in_process, space, name, viewport, lang, scheme):
-    path = "/fleet" if space == "console" else _own_frame_home
+        new_context, app_server_in_process, name, viewport, lang, scheme):
     context, page = _admin_page(
-        new_context, app_server_in_process, path, viewport, lang, scheme)
+        new_context, app_server_in_process, _own_frame_home, viewport, lang, scheme)
     try:
-        current = _LABELS[lang][1 if space == "console" else 0]
-        _check_switch(page, lang, current, "%s/%s/%s/%s" % (space, name, lang, scheme))
+        _check_switch(
+            page, lang, _LABELS[lang][0], "personal/%s/%s/%s" % (name, lang, scheme))
         first = page.locator(".dashboard-sidebar > *:not(.brand)").first
         assert "space-switch" in first.get_attribute("class")
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_console_sidebar_has_no_switch(new_context, app_server_in_process, lang, scheme):
+    context, page = _admin_page(
+        new_context, app_server_in_process, "/fleet", VIEWPORT_DESKTOP, lang, scheme)
+    try:
+        assert page.locator(".space-switch").count() == 0
+        assert page.locator(".dashboard-sidebar .sidebar-link--to-personal").count() == 1
     finally:
         context.close()
 
@@ -165,25 +176,24 @@ def test_the_phone_more_panel_holds_the_switch_to_the_other_space(
         context.close()
 
 
-def test_one_tap_on_the_sidebar_switch_moves_between_the_two_spaces(
+def test_one_tap_on_the_sidebar_moves_between_the_two_spaces(
         new_context, app_server_in_process):
-    context, page = _admin_page(new_context, app_server_in_process, "/fleet", VIEWPORT_DESKTOP)
+    """From the personal sidebar the switch leads to the Console; from the Console the bottom
+    link leads back."""
+    context, page = _admin_page(
+        new_context, app_server_in_process, _own_frame_home, VIEWPORT_DESKTOP)
     try:
         _visible_switch(page)
-        page.locator(".space-switch__segment:visible", has_text="My frames").click()
+        page.locator(".space-switch__segment:visible", has_text="Console").click()
+        page.wait_for_function("() => location.pathname === '/fleet'")
+        assert page.locator(".space-switch").count() == 0
+        page.locator(".dashboard-sidebar .sidebar-link--to-personal").click()
         page.wait_for_function(
             "() => !location.pathname.endsWith('/fleet')"
             " && !!document.querySelector('.space-switch__segment[aria-current=page]')"
             " && document.querySelector('.space-switch__segment[aria-current=page]')"
             ".textContent.includes('My frames')")
         _check_switch(page, "en", "My frames", "personal/desktop")
-        page.locator(".space-switch__segment:visible", has_text="Console").click()
-        page.wait_for_function(
-            "() => location.pathname === '/fleet'"
-            " && !!document.querySelector('.space-switch__segment[aria-current=page]')"
-            " && document.querySelector('.space-switch__segment[aria-current=page]')"
-            ".textContent.includes('Console')")
-        _check_switch(page, "en", "Console", "console/desktop")
     finally:
         context.close()
 
@@ -227,14 +237,12 @@ def test_a_user_never_sees_the_switch(
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("name,viewport", _DESKTOP)
-@pytest.mark.parametrize("space", ["console", "personal"])
 def test_segments_share_the_pill_and_hold_their_labels(
-        new_context, app_server_in_process, space, name, viewport, lang, scheme):
+        new_context, app_server_in_process, name, viewport, lang, scheme):
     """Each visible segment has the same width, its label box lies inside the segment and the
     pill, and nothing is clipped (scrollWidth <= clientWidth for the label)"""
-    path = "/fleet" if space == "console" else _own_frame_home
     context, page = _admin_page(
-        new_context, app_server_in_process, path, viewport, lang, scheme)
+        new_context, app_server_in_process, _own_frame_home, viewport, lang, scheme)
     try:
         _visible_switch(page)
         deadline = time.monotonic() + 10

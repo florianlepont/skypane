@@ -199,8 +199,11 @@ def test_the_space_switch_stays_on_the_administrators_own_frame_and_the_console(
     root = parse_html(body)
     assert root.select(".space-switch") and root.select(".tab-bar__space-link")
     assert root.select(".frame-notice") == []
+    # The Console has no switch: its sidebar links back to the personal space instead.
     _status, _headers, body = _get(app, "keeper", "/fleet")
-    assert parse_html(body).select(".space-switch")
+    root = parse_html(body)
+    assert root.select(".space-switch") == []
+    assert root.select(".sidebar-link--to-personal")
 
 
 def test_the_return_link_ignores_a_frame_named_in_the_query(app):

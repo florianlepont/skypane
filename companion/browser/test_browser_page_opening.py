@@ -977,7 +977,7 @@ def test_the_flights_table_columns_do_not_depend_on_the_rows_that_arrive(
 def test_the_administrators_not_found_page_keeps_the_console_navigation_on_a_desktop(
         new_context, server):
     """with no frame in scope the Console is the administrator's only space: the sidebar lists
-    its destinations and the space switch marks the Console, not 'My frames'"""
+    its destinations and links back to My frames; the Console sidebar has no space switch"""
     context = _admin_context(new_context, server, {"width": 1280, "height": 900},
                              reduced_motion="no-preference")
     try:
@@ -987,8 +987,8 @@ def test_the_administrators_not_found_page_keeps_the_console_navigation_on_a_des
         links = page.locator(".sidebar-nav a").count()
         assert links >= 4, links
         assert page.locator(".sidebar-nav .sidebar-link--active").count() == 0
-        current = page.locator(".space-switch [aria-current=page]")
-        assert current.count() == 1 and "Console" in current.inner_text()
+        assert page.locator(".space-switch").count() == 0
+        assert page.locator(".sidebar-link--to-personal").count() == 1
     finally:
         context.close()
 

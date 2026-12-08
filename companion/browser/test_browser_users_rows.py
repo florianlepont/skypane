@@ -14,7 +14,11 @@ from server import fleet_db
 
 pytestmark = pytest.mark.browser
 
-LONG_EMAIL = "a-very-long-first-name.and-a-long-family-name@a-long-company-name.example.test"
+# Long enough to overflow its cell at every width, including the narrowest card layout beside the
+# 176px Console sidebar.
+LONG_EMAIL = (
+    "a-very-long-first-name.and-a-long-family-name@a-long-company-name.with-a-long-subdomain"
+    ".example.test")
 
 # The table starts at 1272px, the narrowest width that holds every column on one line.
 TABLE_FROM = 1272

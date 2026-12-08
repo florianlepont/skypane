@@ -89,7 +89,8 @@ def test_the_console_sidebar_says_admin_and_activity(new_context, server, lang, 
     try:
         sidebar = page.locator(".sidebar-nav").inner_text()
         lines = [line.strip() for line in sidebar.splitlines() if line.strip()]
-        assert NAMES[lang]["admin"] in lines, (where, lines)
+        # The group label is a Console sub-heading: drawn uppercase from 960px.
+        assert NAMES[lang]["admin"].upper() in lines, (where, lines)
         assert NAMES[lang]["activity"] in lines, (where, lines)
         assert OLD[lang]["admin"] not in sidebar, (where, lines)
         assert OLD[lang]["activity"] not in sidebar, (where, lines)

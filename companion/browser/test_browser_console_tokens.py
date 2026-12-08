@@ -277,8 +277,18 @@ def test_a_touch_pointer_draws_the_same_control_and_adds_only_a_hit_area(
         coarse_facts = target.evaluate(_DRAWN)
         assert_touch_target(coarse, target)
     assert fine_facts["after"] == "none" and fine_facts["border"] <= 1
-    assert _near(fine_facts["box"], coarse_facts["box"]), (fine_facts, coarse_facts)
-    assert fine_facts["font"] == coarse_facts["font"] == font
+    if selector.split()[-1] in ("input.fleet-minutes", "select"):
+        # A field shows 16px text under a touch pointer, so iPad Safari does not zoom on
+        # focus; it is drawn from the same corner at the same height, and an auto-sized
+        # select may grow wider with its text.
+        assert fine_facts["font"] == font and coarse_facts["font"] == "16px"
+        assert abs(fine_facts["box"]["left"] - coarse_facts["box"]["left"]) <= 1
+        assert abs(fine_facts["box"]["top"] - coarse_facts["box"]["top"]) <= 1
+        assert abs(fine_facts["box"]["height"] - coarse_facts["box"]["height"]) <= 1
+        assert coarse_facts["box"]["width"] >= fine_facts["box"]["width"] - 1
+    else:
+        assert _near(fine_facts["box"], coarse_facts["box"]), (fine_facts, coarse_facts)
+        assert fine_facts["font"] == coarse_facts["font"] == font
     for side in ("prev", "next"):
         if fine_facts[side]:
             assert _near(fine_facts[side], coarse_facts[side]), (side, fine_facts, coarse_facts)

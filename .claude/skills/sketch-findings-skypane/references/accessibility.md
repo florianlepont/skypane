@@ -15,11 +15,22 @@
   inputs and selects, which cannot draw one, a transparent 8px border above and below with an equal
   negative margin, `background-clip: padding-box`, the 1px edge and the focus ring redrawn as inset
   shadows on the 28px drawn box (under forced colours a field returns to a plain bordered box, so
-  its target is its drawn height there). Nothing drawn grows, no text grows, nothing is spaced
-  further apart. Fields keep 13px text, so iPad Safari may zoom the page on focus: accepted.
-  Neighbouring hit areas may overlap; a tap inside any drawn control still reaches that control.
+  its target is its drawn height there). Nothing drawn grows and nothing is spaced further apart.
+  The one text change under a coarse pointer: an input or select shows 16px text
+  (`--console-field-touch-size`), so iPad Safari does not zoom the page on focus; its drawn box
+  stays 28px, and fine pointers keep 13px. Neighbouring hit areas may overlap; a tap inside any
+  drawn control still reaches that control (see "Stacked controls").
   `assert_touch_target` in `browser/test_browser_console_helpers.py` measures the area and
   hit-tests its outer band and the inside of the drawn box. Phones and personal pages keep 44px.
+- **Stacked controls:** controls drawn closer together than 44px (the Console sidebar's 28px
+  items, and the rows of later Console lists) use one recipe in the coarse block of
+  `style-console.css`: each control keeps `position: relative` and its 44px `::after` extension
+  gets `z-index: -1`; the stack's container gets `isolation: isolate` so the extensions paint above
+  its background and below every drawn control; the non-interactive wrappers between the container
+  and the controls get `pointer-events: none` and the controls `pointer-events: auto`. A tap inside
+  a drawn control always reaches that control; an extension only takes free space.
+  `assert_touch_target(..., stacked=True)` checks a flush stack: its outer band belongs to the
+  control or to a neighbouring control, never to anything else, and the drawn box is the control's.
 - **Icon-only buttons** (the Home "i", Account's manage-access key and
   leave-frame door, the Fleet header's personal view and Rename, the Location "Show all of France"
   globe and locate button, the round check on an airline suggestion, copy): each is a 44px target,
@@ -59,6 +70,11 @@
   spoken prefix, the Flights direction is spoken as well as drawn (an arrow-over-runway icon plus a
   visually hidden word), a Fleet tile spells its state in a hidden word, a rarity is a word as well
   as a tint. The battery is a named dot on Account, never a percentage there.
+- **Console space switch:** the Console sidebar has no space switch, so there is no current
+  segment to cue. A "My frames" link row at the bottom of the sidebar (above Account) leads back
+  to the personal space; it is a plain link named by its text, with a decorative chevron, and is
+  never current. The personal sidebar and the More sheet keep the switch with its check glyph and
+  `aria-current` on the current segment.
 - Decorative drawings are `aria-hidden` with no role: the 404 "empty frame" illustration (inline
   SVG in the page ink, no image, no asset) and the Home cycle ring. The 404 keeps its HTTP status
   and one muted caption on a panel, the same for every caller.

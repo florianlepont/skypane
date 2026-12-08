@@ -351,9 +351,10 @@ def test_unrecognised_principal_clears_to_default():
 # The digest of the personal pages and the Update page. The Health and Device pages were removed, so
 # their two shells left the list; every remaining shell is byte-identical to before the removal,
 # except the Update page's console navigation, which gained the Release policy entry, and its shell
-# element, which carries the Console scope class.
+# element, which carries the Console scope class, and its sidebar, whose bottom group gained the
+# My frames link, named Mes cadres in French (the Console sidebar has no space switch).
 _SHELL_BASELINE_DIGEST = (
-    "bf15e96f49170782a539fcd5c617e3636cd64853e79dcb5d40db5495bd09bdda")
+    "194a1c8cf800ea5d98e1c745261f331e7244c68f55b8c6033eebac74a589df3a")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():

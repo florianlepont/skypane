@@ -432,9 +432,10 @@ def test_the_editor_is_titled_and_framed_as_a_console_page(rig):
     page = rig.get("admin", rig.frame + EDITOR)[2]
     assert '<h1 class="page-title">Airline editor</h1>' in page
     assert "frame-menu" not in page
+    # A Console page has no space switch: its sidebar links back to the personal space.
+    assert "space-switch" not in page
     assert re.search(
-        r'<a class="space-switch__segment space-switch__segment--current" href="/fleet"'
-        r'[^>]*aria-current="page"', page)
+        r'<a class="sidebar-link sidebar-link--to-personal" href="/"', page)
 
 
 def test_the_frame_chip_is_absent_with_a_single_frame(tmp_path):

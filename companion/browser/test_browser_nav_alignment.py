@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser proof that an administrator moving between the Console and My frame sees the
-chrome stay put: the logo, the space switch and (on a phone) every tab bar cell sit at the same
-position and size in both views, at 360, 390 and 1280 px, in both languages. The Console bar has
-five cells and the personal bar six; both fill the bar at one height and one vertical position."""
+chrome stay put: on a phone the logo and every tab bar cell sit at the same position and size in
+both views, at 360 and 390 px, in both languages. The Console bar has five cells and the personal
+bar six; both fill the bar at one height and one vertical position. On a desktop the logo keeps
+its size and the brand row its height in both views (the Console sidebar is a flat column, so
+the logo sits at the column's own padding), and only the personal sidebar has the space switch."""
 import pytest
 
 from nav_spaces_support import admin_page as _admin_page, own_frame_home as _own_frame_home
@@ -16,7 +18,7 @@ _SETTLED = """() => {
   if (document.readyState !== 'complete') return false;
   if (document.getAnimations().some((a) => a.playState === 'running'
       && a.effect.getComputedTiming().iterations !== Infinity)) return false;
-  const probe = [...document.querySelectorAll('.tab-bar__link, .space-switch__segment')]
+  const probe = [...document.querySelectorAll('.tab-bar__link, .space-switch__segment, .sidebar-link')]
     .find((e) => e.getClientRects().length > 0);
   if (!probe) return false;
   const b = probe.getBoundingClientRect();
@@ -36,7 +38,8 @@ _DESKTOP_BOXES = """() => {
     logo: box(visible('.dashboard-sidebar .brand .logo-mark')),
     segments: [...document.querySelectorAll('.dashboard-sidebar .space-switch__segment')]
       .map(box),
-    switchTrack: box(visible('.dashboard-sidebar .space-switch')),
+    switchTrack: visible('.dashboard-sidebar .space-switch')
+      ? box(visible('.dashboard-sidebar .space-switch')) : null,
   };
 }""" % _ROUND
 
@@ -77,12 +80,11 @@ def test_desktop_logo_and_space_switch_do_not_move_between_the_views(
     console, personal = _both_views(
         new_context, app_server_in_process, VIEWPORT_DESKTOP, lang, _DESKTOP_BOXES)
     assert console["brand"][3] == personal["brand"][3] == 44, (console, personal)
-    assert console["brand"] == personal["brand"], (console, personal)
-    assert console["logo"] == personal["logo"], (console, personal)
-    assert console["switchTrack"] == personal["switchTrack"], (console, personal)
-    assert console["segments"] == personal["segments"], (console, personal)
-    assert len(console["segments"]) == 2
-    assert console["segments"][0][2] == console["segments"][1][2], console
+    assert console["logo"][2:] == personal["logo"][2:], (console, personal)
+    # The Console sidebar has no switch: it links back from its bottom group instead.
+    assert console["switchTrack"] is None and console["segments"] == [], console
+    assert len(personal["segments"]) == 2
+    assert personal["segments"][0][2] == personal["segments"][1][2], personal
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
