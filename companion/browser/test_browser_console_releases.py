@@ -123,20 +123,28 @@ def test_every_visible_button_and_field_of_a_release_page_is_28px(
             assert abs(control["height"] - COMPACT_PX) <= 1, (name, control)
 
 
-# The segmented switches between hardware types are 28px tracks.
-_TRACKS = """() => [...document.querySelectorAll(
-    '.dashboard-shell--console main :is(.theme-form, .release-type-nav)')]
-  .filter(e => e.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true}))
-  .map(e => ({name: e.className, height: e.getBoundingClientRect().height}))"""
+# The Releases page's switch between hardware types is a 28px track. The policy page's own switch
+# (a strip of links, 44px segments) is pinned by the release policy tests and is drawn as it is
+# without the Console sheets.
+_TRACK = """() => {
+  const e = document.querySelector('.dashboard-shell--console main :is(.theme-form, .release-type-nav)');
+  return e.getBoundingClientRect().height;
+}"""
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-@pytest.mark.parametrize("name", ("policy", "releases"))
-def test_the_hardware_type_switch_is_a_28px_track(new_context, rig, name, viewport):
-    with _open(new_context, rig, name, viewport) as page:
-        tracks = page.evaluate(_TRACKS)
-        assert len(tracks) == 1, tracks
-        assert abs(tracks[0]["height"] - COMPACT_PX) <= 1, tracks
+def test_the_releases_type_switch_is_a_28px_track(new_context, rig, viewport):
+    with _open(new_context, rig, "releases", viewport) as page:
+        assert abs(page.evaluate(_TRACK) - COMPACT_PX) <= 1
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_policy_type_switch_keeps_its_44px_segments(new_context, rig, viewport):
+    with _open(new_context, rig, "policy", viewport) as page:
+        drawn = page.evaluate(_TRACK)
+        assert set_console_sheets_enabled(page, False) > 0
+        assert page.evaluate(_TRACK) == drawn
+    assert drawn >= 44
 
 
 # What the page says: the text of main, as a person reads it, whatever the stylesheets.

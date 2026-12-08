@@ -1222,24 +1222,10 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding: 0 var(--space-12);
   }
 
-  /* The hardware type switches are 28px tracks of 22px choices (24px links). */
+  /* The hardware type switch of Releases is a 28px track of 22px choices. */
   .dashboard-shell--console .update-type-chooser .theme-option {
     min-height: calc(var(--console-control-h) - 6px);
     padding-block: 0;
-  }
-
-  .dashboard-shell--console .release-type-nav .personalisation-nav__link {
-    min-height: var(--console-control-h);
-    padding: 2px;
-  }
-
-  .dashboard-shell--console .release-type-nav .personalisation-nav__link > span {
-    min-height: calc(var(--console-control-h) - 4px);
-    line-height: calc(var(--console-control-h) - 4px);
-  }
-
-  .dashboard-shell--console .promote {
-    --promote-version-size: var(--font-page-title-size);
   }
 }
 
@@ -1393,7 +1379,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-icon-button,
   .dashboard-shell--console .console-back,
   .dashboard-shell--console .fleet-back,
-  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link),
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main),
   .dashboard-shell--console .battery-unit__option {
     position: relative;
   }
@@ -1407,7 +1393,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame a.row-action::after,
   .dashboard-shell--console .fleet-frame a.fleet-retire__link::after,
   .dashboard-shell--console .fleet-frame .fleet-step::after,
-  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link)::after {
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main)::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));

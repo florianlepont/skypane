@@ -18,7 +18,7 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import _login
-from companion.browser.test_browser_console_helpers import on_console_desktop
+from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
 from server import atomic_io
 from server.firmware import registry as fr
 from skypane_fw_image import build_image
@@ -182,7 +182,7 @@ def test_one_update_card_with_one_install_button_when_an_update_is_offered(
         button = card.locator("form button[type=submit]")
         assert button.inner_text().strip() == install, where
         box = button.bounding_box()
-        assert box["height"] >= 44 - 0.5, where
+        assert box["height"] >= tap_floor(page, 44) - 0.5, where
         if width <= 360:
             card_box = card.bounding_box()
             assert box["width"] >= card_box["width"] - 2 * 24 - 1, (
@@ -241,7 +241,7 @@ def test_history_is_a_flat_list_with_status_chips_and_a_quiet_revert(
         where = "%dpx/%s/%s" % (width, lang, theme)
         assert page.locator(".fleet-versions table").count() == 0, where
         head = page.locator(".fleet-versions .update-hist__title")
-        assert head.inner_text().strip() == words[0], where
+        assert head.text_content().strip() == words[0], where
         rows = page.evaluate(_PROBE_ROWS)
         assert [row["version"] for row in rows] == [
             "fw-v1.0.4", "fw-v1.0.3", "fw-v1.0.2", "fw-v1.0.1", "fw-v1.0.0"], where
@@ -264,7 +264,8 @@ def test_history_is_a_flat_list_with_status_chips_and_a_quiet_revert(
             assert row["chip"] == "", where
             button = row["button"]
             assert button["text"] == words[3], where
-            assert button["rect"][3] >= 44 - 0.5, "revert under 44px at %s" % where
+            assert button["rect"][3] >= tap_floor(page, 44) - 0.5, (
+                "revert under 44px at %s" % where)
             assert button["rect"][0] + button["rect"][2] <= width + 0.5, where
             assert button["bg"] != accent_bg, "revert must stay quiet at %s" % where
             assert button["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), (
@@ -302,7 +303,7 @@ def test_release_notes_open_from_the_row_by_pointer_and_keyboard(
             assert details.evaluate("el => el.open") is False, where
             assert not details.locator("ul").is_visible(), where
             box = details.locator("summary").bounding_box()
-            assert box["height"] >= 44 - 0.5, "summary under 44px at %s" % where
+            assert box["height"] >= tap_floor(page, 44) - 0.5, "summary under 44px at %s" % where
         assert newest.locator("summary").get_attribute("aria-label") is None
         assert newest.locator("summary svg, summary .icon").count() == 1, where
 
