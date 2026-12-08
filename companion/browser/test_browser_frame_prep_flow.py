@@ -175,27 +175,28 @@ def test_steps_follow_the_flow(start):
     assert page.locator("#prepare-another").is_visible()
 
 
-def test_steps_follow_the_flow_start_over_goes_back_to_step_one_keeping_nothing(start):
+def test_steps_follow_the_flow_try_again_stays_at_step_three_and_keeps_the_release_out_of_reach(start):
     rig = start()
     fp.open_page(rig)
     assert fp.choose_port(rig, "ready") == "ready"
     assert _active_steps(rig.page) == ["check"]
 
-    # Step 3 has no way to change the release: only Start over leaves it.
+    # Step 3 has no way to change the release, and a failed frame offers no way back to step 1.
     assert rig.page.locator("#prepare-release").is_hidden()
     fp.flip_readback(rig.page, fp.APP_ADDRESS, 3)
     assert fp.click_prepare(rig) == "failed"
     assert _text(rig.page, "#prepare-alert .pair-alert__title") == "Not prepared"
     assert rig.page.locator("#prepare-retry").is_visible()
-    rig.page.click("#prepare-start-over")
+    assert rig.page.locator("#prepare-start-over").count() == 0
+    assert _active_steps(rig.page) == ["check"]
+    assert rig.page.locator("#prepare-release").is_hidden()
 
-    fp.wait_state(rig.page, "idle")
-    assert _active_steps(rig.page) == ["type"]
-    assert _step_states(rig.page) == ["current", "later", "later"]
-    assert rig.page.locator("#prepare-address-row").is_hidden()
-    assert rig.page.locator("#prepare-go").is_disabled()
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert _active_steps(rig.page) == ["check"]
+    assert rig.page.locator("#prepare-address-row").is_visible()
     assert rig.page.locator("#prepare-alert").is_hidden()
-    assert rig.page.locator("#prepare-continue").is_enabled()
+    assert rig.page.locator("#prepare-retry").is_hidden()
+    assert rig.page.locator("#prepare-go").is_enabled()
 
 
 # ---- the address and the one button -----------------------------------------

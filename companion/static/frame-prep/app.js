@@ -100,7 +100,6 @@ function elements() {
     connect: byId("prepare-connect"),
     go: byId("prepare-go"),
     retry: byId("prepare-retry"),
-    startOver: byId("prepare-start-over"),
     another: byId("prepare-another"),
     details: byId("prepare-details"),
     addressRow: byId("prepare-address-row"),
@@ -240,8 +239,6 @@ function start() {
     ui.go.hidden = model.state === "done" || failed;
     ui.retry.disabled = locked;
     ui.retry.hidden = !failed;
-    ui.startOver.disabled = locked;
-    ui.startOver.hidden = !failed;
     ui.details.hidden = !failed;
     ui.another.disabled = locked;
   }
@@ -383,6 +380,11 @@ function start() {
     }
   }
 
+  function clearLog() {
+    lines.length = 0;
+    ui.log.textContent = "";
+  }
+
   /** Back to step 2 for the next frame: a new run, the terminal, the
    * address, the alert and the finished panel cleared (and the address a reset
    * was opened for, which belonged to the frame just done). Only the hardware type
@@ -392,32 +394,19 @@ function start() {
     // The address the page was opened for belonged to the frame just done.
     prefill.address = "";
     hideDone();
-    lines.length = 0;
-    ui.log.textContent = "";
+    clearLog();
     show({
       state: "idle", failStep: "", alert: "", address: "", chipName: "", busy: false,
       status: texts.ready_to_connect,
     });
   }
 
-  /** Back to step 1 with nothing of the last frame kept: the chip, the address,
-   * the alert, the terminal and the finished panel are cleared and the
-   * release files are loaded and checked again. */
-  function startOver() {
-    dropRun();
-    prefill.address = "";
-    hideDone();
-    lines.length = 0;
-    ui.log.textContent = "";
-    show({
-      state: "loading", started: false, failStep: "", alert: "", address: "", chipName: "",
-      busy: false, status: "",
-    });
-    loadRelease();
-  }
-
+  /** Try again (and Connect): a new run, so the last chip, the typed address and
+   * the terminal of a failed attempt are gone; the secret never outlives its
+   * attempt, so the next write makes a new one. */
   async function chooseFrame() {
     dropRun();
+    clearLog();
     show({ alert: "", address: "", chipName: "", failStep: "", busy: true });
     let port;
     try {
@@ -730,7 +719,6 @@ function start() {
   ui.next.addEventListener("click", () => show({ started: true, status: texts.ready_to_connect }));
   ui.connect.addEventListener("click", guarded(chooseFrame));
   ui.retry.addEventListener("click", guarded(chooseFrame));
-  ui.startOver.addEventListener("click", startOver);
   ui.another.addEventListener("click", beginRun);
   if (ui.confirm) ui.confirm.addEventListener("input", render);
   ui.go.addEventListener("click", prepareFrame);

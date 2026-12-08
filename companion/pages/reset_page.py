@@ -87,15 +87,15 @@ _SCRIPT_OVERRIDES = {
     "failed_write": i18n.msg(
         "admin_reset.failed_write",
         "Writing to the frame failed. The frame's record on the server was not "
-        "changed. Unplug the frame, plug it in again and start over."),
+        "changed. Unplug the frame, plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_reset.failed_verify",
         "The frame did not read back correctly (%s). The frame's record on the "
-        "server was not changed. Start over."),
+        "server was not changed. Try again."),
     "failed_commit": i18n.msg(
         "admin_reset.failed_commit",
-        "The frame was written but its record could not be updated. Start "
-        "over: it will get a new secret."),
+        "The frame was written but its record could not be updated. Try "
+        "again: it will get a new secret."),
     "failed_title": i18n.msg("admin_reset.failed_title", "Not reset"),
     "refused_new": i18n.msg(
         "admin_reset.refused_new",

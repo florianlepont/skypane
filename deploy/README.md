@@ -645,9 +645,9 @@ these is yours: unplug it.
 
 **When a step fails.** Nothing is registered until every region read back
 correctly, so a failure before "Frame ready" leaves no record. Unplug the
-board, plug it in again, press Reset on it and start over; each run makes a
+board, plug it in again, press Reset on it and press "Try again"; each run makes a
 new secret, so the secret of a failed run is never reused. If the page says the
-frame was written but could not be registered, start over in the same way.
+frame was written but could not be registered, press "Try again" in the same way.
 The "Details for support" area shows the flasher's progress lines (never a
 written byte).
 

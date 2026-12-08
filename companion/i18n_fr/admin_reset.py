@@ -54,13 +54,13 @@ MESSAGES = {
     "admin_reset.failed_write":
         "L’écriture sur le cadre a échoué. L’enregistrement du cadre sur le "
         "serveur n’a pas été modifié. Débranchez le cadre, rebranchez-le et "
-        "recommencez.",
+        "réessayez.",
     "admin_reset.failed_verify":
         "Le cadre ne s’est pas relu correctement (%s). L’enregistrement du "
-        "cadre sur le serveur n’a pas été modifié. Recommencez.",
+        "cadre sur le serveur n’a pas été modifié. Réessayez.",
     "admin_reset.failed_commit":
         "Le cadre a été écrit mais son enregistrement n’a pas pu être mis à "
-        "jour. Recommencez : il recevra un nouveau secret.",
+        "jour. Réessayez : il recevra un nouveau secret.",
     "admin_reset.refused_new":
         "Ce cadre n’est pas enregistré, il n’y a donc rien à réinitialiser. "
         "Rien n’a été écrit. Pour installer un nouveau cadre, utilisez "

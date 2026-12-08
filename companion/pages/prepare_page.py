@@ -40,7 +40,6 @@ GO_ID = "prepare-go"
 RETRY_ID = "prepare-retry"
 ANOTHER_ID = "prepare-another"
 CONTINUE_ID = "prepare-continue"
-START_OVER_ID = "prepare-start-over"
 CHIP_ID = "prepare-chip"
 FACTS_ID = "prepare-facts"
 SUMMARY_ID = "prepare-summary-type"
@@ -97,7 +96,6 @@ _CHECK_HELP = i18n.msg(
 _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare the next frame")
-_START_OVER = i18n.msg("admin_prepare.start_over", "Start over")
 _DETAILS = i18n.msg("admin_prepare.details", "Details for support")
 _NOSCRIPT = i18n.msg(
     "admin_prepare.noscript",
@@ -159,14 +157,14 @@ _SCRIPT_TEXTS = {
     "failed_write": i18n.msg(
         "admin_prepare.failed_write",
         "Writing to the frame failed. Nothing was registered. Unplug the frame, "
-        "plug it in again and start over."),
+        "plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_prepare.failed_verify",
         "The frame did not read back correctly (%s). Nothing was registered. "
-        "Start over."),
+        "Try again."),
     "failed_commit": i18n.msg(
         "admin_prepare.failed_commit",
-        "The frame was written but could not be registered. Start over: it "
+        "The frame was written but could not be registered. Try again: it "
         "will get a new secret."),
     "refused_registered": i18n.msg(
         "admin_prepare.refused_registered",
@@ -416,13 +414,11 @@ def facts_html(view):
 
 
 def check_actions_html(go_html):
-    """Step 3's buttons: the one that writes (`go_html`), Try again and
-    Start over; the script shows each when it applies."""
+    """Step 3's buttons: the one that writes (`go_html`) and Try again; the
+    script shows each when it applies."""
     retry = ui_components.button_html(
         i18n.t(_RETRY), "secondary", attrs=' id="%s" hidden' % RETRY_ID)
-    start_over = ui_components.button_html(
-        i18n.t(_START_OVER), "secondary", attrs=' id="%s" hidden' % START_OVER_ID)
-    return '<div class="prepare-actions">%s</div>' % (go_html + retry + start_over)
+    return '<div class="prepare-actions">%s</div>' % (go_html + retry)
 
 
 def _check_step(view):

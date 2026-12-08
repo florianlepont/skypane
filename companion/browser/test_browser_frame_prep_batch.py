@@ -30,7 +30,7 @@ SECOND_MAC = "02:aa:bb:cc:dd:02"
 THIRD_MAC = "02:aa:bb:cc:dd:03"
 COMMIT = "fetch POST /fleet/prepare/commit"
 ANOTHER = "#prepare-another"
-START_OVER = "#prepare-start-over"
+RETRY = "#prepare-retry"
 READY_TO_CONNECT = "Plug in the frame, press its Reset button, then choose the USB port."
 
 
@@ -51,14 +51,6 @@ def _another(rig):
     """Press Prepare the next frame and wait for the page to be back at step 2."""
     rig.page.click(ANOTHER)
     fp.wait_state(rig.page, "idle")
-
-
-def _start_over(rig):
-    """Press Start over (back to step 1, the release files loaded again), then
-    Continue, so that the page is at step 2 again."""
-    rig.page.click(START_OVER)
-    fp.wait_state(rig.page, "idle")
-    fp.press_continue(rig.page)
 
 
 def _spellings(value):
@@ -147,9 +139,8 @@ def _fail_registration(rig):
     rig.page.route("**/fleet/prepare/commit", lambda route: route.fulfill(status=500, body="{}"))
 
 
-@pytest.mark.parametrize("outcome", ("success", "failure"))
 def test_back_to_step_two_keeps_only_the_type_and_release(
-        start, app_server_in_process, tmp_path, outcome):
+        start, app_server_in_process, tmp_path):
     flash = _publish_second_type(app_server_in_process, tmp_path)
     rig = start(flashMb=flash)
     page = rig.page
@@ -159,18 +150,10 @@ def test_back_to_step_two_keeps_only_the_type_and_release(
     release = _choose_non_default_release(page)
     fp.press_continue(page)
     assert fp.choose_port(rig, "ready") == "ready"
-    if outcome == "failure":
-        _fail_registration(rig)
-    assert fp.click_prepare(rig) == ("done" if outcome == "success" else "failed")
+    assert fp.click_prepare(rig) == "done"
     assert fp.chip_secret_items(page), "the frame was written"
-    if outcome == "success":
-        assert page.locator(ANOTHER).is_visible()
-        _another(rig)
-    else:
-        # A frame that failed offers Try again and Start over, not the next frame.
-        assert page.locator(ANOTHER).is_hidden()
-        assert page.locator("#prepare-retry").is_visible() and page.locator(START_OVER).is_visible()
-        _start_over(rig)
+    assert page.locator(ANOTHER).is_visible()
+    _another(rig)
 
     assert page.locator("#prepare-type").input_value() == SECOND
     assert page.locator("#prepare-release").input_value() == release
@@ -180,13 +163,47 @@ def test_back_to_step_two_keeps_only_the_type_and_release(
     assert page.locator("#prepare-alert").is_hidden()
     assert page.locator("#prepare-alert").text_content() == ""
     assert page.locator("#prepare-status").inner_text() == READY_TO_CONNECT
-    for hidden in ("#prepare-done", "#prepare-retry", START_OVER, ANOTHER):
+    for hidden in ("#prepare-done", RETRY, ANOTHER):
         assert page.locator(hidden).is_hidden(), hidden
     assert page.locator('.prepare-step[aria-current="step"]').evaluate_all(
         "nodes => nodes.map(node => node.dataset.prepareStep)") == ["port"]
     assert page.locator("#prepare-go").is_disabled()
     assert page.locator("#prepare-connect").is_enabled()
     assert page.locator("#prepare").get_attribute("data-state") == "idle"
+
+
+def test_a_failed_frame_offers_only_try_again_and_a_retry_starts_a_clean_run(start):
+    rig = start()
+    page = rig.page
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    _fail_registration(rig)
+    assert fp.click_prepare(rig) == "failed"
+    log_before = page.locator("#prepare-log").text_content().splitlines()
+    assert log_before, "the failed attempt left its terminal lines"
+
+    # A frame that failed offers Try again, no way to restart from step 1 and not the next frame.
+    assert page.locator(ANOTHER).is_hidden()
+    assert page.locator(RETRY).is_visible()
+    assert page.locator("#prepare-start-over").count() == 0
+    assert page.locator("#prepare-type").is_hidden() and page.locator("#prepare-release").is_hidden()
+
+    page.unroute("**/fleet/prepare/commit")
+    fp.reconnect_cable(page)
+    page.click(RETRY)
+    assert fp.wait_state(page, "ready") == "ready"
+    assert page.locator("#prepare-alert").is_hidden()
+    assert page.locator("#prepare-alert").text_content() == ""
+    assert len(page.locator("#prepare-log").text_content().splitlines()) < len(log_before), (
+        "the failed attempt's terminal lines are gone")
+    assert fp.click_prepare(rig) == "done"
+
+    first, second = fp.random_log(page)
+    assert first != second, "the retry made a new secret"
+    assert fp.chip_secret_items(page)[0].value == second
+    rows = fp.pending_rows(rig.server.state_dir, fp.CHIP_MAC)
+    assert [row["secret_sha256"] for row in rows] == [fp.sha256_hex(second.encode("ascii"))]
+    assert fp.count_in_trace(page, COMMIT) == 2, "the failed attempt reached no server row"
 
 
 def test_back_to_step_two_is_in_french_too(start):
