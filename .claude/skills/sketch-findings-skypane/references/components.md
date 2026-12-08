@@ -73,6 +73,30 @@ the base entry above stays the contract everywhere else. Each later Console plan
   176px sidebar column (`left: var(--console-sidebar-w)`), not from the personal sidebar. The
   toast regions sit outside the shell, so their rules are written under
   `html:has(.dashboard-shell.dashboard-shell--console)`. A personal page keeps the floating toast.
+- **Key-value rows:** a row's label may lead with `.console-row-icon`, a 14px decorative icon built by
+  `ui.console_only.row_icon_html` from an existing sprite symbol (never a new one), `aria-hidden` so the label
+  stays the accessible name. Person rows use `icon-person`; Diagnostics rows use the closest symbol (Last report
+  `icon-nav-history`, Last restart `icon-refresh`, Memory `icon-server`, Wi-Fi `icon-radio`, Failed wakes
+  `icon-warning`, Screen `icon-device`, the single Diagnostics row `icon-info`). An action row (Add a co-manager,
+  Reassign, Retire, Pair frame, Re-activate) never gets one.
+- **Tiles as rows:** the Fleet State and Settings tiles become one hairline row each (icon and label, value
+  and muted line, Details link); the tone dot is decorative and the value's words carry the state. The System
+  view's tiles are unchanged here.
+- **Back link:** `.console-back`, built by `ui.console_only.back_link_html`: a 28px "Fleet" link with a 16px
+  chevron at the top of a frame screen, displayed only from 960 to 1199px under the Console scope; elsewhere its
+  `hidden` attribute keeps it out of layout and out of the accessibility tree. Between those widths it replaces
+  the phone's `.fleet-switch` chips.
+- **Wizard progress:** `.console-wizard__progress`, built by `ui.console_only.wizard_progress_html`: a count in
+  words ("Step 3 of 4"), then one bar and label per step; steps before the current one carry `data-step="done"`,
+  the current one `aria-current="step"` (semi-bold, text colour) and the bars of done and current steps are
+  drawn in the accent colour. The pending Fleet screen uses it without Back or Continue.
+- **Console-only elements:** every element that exists only on the Console desktop carries `data-console-only`
+  and `hidden`; the Console sheet shows it with a `display` rule under its scope (an author `display` beats the
+  user-agent `[hidden]` rule), so a phone and a personal page render as if it were absent, and the phone
+  instrument (`test-support/console_phone_snapshot.py`) leaves these subtrees out of its walk.
+- **Stacks of controls:** the Fleet list body, the list head, the frame's sections and the step panel are
+  isolated stacks: everything that is not a control passes a tap through, controls take it, and each control's
+  invisible 44px extension sits under its neighbours' drawn boxes.
 
 ## Foreign-frame marker
 
