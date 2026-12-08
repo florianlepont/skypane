@@ -786,6 +786,308 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
+/* System from 960px: one compact list of expandable rows, one per block, in place of the tiles
+ * and the topic groups (both stay in the page for a phone). A row's summary is one 34px line
+ * with the block's icon, its name, its state in words and its headline; the detail opens
+ * below it as plain rows. The state word is secondary ink with a status dot, so colour is
+ * never the only cue. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-tiles--system,
+  .dashboard-shell--console .system-topics {
+    display: none;
+  }
+
+  .dashboard-shell--console .system-list {
+    display: block;
+    margin: 0 0 var(--space-md);
+    border-bottom: 1px solid var(--console-line);
+  }
+
+  /* The list takes the tiles' place in the page opening: one step after the header. */
+  .dashboard-shell--console .dashboard-main .system-list.reveal {
+    --reveal-index: 1;
+  }
+
+  .dashboard-shell--console .system-list__row {
+    --list-tone: color-mix(in srgb, var(--color-text) 50%, transparent);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .system-list__row[data-state="ok"] {
+    --list-tone: var(--color-status-ok);
+  }
+
+  .dashboard-shell--console .system-list__row[data-state="warn"] {
+    --list-tone: var(--color-status-warn);
+  }
+
+  .dashboard-shell--console .system-list__row[data-state="error"] {
+    --list-tone: var(--color-status-error);
+  }
+
+  .dashboard-shell--console .system-list__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    box-sizing: border-box;
+    height: var(--console-row-h);
+    min-height: var(--console-row-h);
+    padding: 0 var(--space-sm);
+    border-radius: var(--radius-control);
+    color: var(--color-text);
+    list-style: none;
+  }
+
+  .dashboard-shell--console summary.system-list__head {
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console summary.system-list__head::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The disclosure marker: a chevron after the headline that turns when the row opens. */
+  .dashboard-shell--console summary.system-list__head::before {
+    content: "";
+    order: 9;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-inline: var(--space-xs);
+    border-right: 1.5px solid color-mix(in srgb, var(--color-text) 70%, transparent);
+    border-bottom: 1.5px solid color-mix(in srgb, var(--color-text) 70%, transparent);
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .dashboard-shell--console .system-list__row[open] > summary.system-list__head::before {
+    transform: translateY(1px) rotate(-135deg);
+  }
+
+  .dashboard-shell--console summary.system-list__head:hover {
+    background: var(--console-tint);
+  }
+
+  .dashboard-shell--console .system-list__icon {
+    display: inline-flex;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .system-list__icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dashboard-shell--console .system-list__name {
+    flex: 0 0 var(--console-key-w);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .system-list__state {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 9rem;
+    gap: var(--space-6);
+    min-width: 0;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .system-list__state::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--list-tone);
+  }
+
+  .dashboard-shell--console .system-list__value {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The detail: the block's card drawn as plain rows under the summary. A block with one card
+   * already said its name and verdict in the summary, so the card's own head is left out when
+   * the card has something else to show. */
+  .dashboard-shell--console .system-list__body {
+    padding: 0 var(--space-sm) var(--space-sm) calc(var(--space-sm) * 2 + 14px);
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .system-list__body > .sys-card:only-child:has(> :not(.sys-card__head)) > .sys-card__head {
+    display: none;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__head {
+    min-height: var(--console-row-h);
+    padding: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__icon {
+    display: none;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card + .sys-card {
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .system-list__body :is(.sys-card__facts, .sys-card__note, .sys-card__outcomes, .sys-card__table) {
+    padding-inline: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__facts {
+    gap: 0;
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__facts > div {
+    align-items: center;
+    min-height: var(--console-table-row-h);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__facts > div:first-child {
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__outcomes > li {
+    padding-inline: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__table :is(th, td) {
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card > .route-bar {
+    margin-inline: 0;
+  }
+}
+
+/* The remaining Console pages from 960px: the way back from Battery and Versions to the frame is
+ * a 28px link, and Prepare a frame is plain steps (no card around them, a hairline between
+ * them) with 28px controls. Nothing is hidden or reordered, and the markup is the page's own. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-back {
+    min-height: var(--console-control-h);
+    height: var(--console-control-h);
+    margin-bottom: var(--space-sm);
+  }
+
+  .dashboard-shell--console .battery-status,
+  .dashboard-shell--console .battery-latest {
+    border-radius: var(--radius-chip);
+  }
+
+  /* The Battery card is a block between two hairlines: no side edges, no corners. */
+  .dashboard-shell--console .health-rows {
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
+  /* The Percentage and Voltage switch is a 28px track of 24px choices, like the other segmented
+   * controls. */
+  .dashboard-shell--console .battery-unit {
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-control);
+  }
+
+  .dashboard-shell--console .battery-unit__option {
+    height: calc(var(--console-control-h) - 4px);
+    min-height: 0;
+    min-width: 0;
+    padding: 0 var(--space-12);
+    border-radius: var(--radius-chip);
+  }
+
+  .dashboard-shell--console .pair-card {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .pair-card__main {
+    padding: 0;
+  }
+
+  .dashboard-shell--console #prepare .pair-steps {
+    gap: 0;
+  }
+
+  .dashboard-shell--console .prepare-step {
+    padding-block: var(--space-sm);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .prepare-step__content > .pair-step__title {
+    font-family: inherit;
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .prepare-done {
+    border-top-color: var(--console-line);
+  }
+
+  .dashboard-shell--console .pair-form__actions button,
+  .dashboard-shell--console a.pair-form__cancel {
+    min-height: var(--console-control-h);
+    min-width: 0;
+  }
+
+  .dashboard-shell--console a.pair-link,
+  .dashboard-shell--console .prepare-recent a.fleet-action-button {
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    min-width: 0;
+    padding: 0 var(--space-12);
+  }
+
+  .dashboard-shell--console .prepare-details > summary {
+    min-height: var(--console-control-h);
+  }
+
+  .dashboard-shell--console .prepare-address {
+    min-height: var(--console-control-h);
+    padding-block: var(--space-xs);
+  }
+
+  .dashboard-shell--console .prepare-recent {
+    margin-top: var(--space-md);
+  }
+
+  .dashboard-shell--console .prepare-recent .group {
+    overflow: visible;
+    border-width: 1px 0;
+    border-color: var(--console-line);
+    border-radius: 0;
+    background: transparent;
+  }
+}
+
 /* Touch laptops and tablets from 960px draw exactly the same compact controls. Only the
  * target grows, invisibly, to 44px: a pseudo-element on buttons and segmented choices, a
  * transparent border on fields (which cannot draw a pseudo-element). Nothing drawn moves and
@@ -931,7 +1233,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame a.fleet-retire__link,
   .dashboard-shell--console .fleet-frame .fleet-step,
   .dashboard-shell--console .fleet-icon-button,
-  .dashboard-shell--console .console-back {
+  .dashboard-shell--console .console-back,
+  .dashboard-shell--console .fleet-back,
+  .dashboard-shell--console .battery-unit__option {
     position: relative;
   }
 
@@ -950,9 +1254,65 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     z-index: -1;
   }
 
+  /* The System list is the same kind of stack: rows 34px apart, each summary with a 44px
+   * target under its neighbours' drawn boxes. */
+  .dashboard-shell--console .system-list {
+    isolation: isolate;
+  }
+
+  .dashboard-shell--console .system-list * {
+    pointer-events: none;
+  }
+
+  .dashboard-shell--console .system-list :is(summary, a[href], button) {
+    pointer-events: auto;
+  }
+
+  .dashboard-shell--console summary.system-list__head {
+    position: relative;
+  }
+
+  .dashboard-shell--console summary.system-list__head::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) 0;
+    z-index: -1;
+  }
+
+  /* Prepare a frame: the steps, their controls and the list of prepared frames are one stack. */
+  .dashboard-shell--console .pair-card,
+  .dashboard-shell--console .prepare-recent {
+    isolation: isolate;
+  }
+
+  .dashboard-shell--console .pair-card *,
+  .dashboard-shell--console .prepare-recent * {
+    pointer-events: none;
+  }
+
+  .dashboard-shell--console .pair-card :is(a[href], button, input, select, textarea, summary, label),
+  .dashboard-shell--console .prepare-recent :is(a[href], button, input, select, textarea, summary, label) {
+    pointer-events: auto;
+  }
+
+  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary),
+  .dashboard-shell--console .prepare-recent a.fleet-action-button {
+    position: relative;
+  }
+
+  .dashboard-shell--console .pair-card :is(.btn, a.pair-link, a.pair-form__cancel, .prepare-details > summary)::after,
+  .dashboard-shell--console .prepare-recent a.fleet-action-button::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
+    z-index: -1;
+  }
+
   /* The header's icon buttons and the back link are not in a stack: nothing drawn is near them. */
   .dashboard-shell--console .fleet-icon-button::after,
-  .dashboard-shell--console .console-back::after {
+  .dashboard-shell--console .console-back::after,
+  .dashboard-shell--console .fleet-back::after,
+  .dashboard-shell--console .battery-unit__option::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));

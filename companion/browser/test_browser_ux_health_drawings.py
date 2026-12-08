@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from companion import auth
+from companion.browser.test_browser_console_helpers import on_console_desktop
 from skypane_contrast_check import (
     contrast_ratio,
 )
@@ -516,7 +517,7 @@ def _active_reading(page):
 def test_the_battery_unit_switch_changes_chart_and_readout_by_keyboard_and_pointer(
         new_context, server, width_label, viewport, lang):
     """The Percentage/Voltage control is a radio group revealed once the script runs, starts
-    on the server-rendered percentage view, has two 44px segments, and switches the chart and
+    on the server-rendered percentage view, has two segments (44px, 24px in the Console from 960px), and switches the chart and
     its readout together by pointer, Enter, Space and the arrow keys with a visible focus
     ring and an explicit checked state; the readout is empty until a point is revealed and
     then always equals the active point's server-computed text. The page never scrolls
@@ -530,7 +531,9 @@ def test_the_battery_unit_switch_changes_chart_and_readout_by_keyboard_and_point
         assert page.is_hidden('.battery-chart__view[data-unit="mv"]')
         for unit in ("percent", "mv"):
             box = page.locator('.battery-unit__option[data-unit="%s"]' % unit).bounding_box()
-            assert box["height"] >= 44 - 0.5 and box["width"] >= 44, box
+            # The Console draws the switch as a 28px track of 24px choices from 960px.
+            floor = 24 if on_console_desktop(page) else 44
+            assert box["height"] >= floor - 0.5 and box["width"] >= 44, box
         assert _readout_value(page) == "", "nothing is revealed until a point is"
 
         page.click('.battery-unit__option[data-unit="mv"]')

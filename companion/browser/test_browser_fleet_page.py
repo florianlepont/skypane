@@ -224,7 +224,11 @@ def test_the_versions_page_and_system_view_keep_their_text_inside_their_cards(
         new_context, app_server_in_process, viewport, "en", "dark", path="/fleet?view=system")
     try:
         page.wait_for_function("() => document.readyState === 'complete'")
-        read = page.evaluate(_TEXT_INSET, [".fleet-group", 16])
+        if viewport["width"] >= 960:
+            # The Console shows System as flat rows with no card edge to inset from.
+            read = page.evaluate(_TEXT_INSET, [".system-list__row", 0])
+        else:
+            read = page.evaluate(_TEXT_INSET, [".fleet-group", 16])
         assert read["blocks"] >= 1 and not read["bad"], read
         for view in ("versions", "battery"):
             page.goto(page.url.split("?")[0] + "?frame=%s&view=%s" % (seed.owned_id, view))

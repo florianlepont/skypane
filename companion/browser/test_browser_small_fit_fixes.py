@@ -186,8 +186,9 @@ def test_the_system_cards_fill_the_page_column(new_context, rig):
             " const main = document.querySelector('main');"
             " const inner = right('main')"
             " - parseFloat(getComputedStyle(main).paddingRight);"
-            " return {column: Math.round(inner), topics: right('.system-topics'),"
-            " card: right('.system-topics .group-block')}; }")
+            " return {column: Math.round(inner), topics: right('.system-list'),"
+            " card: right('.system-list__row')}; }")
+        # From 960px the Console shows the blocks as the rows of one list, not as cards.
         assert edges["topics"] == edges["column"] == edges["card"], edges
         assert not _assert_no_page_overflow(page, "System", 1280)
     finally:

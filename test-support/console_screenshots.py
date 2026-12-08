@@ -11,7 +11,8 @@ administrator and writes four full-page PNGs per path: 1280px light, 1280px dark
 
 A path may end with `::<css selector>`: that control is clicked before the capture (a
 dialog trigger, for example). The words `frame`, `pending` and `retired` stand for the page
-of the seeded live, pending and retired frame. `--lang fr` captures the French pages. The
+of the seeded live, pending and retired frame, `battery` for the Battery page of the live frame
+and `label` for the printable label page of a seeded prepared frame. `--lang fr` captures the French pages. The
 output folder must lie outside the repository work tree, because the screenshots show
 seeded fixture data and never belong in the public repository (exit status 2 otherwise).
 
@@ -59,11 +60,34 @@ def slug_of(spec):
     return stem or "home"
 
 
+_LABEL_MAC = "02:00:00:00:00:01"
+_LABEL_ORIGIN = "https://frames.example.test"
+
+
+def seed_label(state_dir):
+    """Prepare a frame and return the id its label page is addressed by."""
+    from companion import oidc
+    from server import fleet_db, fleet_ops, hardware
+
+    os.environ[oidc.ENV_PUBLIC_URL] = _LABEL_ORIGIN
+    conn = fleet_db.connect(state_dir)
+    try:
+        return fleet_ops.prepare_commit(
+            conn, state_dir, _LABEL_MAC, hardware.LEGACY_KEY, "fw-v1.2.2", "ab" * 32,
+            fx.ACTOR).label_id
+    finally:
+        conn.close()
+
+
 def resolve_path(spec, seed):
     """The (url path, selector or None) a path argument stands for."""
     path, _, selector = spec.partition(SEPARATOR)
     if path in _FRAME_WORDS:
         path = "/fleet?frame=%s" % getattr(seed, _FRAME_WORDS[path])
+    elif path == "battery":
+        path = "/fleet?frame=%s&view=battery" % seed.live_id
+    elif path == "label":
+        path = "/fleet/prepare/label/%s" % seed.label_id
     return path, (selector or None)
 
 
@@ -107,6 +131,7 @@ def capture(out_dir, specs, lang):
         with companion_render_snapshot.frozen_clock(now_iso):
             seed_state_dir(state_dir)
             seed = fx.seed_fleet(state_dir)
+            seed.label_id = seed_label(state_dir)
             server = companion_app_server.InProcessAppServer(state_dir)
             try:
                 session = fx.admin_cookie(state_dir)

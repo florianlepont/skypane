@@ -956,9 +956,11 @@ def system_html(ctx):
     """The System view of the Console Fleet page: the platform-wide
     information. The source fault and anomaly banner sit above one tile per
     topic, each linking to its block; then one glass group per topic (flight
-    data, ADS-B sources, identification, the route directories and backups)."""
+    data, ADS-B sources, identification, the route directories and backups). The
+    Console desktop shows one list of expandable rows in place of the tiles and the groups
+    (hidden markup everywhere else)."""
     from companion.ui import groups as ui_groups
-    from companion.pages import fleet_tiles, system_cards
+    from companion.pages import fleet_tiles, system_cards, system_list
     ctx = page_context.coerce(ctx)
     parts = _state_parts(ctx)
     if parts is None:
@@ -982,4 +984,5 @@ def system_html(ctx):
     return (
         platform["source_fault_html"] + banner
         + fleet_tiles.system_tiles_html(platform["system_tiles"])
-        + '<div class="system-topics">%s</div>' % groups)
+        + '<div class="system-topics">%s</div>' % groups
+        + system_list.list_html(platform["system_tiles"], platform["system_cards"]))

@@ -1,0 +1,386 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Real-browser checks of the Console's System view from 960px: a compact list of expandable
+rows (one per block, its state in words, a block that needs attention open on first view,
+keyboard operable) in place of the tiles and the topic groups, which a phone keeps. Touch draws
+the same boxes as a mouse and adds only invisible 44px hit areas."""
+import datetime
+
+import pytest
+
+import fleet_console_support as fx
+import frame_prep_browser_support as fp
+import skypane_frame_set as built
+from companion import oidc
+from companion.browser.test_browser_console_helpers import (
+    ConsoleRig, assert_same_drawing, assert_touch_target, capture_computed, console_page,
+    drawn_rects, seed_console, set_console_sheets_enabled)
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+from companion.console import prepare as console_prepare
+from server import fleet_db, fleet_ops, history_db
+
+pytestmark = pytest.mark.browser
+
+WIDE = VIEWPORT_DESKTOP
+MID = {"width": 1000, "height": 800}
+PHONE = {"width": 390, "height": 844}
+ORIGIN = "https://frames.example.test"
+THEMES = ("light", "dark")
+SYSTEM = "/fleet?view=system"
+LIST = ".system-list"
+ROW = ".system-list__row"
+SUMMARY = ROW + " > summary"
+STATE_WORDS = ("Healthy", "Needs attention", "Problem", "Neutral")
+
+
+def _ago(**delta):
+    return (datetime.datetime.now(datetime.timezone.utc)
+            - datetime.timedelta(**delta)).isoformat(timespec="seconds")
+
+
+def _seed(state_dir):
+    """A live pipeline and a route directory that failed, so System has a block that needs
+    attention and blocks that do not."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    with history_db.open_db(state_dir) as conn:
+        history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
+        history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
+        history_db.record_route_lookups(conn, _ago(hours=3), [("vrs", "found")] * 5)
+        history_db.record_route_lookups(conn, _ago(hours=2), [("adsbdb", "failed")])
+        history_db.record_runway_event(
+            conn, ts=_ago(hours=1), callsign="AFR1000", route_directory="vrs")
+
+
+@pytest.fixture(scope="module")
+def rig(module_app_server_factory, tmp_path_factory):
+    """The System seed, a published release (so Prepare a frame shows its steps) and one
+    prepared frame (so Prepare lists it and its label page exists)."""
+    scratch = tmp_path_factory.mktemp("console-pages-release")
+    seeds = []
+    prepared = []
+
+    def seed(state_dir):
+        seeds.append(seed_console(state_dir))
+        _seed(state_dir)
+        built.publish_with_frame_set(state_dir, fp.RELEASE_TAG, fp.LIVE_TYPE, scratch / "scratch")
+        conn = fleet_db.connect(state_dir)
+        try:
+            prepared.append(fleet_ops.prepare_commit(
+                conn, state_dir, "02:00:00:00:00:01", fp.LIVE_TYPE, "fw-v1.2.2", "ab" * 32,
+                fx.ACTOR, environ={oidc.ENV_PUBLIC_URL: ORIGIN}).label_id)
+        finally:
+            conn.close()
+
+    server = module_app_server_factory(
+        seed=seed, fake_providers=True,
+        env_overrides={oidc.ENV_PUBLIC_URL: ORIGIN, console_prepare.DEVICE_BASE_URL_ENV: fp.API_BASE})
+    started = ConsoleRig(server, seeds[0])
+    started.label_id = prepared[0]
+    return started
+
+
+# --- System: the list of expandable rows ------------------------------------------------------
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
+def test_system_is_a_list_of_rows_in_place_of_the_tiles(new_context, rig, viewport, theme):
+    with console_page(new_context, rig.server, SYSTEM, viewport, theme=theme) as page:
+        assert page.locator(LIST).is_visible()
+        tiles = page.locator(".fleet-tiles--system .fleet-tile")
+        assert page.locator(ROW).count() == tiles.count() >= 5
+        assert not page.locator(".fleet-tiles--system").is_visible()
+        assert not page.locator(".system-topics").is_visible()
+        # A flat list: no card around it, no radius above the Console's, no shadow.
+        style = page.locator(LIST).evaluate(
+            "el => { const s = getComputedStyle(el); return {shadow: s.boxShadow,"
+            " radius: s.borderTopLeftRadius, border: s.borderTopWidth}; }")
+        assert style == {"shadow": "none", "radius": "0px", "border": "0px"}
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
+def test_a_closed_row_is_34px_with_a_hairline_a_14px_icon_and_a_named_state(
+        new_context, rig, viewport, theme):
+    with console_page(new_context, rig.server, SYSTEM, viewport, theme=theme) as page:
+        closed = page.locator(ROW + ":not([open]) > summary")
+        assert closed.count() >= 1
+        for index in range(closed.count()):
+            summary = closed.nth(index)
+            box = summary.bounding_box()
+            assert abs(box["height"] - 34) <= 1, box
+            icon = summary.locator(".system-list__icon svg").bounding_box()
+            assert (round(icon["width"]), round(icon["height"])) == (14, 14), icon
+            name = summary.locator(".system-list__name").inner_text().strip()
+            word = summary.locator(".system-list__state").inner_text().strip()
+            assert name and word in STATE_WORDS
+            aria = summary.aria_snapshot()
+            assert name in aria and word in aria, aria
+        # A hairline above each row.
+        borders = page.locator(ROW).evaluate_all(
+            "rows => rows.map(r => getComputedStyle(r).borderTopWidth)")
+        assert set(borders) == {"1px"}, borders
+
+
+def test_the_notices_stay_visible_above_the_list(new_context, rig):
+    with console_page(new_context, rig.server, SYSTEM, WIDE, theme="light") as page:
+        notices = page.locator(".sys-banner, .toast--section")
+        list_top = page.locator(LIST).bounding_box()["y"]
+        for index in range(notices.count()):
+            assert notices.nth(index).is_visible()
+            assert notices.nth(index).bounding_box()["y"] < list_top
+
+
+def test_a_block_that_needs_attention_is_open_on_first_view_and_an_ok_one_is_closed(
+        new_context, rig):
+    with console_page(new_context, rig.server, SYSTEM, WIDE, theme="light") as page:
+        states = page.locator(ROW).evaluate_all(
+            "rows => rows.map(r => [r.dataset.state, r.open])")
+        assert any(state in ("warn", "error") for state, _ in states), states
+        assert any(state == "ok" for state, _ in states), states
+        for state, is_open in states:
+            assert is_open == (state in ("warn", "error")), states
+        # The open row shows its detail; the body of a closed one is not rendered.
+        opened = page.locator(ROW + "[open] .system-list__body").first
+        assert opened.is_visible() and opened.inner_text().strip()
+        assert not page.locator(ROW + ":not([open]) .system-list__body").first.is_visible()
+
+
+def test_a_click_toggles_a_row(new_context, rig):
+    with console_page(new_context, rig.server, SYSTEM, WIDE, theme="light") as page:
+        index = page.locator(ROW).evaluate_all("rows => rows.findIndex(r => !r.open)")
+        assert index >= 0
+        row = page.locator(ROW).nth(index)
+        row.locator("summary").click()
+        assert row.evaluate("el => el.open") is True
+        row.locator("summary").click()
+        assert row.evaluate("el => el.open") is False
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_keyboard_reaches_a_summary_and_enter_and_space_toggle_it(new_context, rig, theme):
+    with console_page(new_context, rig.server, SYSTEM, WIDE, theme=theme) as page:
+        reached = False
+        for _ in range(60):
+            page.keyboard.press("Tab")
+            if page.evaluate(
+                    "() => document.activeElement && document.activeElement.matches("
+                    "'.system-list__row > summary')"):
+                reached = True
+                break
+        assert reached, "Tab never reached a summary of the System list"
+        row = page.locator(ROW).filter(has=page.locator("summary:focus")).first
+        was_open = row.evaluate("el => el.open")
+        page.keyboard.press("Enter")
+        assert row.evaluate("el => el.open") is (not was_open)
+        page.keyboard.press("Space")
+        assert row.evaluate("el => el.open") is was_open
+        # The focus ring is drawn on the summary.
+        ring = page.locator("summary:focus").evaluate(
+            "el => { const s = getComputedStyle(el); return {outline: s.outlineStyle,"
+            " width: parseFloat(s.outlineWidth), shadow: s.boxShadow}; }")
+        assert (ring["outline"] != "none" and ring["width"] > 0) or ring["shadow"] != "none", ring
+
+
+def test_a_phone_keeps_the_tiles_and_the_groups_and_shows_no_list(new_context, rig):
+    with console_page(new_context, rig.server, SYSTEM, PHONE, theme="light") as page:
+        assert not page.locator(LIST).is_visible()
+        assert page.locator(".fleet-tiles--system").is_visible()
+        assert page.locator(".system-topics").is_visible()
+        assert page.locator(LIST).evaluate("el => el.getClientRects().length") == 0
+
+
+# --- touch: the same drawing and invisible 44px hit areas -------------------------------------
+
+
+def test_touch_draws_the_system_list_as_a_mouse_does_and_keeps_44px_targets(new_context, rig):
+    with console_page(new_context, rig.server, SYSTEM, WIDE, theme="light") as fine_page:
+        fine = drawn_rects(fine_page, SUMMARY)
+    with console_page(new_context, rig.server, SYSTEM, WIDE, theme="light", coarse=True) as page:
+        assert_same_drawing(fine, drawn_rects(page, SUMMARY))
+        summaries = page.locator(SUMMARY)
+        for index in range(summaries.count()):
+            assert_touch_target(page, summaries.nth(index), stacked=True)
+
+
+# --- the Fleet back link on System, below 1200px ----------------------------------------------
+
+BACK_NAMES = {"en": "Fleet", "fr": "Flotte"}
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_system_opens_with_a_fleet_back_link_between_960_and_1199px(new_context, rig, lang):
+    with console_page(new_context, rig.server, SYSTEM, MID, theme="light", lang=lang) as page:
+        link = page.get_by_role("link", name=BACK_NAMES[lang], exact=True)
+        assert link.is_visible() and link.get_attribute("href") == "/fleet"
+        assert link.bounding_box()["y"] < page.locator(LIST).bounding_box()["y"]
+        first_in_main = page.locator("main a[href]").first
+        assert first_in_main.get_attribute("class") == "console-back"
+
+
+@pytest.mark.parametrize("viewport", [WIDE, PHONE], ids=["1280", "390"])
+def test_system_has_no_back_link_box_from_1200px_or_on_a_phone(new_context, rig, viewport):
+    with console_page(new_context, rig.server, SYSTEM, viewport, theme="light") as page:
+        assert page.locator(".console-back").evaluate("el => el.getClientRects().length") == 0
+
+
+# --- Battery, Prepare a frame and the frame label: flat on screen -----------------------------
+
+BATTERY = "/fleet?frame=%s&view=battery"
+PREPARE = "/fleet/prepare"
+MAX_RADIUS_PX = 6
+
+# The visible elements of `root` that draw an outer shadow (an inset one is a control's edge) or
+# a corner rounder than the Console's.
+_NOT_FLAT = """root => [...document.querySelectorAll(root + ' *')]
+  .filter(e => e.getClientRects().length > 0 && !(e instanceof SVGElement))
+  .map(e => {
+    const s = getComputedStyle(e);
+    const radii = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius,
+                   s.borderBottomLeftRadius].map(r => r.endsWith('px') ? parseFloat(r) : 0);
+    return {el: e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\\s+/).join('.'),
+            shadow: (s.boxShadow === 'none' || s.boxShadow.includes('inset')) ? '' : s.boxShadow,
+            radius: Math.max(...radii)};
+  })
+  .filter(r => r.shadow || r.radius > %d)""" % MAX_RADIUS_PX
+
+# The drawn height of every visible button-like control and field of `root`.
+_CONTROL_HEIGHTS = """root => [...document.querySelectorAll(root + ' :is(button:not(.battery-unit__option),'
+  + ' .btn, a.pair-link, a.fleet-action-button, a.fleet-back,'
+  + ' input:not([type=hidden], [type=checkbox], [type=radio]), select)')]
+  .filter(e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
+  .map(e => ({el: e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\\s+/).join('.'),
+              height: Math.round(e.getBoundingClientRect().height * 2) / 2}))"""
+
+
+def _assert_flat(page, root="main"):
+    offenders = page.evaluate(_NOT_FLAT, root)
+    assert offenders == [], offenders
+
+
+def _assert_compact_controls(page, root="main", minimum=1):
+    heights = page.evaluate(_CONTROL_HEIGHTS, root)
+    assert len(heights) >= minimum, heights
+    assert [h for h in heights if h["height"] != 28] == [], heights
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
+def test_battery_is_flat_with_a_28px_back_link(new_context, rig, viewport, theme):
+    path = BATTERY % rig.seed.live_id
+    with console_page(new_context, rig.server, path, viewport, theme=theme) as page:
+        back = page.locator(".fleet-back")
+        assert back.is_visible() and round(back.bounding_box()["height"]) == 28
+        assert page.locator(".health-row").first.is_visible()
+        edges = page.locator(".health-rows").evaluate(
+            "el => { const s = getComputedStyle(el); return [s.borderLeftWidth, s.borderRightWidth,"
+            " s.borderTopLeftRadius]; }")
+        assert edges == ["0px", "0px", "0px"], edges
+        assert page.locator(".battery-chart svg:not(.icon)").first.is_visible()
+        assert page.get_by_role("link", name="Download the battery history").is_visible()
+        _assert_flat(page)
+        _assert_compact_controls(page)
+        # The Percentage and Voltage switch is one 28px track of choices.
+        assert round(page.locator(".battery-unit").bounding_box()["height"]) == 28
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
+def test_prepare_a_frame_is_flat_with_28px_controls(new_context, rig, viewport, theme):
+    with console_page(new_context, rig.server, PREPARE, viewport, theme=theme) as page:
+        assert page.locator(".pair-card").is_visible()
+        assert page.locator(".prepare-step[aria-current='step']").is_visible()
+        _assert_flat(page)
+        _assert_compact_controls(page, minimum=3)
+        # Every step title is a section heading in the sub-heading voice.
+        titles = page.locator(".prepare-step:not([data-step-state='later']) .pair-step__title")
+        voice = titles.evaluate_all(
+            "els => els.map(e => { const s = getComputedStyle(e); return [s.fontSize,"
+            " s.fontWeight, s.textTransform]; })")
+        assert voice and set(map(tuple, voice)) == {("11px", "700", "uppercase")}, voice
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
+def test_the_label_page_is_flat_on_screen(new_context, rig, viewport, theme):
+    with console_page(
+            new_context, rig.server, "/fleet/prepare/label/" + rig.label_id, viewport,
+            theme=theme) as page:
+        assert page.locator(".prepare-label").is_visible()
+        _assert_flat(page)
+        # The label is the printed object: black on white on screen as well.
+        colours = page.locator(".prepare-label").evaluate(
+            "el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]")
+        assert colours == ["rgb(255, 255, 255)", "rgb(0, 0, 0)"]
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_printed_label_is_the_same_with_and_without_the_console_sheets(
+        new_context, rig, lang):
+    path = "/fleet/prepare/label/" + rig.label_id
+    with console_page(new_context, rig.server, path, WIDE, theme="light", lang=lang) as page:
+        page.emulate_media(media="print")
+        with_sheets = capture_computed(page)
+        assert set_console_sheets_enabled(page, False) >= 1
+        without = capture_computed(page)
+    assert with_sheets == without
+
+
+# A phone is measured as the control: the Console sheets change nothing below 960px.
+PHONE_PAGES = (SYSTEM, BATTERY, PREPARE, "/fleet/prepare/label/%s")
+
+
+_FREEZE_TIMES = """() => document.querySelectorAll('time[data-relative]').forEach(t => {
+  t.removeAttribute('data-relative');
+  t.textContent = '1m ago';
+})"""
+
+
+def _freeze_relative_times(page):
+    """Give every relative time ("2s ago") a fixed text. The page script rewrites them as the
+    clock runs, which changes their width between two captures; that is time, not styling."""
+    page.evaluate(_FREEZE_TIMES)
+
+
+@pytest.mark.parametrize("path", PHONE_PAGES, ids=["system", "battery", "prepare", "label"])
+def test_a_phone_computes_the_same_with_and_without_the_console_sheets(new_context, rig, path):
+    path = path % (rig.seed.live_id if "frame=" in path else rig.label_id) if "%s" in path else path
+    with console_page(new_context, rig.server, path, PHONE, theme="light") as page:
+        if path == PREPARE:
+            # The page script has loaded the releases and enabled its first step.
+            page.wait_for_function("() => document.getElementById('prepare').dataset.state === 'idle'")
+        _freeze_relative_times(page)
+        with_sheets = capture_computed(page)
+        assert set_console_sheets_enabled(page, False) >= 1
+        without = capture_computed(page)
+    assert with_sheets == without
+
+
+# --- touch: the same drawing and invisible 44px hit areas, on every page of this plan ---------
+
+_TOUCH_CONTROLS = (
+    "main :is(button, .btn, a.pair-link, a.fleet-action-button, a.fleet-back, .console-back, "
+    "summary, .battery-unit__option)")
+
+
+@pytest.mark.parametrize("path", [SYSTEM, BATTERY, PREPARE], ids=["system", "battery", "prepare"])
+def test_touch_draws_these_pages_as_a_mouse_does_and_keeps_44px_targets(
+        new_context, rig, path):
+    path = path % rig.seed.live_id if "%s" in path else path
+    with console_page(new_context, rig.server, path, WIDE, theme="light") as fine_page:
+        fine = drawn_rects(fine_page, _TOUCH_CONTROLS)
+    with console_page(new_context, rig.server, path, WIDE, theme="light", coarse=True) as page:
+        assert_same_drawing(fine, drawn_rects(page, _TOUCH_CONTROLS))
+        controls = page.locator(_TOUCH_CONTROLS)
+        for index in range(controls.count()):
+            if controls.nth(index).is_visible():
+                assert_touch_target(page, controls.nth(index), stacked=True)
+
+
+def test_touch_keeps_prepare_fields_at_16px_text_and_a_44px_hit_area(new_context, rig):
+    with console_page(new_context, rig.server, PREPARE, WIDE, theme="light", coarse=True) as page:
+        fields = page.locator("main select")
+        assert fields.count() >= 2
+        for index in range(fields.count()):
+            field = fields.nth(index)
+            assert field.evaluate("el => getComputedStyle(el).fontSize") == "16px"
+            assert_touch_target(page, field, stacked=True)

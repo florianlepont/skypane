@@ -9,6 +9,8 @@ at the right), a hairline, then label/value rows, outcome rows or a table.
 Every dynamic part is escaped; the `*_html` arguments are the caller's own
 already-safe markup.
 """
+import re
+
 from companion import health_rows, i18n, layout
 from companion.ui import components as ui_components
 from companion.layout import escape_html
@@ -32,6 +34,30 @@ _SHORT_OTHER = i18n.msg("health.sys_src_other", "Other cases")
 
 SYSTEM_CARD_CLASS = "sys-card"
 
+# The id attribute of a card, as `_card` writes it (leading space included).
+CARD_ID_FORMAT = ' id="system-card-%s"'
+_ID_PREFIX, _ID_SUFFIX = CARD_ID_FORMAT.split("%s")
+_ANY_CARD_ID = re.compile(re.escape(_ID_PREFIX) + r"[a-z0-9-]+" + re.escape(_ID_SUFFIX))
+
+
+def without_card_id(key, card_html):
+    """`card_html` without the id attribute of the card `key`, which must occur exactly once.
+    A copy of a card shown in a second place drops its id so the page keeps unique ids."""
+    attribute = CARD_ID_FORMAT % key
+    if card_html.count(attribute) != 1:
+        raise ValueError("expected exactly one %r, found %d" % (
+            attribute.strip(), card_html.count(attribute)))
+    return card_html.replace(attribute, "", 1)
+
+
+def strip_card_ids(topic_html):
+    """`topic_html` without the id attribute of any card it holds (a topic can hold several
+    cards, each with its own key). Raises when it holds none."""
+    stripped, removed = _ANY_CARD_ID.subn("", topic_html)
+    if not removed:
+        raise ValueError("the topic holds no card id")
+    return stripped
+
 
 def _card(key, state, icon_id, label, verdict, sub_html="", value_html="", body_html=""):
     state = health_rows.resolved_state(state)
@@ -43,8 +69,8 @@ def _card(key, state, icon_id, label, verdict, sub_html="", value_html="", body_
         '<b class="sys-card__verdict">%s</b>%s</span>%s</div>'
     ) % (layout.icon_html(icon_id, 20), word, escape_html(label), escape_html(verdict),
          sub_html, value_html)
-    return '<div class="%s" data-state="%s" id="system-card-%s">%s%s</div>' % (
-        SYSTEM_CARD_CLASS, state, key, head, body_html)
+    return '<div class="%s" data-state="%s"%s>%s%s</div>' % (
+        SYSTEM_CARD_CLASS, state, CARD_ID_FORMAT % key, head, body_html)
 
 
 def _value(text):

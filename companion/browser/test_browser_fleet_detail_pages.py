@@ -9,6 +9,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
     _assert_health_rows_flat, _login, _set_ui_theme, seed_two_releases)
@@ -70,7 +71,7 @@ def test_a_detail_page_has_its_title_a_way_back_and_overflows_nowhere(
         assert page.locator(".fleet-switch").count() == 0 and page.locator("nav.fleet-anchors").count() == 0
         back = page.locator("a.fleet-back")
         box = back.bounding_box()
-        assert box["height"] >= 44 - 0.5 and box["x"] >= 0, (where, box)
+        assert box["height"] >= tap_floor(page) - 0.5 and box["x"] >= 0, (where, box)
         assert ("Orly frame" if lang == "en" else "Cadre d’Orly") in back.inner_text(), where
         title = page.locator("main h1").bounding_box()
         assert box["x"] <= title["x"] + 1, (where, box, title)
