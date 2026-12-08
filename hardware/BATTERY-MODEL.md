@@ -325,3 +325,40 @@ The owner noticed that in past data the battery never shows 100 %. This section 
 4. **What it touches.** The percentage shown to the owner is a few points too low at the top of the charge. The BATTERY EMPTY park is set in millivolts (3300 mV) and is not affected. Estimates that turn a voltage fall into charge through the curve, such as `logtools.py sleep-trend`, are sensitive to it: between the 3982 mV and 4000 mV knots the curve climbs from 79 % to 90 %, so a few millivolts of error there move the result a lot (the tool prints the sensitivity). A raw fall in millivolts per day does not depend on the curve and should be quoted next to any converted figure.
 5. **Decision recorded.** Leave the curve unchanged for now. The replacement pack (10000 mAh) will have its own resting voltages, so the curve is to be corrected once, for the new pack, after the pack's resting voltage after a full charge and unplugging has been recorded and compared with a meter reading across its connector (optional comparison in `hardware/PACK-ACCEPTANCE.md`). Until then the percentage is a rough guide at the top of the charge.
 6. **Run-one comparison (analysis by Claude, 2026-10-28).** The curve's top segment, 4000 to 4112 mV, was not calibrated against a discharge, and run one shows it understates the charge per millivolt there. From run one's server log (median-of-9 smoothing, counted from the first reading below 4060 mV at 2026-09-02T12:58:50Z) the smoothed reading first reaches 4008 mV after 5.4 h, 4000 mV after 20.9 h and 3982 mV after 55.7 h. At about 10.1 mA that is about 154 mAh over 8 mV and about 507 mAh over 26 mV, about 19 mAh per mV, against about 2.7 mAh per mV (0.09 % per mV on 3000 mAh) from the curve. So `sleep-trend` now gives no band when an end point is above 4000 mV; the comparison and its consequence for the sleep-current check are in `hardware/FIELD-VALIDATION.md`.
+
+## Clean cut-off of the live frame's battery history
+
+The live frame's `history.db` once held readings that belong to another frame:
+an earlier release copied every `/device/v1/display` request from Caddy's access
+log into it, whichever frame sent the request. The nightly history maintenance
+rolls up and prunes the live file only from a recorded clean cut-off instant on;
+rows before it stay raw.
+
+- **Recorded instant:** `2026-12-02T00:00:00Z` (ISO 8601 UTC instant, not a date).
+  The owner recorded it on 2026-12-07 on the VPS with
+  `server/repair_live_battery_history.py --record-clean-since`. It is stored in
+  the `fleet.db` meta table and in the Activity log.
+- **Why not the first choice.** The owner first chose `2026-11-29T12:08:00Z`, the
+  end of the first production deploy containing the fix (workflow run
+  46260624273, commit 904a9989). The tool refused it on 2026-12-07: four live
+  rows matched frame `d_3d94b8f5`'s own history (same `ts` and `battery_mv`),
+  from 2026-12-01T16:55:13+00:00 to 2026-12-01T20:47:56+00:00, after that deploy.
+  No later row matched. The cause of those four rows is not known. The report of
+  2026-11-29 had found none.
+- **Grey zone.** `d_3d94b8f5` has its own history from
+  2026-11-18T08:58:44+00:00; `d_218af89a` has none. Live rows from
+  2026-11-18 to the cut-off may mix sources even where no row matches exactly,
+  so they are neither rolled up nor deleted. Nothing was removed (`--apply` was
+  not run).
+- **Dry run, 2026-12-07:** live gate open and clean since the recorded instant,
+  three history files, `to_roll_hours=0` and `to_delete_rows=0` everywhere,
+  `done files=3 failed=0 skipped=0`.
+- **First run with the live file in scope, 2026-12-08 04:03 UTC:**
+  `done files=3 failed=0 skipped=0`. The live `history.db` was converted to
+  incremental auto-vacuum (`converted=yes`, 0.14 s). `left=7617` raw rows older
+  than 90 days remain because they precede the cut-off. Nothing was rolled up or
+  deleted in any file.
+- **Timer history.** The timer was already enabled before the cut-off was
+  recorded and ran from 2026-12-04 or earlier. Until the instant was recorded it
+  skipped the live file (`history.db skipped: no clean cut-off instant
+  recorded`) and left the other two files unchanged.
