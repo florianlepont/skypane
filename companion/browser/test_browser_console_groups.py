@@ -118,7 +118,8 @@ def test_console_tables_have_the_quiet_header_and_tall_rows(
         assert out["heads"], path
         for head in out["heads"]:
             assert head["size"] == head_size and head["weight"] == "600" and head["upper"] == "none", head
-        assert out["rows"] and min(out["rows"]) >= 55.5, out["rows"]
+        # A Console table row is 32px (`--console-table-row-h`); the rows are no longer tall.
+        assert out["rows"] and min(out["rows"]) >= 32, out["rows"]
     finally:
         context.close()
 

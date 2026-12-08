@@ -16,6 +16,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import on_console_desktop
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _no_js_page, _set_ui_theme,
     seed_state_dir, seed_two_releases)
@@ -112,7 +113,8 @@ def test_the_users_active_switch_is_a_whole_standard_switch(
         before = page.evaluate(_SWITCH_GEOMETRY)
         assert len(before) == 4 and any(row["disabled"] for row in before), before
         for row in before:
-            assert row["track"] == [52, 32] and row["knob"] == [24, 24], row
+            track, knob = ([40, 24], [16, 16]) if on_console_desktop(page) else ([52, 32], [24, 24])
+            assert row["track"] == track and row["knob"] == knob, row
             assert row["inside"] and row["on"] and row["right"], row
         target = page.locator(".users-table button.switch:not(:disabled)").first
         target.scroll_into_view_if_needed()
@@ -129,7 +131,7 @@ def test_the_users_active_switch_is_a_whole_standard_switch(
         off = [row for row in after if not row["on"]]
         on = [row for row in after if row["on"] and not row["disabled"]]
         assert len(off) == 1 and on, after
-        assert off[0]["inside"] and off[0]["track"] == [52, 32] and not off[0]["right"], off
+        assert off[0]["inside"] and off[0]["track"] == track and not off[0]["right"], off
         assert off[0]["fill"] != on[0]["fill"], (off, on)
         assert off[0]["knobFill"] != "rgba(0, 0, 0, 0)", off
     finally:
@@ -184,7 +186,20 @@ def test_the_airline_type_rows_align_with_the_airline_row_and_nothing_overlaps(
         if viewport["width"] >= 1120:
             head, subs = rows[0], rows[1:]
             assert len(head) == 6 and all(len(sub) == 6 for sub in subs), rows
+            console = on_console_desktop(page)
             for sub in subs:
+                if console:
+                    # The Console airline row's name cell spans the expand control and the lead
+                    # picture and a type row's picture sits in its own columns, so only the columns
+                    # that carry the same data line up, and a type's name starts inside the name.
+                    for cell in sub:
+                        twins = [c for c in head if c["cls"] == cell["cls"]
+                                 and "--name" not in c["cls"] and "--art" not in c["cls"]]
+                        for twin in twins:
+                            assert abs(cell["l"] - twin["l"]) <= 1, (cell, twin)
+                            assert abs(cell["r"] - twin["r"]) <= 1, (cell, twin)
+                    assert head[0]["l"] < sub[0]["l"] < head[0]["r"], (sub, head)
+                    continue
                 for column in range(6):
                     assert abs(sub[column]["l"] - head[column]["l"]) <= 1, (column, sub, head)
                     assert abs(sub[column]["r"] - head[column]["r"]) <= 1, (column, sub, head)

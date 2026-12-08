@@ -97,6 +97,20 @@ the base entry above stays the contract everywhere else. Each later Console plan
 - **Stacks of controls:** the Fleet list body, the list head, the frame's sections and the step panel are
   isolated stacks: everything that is not a control passes a tap through, controls take it, and each control's
   invisible 44px extension sits under its neighbours' drawn boxes.
+- **Lists and tables:** no card, no corners and no fill. A list row is 34px (`--console-row-h`), a table row is 32px
+  (`--console-table-row-h`) with a hairline under it, and a table header is plain (no tint). The Users list and the
+  Editor table use these; a row's tint is only for a selected or opened row.
+- **Filter bar and chips:** the search field and the chips are 28px; the search field carries the stronger
+  `--console-line-strong` edge, a chip is a 28px label with a 22px box, and the scrolling chip strip keeps its
+  strong edge.
+- **Row menu:** a 28px trigger, a flat panel (no shadow or blur) with 28px items and the danger entry kept.
+- **Editor thumbnail and dashed slot:** a 44x26 picture on the tint (`object-fit: contain`) before an airline's
+  name, and a dashed 44x26 slot where a type can take a picture; a type row without its own picture keeps the
+  dimmed inherited picture. The airline's lead thumbnail is Console-only markup and decorative.
+- **Touch rule for rows:** the same drawing for every pointer. Under a coarse pointer a row's controls get an
+  invisible 44px hit area (`::after` with `inset: calc((100% - var(--console-hit)) / 2) ...`) in an isolated
+  stack: non-controls pass a tap through, controls take it, and each extension sits under its neighbours' drawn
+  boxes. Fields keep the transparent-border recipe with 16px text.
 
 ## Foreign-frame marker
 

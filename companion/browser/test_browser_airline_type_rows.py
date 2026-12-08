@@ -53,7 +53,9 @@ def test_the_editor_lists_type_rows_only_with_the_star_on_the_default_type(
     try:
         row = page.locator(TRANSAVIA + " .airlines-row")
         row.wait_for(state="visible")
-        assert row.locator(".airlines-thumb, .airlines-thumb__image, img").count() == 0
+        # The Console's decorative lead picture is not a picture of the airline row's own.
+        assert row.locator(
+            ".airlines-thumb, .airlines-thumb__image, img:not(.airlines-lead *)").count() == 0
         assert page.locator("body").inner_text().count("All types") == 0
         assert page.locator("body").inner_text().count("Tous types") == 0
         chevron = TRANSAVIA + " .airlines-expand > summary"

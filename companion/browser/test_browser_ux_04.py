@@ -29,6 +29,7 @@ from companion import auth, illustration_normalize
 from companion.pages import airlines_page, config_page
 from server import device_config
 from server.plane import illustrations, manual_resolutions
+from companion.browser.test_browser_console_helpers import assert_hit_target
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
     _assert_hit_target, _assert_js_gate, _assert_no_page_overflow,
@@ -1501,7 +1502,7 @@ def test_a_row_expands_to_its_types_and_each_type_has_its_own_replace(new_contex
                 page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
                 if forbidden in page.content():
                     raise AssertionError("%r is back on the page (%s)" % (forbidden, where))
-                _assert_hit_target(page, chevron, "chevron " + where)
+                assert_hit_target(page, chevron, "chevron " + where)
                 page.locator(chevron).click()
                 subrow = page.locator(TYPES_GROUP + " .airlines-subrow")
                 subrow.first.wait_for(state="visible")
@@ -1510,8 +1511,8 @@ def test_a_row_expands_to_its_types_and_each_type_has_its_own_replace(new_contex
                 action = subrow.first.locator("form.airlines-art").get_attribute("action")
                 if not action.startswith("/illustration/transavia-france-a320.png"):
                     raise AssertionError("the A320 row targets %r (%s)" % (action, where))
-                _assert_hit_target(page, TYPES_GROUP + " .airlines-subrow .airlines-thumb",
-                                   "sub-row artwork " + where)
+                assert_hit_target(page, TYPES_GROUP + " .airlines-subrow .airlines-thumb",
+                                  "sub-row artwork " + where)
                 problem = _assert_no_page_overflow(page, "airlines " + where)
                 if problem:
                     raise AssertionError(problem)

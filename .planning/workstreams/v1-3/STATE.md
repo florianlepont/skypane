@@ -5,16 +5,16 @@ current_phase: 74
 current_phase_name: Frame Preparation from the Admin Console
 current_plan: N/A
 status: executing
-stopped_at: Completed 79-03-PLAN.md
-last_updated: "2026-12-08T07:33:35.024Z"
+stopped_at: Completed 79-04-PLAN.md
+last_updated: "2026-12-08T10:59:51.564Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 71 complete, transitioned to Phase 74
-state_head: db50a1bed68df71a23f1ba062272ed59e47a08fa
+state_head: e25c7acae24fd79a5410fdc704d0adfd550bb558
 progress:
   total_phases: 9
   completed_phases: 3
   total_plans: 56
-  completed_plans: 48
+  completed_plans: 49
 milestone_name: Ready to give
 ---
 
@@ -50,6 +50,7 @@ Progress: [███░░░░░░░] 33%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 79 P03 | ~1 session | 3 tasks | 24 files |
+| Phase 79 P04 | long | 3 tasks | 35 files |
 
 ## Accumulated Context
 
@@ -63,6 +64,7 @@ Progress: [███░░░░░░░] 33%
 - The open owner decisions of `research/SUMMARY.md` are settled at the discuss step of the phase the roadmap assigns them to.
 - [Phase 73]: Phase 73 is deployed to production: three manual workflow dispatches on 2026-12-06 (08:15Z, 14:50Z, 16:42Z), released ahead of the 47.1 baseline window on the owner's explicit release, with the owner approving the `production` environment each time (the latest at 448ecd44 carries every merged Phase 73 change). 73-VERIFICATION.md does not reflect these deploys and still says nothing is deployed; it is sealed and describes the state when it was written. Verified passed, security audit SECURED (73-SECURITY.md). Three behaviours stay unverified on the real host and phone (see its behavior_unverified items).
 - [Phase 79]: 79-03: pending wizard shows Pair as current step (Step 3 of 4), presentational only; Flash rendered plain (no flash data on frame row)
+- [Phase 79]: 79-04: Console tables live in style-console-lists.css; Editor rows are grids that keep the table tags (no explicit roles needed); lead picture is airlines-lead, outside the row-picture contract
 
 ### Pending Todos
 
@@ -84,6 +86,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-08T07:33:34.824Z
-Stopped at: Completed 79-03-PLAN.md
+Last session: 2026-12-08T10:59:51.328Z
+Stopped at: Completed 79-04-PLAN.md
 Resume file: None

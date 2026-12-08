@@ -11,6 +11,7 @@ import pytest
 
 import companion.test_view_pages_helpers as vp
 from companion import auth
+from companion.browser.test_browser_console_helpers import on_console_desktop
 from companion.browser.test_browser_ux_helpers import _assert_no_page_overflow, _login, _set_ui_theme
 from provisioned_fleet import device_dir, mark_checked_in, provision_fleet
 from server import device_config, history_db
@@ -187,7 +188,11 @@ def test_audited_surfaces_use_the_glass_token_not_the_beige_fill(
               (document.querySelector('.dashboard-shell--console') || document.body).appendChild(p);
               const c = getComputedStyle(p).backgroundColor; p.remove(); return c; }""")
         assert glass.startswith(("rgba(", "color(", "rgb(")), glass
-        assert page.evaluate(_SURFACES, glass) == []
+        offenders = page.evaluate(_SURFACES, glass)
+        if on_console_desktop(page):
+            # A Console table is flat on the page: it has no glass fill to check.
+            offenders = [o for o in offenders if o != ".users-table rgba(0, 0, 0, 0)"]
+        assert offenders == []
         assert page.locator("." + present).count() >= 1, "the audited %s is not on %s" % (present, path)
         assert page.evaluate(
             "() => [...document.querySelectorAll('main *')].filter(e => e.checkVisibility()"

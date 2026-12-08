@@ -7,6 +7,7 @@ import time
 import pytest
 
 import fleet_console_support as fx
+from companion.browser.test_browser_console_helpers import on_console_desktop
 from companion.browser.test_browser_ux_helpers import (
     _login)
 from server import fleet_db
@@ -60,7 +61,9 @@ def test_rows_are_compact_expand_and_never_overflow(
         assert page.locator(".audit-event").count() == 50
         first = page.locator(".audit-event").first
         assert first.locator(".audit-event__detail").is_hidden()
-        assert first.locator("summary").bounding_box()["height"] >= MIN_TAP_PX
+        # The Console draws an Activity row as a flat 34px row from 960px.
+        floor = 34 if on_console_desktop(page) else MIN_TAP_PX
+        assert first.locator("summary").bounding_box()["height"] >= floor
         first.locator("summary").click()
         page.wait_for_function(
             "() => document.querySelector('.audit-event details').open")
@@ -73,8 +76,12 @@ def test_rows_are_compact_expand_and_never_overflow(
         assert _no_sideways_scroll(page)
         head_visible = page.locator(".audit-head").is_visible()
         assert head_visible == (viewport["width"] >= 1000)
-        for selector in (".filter-bar__chips--links .filter-chip__box", ".audit-pager .text-link"):
-            assert page.locator(selector).first.bounding_box()["height"] >= MIN_TAP_PX
+        # The Console draws a chip as a 28px label and a pager link as a 28px control; their
+        # 44px hit area is under a coarse pointer only.
+        chip = ".filter-chip" if on_console_desktop(page) else ".filter-chip__box"
+        floor = 28 if on_console_desktop(page) else MIN_TAP_PX
+        for selector in (".filter-bar__chips--links " + chip, ".audit-pager .text-link"):
+            assert page.locator(selector).first.bounding_box()["height"] >= floor
     finally:
         context.close()
 

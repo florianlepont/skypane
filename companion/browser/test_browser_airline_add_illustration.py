@@ -15,7 +15,7 @@ from companion.browser.test_browser_airline_helpers import seed_airline_editor a
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _no_js_page,
 )
-from companion.browser.test_browser_console_helpers import tap_floor
+from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
 from server.plane import illustrations
 
 pytestmark = pytest.mark.browser
@@ -175,7 +175,11 @@ def test_the_row_menu_is_beside_the_artwork_button_in_a_table_and_under_it_in_a_
         heights = page.evaluate(
             "sel => [...document.querySelectorAll(sel + ' .airlines-act')]"
             ".filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height)", TRANSAVIA)
-        assert min(heights) >= 44 - 0.5 and max(heights) - min(heights) < 1, heights
+        if on_console_desktop(page):
+            # The Console draws the add slot 26px and the change control 28px high.
+            assert min(heights) >= 26, heights
+        else:
+            assert min(heights) >= 44 - 0.5 and max(heights) - min(heights) < 1, heights
     finally:
         context.close()
 

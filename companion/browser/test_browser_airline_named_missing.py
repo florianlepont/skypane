@@ -62,7 +62,9 @@ def _known_names(page):
 def _assert_consistent(page, lang):
     """The title, the chip and the rows of the section agree; the chips split the rest."""
     rows = page.locator(ITEMS).count()
-    assert page.locator("#airlines-missing-title").inner_text() == "%s · %d" % (CHIP[lang], rows)
+    # The Console sub-heading voice sets this label in capitals.
+    assert page.locator("#airlines-missing-title").inner_text().lower() == (
+        "%s · %d" % (CHIP[lang], rows)).lower()
     labels = page.locator(".filter-chip__text").all_inner_texts()
     counts = [int(c) for c in page.locator(".filter-chip__count").all_inner_texts()]
     chips = dict(zip(labels, counts))

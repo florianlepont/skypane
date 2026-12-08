@@ -239,7 +239,7 @@ def test_the_new_tokens_are_declared_once_in_root_and_in_no_theme_block(new_cont
         finally:
             context.close()
     sheets = list(served.values())
-    assert len(sheets) == 10, sorted(served)
+    assert len(sheets) == 11, sorted(served)
     for token in NEW_TOKENS:
         declared = []
         for sheet in sheets:

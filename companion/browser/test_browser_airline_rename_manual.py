@@ -64,7 +64,7 @@ def _open_dialog(page, where, lang):
     item = row.locator("a.row-menu__item", has_text=RENAME[lang])
     assert item.count() == 1
     box = item.bounding_box()
-    assert box["height"] >= 44 - 1
+    assert box["height"] >= tap_floor(page) - 1
     item.click()
     dialog = page.locator("dialog[open]")
     dialog.wait_for(state="visible")
