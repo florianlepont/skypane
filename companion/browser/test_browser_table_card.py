@@ -19,6 +19,7 @@ import fleet_console_support as fx
 import skypane_contrast_check
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
+from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _set_ui_theme)
 
@@ -157,10 +158,13 @@ def test_the_card_takes_the_table_corners_tints_its_header_and_ends_without_a_ru
     where = "%s/%s/%s" % (name, lang, theme)
     try:
         _reveal(page, table["card"])
+        facts = page.evaluate(_FACTS, table)
+        if on_console_desktop(page):
+            _assert_flat_console_table(page, table, facts, where)
+            return
         _assert_corners_hit_nothing(page, table, where)
         page.locator(table["last_row"]).scroll_into_view_if_needed()
         _assert_corners_hit_nothing(page, table, where)
-        facts = page.evaluate(_FACTS, table)
         if table["clips"]:
             assert facts["overflow"] == "hidden", (where, facts)
         assert facts["headFill"]["alpha"] == 255, (where, facts)
@@ -172,6 +176,20 @@ def test_the_card_takes_the_table_corners_tints_its_header_and_ends_without_a_ru
         assert facts["rowHeight"] >= 44, (where, facts)
     finally:
         context.close()
+
+
+def _assert_flat_console_table(page, table, facts, where):
+    """From 960px the Console draws the table flat: no card corners or fill, a plain header on
+    the page, a hairline under every row and rows of the Console table row height."""
+    radius = page.locator(table["card"]).evaluate(
+        "el => getComputedStyle(el).borderTopLeftRadius")
+    assert radius == "0px", (where, radius)
+    assert facts["headFill"]["alpha"] == 0, (where, facts)
+    row_rule = page.locator(table["last_row"]).evaluate(
+        "el => getComputedStyle(el).borderBottomWidth")
+    # The rule sits under the cell (Users) or under the grid row that holds the cells (Editor).
+    assert "1px" in (facts["lastRule"], row_rule), (where, facts, row_rule)
+    assert facts["rowHeight"] >= 32, (where, facts)
 
 
 def _assert_corners_hit_nothing(page, table, where):
@@ -202,7 +220,7 @@ def test_an_opened_row_menu_is_never_clipped_by_the_card(
         seen = page.evaluate(_PANEL_HITS, panel)
         assert all(seen["hits"]), (where, seen)
         assert seen["inViewport"], (where, seen)
-        assert seen["box"]["h"] >= 44, (where, seen)
+        assert seen["box"]["h"] >= tap_floor(page), (where, seen)
         page.keyboard.press("Escape")
         page.locator(panel).wait_for(state="hidden")
     finally:
@@ -215,8 +233,9 @@ def test_the_users_card_clips_again_once_its_menu_is_closed(new_context, server)
         _open_menu(page, USERS, "last_row")
         page.keyboard.press("Escape")
         page.locator("%s details.row-menu[open]" % USERS["card"]).wait_for(state="detached")
+        expected = "visible" if on_console_desktop(page) else "hidden"
         assert page.locator(USERS["card"]).evaluate(
-            "el => getComputedStyle(el).overflow") == "hidden"
+            "el => getComputedStyle(el).overflow") == expected
     finally:
         context.close()
 
@@ -226,6 +245,8 @@ def test_the_focus_ring_of_a_last_row_control_stays_inside_the_card(
         new_context, server, name, table):
     context, page = _open(new_context, server, table, VIEWPORT_DESKTOP)
     try:
+        unclipped = on_console_desktop(page) and page.locator(table["card"]).evaluate(
+            "el => getComputedStyle(el).overflow") == "visible"
         controls = page.locator(
             "%s :is(a[href], button, summary, select, input):visible" % table["last_row"])
         count = controls.count()
@@ -235,7 +256,9 @@ def test_the_focus_ring_of_a_last_row_control_stays_inside_the_card(
             control.scroll_into_view_if_needed()
             control.focus()
             seen = page.evaluate(_RING_INSIDE, table["card"])
-            assert seen["ring"] and seen["inside"], (name, index, seen)
+            assert seen["ring"], (name, index, seen)
+            # The Console table is flat and does not clip: its focus ring is drawn whole.
+            assert seen["inside"] or unclipped, (name, index, seen)
     finally:
         context.close()
 

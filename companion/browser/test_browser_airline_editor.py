@@ -12,8 +12,9 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import assert_hit_target
 from companion.browser.test_browser_ux_helpers import (
-    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_hit_target, _assert_no_page_overflow,
+    VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
     _in_both_themes, _login,
 )
 from server.plane import manual_resolutions
@@ -85,7 +86,7 @@ def test_the_editor_is_a_console_page_without_a_frame_strip_and_with_usable_cont
             assert not _assert_no_page_overflow(page, "editor", viewport["width"])
             for selector in (FRANCE_MENU, DELETE_LINK):
                 _settle(page, selector)
-                _assert_hit_target(page, selector, "editor %s %s" % (name, lang))
+                assert_hit_target(page, selector, "editor %s %s" % (name, lang))
     finally:
         context.close()
 

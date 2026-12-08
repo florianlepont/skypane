@@ -21,7 +21,7 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
-from companion.browser.test_browser_console_helpers import assert_hit_target
+from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
     _in_both_themes, _login, _no_js_page,
@@ -449,7 +449,7 @@ def test_the_menu_has_even_padding_and_44px_items(new_context, server, name, vie
                     top: boxes[0].top - panel.top, bottom: panel.bottom - boxes[boxes.length - 1].bottom,
                     left: boxes[0].left - panel.left, right: panel.right - boxes[0].right};
         }""", FRANCE + " .airlines-row")
-        assert all(h >= 43.5 for h in measured["heights"]), measured
+        assert all(h >= tap_floor(page) - 0.5 for h in measured["heights"]), measured
         edges = [measured[k] for k in ("top", "bottom", "left", "right")]
         assert max(edges) - min(edges) <= 6, measured
     finally:
@@ -734,7 +734,8 @@ def test_the_type_menu_sets_the_default_type_and_deletes_only_an_uploaded_pictur
             "transavia-france": "A333"}
         # The airline row shows the default type's code, no picture of its own.
         assert page.locator(TRANSAVIA + " .airlines-row .airlines-deftype").inner_text() == "A333"
-        assert page.locator(TRANSAVIA + " .airlines-row .airlines-thumb__image").count() == 0
+        assert page.locator(
+            TRANSAVIA + " .airlines-row .airlines-cell--art .airlines-thumb__image").count() == 0
         page.locator(A333_ROW + " .row-menu__toggle").click()
         items.first.wait_for(state="visible")
         assert items.all_inner_texts() == ["Remove as default", "Delete the artwork"]
@@ -772,7 +773,7 @@ def test_only_a_type_with_a_picture_offers_to_be_the_default(
         items.first.wait_for(state="visible")
         assert items.all_inner_texts() == [set_label]
         box = items.first.bounding_box()
-        assert box["height"] >= 44 - 0.5 and 0 <= box["x"] and box["x"] + box["width"] <= viewport["width"]
+        assert box["height"] >= tap_floor(page) - 0.5 and 0 <= box["x"] and box["x"] + box["width"] <= viewport["width"]
         assert page.locator(A333_ROW + " .row-menu__toggle").count() == 0
         assert page.locator(A333_ROW + " .row-menu__item").count() == 0
     finally:

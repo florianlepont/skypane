@@ -74,11 +74,13 @@ _TARGETS = """
     if (!el.checkVisibility() || (!inDialog && el.closest('dialog'))) continue;
     if (el.matches('.skip-link, .brand__link') || el.closest('.dashboard-sidebar')) continue;
     // Controls drawn within 44px of each other on a Console page (the Fleet list, the frame's
-    // sections and its header buttons) keep a 44px extension under their neighbours' drawn
-    // boxes, so this sampling stops at the neighbour; test_browser_console_fleet.py measures
-    // every control of these stacks with the stacked touch check.
+    // sections and its header buttons, the Users, Editor and Activity lists with their filter
+    // bars and pagers) keep a 44px extension under their neighbours' drawn boxes, so this
+    // sampling stops at the neighbour; test_browser_console_fleet.py and
+    // test_browser_console_tables.py measure every control of these stacks with the stacked
+    // touch check.
     if (el.closest('.dashboard-shell--console') &&
-        el.closest('.fleet-list__body, .fleet-list__head, .fleet-frame .fleet-blocks, .fleet-head__buttons')) continue;
+        el.closest('.fleet-list__body, .fleet-list__head, .fleet-frame .fleet-blocks, .fleet-head__buttons, .users-table, .airlines-table, .airlines-missing, .audit-cards, .audit-pager, .filter-bar, .filter-bar__chips')) continue;
     if (el.closest('[inert]')) continue;
     if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') continue;
     el.scrollIntoView({block: 'center', inline: 'center'});

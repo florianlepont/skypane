@@ -57,15 +57,16 @@ def test_the_label_matches_the_airlines_label_and_sits_between_the_tables(
     context, page = _open(new_context, server, size, "fr", theme)
     try:
         label = page.locator("#airlines-missing-title")
-        assert label.inner_text().startswith("Illustrations manquantes · ")
+        # The Console sub-heading voice sets this label in capitals.
+        assert label.inner_text().lower().startswith("illustrations manquantes · ")
         assert label.evaluate("e => e.tagName") == "P"
         assert page.locator(SECTION + " > h2").count() == 0
         assert page.locator(SECTION + " > .section-caption").count() == 1
         airlines = page.locator(TABLES + ":not(.airlines-table--gaps) " + LABEL)
         assert label.evaluate(STYLE) == airlines.evaluate(STYLE)
-        # The Console type scale sets this caption label at 12px from 960px.
-        size_px = "12px" if on_console_desktop(page) else "13px"
-        assert label.evaluate(STYLE)[:2] == [size_px, "600"]
+        # From 960px the Console draws this label in its sub-heading voice (11px bold).
+        size_px, weight = ("11px", "700") if on_console_desktop(page) else ("13px", "600")
+        assert label.evaluate(STYLE)[:2] == [size_px, weight]
         labelled = page.locator(SECTION).get_attribute("aria-labelledby")
         assert labelled == "airlines-missing-title"
         order = page.evaluate(
