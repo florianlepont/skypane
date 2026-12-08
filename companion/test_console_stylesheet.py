@@ -12,6 +12,7 @@ import pytest
 
 from companion import static_files
 from companion_app_server import get
+from console_manifest import console_manifest
 from companion_markup import css_rules, custom_properties
 from skypane_contrast_check import WCAG_AA_NORMAL_TEXT, WCAG_AA_UI_COMPONENT, contrast_ratio
 
@@ -174,3 +175,44 @@ def test_the_control_edge_reaches_3_to_1_against_every_console_surface(_module_s
 def test_the_row_hairline_stays_a_separator_and_not_a_control_edge(_module_server, theme):
     colours = _theme_colours(_module_server, theme)
     assert contrast_ratio(colours["line"], colours["page"]) < WCAG_AA_UI_COMPONENT
+
+
+# --- the drift manifest's console section lists exactly the tokens the sheets declare -----
+
+
+def _declared_console_tokens(server):
+    declared = set()
+    for route in _console_routes():
+        for rule in css_rules(_sheet(server, route)):
+            declared |= {prop for prop, _value in rule.declarations
+                         if prop.startswith("--console-")}
+    return declared
+
+
+def _manifest_console_tokens():
+    section = console_manifest()
+    return (set(section["colors"]["light"]) | set(section["colors"]["dark"])
+            | set(section["lengths"]))
+
+
+def test_every_console_token_is_in_the_manifest_and_every_manifest_token_is_declared(
+        _module_server):
+    declared = _declared_console_tokens(_module_server)
+    listed = _manifest_console_tokens()
+    assert declared, "the Console sheets declare no token, so the comparison would be vacuous"
+    assert not declared - listed, "declared but missing from the manifest: %s" % sorted(
+        declared - listed)
+    assert not listed - declared, "in the manifest but no longer declared: %s" % sorted(
+        listed - declared)
+
+
+def test_the_manifest_colours_are_the_ones_the_sheet_declares_in_each_theme(_module_server):
+    section = console_manifest()
+    for theme, name in ((LIGHT, "light"), (DARK, "dark"), (DARK_EXPLICIT, "dark")):
+        colours = _theme_colours(_module_server, theme)
+        listed = section["colors"][name]
+        assert colours["page"].upper() == listed["--console-page"].upper(), theme[0]
+        assert colours["sidebar"].upper() == listed["--console-sidebar"].upper(), theme[0]
+        assert colours["tint"].upper() == listed["--console-tint"].upper(), theme[0]
+        assert colours["line"].upper() == listed["--console-line"].upper(), theme[0]
+        assert colours["strong"].upper() == listed["--console-line-strong"].upper(), theme[0]

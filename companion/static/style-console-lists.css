@@ -739,6 +739,7 @@
   .dashboard-shell--console .users-table button.users-role-save,
   .dashboard-shell--console .airlines-subrow .airlines-cell--art a.airlines-thumb,
   .dashboard-shell--console .audit-pager .text-link,
+  .dashboard-shell--console .audit-event__row,
   .dashboard-shell--console .filter-bar__chips .filter-chip,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip,
   .dashboard-shell--console .filter-bar .filter-bar__clear {
@@ -750,6 +751,7 @@
   .dashboard-shell--console .users-table button.users-role-save::after,
   .dashboard-shell--console .airlines-subrow .airlines-cell--art a.airlines-thumb::after,
   .dashboard-shell--console .audit-pager .text-link::after,
+  .dashboard-shell--console .audit-event__row::after,
   .dashboard-shell--console .filter-bar__chips .filter-chip::after,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip::after,
   .dashboard-shell--console .filter-bar .filter-bar__clear::after {
@@ -759,8 +761,11 @@
     z-index: -1;
   }
 
-  /* The picture buttons own their ::after for the hover label, so the target is the ::before. */
-  .dashboard-shell--console .airlines-subrow .airlines-act--icon::before {
+  /* The picture buttons own their ::after for the hover label, so the target is the ::before.
+   * In the missing-pictures section the rows are as close as in the table, so it sits under the
+   * drawn controls there too. */
+  .dashboard-shell--console .airlines-subrow .airlines-act--icon::before,
+  .dashboard-shell--console .airlines-missing .btn.airlines-act--icon::before {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
@@ -780,8 +785,10 @@
 /* The Editor's expand control is a 28px square in the table form (below 70rem its summary covers
  * the whole row). */
 @media screen and (min-width: 70rem) and (any-pointer: coarse), screen and (min-width: 70rem) and (pointer: coarse) {
+  /* The summary takes no stacking context of its own, so its target sits under the rows around it. */
   .dashboard-shell--console .airlines-row .airlines-expand > summary {
     position: relative;
+    z-index: auto;
   }
 
   .dashboard-shell--console .airlines-row .airlines-expand > summary::after {

@@ -119,7 +119,9 @@ _CONSOLE_ICON_IDS = {
 # in place when a save is refused.
 _FLEET_FOLDED_SLUGS = frozenset(("device", "update"))
 _FLEET_SLUG = nav_slug(console_routes.FLEET_ROUTE)
-_CONSOLE_SLUGS = _FLEET_FOLDED_SLUGS | frozenset(
+# The Console components page is reached from the System view: it marks System.
+_SYSTEM_FOLDED_SLUGS = frozenset((nav_slug(console_routes.COMPONENTS_CONSOLE_ROUTE),))
+_CONSOLE_SLUGS = _FLEET_FOLDED_SLUGS | _SYSTEM_FOLDED_SLUGS | frozenset(
     nav_slug(path) for _key, path, _label in console_routes.CONSOLE_NAV_ENTRIES)
 
 
@@ -179,7 +181,8 @@ def _console_entries(active):
         slug = nav_slug(path)
         href = path
         if key == "system":
-            is_active = active == _FLEET_SLUG and _on_system_view()
+            is_active = active in _SYSTEM_FOLDED_SLUGS or (
+                active == _FLEET_SLUG and _on_system_view())
         elif key == "fleet":
             is_active = active in _FLEET_FOLDED_SLUGS or (
                 slug == active and not _on_system_view())

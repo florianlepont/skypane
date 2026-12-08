@@ -8,6 +8,7 @@ sample middle segment.
 ROWS = {
     ("GET", "/audit"): "admin-only",
     ("GET", "/components"): "admin-only",
+    ("GET", "/components/console"): "admin-only",
     ("GET", "/fleet/export/battery-history"): "admin-only",
     ("POST", "/fleet/frames/{}/retire"): "admin-only",
     ("POST", "/fleet/frames/{}/reactivate"): "admin-only",
