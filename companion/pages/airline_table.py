@@ -118,15 +118,15 @@ def _hidden_label(text):
     return '<span class="visually-hidden">%s </span>' % escape_html(text)
 
 
-def _thumb_html(page, key, state_dir):
+def _thumb_html(page, key, state_dir, image_class="airlines-thumb__image"):
     """The artwork picture for `key`, or the dashed frame when it has none."""
     has_builtin, has_override = page._artwork_files(key, state_dir)
     if not (has_builtin or has_override):
         return '<span class="airline-card__placeholder" aria-hidden="true"></span>'
     return (
-        '<img class="airlines-thumb__image" src="%s%s" width="%d" height="%d" '
+        '<img class="%s" src="%s%s" width="%d" height="%d" '
         'loading="lazy" decoding="async" fetchpriority="low" alt="">'
-    ) % (page._illustration_url(key),
+    ) % (image_class, page._illustration_url(key),
          illustration_normalize.thumbnail_query(
              page._illustration_cache_buster(key, state_dir), THUMB_WIDTH),
          page.ILLUSTRATION_TARGET_WIDTH, page.ILLUSTRATION_TARGET_HEIGHT)
@@ -307,11 +307,12 @@ def _expand_cell(row):
 
 def _lead_thumb_html(page, row):
     """The Console's small picture before an airline's name: the default type's picture, or the
-    dashed empty frame. Decorative: the row's name is its label. It does not carry the
-    `airlines-thumb` class, whose display rule would show it where the attribute hides it."""
+    dashed empty frame. Decorative: the row's name is its label. It carries neither the
+    `airlines-thumb` class, whose display rule would show it where the attribute hides it, nor
+    the row-picture image class, so it is not counted as one of the row's pictures."""
     return console_only.wrap_html(
-        "span", "airlines-thumb--lead",
-        _thumb_html(page, row["default_key"] or row["key"], row["state_dir"]))
+        "span", "airlines-lead",
+        _thumb_html(page, row["default_key"] or row["key"], row["state_dir"], "airlines-lead__image"))
 
 
 def _row_prefixes(row):

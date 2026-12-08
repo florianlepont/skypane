@@ -78,7 +78,7 @@ _LEAD_BOX = """row => {
   };
   const own = row.querySelector('.airlines-cell--art > a.airlines-thumb');
   const slot = row.querySelector('.airlines-act-gate .airlines-act');
-  const lead = row.querySelector('.airlines-thumb--lead');
+  const lead = row.querySelector('.airlines-lead');
   const expand = row.querySelector('.airlines-expand');
   const er = expand ? expand.getBoundingClientRect() : null;
   return {lead: pick(own || (lead && lead.getClientRects().length ? lead : null) || slot),
@@ -180,10 +180,10 @@ def test_the_editor_table_keeps_its_table_row_header_and_cell_roles(new_context,
 
 def test_the_thumbnail_slot_is_absent_on_a_phone(new_context, rig):
     with console_page(new_context, rig.server, EDITOR, PHONE, theme="light") as page:
-        leads = page.locator(".airlines-thumb--lead")
+        leads = page.locator(".airlines-lead")
         assert leads.count() > 0
         assert page.evaluate(
-            "() => [...document.querySelectorAll('.airlines-thumb--lead')]"
+            "() => [...document.querySelectorAll('.airlines-lead')]"
             ".every(e => e.getClientRects().length === 0)")
 
 
@@ -313,7 +313,7 @@ def test_the_editor_cards_lead_with_a_picture_and_keep_the_inherited_one(
     with console_page(new_context, rig.server, EDITOR, MID, theme=theme) as page:
         assert page.locator("thead").is_hidden()
         _open_group(page)
-        lead = page.locator(GROUP + " .airlines-thumb--lead")
+        lead = page.locator(GROUP + " .airlines-lead")
         box = lead.bounding_box()
         assert abs(box["width"] - 44) <= 1 and abs(box["height"] - 26) <= 1, box
         for index, kind in ((0, "own"), (1, "own")):

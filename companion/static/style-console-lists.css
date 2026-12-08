@@ -8,7 +8,7 @@
  * picture or, when it has none, the add button drawn as a dashed slot. The picture a type
  * inherits stays in its row, dimmed. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console .airlines-thumb--lead {
+  .dashboard-shell--console .airlines-lead {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -22,14 +22,14 @@
     background: var(--console-tint);
   }
 
-  .dashboard-shell--console .airlines-thumb--lead .airlines-thumb__image {
+  .dashboard-shell--console .airlines-lead .airlines-lead__image {
     width: 100%;
     height: 100%;
     aspect-ratio: auto;
     object-fit: contain;
   }
 
-  .dashboard-shell--console .airlines-thumb--lead .airline-card__placeholder {
+  .dashboard-shell--console .airlines-lead .airline-card__placeholder {
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -232,7 +232,7 @@
     gap: var(--space-sm);
   }
 
-  .dashboard-shell--console .airlines-namebox .airlines-thumb--lead,
+  .dashboard-shell--console .airlines-namebox .airlines-lead,
   .dashboard-shell--console .airlines-namebox .airlines-expand {
     margin: 0;
   }
