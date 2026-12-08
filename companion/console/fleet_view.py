@@ -28,6 +28,7 @@ from urllib.parse import urlencode
 
 from companion import device_scope, i18n
 from companion.pages import co_managers_card, diag_card, fleet_tiles
+from companion.ui import console_only
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -364,14 +365,15 @@ def page_html(h, query, view):
                 "detail", "", _detail_html(h, selected, live, detail, frames_list))
         return notice + _split(
             "frame", frames_list.list_panel_html(view, selected.id),
-            frames_list.switch_html(view, selected.id) + frame_html(
+            console_only.back_link_html() + frames_list.switch_html(view, selected.id) + frame_html(
                 h.page_context(selected), selected, view,
                 frames_list.head_html(live, view) if live else frames_list.plain_head_html(selected),
                 section_focus(query)))
     if row is not None:
         return notice + _split(
             "other", frames_list.list_panel_html(view, row.frame_id),
-            frames_list.switch_html(view) + frames_list.other_page_html(row, view))
+            console_only.back_link_html() + frames_list.switch_html(view)
+            + frames_list.other_page_html(row, view))
     return notice + _split(
         "list", frames_list.list_panel_html(view, landing=True),
         empty_detail_html())

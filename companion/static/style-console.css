@@ -352,6 +352,28 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
+/* Between 960 and 1199px the Fleet list and a frame are two screens. A frame screen opens with
+ * a "Fleet" link back to the list, which takes the place of the phone's frame chips. Outside this
+ * range the link keeps its `hidden` attribute and the chips keep their own rules. */
+@media screen and (min-width: 960px) and (max-width: 1199.98px) {
+  .dashboard-shell--console .console-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    box-sizing: border-box;
+    height: var(--console-control-h);
+    margin: 0 0 var(--space-sm);
+    color: var(--color-text);
+    font-size: var(--font-label-size);
+    font-weight: var(--weight-semibold);
+    text-decoration: none;
+  }
+
+  .dashboard-shell--console .fleet-switch {
+    display: none;
+  }
+}
+
 /* The base rule that centres a text-only button's capitals pads by a 44px box; the compact
  * button pads by its own 28px. */
 @media screen and (min-width: 960px) {
