@@ -26,7 +26,7 @@ milestone_name: Ready to give
 See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/ROADMAP.md`
 
 **Core value:** Glancing at the frame tells you, in real time, which plane is taking off or landing right now — while also being a satisfying ambient piece on the wall.
-**Current focus:** Phase 71 — Battery History Retention and Fleet Read-Out (Phases 72 and 74 may start alongside)
+**Current focus:** Phase 74 — Frame Preparation from the Admin Console (Phases 71, 72 and 73 are complete)
 
 ## Current Position
 
@@ -39,12 +39,12 @@ Progress: [███░░░░░░░] 33%
 
 ## Progress
 
-**Phases Complete:** 2 of 9
+**Phases Complete:** 3 of 9
 **Current Plan:** N/A
 
 ## Performance Metrics
 
-- Total plans completed: 42 of 55 plans on disk (Phase 71: 9 of 10, Phase 72: 8 of 8, Phase 73: 13 of 13, Phase 74: 11 of 17, Phase 79: 1 of 7); Phases 75 to 78 have no plan yet. Counted from the plan and summary files on 2026-12-06.
+- Total plans completed: 43 of 55 plans on disk (Phase 71: 10 of 10, Phase 72: 8 of 8, Phase 73: 13 of 13, Phase 74: 11 of 17, Phase 79: 1 of 7); Phases 75 to 78 have no plan yet. Counted from the plan and summary files on 2026-12-08.
 
 ## Accumulated Context
 
