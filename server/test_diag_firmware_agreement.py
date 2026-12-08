@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """A reference X-Diag formatter in C and the server parser agree.
 
-The firmware has no X-Diag formatter yet, so this test carries a small C
-reference formatter that follows the grammar contract: it clamps every
-number to the bound the server states, emits keys in grammar order, emits at
-most the newest four ring entries and leaves out any token that is not in
-its vocabulary. It is compiled with the host C compiler and its output goes
-through `parse_diag`, so a grammar, vocabulary or size-cap drift between the
-two languages fails here. When the firmware has its own formatter file, that
-file is compiled instead with the same assertions.
+The firmware's own formatter (`firmware/main/diag_format.c`) is compiled
+with the host C compiler together with a small driver, and its output goes
+through `parse_diag`: it must clamp every number to the bound the server
+states, emit keys in grammar order, emit at most the newest four ring entries
+and leave out any token that is not in its vocabulary. A grammar, vocabulary
+or size-cap drift between the two languages fails here.
 
 The formatter takes tokens as checked strings only: it has no parameter that
 could carry a network name or an address.
@@ -32,140 +30,16 @@ from server.diag_report import (  # noqa: E402
     parse_diag,
 )
 
-FORMATTER = r"""
-#include <stddef.h>
-#include <stdio.h>
-#include <string.h>
-
-#define FP_DIAG_MAX_LEN 256
-#define FP_DIAG_RING_MAX 4
-#define FP_DIAG_RING_IN 8
-#define FP_DIAG_COUNT(a) (sizeof(a) / sizeof((a)[0]))
-
-static const char *const FP_DIAG_STEPS[] = {
-    "wifi", "http", "status", "json", "download", "verify", "blit", "auth",
-    "enrol", "secret", "config", "reset", "deadline", "nvs", "ota",
-};
-static const char *const FP_DIAG_STAGES[] = {
-    "none", "boot",
-    "wifi", "http", "status", "json", "download", "verify", "blit", "auth",
-    "enrol", "secret", "config", "reset", "deadline", "nvs", "ota",
-};
-
-/* A negative number or a NULL token means "not known": the key is left out. */
-typedef struct {
-    const char *crash_stage;
-    long long reset_reason;
-    long long reset_count;
-    long long heap_min;
-    long long psram_min;
-    long long wifi_reason;
-    long long wifi_channel;
-    long long panel_busy;
-    long long panel_driver;
-    int ring_len;
-    const char *ring_step[FP_DIAG_RING_IN];
-    long long ring_backoff[FP_DIAG_RING_IN];
-} fp_diag_t;
-
-typedef struct {
-    char *out;
-    size_t cap;
-    size_t len;
-} fp_buf_t;
-
-static fp_diag_t fp_diag_unknown(void) {
-    fp_diag_t d;
-    memset(&d, 0, sizeof d);
-    d.crash_stage = NULL;
-    d.reset_reason = d.reset_count = d.heap_min = d.psram_min = -1;
-    d.wifi_reason = d.wifi_channel = d.panel_busy = d.panel_driver = -1;
-    d.ring_len = 0;
-    return d;
-}
-
-static int fp_diag_in(const char *const *set, size_t n, const char *s) {
-    size_t i;
-    if (s == NULL) return 0;
-    for (i = 0; i < n; i++) {
-        if (strcmp(set[i], s) == 0) return 1;
-    }
-    return 0;
-}
-
-static unsigned long long fp_diag_clamp(long long v, unsigned long long bound) {
-    unsigned long long u = (unsigned long long)v;
-    return u > bound ? bound : u;
-}
-
-static void fp_diag_commit(fp_buf_t *b, int n) {
-    if (n > 0 && b->len + (size_t)n < b->cap) {
-        b->len += (size_t)n;
-    } else {
-        b->out[b->len] = '\0';
-    }
-}
-
-static void fp_diag_uint(fp_buf_t *b, const char *key, long long v,
-                         unsigned long long bound) {
-    int n;
-    if (v < 0) return;
-    n = snprintf(b->out + b->len, b->cap - b->len, ";%s=%llu", key,
-                 fp_diag_clamp(v, bound));
-    fp_diag_commit(b, n);
-}
-
-static void fp_diag_token(fp_buf_t *b, const char *key, const char *token,
-                          const char *const *set, size_t n_set) {
-    int n;
-    if (!fp_diag_in(set, n_set, token)) return;
-    n = snprintf(b->out + b->len, b->cap - b->len, ";%s=%s", key, token);
-    fp_diag_commit(b, n);
-}
-
-static void fp_diag_ring(fp_buf_t *b, const fp_diag_t *d) {
-    int pick[FP_DIAG_RING_MAX];
-    int count = 0;
-    int i, k;
-    for (i = d->ring_len - 1; i >= 0 && count < FP_DIAG_RING_MAX; i--) {
-        if (fp_diag_in(FP_DIAG_STEPS, FP_DIAG_COUNT(FP_DIAG_STEPS),
-                       d->ring_step[i]) && d->ring_backoff[i] >= 0) {
-            pick[count++] = i;
-        }
-    }
-    for (k = count - 1; k >= 0; k--) {
-        const char *lead = (k == count - 1) ? ";fw=" : ",";
-        int n = snprintf(b->out + b->len, b->cap - b->len, "%s%s:%llu", lead,
-                         d->ring_step[pick[k]],
-                         fp_diag_clamp(d->ring_backoff[pick[k]], 65535ULL));
-        fp_diag_commit(b, n);
-    }
-}
-
-static size_t fp_diag_format(char *out, size_t cap, const fp_diag_t *d) {
-    fp_buf_t b;
-    int n;
-    b.out = out;
-    b.cap = cap;
-    b.len = 0;
-    n = snprintf(out, cap, "v=1");
-    fp_diag_commit(&b, n);
-    fp_diag_token(&b, "cs", d->crash_stage, FP_DIAG_STAGES,
-                  FP_DIAG_COUNT(FP_DIAG_STAGES));
-    fp_diag_uint(&b, "rr", d->reset_reason, 31ULL);
-    fp_diag_uint(&b, "rc", d->reset_count, 65535ULL);
-    fp_diag_uint(&b, "hi", d->heap_min, 1048576ULL);
-    fp_diag_uint(&b, "hp", d->psram_min, 33554432ULL);
-    fp_diag_uint(&b, "wr", d->wifi_reason, 255ULL);
-    fp_diag_uint(&b, "ch", d->wifi_channel, 14ULL);
-    fp_diag_uint(&b, "pb", d->panel_busy, 65535ULL);
-    fp_diag_uint(&b, "pd", d->panel_driver, 65535ULL);
-    fp_diag_ring(&b, d);
-    return b.len;
-}
-"""
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FORMATTER_C = os.path.join(REPO, "firmware", "main", "diag_format.c")
+FORMATTER_H = os.path.join(REPO, "firmware", "main", "diag_format.h")
+with open(FORMATTER_H, encoding="utf-8") as _h, open(FORMATTER_C, encoding="utf-8") as _c:
+    FORMATTER = _h.read() + _c.read()
 
 DRIVER = r"""
+#include <stdio.h>
+#include "diag_format.h"
+
 static void emit(const fp_diag_t *d) {
     char out[FP_DIAG_MAX_LEN + 1];
     fp_diag_format(out, sizeof out, d);
@@ -236,10 +110,12 @@ def c_headers(tmp_path_factory):
     assert cc, "a host C compiler is required for the formatter cross-check"
     work = tmp_path_factory.mktemp("diag_formatter")
     src = work / "driver.c"
-    src.write_text(FORMATTER + DRIVER)
+    src.write_text(DRIVER)
     exe = work / "driver"
     subprocess.run(
-        [cc, "-Wall", "-Wextra", "-std=c11", str(src), "-o", str(exe)],
+        [cc, "-Wall", "-Wextra", "-Werror", "-std=c11",
+         "-I", os.path.dirname(FORMATTER_C), FORMATTER_C, str(src),
+         "-o", str(exe)],
         check=True,
     )
     out = subprocess.run([str(exe)], check=True, capture_output=True,
@@ -254,7 +130,7 @@ def _c_define(name):
 
 
 def _c_array(name):
-    match = re.search(r"%s\[\] = \{(.*?)\};" % name, FORMATTER, re.S)
+    match = re.search(r"%s\[\w*\] = \{(.*?)\};" % name, FORMATTER, re.S)
     assert match is not None
     return tuple(re.findall(r'"([^"]+)"', match.group(1)))
 

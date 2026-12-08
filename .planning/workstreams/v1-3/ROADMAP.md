@@ -208,11 +208,11 @@ Plans:
 **Not in this phase**: Wi-Fi setup (Phase 76), on-request log upload (LOG-01, v2), full core dumps, any partition-table change.
 **Must not break**: NVS key names, the `secret` partition, `X-Wake-Stats` v=1, golden hashes and `stub-server/test_measured_fields_freeze.py`, the OTA slot size gate (90 percent of 0x250000).
 **Research**: deeper research needed (crash-cause capture in IDF 5.3.1, RTC_NOINIT survival across panic, watchdog and brownout on the ESP32-S3, header energy).
-**Plans:** 0/6 plans complete (4 waves)
+**Plans:** 2/6 plans complete (4 waves)
 
 Plans:
-- [ ] 75-01-PLAN.md — firmware X-Diag formatter, compiled by the server agreement test
-- [ ] 75-02-PLAN.md — RTC stage breadcrumb, NVS failed-wake ring and reset counter
+- [x] 75-01-PLAN.md — firmware X-Diag formatter, compiled by the server agreement test
+- [x] 75-02-PLAN.md — RTC stage breadcrumb, NVS failed-wake ring and reset counter
 - [ ] 75-03-PLAN.md — wire X-Diag into the wake (heap, Wi-Fi, panel, ring) and add it to the freeze file
 - [ ] 75-04-PLAN.md — `wakeclaim.py bound`: the DIAG-05 energy check
 - [ ] 75-05-PLAN.md — owner bench session: panic, watchdogs, brownout, header capture

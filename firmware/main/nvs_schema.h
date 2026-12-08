@@ -36,6 +36,17 @@
  * log line. */
 #define FP_NVS_BOOT_COUNT "boot_count"
 
+/* Abnormal resets (panic, watchdogs, brownout, power glitch, CPU lockup)
+ * counted since provisioning, sent as X-Diag rc. Written only on a boot
+ * after such a reset (diag_state.c). */
+#define FP_NVS_DIAG_RESET_N "diag_rst_n"
+
+/* The failed-wake ring sent as X-Diag fw: a versioned, CRC-checked blob
+ * (diag_ring.c), written on a failed wake and erased after a check-in the
+ * server accepted. In NVS, not RTC memory, because it must outlive a power
+ * loss or a brownout. */
+#define FP_NVS_DIAG_RING "diag_ring"
+
 /* The version an in-progress or just-completed OTA trial is attempting,
  * set by ota.c before the download begins and read back after a restart
  * (fp_ota_boot_check) to classify what happened across it: trial,
