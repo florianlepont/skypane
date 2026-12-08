@@ -21,7 +21,7 @@
     SYNC: 0x08, WRITE_REG: 0x09, READ_REG: 0x0a,
     SPI_SET_PARAMS: 0x0b, SPI_ATTACH: 0x0d, CHANGE_BAUD: 0x0f,
     FLASH_DEFL_BEGIN: 0x10, FLASH_DEFL_DATA: 0x11, FLASH_DEFL_END: 0x12,
-    GET_SECURITY_INFO: 0x14, READ_FLASH: 0xd2,
+    SPI_FLASH_MD5: 0x13, GET_SECURITY_INFO: 0x14, READ_FLASH: 0xd2,
   };
   const REG_MAC0 = 0x60007044;
   const REG_MAC1 = 0x60007048;
@@ -72,6 +72,44 @@
     return btoa(text);
   }
 
+  // MD5 of `bytes` as 16 raw bytes, for the stub's flash-digest command. It is
+  // written here on purpose and does not import the page's own md5.js: the
+  // page's digest and the fake chip's digest must agree on real region data
+  // without sharing a line of code, so a bug in either shows up as a mismatch.
+  const MD5_SHIFTS = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+
+  function md5(bytes) {
+    const k = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32));
+    const padded = new Uint8Array((((bytes.length + 8) >> 6) + 1) << 6);
+    padded.set(bytes);
+    padded[bytes.length] = 0x80;
+    const view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 8, (bytes.length * 8) >>> 0, true);
+    view.setUint32(padded.length - 4, Math.floor(bytes.length / 0x20000000), true);
+    let [a0, b0, c0, d0] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    for (let at = 0; at < padded.length; at += 64) {
+      let [a, b, c, d] = [a0, b0, c0, d0];
+      for (let i = 0; i < 64; i++) {
+        const round = i >> 4;
+        const f = [(b & c) | (~b & d), (d & b) | (~d & c), b ^ c ^ d, c ^ (b | ~d)][round];
+        const g = [i, (5 * i + 1) % 16, (3 * i + 5) % 16, (7 * i) % 16][round];
+        const sum = (a + f + k[i] + view.getUint32(at + 4 * g, true)) >>> 0;
+        const shift = MD5_SHIFTS[round * 4 + (i % 4)];
+        a = d;
+        d = c;
+        c = b;
+        b = (b + ((sum << shift) | (sum >>> (32 - shift)))) >>> 0;
+      }
+      a0 = (a0 + a) >>> 0;
+      b0 = (b0 + b) >>> 0;
+      c0 = (c0 + c) >>> 0;
+      d0 = (d0 + d) >>> 0;
+    }
+    const out = new DataView(new ArrayBuffer(16));
+    [a0, b0, c0, d0].forEach((word, index) => out.setUint32(4 * index, word, true));
+    return new Uint8Array(out.buffer);
+  }
+
   async function inflate(chunks) {
     const stream = new Blob(chunks).stream().pipeThrough(new DecompressionStream("deflate"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -104,10 +142,12 @@
       this.flashPayloadBytes = 0;
       this.dropAfter = null;
       this.dropDuring = null;
-      this.dropAtRead = null;
+      this.dropAtVerify = null;
+      this.failVerify = 0;
       this.dropped = false;
       this.flips = new Map();
       this.readCommands = 0;
+      this.md5Commands = 0;
       this.state = { dtr: false, rts: false };
       this.ioZeroArmed = false;
       this.rxBuffer = [];
@@ -121,8 +161,9 @@
       if (this.out && !this.dropped) this.out.enqueue(slipEncode(payload));
     }
 
-    reply(op, value, data = []) {
-      const body = Uint8Array.from([...data, 0, 0]);
+    // `status` is the two trailing bytes of a response: 0, 0 for success.
+    reply(op, value, data = [], status = [0, 0]) {
+      const body = Uint8Array.from([...data, ...status]);
       const packet = new Uint8Array(8 + body.length);
       packet[0] = 1;
       packet[1] = op;
@@ -198,6 +239,9 @@
         case OP.FLASH_DEFL_END:
           await this.endWrite();
           this.reply(op, 0);
+          break;
+        case OP.SPI_FLASH_MD5:
+          this.flashMd5(data);
           break;
         case OP.READ_FLASH:
           this.startRead(data);
@@ -277,17 +321,40 @@
       }
     }
 
-    startRead(data) {
-      this.readCommands++;
-      if (this.dropAtRead !== null && this.readCommands === this.dropAtRead) {
-        this.dropLink("flash read");
+    // The stub's flash digest: request data is address, size, 0, 0 and the
+    // response data is the 16 raw MD5 bytes of that flash range. A range
+    // registered with flipDigest answers that many times with a digest that
+    // differs from the flash's real one, the way a flash that did not take the
+    // written bytes would; the stored bytes are never touched.
+    flashMd5(data) {
+      this.md5Commands++;
+      if (this.dropAtVerify !== null && this.md5Commands === this.dropAtVerify) {
+        this.dropLink("flash digest");
+        return;
+      }
+      if (this.failVerify > 0) {
+        this.failVerify--;
+        // Status bytes 1, 5: the stub's "command failed" answer.
+        this.reply(OP.SPI_FLASH_MD5, 0, new Uint8Array(16), [1, 5]);
         return;
       }
       const address = this.u32(data, 0);
+      const digest = md5(this.flash.subarray(address, address + this.u32(data, 4)));
       const flips = this.flips.get(address) || 0;
-      if (flips > 0) this.flips.set(address, flips - 1);
+      if (flips > 0) {
+        this.flips.set(address, flips - 1);
+        digest[0] ^= 0xff;
+      }
+      this.reply(OP.SPI_FLASH_MD5, 0, digest);
+    }
+
+    // A flash read, which the page's verification no longer uses: counted so a
+    // test can prove none is sent.
+    startRead(data) {
+      this.readCommands++;
+      const address = this.u32(data, 0);
       this.reading = {
-        address, size: this.u32(data, 4), blockSize: this.u32(data, 12), sent: 0, flip: flips > 0,
+        address, size: this.u32(data, 4), blockSize: this.u32(data, 12), sent: 0,
       };
       this.reply(OP.READ_FLASH, 0);
       this.streamNext();
@@ -305,7 +372,6 @@
       const count = Math.min(read.blockSize, read.size - read.sent);
       const from = read.address + read.sent;
       const chunk = Uint8Array.from(this.flash.subarray(from, from + count));
-      if (read.flip && read.sent === 0) chunk[0] ^= 0xff;
       read.sent += count;
       this.send(chunk);
     }
@@ -330,7 +396,7 @@
       this.dropped = false;
       this.dropAfter = null;
       this.dropDuring = null;
-      this.dropAtRead = null;
+      this.dropAtVerify = null;
       this.stub = false;
       this.session = null;
       this.reading = null;
@@ -371,6 +437,7 @@
         resets: this.resets,
         events: this.events,
         readCommands: this.readCommands,
+        md5Commands: this.md5Commands,
         flashPayloadBytes: this.flashPayloadBytes,
       };
     }
@@ -417,9 +484,10 @@
     prefill: (address, bytes) => chip.flash.set(toBytes(bytes), address),
     dropLinkAfter: (bytes) => { chip.dropAfter = bytes; },
     dropLinkDuring: (address, bytes = 0) => { chip.dropDuring = { address, bytes, seen: 0 }; },
-    dropLinkAtRead: (count) => { chip.dropAtRead = count; },
+    dropLinkAtVerify: (count) => { chip.dropAtVerify = count; },
+    failVerifyCommand: (times = 1) => { chip.failVerify = times; },
     reconnect: () => chip.reconnect(),
-    flipReadback: (address, times = 1) => { chip.flips.set(address, times); },
+    flipDigest: (address, times = 1) => { chip.flips.set(address, times); },
     readFlashBase64: (offset, length) => toBase64(chip.flash.subarray(offset, offset + length)),
     snapshot: () => chip.snapshot(),
   };

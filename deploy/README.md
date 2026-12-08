@@ -643,13 +643,13 @@ enforced in the commit transaction), by the hard reset after any refusal, by
 the board check and by the live frame not being on the cable. The last of
 these is yours: unplug it.
 
-**When a step fails.** Nothing is registered until every region read back
-correctly, so a failure before "Frame ready" leaves no record. Unplug the
+**When a step fails.** Nothing is registered until the page has checked each
+region with the chip's own MD5 over the written range, so a failure before "Frame ready" leaves no record. Unplug the
 board, plug it in again, press Reset on it and start over; each run makes a
 new secret, so the secret of a failed run is never reused. If the page says the
 frame was written but could not be registered, start over in the same way.
-The "Details for support" area shows the flasher's progress lines (never a
-written byte).
+The "Details for support" area shows the flasher's progress lines and, after a
+failed write or check, the library's own error message (never a written byte).
 
 **Several frames in a row.** One board at a time on one cable. "Prepare the
 next frame" returns to the connection step and keeps the type and release you

@@ -512,15 +512,15 @@ def test_reset_refused_cases_a_locked_session_shows_the_wait(start, monkeypatch)
 # ---- a failure leaves the record exactly as it was ---------------------------
 
 
-def _readback_fails(rig):
-    fp.flip_readback(rig.page, fp.APP_ADDRESS, 3)
+def _digest_differs(rig):
+    fp.flip_digest(rig.page, fp.APP_ADDRESS, 3)
 
 
 def _link_drops(rig):
     fp.drop_link_after(rig.page, 200)
 
 
-def _mend_readback(_rig):
+def _mend_digest(_rig):
     return None
 
 
@@ -530,7 +530,7 @@ def _mend_link(rig):
 
 @pytest.mark.parametrize("registered", (False, True), ids=("pending", "registered"))
 @pytest.mark.parametrize("break_it, mend, step, wording", (
-    pytest.param(_readback_fails, _mend_readback, "verify", "(app)", id="readback"),
+    pytest.param(_digest_differs, _mend_digest, "verify", "(app)", id="digest"),
     pytest.param(_link_drops, _mend_link, "write", "Writing to the frame failed", id="link-drop"),
 ))
 def test_reset_failure_leaves_record_untouched_and_a_retry_uses_a_new_secret(

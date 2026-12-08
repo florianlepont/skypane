@@ -131,6 +131,11 @@ def sha256_hex(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def md5_hex(data):
+    """The digest the chip's own flash check answers with, from the host's hashlib."""
+    return hashlib.md5(data, usedforsecurity=False).hexdigest()
+
+
 class PageWatch:
     """Console messages, page errors and Content-Security-Policy violations
     of one page."""
@@ -233,10 +238,15 @@ def drop_link_during(page, address, payload_bytes=0):
     page.evaluate("([a, n]) => window.__fakeChip.dropLinkDuring(a, n)", [address, payload_bytes])
 
 
-def drop_link_at_read(page, count):
-    """Drop the link when the `count`-th flash read (1-based, over the whole
-    session) arrives."""
-    page.evaluate("(n) => window.__fakeChip.dropLinkAtRead(n)", count)
+def drop_link_at_verify(page, count):
+    """Drop the link when the `count`-th flash digest command (1-based, over
+    the whole session) arrives."""
+    page.evaluate("(n) => window.__fakeChip.dropLinkAtVerify(n)", count)
+
+
+def fail_verify_command(page, times=1):
+    """Answer the next `times` flash digest commands with the stub's failure status."""
+    page.evaluate("(n) => window.__fakeChip.failVerifyCommand(n)", times)
 
 
 def reconnect_cable(page):
@@ -250,8 +260,10 @@ def prefill(page, address, data):
         [address, base64.b64encode(data).decode("ascii")])
 
 
-def flip_readback(page, address, times=1):
-    page.evaluate("([a, t]) => window.__fakeChip.flipReadback(a, t)", [address, times])
+def flip_digest(page, address, times=1):
+    """Make the next `times` digests of the range starting at `address` differ
+    from the flash's real digest; the stored bytes stay as written."""
+    page.evaluate("([a, t]) => window.__fakeChip.flipDigest(a, t)", [address, times])
 
 
 def reconfigure_chip(page, **options):

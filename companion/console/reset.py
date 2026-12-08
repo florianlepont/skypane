@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Admin console routes for resetting a frame that is already prepared or
 registered: the verdict on the chip that is plugged in and the commit that
-replaces the frame's stored secret once the new one was written and read back.
+replaces the frame's stored secret once the new one was written and checked with the chip's MD5.
 
 Security invariants:
 - Every route is administrator-only and both POSTs carry the anti-forgery

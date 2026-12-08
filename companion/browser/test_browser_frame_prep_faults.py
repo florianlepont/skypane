@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""What the Prepare page does when the write or the read-back goes wrong, in a
-real Chromium with the real esptool-js against the simulated ESP32-S3.
+"""What the Prepare page does when the write or its verification goes wrong, in
+a real Chromium with the real esptool-js against the simulated ESP32-S3.
 
-The claims pinned here: a read-back that differs is retried (at most twice)
-and a persistent difference fails naming the region; a link that drops, in the
-write or in the read-back, ends in a failed state that registers nothing and
+The claims pinned here: a region whose chip-side MD5 differs from the written
+bytes is retried (at most twice) and a persistent difference fails naming the
+region; the verification asks the chip for digests and reads no flash back over
+the link; a library error met in the write or the verification is named in the
+technical details; a link that drops, in the write or in the verification, ends
+in a failed state that registers nothing and
 leaves a retry that starts from a new secret; stale bytes in the regions the
 plan covers are replaced and bytes outside the plan are left alone; every way
 out of a preparation, success or failure, restarts the chip once and closes
@@ -26,6 +29,8 @@ from server import fleet_db, fleet_ops
 
 pytestmark = pytest.mark.browser
 
+# bootloader, partition table, ota data, app, nvs and secret.
+_REGIONS = 6
 COMMIT = "fetch POST /fleet/prepare/commit"
 CHECK = "fetch POST /fleet/prepare/check"
 APP_SLOT_JUNK = b"\x5a" * 0x4000
@@ -90,7 +95,7 @@ def _assert_chip_released(page, restarts=1):
 def test_transient_mismatch_is_retried_and_the_flow_commits_once(start, flips):
     rig = start()
     page = _ready(rig)
-    fp.flip_readback(page, fp.APP_ADDRESS, flips)
+    fp.flip_digest(page, fp.APP_ADDRESS, flips)
 
     assert fp.click_prepare(rig) == "done"
 
@@ -100,6 +105,9 @@ def test_transient_mismatch_is_retried_and_the_flow_commits_once(start, flips):
         assert fp.read_flash(page, entry["offset"], entry["size"]) == data, name
     # Only the region that differed is written again, once per retry.
     assert len(_writes_at(page, fp.APP_ADDRESS)) == 1 + flips
+    snapshot = fp.chip_snapshot(page)
+    assert snapshot["md5Commands"] == _REGIONS + flips, "one digest per region, one more per retry"
+    assert snapshot["readCommands"] == 0
     for address in (fp.NVS_ADDRESS, fp.SECRET_ADDRESS, 0x0, 0x8000, 0xF000):
         assert len(_writes_at(page, address)) == 1, hex(address)
     assert fp.count_in_trace(page, COMMIT) == 1
@@ -122,7 +130,7 @@ def test_persistent_mismatch_fails_naming_the_region_and_registers_nothing(
         start, region, address):
     rig = start()
     page = _ready(rig)
-    fp.flip_readback(page, address, 3)
+    fp.flip_digest(page, address, 3)
 
     assert fp.click_prepare(rig) == "failed"
 
@@ -134,6 +142,61 @@ def test_persistent_mismatch_fails_naming_the_region_and_registers_nothing(
     assert page.locator("#prepare-go").is_disabled()
     assert page.locator("#prepare-connect").is_enabled()
     assert page.locator("#prepare-retry").is_visible() and page.locator("#prepare-start-over").is_visible()
+
+
+# ---- the chip's own digest, never a read of the flash -------------------------
+
+
+def test_verification_asks_the_chip_for_digests_and_reads_no_flash_back(start):
+    rig = start()
+    page = _ready(rig)
+
+    assert fp.click_prepare(rig) == "done"
+
+    snapshot = fp.chip_snapshot(page)
+    assert snapshot["readCommands"] == 0, "no flash byte is read back over the link"
+    assert snapshot["md5Commands"] == _REGIONS, "one digest command per written region"
+
+
+@pytest.mark.parametrize("region, address", (("app", fp.APP_ADDRESS), ("secret", fp.SECRET_ADDRESS)))
+def test_a_digest_that_differs_in_the_flash_check_blocks_the_registration(start, region, address):
+    rig = start()
+    page = _ready(rig)
+    fp.flip_digest(page, address, 3)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    assert "(%s)" % region in page.locator("#prepare-alert").inner_text()
+    assert fp.chip_snapshot(page)["readCommands"] == 0
+    _assert_nothing_registered(rig)
+
+
+def test_an_error_of_the_digest_command_is_named_in_the_details_for_support(start):
+    rig = start()
+    page = _ready(rig)
+    fp.fail_verify_command(page, 1)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    assert page.locator("#prepare").get_attribute("data-step") == "verify"
+    details = page.locator("#prepare-log").text_content()
+    assert "verify: Failed to calculate md5sum failed with status 1,5" in details
+    assert details.rstrip().endswith("status 1,5"), "the cause is the last line"
+    _assert_nothing_registered(rig)
+    _assert_chip_released(page)
+    _assert_no_secret_anywhere(rig, fp.random_log(page))
+
+
+def test_an_error_of_the_write_is_named_in_the_details_for_support(start):
+    rig = start()
+    page = _ready(rig)
+    fp.drop_link_during(page, fp.APP_ADDRESS, 0)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    assert page.locator("#prepare").get_attribute("data-step") == "write"
+    lines = page.locator("#prepare-log").text_content().splitlines()
+    assert any(line.startswith("write: ") and len(line) > len("write: ") for line in lines), lines
 
 
 # ---- a link that drops ------------------------------------------------------
@@ -171,10 +234,10 @@ def test_link_drop_during_the_app_write_fails_in_time_and_the_retry_uses_a_new_s
     assert fp.count_in_trace(page, COMMIT) == 1
 
 
-def test_link_drop_during_the_read_back_leaves_the_written_secret_unregistered(start):
+def test_link_drop_during_the_verification_leaves_the_written_secret_unregistered(start):
     rig = start()
     page = _ready(rig)
-    fp.drop_link_at_read(page, 1)
+    fp.drop_link_at_verify(page, 1)
 
     assert fp.click_prepare(rig) == "failed"
 
@@ -244,7 +307,7 @@ def _succeed(rig):
 
 def _fail_verify(rig):
     page = _ready(rig)
-    fp.flip_readback(page, fp.APP_ADDRESS, 3)
+    fp.flip_digest(page, fp.APP_ADDRESS, 3)
     assert fp.click_prepare(rig) == "failed"
 
 
@@ -254,9 +317,9 @@ def _fail_write(rig):
     assert fp.click_prepare(rig) == "failed"
 
 
-def _fail_read_back_link(rig):
+def _fail_verification_link(rig):
     page = _ready(rig)
-    fp.drop_link_at_read(page, 1)
+    fp.drop_link_at_verify(page, 1)
     assert fp.click_prepare(rig) == "failed"
 
 
@@ -288,7 +351,7 @@ _EXITS = (
     pytest.param({}, _succeed, id="success"),
     pytest.param({}, _fail_verify, id="persistent-mismatch"),
     pytest.param({}, _fail_write, id="link-drop-in-the-write"),
-    pytest.param({}, _fail_read_back_link, id="link-drop-in-the-read-back"),
+    pytest.param({}, _fail_verification_link, id="link-drop-in-the-verification"),
     pytest.param({}, _fail_commit, id="commit-refused"),
     pytest.param({"chipId": ESP32_C3_CHIP_ID}, _refused, id="wrong-chip"),
     pytest.param({"flashMb": 4}, _refused, id="wrong-flash"),
@@ -354,9 +417,9 @@ def test_terminal_is_ui_only_after_a_link_drop_in_the_write(start):
     _assert_no_secret_anywhere(rig, fp.random_log(rig.page))
 
 
-def test_terminal_is_ui_only_after_a_link_drop_in_the_read_back(start):
+def test_terminal_is_ui_only_after_a_link_drop_in_the_verification(start):
     rig = start()
-    _fail_read_back_link(rig)
+    _fail_verification_link(rig)
     secrets = fp.random_log(rig.page)
     assert secrets, "the secret of the attempt is known to the test"
     _assert_no_secret_anywhere(rig, secrets)
