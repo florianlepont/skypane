@@ -1,40 +1,55 @@
 /* SPDX-FileCopyrightText: 2026 Florian Lepont
  * SPDX-License-Identifier: Apache-2.0 */
-/* What the X-Diag header remembers across resets: the stage breadcrumb in
- * RTC memory, the abnormal-reset count and the failed-wake ring in NVS.
+/* What the X-Diag header remembers across resets and wakes.
  *
- * Flash is written only on rare paths: one write on a boot after an
- * abnormal reset, one on a failed wake, one to clear a non-empty ring after
- * an accepted check-in. A healthy wake writes nothing. Nothing here runs on
- * the panic path; the breadcrumb is a few RTC stores. */
+ * - The stage breadcrumb, in RTC memory that a panic or watchdog reset
+ *   does not clear.
+ * - The last abnormal reset (stage it died in, reset reason) and the count
+ *   of abnormal resets, in NVS. The wake after an abnormal reset sleeps
+ *   without polling (app_main.c), so the crash is reported by a later wake
+ *   and kept until a check-in the server answered with 200.
+ * - The failed-wake ring, in NVS.
+ * - Heap low-water marks, the last Wi-Fi disconnect reason and the last
+ *   panel driver fault, in RTC memory across deep sleep.
+ *
+ * Flash is written only on rare paths: a boot after an abnormal reset, a
+ * failed wake, and one clear after a delivered report that carried a crash
+ * or a ring. A healthy wake with nothing pending writes nothing. Nothing
+ * here runs on the panic path; the breadcrumb is a few RTC stores. */
 #pragma once
 #include <stdint.h>
 
 #include "diag_ring.h"
+#include "esp_err.h"
 #include "nvs.h"
 
-/* Call once per boot, before the first fp_diag_stage_set(): keeps the
- * stage the previous boot died in (or "none") and starts the "boot" stage. */
+/* First call of a boot, before any fp_diag_stage_set(): keeps the stage the
+ * previous boot was in and starts the "boot" stage. */
 void fp_diag_boot(void);
 
-/* The stage the previous boot was in when it reset; "none" when the
- * breadcrumb did not survive. Never NULL. Valid after fp_diag_boot(). */
-const char *fp_diag_previous_stage(void);
-
-/* Marks the stage this wake is in. A token outside FP_DIAG_STAGES is
- * ignored. Safe from any task context; a few RTC stores, no log. */
+/* Marks the stage this wake is in (a token of FP_DIAG_STAGES; anything
+ * else is ignored). A few RTC stores, no log, safe anywhere. */
 void fp_diag_stage_set(const char *stage);
 
-/* Increments the abnormal-reset counter in the already-open handle when
- * `reset_reason` is abnormal (fp_reset_is_abnormal), and returns the
- * count (0 on an NVS error). Writes nothing on a healthy boot. */
-uint32_t fp_diag_reset_count_update(nvs_handle_t nvs, int reset_reason);
+/* With the already-open handle: records this boot's reset reason and, when
+ * it is abnormal (fp_reset_is_abnormal), counts it and stores the crash
+ * record (previous stage, reason). The caller commits. */
+void fp_diag_note_boot(nvs_handle_t nvs, int reset_reason);
 
-/* Loads the stored ring; an absent or damaged blob gives an empty ring. */
-void fp_diag_ring_load(fp_diag_ring_t *ring);
-
-/* Appends one failed wake and stores the ring (one write). */
+/* Appends one failed wake to the stored ring (one write). */
 void fp_diag_ring_record_failure(const char *step, uint32_t backoff);
 
-/* Erases the stored ring if it holds anything (one write, else none). */
-void fp_diag_ring_clear_stored(void);
+/* A panel draw that failed for a reason other than the panel guard's
+ * spacing. The code is kept for the next report. */
+void fp_diag_note_panel_fault(esp_err_t err);
+
+/* Fills a snapshot for this wake's X-Diag header. */
+void fp_diag_snapshot(fp_diag_t *d);
+
+/* The server answered a report with 200: clears what it delivered once
+ * (crash record, ring, Wi-Fi reason, panel fault). */
+void fp_diag_delivered(void);
+
+/* At the deep-sleep exit: keeps this wake's heap low-water marks in RTC
+ * memory for the next report. */
+void fp_diag_before_sleep(void);

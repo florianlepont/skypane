@@ -34,6 +34,7 @@
 
 #include "api_client.h"
 #include "battery.h"
+#include "diag_state.h"
 #include "epd13in3e.h"
 #include "fault_inject.h"
 #include "fault_screen.h"
@@ -143,6 +144,7 @@ static void __attribute__((noreturn)) enter_deep_sleep(uint32_t seconds)
                           s_timing.draw_ms, s_timing.spi_ms, s_timing.tls_ms,
                           s_timing.redraw, s_outcome);
     fp_wake_record_store(&rec);
+    fp_diag_before_sleep();
 
     fp_wifi_stop();
     fp_panel_before_sleep(seconds);
@@ -258,6 +260,7 @@ static void __attribute__((noreturn)) fail_and_sleep(const char *step)
     ESP_LOGW(TAG, "poll fail step=%s backoff_n=%u sleep_s=%" PRIu32, step,
              backoff_n, plan.sleep_s);
     log_wake_timing();
+    fp_diag_ring_record_failure(step, plan.next_backoff_n);
     maybe_draw_fault_screen(step, plan.next_backoff_n);
     enter_deep_sleep(plan.sleep_s);
 }
@@ -293,6 +296,10 @@ void app_main(void)
      * exists to win. This is the fastest point at which the developer
      * can learn the flash took. */
     fp_led_on();
+
+    /* RTC memory only: keeps the stage the previous boot died in before
+     * this boot overwrites it. */
+    fp_diag_boot();
 
     /* Arms the whole-wake budget timer and subscribes this task to the
      * task watchdog before anything that could plausibly hang - NVS
@@ -338,11 +345,12 @@ void app_main(void)
     uint32_t boot_count = nvs_increment_boot_count(nvs);
     s_boot_count = boot_count;
     s_timing.seq = boot_count;
+    esp_reset_reason_t rr = esp_reset_reason();
+    fp_diag_note_boot(nvs, (int)rr);
     nvs_commit(nvs);
     nvs_close(nvs);
 
     esp_sleep_wakeup_cause_t wake_cause = esp_sleep_get_wakeup_cause();
-    esp_reset_reason_t rr = esp_reset_reason();
     const char *reason = fp_wake_reason_token(wake_cause_of(wake_cause), (int)rr);
     ESP_LOGI(TAG, "wake reason=%s boot_count=%" PRIu32, reason, boot_count);
 

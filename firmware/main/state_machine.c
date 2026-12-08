@@ -16,6 +16,7 @@
 
 #include "api_client.h"
 #include "battery.h"
+#include "diag_state.h"
 #include "epd13in3e.h"
 #include "fault_inject.h"
 #include "image_container.h"
@@ -138,6 +139,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
     if (timing_out) {
         timing_out->boot_ms = fp_wake_elapsed_ms();
     }
+    fp_diag_stage_set("wifi");
     int64_t t_wifi = esp_timer_get_time();
     esp_err_t wifi_err = fp_wifi_connect(15000);
     if (timing_out) {
@@ -163,6 +165,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
          * token. The enrolment secret is this device's own, read from
          * its dedicated NVS partition by fp_api_setup() itself
          * (enrol_secret.h) — never a value this file supplies. */
+        fp_diag_stage_set("enrol");
         int64_t t_setup = esp_timer_get_time();
         esp_err_t setup_err = fp_api_setup();
         if (timing_out) {
@@ -185,6 +188,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
         };
         fp_api_set_wake_current(&cur);
     }
+    fp_diag_stage_set("http");
     int64_t t_display = esp_timer_get_time();
     esp_err_t err = fp_api_get_display(boot_reason, &disp);
     if (timing_out) {
@@ -240,6 +244,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
             ESP_LOGI(TAG, "ota refused reason=floor");
             break;
         case FP_OTA_START: {
+            fp_diag_stage_set("ota");
             fp_ota_mark_try(disp.fw.version);
             draw_updating_screen();
             fp_wake_checkpoint();
@@ -322,6 +327,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
     int announced = fp_api_imgfmt_announced();
     size_t body_len = 0;
     bool complete = false;
+    fp_diag_stage_set("download");
     int64_t t_download = esp_timer_get_time();
     err = fp_api_download(disp.image_url, disp.image_hash, buf,
                           FP_IMAGE_BUF_BYTES, &body_len, &complete);
@@ -355,6 +361,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
      * the panel. A failure keeps the last image on the glass, stops
      * announcing the container, and backs off; the stored hash stays
      * untouched so the same picture is fetched again. */
+    fp_diag_stage_set("verify");
     imgc_view_t view;
     int64_t t_parse = esp_timer_get_time();
     imgc_status_t parse_st = imgc_parse(buf, body_len, FP_PANEL_W, FP_PANEL_H, &view);
@@ -391,6 +398,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
         return FP_POLL_FAILED;
     }
 
+    fp_diag_stage_set("blit");
     int64_t t_draw = esp_timer_get_time();
     err = fp_panel_draw(view.payload);
     if (timing_out) {
@@ -415,6 +423,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
         return FP_POLL_OK_DEFERRED;
     }
     if (err != ESP_OK) {
+        fp_diag_note_panel_fault(err);
         *fail_step_out = "blit";
         return FP_POLL_FAILED;
     }

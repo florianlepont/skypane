@@ -231,9 +231,12 @@ PROBE_HEADERS = {
     "X-Rssi": "-60",
     "X-Ota-Result": "installed;1.0.0",
     "X-Wake-Stats": "v=1;seq=830;bt=400;wf=1500;att=1;p_out=ok",
+    "X-Diag": "v=1;cs=none;rr=8;rc=0;hi=61440;wr=0;ch=6",
     "X-Unlisted-Probe": "zzz",
 }
 WAKE_COLUMNS = ("wake_seq", "boot_ms", "wifi_ms", "wifi_attempts", "prev_outcome")
+# The X-Diag columns a probe value above sets.
+DIAG_PROBE_COLUMNS = ("diag_crash_stage", "diag_reset_reason", "diag_heap_min")
 
 
 def probe_effects(server, live, header, value):
@@ -251,8 +254,8 @@ def probe_effects(server, live, header, value):
 
 
 def history_effects(tmp_path, monkeypatch):
-    """Headers that store a wake column in a fleet (non-live) device's own
-    history database; byos writes history only on that path."""
+    """Headers that store a wake or diagnostic column in a fleet (non-live)
+    device's own history database; byos writes history only on that path."""
     monkeypatch.setenv("SKYPANE_SIM_HARDWARE", "1")
     fleet = seed_two_device_fleet(str(tmp_path), with_landscape=True)
     server = FrameServer(fleet.live.state_dir, env_overrides={"SKYPANE_SIM_HARDWARE": "1"})
@@ -280,7 +283,8 @@ def history_effects(tmp_path, monkeypatch):
 def _wake_rows(state_dir):
     with history_db.open_db(state_dir) as conn:
         rows = history_db.recent_device_health(conn)
-        return [tuple(r[c] for c in WAKE_COLUMNS) for r in reversed(list(rows))]
+        columns = WAKE_COLUMNS + DIAG_PROBE_COLUMNS
+        return [tuple(r.get(c) for c in columns) for r in reversed(list(rows))]
 
 
 def test_telemetry_headers_reach_exactly_the_frozen_places(served, tmp_path_factory, monkeypatch):

@@ -46,6 +46,13 @@ static esp_netif_t *s_sta_netif;
  * hold. */
 RTC_DATA_ATTR static fp_wifi_hint_t s_hint;
 
+/* For the X-Diag report, kept across deep sleep only: the reason code of
+ * the last disconnect before an IP was obtained (0 for none since the last
+ * delivered report) and the primary channel of the last joined access
+ * point (0 unknown). Never the network name or the access point's address. */
+RTC_DATA_ATTR static uint8_t s_last_reason;
+RTC_DATA_ATTR static uint8_t s_channel;
+
 /* Channel to start the scan on, or 0 to scan as usual. The day switch is
  * consulted only when a hint exists, so a wake without one never fixes the
  * arm before the clock is set. */
@@ -73,13 +80,13 @@ static void hint_forget(void)
  * is read from the access-point record, and the record is wiped after. */
 static void hint_learn(void)
 {
-    if (!WIFI_HINT_SWITCH) {
-        return;
-    }
     wifi_ap_record_t ap;
     if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
-        fp_wifi_hint_record(&s_hint, ap.primary);
-    } else {
+        s_channel = ap.primary;
+        if (WIFI_HINT_SWITCH) {
+            fp_wifi_hint_record(&s_hint, ap.primary);
+        }
+    } else if (WIFI_HINT_SWITCH) {
         fp_wifi_hint_clear(&s_hint);
     }
     memset(&ap, 0, sizeof(ap));
@@ -141,6 +148,10 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
          * must not wipe a good channel. The retries below keep the
          * configuration they have and rely on the driver's fallback scan. */
         if (!(xEventGroupGetBits(s_events) & CONNECTED_BIT)) {
+            const wifi_event_sta_disconnected_t *ev = data;
+            if (ev) {
+                s_last_reason = ev->reason; /* uint8_t in ESP-IDF 5.3.1 */
+            }
             hint_forget();
         }
         if (s_retries++ < 3) {
@@ -341,4 +352,19 @@ void fp_wifi_stop(void)
         }
         s_platform_ready = false;
     }
+}
+
+int fp_wifi_last_reason(void)
+{
+    return s_last_reason;
+}
+
+void fp_wifi_clear_last_reason(void)
+{
+    s_last_reason = 0;
+}
+
+int fp_wifi_channel(void)
+{
+    return s_channel;
 }
