@@ -296,6 +296,7 @@ Plans:
 - [ ] 79-06-PLAN.md — new admin-only Console components page (the existing Components page stays unchanged) with the interactive wizard sample, drift manifest console section, closing sweep and references (wave 6)
 - [ ] 79-07-PLAN.md — Release surfaces (Versions, release policy card, Releases) flat after Phase 73 has landed, final references (wave 7)
 - [ ] 79-08-PLAN.md — Console design system reference: one skill reference (`references/console.md`) for tokens, type scale, components, touch rules, contrast and usage, linked to the token manifest and the Console components page (wave 8, outline only)
+**Deferred from Phase 79**: show how far a frame's flashing has got on the pending screen. Flashing runs from the Prepare a frame flow (Phase 74), so the app has no flash progress to read today; the pending screen shows Flash as a plain done step. Pick this up with or after Phase 74, by having the Prepare flow report its progress to the server.
 **UI hint**: yes
 
 ## Progress
