@@ -123,7 +123,7 @@ def test_reset_page_states_the_script_is_pointed_at_the_reset_routes_and_wording
     for shared in ("manifestUrl", "filesPrefix", "filesSuffix", "statusPrefix", "labelPrefix"):
         assert config[shared] == prepare_config[shared]
     assert set(config["texts"]) - set(prepare_config["texts"]) == {
-        "refused_new", "refused_type_mismatch", "refused_prefill_mismatch"}
+        "ready", "refused_new", "refused_type_mismatch", "refused_prefill_mismatch"}
     assert set(prepare_config["texts"]) <= set(config["texts"])
     assert config["texts"]["done"] != prepare_config["texts"]["done"]
     assert "Frame reset" in config["texts"]["done"]

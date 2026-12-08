@@ -41,10 +41,6 @@ MESSAGES = {
     "admin_prepare.check_help":
         "L’adresse est lue sur la puce. La préparation écrit la version sur "
         "le cadre et l’enregistre.",
-    "admin_prepare.no_network":
-        "Ce cadre n’a pas encore de réseau. Tant que son propriétaire n’en a "
-        "pas défini un depuis un téléphone, il affiche un écran d’erreur et "
-        "n’atteint pas le serveur.",
     "admin_prepare.address_missing_title":
         "L’adresse des cadres n’est pas définie",
     "admin_prepare.address_missing":
@@ -66,8 +62,6 @@ MESSAGES = {
         "port USB.",
     "admin_prepare.connecting": "Connexion au cadre…",
     "admin_prepare.checking": "Vérification de ce cadre auprès du serveur…",
-    "admin_prepare.ready":
-        "Vérifiez l’adresse, puis préparez le cadre.",
     "admin_prepare.writing":
         "Écriture sur le cadre. Gardez cet onglet au premier plan et le câble "
         "branché.",

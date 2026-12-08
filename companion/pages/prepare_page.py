@@ -94,10 +94,6 @@ _CHECK_HELP = i18n.msg(
     "admin_prepare.check_help",
     "The address is read from the chip. Preparing writes the release to the "
     "frame and registers it.")
-_NO_NETWORK = i18n.msg(
-    "admin_prepare.no_network",
-    "This frame has no network yet. Until its owner sets one up from a phone "
-    "it shows an error screen and does not reach the server.")
 _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare the next frame")
@@ -134,8 +130,6 @@ _SCRIPT_TEXTS = {
     "connecting": i18n.msg("admin_prepare.connecting", "Connecting to the frame…"),
     "checking": i18n.msg(
         "admin_prepare.checking", "Checking this frame with the server…"),
-    "ready": i18n.msg(
-        "admin_prepare.ready", "Check the address, then prepare the frame."),
     "writing": i18n.msg(
         "admin_prepare.writing",
         "Writing to the frame. Keep this tab in front and the cable plugged in."),
@@ -435,11 +429,10 @@ def _check_step(view):
     prepare = ui_components.button_html(
         i18n.t(_PREPARE), "primary", attrs=' id="%s" disabled' % GO_ID)
     return (
-        '<div class="prepare-review"><p class="text-label">%s</p>%s'
-        '<p class="text-label prepare-no-network">%s</p></div>'
+        '<div class="prepare-review"><p class="text-label">%s</p>%s</div>'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>%s'
     ) % (
-        _t(_CHECK_HELP), facts_html(view), _t(_NO_NETWORK), ALERT_ID,
+        _t(_CHECK_HELP), facts_html(view), ALERT_ID,
         check_actions_html(prepare))
 
 

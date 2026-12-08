@@ -516,7 +516,7 @@ function start() {
     }
     run.ready = { mac: chip.mac, apiBase: answer.api_base };
     show({
-      state: "ready", status: texts.ready, address: chip.mac, chipName: chipName(chip),
+      state: "ready", status: texts.ready || "", address: chip.mac, chipName: chipName(chip),
       busy: false,
     });
   }

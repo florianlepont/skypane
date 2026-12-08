@@ -178,11 +178,12 @@ def test_steps_present_headings_and_help_are_in_french_on_request(rig):
     assert "Hardware type and release" not in page and "Prepare this frame" not in page
 
 
-def test_steps_present_the_page_says_what_a_frame_does_without_a_network(rig):
+def test_steps_present_the_page_carries_no_network_notice_and_no_ready_line(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    assert "This frame has no network yet" in page
-    assert "its owner sets one up from a phone" in page
+    assert "it shows an error screen and does not reach the server" not in page
+    assert "Check the address, then prepare the frame" not in page
+    assert "prepare-no-network" not in page
 
 
 # ---- with scripts blocked ----------------------------------------------------
