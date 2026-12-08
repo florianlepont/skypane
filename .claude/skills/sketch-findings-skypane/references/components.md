@@ -107,6 +107,20 @@ the base entry above stays the contract everywhere else. Each later Console plan
 - **Editor thumbnail and dashed slot:** a 44x26 picture on the tint (`object-fit: contain`) before an airline's
   name, and a dashed 44x26 slot where a type can take a picture; a type row without its own picture keeps the
   dimmed inherited picture. The airline's lead thumbnail is Console-only markup and decorative.
+- **Details list:** `.system-list` (`pages/system_list.py`), native `details` and `summary` with no script. A row
+  is one 34px `summary` (`--console-row-h`) under a hairline: a 14px decorative icon (`aria-hidden`), the name
+  (semi-bold), the state in words with a 6px status dot, the headline, and a chevron (`::before`) that turns when the
+  row opens, so the accessible name is the words. A click, Enter or Space toggles it and the focus ring is the
+  global one. A block that needs attention (warn or error) is `open` on first view. The body is the existing card
+  drawn as plain rows, without the card's `id` (`system_cards.without_card_id`) so the page keeps unique ids; a
+  topic with several cards drops each card's id. The list is Console-only markup (`data-console-only hidden`)
+  shown only by the Console sheet from 960px, where it replaces the tiles and the topic groups; a phone keeps those.
+  A row with no card is a summary-only `div` with no marker. A touch pointer adds the 44px extension (`::after`,
+  z-index -1) in an isolated stack, the drawn row staying 34px.
+- **Segmented switch, Battery:** the Percentage and Voltage switch is a 28px track (2px padding) of 24px choices
+  with a 4px radius and a 44px extension under a touch pointer, like the theme switch.
+- **Plain steps:** Prepare a frame's card loses its border, fill, shadow and radius and the steps are separated by
+  a hairline; step titles use the sub-heading voice. The markup and the script are untouched.
 - **Touch rule for rows:** the same drawing for every pointer. Under a coarse pointer a row's controls get an
   invisible 44px hit area (`::after` with `inset: calc((100% - var(--console-hit)) / 2) ...`) in an isolated
   stack: non-controls pass a tap through, controls take it, and each extension sits under its neighbours' drawn

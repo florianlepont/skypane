@@ -375,6 +375,22 @@ or Continue and no step logic. A touch pointer draws exactly the same rows and c
 invisible 44px hit area is added, and rows, steppers and actions are stacks whose drawn controls always stay on
 top of their neighbours' hit areas.
 
+**Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
+(`.system-list`, `pages/system_list.py`, one native `details` row per tile, in the tiles' order, with the app's
+own names: Server, Data sources, Identification, Route directories, Answered by, Off-box backup). A closed row is
+one 34px line under a hairline: a 14px decorative icon, the block's name, its state in words (with a small status
+dot that is never the only cue) and its headline, with a chevron that turns when the row opens; the summary's
+accessible name is those words. A click, Enter or Space opens the detail, which is the block's own card drawn as
+plain rows (its head is left out when the summary already says it, the facts are 32px hairline rows). A block
+whose state is warn or error is open on first view, the others are closed. The source-fault notice and the
+warnings banner stay above the list. A phone keeps the tiles and the topic groups exactly as before: the list is
+Console-only markup that is hidden everywhere else, and the cards in its bodies carry no `id`, so the page keeps
+one element per id (`system_cards.without_card_id`). Below 1200px the page opens with the "Fleet" back link
+(`.console-back`); from 1200px it has none. The Battery page's back link ("Back to <frame>", `.fleet-back`, also
+on Versions) is a 28px link, its card is flat, the Percentage and Voltage switch is one 28px track and its
+Last-reading and status chips use the 4px chip radius. A touch pointer draws the same rows and adds only an
+invisible 44px hit area to each summary.
+
 ## Users (`pages/users_page.py`, `style-admin.css`)
 
 - Header: the title and a 44px dark "+" button beside it on a phone (its label "Invite a user" is
@@ -606,6 +622,13 @@ and an actions row: a primary "Print the label" link (opens the label page in a 
 hardware type and release stay chosen; the note, address, alert, status, terminal and finished panel are
 cleared). The new frame also appears at the head of the list with its state on its own line.
 
+**Console from 960px:** Prepare a frame is plain steps without the card: no border, fill, shadow or radius, a hairline above
+each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (11px
+bold uppercase in the text colour); the numbered badge keeps its 28px circle. Buttons, the "Label" link of a
+recently prepared frame, the technical-details summary and the pickers are 28px; the read-only address line is
+a 28px box. A touch pointer draws the same boxes and adds only an invisible 44px hit area and 16px field
+text. These rules live in the Console sheet only, so the page for a phone is as before.
+
 ## Reset a frame (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)
 
 An administrator-only console page for giving an already prepared or registered frame a new secret. It is
@@ -640,6 +663,11 @@ sized for hosts of about 35 characters), then the random label id in mono 5.5 pt
 every theme (that is what is printed), type sizes in pt. In print only the label stays (navigation, header,
 page header, hint and toasts are removed, not hidden, so the document is one page). No public origin
 configured: a plain notice, status 503, no label. French uses "cadre" and "Scannez pour ajouter ce cadre".
+
+**Console from 960px:** the label page is flat on screen: the hint and the label sit on the page colour with no card, shadow or
+radius above 6px; the label itself stays black on white. Every rule of the Console sheet is a screen rule, so the
+printed label (size, margin, QR, type sizes, only the label on the page) is unchanged; a browser test compares the
+computed styles of the printed page with the Console sheets on and off.
 
 ## Sign-in, Credits and error pages
 
