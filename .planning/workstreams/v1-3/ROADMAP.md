@@ -52,6 +52,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
 - [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
 - [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
+- [ ] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
 - [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
@@ -191,6 +192,25 @@ Plans:
 - [x] 74-16-PLAN.md — Verification record with guard parity, stale test name corrected, tracking updates through the GSD tools (wave 9)
 
 **UI hint**: yes
+
+### Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail (INSERTED)
+
+**Goal**: An administrator watches a frame being prepared stage by stage, with a progress bar and the name of the stage in progress (connect, write each region, verify, register), and a fourth step then shows what the frame itself reports over USB: the Wi-Fi networks its antenna sees, whether a battery is detected, and whether the display answers.
+
+**Why**: Requested by the owner at the first hardware session of Phase 74. Step 3 shows one line of text during a write that takes tens of seconds, and a frame that is flashed but has a bad antenna, no battery or a dead panel looks the same as a good one until it is on a wall.
+
+**Scope notes** (to settle in discussion, not decided here):
+- The checks must come from the firmware: a short self-test that prints a few result lines on the USB console after the reset, read by the page on the port it already holds. A Wi-Fi scan needs no network name or password, so it works on a frame that has none.
+- This changes the firmware image, so it needs a new release, a measured energy cost on a normal wake (it must run only after a flash, never on a normal wake) and the live-frame rules of the firmware phases; it must not change the live frame's behaviour.
+- The progress bar and stage names need no firmware change and can ship first.
+- A frame prepared without a self-test (an older release) must say so plainly, not report a pass.
+
+**Requirements**: TBD
+**Depends on:** Phase 74 (the flow), Phase 75 (a release carrying changes to the boot path)
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 74.1 to break down)
 
 ### Phase 75: Firmware Release 1 (Frame Observability)
 
