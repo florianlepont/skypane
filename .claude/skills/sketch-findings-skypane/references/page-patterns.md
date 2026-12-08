@@ -329,12 +329,11 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
 
 **Console from 960px:** the frame's Versions page, the fleet release policy page and Releases are flat with
 their markup, text and actions unchanged. A card (`.update-cta`, the version list, the confirmation card, the promote
-panel) is a section between two hairlines with no fill, shadow or corner; the rollout card keeps the colour of its
-state on those two hairlines. The "This frame", "Updates" and "For all frames" groups and the policy rows are hairline
+panel) is a section between two hairlines with no fill, shadow or corner; the rollout card keeps its 2px outline in the
+colour of its state. The "This frame", "Updates" and "For all frames" groups and the policy rows are hairline
 key-value rows of 34px, the section headings use the 11px bold uppercase voice, and the sections are spaced by one
 gap. A version is one 34px line (status dot, mono version, its chips, date and age, the notes toggle, the quiet
-Install or Revert at the right). Every button is 28px and the Releases type chooser is a 28px track (the policy
-page's own type strip keeps its 44px segments, and the promote version keeps its 28px mono size); the rollout bar keeps every segment colour and the three counts in words, with
+Install or Revert at the right). Every button is 28px and the Releases type chooser and the policy page's type strip are 28px tracks (the promote version keeps its 28px mono size); the rollout bar keeps every segment colour and the three counts in words, with
 Pause, Cancel promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Under a
 coarse pointer the pages are drawn the same and each control gets an invisible 44px hit area in an isolated stack.
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one

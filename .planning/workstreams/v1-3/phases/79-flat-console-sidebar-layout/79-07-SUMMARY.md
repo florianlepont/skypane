@@ -13,9 +13,9 @@ affects: [79-08]
 tech-stack:
   added: []
   patterns:
-    - "Cards of the release pages are sections between two hairlines (border-width 1px 0, no fill, radius 0); the rollout card keeps its state colour on those hairlines"
+    - "Cards of the release pages are sections between two hairlines (border-width 1px 0, no fill, radius 0); the rollout card keeps its 2px outline in the colour of its state"
     - "The release stacks join the existing isolated-stack lists of the Console touch block instead of adding rules"
-    - "Phase 73 rules that its own tests pin (the 28px mono promote version, the 44px segments of the policy type strip) are left as drawn"
+    - "The promote version keeps its 28px mono size (a Phase 73 test pins it at 24px or more); the policy type strip is a 28px track like every other control"
 key-files:
   created:
     - companion/browser/test_browser_console_releases.py
@@ -35,9 +35,10 @@ key-files:
     - .claude/skills/sketch-findings-skypane/references/page-patterns.md
 decisions:
   - "Phase 73 precondition met: 73-12 SUMMARY is on origin/main (the Phase 73 work merged on 2026-12-06 and its close-out is #796) and no open pull request touches the release files (the only open pull request, #861, is a deploy-side change)"
-  - "The release policy type strip stays 44px and the promote version stays 28px mono: companion/browser/test_browser_release_policy_selector.py and test_browser_release_policy_promote.py pin both at 1280px, and the plan forbids editing a Phase 73 test"
-  - "The rollout card is 1px hairlines in its state colour instead of a 2px box (flat; the title, icon, counts and bar still carry the state)"
-  - "The CSS fits the 1500-line cap of the Console sheet (1482 lines) by extending the existing group, stack and touch selector lists rather than adding rules"
+  - "The release policy type strip is a 28px track of 28px links (owner decision); the one Phase 73 assertion that pinned 44px for it (test_browser_release_policy_selector.py) is re-pointed to the Console floor with tap_floor, the 44px hit area stays under a coarse pointer"
+  - "The promote version stays 28px mono: test_browser_release_policy_promote.py pins it at 24px or more"
+  - "The rollout card keeps its 2px outline in the colour of its state (owner decision); the other cards are sections between two hairlines"
+  - "The CSS fits the 1500-line cap of the Console sheet (1498 lines) by extending the existing group, stack and touch selector lists rather than adding rules"
 metrics:
   duration: one session
   completed: 2026-12-08
@@ -64,8 +65,8 @@ A frame's Versions page, the fleet release policy page (rollout bar and promote 
 
 ## What was built
 
-- **Rules** (`style-console.css`, 1482 lines, cap 1500): the release cards (`.update-cta`, the version list and its empty state, the rollback notice, the confirmation card, the promote panel) are sections between two hairlines with no fill, shadow or corner, the rollout card keeping its state colour on those hairlines; the policy and frame groups join the existing key-value row rules (34px rows, one gap between sections, 11px bold uppercase headings); a version is one 34px row (dot, version, chips, date, notes toggle, quiet action at the right); Install, Revert, Pause, Cancel promotion, Resume, Retry and the confirmation buttons are 28px; the Releases type chooser is a 28px track; the switch thumb has no shadow. The three release stacks are added to the existing isolated-stack lists of the touch block, so every control gets its invisible 44px hit area under a coarse pointer and the drawing is the same.
-- **Tests**: `test_browser_console_releases.py` (70 tests): flat (no blur, no shadow, no radius above 6px, no thick edge, cards are hairline sections) on the policy page, its promote form, a frame's Versions page and Releases at 1280 and 1000px in Light and Dark; 28px buttons and fields; the text of `main` equals its text with the Console sheets disabled; segment, chip, dot, switch and button colours (read as painted pixels) equal their colours with the Console sheets disabled; the rollout bar shows every segment with a fill and the counts in words ("0 up to date", "1 waiting", "1 in error"); Pause, Cancel promotion and the Critical, Promoted, Running and Paused chips keep their words; the server's install confirmation page is flat with 28px buttons; the Releases type chooser is 28px and the policy type strip is unchanged (44px); under a coarse pointer every button, link-button, summary and type link is drawn as with a mouse and keeps a 44px hit area that never covers a neighbour.
+- **Rules** (`style-console.css`, 1498 lines, cap 1500): the release cards (`.update-cta`, the version list and its empty state, the rollback notice, the confirmation card, the promote panel) are sections between two hairlines with no fill, shadow or corner, the rollout card keeping its 2px outline in the colour of its state; the policy and frame groups join the existing key-value row rules (34px rows, one gap between sections, 11px bold uppercase headings); a version is one 34px row (dot, version, chips, date, notes toggle, quiet action at the right); Install, Revert, Pause, Cancel promotion, Resume, Retry and the confirmation buttons are 28px; the Releases type chooser and the policy page's type strip are 28px tracks; the switch thumb has no shadow. The three release stacks (and the strip's links) are added to the existing isolated-stack lists of the touch block, so every control gets its invisible 44px hit area under a coarse pointer and the drawing is the same.
+- **Tests**: `test_browser_console_releases.py` (70 tests): flat (no blur, no shadow, no radius above 6px, no thick edge, cards are hairline sections) on the policy page, its promote form, a frame's Versions page and Releases at 1280 and 1000px in Light and Dark; 28px buttons and fields; the text of `main` equals its text with the Console sheets disabled; segment, chip, dot, switch and button colours (read as painted pixels) equal their colours with the Console sheets disabled; the rollout bar shows every segment with a fill and the counts in words ("0 up to date", "1 waiting", "1 in error"); Pause, Cancel promotion and the Critical, Promoted, Running and Paused chips keep their words; the server's install confirmation page is flat with 28px buttons; the Releases type chooser and the policy type strip are 28px; the rollout card has a 2px outline on all four sides in the colour it has without the Console sheets (corner at most 6px, no shadow); under a coarse pointer every button, link-button, summary and type link is drawn as with a mouse and keeps a 44px hit area that never covers a neighbour.
 - **Sweep**: `/console/versions`, `/update?type=<a type no frame has>` and the frame's Versions page join the closing sweep (flat, 28px, French fit, touch).
 - **Seed** (`test-support/console_release_support.py`): a promoted critical release, a paused release, an older release the frames run and a frame that used its three attempts, on the type the seeded frames have; a second type (second-hardware flag) with two releases and no frame, which `/update` serves without a redirect and whose policy section shows the promote form. The screenshot tool takes `--releases` and a `versions` word.
 - **Skill**: `page-patterns.md` ("Console from 960px" paragraph for Versions and release policy, eight now), `components.md` ("Release surfaces" entry), `SKILL.md` (as-of line: the flat Console is complete).
@@ -81,6 +82,12 @@ A frame's Versions page, the fleet release policy page (rollout bar and promote 
 - ruff, mypy (92 files), function size (4989 functions, none over 80), `check_comment_history`, `check_spdx_headers`: clean. Added lines of `companion/` and `test-support/` hold no decision, requirement, threat or phase identifier. `.github/workflows`, every Phase 73 and 74 file and test, the shared files and every stylesheet other than `style-console.css` are untouched (`git diff --quiet origin/main...HEAD` on each, exit 0).
 - Screenshots (outside the repo): `/private/tmp/claude-501/s/637573709265/scratchpad/screenshots-plan07/before` and `.../after`, each with the release policy page with a rollout, its promote form (`console-versions-type-seeed-ee04-7in3-spectra6`), a frame's Versions page (`versions`) and Releases (`update-type-seeed-ee04-7in3-spectra6`) at 1280 light, 1280 dark, 960 light and 960 dark (32 files). The sets of plans 79-01 to 79-06 are in the sibling folders `screenshots` (plan 01) and `screenshots-plan02` to `screenshots-plan06`.
 
+## Follow-up on the owner's answers
+
+The two owner questions of the first version were answered: the policy type strip is 28px and the rollout card keeps its 2px outline. Changes: the strip's two rules (28px link, 24px label) are back in `style-console.css` and the strip's links are in the isolated-stack lists (invisible 44px hit area under a coarse pointer); the rollout card has `border-width: 2px` (the colour is the page's own state colour). The sheet is 1498 lines (cap 1500). The tests were written first and failed against the unchanged sheet (the strip test, then the outline test). After the change: the Console, release policy, update, firmware panel, fleet sections and version rows browser files and the stylesheet, structure, suite, page-style and sign-in guards pass (1130 tests); the render baseline was regenerated (only the Console sheet version token of the four pages above changed); the computed-style capture at 360 and 1280px, light and dark (origin/main `af8b7fe7`, two runs of the branch) equals origin/main in run 2 and differs in run 1 only in the known `/display` 360 light reveal-timing capture; the phone and tablet instrument `cmp` is 0. Screenshots under `screenshots-plan07/after` were taken again.
+
+Whole-suite runs after the change (same machine): core group 169 failed, 16484 passed, the same failing tests as origin/main (the machine-specific render and deploy failures; 88 of them in `test_golden_giant_render`, `test_golden_render` and `test_updating_screen_mask`, which also fail identically on a clean origin/main checkout). Browser group: 4855 passed on the first pass; the files that failed or errored there with "did not start listening within 10s" (the machine was overloaded after a restart) were rerun together: 1299 passed, 28 failed, of which 26 are the known ones (24 `test_browser_foundations` title scale, 2 `test_browser_ux_04` drop zone) and 2 (`test_browser_leave_dialog_pages`, `test_browser_spacing_tokens`) passed when rerun alone (75 passed). The computed-style instrument was noisy after the restart (animation state of the page-opening reveal, a loading shimmer on `/flights` and the Home drawing differ between two runs of the same origin/main code), so it was compared ignoring animation, transition and opacity properties: the branch equals an origin/main run on every key, three branch runs against three origin/main runs; the phone and tablet instrument (390 and 768px) matches an origin/main run on every key the same way (its own two origin/main runs differ on 19 of 44 keys for the same reason). The one-run byte comparison of the first version of this plan was exact; this one cannot be.
+
 ## Existing tests edited
 
 No assertion was skipped or deleted. Every edit is at 960px or more on a Console page and re-points a 44px floor to the Console contract (28px drawn, 44px hit area only under a coarse pointer) with the existing `tap_floor` / `assert_hit_target` helpers:
@@ -89,13 +96,14 @@ No assertion was skipped or deleted. Every edit is at 960px or more on a Console
 - `companion/browser/test_browser_fleet_sections.py`: the update card button height.
 - `companion/browser/test_browser_version_rows.py`: the left edge of the notes toggle is shared across rows only below 960px (from 960px a version is one line and the toggle follows its date); the shared height above the version is still asserted at every width.
 - `companion/browser/test_browser_console_sweep.py` and `test_browser_console_helpers.py`: the shadow, radius and control probes and the hit-area helper moved to the helpers (public names) so the release test reuses them; `same_drawing_label` now also cuts each label to its first 12 characters after blanking digits, because a relative time that changes its digit count ("9s" to "10s") shifted where the 24-character label ended and made the touch sweep flaky.
+- `companion/browser/test_browser_release_policy_selector.py` (a Phase 73 test, edited on the owner's decision): `test_the_selector_fits_and_its_segments_are_44px_targets` asserts each segment is at least `tap_floor(page, HIT_FLOOR)` high instead of `HIT_FLOOR` (44px). From 960px on a Console page the floor is 28px; below 960px it is still 44px. Nothing else in the file changed and the test keeps its name and every other assertion.
 - `companion/testdata/render_baseline.json`: regenerated.
 
 ## Deviations from Plan
 
 **1. [Rule 3 - Blocking] A second firmware type for the Releases page.** `/update` serves Releases only for a type no frame has; the only such type usable in tests is the gated second hardware, so the seed publishes it under the second-hardware flag, which the servers of the new test and the sweep also receive (`SECOND_HARDWARE_ENV`).
 
-**2. Policy type strip and promote version kept as Phase 73 draws them.** The first version of the CSS made the policy page's type strip a 28px track and the promote version 18px. `test_browser_release_policy_selector.py` (segments are 44px targets at 1280px) and `test_browser_release_policy_promote.py` (version at least 24px) pin both and may not be edited, so the two rules were removed. Consequence: on the policy page the type strip is 44px while the Releases chooser and every button are 28px. See the owner question below.
+**2. Promote version kept as Phase 73 draws it.** The first version of the CSS made the promote version 18px; `test_browser_release_policy_promote.py` (version at least 24px) pins it and may not be edited, so that rule was removed. The policy type strip was first kept at 44px for the same reason; the owner then asked for 28px, and the one assertion that pinned it was re-pointed (see "Existing tests edited").
 
 **3. [Rule 1 - Bug] Flaky label in the existing touch sweep.** See `same_drawing_label` above.
 
@@ -107,7 +115,7 @@ No assertion was skipped or deleted. Every edit is at 960px or more on a Console
 
 ## Late fixes
 
-The full browser run found, after the rules were in, seventeen failures: four test files that assert 44px floors, uppercase-free heading text or a left-aligned notes column on these pages (13 tests, re-pointed, listed above) and two Phase 73 test files that pin the type strip and the promote version (the rules were removed, deviation 2).
+The full browser run found, after the rules were in, seventeen failures: four test files that assert 44px floors, uppercase-free heading text or a left-aligned notes column on these pages (13 tests, re-pointed, listed above) and two Phase 73 test files that pin the type strip and the promote version (the rules were removed at first; the strip rules are back after the owner's decision, see deviation 2).
 
 ## Not run
 
@@ -122,10 +130,5 @@ None.
 ## Threat Flags
 
 None. No route, form field, check or string changed; Pause, Cancel promotion, Resume, Retry, the critical switch, Promote and Install keep their forms, words and colours (asserted in Light and Dark), and the Phase 73 tests run unedited.
-
-## Owner questions
-
-1. The release policy page's hardware type strip (the tabs under the Fleet link) is still 44px tall while every other control on the page is 28px, because a Phase 73 test pins 44px for it. Where to look: the "after" screenshot `console-versions-1280-light.png` (the strip above the rollout card), and `companion/browser/test_browser_release_policy_selector.py` line 61. If you want it 28px like the Releases chooser, that test's 44px floor has to be re-pointed to the Console floor (one line); say so and it is a small follow-up.
-2. The rollout card used a 2px box in its state colour; it is now two 1px lines in that colour, so it reads as a flat section. Say if you want the heavier outline back.
 
 ## Self-Check: PASSED

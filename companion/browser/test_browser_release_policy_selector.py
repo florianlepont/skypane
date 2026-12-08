@@ -7,6 +7,7 @@ import pytest
 
 import release_policy_support as rps
 
+from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_release_policy_helpers import (
     HIT_FLOOR, NEW, ROUTE, SIM, VIEWPORTS, open_page as _open, seed_rollout)
 from companion.browser.test_browser_ux_helpers import (
@@ -58,7 +59,7 @@ def test_the_selector_fits_and_its_segments_are_44px_targets(
         assert links.count() == 2
         for index in range(2):
             link = links.nth(index).bounding_box()
-            assert link["height"] >= HIT_FLOOR - 0.5, (where, index, link)
+            assert link["height"] >= tap_floor(page, HIT_FLOOR) - 0.5, (where, index, link)
             assert link["x"] >= box["x"] - 0.5
             assert link["x"] + link["width"] <= box["x"] + box["width"] + 0.5
         assert nav.locator("a[aria-current=page]").count() == 1
