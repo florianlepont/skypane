@@ -100,7 +100,9 @@ def _open_personal_view(page, server, seed, words, viewport):
     item.wait_for(state="visible")
     for link in row.locator("a.fleet-icon-button").all():
         box = link.bounding_box()
-        assert box["height"] >= MIN_TAP_PX - 0.5 and box["width"] >= MIN_TAP_PX - 0.5
+        # The Console from 960px draws 28px icon buttons for a pointer (44px under touch).
+        floor = 28 if viewport["width"] >= 960 else MIN_TAP_PX
+        assert box["height"] >= floor - 0.5 and box["width"] >= floor - 0.5
     assert not _assert_no_page_overflow(page, "fleet-header", viewport["width"])
     with page.expect_navigation():
         item.click()
