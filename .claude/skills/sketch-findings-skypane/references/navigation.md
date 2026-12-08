@@ -85,7 +85,10 @@ links, current item a solid graphite (ivory in Dark) pill.
 - Footer: Sign out only. Language and Theme live on the Account page; the desktop sidebar has
   no theme or language control.
 Health, Device and Releases have no navigation entry: their pages mark Fleet as current
-(`_FLEET_FOLDED_SLUGS`), and their old addresses redirect (see `page-patterns.md`).
+(`_FLEET_FOLDED_SLUGS`), and their old addresses redirect (see `page-patterns.md`). The Console
+components page (`/components/console`, reached from the System view) is a Console page with its own
+slug, folded into System (`_SYSTEM_FOLDED_SLUGS`): the System entry is the one marked current there,
+never Fleet.
 `nav.frame_tools` ("Frame tools") is a dead string.
 
 ## Console sidebar (from 960px)

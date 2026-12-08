@@ -160,6 +160,31 @@ def test_every_other_sample_of_the_console_family_is_on_the_page(rig):
     assert root.select_one("section#components-console-toast div.toast")
 
 
+def test_the_system_entry_is_the_current_one_and_fleet_is_not(rig):
+    root = parse_html(_page(rig))
+    primary = [n for n in root.select("nav")
+               if n.attrs.get("aria-label") == "Primary navigation"]
+    assert len(primary) == 2
+    for nav in primary:
+        links = nav.select("a")
+        current = [a.attrs["href"] for a in links if a.attrs.get("aria-current") == "page"]
+        assert current == ["/fleet?view=system"]
+        fleet = [a for a in links if a.attrs.get("href") == "/fleet"]
+        assert fleet and not [a for a in fleet if "aria-current" in a.attrs]
+
+
+def test_the_other_unlisted_console_pages_keep_marking_fleet(rig):
+    cookie = fx.admin_cookie(rig.state_dir)
+    for path, expected in (("/fleet", "/fleet"), ("/fleet?view=system", "/fleet?view=system"),
+                           ("/fleet/prepare", "/fleet")):
+        status, _headers, html = fx.get(rig, cookie, path)
+        assert status == 200, path
+        side = [n for n in parse_html(html).select("nav") if "sidebar-nav" in n.attrs["class"]]
+        current = [a.attrs["href"] for a in side[0].select("a")
+                   if a.attrs.get("aria-current") == "page"]
+        assert current == [expected], path
+
+
 def test_the_samples_have_one_landmark_and_no_second_current_page(rig):
     root = parse_html(_page(rig))
     main = root.select_one("main")

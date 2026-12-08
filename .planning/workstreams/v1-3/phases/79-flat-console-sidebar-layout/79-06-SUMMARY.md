@@ -13,7 +13,7 @@ affects: [79-07, 79-08]
 tech-stack:
   added: []
   patterns:
-    - "A Console page that is not in the navigation renders under the Fleet slug (like Prepare), so its shell carries the Console scope"
+    - "The Console components page has its own slug, folded into System in the navigation (the System entry is current, not Fleet) and listed among the Console slugs, so its shell carries the Console scope"
     - "The sample holder (.console-sample) spaces a sample and carries no scope; the key-value rules list it as one more scope next to the frame page"
     - "Console-only link: the second System footer link is console-only markup, so the phone page and its instrument are unchanged"
 key-files:
@@ -41,7 +41,7 @@ key-files:
     - .claude/skills/sketch-findings-skypane/references/page-patterns.md
     - .claude/skills/sketch-findings-skypane/references/tokens-and-theming.md
 decisions:
-  - "The page is registered as GET /components/console in companion/console/components.py and rendered with the Fleet slug, so the shell carries dashboard-shell--console (the sidebar marks Fleet current, as on Prepare)"
+  - "The page is registered as GET /components/console in companion/console/components.py and rendered with its own slug, which the navigation folds into System and the Console scope, so the shell carries dashboard-shell--console and the sidebar marks System current"
   - "The existing /components page and components_page.py are byte for byte unchanged"
   - "The manifest console section lists 5 colours per theme and 12 lengths; completeness is checked against every rule of the served Console sheets"
   - "An inset zero-blur spread (a segmented control's 1px outline, a hollow status dot's ring) counts as an edge, not a shadow, in the sweep"
@@ -63,7 +63,7 @@ An administrator-only "Console components" page now shows every Console variant 
 
 ## What was built
 
-- **Page** (`companion/pages/components_console.py`, route in `companion/console/components.py`): `/components/console`, admin only (a plain user and a signed-out visitor get the unknown-address answer, pinned by an in-process test and the access matrix). It is a Console page (Fleet slug, so the shell carries `dashboard-shell--console`), not in the sidebar. Samples: sidebar item (current and not), key-value rows with their 14px icon plus an action row without one, list rows, a 32px table, details rows (closed and open), the back link (made visible for the sample), Editor thumbnail, dashed empty frame, dimmed inherited picture and dashed add slot, a flat toast, and the wizard.
+- **Page** (`companion/pages/components_console.py`, route in `companion/console/components.py`): `/components/console`, admin only (a plain user and a signed-out visitor get the unknown-address answer, pinned by an in-process test and the access matrix). It is a Console page (own slug folded into System, so the shell carries `dashboard-shell--console` and System is the current entry), not in the sidebar. Samples: sidebar item (current and not), key-value rows with their 14px icon plus an action row without one, list rows, a 32px table, details rows (closed and open), the back link (made visible for the sample), Editor thumbnail, dashed empty frame, dimmed inherited picture and dashed add slot, a flat toast, and the wizard.
 - **Wizard**: four `<section class="console-wizard" id="components-wizard-step-N">`, each with `console_only.wizard_progress_html` (the four step names reused from the pending screen, "Step N of 4" in words, `aria-current="step"`), one `.console-wizard__panel` and `.console-wizard__actions` (Back secondary, Continue or Finish primary, 28px). Every action is an in-page `#` link; no form, no query, nothing posted, no step logic.
 - **Link**: the System view's footer gets a second link, wrapped as console-only markup so the phone page and the phone instrument do not change.
 - **CSS** (`style-console.css`, 1405 lines, limit 1500): `.console-wizard__panel`, `.console-wizard__actions`, the spacing holders, the back link shown at every width when it has no `hidden` attribute, and `.console-sample` listed as one more scope of the key-value row rules. `style-console-lists.css` carries the three fixes below.
@@ -105,7 +105,7 @@ No existing assertion was changed, skipped or deleted. Additive edits only:
 
 **2. [Rule 1 - Bug] Three Console rules fixed** (see above), found by the sweep.
 
-**3. Slug.** The plan asks for "a slug that belongs to the Console space"; the page uses the Fleet slug, as Prepare does, so no change to `ui/nav.py` was needed. The sidebar marks Fleet current on this page.
+**3. Slug.** The page first used the Fleet slug, as Prepare does. On the owner's answer it now has its own slug (`components/console`), listed among the Console slugs and folded into System in `ui/nav.py` (`_SYSTEM_FOLDED_SLUGS`); the sidebar and the tab bar mark System, not Fleet, current. Fleet, the System view and Prepare keep their behaviour (pinned by a test).
 
 **4. Back link rule.** The base back-link rule only showed the link between 960 and 1199px; its shape now applies from 960px and the sample (which has no `hidden` attribute) is shown at every width. Real back links keep `hidden` and the 960 to 1199px display rule.
 
@@ -130,7 +130,7 @@ None. The new route is admin-only through `route_types.ADMIN_ONLY` (pinned by th
 
 ## Owner questions
 
-1. The new page keeps Fleet marked current in the sidebar (it renders under the Fleet slug, like Prepare). Is that acceptable, or should it have its own marked entry (for example System, from where it is linked)?
-2. The wizard sample's four panel texts ("Prepare the frame", "Flash the frame", "Pair the frame", "Wait for the frame") are indicative sample sentences. Keep them, or leave the panel to the heading only?
+1. Answered by the owner: the sidebar marks System current on this page (applied, see deviation 3).
+2. Answered by the owner: keep the short wizard panel sentences (no change).
 
 ## Self-Check: PASSED

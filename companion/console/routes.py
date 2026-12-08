@@ -68,6 +68,8 @@ SECTION_NAV_LABEL = i18n.msg("nav.administration_sections", "Administration sect
 SYSTEM_VIEW_QUERY = "view"
 SYSTEM_VIEW_VALUE = "system"
 SYSTEM_ROUTE = "%s?%s=%s" % (FLEET_ROUTE, SYSTEM_VIEW_QUERY, SYSTEM_VIEW_VALUE)
+# Reached from the System view and not in the navigation: its page marks System as current.
+COMPONENTS_CONSOLE_ROUTE = "/components/console"
 
 # (key, path, label) in display order. A link is rendered only when a GET
 # route for its path exists.

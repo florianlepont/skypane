@@ -25,10 +25,9 @@ def handle_components_get(h, m):
 def handle_components_console_get(h, m):
     from companion.console import routes as console_routes
     from companion.pages import components_console
-    # Under the Fleet slug, like the other Console pages that are not in the navigation, so
-    # the shell carries the Console scope.
+    # Under its own slug, which the navigation folds into System and the Console scope.
     return h._console_page(
-        console_routes.FLEET_ROUTE, components_console.TITLE, components_console.render,
+        console_routes.COMPONENTS_CONSOLE_ROUTE, components_console.TITLE, components_console.render,
         purpose_msg=components_console.PURPOSE)
 
 
