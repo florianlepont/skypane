@@ -50,6 +50,15 @@ config-203-0-113-10.nip.io {
     # Accept-Encoding, and the device protocol is not touched here.
     encode zstd gzip
 
+    # Owner command endpoint (deploy/skypane-ops.service). Caddy runs a
+    # path-matched reverse_proxy before the unmatched one below, so
+    # /api/ops/* never reaches the companion. When the unit is not running
+    # this answers 502 and nothing else changes.
+    request_body /api/ops/* {
+        max_size 1MB
+    }
+    reverse_proxy /api/ops/* 127.0.0.1:8644
+
     reverse_proxy 127.0.0.1:8643
 
     # Same HSTS policy as the device block above: no preload, no

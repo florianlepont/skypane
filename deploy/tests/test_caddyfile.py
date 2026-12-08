@@ -248,3 +248,12 @@ def test_env_example_loopback_flag_is_only_commented_out():
     assert all(ln.startswith("#") for ln in lines)
     text = _ENV_EXAMPLE.read_text()
     assert "NEVER" in text
+
+
+def test_ops_endpoint_is_proxied_on_the_companion_host_only():
+    blocks = _site_blocks(_render("pub.example.org", "cfg.example.org").stdout)
+    companion = blocks["cfg.example.org"]
+    assert "reverse_proxy /api/ops/* 127.0.0.1:8644" in companion
+    assert "request_body /api/ops/*" in companion
+    assert "max_size 1MB" in companion
+    assert "/api/ops/" not in blocks["pub.example.org"]

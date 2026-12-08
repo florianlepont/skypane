@@ -1017,7 +1017,7 @@ see `deploy/README.md` for the full runbook). The host is referred to here
 only as `<public-host>` for the device protocol and `<companion-host>` for the
 configuration interface, never by a real address.
 
-**Eight systemd units** run the system (`deploy/*.service`, `deploy/*.timer`):
+**Nine systemd units** run the system (`deploy/*.service`, `deploy/*.timer`):
 
 - **`skypane-byos.service`** runs `stub-server/byos_server.py` as a dedicated
   `skypane` user, `Restart=always`. It binds to `127.0.0.1` (`--bind`), its
@@ -1035,6 +1035,11 @@ configuration interface, never by a real address.
   `stub-server/byos_server.py` and has no route that runs a poll cycle.
 - **`skypane-backup.service` / `skypane-backup.timer`**: a nightly oneshot
   (03:15 UTC plus a random delay of up to ten minutes) running `deploy/backup/skypane_backup.py`.
+- **`skypane-ops.service`** runs `deploy/ops/skypane_ops.py`, the owner
+  command endpoint: one shell command per authenticated HTTPS request on
+  `/api/ops/*` of the companion hostname, run as `ubuntu`. It is unsandboxed
+  on purpose, because it stands in for an SSH login, and inert until the
+  owner creates `/etc/skypane/ops-token` and enables it (deploy/README.md).
 - **`skypane-history-maintenance.service` / `skypane-history-maintenance.timer`**:
   a nightly oneshot (04:00 UTC, after the backup) running
   `server/history_maintenance.py`, with no network and write access to the

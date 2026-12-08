@@ -407,6 +407,10 @@ if [ "${REDEPLOY}" != "1" ]; then
     # in the enable line below, the start lines or the probe: a deploy only
     # restarts it when it is already running, to pick up a changed unit.
     systemctl try-restart skypane-history-maintenance.timer || :
+    # The owner command endpoint is enabled once by the owner after the
+    # token exists (deploy/README.md "Owner command endpoint"), so, like
+    # the timer above, a deploy only restarts it when it already runs.
+    systemctl try-restart skypane-ops.service || :
     systemctl enable skypane-byos.service skypane-companion.service skypane-poll.timer skypane-backup.timer
 
     echo "==> Swapping current -> releases/${SHA}"
@@ -556,6 +560,7 @@ if [ "${PROBE_OK}" != "1" ]; then
     systemctl restart skypane-byos.service || :
     systemctl restart skypane-companion.service || :
     systemctl restart skypane-poll.timer || :
+    systemctl try-restart skypane-ops.service || :
 
     probe_once || :
     warn_if_fleet_db_is_newer

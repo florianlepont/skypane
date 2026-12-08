@@ -1190,3 +1190,32 @@ def test_history_maintenance_journal_is_printed_on_a_failed_probe(
         line.startswith("journalctl") and "skypane-history-maintenance.service" in line
         for line in fake_root.call_log.read_text().splitlines()
     )
+
+
+def test_ops_unit_is_installed_but_never_enabled_or_started(fake_root, fake_release, run_activate):
+    _deploy_ok(fake_release, run_activate, "ff00001")
+    _deploy_ok(fake_release, run_activate, "ff00002")
+
+    assert (fake_root.unit_dir / "skypane-ops.service").is_file()
+    for line in fake_root.call_log.read_text().splitlines():
+        if line.startswith(("systemctl enable", "systemctl start", "systemctl restart")):
+            assert "skypane-ops" not in line, line
+
+
+def test_ops_unit_is_restarted_only_if_running_after_a_reload(fake_root, fake_release, run_activate):
+    _deploy_ok(fake_release, run_activate, "ff00011")
+
+    log = fake_root.call_log.read_text()
+    assert log.index("systemctl daemon-reload") < log.index(
+        "systemctl try-restart skypane-ops.service")
+
+
+def test_ops_unit_follows_a_rollback(fake_root, fake_release, run_activate):
+    _deploy_ok(fake_release, run_activate, "ff00021")
+    fake_release("ff00022")
+
+    result = run_activate("ff00022", FAKE_INACTIVE="skypane-companion.service", PROBE_TIMEOUT_S="1")
+
+    assert result.returncode != 0
+    # One try-restart per unit install (two deploys) and one on the rollback.
+    assert fake_root.call_log.read_text().count("systemctl try-restart skypane-ops.service") == 3

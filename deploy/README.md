@@ -32,6 +32,7 @@ after the SSH hardening step has run.
 | `skypane-companion.service` | Runs `companion/app.py` as the `skypane` user, bound to loopback — the companion configuration web interface |
 | `skypane-backup.service` / `.timer` | Nightly (03:15 UTC) oneshot snapshot of `/opt/skypane/state` into `/var/lib/skypane-backup/archives` — see "Backups" below |
 | `skypane-history-maintenance.service` / `.timer` | Nightly (04:00 UTC) oneshot that rolls every frame's old battery readings up into hourly rows and prunes them, and clears diagnostic data older than 90 days; installed by every deploy, enabled once by the owner — see "History maintenance" below |
+| `skypane-ops.service`, `ops/skypane_ops.py` | Owner command endpoint: runs one shell command per authenticated HTTPS request as `ubuntu`, for an operator who can only reach the VPS over HTTPS; installed by every deploy, inert until the owner creates its token and enables it — see "Owner command endpoint" below |
 | `Caddyfile` | Template for SkyPane's own Caddy site file, `/etc/caddy/sites/skypane.caddy` (site blocks only, imported by the shared host Caddyfile — see "Caddy layout" below). Reverse-proxies the public hostname to `127.0.0.1:8642` (device protocol) and a second hostname to `127.0.0.1:8643` (companion interface; `config-<public-host>` by default, or its own domain), both with Caddy's automatic Let's Encrypt HTTPS and HSTS |
 | `render_caddyfile.sh` | The one anchored, hostname-validated renderer `activate.sh` uses to turn `Caddyfile` into `/etc/caddy/sites/skypane.caddy` |
 | `provision.sh` | Idempotent first-run setup on a fresh Ubuntu VPS: service user, packages, root-owned venv and `releases/`, `/etc/caddy/sites/`, the `skypane-backup` user/directories, ufw, SSH hardening |
@@ -1846,6 +1847,60 @@ Caddy's access log redacts the `Authorization` header (see the comments in
 `deploy/Caddyfile`), and the companion never logs a header. The `since`
 query string is logged by Caddy; it is a time, not a secret. No Caddyfile
 change is needed for this route.
+
+## Owner command endpoint
+
+`skypane-ops.service` runs `deploy/ops/skypane_ops.py` on `127.0.0.1:8644`.
+Caddy forwards `/api/ops/*` on the companion hostname to it. It exists for an
+operator whose only way out is an HTTPS proxy, such as a Claude cloud
+session: SSH cannot leave that environment, but HTTPS can.
+
+| Route | What it does |
+|-------|--------------|
+| `GET /api/ops/health` | `{"ok": true}` when the token matches |
+| `POST /api/ops/exec` | Runs `{"command": "...", "timeout_s": 120, "stdin": ""}` with `bash -c` and answers `exit_code`, `stdout`, `stderr`, `timed_out`, `duration_s`, `stdout_truncated`, `stderr_truncated` |
+
+The command runs as `ubuntu` with its passwordless sudo, exactly like an SSH
+login, so **the token is as powerful as the owner's SSH key**. The unit is
+deliberately unsandboxed for that reason, and CI's offline exposure score
+skips it by name. Timeouts go up to 900 s, and each output is capped at
+2 MiB. At most four commands run at once, and a timeout kills the whole
+process group. Ten failed attempts in a minute block a client for the rest
+of that minute. Each run writes one JSON line to the journal (client, exit
+code, duration and the first 300 characters of the command), never the
+output: `journalctl -u skypane-ops`.
+
+### Turn it on (once, over SSH)
+
+Every deploy installs the unit. It stays inert (`ConditionPathExists`) until
+the token file exists:
+
+```bash
+sudo install -d -m 0700 /etc/skypane
+python3 -c "import secrets; print(secrets.token_urlsafe(48))" | sudo tee /etc/skypane/ops-token >/dev/null
+sudo chmod 0600 /etc/skypane/ops-token
+sudo systemctl enable --now skypane-ops
+sudo cat /etc/skypane/ops-token
+```
+
+Then, in the claude.ai cloud environment settings, add a network secret:
+type `Bearer`, allowed site = the companion hostname, path prefix
+`/api/ops/`, header `Authorization` with prefix `Bearer`, and the token as
+the value. The session never sees the token. From the session,
+`python3 scripts/vps_exec.py --health` checks it, and
+`python3 scripts/vps_exec.py -- 'systemctl status caddy'` runs a command.
+
+A deploy only `try-restart`s the unit (after the swap and after a
+rollback), which loads the new release's script. To restart it from a
+command it is running, detach the restart:
+`sudo systemd-run --on-active=3 systemctl restart skypane-ops`.
+
+### Rotate or revoke
+
+To rotate, write a new token into `/etc/skypane/ops-token`, run
+`sudo systemctl restart skypane-ops` and update the network secret. To
+revoke, run `sudo systemctl disable --now skypane-ops` and delete the file.
+Caddy then answers 502 on `/api/ops/`.
 
 ## Verifying the deployment
 
