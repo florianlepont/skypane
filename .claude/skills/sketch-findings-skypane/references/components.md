@@ -139,9 +139,9 @@ the base entry above stays the contract everywhere else. Each later Console plan
 - **Release surfaces:** a frame's Versions page, the fleet release policy page (rollout bar, policy rows, promote
   panel, paused releases, frames in error) and Releases use the existing classes and no new markup. Cards
   (`.update-cta`, `.update-hist__list`, `.update-confirm`, `.promote .group--panel`) are sections between two hairlines
-  with no fill, shadow or corner; a version is one 34px row with its chips and a quiet text action; the policy
-  groups share the key-value row rules of the frame page. Buttons and the Releases type chooser are 28px; the
-  policy page's type strip keeps its 44px segments and the promote version its large mono size. The rollout segments, the chips, the dots and the button colours are the base ones, so a
+  with no fill, shadow or corner, except the rollout card, which keeps its 2px outline in the colour of its state; a version is one 34px row with its chips and a quiet text action; the policy
+  groups share the key-value row rules of the frame page. Buttons, the Releases type chooser and the policy
+  page's type strip are 28px, and the promote version keeps its large mono size. The rollout segments, the chips, the dots and the button colours are the base ones, so a
   state is still read from its words and its colour, never the colour alone. An isolated stack gives the controls
   their invisible 44px hit area under a coarse pointer.
 - **Touch rule for rows:** the same drawing for every pointer. Under a coarse pointer a row's controls get an
