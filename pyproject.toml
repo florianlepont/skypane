@@ -90,7 +90,7 @@ sigterm = true
 # requests, stdlib) never count toward the measurement. deploy/tests/
 # itself and deploy/render_caddyfile.sh (a shell script) are
 # deliberately not listed here.
-source = ["server", "stub-server", "companion", "deploy/backup"]
+source = ["server", "stub-server", "companion", "deploy/backup", "deploy/ops"]
 
 omit = [
     # The measuring instrument, not the thing being measured. Leading `*/`
@@ -139,6 +139,7 @@ check_untyped_defs = true
 # a future module is annotated end to end - a module half-covered here
 # would give a false sense of the check's reach.
 files = [
+    "deploy/ops/skypane_ops.py",
     "server/device_policy.py",
     "server/label_qr.py",
     "server/state_store.py",

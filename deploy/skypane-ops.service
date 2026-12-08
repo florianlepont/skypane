@@ -1,0 +1,34 @@
+[Unit]
+Description=SkyPane owner command endpoint (deploy/ops/skypane_ops.py)
+# Runs one shell command per authenticated HTTPS request, for an operator
+# whose only way out is an HTTPS proxy (deploy/README.md "Owner command
+# endpoint"). Caddy forwards /api/ops/* on the companion hostname to
+# 127.0.0.1:8644; ufw denies the port from outside and the process binds
+# loopback itself.
+#
+# Off until the owner creates /etc/skypane/ops-token and enables the unit
+# once: activate.sh never enables or starts it, it only try-restarts it to
+# pick up a changed unit or script.
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/skypane/ops-token
+
+[Service]
+Type=simple
+# The SSH login account, with its passwordless sudo: the endpoint is meant
+# to stand in for an SSH session, so it is deliberately not sandboxed
+# (no NoNewPrivileges, no ProtectSystem), unlike every other SkyPane unit.
+User=ubuntu
+Group=ubuntu
+# The token file stays root-only (0600); systemd copies it into a
+# per-service credential directory that only this unit can read.
+LoadCredential=ops-token:/etc/skypane/ops-token
+# Distro python and stdlib only, so a broken venv or release dependency
+# never takes this way in down with it.
+ExecStart=/usr/bin/python3 /opt/skypane/current/deploy/ops/skypane_ops.py \
+    --bind 127.0.0.1 --port 8644
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

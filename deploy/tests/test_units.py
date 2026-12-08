@@ -349,3 +349,19 @@ def test_offline_security_score_at_or_under_threshold(unit):
     assert result.returncode == 0, (
         "%s exceeded the offline exposure threshold:\n%s" % (unit, result.stdout + result.stderr)
     )
+
+
+def test_ops_service_shape():
+    service = _parse_unit("skypane-ops.service")
+    assert service["Unit"]["ConditionPathExists"] == "/etc/skypane/ops-token"
+    assert service["Service"]["User"] == "ubuntu"
+    assert service["Service"]["LoadCredential"] == "ops-token:/etc/skypane/ops-token"
+    cmd = shlex.split(_execstart_full_command("skypane-ops.service"))
+    assert cmd[:2] == ["/usr/bin/python3", "/opt/skypane/current/deploy/ops/skypane_ops.py"]
+    assert cmd[cmd.index("--bind") + 1] == "127.0.0.1"
+    assert cmd[cmd.index("--port") + 1] == "8644"
+    assert "EnvironmentFile" not in service["Service"]
+
+
+def test_ops_service_script_exists_at_its_release_layout_path():
+    assert (_REPO_ROOT / "deploy" / "ops" / "skypane_ops.py").is_file()
