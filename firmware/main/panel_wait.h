@@ -19,3 +19,10 @@
  * own delay and timeout stay in force after the call. */
 int32_t fp_panel_wait_step(int busy_pin, int32_t remaining_ms,
                            fp_busy_driver_t driver);
+
+/* Busy waits that reached their driver's timeout since the last delivered
+ * X-Diag report (RTC memory, lost on power-on). */
+uint32_t fp_panel_wait_timeouts(void);
+
+/* Called once a report carrying the count was delivered. */
+void fp_panel_wait_timeouts_clear(void);

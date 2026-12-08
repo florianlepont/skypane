@@ -45,6 +45,14 @@ uint32_t fp_wifi_attempts(void);
 /* 0 if unknown (not connected, or no AP info available). */
 int fp_wifi_rssi(void);
 
+/* For the X-Diag report: the wifi_err_reason_t code of the last disconnect
+ * before an IP was obtained, kept across deep sleep (0 for none since the
+ * last clear), and the primary channel of the last joined access point
+ * (0 unknown). Neither carries the network name or an address. */
+int fp_wifi_last_reason(void);
+void fp_wifi_clear_last_reason(void);
+int fp_wifi_channel(void);
+
 /* Radio off before deep sleep — this is what makes the radio-off-
  * before-sleep guarantee true, and matters directly for battery life. */
 void fp_wifi_stop(void);

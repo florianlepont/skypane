@@ -246,6 +246,22 @@ Exit code 0 is a verdict (`demonstrated`, `not demonstrated` or `rejected`: any 
 
 On the committed export of the 13.3 inch frame the two halves of 2026-11-28 to 2026-12-06 give `not demonstrated`.
 
+### Telemetry cost check (DIAG-05)
+
+    python3 hardware/wakeclaim.py bound EXPORT --pre START,END --post START,END \
+        --metric {p_aw,p_aw_check,wifi_ms} [--out FILE]
+
+The other direction from the duration comparison: it checks that a release did not make a device-reported duration longer than the owner accepted for the `X-Diag` telemetry (owner's decision of 2026-12-08). It reads the same windows, leaves out the same wakes after a firmware change, and refuses on the same rules (each window at least 48 h, at least 100 redraw wakes for `p_aw` and 200 wakes otherwise, same regime). `p_aw_check` is the awake time of no-change wakes, the one most sensitive to a longer request.
+
+| Element | Rule |
+|---------|------|
+| Statistics | median and 95th percentile (nearest rank) of each window, and their rise `(post - pre) / pre` |
+| Within | median rise at most 5 percent and 95th-percentile rise at most 10 percent |
+| Exceeded | either rise above its bound |
+| Rejected | any of the guard rails G1 to G3 above breached |
+
+Run it for `p_aw`, `p_aw_check` and `wifi_ms` on each of the owner's frames, the pre window being the 48 h before the update and the post window the 48 h after it. With one day of observation before promotion (owner's decision of the same day), the post windows close after the promotion; an `exceeded` or `rejected` verdict on either frame pauses the release.
+
 ### Energy comparison
 
 The panel wait cannot change the device-reported draw time, which is set by the panel controller, so its effect can only show in the voltage fall. The bundle is therefore compared with the days interleaved: the bundle acts on odd UTC days and not on even days, by one runtime switch for the three changes. Per arm, the voltage fall is the pooled within-day slope of hourly medians; polls within 1 h of a day boundary, the 3 h after a restart and the 24 h after a charge are left out; the voltage stays within 30 mV in every day. The energy comparison is demonstrated if the 95 percent range of the difference of the falls (off minus on) excludes zero and the difference is at least 10 percent of the fall with the bundle off. The smallest effect this can resolve in 96 h is about 25 to 30 percent of the fall on the 13.3 inch frame and 15 to 20 percent on the 7.3 inch frame; that is an assumption, not a result.

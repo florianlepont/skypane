@@ -41,6 +41,12 @@
  * after such a reset (diag_state.c). */
 #define FP_NVS_DIAG_RESET_N "diag_rst_n"
 
+/* The last abnormal reset not yet reported, as X-Diag cs and rr: one u16,
+ * the stage index (FP_DIAG_STAGES) in the high byte and the reset reason in
+ * the low byte. Written with diag_rst_n on a boot after such a reset and
+ * erased after a check-in the server answered with 200. */
+#define FP_NVS_DIAG_CRASH "diag_crash"
+
 /* The failed-wake ring sent as X-Diag fw: a versioned, CRC-checked blob
  * (diag_ring.c), written on a failed wake and erased after a check-in the
  * server accepted. In NVS, not RTC memory, because it must outlive a power

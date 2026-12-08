@@ -5,6 +5,8 @@ Standard library only.
 
     python3 hardware/wakeclaim.py duration EXPORT --pre START,END --post START,END \\
         --metric {p_aw,wifi_ms} [--d-min-ms N | --frame {13.3,7.3}] [--out FILE]
+    python3 hardware/wakeclaim.py bound EXPORT --pre START,END --post START,END \\
+        --metric {p_aw,p_aw_check,wifi_ms} [--out FILE]
 
 Two windows of one export are compared on a device-reported duration: the
 total awake time of redraw wakes (`p_aw`, the previous-wake record of the next
@@ -22,6 +24,14 @@ retry share) turn any verdict into "rejected". The tool refuses (exit 2)
 instead of giving a verdict when a window is too short, holds too few wakes,
 or runs a different regime from the other window. Exit 0 is any verdict, 1 a
 usage error.
+
+The bound check is the other direction: did a change make a duration longer
+than the owner accepted? It compares the median and the 95th percentile
+(nearest rank) of the two windows and says "within" only when the median
+rose by at most BOUND_MEDIAN and the 95th percentile by at most BOUND_P95
+(the owner's accepted cost of the X-Diag telemetry, hardware/WAKE-ENERGY.md), "exceeded"
+otherwise; the same refusals and guard rails apply, a guard-rail breach
+giving "rejected". `p_aw_check` is the awake time of no-change wakes.
 
 The statistics, exclusions, regime check and guard rails are plain functions
 over two lists of joined wakes (`load_wakes`), so a caller can feed them the
@@ -47,8 +57,14 @@ _spec.loader.exec_module(wm)
 lt = wm.lt
 
 METRICS = ("p_aw", "wifi_ms")
-# Minimum wakes per sample: redraw wakes for p_aw, every wake for wifi_ms.
-MIN_WAKES = {"p_aw": 100, "wifi_ms": 200}
+BOUND_METRICS = ("p_aw", "p_aw_check", "wifi_ms")
+# Minimum wakes per sample: redraw wakes for p_aw, no-change wakes for
+# p_aw_check, every wake for wifi_ms.
+MIN_WAKES = {"p_aw": 100, "p_aw_check": 200, "wifi_ms": 200}
+# Largest accepted relative increase, post against pre: the owner's bound for
+# the X-Diag telemetry (hardware/WAKE-ENERGY.md, telemetry cost check).
+BOUND_MEDIAN = 0.05
+BOUND_P95 = 0.10
 # Smallest effect worth claiming, in milliseconds: at least five times the
 # day-to-day wander of the daily medians and at least the smallest saving the
 # lever could give.
@@ -132,12 +148,17 @@ def exclude_after_resets(wakes, resets, hours):
 
 
 def metric_values(wakes, metric):
-    """The sample of a metric: p_aw of redraw wakes that ended ok, or wifi_ms of
-    every wake."""
-    if metric == "p_aw":
+    """The sample of a metric: p_aw of redraw wakes that ended ok, p_aw_check of
+    no-change wakes, or wifi_ms of every wake."""
+    if metric in ("p_aw", "p_aw_check"):
+        cls = "redraw" if metric == "p_aw" else "nochange"
         return [w["awake_ms"] for w in wakes
-                if w["cls"] == "redraw" and w["outcome"] == "ok" and w["awake_ms"] is not None]
+                if w["cls"] == cls and w["outcome"] == "ok" and w["awake_ms"] is not None]
     return [w["wifi_ms"] for w in wakes if w["wifi_ms"] is not None]
+
+
+def _noun(metric):
+    return {"p_aw": "redraw wakes", "p_aw_check": "no-change wakes"}.get(metric, "wakes")
 
 
 # --- Statistics, regime, guard rails ---------------------------------------------
@@ -239,7 +260,7 @@ def compare_arms(ref, test, metric, d_min_ms, min_wakes=None, check_regime=True,
     demonstrated with the statistics, threshold, guard rails and components.
     """
     min_wakes = MIN_WAKES[metric] if min_wakes is None else min_wakes
-    noun = "redraw wakes" if metric == "p_aw" else "wakes"
+    noun = _noun(metric)
     ref_v, test_v = metric_values(ref, metric), metric_values(test, metric)
     reasons = ["%s has %d %s, at least %d are needed" % (label, len(v), noun, min_wakes)
                for label, v in zip(labels, (ref_v, test_v)) if len(v) < min_wakes]
@@ -261,6 +282,55 @@ def compare_arms(ref, test, metric, d_min_ms, min_wakes=None, check_regime=True,
     result.update({"verdict": verdict, "stats": stats, "guard_rails": rails})
     if metric == "p_aw":
         result["components"] = component_medians(ref, test)
+    return result
+
+
+# --- Bound check ------------------------------------------------------------------
+
+
+def percentile(values, q):
+    """Nearest-rank percentile (q in 0..100) of a non-empty sample."""
+    ordered = sorted(values)
+    rank = max(1, math.ceil(q / 100.0 * len(ordered)))
+    return ordered[rank - 1]
+
+
+def _rise(pre, post):
+    return (post - pre) / pre if pre else (0.0 if post == pre else math.inf)
+
+
+def bound_statistics(ref, test):
+    """Median and 95th percentile of each sample and their relative rises."""
+    out = {"n_ref": len(ref), "n_test": len(test),
+           "median_ref": statistics.median(ref), "median_test": statistics.median(test),
+           "p95_ref": percentile(ref, 95), "p95_test": percentile(test, 95)}
+    out["median_rise"] = _rise(out["median_ref"], out["median_test"])
+    out["p95_rise"] = _rise(out["p95_ref"], out["p95_test"])
+    return out
+
+
+def compare_bound(ref, test, metric, min_wakes=None, labels=("pre", "post")):
+    """Refused (with reasons), or rejected (a guard-rail breach), exceeded or
+    within, against BOUND_MEDIAN and BOUND_P95."""
+    min_wakes = MIN_WAKES[metric] if min_wakes is None else min_wakes
+    ref_v, test_v = metric_values(ref, metric), metric_values(test, metric)
+    reasons = ["%s has %d %s, at least %d are needed" % (label, len(v), _noun(metric), min_wakes)
+               for label, v in zip(labels, (ref_v, test_v)) if len(v) < min_wakes]
+    reasons += regime_reasons(ref, test, labels)
+    result = {"metric": metric, "min_wakes": min_wakes, "bound_median": BOUND_MEDIAN,
+              "bound_p95": BOUND_P95, "refused": bool(reasons), "reasons": reasons,
+              "verdict": None}
+    if reasons:
+        return result
+    stats = bound_statistics(ref_v, test_v)
+    rails = guard_rails(ref, test)
+    if any(g["breach"] for g in rails.values()):
+        verdict = "rejected"
+    elif stats["median_rise"] > BOUND_MEDIAN or stats["p95_rise"] > BOUND_P95:
+        verdict = "exceeded"
+    else:
+        verdict = "within"
+    result.update({"verdict": verdict, "stats": stats, "guard_rails": rails})
     return result
 
 
@@ -289,35 +359,68 @@ def _select_window(wakes, resets, window, fw, reset_hours):
     return exclude_after_resets(chosen, resets, reset_hours)
 
 
+def _report_inputs(raw, name, pre, post, opts):
+    return {"export": name, "export_sha256": hashlib.sha256(raw).hexdigest(),
+            "metric": opts["metric"], "min_hours": opts["min_hours"],
+            "reset_hours": opts["reset_hours"],
+            "pre": [pre[0].isoformat(), pre[1].isoformat()],
+            "post": [post[0].isoformat(), post[1].isoformat()],
+            "pre_fw": opts["pre_fw"], "post_fw": opts["post_fw"]}
+
+
+def _windows(raw, pre, post, opts, report):
+    """(pre wakes, post wakes), or None after filling the report's refusal."""
+    try:
+        wakes, resets, info = load_wakes(raw, opts["device_filter"])
+    except wm.Refusal as exc:
+        report["reasons"] = exc.reasons
+        return None
+    report["inputs"]["device_filter"] = info
+    pre_w, pre_out = _select_window(wakes, resets, pre, opts["pre_fw"], opts["reset_hours"])
+    post_w, post_out = _select_window(wakes, resets, post, opts["post_fw"], opts["reset_hours"])
+    report["left_out_after_reset"] = {"pre": pre_out, "post": post_out}
+    return pre_w, post_w
+
+
+def _short_windows(pre, post, min_hours):
+    return ["%s window is %.1f h, at least %g h are needed" % (label, hours, min_hours)
+            for label, hours in (("pre", (pre[1] - pre[0]).total_seconds() / 3600),
+                                 ("post", (post[1] - post[0]).total_seconds() / 3600))
+            if hours < min_hours]
+
+
 def build_duration_report(raw, name, pre, post, opts):
     """The report dict for two windows of an export (bytes). Never raises for
     data that cannot be compared: `refused` is true and `reasons` says why.
     `opts`: metric, d_min_ms, min_hours, min_wakes, reset_hours, pre_fw, post_fw,
     device_filter.
     """
-    report = {
-        "inputs": {"export": name, "export_sha256": hashlib.sha256(raw).hexdigest(),
-                   "metric": opts["metric"], "d_min_ms": opts["d_min_ms"],
-                   "min_hours": opts["min_hours"], "reset_hours": opts["reset_hours"],
-                   "pre": [pre[0].isoformat(), pre[1].isoformat()],
-                   "post": [post[0].isoformat(), post[1].isoformat()],
-                   "pre_fw": opts["pre_fw"], "post_fw": opts["post_fw"]},
-        "energy_or_current": False, "refused": True, "reasons": [], "verdict": None}
-    try:
-        wakes, resets, info = load_wakes(raw, opts["device_filter"])
-    except wm.Refusal as exc:
-        report["reasons"] = exc.reasons
+    inputs = _report_inputs(raw, name, pre, post, opts)
+    inputs["d_min_ms"] = opts["d_min_ms"]
+    report = {"inputs": inputs, "energy_or_current": False, "refused": True,
+              "reasons": [], "verdict": None}
+    arms = _windows(raw, pre, post, opts, report)
+    if arms is None:
         return report
-    report["inputs"]["device_filter"] = info
-    pre_w, pre_out = _select_window(wakes, resets, pre, opts["pre_fw"], opts["reset_hours"])
-    post_w, post_out = _select_window(wakes, resets, post, opts["post_fw"], opts["reset_hours"])
-    report["left_out_after_reset"] = {"pre": pre_out, "post": post_out}
-    result = compare_arms(pre_w, post_w, opts["metric"], opts["d_min_ms"], opts["min_wakes"],
-                          labels=("pre", "post"))
-    short = ["%s window is %.1f h, at least %g h are needed" % (label, hours, opts["min_hours"])
-             for label, hours in (("pre", (pre[1] - pre[0]).total_seconds() / 3600),
-                                  ("post", (post[1] - post[0]).total_seconds() / 3600))
-             if hours < opts["min_hours"]]
+    result = compare_arms(arms[0], arms[1], opts["metric"], opts["d_min_ms"],
+                          opts["min_wakes"], labels=("pre", "post"))
+    short = _short_windows(pre, post, opts["min_hours"])
+    if short:
+        result = {"refused": True, "verdict": None, "reasons": short + result["reasons"]}
+    report.update(result)
+    return report
+
+
+def build_bound_report(raw, name, pre, post, opts):
+    """The bound-check report for two windows of an export (bytes); refusals
+    as in build_duration_report. `opts` as there, without d_min_ms."""
+    report = {"inputs": _report_inputs(raw, name, pre, post, opts),
+              "energy_or_current": False, "refused": True, "reasons": [], "verdict": None}
+    arms = _windows(raw, pre, post, opts, report)
+    if arms is None:
+        return report
+    result = compare_bound(arms[0], arms[1], opts["metric"], opts["min_wakes"])
+    short = _short_windows(pre, post, opts["min_hours"])
     if short:
         result = {"refused": True, "verdict": None, "reasons": short + result["reasons"]}
     report.update(result)
@@ -359,7 +462,7 @@ def print_duration_report(report, out=print):
             out("refused: %s" % reason)
         return
     stats = report["stats"]
-    noun = "redraw wakes" if inp["metric"] == "p_aw" else "wakes"
+    noun = _noun(inp["metric"])
     out("pre: %d %s, post: %d %s" % (stats["n_ref"], noun, stats["n_test"], noun))
     out("median pre: %s" % _ms(stats["median_ref"]))
     out("median post: %s" % _ms(stats["median_test"]))
@@ -370,6 +473,35 @@ def print_duration_report(report, out=print):
     for name, pair in report.get("components", {}).items():
         out("%s median: pre %s, post %s (reported, never decides)"
             % (name, _ms(pair["ref"]), _ms(pair["test"])))
+    _print_rails(report["guard_rails"], out)
+    out("verdict: %s" % report["verdict"])
+
+
+def _pct(value):
+    return "n/a" if value is None else "%+.1f percent" % (value * 100)
+
+
+def print_bound_report(report, out=print):
+    inp = report["inputs"]
+    out("bound check, metric %s, accepted rise: median %.0f percent, p95 %.0f percent"
+        % (inp["metric"], BOUND_MEDIAN * 100, BOUND_P95 * 100))
+    out(DURATION_SENTENCE)
+    out("export: %s" % inp["export"])
+    if "left_out_after_reset" in report:
+        gone = report["left_out_after_reset"]
+        out("left out after a firmware change or reset: %d pre, %d post"
+            % (gone["pre"], gone["post"]))
+    if report["refused"]:
+        for reason in report["reasons"]:
+            out("refused: %s" % reason)
+        return
+    stats = report["stats"]
+    noun = _noun(inp["metric"])
+    out("pre: %d %s, post: %d %s" % (stats["n_ref"], noun, stats["n_test"], noun))
+    out("median: pre %s, post %s, rise %s" % (_ms(stats["median_ref"]),
+                                              _ms(stats["median_test"]), _pct(stats["median_rise"])))
+    out("p95: pre %s, post %s, rise %s" % (_ms(stats["p95_ref"]), _ms(stats["p95_test"]),
+                                           _pct(stats["p95_rise"])))
     _print_rails(report["guard_rails"], out)
     out("verdict: %s" % report["verdict"])
 
@@ -401,9 +533,11 @@ def _resolve_d_min(args):
 
 def _options(args):
     """(opts dict, error text or None) from the parsed command line."""
-    d_min, error = _resolve_d_min(args)
-    if error:
-        return None, error
+    d_min = None
+    if args.command == "duration":
+        d_min, error = _resolve_d_min(args)
+        if error:
+            return None, error
     try:
         pre = parse_range(args.pre, "--pre")
         post = parse_range(args.post, "--post")
@@ -419,7 +553,7 @@ def _options(args):
             "pre": pre, "post": post}, None
 
 
-def cmd_duration(args):
+def _run(args, build, show):
     opts, error = _options(args)
     if error:
         print(error, file=sys.stderr)
@@ -430,43 +564,59 @@ def cmd_duration(args):
     except OSError as exc:
         print("cannot read %s: %s" % (args.export, exc), file=sys.stderr)
         return 1
-    report = build_duration_report(raw, os.path.basename(args.export), opts["pre"],
-                                   opts["post"], opts)
-    print_duration_report(report)
+    report = build(raw, os.path.basename(args.export), opts["pre"], opts["post"], opts)
+    show(report)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(wm.report_json(report))
     return 2 if report["refused"] else 0
 
 
+def cmd_duration(args):
+    return _run(args, build_duration_report, print_duration_report)
+
+
+def cmd_bound(args):
+    return _run(args, build_bound_report, print_bound_report)
+
+
+def _add_window_args(cmd):
+    cmd.add_argument("export")
+    cmd.add_argument("--pre", required=True, metavar="START,END",
+                     help="reference window, ISO 8601 times (naive means UTC)")
+    cmd.add_argument("--post", required=True, metavar="START,END",
+                     help="test window, ISO 8601 times (naive means UTC)")
+    cmd.add_argument("--min-hours", type=float, default=MIN_HOURS)
+    cmd.add_argument("--reset-hours", type=float, default=RESET_HOURS)
+    cmd.add_argument("--pre-fw", default=None, help="keep only wakes reported under this fw_version")
+    cmd.add_argument("--post-fw", default=None, help="keep only wakes reported under this fw_version")
+    cmd.add_argument("--out", help="write the deterministic report JSON here")
+    wm._add_filter_args(cmd)
+
+
 def build_parser():
     parser = _Parser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     dur = sub.add_parser("duration", help="compare a device-reported duration of two windows")
-    dur.add_argument("export")
-    dur.add_argument("--pre", required=True, metavar="START,END",
-                     help="reference window, ISO 8601 times (naive means UTC)")
-    dur.add_argument("--post", required=True, metavar="START,END",
-                     help="test window, ISO 8601 times (naive means UTC)")
+    _add_window_args(dur)
     dur.add_argument("--metric", required=True, choices=METRICS)
     dur.add_argument("--d-min-ms", type=float, default=None,
                      help="smallest shift worth claiming, in ms (default for wifi_ms: 50)")
     dur.add_argument("--frame", choices=sorted(D_MIN_P_AW_MS), default=None,
                      help="panel size in inches; picks the p_aw d_min (13.3: 1000 ms, 7.3: 300 ms)")
-    dur.add_argument("--min-hours", type=float, default=MIN_HOURS)
     dur.add_argument("--min-wakes", type=int, default=None,
                      help="per window (default: 100 redraw wakes for p_aw, 200 wakes for wifi_ms)")
-    dur.add_argument("--reset-hours", type=float, default=RESET_HOURS)
-    dur.add_argument("--pre-fw", default=None, help="keep only wakes reported under this fw_version")
-    dur.add_argument("--post-fw", default=None, help="keep only wakes reported under this fw_version")
-    dur.add_argument("--out", help="write the deterministic report JSON here")
-    wm._add_filter_args(dur)
+    bnd = sub.add_parser("bound", help="check that a duration did not rise past the accepted bound")
+    _add_window_args(bnd)
+    bnd.add_argument("--metric", required=True, choices=BOUND_METRICS)
+    bnd.add_argument("--min-wakes", type=int, default=None,
+                     help="per window (default: 100 redraw wakes for p_aw, 200 otherwise)")
     return parser
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    return cmd_duration(args)
+    return cmd_bound(args) if args.command == "bound" else cmd_duration(args)
 
 
 if __name__ == "__main__":

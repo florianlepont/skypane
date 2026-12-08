@@ -3,8 +3,10 @@
 #include "panel_wait.h"
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "driver/gpio.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_pm.h"
 #include "esp_sleep.h"
@@ -158,7 +160,7 @@ static int32_t reduced_clock_slice(int pin, uint32_t cap_ms)
     return (int32_t)spent;
 }
 
-int32_t fp_panel_wait_step(int busy_pin, int32_t remaining_ms,
+static int32_t step_action(int busy_pin, int32_t remaining_ms,
                            fp_busy_driver_t driver)
 {
     uint32_t remaining = remaining_ms > 0 ? (uint32_t)remaining_ms : 0;
@@ -179,4 +181,37 @@ int32_t fp_panel_wait_step(int busy_pin, int32_t remaining_ms,
     default:
         return 0;
     }
+}
+
+/* Busy waits that ran into their driver's timeout, kept across deep sleep
+ * for the X-Diag report and cleared once a report is delivered. A wait
+ * starts with a full timeout of remaining time; the pass after which less
+ * than BUSY_TIMEOUT_NEAR_MS is left is the one after which both drivers
+ * give up (13.3": its own 10 ms delay then waited > timeout; 7.3": the
+ * next pass's elapsed check), so crossing that line counts one timeout. */
+#define BUSY_TIMEOUT_NEAR_MS 10
+static RTC_DATA_ATTR uint32_t s_busy_timeouts;
+static int32_t s_last_left = INT32_MAX;
+
+int32_t fp_panel_wait_step(int busy_pin, int32_t remaining_ms,
+                           fp_busy_driver_t driver)
+{
+    int32_t spent = step_action(busy_pin, remaining_ms, driver);
+    int32_t left = remaining_ms - spent;
+    if (left < BUSY_TIMEOUT_NEAR_MS && s_last_left >= BUSY_TIMEOUT_NEAR_MS
+        && s_busy_timeouts < UINT32_MAX) {
+        s_busy_timeouts++;
+    }
+    s_last_left = left;
+    return spent;
+}
+
+uint32_t fp_panel_wait_timeouts(void)
+{
+    return s_busy_timeouts;
+}
+
+void fp_panel_wait_timeouts_clear(void)
+{
+    s_busy_timeouts = 0;
 }

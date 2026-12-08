@@ -22,6 +22,8 @@
 
 #include "api_base.h"
 #include "battery.h"
+#include "diag_format.h"
+#include "diag_state.h"
 #include "enrol_secret.h"
 #include "lever_arm.h"
 #include "nvs_schema.h"
@@ -84,6 +86,7 @@ static void clear_request_headers(esp_http_client_handle_t http)
     esp_http_client_delete_header(http, "X-Boot-Reason");
     esp_http_client_delete_header(http, "X-Ota-Result");
     esp_http_client_delete_header(http, "X-Wake-Stats");
+    esp_http_client_delete_header(http, "X-Diag");
     esp_http_client_delete_header(http, "X-Img-Fmt");
     esp_http_client_delete_header(http, "X-Hw-Type");
 }
@@ -300,6 +303,18 @@ static void wake_stats_header(esp_http_client_handle_t http)
                                      fp_wake_record_previous(), false);
     if (n > 0) {
         esp_http_client_set_header(http, "X-Wake-Stats", buf);
+    }
+}
+
+/* Display request only: diagnostic counters and codes (diag_format.h), no
+ * identifier and no free text. A formatting failure sends no header. */
+static void diag_header(esp_http_client_handle_t http)
+{
+    fp_diag_t d;
+    char buf[FP_DIAG_MAX_LEN + 1];
+    fp_diag_snapshot(&d);
+    if (fp_diag_format(buf, sizeof(buf), &d) > 0) {
+        esp_http_client_set_header(http, "X-Diag", buf);
     }
 }
 
@@ -648,6 +663,7 @@ esp_err_t fp_api_get_display(const char *boot_reason, fp_display_t *out)
     auth_header(http);
     telemetry_headers(http, boot_reason);
     wake_stats_header(http);
+    diag_header(http);
     capability_headers(http);
 
     char resp[RESP_MAX];
@@ -717,6 +733,9 @@ esp_err_t fp_api_get_display(const char *boot_reason, fp_display_t *out)
      * server accepted with 200 - only now is it safe to stop resending
      * it on every subsequent poll. */
     fp_ota_result_clear();
+    /* Same rule for the X-Diag report: what it carried once is cleared
+     * only after a 200 with a valid body. */
+    fp_diag_delivered();
     return ESP_OK;
 }
 
