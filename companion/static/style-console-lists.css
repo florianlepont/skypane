@@ -103,6 +103,12 @@
     column-gap: var(--space-sm);
   }
 
+  /* The designators tooltip sits a little further from its label, clear of the names above and
+   * below it in these shorter rows. */
+  .dashboard-shell--console .airlines-codes {
+    left: calc(100% + var(--space-md));
+  }
+
   .dashboard-shell--console .airlines-namebox > .airlines-meta {
     padding-inline-start: calc(44px + var(--space-sm));
   }

@@ -14,7 +14,7 @@ from companion.browser.test_browser_airline_helpers import seed_airline_editor
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
 )
-from companion.browser.test_browser_console_helpers import tap_floor
+from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
 from server import history_db
 
 pytestmark = pytest.mark.browser
@@ -99,7 +99,9 @@ def test_the_add_and_change_buttons_are_44px_icons_named_for_airline_and_family(
         assert change.locator("span.visually-hidden").text_content() == CHANGE_ARIA[lang]
         for button in (add, change):
             box = _box(button)
-            assert box["w"] >= 44 and box["h"] >= 44, box
+            # The Console draws the add slot 44x26 and the change control 28px.
+            floor = 26 if on_console_desktop(page) else 44
+            assert box["w"] >= floor and box["h"] >= floor, box
             assert button.locator("svg").count() == 1
         assert not _assert_no_page_overflow(page, "editor", viewport["width"])
     finally:

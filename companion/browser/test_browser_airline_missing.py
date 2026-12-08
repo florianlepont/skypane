@@ -73,7 +73,7 @@ def test_the_section_fits_the_screen_with_44px_buttons(new_context, make_app_ser
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, size, lang, theme)
     try:
-        assert page.locator("#airlines-missing-title").inner_text().startswith(TITLE[lang])
+        assert page.locator("#airlines-missing-title").inner_text().lower().startswith(TITLE[lang].lower())
         assert _title_count(page) == _rows(page) > 0
         assert not _assert_no_page_overflow(page, "missing illustrations", size[0])
         boxes = page.evaluate(

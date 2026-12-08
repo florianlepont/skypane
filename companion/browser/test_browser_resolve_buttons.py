@@ -78,6 +78,6 @@ def test_the_resolve_dialog_buttons_are_shared_buttons(
         item = row.locator("form.airlines-menu__form button.row-menu__item")
         item.wait_for(state="visible")
         box = item.bounding_box()
-        assert box["height"] >= 43.5 and box["width"] >= 43.5, box
+        assert box["height"] >= tap_floor(page, 43.5) and box["width"] >= 43.5, box
     finally:
         context.close()

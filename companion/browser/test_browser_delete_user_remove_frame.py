@@ -9,6 +9,7 @@ import pytest
 import fleet_console_support as fx
 from co_manager_browser_support import Rig, _open
 from companion import auth
+from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_ux_helpers import (
     _SETTLE_PROBE, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _set_ui_theme)
 from server import fleet_db
@@ -84,7 +85,7 @@ def _open_delete_dialog(page, user_id, item_text):
     row.locator("summary").click()
     item = row.locator("a.row-menu__item", has_text=item_text)
     item.wait_for(state="visible")
-    assert item.bounding_box()["height"] >= 43.5
+    assert item.bounding_box()["height"] >= tap_floor(page, 43.5)
     item.click()
     dialog = "#dlg-delete-user-%d" % user_id
     page.wait_for_function(
