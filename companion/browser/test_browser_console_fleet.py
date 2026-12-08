@@ -5,9 +5,14 @@ frame screen between 960 and 1199px (in place of the phone's chips), the flat li
 screen's wizard layout, the docked bar beside the list, and the same drawing under a touch
 pointer with invisible 44px hit areas. The phone and the 1200px layout are measured as the
 control."""
+from datetime import datetime, timedelta, timezone
+
+import diag_seed
 import pytest
 
-from companion.browser.test_browser_console_helpers import console_page, console_rig
+from companion.browser.test_browser_console_helpers import (
+    assert_same_drawing, assert_touch_target, console_page, console_rig, drawn_rects,
+    resolve_in_scope)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -21,9 +26,17 @@ FLEET_NAME = {"en": "Fleet", "fr": "Flotte"}
 MAIN = ".fleet-split__main"
 
 
+def _seed_reported_diagnostics(state_dir):
+    """The served frame reports a crash, so its Diagnostics section shows every row kind."""
+    moment = datetime.now(timezone.utc) - timedelta(hours=2)
+    diag_seed.seed_report(
+        state_dir, moment.strftime("%Y-%m-%dT%H:%M:%S+00:00"), diag_seed.CRASH_HEADER,
+        battery_mv=3811)
+
+
 @pytest.fixture(scope="module")
 def rig(module_app_server_factory):
-    return console_rig(module_app_server_factory)
+    return console_rig(module_app_server_factory, extra_seed=_seed_reported_diagnostics)
 
 
 def _frame_path(rig, which):
@@ -89,3 +102,356 @@ def test_the_list_screen_has_no_back_link_at_any_width(new_context, rig):
     for viewport in (MID, WIDE, PHONE):
         with console_page(new_context, rig.server, "/fleet", viewport) as page:
             assert page.locator(".console-back").count() == 0
+
+
+# --- the list -----------------------------------------------------------------------------
+
+_LIST_FACTS = """() => {
+  const css = (e, p) => getComputedStyle(e)[p];
+  const rows = [...document.querySelectorAll('.fleet-frame-row')].map(r => ({
+    height: r.getBoundingClientRect().height,
+    label: r.querySelector('.row__label').textContent}));
+  const labels = [...document.querySelectorAll('.fleet-list-group > .section-label')].map(e => ({
+    size: css(e, 'fontSize'), weight: css(e, 'fontWeight'), transform: css(e, 'textTransform'),
+    tracking: parseFloat(css(e, 'letterSpacing')), colour: css(e, 'color')}));
+  const groups = [...document.querySelectorAll('.fleet-list-group')].map(g => ({
+    width: css(g, 'borderTopWidth'), style: css(g, 'borderTopStyle'), colour: css(g, 'borderTopColor')}));
+  return {rows, labels, groups, text: css(document.querySelector('main'), 'color')};
+}"""
+
+
+def _token_colour(page, token):
+    probe = {"kind": "color", "token": token, "expected": "#000000"}
+    result = resolve_in_scope(page, [probe])[0]
+    assert result["problem"] is None, probe
+    return result["actual"]
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_list_screen_alone_shows_34px_rows_and_strong_group_labels(new_context, rig, theme):
+    with console_page(new_context, rig.server, "/fleet", MID, theme=theme) as page:
+        assert page.locator(".fleet-split__list").is_visible()
+        assert not page.locator(MAIN).is_visible()
+        facts = page.evaluate(_LIST_FACTS)
+        assert len(facts["rows"]) == 4
+        assert all(abs(row["height"] - 34) <= 1 for row in facts["rows"]), facts["rows"]
+        assert len(facts["labels"]) == 3 and len(facts["groups"]) == 3
+        line = _token_colour(page, "--console-line")
+        for label in facts["labels"]:
+            assert (label["size"], label["weight"], label["transform"]) == ("11px", "700", "uppercase")
+            assert label["tracking"] > 0
+            assert label["colour"] == facts["text"], label
+        for group in facts["groups"]:
+            assert (group["width"], group["style"], group["colour"]) == ("1px", "solid", line)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_selected_row_has_the_tint_and_semi_bold_text(new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig, "live_id"), WIDE, theme=theme) as page:
+        row = page.locator(".fleet-frame-row.is-selected")
+        assert row.count() == 1
+        main = row.locator(".row__main")
+        assert main.evaluate("e => getComputedStyle(e).backgroundColor") == _token_colour(
+            page, "--console-tint")
+        assert row.locator(".row__label").evaluate("e => getComputedStyle(e).fontWeight") == "600"
+        other = page.locator(".fleet-frame-row:not(.is-selected) .row__label").first
+        assert other.evaluate("e => getComputedStyle(e).fontWeight") == "400"
+
+
+_COLUMN = """() => {
+  const list = document.querySelector('.fleet-split__list');
+  const s = getComputedStyle(list);
+  const r = list.getBoundingClientRect();
+  const main = document.querySelector('.fleet-split__main').getBoundingClientRect();
+  return {width: r.width, left: r.left, radius: s.borderTopLeftRadius, shadow: s.boxShadow,
+          blur: s.backdropFilter, right: [s.borderRightWidth, s.borderRightStyle, s.borderRightColor],
+          mainLeft: main.left, height: r.height, vh: window.innerHeight};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_from_1200px_the_list_is_a_flat_320px_column_beside_the_frame(new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig, "live_id"), WIDE, theme=theme) as page:
+        column = page.evaluate(_COLUMN)
+        assert abs(column["width"] - 320) <= 0.5, column
+        assert column["left"] == 176, column
+        assert column["radius"] == "0px" and column["shadow"] == "none", column
+        assert column["blur"] in ("none", ""), column
+        assert column["right"] == ["1px", "solid", _token_colour(page, "--console-line")], column
+        assert column["mainLeft"] >= 176 + 320 - 0.5, column
+        assert abs(column["height"] - column["vh"]) <= 0.5, column
+        assert not page.locator(MAIN + " .console-back").is_visible()
+
+
+# --- the frame's sections -------------------------------------------------------------------
+
+_FLATNESS = """() => {
+  const page = getComputedStyle(document.documentElement).backgroundColor;
+  const round = e => e.matches('.banner__pill, .switch__thumb, .dot');
+  const seen = [...document.querySelectorAll('.fleet-blocks, .fleet-blocks *')].filter(
+    e => e.getClientRects().length > 0 && !e.closest('dialog'));
+  const shadows = [], radii = [], fills = [];
+  const clear = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent' || c === page;
+  for (const e of seen) {
+    const s = getComputedStyle(e);
+    const name = e.tagName.toLowerCase() + '.' + String(e.className).trim();
+    if (s.boxShadow !== 'none') { shadows.push(name); }
+    if (!round(e) && ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius',
+        'borderBottomRightRadius'].some(k => parseFloat(s[k]) > 6)) { radii.push(name); }
+    if (e.matches('.fleet-tile, .group, .fleet-tiles, .fleet-block, .fleet-group__item')
+        && !clear(s.backgroundColor)) { fills.push(name + ' ' + s.backgroundColor); }
+  }
+  return {shadows, radii, fills, count: seen.length};
+}"""
+
+_SEPARATORS = """() => [...document.querySelectorAll(
+  '.fleet-blocks .group > li + li, .fleet-blocks .fleet-tiles--rows > li + li')].map(e => {
+  const s = getComputedStyle(e);
+  return [s.borderTopWidth, s.borderTopStyle, s.borderTopColor];
+})"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_frame_sections_are_flat_rows_with_hairlines(new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE, theme=theme) as page:
+        flat = page.evaluate(_FLATNESS)
+        assert flat["count"] > 40, flat
+        assert flat["shadows"] == [] and flat["radii"] == [] and flat["fills"] == [], flat
+        separators = page.evaluate(_SEPARATORS)
+        assert separators, "no consecutive rows"
+        line = _token_colour(page, "--console-line")
+        assert all(sep == ["1px", "solid", line] for sep in separators), separators
+
+
+_ROW_ICONS = """() => {
+  const rows = {
+    state: '.fleet-block:first-of-type .fleet-tile',
+    settings: '.fleet-block--settings .fleet-tile',
+    access: '.fleet-block--access .access-person',
+    diagnostics: '.fleet-block--diag .group > li'};
+  const out = {};
+  for (const [key, sel] of Object.entries(rows)) {
+    out[key] = [...document.querySelectorAll(sel)].map(row => {
+      const icon = row.querySelector('.fleet-tile__icon svg, .console-row-icon svg');
+      const box = icon && icon.getBoundingClientRect();
+      const label = row.querySelector('.fleet-tile__label, .row__label');
+      return {icon: !!icon, width: box && box.width, height: box && box.height,
+              hidden: !!icon && !!icon.closest('[aria-hidden="true"]'),
+              before: !!icon && !!label && (icon.compareDocumentPosition(label)
+                & Node.DOCUMENT_POSITION_FOLLOWING) !== 0};
+    });
+  }
+  return out;
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_every_key_value_row_has_a_14px_decorative_icon_before_its_label(new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig, "live_id"), WIDE, theme=theme) as page:
+        rows = page.evaluate(_ROW_ICONS)
+        for section, entries in rows.items():
+            assert entries, section
+            for entry in entries:
+                assert entry["icon"] and entry["hidden"] and entry["before"], (section, entry)
+                assert abs(entry["width"] - 14) <= 0.5 and abs(entry["height"] - 14) <= 0.5, (
+                    section, entry)
+        assert len(rows["diagnostics"]) >= 6, "the reported diagnostics rows are not all shown"
+
+
+_ACTION_ICONS = """() => [
+  ['.access-add', '.access-add'], ['.fleet-retire', '.fleet-retire'],
+  ['a.row-action', 'a.row-action'], ['.fleet-retire__link', '.fleet-retire__link']].map(
+  ([sel, scope]) => {
+    const el = document.querySelector(sel);
+    const area = el && document.querySelector(scope);
+    const icons = area ? [...area.querySelectorAll('svg, .console-row-icon, .row__chip')] : [];
+    return {sel, found: !!el, visibleIcons: icons.filter(e => e.getClientRects().length > 0).length};
+  })"""
+
+
+def test_action_rows_have_no_icon(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE) as page:
+        for fact in page.evaluate(_ACTION_ICONS):
+            assert fact["found"], fact
+            assert fact["visibleIcons"] == 0, fact
+
+
+@pytest.mark.parametrize("which", ("live_id", "owned_id"))
+def test_the_icons_add_nothing_to_the_accessibility_tree(new_context, rig, which):
+    snapshots = {}
+    for name, viewport in (("wide", WIDE), ("phone", PHONE)):
+        with console_page(new_context, rig.server, _frame_path(rig, which), viewport) as page:
+            for section in (".fleet-block--access", ".fleet-block--diag"):
+                snapshots[(name, section)] = page.locator(section).aria_snapshot()
+    for section in (".fleet-block--access", ".fleet-block--diag"):
+        assert snapshots[("wide", section)] == snapshots[("phone", section)], section
+
+
+_STATE_WORDS = """() => [...document.querySelectorAll('.fleet-tiles--rows .fleet-tile[data-state]')]
+  .filter(t => ['warn', 'error'].includes(t.dataset.state)).map(t => ({
+    state: t.dataset.state,
+    value: (t.querySelector('.fleet-tile__value') || {textContent: ''}).textContent.trim(),
+    word: (t.querySelector('.fleet-tile__icon .visually-hidden') || {textContent: ''}).textContent.trim()}))"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_a_state_is_never_shown_by_colour_alone(new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig, "live_id"), WIDE, theme=theme) as page:
+        facts = page.evaluate(_STATE_WORDS)
+        assert facts, "no warning row to check"
+        for fact in facts:
+            assert fact["value"] and fact["word"], fact
+        dot = page.locator(".fleet-tile[data-state] > .fleet-tile__value").first.evaluate(
+            "e => { const s = getComputedStyle(e, '::before'); return [s.width, s.height, s.borderRadius]; }")
+        assert dot[0] == "6px" and dot[1] == "6px", dot
+
+
+# --- the pending and the retired screens ---------------------------------------------------
+
+_PROGRESS = """() => {
+  const progress = document.querySelector('.console-wizard__progress');
+  if (!progress) { return null; }
+  const head = document.querySelector('.fleet-head').getBoundingClientRect();
+  const panel = document.querySelector('.fleet-other').getBoundingClientRect();
+  const pb = progress.getBoundingClientRect();
+  const steps = [...progress.querySelectorAll('.console-wizard__step')].map(e => {
+    const s = getComputedStyle(e);
+    return {text: e.textContent, fits: e.scrollWidth <= e.clientWidth, weight: s.fontWeight,
+            colour: s.color, bar: s.borderTopColor, current: e.getAttribute('aria-current'),
+            done: e.dataset.step || null};
+  });
+  const count = progress.querySelector('.console-wizard__count');
+  const panelStyle = getComputedStyle(document.querySelector('.fleet-other'));
+  const action = document.querySelector('.fleet-other a.fleet-action-button');
+  return {visible: pb.width > 0, belowHead: pb.top >= head.bottom - 0.5, abovePanel: pb.bottom <= panel.top + 0.5,
+          steps, count: count.textContent, countVisible: count.getBoundingClientRect().width > 0,
+          shadow: panelStyle.boxShadow, radius: parseFloat(panelStyle.borderTopLeftRadius),
+          action: action && {height: action.getBoundingClientRect().height, name: action.textContent.trim()},
+          icons: document.querySelectorAll('.fleet-other .console-row-icon').length,
+          text: getComputedStyle(document.querySelector('main')).color};
+}"""
+
+
+@pytest.mark.parametrize("viewport", (MID, WIDE), ids=("1000", "1280"))
+@pytest.mark.parametrize("lang", ("en", "fr"))
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_pending_screen_shows_the_wizard_layout(new_context, rig, theme, lang, viewport):
+    with console_page(
+            new_context, rig.server, _frame_path(rig, "pending_id"), viewport, theme=theme,
+            lang=lang) as page:
+        facts = page.evaluate(_PROGRESS)
+        accent = _token_colour(page, "--color-accent")
+        line = _token_colour(page, "--console-line")
+        assert facts["visible"] and facts["belowHead"] and facts["abovePanel"], facts
+        names = {"en": ["Prepare", "Flash", "Pair", "Online"],
+                 "fr": ["Préparer", "Flasher", "Associer", "En ligne"]}[lang]
+        count = {"en": "Step 3 of 4", "fr": "Étape 3 sur 4"}[lang]
+        assert [step["text"] for step in facts["steps"]] == names
+        assert facts["count"] == count and facts["countVisible"]
+        assert all(step["fits"] for step in facts["steps"]), facts["steps"]
+        current = [step for step in facts["steps"] if step["current"] == "step"]
+        assert [step["text"] for step in current] == [names[2]]
+        assert current[0]["weight"] == "600" and current[0]["colour"] == facts["text"]
+        assert [step["bar"] for step in facts["steps"]] == [accent, accent, accent, line]
+        assert facts["shadow"] == "none" and facts["radius"] <= 6
+        pair = {"en": "Pair frame", "fr": "Associer le cadre"}[lang]
+        assert facts["action"]["name"] == pair and abs(facts["action"]["height"] - 28) <= 1
+        assert facts["icons"] == 0
+
+
+_RETIRED = """() => {
+  const row = document.querySelector('.fleet-other .group > li');
+  const button = document.querySelector('.fleet-other a.fleet-action-button');
+  const title = document.querySelector('.fleet-head__title');
+  return {title: getComputedStyle(title).fontSize, row: row.getBoundingClientRect().height,
+          button: button.getBoundingClientRect().height, name: button.textContent.trim(),
+          icons: document.querySelectorAll('.fleet-other .console-row-icon').length,
+          rows: document.querySelectorAll('.fleet-other .group > li').length,
+          progress: document.querySelectorAll('.console-wizard__progress').length};
+}"""
+
+
+@pytest.mark.parametrize("viewport", (MID, WIDE), ids=("1000", "1280"))
+def test_the_retired_screen_is_a_flat_row_with_a_28px_action(new_context, rig, viewport):
+    with console_page(new_context, rig.server, _frame_path(rig, "retired_id"), viewport) as page:
+        facts = page.evaluate(_RETIRED)
+        assert facts["title"] == "18px" and facts["rows"] == 1 and facts["progress"] == 0
+        assert facts["row"] >= 34 - 1 and abs(facts["button"] - 28) <= 1, facts
+        assert facts["name"] == "Re-activate" and facts["icons"] == 0
+
+
+# --- the unsaved-changes bar ----------------------------------------------------------------
+
+
+def test_the_docked_bar_starts_beside_the_list_and_casts_no_shadow(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "live_id"), WIDE) as page:
+        page.locator("#wake-interval-m").fill("7")
+        page.locator("#wake-interval-m").dispatch_event("input")
+        bar = page.locator(".dirty-bar")
+        bar.wait_for(state="visible")
+        box = bar.bounding_box()
+        assert box["x"] >= 176 + 320 - 0.5, box
+        assert bar.evaluate("e => getComputedStyle(e).boxShadow") == "none"
+
+
+# --- touch: the same drawing and invisible 44px hit areas ----------------------------------
+
+DRAWN = (
+    ".fleet-frame-row", ".fleet-tiles--rows .fleet-tile", ".fleet-block--access .row",
+    ".fleet-block--diag .row", ".fleet-icon-button", ".fleet-step", ".fleet-prepare-button")
+
+
+@pytest.mark.parametrize("which", ("live_id", "owned_id"))
+def test_touch_draws_the_same_rows_and_controls_as_a_mouse(new_context, rig, which):
+    path = _frame_path(rig, which)
+    with console_page(new_context, rig.server, path, WIDE) as page:
+        fine = {selector: drawn_rects(page, selector) for selector in DRAWN}
+    with console_page(new_context, rig.server, path, WIDE, coarse=True) as page:
+        coarse = {selector: drawn_rects(page, selector) for selector in DRAWN}
+    for selector in DRAWN:
+        assert_same_drawing(fine[selector], coarse[selector])
+
+
+def test_touch_keeps_a_44px_hit_area_on_the_fleet_controls(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE, coarse=True) as page:
+        assert_touch_target(page, page.locator(".fleet-frame-row .row__main").nth(1), stacked=True)
+        assert_touch_target(page, page.locator(".fleet-icon-button").first)
+        assert_touch_target(page, page.locator(".fleet-step").first, stacked=True)
+        assert_touch_target(page, page.locator(".fleet-prepare-button"), stacked=True)
+        assert_touch_target(page, page.locator("a.row-action").first, stacked=True)
+        assert_touch_target(page, page.locator("a.fleet-retire__link"), stacked=True)
+        assert_touch_target(page, page.locator(".fleet-tiles--rows a.fleet-tile").first, stacked=True)
+
+
+_STACK_CONTROLS = """() => {
+  const stacks = ['.fleet-list__head', '.fleet-list__body', '.fleet-frame .fleet-blocks'];
+  const sel = 'a[href], button, select, input:not([type=hidden]):not([type=radio])';
+  const out = [];
+  for (const stack of stacks) {
+    const root = document.querySelector(stack);
+    root.querySelectorAll(sel).forEach((el, i) => {
+      if (el.closest('dialog') || el.closest('.visually-hidden') || !el.checkVisibility()) { return; }
+      el.setAttribute('data-probe', stack + '#' + i);
+      out.push(stack + '#' + i);
+    });
+  }
+  return out;
+}"""
+
+
+def test_touch_keeps_a_44px_hit_area_on_every_control_of_the_fleet_stacks(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE, coarse=True) as page:
+        probes = page.evaluate(_STACK_CONTROLS)
+        assert len(probes) >= 15, probes
+        for probe in probes:
+            assert_touch_target(page, page.locator('[data-probe="%s"]' % probe), stacked=True)
+
+
+def test_touch_keeps_a_44px_hit_area_on_the_pair_action(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "pending_id"), WIDE, coarse=True) as page:
+        assert_touch_target(page, page.locator(".fleet-other a.fleet-action-button"), stacked=True)
+
+
+def test_touch_keeps_a_44px_hit_area_on_the_back_link(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "live_id"), MID, coarse=True) as page:
+        assert_touch_target(page, page.locator(".console-back"))

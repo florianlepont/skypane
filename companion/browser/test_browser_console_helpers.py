@@ -35,12 +35,15 @@ class ConsoleRig:
         self.seed = seed
 
 
-def console_rig(module_app_server_factory):
-    """Start a module-wide server seeded by `seed_console`."""
+def console_rig(module_app_server_factory, extra_seed=None):
+    """Start a module-wide server seeded by `seed_console`, then by `extra_seed(state_dir)`
+    when given."""
     seeds = []
 
     def seed(state_dir):
         seeds.append(seed_console(state_dir))
+        if extra_seed is not None:
+            extra_seed(state_dir)
 
     server = module_app_server_factory(seed=seed, fake_providers=True)
     return ConsoleRig(server, seeds[0])

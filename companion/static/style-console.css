@@ -27,6 +27,8 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   --console-row-h: 34px;
   --console-table-row-h: 32px;
   --console-list-w: 320px;
+  /* The label column of a key-value row. */
+  --console-key-w: 11rem;
   --console-hit: 44px;
   --console-radius: 6px;
   /* Text size of a field under a coarse pointer: below 16px iPad Safari zooms the page on focus. */
@@ -334,21 +336,43 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
-/* From 1200px the Fleet list is a column beside the frame. It stays attached to the sidebar:
- * the same top and height, no margin, no rounded corners, and the unsaved-changes bar starts at
- * the frame column, which begins after the sidebar and the list. */
+/* From 1200px the Fleet list is a flat column beside the frame: the same top and height as
+ * the sidebar, on the page colour, with one hairline on its right edge and no margin, radius,
+ * shadow or blur. The unsaved-changes bar starts at the frame column, which begins after the
+ * sidebar and the list. */
 @media screen and (min-width: 1200px) {
+  .dashboard-shell--console .fleet-split {
+    --fleet-list-width: var(--console-list-w);
+  }
+
   .dashboard-shell--console .fleet-split__list {
     top: var(--notice-h, 0px);
     height: calc(100dvh - var(--notice-h, 0px));
     margin: 0;
+    background: var(--console-page);
     border-width: 0 1px 0 0;
     border-color: var(--console-line);
     border-radius: 0;
+    box-shadow: none;
   }
 
   .dashboard-shell--console:has(.fleet-split) .dirty-bar {
-    left: calc(var(--console-sidebar-w) + var(--fleet-list-width, 350px) + var(--space-xl));
+    left: calc(var(--console-sidebar-w) + var(--console-list-w) + var(--space-xl));
+  }
+
+  /* The list rows are compact enough without the chevron; the name, the state word and the
+   * last-seen word get its room. */
+  .dashboard-shell--console .fleet-frame-row .row__chevron {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-list__head {
+    padding: var(--space-md) var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-list__body {
+    padding: var(--space-sm) var(--space-sm) var(--space-md);
+    gap: 0;
   }
 }
 
@@ -371,6 +395,389 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-switch {
     display: none;
+  }
+}
+
+/* The Fleet page from 960px: a flat list of frames, and the selected frame as sections of
+ * hairline-separated key-value rows instead of tiles and cards. Nothing here draws a shadow,
+ * a blur, a fill other than the page colour, or a radius above the Console radius. */
+@media screen and (min-width: 960px) {
+  /* The list: group labels carry the sub-heading voice (set above for every section label)
+   * with a hairline above each group; rows are one 34px line. */
+  .dashboard-shell--console .fleet-list-group {
+    margin: 0;
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .fleet-list-group > .section-label {
+    padding: 0 var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-list .group {
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console .group > .row.fleet-frame-row {
+    min-height: var(--console-row-h);
+  }
+
+  .dashboard-shell--console .group > .row.fleet-frame-row > .row__main {
+    height: var(--console-row-h);
+    min-height: var(--console-row-h);
+    padding: 0 var(--space-sm);
+    border-radius: var(--radius-control);
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-sm);
+    overflow: hidden;
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__label {
+    display: block;
+    flex: 0 1 auto;
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__detail {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame-row.is-selected .row__main {
+    background: var(--console-tint);
+  }
+
+  .dashboard-shell--console .fleet-frame-row.is-selected .row__label {
+    font-weight: var(--weight-semibold);
+  }
+
+  /* The list head: the title, a compact Prepare button, the quiet Reset link and search. */
+  .dashboard-shell--console .fleet-list__head {
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-prepare-button,
+  .dashboard-shell--console .fleet-other a.fleet-action-button,
+  .dashboard-shell--console .fleet-frame a.row-action,
+  .dashboard-shell--console .fleet-frame a.fleet-retire__link {
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    min-width: 0;
+    padding: 0 var(--space-12);
+  }
+
+  .dashboard-shell--console .fleet-prepare-link {
+    min-height: var(--console-control-h);
+  }
+
+  /* The frame page. The title is the page title, its state line a caption, its two icon
+   * buttons 28px boxes. */
+  .dashboard-shell--console .fleet-split__main .fleet-head__state {
+    margin-top: var(--space-xs);
+    font-size: var(--font-caption-size);
+  }
+
+  .dashboard-shell--console .fleet-split__main .fleet-icon-button {
+    width: var(--console-control-h);
+    height: var(--console-control-h);
+  }
+
+  .dashboard-shell--console .fleet-split__main .fleet-icon-button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks {
+    gap: var(--space-lg);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks .section-label {
+    padding: 0 var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks > .group-block {
+    margin-bottom: 0;
+  }
+
+  /* The Add row is an action: it carries no icon of its own, like Reassign and Retire. */
+  .dashboard-shell--console .fleet-frame .access-add .row__chip {
+    display: none;
+  }
+
+  /* A section of rows is a run of hairline-separated rows between two hairlines, on the page
+   * colour: the group loses its frame and radius, its rows keep their separators. */
+  .dashboard-shell--console .fleet-frame .group,
+  .dashboard-shell--console .fleet-other .group {
+    overflow: visible;
+    background: transparent;
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row {
+    min-height: var(--console-row-h);
+  }
+
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group .row .row__main {
+    min-height: var(--console-row-h);
+    padding: var(--space-xs) var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .group > .row.access-person > .row__main {
+    padding-block: var(--space-xs);
+  }
+
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group .row .row__text {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--space-sm);
+    row-gap: 0;
+  }
+
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group .row .row__label {
+    -webkit-line-clamp: unset;
+  }
+
+  .dashboard-shell--console .fleet-frame .group > .row > a.row-action,
+  .dashboard-shell--console .fleet-other .group > .row > .row__trailing {
+    margin-right: var(--space-sm);
+  }
+
+  /* The 14px decorative icon before a row's label. */
+  .dashboard-shell--console .console-row-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    width: 14px;
+    height: 14px;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .console-row-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* State and Settings: the tiles become rows. A row is an icon and its label, then the
+   * value and its muted line, then an optional Details link; the state is the value's words
+   * and a small dot, never a colour alone. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows {
+    display: block;
+    border-block: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows > li {
+    display: block;
+    min-width: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows > li + li {
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile {
+    box-sizing: border-box;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-md);
+    min-height: var(--console-row-h);
+    padding: var(--space-xs) var(--space-sm);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile:hover {
+    background: color-mix(in srgb, var(--color-text) 5%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__head {
+    flex: 0 0 var(--console-key-w);
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__icon {
+    width: 14px;
+    height: 14px;
+    border-radius: 0;
+    background: transparent;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__label {
+    font-size: var(--font-label-size);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__value {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: var(--font-body-size);
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] > .fleet-tile__value::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__value::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-inline-end: var(--space-6);
+    border-radius: 50%;
+    background: var(--tile-tone);
+    vertical-align: middle;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile > .fleet-tile__meta {
+    flex: 0 1 auto;
+    max-width: 45%;
+    text-align: end;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__spark {
+    flex: none;
+    width: 64px;
+    height: 16px;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__more {
+    flex: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* A wide tile (the software row, the two settings rows) keeps its text and its control
+   * side by side once it is wide enough; its text is the same key and value columns. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--wide {
+    gap: var(--space-md);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__text {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: var(--console-key-w) minmax(0, 1fr);
+    column-gap: var(--space-md);
+    row-gap: 0;
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__text > .fleet-tile__head {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    flex: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__text > :not(.fleet-tile__head) {
+    grid-column: 2;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-sm);
+  }
+
+  /* A control row stacks its text line over its controls, which start under the value. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-sm);
+    padding-block: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__ui {
+    flex: none;
+    gap: var(--space-sm);
+    max-width: 26rem;
+    margin-inline-start: calc(var(--console-key-w) + var(--space-md));
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-stepper {
+    gap: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-step {
+    width: var(--console-control-h);
+    height: var(--console-control-h);
+    min-width: var(--console-control-h);
+    border-radius: var(--radius-control);
+  }
+
+  .dashboard-shell--console .fleet-frame .config-form input.fleet-minutes {
+    width: 64px;
+  }
+
+  .dashboard-shell--console .fleet-frame .switch__thumb {
+    box-shadow: none;
+  }
+
+  /* The pending and retired screens: the one step panel is a flat row under the progress. */
+  .dashboard-shell--console .fleet-other {
+    margin-top: var(--space-sm);
+  }
+
+  /* The progress of a wizard: the count in words, then one bar and label per step. Done
+   * and current steps draw their bar in the accent colour; the current label is semi-bold in
+   * the text colour, the others secondary. The count and `aria-current` carry the state. */
+  .dashboard-shell--console .console-wizard__progress {
+    display: block;
+    margin: 0 0 var(--space-sm);
+  }
+
+  .dashboard-shell--console .console-wizard__count {
+    margin: 0 0 var(--space-xs);
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .console-wizard__steps {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dashboard-shell--console .console-wizard__step {
+    min-width: 0;
+    padding-top: var(--space-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-top: 3px solid var(--console-line);
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .console-wizard__step[data-step="done"] {
+    border-top-color: var(--color-accent);
+  }
+
+  .dashboard-shell--console .console-wizard__step[aria-current="step"] {
+    border-top-color: var(--color-accent);
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
   }
 }
 
@@ -488,6 +895,72 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell.dashboard-shell--console select:focus-visible {
     outline: 2px solid transparent;
     box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+
+  /* The Fleet page's stacks: the list head, the list body (a scroller), the frame's sections
+   * and the pending or retired step panel. Controls sit 28 to 34px apart, so their 44px
+   * targets overlap; the extension sits under the drawn controls (z-index -1 in the isolated
+   * stack) and everything that is not a control lets a tap through, so a tap inside a drawn
+   * control reaches it and an extension takes only free space. A dialog inside a stack keeps
+   * its own pointer handling. */
+  .dashboard-shell--console .fleet-list__head,
+  .dashboard-shell--console .fleet-list__body,
+  .dashboard-shell--console .fleet-frame .fleet-blocks,
+  .dashboard-shell--console .fleet-other {
+    isolation: isolate;
+  }
+
+  .dashboard-shell--console .fleet-list__head *,
+  .dashboard-shell--console .fleet-list__body *,
+  .dashboard-shell--console .fleet-frame .fleet-blocks *,
+  .dashboard-shell--console .fleet-other * {
+    pointer-events: none;
+  }
+
+  .dashboard-shell--console .fleet-list__head :is(a[href], button, input, select, textarea, summary, label),
+  .dashboard-shell--console .fleet-list__body :is(a[href], button, input, select, textarea, summary, label),
+  .dashboard-shell--console .fleet-frame .fleet-blocks :is(a[href], button, input, select, textarea, summary, label, .co-manager__email),
+  .dashboard-shell--console .fleet-other :is(a[href], button, input, select, textarea, summary, label),
+  .dashboard-shell--console .fleet-frame .fleet-blocks dialog,
+  .dashboard-shell--console .fleet-frame .fleet-blocks dialog * {
+    pointer-events: auto;
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__main,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile,
+  .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main,
+  .dashboard-shell--console .fleet-prepare-button,
+  .dashboard-shell--console .fleet-prepare-link,
+  .dashboard-shell--console .fleet-other a.fleet-action-button,
+  .dashboard-shell--console .fleet-frame a.row-action,
+  .dashboard-shell--console .fleet-frame a.fleet-retire__link,
+  .dashboard-shell--console .fleet-frame .fleet-step,
+  .dashboard-shell--console .fleet-icon-button,
+  .dashboard-shell--console .console-back {
+    position: relative;
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__main::after,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile::after,
+  .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main::after,
+  .dashboard-shell--console .fleet-prepare-button::after,
+  .dashboard-shell--console .fleet-prepare-link::after,
+  .dashboard-shell--console .fleet-other a.fleet-action-button::after,
+  .dashboard-shell--console .fleet-frame a.row-action::after,
+  .dashboard-shell--console .fleet-frame a.fleet-retire__link::after,
+  .dashboard-shell--console .fleet-frame .fleet-step::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
+    z-index: -1;
+  }
+
+  /* The header's icon buttons and the back link are not in a stack: nothing drawn is near them. */
+  .dashboard-shell--console .fleet-icon-button::after,
+  .dashboard-shell--console .console-back::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
   }
 }
 

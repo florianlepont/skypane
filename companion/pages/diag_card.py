@@ -12,12 +12,21 @@ and still passes through `escape_html`; all wording is in the French
 catalogue `companion/i18n_fr/diag_admin.py`.
 """
 from companion import diag_view, i18n, prefs, user_view
-from companion.ui import groups as ui_groups
+from companion.ui import console_only, groups as ui_groups
 from companion.ui import time as ui_time
 from companion.ui.base import escape_html
 from server import diag_codes
 
 _SEP = " \u00b7 "
+
+# The closest existing icon of each row, shown before its label in the Console.
+_ICON_LAST_REPORT = "icon-nav-history"
+_ICON_RESTART = "icon-refresh"
+_ICON_MEMORY = "icon-server"
+_ICON_WIFI = "icon-radio"
+_ICON_WAKES = "icon-warning"
+_ICON_SCREEN = "icon-device"
+_ICON_DIAGNOSTICS = "icon-info"
 
 _ROW_DIAGNOSTICS = i18n.msg("diag_admin.row_diagnostics", "Diagnostics")
 _NOT_REPORTED = i18n.msg(
@@ -62,9 +71,10 @@ def _code_text(name, code):
     return i18n.t(_CODE_ONLY) % code
 
 
-def _row(label, value="", detail=""):
+def _row(label, icon_id, value="", detail=""):
     return ui_groups.row(
-        i18n.t(label), value_html=escape_html(value), detail=detail)
+        i18n.t(label), value_html=escape_html(value), detail=detail,
+        lead_html=console_only.row_icon_html(icon_id))
 
 
 def _restart_row(diag):
@@ -81,7 +91,7 @@ def _restart_row(diag):
         parts.append(i18n.t(
             _RESTARTS_ONE if diag.reset_count == 1 else _RESTARTS_MANY
         ) % diag.reset_count)
-    return _row(_ROW_RESTART, value, _SEP.join(parts))
+    return _row(_ROW_RESTART, _ICON_RESTART, value, _SEP.join(parts))
 
 
 def _memory_row(diag, lang):
@@ -92,7 +102,7 @@ def _memory_row(diag, lang):
     if diag.psram_min is not None:
         parts.append(i18n.t(_MEMORY_EXTERNAL) % diag_view.format_bytes(
             diag.psram_min, lang))
-    return _row(_ROW_MEMORY, _SEP.join(parts) or i18n.t(_UNKNOWN))
+    return _row(_ROW_MEMORY, _ICON_MEMORY, _SEP.join(parts) or i18n.t(_UNKNOWN))
 
 
 def _wifi_row(diag):
@@ -103,16 +113,16 @@ def _wifi_row(diag):
     detail = ""
     if diag.wifi_channel is not None:
         detail = i18n.t(_WIFI_CHANNEL) % diag.wifi_channel
-    return _row(_ROW_WIFI, value, detail)
+    return _row(_ROW_WIFI, _ICON_WIFI, value, detail)
 
 
 def _wakes_row(diag):
     if not diag.failed_wakes:
-        return _row(_ROW_WAKES, i18n.t(_WAKES_NONE))
+        return _row(_ROW_WAKES, _ICON_WAKES, i18n.t(_WAKES_NONE))
     detail = _SEP.join(
         i18n.t(_WAKE_ITEM) % (wake.step, wake.backoff)
         for wake in diag.failed_wakes)
-    return _row(_ROW_WAKES, str(len(diag.failed_wakes)), detail)
+    return _row(_ROW_WAKES, _ICON_WAKES, str(len(diag.failed_wakes)), detail)
 
 
 def _screen_row(diag):
@@ -123,7 +133,7 @@ def _screen_row(diag):
     else:
         value = i18n.t(_SCREEN_FAULTS) % (
             diag.panel_busy or 0, diag.panel_driver or 0)
-    return _row(_ROW_SCREEN, value)
+    return _row(_ROW_SCREEN, _ICON_SCREEN, value)
 
 
 def _reported_rows(diag, now):
@@ -131,7 +141,9 @@ def _reported_rows(diag, now):
     stamp = ui_time.relative_time_html(
         diag.last_report_ts, now, with_title=True)
     return (
-        ui_groups.row(i18n.t(_ROW_LAST_REPORT), value_html=stamp)
+        ui_groups.row(
+            i18n.t(_ROW_LAST_REPORT), value_html=stamp,
+            lead_html=console_only.row_icon_html(_ICON_LAST_REPORT))
         + _restart_row(diag) + _memory_row(diag, lang) + _wifi_row(diag)
         + _wakes_row(diag) + _screen_row(diag))
 
@@ -144,6 +156,7 @@ def _refused_row(diag, now):
     when = ui_time.relative_time_html(diag.refused_last_ts, now)
     return ui_groups.row(
         i18n.t(_ROW_DIAGNOSTICS), value_html=escape_html(count),
+        lead_html=console_only.row_icon_html(_ICON_DIAGNOSTICS),
         detail_html=escape_html(i18n.t(_REFUSED_LAST)).replace("%s", when, 1))
 
 
@@ -158,9 +171,10 @@ def items_html(diag, now):
     if diag.state == diag_view.REFUSED:
         return _refused_row(diag, now)
     if diag.state == diag_view.UNAVAILABLE:
-        return _row(_ROW_DIAGNOSTICS, i18n.t(_UNAVAILABLE))
+        return _row(_ROW_DIAGNOSTICS, _ICON_DIAGNOSTICS, i18n.t(_UNAVAILABLE))
     return _row(
-        _ROW_DIAGNOSTICS, i18n.t(_NOT_REPORTED), i18n.t(_NOT_REPORTED_HINT))
+        _ROW_DIAGNOSTICS, _ICON_DIAGNOSTICS, i18n.t(_NOT_REPORTED),
+        i18n.t(_NOT_REPORTED_HINT))
 
 
 def frame_items_html(state_dir, now):
