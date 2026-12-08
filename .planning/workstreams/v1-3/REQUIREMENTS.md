@@ -56,9 +56,9 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Battery validation (SEED-019)
 
-- [ ] **BAT-01**: `device_health` has a retention policy (hourly roll-up kept, raw rows kept for a set window), history is archived before a frame is removed or re-activated, and the live frame's history is included.
-- [ ] **BAT-02**: An administrator can list frames with their hardware type and read battery history through a filtered, paged or streamed export beyond the 100,000-row cap.
-- [ ] **BAT-03**: The clean cut-off date of the live frame's battery history (before the PR #691 contamination fix) is recorded.
+- [x] **BAT-01**: `device_health` has a retention policy (hourly roll-up kept, raw rows kept for a set window), history is archived before a frame is removed or re-activated, and the live frame's history is included.
+- [x] **BAT-02**: An administrator can list frames with their hardware type and read battery history through a filtered, paged or streamed export beyond the 100,000-row cap.
+- [x] **BAT-03**: The clean cut-off date of the live frame's battery history (before the PR #691 contamination fix) is recorded.
 - [ ] **BAT-04**: Reference points (multimeter or fuel gauge) and cell identity are recorded per hardware type, with a per-unit correction applied server-side.
 - [ ] **BAT-05**: The percentage in the companion matches the frame's profile for each type; no curve change without the owner's sign-off; unmeasured values stay marked provisional.
 - [ ] **BAT-06**: The live frame's new pack is discharged fully by the owner and the result is analysed.
@@ -132,9 +132,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-06 | Phase 74 | Pending |
 | TOOL-07 | Phase 74 | Pending |
 | TOOL-08 | Phase 74 | Pending |
-| BAT-01 | Phase 71 | Pending |
-| BAT-02 | Phase 71 | Pending |
-| BAT-03 | Phase 71 | Pending |
+| BAT-01 | Phase 71 | Complete |
+| BAT-02 | Phase 71 | Complete |
+| BAT-03 | Phase 71 | Complete |
 | BAT-04 | Phase 78 | Pending |
 | BAT-05 | Phase 78 | Pending |
 | BAT-06 | Phase 78 | Pending |
