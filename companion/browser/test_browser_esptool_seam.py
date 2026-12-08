@@ -4,7 +4,7 @@ Chromium against a simulated ESP32-S3 injected as `navigator.serial`.
 
 What is proven here is the seam every flashing test builds on: the unmodified
 bundle detects the chip, reads its MAC, uploads the flasher stub, writes
-compressed regions and reads each back, under the companion's unchanged
+compressed regions and checks each with the chip's MD5, under the companion's unchanged
 Content-Security-Policy, with failures that can be injected on command. What
 stays unproven without hardware is Chrome's own Web Serial reset handling.
 """
@@ -72,7 +72,11 @@ def test_seam_round_trip(seam):
     verdicts = fp.verify_regions(seam.page)["value"]
     assert [v["name"] for v in verdicts] == [r["name"] for r in regions]
     assert all(v["match"] for v in verdicts)
-    assert [v["expected"] for v in verdicts] == [fp.sha256_hex(r["data"]) for r in regions]
+    assert [v["expected"] for v in verdicts] == [fp.md5_hex(r["data"]) for r in regions]
+    assert [v["actual"] for v in verdicts] == [fp.md5_hex(r["data"]) for r in regions]
+    snapshot = fp.chip_snapshot(seam.page)
+    assert snapshot["md5Commands"] == len(regions)
+    assert snapshot["readCommands"] == 0, "the verification reads no flash back over the link"
     assert fp.finish(seam.page)["value"] is True
     assert fp.finish(seam.page)["value"] is True, "finishing twice is safe"
 
@@ -112,14 +116,14 @@ def test_seam_flip_detected(seam):
     _, regions = _connected(seam)
     assert fp.write_regions(seam.page)["value"] is True
     flipped = next(r for r in regions if r["name"] == "secret")
-    fp.flip_readback(seam.page, flipped["address"])
+    fp.flip_digest(seam.page, flipped["address"])
     verdicts = {v["name"]: v for v in fp.verify_regions(seam.page)["value"]}
     assert not verdicts["secret"]["match"]
-    assert verdicts["secret"]["actual"] != fp.sha256_hex(flipped["data"])
+    assert verdicts["secret"]["actual"] != fp.md5_hex(flipped["data"])
     for name, verdict in verdicts.items():
         if name != "secret":
             assert verdict["match"], name
-    # The flash itself holds the written bytes; only the read-back differed.
+    # The flash itself holds the written bytes; only the chip's digest differed.
     stored = fp.read_flash(seam.page, flipped["address"], len(flipped["data"]))
     assert stored == flipped["data"]
 

@@ -61,6 +61,7 @@ class StepError extends Error {
     this.region = region || "";
     this.status = (cause && cause.status) || 0;
     this.wait = (cause && cause.wait) || "";
+    this.detail = (cause && cause.detail) || "";
   }
 }
 
@@ -365,6 +366,8 @@ function start() {
 
   function fail(error) {
     dropRun();
+    // The library's own words, when it gave any, go to the details for support.
+    if (error.detail) log(error.step + ": " + error.detail);
     show({
       state: "failed", failStep: error.step, alert: failureText(error),
       alertTitle: STEP_OF_FAILURE[error.step] ? "" : texts.failed_title, status: "",
@@ -517,7 +520,7 @@ function start() {
       await flasher.writeVerified(regions, { onStage });
     } catch (error) {
       const verify = error && error.step === "verify";
-      throw new StepError(verify ? "verify" : "write", verify ? error.region : "");
+      throw new StepError(verify ? "verify" : "write", verify ? error.region : "", error);
     }
   }
 

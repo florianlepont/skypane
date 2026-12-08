@@ -622,7 +622,7 @@ finished panel's "Print the label" link. The picker and the steps are functions 
 The script moves the steps from the page state: step 1 until Continue is pressed (and while the release
 loads, or cannot), step 2 until the chip is read, step 3 once the chip's address and the server's verdict
 are in. A failure or refusal at step 3 titles its alert "Not prepared" (bold, then the explanation) and shows
-Try again; the badge of the step turns to the error tint. A write, read-back or registration
+Try again; the badge of the step turns to the error tint. A write, verification or registration
 that fails shows the same alert. A browser with no Web Serial gets a bold "This browser cannot reach a USB
 port." title and the explanation sentence under it, every control disabled and nothing written. The finished
 panel is headed "Frame ready" with a check badge, states the recorded pack capacity, a "First

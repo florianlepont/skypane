@@ -878,10 +878,12 @@ the state machine; `plan.js`, `flasher.js`, `nvs-image.js`, `api-base.js` and
    before the server is asked.
 3. The server's verdict on that address is shown and "Prepare this frame"
    writes the board: the three boot files, the app image, an erase of the main
-   `nvs` region and the `secret` partition image. The browser reads every
-   region back and compares SHA-256 values (a region that differs is written
-   again at most twice), and only then commits the frame. Every way out, success
-   or failure, resets the chip, closes the port and drops the secret.
+   `nvs` region and the `secret` partition image. The page checks each region
+   with the chip's own MD5 over the written range (`md5.js` computes the same
+   digest over the bytes it sent; no flash byte is read back over the link),
+   a region that differs is written again at most twice, and only then is the
+   frame committed. Every way out, success or failure, resets the chip, closes
+   the port and drops the secret.
 
 No address is typed back for a new frame, and no network is written: the
 image holds the enrolment secret and the device address (`api_base`) only, in

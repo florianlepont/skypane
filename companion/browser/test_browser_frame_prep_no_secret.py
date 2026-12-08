@@ -167,7 +167,7 @@ def _failed_then_good(run, make_it_fail, repair=lambda _run: None):
 
 
 def _verification_fails(run):
-    fp.flip_readback(run.page, fp.APP_ADDRESS, 3)
+    fp.flip_digest(run.page, fp.APP_ADDRESS, 3)
 
 
 def _registration_fails(run):

@@ -183,7 +183,7 @@ def test_steps_follow_the_flow_try_again_stays_at_step_three_and_keeps_the_relea
 
     # Step 3 has no way to change the release, and a failed frame offers no way back to step 1.
     assert rig.page.locator("#prepare-release").is_hidden()
-    fp.flip_readback(rig.page, fp.APP_ADDRESS, 3)
+    fp.flip_digest(rig.page, fp.APP_ADDRESS, 3)
     assert fp.click_prepare(rig) == "failed"
     assert _text(rig.page, "#prepare-alert .pair-alert__title") == "Not prepared"
     assert rig.page.locator("#prepare-retry").is_visible()
@@ -406,7 +406,7 @@ def _make_it_fail(rig, how):
     if how == _WRITE:
         fp.drop_link_after(page, 200)
     elif how == _VERIFY:
-        fp.flip_readback(page, fp.APP_ADDRESS, 3)
+        fp.flip_digest(page, fp.APP_ADDRESS, 3)
     else:
         page.route("**/fleet/prepare/commit", lambda route: route.fulfill(status=500, body="{}"))
 

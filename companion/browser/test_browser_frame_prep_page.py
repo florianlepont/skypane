@@ -5,7 +5,7 @@ progress is the only one open and its badge shows it, the hardware type's name
 among the step-3 rows follows the type that is chosen, and the optional pack
 note reaches the commit only when it was filled in.
 
-The flow itself (the chip, the write, the read-back) is covered by the other
+The flow itself (the chip, the write, the verification) is covered by the other
 frame-preparation browser tests."""
 import json
 import urllib.parse

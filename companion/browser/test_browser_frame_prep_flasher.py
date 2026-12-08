@@ -519,3 +519,58 @@ def test_write_plan_the_real_published_manifest_is_accepted(start):
     assert result["ok"] is True
     assert [region["name"] for region in result["regions"]] == [
         "bootloader", "partition_table", "ota_data", "app", "nvs", "secret"]
+
+
+# ---- md5 --------------------------------------------------------------------
+
+_MD5_JS = """async ({ data, offset, lengths }) => {
+  const { md5Hex } = await import("/static/frame-prep/md5.js");
+  const all = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  return lengths.map((length) => md5Hex(all.subarray(offset, offset + length)));
+}"""
+
+_MD5_REPEAT_JS = """async ({ text, times }) => {
+  const { md5Hex } = await import("/static/frame-prep/md5.js");
+  const unit = new TextEncoder().encode(text);
+  const all = new Uint8Array(unit.length * times);
+  for (let i = 0; i < times; i += 1) all.set(unit, i * unit.length);
+  return md5Hex(all);
+}"""
+
+# The test suite of RFC 1321, section A.5.
+_RFC_1321_VECTORS = (
+    ("", "d41d8cd98f00b204e9800998ecf8427e"),
+    ("a", "0cc175b9c0f1b6a831c399e269772661"),
+    ("abc", "900150983cd24fb0d6963f7d28e17f72"),
+    ("message digest", "f96b697d7cb7938d525a2f31aaf161d0"),
+    ("abcdefghijklmnopqrstuvwxyz", "c3fcd3d76192e4007dfb496cca67e13b"),
+    ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+     "d174ab98d277d9f5a5611c2c9f419d9f"),
+    ("1234567890" * 8, "57edf4a22be3c955ac49da2e2107b67a"),
+)
+
+
+@pytest.mark.parametrize("text, digest", _RFC_1321_VECTORS)
+def test_md5_matches_the_rfc_1321_vectors(modules, text, digest):
+    assert modules.evaluate(
+        _MD5_JS, {"data": _b64(text.encode("ascii")), "offset": 0, "lengths": [len(text)]},
+    ) == [digest]
+
+
+def test_md5_of_a_million_bytes_matches_the_published_digest(modules):
+    assert modules.evaluate(_MD5_REPEAT_JS, {"text": "a", "times": 1000000}) == (
+        "7707d6ae4e027c70eea2a935c2296f21")
+
+
+def test_md5_agrees_with_hashlib_at_every_padding_boundary(modules):
+    data = fp.deterministic_bytes("md5-boundaries", 1500)
+    lengths = sorted(set(range(0, 200)) | {255, 256, 257, 1023, 1024, 1025, 1500})
+    got = modules.evaluate(
+        _MD5_JS, {"data": _b64(data), "offset": 0, "lengths": lengths})
+    assert got == [fp.md5_hex(data[:length]) for length in lengths]
+
+
+def test_md5_digests_a_view_into_a_larger_buffer_not_the_whole_buffer(modules):
+    data = fp.deterministic_bytes("md5-view", 700)
+    got = modules.evaluate(_MD5_JS, {"data": _b64(data), "offset": 37, "lengths": [0, 1, 64, 300]})
+    assert got == [fp.md5_hex(data[37:37 + length]) for length in (0, 1, 64, 300)]

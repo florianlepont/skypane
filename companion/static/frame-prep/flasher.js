@@ -2,10 +2,12 @@
  * SkyPane companion - frame-prep/flasher.js.
  *
  * A thin wrapper over the vendored esptool-js library: connect to a frame
- * over a serial port, write flash regions, read them back and compare their
- * SHA-256 values, then reset the chip and release the port. The port is an
- * argument, never fetched here: production passes the object returned by
+ * over a serial port, write flash regions, have the chip's own MD5 command
+ * digest each written range and compare it with the MD5 of the bytes sent,
+ * then reset the chip and release the port. The port is an argument, never
+ * fetched here: production passes the object returned by
  * navigator.serial.requestPort(), a test injects a fake with the same shape.
+ * No flash byte is read back over the link; only a 16-byte digest crosses it.
  *
  * Tracing and debug logging stay off on purpose. With either on, the library
  * hex-dumps every transferred byte to the console, and the written image
@@ -13,11 +15,13 @@
  * lines for the page to show; no written byte ever reaches it.
  *
  * One session at a time: connect() replaces any earlier session. Every error
- * leaving this module is a step name and, for a bad read-back, a region name;
- * the library's own error text is never passed on, because it can quote what
- * was being written.
+ * leaving this module is a step name and, for a failed check, a region name.
+ * The library's own error text reaches the caller only as a `detail`, cut to a
+ * short line with every long run of letters and digits removed, because a
+ * library message can in principle quote what was being written.
  */
 import { ESPLoader, Transport } from "/static/vendor/esptool-js/bundle.js";
+import { md5Hex } from "./md5.js";
 
 // Equal rates keep the host from reopening the port at a new speed, which a
 // USB serial device does not need.
@@ -27,26 +31,33 @@ const BAUD_RATE = 115200;
 // waiting on a stream that will never answer, and the page must not wait with it.
 const FINISH_STEP_TIMEOUT_MS = 3000;
 
-// A region whose read-back differs is written and read again at most this many times.
+// A region whose digest differs is written and checked again at most this many times.
 const MAX_RETRIES = 2;
+
+// A detail longer than this is cut; a run of this many letters, digits or
+// base64 characters is not a word of a message and is dropped.
+const MAX_DETAIL_LENGTH = 160;
+const LONG_RUN = /[0-9A-Za-z+/=_-]{24,}/g;
 
 let session = null;
 
-/** A failure of the write or verify stage: `step` is "write" or "verify". */
+/**
+ * A failure of the write or verify stage: `step` is "write" or "verify".
+ * `detail` is the underlying error's message, shortened, or "" when there is none.
+ */
 export class FlashStepError extends Error {
-  constructor(step, region) {
+  constructor(step, region, detail) {
     super(step);
     this.step = step;
     this.region = region || "";
+    this.detail = detail || "";
   }
 }
 
-function toHex(bytes) {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function sha256Hex(bytes) {
-  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+/** One short line of an error's message, safe to show: no data, no long tokens. */
+function detailOf(error) {
+  const text = String(error && error.message ? error.message : error);
+  return text.replace(LONG_RUN, "...").replace(/\s+/g, " ").trim().slice(0, MAX_DETAIL_LENGTH);
 }
 
 function terminalFor(onLine) {
@@ -128,16 +139,17 @@ export async function writeRegions(regions, options = {}) {
 }
 
 /**
- * Read every region back and compare its SHA-256 with the written bytes.
- * Returns [{name, address, length, expected, actual, match}] in region order.
+ * Ask the chip for the MD5 of each region's written range and compare it with
+ * the MD5 of the bytes that were sent. Returns [{name, address, length,
+ * expected, actual, match}] in region order, both digests as lower-case hex.
  */
 export async function verifyRegions(regions) {
   const { loader } = requireSession();
   const verdicts = [];
   for (const region of regions) {
-    const back = await loader.readFlash(region.address, region.data.length);
-    const expected = await sha256Hex(region.data);
-    const actual = await sha256Hex(back);
+    const expected = md5Hex(region.data);
+    const actual = String(await loader.flashMd5sum(region.address, region.data.length))
+      .toLowerCase();
     verdicts.push({
       name: region.name,
       address: region.address,
@@ -151,12 +163,13 @@ export async function verifyRegions(regions) {
 }
 
 /**
- * Write the regions and read each back, writing again the regions whose
- * read-back differs, at most MAX_RETRIES times each. Resolves with
- * {retries} when every region read back equal. Rejects with a FlashStepError:
- * step "write" when the library failed to write, "verify" when it failed to
- * read or when a region still differed after its last retry (its name in
- * `region`). Options: onStage("writing" | "verifying"), onProgress.
+ * Write the regions and check each with the chip's MD5, writing again the
+ * regions whose digest differs, at most MAX_RETRIES times each. Resolves with
+ * {retries} when every region's digest matched. Rejects with a FlashStepError:
+ * step "write" when the library failed to write, "verify" when the chip's
+ * digest could not be had or when a region still differed after its last
+ * retry (its name in `region`). A library failure carries its message as
+ * `detail`. Options: onStage("writing" | "verifying"), onProgress.
  */
 export async function writeVerified(regions, options = {}) {
   const stage = options.onStage || (() => {});
@@ -165,15 +178,15 @@ export async function writeVerified(regions, options = {}) {
     stage("writing");
     try {
       await writeRegions(pending, options);
-    } catch (_error) {
-      throw new FlashStepError("write");
+    } catch (error) {
+      throw new FlashStepError("write", "", detailOf(error));
     }
     stage("verifying");
     let verdicts;
     try {
       verdicts = await verifyRegions(pending);
-    } catch (_error) {
-      throw new FlashStepError("verify");
+    } catch (error) {
+      throw new FlashStepError("verify", "", detailOf(error));
     }
     const differing = new Set(verdicts.filter((verdict) => !verdict.match).map((v) => v.name));
     if (differing.size === 0) return { retries };

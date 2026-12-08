@@ -7,8 +7,9 @@ The claims pinned here: nothing is written before the administrator clicks
 Prepare this frame; a chip the server refuses is reset and left alone; the
 secret that ends up on the chip is the one whose SHA-256 the server stored,
 and it appears in no request, console line or page state; a frame is
-registered only after every region read back equal. What stays unproven
-without hardware is Chrome's own Web Serial behaviour on the owner's machine.
+registered only after the chip's MD5 of every region equalled the written
+bytes. What stays unproven without hardware is Chrome's own Web Serial
+behaviour on the owner's machine.
 """
 import collections
 import hashlib
@@ -314,13 +315,13 @@ def test_refused_mac_resets_chip(start, mac, record_live, wording):
     assert _pending_rows(rig.server.state_dir, mac) == before_pending
 
 
-def test_bad_readback_registers_nothing(start):
+def test_bad_digest_registers_nothing(start):
     rig = start()
     _open(rig)
     page = rig.page
     assert _choose_port(rig, "ready") == "ready"
-    # A read-back that differs on every attempt, including the retries.
-    fp.flip_readback(page, APP_ADDRESS, 3)
+    # A chip digest that differs on every attempt, including the retries.
+    fp.flip_digest(page, APP_ADDRESS, 3)
 
     assert _prepare(rig) == "failed"
 
