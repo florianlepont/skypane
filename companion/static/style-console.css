@@ -514,7 +514,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   /* The buttons of the Frame section are the secondary button: 30px tall, 76px wide at least,
    * the text centred. */
-  .dashboard-shell--console .fleet-frame a.fleet-option__button {
+  .dashboard-shell--console .fleet-frame .fleet-option__button {
     height: var(--console-control-h);
     min-height: var(--console-control-h);
     min-width: 76px;
@@ -1284,7 +1284,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
-  .dashboard-shell--console .fleet-frame a.fleet-option__button,
+  .dashboard-shell--console .fleet-frame .fleet-option__button,
   .dashboard-shell--console .fleet-frame .fleet-step,
   .dashboard-shell--console .fleet-icon-button,
   .dashboard-shell--console .console-back,
@@ -1301,7 +1301,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-prepare-button::after,
   .dashboard-shell--console .fleet-other a.fleet-action-button::after,
   .dashboard-shell--console .fleet-frame a.row-action::after,
-  .dashboard-shell--console .fleet-frame a.fleet-option__button::after,
+  .dashboard-shell--console .fleet-frame .fleet-option__button::after,
   .dashboard-shell--console .fleet-frame .fleet-step::after,
   .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link)::after {
     content: "";

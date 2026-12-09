@@ -311,3 +311,21 @@ def test_a_long_frame_name_is_escaped_into_the_row_and_dialog_titles(fleet):
         conn.close()
     _status, _headers, page = fx.get(server, cookie, "/fleet")
     assert "<i>x</i>" not in page and "&lt;i&gt;x&lt;/i&gt;" in page
+
+
+def test_every_frame_page_has_the_four_frame_options_in_order(fleet):
+    server, seed, cookie = fleet
+    for frame_id in (seed.owned_id, seed.live_id):
+        _status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % frame_id)
+        section = page.split('id="fleet-section-options"', 1)[1].split("</section>", 1)[0]
+        keys = re.findall(r'<span class="row__label">([^<]*)</span>', section)
+        assert keys == ["Reset settings", "Delete history", "Label", "Factory reset"]
+        # The label button posts to the entry point and opens the label in a new tab.
+        form = re.search(r'<form method="post" action="([^"]*)" target="_blank"[^>]*>(.*?)</form>',
+                         section, re.S)
+        assert form.group(1) == "/fleet/frames/%s/label" % frame_id
+        assert 'name="csrf_token"' in form.group(2) and "Print…" in form.group(2)
+    _status, _headers, french = fx.get(
+        server, cookie, "/fleet?frame=%s" % seed.owned_id, headers={"Accept-Language": "fr"})
+    for text in ("Étiquette", "Imprime à nouveau l’étiquette d’identité du cadre.", "Imprimer…"):
+        assert text in french, text

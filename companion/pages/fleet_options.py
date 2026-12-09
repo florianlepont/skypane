@@ -68,8 +68,15 @@ _FACTORY_WARN_BLANK = i18n.msg(
     "The frame becomes blank. You will need to plug it in over USB and set it up again.")
 _FACTORY_CONFIRM = i18n.msg("frame_options.factory_reset_confirm", "Continue with the USB cable")
 
+_LABEL_KEY = i18n.msg("frame_options.label", "Label")
+_LABEL_DESC = i18n.msg(
+    "frame_options.label_description", "Prints the frame's identity label again.")
+_LABEL_BUTTON = i18n.msg("frame_options.label_button", "Print…")
+_LABEL_ARIA = i18n.msg("frame_options.label_aria", "Print the label of %s")
+
 _CANCEL = i18n.msg("frame_options.cancel", "Cancel")
 
+LABEL_SUFFIX = "/label"
 RESET_SETTINGS_SUFFIX = "/reset-settings"
 DELETE_HISTORY_SUFFIX = "/delete-history"
 RESET_PAGE = "/fleet/reset"
@@ -125,7 +132,18 @@ def factory_reset_href(row):
         RESET_PAGE, quote(row.hardware_type, safe=""), quote(row.mac, safe=""))
 
 
-def rows_html(row):
+def _label_button_html(row, csrf):
+    """The Label row's button: a form that posts to the label entry point and
+    opens the label page in a new tab (the entry point redirects to it)."""
+    return (
+        '<form method="post" action="%s" target="_blank" class="fleet-option__form">%s'
+        '<button type="submit" class="fleet-option__button" aria-label="%s">%s</button>'
+        '</form>' % (
+            _esc(ACTION_PREFIX + row.frame_id + LABEL_SUFFIX), csrf,
+            _esc(i18n.t(_LABEL_ARIA) % _display_name(row)), _t(_LABEL_BUTTON)))
+
+
+def rows_html(row, csrf):
     """The rows of the Frame section for one frame."""
     name = _display_name(row)
     rows = [
@@ -135,6 +153,7 @@ def rows_html(row):
         _row_html(_DELETE_KEY, _DELETE_DESC, _button(
             _slug("dlg-delete-history", row.frame_id), _DELETE_BUTTON,
             "%s: %s" % (i18n.t(_DELETE_KEY), name), danger=True)),
+        _row_html(_LABEL_KEY, _LABEL_DESC, _label_button_html(row, csrf)),
         _row_html(_FACTORY_KEY, _FACTORY_DESC, _button(
             _slug("dlg-factory-reset", row.frame_id), _FACTORY_BUTTON,
             "%s: %s" % (i18n.t(_FACTORY_KEY), name), danger=True)),

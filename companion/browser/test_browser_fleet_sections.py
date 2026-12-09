@@ -199,8 +199,8 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
         # Every other control of the page is inline: nothing but a confirmation is a dialog
         # that can open from the Frame section.
         assert page.locator("dialog[open]").count() == 0
-        links = page.locator("a.fleet-option__button")
-        assert links.count() == 3
+        links = page.locator(".fleet-option__button")
+        assert links.count() == 4
         links.nth(1).click()
         page.wait_for_function(
             "() => document.querySelectorAll('dialog[open]').length === 1", timeout=10000)
@@ -216,7 +216,7 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
 def test_the_served_frame_offers_the_same_frame_options(new_context, app_server_in_process):
     context, page, _seed = _open(new_context, app_server_in_process)
     try:
-        assert page.locator("a.fleet-option__button").count() == 3
+        assert page.locator(".fleet-option__button").count() == 4
     finally:
         context.close()
 
@@ -229,7 +229,7 @@ def test_the_sections_work_without_scripts(new_context, app_server_in_process):
         assert page.locator("#wake-interval-m").is_visible()
         assert page.locator("details.update-all").count() in (0, 1)
         page.goto(server.base_url() + "/fleet?frame=" + seed.owned_id)
-        link = page.locator("a.fleet-option__button").first
+        link = page.locator(".fleet-option__button").first
         link.click()
         assert page.locator("dialog.modal:target, dialog.modal[open]").first.is_visible()
     finally:

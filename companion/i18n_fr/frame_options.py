@@ -29,6 +29,11 @@ MESSAGES = {
     "frame_options.delete_history_kept":
         "Les réglages, le propriétaire et le Wi-Fi sont conservés.",
     "frame_options.delete_history_confirm": "Supprimer l’historique",
+    "frame_options.label": "Étiquette",
+    "frame_options.label_description":
+        "Imprime à nouveau l’étiquette d’identité du cadre.",
+    "frame_options.label_button": "Imprimer…",
+    "frame_options.label_aria": "Imprimer l’étiquette de %s",
     "frame_options.factory_reset": "Réglages d’usine",
     "frame_options.factory_reset_description":
         "Efface tout et rend le cadre vierge, par USB.",

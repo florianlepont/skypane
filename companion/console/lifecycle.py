@@ -413,6 +413,7 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, DELETE_HISTORY_SUFFIX),
         handle_delete_history, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, LABEL_SUFFIX),
         handle_label, route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(

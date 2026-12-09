@@ -2261,8 +2261,16 @@ a.pair-form__cancel {
   padding: var(--space-sm) var(--space-md);
 }
 
-a.fleet-option__button {
+.fleet-option__form {
+  flex: none;
+  margin: 0;
+}
+
+.fleet-option__button {
   display: inline-flex;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -2279,7 +2287,7 @@ a.fleet-option__button {
   text-decoration: none;
 }
 
-a.fleet-option__button--danger {
+.fleet-option__button--danger {
   border-color: var(--color-status-error);
   color: var(--color-status-error);
 }

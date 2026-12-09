@@ -424,9 +424,9 @@ def test_touch_keeps_a_44px_hit_area_on_the_fleet_controls(new_context, rig):
         assert_touch_target(page, page.locator(".fleet-step").first, stacked=True)
         assert_touch_target(page, page.locator(".fleet-prepare-button"), stacked=True)
         assert_touch_target(page, page.locator("a.row-action").first, stacked=True)
-        for index in range(3):
+        for index in range(4):
             assert_touch_target(
-                page, page.locator("a.fleet-option__button").nth(index), stacked=True)
+                page, page.locator(".fleet-option__button").nth(index), stacked=True)
         assert_touch_target(page, page.locator(".fleet-tiles--rows a.fleet-tile").first, stacked=True)
 
 

@@ -211,7 +211,7 @@ def _options_block(device, view):
     if row is None:
         return ""
     return _block(
-        fleet_options.HEADING, fleet_options.rows_html(row),
+        fleet_options.HEADING, fleet_options.rows_html(row, ui_components.csrf_field()),
         " fleet-block--options", "options"
     ) + fleet_options.dialogs_html(row, ui_components.csrf_field())
 
