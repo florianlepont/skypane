@@ -253,9 +253,9 @@ def test_the_markup_carries_no_secret_material(fleet):
         assert secret not in page, secret
 
 
-def test_the_empty_state_and_the_owner_choice_of_the_add_page(app_server_in_process):
+def test_the_empty_state_and_the_add_page_redirect_for_an_administrator(app_server_in_process):
     server = app_server_in_process
-    seed = fx.seed_users(server.state_dir)
+    fx.seed_users(server.state_dir)
     conn = fleet_db.connect(server.state_dir)
     try:
         fleet_db.set_user_disabled(conn, fx.USER_EMAIL, True)
@@ -267,11 +267,8 @@ def test_the_empty_state_and_the_owner_choice_of_the_add_page(app_server_in_proc
     assert "Switch a frame on. When its pairing code appears" in page
     assert "dlg-add-frame" not in page and "confirm(" not in page
     assert "Register a frame" not in page
-    _status, _headers, add = fx.get(server, cookie, "/pair-frame")
-    owners = re.search(r'<select id="pair-owner".*?</select>', add, re.S).group(0)
-    assert fx.ADMIN_EMAIL in owners and fx.OWNER_EMAIL in owners
-    assert fx.USER_EMAIL not in owners
-    assert 'value="%d"' % seed.user_id not in owners
+    status, headers, _body = fx.get(server, cookie, "/pair-frame")
+    assert (status, headers["Location"]) == (303, "/fleet")
 
 
 def test_a_user_gets_the_unknown_path_404_and_anonymous_the_sign_in_redirect(fleet):
