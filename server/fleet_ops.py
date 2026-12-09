@@ -278,6 +278,40 @@ def _add_device_with_free_directory(
     raise OpsError("no free device directory")
 
 
+def _claim_row(
+    conn: sqlite3.Connection,
+    root: str,
+    row: Mapping[str, object],
+    owner_user_id: int,
+    actor: fleet_db.AuditActor,
+    environ: Mapping[str, str] | None,
+    audit_extra: Mapping[str, object],
+) -> tuple[str, str, str]:
+    """Inside the claim transaction: turn the pending `row` into a device of
+    the owner. Returns (device id, pending id, the new directory)."""
+    _require_owner(conn, owner_user_id)
+    pending_id = str(row["id"])
+    profile = hardware.get_profile(str(row["hardware_type"]), environ)
+    conn.execute("DELETE FROM pending_devices WHERE id = ?", (pending_id,))
+    device_id = _add_device_with_free_directory(
+        conn, root, row, profile.key, owner_user_id, environ
+    )
+    # Recorded before devices/ first appears, so a corrupt fleet.db
+    # can never leave per-device state without the live-frame record.
+    device_dirs.record_live_macs(root, _live_macs(conn))
+    created_dir = device_dirs.provision_device_dir(
+        root, device_id, profile.width, profile.height
+    )
+    detail: dict[str, object] = {"pending_id": pending_id, "owner_user_id": owner_user_id}
+    detail.update(audit_extra)
+    try:
+        fleet_db.audit_append(conn, actor, ACTION_CLAIM, "device", device_id, "ok", detail)
+    except BaseException:
+        shutil.rmtree(created_dir, ignore_errors=True)
+        raise
+    return device_id, pending_id, created_dir
+
+
 def claim_pairing_code(
     conn: sqlite3.Connection,
     root: str,
@@ -303,23 +337,49 @@ def claim_pairing_code(
             )
             if normalised is None or row is None:
                 raise ClaimRefused("pairing code not accepted")
-            _require_owner(conn, owner_user_id)
-            pending_id = str(row["id"])
-            profile = hardware.get_profile(str(row["hardware_type"]), environ)
-            conn.execute("DELETE FROM pending_devices WHERE id = ?", (pending_id,))
-            device_id = _add_device_with_free_directory(
-                conn, root, row, profile.key, owner_user_id, environ
-            )
-            # Recorded before devices/ first appears, so a corrupt fleet.db
-            # can never leave per-device state without the live-frame record.
-            device_dirs.record_live_macs(root, _live_macs(conn))
-            created_dir = device_dirs.provision_device_dir(
-                root, device_id, profile.width, profile.height
-            )
-            fleet_db.audit_append(
-                conn, actor, ACTION_CLAIM, "device", device_id, "ok",
-                {"pending_id": pending_id, "owner_user_id": owner_user_id},
-            )
+            device_id, pending_id, created_dir = _claim_row(
+                conn, root, row, owner_user_id, actor, environ, {})
+    except BaseException:
+        if created_dir is not None:
+            shutil.rmtree(created_dir, ignore_errors=True)
+        raise
+    shutil.rmtree(pairing_dir(root, pending_id), ignore_errors=True)
+    return ClaimResult(device_id, pending_id, owner_user_id)
+
+
+def claim_pending(
+    conn: sqlite3.Connection,
+    root: str,
+    pending_id: str,
+    owner_user_id: int,
+    actor: fleet_db.AuditActor,
+    environ: Mapping[str, str] | None = None,
+) -> ClaimResult:
+    """Turn a pending frame into a device of the owner without a pairing code.
+
+    For an administrator acting from the console: the effects are those of
+    `claim_pairing_code` (same transaction, device directory, live-MAC record
+    and audit row, which also says the claim came from the console), but the
+    row is chosen by its pending id and needs no code, so no physical
+    possession is proven. A frame still holding a retired state, or no row at
+    all, raises the same ClaimRefused; an inactive owner raises
+    OwnerUnavailable. Storage errors roll everything back.
+    """
+    if not isinstance(pending_id, str) or not fleet_db.PENDING_ID_RE.match(pending_id):
+        raise ClaimRefused("frame not accepted")
+    created_dir: str | None = None
+    try:
+        with fleet_db.transaction(conn):
+            found = conn.execute(
+                "SELECT id, mac, secret_sha256, token, hardware_type "
+                "FROM pending_devices WHERE id = ? AND status = ?",
+                (pending_id, fleet_db.PENDING_STATUS_PENDING),
+            ).fetchone()
+            if found is None:
+                raise ClaimRefused("frame not accepted")
+            device_id, pending_id, created_dir = _claim_row(
+                conn, root, dict(found), owner_user_id, actor, environ,
+                {"via": "console"})
     except BaseException:
         if created_dir is not None:
             shutil.rmtree(created_dir, ignore_errors=True)
@@ -640,6 +700,9 @@ MODE_REPLACE_REGISTERED = "replace_registered"
 
 PREPARE_META_PREFIX = "frame_prep:"
 LABEL_META_PREFIX = "frame_label:"
+# Reverse of LABEL_META_PREFIX for a label minted on demand for a frame that was
+# not prepared from the console: MAC -> label id.
+LABEL_OF_META_PREFIX = "frame_label_of:"
 _RELEASE_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 _UUID4_RE = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
@@ -808,6 +871,65 @@ def prepared_record(conn: sqlite3.Connection, label_id: str) -> PreparedRecord |
         return None
     found = _prepared_for_mac(conn, mac)
     return found if found is not None and found.label_id == label_id else None
+
+
+class LabelTarget(NamedTuple):
+    """What the identity label of a frame needs: its label id and type."""
+
+    label_id: str
+    hardware_type: str
+
+
+def _frame_type(conn: sqlite3.Connection, mac: str) -> str | None:
+    row = fleet_db.get_device_by_mac(conn, mac) or fleet_db.get_pending_by_mac(conn, mac)
+    return None if row is None else str(row["hardware_type"])
+
+
+def label_target(conn: sqlite3.Connection, label_id: str) -> LabelTarget | None:
+    """The label id and hardware type a printed label id points to, or None.
+
+    A frame prepared from the console resolves through its preparation
+    record. Any other frame resolves through the reverse key written by
+    `label_for_device`, and only while that key still names this label id.
+    """
+    prepared = prepared_record(conn, label_id)
+    if prepared is not None:
+        return LabelTarget(prepared.label_id, prepared.hardware_type)
+    if not isinstance(label_id, str) or not _UUID4_RE.fullmatch(label_id):
+        return None
+    mac = fleet_db.meta_get(conn, LABEL_META_PREFIX + label_id)
+    if mac is None or not fleet_db.is_mac(mac):
+        return None
+    if fleet_db.meta_get(conn, LABEL_OF_META_PREFIX + mac) != label_id:
+        return None
+    kind = _frame_type(conn, mac)
+    return None if kind is None else LabelTarget(label_id, kind)
+
+
+def label_for_device(conn: sqlite3.Connection, device_id: str) -> str:
+    """The label id of a registered frame, minted and stored when it has none.
+
+    A frame prepared from the console keeps the id of its preparation record.
+    For any other frame a random id is stored under `frame_label:<id>` (to
+    the MAC) and `frame_label_of:<mac>` (to the id); no preparation record is
+    invented. The id carries no secret and is the same on every later call.
+    Raises NotFound for an unknown frame.
+    """
+    device = fleet_db.get_device(conn, device_id)
+    if device is None:
+        raise NotFound("no such frame")
+    mac = str(device["mac"])
+    with fleet_db.transaction(conn):
+        record = _load_record(conn, mac)
+        if record is not None:
+            return str(record["label_id"])
+        existing = fleet_db.meta_get(conn, LABEL_OF_META_PREFIX + mac)
+        if existing is not None and _UUID4_RE.fullmatch(existing):
+            return existing
+        label_id = str(uuid.uuid4())
+        fleet_db.meta_set(conn, LABEL_META_PREFIX + label_id, mac)
+        fleet_db.meta_set(conn, LABEL_OF_META_PREFIX + mac, label_id)
+        return label_id
 
 
 CONTACT_WAITING = "waiting"
