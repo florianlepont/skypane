@@ -93,31 +93,16 @@ never Fleet.
 
 ## Console sidebar (from 960px)
 
-Every Console page (the shell carries `dashboard-shell--console`) draws a flat column instead of
-the glass panel. Only `static/style-console.css` styles it; the markup is the personal sidebar's
-(`sidebar-nav`, `nav-group`, `sidebar-link`, the footer) except for the two points below.
-- 176px wide (`--console-sidebar-w`, the one token the shell grid, the docked unsaved-changes
-  bar and the toast regions all read), full viewport height, sticky, on `--console-sidebar`
-  (#F1F3F6 Light, #12151D Dark, on the #FFFFFF / #161A24 page) with one hairline on its right
-  edge. No margin, radius, shadow or blur.
-- Items are 28px high at 13px with a 16px icon. The current item is a plain tint
-  (`--console-tint`) with semi-bold text and `aria-current="page"`: never the accent fill. Hover
-  is a lighter tint.
-- The group label ("Admin") uses the sub-heading voice: 11px, bold, uppercase, slight tracking,
-  text colour. The only hairline is the one between two groups.
-- **No space switch.** The bottom group holds, in order, a "My frames" link ("Mes cadres" in
-  French; a decorative chevron and the text as the accessible name; it goes to the personal Home
-  and is never current), then Account. Sign out is the last item, in the footer. The link is
-  always shown on a Console page. The personal sidebar and the phone More sheet keep their switch
-  and row.
-- One landmark named "Primary navigation" is exposed (the Console sidebar renders no second
-  `nav`). Every label fits at 960 and 1280px in both languages.
-- Touch: a touch laptop or tablet draws the same sidebar (same 28px items at the same
-  positions, no extra spacing). Each item gains an invisible 44px hit area (a pseudo-element
-  under the drawn controls inside an isolated sidebar; the wrappers let taps through), so a tap
-  inside a drawn item always reaches that item.
-- The docked unsaved-changes bar fills the content column beside the sidebar, and the toasts
-  start at its right edge and are flat (no shadow, 6px radius).
+Every Console page (the shell carries `dashboard-shell--console`) draws a flat column instead of the glass panel. The
+markup is the personal sidebar's (`sidebar-nav`, `nav-group`, `sidebar-link`, the footer) except for the points below.
+How it is drawn (width, colours, items, the group label, touch, the docked bar and the toast offsets) is in
+[Sidebar item](console.md#sidebar-item) and [Touch](console.md#touch).
+- **No space switch.** The bottom group holds, in order, a "My frames" link ("Mes cadres" in French; a decorative
+  chevron and the text as the accessible name; it goes to the personal Home and is never current), then Account. Sign
+  out is the last item, in the footer. The link is always shown on a Console page. The personal sidebar and the phone
+  More sheet keep their switch and row ([My frames link](console.md#my-frames-link)).
+- One landmark named "Primary navigation" is exposed (the Console sidebar renders no second `nav`). Every label fits
+  at 960 and 1280px in both languages.
 - Tests: `test_browser_console_sidebar.py`, `test_console_sidebar_link.py`.
 
 ## Foreign-frame marker and "Back to Fleet"

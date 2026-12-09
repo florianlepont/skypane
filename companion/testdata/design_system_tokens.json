@@ -162,7 +162,7 @@
     "not_checked": "The status hue as body text (ok 3.30:1 and warn 3.19:1 on a Light card) is known and not used for ok text (the Copied label uses --color-status-ok-text); warn is accepted in the skill, so neither is in the pairs."
   },
   "console": {
-    "_note": "The administrator Console's own tokens (companion/static/style-console.css) with their Light and Dark values, in the same value forms as the sections above. Checked by the Console tests (companion/test_console_stylesheet.py for completeness against the served sheets, companion/browser/test_browser_console_tokens.py for the served values on a Console page and on the Console components page), not by the drift test, which reads only its named sections. A PR that changes a Console token updates this section, the skill and its 'as of' line together.",
+    "_note": "The administrator Console's own tokens (companion/static/style-console.css) with their Light and Dark values, in the same value forms as the sections above. Checked by the Console tests (companion/test_console_stylesheet.py for completeness against the served sheets, companion/browser/test_browser_console_tokens.py for the served values on a Console page and on the Console components page, companion/test_console_reference.py for the two token tables of the skill's Console reference), not by the drift test, which reads only its named sections. A PR that changes a Console token updates this section, the skill and its 'as of' line together.",
     "colors": {
       "light": {
         "--console-page": "#FFFFFF",
