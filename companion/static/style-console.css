@@ -18,6 +18,9 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   --console-sidebar: var(--color-canvas);
   --console-line: #E3E7ED;
   --console-tint: #EAEEF3;
+  /* The tint of every second row of a list, table or section: lighter than the tint of a
+   * selection or a hover. */
+  --console-zebra: #F4F6F9;
   /* The edge of an input, select or search field: at least 3:1 against the page, the sidebar
    * and the tint. The hairline above is for row separators only. */
   --console-line-strong: #79818F;
@@ -39,6 +42,9 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   --console-field-touch-size: 16px;
   --console-subheading-size: 13px;
   --console-subheading-tracking: 0.05em;
+  /* The room above a section heading after the first and below every heading. */
+  --console-section-gap: 56px;
+  --console-heading-gap: 18px;
 }
 
 /* Auto-dark: the colours only; the lengths do not depend on the theme. */
@@ -48,6 +54,7 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
     --console-sidebar: var(--sky-top);
     --console-line: #262C3B;
     --console-tint: #202636;
+    --console-zebra: #1A1F2D;
     --console-line-strong: #737B8E;
   }
 }
@@ -58,6 +65,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   --console-sidebar: var(--sky-top);
   --console-line: #262C3B;
   --console-tint: #202636;
+  --console-zebra: #1A1F2D;
   --console-line-strong: #737B8E;
 }
 
@@ -417,15 +425,21 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
  * hairline-separated key-value rows instead of tiles and cards. Nothing here draws a shadow,
  * a blur, a fill other than the page colour, or a radius above the Console radius. */
 @media screen and (min-width: 960px) {
-  /* The list: group labels carry the sub-heading voice (set above for every section label)
-   * with a hairline above each group; rows are one row-height line. */
+  /* The list: group labels carry the sub-heading voice (set above for every section label);
+   * groups are told apart by the room above a label and not by a rule; rows are one
+   * row-height line. */
   .dashboard-shell--console .fleet-list-group {
-    margin: 0;
-    padding-top: var(--space-sm);
-    border-top: 1px solid var(--console-line);
+    margin: var(--space-lg) 0 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .fleet-list-group:first-of-type {
+    margin-top: var(--space-md);
   }
 
   .dashboard-shell--console .fleet-list-group > .section-label {
+    margin: 0 0 var(--console-heading-gap);
     padding: 0 var(--space-sm);
   }
 
@@ -538,17 +552,17 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     gap: 0;
   }
 
-  /* A section after the first starts with one rule, 24px below the previous section and 16px
-   * above its heading: the heading, not a line under every row, tells sections apart. */
+  /* A section after the first starts with the section gap and no rule: the bold heading, and
+   * the room above it, tell sections apart. */
   .dashboard-shell--console .fleet-frame .fleet-blocks > .group-block ~ .group-block,
   .dashboard-shell--console :is(.fleet-versions, .release-policy-page) > * + :is(.group-block, .update-versions) {
-    margin-top: var(--space-lg);
-    padding-top: var(--space-md);
-    border-top: 1px solid var(--console-line);
+    margin-top: var(--console-section-gap);
+    padding-top: 0;
+    border-top: 0;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-blocks .section-label {
-    margin: 0 0 var(--space-sm);
+    margin: 0 0 var(--console-heading-gap);
     padding: 0 var(--space-sm);
   }
 
@@ -683,7 +697,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] > .fleet-tile__value::before,
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__value::before {
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__value::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] > .fleet-tile__meta:not(:empty, :has(.fleet-stats))::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__meta:not(:empty)::before {
     content: "";
     display: inline-block;
     width: 6px;
@@ -700,13 +716,65 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     text-align: end;
   }
 
+  /* The status words come first and the value (the level, the version) sits at the right, just
+   * before Details. The dot that went with the value goes with the words. The markup order is
+   * the phone's, so this is an `order`, and only a row that has both parts swaps. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__meta {
+    order: 1;
+    flex: 1 1 0;
+    max-width: none;
+    min-width: 0;
+    font-size: var(--font-body-size);
+    text-align: start;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__value {
+    order: 2;
+    flex: 0 0 auto;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__value::before {
+    content: none;
+  }
+
+  /* The last-contact row: the verdict, then "3 min ago · Next wake 16:25" on one line. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile > .fleet-tile__meta:has(.fleet-stats) {
+    flex: 0 0 auto;
+    max-width: none;
+    white-space: nowrap;
+    font-size: var(--font-caption-size);
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stats {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stat {
+    display: inline-flex;
+    gap: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stat + .fleet-stat::before {
+    content: "·";
+    margin-inline: var(--space-6);
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stat__v {
+    font-weight: var(--weight-regular);
+  }
+
+  /* The battery's sparkline is not drawn in the Console. */
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__spark {
-    flex: none;
-    width: 64px;
-    height: 16px;
+    display: none;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__more {
+    order: 3;
     flex: none;
     margin: 0;
     padding: 0;
@@ -739,39 +807,59 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__body {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: baseline;
-    column-gap: var(--space-sm);
+    column-gap: var(--space-md);
+    min-width: 0;
   }
 
-  /* A control row stacks its text line over its controls, which start under the value. */
+  /* A setting is one line: the key, its short description in the middle column (the longer
+   * sentences and the value readout are not drawn), and the control at the right edge. The
+   * 5, 15, 30, 60 strip is not drawn: the stepper's field takes any whole number of minutes
+   * from 1 to 60, so every value stays reachable. */
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-sm);
-    padding-block: var(--space-sm);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-md);
+    padding-block: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__text > :is(.fleet-tile__value, .fleet-tile__meta),
+  .dashboard-shell--console .fleet-frame .fleet-tile--switch .fleet-tile__text > .fleet-tile__meta,
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__hint,
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-presets {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile__brief {
+    display: block;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-width: 0;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    text-align: start;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__ui {
+    display: flex;
+    flex: none;
     flex-flow: row wrap;
     align-items: center;
-    flex: none;
+    justify-content: flex-end;
     column-gap: var(--space-md);
-    row-gap: var(--space-sm);
-    max-width: 30rem;
-    margin-inline-start: calc(var(--console-key-w) + var(--space-md));
+    row-gap: var(--space-xs);
+    max-width: 50%;
+    margin: 0;
   }
 
-  /* The stepper and the 5, 15, 30, 60 strip share a line while the column holds both; the
-   * strip then gives way to the next line. Everything else under them takes a line of its own. */
-  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :not(.fleet-stepper, .fleet-presets) {
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :not(.fleet-stepper, select) {
     flex: 0 0 100%;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-presets {
-    flex: 0 1 15rem;
-    width: auto;
-    min-width: 12rem;
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > select {
+    flex: 0 0 11rem;
+    width: 11rem;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-stepper {
@@ -1078,7 +1166,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console :is(.fleet-versions, .release-policy) .section-label,
   .dashboard-shell--console .update-versions .update-hist__title {
-    margin: 0 0 var(--space-sm);
+    margin: 0 0 var(--console-heading-gap);
     padding: 0 var(--space-sm);
   }
 

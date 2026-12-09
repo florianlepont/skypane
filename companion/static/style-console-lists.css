@@ -955,3 +955,32 @@
     margin-inline: 0;
   }
 }
+
+/* Every second row of a list, a table or a section has the light zebra tint, and no row has a
+ * border: the tint, not a rule, tells two rows apart. The selectors sit in `:where()` so a
+ * selection, a hover or a warning tint on the same row keeps winning. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console :where(
+    .fleet-list .group > .row:nth-child(even),
+    .fleet-frame .fleet-tiles--rows > li:nth-child(even),
+    .fleet-frame .fleet-blocks .group > li:nth-child(even),
+    .fleet-versions .update-hist__list > li:nth-child(even),
+    .system-list > .system-list__row:nth-child(even),
+    .audit-cards > .audit-event:nth-child(odd),
+    .airlines-missing__list > .airlines-missing__airline:nth-child(even)) {
+    background: var(--console-zebra);
+  }
+
+  /* The Users and Editor rows set their own plain background, so their tint is a plain rule (an
+   * Editor row is the only row of its own `tbody`, so it is the `tbody` that alternates). */
+  .dashboard-shell--console .users-table tbody > .users-row:nth-child(even),
+  .dashboard-shell--console .airlines-table > tbody.airline-group:nth-of-type(even) > tr.airlines-row {
+    background: var(--console-zebra);
+  }
+
+  /* A row of the unidentified list draws no rule of its own. */
+  .dashboard-shell--console .airlines-missing__list,
+  .dashboard-shell--console .airlines-missing__head {
+    border-top: 0;
+  }
+}

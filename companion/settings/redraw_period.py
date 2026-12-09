@@ -7,6 +7,7 @@ The choices are the periods the server accepts
 saved value, so choosing it removes the key.
 """
 from companion import i18n
+from companion.ui import console_only
 from companion.ui.base import escape_html, icon_html
 from companion.settings.form import (
     DIRTY_SECTION_ATTR, _field_error_attrs, _field_error_html)
@@ -104,7 +105,7 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None)
         '<span class="fleet-tile__text">'
         '<span class="fleet-tile__head"><span class="fleet-tile__icon">%s</span>'
         '<label class="fleet-tile__label" for="%s">%s</label></span>'
-        '<span class="fleet-tile__meta">%s</span></span>'
+        '<span class="fleet-tile__meta">%s</span>%s</span>'
         '<span class="fleet-tile__ui">'
         '<select id="%s" name="%s"%s>%s</select>%s%s</span>'
         "</div>"
@@ -113,6 +114,7 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None)
         icon_html("icon-picture", 20),
         REDRAW_SELECT_ID, escape_html(i18n.t(REDRAW_LABEL)),
         escape_html(i18n.t(REDRAW_CAPTION)),
+        console_only.brief_html(console_only.BRIEF_IMAGE_REFRESH),
         REDRAW_SELECT_ID, REDRAW_FIELD_NAME,
         _field_error_attrs(errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID, hint_id=hint_id),
         _options_html(_shown_value(current_period_s, submitted)),

@@ -1,0 +1,256 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Real-browser checks of the Console after the owner's second review: no hairline between
+sections, a one-line last-contact row, state rows that put the status first and the value before
+Details, one-line settings in three columns, and a light tint on every second row of a list.
+Measured in the real page from 960px, in both themes and both languages where words differ."""
+import pytest
+
+from datetime import datetime, timezone
+
+import console_release_support as crs
+import fleet_console_support as fx
+
+from companion.browser.test_browser_console_helpers import (
+    ConsoleRig, console_page, resolve_in_scope, seed_console)
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+
+pytestmark = pytest.mark.browser
+
+WIDE = VIEWPORT_DESKTOP
+NARROW = {"width": 960, "height": 900}
+VIEWPORTS = (pytest.param(WIDE, id="1280"), pytest.param(NARROW, id="960"))
+THEMES = ("light", "dark")
+LANGS = ("en", "fr")
+SECTION_GAP_PX = 56
+HEADING_GAP_PX = 18
+TRANSPARENT = "rgba(0, 0, 0, 0)"
+
+
+@pytest.fixture(scope="module")
+def rig(module_app_server_factory):
+    """The Console fleet and a rollout, so the live frame reports a firmware version, and a live
+    frame that checked in just now (the usual last-contact row, not the stale one)."""
+    seeds = []
+
+    def seed(state_dir):
+        seeds.append(seed_console(state_dir))
+        crs.seed_release_pages(state_dir)
+        fx.make_live_online(state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+    server = module_app_server_factory(
+        seed=seed, fake_providers=True, env_overrides=crs.SECOND_HARDWARE_ENV)
+    return ConsoleRig(server, seeds[0])
+
+
+def _frame(rig):
+    return "/fleet?frame=" + rig.seed.live_id
+
+
+# --- 10. no hairline between sections ---------------------------------------------------------
+
+_SECTIONS = """() => [...document.querySelectorAll(
+    '.fleet-frame .fleet-blocks > section, .fleet-split__list .fleet-list-group')].map(sec => {
+  const s = getComputedStyle(sec), label = sec.querySelector(':scope > .section-label');
+  let prev = sec.previousElementSibling;
+  while (prev && !prev.matches('section')) { prev = prev.previousElementSibling; }
+  const box = sec.getBoundingClientRect();
+  const next = label && label.nextElementSibling ? label.nextElementSibling.getBoundingClientRect() : null;
+  const head = label ? label.getBoundingClientRect() : null;
+  return {id: sec.id || sec.className, edge: parseFloat(s.borderTopWidth) + parseFloat(s.borderBottomWidth),
+          hasPrev: !!prev, list: sec.classList.contains('fleet-list-group'),
+          above: prev && head ? head.top - prev.getBoundingClientRect().bottom : 0,
+          below: next && head ? next.top - head.bottom : 0,
+          weight: label ? parseInt(getComputedStyle(label).fontWeight) : 0};
+})"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_frame_sections_have_no_rule_and_fixed_room_around_their_heading(
+        new_context, rig, viewport, theme):
+    with console_page(new_context, rig.server, _frame(rig), viewport, theme=theme) as page:
+        sections = [s for s in page.evaluate(_SECTIONS) if not s["list"]]
+        assert len(sections) >= 3, sections
+        for section in sections:
+            assert section["edge"] == 0, section
+            assert section["weight"] >= 700, section
+            if section["hasPrev"]:
+                assert abs(section["above"] - SECTION_GAP_PX) <= 1, section
+                assert abs(section["below"] - HEADING_GAP_PX) <= 1.5, section
+
+
+def test_the_fleet_list_groups_have_no_rule_either(new_context, rig):
+    with console_page(new_context, rig.server, "/fleet", WIDE) as page:
+        groups = [s for s in page.evaluate(_SECTIONS) if s["list"]]
+        assert len(groups) == 3
+        assert {g["edge"] for g in groups} == {0}, groups
+
+
+# --- 11 and 12. the state rows ----------------------------------------------------------------
+
+_STATE_ROWS = """() => [...document.querySelectorAll('#fleet-section-state .fleet-tiles--rows > li')].map(li => {
+  const box = s => { const e = li.querySelector(s); if (!e || !e.getClientRects().length) { return null; }
+    const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      text: e.textContent.trim()}; };
+  const tile = li.querySelector('.fleet-tile').getBoundingClientRect();
+  return {key: box('.fleet-tile__label'), value: box('.fleet-tile__value'), meta: box('.fleet-tile__meta'),
+          more: box('.fleet-tile__more'), spark: box('.fleet-tile__spark'), tile: {left: tile.left,
+          right: tile.right, height: tile.height}, stats: [...li.querySelectorAll('.fleet-stat')].map(e => {
+            const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, left: r.left, right: r.right}; }),
+          sep: li.querySelector('.fleet-stat + .fleet-stat')
+             ? getComputedStyle(li.querySelector('.fleet-stat + .fleet-stat'), '::before').content : ''};
+})"""
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_last_contact_row_is_one_line_with_a_dot_between_its_two_facts(
+        new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, _frame(rig), viewport, lang=lang) as page:
+        row = page.evaluate(_STATE_ROWS)[0]
+        assert len(row["stats"]) == 2, row
+        first, second = row["stats"]
+        assert abs(first["top"] - second["top"]) <= 2 and second["left"] >= first["right"], row
+        assert row["tile"]["height"] <= 40, row
+        assert row["sep"] in ('"·"', '"\\00b7"'), row
+        assert row["meta"]["right"] <= row["tile"]["right"] + 0.5, row
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_battery_and_software_rows_put_the_status_first_and_the_value_before_details(
+        new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, _frame(rig), viewport, lang=lang) as page:
+        battery, software = page.evaluate(_STATE_ROWS)[1:3]
+        for row in (battery, software):
+            assert row["value"] and row["meta"] and row["more"], row
+            # The words come first (left), the value sits at the right, right before Details.
+            assert row["value"]["left"] > row["meta"]["right"] - 0.5, row
+            assert 0 <= row["more"]["left"] - row["value"]["right"] <= 24, row
+            assert row["tile"]["height"] <= 40, row
+        assert "%" in battery["value"]["text"] and "mV" in battery["value"]["text"], battery
+        assert "fw-" in software["value"]["text"], software
+        assert battery["spark"] is None, battery
+
+
+def test_the_state_dot_stays_with_the_status_words(new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        found = page.evaluate("""() => [...document.querySelectorAll(
+            '#fleet-section-state .fleet-tile__value, #fleet-section-state .fleet-tile__meta')]
+          .filter(e => getComputedStyle(e, '::before').content !== 'none'
+                       && e.getClientRects().length > 0)
+          .map(e => e.textContent.trim())""")
+        assert len(found) == 3, found
+        assert not any("mV" in text or text.startswith("fw-") for text in found), found
+
+
+# --- 14 and 17. settings: key | description | control -----------------------------------------
+
+_SETTINGS = """() => [...document.querySelectorAll('#fleet-section-settings .fleet-tiles--rows > li')].map(li => {
+  const tile = li.querySelector('.fleet-tile'), t = tile.getBoundingClientRect();
+  const box = e => { if (!e || !e.getClientRects().length) { return null; }
+    const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      mid: (r.top + r.bottom) / 2, text: e.textContent.trim()}; };
+  const ui = tile.querySelector('.fleet-tile__ui, .fleet-tile__switch');
+  const controls = [...ui.children].filter(e => e.getClientRects().length > 0).map(box);
+  return {key: box(tile.querySelector('.fleet-tile__label')),
+          brief: box(tile.querySelector('.fleet-tile__brief')),
+          controls, ui: box(ui), tile: {left: t.left, right: t.right, height: t.height},
+          readout: box(tile.querySelector('[data-minutes-readout]')),
+          presets: box(tile.querySelector('.fleet-presets')), hint: box(tile.querySelector('.fleet-tile__hint'))};
+})"""
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_each_setting_is_one_line_with_its_description_in_the_middle(
+        new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, _frame(rig), viewport, lang=lang) as page:
+        rows = page.evaluate(_SETTINGS)
+        assert len(rows) == 3, rows
+        for row in rows:
+            # The key may wrap (the longest French label does); the line itself does not.
+            assert row["tile"]["height"] <= 60, row
+            assert row["brief"] and row["brief"]["text"], row
+            assert len(row["brief"]["text"]) <= 48, row
+            # One line: the description and the control share a centre line.
+            assert abs(row["ui"]["mid"] - row["brief"]["mid"]) <= 6, row
+            # Never the description on the right: it ends before the control starts.
+            assert row["key"]["right"] <= row["brief"]["left"] + 0.5, row
+            assert row["brief"]["right"] <= row["ui"]["left"] + 0.5, row
+            assert row["readout"] is None and row["hint"] is None, row
+        # Columns: the descriptions start at one x, the controls end at one x.
+        assert len({round(r["brief"]["left"]) for r in rows}) == 1, rows
+        assert max(r["ui"]["right"] for r in rows) - min(r["ui"]["right"] for r in rows) <= 1, rows
+
+
+def test_the_wake_interval_stays_reachable_without_the_preset_strip(new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        row = page.evaluate(_SETTINGS)[0]
+        assert row["presets"] is None, row
+        field = page.locator("#wake-interval-m")
+        assert field.get_attribute("min") == "1" and field.get_attribute("max") == "60"
+        for minutes in ("15", "30", "60"):
+            field.fill(minutes)
+            assert page.locator("input[name=wake_interval_s]").input_value() == str(int(minutes) * 60)
+
+
+# --- 15. zebra --------------------------------------------------------------------------------
+
+_BACKGROUNDS = """selector => [...document.querySelectorAll(selector)]
+  .filter(e => e.getClientRects().length > 0).map(e => {
+    const s = getComputedStyle(e);
+    return {bg: s.backgroundColor, edge: ['Top', 'Right', 'Bottom', 'Left']
+      .reduce((n, side) => n + (s['border' + side + 'Style'] !== 'none' ? parseFloat(s['border' + side + 'Width']) : 0), 0)};
+  })"""
+
+ZEBRA = (
+    ("fleet-list", "/fleet", ".fleet-split__list .fleet-list-group:first-of-type .fleet-frame-row"),
+    ("frame-state", None, "#fleet-section-state .fleet-tiles--rows > li"),
+    ("frame-settings", None, "#fleet-section-settings .fleet-tiles--rows > li"),
+    ("frame-access", None, "#fleet-section-access .group > li"),
+    ("users", "/users", ".users-table tbody .users-row"),
+    ("system", "/fleet?view=system", ".system-list > .system-list__row"),
+    ("activity", "/audit", ".audit-cards > .audit-event"),
+    ("editor", "/airlines/manage", ".airlines-table:not(.airlines-table--gaps) tbody tr.airlines-row"),
+)
+
+
+def _zebra_colour(page):
+    return resolve_in_scope(
+        page, [{"kind": "color", "token": "--console-zebra", "expected": "red"}])[0]["actual"]
+
+
+def _more_rows(page, selector):
+    """Four rows to look at: the page's own rows, cloned when it has fewer."""
+    page.evaluate("""selector => { const rows = [...document.querySelectorAll(selector)];
+      while (rows.length && rows.length < 4) { const copy = rows[rows.length - 1].cloneNode(true);
+        rows[rows.length - 1].after(copy); rows.push(copy); } }""", selector)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+@pytest.mark.parametrize("name,path,selector", ZEBRA)
+def test_every_second_row_has_the_light_tint_and_no_row_has_a_border(
+        new_context, rig, name, path, selector, viewport, theme):
+    path = path or _frame(rig)
+    with console_page(new_context, rig.server, path, viewport, theme=theme) as page:
+        if name in ("activity", "editor"):
+            _more_rows(page, selector)
+        rows = page.evaluate(_BACKGROUNDS, selector)
+        assert len(rows) >= 2, (name, rows)
+        tint = _zebra_colour(page)
+        for index, row in enumerate(rows):
+            assert row["bg"] == (tint if index % 2 else TRANSPARENT), (name, index, rows)
+            assert row["edge"] == 0, (name, index, rows)
+
+
+def test_the_zebra_tint_is_lighter_than_the_selection_tint_in_both_themes(new_context, rig):
+    for theme in THEMES:
+        with console_page(new_context, rig.server, "/fleet", WIDE, theme=theme) as page:
+            zebra, strong = [r["actual"] for r in resolve_in_scope(page, [
+                {"kind": "color", "token": "--console-zebra", "expected": "red"},
+                {"kind": "color", "token": "--console-tint", "expected": "red"}])]
+            page_bg = resolve_in_scope(
+                page, [{"kind": "color", "token": "--console-page", "expected": "red"}])[0]["actual"]
+            assert zebra != strong and zebra != page_bg, (zebra, strong, page_bg)

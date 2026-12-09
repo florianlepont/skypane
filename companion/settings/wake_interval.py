@@ -7,6 +7,7 @@ from datetime import timedelta
 from companion import i18n
 from companion import battery
 import companion.ui.base as ui_base
+from companion.ui import console_only
 import companion.ui.time as ui_time
 from companion.ui.base import escape_html, icon_html
 from server import device_config, history_db
@@ -451,7 +452,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         '<span class="fleet-tile__label">%s</span></span>'
         '<span class="fleet-tile__value"><span data-minutes-readout>%s</span>'
         '<span class="banner__pill fleet-default"%s data-minutes-tag>%s</span></span>'
-        '<span class="fleet-tile__meta" id="%s">%s</span></span>'
+        '<span class="fleet-tile__meta" id="%s">%s</span>%s</span>'
         '<span class="fleet-tile__ui">%s'
         '<input type="hidden" name="%s" value="%s" data-minutes-seconds>%s'
         '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s</span>'
@@ -465,6 +466,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         "" if is_default else " hidden", escape_html(i18n.t(WAKE_INTERVAL_DEFAULT_TAG)),
         escape_html(WAKE_INTERVAL_SECTION_CAPTION_ID),
         escape_html(i18n.t(WAKE_INTERVAL_SECTION_CAPTION)),
+        console_only.brief_html(console_only.BRIEF_WAKE_INTERVAL),
         _wake_stepper_html(
             minutes_value, str(default_minutes) if default_minutes is not None else "",
             error_attrs),

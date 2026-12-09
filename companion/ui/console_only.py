@@ -18,6 +18,12 @@ BACK_ICON_SIZE = 16
 _TAGS = ("span", "div")
 _FLEET = i18n.msg("nav.fleet", "Fleet")
 
+# The one-line descriptions of the three frame settings, shown instead of the longer sentences.
+BRIEF_WAKE_INTERVAL = i18n.msg(
+    "console.brief_wake_interval", "How often the frame checks for flights")
+BRIEF_IMAGE_REFRESH = i18n.msg("console.brief_image_refresh", "How often the image is redrawn")
+BRIEF_LED = i18n.msg("console.brief_led", "Lights at every check")
+
 
 def wrap_html(tag, css_class, inner_html):
     """`inner_html` in a hidden Console-only `<span>` or `<div>` of class `css_class`."""
@@ -25,6 +31,12 @@ def wrap_html(tag, css_class, inner_html):
         raise ValueError("wrap_html builds a span or a div, not %r" % (tag,))
     return '<%s class="%s" %s>%s</%s>' % (
         tag, escape(css_class), CONSOLE_ONLY_ATTRS, inner_html, tag)
+
+
+def brief_html(message):
+    """The short, one-line description of a setting, shown in the middle column of its row in
+    place of the longer sentence (which a phone and a personal page keep)."""
+    return wrap_html("span", "fleet-tile__brief", escape(i18n.t(message)))
 
 
 def row_icon_html(icon_id):

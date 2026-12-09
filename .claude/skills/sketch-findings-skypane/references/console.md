@@ -83,6 +83,7 @@ the shared tokens.
 | `--console-sidebar` | `#F1F3F6` | `#12151D` | the sidebar column; Light is the shared canvas colour, Dark the sky top |
 | `--console-line` | `#E3E7ED` | `#262C3B` | row separators and section hairlines, never the only edge of a control |
 | `--console-tint` | `#EAEEF3` | `#202636` | the current item, a selected row, hover, the picture box of an Editor row, an opened detail panel |
+| `--console-zebra` | `#F4F6F9` | `#1A1F2D` | every second row of a list, table or section: lighter than the tint, with no border |
 | `--console-line-strong` | `#79818F` | `#737B8E` | the edge of an input, select, search field, chip, pager button and dashed slot |
 
 ### Lengths
@@ -104,6 +105,8 @@ the shared tokens.
 | `--console-field-touch-size` | `16px` | the text size of an input or select under a coarse pointer |
 | `--console-subheading-size` | `13px` | the sub-heading voice |
 | `--console-subheading-tracking` | `0.05em` | the letter spacing of the sub-heading voice |
+| `--console-section-gap` | `56px` | the room above a section heading after the first |
+| `--console-heading-gap` | `18px` | the room below a section heading |
 
 ### Remapped on the scope
 

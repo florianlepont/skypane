@@ -169,6 +169,7 @@
         "--console-sidebar": "#F1F3F6",
         "--console-line": "#E3E7ED",
         "--console-tint": "#EAEEF3",
+        "--console-zebra": "#F4F6F9",
         "--console-line-strong": "#79818F"
       },
       "dark": {
@@ -176,6 +177,7 @@
         "--console-sidebar": "#12151D",
         "--console-line": "#262C3B",
         "--console-tint": "#202636",
+        "--console-zebra": "#1A1F2D",
         "--console-line-strong": "#737B8E"
       }
     },
@@ -194,7 +196,9 @@
       "--console-radius": "6px",
       "--console-field-touch-size": "16px",
       "--console-subheading-size": "13px",
-      "--console-subheading-tracking": "0.05em"
+      "--console-subheading-tracking": "0.05em",
+      "--console-section-gap": "56px",
+      "--console-heading-gap": "18px"
     }
   },
   "targets": {
