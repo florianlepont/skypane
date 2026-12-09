@@ -174,13 +174,14 @@ class Harness:
     def __init__(self, state_dir):
         self.tmpdir = str(state_dir)
         self.port = self._pick_free_port()
-        self.image_path = os.path.join(self.tmpdir, "panel.bin")
+        fleet_identity.register_device(
+            self.tmpdir, KNOWN_MAC, "0" * 64, token=KNOWN_TOKEN)
+        self.frame_dir = fleet_identity.device_dir(self.tmpdir, KNOWN_MAC)
+        self.image_path = os.path.join(self.frame_dir, "panel.bin")
         self.stdout_path = os.path.join(self.tmpdir, "server.stdout.log")
         self.proc = None
         with open(self.image_path, "wb") as fh:
             fh.write(bytes([0x11]) * IMAGE_BYTES)
-        fleet_identity.register_device(
-            self.tmpdir, KNOWN_MAC, "0" * 64, token=KNOWN_TOKEN)
 
     @staticmethod
     def _pick_free_port():
@@ -312,7 +313,7 @@ def test_offer_withheld_while_battery_low_active(tmp_path):
         publish_test_release(state_dir, "fw-v1.1.0")
         assert firmware_registry.schedule_release(state_dir, "fw-v1.1.0", running_version=None) == "scheduled"
 
-        state_store.save_poll_state(state_dir, {"battery_low_active": True})
+        state_store.save_poll_state(harness.frame_dir, {"battery_low_active": True})
         status, _, body = http_request(
             harness.base_url() + "/device/v1/display", method="GET",
             headers={**harness.auth_headers(), "X-Fw-Version": "fw-v1.0.0"})
@@ -320,7 +321,7 @@ def test_offer_withheld_while_battery_low_active(tmp_path):
         assert json.loads(body.decode()).get("firmware") is None, (
             "expected no offer while battery_low_active is True")
 
-        state_store.save_poll_state(state_dir, {"battery_low_active": False})
+        state_store.save_poll_state(harness.frame_dir, {"battery_low_active": False})
         status, _, body = http_request(
             harness.base_url() + "/device/v1/display", method="GET",
             headers={**harness.auth_headers(), "X-Fw-Version": "fw-v1.0.0"})
@@ -352,7 +353,7 @@ def test_offer_present_during_quiet_hours_and_display_off(tmp_path):
         harness.start(extra_args=["--sleep", "300"])
         publish_test_release(state_dir, "fw-v1.1.0")
         assert firmware_registry.schedule_release(state_dir, "fw-v1.1.0", running_version=None) == "scheduled"
-        with open(os.path.join(state_dir, "device_config.json"), "w") as fh:
+        with open(os.path.join(harness.frame_dir, "device_config.json"), "w") as fh:
             json.dump({
                 "quiet_hours_enabled": True, "display_enabled": False,
                 "quiet_hours_start": _paris_hm(-1), "quiet_hours_end": _paris_hm(+2),

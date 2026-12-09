@@ -99,12 +99,13 @@ class FrameServer:
         return "http://127.0.0.1:%d" % self.port
 
     def start(self):
-        image_path = os.path.join(self.state_dir, "panel.bin")
-        with open(image_path, "wb") as fh:
-            fh.write(bytes(IMAGE_BYTES))
         fleet_identity.register_device(
             self.state_dir, TEST_MAC,
             hashlib.sha256(ENROL_SECRET.encode("ascii")).hexdigest(), replace=True)
+        self.frame_dir = fleet_identity.device_dir(self.state_dir, TEST_MAC)
+        image_path = os.path.join(self.frame_dir, "panel.bin")
+        with open(image_path, "wb") as fh:
+            fh.write(bytes(IMAGE_BYTES))
         # pick_free_port() releases the port before the child binds it, so a
         # foreign listener can take it in between. Readiness is therefore
         # this child's own "serving" line (printed after a successful bind),
@@ -202,7 +203,7 @@ def set_latch(state_dir, active):
 def test_saved_interval_reaches_frame_sleep_s(frame_server, value):
     """An interval saved through the Device settings handler is exactly the
     sleep_s a healthy frame (4000 mV, no quiet hours) is told to sleep."""
-    save_interval(frame_server.state_dir, value)
+    save_interval(frame_server.frame_dir, value)
     assert frame_server.sleep_s(battery_mv=4000) == value
 
 
@@ -214,9 +215,9 @@ def test_unsaved_interval_falls_back_to_server_default(frame_server):
 
 def test_resaving_changes_the_next_reply(frame_server):
     """The config is read per request: a re-save shows in the very next reply."""
-    save_interval(frame_server.state_dir, 300)
+    save_interval(frame_server.frame_dir, 300)
     assert frame_server.sleep_s(battery_mv=4000) == 300
-    save_interval(frame_server.state_dir, 900)
+    save_interval(frame_server.frame_dir, 900)
     assert frame_server.sleep_s(battery_mv=4000) == 900
 
 
@@ -283,7 +284,7 @@ def expected_sleep_s(kind, interval):
 
 
 def arrange(frame_server, interval, latched, display_enabled):
-    state_dir = frame_server.state_dir
+    state_dir = frame_server.frame_dir
     save_interval(state_dir, interval)
     if display_enabled is False:
         device_config.save_device_config(state_dir, display_enabled=False)
@@ -312,7 +313,7 @@ def test_wake_mirror_matches_frame_sleep_s(
     # reading), which is what the frame-facing chain also uses.
     pinned = device_policy.battery_critical_pin_applies(latched, battery_mv)
     mirror = server_wake.effective_wake_interval_s(
-        device_config.load_device_config(frame_server.state_dir),
+        device_config.load_device_config(frame_server.frame_dir),
         battery_critical=pinned)
     assert mirror == frame_server.sleep_s(battery_mv)
     assert mirror == expected_sleep_s(kind, interval)
@@ -322,6 +323,6 @@ def test_wake_mirror_matches_frame_without_saved_interval(frame_server, monkeypa
     """With no saved interval both fall back to the server's default."""
     monkeypatch.setenv("SKYPANE_SLEEP_S", str(ENV_DEFAULT_SLEEP_S))
     mirror = server_wake.effective_wake_interval_s(
-        device_config.load_device_config(frame_server.state_dir),
+        device_config.load_device_config(frame_server.frame_dir),
         battery_critical=False)
     assert mirror == frame_server.sleep_s(battery_mv=4000) == ENV_DEFAULT_SLEEP_S

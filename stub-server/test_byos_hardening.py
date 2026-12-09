@@ -18,6 +18,7 @@ convention this repo's tests follow throughout.
 """
 import errno
 import hashlib
+from urllib.parse import urlsplit
 import importlib.util
 import json
 import os
@@ -149,14 +150,15 @@ class Harness:
     def __init__(self, state_dir, image_bytes=None):
         self.tmpdir = str(state_dir)
         self.port = self._pick_free_port()
-        self.image_path = os.path.join(self.tmpdir, "panel.bin")
+        fleet_identity.register_device(
+            self.tmpdir, KNOWN_MAC, hashlib.sha256(b"unused-secret").hexdigest(),
+            token=KNOWN_TOKEN)
+        self.frame_dir = fleet_identity.device_dir(self.tmpdir, KNOWN_MAC)
+        self.image_path = os.path.join(self.frame_dir, "panel.bin")
         self.stdout_path = os.path.join(self.tmpdir, "server.stdout.log")
         self.proc = None
         with open(self.image_path, "wb") as fh:
             fh.write(image_bytes if image_bytes is not None else make_panel_bytes(0))
-        fleet_identity.register_device(
-            self.tmpdir, KNOWN_MAC, hashlib.sha256(b"unused-secret").hexdigest(),
-            token=KNOWN_TOKEN)
 
     @staticmethod
     def _pick_free_port():
@@ -543,7 +545,7 @@ def test_img_dir_bounded_to_img_keep_after_ten_publishes(byos_module, tmp_path):
             assert status == 200, "publish %d: expected 200, got %d" % (n, status)
             last_digest = json.loads(body.decode())["image_hash"].split(":", 1)[1]
 
-        img_dir = os.path.join(harness.tmpdir, "img")
+        img_dir = os.path.join(harness.frame_dir, "img")
         names = os.listdir(img_dir)
         assert len(names) == byos_module.IMG_KEEP, (
             "expected exactly IMG_KEEP (%d) files, found %d: %r"
@@ -591,10 +593,12 @@ def test_img_survives_byos_restart(tmp_path):
         status, _, body = http_request(
             harness.base_url() + "/device/v1/display", headers=harness.auth_headers())
         assert status == 200
-        digest = json.loads(body.decode())["image_hash"].split(":", 1)[1]
+        shown = json.loads(body.decode())
+        digest = shown["image_hash"].split(":", 1)[1]
         harness.stop()
         harness.start()
-        status2, _, dbuf = http_request(harness.base_url() + "/img/%s.bin" % digest)
+        status2, _, dbuf = http_request(
+            harness.base_url() + urlsplit(shown["image_url"]).path)
         assert status2 == 200, "expected 200 after restart, got %d" % status2
         assert hashlib.sha256(dbuf).hexdigest() == digest
     finally:
@@ -609,12 +613,12 @@ def test_display_answers_503_when_img_dir_cannot_be_written(tmp_path):
     harness = Harness(tmp_path)
     try:
         harness.start()
-        os.chmod(harness.tmpdir, 0o500)
+        os.chmod(harness.frame_dir, 0o500)
         try:
             status, _, body = http_request(
                 harness.base_url() + "/device/v1/display", headers=harness.auth_headers())
         finally:
-            os.chmod(harness.tmpdir, 0o700)
+            os.chmod(harness.frame_dir, 0o700)
         assert status == 503, "expected 503, got %d" % status
         assert json.loads(body.decode()).get("detail") == "image unavailable"
     finally:

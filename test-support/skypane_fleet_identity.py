@@ -4,14 +4,13 @@
 The device server reads identity from fleet.db only, so a test that needs
 an enrolable frame writes its row here before starting the server. The
 database is created and marked migrated on first use, with a synthetic
-owner; every frame uses the live state path, as the legacy import did, so
-several MACs can share one state directory.
+owner; every frame gets its own `devices/<id>/` directory, as in production.
 """
 from __future__ import annotations
 
 import os
 
-from server import fleet_db, hardware
+from server import device_dirs, fleet_db, hardware
 
 OWNER_EMAIL = "owner@example.com"
 
@@ -46,7 +45,22 @@ def register_device(
             else:
                 fleet_db.add_device(
                     conn, mac, secret_sha256, hardware.LEGACY_KEY, owner_id,
-                    token=token, allow_shared_live=True)
+                    token=token)
     finally:
         conn.close()
     return mac
+
+
+def device_dir(state_dir: str, mac: str) -> str:
+    """The frame's own state directory (created), where its panel image and
+    per-frame JSON files live."""
+    conn = fleet_db.connect(state_dir)
+    try:
+        row = fleet_db.get_device_by_mac(conn, mac)
+        if row is None:
+            raise ValueError("%s is not registered" % mac)
+        directory = device_dirs.resolve_state_dir(state_dir, row["state_path"])
+    finally:
+        conn.close()
+    os.makedirs(directory, exist_ok=True)
+    return directory
