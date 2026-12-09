@@ -150,8 +150,12 @@ def test_an_administrators_plus_panel_holds_the_space_switch_beside_account(
         texts = [link["text"] for link in panel["links"]]
         audit = (
             [_AUDIT_LABEL[lang], _POLICY_LABEL[lang]] if space == "console" else [])
-        assert texts == [_ACCOUNT_LABEL[lang], *audit, _SWITCH_LABEL[space][lang]], panel
-        switch = panel["links"][-1]
+        if space == "personal":
+            assert texts == [_SWITCH_LABEL[space][lang], _ACCOUNT_LABEL[lang]], panel
+            switch = panel["links"][0]
+        else:
+            assert texts == [_ACCOUNT_LABEL[lang], *audit, _SWITCH_LABEL[space][lang]], panel
+            switch = panel["links"][-1]
         assert switch["space"] and switch["href"] == ("/fleet" if space == "personal" else "/"), panel
         assert switch["aria"], panel
         assert all(link["h"] >= MIN_TAP_PX and link["hit"] for link in panel["links"]), panel
