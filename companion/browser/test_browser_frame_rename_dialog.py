@@ -123,7 +123,11 @@ def test_the_dialog_is_a_sheet_on_a_phone_and_a_card_on_a_desktop_with_the_field
         geo = page.evaluate(_GEOMETRY, rig.dialog)
         assert geo["inside"] and geo["left"] >= -0.5 and geo["right"] <= geo["vw"] + 0.5, geo
         # Save and Cancel share the row at exactly equal widths, both tall enough to tap.
-        assert abs(geo["save"][0] - geo["cancel"][0]) <= 0.5, geo
+        # The Console's compact dialog sizes each button to its label (76px at least).
+        if page.locator(".dashboard-shell--console").count() and viewport["width"] >= 960:
+            assert min(geo["save"][0], geo["cancel"][0]) >= 75.5, geo
+        else:
+            assert abs(geo["save"][0] - geo["cancel"][0]) <= 0.5, geo
         floor = tap_floor(page, 43.5)
         assert geo["save"][1] >= floor and geo["cancel"][1] >= floor and geo["field"][2] >= floor, geo
         assert geo["field"][0] >= geo["left"] and geo["field"][1] <= geo["right"], geo
