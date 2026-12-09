@@ -899,7 +899,7 @@ def add_device(
     location_id: int | None = None,
     name: str | None = None,
     token: str | None = None,
-    state_path: str = ".",
+    state_path: str = "auto",
     environ: Mapping[str, str] | None = None,
     allow_shared_live: bool = False,
 ) -> str:

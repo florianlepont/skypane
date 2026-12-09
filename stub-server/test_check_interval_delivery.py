@@ -30,7 +30,7 @@ import server.device_policy as device_policy  # noqa: E402
 import server.plane.enrich as enrich  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 import skypane_fleet_identity as fleet_identity  # noqa: E402
-from skypane_frame_server import DEFAULT_SLEEP_S, FrameServer  # noqa: E402
+from skypane_frame_server import DEFAULT_SLEEP_S, IMAGE_BYTES, FrameServer  # noqa: E402
 
 SERVER_PATH = os.path.join(HERE, "byos_server.py")
 GEOFENCE_PATH = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
@@ -55,6 +55,9 @@ class Frame:
         fleet_identity.register_device(
             self.state_dir, MAC, hashlib.sha256(SECRET.encode("ascii")).hexdigest(),
             replace=True)
+        self.frame_dir = fleet_identity.device_dir(self.state_dir, MAC)
+        with open(os.path.join(self.frame_dir, "panel.bin"), "wb") as fh:
+            fh.write(bytes(IMAGE_BYTES))
         self.server.start()
         status, body = self.server.setup(MAC, SECRET)
         assert status == 200
@@ -75,7 +78,7 @@ def frame(tmp_path):
     instance = Frame(str(tmp_path))
     try:
         instance.start()
-        device_config.save_device_config(instance.state_dir, wake_interval_s=WAKE_S)
+        device_config.save_device_config(instance.frame_dir, wake_interval_s=WAKE_S)
         yield instance
     finally:
         instance.server.stop()
@@ -83,7 +86,7 @@ def frame(tmp_path):
 
 def start_experiment(frame, duration_s=24 * 3600, now=None):
     check_interval.write_experiment(
-        frame.state_dir, CHECK_S, duration_s, time.time() if now is None else now)
+        frame.frame_dir, CHECK_S, duration_s, time.time() if now is None else now)
 
 
 def test_active_experiment_serves_check_interval(frame):
@@ -135,15 +138,15 @@ def test_experiment_ignored_without_a_saved_wake_interval(tmp_path):
 
 def test_display_off_still_wins(frame):
     start_experiment(frame)
-    device_config.save_device_config(frame.state_dir, display_enabled=False)
+    device_config.save_device_config(frame.frame_dir, display_enabled=False)
     assert frame.sleep_s(battery_mv=3900) == device_policy.DISPLAY_OFF_SLEEP_S
 
 
 def test_battery_critical_park_still_wins(frame):
     start_experiment(frame)
-    with open(os.path.join(frame.state_dir, "battery_state.json"), "w") as fh:
+    with open(os.path.join(frame.frame_dir, "battery_state.json"), "w") as fh:
         json.dump({"battery_mv": 3900}, fh)
-    with open(os.path.join(frame.state_dir, "poll_state.json"), "w") as fh:
+    with open(os.path.join(frame.frame_dir, "poll_state.json"), "w") as fh:
         json.dump({"battery_critical_active": True}, fh)
     # No header on this poll, so the saved 3900 mV keeps the experiment
     # eligible while the latch has not been shown to recover.
@@ -154,7 +157,7 @@ def test_quiet_hours_still_extend_the_sleep(frame):
     start_experiment(frame)
     local = datetime.now(ZoneInfo("Europe/Paris"))
     device_config.save_device_config(
-        frame.state_dir, quiet_hours_enabled=True,
+        frame.frame_dir, quiet_hours_enabled=True,
         quiet_hours_start=(local - timedelta(minutes=30)).strftime("%H:%M"),
         quiet_hours_end=(local + timedelta(hours=3)).strftime("%H:%M"))
     assert frame.sleep_s(battery_mv=3900) >= 2 * 3600
@@ -189,13 +192,13 @@ def test_served_image_hash_changes_once_per_wake_interval(frame, monkeypatch):
     clock = {"t": time.time()}
     monkeypatch.setattr(poll_cycle, "now_s", lambda: clock["t"])
     start_experiment(frame, now=clock["t"])
-    with open(os.path.join(frame.state_dir, "battery_state.json"), "w") as fh:
+    with open(os.path.join(frame.frame_dir, "battery_state.json"), "w") as fh:
         json.dump({"battery_mv": 3900}, fh)
 
     def step(index):
         clock["t"] += 30
         poll_cycle.run_once(
-            snapshot=departing_snapshot(index), state_dir=frame.state_dir, geofence=GEOFENCE_PATH)
+            snapshot=departing_snapshot(index), state_dir=frame.frame_dir, geofence=GEOFENCE_PATH)
         return frame.display(battery_mv=3900)["image_hash"]
 
     first = step(0)

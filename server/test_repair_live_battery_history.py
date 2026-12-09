@@ -32,7 +32,8 @@ def _fleet(root, with_live=True):
     live_id = None
     if with_live:
         live_id = fleet_db.add_device(
-            conn, MAC, SECRET, hardware.LEGACY_KEY, owner, token=TOKEN)
+            conn, MAC, SECRET, hardware.LEGACY_KEY, owner, token=TOKEN,
+            state_path=".")
     conn.close()
     return live_id
 
