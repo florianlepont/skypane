@@ -43,9 +43,9 @@ def test_admin_personal_sidebar_follows_the_spec():
     prefix = "/devices/abc123"
     assert _hrefs(sidebar) == [
         prefix + "/", prefix + "/flights", prefix + "/airlines",
-        prefix + "/display", prefix + "/detection", "/account"]
-    # The Console link is its own landmark above the sidebar navigation, never inside it.
-    assert "console-link" not in sidebar
+        prefix + "/display", prefix + "/detection", "/fleet", "/account"]
+    # The Console link sits in the bottom group, in its own labelled landmark right above Account.
+    assert sidebar.index('class="console-link"') < sidebar.index('href="/account"')
     assert _hrefs(ui_nav.console_link_html("home")) == ["/fleet"]
     assert "Advanced" not in sidebar and "Admin<" not in sidebar
     for route in ("/update", "/health", "/device"):
@@ -91,7 +91,7 @@ def test_admin_bars_follow_the_spec():
         prefix + "/detection"]
     assert "nav-notification" not in mine and "tab-bar__link--switch" not in mine
     sheet = mine.split('<div class="tab-bar__more-panel">')[1]
-    assert re.findall(r'<a [^>]*href="([^"]+)"', sheet) == ["/account", "/fleet"]
+    assert re.findall(r'<a [^>]*href="([^"]+)"', sheet) == ["/fleet", "/account"]
     assert "Admin<" not in mine
 
 

@@ -36,7 +36,7 @@ _BAR_SWITCH = (
     " const b = a.getBoundingClientRect(); const label = a.querySelector('.link-card__title');"
     " const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);"
     " const range = document.createRange(); range.selectNodeContents(label);"
-    " return {last: links[links.length - 1] === a, text: label.textContent.trim(), w: b.width, h: b.height,"
+    " return {last: links[links.length - 1] === a, first: links[0] === a, text: label.textContent.trim(), w: b.width, h: b.height,"
     " left: b.left, right: b.right, hit: !!hit && a.contains(hit), href: a.getAttribute('href'),"
     " sw: label.scrollWidth, cw: label.clientWidth,"
     " lines: new Set([...range.getClientRects()].map(r => Math.round(r.top))).size,"
@@ -66,8 +66,9 @@ def _check_bar_switch(page, lang, space, where):
         " const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);"
         " return !!hit && a.contains(hit); }")
     cell = page.evaluate(_BAR_SWITCH)
-    # The switch is the last row of the panel (after Account and, in the Console, System).
-    assert cell["last"], (where, cell)
+    # The switch to the Console is the first row of the panel, above Account; the way back is
+    # the last row (after Account and, in the Console, System).
+    assert cell["first" if space == "personal" else "last"], (where, cell)
     assert cell["text"] == _OTHER_SPACE[space][lang], (where, cell)
     assert cell["h"] >= MIN_TAP_PX and cell["w"] >= MIN_TAP_PX, (where, cell)
     assert cell["hit"] and cell["icon"] and cell["aria"], (where, cell)
@@ -110,8 +111,10 @@ def test_the_sidebar_link_leads_to_the_console_home_and_is_never_current(
         assert link["scrollW"] <= link["clientW"], (where, link)
         assert link["left"] >= 0 and link["right"] <= page.viewport_size["width"], (where, link)
         assert not _assert_no_page_overflow(page, where, page.viewport_size["width"])
-        first = page.locator(".dashboard-sidebar > *:not(.brand)").first
-        assert "console-link" in first.get_attribute("class")
+        group = page.locator(".dashboard-sidebar .nav-group:last-child:visible")
+        assert group.locator("a").all_inner_texts() == [
+            "Console", "Account" if lang == "en" else "Compte"]
+        assert "console-link" in group.locator("> *").first.get_attribute("class")
     finally:
         context.close()
 

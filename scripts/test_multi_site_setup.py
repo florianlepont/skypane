@@ -104,15 +104,15 @@ def test_refuses_owner_less_and_non_simulated_hardware(tmp_path):
     assert not (tmp_path / "r3").exists()
 
 
-def test_live_row_is_held_and_zones_follow_airports(tmp_path):
+def test_the_root_frame_is_held_and_zones_follow_airports(tmp_path):
     root = tmp_path / "scratch"
     made = _create(root, [
         "orly-b=LFPO:06/24", "orly-c=LFPO:02/20", "cdg=LFPG:08L/26R", "be=LFBE:09/27"])
     devices = fleet_cycle.load_fleet(str(root))
-    live = [d for d in devices if d.is_live]
-    assert len(live) == 1 and live[0].state_dir == str(root)
+    root_frames = [d for d in devices if d.state_dir == str(root)]
+    assert len(root_frames) == 1
     plan = fleet_cycle.plan_zones(devices, fleet_cycle.detection_resolver(GEOFENCE))
-    assert live[0] in plan.held
+    assert root_frames[0] in plan.held
     assert plan.unzoned == []
     zoned = {
         key: sorted(d.id for d in group.devices) for key, group in plan.zones.items()}
