@@ -281,6 +281,8 @@ def test_the_stepper_is_drawn_like_the_wake_interval_stepper(
     context, page = _open(new_context, app_server_in_process, viewport, "en", redraw_s=3600)
     try:
         page.emulate_media(color_scheme=scheme)
+        page.wait_for_timeout(600)
+        page.wait_for_function(_SETTLED, timeout=15000)
         wake = page.locator(TILE).evaluate(_LOOK)
         image = page.locator(IMAGE_TILE).evaluate(_LOOK)
         assert image["step"] == wake["step"], (image, wake)
