@@ -15,12 +15,10 @@
  *     button.look-sheet__done, the skip link)
  *   - current location / selection (.sidebar-link--active,
  *     .mobile-nav__link--active, .tab-bar__link--active and its pill,
- *     the tab bar's space switch cell, the active theme option,
+ *     the active theme option,
  *     the checked runway/look cards and look dot, the editing look frame)
  *   - the current Personalisation section link
  *     (.personalisation-nav__link[aria-current])
- *   - the current segment of the space switch
- *     (.space-switch__segment--current)
  *   - the check of the current frame row in the frame popover
  *     (.frame-row__check) and the Add a frame row's plus
  *     (.frame-row--add)
@@ -1017,81 +1015,15 @@ a:hover {
   }
 }
 
-/* The admin-only two-segment switch between the Console and the personal
- * space. The track is 60px high (8px padding around two 44px segments);
- * the current segment is filled, carries a check glyph and aria-current, so
- * it never relies on colour alone. The phone strip scrolls with the page;
- * the sidebar copy is the first element of the sidebar. */
-.space-switch {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-xs);
-  padding: var(--space-sm);
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-}
-
-.space-switch__segment {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  min-height: 44px;
-  min-width: 0;
-  padding: 0 var(--space-sm);
-  overflow: hidden;
-  background: var(--color-dominant);
-  color: var(--color-text);
-  font-size: var(--font-label-size);
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
-  white-space: nowrap;
-  border-radius: var(--radius-control);
-}
-
-/* Glyphs keep their size; only the label gives way, with an ellipsis,
- * when a segment is narrower than its content. */
-.space-switch__segment > svg {
-  flex: none;
-}
-
-.space-switch__segment > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* The sidebar's segments are too narrow for check, space glyph and label
- * together: the space glyph gives way there, the check (the non-colour cue
- * for the current space) and the label stay. */
-.dashboard-sidebar .space-switch {
-  padding-inline: var(--space-xs);
-}
-
-.dashboard-sidebar .space-switch__segment {
-  padding: 0 2px;
-  gap: 2px;
-  font-size: var(--font-caption-size);
-}
-
-.dashboard-sidebar .space-switch__check {
-  width: 14px;
-  height: 14px;
-}
-
-.dashboard-sidebar .space-switch__segment > svg:not(.space-switch__check) {
-  display: none;
-}
-
-.space-switch__segment:hover {
-  color: var(--color-accent-hover);
-}
-
-.space-switch__segment--current,
-.space-switch__segment--current:hover {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+/* The administrator's single link into the Console, above the personal
+ * sidebar's navigation: one 44px sidebar row, set off from the list below by
+ * a hairline. */
+.console-link {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-sm);
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--color-border);
 }
 @media (prefers-reduced-motion: reduce) {
   /* The global override would leave a 0.01ms loop running; the halo is
@@ -7585,7 +7517,6 @@ button.row-menu__item {
    * ring, so an unselected one must stay shadow-free; the segmented tracks
    * and the other inset controls take the fill and edge without a lift. */
   .runway-card,
-  .space-switch,
   .place-modes,
   .map-ready .place-modes {
     --filter-track-edge: var(--glass-border);

@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The two-segment Console / My frame switch as served: only an administrator
-gets it, on the personal space's sidebar and the phone More sheet (the Console
-sidebar links back to the personal space instead), the current space is marked
-by aria-current and a check glyph, and both segments are fixed-destination GET
-links."""
+"""The administrator's Console link as served: a single plain GET link to the
+Console home on the personal space's sidebar, a Console row in the phone More
+sheet, the way back being the Console sidebar's own "My frames" entry. A user
+and a signed-out page never get any of it."""
 import hashlib
 import re
 
@@ -43,25 +42,19 @@ def _get(server, path, who=None, lang="en"):
     return status, body.decode("utf-8")
 
 
-def _switches(markup):
-    return re.findall(r'<nav class="space-switch"[^>]*>.*?</nav>', markup, re.S)
+def _links(markup):
+    return re.findall(r'<nav class="console-link"[^>]*>.*?</nav>', markup, re.S)
 
 
-def _segments(switch):
-    return re.findall(
-        r'<a class="(space-switch__segment[^"]*)" href="([^"]+)" aria-label="([^"]+)"([^>]*)>'
-        r"(.*?)</a>", switch, re.S)
-
-
-def _label(segment_inner):
-    return re.sub(r"<[^>]+>", "", re.sub(r"<svg.*?</svg>", "", segment_inner, flags=re.S)).strip()
+def _label(inner):
+    return re.sub(r"<[^>]+>", "", re.sub(r"<svg.*?</svg>", "", inner, flags=re.S)).strip()
 
 
 @pytest.mark.parametrize("path", ["/fleet", "/users"])
-def test_a_console_page_has_no_switch_and_links_back_to_the_personal_space(served, path):
+def test_a_console_page_has_no_console_link_and_links_back_to_the_personal_space(served, path):
     status, markup = _get(served, path, "admin")
     assert status == 200
-    assert _switches(markup) == []
+    assert _links(markup) == []
     sidebar = markup[markup.index("<aside"):markup.index("</aside>")]
     assert 'class="sidebar-link sidebar-link--to-personal" href="/"' in sidebar
 
@@ -82,39 +75,37 @@ def own_frame_scope():
     device_scope.set_request_scope(None, ())
 
 
-def test_an_administrators_personal_page_shows_both_segments_with_my_frames_current(
-        own_frame_scope):
+def test_an_administrators_personal_page_shows_one_link_to_the_console_home(own_frame_scope):
     from companion.ui import nav as ui_nav
-    switches = _switches(ui_nav.space_switch_html("home"))
-    assert len(switches) == 1
-    assert 'aria-label="Space"' in switches[0]
-    segments = _segments(switches[0])
-    assert [_label(inner) for _c, _h, _a, _x, inner in segments] == ["My frames", "Console"]
-    assert [href for _c, href, _a, _x, _i in segments] == ["/", "/fleet"]
-    for css, _href, _aria, attrs, inner in segments:
-        is_current = _label(inner) == "My frames"
-        assert ("aria-current=\"page\"" in attrs) is is_current
-        assert ("space-switch__segment--current" in css) is is_current
-        assert ("icon-check" in inner) is is_current
-    assert "icon-shield" in segments[1][4]
+    links = _links(ui_nav.console_link_html("home"))
+    assert len(links) == 1
+    anchors = re.findall(r'<a class="([^"]+)" href="([^"]+)"[^>]*>(.*?)</a>', links[0], re.S)
+    assert len(anchors) == 1
+    css, href, inner = anchors[0]
+    assert href == "/fleet" and "sidebar-link" in css
+    assert _label(inner) == "Console" and "icon-shield" in inner
+    assert "aria-current" not in links[0] and "icon-check" not in links[0]
 
 
-def test_the_switch_labels_and_names_are_french_in_french(own_frame_scope):
+def test_the_link_is_named_in_french_in_french(own_frame_scope):
     from companion import prefs
     from companion.ui import nav as ui_nav
     prefs.set_request_prefs(lang="fr")
-    switch = _switches(ui_nav.space_switch_html("home"))[0]
-    assert 'aria-label="Espace"' in switch
-    segments = _segments(switch)
-    assert [_label(inner) for _c, _h, _a, _x, inner in segments] == ["Mes cadres", "Console"]
-    assert segments[0][2] == "Passer aux pages de votre cadre"
+    link = _links(ui_nav.console_link_html("home"))[0]
+    assert 'aria-label="Administration"' in link
+    assert ">Console<" in link and "Mes cadres" not in link
 
 
-def test_the_phone_switch_is_a_more_panel_row_and_the_sidebar_keeps_its_own(served):
+def test_the_account_page_of_an_administrator_offers_the_same_link(own_frame_scope):
+    from companion.ui import nav as ui_nav
+    assert len(_links(ui_nav.console_link_html("account"))) == 1
+
+
+def test_the_phone_entry_is_a_more_panel_row_and_the_sidebar_keeps_its_own_link(served):
     _status, markup = _get(served, "/fleet", "admin")
     assert "space-strip" not in markup
     header = markup[markup.index("<header"):markup.index("</header>")]
-    assert "space-switch" not in header
+    assert "console-link" not in header
     bar = markup[markup.index('<nav class="tab-bar"'):]
     assert "tab-bar__link--switch" not in bar
     panel = bar[bar.index('<div class="tab-bar__more-panel">'):]
@@ -122,27 +113,27 @@ def test_the_phone_switch_is_a_more_panel_row_and_the_sidebar_keeps_its_own(serv
     row = row[:row.index("</a>")]
     assert 'href="/"' in row and (">Mes cadres<" in row or ">My frames<" in row)
     sidebar = markup[markup.index("<aside"):markup.index("</aside>")]
-    assert 'class="space-switch"' not in sidebar
+    assert 'class="console-link"' not in sidebar
 
 
-def test_the_old_header_text_link_is_gone(served):
-    _status, markup = _get(served, "/fleet", "admin")
-    assert "space-switch--header" not in markup
-    assert "space-switch--sidebar" not in markup
+def test_no_trace_of_the_old_switch_is_served(served):
+    for path in ("/fleet", "/"):
+        _status, markup = _get(served, path, "admin")
+        assert "space-switch" not in markup
 
 
-def test_a_user_and_a_signed_out_page_never_get_the_switch(served):
+def test_a_user_and_a_signed_out_page_never_get_the_link(served):
     for path in ("/", "/flights", "/account"):
         status, markup = _get(served, served.prefix + path if path != "/account" else path, "owner")
         assert status == 200
-        assert "space-switch" not in markup
+        assert "console-link" not in markup and "sidebar-link--to-console" not in markup
     for lang in ("en", "fr"):
         _status, markup = _get(served, "/login", None, lang)
-        assert "space-switch" not in markup
+        assert "console-link" not in markup
         assert "tab-bar__link--switch" not in markup
 
 
-def test_a_user_cannot_open_the_console_the_switch_points_to(served):
+def test_a_user_cannot_open_the_console_the_link_points_to(served):
     status, markup = _get(served, "/fleet", "owner")
     assert status == 404
-    assert "space-switch" not in markup
+    assert "console-link" not in markup

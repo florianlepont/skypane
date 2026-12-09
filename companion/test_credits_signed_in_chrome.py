@@ -11,7 +11,7 @@ from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED
 from companion_markup import parse_html
 
 NAVIGATION = (
-    "dashboard-sidebar", "sidebar-nav", "tab-bar", "frame-menu", "space-switch",
+    "dashboard-sidebar", "sidebar-nav", "tab-bar", "frame-menu", "console-link",
     "mobile-nav", "brand__link")
 
 
