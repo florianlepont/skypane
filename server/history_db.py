@@ -620,8 +620,8 @@ class HistoryCleared(NamedTuple):
 
 # The tables `clear_history` empties; every other table (diagnostics, wake
 # changes, route lookups, meta) is kept.
-_FLIGHT_TABLES = ("runway_events",)
-_BATTERY_TABLES = ("device_health", "device_health_hourly")
+_DELETE_FLIGHTS = ("DELETE FROM runway_events",)
+_DELETE_BATTERY = ("DELETE FROM device_health", "DELETE FROM device_health_hourly")
 
 
 def clear_history(state_dir):
@@ -636,10 +636,8 @@ def clear_history(state_dir):
         # free page.
         conn.execute("PRAGMA secure_delete = ON").fetchall()
         with conn:
-            flights = sum(
-                conn.execute("DELETE FROM %s" % table).rowcount for table in _FLIGHT_TABLES)
-            battery = sum(
-                conn.execute("DELETE FROM %s" % table).rowcount for table in _BATTERY_TABLES)
+            flights = sum(conn.execute(sql).rowcount for sql in _DELETE_FLIGHTS)
+            battery = sum(conn.execute(sql).rowcount for sql in _DELETE_BATTERY)
         conn.execute("PRAGMA incremental_vacuum").fetchall()
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
     finally:

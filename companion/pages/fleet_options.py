@@ -18,6 +18,7 @@ import re
 from urllib.parse import quote
 
 from companion import i18n
+from companion.pages import fleet_page
 from companion.ui import modal as ui_modal
 from companion.ui.base import escape_html as _esc, escaped_message as _t, icon_html
 
@@ -88,7 +89,7 @@ def _slug(prefix, frame_id):
 
 
 def _display_name(row):
-    return row.name
+    return fleet_page.display_name(row)
 
 
 def _button(dialog_id, label, aria, danger=False):
