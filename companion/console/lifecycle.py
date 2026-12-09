@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from companion import audit, device_scope, i18n, route_types
 from companion.console import flash as console_flash
+from companion.console import pairing as console_pairing
 from companion.console.pairing import owner_choice as _owner_choice
 from companion.pages import audit_page, fleet_page
 from server import device_dirs, fleet_db, fleet_ops
@@ -30,6 +31,7 @@ RETIRE_SUFFIX = "/retire"
 REACTIVATE_SUFFIX = "/reactivate"
 REASSIGN_SUFFIX = "/reassign"
 LABEL_SUFFIX = "/label"
+PAIR_PREFIX = "/fleet/pair/"
 LABEL_PAGE_PREFIX = "/fleet/prepare/label/"
 FLEET_PATH = "/fleet"
 AUDIT_PATH = "/audit"
@@ -202,6 +204,33 @@ def handle_label(h, m):
     return h.redirect(LABEL_PAGE_PREFIX + label_id)
 
 
+def handle_pair(h, m):
+    """Associate a pending frame with the chosen active owner, no code typed."""
+    pending_id = m.captured
+    owner_id = _owner_choice(h.read_form().get(OWNER_FIELD, ""))
+    if not fleet_db.PENDING_ID_RE.match(pending_id):
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    if owner_id is None:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_OWNER_UNAVAILABLE))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        result = fleet_ops.claim_pending(
+            conn, h.args.state_dir, pending_id, owner_id, audit.actor_for(h))
+        device = fleet_db.get_device(conn, result.device_id)
+        email = fleet_db.get_user_email(conn, owner_id) or ""
+    except fleet_ops.ClaimRefused:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    except fleet_ops.OwnerUnavailable:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_OWNER_UNAVAILABLE))
+    except _OPERATION_ERRORS as exc:
+        return _failed(conn, h, fleet_ops.ACTION_CLAIM, "pending", pending_id, exc)
+    finally:
+        conn.close()
+    return h.redirect(
+        "%s?frame=%s" % (FLEET_PATH, result.device_id),
+        set_cookie=_back(console_pairing.FLASH_PAIRED, frame=_frame_label(device), email=email))
+
+
 def handle_reactivate(h, m):
     pending_id = m.captured
     if not fleet_db.PENDING_ID_RE.match(pending_id):
@@ -365,6 +394,9 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, LABEL_SUFFIX),
         handle_label, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(PAIR_PREFIX, ""),
+        handle_pair, route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(
         "GET", route_types.Exact(AUDIT_PATH), handle_audit_get, route_types.ADMIN_ONLY),
 )

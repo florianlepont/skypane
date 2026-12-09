@@ -763,3 +763,84 @@ def test_reassign_of_the_live_frame_writes_no_archive(conn, root, owner):
     fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
     assert _archive_files(root) == [] and _archive_rows(conn) == []
     assert _tree(root) == snapshot
+
+
+# ---- claim by pending id (no pairing code) -----------------------------
+
+
+def test_claim_pending_makes_a_device_of_the_owner_with_no_code(conn, root, owner):
+    pid = _pending(conn, code=None, token="tok-fake")
+    res = fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+    assert res.pending_id == pid and res.owner_user_id == owner
+    assert fleet_db.get_pending(conn, pid) is None
+    dev = conn.execute("SELECT * FROM devices WHERE id = ?", (res.device_id,)).fetchone()
+    assert (dev["mac"], dev["secret_sha256"], dev["hardware_type"], dev["token"]) == (
+        MAC, SECRET, HW, "tok-fake")
+    assert dev["owner_user_id"] == owner
+    assert os.path.isdir(os.path.join(root, "devices", res.device_id))
+    claim = [a for a in _audit_rows(conn) if a["action"] == "pairing.claim"]
+    assert len(claim) == 1 and claim[0]["target_id"] == res.device_id
+    assert json.loads(claim[0]["detail"]) == {
+        "pending_id": pid, "owner_user_id": owner, "via": "console"}
+
+
+def test_claim_pending_also_claims_a_frame_that_shows_a_code(conn, root, owner):
+    pid = _pending(conn)
+
+    assert fleet_ops.claim_pending(conn, root, pid, owner, ACTOR).pending_id == pid
+
+
+@pytest.mark.parametrize("pending_id", ["", "p_00000000", "../x", "d_aaaaaaaa"])
+def test_claim_pending_refuses_an_unknown_or_malformed_id_the_same_way(
+        conn, root, owner, pending_id):
+    with pytest.raises(fleet_ops.ClaimRefused):
+        fleet_ops.claim_pending(conn, root, pending_id, owner, ACTOR)
+
+
+def test_claim_pending_refuses_a_retired_frame_and_changes_nothing(conn, root, owner):
+    pid = _pending(conn, code=None)
+    conn.execute("UPDATE pending_devices SET status = ? WHERE id = ?",
+                 (fleet_db.PENDING_STATUS_RETIRED, pid))
+    conn.commit()
+    with pytest.raises(fleet_ops.ClaimRefused):
+        fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+    assert fleet_db.get_pending(conn, pid) is not None
+    assert not os.path.exists(os.path.join(root, "devices"))
+
+
+def test_claim_pending_refuses_an_inactive_owner_and_keeps_the_frame(conn, root):
+    pid = _pending(conn, code=None)
+    gone = fleet_db.add_user(conn, "gone@example.test", "user")
+    fleet_db.set_user_disabled(conn, "gone@example.test", True)
+    with pytest.raises(fleet_ops.OwnerUnavailable):
+        fleet_ops.claim_pending(conn, root, pid, gone, ACTOR)
+    with pytest.raises(fleet_ops.OwnerUnavailable):
+        fleet_ops.claim_pending(conn, root, pid, 99999, ACTOR)
+
+    assert fleet_db.get_pending(conn, pid) is not None
+
+
+def test_claim_pending_a_second_claim_of_the_same_frame_is_refused(conn, root, owner):
+    pid = _pending(conn, code=None)
+    fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+    with pytest.raises(fleet_ops.ClaimRefused):
+        fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+
+def test_claim_pending_rolls_back_and_removes_the_directory_when_the_audit_fails(
+        conn, root, owner, monkeypatch):
+    pid = _pending(conn, code=None)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("audit down")
+
+    monkeypatch.setattr(fleet_db, "audit_append", boom)
+    with pytest.raises(RuntimeError):
+        fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+    assert fleet_db.get_pending(conn, pid) is not None
+    assert conn.execute("SELECT count(*) FROM devices").fetchone()[0] == 0
+    devices = os.path.join(root, "devices")
+    assert not os.path.isdir(devices) or os.listdir(devices) == []

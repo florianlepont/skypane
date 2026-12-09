@@ -278,6 +278,40 @@ def _add_device_with_free_directory(
     raise OpsError("no free device directory")
 
 
+def _claim_row(
+    conn: sqlite3.Connection,
+    root: str,
+    row: Mapping[str, object],
+    owner_user_id: int,
+    actor: fleet_db.AuditActor,
+    environ: Mapping[str, str] | None,
+    audit_extra: Mapping[str, object],
+) -> tuple[str, str, str]:
+    """Inside the claim transaction: turn the pending `row` into a device of
+    the owner. Returns (device id, pending id, the new directory)."""
+    _require_owner(conn, owner_user_id)
+    pending_id = str(row["id"])
+    profile = hardware.get_profile(str(row["hardware_type"]), environ)
+    conn.execute("DELETE FROM pending_devices WHERE id = ?", (pending_id,))
+    device_id = _add_device_with_free_directory(
+        conn, root, row, profile.key, owner_user_id, environ
+    )
+    # Recorded before devices/ first appears, so a corrupt fleet.db
+    # can never leave per-device state without the live-frame record.
+    device_dirs.record_live_macs(root, _live_macs(conn))
+    created_dir = device_dirs.provision_device_dir(
+        root, device_id, profile.width, profile.height
+    )
+    detail: dict[str, object] = {"pending_id": pending_id, "owner_user_id": owner_user_id}
+    detail.update(audit_extra)
+    try:
+        fleet_db.audit_append(conn, actor, ACTION_CLAIM, "device", device_id, "ok", detail)
+    except BaseException:
+        shutil.rmtree(created_dir, ignore_errors=True)
+        raise
+    return device_id, pending_id, created_dir
+
+
 def claim_pairing_code(
     conn: sqlite3.Connection,
     root: str,
@@ -303,23 +337,49 @@ def claim_pairing_code(
             )
             if normalised is None or row is None:
                 raise ClaimRefused("pairing code not accepted")
-            _require_owner(conn, owner_user_id)
-            pending_id = str(row["id"])
-            profile = hardware.get_profile(str(row["hardware_type"]), environ)
-            conn.execute("DELETE FROM pending_devices WHERE id = ?", (pending_id,))
-            device_id = _add_device_with_free_directory(
-                conn, root, row, profile.key, owner_user_id, environ
-            )
-            # Recorded before devices/ first appears, so a corrupt fleet.db
-            # can never leave per-device state without the live-frame record.
-            device_dirs.record_live_macs(root, _live_macs(conn))
-            created_dir = device_dirs.provision_device_dir(
-                root, device_id, profile.width, profile.height
-            )
-            fleet_db.audit_append(
-                conn, actor, ACTION_CLAIM, "device", device_id, "ok",
-                {"pending_id": pending_id, "owner_user_id": owner_user_id},
-            )
+            device_id, pending_id, created_dir = _claim_row(
+                conn, root, row, owner_user_id, actor, environ, {})
+    except BaseException:
+        if created_dir is not None:
+            shutil.rmtree(created_dir, ignore_errors=True)
+        raise
+    shutil.rmtree(pairing_dir(root, pending_id), ignore_errors=True)
+    return ClaimResult(device_id, pending_id, owner_user_id)
+
+
+def claim_pending(
+    conn: sqlite3.Connection,
+    root: str,
+    pending_id: str,
+    owner_user_id: int,
+    actor: fleet_db.AuditActor,
+    environ: Mapping[str, str] | None = None,
+) -> ClaimResult:
+    """Turn a pending frame into a device of the owner without a pairing code.
+
+    For an administrator acting from the console: the effects are those of
+    `claim_pairing_code` (same transaction, device directory, live-MAC record
+    and audit row, which also says the claim came from the console), but the
+    row is chosen by its pending id and needs no code, so no physical
+    possession is proven. A frame still holding a retired state, or no row at
+    all, raises the same ClaimRefused; an inactive owner raises
+    OwnerUnavailable. Storage errors roll everything back.
+    """
+    if not isinstance(pending_id, str) or not fleet_db.PENDING_ID_RE.match(pending_id):
+        raise ClaimRefused("frame not accepted")
+    created_dir: str | None = None
+    try:
+        with fleet_db.transaction(conn):
+            found = conn.execute(
+                "SELECT id, mac, secret_sha256, token, hardware_type "
+                "FROM pending_devices WHERE id = ? AND status = ?",
+                (pending_id, fleet_db.PENDING_STATUS_PENDING),
+            ).fetchone()
+            if found is None:
+                raise ClaimRefused("frame not accepted")
+            device_id, pending_id, created_dir = _claim_row(
+                conn, root, dict(found), owner_user_id, actor, environ,
+                {"via": "console"})
     except BaseException:
         if created_dir is not None:
             shutil.rmtree(created_dir, ignore_errors=True)

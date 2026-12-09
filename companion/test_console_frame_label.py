@@ -132,3 +132,60 @@ def test_only_an_administrator_with_a_token_can_ask_for_a_label(rig):
         assert fleet_db.meta_get(conn, fleet_ops.LABEL_OF_META_PREFIX + "aa:bb:cc:00:00:01") is None
     finally:
         conn.close()
+
+
+# ---- associate a pending frame from the console -------------------------
+
+
+def _pair_post(server, cookie, pending_id, owner_id):
+    return fx.post(server, cookie, "/fleet/pair/%s" % pending_id, {"owner_user_id": str(owner_id)})
+
+
+def test_an_administrator_associates_a_pending_frame_with_any_active_user(rig):
+    server, fleet, cookie = rig
+    status, headers, _body = _pair_post(server, cookie, fleet.pending, fleet.b_id)
+
+    assert status == 303
+    device_id = headers["Location"].split("frame=")[1]
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        row = fleet_db.get_device(conn, device_id)
+        assert row is not None and row["owner_user_id"] == fleet.b_id
+        assert fleet_db.get_pending(conn, fleet.pending) is None
+    finally:
+        conn.close()
+    assert fx.audit_rows(server.state_dir, "pairing.claim")[-1]["target_id"] == device_id
+
+
+def test_a_retired_or_unknown_pending_frame_goes_back_to_the_fleet_page(rig):
+    server, fleet, cookie = rig
+    for pending_id in (fleet.retired, "p_ffffffff"):
+        status, headers, _body = _pair_post(server, cookie, pending_id, fleet.b_id)
+
+        assert status == 303 and headers["Location"] == "/fleet"
+
+
+def test_an_inactive_or_missing_owner_leaves_the_frame_pending(rig):
+    server, fleet, cookie = rig
+    status, headers, _body = _pair_post(server, cookie, fleet.pending, 99999)
+    status2, _h, _b = fx.post(server, cookie, "/fleet/pair/%s" % fleet.pending, {"owner_user_id": "x"})
+
+    assert status == 303 and headers["Location"] == "/fleet" and status2 == 303
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        assert fleet_db.get_pending(conn, fleet.pending) is not None
+    finally:
+        conn.close()
+
+
+def test_a_user_who_is_not_an_administrator_cannot_associate_a_frame(rig):
+    server, fleet, _cookie = rig
+    status, _headers, _body = _pair_post(
+        server, fx.user_cookie(server.state_dir), fleet.pending, fleet.b_id)
+
+    assert status in (302, 303, 403, 404)
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        assert fleet_db.get_pending(conn, fleet.pending) is not None
+    finally:
+        conn.close()
