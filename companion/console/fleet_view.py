@@ -311,7 +311,7 @@ def versions_html(ctx, device):
     from companion.pages import release_policy_card, update_page, update_settings_page
     with history_db.connection_scope(device.state_dir):
         device_html, releases_html, _summary = update_page.render_parts(
-            ctx, device.hardware_type, device=device)
+            ctx, device.hardware_type, device=device, console_state=True)
         facts = firmware_frames.frame_update_for(ctx, device)
         facts_html = release_policy_card.frame_facts_html(facts)
     mode_html = update_settings_page.mode_group_html(

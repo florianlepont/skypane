@@ -12,4 +12,8 @@ MESSAGES = {
     "console.brief_wake_interval": "Fréquence de vérification des vols",
     "console.brief_image_refresh": "Redessin de l’image",
     "console.brief_led": "S’allume à chaque vérification",
+    "console.brief_updates_off":
+        "Désactivé\u00a0: la mise à jour reste proposée sur cette page.",
+    "console.versions_state": "État",
+    "console.versions_software": "Logiciel",
 }

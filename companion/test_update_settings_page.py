@@ -554,3 +554,15 @@ def test_the_accepted_state_has_two_plain_forms_the_switch_and_the_cancel(rig):
     for form in forms:
         assert form.attrs["method"] == "post"
         assert [i for i in form.select("input") if i.attrs.get("name") == "csrf_token"]
+
+
+def test_the_off_description_has_a_hidden_one_sentence_console_form_only_when_asked_for():
+    """the Versions view of the Console carries a short off description beside the full one;
+    Frame settings and a switched-on row carry neither"""
+    from companion.pages import update_settings_page as page
+    off, on = {"mode": page.MODE_ASK}, {"mode": page.MODE_AUTO}
+    assert "update-mode__brief" not in page.mode_row_html(off, "/x")
+    assert "update-mode__brief" not in page.mode_row_html(on, "/x", console_brief=True)
+    html = page.mode_row_html(off, "/x", console_brief=True)
+    assert 'class="update-mode__brief" data-console-only hidden>Off: the update stays offered' in html
+    assert "update-mode__full" in html

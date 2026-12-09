@@ -18,7 +18,7 @@ import companion.firmware_frames as firmware_frames
 import companion.frame_state as frame_state
 import companion.i18n as i18n
 import companion.layout as layout
-from companion.ui import components as ui_components, segmented as ui_segmented
+from companion.ui import components as ui_components, console_only, segmented as ui_segmented
 from companion.layout import csrf_field, escape_html
 import companion.page_context as page_context
 import companion.wake as wake
@@ -550,21 +550,31 @@ def _cta_for_state(view, releases, now, next_wake_text, wake_held):
     return _cta_up_to_date(view, now)
 
 
-def _cta_card_html(ctx, view, releases, next_wake_text, wake_held=False):
+def _cta_card_html(ctx, view, releases, next_wake_text, wake_held=False, console_state=False):
     """The one card of the Device and version block: a headline with its
     icon, the running or offered version, up to two lines of the release
-    note, and the one action on the right (under the text on a phone)."""
+    note, and the one action on the right (under the text on a phone). `console_state` adds
+    the Console's State heading and Software label (hidden everywhere else)."""
     tone, icon_id, headline, details, action_html = _cta_for_state(
         view, releases, ctx.now, next_wake_text, wake_held)
     details_html = "".join('<p class="update-cta__detail">%s</p>' % line for line in details)
     action_block = '<div class="update-actions">%s</div>' % action_html if action_html else ""
+    heading_html = label_html = ""
+    if console_state:
+        heading_html = console_only.wrap_html(
+            "div", "section-label update-cta__section",
+            escape_html(i18n.t(console_only.VERSIONS_STATE_HEADING)),
+            ' role="heading" aria-level="2"')
+        label_html = console_only.wrap_html(
+            "span", "update-cta__label",
+            escape_html(i18n.t(console_only.VERSIONS_SOFTWARE_LABEL)))
     return (
-        '<section class="update-cta update-cta--%s" aria-labelledby="update-cta-title">'
-        '<div class="update-cta__row"><div class="update-cta__text">'
+        '<section class="update-cta update-cta--%s" aria-labelledby="update-cta-title">%s'
+        '<div class="update-cta__row">%s<div class="update-cta__text">'
         '<h2 class="update-cta__title" id="update-cta-title">%s<span>%s</span></h2>%s</div>%s'
         "</div></section>"
-    ) % (tone, layout.icon_html(icon_id, size=22), escape_html(i18n.t(headline)),
-         details_html, action_block)
+    ) % (tone, heading_html, label_html, layout.icon_html(icon_id, size=22),
+         escape_html(i18n.t(headline)), details_html, action_block)
 
 
 _DRAFT_SUFFIX = re.compile(r"\s*\((?:draft|wip)\b[^)]*\)\s*$", re.IGNORECASE)
@@ -808,11 +818,12 @@ def compute_next_wake_text(ctx):
     return text, state == frame_state.STATE_HELD
 
 
-def update_parts(ctx, view, next_wake_text, wake_held=False, type_choice=None):
+def update_parts(ctx, view, next_wake_text, wake_held=False, type_choice=None,
+                 console_state=False):
     """(device section html, versions section html, summary) of the page: the
     type chooser, the rollback warning and the one card,
     then the Versions list. `summary` is (running version or None, number of
-    releases shown)."""
+    releases shown). `console_state` is for the Console's Versions view."""
     ctx = page_context.coerce(ctx)
     releases = _owner_releases(view)
     chooser_html = ""
@@ -824,7 +835,7 @@ def update_parts(ctx, view, next_wake_text, wake_held=False, type_choice=None):
             chooser_html = _type_chooser_html(type_choice)
     device_html = (
         chooser_html + _rollback_banner_html(view)
-        + _cta_card_html(ctx, view, releases, next_wake_text, wake_held))
+        + _cta_card_html(ctx, view, releases, next_wake_text, wake_held, console_state))
     return (
         device_html, _versions_card_html(ctx, view, releases),
         (view.get("running_version"), len(releases)))
@@ -872,10 +883,10 @@ def _loaded_view(ctx, requested_type, pinned=False, device=None):
     return ctx, view, choice, next_wake_text, wake_held
 
 
-def _loaded_parts(ctx, requested_type, pinned=False, device=None):
+def _loaded_parts(ctx, requested_type, pinned=False, device=None, console_state=False):
     ctx, view, choice, next_wake_text, wake_held = _loaded_view(
         ctx, requested_type, pinned, device)
-    return update_parts(ctx, view, next_wake_text, wake_held, choice)
+    return update_parts(ctx, view, next_wake_text, wake_held, choice, console_state)
 
 
 class FirmwareSummary(NamedTuple):
@@ -897,12 +908,13 @@ def firmware_summary(ctx, requested_type, device=None):
     return FirmwareSummary(view.get("running_version") or "", headline, tone)
 
 
-def render_parts(ctx, requested_type=None, device=None):
+def render_parts(ctx, requested_type=None, device=None, console_state=False):
     """The embedded page as (device html, versions html, summary): the Fleet
     page places the card and the version list in one block. `requested_type`
     is the frame's own hardware type and is always honoured, without a chooser;
     `device` makes the running version that frame's own."""
-    return _loaded_parts(ctx, requested_type, pinned=True, device=device)
+    return _loaded_parts(
+        ctx, requested_type, pinned=True, device=device, console_state=console_state)
 
 
 def render(ctx, requested_type=None, embedded=False):

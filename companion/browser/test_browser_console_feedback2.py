@@ -334,3 +334,80 @@ def test_the_battery_unit_switch_is_30px_and_the_download_is_a_header_button(
         # Top right of the page header, level with the title.
         assert found["main"]["right"] - found["download"]["right"] <= 8, found
         assert abs(found["download"]["mid"] - found["title"]["mid"]) <= 14, found
+
+
+# --- 25. the Versions page --------------------------------------------------------------------
+
+_VERSIONS = """() => {
+  const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const box = e => { if (!vis(e)) { return null; } const r = e.getBoundingClientRect();
+    return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height,
+            mid: (r.top + r.bottom) / 2, text: e.textContent.trim().replace(/\\s+/g, ' ')}; };
+  const q = s => box(document.querySelector(s));
+  const cta = document.querySelector('.update-cta');
+  const heads = [...document.querySelectorAll('.fleet-versions .section-label, .fleet-versions .update-hist__title')].filter(vis).map(h => h.textContent.trim());
+  const running = document.querySelector('.update-item--running .update-item__dot');
+  const pills = [...document.querySelectorAll('.update-item .banner__pill')].filter(vis).map(e => box(e).h);
+  const actions = [...document.querySelectorAll('.update-item__action button, .update-item__action a')]
+    .filter(vis).map(e => ({h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width,
+      border: getComputedStyle(e).borderTopWidth, align: getComputedStyle(e).textAlign,
+      right: e.getBoundingClientRect().right, justify: getComputedStyle(e).justifyContent}));
+  const sw = document.querySelector('#update-updates + .group .switch__track');
+  const list = document.querySelector('.update-hist__list');
+  return {heads, cta: box(cta), ctaEdge: cta ? parseFloat(getComputedStyle(cta).borderTopWidth) : -1,
+    label: q('.update-cta__label'), title: q('.update-cta__title'),
+    detail: q('.update-cta__detail'), factsGroup: q('.frame-facts'), fleetLink: q('#frame-fleet-link-label'),
+    dot: running ? getComputedStyle(running).backgroundColor : '', pills, actions,
+    list: box(list), mode: q('#update-updates ~ .group .row__text, #update-updates + .group .row__text'),
+    modeDetail: q('#update-updates + .group .row__detail'), modeLabel: q('#update-mode-label'),
+    modeSwitch: box(sw), modeRow: q('#update-updates + .group > .row'),
+    column: q('.fleet-head')};
+}"""
+
+
+def _versions(rig):
+    return "/fleet?frame=%s&view=versions" % rig.seed.live_id
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_versions_page_states_the_software_in_one_row_and_drops_two_sections(
+        new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, _versions(rig), viewport, lang=lang) as page:
+        found = page.evaluate(_VERSIONS)
+        state, updates, versions = (("State", "Updates", "Versions") if lang == "en"
+                                    else ("État", "Mises à jour", "Versions"))
+        assert found["heads"] == [state, updates, versions], found
+        assert found["factsGroup"] is None and found["fleetLink"] is None, found
+        assert found["ctaEdge"] == 0, found  # no rule above the section
+        label, title = found["label"], found["title"]
+        assert label and title and label["right"] <= title["left"] + 0.5, found
+        assert abs(label["mid"] - title["mid"]) <= 12, found
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_updates_row_is_one_line_with_a_32_by_18_switch(new_context, rig, viewport):
+    with console_page(new_context, rig.server, _versions(rig), viewport) as page:
+        found = page.evaluate(_VERSIONS)
+        switch = found["modeSwitch"]
+        assert switch and abs(switch["w"] - 32) <= 1 and abs(switch["h"] - 18) <= 1, found
+        assert abs(found["modeLabel"]["mid"] - found["modeSwitch"]["mid"]) <= 14, found
+        assert found["modeRow"]["h"] <= 48, found
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_version_list_marks_the_running_one_green_and_sizes_pills_and_buttons(
+        new_context, rig, viewport, theme):
+    with console_page(new_context, rig.server, _versions(rig), viewport, theme=theme) as page:
+        found = page.evaluate(_VERSIONS)
+        ok = resolve_in_scope(page, [{"kind": "color", "token": "--color-status-ok",
+                                      "expected": "red"}])[0]["actual"]
+        assert found["dot"] == ok, (found["dot"], ok)
+        assert found["pills"] and all(abs(h - 20) <= 1 for h in found["pills"]), found
+        assert found["actions"], found
+        for action in found["actions"]:
+            assert abs(action["h"] - CONTROL_PX) <= 1 and action["w"] >= 75.5, action
+            assert action["border"] != "0px", action  # a secondary button has an edge
+        rights = {round(a["right"]) for a in found["actions"]}
+        assert len(rights) == 1, found

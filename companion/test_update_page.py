@@ -1032,3 +1032,25 @@ def test_the_quiet_hours_wording_does_not_say_quiet_hours_hold_the_install():
         for text in texts:
             assert all(phrase in text for phrase in phrases)
             assert not any(phrase in text for phrase in banned)
+
+
+def test_the_console_state_heading_and_software_label_exist_only_when_asked_for():
+    """the Console's Versions view adds a hidden State heading and Software label to the card;
+    every other page renders the card without them"""
+    view = _view(releases=[_release("fw-v1.2.0", installed_at=[_NOW])],
+                 device_entry=_device("fw-v1.2.0"))
+    plain, _versions, _summary = update_page.update_parts(_ctx(), view, "")
+    assert "update-cta__label" not in plain and "update-cta__section" not in plain
+    for lang, heading, label in (("en", "State", "Software"), ("fr", "État", "Logiciel")):
+        prefs.set_request_prefs(lang=lang)
+        try:
+            console, _versions, _summary = update_page.update_parts(
+                _ctx(), view, "", console_state=True)
+        finally:
+            prefs.set_request_prefs(lang="en")
+        doc = parse_html(console)
+        extras = {el.attrs["class"].split()[-1]: el for el in doc.select("[data-console-only]")}
+        assert extras["update-cta__section"].text() == heading
+        assert extras["update-cta__section"].attrs["role"] == "heading"
+        assert extras["update-cta__label"].text() == label
+        assert all("hidden" in el.attrs for el in extras.values())

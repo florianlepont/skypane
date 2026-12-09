@@ -1125,3 +1125,110 @@
     transform: rotate(180deg);
   }
 }
+
+/* The Versions page from 960px: the software is one row under its State heading (what the frame
+ * runs and how long ago it was installed), the frame's own facts and the link to the fleet
+ * policy are not drawn (the policy has its own sidebar entry), and a release is a line of
+ * small pills with a secondary button at the right edge. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-versions .update-cta {
+    border-width: 0;
+  }
+
+  .dashboard-shell--console .update-cta__section,
+  .dashboard-shell--console .update-cta__label {
+    display: block;
+  }
+
+  .dashboard-shell--console .update-cta__label {
+    flex: none;
+    font-size: var(--font-body-size);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: var(--console-row-h);
+    padding-block: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__text {
+    flex: 1 1 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__title {
+    font-family: inherit;
+    font-size: var(--font-body-size);
+    font-weight: var(--weight-regular);
+    letter-spacing: 0;
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__title .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* A release's note is read in the list below, not in the State row. */
+  .dashboard-shell--console .fleet-versions .update-cta__detail:has(.update-cta__note) {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail {
+    white-space: nowrap;
+    font-size: var(--font-caption-size);
+    line-height: 1.3;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail:first-of-type {
+    margin-inline-start: auto;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail:first-of-type .mono {
+    font-size: inherit;
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail + .update-cta__detail::before {
+    content: "·";
+    margin-inline-end: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-versions .frame-facts,
+  .dashboard-shell--console .fleet-versions > .group-block:has(#frame-fleet-link-label) {
+    display: none;
+  }
+
+  /* The off description gives way to its one short sentence. */
+  .dashboard-shell--console .update-mode__full {
+    display: none;
+  }
+
+  .dashboard-shell--console .update-mode__brief {
+    display: inline;
+  }
+
+  .dashboard-shell--console .update-item__head .banner__pill {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console .update-item__action button.btn {
+    min-width: 76px;
+    margin-inline-end: var(--space-sm);
+    border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--color-text) 6%, transparent);
+    text-align: center;
+    text-decoration: none;
+  }
+}

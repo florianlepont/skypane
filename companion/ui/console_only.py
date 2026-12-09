@@ -23,14 +23,21 @@ BRIEF_WAKE_INTERVAL = i18n.msg(
     "console.brief_wake_interval", "How often the frame checks for flights")
 BRIEF_IMAGE_REFRESH = i18n.msg("console.brief_image_refresh", "How often the image is redrawn")
 BRIEF_LED = i18n.msg("console.brief_led", "Lights at every check")
+BRIEF_UPDATES_OFF = i18n.msg(
+    "console.brief_updates_off", "Off: the update stays offered on this page.")
+
+# The Versions page leads with one row that states the software.
+VERSIONS_STATE_HEADING = i18n.msg("console.versions_state", "State")
+VERSIONS_SOFTWARE_LABEL = i18n.msg("console.versions_software", "Software")
 
 
-def wrap_html(tag, css_class, inner_html):
-    """`inner_html` in a hidden Console-only `<span>` or `<div>` of class `css_class`."""
+def wrap_html(tag, css_class, inner_html, attrs=""):
+    """`inner_html` in a hidden Console-only `<span>` or `<div>` of class `css_class`;
+    `attrs` is extra, already-safe attribute markup (a heading role, for one)."""
     if tag not in _TAGS:
         raise ValueError("wrap_html builds a span or a div, not %r" % (tag,))
-    return '<%s class="%s" %s>%s</%s>' % (
-        tag, escape(css_class), CONSOLE_ONLY_ATTRS, inner_html, tag)
+    return '<%s class="%s" %s%s>%s</%s>' % (
+        tag, escape(css_class), CONSOLE_ONLY_ATTRS, attrs, inner_html, tag)
 
 
 def brief_html(message):
