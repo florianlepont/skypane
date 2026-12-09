@@ -93,6 +93,7 @@ lines, a function at most 80 lines.
 | `references/components.md` | buttons, groups and rows, pills, segmented, switch, toast, foreign-frame marker, dialogs (compact, result, question), Save bar and leave dialog, app bar, frame menu, tiles |
 | `references/navigation.md` | tab bar, More panel, sidebar, spaces, the single page order and names EN/FR |
 | `references/page-patterns.md` | Home, Flights, Location, Style, Airlines by role, Fleet (list, frame page, Battery, Versions, System), Editor, Users, Audit, Account, Prepare a frame, Reset a frame, frame label, sign-in, 404, retired frames, Components, splash |
+| `references/console.md` | the administrator Console from 960px: scope, the rules that never bend, which component for which job, `--console-*` tokens, type scale, components, touch, contrast and focus |
 | `references/motion.md` | motion tokens and budget test, page opening, view transitions, tab strip, splash, reduced motion |
 | `references/accessibility.md` | 44px, focus, headings, icon-only names, contrast modules, HTTP 405 and CSRF, 360px |
 | `references/i18n-bilingual.md` | EN/FR rules, the shared page words, tests |
