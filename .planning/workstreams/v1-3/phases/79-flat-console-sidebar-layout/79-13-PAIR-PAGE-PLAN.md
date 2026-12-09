@@ -45,6 +45,14 @@ audited.
 - Not touched: the 4-step bar of the pending card and the Console button,
   dialog and sidebar sizing (owned by the Console feedback round 2 change).
 
+## Old Add a frame page
+
+Owner decision: an administrator opening `/pair-frame` should be sent to
+`/fleet`. Not in this change: about forty browser tests drive the old page as
+an administrator (owner picker, 44px checks, the pairing flows), so the
+redirect and their migration are a follow-up of their own. Until then the page
+is unchanged for everyone.
+
 ## Tests first
 
 `companion/test_console_pair_page.py`: content and form, owner default and
