@@ -74,7 +74,7 @@ def test_the_access_group_is_one_labelled_group_of_rows_with_no_dialog():
     # One glass surface: the owner, the co-managers and the Add form are rows of it.
     assert len(tree.select("ul.group")) == 1
     assert tree.select_one(".row__form button").text() == "Add"
-    for stale in (".data-card", ".data-cards", ".row--purpose", "[open]", "[data-modal-open]"):
+    for stale in (".data-card", ".data-cards", ".row--purpose", "[open]"):
         assert not tree.select(stale)
 
 
@@ -85,20 +85,58 @@ def test_the_owner_comes_first_then_the_co_managers_in_the_given_order():
     assert "Owner" in _rows(tree)[0].text()
 
 
-def test_every_co_manager_gets_a_destructive_remove_form_and_the_owner_none():
+def test_every_co_manager_gets_a_remove_link_to_its_own_dialog_and_the_owner_none():
     tree = _tree(_view(members=((7, CO_EMAIL, False), (8, OTHER_CO, False))))
     rows = _rows(tree)
-    assert not rows[0].select("button")
-    for row, user_id, email in ((rows[1], "7", CO_EMAIL), (rows[2], "8", OTHER_CO)):
-        form = row.select_one("form")
+    assert not rows[0].select("a[data-modal-open]")
+    assert not tree.select("form.co-manager__remove")
+    for row, user_id, email in ((rows[1], 7, CO_EMAIL), (rows[2], 8, OTHER_CO)):
+        link = row.select_one("a[data-modal-open]")
+        assert link.attrs["href"] == "#" + card.remove_person_dialog_id(FRAME_ID, user_id)
+        assert link.text() == "Remove"
+        assert link.attrs["class"] == "btn btn--ghost co-manager__remove-btn"
+        assert link.attrs["aria-label"] == "Remove %s from this frame" % email
+
+
+def _remove_dialogs(view, return_to="/fleet", dismiss="/fleet?frame=x"):
+    return parse_html(card.remove_dialogs_html(view, FRAME_ID, return_to, dismiss))
+
+
+def test_each_remove_dialog_asks_with_the_address_and_posts_the_unchanged_form():
+    tree = _remove_dialogs(_view(members=((7, CO_EMAIL, False), (8, OTHER_CO, False))))
+    dialogs = tree.select("dialog")
+    assert [d.attrs["id"] for d in dialogs] == [
+        card.remove_person_dialog_id(FRAME_ID, 7), card.remove_person_dialog_id(FRAME_ID, 8)]
+    for dialog, user_id, email in ((dialogs[0], "7", CO_EMAIL), (dialogs[1], "8", OTHER_CO)):
+        assert "modal--confirm" in dialog.attrs["class"]
+        assert dialog.select_one("h2.modal__title").text() == "Remove %s?" % email
+        (form,) = dialog.select("form")
         assert form.attrs["method"] == "post"
         assert form.attrs["action"] == PREFIX + card.REMOVE_ROUTE
-        button = row.select_one("button")
-        assert button.text() == "Remove"
-        assert button.attrs["class"] == "btn btn--ghost co-manager__remove-btn"
-        assert button.attrs["aria-label"] == "Remove %s from this frame" % email
         assert _hidden(form) == {
             "csrf_token": TOKEN, "return_to": "/fleet", "user_id": user_id}
+        box = dialog.select_one(".modal__box")
+        assert box.text().strip() == "This person will lose access to this frame."
+        assert box.select_one("svg")
+        submit = form.select_one("button")
+        assert submit.text() == "Remove" and "btn--danger" in submit.attrs["class"]
+        cancel = form.select_one("a.modal__dismiss")
+        assert cancel.text() == "Cancel" and cancel.attrs["href"] == "/fleet?frame=x"
+        assert "autofocus" in cancel.attrs and "autofocus" not in submit.attrs
+
+
+def test_the_remove_dialog_is_french_in_french():
+    prefs.set_request_prefs(lang="fr")
+    dialog = _remove_dialogs(_view()).select_one("dialog")
+    assert dialog.select_one("h2.modal__title").text() == "Retirer %s ?" % CO_EMAIL
+    assert dialog.select_one(".modal__box").text().strip() == (
+        "Cette personne n’aura plus accès à ce cadre.")
+    assert dialog.select_one("button").text() == "Retirer"
+    assert dialog.select_one("a.modal__dismiss").text() == "Annuler"
+
+
+def test_a_frame_without_co_managers_has_no_remove_dialog():
+    assert card.remove_dialogs_html(_view(members=()), FRAME_ID, "/fleet", "/fleet") == ""
 
 
 def test_an_owner_types_an_email_in_a_required_bounded_field():
@@ -379,7 +417,10 @@ def test_the_admin_add_dialog_offers_the_invited_people_and_the_section_the_remo
     # The section itself holds one row that opens the dialog, not a form.
     assert not section.select("select")
     assert section.select_one('a[data-modal-open][href="#%s"]' % add_dialog.attrs["id"])
-    (remove,) = _forms_to(section, card.REMOVE_ROUTE)
+    assert not _forms_to(section, card.REMOVE_ROUTE)
+    remove_dialog = tree.select_one(
+        "dialog#" + card.remove_person_dialog_id(rig.seed.owned_id, rig.co_id))
+    (remove,) = _forms_to(remove_dialog, card.REMOVE_ROUTE)
     assert remove.attrs["action"] == "/devices/%s%s" % (rig.seed.owned_id, card.REMOVE_ROUTE)
 
 
@@ -761,7 +802,7 @@ def test_an_owner_removes_the_frame_from_the_danger_zone_and_a_confirmation(rig)
     assert dialog.select_one("a.modal__dismiss").attrs["href"] == _settings_path(rig)
     # Neither a co-manager nor the Access group offers it.
     assert not parse_html(_settings(rig, "co")).select(".frame-settings-remove")
-    assert not _access_group(tree).select("[data-modal-open]")
+    assert not _access_group(tree).select('a[href="#%s"]' % _remove_id(rig))
 
 
 def test_the_access_query_changes_nothing_on_the_page_and_is_not_echoed(rig):
@@ -790,7 +831,7 @@ def test_an_admin_sees_leave_on_a_co_managed_frame_and_rename_and_access_on_fram
     assert not account.select("a[data-modal-open]")
     kitchen = parse_html(_settings(rig, "admin"))
     assert [a.attrs["href"].split("-")[1] for a in kitchen.select("a[data-modal-open]")] == [
-        "rename", "leave"]
+        "rename", "remove", "remove", "leave"]
     assert _access_group(kitchen) is not None
     own = rig.seed.live_id
     status, _headers, body = http_request(

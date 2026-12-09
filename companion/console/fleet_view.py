@@ -190,6 +190,8 @@ def _access_html(device, access_views, row, view):
     dismiss = "%s%s&%s=%s" % (FRAME_HREF_PREFIX, device.id, FOCUS_QUERY, SECTION_ACCESS)
     dialogs = co_managers_card.add_dialog_html(
         access, device.id, co_managers_card.RETURN_FLEET, dismiss)
+    dialogs += co_managers_card.remove_dialogs_html(
+        access, device.id, co_managers_card.RETURN_FLEET, dismiss)
     if row:
         dialogs += fleet_page.reassign_dialog_html(row, view)
     return rows, dialogs

@@ -87,8 +87,8 @@ def _get(server, who, path, lang="en"):
     return body.decode("utf-8")
 
 
-def _strip_switch_and_notice(markup):
-    markup = re.sub(r'<nav class="space-switch".*?</nav>', "", markup, flags=re.S)
+def _strip_link_and_notice(markup):
+    markup = re.sub(r'<nav class="console-link".*?</nav>', "", markup, flags=re.S)
     markup = re.sub(
         r'<a class="[^"]*tab-bar__space-link[^"]*"[^>]*>.*?</a>', "", markup, flags=re.S)
     markup = re.sub(
@@ -106,7 +106,7 @@ def _strip_switch_and_notice(markup):
 def _normalise(markup, server):
     """The page with the two principals' own ids, emails and tokens replaced by
     fixed placeholders, and the switch and foreign-frame notice removed."""
-    markup = re.sub(r"\n\s*\n", "\n", _strip_switch_and_notice(markup))
+    markup = re.sub(r"\n\s*\n", "\n", _strip_link_and_notice(markup))
     for name in ("user", "admin"):
         markup = markup.replace(server.frames[name], "DEVICE")
     markup = re.sub(r"(?:(?<![A-Za-z_])|(?<=%2F))d[_-][0-9a-f]{8}\b", "DEVICE", markup)
@@ -128,7 +128,7 @@ def _normalise(markup, server):
 
 
 def _links(markup):
-    markup = _strip_switch_and_notice(markup).replace(
+    markup = _strip_link_and_notice(markup).replace(
         USER_EMAIL, "OWNER").replace(ADMIN_EMAIL, "OWNER")
     return sorted(
         (re.sub(r"(?:(?<![A-Za-z_])|(?<=%2F))d[_-][0-9a-f]{8}\b", "DEVICE", href),
@@ -138,7 +138,7 @@ def _links(markup):
 
 
 def _control_names(markup):
-    markup = _strip_switch_and_notice(markup)
+    markup = _strip_link_and_notice(markup)
     return sorted(set(re.findall(
         r'<(?:input|select|textarea|button)\b[^>]*\bname="([^"]+)"', markup)))
 
@@ -154,10 +154,10 @@ def test_a_personal_page_is_identical_for_an_administrator_and_a_user(parity, pa
     assert _normalise(admin_page, parity) == _normalise(user_page, parity)
 
 
-def test_only_an_administrator_is_offered_the_space_switch(parity):
+def test_only_an_administrator_is_offered_the_console_link(parity):
     for page in PERSONAL_PAGES:
-        assert 'class="space-switch"' in _get(parity, "admin", page)
-        assert "space-switch" not in _get(parity, "user", page)
+        assert 'class="console-link"' in _get(parity, "admin", page)
+        assert "console-link" not in _get(parity, "user", page)
 
 
 HARDWARE_LABEL = hardware.REGISTRY[hardware.LEGACY_KEY].label
@@ -189,7 +189,7 @@ def test_account_navigation_and_controls_match_for_both_principals(parity):
 @pytest.mark.parametrize("who", ["user", "admin"])
 @pytest.mark.parametrize("page", PERSONAL_PAGES)
 def test_no_personal_page_offers_an_admin_control(parity, who, page, lang, forbidden):
-    markup = _strip_switch_and_notice(_get(parity, who, page, lang))
+    markup = _strip_link_and_notice(_get(parity, who, page, lang))
     for href, text in _links(markup):
         path = re.sub(r"^/devices/DEVICE", "", href).split("?")[0] or "/"
         assert path not in FORBIDDEN_PATHS, (who, page, href)

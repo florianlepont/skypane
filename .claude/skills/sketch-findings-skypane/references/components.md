@@ -113,9 +113,15 @@ From 960px the Console draws the compact dialogs (rename, invite, reassign) at t
   detail" / "Plus de détails" is a 44px row with a chevron that turns when it opens; no motion).
   The confirm button names the action (Retire, Delete user, ...) in the danger style, the safe
   button keeps the default focus, and there are exactly two actions. There is no typed-name
-  confirmation and none is added. The destructive step of removing a person from a frame's access
-  is not a dialog: Remove is a plain inline action on the person's row, and only Remove this frame
-  and Leave this frame use these confirmations.
+  confirmation and none is added. Removing a person from a frame's access asks first with the
+  `confirm` variant (`ui_modal.dialog_html(variant="confirm")`, `modal--compact modal--confirm`): the title is a 16px
+  "Remove <address>?", the body is one `.modal__box` (a 0.5px border, 8px radius, a warning icon and one line: "This
+  person will lose access to this frame."), and the buttons are Cancel and a danger Remove, right-aligned and at least
+  76px wide with the label centred (30px high in the Console, 44px elsewhere; the Console keeps its 44px hit area on a
+  coarse pointer). The row's Remove is a link (`a.btn.btn--ghost.co-manager__remove-btn[data-modal-open]`) to that
+  person's dialog, so it works without script; the form posts the same fields as before and the success toast stays.
+  The dialogs are built once per frame by `co_managers_card.remove_dialogs_html()` and sit beside the Add and Reassign
+  dialogs, outside the glass group (a no-script `:target` card cannot sit inside a blurred ancestor).
 - **Result dialog** (`result_dialog_html`): an open outcome dialog the server renders after a post
   (the Users invitation: a one-time link with Copy and Done, or a failure with Try again). `once`
   makes `modal.js` remove it when closed and `data-modal-return` puts the list address back, so a

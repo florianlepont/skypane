@@ -13,9 +13,13 @@ ROWS = {
     ("POST", "/fleet/frames/{}/retire"): "admin-only",
     ("POST", "/fleet/frames/{}/reactivate"): "admin-only",
     ("POST", "/fleet/frames/{}/reassign"): "admin-only",
+    ("POST", "/fleet/frames/{}/label"): "admin-only",
+    ("POST", "/fleet/pair/{}"): "admin-only",
 }
 SAMPLES = {
     "/fleet/frames/{}/retire": "d_00000000",
     "/fleet/frames/{}/reactivate": "p_00000000",
     "/fleet/frames/{}/reassign": "d_00000000",
+    "/fleet/frames/{}/label": "d_00000000",
+    "/fleet/pair/{}": "p_00000000",
 }

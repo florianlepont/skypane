@@ -286,7 +286,7 @@ def test_console_renders_in_french(new_context, app_server_in_process):
         page.goto(server.base_url() + "/fleet")
         nav = page.locator("nav.sidebar-nav").inner_text()
         # The Console sidebar has no space switch: a link row leads back to the personal space.
-        assert page.locator("nav.space-switch").count() == 0
+        assert page.locator("nav.console-link").count() == 0
         assert page.locator(".sidebar-link--to-personal").inner_text().strip() == "Mes cadres"
         for label in ("Flotte", "Utilisateurs", "Activité"):
             assert label in nav, label

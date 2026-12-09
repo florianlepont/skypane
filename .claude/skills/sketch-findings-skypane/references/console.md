@@ -49,7 +49,7 @@ is the one place its rules are written; the page that shows every variant in the
   icon, and an icon-only control has an accessible name.
 - A Console rule lives in the two Console sheets, under the scope, inside a screen query of 960px or wider, with no
   colour literal outside a custom-property definition.
-- The Console sidebar has no space switch; a "My frames" link sits above Account.
+- The Console sidebar has no Console link; a "My frames" link sits above Account.
 - A type row of the Editor keeps the dimmed picture it inherits.
 - Every new string is an `i18n.msg` with a French entry and fits the 188px sidebar.
 
@@ -58,7 +58,7 @@ is the one place its rules are written; the page that shows every variant in the
 | Job | Use | Not |
 |-----|-----|-----|
 | Move between Console pages | [Sidebar item](#sidebar-item) | tabs or a top bar |
-| Go back to the personal space | [My frames link](#my-frames-link) | a space switch |
+| Go back to the personal space | [My frames link](#my-frames-link) | a segmented space control |
 | Name facts about one thing | [Key-value row](#key-value-row) | a card of tiles |
 | Many things of one kind that each open a page | [List row](#list-row) | a table |
 | Many things with several columns | [Table](#table) | rows with columns faked by spacing |
@@ -175,8 +175,8 @@ above Sign out. One landmark named "Primary navigation" is exposed. The markup i
 ### My frames link
 
 The sidebar's way back to the personal space: a plain item with a decorative chevron, named by its text ("My frames",
-"Mes cadres" in French), above Account. It goes to the personal Home and is never current. The personal sidebar and
-the phone More sheet keep their space switch.
+"Mes cadres" in French), above Account. It goes to the personal Home and is never current. The personal sidebar keeps its single
+Console link and the phone More sheet its row.
 
 ### Key-value row
 

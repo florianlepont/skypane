@@ -44,10 +44,9 @@ def test_admin_personal_sidebar_follows_the_spec():
     assert _hrefs(sidebar) == [
         prefix + "/", prefix + "/flights", prefix + "/airlines",
         prefix + "/display", prefix + "/detection", "/account"]
-    # The switch is its own landmark above the sidebar navigation, never inside it.
-    assert "space-switch" not in sidebar
-    switch = ui_nav.space_switch_html("home")
-    assert _hrefs(switch.replace("space-switch__segment", "x")) == ["/", "/fleet"]
+    # The Console link is its own landmark above the sidebar navigation, never inside it.
+    assert "console-link" not in sidebar
+    assert _hrefs(ui_nav.console_link_html("home")) == ["/fleet"]
     assert "Advanced" not in sidebar and "Admin<" not in sidebar
     for route in ("/update", "/health", "/device"):
         assert 'href="%s"' % route not in sidebar
@@ -61,7 +60,7 @@ def test_admin_console_sidebar_follows_the_spec():
     assert _hrefs(sidebar) == [
         "/fleet", "/users", "/airlines/manage", "/audit", "/console/versions",
         "/fleet?view=system", "/", "/account"]
-    assert "space-switch" not in sidebar and ">Admin<" in sidebar
+    assert "console-link" not in sidebar and ">Admin<" in sidebar
     assert ">Frame tools<" not in sidebar and "Advanced" not in sidebar
     assert sidebar.count("sidebar-link--active") == 1
     assert 'href="/users" aria-current="page"' in sidebar
@@ -102,24 +101,22 @@ def test_the_space_follows_the_page_and_never_a_non_admin():
         assert ui_nav.current_space(slug) == ui_nav.CONSOLE_SPACE
     for slug in ("home", "flights", "detection", "display", "airlines", "account"):
         assert ui_nav.current_space(slug) == ui_nav.PERSONAL_SPACE
-    assert "space-switch" in ui_nav.space_switch_html("fleet")
+    assert "console-link" in ui_nav.console_link_html("fleet")
     prefs.set_request_principal("user", "user")
     assert ui_nav.current_space("fleet") is None
-    assert ui_nav.space_switch_html("fleet") == ""
+    assert ui_nav.console_link_html("fleet") == ""
     prefs.set_request_principal(None)
-    assert ui_nav.space_switch_html("fleet") == ""
+    assert ui_nav.console_link_html("fleet") == ""
 
 
-def test_space_switch_labels_name_the_destination_in_both_languages():
+def test_the_console_link_is_named_in_both_languages():
     _as_admin()
-    english = ui_nav.space_switch_html("fleet")
-    assert ">My frames<" in english
-    assert 'aria-label="Switch to your own frame pages"' in english
-    assert 'href="/"' in english
-    assert ">Console<" in ui_nav.space_switch_html("home")
+    english = ui_nav.console_link_html("home")
+    assert ">Console<" in english and 'href="/fleet"' in english
+    assert 'aria-label="Console navigation"' in english
     prefs.set_request_prefs(lang="fr")
-    assert ">Mes cadres<" in ui_nav.space_switch_html("fleet")
-    assert "Passer à la console d’administration" in ui_nav.space_switch_html("home")
+    assert ">Console<" in ui_nav.console_link_html("home")
+    assert 'aria-label="Navigation de la console"' in ui_nav.console_link_html("home")
 
 
 def test_a_page_in_no_tab_selects_no_cell_on_an_error_page():

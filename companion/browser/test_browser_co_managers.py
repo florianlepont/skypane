@@ -123,10 +123,105 @@ def test_removing_a_co_manager_updates_the_section(new_context, frig):
     context, page = _open_fleet(new_context, frig)
     try:
         page.locator(frig.section).get_by_role(
-            "button", name="Remove %s from this frame" % LONG_CO).click()
+            "link", name="Remove %s from this frame" % LONG_CO).click()
+        page.locator("dialog.modal--confirm button.btn--danger:visible").click()
         page.wait_for_url("**/fleet?frame=*")
         assert frig.members() == []
         assert page.locator("section.fleet-block .co-manager__email", has_text=LONG_CO).count() == 0
+    finally:
+        context.close()
+
+
+_REMOVE_TEXTS = {
+    "en": ("Remove %s?", "This person will lose access to this frame.", "Cancel", "Remove"),
+    "fr": ("Retirer %s ?", "Cette personne n’aura plus accès à ce cadre.", "Annuler", "Retirer"),
+}
+_DIALOG = "dialog.modal--confirm"
+_DIALOG_GEOMETRY_JS = """
+(dialog) => {
+  const box = (el) => el.getBoundingClientRect();
+  const head = dialog.querySelector('.modal__title');
+  const note = dialog.querySelector('.modal__box');
+  const buttons = [...dialog.querySelectorAll('.modal__actions > *')].map((el) => {
+    const b = box(el);
+    return {text: el.textContent.trim(), w: b.width, h: b.height, left: b.left, right: b.right,
+            align: getComputedStyle(el).textAlign, scroll: el.scrollWidth <= el.clientWidth};
+  });
+  const style = getComputedStyle(note);
+  return {
+    title: parseFloat(getComputedStyle(head).fontSize),
+    border: style.borderTopWidth, radius: style.borderTopLeftRadius,
+    lines: note.querySelectorAll('p').length, icon: !!note.querySelector('svg'),
+    noteRight: box(note).right, dialogRight: box(dialog).right, buttons,
+  };
+}
+"""
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_remove_asks_first_and_cancel_keeps_the_person(new_context, frig, lang):
+    title, sentence, cancel, remove = _REMOVE_TEXTS[lang]
+    context, page = _open_fleet(new_context, frig, lang=lang)
+    try:
+        page.locator(frig.section + " a.co-manager__remove-btn").click()
+        dialog = page.locator(_DIALOG + "[open]")
+        dialog.wait_for(state="visible")
+        assert frig.members() == [LONG_CO]
+        assert dialog.locator(".modal__title").inner_text().replace("\u00a0", " ") == title % LONG_CO
+        assert dialog.locator(".modal__box").inner_text().strip() == sentence
+        assert [t.strip() for t in dialog.locator(".modal__actions > *").all_inner_texts()] == [
+            remove, cancel] or sorted(
+            t.strip() for t in dialog.locator(".modal__actions > *").all_inner_texts()) == sorted(
+            [remove, cancel])
+        # Enter on the opening focus never confirms: Cancel is focused.
+        assert page.evaluate("() => document.activeElement.textContent.trim()") == cancel
+        dialog.locator("a.modal__dismiss").click()
+        page.locator(_DIALOG + "[open]").wait_for(state="detached")
+        assert frig.members() == [LONG_CO]
+        assert page.locator(frig.section + " .co-manager__email", has_text=LONG_CO).count() == 1
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("viewport,name", [(VIEWPORT_MIN_SUPPORTED, "360"), ({"width": 1280, "height": 900}, "1280")])
+@pytest.mark.parametrize("theme", UI_THEMES_EXPLICIT)
+def test_the_remove_dialog_is_drawn_to_the_design(new_context, frig, viewport, name, theme):
+    context, page = _open_fleet(
+        new_context, frig, theme=theme, viewport=viewport)
+    try:
+        page.locator(frig.section + " a.co-manager__remove-btn").click()
+        dialog = page.locator(_DIALOG + "[open]")
+        dialog.wait_for(state="visible")
+        page.wait_for_function("() => !document.getAnimations().some(a => a.playState === 'running'"
+                               " && a.effect.getComputedTiming().iterations !== Infinity)")
+        facts = dialog.evaluate(_DIALOG_GEOMETRY_JS)
+        assert facts["title"] == 16 and facts["lines"] == 1 and facts["icon"], facts
+        # A hairline: 0.5px is drawn as one device pixel, which the engine may report as 1px.
+        assert facts["border"] in ("0.5px", "1px") and facts["radius"] == "8px", facts
+        cancel, remove = sorted(facts["buttons"], key=lambda b: b["left"])
+        assert remove["right"] > cancel["right"], facts
+        assert remove["right"] <= facts["dialogRight"] + 0.5, facts
+        for button in (cancel, remove):
+            assert button["w"] >= 76 - SUBPIXEL and button["align"] == "center" and button["scroll"], facts
+            assert button["h"] >= tap_floor(page, MIN_TAP_PX) - SUBPIXEL, facts
+        # Right-aligned: the pair ends at the box's own right edge, not stretched across.
+        assert abs(remove["right"] - facts["noteRight"]) <= 1.5, facts
+        assert cancel["left"] > facts["dialogRight"] - 76 * 2 - 40 or name == "360", facts
+        danger = page.locator(_DIALOG + " button.btn--danger")
+        assert danger.evaluate("el => getComputedStyle(el).backgroundColor") != "rgba(0, 0, 0, 0)"
+    finally:
+        context.close()
+
+
+def test_without_script_cancel_is_a_plain_link_back_and_nothing_is_removed(new_context, frig):
+    context, page = _open_fleet(new_context, frig, java_script_enabled=False)
+    try:
+        page.locator(frig.section + " a.co-manager__remove-btn").click()
+        page.locator(_DIALOG + ":target").wait_for(state="visible")
+        page.locator(_DIALOG + ":target a.modal__dismiss").click()
+        page.wait_for_url("**/fleet?frame=*")
+        assert frig.members() == [LONG_CO]
+        assert page.locator(_DIALOG + ":target").count() == 0
     finally:
         context.close()
 
@@ -176,7 +271,7 @@ def test_the_section_fits_and_meets_the_tap_targets(
             assert owner_email.get_attribute("title") == owner_email.inner_text() or (
                 LONG_OWNER in owner_email.get_attribute("title"))
         for selector in (
-                "li.access-add a.row__main", "a.row-action", "form.co-manager__remove button"):
+                "li.access-add a.row__main", "a.row-action", ".co-manager__remove a.btn"):
             target = section.locator(selector).first
             floor = tap_floor(page, MIN_TAP_PX)
             assert target.bounding_box()["height"] >= floor - SUBPIXEL, selector

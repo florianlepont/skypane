@@ -182,27 +182,27 @@ def test_the_notice_is_the_first_block_of_the_page_above_the_shell(app, page):
 
 
 @pytest.mark.parametrize("page", ("/", "/flights", "/airlines", "/detection"))
-def test_consulting_a_frame_offers_no_space_switch(app, page):
+def test_consulting_a_frame_offers_no_console_link(app, page):
     _server, seed, _cookies = app
     _status, _headers, body = _get(
         app, "keeper", "/devices/%s%s" % (seed.nasty_frame, page))
-    assert parse_html(body).select(".space-switch") == []
+    assert parse_html(body).select(".console-link") == []
     assert parse_html(body).select(".tab-bar__space-link") == []
     assert parse_html(body).select(".frame-notice a")
 
 
 @pytest.mark.parametrize("page", ("/", "/flights", "/airlines", "/detection"))
-def test_the_space_switch_stays_on_the_administrators_own_frame_and_the_console(app, page):
+def test_the_console_link_stays_on_the_administrators_own_frame_and_the_console(app, page):
     _server, seed, _cookies = app
     _status, _headers, body = _get(
         app, "keeper", "/devices/%s%s" % (seed.keeper_frame, page))
     root = parse_html(body)
-    assert root.select(".space-switch") and root.select(".tab-bar__space-link")
+    assert root.select(".console-link") and root.select(".tab-bar__space-link")
     assert root.select(".frame-notice") == []
     # The Console has no switch: its sidebar links back to the personal space instead.
     _status, _headers, body = _get(app, "keeper", "/fleet")
     root = parse_html(body)
-    assert root.select(".space-switch") == []
+    assert root.select(".console-link") == []
     assert root.select(".sidebar-link--to-personal")
 
 

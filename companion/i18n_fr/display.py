@@ -137,6 +137,8 @@ MESSAGES = {
         "Choisissez au bout de combien de temps l’image est redessinée. "
         "Le cadre vérifie toujours les nouvelles données à son intervalle de réveil.",
     "display.redraw_period_off": "Désactivé",
+    "display.redraw_period_shorter": "Période plus courte",
+    "display.redraw_period_longer": "Période plus longue",
     "display.redraw_period_15_min": "15\u00a0min",
     "display.redraw_period_30_min": "30\u00a0min",
     "display.redraw_period_1_h": "1\u00a0h",

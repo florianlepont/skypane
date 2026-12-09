@@ -72,7 +72,7 @@ def test_the_owner_groups_name_access_updates_and_what_the_frame_reports(rig):
     assert [n.text() for n in group.select("span.co-manager__email")][0] == "owner@example.test"
     assert not [o for o in _openers(tree) if "access" in o]
     # The dialogs left are Rename and the removal confirmation.
-    assert sorted(o.split("-")[1] for o in _openers(tree)) == ["remove", "rename"]
+    assert sorted(o.split("-")[1] for o in _openers(tree)) == ["remove", "remove", "rename"]
     data = _row(tree, "What your frame reports")
     assert data.select_one("a.row__main").attrs["href"] == "/frame-data"
     assert not [r for r in tree.select("li.row") if "Leave" in r.text()]
@@ -110,7 +110,7 @@ def test_a_co_manager_sees_a_plain_name_updates_and_leave_but_no_access(rig):
 
 def test_an_administrator_not_in_the_frame_can_rename_and_manage_access_but_not_leave(rig):
     _body, tree = _page(rig, "admin")
-    assert [o.split("-")[1] for o in _openers(tree)] == ["rename"]
+    assert [o.split("-")[1] for o in _openers(tree)] == ["rename", "remove"]
     assert tree.select_one('section[aria-labelledby="frame-settings-access"]')
     assert not [r for r in tree.select("li.row") if "Leave" in r.text()]
 

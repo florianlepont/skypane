@@ -4,7 +4,7 @@ chrome stay put: on a phone the logo and every tab bar cell sit at the same posi
 both views, at 360 and 390 px, in both languages. The Console bar has five cells and the personal
 bar six; both fill the bar at one height and one vertical position. On a desktop the logo keeps
 its size and the brand row its height in both views (the Console sidebar is a flat column, so
-the logo sits at the column's own padding), and only the personal sidebar has the space switch."""
+the logo sits at the column's own padding), and only the personal sidebar has the Console link."""
 import pytest
 
 from nav_spaces_support import admin_page as _admin_page, own_frame_home as _own_frame_home
@@ -18,7 +18,7 @@ _SETTLED = """() => {
   if (document.readyState !== 'complete') return false;
   if (document.getAnimations().some((a) => a.playState === 'running'
       && a.effect.getComputedTiming().iterations !== Infinity)) return false;
-  const probe = [...document.querySelectorAll('.tab-bar__link, .space-switch__segment, .sidebar-link')]
+  const probe = [...document.querySelectorAll('.tab-bar__link, .sidebar-link')]
     .find((e) => e.getClientRects().length > 0);
   if (!probe) return false;
   const b = probe.getBoundingClientRect();
@@ -36,10 +36,8 @@ _DESKTOP_BOXES = """() => {
   return {
     brand: box(visible('.dashboard-sidebar .brand')),
     logo: box(visible('.dashboard-sidebar .brand .logo-mark')),
-    segments: [...document.querySelectorAll('.dashboard-sidebar .space-switch__segment')]
+    links: [...document.querySelectorAll('.dashboard-sidebar .console-link .sidebar-link')]
       .map(box),
-    switchTrack: visible('.dashboard-sidebar .space-switch')
-      ? box(visible('.dashboard-sidebar .space-switch')) : null,
   };
 }""" % _ROUND
 
@@ -75,16 +73,15 @@ def _both_views(new_context, server, viewport, lang, script):
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_desktop_logo_and_space_switch_do_not_move_between_the_views(
+def test_desktop_logo_and_console_link_do_not_move_between_the_views(
         new_context, app_server_in_process, lang):
     console, personal = _both_views(
         new_context, app_server_in_process, VIEWPORT_DESKTOP, lang, _DESKTOP_BOXES)
     assert console["brand"][3] == personal["brand"][3] == 44, (console, personal)
     assert console["logo"][2:] == personal["logo"][2:], (console, personal)
-    # The Console sidebar has no switch: it links back from its bottom group instead.
-    assert console["switchTrack"] is None and console["segments"] == [], console
-    assert len(personal["segments"]) == 2
-    assert personal["segments"][0][2] == personal["segments"][1][2], personal
+    # The Console sidebar has no Console link: it links back from its bottom group instead.
+    assert console["links"] == [], console
+    assert len(personal["links"]) == 1 and personal["links"][0][3] == 44, personal
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])

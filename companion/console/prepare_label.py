@@ -6,7 +6,7 @@ Security invariants:
 - Administrator-only and read-only. The page never issues, reads or prints a
   pairing code, and the frame is found by its random label id alone.
 - The label id is a lower-case canonical UUID; any other text, and any id no
-  prepared frame holds, gets the shared 404 page.
+  frame holds, gets the shared 404 page.
 - The address in the QR and the printed address come from the configured
   public origin (`oidc.public_origin`), never from the request's Host or a
   forwarded-host header. With no origin configured the answer is 503 and no
@@ -34,7 +34,7 @@ def _label_id(text):
 
 
 def _record(h, label_id):
-    return prepare.in_fleet(h, lambda conn: fleet_ops.prepared_record(conn, label_id))
+    return prepare.in_fleet(h, lambda conn: fleet_ops.label_target(conn, label_id))
 
 
 def _type_name(hardware_type):

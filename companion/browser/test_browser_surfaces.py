@@ -158,7 +158,7 @@ def test_row_value_text_reads_over_the_glass(new_context, server, scheme):
 
 
 _SURFACES = """(glass) => { const bad = [];
-  for (const sel of ['.space-switch', '.filter-bar__chips:not(.filter-bar__chips--scroll)',
+  for (const sel of ['.filter-bar__chips:not(.filter-bar__chips--scroll)',
       '.personalisation-nav',
       '.look-seg', '.place-modes', '.tab-bar__more-panel', '.users-table',
       '.dashboard-main > .data-table-wrap']) {

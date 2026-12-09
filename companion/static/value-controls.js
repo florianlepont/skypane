@@ -759,8 +759,117 @@
     }
   });
 
+  // The image-refresh tile: a stepper over the choices of one native list.
+  // [data-choice-control] holds a "-" and a "+" button ([data-choice-step]),
+  // a read-only spinbutton ([data-choice-input]) and a status region
+  // ([data-choice-live]); the list ([data-choice-select]) stays the control
+  // that posts, so its value is the only thing steered here and its options
+  // are the only source of the choices and their text. The buttons stop at
+  // the first and the last choice.
+  var CHOICE_ATTR = "data-choice-control";
+
+  function choicePart(control, name) {
+    return control.querySelector("[data-choice-" + name + "]");
+  }
+
+  function choiceList(control) {
+    var tile = control.parentNode;
+    return tile ? tile.querySelector("[data-choice-select]") : null;
+  }
+
+  // Draws the list's current choice into the stepper. announce is true when
+  // the person moved it, so the choice is spoken once and a form reset stays
+  // silent.
+  function syncChoiceControl(control, announce) {
+    var list = choiceList(control);
+    var input = choicePart(control, "input");
+    if (!list || !input || list.selectedIndex < 0) {
+      return;
+    }
+    var last = list.options.length - 1;
+    var text = list.options[list.selectedIndex].text;
+    writeValue(input, text);
+    input.setAttribute("aria-valuemax", String(last));
+    input.setAttribute("aria-valuenow", String(list.selectedIndex));
+    input.setAttribute("aria-valuetext", text);
+    var buttons = control.querySelectorAll("[data-choice-step]");
+    for (var i = 0; i < buttons.length; i++) {
+      var step = parseInt(buttons[i].getAttribute("data-choice-step"), 10);
+      buttons[i].disabled = step < 0 ? list.selectedIndex <= 0 : list.selectedIndex >= last;
+    }
+    var live = choicePart(control, "live");
+    if (live && announce) {
+      live.textContent = text;
+    }
+  }
+
+  function syncChoiceControls() {
+    var controls = document.querySelectorAll("[" + CHOICE_ATTR + "]");
+    for (var i = 0; i < controls.length; i++) {
+      syncChoiceControl(controls[i], false);
+    }
+  }
+
+  function stepChoice(control, delta) {
+    var list = choiceList(control);
+    if (!list) {
+      return;
+    }
+    var next = Math.max(0, Math.min(list.options.length - 1, list.selectedIndex + delta));
+    if (next !== list.selectedIndex) {
+      list.selectedIndex = next;
+      notify(list);
+    }
+    syncChoiceControl(control, true);
+    var input = choicePart(control, "input");
+    // A button that has just disabled itself drops focus: keep it on the field.
+    var active = document.activeElement;
+    if (input && (active === document.body || (active && active.disabled))) {
+      input.focus();
+    }
+  }
+
+  function choiceDelta(key, list) {
+    if (key === "ArrowUp" || key === "ArrowRight" || key === "PageUp") {
+      return 1;
+    }
+    if (key === "ArrowDown" || key === "ArrowLeft" || key === "PageDown") {
+      return -1;
+    }
+    if (key === "Home") {
+      return -list.selectedIndex;
+    }
+    if (key === "End") {
+      return list.options.length - 1 - list.selectedIndex;
+    }
+    return 0;
+  }
+
+  document.addEventListener("click", function (evt) {
+    var button = evt.target && evt.target.closest ? evt.target.closest("button") : null;
+    var control = button ? ancestorWith(button, CHOICE_ATTR) : null;
+    if (control && button.hasAttribute("data-choice-step")) {
+      stepChoice(control, parseInt(button.getAttribute("data-choice-step"), 10));
+    }
+  });
+
+  document.addEventListener("keydown", function (evt) {
+    var target = evt.target;
+    var control = target && target.hasAttribute && target.hasAttribute("data-choice-input")
+      ? ancestorWith(target, CHOICE_ATTR) : null;
+    var list = control ? choiceList(control) : null;
+    var delta = list ? choiceDelta(evt.key, list) : 0;
+    if (delta !== 0) {
+      evt.preventDefault();
+      stepChoice(control, delta);
+    } else if (list && /^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(evt.key)) {
+      evt.preventDefault();
+    }
+  });
+
   function syncAll() {
     syncMinutesTiles();
+    syncChoiceControls();
   }
 
   // Repaints from the native input for a write this file did not cause:

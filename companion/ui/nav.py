@@ -90,12 +90,13 @@ _CONSOLE_BAR_LABELS = {
     "editor": _AIRLINES_BAR_LABEL, "users": _USERS_BAR_LABEL}
 _CONSOLE_BAR_KEYS = ("fleet", "users", "editor", "system")
 _PERSONAL_SHORTCUT_LABEL = i18n.msg("nav.my_frames", "My frames")
-_PERSONAL_LABEL = _PERSONAL_SHORTCUT_LABEL
 _CONSOLE_LABEL = i18n.msg("nav.console", "Console")
+# The landmark name of the single link that leads into the Console.
+_CONSOLE_LINK_NAV_LABEL = i18n.msg("nav.console_link", "Console navigation")
 # The Console sidebar's way back to the administrator's own frames.
 _BACK_TO_PERSONAL_LABEL = i18n.msg("nav.back_to_my_frames", "My frames")
 _BACK_TO_PERSONAL_ICON_ID = "icon-chevron-left"
-# Marks the link as a way out of the space, like the space switch: its destination is
+# Marks the link as a way out of the space, like the Console link: its destination is
 # resolved by the server (the administrator's own frame), not scoped to the frame in view.
 _BACK_TO_PERSONAL_CLASS = "sidebar-link--to-personal"
 _SETTINGS_TEXT = i18n.msg("nav.settings", "Settings")
@@ -196,16 +197,6 @@ def _console_entries(active):
     return entries
 
 
-_SPACE_NAV_LABEL = i18n.msg("nav.space", "Space")
-# The administrator's own frames first, then the Console.
-_SPACE_SEGMENTS = (
-    (PERSONAL_SPACE, HOME_ROUTE, _PERSONAL_LABEL, _SWITCH_TO_PERSONAL_TEXT,
-     "icon-device"),
-    (CONSOLE_SPACE, console_routes.ADMIN_TAB_ROUTE, _CONSOLE_LABEL, _SWITCH_TO_CONSOLE_TEXT,
-     "icon-shield"),
-)
-
-
 def _switch_target(space):
     """(href, label, aria-label) of the link leading out of `space`, or None
     when the destination page does not exist."""
@@ -216,36 +207,20 @@ def _switch_target(space):
     return None
 
 
-def _space_segment_html(space, href, label, aria, icon_id, current):
-    """One segment of the space switch: a plain GET link with the space
-    glyph and, on the current one, a check glyph and aria-current."""
-    css = "space-switch__segment"
-    attrs = ""
-    check = ""
-    if current:
-        css += " space-switch__segment--current"
-        attrs = ' aria-current="page"'
-        check = icon_html("icon-check", extra_class="space-switch__check")
-    return '<a class="%s" href="%s" aria-label="%s"%s>%s%s<span>%s</span></a>' % (
-        css, escape_html(href), escape_html(i18n.t(aria)), attrs, check,
-        icon_html(icon_id), escape_html(i18n.t(label)))
-
-
-def space_switch_html(active):
-    """The admin-only two-segment switch between the Console and the
-    administrator's own frame pages, or "" for every other caller. Both
-    segments are fixed-destination GET links; the current space only decides
-    which one is marked current."""
+def console_link_html(active):
+    """The administrator's way into the Console: one plain GET link to the
+    Console home, shown above the personal sidebar's navigation. "" for every
+    other caller and when the Console has no page to go to. The way back is the
+    Console sidebar's own "My frames" entry."""
     if not is_admin_principal() or not console_routes.available_nav_entries():
         return ""
-    # The Account page belongs to both spaces: no segment is marked current.
-    space = None if active == ACCOUNT_NAV_SLUG else current_space(active)
-    segments = "".join(
-        _space_segment_html(
-            name, href, label, aria, icon_id, name == space)
-        for name, href, label, aria, icon_id in _SPACE_SEGMENTS)
-    return '<nav class="space-switch" aria-label="%s">%s</nav>' % (
-        escape_html(i18n.t(_SPACE_NAV_LABEL)), segments)
+    return (
+        '<nav class="console-link" aria-label="%s">'
+        '<a class="sidebar-link sidebar-link--to-console" href="%s">%s%s</a></nav>') % (
+        escape_html(i18n.t(_CONSOLE_LINK_NAV_LABEL)),
+        escape_html(console_routes.ADMIN_TAB_ROUTE),
+        icon_html("icon-shield", extra_class="sidebar-link__icon"),
+        escape_html(i18n.t(_CONSOLE_LABEL)))
 
 
 def _switch_row_html(space):
@@ -387,7 +362,7 @@ def _console_sidebar_parts(active, health_alert):
     parts = [_group_html(links("fleet", "users"), eyebrow, " nav-group--console")]
     parts.append(_group_html(links("editor", "audit", "release_policy", "system")))
     # The bottom group: the way back to the personal space, then Account. It replaces the
-    # space switch, which the Console sidebar does not render.
+    # Console link, which the Console sidebar does not render.
     back = _Entry(
         HOME_ROUTE, _BACK_TO_PERSONAL_LABEL, "", _BACK_TO_PERSONAL_ICON_ID, False)
     parts.append(_group_html([

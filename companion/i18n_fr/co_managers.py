@@ -31,6 +31,8 @@ MESSAGES = {
     "co_managers.add_short": "Ajouter",
     "co_managers.remove_button": "Retirer",
     "co_managers.remove_aria": "Retirer %s de ce cadre",
+    "co_managers.remove_person_title": "Retirer %s\u00a0?",
+    "co_managers.remove_person_loses_access": "Cette personne n’aura plus accès à ce cadre.",
     "co_managers.leave": "Quitter ce cadre",
     "co_managers.leave_loses_access":
         "Vous perdez l’accès à ce cadre et à ses réglages.",
