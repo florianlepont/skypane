@@ -19,11 +19,11 @@ from server import device_config, device_dirs, fleet_db, hardware
 FIELD = "redraw_interval_s"
 SELECT = "redraw-period"
 DEVICE_PAGE = "/fleet?frame=live&tab=settings"
-ENGLISH_CHOICES = ["Off", "15 min", "30 min", "1 h", "2 h", "3 h", "6 h", "12 h"]
+ENGLISH_CHOICES = ["15 min", "30 min", "1 h", "2 h", "3 h", "6 h", "12 h"]
 FRENCH_CHOICES = [
-    "Désactivé", "15 min", "30 min", "1 h", "2 h", "3 h",
+    "15 min", "30 min", "1 h", "2 h", "3 h",
     "6 h", "12 h"]
-CHOICE_VALUES = ["off", "900", "1800", "3600", "7200", "10800", "21600", "43200"]
+CHOICE_VALUES = ["900", "1800", "3600", "7200", "10800", "21600", "43200"]
 
 
 def _render_device(cfg, lang="en", errors=None, submitted=None):
@@ -77,12 +77,19 @@ def _device_form(**extra):
 
 
 @pytest.mark.parametrize("lang,labels", [("en", ENGLISH_CHOICES), ("fr", FRENCH_CHOICES)])
-def test_the_control_lists_the_named_choices_with_off_selected_by_default(lang, labels):
+def test_the_control_lists_the_named_choices_with_15_minutes_selected_by_default(lang, labels):
     _doc, select, options = _control(_render_device({}, lang=lang))
     assert select.attrs["name"] == FIELD
     assert [o.text() for o in options] == [_plain(label) for label in labels]
     assert [o.attrs["value"] for o in options] == CHOICE_VALUES
-    assert _selected_value(options) == "off"
+    assert _selected_value(options) == "900"
+
+
+def test_the_control_has_no_off_choice_in_either_language():
+    for lang in ("en", "fr"):
+        _doc, _select, options = _control(_render_device({}, lang=lang))
+        assert "off" not in [o.attrs["value"] for o in options]
+        assert not {"Off", "Désactivé"} & {o.text() for o in options}
 
 
 def test_the_control_sits_in_its_own_image_refresh_tile_and_has_a_label():
@@ -113,19 +120,19 @@ def test_choosing_a_period_saves_it_and_the_served_page_shows_it(make_app_server
     assert _selected_value(options) == "7200"
 
 
-def test_choosing_off_removes_the_saved_value(make_app_server):
+def test_choosing_the_default_removes_the_saved_value(make_app_server):
     def seed(state_dir):
         device_config.save_device_config(state_dir, redraw_interval_s=3600)
     server = make_app_server(seed=seed)
     cookie = login(server)
     assert device_config.load_device_config(server.state_dir)[FIELD] == 3600
-    status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "off"}))
+    status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "900"}))
     assert status == 303
     assert device_config.load_device_config(server.state_dir)[FIELD] is None
     assert FIELD.encode() not in (_config_bytes(server.state_dir) or b"")
     _doc, _select, options = _control(
         get(server, DEVICE_PAGE, cookie=cookie)[2].decode("utf-8"))
-    assert _selected_value(options) == "off"
+    assert _selected_value(options) == "900"
 
 
 def test_a_frame_that_never_chose_a_period_keeps_its_config_bytes(make_app_server):
@@ -134,10 +141,21 @@ def test_a_frame_that_never_chose_a_period_keeps_its_config_bytes(make_app_serve
     server = make_app_server(seed=seed)
     cookie = login(server)
     before = _config_bytes(server.state_dir)
-    for form in (_device_form(**{FIELD: "off"}), _device_form()):
+    for form in (_device_form(**{FIELD: "900"}), _device_form()):
         status, _headers, _ = _post(server, cookie, form)
         assert status == 303
         assert _config_bytes(server.state_dir) == before
+
+
+@pytest.mark.parametrize("seconds", [3600, 43200])
+def test_the_form_no_longer_accepts_off(make_app_server, seconds):
+    def seed(state_dir):
+        device_config.save_device_config(state_dir, redraw_interval_s=seconds)
+    server = make_app_server(seed=seed)
+    cookie = login(server)
+    status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "off"}))
+    assert status == 200
+    assert device_config.load_device_config(server.state_dir)[FIELD] == seconds
 
 
 @pytest.mark.parametrize("bad", ["99", "900.0", "-900", "0", "", "1e3", "<script>alert(1)</script>"])
@@ -179,7 +197,7 @@ def test_the_choice_never_echoes_a_hostile_submission(tmp_path):
     assert "onerror" not in markup
     _doc, _select, options = _control(markup)
     assert [o.attrs["value"] for o in options] == CHOICE_VALUES
-    assert _selected_value(options) == "off"
+    assert _selected_value(options) == "900"
 
 
 # --- the access rule --------------------------------------------------------
@@ -230,7 +248,7 @@ def test_a_crafted_post_from_a_plain_user_changes_nothing_on_disk(owned_frame):
     for form in (
             {FIELD: "3600", "theme": "white"},
             {FIELD: "3600", "scope": "device", "wake_interval_s": "1200"},
-            {FIELD: "off", "scope": "all"}):
+            {FIELD: "900", "scope": "all"}):
         status, _headers, _ = _post(server, cookie, form, path=prefix + "/settings")
         assert status == 303
         stored = device_config.load_device_config(state_dir)
@@ -271,11 +289,14 @@ def test_with_a_period_set_the_card_states_both_delays_in_french():
         "réglage au plus tard après 10 min.")
 
 
-def test_with_off_the_sentence_is_the_wake_interval_one():
+def test_with_nothing_saved_the_sentence_is_the_one_of_the_default_period():
     markup = _render_device({"wake_interval_s": 300})
-    assert _hint(markup) == "A plane reaches the frame at most 5 min later."
+    assert _hint(markup) == (
+        "A new plane appears at most 15 min later; a settings change at most 5 min later.")
     fr = _render_device({"wake_interval_s": 300}, lang="fr")
-    assert _hint(fr) == "Un avion apparaît sur le cadre au plus 5 min plus tard."
+    assert _hint(fr) == _plain(
+        "Un nouvel avion apparaît au plus tard après 15 min ; un changement de "
+        "réglage au plus tard après 5 min.")
 
 
 def test_a_period_not_longer_than_the_wake_interval_says_it_changes_nothing():
@@ -291,7 +312,7 @@ def test_no_english_text_leaks_on_the_french_page(seconds):
     for text in ("Image refresh", "Choose how long a picture", "A new plane", "settings change"):
         assert text in english
         assert text not in french
-    assert ">Off<" in english and ">Off<" not in french
+    assert ">15 min<" in english and ">15 min<" not in french
     assert "Rafraîchissement de l’image" in french
     assert "%s" not in french and "%d" not in french
 

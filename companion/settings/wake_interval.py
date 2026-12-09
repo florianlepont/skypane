@@ -10,7 +10,7 @@ import companion.ui.base as ui_base
 from companion.ui import console_only
 import companion.ui.time as ui_time
 from companion.ui.base import escape_html, icon_html
-from server import device_config, history_db
+from server import device_config, history_db, redraw_policy
 
 from companion.settings import redraw_period
 from companion.settings.form import (
@@ -157,15 +157,13 @@ def _minutes_text(interval_s):
 
 
 def wake_redraw_text(period_s, interval_s):
-    """The sentence under the redraw-period list. With no period chosen it is
-    the wake interval's own freshness sentence, unchanged. With one, it states
-    both bounds: a new plane appears at most one period later, a settings
-    change at most one wake interval later. A period that is not longer than
-    the wake interval changes nothing, and says so. `""` when there is
-    nothing to say.
+    """The sentence under the redraw-period list. A frame with no saved period
+    uses the default one. The sentence states both bounds: a new plane appears
+    at most one period later, a settings change at most one wake interval
+    later. A period that is not longer than the wake interval changes nothing,
+    and says so.
     """
-    if period_s is None:
-        return wake_freshness_text(interval_s)
+    period_s = redraw_policy.effective_period_s(period_s)
     period = redraw_period.choice_label(period_s)
     if interval_s is None:
         return i18n.t(redraw_period.REDRAW_COST_ONLY_PERIOD_TEXT) % period

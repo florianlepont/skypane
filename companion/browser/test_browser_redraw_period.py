@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser proof of the image-refresh stepper in its own tile of a frame's
 settings, next to the wake interval: a - button, a read-only field and a +
-button over one list that still posts. Shown off by default, stepped, saved and
+button over one list that still posts. Shown at 15 minutes by default (there is no off), stepped, saved and
 shown again in English and French, driven by keyboard, named, fitting at 360 px
 and on a desktop, drawn like the wake-interval stepper, and a plain list
 without script."""
@@ -29,15 +29,18 @@ WAKE_S = 600
 
 TEXTS = {
     "en": {
-        "label": "Image refresh", "off": "Off", "one_hour": "1 h",
-        "wake_sentence": "A plane reaches the frame at most 10 min later.",
+        "label": "Image refresh", "default": "15 min", "one_hour": "1 h",
+        "default_sentence": (
+            "A new plane appears at most 15 min later; a settings change at most 10 min later."),
         "cost_sentence": (
             "A new plane appears at most 1 h later; a settings change at most 10 min later."),
         "wake_heading": "Wake interval",
     },
     "fr": {
-        "label": "Rafraîchissement de l’image", "off": "Désactivé", "one_hour": "1 h",
-        "wake_sentence": "Un avion apparaît sur le cadre au plus 10 min plus tard.",
+        "label": "Rafraîchissement de l’image", "default": "15 min", "one_hour": "1 h",
+        "default_sentence": (
+            "Un nouvel avion apparaît au plus tard après 15 min ; un changement de "
+            "réglage au plus tard après 10 min."),
         "cost_sentence": (
             "Un nouvel avion apparaît au plus tard après 1 h ; un changement de "
             "réglage au plus tard après 10 min."),
@@ -105,18 +108,18 @@ def _save(page):
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_field_is_off_by_default_and_shows_today_s_sentence(
+def test_the_field_is_15_minutes_by_default_and_says_what_that_costs(
         new_context, app_server_in_process, lang):
     texts = TEXTS[lang]
     context, page = _open(new_context, app_server_in_process, VIEWPORT_DESKTOP, lang)
     try:
-        assert _shown(page) == texts["off"]
-        assert _posted(page) == "off"
-        assert _hint(page) == texts["wake_sentence"]
+        assert _plain(_shown(page)) == texts["default"]
+        assert _posted(page) == "900"
+        assert _hint(page) == texts["default_sentence"]
         assert page.locator("label[for='redraw-period']").inner_text() == texts["label"]
         assert page.get_by_role("spinbutton", name=texts["label"]).count() == 1
         assert page.get_by_role("combobox", name=texts["label"]).count() == 0
-        assert page.locator(SELECT + " option").count() == 8
+        assert page.locator(SELECT + " option").count() == 7
         assert page.locator(SELECT).is_hidden()
         # The control sits in the image-refresh tile, not in the wake-interval one.
         assert page.locator(IMAGE_TILE + " " + VALUE).count() == 1
@@ -134,16 +137,16 @@ def test_the_buttons_walk_the_choices_in_order_and_stop_at_both_ends(
     context, page = _open(new_context, app_server_in_process, VIEWPORT_DESKTOP, lang)
     try:
         walked = []
-        for _ in range(7):
+        for _ in range(6):
             _press(page, 1)
             walked.append(_posted(page))
-        assert walked == ["900", "1800", "3600", "7200", "10800", "21600", "43200"]
+        assert walked == ["1800", "3600", "7200", "10800", "21600", "43200"]
         assert _plain(_shown(page)) == "12 h"
         assert page.locator("[data-choice-step='1']").is_disabled()
         # The focus is not lost when the pressed button disables itself.
         assert page.evaluate("() => document.activeElement.id") == "redraw-period-value"
-        _press(page, -1, 7)
-        assert _posted(page) == "off" and _shown(page) == TEXTS[lang]["off"]
+        _press(page, -1, 6)
+        assert _posted(page) == "900" and _plain(_shown(page)) == TEXTS[lang]["default"]
         assert page.locator("[data-choice-step='-1']").is_disabled()
         assert page.locator("[data-choice-step='1']").is_enabled()
     finally:
@@ -159,10 +162,10 @@ def test_the_field_is_a_spinbutton_that_says_its_choice_and_announces_changes(
         assert field.get_attribute("role") == "spinbutton"
         assert field.get_attribute("readonly") is not None
         assert [field.get_attribute("aria-valuemin"), field.get_attribute("aria-valuemax"),
-                field.get_attribute("aria-valuenow")] == ["0", "7", "0"]
-        assert field.get_attribute("aria-valuetext") == TEXTS[lang]["off"]
-        _press(page, 1, 3)
-        assert field.get_attribute("aria-valuenow") == "3"
+                field.get_attribute("aria-valuenow")] == ["0", "6", "0"]
+        assert _plain(field.get_attribute("aria-valuetext")) == TEXTS[lang]["default"]
+        _press(page, 1, 2)
+        assert field.get_attribute("aria-valuenow") == "2"
         assert _plain(field.get_attribute("aria-valuetext")) == "1 h"
         live = page.locator("[data-choice-live]")
         assert live.get_attribute("role") == "status"
@@ -178,12 +181,12 @@ def test_the_keys_step_and_jump_like_a_spinbutton(new_context, app_server_in_pro
     try:
         page.locator(VALUE).focus()
         for key, expected in (
-                ("ArrowUp", "900"), ("ArrowUp", "1800"), ("ArrowDown", "900"),
-                ("End", "43200"), ("ArrowUp", "43200"), ("Home", "off"),
-                ("ArrowDown", "off")):
+                ("ArrowUp", "1800"), ("ArrowUp", "3600"), ("ArrowDown", "1800"),
+                ("End", "43200"), ("ArrowUp", "43200"), ("Home", "900"),
+                ("ArrowDown", "900")):
             page.keyboard.press(key)
             assert _posted(page) == expected, key
-        assert page.locator(VALUE).input_value() == "Off"
+        assert page.locator(VALUE).input_value() == "15 min"
         page.keyboard.press("ArrowUp")
         page.locator(BAR).wait_for(state="visible")
     finally:
@@ -198,7 +201,7 @@ def test_a_chosen_period_is_saved_and_shown_again_with_the_honest_sentence(
     context, page = _open(new_context, server, VIEWPORT_DESKTOP, lang)
     try:
         before = _wake_texts(page)
-        _press(page, 1, 3)
+        _press(page, 1, 2)
         _save(page)
         assert device_config.load_device_config(server.state_dir)["redraw_interval_s"] == 3600
         page.reload()
@@ -212,33 +215,33 @@ def test_a_chosen_period_is_saved_and_shown_again_with_the_honest_sentence(
         context.close()
 
 
-def test_choosing_off_again_removes_the_saved_period(new_context, app_server_in_process):
+def test_choosing_the_default_again_removes_the_saved_period(new_context, app_server_in_process):
     server = app_server_in_process
     context, page = _open(new_context, server, VIEWPORT_DESKTOP, "en", redraw_s=7200)
     try:
         assert _shown(page) == "2 h"
-        _press(page, -1, 4)
-        assert _shown(page) == "Off"
+        _press(page, -1, 3)
+        assert _shown(page) == "15 min"
         _save(page)
         assert device_config.load_device_config(server.state_dir)["redraw_interval_s"] is None
-        assert _shown(page) == "Off"
-        assert _hint(page) == TEXTS["en"]["wake_sentence"]
+        assert _shown(page) == "15 min"
+        assert _hint(page) == TEXTS["en"]["default_sentence"]
     finally:
         context.close()
 
 
 def test_cancel_puts_the_saved_choice_back(new_context, app_server_in_process):
-    context, page = _open(new_context, app_server_in_process, VIEWPORT_DESKTOP, "en", redraw_s=900)
+    context, page = _open(new_context, app_server_in_process, VIEWPORT_DESKTOP, "en", redraw_s=1800)
     try:
-        _press(page, 1, 6)
+        _press(page, 1, 5)
         assert _shown(page) == "12 h"
         page.locator(BAR).wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=15000)
         page.locator(BAR + " .dirty-bar__cancel").click()
         page.locator(BAR).wait_for(state="hidden")
         page.wait_for_function(
-            "() => document.querySelector('#redraw-period').value === '900'"
-            " && document.querySelector('#redraw-period-value').value === '15 min'"
+            "() => document.querySelector('#redraw-period').value === '1800'"
+            " && document.querySelector('#redraw-period-value').value === '30 min'"
             " && !document.querySelector('[data-choice-step=\\'1\\']').disabled", timeout=10000)
         assert page.locator("[data-choice-step='-1']").is_enabled()
         assert page.locator("[data-choice-step='1']").is_enabled()
@@ -321,7 +324,7 @@ def test_the_stepper_and_its_sentence_fit_inside_their_tile(
 def test_the_longest_name_fits_the_field(new_context, app_server_in_process, lang):
     context, page = _open(new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, lang)
     try:
-        for _ in range(8):
+        for _ in range(7):
             assert page.locator(VALUE).evaluate("el => el.scrollWidth <= el.clientWidth")
             _press(page, 1) if page.locator("[data-choice-step='1']").is_enabled() else None
     finally:

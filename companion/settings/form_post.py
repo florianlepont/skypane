@@ -34,7 +34,7 @@ from companion import screens
 from companion.settings import redraw_period
 from companion.settings.form import _note_error
 from companion.settings.quiet_hours import CURATED_TIMEZONE_KEYS
-from server import device_config, screen_layouts
+from server import device_config, redraw_policy, screen_layouts
 from server.plane import calendar_rules
 
 
@@ -307,7 +307,7 @@ def resolve_wake_interval(form, errors):
 
 def resolve_redraw_period(form, errors):
     """Redraw period group: the save keyword for a listed choice, the clear
-    value for "Off", an empty dict when the form carries no such field (an
+    value for the default period (nothing is stored for it), an empty dict when the form carries no such field (an
     older form, or a page without the control), or `FAILED` with a field
     error for anything else."""
     if redraw_period.REDRAW_FIELD_NAME not in form:
@@ -318,7 +318,7 @@ def resolve_redraw_period(form, errors):
     except ValueError:
         _note_error(errors, redraw_period.REDRAW_FIELD_NAME, ERROR_INVALID_CHOICE)
         return FAILED
-    if period_s is None:
+    if period_s == redraw_policy.DEFAULT_REDRAW_INTERVAL_S:
         return {redraw_period.REDRAW_FIELD_NAME: device_config.CLEAR_REDRAW_INTERVAL}
     return {redraw_period.REDRAW_FIELD_NAME: period_s}
 
