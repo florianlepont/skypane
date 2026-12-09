@@ -22,7 +22,7 @@ _EXACT = {
     "/airlines/manage": ("airlines", "console", "console-lists"),
     "/detection": ("place",),
     "/settings": ("display",),
-    "/fleet": ("display", "admin", "console"),
+    "/fleet": ("display", "admin", "console", "console-lists"),
     "/account": ("admin",),
     "/users": ("admin", "console", "console-lists"),
     "/audit": ("admin", "console", "console-lists"),

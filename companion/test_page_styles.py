@@ -31,7 +31,7 @@ def _sheets(server, route):
     ("/display/special-looks", ["c-console", "c-lists", "display"]),
     ("/account", ["c-console", "c-lists", "admin"]),
     ("/users", ["c-console", "c-lists", "admin", "console", "console-lists"]),
-    ("/fleet", ["c-console", "c-lists", "display", "admin", "console"]),
+    ("/fleet", ["c-console", "c-lists", "display", "admin", "console", "console-lists"]),
     ("/audit", ["c-console", "c-lists", "admin", "console", "console-lists"]),
     ("/console/versions", ["c-console", "c-lists", "admin", "console"]),
 ])

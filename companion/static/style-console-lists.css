@@ -54,7 +54,7 @@
     background: var(--console-tint);
   }
 
-  /* The enlarge link is 26px tall: its hit area is 28px for every pointer. */
+  /* The enlarge link is 26px tall: its hit area is one control height for every pointer. */
   .dashboard-shell--console .airlines-subrow .airlines-cell--art a.airlines-thumb::after {
     content: "";
     position: absolute;
@@ -87,6 +87,12 @@
     overflow: visible;
   }
 
+  .dashboard-shell--console .airlines-table .airline-group:not([hidden]) ~ .airline-group:not([hidden]),
+  .dashboard-shell--console .airlines-table .airline-group:last-of-type .airlines-subrow:last-child {
+    border-top: 0;
+    border-bottom: 0;
+  }
+
   .dashboard-shell--console .airlines-row,
   .dashboard-shell--console .airlines-subrow {
     box-sizing: border-box;
@@ -94,7 +100,6 @@
     margin: 0;
     padding: var(--space-xs) var(--space-sm);
     border: 0;
-    border-bottom: 1px solid var(--console-line);
     border-radius: 0;
   }
 
@@ -139,7 +144,7 @@
   }
 
   .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) :is(thead, .airline-group) > tr {
-    grid-template-columns: 28px 44px minmax(0, 1fr) 7rem 6.5rem 5.5rem 12.5rem 28px;
+    grid-template-columns: var(--console-control-h) 44px minmax(0, 1fr) 7.5rem 7rem 6rem 13rem var(--console-control-h);
     grid-template-rows: auto;
     align-items: center;
     column-gap: var(--space-sm);
@@ -149,8 +154,12 @@
     padding: 0 var(--space-sm);
     background: none;
     border: 0;
-    border-bottom: 1px solid var(--console-line);
     border-radius: 0;
+  }
+
+  /* The one rule of the table is under its header row. */
+  .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) thead > tr {
+    border-bottom: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) :is(thead, .airline-group) > tr > :is(th, td) {
@@ -168,7 +177,7 @@
     vertical-align: baseline;
   }
 
-  /* The header is plain: no tint, no card; 12px semi-bold secondary text over a hairline. */
+  /* The header is plain: no tint, no card; caption-size semi-bold secondary text over a hairline. */
   .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) thead > tr > .airlines-col {
     width: auto;
     font-size: var(--font-caption-size);
@@ -229,11 +238,6 @@
     padding: var(--space-xs) 0;
   }
 
-  .dashboard-shell--console .airline-group:last-of-type > .airlines-row:last-child,
-  .dashboard-shell--console .airline-group:last-of-type > .airlines-subrow:last-child {
-    border-bottom: 1px solid var(--console-line);
-  }
-
   .dashboard-shell--console .airlines-namebox {
     gap: var(--space-sm);
   }
@@ -245,8 +249,8 @@
 
   .dashboard-shell--console .airlines-row .airlines-expand,
   .dashboard-shell--console .airlines-row .airlines-expand--none {
-    width: 28px;
-    height: 28px;
+    width: var(--console-control-h);
+    height: var(--console-control-h);
   }
 
   .dashboard-shell--console .airlines-row .airlines-expand > summary {
@@ -254,8 +258,8 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    width: 28px;
-    height: 28px;
+    width: var(--console-control-h);
+    height: var(--console-control-h);
     min-height: 0;
   }
 
@@ -278,7 +282,7 @@
   .dashboard-shell--console .airlines-subrow .airlines-act-gate .airlines-act {
     position: absolute;
     inset-block: 0;
-    inset-inline-start: calc(var(--space-sm) + 28px + var(--space-sm));
+    inset-inline-start: calc(var(--space-sm) + var(--console-control-h) + var(--space-sm));
     box-sizing: border-box;
     width: 44px;
     min-width: 44px;
@@ -312,8 +316,8 @@
   }
 }
 
-/* Lists, tables and their controls from 960px: no card, hairline rows (34px in a list, 32px in
- * a wide table) under a plain header, and 28px filter chips, search fields, menus and pager
+/* Lists, tables and their controls from 960px: no card, hairline rows (a row height in a list, a table row height in
+ * a wide table) under a plain header, and compact filter chips, search fields, menus and pager
  * buttons with the strong control edge. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console .airlines-label {
@@ -340,16 +344,12 @@
     padding: 0 var(--space-sm);
     gap: var(--space-sm);
     background: none;
-    border-top-color: var(--console-line);
-  }
-
-  .dashboard-shell--console .users-table .users-row:first-child {
-    border-top-color: var(--console-line);
+    border-top-width: 0;
   }
 
   .dashboard-shell--console .users-table .users-avatar {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     font-size: var(--console-subheading-size);
   }
 
@@ -381,33 +381,6 @@
     border-radius: var(--radius-chip);
   }
 
-  /* The Active switch fits the row: 40 by 24px track, a 16px thumb, a 28px button. */
-  .dashboard-shell--console .users-table button.switch {
-    box-sizing: border-box;
-    min-width: 40px;
-    width: 40px;
-    min-height: var(--console-control-h);
-    height: var(--console-control-h);
-    padding: 0;
-  }
-
-  .dashboard-shell--console .users-table .switch__track {
-    width: 40px;
-    height: 24px;
-  }
-
-  .dashboard-shell--console .users-table .switch__thumb {
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    box-shadow: none;
-  }
-
-  .dashboard-shell--console .users-table .switch[aria-checked="true"] .switch__thumb {
-    transform: translateX(16px);
-  }
-
   .dashboard-shell--console .users-table button.users-role-save {
     min-height: var(--console-control-h);
     min-width: var(--console-control-h);
@@ -434,11 +407,7 @@
   }
 
   .dashboard-shell--console .audit-event + .audit-event {
-    border-top-color: var(--console-line);
-  }
-
-  .dashboard-shell--console .audit-cards > :last-child {
-    border-bottom: 1px solid var(--console-line);
+    border-top-width: 0;
   }
 
   .dashboard-shell--console .audit-event__when {
@@ -485,8 +454,8 @@
     border-radius: var(--radius-control);
   }
 
-  /* Filter bars: a 28px search field and 28px chips. A segmented track holds 22px choices in
-   * its 3px padding and 1px edge; a row of separate chips draws 28px boxes. The strong edge
+  /* Filter bars: a compact search field and one control height chips. A segmented track holds smaller choices in
+   * its 3px padding and 1px edge; a row of separate chips draws compact boxes. The strong edge
    * keeps the control visible. */
   .dashboard-shell--console .filter-bar__search input {
     box-shadow: none;
@@ -542,7 +511,7 @@
     border-color: var(--seg-selected-bg);
   }
 
-  /* A row menu: a 28px icon button, a flat panel on a hairline, and compact items. The
+  /* A row menu: a compact icon button, a flat panel on a hairline, and compact items. The
    * danger item keeps its colour and its word. */
   .dashboard-shell--console .row-menu__toggle {
     width: var(--console-control-h);
@@ -562,7 +531,7 @@
     padding: var(--space-xs) 0;
   }
 
-  /* The Editor's compact buttons: the picture buttons are 28px squares. */
+  /* The Editor's compact buttons: the picture buttons are compact squares. */
   .dashboard-shell--console .airlines-act--icon {
     width: var(--console-control-h);
     min-width: var(--console-control-h);
@@ -603,7 +572,7 @@
     box-sizing: border-box;
     min-height: var(--console-row-h);
     padding: var(--space-xs) var(--space-sm);
-    border-top-color: var(--console-line);
+    border-top-width: 0;
   }
 
   .dashboard-shell--console .airlines-missing__head > .row-menu {
@@ -629,18 +598,13 @@
 }
 
 
-/* The Users table form (from 79.5rem): 32px rows under a plain header, one line per person. */
+/* The Users table form (from 79.5rem): table-row-height rows under a plain header, one line per person. */
 @media screen and (min-width: 79.5rem) {
   .dashboard-shell--console .users-cell {
     box-sizing: border-box;
     height: var(--console-table-row-h);
     padding: 0 var(--space-sm);
-    border-bottom-color: var(--console-line);
-  }
-
-  .dashboard-shell--console .users-table tbody .users-row:last-child .users-cell {
-    border-bottom-width: 1px;
-    padding-bottom: 0;
+    border-bottom-width: 0;
   }
 
   .dashboard-shell--console .users-cell--user {
@@ -676,17 +640,17 @@
 
   .dashboard-shell--console .users-table .users-who {
     display: inline-flex;
-    max-width: calc(100% - 30px);
+    max-width: calc(100% - 32px);
     vertical-align: middle;
   }
 
   .dashboard-shell--console .users-table .users-status .users-pill:not([hidden]) {
-    line-height: 16px;
+    line-height: 17px;
   }
 
   /* The frame count and the co-manager mark stay one under the other within the row. */
   .dashboard-shell--console .users-table .users-frames__part {
-    line-height: 15px;
+    line-height: 16px;
   }
 }
 
@@ -782,7 +746,7 @@
   }
 }
 
-/* The Editor's expand control is a 28px square in the table form (below 70rem its summary covers
+/* The Editor's expand control is a compact square in the table form (below 70rem its summary covers
  * the whole row). */
 @media screen and (min-width: 70rem) and (any-pointer: coarse), screen and (min-width: 70rem) and (pointer: coarse) {
   /* The summary takes no stacking context of its own, so its target sits under the rows around it. */
@@ -796,5 +760,194 @@
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2);
     z-index: -1;
+  }
+}
+
+/* System from 960px: one compact list of expandable rows, one per block, in place of the tiles
+ * and the topic groups (both stay in the page for a phone). A row's summary is one row-height line
+ * with the block's icon, its name, its state in words and its headline; the detail opens
+ * below it as plain rows. The state word is secondary ink with a status dot, so colour is
+ * never the only cue. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-tiles--system,
+  .dashboard-shell--console .system-topics {
+    display: none;
+  }
+
+  .dashboard-shell--console .system-list {
+    display: block;
+    margin: 0 0 var(--space-md);
+  }
+
+  /* The list takes the tiles' place in the page opening: one step after the header. */
+  .dashboard-shell--console .dashboard-main .system-list.reveal {
+    --reveal-index: 1;
+  }
+
+  .dashboard-shell--console .system-list__row {
+    --list-tone: color-mix(in srgb, var(--color-text) 50%, transparent);
+  }
+
+  .dashboard-shell--console .system-list__row[data-state="ok"] {
+    --list-tone: var(--color-status-ok);
+  }
+
+  .dashboard-shell--console .system-list__row[data-state="warn"] {
+    --list-tone: var(--color-status-warn);
+  }
+
+  .dashboard-shell--console .system-list__row[data-state="error"] {
+    --list-tone: var(--color-status-error);
+  }
+
+  .dashboard-shell--console .system-list__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    box-sizing: border-box;
+    height: var(--console-row-h);
+    min-height: var(--console-row-h);
+    padding: 0 var(--space-sm);
+    border-radius: var(--radius-control);
+    color: var(--color-text);
+    list-style: none;
+  }
+
+  .dashboard-shell--console summary.system-list__head {
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console summary.system-list__head::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The disclosure marker: a chevron after the headline that turns when the row opens. */
+  .dashboard-shell--console summary.system-list__head::before {
+    content: "";
+    order: 9;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-inline: var(--space-xs);
+    border-right: 1.5px solid color-mix(in srgb, var(--color-text) 70%, transparent);
+    border-bottom: 1.5px solid color-mix(in srgb, var(--color-text) 70%, transparent);
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .dashboard-shell--console .system-list__row[open] > summary.system-list__head::before {
+    transform: translateY(1px) rotate(-135deg);
+  }
+
+  .dashboard-shell--console summary.system-list__head:hover {
+    background: var(--console-tint);
+  }
+
+  .dashboard-shell--console .system-list__icon {
+    display: inline-flex;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .system-list__icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dashboard-shell--console .system-list__name {
+    flex: 0 0 var(--console-key-w);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .system-list__state {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 9rem;
+    gap: var(--space-6);
+    min-width: 0;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .system-list__state::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--list-tone);
+  }
+
+  .dashboard-shell--console .system-list__value {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The detail: the block's card drawn as plain rows under the summary. A block with one card
+   * already said its name and verdict in the summary, so the card's own head is left out when
+   * the card has something else to show. */
+  .dashboard-shell--console .system-list__body {
+    padding: 0 var(--space-sm) var(--space-sm) calc(var(--space-sm) * 2 + 14px);
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .system-list__body > .sys-card:only-child:has(> :not(.sys-card__head)) > .sys-card__head {
+    display: none;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__head {
+    min-height: var(--console-row-h);
+    padding: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__icon {
+    display: none;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card + .sys-card {
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .system-list__body :is(.sys-card__facts, .sys-card__note, .sys-card__outcomes, .sys-card__table) {
+    padding-inline: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__facts {
+    gap: 0;
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__facts > div {
+    align-items: center;
+    min-height: var(--console-table-row-h);
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__outcomes > li {
+    padding-inline: 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__table :is(th, td) {
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card > .route-bar {
+    margin-inline: 0;
   }
 }

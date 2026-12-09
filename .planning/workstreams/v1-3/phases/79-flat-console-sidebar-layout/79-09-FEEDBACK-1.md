@@ -1,7 +1,7 @@
 # Phase 79 follow-up: Console feedback round 1
 
 Quick task on top of Phase 79 (plans 1 to 8). The owner reviewed the real Console (French UI, dark
-theme, desktop) and sent eight points. Scope stays the Console only: every rule is under
+theme, desktop) and sent eight points (point 5 moved to its own PR, see below). Scope stays the Console only: every rule is under
 `.dashboard-shell--console` inside `@media screen and (min-width: 960px)`; the personal space and the
 phone layout compute exactly what they did. Tests come first for each point, then the CSS, one atomic
 commit per point.
@@ -50,17 +50,13 @@ stepper and the 5, 15, 30, 60 strip sit on one line from the width where they fi
 Test: a row's name, detail and value share one line and the detail is not clipped; the stepper and
 the preset strip share a line at 1280 and wrap without overflow at 960.
 
-## 5. Two settings, two rows
+## 5. Two settings, two rows (moved out of this PR)
 
-"Wake interval" and "Image refresh" are one tile in the markup (the second is a label, a select and a
-hint inside the first tile's control area). CSS only, the control area becomes a grid on the key
-column: the wake controls on row one, and the redraw label, select and hint on row two, each in the
-key-value style of "Diagnostic LED", the redraw label led by a drawn icon (a mask on the label's
-`::before`, the markup keeps no icon for it). If CSS alone cannot give the second row its own icon or
-key column, this is reported to the owner and the shared markup is left as it is.
-
-Test: two separate rows, each with a label in the key column, a control and a hint under it; the
-redraw label has an icon; no change to the phone and personal drawing.
+The owner decided the split of "Wake interval" and "Image refresh" applies to everyone, the personal
+space and the phone included, because it is a structure fix and not a Console look. It therefore
+changes shared markup and shared CSS and has its own draft PR (branch `phase-79-feedback-split-settings`).
+This PR leaves that block alone, so the personal and phone computed-style proof of this PR stays
+as it is.
 
 ## 6. Smaller switches
 

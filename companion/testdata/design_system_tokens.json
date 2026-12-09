@@ -180,18 +180,21 @@
       }
     },
     "lengths": {
-      "--console-sidebar-w": "176px",
-      "--console-control-h": "28px",
-      "--console-item-h": "28px",
-      "--console-row-h": "34px",
-      "--console-table-row-h": "32px",
-      "--console-list-w": "320px",
-      "--console-key-w": "11rem",
+      "--console-sidebar-w": "188px",
+      "--console-control-h": "30px",
+      "--console-item-h": "30px",
+      "--console-row-h": "36px",
+      "--console-table-row-h": "34px",
+      "--console-list-w": "360px",
+      "--console-key-w": "11.5rem",
+      "--console-title-size": "19px",
+      "--console-text-size": "14px",
+      "--console-caption-size": "13px",
       "--console-hit": "44px",
       "--console-radius": "6px",
       "--console-field-touch-size": "16px",
-      "--console-subheading-size": "11px",
-      "--console-subheading-tracking": "0.06em"
+      "--console-subheading-size": "13px",
+      "--console-subheading-tracking": "0.05em"
     }
   },
   "targets": {
