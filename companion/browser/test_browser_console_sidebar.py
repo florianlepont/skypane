@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the Console sidebar from 960px: a flat 176px column on the sidebar
-colour with one hairline, 28px items at 13px with a plain tint on the current one, no space
+"""Real-browser checks of the Console sidebar from 960px: a flat column (the Console sidebar width) on the sidebar
+colour with one hairline, compact items at the body size with a plain tint on the current one, no space
 switch, a My frames link, Account and Sign out at the bottom, one Primary navigation landmark,
 the unsaved-changes bar and the toasts clear of it, the same drawing under a touch pointer
 with invisible 44px hit areas, and 16px text in fields under a touch pointer. The personal
@@ -9,7 +9,7 @@ import pytest
 
 from companion.browser.test_browser_console_helpers import (
     assert_same_drawing, assert_touch_target, backdrop_offenders, console_page, console_rig,
-    drawn_rects, resolve_in_scope)
+    CONTROL_PX, ITEM_PX, SIDEBAR_PX, SUBHEADING_PX, TEXT_PX, drawn_rects, px, resolve_in_scope)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -22,7 +22,7 @@ SIDEBAR = ".dashboard-sidebar"
 LINKS = SIDEBAR + " .sidebar-link"
 SIDEBAR_CONTROLS = LINKS + ", " + SIDEBAR + " .sidebar-footer .logout-form button"
 SIGN_OUT = SIDEBAR + " .sidebar-footer .logout-form button"
-SIDEBAR_WIDTH = 176
+SIDEBAR_WIDTH = SIDEBAR_PX
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +62,7 @@ def _colour(page, token):
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=_viewport_id)
-def test_the_sidebar_is_a_flat_176px_full_height_column(new_context, rig, viewport, theme):
+def test_the_sidebar_is_a_flat_full_height_column(new_context, rig, viewport, theme):
     with console_page(new_context, rig.server, "/fleet", viewport, theme=theme) as page:
         box = page.evaluate(_BOX, SIDEBAR)
         assert abs(box["width"] - SIDEBAR_WIDTH) <= 0.5, box
@@ -77,7 +77,7 @@ def test_the_sidebar_is_a_flat_176px_full_height_column(new_context, rig, viewpo
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=_viewport_id)
-def test_items_are_28px_at_13px_and_the_current_one_is_a_plain_tint(
+def test_items_are_item_height_at_body_size_and_the_current_one_is_a_plain_tint(
         new_context, rig, viewport, theme):
     with console_page(new_context, rig.server, "/users", viewport, theme=theme) as page:
         links = page.evaluate(_LINK_FACTS)
@@ -85,7 +85,7 @@ def test_items_are_28px_at_13px_and_the_current_one_is_a_plain_tint(
         tint = _colour(page, "--console-tint")
         text = page.locator("main h1").first.evaluate("e => getComputedStyle(e).color")
         for link in links:
-            assert abs(link["height"] - 28) <= 1 and link["font"] == "13px", link
+            assert abs(link["height"] - ITEM_PX) <= 1 and link["font"] == px(TEXT_PX), link
         current = [link for link in links if link["current"] == "page"]
         assert [link["label"] for link in current] == ["Users"]
         assert current[0]["background"] == tint and current[0]["weight"] == "600", current
@@ -148,7 +148,7 @@ def test_my_frames_account_and_sign_out_sit_at_the_bottom_in_that_order(
         assert found["account"]["bottom"] <= found["signOut"]["top"] + 0.5, found
         assert abs(found["account"]["bottom"] - found["signOut"]["top"]) <= 8, found
         assert found["vh"] - found["signOut"]["bottom"] <= 16, found
-        assert abs(found["signOut"]["height"] - 28) <= 1 and found["font"] == "13px", found
+        assert abs(found["signOut"]["height"] - ITEM_PX) <= 1 and found["font"] == px(TEXT_PX), found
 
 
 @pytest.mark.parametrize("lang,label", (("en", "My frames"), ("fr", "Mes cadres")))
@@ -187,7 +187,7 @@ def test_the_group_label_uses_the_sub_heading_voice(new_context, rig, theme):
         text = page.locator("main h1").first.evaluate("e => getComputedStyle(e).color")
         assert facts["text"] == "Admin", facts
         assert (facts["size"], facts["weight"], facts["transform"]) == (
-            "11px", "700", "uppercase"), facts
+            px(SUBHEADING_PX), "700", "uppercase"), facts
         assert facts["tracking"] > 0 and facts["colour"] == text, facts
 
 
@@ -219,7 +219,7 @@ def _dirty(page):
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=_viewport_id)
-def test_the_unsaved_changes_bar_clears_the_176px_column(new_context, rig, viewport):
+def test_the_unsaved_changes_bar_clears_the_sidebar_column(new_context, rig, viewport):
     path = "/fleet?tab=settings&frame=" + rig.seed.live_id
     with console_page(new_context, rig.server, path, viewport) as page:
         _dirty(page)
@@ -313,7 +313,7 @@ def test_touch_draws_the_same_sidebar_and_adds_only_invisible_hit_areas(
         coarse_rects = drawn_rects(coarse, SIDEBAR_CONTROLS)
         assert_same_drawing(fine_rects, coarse_rects)
         assert coarse.evaluate(_BOX, SIDEBAR)["width"] == fine_box["width"]
-        assert [rect["height"] for rect in coarse_rects] == [28.0] * len(coarse_rects)
+        assert [rect["height"] for rect in coarse_rects] == [ITEM_PX] * len(coarse_rects)
         controls = coarse.locator(SIDEBAR_CONTROLS)
         for index in range(controls.count()):
             assert_touch_target(coarse, controls.nth(index), stacked=True)
@@ -327,17 +327,17 @@ FIELDS = ("#wake-interval-m", "select")
 
 
 @pytest.mark.parametrize("selector", FIELDS)
-def test_a_field_is_16px_under_touch_and_13px_with_a_mouse(new_context, rig, selector):
+def test_a_field_is_16px_under_touch_and_body_size_with_a_mouse(new_context, rig, selector):
     path = "/fleet?tab=settings&frame=" + rig.seed.live_id
     if selector == "select":
         path = "/users"
     with console_page(new_context, rig.server, path, WIDE) as fine:
         assert fine.locator(selector).first.is_visible()
-        assert fine.evaluate(_FIELD, selector)["font"] == "13px"
+        assert fine.evaluate(_FIELD, selector)["font"] == px(TEXT_PX)
     with console_page(new_context, rig.server, path, WIDE, coarse=True) as coarse:
         facts = coarse.evaluate(_FIELD, selector)
         assert facts["font"] == "16px", facts
-        # The drawn box inside the transparent 8px hit-area border is still 28px.
-        assert facts["box"] - 2 * float(facts["border"].removesuffix("px")) == 28, facts
+        # The drawn box inside the transparent 8px hit-area border is still one control height.
+        assert facts["box"] - 2 * float(facts["border"].removesuffix("px")) == CONTROL_PX, facts
         # The last field of a dense table has no later field painted over its drawn box.
         assert_touch_target(coarse, coarse.locator(selector).last)

@@ -73,6 +73,18 @@ def seed_fleet(state_dir):
     return seed
 
 
+def make_live_online(state_dir, moment_iso):
+    """Give the live frame (its state is the state root) a check-in at `moment_iso` and no
+    quiet hours, so the Fleet list reads it as Online and not as Resting or Overdue."""
+    from server import device_config, history_db
+
+    with history_db.open_db(state_dir) as conn:
+        history_db.record_device_health(
+            conn, moment_iso, battery_mv=4100, fw_version="1.0.0", boot_reason="wake",
+            rssi="-60")
+    device_config.save_device_config(state_dir, quiet_hours_enabled=False)
+
+
 def add_frames(state_dir, count, owner_id, prefix="Frame"):
     """`count` more live frames named "<prefix> NN" for `owner_id`; their ids."""
     conn = fleet_db.connect(state_dir)

@@ -8,6 +8,7 @@ import pytest
 from nav_spaces_support import (
     MIN_TAP_PX, admin_page as _admin_page, assert_bar as _assert_bar,
     own_frame_home as _own_frame_home, user_page as _user_page)
+from companion.browser.test_browser_console_helpers import ITEM_PX
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow)
 
@@ -123,7 +124,6 @@ _SIDEBAR_LINKS = (
 
 CONSOLE_SIDEBAR_LABELS = [
     "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "My frames", "Account"]
-CONSOLE_ITEM_PX = 28
 PERSONAL_SIDEBAR_LABELS = [
     "Home", "Flights", "Airlines", "Style",
     "Location", "Account"]
@@ -140,7 +140,7 @@ def test_the_console_sidebar_has_no_switch_and_leads_back_to_my_frames(
             ).strip().lower() == "admin"
         links = page.evaluate(_SIDEBAR_LINKS)
         assert [link["text"] for link in links] == CONSOLE_SIDEBAR_LABELS
-        assert all(abs(link["h"] - CONSOLE_ITEM_PX) <= 1 for link in links), links
+        assert all(abs(link["h"] - ITEM_PX) <= 1 for link in links), links
         page.locator(".sidebar-nav a", has_text="My frames").click()
         page.wait_for_function("() => !location.pathname.endsWith('/fleet')")
         page.wait_for_function(

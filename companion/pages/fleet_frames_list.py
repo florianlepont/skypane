@@ -107,13 +107,27 @@ def _row_detail(row, view):
     return owner
 
 
+def _row_detail_html(row, view):
+    """`_row_detail` as markup. A live frame's status word (and its separator) sit in a
+    `.fleet-frame-state` span carrying the status key, so the Console can clip the word of an
+    Online frame (its dot already says it) while every other status stays visible and the
+    whole sentence stays in the accessibility tree. The text is the same as `_row_detail`."""
+    if row.kind != fleet_page.KIND_LIVE:
+        return _esc(_row_detail(row, view))
+    status = frame_status.frame_status(row)
+    separator = " · " if row.owner_email else ""
+    return '<span class="fleet-frame-state" data-status="%s">%s%s</span>%s' % (
+        _esc(status.key), _esc(i18n.t(status.word)), separator,
+        _esc(fleet_page.owner_line(row)) if row.owner_email else "")
+
+
 def _row_item(row, view, selected_id):
     """One frame as a list row: status dot, name, owner and status word, the
     last-seen word and a chevron; the whole row is a link."""
     name = fleet_page.display_name(row)
     current = row.frame_id == selected_id
     item = ui_groups.row(
-        name, detail=_row_detail(row, view), value_html=_esc(_seen(row, view)),
+        name, detail_html=_row_detail_html(row, view), value_html=_esc(_seen(row, view)),
         href=frame_href(row.frame_id), lead_html=frame_status.status_dot_html(row),
         extra_class="fleet-frame-row" + (" is-selected" if current else ""),
         attrs='data-filter-text="%s"' % _esc(

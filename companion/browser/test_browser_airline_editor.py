@@ -12,7 +12,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
-from companion.browser.test_browser_console_helpers import assert_hit_target
+from companion.browser.test_browser_console_helpers import CONTROL_PX, assert_hit_target
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
     _in_both_themes, _login,
@@ -222,9 +222,9 @@ def test_missing_illustrations_are_rows_with_an_illustration_button_and_a_chip(
             button = page.locator(KNOWN_ADD).nth(index)
             box = button.bounding_box()
             if viewport["width"] >= 960:
-                # The Console draws its buttons 28px from 960px; the 44px target is an
+                # The Console draws its buttons one control height from 960px; the 44px target is an
                 # invisible hit area for a touch pointer (see the Console token checks).
-                assert abs(box["height"] - 28) <= 1 and abs(box["width"] - 28) <= 1
+                assert abs(box["height"] - CONTROL_PX) <= 1 and abs(box["width"] - CONTROL_PX) <= 1
             else:
                 assert box["height"] >= 44 and box["width"] >= 44
             assert button.evaluate(_CENTRED_TEXT) <= 2

@@ -197,8 +197,8 @@ frame). Console label "Airline editor", bar label "Editor".
   name or picture reopens its dialog on that row.
 - Artwork has no "Revert to default" and no separate Customise: one upload entry per type.
 
-**Console from 960px:** the table is flat (no card, no corners, a hairline under every row) and its rows are 32px
-under a plain header. Each airline row leads, after the expand control, with a decorative 44x26 thumbnail on the
+**Console from 960px:** the table is flat (no card, no corners, no rule under a row) and its rows are 34px
+under a plain header with one hairline. Each airline row leads, after the expand control, with a decorative 44x26 thumbnail on the
 tint (the default type's picture, or a dashed empty frame); the thumbnail carries `data-console-only` and the name
 stays the row's label. A type row keeps its own 44x26 picture, or, without one, the dimmed inherited picture of the
 airline; a type that can take a picture shows a dashed 44x26 add slot with the picture button inside it. The
@@ -372,12 +372,13 @@ Pause, Cancel promotion, the Critical and Paused chips and every button colour e
   "Answered by" with the share of flights each directory answered over 7 days. The page footer
   links to `/components`.
 
-**Console from 960px:** the Fleet page is flat. List rows are one 34px line (a status dot, the name, the state
-and owner, the last-seen word; the name is semi-bold only on the selected row, which carries the plain tint);
-group labels use the sub-heading voice (11px bold uppercase in the text colour) with a hairline above each group;
-from 1200px the list is a flat 320px column beside the frame (a hairline on its right edge, no radius, shadow or
+**Console from 960px:** the Fleet page is flat. List rows are one 36px line with no rule between rows (a status dot, the name, the state
+and owner, the last-seen word; an Online frame does not spell out "Online", its dot says it and the word stays in the
+accessibility tree; the name is semi-bold only on the selected row, which carries the plain tint);
+group labels use the sub-heading voice (13px bold uppercase in the text colour) with a hairline above each group;
+from 1200px the list is a flat 360px column beside the frame (a hairline on its right edge, no radius, shadow or
 blur) and the docked unsaved-changes bar starts after it. From 960 to 1199px the list and a frame are two
-screens, and a frame screen (live, pending or retired) opens with a "Fleet" back link (`.console-back`, 28px)
+screens, and a frame screen (live, pending or retired) opens with a "Fleet" back link (`.console-back`, 30px)
 that replaces the phone's frame chips; the link is not shown from 1200px or on a phone. A frame's State and
 Settings are rows, not tiles: a 14px decorative icon and the label, the value (the state in words, with a small
 dot that is never the only cue) and its muted line, an optional Details link and, on the two Settings rows,
@@ -422,10 +423,10 @@ Last-reading and status chips use the 4px chip radius. Touch: see [console.md](c
   hours. The role and delete confirmations have even margins and one sentence.
 - The Active switch acts in place with a toast.
 
-**Console from 960px:** the list is flat, with no card, shadow or radius. Below 79.5rem each person is one 34px
-hairline row (a 22px avatar, the address, the status pill, "Role · frames", the Active switch and the "..." menu);
-from 79.5rem it is a table of 32px rows under a plain header (no fill, no card). Pills are 4px-radius, the Active
-switch is a 40x24 track, the menu trigger is 28px and the menu items are 28px with the danger entry kept. Touch: see [console.md](console.md#touch).
+**Console from 960px:** the list is flat, with no card, shadow or radius. Below 79.5rem each person is one 36px
+row with no rule under it (a 24px avatar, the address, the status pill, "Role · frames", the Active switch and the "..." menu);
+from 79.5rem it is a table of 34px rows under a plain header (no fill, no card). Pills are 4px-radius, the Active
+switch is a 32x18 track (every Console switch is), the menu trigger is 30px and the menu items are 30px with the danger entry kept. Touch: see [console.md](console.md#touch).
 
 ## Audit (`pages/audit_page.py`, `style-c-lists.css`)
 
@@ -434,10 +435,10 @@ current category filled and opened into view, the right edge faded); from 700px 
 track. An opened event shows its details in a tinted panel, label left (a 6rem column, 80% text
 ink) and value right.
 
-**Console from 960px:** Activity is a list of flat 34px hairline rows with no card (the event, then the relative
-time, then the actor), the head labels and the pager are 28px controls with a strong edge, the category chips and
-the search field are 28px, and the details of an opened event keep the tinted panel. Group labels, where a page has
-them, use the sub-heading voice (11px bold uppercase). Touch: see [console.md](console.md#touch).
+**Console from 960px:** Activity is a list of flat 36px rows with no rule under them and no card (the event, then the relative
+time, then the actor), the head labels and the pager are 30px controls with a strong edge, the category chips and
+the search field are 30px, and the details of an opened event keep the tinted panel. Group labels, where a page has
+them, use the sub-heading voice (13px bold uppercase). Touch: see [console.md](console.md#touch).
 
 ## Account (`pages/account_page.py`)
 
@@ -634,9 +635,9 @@ hardware type and release stay chosen; the address, alert, status, terminal and 
 cleared).
 
 **Console from 960px:** Prepare a frame is plain steps without the card: no border, fill, shadow or radius, a hairline above
-each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (11px
-bold uppercase in the text colour); the numbered badge keeps its 28px circle. Buttons, the technical-details summary and the pickers are 28px; the read-only address line is
-a 28px box. A touch pointer draws the same boxes and adds only an invisible 44px hit area and 16px field
+each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (13px
+bold uppercase in the text colour); the numbered badge keeps its 28px circle. Buttons, the technical-details summary and the pickers are 30px; the read-only address line is
+a 30px box. A touch pointer draws the same boxes and adds only an invisible 44px hit area and 16px field
 text. These rules live in the Console sheet only, so the page for a phone is as before.
 
 ## Reset a frame (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)

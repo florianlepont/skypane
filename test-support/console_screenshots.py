@@ -13,7 +13,7 @@ A path may end with `::<css selector>`: that control is clicked before the captu
 dialog trigger, for example). The words `frame`, `pending` and `retired` stand for the page
 of the seeded live, pending and retired frame, `battery` for the Battery page and `versions` for the
 Versions page of the live frame and `label` for the printable label page of a seeded prepared
-frame. `--releases` seeds a rollout and a type with no frame first (the release policy page, a
+frame. `--online` gives the live frame a fresh check-in so the list shows an Online row. `--releases` seeds a rollout and a type with no frame first (the release policy page, a
 frame's Versions page and `/update?type=seeed-ee04-7in3-spectra6`). `--lang fr` captures the French pages. The
 output folder must lie outside the repository work tree, because the screenshots show
 seeded fixture data and never belong in the public repository (exit status 2 otherwise).
@@ -22,6 +22,7 @@ Deliberately outside companion/, like the computed-style snapshot: it is a tool 
 suite does not collect.
 """
 import argparse
+from datetime import datetime, timezone
 import os
 import re
 import sys
@@ -125,7 +126,7 @@ def shoot(browser, base_url, session, target, out_dir, slug, lang):
     return written
 
 
-def capture(out_dir, specs, lang, releases=False):
+def capture(out_dir, specs, lang, releases=False, online=False):
     """Seed, serve, capture every spec; the list of files written."""
     from playwright.sync_api import sync_playwright
 
@@ -137,6 +138,9 @@ def capture(out_dir, specs, lang, releases=False):
             seed_state_dir(state_dir)
             seed = fx.seed_fleet(state_dir)
             seed.label_id = seed_label(state_dir)
+            if online:
+                fx.make_live_online(
+                    state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"))
             if releases:
                 os.environ.update(console_release_support.SECOND_HARDWARE_ENV)
                 console_release_support.seed_release_pages(state_dir)
@@ -163,6 +167,8 @@ def main(argv=None):
     parser.add_argument("--lang", default="en", choices=("en", "fr"))
     parser.add_argument("--releases", action="store_true",
                         help="seed a rollout and a type with no frame first")
+    parser.add_argument("--online", action="store_true",
+                        help="give the live frame a fresh check-in, so the Fleet list shows Online")
     parser.add_argument("paths", nargs="+", help="page paths; see the module docstring")
     args = parser.parse_args(argv)
     if inside_repository(args.out):
@@ -170,7 +176,7 @@ def main(argv=None):
               file=sys.stderr)
         return EXIT_INSIDE_REPOSITORY
     os.makedirs(args.out, exist_ok=True)
-    for file_path in capture(args.out, args.paths, args.lang, args.releases):
+    for file_path in capture(args.out, args.paths, args.lang, args.releases, args.online):
         print(file_path)
     return 0
 

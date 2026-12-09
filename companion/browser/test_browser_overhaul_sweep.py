@@ -31,6 +31,7 @@ import fleet_console_support as fx
 from skypane_contrast_check import WCAG_AA_NORMAL_TEXT, contrast_ratio
 from place_map_support import Hosts
 from companion import auth
+from companion.browser.test_browser_console_helpers import CONTROL_PX, ITEM_PX
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _set_ui_theme,
     seed_state_dir)
@@ -452,7 +453,7 @@ def test_the_desktop_sidebar_controls_have_44px_hit_areas(
     context, page = _open(new_context, server, persona, path, None, VIEWPORT_DESKTOP, lang, scheme)
     try:
         if _console_desktop(persona, path, VIEWPORT_DESKTOP):
-            # The Console sidebar is a flush stack of 28px items for every pointer; the
+            # The Console sidebar is a flush stack of control-height items for every pointer; the
             # invisible 44px hit areas under a touch pointer are measured by
             # test_browser_console_sidebar.py, where a flush stack is hit-tested correctly.
             heights = page.evaluate(
@@ -460,7 +461,7 @@ def test_the_desktop_sidebar_controls_have_44px_hit_areas(
                 ".filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().height)",
                 _SIDEBAR_CONTROLS)
             assert len(heights) >= 6, heights
-            assert all(abs(height - 28) <= 1 for height in heights), heights
+            assert all(abs(height - ITEM_PX) <= 1 for height in heights), heights
         else:
             result = page.evaluate(_DESKTOP_CHROME, _SIDEBAR_CONTROLS)
             assert result["seen"] >= 6, result
@@ -766,13 +767,13 @@ _BOX_HEIGHTS = """
     if (el.matches('.skip-link, .brand__link') || el.closest('.dashboard-sidebar')) continue;
     if (getComputedStyle(el).display === 'inline') continue;
     const height = Math.round(el.getBoundingClientRect().height * 100) / 100;
-    const floor = !compact ? 44 : (el.matches('.theme-option') ? 22 : 28);
+    const floor = !compact ? 44 : (el.matches('.theme-option') ? 22 : __CONTROL__);
     if (height < floor - 0.5) bad.push(el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]
       + ' ' + height);
   }
   return bad;
 }
-"""
+""".replace("__CONTROL__", str(CONTROL_PX))
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)
@@ -1078,16 +1079,16 @@ _CONTROLS = """
     if (r.width < 2 || r.height < 2 || e.closest('[hidden]') || e.closest('dialog:not([open])')) continue;
     const c = getComputedStyle(e);
     if (c.position === 'absolute' && c.clip !== 'auto') continue;
-    // A Console field is 28px high from 960px; everywhere else a field is 44px.
-    const floor = tokens.compact ? 27.5 : 43.5;
-    if (r.height < floor || (tokens.compact && r.height > 28.5)) {
+    // A Console field is one control height from 960px; everywhere else a field is 44px.
+    const floor = tokens.compact ? __CONTROL__ - 0.5 : 43.5;
+    if (r.height < floor || (tokens.compact && r.height > __CONTROL__ + 0.5)) {
       bad.push(e.tagName + '.' + e.className + ' height ' + r.height);
     }
     if (c.borderRadius !== tokens.radius) bad.push(e.tagName + '.' + e.className + ' radius ' + c.borderRadius);
   }
   return bad;
 }
-"""
+""".replace("__CONTROL__", str(CONTROL_PX))
 
 _NESTED_GLASS = """
 () => {

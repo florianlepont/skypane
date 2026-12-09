@@ -152,7 +152,7 @@ They are listed under Known exceptions.
 `.battery-gauge__value b`); the splash caption +0.02em. Uppercase with tracking
 appears three times: the More sheet's preference label (`.tab-bar__prefs .section-label`, 0.06em),
 the pairing-code field (`.pair-card input.mono`, 26px, 0.18em, an identifier read off the frame) and
-the Console's sub-headings (11px, bold, 0.06em, from 960px; see the Console section).
+the Console's sub-headings (13px, bold, 0.05em, from 960px; see the Console section).
 
 The generic `.title-action__text` is `--title-size` 28px, 48px from 700px and 24px below 380px;
 Home overrides it to 32px phone, 44px from 700px (`.home-state .title-action`), alone
@@ -239,7 +239,7 @@ literal stays; a change here is a visible change and belongs to a design decisio
   33, 46 and 52px (optical alignment of a picture, the table cell, the filter search input, the
   compact modal). New layout uses `--space-*`.
 - **Spacing as geometry.** Negative hit-area insets and centring offsets (-4 to -48px), the 240px
-  sidebar width (176px in the Console, `--console-sidebar-w`), map pin sizes, the Save bar offset beside the fleet column and every `calc()` sized
+  sidebar width (188px in the Console, `--console-sidebar-w`), map pin sizes, the Save bar offset beside the fleet column and every `calc()` sized
   to a fixed width stay literal. Four `calc()` indents are the width of a dot or icon, not a step:
   8px (`.update-item__notes`), 12px (`li.entity-row`), 14px (`.home-state__dot`) and 32px
   (`.health-row__body`); they equal a token's value by accident and the scan reports them.

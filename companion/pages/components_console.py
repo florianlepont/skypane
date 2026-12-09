@@ -73,17 +73,17 @@ _TOAST_DETAIL = i18n.msg("components.console_toast_detail", "The new name shows 
 _FAMILY_SIDEBAR = i18n.msg("components.console_family_sidebar", "Sidebar item")
 _FAMILY_SIDEBAR_DESC = i18n.msg(
     "components.console_family_sidebar_desc",
-    "A 28px item: the current one is a plain tint with semi-bold text.")
+    "A 30px item: the current one is a plain tint with semi-bold text.")
 _FAMILY_ROWS = i18n.msg("components.console_family_rows", "Key-value rows")
 _FAMILY_ROWS_DESC = i18n.msg(
     "components.console_family_rows_desc",
-    "A small decorative icon, the label and its value between hairlines; an action row has no icon.")
+    "A small decorative icon, the label and its value, with no rule between rows; an action row has no icon.")
 _FAMILY_LISTS = i18n.msg("components.console_family_lists", "List rows")
 _FAMILY_LISTS_DESC = i18n.msg(
-    "components.console_family_lists_desc", "A 34px line: state dot, name, caption and last seen.")
+    "components.console_family_lists_desc", "A 36px line: state dot, name, caption and last seen.")
 _FAMILY_TABLE = i18n.msg("components.console_family_table", "Table")
 _FAMILY_TABLE_DESC = i18n.msg(
-    "components.console_family_table_desc", "A plain header and 32px rows, no card.")
+    "components.console_family_table_desc", "A plain header and 34px rows, no card.")
 _FAMILY_DETAILS = i18n.msg("components.console_family_details", "Details rows")
 _FAMILY_DETAILS_DESC = i18n.msg(
     "components.console_family_details_desc",

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Fleet page in the Console from 960px: the "Fleet" back link on a
 frame screen between 960 and 1199px (in place of the phone's chips), the flat list and its
-320px column, the frame's sections as hairline key-value rows with 14px icons, the pending
+list column, the frame's sections as hairline key-value rows with 14px icons, the pending
 screen's wizard layout, the docked bar beside the list, and the same drawing under a touch
 pointer with invisible 44px hit areas. The phone and the 1200px layout are measured as the
 control."""
@@ -11,8 +11,8 @@ import diag_seed
 import pytest
 
 from companion.browser.test_browser_console_helpers import (
-    assert_same_drawing, assert_touch_target, console_page, console_rig, drawn_rects,
-    resolve_in_scope)
+    CONTROL_PX, LIST_PX, ROW_PX, SIDEBAR_PX, SUBHEADING_PX, TITLE_PX, assert_same_drawing,
+    assert_touch_target, console_page, console_rig, drawn_rects, px, resolve_in_scope)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -128,17 +128,17 @@ def _token_colour(page, token):
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_list_screen_alone_shows_34px_rows_and_strong_group_labels(new_context, rig, theme):
+def test_the_list_screen_alone_shows_row_height_rows_and_strong_group_labels(new_context, rig, theme):
     with console_page(new_context, rig.server, "/fleet", MID, theme=theme) as page:
         assert page.locator(".fleet-split__list").is_visible()
         assert not page.locator(MAIN).is_visible()
         facts = page.evaluate(_LIST_FACTS)
         assert len(facts["rows"]) == 4
-        assert all(abs(row["height"] - 34) <= 1 for row in facts["rows"]), facts["rows"]
+        assert all(abs(row["height"] - ROW_PX) <= 1 for row in facts["rows"]), facts["rows"]
         assert len(facts["labels"]) == 3 and len(facts["groups"]) == 3
         line = _token_colour(page, "--console-line")
         for label in facts["labels"]:
-            assert (label["size"], label["weight"], label["transform"]) == ("11px", "700", "uppercase")
+            assert (label["size"], label["weight"], label["transform"]) == (px(SUBHEADING_PX), "700", "uppercase")
             assert label["tracking"] > 0
             assert label["colour"] == facts["text"], label
         for group in facts["groups"]:
@@ -170,15 +170,15 @@ _COLUMN = """() => {
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_from_1200px_the_list_is_a_flat_320px_column_beside_the_frame(new_context, rig, theme):
+def test_from_1200px_the_list_is_a_flat_column_beside_the_frame(new_context, rig, theme):
     with console_page(new_context, rig.server, _frame_path(rig, "live_id"), WIDE, theme=theme) as page:
         column = page.evaluate(_COLUMN)
-        assert abs(column["width"] - 320) <= 0.5, column
-        assert column["left"] == 176, column
+        assert abs(column["width"] - LIST_PX) <= 0.5, column
+        assert column["left"] == SIDEBAR_PX, column
         assert column["radius"] == "0px" and column["shadow"] == "none", column
         assert column["blur"] in ("none", ""), column
         assert column["right"] == ["1px", "solid", _token_colour(page, "--console-line")], column
-        assert column["mainLeft"] >= 176 + 320 - 0.5, column
+        assert column["mainLeft"] >= SIDEBAR_PX + LIST_PX - 0.5, column
         assert abs(column["height"] - column["vh"]) <= 0.5, column
         assert not page.locator(MAIN + " .console-back").is_visible()
 
@@ -212,15 +212,14 @@ _SEPARATORS = """() => [...document.querySelectorAll(
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_frame_sections_are_flat_rows_with_hairlines(new_context, rig, theme):
+def test_the_frame_sections_are_flat_rows_with_no_rule_between_them(new_context, rig, theme):
     with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE, theme=theme) as page:
         flat = page.evaluate(_FLATNESS)
         assert flat["count"] > 40, flat
         assert flat["shadows"] == [] and flat["radii"] == [] and flat["fills"] == [], flat
         separators = page.evaluate(_SEPARATORS)
         assert separators, "no consecutive rows"
-        line = _token_colour(page, "--console-line")
-        assert all(sep == ["1px", "solid", line] for sep in separators), separators
+        assert all(sep[0] == "0px" for sep in separators), separators
 
 
 _ROW_ICONS = """() => {
@@ -361,7 +360,7 @@ def test_the_pending_screen_shows_the_wizard_layout(new_context, rig, theme, lan
         assert [step["bar"] for step in facts["steps"]] == [accent, accent, accent, line]
         assert facts["shadow"] == "none" and facts["radius"] <= 6
         pair = {"en": "Pair frame", "fr": "Associer le cadre"}[lang]
-        assert facts["action"]["name"] == pair and abs(facts["action"]["height"] - 28) <= 1
+        assert facts["action"]["name"] == pair and abs(facts["action"]["height"] - CONTROL_PX) <= 1
         assert facts["icons"] == 0
 
 
@@ -378,11 +377,11 @@ _RETIRED = """() => {
 
 
 @pytest.mark.parametrize("viewport", (MID, WIDE), ids=("1000", "1280"))
-def test_the_retired_screen_is_a_flat_row_with_a_28px_action(new_context, rig, viewport):
+def test_the_retired_screen_is_a_flat_row_with_a_compact_action(new_context, rig, viewport):
     with console_page(new_context, rig.server, _frame_path(rig, "retired_id"), viewport) as page:
         facts = page.evaluate(_RETIRED)
-        assert facts["title"] == "18px" and facts["rows"] == 1 and facts["progress"] == 0
-        assert facts["row"] >= 34 - 1 and abs(facts["button"] - 28) <= 1, facts
+        assert facts["title"] == px(TITLE_PX) and facts["rows"] == 1 and facts["progress"] == 0
+        assert facts["row"] >= ROW_PX - 1 and abs(facts["button"] - CONTROL_PX) <= 1, facts
         assert facts["name"] == "Re-activate" and facts["icons"] == 0
 
 
@@ -396,7 +395,7 @@ def test_the_docked_bar_starts_beside_the_list_and_casts_no_shadow(new_context, 
         bar = page.locator(".dirty-bar")
         bar.wait_for(state="visible")
         box = bar.bounding_box()
-        assert box["x"] >= 176 + 320 - 0.5, box
+        assert box["x"] >= SIDEBAR_PX + LIST_PX - 0.5, box
         assert bar.evaluate("e => getComputedStyle(e).boxShadow") == "none"
 
 

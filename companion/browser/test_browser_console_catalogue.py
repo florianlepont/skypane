@@ -5,7 +5,7 @@ Continue and posts nothing, a phone keeps the plain layout, and French fits."""
 import pytest
 
 from companion.browser.test_browser_console_helpers import (
-    console_page, console_rig, resolve_in_scope)
+    CONTROL_PX, ROW_PX, TABLE_ROW_PX, TEXT_PX, console_page, console_rig, px, resolve_in_scope)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -53,7 +53,7 @@ _WIZARD_FACTS = """id => {
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("number", STATES)
-def test_each_wizard_state_shows_its_progress_one_panel_and_28px_actions(
+def test_each_wizard_state_shows_its_progress_one_panel_and_compact_actions(
         new_context, rig, theme, number):
     with _page(new_context, rig, theme=theme) as page:
         accent, line = _colours(page)
@@ -65,7 +65,7 @@ def test_each_wizard_state_shows_its_progress_one_panel_and_28px_actions(
     assert labels == {1: ["Continue"], 2: ["Back", "Continue"], 3: ["Back", "Continue"],
                       4: ["Back", "Finish"]}[number]
     for action in facts["actions"]:
-        assert abs(action["h"] - 28) <= 1, action
+        assert abs(action["h"] - CONTROL_PX) <= 1, action
         assert ("btn--secondary" if action["text"] == "Back" else "btn--primary") in action["cls"]
 
 
@@ -162,17 +162,17 @@ def test_the_samples_show_the_console_heights_tint_and_flat_edges(new_context, r
             page, [{"kind": "color", "token": "--console-tint", "expected": "#000000"}])[0]
     current, other = facts["items"]
     assert current["current"] and not other["current"]
-    assert abs(current["h"] - 28) <= 1 and abs(other["h"] - 28) <= 1
+    assert abs(current["h"] - CONTROL_PX) <= 1 and abs(other["h"] - CONTROL_PX) <= 1
     assert current["bg"] == tint["actual"] and current["weight"] == "600"
-    assert other["weight"] == "400" and other["size"] == "13px"
+    assert other["weight"] == "400" and other["size"] == px(TEXT_PX)
     assert all(abs(size["w"] - 14) <= 0.5 and abs(size["h"] - 14) <= 0.5
                for size in facts["rowIcons"]) and len(facts["rowIcons"]) == 3
     assert facts["rowsWithIcon"] == 3 and facts["actionRowIcons"] == 0
-    assert all(abs(h - 34) <= 1.5 for h in facts["rowMains"] + facts["listMains"])
-    assert facts["cellHeights"] and all(abs(h - 32) <= 1 for h in facts["cellHeights"])
+    assert all(abs(h - ROW_PX) <= 1.5 for h in facts["rowMains"] + facts["listMains"])
+    assert facts["cellHeights"] and all(abs(h - TABLE_ROW_PX) <= 1 for h in facts["cellHeights"])
     assert facts["tableHead"]["bg"] == "rgba(0, 0, 0, 0)"
-    assert all(abs(h - 34) <= 1 for h in facts["summaries"]) and facts["open"] == [False, True]
-    assert abs(facts["back"]["h"] - 28) <= 1 and facts["back"]["w"] > 0
+    assert all(abs(h - ROW_PX) <= 1 for h in facts["summaries"]) and facts["open"] == [False, True]
+    assert abs(facts["back"]["h"] - CONTROL_PX) <= 1 and facts["back"]["w"] > 0
     assert facts["toast"]["shadow"] == "none" and facts["toast"]["radius"] <= 6
 
 

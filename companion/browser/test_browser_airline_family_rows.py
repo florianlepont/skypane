@@ -12,6 +12,7 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
+from companion.browser.test_browser_console_helpers import px, TEXT_PX
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow, _login,
     _no_js_page,
@@ -109,8 +110,8 @@ def test_a_type_row_is_labelled_with_its_family_name_and_a_text_free_star(
         assert "mono" not in style["font"].lower() and style["weight"] == "600"
         assert style["color"] == page.evaluate("() => getComputedStyle(document.body).color")
         if name == "1280":
-            # From 960px the Console sets its text at the 13px body size and draws it compact.
-            assert style["size"] == "13px", style
+            # From 960px the Console sets its text at its body size and draws it compact.
+            assert style["size"] == px(TEXT_PX), style
             assert _box(label)["h"] >= 18
         star = page.locator(TRANSAVIA + " .airlines-star")
         assert star.count() == 1

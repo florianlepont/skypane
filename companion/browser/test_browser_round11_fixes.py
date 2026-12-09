@@ -113,7 +113,7 @@ def test_the_users_active_switch_is_a_whole_standard_switch(
         before = page.evaluate(_SWITCH_GEOMETRY)
         assert len(before) == 4 and any(row["disabled"] for row in before), before
         for row in before:
-            track, knob = ([40, 24], [16, 16]) if on_console_desktop(page) else ([52, 32], [24, 24])
+            track, knob = ([32, 18], [14, 14]) if on_console_desktop(page) else ([52, 32], [24, 24])
             assert row["track"] == track and row["knob"] == knob, row
             assert row["inside"] and row["on"] and row["right"], row
         target = page.locator(".users-table button.switch:not(:disabled)").first

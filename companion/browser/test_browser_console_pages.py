@@ -12,8 +12,8 @@ import frame_prep_browser_support as fp
 import skypane_frame_set as built
 from companion import oidc
 from companion.browser.test_browser_console_helpers import (
-    ConsoleRig, assert_same_drawing, assert_touch_target, capture_computed, console_page,
-    drawn_rects, seed_console, set_console_sheets_enabled)
+    CONTROL_PX, ROW_PX, SUBHEADING_PX, ConsoleRig, assert_same_drawing, assert_touch_target,
+    capture_computed, console_page, drawn_rects, px, seed_console, set_console_sheets_enabled)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 from companion.console import prepare as console_prepare
 from server import fleet_db, fleet_ops, history_db
@@ -99,7 +99,7 @@ def test_system_is_a_list_of_rows_in_place_of_the_tiles(new_context, rig, viewpo
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
-def test_a_closed_row_is_34px_with_a_hairline_a_14px_icon_and_a_named_state(
+def test_a_closed_row_is_row_height_with_no_rule_a_14px_icon_and_a_named_state(
         new_context, rig, viewport, theme):
     with console_page(new_context, rig.server, SYSTEM, viewport, theme=theme) as page:
         closed = page.locator(ROW + ":not([open]) > summary")
@@ -107,7 +107,7 @@ def test_a_closed_row_is_34px_with_a_hairline_a_14px_icon_and_a_named_state(
         for index in range(closed.count()):
             summary = closed.nth(index)
             box = summary.bounding_box()
-            assert abs(box["height"] - 34) <= 1, box
+            assert abs(box["height"] - ROW_PX) <= 1, box
             icon = summary.locator(".system-list__icon svg").bounding_box()
             assert (round(icon["width"]), round(icon["height"])) == (14, 14), icon
             name = summary.locator(".system-list__name").inner_text().strip()
@@ -115,10 +115,10 @@ def test_a_closed_row_is_34px_with_a_hairline_a_14px_icon_and_a_named_state(
             assert name and word in STATE_WORDS
             aria = summary.aria_snapshot()
             assert name in aria and word in aria, aria
-        # A hairline above each row.
+        # A row carries no rule of its own.
         borders = page.locator(ROW).evaluate_all(
             "rows => rows.map(r => getComputedStyle(r).borderTopWidth)")
-        assert set(borders) == {"1px"}, borders
+        assert set(borders) == {"0px"}, borders
 
 
 def test_the_notices_stay_visible_above_the_list(new_context, rig):
@@ -260,16 +260,16 @@ def _assert_flat(page, root="main"):
 def _assert_compact_controls(page, root="main", minimum=1):
     heights = page.evaluate(_CONTROL_HEIGHTS, root)
     assert len(heights) >= minimum, heights
-    assert [h for h in heights if h["height"] != 28] == [], heights
+    assert [h for h in heights if h["height"] != CONTROL_PX] == [], heights
 
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
-def test_battery_is_flat_with_a_28px_back_link(new_context, rig, viewport, theme):
+def test_battery_is_flat_with_a_compact_back_link(new_context, rig, viewport, theme):
     path = BATTERY % rig.seed.live_id
     with console_page(new_context, rig.server, path, viewport, theme=theme) as page:
         back = page.locator(".fleet-back")
-        assert back.is_visible() and round(back.bounding_box()["height"]) == 28
+        assert back.is_visible() and round(back.bounding_box()["height"]) == CONTROL_PX
         assert page.locator(".health-row").first.is_visible()
         edges = page.locator(".health-rows").evaluate(
             "el => { const s = getComputedStyle(el); return [s.borderLeftWidth, s.borderRightWidth,"
@@ -279,13 +279,13 @@ def test_battery_is_flat_with_a_28px_back_link(new_context, rig, viewport, theme
         assert page.get_by_role("link", name="Download the battery history").is_visible()
         _assert_flat(page)
         _assert_compact_controls(page)
-        # The Percentage and Voltage switch is one 28px track of choices.
-        assert round(page.locator(".battery-unit").bounding_box()["height"]) == 28
+        # The Percentage and Voltage switch is one control-height track of choices.
+        assert round(page.locator(".battery-unit").bounding_box()["height"]) == CONTROL_PX
 
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
-def test_prepare_a_frame_is_flat_with_28px_controls(new_context, rig, viewport, theme):
+def test_prepare_a_frame_is_flat_with_compact_controls(new_context, rig, viewport, theme):
     with console_page(new_context, rig.server, PREPARE, viewport, theme=theme) as page:
         assert page.locator(".pair-card").is_visible()
         assert page.locator(".prepare-step[aria-current='step']").is_visible()
@@ -296,7 +296,7 @@ def test_prepare_a_frame_is_flat_with_28px_controls(new_context, rig, viewport, 
         voice = titles.evaluate_all(
             "els => els.map(e => { const s = getComputedStyle(e); return [s.fontSize,"
             " s.fontWeight, s.textTransform]; })")
-        assert voice and set(map(tuple, voice)) == {("11px", "700", "uppercase")}, voice
+        assert voice and set(map(tuple, voice)) == {(px(SUBHEADING_PX), "700", "uppercase")}, voice
 
 
 @pytest.mark.parametrize("theme", THEMES)
