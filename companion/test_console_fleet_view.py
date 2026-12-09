@@ -136,7 +136,7 @@ def test_a_pending_frame_opens_its_own_page_with_the_pairing_action(fleet):
         server, cookie, "/fleet?frame=%s" % seed.pending_id)
     main = _main(page)
     assert 'data-fleet-mode="other"' in page
-    assert 'href="/pair-frame"' in main and "Pair frame" in main
+    assert 'href="/fleet/pair/%s"' % seed.pending_id in main and "Pair frame" in main
     assert "fleet-block" not in main
 
 

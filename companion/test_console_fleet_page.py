@@ -149,7 +149,7 @@ def test_each_frame_state_offers_only_its_useful_action(fleet):
         server, cookie, "/fleet?frame=%s" % seed.pending_id)
     pending = _main(pending_page)
     assert re.findall(r'class="fleet-action-button row__trailing"[^>]*>([^<]*)<', pending) == ["Pair frame"]
-    assert 'href="/pair-frame"' in pending
+    assert 'href="/fleet/pair/%s"' % seed.pending_id in pending
     _status, _headers, retired_page = fx.get(
         server, cookie, "/fleet?frame=%s" % seed.retired_id)
     retired = _main(retired_page)
