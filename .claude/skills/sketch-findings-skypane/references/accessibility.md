@@ -64,6 +64,7 @@
 - Decorative drawings are `aria-hidden` with no role: the 404 "empty frame" illustration (inline
   SVG in the page ink, no image, no asset) and the Home cycle ring. The 404 keeps its HTTP status
   and one muted caption on a panel, the same for every caller.
+- A Console-only element (a helper line, a heading, a label) is hidden by the `hidden` attribute below 960px and in every personal page, so it is absent from the accessibility tree there; the State heading of Versions is a `div` with `role="heading"` and `aria-level="2"`. The invite address field is `type="text"` with `inputmode="email"`, which keeps the e-mail keyboard.
 - A dialog opens on a safe control: a destructive confirmation focuses Cancel, the question dialog
   focuses its cross, so Enter never confirms unasked. On a phone the field in a sheet stays above
   the on-screen keyboard.

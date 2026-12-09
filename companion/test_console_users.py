@@ -4,6 +4,7 @@ states, invite, role change, disable and enable, identity unlink, the
 last-administrator and self-action guards (including two concurrent
 requests), audit rows and the access gates."""
 import html
+import datetime
 import re
 import threading
 import urllib.parse
@@ -154,7 +155,10 @@ def test_the_header_opens_a_short_invite_dialog_with_administrator_unticked(rig)
     assert dialog and " open" not in dialog.group(0).split(">", 1)[0]
     html = dialog.group(0)
     assert 'action="/users/invite"' in html and 'name="csrf_token"' in html
-    assert 'type="email"' in html and "required" in html and 'maxlength="254"' in html
+    # A plain text field that still asks a phone for its e-mail keyboard: the browser's own
+    # address suggestions and capitals are off, and the server validates the address.
+    assert 'type="text" inputmode="email"' in html and 'autocapitalize="off"' in html
+    assert 'autocorrect="off"' in html and "required" in html and 'maxlength="254"' in html
     assert re.search(
         r'<input type="checkbox" id="invite-role" name="role" value="admin"[^>]*>', html)
     assert " checked" not in re.search(r'<input type="checkbox"[^>]*>', html).group(0)
@@ -700,3 +704,24 @@ def test_the_role_toast_names_the_role_in_the_language_of_the_page(rig):
     text = _flash_text(server, _french(cookie), headers)
     assert "est maintenant Administrateur." in text
     assert "Administrator" not in text
+
+
+def test_the_invite_and_rename_helper_lines_are_hidden_console_only_text_in_both_languages():
+    from companion.pages import frame_name_page, users_page
+    from companion import prefs
+    expected = {
+        "en": ("This name appears in your list of frames.",
+               "You get a link to send them. It is shown only once."),
+        "fr": ("Ce nom apparaît dans votre liste de cadres.",
+               "Vous obtenez un lien à lui envoyer. Il n’est affiché qu’une fois.")}
+    for lang, (rename_line, invite_line) in expected.items():
+        prefs.set_request_prefs(lang=lang)
+        try:
+            rename = frame_name_page.dialog_html("d_a", "Kitchen", "/fleet")
+            invite = users_page._invite_dialog(users_page.UsersView(
+                rows=(), now=datetime.datetime(2026, 1, 1)))
+        finally:
+            prefs.set_request_prefs(lang="en")
+        helper = 'class="modal__helper" data-console-only hidden>%s</div>'
+        assert helper % rename_line in rename, lang
+        assert helper % invite_line in invite, lang

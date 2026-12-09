@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Rules of the saved redraw period.
 
-A frame keeps waking at its wake interval (how often it checks). A saved
-redraw period, absent by default, makes the poll cycle keep the same flight
-picture until that period has passed since the last flight-path change; the
-frame's hash-skip then leaves the panel alone at every check in between.
+A frame keeps waking at its wake interval (how often it checks). A redraw
+period makes the poll cycle keep the same flight picture until that period has
+passed since the last flight-path change; the frame's hash-skip then leaves the
+panel alone at every check in between. A frame with no saved period uses the
+default one (15 minutes): there is no "off".
 
 Pure and stdlib only: it decides, the poll cycle acts. Quiet hours, display
 off, battery-critical and the hold and status screens never consult it.
@@ -23,8 +24,11 @@ REDRAW_INTERVAL_MIN_S = 300
 # Twelve hours: beyond that a frame would show a plane from another half-day.
 REDRAW_INTERVAL_MAX_S = 12 * 3600
 # The values the setting accepts: 15 min, 30 min, 1 h, 2 h, 3 h, 6 h, 12 h.
-# "Off" is the absence of the key, not a value.
+# The absence of the key means the default below, not "off".
 REDRAW_INTERVAL_CHOICES_S: tuple[int, ...] = (900, 1800, 3600, 7200, 10800, 21600, 43200)
+
+# The period of a frame with nothing saved (and the one a reset restores).
+DEFAULT_REDRAW_INTERVAL_S = 900
 
 # poll_state.json key holding the signature of the render inputs at the last
 # flight-path panel change; present only while a period is active.
@@ -55,14 +59,20 @@ def _is_positive_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
+def effective_period_s(saved_period_s: object) -> int:
+    """The period in force for a saved value: a listed period, else the default."""
+    period = normalise_period_s(saved_period_s)
+    return DEFAULT_REDRAW_INTERVAL_S if period is None else period
+
+
 def active_period_s(saved_period_s: object, check_interval_s: object) -> int | None:
     """The period in force for a frame, or None when the frame behaves as
-    without the setting: nothing saved, the frame's check interval unknown,
-    or a period not longer than the check interval (the picture can change
-    at every check anyway).
+    without a period: the frame's check interval unknown, or a period not
+    longer than the check interval (the picture can change at every check
+    anyway). A missing saved period is the default one.
     """
-    period = normalise_period_s(saved_period_s)
-    if period is None or not _is_positive_int(check_interval_s):
+    period = effective_period_s(saved_period_s)
+    if not _is_positive_int(check_interval_s):
         return None
     if not isinstance(check_interval_s, int) or period <= check_interval_s:
         return None

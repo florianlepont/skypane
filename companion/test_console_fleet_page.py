@@ -213,7 +213,9 @@ def test_the_reassign_dialog_has_one_variant_for_every_frame(fleet):
         warn = re.search(
             r'<li class="modal__effect modal__effect--warn">.*?</li>', dialog, re.S).group(0)
         assert "Co-managers lose their access to this frame." in warn
-        assert dialog.count("modal__effect--") == 2
+        # The two effects, in the disclosure and again in the Console's box.
+        lists = re.findall(r'<ul class="modal__effects">(.*?)</ul>', dialog, re.S)
+        assert [item.count("modal__effect--") for item in lists] == [2, 2]
         for gone in ("erased", "restarts like a new one", "Nothing is erased", "btn--danger"):
             assert gone not in dialog, gone
 

@@ -248,9 +248,6 @@ MESSAGES = {
         "apparaissent à partir de 960\u00a0pixels de large. La page des composants "
         "d’interface à côté garde le style partagé.",
     "components.console_link": "Composants de la console",
-    "components.console_back": "Retour",
-    "components.console_continue": "Continuer",
-    "components.console_finish": "Terminer",
     "components.console_item_current": "Élément courant",
     "components.console_item_other": "Autre élément",
     "components.console_group_state": "État",
@@ -312,16 +309,4 @@ MESSAGES = {
     "components.console_family_toast": "Notification",
     "components.console_family_toast_desc":
         "À plat\u00a0: sans ombre, avec un filet fin et un petit arrondi.",
-    "components.console_family_wizard": "Assistant",
-    "components.console_family_wizard_desc":
-        "Quatre états, chacun avec la progression des quatre étapes et l’étape courante. "
-        "Retour et Continuer passent d’un état à l’autre\u00a0; l’exemple n’a aucune logique d’étape.",
-    "components.console_wizard_1_title": "Préparer le cadre",
-    "components.console_wizard_1_text": "Choisissez la version du logiciel du nouveau cadre.",
-    "components.console_wizard_2_title": "Flasher le cadre",
-    "components.console_wizard_2_text": "Écrivez le logiciel sur le cadre par USB.",
-    "components.console_wizard_3_title": "Associer le cadre",
-    "components.console_wizard_3_text": "Saisissez le code affiché sur l’écran du cadre.",
-    "components.console_wizard_4_title": "Attendre le cadre",
-    "components.console_wizard_4_text": "Le cadre se signale dès qu’il est en ligne.",
 }

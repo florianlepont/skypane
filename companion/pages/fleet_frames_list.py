@@ -12,7 +12,7 @@ import datetime
 
 from companion import frame_status, i18n
 from companion.ui import (
-    console_only, filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
+    filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
 from companion.pages import fleet_page, pair_console_page, prepare_page
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
@@ -35,13 +35,7 @@ _SWITCH_ARIA = i18n.msg("nav.frame_strip_aria", "Your frames")
 _RETIRED_ON = i18n.msg("admin_fleet.retired_on", "Retired %s")
 _BELONGED_TO = i18n.msg("admin_fleet.belonged_to", "Belonged to %s")
 _CODE_SHOWN = i18n.msg("admin_fleet.code_shown_ago", "Code shown %s")
-STEP_COUNT = i18n.msg("admin_fleet.step_count", "Step %d of %d")
-STEP_PREPARE = i18n.msg("admin_fleet.step_prepare", "Prepare")
-STEP_FLASH = i18n.msg("admin_fleet.step_flash", "Flash")
-STEP_PAIR = i18n.msg("admin_fleet.step_pair", "Pair")
-STEP_ONLINE = i18n.msg("admin_fleet.step_online", "Online")
-# The pending screen is the Pair step of the four-step wizard layout (0-based).
-_PAIR_STEP = 2
+_READY_TO_PAIR = i18n.msg("admin_fleet.ready_to_pair", "Ready to pair")
 _REACTIVATE_HINT = i18n.msg(
     "admin_fleet.reactivate_wake_hint",
     "The frame shows its pairing code at its next wake (up to 24 h). Press "
@@ -263,28 +257,20 @@ def head_html(row, view):
             _esc(name), _state_line(row, view), buttons, dialog)
 
 
-def title_head_html(title, sub=""):
+def title_head_html(title, sub="", action_html=""):
     """A title block with the page's one `<h1>` and, when given, one line of
     plain text under it: the System view, and a frame with no fleet row (the
-    legacy single frame). `title` and `sub` are already-safe markup."""
+    legacy single frame). `action_html` is a control for the end of the head
+    (already-safe, and Console-only markup). `title` and `sub` are already-safe markup."""
     line = '<p class="fleet-head__sub">%s</p>' % sub if sub else ""
     return (
         '<div class="fleet-head"><div class="fleet-head__text">'
-        '<h1 class="fleet-head__title">%s</h1>%s</div></div>') % (title, line)
+        '<h1 class="fleet-head__title">%s</h1>%s</div>%s</div>') % (title, line, action_html)
 
 
 def plain_head_html(device):
     """The title block of a frame with no fleet row, named by its device."""
     return title_head_html(_esc(device.name))
-
-
-def _pending_progress_html():
-    """The progress of the four steps of getting a frame online, with Pair current. It is a
-    picture of where a waiting frame stands: it moves nothing and carries no step logic."""
-    steps = (STEP_PREPARE, STEP_FLASH, STEP_PAIR, STEP_ONLINE)
-    return console_only.wizard_progress_html(
-        [i18n.t(step) for step in steps], _PAIR_STEP,
-        i18n.t(STEP_COUNT) % (_PAIR_STEP + 1, len(steps)))
 
 
 def other_page_html(row, view):
@@ -301,8 +287,7 @@ def other_page_html(row, view):
         label = i18n.t(fleet_page.PAIR_SUBMIT)
         action = '<a class="fleet-action-button row__trailing" href="%s">%s</a>' % (
             pair_console_page.pair_href(row.frame_id), _esc(label))
-        item = ui_groups.row(label, detail=i18n.t(fleet_page.WAITING_FOR_PAIRING),
+        item = ui_groups.row(label, detail=i18n.t(_READY_TO_PAIR),
                              trailing_html=action)
         block = ui_groups.group(item, label=label, label_id="fleet-other-action")
-    progress = "" if row.kind == fleet_page.KIND_RETIRED else _pending_progress_html()
-    return head_html(row, view) + progress + '<div class="fleet-other">%s</div>' % block
+    return head_html(row, view) + '<div class="fleet-other">%s</div>' % block

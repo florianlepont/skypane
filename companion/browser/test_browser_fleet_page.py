@@ -157,7 +157,9 @@ _TEXT_INSET = """([selector, inset]) => {
     const box = block.getBoundingClientRect();
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent.trim() || !node.parentElement.checkVisibility()) continue;
+      // Text that is hidden by design (a screen-reader label) is clipped to 1px, not drawn.
+      if (!node.textContent.trim() || !node.parentElement.checkVisibility()
+          || node.parentElement.closest('.visually-hidden')) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const r of range.getClientRects()) {
@@ -233,9 +235,11 @@ def test_the_versions_page_and_system_view_keep_their_text_inside_their_cards(
         for view in ("versions", "battery"):
             page.goto(page.url.split("?")[0] + "?frame=%s&view=%s" % (seed.owned_id, view))
             page.locator(".fleet-back").wait_for(state="visible")
+            # The Console's flat State and Software rows start 8px inside their block.
             read = page.evaluate(
                 _TEXT_INSET,
-                [".fleet-group, .update-cta, .update-hist__list, .update-hist__empty", 16])
+                [".fleet-group, .update-cta, .update-hist__list, .update-hist__empty",
+                 0 if viewport["width"] >= 960 else 16])
             assert read["blocks"] >= 1 and not read["bad"], (view, read)
     finally:
         context.close()

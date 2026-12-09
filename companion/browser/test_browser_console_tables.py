@@ -213,12 +213,13 @@ def _colour(page, token):
 
 
 def _assert_flat(page, selector):
-    """No fill other than the page colour, no shadow, a radius of at most 6px."""
+    """No fill other than the page colour or the zebra tint, no shadow, a radius of at most 6px."""
     page_colour = _colour(page, "--console-page")
+    zebra = _colour(page, "--console-zebra")
     found = _styles(page, selector)
     assert found, selector
     for item in found:
-        assert item["bg"] in (TRANSPARENT, page_colour), (selector, item)
+        assert item["bg"] in (TRANSPARENT, page_colour, zebra), (selector, item)
         assert item["shadow"] == "none", (selector, item)
         assert item["radius"] <= 6, (selector, item)
 

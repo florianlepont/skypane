@@ -555,7 +555,6 @@
   .dashboard-shell--console .airlines-missing__empty {
     background: none;
     border: 0;
-    border-top: 1px solid var(--console-line);
     border-radius: 0;
     box-shadow: none;
   }
@@ -565,7 +564,6 @@
     min-height: var(--console-row-h);
     padding: 0 var(--space-sm);
     background: var(--console-tint);
-    border-top: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .airlines-missing__item {
@@ -953,5 +951,391 @@
 
   .dashboard-shell--console .system-list__body .sys-card > .route-bar {
     margin-inline: 0;
+  }
+}
+
+/* Every second row of a list, a table or a section has the light zebra tint, and no row has a
+ * border: the tint, not a rule, tells two rows apart. The selectors sit in `:where()` so a
+ * selection, a hover or a warning tint on the same row keeps winning. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console :where(
+    .fleet-list .group > .row:nth-child(even),
+    .fleet-frame .fleet-tiles--rows > li:nth-child(even),
+    .fleet-frame .fleet-blocks .group > li:nth-child(even),
+    .fleet-versions .update-hist__list > li:nth-child(even),
+    .console-sample .group > .row:nth-child(even),
+    .system-list > .system-list__row:nth-child(even),
+    .audit-cards > .audit-event:nth-child(odd),
+    .airlines-missing__list > .airlines-missing__airline:nth-child(even)) {
+    background: var(--console-zebra);
+  }
+
+  /* The Users and Editor rows set their own plain background, so their tint is a plain rule (an
+   * Editor row is the only row of its own `tbody`, so it is the `tbody` that alternates). */
+  .dashboard-shell--console .users-table tbody > .users-row:nth-child(even),
+  .dashboard-shell--console .airlines-table > tbody.airline-group:nth-of-type(even) > tr.airlines-row {
+    background: var(--console-zebra);
+  }
+}
+
+/* The Battery page from 960px: one title, then one summary line (level, voltage, status tag and,
+ * at the right edge, when it was read) with no frame around it, a chart half as tall as the
+ * personal page's and no ring gauge. The download link moves to a secondary button at the end of
+ * the page header. The markup is the shared one: the rules below only hide, flatten and reorder. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console #health-row-battery.health-row {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .health-rows:has(#health-row-battery) {
+    border-width: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* The title above is the page's name: the row's own name line, icon and empty verdict go, and
+   * the summary row stays only when it holds the "Probably charging" pill. */
+  .dashboard-shell--console #health-row-battery .health-row__icon,
+  .dashboard-shell--console #health-row-battery .health-row__name,
+  .dashboard-shell--console #health-row-battery .health-row__verdict,
+  .dashboard-shell--console #health-row-battery .health-row__value:empty {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery.health-row .health-row__summary {
+    padding: 0 0 var(--space-sm);
+    min-height: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .health-row__summary:not(:has(.health-row__charging)) {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-hero {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-sm) var(--space-12);
+    padding: 0 0 var(--space-md);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts {
+    display: contents;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge {
+    order: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge > svg {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value {
+    position: static;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 3px;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value b {
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value span {
+    margin-top: 0;
+    font-size: 20px;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-volt {
+    order: 1;
+    font-size: 20px;
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-volt::before {
+    content: "·";
+    margin-inline-end: var(--space-12);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-volt small {
+    font-size: 20px;
+    color: inherit;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-status {
+    order: 2;
+    align-self: center;
+    min-height: 24px;
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-last {
+    order: 3;
+    margin-inline-start: auto;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart-wrap {
+    padding: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .battery-trend-section .battery-chart svg:not(.icon) {
+    height: 180px;
+  }
+
+  .dashboard-shell--console .sparkline-zone {
+    display: none;
+  }
+
+  /* The old link under the card gives way to the header button. */
+  .dashboard-shell--console .fleet-system-footer:has(a[href*="battery-history"]) {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-head__action {
+    display: block;
+    flex: none;
+  }
+
+  .dashboard-shell--console .fleet-head__action .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+    height: var(--console-control-h);
+    min-height: 0;
+    padding-block: 0;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .fleet-head__download-icon {
+    transform: rotate(180deg);
+  }
+}
+
+/* The Versions page from 960px: the software is one row under its State heading (what the frame
+ * runs and how long ago it was installed), the frame's own facts and the link to the fleet
+ * policy are not drawn (the policy has its own sidebar entry), and a release is a line of
+ * small pills with a secondary button at the right edge. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-versions .update-cta {
+    border-width: 0;
+  }
+
+  .dashboard-shell--console .update-cta__section {
+    display: block;
+  }
+
+  .dashboard-shell--console .update-cta__label {
+    display: block;
+    flex: none;
+    font-size: var(--font-body-size);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: var(--console-row-h);
+    padding-block: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__text {
+    flex: 1 1 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__title {
+    font-family: inherit;
+    font-size: var(--font-body-size);
+    font-weight: var(--weight-regular);
+    letter-spacing: 0;
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__title .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* A release's note is read in the list below, not in the State row. */
+  .dashboard-shell--console .fleet-versions .update-cta__detail:has(.update-cta__note) {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail {
+    white-space: nowrap;
+    font-size: var(--font-caption-size);
+    line-height: 1.3;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail:first-of-type {
+    margin-inline-start: auto;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail:first-of-type .mono {
+    font-size: inherit;
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta__detail + .update-cta__detail::before {
+    content: "·";
+    margin-inline-end: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-versions .frame-facts,
+  .dashboard-shell--console .fleet-versions > .group-block:has(#frame-fleet-link-label) {
+    display: none;
+  }
+
+  /* The off description gives way to its one short sentence. */
+  .dashboard-shell--console .update-mode__full {
+    display: none;
+  }
+
+  .dashboard-shell--console .update-mode__brief {
+    display: inline;
+  }
+
+  .dashboard-shell--console .update-item__head .banner__pill {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console .update-item__action button.btn {
+    min-width: 76px;
+    margin-inline-end: var(--space-sm);
+    border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--color-text) 6%, transparent);
+    text-align: center;
+    text-decoration: none;
+  }
+}
+
+/* The short dialogs from 960px (rename, invite, reassign and the other compact ones): a 16px
+ * title, a 13px muted label, a muted helper line under the field, controls at the control height
+ * and the two buttons at their natural width (never under 76px) at the right edge, dismiss
+ * first. The Reassign dialog has no sentence and no disclosure: what the change does is a box
+ * of lines in view. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) {
+    width: min(400px, 88%);
+    padding: var(--space-md) var(--space-md) 0;
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"])[open],
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__body {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--space-md) + var(--space-xs));
+    margin: 0;
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__title {
+    font-size: 16px;
+    font-weight: var(--weight-semibold);
+    line-height: 1.3;
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__field {
+    margin-top: var(--space-xs);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__field > label {
+    font-size: var(--console-caption-size);
+    font-weight: var(--weight-regular);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .modal__helper {
+    display: block;
+    font-size: var(--console-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+    align-items: center;
+    gap: var(--space-10);
+    margin: 0;
+    padding: 0 0 calc(var(--space-md) + var(--space-xs));
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > button,
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > form > button {
+    flex: 0 0 auto;
+    min-width: 76px;
+    padding-inline: var(--space-12);
+    text-align: center;
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > a.modal__dismiss {
+    flex: 0 0 auto;
+    min-width: 76px;
+    padding-inline: var(--space-12);
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .dashboard-shell--console dialog.modal[id^="dlg-reassign"] :is(.modal__intro, .modal__more, .modal__close, [data-gate-hint]) {
+    display: none;
+  }
+
+  .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effects-box {
+    display: block;
+    margin-top: var(--space-xs);
+  }
+
+  .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effects {
+    gap: 0;
+    margin: 0;
+    padding: 0 var(--space-12);
+    border-width: 0.5px;
+    border-color: var(--console-line-strong);
+    border-radius: 8px;
+    background: transparent;
+    font-size: var(--console-caption-size);
+  }
+
+  .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effect {
+    min-height: 0;
+    padding: var(--space-12) 0;
+  }
+
+  .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effect + .modal__effect {
+    border-top: 0.5px solid var(--console-line-strong);
+  }
+
+  .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effect .icon {
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
   }
 }

@@ -17,7 +17,8 @@ import datetime
 from typing import NamedTuple
 
 from companion import i18n
-from companion.ui import base as ui_base, entity_list as ui_entity_list, modal as ui_modal, time as ui_time
+from companion.ui import (
+    base as ui_base, console_only, entity_list as ui_entity_list, modal as ui_modal, time as ui_time)
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -570,15 +571,19 @@ def _invite_dialog(view):
     role_attrs, role_error = _field_error("role", view.role_error)
     body = (
         '<div class="modal__field"><label for="invite-email">%s</label>'
-        '<input type="email" id="invite-email" name="%s" required maxlength="254" '
-        'autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore="true" '
+        '<input type="text" inputmode="email" id="invite-email" name="%s" required '
+        'maxlength="254" pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]+" autocomplete="off" '
+        'autocapitalize="off" autocorrect="off" '
+        'data-1p-ignore data-lpignore="true" data-bwignore="true" '
         'data-form-type="other" spellcheck="false" placeholder="name@example.com" '
-        'value="%s"%s%s>%s</div>'
+        'value="%s"%s%s>%s%s</div>'
         '<div><label class="modal__check" for="invite-role">'
         '<input type="checkbox" id="invite-role" name="%s" value="%s"%s%s>'
         '<span class="modal__check-box" aria-hidden="true"></span>%s</label>%s</div>' % (
             _t(_COL_EMAIL), EMAIL_FIELD, _esc(view.email_value), email_attrs,
-            ui_base.validation_attrs("email"), email_error, ROLE_FIELD, ROLE_ADMIN,
+            ui_base.validation_attrs("email"),
+            console_only.helper_html(console_only.HELPER_INVITE), email_error, ROLE_FIELD,
+            ROLE_ADMIN,
             " checked" if view.role_selected == ROLE_ADMIN else "", role_attrs,
             _t(_ROLE_NAME_ADMIN), role_error))
     return ui_modal.dialog_html(

@@ -113,13 +113,13 @@ _LIST_RULES = """() => [...document.querySelectorAll('.fleet-split__list *')]
   })"""
 
 
-def test_the_fleet_list_separates_its_groups_by_one_rule_above_each_label(new_context, rig):
+def test_the_fleet_list_separates_its_groups_by_room_and_no_rule(new_context, rig):
     with console_page(new_context, rig.server, "/fleet", WIDE) as page:
         groups = page.locator(".fleet-list-group")
         assert groups.count() == 3
         tops = groups.evaluate_all(
             "els => els.map(e => parseFloat(getComputedStyle(e).borderTopWidth))")
-        assert tops[1:] == [1.0, 1.0], tops
+        assert tops == [0.0, 0.0, 0.0], tops
         rows = page.locator(".fleet-frame-row").evaluate_all(
             "els => els.map(e => parseFloat(getComputedStyle(e).borderTopWidth)"
             " + parseFloat(getComputedStyle(e).borderBottomWidth))")
@@ -143,7 +143,7 @@ _HEADINGS = """() => [...document.querySelectorAll(
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_a_section_heading_is_the_strong_voice_with_room_above_and_a_single_rule(
+def test_a_section_heading_is_the_strong_voice_with_room_above_and_no_rule(
         new_context, rig, theme):
     with console_page(new_context, rig.server, _frame(rig), WIDE, theme=theme) as page:
         headings = page.evaluate(_HEADINGS)
@@ -152,13 +152,14 @@ def test_a_section_heading_is_the_strong_voice_with_room_above_and_a_single_rule
         for heading in headings:
             assert heading["weight"] >= 700 and heading["upper"] == "uppercase", heading
             assert heading["size"] == SUBHEADING_PX and heading["size"] > 12, heading
-            assert heading["below"] <= 12, heading
-        # Each heading of the frame page after the first has a rule on its section and at least
-        # 32px of space between the previous section's last row and the heading itself.
+            assert heading["below"] <= 18, heading
+        # Each heading of the frame page after the first has no rule on its section and at least
+        # 32px of space between the previous section's last row and the heading itself (the exact
+        # gap is checked in test_browser_console_feedback2).
         later = [h for h in headings if h["blocks"] and h["hasPrev"]]
         assert later, headings
         for heading in later:
-            assert heading["edge"] == 1.0, heading
+            assert heading["edge"] == 0.0, heading
             assert heading["above"] + heading["gapBefore"] >= 32, heading
 
 
@@ -242,32 +243,21 @@ def test_a_fleet_row_keeps_its_name_detail_and_last_seen_on_one_line_without_an_
 _WAKE_LINE = """() => {
   const box = s => { const e = document.querySelector(s); const r = e.getBoundingClientRect();
     return {top: r.top, bottom: r.bottom, left: r.left, right: r.right}; };
-  const tile = box('[data-minutes-control]');
-  return {stepper: box('[data-minutes-control] .fleet-stepper'),
-          presets: box('[data-minutes-control] .fleet-presets'), tile,
+  return {stepper: box('[data-minutes-control] .fleet-stepper'), tile: box('[data-minutes-control]'),
           page: document.documentElement.scrollWidth, view: window.innerWidth};
 }"""
 
 
 @pytest.mark.parametrize("lang", LANGS)
 @pytest.mark.parametrize("viewport", (WIDE, NARROW), ids=("1280", "960"))
-def test_the_wake_interval_stepper_and_presets_share_a_line(new_context, rig, viewport, lang):
+def test_the_wake_interval_stepper_sits_in_its_row_without_overflow(
+        new_context, rig, viewport, lang):
     with console_page(new_context, rig.server, _frame(rig), viewport, lang=lang) as page:
         found = page.evaluate(_WAKE_LINE)
-        stepper, presets = found["stepper"], found["presets"]
-        assert abs(stepper["top"] - presets["top"]) <= 8 and presets["top"] < stepper["bottom"], found
-        assert presets["left"] >= stepper["right"] - 0.5, found
-        assert presets["right"] <= found["tile"]["right"] + 0.5, found
+        stepper, tile = found["stepper"], found["tile"]
+        assert tile["left"] <= stepper["left"] and stepper["right"] <= tile["right"] + 0.5, found
+        assert stepper["top"] >= tile["top"] - 0.5 and stepper["bottom"] <= tile["bottom"] + 0.5, found
         assert found["page"] <= found["view"], found
-
-
-def test_the_wake_interval_controls_wrap_without_overflow_when_the_column_is_narrow(
-        new_context, rig):
-    narrow = {"width": 960, "height": 900}
-    with console_page(new_context, rig.server, _frame(rig), narrow, lang="fr") as page:
-        found = page.evaluate(_WAKE_LINE)
-        assert found["page"] <= found["view"], found
-        assert found["presets"]["right"] <= found["tile"]["right"] + 0.5, found
 
 
 # --- 6. smaller switches -------------------------------------------------------------------

@@ -47,9 +47,14 @@ def test_a_frames_battery_page_has_a_working_download_link(
         new_context, app_server_in_process, viewport, lang, "/fleet?frame={live}&view=battery")
     where = "battery-page/%d/%s" % (viewport["width"], lang)
     try:
-        link = page.locator("main a.text-link[href*='battery-history']")
+        # One link is drawn: the text link under the card, or from 960px the Console's button
+        # in the page header (30px drawn, with the 44px hit area added only under touch).
+        link = page.locator("main a[href*='battery-history']:visible")
         assert link.count() == 1, where
-        assert link.is_visible() and link.bounding_box()["height"] >= 44, where
+        wide = viewport["width"] >= 960
+        assert link.bounding_box()["height"] >= (30 if wide else 44), where
+        assert link.locator("xpath=ancestor-or-self::*[contains(@class,'fleet-head__action')]").count() == (
+            1 if wide else 0), where
         assert link.inner_text().strip() == {
             "en": "Download the battery history",
             "fr": "Télécharger l’historique de batterie"}[lang], where

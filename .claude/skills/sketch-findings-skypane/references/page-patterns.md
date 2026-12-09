@@ -266,7 +266,9 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
   190px on a phone). Too few readings shows a dashed note and keeps the gauge. This page replaced the Health
   view; the old Health addresses are gone and answer the ordinary not-found page. The user's own Home battery pill is separate.
   Under the card, a 44px text link "Download the battery history" (`.fleet-system-footer`) downloads
-  that frame's history as NDJSON (also when the frame never checked in).
+  that frame's history as NDJSON (also when the frame never checked in). From 960px the Console draws the page as
+  one summary line (level, voltage, status tag, reading time at the right) over a 180px chart, with no frame, no ring and no
+  tinted band, and the download is a 30px secondary button at the end of the page header.
 - **Versions page** (`?frame=<id>&view=versions`): the Update panel. One card per state (up to
   date, update available, scheduled, installing, failed) with an icon headline, the version in
   mono, the release age, the release note cut at two lines and one action on the right (full width
@@ -336,6 +338,8 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
     that frame its attempts back on that release and on no other frame, writes the Activity row
     "Frame retried" and answers with a toast; it works with scripts blocked.
 
+**Console from 960px, Versions of a frame:** a "State" section of one row ("Software", what the frame runs or the update on offer with its action, when it was installed), the "Updates" row with the Install automatically switch (its off description is one sentence), the version list as zebra lines with 20px pills and a 30px secondary action at the right; the "This frame" and "For all frames" sections are not drawn (the policy has its sidebar entry).
+
 **Console from 960px:** the frame's Versions page, the fleet release policy page and Releases are flat with
 their markup, text and actions unchanged. A card (`.update-cta`, the version list, the confirmation card, the promote
 panel) is a section between two hairlines with no fill, shadow or corner; the rollout card keeps its 2px outline in the
@@ -399,10 +403,7 @@ dot that is never the only cue) and its muted line, an optional Details link and
 the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
 no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
 under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
-A pending frame's screen shows the wizard layout: the count in words ("Step 3 of 4"), a four-step progress
-(Prepare, Flash, Pair, Online; Prepare and Flash done, Pair current by `aria-current="step"`, semi-bold and the
-accent bar) above the one panel with its Pair frame action. It is a picture of where the frame stands: no Back
-or Continue and no step logic. Touch: see [console.md](console.md#touch).
+A pending frame's screen is the title, then one row: the Pair frame action with "Ready to pair" as its line. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
 (`.system-list`, `pages/system_list.py`, one native `details` row per tile, in the tiles' order, with the app's
@@ -430,7 +431,8 @@ Last-reading and status chips use the 4px chip radius. Touch: see [console.md](c
   From 79.5rem a glass table: the role is a bordered select with a chevron (still a real native
   `<select>` with a no-script Save), the frames and last sign-in cells show.
 - The **invite sheet** is a short compact dialog (labelled address field, one Administrator
-  checkbox, Cancel and Invite) that stays above the keyboard. The result is an "Invitation ready"
+  checkbox, Cancel and Invite) that stays above the keyboard. Its address field is a text field asking for the e-mail
+  keyboard (no browser address suggestions); from 960px it also carries a helper line saying the link is shown once. The result is an "Invitation ready"
   dialog with the Auth0 password-change link shown once (Copy writes a message with the link and
   the address to open; Done removes it and a reload never posts again); a failure keeps the local
   invite and offers Try again. Re-inviting someone who has not signed in renews the link for 24
@@ -721,8 +723,7 @@ It does not render `.page-section`, the fleet tiles (`.fleet-tile`, regular and 
 pages that use them (`components.md`).
 
 The Console family has its own page, `/components/console` (`pages/components_console.py`), a Console
-page in the real Console look with every Console variant and the interactive four-state wizard sample
-(Back, Continue and Finish are in-page links, no step logic); [console.md](console.md#components) lists its samples.
+page in the real Console look with every Console variant; [console.md](console.md#components) lists its samples.
 
 ## Opening splash
 

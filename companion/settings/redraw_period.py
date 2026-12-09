@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Image refresh tile: one list of named choices, off by default, and
-the sentences that say what a choice costs.
+"""The Image refresh tile: one list of named choices, 15 minutes by default,
+and the sentences that say what a choice costs.
 
 The choices are the periods the server accepts
-(`server.redraw_policy.REDRAW_INTERVAL_CHOICES_S`); "Off" is the absence of the
-saved value, so choosing it removes the key.
+(`server.redraw_policy.REDRAW_INTERVAL_CHOICES_S`). There is no "off": the
+default period is the absence of the saved value, so choosing it removes the
+key.
 """
 from companion import i18n
 import companion.ui.base as ui_base
+from companion.ui import console_only
 from companion.ui.base import escape_html, icon_html
 from companion.settings.form import (
     DIRTY_SECTION_ATTR, _field_error_attrs, _field_error_html)
@@ -18,15 +20,12 @@ REDRAW_SELECT_ID = "redraw-period"
 REDRAW_HINT_ID = "redraw-period-hint"
 REDRAW_LABEL_ID = "redraw-period-label"
 REDRAW_VALUE_ID = "redraw-period-value"
-# The posted value of the "Off" choice; every other choice posts its seconds.
-REDRAW_OFF_VALUE = "off"
 
 REDRAW_LABEL = i18n.msg("display.redraw_period", "Image refresh")
 REDRAW_CAPTION = i18n.msg(
     "display.redraw_period_caption",
     "Choose how long a picture is kept before it is redrawn. "
     "The frame still checks for new data at its wake interval.")
-REDRAW_OFF_LABEL = i18n.msg("display.redraw_period_off", "Off")
 REDRAW_SHORTER_LABEL = i18n.msg("display.redraw_period_shorter", "Shorter period")
 REDRAW_LONGER_LABEL = i18n.msg("display.redraw_period_longer", "Longer period")
 _CHOICE_LABELS = {
@@ -58,10 +57,8 @@ def choice_label(period_s):
 
 
 def posted_choice(value):
-    """The period a posted string names, `None` for the "Off" choice, or
-    raises `ValueError` for anything that is not a listed choice."""
-    if value == REDRAW_OFF_VALUE:
-        return None
+    """The period a posted string names, or raises `ValueError` for anything
+    that is not a listed choice."""
     try:
         period_s = int(value)
     except (TypeError, ValueError):
@@ -74,7 +71,7 @@ def posted_choice(value):
 def _shown_value(current_period_s, submitted):
     """The posted value of the choice to mark selected: the person's own
     submission when it names a listed choice (a rejected save repopulates),
-    else the saved period, else Off."""
+    else the saved period, else the default."""
     if submitted is not None and REDRAW_FIELD_NAME in submitted:
         try:
             chosen = posted_choice(str(submitted[REDRAW_FIELD_NAME]))
@@ -82,13 +79,13 @@ def _shown_value(current_period_s, submitted):
             chosen = current_period_s
     else:
         chosen = current_period_s
-    return REDRAW_OFF_VALUE if chosen is None else str(chosen)
+    return str(redraw_policy.effective_period_s(chosen))
 
 
 def _choices():
-    """Every choice as (posted value, visible label), "Off" first, in the order
-    the stepper walks them."""
-    return [(REDRAW_OFF_VALUE, i18n.t(REDRAW_OFF_LABEL))] + [
+    """Every choice as (posted value, visible label), in the order the stepper
+    walks them."""
+    return [
         (str(period_s), choice_label(period_s))
         for period_s in redraw_policy.REDRAW_INTERVAL_CHOICES_S]
 
@@ -150,7 +147,7 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None)
         '<span class="fleet-tile__text">'
         '<span class="fleet-tile__head"><span class="fleet-tile__icon">%s</span>'
         '<label class="fleet-tile__label" id="%s" for="%s">%s</label></span>'
-        '<span class="fleet-tile__meta">%s</span></span>'
+        '<span class="fleet-tile__meta">%s</span>%s</span>'
         '<span class="fleet-tile__ui">%s'
         '<select id="%s" class="fleet-choice-select" name="%s" data-choice-select%s>%s</select>'
         '%s%s</span>'
@@ -160,6 +157,7 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None)
         icon_html("icon-picture", 20),
         REDRAW_LABEL_ID, REDRAW_SELECT_ID, escape_html(i18n.t(REDRAW_LABEL)),
         escape_html(i18n.t(REDRAW_CAPTION)),
+        console_only.brief_html(console_only.BRIEF_IMAGE_REFRESH),
         _stepper_html(selected, error_attrs),
         REDRAW_SELECT_ID, REDRAW_FIELD_NAME, error_attrs, _options_html(selected),
         hint_html, _field_error_html(errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID))

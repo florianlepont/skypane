@@ -9,7 +9,8 @@ than that value.
 from urllib.parse import parse_qsl, quote
 
 from companion import i18n, layout, prefs
-from companion.ui import components as ui_components, modal as ui_modal, save_bar as ui_save_bar
+from companion.ui import (
+    components as ui_components, console_only, modal as ui_modal, save_bar as ui_save_bar)
 from companion.ui.base import escape_html, validation_attrs
 
 RENAME_ROUTE = "/frame/name"
@@ -115,7 +116,8 @@ def dialog_html(device_id, name, return_to):
     carried = '<input type="hidden" name="%s" value="%s">' % (
         RETURN_FIELD, escape_html(return_to))
     return ui_modal.dialog_html(
-        slug, i18n.t(TITLE), device_route(device_id), layout.csrf_field() + carried, field,
+        slug, i18n.t(TITLE), device_route(device_id), layout.csrf_field() + carried,
+        field + console_only.helper_html(console_only.HELPER_RENAME),
         i18n.t(ui_save_bar.SAVE_TEXT), i18n.t(ui_save_bar.CANCEL_TEXT), return_to,
         open_=error is not None, return_on_close=True, variant="compact-top",
         scrim_close=True)

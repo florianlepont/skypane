@@ -2,7 +2,7 @@
 """Real-browser checks of the Fleet page in the Console from 960px: the "Fleet" back link on a
 frame screen between 960 and 1199px (in place of the phone's chips), the flat list and its
 list column, the frame's sections as hairline key-value rows with 14px icons, the pending
-screen's wizard layout, the docked bar beside the list, and the same drawing under a touch
+screen's ready-to-pair row, the docked bar beside the list, and the same drawing under a touch
 pointer with invisible 44px hit areas. The phone and the 1200px layout are measured as the
 control."""
 from datetime import datetime, timedelta, timezone
@@ -136,13 +136,12 @@ def test_the_list_screen_alone_shows_row_height_rows_and_strong_group_labels(new
         assert len(facts["rows"]) == 4
         assert all(abs(row["height"] - ROW_PX) <= 1 for row in facts["rows"]), facts["rows"]
         assert len(facts["labels"]) == 3 and len(facts["groups"]) == 3
-        line = _token_colour(page, "--console-line")
         for label in facts["labels"]:
             assert (label["size"], label["weight"], label["transform"]) == (px(SUBHEADING_PX), "700", "uppercase")
             assert label["tracking"] > 0
             assert label["colour"] == facts["text"], label
         for group in facts["groups"]:
-            assert (group["width"], group["style"], group["colour"]) == ("1px", "solid", line)
+            assert group["width"] == "0px", group  # a group has no rule above its label
 
 
 @pytest.mark.parametrize("theme", THEMES)
@@ -313,51 +312,33 @@ def test_a_state_is_never_shown_by_colour_alone(new_context, rig, theme):
 
 # --- the pending and the retired screens ---------------------------------------------------
 
-_PROGRESS = """() => {
-  const progress = document.querySelector('.console-wizard__progress');
-  if (!progress) { return null; }
+_PENDING = """() => {
   const head = document.querySelector('.fleet-head').getBoundingClientRect();
-  const panel = document.querySelector('.fleet-other').getBoundingClientRect();
-  const pb = progress.getBoundingClientRect();
-  const steps = [...progress.querySelectorAll('.console-wizard__step')].map(e => {
-    const s = getComputedStyle(e);
-    return {text: e.textContent, fits: e.scrollWidth <= e.clientWidth, weight: s.fontWeight,
-            colour: s.color, bar: s.borderTopColor, current: e.getAttribute('aria-current'),
-            done: e.dataset.step || null};
-  });
-  const count = progress.querySelector('.console-wizard__count');
-  const panelStyle = getComputedStyle(document.querySelector('.fleet-other'));
+  const panel = document.querySelector('.fleet-other');
+  const pb = panel.getBoundingClientRect();
+  const panelStyle = getComputedStyle(panel);
   const action = document.querySelector('.fleet-other a.fleet-action-button');
-  return {visible: pb.width > 0, belowHead: pb.top >= head.bottom - 0.5, abovePanel: pb.bottom <= panel.top + 0.5,
-          steps, count: count.textContent, countVisible: count.getBoundingClientRect().width > 0,
+  return {belowHead: pb.top >= head.bottom - 0.5, text: panel.textContent,
+          bars: document.querySelectorAll('.console-wizard__progress, .console-wizard__steps').length,
           shadow: panelStyle.boxShadow, radius: parseFloat(panelStyle.borderTopLeftRadius),
           action: action && {height: action.getBoundingClientRect().height, name: action.textContent.trim()},
-          icons: document.querySelectorAll('.fleet-other .console-row-icon').length,
-          text: getComputedStyle(document.querySelector('main')).color};
+          icons: document.querySelectorAll('.fleet-other .console-row-icon').length};
 }"""
 
 
 @pytest.mark.parametrize("viewport", (MID, WIDE), ids=("1000", "1280"))
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_pending_screen_shows_the_wizard_layout(new_context, rig, theme, lang, viewport):
+def test_the_pending_screen_is_a_ready_to_pair_row_with_no_step_bar(
+        new_context, rig, theme, lang, viewport):
     with console_page(
             new_context, rig.server, _frame_path(rig, "pending_id"), viewport, theme=theme,
             lang=lang) as page:
-        facts = page.evaluate(_PROGRESS)
-        accent = _token_colour(page, "--color-accent")
-        line = _token_colour(page, "--console-line")
-        assert facts["visible"] and facts["belowHead"] and facts["abovePanel"], facts
-        names = {"en": ["Prepare", "Flash", "Pair", "Online"],
-                 "fr": ["Préparer", "Flasher", "Associer", "En ligne"]}[lang]
-        count = {"en": "Step 3 of 4", "fr": "Étape 3 sur 4"}[lang]
-        assert [step["text"] for step in facts["steps"]] == names
-        assert facts["count"] == count and facts["countVisible"]
-        assert all(step["fits"] for step in facts["steps"]), facts["steps"]
-        current = [step for step in facts["steps"] if step["current"] == "step"]
-        assert [step["text"] for step in current] == [names[2]]
-        assert current[0]["weight"] == "600" and current[0]["colour"] == facts["text"]
-        assert [step["bar"] for step in facts["steps"]] == [accent, accent, accent, line]
+        facts = page.evaluate(_PENDING)
+        assert facts["belowHead"] and facts["bars"] == 0, facts
+        ready = {"en": "Ready to pair", "fr": "Prêt à être associé"}[lang]
+        assert ready in facts["text"]
+        assert "Step 3" not in page.inner_text("main") and "Étape" not in page.inner_text("main")
         assert facts["shadow"] == "none" and facts["radius"] <= 6
         pair = {"en": "Pair frame", "fr": "Associer le cadre"}[lang]
         assert facts["action"]["name"] == pair and abs(facts["action"]["height"] - CONTROL_PX) <= 1
@@ -371,8 +352,7 @@ _RETIRED = """() => {
   return {title: getComputedStyle(title).fontSize, row: row.getBoundingClientRect().height,
           button: button.getBoundingClientRect().height, name: button.textContent.trim(),
           icons: document.querySelectorAll('.fleet-other .console-row-icon').length,
-          rows: document.querySelectorAll('.fleet-other .group > li').length,
-          progress: document.querySelectorAll('.console-wizard__progress').length};
+          rows: document.querySelectorAll('.fleet-other .group > li').length};
 }"""
 
 
@@ -380,7 +360,7 @@ _RETIRED = """() => {
 def test_the_retired_screen_is_a_flat_row_with_a_compact_action(new_context, rig, viewport):
     with console_page(new_context, rig.server, _frame_path(rig, "retired_id"), viewport) as page:
         facts = page.evaluate(_RETIRED)
-        assert facts["title"] == px(TITLE_PX) and facts["rows"] == 1 and facts["progress"] == 0
+        assert facts["title"] == px(TITLE_PX) and facts["rows"] == 1
         assert facts["row"] >= ROW_PX - 1 and abs(facts["button"] - CONTROL_PX) <= 1, facts
         assert facts["name"] == "Re-activate" and facts["icons"] == 0
 

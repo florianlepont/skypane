@@ -4,22 +4,16 @@
 Administrator-only reference next to the companion catalogue (`components_page`), which stays
 as it is. The page is a Console page, so its shell carries the Console scope and every sample
 is built from the real helpers under it; a sample holder (`sample`) adds spacing and nothing
-else. The samples are fixed strings with no user data. The wizard sample is four states in
-one page whose Back, Continue and Finish are in-page links: no form, no query, nothing posted
-and no step logic.
+else. The samples are fixed strings with no user data.
 """
 from companion import i18n
 from companion.pages import health_page, system_cards, system_list
-from companion.pages.fleet_frames_list import (
-    STEP_COUNT, STEP_FLASH, STEP_ONLINE, STEP_PAIR, STEP_PREPARE)
 from companion.ui import components as ui_components, console_only, groups as ui_groups
 from companion.ui.base import escape_html, icon_html
 
 COMPONENTS_CONSOLE_ROUTE = "/components/console"
 PAGE_ID = "components-console"
 _FAMILY_ID = "components-console-%s"
-_STATE_ID = "components-wizard-step-%d"
-STEPS = (STEP_PREPARE, STEP_FLASH, STEP_PAIR, STEP_ONLINE)
 
 TITLE = i18n.msg("components.console_title", "Console components")
 PURPOSE = i18n.msg(
@@ -28,9 +22,6 @@ PURPOSE = i18n.msg(
     "pixels wide. The companion components page next to it keeps the shared look.")
 LINK_TEXT = i18n.msg("components.console_link", "Console components")
 
-_BACK = i18n.msg("components.console_back", "Back")
-_CONTINUE = i18n.msg("components.console_continue", "Continue")
-_FINISH = i18n.msg("components.console_finish", "Finish")
 
 _ITEM_CURRENT = i18n.msg("components.console_item_current", "Current item")
 _ITEM_OTHER = i18n.msg("components.console_item_other", "Another item")
@@ -99,23 +90,6 @@ _FAMILY_EDITOR_DESC = i18n.msg(
 _FAMILY_TOAST = i18n.msg("components.console_family_toast", "Toast")
 _FAMILY_TOAST_DESC = i18n.msg(
     "components.console_family_toast_desc", "Flat: no shadow, a hairline edge, a small radius.")
-_FAMILY_WIZARD = i18n.msg("components.console_family_wizard", "Wizard")
-_FAMILY_WIZARD_DESC = i18n.msg(
-    "components.console_family_wizard_desc",
-    "Four states, each with the progress of the four steps and the one current step. "
-    "Back and Continue move between the states; the sample has no step logic.")
-
-_WIZARD_PANELS = (
-    (i18n.msg("components.console_wizard_1_title", "Prepare the frame"),
-     i18n.msg("components.console_wizard_1_text", "Choose the software version for the new frame.")),
-    (i18n.msg("components.console_wizard_2_title", "Flash the frame"),
-     i18n.msg("components.console_wizard_2_text", "Write the software to the frame over USB.")),
-    (i18n.msg("components.console_wizard_3_title", "Pair the frame"),
-     i18n.msg("components.console_wizard_3_text", "Enter the code the frame shows on its screen.")),
-    (i18n.msg("components.console_wizard_4_title", "Wait for the frame"),
-     i18n.msg("components.console_wizard_4_text", "The frame reports in once it is online.")),
-)
-
 
 def sample(html):
     """A plain holder that spaces one sample. It carries no scope and no rule beyond spacing:
@@ -246,38 +220,6 @@ def _toast_sample():
         i18n.t(_TOAST_TITLE), i18n.t(_TOAST_DETAIL), role="", docked=True))
 
 
-def _action(number, kind):
-    """One in-page action of state `number`: Back to the state before, Continue to the one
-    after, Finish to the top of the page."""
-    if kind == "back":
-        return ui_components.button_html(
-            i18n.t(_BACK), "secondary", href="#" + _STATE_ID % (number - 1))
-    target = "#" + _STATE_ID % (number + 1) if kind == "continue" else "#" + PAGE_ID
-    label = _CONTINUE if kind == "continue" else _FINISH
-    return ui_components.button_html(i18n.t(label), "primary", href=target)
-
-
-def _state_html(number):
-    """State `number` (1 to 4): the progress with that step current, its one panel and the
-    actions that lead to its neighbours."""
-    titles = [i18n.t(step) for step in STEPS]
-    progress = console_only.wizard_progress_html(
-        titles, number - 1, i18n.t(STEP_COUNT) % (number, len(STEPS)))
-    heading, text = _WIZARD_PANELS[number - 1]
-    actions = ("" if number == 1 else _action(number, "back")) + _action(
-        number, "continue" if number < len(STEPS) else "finish")
-    return (
-        '<section class="console-wizard" id="%s">%s'
-        '<div class="console-wizard__panel"><h3 class="text-heading">%s</h3><p>%s</p></div>'
-        '<div class="console-wizard__actions">%s</div></section>'
-    ) % (_STATE_ID % number, progress, _t(heading), _t(text), actions)
-
-
-def wizard_states():
-    """The four wizard states, in order."""
-    return [_state_html(number) for number in range(1, len(STEPS) + 1)]
-
-
 def _family(slug, title, description, body_html):
     label_id = (_FAMILY_ID % slug) + "-title"
     return (
@@ -288,7 +230,7 @@ def _family(slug, title, description, body_html):
 
 
 def render():
-    """The page body: one section per Console variant, the wizard last."""
+    """The page body: one section per Console variant."""
     families = (
         ("sidebar-item", _FAMILY_SIDEBAR, _FAMILY_SIDEBAR_DESC, _sidebar_sample()),
         ("key-value-rows", _FAMILY_ROWS, _FAMILY_ROWS_DESC, _rows_sample()),
@@ -298,7 +240,6 @@ def render():
         ("back-link", _FAMILY_BACK, _FAMILY_BACK_DESC, sample(back_link_sample())),
         ("editor-pictures", _FAMILY_EDITOR, _FAMILY_EDITOR_DESC, _editor_sample()),
         ("toast", _FAMILY_TOAST, _FAMILY_TOAST_DESC, _toast_sample()),
-        ("wizard", _FAMILY_WIZARD, _FAMILY_WIZARD_DESC, sample("".join(wizard_states()))),
     )
     return '<div id="%s">%s</div>' % (
         PAGE_ID, "".join(_family(*family) for family in families))

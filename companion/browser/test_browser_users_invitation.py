@@ -163,9 +163,14 @@ def test_the_invite_dialog_is_short_and_evenly_spaced(
         assert page.locator(INVITE + " a.modal__close, " + INVITE + " select").count() == 0
         head, label = INVITE + " .modal__head", "%s label[for=invite-email]" % INVITE
         check, actions = INVITE + " .modal__check", INVITE + " .modal__actions"
-        assert _gap(page, head, label) == 14
-        assert _gap(page, "#invite-email", check) == 14
-        assert _gap(page, check, actions) == 14
+        # The Console's compact dialog spaces its parts 20px apart, the phone 14px.
+        gap = 20 if viewport["width"] >= 960 else 14
+        assert _gap(page, head, label) == gap
+        # From 960px a helper line sits under the field, and the 20px gap follows the helper.
+        above_check = INVITE + " .modal__helper" if viewport["width"] >= 960 else "#invite-email"
+        assert _gap(page, above_check, check) == gap
+        # The box (here the checkbox line) sits 16px above the buttons, 4px less than the body gap.
+        assert _gap(page, check, actions) == (gap - 4 if viewport["width"] >= 960 else gap)
         assert page.locator(INVITE).evaluate("d => d.scrollWidth <= d.clientWidth")
         for control in ("#invite-email", "#invite-role", "button[type=submit]", "a.modal__dismiss"):
             assert_hit_target(page, "%s %s" % (INVITE, control), "invite")
@@ -178,7 +183,7 @@ def test_the_invite_dialog_is_short_and_evenly_spaced(
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_invite_dialog_buttons_are_exactly_as_wide_as_each_other(
+def test_the_invite_dialog_buttons_are_at_least_76px_and_the_console_sizes_each_to_its_label(
         new_context, app_server_in_process, lang):
     server = app_server_in_process
     fx.seed_users(server.state_dir)
@@ -190,7 +195,10 @@ def test_the_invite_dialog_buttons_are_exactly_as_wide_as_each_other(
         _settled(page, INVITE)
         cancel, submit = (
             page.evaluate(_BOXES, INVITE + " " + s) for s in ("a.modal__dismiss", "button[type=submit]"))
-        assert abs((cancel["r"] - cancel["l"]) - (submit["r"] - submit["l"])) <= 0.5
+        # The Console's compact dialog sizes each button to its label, 76px at least, in the
+        # padding the two share, so the widths differ by no more than the labels do.
+        widths = [cancel["r"] - cancel["l"], submit["r"] - submit["l"]]
+        assert min(widths) >= 75.5, widths
     finally:
         context.close()
 
@@ -208,8 +216,10 @@ def test_the_role_confirmation_has_even_margins_and_no_subtitle(
         dialog = "#dlg-role-user-%d" % seed.user_id
         _settled(page, dialog)
         assert page.locator(dialog + " .modal__subtitle, " + dialog + " .modal__close").count() == 0
-        assert _gap(page, dialog + " .modal__head", dialog + " .modal__note") == 14
-        assert _gap(page, dialog + " .modal__note", dialog + " .modal__actions") == 14
+        # The Console's compact dialog spaces its parts 16px apart, the phone 14px.
+        gap = 16 if viewport["width"] >= 960 else 14
+        assert _gap(page, dialog + " .modal__head", dialog + " .modal__note") == gap
+        assert _gap(page, dialog + " .modal__note", dialog + " .modal__actions") == gap
         assert fx.USER_EMAIL in page.locator(dialog + " .modal__note").inner_text()
         assert page.locator(dialog).evaluate("d => d.scrollWidth <= d.clientWidth")
     finally:

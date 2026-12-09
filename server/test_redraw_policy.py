@@ -49,9 +49,33 @@ def test_an_unknown_check_interval_leaves_the_period_off(check):
     assert redraw_policy.active_period_s(3600, check) is None
 
 
-def test_no_saved_period_is_never_active():
-    assert redraw_policy.active_period_s(None, 300) is None
-    assert redraw_policy.active_period_s(1000, 300) is None
+def test_the_default_period_is_fifteen_minutes_and_is_one_of_the_choices():
+    assert redraw_policy.DEFAULT_REDRAW_INTERVAL_S == 900
+    assert redraw_policy.DEFAULT_REDRAW_INTERVAL_S in redraw_policy.REDRAW_INTERVAL_CHOICES_S
+
+
+@pytest.mark.parametrize("saved", [None, 1000, 0, True, "900", 12.5])
+def test_a_missing_or_unlisted_saved_period_means_the_default(saved):
+    assert redraw_policy.effective_period_s(saved) == 900
+
+
+@pytest.mark.parametrize("saved", CHOICES)
+def test_a_listed_saved_period_is_kept(saved):
+    assert redraw_policy.effective_period_s(saved) == saved
+
+
+def test_no_saved_period_holds_the_picture_for_the_default_when_checks_are_faster():
+    assert redraw_policy.active_period_s(None, 300) == 900
+    assert redraw_policy.active_period_s(1000, 300) == 900
+
+
+@pytest.mark.parametrize("check", [900, 1800, 43200])
+def test_the_default_changes_nothing_for_a_frame_checking_no_faster_than_it(check):
+    assert redraw_policy.active_period_s(None, check) is None
+
+
+def test_the_default_is_not_active_while_the_check_interval_is_unknown():
+    assert redraw_policy.active_period_s(None, None) is None
 
 
 BASE_CFG = {

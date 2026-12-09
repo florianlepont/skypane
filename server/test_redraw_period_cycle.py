@@ -2,7 +2,7 @@
 """The saved redraw period through the real poll cycle: the flight picture is
 held until the period has passed, a settings change releases the hold, the
 freshest detection is shown when it ends, hold and status screens are never
-delayed, and with the setting absent nothing differs.
+delayed, and with nothing saved the default period (15 minutes) applies.
 
 Everything is read from panel.bin and poll_state.json after real
 poll_cycle.run_once() calls driven by a fake clock.
@@ -118,12 +118,12 @@ def hash_sequence(clock, state_dir, cycles=16):
     return [cycle(clock, state_dir, snapshot(step // 3)) for step in range(cycles)]
 
 
-# --- off by default: nothing differs -------------------------------------
+# --- the default period: nothing saved holds for 15 minutes --------------
 
 
-def test_without_a_saved_period_each_new_aircraft_changes_the_panel(tmp_path, clock):
+def test_a_frame_checking_no_faster_than_the_default_changes_at_every_new_aircraft(tmp_path, clock):
     state_dir = str(tmp_path)
-    prepare(state_dir, period_s=None)
+    prepare(state_dir, period_s=None, wake_interval_s=redraw_policy.DEFAULT_REDRAW_INTERVAL_S)
     first = cycle(clock, state_dir, snapshot(0))
     second = cycle(clock, state_dir, snapshot(1), advance_s=120)
     assert first is not None and second not in (None, first)
@@ -131,10 +131,34 @@ def test_without_a_saved_period_each_new_aircraft_changes_the_panel(tmp_path, cl
     assert KEY not in keys and SIGNATURE_KEY not in keys
 
 
+def test_without_a_saved_period_the_picture_is_held_for_the_default_period(tmp_path, clock):
+    state_dir = str(tmp_path)
+    prepare(state_dir, period_s=None)
+    first = cycle(clock, state_dir, snapshot(0))
+    first_at = clock["t"]
+    assert first is not None and state_store.load_poll_state(state_dir)[KEY] == first_at
+    default_s = redraw_policy.DEFAULT_REDRAW_INTERVAL_S
+    for step in range(1, default_s // STEP_S):
+        assert cycle(clock, state_dir, snapshot(step // 3 + 1)) == first, step
+    due = cycle(clock, state_dir, snapshot(500))
+    assert clock["t"] - first_at == default_s and due != first
+
+
+def test_nothing_saved_holds_exactly_like_the_default_saved_explicitly(tmp_path, clock):
+    implicit_dir = str(tmp_path / "implicit")
+    os.makedirs(implicit_dir)
+    prepare(implicit_dir, period_s=None)
+    implicit = hash_sequence(clock, implicit_dir, cycles=40)
+    explicit_dir = str(tmp_path / "explicit")
+    os.makedirs(explicit_dir)
+    prepare(explicit_dir, period_s=redraw_policy.DEFAULT_REDRAW_INTERVAL_S)
+    assert hash_sequence(clock, explicit_dir, cycles=40) == implicit
+
+
 def test_a_period_not_longer_than_the_check_interval_behaves_as_without_one(tmp_path, clock):
     baseline_dir = str(tmp_path / "baseline")
     os.makedirs(baseline_dir)
-    prepare(baseline_dir, period_s=None)
+    prepare(baseline_dir, period_s=None, wake_interval_s=redraw_policy.DEFAULT_REDRAW_INTERVAL_S)
     expected = hash_sequence(clock, baseline_dir)
     expected_keys = sorted(state_store.load_poll_state(baseline_dir))
     assert len(set(expected)) > 1
@@ -322,13 +346,20 @@ def test_a_low_battery_still_holds_the_period_with_no_battery_floor(tmp_path, cl
 # --- poll-state keys exist only while a period is active -----------------
 
 
-def test_the_period_keys_are_removed_when_the_period_is_cleared(tmp_path, clock):
+def test_the_period_keys_are_removed_when_the_period_no_longer_applies(tmp_path, clock):
     state_dir = str(tmp_path)
     prepare(state_dir)
     cycle(clock, state_dir, snapshot(0))
     stored = state_store.load_poll_state(state_dir)
     assert KEY in stored and SIGNATURE_KEY in stored
+    # Clearing the saved period restores the default one, which still holds a 5 minute check...
     device_config.save_device_config(state_dir, redraw_interval_s=device_config.CLEAR_REDRAW_INTERVAL)
+    cycle(clock, state_dir, snapshot(0))
+    stored = state_store.load_poll_state(state_dir)
+    assert KEY in stored and SIGNATURE_KEY in stored
+    # ...and the keys go once the check is no faster than the default.
+    device_config.save_device_config(
+        state_dir, wake_interval_s=redraw_policy.DEFAULT_REDRAW_INTERVAL_S)
     cycle(clock, state_dir, snapshot(0))
     stored = state_store.load_poll_state(state_dir)
     assert KEY not in stored and SIGNATURE_KEY not in stored

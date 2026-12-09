@@ -13,7 +13,7 @@ import datetime
 from typing import NamedTuple
 
 from companion import device_scope, frame_status, i18n
-from companion.ui import modal as ui_modal
+from companion.ui import console_only, modal as ui_modal
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html, validation_attrs
@@ -241,12 +241,14 @@ def reassign_dialog_html(row, view):
             validation_attrs("select"), _owner_options(view),
             _t(_REASSIGN_CHOOSE_HINT)))
     # The one sentence is shown; the two effects sit behind the disclosure: a tick
-    # when nothing is lost, a warning mark when something is.
-    checks = ui_modal.more_html(
-        '<ul class="modal__effects">%s%s</ul>' % (
-            _check_item(i18n.t(_REASSIGN_KEPT), ok=True),
-            _check_item(i18n.t(_REASSIGN_CO_MANAGERS), ok=False)))
-    sentence_html = '<p class="text-body">%s</p>' % _esc(sentence)
+    # when nothing is lost, a warning mark when something is. The Console draws the
+    # same list as a box, with no sentence and no disclosure.
+    effects = '<ul class="modal__effects">%s%s</ul>' % (
+        _check_item(i18n.t(_REASSIGN_KEPT), ok=True),
+        _check_item(i18n.t(_REASSIGN_CO_MANAGERS), ok=False))
+    checks = ui_modal.more_html(effects) + console_only.wrap_html(
+        "div", "modal__effects-box", effects)
+    sentence_html = '<p class="text-body modal__intro">%s</p>' % _esc(sentence)
     return ui_modal.dialog_html(
         _slug("dlg-reassign", row.frame_id),
         i18n.t(_TITLE_REASSIGN) % _display_name(row),
@@ -309,7 +311,6 @@ ACTION_PERSONAL_VIEW = _ACTION_PERSONAL_VIEW
 OPEN_PERSONAL_ARIA = _OPEN_PERSONAL_ARIA
 ACTION_REACTIVATE = _ACTION_REACTIVATE
 PAIR_SUBMIT = _PAIR_SUBMIT
-WAITING_FOR_PAIRING = _WAITING_FOR_PAIRING
 PREPARE_TITLE = _PREPARE_TITLE
 slug = _slug
 display_name = _display_name

@@ -18,12 +18,15 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   --console-sidebar: var(--color-canvas);
   --console-line: #E3E7ED;
   --console-tint: #EAEEF3;
+  /* The tint of every second row of a list, table or section: lighter than the tint of a
+   * selection or a hover. */
+  --console-zebra: #F4F6F9;
   /* The edge of an input, select or search field: at least 3:1 against the page, the sidebar
    * and the tint. The hairline above is for row separators only. */
   --console-line-strong: #79818F;
-  --console-sidebar-w: 188px;
+  --console-sidebar-w: 196px;
   --console-control-h: 30px;
-  --console-item-h: 30px;
+  --console-item-h: 34px;
   --console-row-h: 36px;
   --console-table-row-h: 34px;
   --console-list-w: 360px;
@@ -39,6 +42,9 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   --console-field-touch-size: 16px;
   --console-subheading-size: 13px;
   --console-subheading-tracking: 0.05em;
+  /* The room above a section heading after the first and below every heading. */
+  --console-section-gap: 56px;
+  --console-heading-gap: 18px;
 }
 
 /* Auto-dark: the colours only; the lengths do not depend on the theme. */
@@ -48,6 +54,7 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
     --console-sidebar: var(--sky-top);
     --console-line: #262C3B;
     --console-tint: #202636;
+    --console-zebra: #1A1F2D;
     --console-line-strong: #737B8E;
   }
 }
@@ -58,6 +65,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   --console-sidebar: var(--sky-top);
   --console-line: #262C3B;
   --console-tint: #202636;
+  --console-zebra: #1A1F2D;
   --console-line-strong: #737B8E;
 }
 
@@ -168,7 +176,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   /* The title row keeps its height; its mark lines up with the icons of the items below. */
   .dashboard-shell--console .dashboard-sidebar > .brand {
-    padding-inline: var(--space-sm);
+    padding-inline: var(--space-10);
+    margin-bottom: var(--space-sm);
   }
 
   /* The groups below the title row carry the navigation. */
@@ -183,8 +192,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * just above Sign out. */
   .dashboard-shell--console .nav-group {
     gap: 0;
-    margin-top: var(--space-sm);
-    padding-top: var(--space-sm);
+    margin-top: var(--space-12);
+    padding-top: var(--space-12);
     border-top: 1px solid var(--console-line);
   }
 
@@ -199,8 +208,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .nav-group .nav-group__label {
-    padding: 0 var(--space-sm);
-    margin-bottom: var(--space-xs);
+    padding: 0 var(--space-10);
+    margin-bottom: var(--space-sm);
   }
 
   .dashboard-shell--console .sidebar-footer {
@@ -217,8 +226,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-sizing: border-box;
     min-height: var(--console-item-h);
     height: var(--console-item-h);
-    padding: 0 var(--space-sm);
-    gap: var(--space-sm);
+    padding: 0 var(--space-10);
+    gap: var(--space-10);
     font-size: var(--font-label-size);
     font-weight: var(--weight-regular);
     border-radius: var(--radius-control);
@@ -250,8 +259,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-sizing: border-box;
     min-height: var(--console-item-h);
     height: var(--console-item-h);
-    padding: 0 var(--space-sm);
-    gap: var(--space-sm);
+    padding: 0 var(--space-10);
+    gap: var(--space-10);
     font-size: var(--font-label-size);
     font-weight: var(--weight-regular);
     border-radius: var(--radius-control);
@@ -282,6 +291,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     min-height: var(--console-control-h);
     min-width: var(--console-control-h);
     padding-inline: var(--space-12);
+  }
+
+  /* The page header's trigger (Invite a user) is drawn as the other buttons (see the compact
+   * buttons below); its plus is the one in its words, so the icon is not drawn. */
+  .dashboard-shell--console .page-header__action-icon {
+    display: none;
   }
 
   .dashboard-shell--console .btn.btn--icon,
@@ -423,15 +438,21 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
  * hairline-separated key-value rows instead of tiles and cards. Nothing here draws a shadow,
  * a blur, a fill other than the page colour, or a radius above the Console radius. */
 @media screen and (min-width: 960px) {
-  /* The list: group labels carry the sub-heading voice (set above for every section label)
-   * with a hairline above each group; rows are one row-height line. */
+  /* The list: group labels carry the sub-heading voice (set above for every section label);
+   * groups are told apart by the room above a label and not by a rule; rows are one
+   * row-height line. */
   .dashboard-shell--console .fleet-list-group {
-    margin: 0;
-    padding-top: var(--space-sm);
-    border-top: 1px solid var(--console-line);
+    margin: var(--space-lg) 0 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .fleet-list-group:first-of-type {
+    margin-top: var(--space-md);
   }
 
   .dashboard-shell--console .fleet-list-group > .section-label {
+    margin: 0 0 var(--console-heading-gap);
     padding: 0 var(--space-sm);
   }
 
@@ -510,6 +531,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-prepare-button,
+  .dashboard-shell--console a.page-header__action,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action {
     height: var(--console-control-h);
@@ -548,17 +570,17 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     gap: 0;
   }
 
-  /* A section after the first starts with one rule, 24px below the previous section and 16px
-   * above its heading: the heading, not a line under every row, tells sections apart. */
+  /* A section after the first starts with the section gap and no rule: the bold heading, and
+   * the room above it, tell sections apart. */
   .dashboard-shell--console .fleet-frame .fleet-blocks > .group-block ~ .group-block,
   .dashboard-shell--console :is(.fleet-versions, .release-policy-page) > * + :is(.group-block, .update-versions) {
-    margin-top: var(--space-lg);
-    padding-top: var(--space-md);
-    border-top: 1px solid var(--console-line);
+    margin-top: var(--console-section-gap);
+    padding-top: 0;
+    border-top: 0;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-blocks .section-label {
-    margin: 0 0 var(--space-sm);
+    margin: 0 0 var(--console-heading-gap);
     padding: 0 var(--space-sm);
   }
 
@@ -715,7 +737,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] > .fleet-tile__value::before,
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__value::before {
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__value::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] > .fleet-tile__meta:not(:empty, :has(.fleet-stats))::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__meta:not(:empty)::before {
     content: "";
     display: inline-block;
     width: 6px;
@@ -732,13 +756,65 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     text-align: end;
   }
 
+  /* The status words come first and the value (the level, the version) sits at the right, just
+   * before Details. The dot that went with the value goes with the words. The markup order is
+   * the phone's, so this is an `order`, and only a row that has both parts swaps. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__meta {
+    order: 1;
+    flex: 1 1 0;
+    max-width: none;
+    min-width: 0;
+    font-size: var(--font-body-size);
+    text-align: start;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__value {
+    order: 2;
+    flex: 0 0 auto;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__value::before {
+    content: none;
+  }
+
+  /* The last-contact row: the verdict, then "3 min ago · Next wake 16:25" on one line. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile > .fleet-tile__meta:has(.fleet-stats) {
+    flex: 0 0 auto;
+    max-width: none;
+    white-space: nowrap;
+    font-size: var(--font-caption-size);
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stats {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stat {
+    display: inline-flex;
+    gap: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stat + .fleet-stat::before {
+    content: "·";
+    margin-inline: var(--space-6);
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stat__v {
+    font-weight: var(--weight-regular);
+  }
+
+  /* The battery's sparkline is not drawn in the Console. */
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__spark {
-    flex: none;
-    width: 64px;
-    height: 16px;
+    display: none;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__more {
+    order: 3;
     flex: none;
     margin: 0;
     padding: 0;
@@ -771,39 +847,60 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__body {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: baseline;
-    column-gap: var(--space-sm);
+    column-gap: var(--space-md);
+    min-width: 0;
   }
 
-  /* A control row stacks its text line over its controls, which start under the value. */
+  /* A setting is one line: the key, its short description in the middle column (the longer
+   * sentences and the value readout are not drawn), and the control at the right edge. The
+   * 5, 15, 30, 60 strip is not drawn: the stepper's field takes any whole number of minutes
+   * from 1 to 60, so every value stays reachable. */
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-sm);
-    padding-block: var(--space-sm);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-md);
+    /* The room under the control keeps its touch extension clear of the next row's. */
+    padding-block: var(--space-sm) var(--space-12);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__text > :is(.fleet-tile__value, .fleet-tile__meta),
+  .dashboard-shell--console .fleet-frame .fleet-tile--switch .fleet-tile__text > .fleet-tile__meta,
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__hint,
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-presets {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile__brief {
+    display: block;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-width: 0;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    text-align: start;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__ui {
+    display: flex;
+    flex: none;
     flex-flow: row wrap;
     align-items: center;
-    flex: none;
+    justify-content: flex-end;
     column-gap: var(--space-md);
-    row-gap: var(--space-sm);
-    max-width: 30rem;
-    margin-inline-start: calc(var(--console-key-w) + var(--space-md));
+    row-gap: var(--space-xs);
+    max-width: 50%;
+    margin: 0;
   }
 
-  /* The stepper and the 5, 15, 30, 60 strip share a line while the column holds both; the
-   * strip then gives way to the next line. Everything else under them takes a line of its own. */
-  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :not(.fleet-stepper, .fleet-presets) {
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :not(.fleet-stepper, select) {
     flex: 0 0 100%;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-presets {
-    flex: 0 1 15rem;
-    width: auto;
-    min-width: 12rem;
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > select {
+    flex: 0 0 11rem;
+    width: 11rem;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-stepper {
@@ -830,84 +927,13 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: none;
   }
 
-  /* The pending and retired screens: the one step panel is a flat row under the progress. */
+  /* The pending and retired screens: the one action panel is a flat row under the title. */
   .dashboard-shell--console .fleet-other {
     margin-top: var(--space-sm);
   }
-
-  /* The progress of a wizard: the count in words, then one bar and label per step. Done
-   * and current steps draw their bar in the accent colour; the current label is semi-bold in
-   * the text colour, the others secondary. The count and `aria-current` carry the state. */
-  .dashboard-shell--console .console-wizard__progress {
-    display: block;
-    margin: 0 0 var(--space-sm);
-  }
-
-  .dashboard-shell--console .console-wizard__count {
-    margin: 0 0 var(--space-xs);
-    font-size: var(--font-caption-size);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .dashboard-shell--console .console-wizard__steps {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: var(--space-xs);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .dashboard-shell--console .console-wizard__step {
-    min-width: 0;
-    padding-top: var(--space-xs);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border-top: 3px solid var(--console-line);
-    font-size: var(--font-caption-size);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .dashboard-shell--console .console-wizard__step[data-step="done"] {
-    border-top-color: var(--color-accent);
-  }
-
-  .dashboard-shell--console .console-wizard__step[aria-current="step"] {
-    border-top-color: var(--color-accent);
-    font-weight: var(--weight-semibold);
-    color: var(--color-text);
-  }
 }
 
-/* The one step of a wizard and its actions. The panel is the heading and one line of content on
- * the page colour; the actions sit at the right, Back before Continue, as compact controls. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console .console-wizard__panel {
-    margin: 0 0 var(--space-sm);
-    padding: var(--space-sm) 0;
-    border-block: 1px solid var(--console-line);
-    border-radius: 0;
-    font-size: var(--font-body-size);
-  }
-
-  .dashboard-shell--console .console-wizard__panel > h3 {
-    margin: 0 0 var(--space-xs);
-    font-size: var(--font-heading-size);
-    font-weight: var(--weight-semibold);
-  }
-
-  .dashboard-shell--console .console-wizard__panel > p {
-    margin: 0;
-  }
-
-  .dashboard-shell--console .console-wizard__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-sm);
-  }
-
   /* The Console components page: a sample holder spaces its sample and a family spaces its
    * section. Neither draws anything; the page's own shell is what makes the sample look like
    * the Console. */
@@ -928,9 +954,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     max-width: var(--console-sidebar-w);
   }
 
-  .dashboard-shell--console .console-wizard + .console-wizard {
-    margin-top: var(--space-lg);
-  }
 
   /* The System view's second footer link, for the Console only. */
   .dashboard-shell--console .fleet-system-footer__console {
@@ -1115,7 +1138,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console :is(.fleet-versions, .release-policy) .section-label,
   .dashboard-shell--console .update-versions .update-hist__title {
-    margin: 0 0 var(--space-sm);
+    margin: 0 0 var(--console-heading-gap);
     padding: 0 var(--space-sm);
   }
 
@@ -1179,6 +1202,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
  * overlap and the drawn controls stay on top. */
 @media screen and (min-width: 960px) and (any-pointer: coarse), screen and (min-width: 960px) and (pointer: coarse) {
   .dashboard-shell--console .btn,
+  .dashboard-shell--console a.page-header__action,
   .dashboard-shell--console dialog.modal .modal__actions > button,
   .dashboard-shell--console dialog.modal .modal__actions > form > button,
   .dashboard-shell--console dialog.modal .modal__actions > a.modal__dismiss {
@@ -1189,6 +1213,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * what is missing, so a bordered and a borderless button both end 44px tall, and a control
    * narrower than 44px grows sideways too. */
   .dashboard-shell--console .btn::after,
+  .dashboard-shell--console a.page-header__action::after,
   .dashboard-shell--console dialog.modal .modal__actions > button::after,
   .dashboard-shell--console dialog.modal .modal__actions > form > button::after,
   .dashboard-shell--console dialog.modal .modal__actions > a.modal__dismiss::after {

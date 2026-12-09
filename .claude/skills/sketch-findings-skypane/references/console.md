@@ -39,7 +39,7 @@ is the one place its rules are written; the page that shows every variant in the
 
 - No shadow and no blur anywhere in the scope, a dialog backdrop included, and one flat page colour.
 - A radius is at most 6px (4px for a chip); circles, switches and status dots keep their round shape.
-- No card, tile or glass: a block is a run of rows on the page colour. A row carries no rule of its own; a section has one hairline above its heading, and a table header is plain over one hairline.
+- No card, tile or glass: a block is a run of rows on the page colour. A row carries no rule of its own, and neither does a section: the room above a heading (`--console-section-gap`, 56px, never above the first) and below it (`--console-heading-gap`, 18px) separates sections. A table header is plain over one hairline. Every second row of a list, table or section has the light `--console-zebra` tint; a selected, hovered or warning row keeps its own.
 - A control is drawn 30px high for every pointer; a coarse pointer adds only an invisible 44px hit area, never a bigger
   control and never more space (see [Touch](#touch)).
 - A hairline is never the only edge of a control: a field, select, search field and chip use the strong edge.
@@ -51,7 +51,7 @@ is the one place its rules are written; the page that shows every variant in the
   colour literal outside a custom-property definition.
 - The Console sidebar has no Console link; a "My frames" link sits above Account.
 - A type row of the Editor keeps the dimmed picture it inherits.
-- Every new string is an `i18n.msg` with a French entry and fits the 188px sidebar.
+- Every new string is an `i18n.msg` with a French entry and fits the 196px sidebar.
 
 ## Which component for which job
 
@@ -64,7 +64,6 @@ is the one place its rules are written; the page that shows every variant in the
 | Many things with several columns | [Table](#table) | rows with columns faked by spacing |
 | Blocks of detail most readers skip, state first | [Details row](#details-row) | tiles with a topic group below |
 | Return from a frame screen to the list between 960 and 1199px | [Back link](#back-link) | the phone's frame chips |
-| Where a thing stands in a known sequence | [Wizard progress](#wizard-progress), with the [Wizard step](#wizard-step) panel when the step is its own screen | a numbered card |
 | A picture beside a name | [Editor thumbnail](#editor-thumbnail), or the [Dashed slot](#dashed-slot) when it is missing | a large picture |
 | Something just happened | [Toast](#toast) | a dialog |
 | Anything else: buttons, fields, switches, filters, menus, steps | [Other Console controls and patterns](#other-console-controls-and-patterns) | a new look for a shared component |
@@ -83,15 +82,16 @@ the shared tokens.
 | `--console-sidebar` | `#F1F3F6` | `#12151D` | the sidebar column; Light is the shared canvas colour, Dark the sky top |
 | `--console-line` | `#E3E7ED` | `#262C3B` | row separators and section hairlines, never the only edge of a control |
 | `--console-tint` | `#EAEEF3` | `#202636` | the current item, a selected row, hover, the picture box of an Editor row, an opened detail panel |
+| `--console-zebra` | `#F4F6F9` | `#1A1F2D` | every second row of a list, table or section: lighter than the tint, with no border |
 | `--console-line-strong` | `#79818F` | `#737B8E` | the edge of an input, select, search field, chip, pager button and dashed slot |
 
 ### Lengths
 
 | Token | Value | Used for |
 |-------|-------|----------|
-| `--console-sidebar-w` | `188px` | the sidebar column; the shell grid, the docked unsaved-changes bar and the toast regions all read it |
+| `--console-sidebar-w` | `196px` | the sidebar column; the shell grid, the docked unsaved-changes bar and the toast regions all read it |
 | `--console-control-h` | `30px` | the drawn height of a button, field, select, switch button, add chip and segmented track |
-| `--console-item-h` | `30px` | a sidebar item |
+| `--console-item-h` | `34px` | a sidebar item |
 | `--console-row-h` | `36px` | a list row, a key-value row, a details summary, a version row |
 | `--console-table-row-h` | `34px` | a table row and its header |
 | `--console-list-w` | `360px` | the Fleet list column from 1200px |
@@ -104,6 +104,8 @@ the shared tokens.
 | `--console-field-touch-size` | `16px` | the text size of an input or select under a coarse pointer |
 | `--console-subheading-size` | `13px` | the sub-heading voice |
 | `--console-subheading-tracking` | `0.05em` | the letter spacing of the sub-heading voice |
+| `--console-section-gap` | `56px` | the room above a section heading after the first |
+| `--console-heading-gap` | `18px` | the room below a section heading |
 
 ### Remapped on the scope
 
@@ -123,7 +125,7 @@ The scope also re-declares shared tokens, so every shared component flattens wit
 | Role | Size | Weight | Used for |
 |------|------|--------|----------|
 | Page title | 19px | bold, tracking -0.01em | the one page heading |
-| Heading, card title | 14px | semi-bold | headings inside a page, dialog titles, the wizard panel title |
+| Heading, card title | 14px | semi-bold | headings inside a page, dialog titles |
 | Body, label | 14px | regular | rows, fields, controls, sidebar items |
 | Caption | 13px | regular, secondary ink | a row's detail line, state words, hints, Activity and Editor figures |
 | Table header | 13px | semi-bold, secondary ink in the Editor | the head row of a table |
@@ -143,8 +145,6 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 | Table | `.users-table` | 34px rows | [sample](/components/console#components-console-table) |
 | Details row | `.system-list__row` | 36px summary, 14px icon | [sample](/components/console#components-console-details-rows) |
 | Back link | `.console-back` | 30px high, 16px chevron | [sample](/components/console#components-console-back-link) |
-| Wizard progress | `.console-wizard__progress`, `.console-wizard__step` | 3px bar, 13px label | [sample](/components/console#components-console-wizard) |
-| Wizard step | `.console-wizard__panel`, `.console-wizard__actions` | 30px actions | [sample](/components/console#components-wizard-step-2) |
 | Editor thumbnail | `.airlines-lead` | 44 by 26px | [sample](/components/console#components-console-editor-pictures) |
 | Dashed slot | `.airlines-missing__slot` | 44 by 26px | [sample](/components/console#components-console-editor-pictures) |
 | Toast | `.toast` | flat, 6px radius | [sample](/components/console#components-console-toast) |
@@ -155,6 +155,7 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 | Add chip | none | 30px square, 16px icon | none |
 | Filter bar and chips | none | 30px | none |
 | Row menu | none | 30px trigger and items | none |
+| Zebra rows | `.row` | every second row on `--console-zebra`, no rule | [sample](/components/console#components-console-key-value-rows) |
 | Dialog action row | none | 30px buttons | none |
 | Unsaved-changes bar | none | docked beside the sidebar | none |
 | Plain steps | none | hairline steps | none |
@@ -162,7 +163,7 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 
 ### Sidebar item
 
-A link of 30px (`--console-item-h`) at 14px with a 16px icon. The current item is a plain tint (`--console-tint`) with
+A link of 34px (`--console-item-h`) at 14px with a 16px icon, 10px inline padding and a 10px icon gap; 8px under a group label, 12px above and below the hairline between groups. The current item is a plain tint (`--console-tint`) with
 semi-bold text and `aria-current="page"`, never an accent fill; hover is a lighter tint. The sidebar is a flat,
 full-height column on `--console-sidebar` with one hairline on its right edge. Its group label ("Admin") uses the
 sub-heading voice, the only hairline is the one between two groups, and the last group (My frames, Account) is pinned
@@ -216,20 +217,6 @@ at the top of a frame screen. It is shown from 960 to 1199px, where the list and
 phone's frame chips are hidden; elsewhere its `hidden` attribute keeps it out of layout and out of the accessibility
 tree. The Battery and Versions pages have their own 30px back link to the frame (`.fleet-back`).
 
-### Wizard progress
-
-`wizard_progress_html` in `companion/ui/console_only.py`: the count in words ("Step 3 of 4"), then one bar and one
-label per step. A step before the current one carries `data-step="done"`, the current one `aria-current="step"`
-(semi-bold, text colour); done and current bars are drawn in the accent colour, the others in `--console-line`. The
-words are the cue that does not rely on colour. A pending frame shows the four steps (Prepare, Flash, Pair, Online)
-with no Back or Continue and no step logic.
-
-### Wizard step
-
-The one panel under the progress: a heading and one line of content between two hairlines, then the actions at the
-right, Back as a secondary and Continue or Finish as a primary 30px button. The Console components page shows four
-states whose actions are in-page links; the sample has no step logic.
-
 ### Editor thumbnail
 
 A decorative 44 by 26px picture on the tint before an airline's name (`.airlines-lead`, Console-only markup). The sheet
@@ -262,6 +249,23 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Filter bar and chips.** A 30px search field and 30px chips with the strong edge; the scrolling strip keeps its edge
   and its checked colour.
 - **Row menu.** A 30px icon trigger, a flat panel on a hairline, 30px items, the danger entry kept.
+- **Compact dialog.** The rename, invite and reassign dialogs (and the other compact ones): a 16px semi-bold title, a
+  13px muted label over a 30px field, an optional muted 13px helper line under it (`.modal__helper`, Console-only markup:
+  "This name appears in your list of frames.", "You get a link to send them. It is shown only once."), 16px between
+  blocks, and Cancel and the action at their natural width (at least 76px, text centred) at the right edge, Cancel
+  first. The Reassign dialog has no sentence, no "More details" disclosure and no choose-an-owner hint; what the change
+  does is a box (0.5px edge, 8px radius, a hairline between lines, 10px above and below each, 13px text, 16px icons) in
+  view, a second copy of the disclosure's list that is Console-only markup. The invite field is a plain text field with
+  `inputmode="email"`, `autocapitalize="off"` and `autocorrect="off"` so a browser offers no address suggestions; the
+  server validates the address. The Administrator checkbox stays under the field.
+- **Battery summary.** The Battery page has one title and no frame: one line of the level, the voltage, a status tag and,
+  at the right edge, when it was read; a 180px chart with the low-battery line dashed and no tinted band; the history
+  download is a 30px secondary button with a download icon at the end of the page header (Console-only markup; the link
+  under the card is not drawn). No ring gauge.
+- **State row of Versions.** One row under the "State" heading: "Software", what the frame runs (or the update on
+  offer, with its Install button at the right) and when it was installed. The frame's facts and the link to the fleet
+  policy are not drawn; a release is a line with 20px pills and a 30px secondary button (76px at least, text centred) at
+  the right edge.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice

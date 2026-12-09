@@ -40,6 +40,7 @@ import companion_render_snapshot  # noqa: E402
 import console_release_support  # noqa: E402
 import fleet_console_support as fx  # noqa: E402
 from companion import auth  # noqa: E402
+from companion.browser.test_browser_console_helpers import _open as open_page  # noqa: E402
 from companion.browser.test_browser_ux_helpers import seed_state_dir  # noqa: E402
 
 EXIT_INSIDE_REPOSITORY = 2
@@ -116,8 +117,9 @@ def shoot(browser, base_url, session, target, out_dir, slug, lang):
         context.add_init_script(SKIP_SPLASH)
         page = context.new_page()
         page.emulate_media(reduced_motion="reduce")
-        page.goto(base_url + path)
-        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
+        # Reloads until every stylesheet has been read: a request the loopback server resets
+        # under load would otherwise leave an unstyled page in the capture.
+        open_page(page, base_url + path)
         if selector:
             page.locator(selector).first.click()
             page.wait_for_function(animation_settle.SETTLED, timeout=15000)
@@ -146,20 +148,22 @@ def capture(out_dir, specs, lang, releases=False, online=False):
             if releases:
                 os.environ.update(console_release_support.SECOND_HARDWARE_ENV)
                 console_release_support.seed_release_pages(state_dir)
-            server = companion_app_server.InProcessAppServer(state_dir)
-            try:
-                session = fx.admin_cookie(state_dir)
-                with sync_playwright() as pw:
-                    browser = pw.chromium.launch()
-                    try:
-                        for spec in specs:
-                            written += shoot(
-                                browser, server.base_url(), session,
-                                resolve_path(spec, seed), out_dir, slug_of(spec), lang)
-                    finally:
-                        browser.close()
-            finally:
-                server.stop()
+        # The clock is frozen for seeding only: a pinned `time.time` stalls the server's
+        # stylesheet responses, so the pages would be captured unstyled.
+        server = companion_app_server.InProcessAppServer(state_dir)
+        try:
+            session = fx.admin_cookie(state_dir)
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch()
+                try:
+                    for spec in specs:
+                        written += shoot(
+                            browser, server.base_url(), session,
+                            resolve_path(spec, seed), out_dir, slug_of(spec), lang)
+                finally:
+                    browser.close()
+        finally:
+            server.stop()
     return written
 
 

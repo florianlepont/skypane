@@ -278,19 +278,38 @@ def battery_html(ctx, device):
         blocks, _battery_download_html(device))
 
 
-def _battery_download_html(device):
-    """The link under the Battery card that downloads this frame's battery
-    history; empty for a principal who may not read the history of the
-    platform (the route is for administrators)."""
+def _battery_download_href(device):
+    """The address that downloads this frame's battery history; empty for a principal who
+    may not read the history of the platform (the route is for administrators)."""
     # Imported here: these modules import this one through the page chain.
     from companion import user_view
     from companion.console import export as console_export
     if not user_view.platform_visible():
         return ""
-    href = "%s?%s" % (
+    return "%s?%s" % (
         console_export.BATTERY_HISTORY_EXPORT_ROUTE, urlencode({"frame": device.id}))
+
+
+def _battery_download_html(device):
+    """The link under the Battery card that downloads this frame's battery history."""
+    href = _battery_download_href(device)
+    if not href:
+        return ""
     return '<p class="fleet-system-footer"><a class="text-link" href="%s">%s</a></p>' % (
         _esc(href), _t(_BATTERY_DOWNLOAD))
+
+
+def _battery_download_action_html(device):
+    """The same download as a secondary button at the end of the Battery page's head, drawn
+    from 960px in place of the link under the card (which the Console does not draw)."""
+    href = _battery_download_href(device)
+    if not href:
+        return ""
+    return console_only.wrap_html(
+        "div", "fleet-head__action",
+        '<a class="btn btn--secondary" href="%s">%s<span>%s</span></a>' % (
+            _esc(href), icon_html("icon-upload", 16, "fleet-head__download-icon"),
+            _t(_BATTERY_DOWNLOAD)))
 
 
 def versions_html(ctx, device):
@@ -304,7 +323,7 @@ def versions_html(ctx, device):
     from companion.pages import release_policy_card, update_page, update_settings_page
     with history_db.connection_scope(device.state_dir):
         device_html, releases_html, _summary = update_page.render_parts(
-            ctx, device.hardware_type, device=device)
+            ctx, device.hardware_type, device=device, console_state=True)
         facts = firmware_frames.frame_update_for(ctx, device)
         facts_html = release_policy_card.frame_facts_html(facts)
     mode_html = update_settings_page.mode_group_html(
@@ -401,11 +420,14 @@ def _detail_html(h, device, row, detail, frames_list):
     from companion.pages import fleet_page
     name = fleet_page.display_name(row) if row else device.name
     ctx = h.page_context(device)
+    action = ""
     if detail == VIEW_BATTERY:
         title, body = _t(_BATTERY_HEADING), battery_html(ctx, device)
+        action = _battery_download_action_html(device)
     else:
         title, body = _t(_VERSIONS_HEADING), versions_html(ctx, device)
-    return detail_head_html(device, name) + frames_list.title_head_html(title) + body
+    return detail_head_html(device, name) + frames_list.title_head_html(
+        title, action_html=action) + body
 
 
 def empty_detail_html():

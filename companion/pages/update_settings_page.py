@@ -11,7 +11,7 @@ update: with automatic updates off, the promoted release stays offered on
 Frame settings until the owner installs it or switches automatic updates on.
 """
 from companion import i18n, layout
-from companion.ui import components as ui_components, groups as ui_groups
+from companion.ui import components as ui_components, console_only, groups as ui_groups
 from companion.ui.base import escape_html, icon_html
 
 # The retired page address, which now redirects to Frame settings.
@@ -184,11 +184,12 @@ def trouble_html(facts):
         tone=layout.TOAST_TONE_ERROR, docked=True)
 
 
-def mode_row_html(facts, action, view=""):
+def mode_row_html(facts, action, view="", console_brief=False):
     """The Install automatically switch as a row: a form that posts the
     opposite mode to `action`. An unrecognised stored mode reads as off.
     `view` names the page the person returns to (the administrator's Versions
-    view), "" for Frame settings."""
+    view), "" for Frame settings. `console_brief` adds the Console's one-sentence off
+    description."""
     on = facts.get("mode") == MODE_AUTO
     hidden = {MODE_FIELD: MODE_ASK if on else MODE_AUTO}
     if view:
@@ -198,17 +199,22 @@ def mode_row_html(facts, action, view=""):
     form = (
         '<form method="post" action="%s" class="quick-action__form">%s%s</form>' % (
             escape_html(action), _csrf_and_hidden(**hidden), switch))
+    detail = escape_html(i18n.t(_MODE_ON if on else _MODE_OFF))
+    if console_brief and not on:
+        # The Console drops the second sentence of the off description.
+        detail = '<span class="update-mode__full">%s</span>%s' % (detail, console_only.wrap_html(
+            "span", "update-mode__brief", escape_html(i18n.t(console_only.BRIEF_UPDATES_OFF))))
     return ui_groups.row(
         label_html='<span id="%s">%s</span>' % (
             _MODE_LABEL_ID, escape_html(i18n.t(_MODE_LABEL))),
-        detail=i18n.t(_MODE_ON if on else _MODE_OFF), trailing_html=form)
+        detail_html=detail, trailing_html=form)
 
 
 def mode_group_html(facts, action, view=""):
     """The Updates group of the administrator's Versions view: the Install
     automatically switch alone."""
     return ui_groups.group(
-        mode_row_html(facts, action, view), i18n.t(_GROUP_UPDATES), "update-updates",
+        mode_row_html(facts, action, view, console_brief=True), i18n.t(_GROUP_UPDATES), "update-updates",
         extra_class=HINTS_CLASS)
 
 
