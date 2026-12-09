@@ -215,7 +215,7 @@ def test_an_extra_colour_row_is_reported_by_token(reference_text):
 
 def test_a_changed_length_is_reported_by_token(reference_text):
     line = _row_line(reference_text, "--console-sidebar-w")
-    damaged = reference_text.replace(line, line.replace("`188px`", "`189px`"))
+    damaged = reference_text.replace(line, line.replace("`196px`", "`189px`"))
     problems = _length_problems(damaged, console_manifest())
     assert len(problems) == 1 and problems[0].startswith("--console-sidebar-w is '189px'")
 
