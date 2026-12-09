@@ -194,9 +194,9 @@ def test_a_frame_that_never_woke_keeps_its_state_text_inside_the_card_and_its_bu
     where = "fleet-state/%d/%s/%s" % (viewport["width"], lang, scheme)
     try:
         page.wait_for_function("() => document.readyState === 'complete'")
-        # The State section is three tiles and the Settings section two, whose text stays inside
-        # them; the Access group keeps its text inside too.
-        assert page.locator(".fleet-tile").count() == 5
+        # The State section is three tiles and the Settings section three (wake interval, image
+        # refresh, LED), whose text stays inside them; the Access group keeps its text inside too.
+        assert page.locator(".fleet-tile").count() == 6
         # A card keeps 16px between its edge and its text; the flat Console rows from 960px have
         # no card edge to inset from, so there the text only has to stay inside the block.
         read = page.evaluate(
