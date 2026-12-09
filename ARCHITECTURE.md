@@ -336,7 +336,7 @@ Fleet data:
   `server/fleet_migrate.py`: the deploy-time, expand-only import of the
   retired legacy identity files into `fleet.db` (kept as a tool);
   `server/retire_legacy_state.py`: the owner-run command that moves the
-  retired legacy files aside; `server/fleet_ops.py`: register, claim, retire, reassign;
+  retired legacy files aside; `server/fleet_ops.py`: register, claim, retire, reassign; `server/frame_options.py`: reset a frame's settings and delete its history (no archive copy);
   `server/fleet_sessions.py`: sessions and invite-only identity linking.
   The companion reaches `fleet.db` only through functions of `server/fleet_db.py`,
   `server/fleet_ops.py` and `server/fleet_sessions.py`: no companion module runs

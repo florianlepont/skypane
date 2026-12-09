@@ -212,6 +212,9 @@ CASES = {
 # danger style and no text input.
 GUARDED = ("delete-history", "reactivate", "leave", "remove-frame", "delete-user")
 SENTENCE_BREAK = re.compile(r"[.!?…]\s+\S")
+# The frame options' dialogs have no sentence and no disclosure: the title is the question and
+# a bordered box lists what is erased and what is kept.
+COMPACT = ("delete-history",)
 
 
 @pytest.fixture
@@ -235,9 +238,16 @@ def test_a_dialog_asks_one_question_in_one_sentence_with_detail_behind_a_44px_di
     where = (case, lang, theme)
     try:
         facts = page.evaluate(_FACTS, dialog)
-        assert not SENTENCE_BREAK.search(facts["text"]), (where, facts["text"])
         assert facts["height"] <= facts["vh"] * 0.85 + 1, (where, facts)
         assert not facts["sideways"], (where, facts)
+        if case in COMPACT:
+            assert facts["more"] == [], (where, facts["more"])
+            assert page.locator(dialog + " .modal__effects .modal__effect").count() == 2, where
+            assert page.locator(dialog + " .modal__body > p").count() == 0, where
+            for ink, flat, name in page.evaluate(_PAIRS, dialog):
+                assert skypane_contrast_check.contrast_ratio(ink, flat) >= 4.5, (where, name, ink)
+            return
+        assert not SENTENCE_BREAK.search(facts["text"]), (where, facts["text"])
         for more in facts["more"]:
             assert not more["open"], (where, more)
             assert more["summary"] >= 44, (where, more)

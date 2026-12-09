@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Fleet page from 960px: one column of sections (State, Settings,
-Access, Diagnostics), each present once and in that order at 1280 and 1440px, every fact shown once, every
+Access, Frame, Diagnostics), each present once and in that order at 1280 and 1440px, every fact shown once, every
 setting edited inline (no dialog) and saved through the page's unsaved-changes bar, the version
 history on the Versions page as a flat list, and the frame options each with one confirmation
-dialog. A phone stacks the same four sections under its four anchors.
+dialog. A phone stacks the same sections under its four anchors.
 
 State is always waited for (settled page, an open dialog), never read right after an input."""
 import animation_settle
@@ -24,8 +24,11 @@ DESKTOP_1280 = {"width": 1280, "height": 900}
 DESKTOP_1440 = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 HEADINGS = {
-    "en": ["State", "Settings", "Access", "Diagnostics"],
-    "fr": ["État", "Réglages", "Accès", "Diagnostic"]}
+    "en": ["State", "Settings", "Access", "Frame", "Diagnostics"],
+    "fr": ["État", "Réglages", "Accès", "Cadre", "Diagnostic"]}
+# The anchors of a phone name every section but the Frame one.
+ANCHORS = {lang: [h for h in names if h not in ("Frame", "Cadre")]
+           for lang, names in HEADINGS.items()}
 MODEL = "XIAO ePaper EE02 13.3in Spectra 6"
 COLUMN = ".fleet-frame"
 BAR = "[data-dirty-bar]"
@@ -234,13 +237,13 @@ def test_the_sections_work_without_scripts(new_context, app_server_in_process):
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_a_phone_stacks_the_four_sections_under_its_four_anchors(
+def test_a_phone_stacks_the_sections_under_its_four_anchors(
         new_context, app_server_in_process, lang):
     context, page, _seed = _open(
         new_context, app_server_in_process, PHONE, lang)
     try:
         assert page.locator("nav.fleet-anchors").is_visible()
-        assert page.locator("nav.fleet-anchors a").all_inner_texts() == HEADINGS[lang]
+        assert page.locator("nav.fleet-anchors a").all_inner_texts() == ANCHORS[lang]
         shown = page.evaluate(_SECTIONS)
         assert [s["title"] for s in shown] == HEADINGS[lang]
         assert all(abs(s["x"] - shown[0]["x"]) < 1 and abs(s["w"] - shown[0]["w"]) < 1 for s in shown)
