@@ -132,10 +132,12 @@ offline (no contact).
   fleet-tile--wide fleet-tile--control` and each is its own dirty section, so they look alike on a
   phone, a tablet and in the Console. The Image refresh tile has the picture icon, the heading
   (the `label` of its list), a caption of what it does (a picture is kept this long before it is
-  redrawn; the frame still checks at its wake interval), a native list of named choices (Off, 15
-  min to 12 h, Off by default) and one caption-size sentence of the cost (a new plane appears at
-  most one period later, a settings change at most one wake interval later). It adds no
-  stylesheet rule, inherits the tile rules and the access rule of the wake interval group, and
+  redrawn; the frame still checks at its wake interval), a "-" / "+" stepper over the named choices
+  (Off, 15 min to 12 h, Off by default: `fleet-stepper fleet-stepper--choice` with the wake stepper's own buttons and
+  field classes, a read-only spinbutton field, "-" disabled at Off and "+" at 12 h; `value-controls.js` steps the native
+  list under it, which posts and is the whole control without script) and one caption-size sentence of the cost (a new plane appears at
+  most one period later, a settings change at most one wake interval later). It adds only the field width and the
+  script gate of the stepper, inherits the tile rules and the access rule of the wake interval group, and
   has no value line (the list shows the choice).
 
 ## Airlines (`pages/airline_collection_page.py`, `airline_types_fragment.py`, `style-airlines.css`)
@@ -482,9 +484,9 @@ for "Leave this frame" (a co-manager) or "Remove this frame" (the owner or an ad
 
 - **Frame** group: **Name** (the frame's name as the value, opens Rename; owner or administrator,
   else a plain value row).
-- **Access** group (owner or administrator only; a co-manager sees none of it): no dialog. The items
+- **Access** group (owner or administrator only; a co-manager sees none of it): no dialog in the group itself (each Remove opens its confirmation, which sits after the last group). The items
   are rows of one group: the owner (initials avatar and an Owner pill), each co-manager (avatar,
-  You / Disabled pills and a plain Remove action as the trailing control, a 44px target), and the
+  You / Disabled pills and a Remove link as the trailing control, a 44px target, opening that person's confirmation dialog), and the
   add control as the last row (the picker of invited people for an administrator, the typed address
   with its one-line hint for an owner, with an outline Add button). With nobody added the empty
   state and the add control are ONE row: "Co-managers" with the muted line "None yet. An invited
@@ -689,7 +691,7 @@ computed styles of the printed page with the Console sheets on and off.
   "session expired" toast (`session-guard.js`) and redirects to `/login?next=...&expired=1`. A refused
   pairing code is kept 2 minutes in the `sp_pair_code` cookie for one showing (`pair_code_cookie.py`).
 - Credits (`credits_page.py`): reachable from Account's About group and from sign-in; signed in, the page
-  is drawn with no navigation at all (`page_shell(bare=True)`: no sidebar, tab bar, space switch or frame
+  is drawn with no navigation at all (`page_shell(bare=True)`: no sidebar, tab bar, Console link or frame
   button) and a chevron "Back to Account" link above the title; anonymous, "Back to sign in" at the bottom.
 - **404:** an "empty frame" drawn inline (an SVG in the page ink, decorative, 260px at most) over one
   muted caption ("Nothing hangs on this wall.") on a panel, the same for every caller; status stays

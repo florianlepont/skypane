@@ -45,7 +45,7 @@ MESSAGES = {
     "nav.console": "Console",
     "nav.settings": "Réglages",
     "nav.console_subtitle": "Flotte, utilisateurs, audit",
-    "nav.space": "Espace",
+    "nav.console_link": "Navigation de la console",
     "nav.switch_to_personal": "Passer aux pages de votre cadre",
     "nav.switch_to_console": "Passer à la console d’administration",
 

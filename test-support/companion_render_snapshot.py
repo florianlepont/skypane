@@ -213,6 +213,8 @@ _UNAUTH_POST_REQUESTS = (
     "/fleet/frames/d_00000000/retire",
     "/fleet/frames/p_00000000/reactivate",
     "/fleet/frames/d_00000000/reassign",
+    "/fleet/frames/d_00000000/label",
+    "/fleet/pair/p_00000000",
     "/users/invite",
     "/users/1/role",
     "/users/1/disable",

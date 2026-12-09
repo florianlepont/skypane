@@ -127,7 +127,10 @@ def test_at_1280_the_bar_is_not_shown_and_the_sidebar_carries_the_pages(
     try:
         page.wait_for_function("() => document.readyState === 'complete'")
         assert not page.locator(".tab-bar").is_visible()
-        names = page.locator(".dashboard-sidebar .sidebar-link").all_inner_texts()
+        links = page.locator(".dashboard-sidebar .sidebar-link:not(.sidebar-link--to-console)")
+        names = links.all_inner_texts()
+        console = page.locator(".dashboard-sidebar .console-link .sidebar-link--to-console")
+        assert console.count() == (1 if role == "admin" else 0)
         assert [n.strip() for n in names[:5]] == [
             "Home", "Flights", "Airlines", "Style", "Location"], names
     finally:

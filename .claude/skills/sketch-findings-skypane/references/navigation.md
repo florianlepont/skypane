@@ -1,6 +1,6 @@
 # Navigation
 
-Code: `companion/ui/nav.py` (bars, More panel, sidebar, space switch), `ui/base.py` (routes,
+Code: `companion/ui/nav.py` (bars, More panel, sidebar, Console link), `ui/base.py` (routes,
 labels), `ui/shell.py` (shell, sidebar footer, foreign-frame marker), `console/routes.py`
 (Console entries), `static/motion.js` (sliding pill, active-tab tap), `static/modal.js` (More
 panel behaviour), `companion/i18n_fr/nav.py` (French). Below 960px the bottom tab bar is the
@@ -8,7 +8,7 @@ navigation; from 960px the sidebar is (a glass panel in the personal space, a fl
 Console: see "Console sidebar"). Exactly one is in the accessibility tree (CSS hides
 the other), both named "Primary navigation".
 
-There is no hamburger, no gear toggle, no `.nav-status` strip and no space-switch cell in the
+There is no hamburger, no gear toggle, no `.nav-status` strip and no space cell in the
 bar. The earlier hamburger design lives only in `sources/002-mobile-hamburger-nav.html`
 (superseded). `nav-dropdown.js` is a 15-line file that only adds the `js` class.
 
@@ -78,10 +78,10 @@ A floating glass panel (16px margin, `view-transition-name: skypane-sidebar`), f
 links, current item a solid graphite (ivory in Dark) pill.
 - Personal: Home, Flights, Airlines, Style, Location, then an Account group.
 - Console: eyebrow "Admin" over Fleet, Users, Editor, Activity, System; then Account.
-- Administrators also get the space switch (`space_switch_html`) above the sidebar navigation as
-  its own landmark: a two-segment control reading **My frames | Console** in that order, the
-  current segment marked with a check and `aria-current`. The Console sidebar has no switch (see
-  below).
+- Administrators also get one **Console** link (`console_link_html`) above the sidebar navigation as
+  its own landmark (`nav.console-link`, named "Console navigation"): a plain 44px sidebar row with a shield glyph that
+  goes to the Console home (`/fleet`), never marked current, set off from the list by a hairline. The way back is the
+  Console sidebar's "My frames" entry (see below). The old two-segment My frames | Console switch is gone.
 - Footer: Sign out only. Language and Theme live on the Account page; the desktop sidebar has
   no theme or language control.
 Health, Device and Releases have no navigation entry: their pages mark Fleet as current
@@ -97,10 +97,10 @@ Every Console page (the shell carries `dashboard-shell--console`) draws a flat c
 markup is the personal sidebar's (`sidebar-nav`, `nav-group`, `sidebar-link`, the footer) except for the points below.
 How it is drawn (width, colours, items, the group label, touch, the docked bar and the toast offsets) is in
 [Sidebar item](console.md#sidebar-item) and [Touch](console.md#touch).
-- **No space switch.** The bottom group holds, in order, a "My frames" link ("Mes cadres" in French; a decorative
+- **No Console link.** The bottom group holds, in order, a "My frames" link ("Mes cadres" in French; a decorative
   chevron and the text as the accessible name; it goes to the personal Home and is never current), then Account. Sign
-  out is the last item, in the footer. The link is always shown on a Console page. The personal sidebar and the phone
-  More sheet keep their switch and row ([My frames link](console.md#my-frames-link)).
+  out is the last item, in the footer. The link is always shown on a Console page. The personal sidebar keeps its Console link and the phone
+  More sheet its row ([My frames link](console.md#my-frames-link)).
 - One landmark named "Primary navigation" is exposed (the Console sidebar renders no second `nav`). Every label fits
   at 960 and 1280px in both languages.
 - Tests: `test_browser_console_sidebar.py`, `test_console_sidebar_link.py`.

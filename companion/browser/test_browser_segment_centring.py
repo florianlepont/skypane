@@ -17,7 +17,7 @@ from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED, _l
 pytestmark = pytest.mark.browser
 
 SEGMENTS = (
-    ".filter-chip__box, .theme-option, .personalisation-nav__link, .space-switch__segment, "
+    ".filter-chip__box, .theme-option, .personalisation-nav__link, "
     ".tab-bar__link, .look-seg__option")
 PATHS = ("/flights", "/airlines", "/display", "/account")
 MAX_OFFSET = 1.0

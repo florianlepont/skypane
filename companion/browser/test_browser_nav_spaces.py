@@ -74,7 +74,7 @@ def test_user_bar_has_six_cells_and_no_admin_words(
         new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, lang, scheme)
     try:
         _assert_bar(page, 6, "user/%s/%s" % (lang, scheme))
-        assert page.locator(".space-switch").count() == 0
+        assert page.locator(".console-link").count() == 0
         # The sixth cell is the Account page itself, not a More sheet.
         assert page.locator(".tab-bar__more").count() == 0
         assert page.locator(".tab-bar > a").last.get_attribute("href") == "/account"
@@ -135,7 +135,7 @@ def test_the_console_sidebar_has_no_switch_and_leads_back_to_my_frames(
     context, page = _admin_page(
         new_context, app_server_in_process, "/fleet", VIEWPORT_DESKTOP, scheme=scheme)
     try:
-        assert page.locator(".dashboard-sidebar .space-switch").count() == 0
+        assert page.locator(".dashboard-sidebar .console-link").count() == 0
         assert page.locator(".sidebar-nav .nav-group__label").first.inner_text(
             ).strip().lower() == "admin"
         links = page.evaluate(_SIDEBAR_LINKS)
@@ -144,8 +144,7 @@ def test_the_console_sidebar_has_no_switch_and_leads_back_to_my_frames(
         page.locator(".sidebar-nav a", has_text="My frames").click()
         page.wait_for_function("() => !location.pathname.endsWith('/fleet')")
         page.wait_for_function(
-            "() => { const a = document.querySelector('.dashboard-sidebar .space-switch"
-            " [aria-current=page]'); return !!a && a.textContent.includes('My frames'); }")
+            "() => !!document.querySelector('.dashboard-sidebar .console-link .sidebar-link')")
         assert page.locator(".sidebar-nav").inner_text().count("Update") == 0
         assert page.locator(".section-subnav").count() == 0
     finally:

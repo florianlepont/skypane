@@ -316,6 +316,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding-block: 0;
   }
 
+  /* The confirmation before removing a person keeps its buttons at 76px at least. */
+  .dashboard-shell--console dialog.modal--confirm .modal__actions > button,
+  .dashboard-shell--console dialog.modal--confirm .modal__actions > a.modal__dismiss {
+    min-width: 76px;
+  }
+
   /* A segmented control (a track of two to five choices) is one control height: smaller choices inside the
    * 2px padding and 1px edge of the track. */
   .dashboard-shell--console .theme-form .theme-option {
@@ -787,6 +793,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-frame .config-form input.fleet-minutes {
     width: 64px;
+  }
+
+  .dashboard-shell--console .fleet-frame .config-form input.fleet-minutes.fleet-choice {
+    width: 6.5rem;
+    position: relative;
   }
 
   .dashboard-shell--console .fleet-frame .switch__thumb {
