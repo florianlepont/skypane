@@ -50,9 +50,17 @@
   spoken prefix, the Flights direction is spoken as well as drawn (an arrow-over-runway icon plus a
   visually hidden word), a Fleet tile spells its state in a hidden word, a rarity is a word as well
   as a tint. The battery is a named dot on Account, never a percentage there.
-- **Console space switch:** the Console sidebar has no space switch, so there is no current segment to cue; its "My
-  frames" link is a plain link named by its text and never current ([My frames link](console.md#my-frames-link)). The
-  personal sidebar and the More sheet keep the switch with its check glyph and `aria-current` on the current segment.
+- **Console link:** an administrator's way into the Console is one plain link ("Console"), never current, so it carries
+  no current-state cue; it sits in its own `nav` landmark named "Administration" ("Administration" in French) above the
+  personal sidebar's navigation, 44px high. The Console sidebar has no such link: its "My frames" link is a plain link
+  named by its text and never current ([My frames link](console.md#my-frames-link)). The More sheet holds a plain row
+  to the other space.
+- **Image refresh stepper:** a read-only `role="spinbutton"` field (`aria-valuemin`/`max`/`now` are the position in the
+  list, `aria-valuetext` is the visible choice, named by the tile's label) between two buttons ("Shorter period",
+  "Longer period"). ArrowUp/Right/PageUp step up, ArrowDown/Left/PageDown step down, Home and End jump to Off and 12 h;
+  a polite `role="status"` region repeats the choice when a button moves it; a button that disables itself at an end
+  hands its focus to the field. The native list under it stays the posting control and is the whole control without
+  script.
 - Decorative drawings are `aria-hidden` with no role: the 404 "empty frame" illustration (inline
   SVG in the page ink, no image, no asset) and the Home cycle ring. The 404 keeps its HTTP status
   and one muted caption on a panel, the same for every caller.
