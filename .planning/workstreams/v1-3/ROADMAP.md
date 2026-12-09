@@ -58,6 +58,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [ ] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 13px text), while the personal pages and the phone layout stay exactly as they are.
+- [ ] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
 
 ## Phase Details
 
@@ -327,6 +328,24 @@ Plans:
 **Deferred from Phase 79**: show how far a frame's flashing has got on the pending screen. Flashing runs from the Prepare a frame flow (Phase 74), so the app has no flash progress to read today; the pending screen shows Flash as a plain done step. Pick this up with or after Phase 74, by having the Prepare flow report its progress to the server.
 **UI hint**: yes
 
+### Phase 80: One Kind of Frame (Live Frame Unification)
+**Goal**: The historical ("live") frame behaves exactly like every other frame, and every special case that exists only for it is deleted. Reassigning any frame keeps its settings, history and gallery.
+**Depends on**: Phase 79 (Console dialog strings), Phase 71 (history files per frame)
+**Requirements**: UNI-01, UNI-02, UNI-03
+**Success Criteria** (what must be TRUE):
+  1. An explicit, idempotent, atomic, backed-up deploy step moves the live frame's files from the state root into `devices/<its id>/` and sets its `state_path`; running it twice changes nothing, a half-done run is finished or undone by the next run, and a documented rollback exists.
+  2. The service stays consistent while code and data are on different versions: the release that ships the step reads both layouts, and the previous release serves the migrated layout as an ordinary frame.
+  3. Reassigning any frame changes the owner, removes the co-managers and keeps the frame's data; the Console dialog has one variant (a tick line saying settings, history and gallery are kept, plus the co-managers warning).
+  4. The former live frame can be retired, removed by its owner and reassigned; it is polled and rendered through the same path, hardware profile and time budget as every other frame, with the same status, health and empty states and the same default name.
+  5. No code, constant, string, test or document describes a live-frame exception any more.
+**Not in this phase**: the Console stylesheet and templates (Phase 79), Phase 74 files, any production deploy (the owner deploys).
+**Plans:** 0/3 plans executed
+
+Plans:
+- [ ] 80-01-PLAN.md — the data move: `server/live_frame_migrate.py`, deploy integration with a service quiet window, backup coverage, fixtures with rollback and half-done cases, documented rollback (PR 1, merge and deploy first)
+- [ ] 80-02-PLAN.md — reassign keeps data for every frame: server operation, single Console dialog variant, strings, docs (PR 2, independent of 80-01)
+- [ ] 80-03-PLAN.md — contract: delete the `.` state path, the live context, `is_live` everywhere, the live-macs record, the legacy poll path and their tests, docs and skill references (PR 3, merge only after 80-01 has been deployed and reported "done")
+
 ## Progress
 
 **Execution Order:**
@@ -343,3 +362,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
 | 79. Flat Console (Sidebar Layout) | v1.3 | 8/8 | In Progress | - |
+| 80. One Kind of Frame (Live Frame Unification) | v1.3 | 0/3 | Planned | - |
