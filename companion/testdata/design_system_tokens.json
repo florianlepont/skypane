@@ -182,9 +182,9 @@
       }
     },
     "lengths": {
-      "--console-sidebar-w": "188px",
+      "--console-sidebar-w": "196px",
       "--console-control-h": "30px",
-      "--console-item-h": "30px",
+      "--console-item-h": "34px",
       "--console-row-h": "36px",
       "--console-table-row-h": "34px",
       "--console-list-w": "360px",

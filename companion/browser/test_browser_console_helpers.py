@@ -396,7 +396,9 @@ CONTROLS_JS = """() => [...document.querySelectorAll(
     '.dashboard-shell--console main :is(button, input, select), '
     + '.dashboard-shell--console .dashboard-sidebar :is(button, input, select)')]
   .filter(e => e.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true})
-    && !e.matches('[type=checkbox], [type=radio], [type=hidden], [type=range], [type=file], .switch'))
+    && !e.matches('[type=checkbox], [type=radio], [type=hidden], [type=range], [type=file], .switch')
+    // Sign out is the last item of the sidebar column: an item height, not a control height.
+    && !e.matches('.sidebar-footer .logout-form button'))
   .map(e => {
     // A segmented choice sits inside the 28px track that is the control.
     const host = e.matches('.theme-option, .battery-unit__option')

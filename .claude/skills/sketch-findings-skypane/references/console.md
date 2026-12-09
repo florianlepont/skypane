@@ -51,7 +51,7 @@ is the one place its rules are written; the page that shows every variant in the
   colour literal outside a custom-property definition.
 - The Console sidebar has no Console link; a "My frames" link sits above Account.
 - A type row of the Editor keeps the dimmed picture it inherits.
-- Every new string is an `i18n.msg` with a French entry and fits the 188px sidebar.
+- Every new string is an `i18n.msg` with a French entry and fits the 196px sidebar.
 
 ## Which component for which job
 
@@ -89,9 +89,9 @@ the shared tokens.
 
 | Token | Value | Used for |
 |-------|-------|----------|
-| `--console-sidebar-w` | `188px` | the sidebar column; the shell grid, the docked unsaved-changes bar and the toast regions all read it |
+| `--console-sidebar-w` | `196px` | the sidebar column; the shell grid, the docked unsaved-changes bar and the toast regions all read it |
 | `--console-control-h` | `30px` | the drawn height of a button, field, select, switch button, add chip and segmented track |
-| `--console-item-h` | `30px` | a sidebar item |
+| `--console-item-h` | `34px` | a sidebar item |
 | `--console-row-h` | `36px` | a list row, a key-value row, a details summary, a version row |
 | `--console-table-row-h` | `34px` | a table row and its header |
 | `--console-list-w` | `360px` | the Fleet list column from 1200px |
@@ -163,7 +163,7 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 
 ### Sidebar item
 
-A link of 30px (`--console-item-h`) at 14px with a 16px icon. The current item is a plain tint (`--console-tint`) with
+A link of 34px (`--console-item-h`) at 14px with a 16px icon, 10px inline padding and a 10px icon gap; 8px under a group label, 12px above and below the hairline between groups. The current item is a plain tint (`--console-tint`) with
 semi-bold text and `aria-current="page"`, never an accent fill; hover is a lighter tint. The sidebar is a flat,
 full-height column on `--console-sidebar` with one hairline on its right edge. Its group label ("Admin") uses the
 sub-heading voice, the only hairline is the one between two groups, and the last group (My frames, Account) is pinned

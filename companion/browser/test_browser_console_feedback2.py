@@ -11,7 +11,7 @@ import console_release_support as crs
 import fleet_console_support as fx
 
 from companion.browser.test_browser_console_helpers import (
-    ConsoleRig, console_page, resolve_in_scope, seed_console)
+    ITEM_PX, ConsoleRig, console_page, resolve_in_scope, seed_console)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -533,3 +533,26 @@ def test_the_components_page_shows_the_zebra_tint_on_every_second_sample_row(
         zebra = resolve_in_scope(page, [{"kind": "color", "token": "--console-zebra",
                                          "expected": "red"}])[0]["actual"]
         assert tints and all(t[0] == TRANSPARENT and t[1] == zebra for t in tints if len(t) > 1), tints
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_sidebar_items_and_sign_out_share_one_height_with_air_between_groups(
+        new_context, rig, viewport):
+    with console_page(new_context, rig.server, _frame(rig), viewport) as page:
+        facts = page.evaluate("""() => {
+          const h = e => e.getBoundingClientRect().height;
+          const links = [...document.querySelectorAll('.dashboard-sidebar .sidebar-link')];
+          const out = document.querySelector('.sidebar-footer .logout-form button');
+          const label = document.querySelector('.nav-group__label').getBoundingClientRect();
+          const first = document.querySelector('.nav-group .sidebar-link').getBoundingClientRect();
+          const groups = [...document.querySelectorAll('.sidebar-nav > .nav-group')];
+          const gap = groups.length > 1 ? groups[1].querySelector('.sidebar-link').getBoundingClientRect().top
+            - groups[0].querySelector('.sidebar-link:last-of-type, .sidebar-link:last-child').getBoundingClientRect().bottom : null;
+          const s = getComputedStyle(links[0]);
+          return {heights: links.map(h), out: h(out), under: first.top - label.bottom, gap,
+                  pad: parseFloat(s.paddingLeft), iconGap: parseFloat(s.columnGap)};
+        }""")
+    assert all(abs(h - ITEM_PX) <= 0.5 for h in facts["heights"]), facts
+    assert abs(facts["out"] - ITEM_PX) <= 0.5, facts
+    assert facts["under"] >= 8 and facts["pad"] == 10 and facts["iconGap"] == 10, facts
+    assert facts["gap"] is None or facts["gap"] >= 20, facts

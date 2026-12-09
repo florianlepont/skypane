@@ -24,9 +24,9 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   /* The edge of an input, select or search field: at least 3:1 against the page, the sidebar
    * and the tint. The hairline above is for row separators only. */
   --console-line-strong: #79818F;
-  --console-sidebar-w: 188px;
+  --console-sidebar-w: 196px;
   --console-control-h: 30px;
-  --console-item-h: 30px;
+  --console-item-h: 34px;
   --console-row-h: 36px;
   --console-table-row-h: 34px;
   --console-list-w: 360px;
@@ -176,7 +176,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   /* The title row keeps its height; its mark lines up with the icons of the items below. */
   .dashboard-shell--console .dashboard-sidebar > .brand {
-    padding-inline: var(--space-sm);
+    padding-inline: var(--space-10);
+    margin-bottom: var(--space-sm);
   }
 
   /* The groups below the title row carry the navigation. */
@@ -191,8 +192,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * just above Sign out. */
   .dashboard-shell--console .nav-group {
     gap: 0;
-    margin-top: var(--space-sm);
-    padding-top: var(--space-sm);
+    margin-top: var(--space-12);
+    padding-top: var(--space-12);
     border-top: 1px solid var(--console-line);
   }
 
@@ -207,8 +208,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .nav-group .nav-group__label {
-    padding: 0 var(--space-sm);
-    margin-bottom: var(--space-xs);
+    padding: 0 var(--space-10);
+    margin-bottom: var(--space-sm);
   }
 
   .dashboard-shell--console .sidebar-footer {
@@ -225,8 +226,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-sizing: border-box;
     min-height: var(--console-item-h);
     height: var(--console-item-h);
-    padding: 0 var(--space-sm);
-    gap: var(--space-sm);
+    padding: 0 var(--space-10);
+    gap: var(--space-10);
     font-size: var(--font-label-size);
     font-weight: var(--weight-regular);
     border-radius: var(--radius-control);
@@ -258,8 +259,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-sizing: border-box;
     min-height: var(--console-item-h);
     height: var(--console-item-h);
-    padding: 0 var(--space-sm);
-    gap: var(--space-sm);
+    padding: 0 var(--space-10);
+    gap: var(--space-10);
     font-size: var(--font-label-size);
     font-weight: var(--weight-regular);
     border-radius: var(--radius-control);

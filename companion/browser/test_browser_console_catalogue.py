@@ -4,7 +4,7 @@
 import pytest
 
 from companion.browser.test_browser_console_helpers import (
-    CONTROL_PX, ROW_PX, TABLE_ROW_PX, TEXT_PX, console_page, console_rig, px, resolve_in_scope)
+    CONTROL_PX, ITEM_PX, ROW_PX, TABLE_ROW_PX, TEXT_PX, console_page, console_rig, px, resolve_in_scope)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -79,7 +79,7 @@ def test_the_samples_show_the_console_heights_tint_and_flat_edges(new_context, r
             page, [{"kind": "color", "token": "--console-tint", "expected": "#000000"}])[0]
     current, other = facts["items"]
     assert current["current"] and not other["current"]
-    assert abs(current["h"] - CONTROL_PX) <= 1 and abs(other["h"] - CONTROL_PX) <= 1
+    assert abs(current["h"] - ITEM_PX) <= 1 and abs(other["h"] - ITEM_PX) <= 1
     assert current["bg"] == tint["actual"] and current["weight"] == "600"
     assert other["weight"] == "400" and other["size"] == px(TEXT_PX)
     assert all(abs(size["w"] - 14) <= 0.5 and abs(size["h"] - 14) <= 0.5
