@@ -476,6 +476,55 @@ identity from it; it falls back to the legacy files only while they are
 still in place, and not at all once quarantined. Do not rely on `activate.sh`'s automatic swap-back after the schema
 step has run, since it restores the code and not the data.
 
+## Moving the live frame's state into its own directory
+
+The first frame used to keep its files in the state root while every other
+frame has `devices/<id>/`. `activate.sh` moves them once, automatically, after
+the pre-deploy backup and the fleet migration and before the release swap:
+
+1. `python3 -m server.live_frame_migrate --check` reports whether a frame still
+   has the legacy state path `.` (exit 10) or not (exit 0, "nothing to move").
+2. When work is pending, the poll timer and service, the history maintenance
+   service, the device server and the companion are stopped, so nothing writes
+   the files being moved (frames keep their last image and retry).
+3. `python3 -m server.live_frame_migrate` copies `device_config.json`,
+   `poll_state.json`, `battery_state.json`, `calendar_rules.json`,
+   `calendar_url.secret`, `colour_rules.json`, `panel.bin`, `gallery/` and
+   `history.db` (through the SQLite backup API, then an integrity check and a
+   row count per table) into a staging directory, renames it to
+   `devices/<id>/`, moves the frame's `devices` row to `devices/<id>` in one
+   transaction, empties `live_frame_macs.json`, and renames the originals into
+   `retired-legacy/live-frame-<UTC>/`. Nothing is deleted. Fleet-shared files
+   (registries, `firmware/`, `fleet.db`, locks, previews) stay in the root.
+4. The services are restarted by the usual restart step and probed.
+
+It is safe to run twice: a second run prints `nothing to do` and writes
+nothing. A run killed at any step leaves either the old layout (row still `.`)
+or the new one (row moved), both served by the release that was running, and
+the next run finishes it (`live_frame_migration.json` is the journal; a
+`devices/<id>/` directory carrying the `.live-frame-migration` marker whose row
+still says `.` is scratch and is rebuilt). A directory that exists without the
+marker, a symbolic link, a failed integrity check or a running poll stops the
+move with exit 2 and changes nothing. When the move fails the deploy aborts
+before the swap and the services are started again.
+
+**Rollback.** The previous release serves the migrated frame as an ordinary
+frame, so a failed probe needs no data action (the deploy's rollback restores
+code only). To put the data layout back as well, with the services stopped:
+
+```bash
+cd /opt/skypane/current
+sudo -u skypane /opt/skypane/venv/bin/python3 -m server.live_frame_migrate \
+    --state-dir /opt/skypane/state --revert
+```
+
+This renames the originals back, sets the row back to `.`, restores
+`live_frame_macs.json` and sets the new `devices/<id>/` directory aside under
+`retired-legacy/live-frame-reverted-<UTC>/` (never deleted). Data written under
+`devices/<id>/` since the move is in that set-aside directory and is not merged
+back; if it matters, restore the pre-deploy archive instead (see Restore). A
+revert refuses when a moved file name exists again in the root.
+
 ## Pairing, retiring and re-activating a frame
 
 A frame can be added to a user from the companion console (the Fleet page,
@@ -516,35 +565,34 @@ administrators only) or with `fleet_cli.py`. Nothing here deploys anything.
 5. **Retire** a frame from its Fleet row (it keeps its data and its token and
    shows a "retired" image) and **re-activate** it from the pending list; a
    re-activated frame is wiped of its previous owner's data and shows a new
-   code. Reassigning a frame to another owner wipes the previous owner's data
-   too (the live frame, `state_path` `.`, is never wiped, only re-owned) and
-   removes all of the frame's co-managers, each audited.
+   code. Reassigning a frame to another owner keeps the frame's settings,
+   history and gallery (only the owner changes) and removes all of the
+   frame's co-managers, each audited.
 6. **Hard deletion is CLI-only**: `$FLEET devices remove --mac <mac>` deletes a
    pending or retired frame's row and its pairing directory.
 
-`$FLEET devices assign` now behaves like the console reassign: for a frame
-that is not the live frame it wipes the previous owner's data and
-re-provisions it. Console actions are written to the append-only audit log
+`$FLEET devices assign` behaves like the console reassign: only the owner
+changes and the frame keeps its data. Console actions are written to the append-only audit log
 (Audit log page). The pairing and mutation throttles and the one-shot flash
 messages are kept in memory and reset when the companion restarts.
 Disabling a user (console or `$FLEET users disable`) removes the co-managers
 of the frames they own, audited once per user; re-enabling does not restore
 them.
 
-**Battery history archives.** Re-activating a frame, reassigning a frame that
-is not the live frame, and `$FLEET devices remove` each first write the
+**Battery history archives.** Re-activating a frame and `$FLEET devices remove`
+each first write the
 frame's battery history to
 `<state>/history-archive/<id>-<UTC time>-<reason>-<suffix>.sqlite.gz` (a gzip
-of a consistent SQLite copy; `<reason>` is `reactivate`, `reassign` or
+of a consistent SQLite copy; `<reason>` is `reactivate` or
 `remove`) and record an Activity row. If the archive cannot be written the
 action is refused and nothing changes: no data is wiped, no row is removed.
 A frame with no history file writes no archive. Archives are kept
 indefinitely, are never read by the application, and ride in every nightly
 backup. To look inside one, restore it from a backup if needed, then
 `gunzip -k <file>.sqlite.gz` and `sqlite3 <file>.sqlite .tables`. One gap is
-accepted: when an active frame is reassigned, a reading that arrives between
+accepted: when a retired frame is re-activated, a reading that arrives between
 the archive and the move-aside of its directory is in neither the archive nor
-the new owner's data.
+the new data.
 
 ## Preparing a frame from the console
 

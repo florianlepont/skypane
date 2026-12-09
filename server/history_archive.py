@@ -31,7 +31,7 @@ from typing import NamedTuple
 from server import device_dirs
 
 ARCHIVE_DIRNAME = "history-archive"
-REASONS = ("reactivate", "reassign", "remove")
+REASONS = ("reactivate", "remove")
 
 _ARCHIVE_DIR_MODE = 0o750
 _ARCHIVE_FILE_MODE = 0o640

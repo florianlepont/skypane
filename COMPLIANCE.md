@@ -663,7 +663,7 @@ flash; it is never uploaded.
 | Hourly summary | no end date (battery, version, step totals); signal strength, restart reason, wake number and outcome are not part of it | `server/history_maintenance.py` |
 | Nightly backups on the server | the newest 14 | `deploy/backup/skypane_backup.py` `DEFAULT_KEEP` |
 | Backups pulled to the owner's computer | the 30 newest plus one per calendar month for twelve months | `deploy/backup/mac/skypane-backup-pull.sh` |
-| History archives of removed or reassigned frames | no end date; disclosed as they are (they may hold diagnostic values) | `server/history_archive.py` |
+| History archives of removed or re-activated frames | no end date; disclosed as they are (they may hold diagnostic values) | `server/history_archive.py` |
 | Web server access log | rolled over at 10 MiB, the newest 5 files kept | `deploy/Caddyfile` |
 | Device server log | not set by this project; the host's log service decides | `stub-server/byos_server.py` prints to the service's output |
 

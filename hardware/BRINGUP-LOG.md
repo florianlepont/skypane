@@ -1910,3 +1910,47 @@ table is a FAIL.
   release is kept.
 - Record results, evidence and the measured facts above, and scan
   `hardware/logs/phase42/` for secrets before committing anything.
+
+## Frame preparation from the console
+
+One owner-attended session on an EE04 (XIAO ESP32-S3 Plus, 7.3" panel). The
+live frame was not on the cable and was not touched. The session ran against
+the production console in Chrome, not through the bench launcher
+(`scripts/frame_prep_bench.py`). Date: 2026-12-09, after the deploy that
+carries the MD5 check of each written region. Placeholders stand for values
+that stay out of the repository: board address `<MAC>`, console host
+`<CONSOLE-HOST>`, device host `<DEVICE-HOST>`.
+
+### What worked
+
+- Web Serial connected from Chrome once the board was in ROM download mode
+  (unplug, hold Boot, plug in, release Boot after one to two seconds). A
+  board that had already run the firmware went back to sleep before the
+  browser could open the port; download mode avoided that.
+- Chip and flash detection: ESP32-S3, 16 MB flash. The image header says
+  8 MB, so the rule is "the board's flash is at least the image's size".
+- Full write of the signed release, then the check of each region with the
+  chip's own MD5 (no read-back over USB). All regions matched.
+- Registration: the frame appeared in "Frames waiting for pairing" with the
+  type and release chosen, from `<MAC>`, and the console offered its
+  identity label (62 mm by 29 mm).
+- After the earlier full write, the board booted and showed the "no
+  connection" screen. A prepared frame has no network until phone setup.
+
+### What failed on the way, now fixed
+
+- An earlier run refused the board for a flash size of 16 MB against an
+  8 MB image (equality rule).
+- An earlier run failed at the read-back check with no visible cause. The
+  console now checks with the chip's MD5 and shows the library's error text
+  under "Details for support".
+
+### Not verified
+
+- First contact with the server: the frame has no network, so the panel
+  reads "Not yet". Phone setup is a later phase.
+- The refusal of the live frame and of an already registered board on real
+  hardware.
+- One "Reset a frame" run on real hardware.
+- Frame behaviour after the console's registration beyond the pending list
+  (pairing by the owner of the frame).
