@@ -151,7 +151,8 @@ def dialog_html(
         dismiss_label, dismiss_href, destructive=False, confirm_only=False,
         open_=False, subtitle=None, focus_id=None, focus_title=False,
         return_on_close=False, return_focus_id=None, secondary_dismiss=False,
-        extra_action_html="", variant="", scrim_close=False, submit_attrs=""):
+        extra_action_html="", variant="", scrim_close=False, submit_attrs="",
+        submit_href=""):
     """One modal dialog wrapping a POST form.
 
     `dismiss_href` is the host page path: the close and dismiss links go
@@ -185,6 +186,9 @@ def dialog_html(
     dialog keeps its own spacing.
     `submit_attrs` (already escaped, empty by default) adds attributes to the
     submit button.
+    `submit_href` turns the primary action into a link to that address (for a
+    dialog that only leads to another page): the same classes and label, no
+    form is posted.
     `scrim_close` lets a tap outside close a dialog that holds a field (which
     otherwise ignores it so typed text is not lost): for a one-field dialog
     where cancelling discards.
@@ -222,6 +226,13 @@ def dialog_html(
     if return_focus_id:
         dialog_attrs += ' data-modal-return-focus="%s"' % escape_html(return_focus_id)
     submit_class = ' class="btn btn--danger"' if destructive else ""
+    submit_html = (
+        '<button type="submit"%s%s%s>%s</button>' % (
+            submit_class, submit_focus, submit_attrs, escape_html(submit_label))
+        if not submit_href else
+        '<a class="btn %s" href="%s"%s>%s</a>' % (
+            "btn--danger" if destructive else "btn--primary", escape_html(submit_href),
+            submit_focus, escape_html(submit_label)))
     href = escape_html(dismiss_href)
     head_html = _head_html(
         slug, title, "" if variant else subtitle, href, title_attrs, bool(variant))
@@ -231,7 +242,7 @@ def dialog_html(
         '%(head)s'
         '<div class="modal__body">%(body)s</div>'
         '<div class="modal__actions">'
-        '<button type="submit"%(submit_class)s%(submit_focus)s%(submit_attrs)s>%(submit)s</button>'
+        '%(submit)s'
         '<a class="%(dismiss_class)s" href="%(href)s" data-modal-close%(dismiss_focus)s>%(dismiss)s</a>'
         '%(extra_action)s</div></form></dialog>\n'
     ) % {
@@ -245,10 +256,7 @@ def dialog_html(
         "head": head_html,
         "href": href,
         "body": body_html,
-        "submit_class": submit_class,
-        "submit_focus": submit_focus,
-        "submit_attrs": submit_attrs,
-        "submit": escape_html(submit_label),
+        "submit": submit_html,
         "dismiss_focus": dismiss_focus,
         "dismiss_class": dismiss_class,
         "dismiss": escape_html(dismiss_label),

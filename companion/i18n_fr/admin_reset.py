@@ -6,7 +6,7 @@ carries the French.
 """
 
 MESSAGES = {
-    "admin_reset.title": "Réinitialiser un cadre",
+    "admin_reset.title": "Réglages d’usine",
     "admin_reset.purpose":
         "Donnez un nouveau secret à un cadre déjà préparé, par USB, après "
         "avoir saisi son adresse.",

@@ -6816,11 +6816,6 @@ a.page-header__action:hover {
   margin-top: var(--space-md);
 }
 
-.fleet-retire .row__label {
-  color: var(--color-status-error);
-  font-weight: var(--weight-semibold);
-}
-
 .access-add .row__label {
   font-weight: var(--weight-semibold);
 }

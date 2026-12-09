@@ -196,15 +196,24 @@ def _access_html(device, access_views, row, view):
 
 
 def _access_block(device, access_views, view):
-    """The Access section: the owner (with Reassign) and co-managers and, for
-    a frame that can be retired, the Retire row whose link opens the one
-    confirmation dialog."""
-    from companion.pages import fleet_page
+    """The Access section: the owner (with Reassign) and the co-managers."""
     row = next((r for r in view.rows if r.frame_id == device.id), None)
     rows, dialogs = _access_html(device, access_views, row, view)
-    if row is not None:
-        rows += fleet_page.retire_row_html(row)
     return _block(_ACCESS_HEADING, rows, " fleet-block--access", "access") + dialogs
+
+
+def _options_block(device, view):
+    """The Frame section: reset the settings, delete the history, factory
+    reset, each with its confirmation dialog."""
+    from companion.pages import fleet_options
+    from companion.ui import components as ui_components
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    if row is None:
+        return ""
+    return _block(
+        fleet_options.HEADING, fleet_options.rows_html(row),
+        " fleet-block--options", "options"
+    ) + fleet_options.dialogs_html(row, ui_components.csrf_field())
 
 
 def frame_html(ctx, device, view, header_html="", focus=""):
@@ -224,6 +233,7 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             + _tiles_block(
                 _SETTINGS_HEADING, settings_html, " fleet-block--settings", "settings")
             + _access_block(device, view.access, view)
+            + _options_block(device, view)
             + _block(
                 _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
                 " fleet-block--diag", "diagnostics"))

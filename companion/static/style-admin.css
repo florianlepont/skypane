@@ -2252,30 +2252,36 @@ a.pair-form__cancel {
     backdrop-filter: none;
   }}
 
-/* The Retire row: the warning in the danger colour and a quiet outlined link
- * that opens the one confirmation. */
-.fleet-retire {
+/* A row of the Frame section: the key and its description, and an outlined
+ * button that opens the one confirmation. */
+.fleet-option {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
   padding: var(--space-sm) var(--space-md);
 }
 
-a.fleet-retire__link {
+a.fleet-option__button {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   min-height: 44px;
-  min-width: 44px;
+  min-width: 76px;
   padding: 0 var(--space-md);
-  border: 1px solid var(--color-status-error);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  color: var(--color-status-error);
+  color: var(--color-accent);
   font-size: var(--font-label-size);
   font-weight: var(--weight-semibold);
+  text-align: center;
   text-decoration: none;
+}
+
+a.fleet-option__button--danger {
+  border-color: var(--color-status-error);
+  color: var(--color-status-error);
 }
 
 /* A quiet outlined action link in a row (Reassign beside the owner). */
@@ -3566,17 +3572,6 @@ a.modal__dismiss--button {
 
 .fleet-frame-row.is-selected .row__main {
   background: var(--color-secondary);
-}
-
-/* The quiet entry to Prepare a frame, under the list's title. */
-.fleet-prepare-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  align-self: flex-start;
-  min-height: 44px;
-  color: var(--color-accent);
-  font-size: var(--font-label-size);
 }
 
 .fleet-prepare-button,

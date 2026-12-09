@@ -9,18 +9,19 @@ only carries the French.
 MESSAGES = {
     "admin_lifecycle.flash_reassigned": "Cadre réattribué",
     "admin_lifecycle.flash_reassigned_detail": "{frame} appartient maintenant à {email}.",
-    "admin_lifecycle.flash_retired": "Cadre retiré",
-    "admin_lifecycle.flash_retired_detail":
-        "{frame} affichera un écran « retiré » à sa prochaine mise à jour. "
-        "Ses données sont conservées.",
+    "admin_lifecycle.flash_settings_reset": "Paramètres réinitialisés",
+    "admin_lifecycle.flash_settings_reset_detail":
+        "{frame} est revenu au réveil, au rafraîchissement de l’image et à la "
+        "LED par défaut.",
+    "admin_lifecycle.flash_history_deleted": "Historique supprimé",
+    "admin_lifecycle.flash_history_deleted_detail":
+        "Les vols vus, les mesures de batterie et la collection de compagnies "
+        "de {frame} sont effacés.",
     "admin_lifecycle.flash_reactivated": "Cadre réactivé",
     "admin_lifecycle.flash_reactivated_detail":
         "Sur le cadre, appuyez sur Reset pour afficher tout de suite son code "
         "d’association. Sinon, il apparaît à sa prochaine mise à jour, dans "
         "24\u00a0h au plus.",
-    "admin_lifecycle.flash_action_refused": "Action refusée",
-    "admin_lifecycle.flash_live_protected_detail":
-        "Le cadre actif ne peut pas être retiré.",
     "admin_lifecycle.flash_frame_busy": "Cadre occupé",
     "admin_lifecycle.flash_frame_busy_detail":
         "Une mise à jour de ce cadre est en cours. Réessayez dans une minute.",
@@ -59,6 +60,8 @@ MESSAGES = {
     "admin_lifecycle.action_pairing_claim": "Code d’association utilisé",
     "admin_lifecycle.action_device_reassign": "Cadre réattribué",
     "admin_lifecycle.action_device_retire": "Cadre retiré",
+    "admin_lifecycle.action_device_reset_settings": "Paramètres du cadre réinitialisés",
+    "admin_lifecycle.action_device_delete_history": "Historique du cadre supprimé",
     "admin_lifecycle.action_device_rename": "Cadre renommé",
     "admin_lifecycle.action_device_reactivate": "Cadre réactivé",
     "admin_lifecycle.action_device_co_manager_add": "Cogestionnaire ajouté",

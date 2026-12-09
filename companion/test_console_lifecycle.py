@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Reassign, retire and re-activate over real HTTP: data handling, the live
+"""Reassign, re-activate, reset settings and delete history over real HTTP: data handling, the live
 frame guard, access loss for the previous owner, refusals and CSRF/role gates."""
 import hashlib
 import html
@@ -151,48 +151,7 @@ def test_reassigning_the_live_frame_changes_only_the_owner(rig):
     assert after == before
 
 
-def test_retiring_the_live_frame_is_refused_and_audited(rig):
-    server, fleet, cookie = rig
-    before = _root_snapshot(server.state_dir)
-    status, headers, _ = _frame_post(server, cookie, fleet.live, "retire")
-    assert status == 303
-    after = _root_snapshot(server.state_dir)
-    assert after == before
-    assert "Action refused" in _flash_page(server, cookie, headers)
-    row = _device_row(server.state_dir, fleet.live)
-    assert row is not None and row["state_path"] == "."
-    rows = fx.audit_rows(server.state_dir, "device.retire")
-    assert [r["outcome"] for r in rows] == ["denied"]
-
-
-# --- retire and re-activate -------------------------------------------------
-
-
-def test_retire_parks_the_frame_and_keeps_its_data(rig):
-    server, fleet, cookie = rig
-    directory = _dirty(server.state_dir, fleet.a1)
-    files = _files(directory)
-    old_cookie = fx.user_cookie(server.state_dir, pf.USER_A_EMAIL)
-    assert pf.NAME_A1 in fx.get(server, old_cookie, "/account")[2]
-    status, headers, _ = _frame_post(server, cookie, fleet.a1, "retire")
-    assert status == 303
-    assert "Frame retired" in _flash_page(server, cookie, headers)
-    assert _device_row(server.state_dir, fleet.a1) is None
-    conn = fleet_db.connect(server.state_dir)
-    try:
-        retired = [dict(r) for r in fleet_db.list_pending(conn)
-                   if r["previous_device_id"] == fleet.a1]
-    finally:
-        conn.close()
-    assert len(retired) == 1 and retired[0]["status"] == "retired"
-    assert retired[0]["previous_owner_user_id"] == fleet.a_id
-    assert _files(directory) == files
-    assert fx.audit_rows(server.state_dir, "device.retire")[-1]["outcome"] == "ok"
-    assert fx.get(server, old_cookie, "/devices/%s/" % fleet.a1)[0] == 404
-    assert pf.NAME_A1 not in fx.get(server, old_cookie, "/account")[2]
-    fleet_page_text = fx.get(server, cookie, "/fleet")[2]
-    assert retired[0]["id"].replace("_", "-") in fleet_page_text
-    assert "Retired \u00b7 " in fleet_page_text
+# --- re-activate -------------------------------------------------------------
 
 
 def test_reactivate_returns_the_frame_to_pairing_with_a_wiped_directory(rig):
@@ -468,7 +427,7 @@ def _state_fingerprint(server):
     return tables, files
 
 
-@pytest.mark.parametrize("action", ["retire", "reactivate", "reassign"])
+@pytest.mark.parametrize("action", ["reactivate", "reassign"])
 @pytest.mark.parametrize("frame_id", [
     "d_ffffffff", "p_ffffffff", "..", "d_ZZZZZZZZ", "d_" + "0" * 40, "x"])
 def test_unknown_or_malformed_ids_change_nothing(rig, action, frame_id):
@@ -561,7 +520,7 @@ def test_the_busy_guard_releases_both_locks(rig):
 # --- access gates -----------------------------------------------------------
 
 
-@pytest.mark.parametrize("action", ["retire", "reactivate", "reassign"])
+@pytest.mark.parametrize("action", ["reactivate", "reassign"])
 def test_the_routes_are_admin_only_and_need_the_csrf_token(rig, action):
     server, fleet, cookie = rig
     before = _state_fingerprint(server)[0]
@@ -579,9 +538,10 @@ def test_the_routes_are_admin_only_and_need_the_csrf_token(rig, action):
 
 def test_the_paths_match_the_console_route_constants():
     assert console_lifecycle.FRAME_ACTION_PREFIX == console_routes.FRAME_ACTION_PREFIX
-    assert console_lifecycle.RETIRE_SUFFIX == console_routes.FRAME_RETIRE_SUFFIX
     assert console_lifecycle.REACTIVATE_SUFFIX == console_routes.FRAME_REACTIVATE_SUFFIX
     assert console_lifecycle.REASSIGN_SUFFIX == console_routes.FRAME_REASSIGN_SUFFIX
+    assert console_lifecycle.RESET_SETTINGS_SUFFIX == console_routes.FRAME_RESET_SETTINGS_SUFFIX
+    assert console_lifecycle.DELETE_HISTORY_SUFFIX == console_routes.FRAME_DELETE_HISTORY_SUFFIX
     assert console_lifecycle.FLEET_PATH == console_routes.FLEET_ROUTE
     assert console_lifecycle.AUDIT_PATH == console_routes.AUDIT_ROUTE
 
@@ -590,3 +550,112 @@ def test_the_french_flash_strings_exist():
     from companion import i18n_fr
     keys = [k for k in i18n_fr.BY_ID if k.startswith("admin_lifecycle.")]
     assert len(keys) >= 15
+
+
+# --- frame options: reset settings and delete history -------------------------
+
+
+def _seed_flights(state_dir, device_id):
+    directory = pf.device_dir(state_dir, device_id)
+    conn = history_db.connect(directory)
+    try:
+        for n in range(2):
+            history_db.record_runway_event(
+                conn, ts="2026-02-0%dT10:00:00Z" % (n + 1), hex="abc%d" % n,
+                callsign="AFR%d" % n, airline="Air France")
+        history_db.record_device_health(conn, "2026-02-01T10:00:00Z", battery_mv=4000)
+    finally:
+        conn.close()
+    return directory
+
+
+def _flight_count(directory):
+    conn = history_db.connect(directory)
+    try:
+        return conn.execute("SELECT count(*) FROM runway_events").fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_reset_settings_restores_the_defaults_and_keeps_owner_and_history(rig):
+    from server import device_config
+    server, fleet, cookie = rig
+    directory = _seed_flights(server.state_dir, fleet.a1)
+    device_config.save_device_config(
+        directory, wake_interval_s=1200, redraw_interval_s=3600, led_enabled=False)
+    status, headers, _ = _frame_post(server, cookie, fleet.a1, "reset-settings")
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % fleet.a1
+    assert "Settings reset" in _flash_page(server, cookie, headers)
+    config = device_config.load_device_config(directory)
+    assert config["wake_interval_s"] is None and config["redraw_interval_s"] is None
+    assert config["led_enabled"] is True
+    assert _device_row(server.state_dir, fleet.a1)["owner_user_id"] == fleet.a_id
+    assert _flight_count(directory) == 2
+    assert [r["outcome"] for r in fx.audit_rows(
+        server.state_dir, "device.reset_settings")] == ["ok"]
+
+
+def test_delete_history_erases_flights_for_good_and_keeps_the_settings(rig):
+    from server import device_config
+    server, fleet, cookie = rig
+    directory = _seed_flights(server.state_dir, fleet.a1)
+    device_config.save_device_config(directory, wake_interval_s=1200)
+    before = _identity(server.state_dir, fleet.a1)
+    status, headers, _ = _frame_post(server, cookie, fleet.a1, "delete-history")
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % fleet.a1
+    assert "History deleted" in _flash_page(server, cookie, headers)
+    assert _flight_count(directory) == 0
+    assert device_config.load_device_config(directory)["wake_interval_s"] == 1200
+    assert _identity(server.state_dir, fleet.a1) == before
+    assert not os.path.exists(os.path.join(server.state_dir, "history-archive"))
+    rows = fx.audit_rows(server.state_dir, "device.delete_history")
+    assert [r["outcome"] for r in rows] == ["ok"]
+    assert "AFR" not in (rows[0]["detail"] or "")
+
+
+@pytest.mark.parametrize("action", ["reset-settings", "delete-history"])
+def test_a_busy_frame_refuses_a_frame_option_without_changes(rig, action):
+    server, fleet, cookie = rig
+    directory = _seed_flights(server.state_dir, fleet.a1)
+    lock = device_scope.poll_lock_for(directory)
+    assert lock.acquire(blocking=False)
+    try:
+        status, headers, _ = _frame_post(server, cookie, fleet.a1, action)
+    finally:
+        lock.release()
+    assert status == 303
+    assert "Frame is busy" in _flash_page(server, cookie, headers)
+    assert _flight_count(directory) == 2
+    assert fx.audit_rows(server.state_dir, "device." + action.replace("-", "_")) == []
+
+
+@pytest.mark.parametrize("action", ["reset-settings", "delete-history"])
+@pytest.mark.parametrize("frame_id", ["d_ffffffff", "p_ffffffff", "..", "x"])
+def test_a_frame_option_on_an_unknown_frame_changes_nothing(rig, action, frame_id):
+    server, _fleet, cookie = rig
+    before = _state_fingerprint(server)
+    status, headers, _ = _frame_post(server, cookie, frame_id, action)
+    assert status in (303, 404)
+    assert _state_fingerprint(server) == before
+
+
+@pytest.mark.parametrize("action", ["reset-settings", "delete-history"])
+def test_the_frame_option_routes_are_admin_only_and_need_the_csrf_token(rig, action):
+    server, fleet, cookie = rig
+    directory = _seed_flights(server.state_dir, fleet.a1)
+    path = "/fleet/frames/%s/%s" % (fleet.a1, action)
+    user = fx.user_cookie(server.state_dir, pf.USER_A_EMAIL)
+    assert fx.post(server, user, path, {})[0] == 404
+    status, headers, _ = http_request(server.url(path), "POST", data=b"")
+    assert status in (302, 303) and "/" in headers["Location"]
+    status, _headers, _body = http_request(server.url(path), "POST", data=b"", cookie=cookie)
+    assert status == 403
+    assert _flight_count(directory) == 2
+
+
+def test_the_frame_option_flashes_are_in_french(rig):
+    server, fleet, cookie = rig
+    _seed_flights(server.state_dir, fleet.a1)
+    _status, headers, _ = _frame_post(server, cookie, fleet.a1, "delete-history")
+    text = _archive_refusal_texts(server, cookie, headers, lang="fr")
+    assert "Historique supprimé" in text

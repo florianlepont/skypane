@@ -20,9 +20,10 @@ from companion.ui.base import (
 FLEET_ROUTE = "/fleet"
 FLEET_REGISTER_ROUTE = "/fleet/register"
 FRAME_ACTION_PREFIX = "/fleet/frames/"
-FRAME_RETIRE_SUFFIX = "/retire"
 FRAME_REACTIVATE_SUFFIX = "/reactivate"
 FRAME_REASSIGN_SUFFIX = "/reassign"
+FRAME_RESET_SETTINGS_SUFFIX = "/reset-settings"
+FRAME_DELETE_HISTORY_SUFFIX = "/delete-history"
 
 USERS_ROUTE = "/users"
 USERS_INVITE_ROUTE = "/users/invite"
