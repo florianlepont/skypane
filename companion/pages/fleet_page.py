@@ -72,18 +72,11 @@ _REACTIVATE_SENTENCE = i18n.msg(
 _REACTIVATE_DETAIL = i18n.msg(
     "admin_fleet.reactivate_it_returns_to_pairing",
     "It returns to pairing and shows a new code.")
-_REASSIGN_SENTENCE = i18n.msg(
-    "admin_fleet.reassign_settings_history_and_gallery_are_erased",
-    "%s's settings, history and gallery on this frame are erased.")
-_REASSIGN_RESTARTS = i18n.msg(
-    "admin_fleet.reassign_the_frame_restarts_like_a_new_one",
-    "The frame restarts like a new one.")
 _REASSIGN_ONLY_OWNER = i18n.msg(
     "admin_fleet.reassign_only_the_owner_changes", "Only the owner changes.")
-_REASSIGN_LIVE_SENTENCE = i18n.msg(
-    "admin_fleet.only_the_owner_changes_nothing_is_erased",
-    "Nothing is erased.")
-_THIS_OWNER = i18n.msg("admin_fleet.the_current_owner", "The current owner")
+_REASSIGN_KEPT = i18n.msg(
+    "admin_fleet.reassign_settings_history_and_gallery_are_kept",
+    "Settings, history and gallery are kept.")
 
 _PREPARE_TITLE = i18n.msg("admin_fleet.prepare_a_frame", "Prepare a frame")
 PAIR_OWNER_LABEL = i18n.msg("admin_fleet.pair_owner", "Owner")
@@ -238,13 +231,7 @@ def reassign_dialog_html(row, view):
     the sentence saying what the change does."""
     if row.kind != KIND_LIVE:
         return ""
-    if row.is_live_frame:
-        sentence = i18n.t(_REASSIGN_ONLY_OWNER)
-        effect = i18n.t(_REASSIGN_LIVE_SENTENCE)
-    else:
-        sentence = i18n.t(_REASSIGN_SENTENCE) % (
-            row.owner_email or i18n.t(_THIS_OWNER))
-        effect = i18n.t(_REASSIGN_RESTARTS)
+    sentence = i18n.t(_REASSIGN_ONLY_OWNER)
     field_id = _slug("fleet-reassign", row.frame_id) + "-owner"
     field = (
         '<div class="modal__field"><label for="%s">%s</label>'
@@ -257,7 +244,7 @@ def reassign_dialog_html(row, view):
     # when nothing is lost, a warning mark when something is.
     checks = ui_modal.more_html(
         '<ul class="modal__effects">%s%s</ul>' % (
-            _check_item(effect, ok=row.is_live_frame),
+            _check_item(i18n.t(_REASSIGN_KEPT), ok=True),
             _check_item(i18n.t(_REASSIGN_CO_MANAGERS), ok=False)))
     sentence_html = '<p class="text-body">%s</p>' % _esc(sentence)
     return ui_modal.dialog_html(
@@ -267,8 +254,7 @@ def reassign_dialog_html(row, view):
         _ui().csrf_field(), sentence_html + field + checks, i18n.t(_ACTION_REASSIGN), i18n.t(_CANCEL),
         _routes().FLEET_ROUTE if row.kind != KIND_LIVE else "%s?frame=%s&tab=access" % (
             _routes().FLEET_ROUTE, row.frame_id),
-        secondary_dismiss=True, destructive=not row.is_live_frame,
-        submit_attrs=" data-needs-choice")
+        secondary_dismiss=True, submit_attrs=" data-needs-choice")
 
 
 def _check_item(text, ok):

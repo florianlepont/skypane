@@ -317,42 +317,127 @@ def _tree(root):
     return {k: v for k, v in snap.items() if not k.startswith(skipped)}
 
 
-def test_reassign_wipes_and_keeps_identity(conn, root, owner):
+def test_reassign_changes_only_the_owner_and_keeps_every_file(conn, root, owner):
     new_owner = _second_user(conn)
     did, directory = _claimed(conn, root, owner)
     before = dict(conn.execute("SELECT * FROM devices WHERE id = ?", (did,)).fetchone())
-    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
+    snapshot = _tree(root)
+    fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
     after = dict(conn.execute("SELECT * FROM devices WHERE id = ?", (did,)).fetchone())
     assert after["owner_user_id"] == new_owner
-    assert after["location_id"] is None and after["name"] is None
-    for key in ("mac", "secret_sha256", "token", "state_path", "hardware_type"):
+    for key in ("mac", "secret_sha256", "token", "state_path", "hardware_type",
+                "location_id", "name"):
         assert after[key] == before[key]
-    assert sorted(os.listdir(directory)) == ["device_config.json", "panel.bin"]
-    with open(os.path.join(directory, "device_config.json")) as fh:
-        assert json.load(fh) == {"wake_interval_s": 900}
-    assert os.path.getsize(os.path.join(directory, "panel.bin")) == PANEL_BYTES
+    assert after["name"] == "Kitchen"
+    assert _tree(root) == snapshot
+    assert _archive_files(root) == [] and _archive_rows(conn) == []
     row = [a for a in _audit_rows(conn) if a["action"] == "device.reassign"][0]
     assert row["outcome"] == "ok"
     assert f'"new_owner_user_id": {new_owner}' in row["detail"]
     assert f'"old_owner_user_id": {owner}' in row["detail"]
 
 
-def test_reassign_live_frame_changes_only_owner(conn, root, owner, monkeypatch):
+def test_reassign_drops_a_location_private_to_the_previous_owner(conn, root, owner):
     new_owner = _second_user(conn)
-    did = _live_device(conn, root, owner)
-    loc = fleet_db.add_location(conn, "Orly", 48.7, 2.4, "Europe/Paris")
-    conn.execute("UPDATE devices SET location_id = ?, name = ? WHERE id = ?", (loc, "Wall", did))
-    snapshot = _tree(root)
+    did, _directory = _claimed(conn, root, owner)
+    private = fleet_db.add_location(conn, "Old Home", 48.7, 2.4, "Europe/Paris", owner)
+    conn.execute("UPDATE devices SET location_id = ? WHERE id = ?", (private, did))
+    fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
+    row = conn.execute("SELECT location_id, name FROM devices WHERE id = ?", (did,)).fetchone()
+    assert row["location_id"] is None and row["name"] == "Kitchen"
+
+
+def test_reassign_keeps_a_shared_location_and_one_the_new_owner_owns(conn, root, owner):
+    new_owner = _second_user(conn)
+    did, _directory = _claimed(conn, root, owner)
+    shared = fleet_db.add_location(conn, "Shared", 48.7, 2.4, "Europe/Paris")
+    conn.execute("UPDATE devices SET location_id = ? WHERE id = ?", (shared, did))
+    fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
+    assert fleet_db.get_device(conn, did)["location_id"] == shared
+    mine = fleet_db.add_location(conn, "Mine", 48.7, 2.4, "Europe/Paris", owner)
+    conn.execute("UPDATE devices SET location_id = ? WHERE id = ?", (mine, did))
+    fleet_ops.reassign_frame(conn, did, owner, ACTOR)
+    assert fleet_db.get_device(conn, did)["location_id"] == mine
+
+
+def test_reassign_keeps_the_history_the_settings_and_the_gallery_readable(conn, root, owner):
+    new_owner = _second_user(conn)
+    did, directory = _claimed(conn, root, owner)
+    fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
+    with history_db.open_db(directory) as hconn:
+        rows = hconn.execute("SELECT COUNT(*) FROM device_health").fetchone()[0]
+    assert rows == 3
+    assert os.path.isfile(os.path.join(directory, "gallery", "img1.png"))
+    assert os.path.isfile(os.path.join(directory, "poll_state.json"))
+
+
+def test_reassign_never_touches_a_frame_directory(conn, root, owner, monkeypatch):
+    new_owner = _second_user(conn)
+    did, _directory = _claimed(conn, root, owner)
 
     def fail(*_a, **_k):
-        raise AssertionError("wipe must not run for the live frame")
+        raise AssertionError("a reassign must not resolve, move or wipe a directory")
 
-    monkeypatch.setattr(device_dirs, "wipe_device_dir", fail)
-    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
+    for name in ("wipe_device_dir", "resolve_state_dir", "provision_device_dir"):
+        monkeypatch.setattr(device_dirs, name, fail)
+    monkeypatch.setattr(fleet_ops, "_move_aside", fail)
+    fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
+    assert conn.execute(
+        "SELECT owner_user_id FROM devices WHERE id = ?", (did,)).fetchone()[0] == new_owner
+
+
+def test_reassign_removes_the_co_managers_and_audits_them(conn, root, owner):
+    new_owner = _second_user(conn)
+    co = fleet_db.add_user(conn, "co@example.test", "user")
+    did, _directory = _claimed(conn, root, owner)
+    fleet_db.add_co_manager(conn, did, co, owner)
+    fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
+    assert fleet_db.list_co_managers(conn, did) == []
+    assert any("co_manager" in a["action"] for a in _audit_rows(conn))
+
+
+def test_failure_while_auditing_rolls_the_reassign_back(conn, root, owner, monkeypatch):
+    new_owner = _second_user(conn)
+    did, _directory = _claimed(conn, root, owner)
+    snapshot = _tree(root)
+    db_before = _logical(conn)
+
+    def boom(*_a, **_k):
+        raise OSError("disk")
+
+    monkeypatch.setattr(fleet_db, "audit_append", boom)
+    with pytest.raises(OSError):
+        fleet_ops.reassign_frame(conn, did, new_owner, ACTOR)
+    assert _logical(conn) == db_before and _tree(root) == snapshot
+    assert not conn.in_transaction
+
+
+def test_unavailable_new_owner_changes_nothing(conn, root, owner):
+    did, _directory = _claimed(conn, root, owner)
+    disabled = fleet_db.add_user(conn, "off@example.test", "user", disabled=True)
+    snapshot = _tree(root)
+    for bad in (disabled, 9999):
+        with pytest.raises(fleet_ops.OwnerUnavailable):
+            fleet_ops.reassign_frame(conn, did, bad, ACTOR)
     assert _tree(root) == snapshot
-    dev = conn.execute("SELECT * FROM devices WHERE id = ?", (did,)).fetchone()
-    assert dev["owner_user_id"] == new_owner
-    assert dev["location_id"] == loc and dev["name"] == "Wall"
+    assert conn.execute(
+        "SELECT owner_user_id FROM devices WHERE id = ?", (did,)).fetchone()[0] == owner
+
+
+def test_reassign_of_an_unknown_frame_is_not_found(conn, root, owner):
+    with pytest.raises(fleet_ops.NotFound):
+        fleet_ops.reassign_frame(conn, "d_00000000", _second_user(conn), ACTOR)
+
+
+def test_a_frame_without_history_is_audited_as_not_archived_on_reactivate(
+        conn, root, owner):
+    did, directory = _claimed(conn, root, owner)
+    os.remove(os.path.join(directory, "history.db"))
+    pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
+    fleet_ops.reactivate_frame(conn, root, pid, ACTOR)
+    [row] = _archive_rows(conn, "ok")
+    assert '"archived": false' in row["detail"]
+    assert _archive_files(root) == []
 
 
 def test_retire_live_frame_is_refused_and_audited(conn, root, owner):
@@ -400,8 +485,7 @@ def test_reactivate_requires_a_retired_row(conn, root, owner):
         fleet_ops.reactivate_frame(conn, root, "p_00000000", ACTOR)
 
 
-def test_busy_guard_blocks_every_wipe(conn, root, owner):
-    new_owner = _second_user(conn)
+def test_busy_guard_blocks_the_reactivate_wipe(conn, root, owner):
     did, directory = _claimed(conn, root, owner)
 
     @contextlib.contextmanager
@@ -410,8 +494,6 @@ def test_busy_guard_blocks_every_wipe(conn, root, owner):
 
     snapshot = _tree(root)
     db_before = _logical(conn)
-    with pytest.raises(fleet_ops.FrameBusy):
-        fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR, busy_guard=busy)
     pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
     db_retired = _logical(conn)
     with pytest.raises(fleet_ops.FrameBusy):
@@ -421,117 +503,8 @@ def test_busy_guard_blocks_every_wipe(conn, root, owner):
     assert db_before != db_retired
 
 
-@pytest.mark.parametrize(
-    "target,failing",
-    [(device_dirs, "provision_device_dir"), (fleet_db, "audit_append")],
-)
-def test_failure_during_wipe_rolls_back_reassign(
-    conn, root, owner, monkeypatch, target, failing
-):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-    snapshot = _tree(root)
-    db_before = _logical(conn)
-
-    def boom(*_a, **_k):
-        raise OSError("disk")
-
-    monkeypatch.setattr(target, failing, boom)
-    with pytest.raises(OSError):
-        fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    dev = conn.execute("SELECT * FROM devices WHERE id = ?", (did,)).fetchone()
-    assert dev["owner_user_id"] == owner and dev["name"] == "Kitchen"
-    assert not [a for a in _audit_rows(conn) if a["action"] == "device.reassign"]
-    assert _logical(conn) == db_before
-    assert _tree(root) == snapshot
-    assert not _leftover_asides(root)
-
-
 def _leftover_asides(root):
     return [n for n in os.listdir(os.path.join(root, "devices")) if n.startswith(".wipe-")]
-
-
-def test_reassign_failure_after_the_rename_restores_the_directory(
-    conn, root, owner, monkeypatch
-):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-    snapshot = _tree(root)
-    seen = {}
-    real = fleet_db.audit_append
-
-    def late_failure(*args, **kwargs):
-        if args[2] != fleet_ops.ACTION_REASSIGN:
-            return real(*args, **kwargs)
-        seen["moved"] = not os.path.exists(os.path.join(directory, "history.db"))
-        real(*args, **kwargs)
-        raise OSError("commit-time failure")
-
-    monkeypatch.setattr(fleet_db, "audit_append", late_failure)
-    with pytest.raises(OSError):
-        fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    assert seen["moved"] is True
-    assert _tree(root) == snapshot
-    assert not conn.in_transaction
-    assert conn.execute(
-        "SELECT owner_user_id FROM devices WHERE id = ?", (did,)).fetchone()[0] == owner
-
-
-def test_failed_commit_restores_the_directory_and_the_database(
-    conn, root, owner, monkeypatch
-):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-    snapshot = _tree(root)
-    db_before = _logical(conn)
-
-    class FailingCommit:
-        def __init__(self, inner):
-            self._inner = inner
-
-        def execute(self, sql, *args):
-            if sql == "COMMIT":
-                raise sqlite3.OperationalError("disk full")
-            return self._inner.execute(sql, *args)
-
-        def __getattr__(self, name):
-            return getattr(self._inner, name)
-
-    with pytest.raises(sqlite3.OperationalError):
-        fleet_ops.reassign_frame(FailingCommit(conn), root, did, new_owner, ACTOR)
-    assert _logical(conn) == db_before
-    assert _tree(root) == snapshot
-    assert not _leftover_asides(root)
-
-
-def test_reassign_success_leaves_no_renamed_directory_and_no_old_data(
-    conn, root, owner
-):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    assert not _leftover_asides(root)
-    for dirpath, _dirs, names in os.walk(os.path.join(root, "devices")):
-        for name in names:
-            with open(os.path.join(dirpath, name), "rb") as fh:
-                assert b"previous owner data" not in fh.read()
-
-
-def test_a_failed_delete_after_commit_keeps_the_change_and_hides_old_data(
-    conn, root, owner, monkeypatch
-):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-
-    def refuse(*_a, **_k):
-        raise OSError("busy")
-
-    monkeypatch.setattr(fleet_ops.shutil, "rmtree", refuse)
-    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    assert conn.execute(
-        "SELECT owner_user_id FROM devices WHERE id = ?", (did,)).fetchone()[0] == new_owner
-    assert sorted(os.listdir(directory)) == ["device_config.json", "panel.bin"]
-    assert len(_leftover_asides(root)) == 1
 
 
 def test_reactivate_failure_before_commit_restores_the_directory(
@@ -558,18 +531,6 @@ def test_reactivate_success_leaves_no_renamed_directory(conn, root, owner):
     pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
     fleet_ops.reactivate_frame(conn, root, pid, ACTOR)
     assert not os.path.exists(directory) and not _leftover_asides(root)
-
-
-def test_reassign_refuses_a_state_path_that_is_not_the_frames_own(conn, root, owner):
-    new_owner = _second_user(conn)
-    did, _ = _claimed(conn, root, owner)
-    other, other_dir = _claimed(
-        conn, root, owner, mac=MAC2, code="WXYZ2345", token="tok-2")
-    conn.execute("UPDATE devices SET state_path = ? WHERE id = ?", ("devices/" + other, did))
-    snapshot = _tree(root)
-    with pytest.raises(fleet_ops.OpsError):
-        fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    assert _tree(root) == snapshot
 
 
 def test_reactivate_refuses_a_state_path_that_is_not_the_frames_own(conn, root, owner):
@@ -601,21 +562,6 @@ def test_claim_never_reuses_a_device_id_whose_directory_exists(
     assert res.device_id == "d_00000002"
     assert os.path.isfile(os.path.join(taken, "keep.txt"))
     assert conn.execute("SELECT count(*) FROM devices").fetchone()[0] == 1
-
-
-def test_unavailable_new_owner_before_any_wipe(conn, root, owner, monkeypatch):
-    did, directory = _claimed(conn, root, owner)
-    disabled = fleet_db.add_user(conn, "off@example.test", "user", disabled=True)
-    snapshot = _tree(root)
-
-    def fail(*_a, **_k):
-        raise AssertionError("wipe must not run")
-
-    monkeypatch.setattr(device_dirs, "wipe_device_dir", fail)
-    for bad in (disabled, 9999):
-        with pytest.raises(fleet_ops.OwnerUnavailable):
-            fleet_ops.reassign_frame(conn, root, did, bad, ACTOR)
-    assert _tree(root) == snapshot
 
 
 # ---- history archive before a wipe ------------------------------
@@ -668,16 +614,6 @@ def test_reactivate_archive_before_wipe(conn, root, owner, monkeypatch):
     assert _archive_files(root) == seen["files"]
 
 
-def test_reassign_archive_before_wipe(conn, root, owner, monkeypatch):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-    seen = _spy_on_move_aside(monkeypatch, conn, root)
-    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    assert len(seen["files"]) == 1 and "-reassign-" in seen["files"][0]
-    assert len(seen["ok_rows"]) == 1
-    assert not os.path.exists(os.path.join(directory, "history.db"))
-
-
 def test_archived_history_holds_the_wiped_readings(conn, root, owner):
     did, directory = _claimed(conn, root, owner)
     pid = fleet_ops.retire_frame(conn, root, did, ACTOR)
@@ -718,48 +654,88 @@ def test_reactivate_archive_failure_changes_nothing(conn, root, owner, monkeypat
                 if a["action"] == "device.reactivate"]
 
 
-def test_reassign_archive_failure_changes_nothing(conn, root, owner, monkeypatch):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-    _block_archive_directory(root)
-    snapshot = _tree(root)
-    db_before = _logical(conn)
-    seen = _spy_on_move_aside(monkeypatch, conn, root)
-    with pytest.raises(fleet_ops.ArchiveFailed):
-        fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    assert "files" not in seen
-    assert _tree(root) == snapshot
-    assert _logical(conn) == db_before
-    assert conn.execute(
-        "SELECT owner_user_id FROM devices WHERE id = ?", (did,)).fetchone()[0] == owner
-    [failed] = _archive_rows(conn)
-    assert failed["outcome"] == "failed"
-    assert '"reason": "archive_failed"' in failed["detail"]
-    assert not [a for a in _audit_rows(conn) if a["action"] == "device.reassign"]
-
-
 def test_archive_failure_reason_is_a_known_failure_reason(conn):
     assert fleet_ops.FAIL_ARCHIVE in fleet_ops.FAILURE_REASONS
     fleet_ops.record_failure(
         conn, ACTOR, "device.reactivate", "pending", "p_00000000", fleet_ops.FAIL_ARCHIVE)
     assert '"reason": "archive_failed"' in _audit_rows(conn)[-1]["detail"]
 
-
-def test_a_frame_without_history_is_audited_as_not_archived(conn, root, owner):
-    new_owner = _second_user(conn)
-    did, directory = _claimed(conn, root, owner)
-    os.remove(os.path.join(directory, "history.db"))
-    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    [row] = _archive_rows(conn, "ok")
-    assert '"archived": false' in row["detail"]
-    assert _archive_files(root) == []
+# ---- claim by pending id (no pairing code) -----------------------------
 
 
-def test_reassign_of_the_live_frame_writes_no_archive(conn, root, owner):
-    new_owner = _second_user(conn)
-    did = _live_device(conn, root, owner)
-    _seed_history(root)
-    snapshot = _tree(root)
-    fleet_ops.reassign_frame(conn, root, did, new_owner, ACTOR)
-    assert _archive_files(root) == [] and _archive_rows(conn) == []
-    assert _tree(root) == snapshot
+def test_claim_pending_makes_a_device_of_the_owner_with_no_code(conn, root, owner):
+    pid = _pending(conn, code=None, token="tok-fake")
+    res = fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+    assert res.pending_id == pid and res.owner_user_id == owner
+    assert fleet_db.get_pending(conn, pid) is None
+    dev = conn.execute("SELECT * FROM devices WHERE id = ?", (res.device_id,)).fetchone()
+    assert (dev["mac"], dev["secret_sha256"], dev["hardware_type"], dev["token"]) == (
+        MAC, SECRET, HW, "tok-fake")
+    assert dev["owner_user_id"] == owner
+    assert os.path.isdir(os.path.join(root, "devices", res.device_id))
+    claim = [a for a in _audit_rows(conn) if a["action"] == "pairing.claim"]
+    assert len(claim) == 1 and claim[0]["target_id"] == res.device_id
+    assert json.loads(claim[0]["detail"]) == {
+        "pending_id": pid, "owner_user_id": owner, "via": "console"}
+
+
+def test_claim_pending_also_claims_a_frame_that_shows_a_code(conn, root, owner):
+    pid = _pending(conn)
+
+    assert fleet_ops.claim_pending(conn, root, pid, owner, ACTOR).pending_id == pid
+
+
+@pytest.mark.parametrize("pending_id", ["", "p_00000000", "../x", "d_aaaaaaaa"])
+def test_claim_pending_refuses_an_unknown_or_malformed_id_the_same_way(
+        conn, root, owner, pending_id):
+    with pytest.raises(fleet_ops.ClaimRefused):
+        fleet_ops.claim_pending(conn, root, pending_id, owner, ACTOR)
+
+
+def test_claim_pending_refuses_a_retired_frame_and_changes_nothing(conn, root, owner):
+    pid = _pending(conn, code=None)
+    conn.execute("UPDATE pending_devices SET status = ? WHERE id = ?",
+                 (fleet_db.PENDING_STATUS_RETIRED, pid))
+    conn.commit()
+    with pytest.raises(fleet_ops.ClaimRefused):
+        fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+    assert fleet_db.get_pending(conn, pid) is not None
+    assert not os.path.exists(os.path.join(root, "devices"))
+
+
+def test_claim_pending_refuses_an_inactive_owner_and_keeps_the_frame(conn, root):
+    pid = _pending(conn, code=None)
+    gone = fleet_db.add_user(conn, "gone@example.test", "user")
+    fleet_db.set_user_disabled(conn, "gone@example.test", True)
+    with pytest.raises(fleet_ops.OwnerUnavailable):
+        fleet_ops.claim_pending(conn, root, pid, gone, ACTOR)
+    with pytest.raises(fleet_ops.OwnerUnavailable):
+        fleet_ops.claim_pending(conn, root, pid, 99999, ACTOR)
+
+    assert fleet_db.get_pending(conn, pid) is not None
+
+
+def test_claim_pending_a_second_claim_of_the_same_frame_is_refused(conn, root, owner):
+    pid = _pending(conn, code=None)
+    fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+    with pytest.raises(fleet_ops.ClaimRefused):
+        fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+
+def test_claim_pending_rolls_back_and_removes_the_directory_when_the_audit_fails(
+        conn, root, owner, monkeypatch):
+    pid = _pending(conn, code=None)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("audit down")
+
+    monkeypatch.setattr(fleet_db, "audit_append", boom)
+    with pytest.raises(RuntimeError):
+        fleet_ops.claim_pending(conn, root, pid, owner, ACTOR)
+
+    assert fleet_db.get_pending(conn, pid) is not None
+    assert conn.execute("SELECT count(*) FROM devices").fetchone()[0] == 0
+    devices = os.path.join(root, "devices")
+    assert not os.path.isdir(devices) or os.listdir(devices) == []

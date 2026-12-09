@@ -136,7 +136,7 @@ def test_a_reassign_shows_every_person_and_reason(rig):
     server, seed, ids = rig
     actor = fx.ACTOR
     _db(server, lambda c: fleet_ops.reassign_frame(
-        c, server.state_dir, seed.owned_id, ids["new_owner"], actor))
+        c, seed.owned_id, ids["new_owner"], actor))
     body = _audit_body(server)
     _assert_shown(body, CO_EMAIL, REASON_EN["reassign"])
     _assert_shown(body, CO2_EMAIL, REASON_EN["reassign"])

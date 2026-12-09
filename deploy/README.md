@@ -567,35 +567,34 @@ administrators only) or with `fleet_cli.py`. Nothing here deploys anything.
    administrator **re-activates** it from the Retired group of the Fleet list.
    The Console has no Retire action of its own. A
    re-activated frame is wiped of its previous owner's data and shows a new
-   code. Reassigning a frame to another owner wipes the previous owner's data
-   too (the live frame, `state_path` `.`, is never wiped, only re-owned) and
-   removes all of the frame's co-managers, each audited.
+   code. Reassigning a frame to another owner keeps the frame's settings,
+   history and gallery (only the owner changes) and removes all of the
+   frame's co-managers, each audited.
 6. **Hard deletion is CLI-only**: `$FLEET devices remove --mac <mac>` deletes a
    pending or retired frame's row and its pairing directory.
 
-`$FLEET devices assign` now behaves like the console reassign: for a frame
-that is not the live frame it wipes the previous owner's data and
-re-provisions it. Console actions are written to the append-only audit log
+`$FLEET devices assign` behaves like the console reassign: only the owner
+changes and the frame keeps its data. Console actions are written to the append-only audit log
 (Audit log page). The pairing and mutation throttles and the one-shot flash
 messages are kept in memory and reset when the companion restarts.
 Disabling a user (console or `$FLEET users disable`) removes the co-managers
 of the frames they own, audited once per user; re-enabling does not restore
 them.
 
-**Battery history archives.** Re-activating a frame, reassigning a frame that
-is not the live frame, and `$FLEET devices remove` each first write the
+**Battery history archives.** Re-activating a frame and `$FLEET devices remove`
+each first write the
 frame's battery history to
 `<state>/history-archive/<id>-<UTC time>-<reason>-<suffix>.sqlite.gz` (a gzip
-of a consistent SQLite copy; `<reason>` is `reactivate`, `reassign` or
+of a consistent SQLite copy; `<reason>` is `reactivate` or
 `remove`) and record an Activity row. If the archive cannot be written the
 action is refused and nothing changes: no data is wiped, no row is removed.
 A frame with no history file writes no archive. Archives are kept
 indefinitely, are never read by the application, and ride in every nightly
 backup. To look inside one, restore it from a backup if needed, then
 `gunzip -k <file>.sqlite.gz` and `sqlite3 <file>.sqlite .tables`. One gap is
-accepted: when an active frame is reassigned, a reading that arrives between
+accepted: when a retired frame is re-activated, a reading that arrives between
 the archive and the move-aside of its directory is in neither the archive nor
-the new owner's data.
+the new data.
 
 ## Preparing a frame from the console
 

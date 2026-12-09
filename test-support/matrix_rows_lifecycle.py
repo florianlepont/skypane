@@ -14,10 +14,14 @@ ROWS = {
     ("POST", "/fleet/frames/{}/reassign"): "admin-only",
     ("POST", "/fleet/frames/{}/reset-settings"): "admin-only",
     ("POST", "/fleet/frames/{}/delete-history"): "admin-only",
+    ("POST", "/fleet/frames/{}/label"): "admin-only",
+    ("POST", "/fleet/pair/{}"): "admin-only",
 }
 SAMPLES = {
     "/fleet/frames/{}/reactivate": "p_00000000",
     "/fleet/frames/{}/reassign": "d_00000000",
     "/fleet/frames/{}/reset-settings": "d_00000000",
     "/fleet/frames/{}/delete-history": "d_00000000",
+    "/fleet/frames/{}/label": "d_00000000",
+    "/fleet/pair/{}": "p_00000000",
 }

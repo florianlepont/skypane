@@ -6,7 +6,8 @@ page.
 Security invariants:
 - Every frame action is admin-only and carries a CSRF token.
 - The frame id in the path is shape-checked before any lookup.
-- A reassign of the live frame changes only the owner.
+- A reassign changes only the owner and removes the co-managers; it never
+  touches a frame's files.
 - Resetting settings and deleting history touch only the frame's own
   `device_config.json` and `history.db`, and write no archive copy of what a
   deletion removes.
@@ -22,6 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from companion import audit, device_scope, i18n, route_types
 from companion.console import flash as console_flash
+from companion.console import pairing as console_pairing
 from companion.console.pairing import owner_choice as _owner_choice
 from companion.pages import audit_page, fleet_page
 from server import device_dirs, fleet_db, fleet_ops, frame_options
@@ -33,6 +35,9 @@ REACTIVATE_SUFFIX = "/reactivate"
 REASSIGN_SUFFIX = "/reassign"
 RESET_SETTINGS_SUFFIX = "/reset-settings"
 DELETE_HISTORY_SUFFIX = "/delete-history"
+LABEL_SUFFIX = "/label"
+PAIR_PREFIX = "/fleet/pair/"
+LABEL_PAGE_PREFIX = "/fleet/prepare/label/"
 FLEET_PATH = "/fleet"
 AUDIT_PATH = "/audit"
 
@@ -206,6 +211,50 @@ def handle_delete_history(h, m):
         FLASH_HISTORY_DELETED)
 
 
+def handle_label(h, m):
+    """Mint (once) and open the identity label of any registered frame."""
+    device_id = m.captured
+    if not device_dirs.DEVICE_ID_RE.match(device_id):
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        label_id = fleet_ops.label_for_device(conn, device_id)
+    except fleet_ops.NotFound:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    except _OPERATION_ERRORS:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_FAILED))
+    finally:
+        conn.close()
+    return h.redirect(LABEL_PAGE_PREFIX + label_id)
+
+
+def handle_pair(h, m):
+    """Associate a pending frame with the chosen active owner, no code typed."""
+    pending_id = m.captured
+    owner_id = _owner_choice(h.read_form().get(OWNER_FIELD, ""))
+    if not fleet_db.PENDING_ID_RE.match(pending_id):
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    if owner_id is None:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_OWNER_UNAVAILABLE))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        result = fleet_ops.claim_pending(
+            conn, h.args.state_dir, pending_id, owner_id, audit.actor_for(h))
+        device = fleet_db.get_device(conn, result.device_id)
+        email = fleet_db.get_user_email(conn, owner_id) or ""
+    except fleet_ops.ClaimRefused:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    except fleet_ops.OwnerUnavailable:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_OWNER_UNAVAILABLE))
+    except _OPERATION_ERRORS as exc:
+        return _failed(conn, h, fleet_ops.ACTION_CLAIM, "pending", pending_id, exc)
+    finally:
+        conn.close()
+    return h.redirect(
+        "%s?frame=%s" % (FLEET_PATH, result.device_id),
+        set_cookie=_back(console_pairing.FLASH_PAIRED, frame=_frame_label(device), email=email))
+
+
 def handle_reactivate(h, m):
     pending_id = m.captured
     if not fleet_db.PENDING_ID_RE.match(pending_id):
@@ -252,16 +301,11 @@ def handle_reassign(h, m):
         if refusal is not None:
             return h.redirect(FLEET_PATH, set_cookie=_back(refusal))
         try:
-            fleet_ops.reassign_frame(
-                conn, h.args.state_dir, device_id, owner_id, audit.actor_for(h), busy_guard)
+            fleet_ops.reassign_frame(conn, device_id, owner_id, audit.actor_for(h))
         except fleet_ops.NotFound:
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
         except fleet_ops.OwnerUnavailable:
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_OWNER_UNAVAILABLE))
-        except fleet_ops.FrameBusy:
-            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_BUSY))
-        except fleet_ops.ArchiveFailed:
-            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_ARCHIVE_FAILED))
         except _OPERATION_ERRORS as exc:
             return _failed(conn, h, fleet_ops.ACTION_REASSIGN, "device", device_id, exc)
         device = fleet_db.get_device(conn, device_id)
@@ -369,6 +413,11 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, DELETE_HISTORY_SUFFIX),
         handle_delete_history, route_types.ADMIN_ONLY, csrf=True),
+        "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, LABEL_SUFFIX),
+        handle_label, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(PAIR_PREFIX, ""),
+        handle_pair, route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(
         "GET", route_types.Exact(AUDIT_PATH), handle_audit_get, route_types.ADMIN_ONLY),
 )
