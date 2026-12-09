@@ -68,7 +68,7 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [x] **CON-01**: From 960px up, the Console has its own tokens and type scale (title 18px, body 13px, captions 12px, controls 28px, radius at most 6px, no shadow or blur), scoped so the personal pages and the phone layout serve the same CSS as before.
 - [ ] **CON-02**: The Console navigation is a 176px sidebar with 28px items, no space switch, a "My frames" link above Account and Sign out at the bottom, with one landmark named Primary navigation.
 - [x] **CON-03**: The Fleet frame page and the Console lists and tables use hairline-separated rows and key-value sections instead of tiles and cards; the Fleet list keeps its 320px column from 1200px.
-- [ ] **CON-04**: Every Console control keeps a 44px hit area on touch and coarse-pointer devices, contrast stays at 4.5:1 in light and dark, and the skill references (including one dedicated Console reference), drift manifest and the Console components page match the new Console.
+- [x] **CON-04**: Every Console control keeps a 44px hit area on touch and coarse-pointer devices, contrast stays at 4.5:1 in light and dark, and the skill references (including one dedicated Console reference), drift manifest and the Console components page match the new Console.
 
 ## v2 Requirements
 
@@ -141,7 +141,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-01 | Phase 79 | Complete |
 | CON-02 | Phase 79 | Pending |
 | CON-03 | Phase 79 | Complete |
-| CON-04 | Phase 79 | Pending |
+| CON-04 | Phase 79 | Complete |
 
 **Coverage:**
 - v1.3 requirements: 41 total

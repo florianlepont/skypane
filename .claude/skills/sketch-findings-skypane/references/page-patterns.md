@@ -334,8 +334,7 @@ colour of its state. The "This frame", "Updates" and "For all frames" groups and
 key-value rows of 34px, the section headings use the 11px bold uppercase voice, and the sections are spaced by one
 gap. A version is one 34px line (status dot, mono version, its chips, date and age, the notes toggle, the quiet
 Install or Revert at the right). Every button is 28px and the Releases type chooser and the policy page's type strip are 28px tracks (the promote version keeps its 28px mono size); the rollout bar keeps every segment colour and the three counts in words, with
-Pause, Cancel promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Under a
-coarse pointer the pages are drawn the same and each control gets an invisible 44px hit area in an isolated stack.
+Pause, Cancel promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Touch: see [console.md](console.md#touch).
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
   compact section: the owner with Reassign, the co-managers, one Add control and Retire with its
   one-line hint (no helper sentences; the long wording lives in the confirmation dialogs). The
@@ -377,13 +376,11 @@ Settings are rows, not tiles: a 14px decorative icon and the label, the value (t
 dot that is never the only cue) and its muted line, an optional Details link and, on the two Settings rows,
 the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
 no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
-in `components.md`); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
+under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
 A pending frame's screen shows the wizard layout: the count in words ("Step 3 of 4"), a four-step progress
 (Prepare, Flash, Pair, Online; Prepare and Flash done, Pair current by `aria-current="step"`, semi-bold and the
 accent bar) above the one panel with its Pair frame action. It is a picture of where the frame stands: no Back
-or Continue and no step logic. A touch pointer draws exactly the same rows and controls as a mouse; only an
-invisible 44px hit area is added, and rows, steppers and actions are stacks whose drawn controls always stay on
-top of their neighbours' hit areas.
+or Continue and no step logic. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
 (`.system-list`, `pages/system_list.py`, one native `details` row per tile, in the tiles' order, with the app's
@@ -398,8 +395,7 @@ Console-only markup that is hidden everywhere else, and the cards in its bodies 
 one element per id (`system_cards.without_card_id`). Below 1200px the page opens with the "Fleet" back link
 (`.console-back`); from 1200px it has none. The Battery page's back link ("Back to <frame>", `.fleet-back`, also
 on Versions) is a 28px link, its card is flat, the Percentage and Voltage switch is one 28px track and its
-Last-reading and status chips use the 4px chip radius. A touch pointer draws the same rows and adds only an
-invisible 44px hit area to each summary.
+Last-reading and status chips use the 4px chip radius. Touch: see [console.md](console.md#touch).
 
 ## Users (`pages/users_page.py`, `style-admin.css`)
 
@@ -422,9 +418,7 @@ invisible 44px hit area to each summary.
 **Console from 960px:** the list is flat, with no card, shadow or radius. Below 79.5rem each person is one 34px
 hairline row (a 22px avatar, the address, the status pill, "Role · frames", the Active switch and the "..." menu);
 from 79.5rem it is a table of 32px rows under a plain header (no fill, no card). Pills are 4px-radius, the Active
-switch is a 40x24 track, the menu trigger is 28px and the menu items are 28px with the danger entry kept. A touch
-pointer draws the same rows and controls; only an invisible 44px hit area is added around each control, through the
-stack recipe described in `components.md`.
+switch is a 40x24 track, the menu trigger is 28px and the menu items are 28px with the danger entry kept. Touch: see [console.md](console.md#touch).
 
 ## Audit (`pages/audit_page.py`, `style-c-lists.css`)
 
@@ -436,8 +430,7 @@ ink) and value right.
 **Console from 960px:** Activity is a list of flat 34px hairline rows with no card (the event, then the relative
 time, then the actor), the head labels and the pager are 28px controls with a strong edge, the category chips and
 the search field are 28px, and the details of an opened event keep the tinted panel. Group labels, where a page has
-them, use the sub-heading voice (11px bold uppercase). A touch pointer draws the same rows and adds only the
-invisible 44px hit areas.
+them, use the sub-heading voice (11px bold uppercase). Touch: see [console.md](console.md#touch).
 
 ## Account (`pages/account_page.py`)
 
@@ -706,7 +699,7 @@ pages that use them (`components.md`).
 
 The Console family has its own page, `/components/console` (`pages/components_console.py`), a Console
 page in the real Console look with every Console variant and the interactive four-state wizard sample
-(Back, Continue and Finish are in-page links, no step logic); `components.md` lists its samples.
+(Back, Continue and Finish are in-page links, no step logic); [console.md](console.md#components) lists its samples.
 
 ## Opening splash
 

@@ -4,8 +4,8 @@ Source of truth: `companion/static/style.css` (`:root`, the `prefers-color-schem
 block, and the explicit `html[data-ui-theme="light"|"dark"]` blocks). A token change
 means editing all of those blocks, so keep them equal. Area sheets
 (`style-home.css`, `-flights.css`, `-place.css`, `-airlines.css`, `-display.css`,
-`-admin.css`, `-c-console.css`, `-c-lists.css`, and `-console.css` for the Console, see the Console
-section) are linked per page by `page_styles.py`
+`-admin.css`, `-c-console.css`, `-c-lists.css`, and `-console.css` and `-console-lists.css` for the Console,
+see the Console section) are linked per page by `page_styles.py`
 and use tokens first; the deliberate bypasses are listed under Known exceptions at the end
 of this file (`style-place.css` forced light ink over the light OSM tiles is the main one). One selector is declared once per
 media context across the sheets (`test_stylesheet_structure.py`).
@@ -161,72 +161,13 @@ tabular numerals); mono is for identifiers.
 
 ## Console (from 960px)
 
-The administrator Console (Fleet and a frame's pages, Users, Editor, Activity, System, Versions,
-Prepare a frame, the frame label) is flatter and denser from 960px. Personal pages and every layout
-below 960px are untouched.
-
-- **Scope.** The server puts `dashboard-shell--console` on the shell element of a Console page
-  (`_shell_modifier` in `ui/shell.py`, from the page and the principal, never from the request); a
-  personal page, a plain user's page, a bare page and an error page never carry it. There is no body
-  class. The Console components page (`/components/console`) is itself a Console page, so its
-  samples need no scope of their own; its sample holder only spaces them.
-- **Sheet.** `static/style-console.css`, linked last, on Console routes only (`page_styles.py`; it is
-  the last of `AREA_STYLE_NAMES`, so a Console page with no named route gets it too). Every selector
-  is written under the scope (`.dashboard-shell--console ...`, `.dashboard-shell.dashboard-shell--console`
-  for the shell element itself, and `html:has(.dashboard-shell.dashboard-shell--console)` for the page
-  background and the colour tokens), and every declaration that paints sits in a `screen` media query
-  of 960px or wider. A Console rule never goes in another sheet. `companion/test_console_scope.py`,
-  `companion/test_console_stylesheet.py` (parsed rules, contrast) and
-  `companion/browser/test_browser_console_tokens.py` (computed styles, touch, the phone comparison)
-  hold this.
-- **Colours** (declared on the scope and on `html:has(...)` in the three theme blocks of the model
-  above; text, accent and ok/warn/error stay the existing tokens):
-
-| Token | Light | Dark |
-|-------|-------|------|
-| `--console-page` (the flat page) | `#FFFFFF` | `#161A24` (`--color-canvas`) |
-| `--console-sidebar` | `#F1F3F6` (`--color-canvas`) | `#12151D` (`--sky-top`) |
-| `--console-line` (row separators only) | `#E3E7ED` | `#262C3B` |
-| `--console-tint` (hover, current item, switch track) | `#EAEEF3` | `#202636` |
-| `--console-line-strong` (edge of an input, select or search field) | `#79818F` | `#737B8E` |
-
-  `--console-line-strong` reaches 3:1 against the page, the sidebar and the tint in both themes; the
-  hairline does not (about 1.1 to 1.3:1) and is never the only boundary of a control.
-- **Lengths** (theme-free): `--console-sidebar-w` 176px, `--console-control-h` 28px,
-  `--console-item-h` 28px, `--console-row-h` 34px, `--console-table-row-h` 32px, `--console-list-w`
-  320px, `--console-key-w` 11rem (the label column of a key-value row), `--console-hit` 44px, `--console-radius` 6px (for surfaces outside the shell, such as
-  toasts), `--console-subheading-size` 11px, `--console-subheading-tracking` 0.06em,
-  `--console-field-touch-size` 16px (the text size of an input or select under a coarse pointer, so
-  iPad Safari does not zoom on focus; fine pointers keep the 13px body size).
-- **Manifest.** Every `--console-*` token above is recorded, with its Light and Dark value, in the
-  `console` section of `companion/testdata/design_system_tokens.json` (`colors.light`, `colors.dark`
-  and `lengths`). It is checked by the Console tests, not by the drift test:
-  `companion/test_console_stylesheet.py` fails when a declared token is missing from the section or a
-  listed one is no longer declared, and `companion/browser/test_browser_console_tokens.py` resolves
-  the section on a Console page and on the Console components page in Light, Dark and Auto-dark and
-  catches a drifted value. A change to a Console token updates the sheet, this section, the manifest
-  and the as-of line together.
-- **Sidebar and offsets.** `--console-sidebar-w` is the one source of the sidebar width: the shell
-  grid column, the docked unsaved-changes bar and the toast regions read it. See "Console sidebar"
-  in `navigation.md`.
-- **Remaps on the scope** (so shared components change without a rule of their own): page title 18px
-  (`--tracking-title` -0.01em), headings and card titles 13px, body and labels 13px, captions 12px;
-  `--radius-control/-card/-sheet/-8/-10/-12` 6px and `--radius-chip` 4px; every `--shadow-*` of glass,
-  control and card `none`; `--glass-bg`, `--glass-solid` and `--color-dominant` the page colour;
-  `--glass-border`, `--glass-hairline` and `--color-border` the hairline; `--color-secondary` the tint;
-  `--glass-highlight` transparent. `--radius-pill` and the `--space-*` scale are not remapped:
-  switches, dots and layout keep their shape.
-- **No blur, no shadow.** Nothing inside the scope blurs what is behind it, a dialog and its
-  `::backdrop` included, and nothing has a box shadow (the focus ring of a field on a touch screen is
-  the one inset shadow, see `accessibility.md`).
-- **Sub-heading voice** (the third documented uppercase exception): section headings and list group
-  labels (`.section-label`) are 11px, bold, uppercase, 0.06em tracking, in the main text colour, not
-  in secondary ink.
-- **Controls** are drawn 28px high from 960px for every pointer: `.btn` (an icon button 28 by 28),
-  inputs other than check boxes and radios, selects and the choices of a segmented track (22px inside
-  a 28px track), with 13px text and a 1px `--console-line-strong` edge on fields. The base rules that
-  force 44px (`.btn`, `input, select`, the capital-centring padding of a text button) are overridden
-  inside the scope at equal or higher specificity.
+The administrator Console is flatter and denser from 960px, with its own scope, sheets and tokens. It is described
+once, in [console.md](console.md): the [scope and breakpoints](console.md#scope-and-breakpoints), the
+[Console tokens](console.md#tokens) with their Light and Dark values, the [type scale](console.md#type-scale) and the
+[rules that never bend](console.md#rules-that-never-bend). Every Console token is recorded in the `console` section of
+`companion/testdata/design_system_tokens.json`, which the Console tests and `companion/test_console_reference.py`
+compare with the sheets and with the tables of that file. A change to a Console token updates the sheet, the manifest,
+console.md and the as-of line together. Personal pages and every layout below 960px are untouched.
 
 ## Spacing, layout
 

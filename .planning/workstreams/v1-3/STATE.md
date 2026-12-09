@@ -5,16 +5,16 @@ current_phase: 74
 current_phase_name: Frame Preparation from the Admin Console
 current_plan: N/A
 status: executing
-stopped_at: Completed 79-07-PLAN.md
-last_updated: "2026-12-08T18:30:00.000Z"
+stopped_at: Completed 79-08-PLAN.md
+last_updated: "2026-12-09T05:50:36.334Z"
 last_activity: 2026-12-08
 last_activity_desc: Phase 71 complete, transitioned to Phase 74
-state_head: ed5a0f5b4e409823fa589d995a6567bbc86f46a9
+state_head: cc61ee0ae78c431ed818edd954dbe1463488657b
 progress:
-  total_phases: 9
+  total_phases: 10
   completed_phases: 3
-  total_plans: 56
-  completed_plans: 52
+  total_plans: 62
+  completed_plans: 57
 milestone_name: Ready to give
 ---
 
@@ -54,6 +54,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 79 P05 | long | 3 tasks | 25 files |
 | Phase 79 P06 | long | 3 tasks | 21 files |
 | Phase 79 P07 | one session | 2 tasks | 12 files |
+| Phase 79 P08 | one session | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,7 @@ Progress: [███░░░░░░░] 33%
 - [Phase 79]: 79-05: System list wrapper uses the reveal class (motion budget forbids new --motion-enter users); rows carry data-topic and strip_card_ids handles multi-card topics
 - [Phase 79]: 79-06: the Console components page is /components/console (Fleet slug, admin only, console-only System footer link); the manifest console section is checked by the Console tests, not the drift test; the sweep treats an inset zero-blur spread as an edge
 - [Phase 79]: 79-07: release surfaces are flat by CSS only; the policy type strip (44px) and the promote version (28px) stay as Phase 73's tests pin them; cards are two 1px hairlines, the rollout card in its state colour
+- [Phase 79]: 79-08: the Console design system has one reference (references/console.md, order B, rules first); the other references keep a heading and a pointer, and its token, contrast, link, path, class and anchor claims are checked by companion/test_console_reference.py
 
 ### Pending Todos
 
@@ -92,6 +94,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-08T18:30:00.000Z
-Stopped at: Completed 79-07-PLAN.md
+Last session: 2026-12-09T05:50:35.257Z
+Stopped at: Completed 79-08-PLAN.md
 Resume file: None
