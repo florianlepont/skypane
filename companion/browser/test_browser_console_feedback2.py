@@ -556,3 +556,39 @@ def test_sidebar_items_and_sign_out_share_one_height_with_air_between_groups(
     assert abs(facts["out"] - ITEM_PX) <= 0.5, facts
     assert facts["under"] >= 8 and facts["pad"] == 10 and facts["iconGap"] == 10, facts
     assert facts["gap"] is None or facts["gap"] >= 20, facts
+
+
+# --- the page-header actions are buttons like every other --------------------------------------
+
+_HEADER_ACTIONS = """() => [...document.querySelectorAll(
+    '.dashboard-shell--console :is(.page-header__actions, .fleet-head__action, .fleet-split__list) '
+    + ':is(a.page-header__action, .fleet-prepare-button, .fleet-head__action .btn)')]
+  .filter(e => e.getClientRects().length > 0 && !e.matches('.btn--icon'))
+  .map(e => { const s = getComputedStyle(e);
+    return {text: e.textContent.trim(), height: e.getBoundingClientRect().height,
+            fontSize: s.fontSize, weight: s.fontWeight, radius: s.borderTopLeftRadius,
+            padLeft: s.paddingLeft, padRight: s.paddingRight}; })"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("path", ("/users", "/fleet"))
+def test_the_page_header_actions_share_one_button_height_padding_and_type(
+        new_context, rig, path, theme):
+    with console_page(new_context, rig.server, path, WIDE, theme=theme, lang="fr") as page:
+        actions = page.evaluate(_HEADER_ACTIONS)
+        reference = page.evaluate(
+            """() => { const e = document.querySelector('.dashboard-shell--console main .btn');
+              if (!e) { return null; } const s = getComputedStyle(e);
+              return {height: e.getBoundingClientRect().height, fontSize: s.fontSize,
+                      weight: s.fontWeight, radius: s.borderTopLeftRadius,
+                      padLeft: s.paddingLeft}; }""")
+    assert actions, path
+    for action in actions:
+        assert abs(action["height"] - 30) <= 0.5, action
+        assert action["padLeft"] == action["padRight"] == "12px", action
+        assert action["fontSize"] == "14px" and action["radius"] == "6px", action
+        assert action["weight"] == "600", action
+        assert action["text"].count("+") <= 1, action
+    if reference is not None:
+        assert (reference["fontSize"], reference["weight"], reference["radius"]) == (
+            actions[0]["fontSize"], actions[0]["weight"], actions[0]["radius"]), (reference, actions)

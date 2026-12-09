@@ -470,7 +470,9 @@ def test_the_invite_button_never_overlaps_the_title(
         assert not overlap, (width, lang, boxes)
         assert button["l"] >= title["r"] - 1, (width, lang, boxes)
         assert button["t"] < title["b"], (width, lang, boxes)
-        assert button["b"] - button["t"] >= 44
+        # The Console draws it as every other button (30px, its hit area grows only for a touch
+        # screen); below 960px it keeps the 44px target.
+        assert button["b"] - button["t"] >= (30 if width >= 960 else 44)
         action = page.locator("a.page-header__action")
         if width < 700:
             assert button["r"] - button["l"] == pytest.approx(44, abs=1), boxes

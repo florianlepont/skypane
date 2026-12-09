@@ -293,6 +293,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding-inline: var(--space-12);
   }
 
+  /* The page header's trigger (Invite a user) is drawn as the other buttons (see the compact
+   * buttons below); its plus is the one in its words, so the icon is not drawn. */
+  .dashboard-shell--console .page-header__action-icon {
+    display: none;
+  }
+
   .dashboard-shell--console .btn.btn--icon,
   .dashboard-shell--console .btn.airlines-act--icon {
     width: var(--console-control-h);
@@ -525,6 +531,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-prepare-button,
+  .dashboard-shell--console a.page-header__action,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action {
     height: var(--console-control-h);
@@ -1173,6 +1180,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
  * overlap and the drawn controls stay on top. */
 @media screen and (min-width: 960px) and (any-pointer: coarse), screen and (min-width: 960px) and (pointer: coarse) {
   .dashboard-shell--console .btn,
+  .dashboard-shell--console a.page-header__action,
   .dashboard-shell--console dialog.modal .modal__actions > button,
   .dashboard-shell--console dialog.modal .modal__actions > form > button,
   .dashboard-shell--console dialog.modal .modal__actions > a.modal__dismiss {
@@ -1183,6 +1191,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * what is missing, so a bordered and a borderless button both end 44px tall, and a control
    * narrower than 44px grows sideways too. */
   .dashboard-shell--console .btn::after,
+  .dashboard-shell--console a.page-header__action::after,
   .dashboard-shell--console dialog.modal .modal__actions > button::after,
   .dashboard-shell--console dialog.modal .modal__actions > form > button::after,
   .dashboard-shell--console dialog.modal .modal__actions > a.modal__dismiss::after {

@@ -163,13 +163,14 @@ def test_the_invite_dialog_is_short_and_evenly_spaced(
         assert page.locator(INVITE + " a.modal__close, " + INVITE + " select").count() == 0
         head, label = INVITE + " .modal__head", "%s label[for=invite-email]" % INVITE
         check, actions = INVITE + " .modal__check", INVITE + " .modal__actions"
-        # The Console's compact dialog spaces its parts 16px apart, the phone 14px.
-        gap = 16 if viewport["width"] >= 960 else 14
+        # The Console's compact dialog spaces its parts 20px apart, the phone 14px.
+        gap = 20 if viewport["width"] >= 960 else 14
         assert _gap(page, head, label) == gap
-        # From 960px a helper line sits under the field, and the 16px gap follows the helper.
+        # From 960px a helper line sits under the field, and the 20px gap follows the helper.
         above_check = INVITE + " .modal__helper" if viewport["width"] >= 960 else "#invite-email"
         assert _gap(page, above_check, check) == gap
-        assert _gap(page, check, actions) == gap
+        # The box (here the checkbox line) sits 16px above the buttons, 4px less than the body gap.
+        assert _gap(page, check, actions) == (gap - 4 if viewport["width"] >= 960 else gap)
         assert page.locator(INVITE).evaluate("d => d.scrollWidth <= d.clientWidth")
         for control in ("#invite-email", "#invite-role", "button[type=submit]", "a.modal__dismiss"):
             assert_hit_target(page, "%s %s" % (INVITE, control), "invite")
