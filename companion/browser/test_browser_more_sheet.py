@@ -219,7 +219,7 @@ def test_the_admin_account_page_has_one_sign_out_and_a_neutral_space_switch(
         assert shown == 1
         if name == "phone":
             assert page.locator(".tab-bar__sign-out").count() == 0
-        assert page.locator(".space-switch__segment--current").count() == 0
+        assert page.locator(".console-link [aria-current]").count() == 0
         assert page.locator("[aria-current=page]").count() >= 1
     finally:
         context.close()

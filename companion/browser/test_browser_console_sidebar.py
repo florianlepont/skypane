@@ -106,12 +106,12 @@ def test_the_personal_sidebar_keeps_its_own_look(new_context, rig, theme):
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=_viewport_id)
-def test_the_console_sidebar_has_no_space_switch_and_the_personal_one_keeps_it(
+def test_the_console_sidebar_has_no_console_link_and_the_personal_one_keeps_it(
         new_context, rig, viewport, lang):
     with console_page(new_context, rig.server, "/fleet", viewport, lang=lang) as page:
-        assert page.locator(".space-switch").count() == 0
+        assert page.locator(".console-link").count() == 0
     with console_page(new_context, rig.server, "/", viewport, lang=lang) as page:
-        assert page.locator(SIDEBAR + " .space-switch").count() == 1
+        assert page.locator(SIDEBAR + " .console-link").count() == 1
 
 
 _BOTTOM = """() => {

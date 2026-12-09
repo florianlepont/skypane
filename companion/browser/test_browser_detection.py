@@ -262,7 +262,7 @@ def test_accent_budget(new_context, make_app_server):
         " el => !el.closest('dialog') && getComputedStyle(el).backgroundColor === accent)"
         ".map(el => el.tagName.toLowerCase() + '.' + el.className.toString().trim()"
         " + '|' + (el.htmlFor || ''))")
-    allowed = ("dirty-bar__save", "skip-link", "space-switch__segment--current", "place-mode",
+    allowed = ("dirty-bar__save", "skip-link", "place-mode",
                "sidebar-link--active", "frame-row__icon", "tab-bar__pill", "tab-bar__slider",
                "theme-option--active", "link-card__icon")
     for route in ("/detection?q=lf", "/detection?airport=%s&mode=runway" % CDG):

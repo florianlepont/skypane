@@ -987,7 +987,7 @@ def test_the_administrators_not_found_page_keeps_the_console_navigation_on_a_des
         links = page.locator(".sidebar-nav a").count()
         assert links >= 4, links
         assert page.locator(".sidebar-nav .sidebar-link--active").count() == 0
-        assert page.locator(".space-switch").count() == 0
+        assert page.locator(".console-link").count() == 0
         assert page.locator(".sidebar-link--to-personal").count() == 1
     finally:
         context.close()
