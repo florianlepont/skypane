@@ -1260,7 +1260,7 @@
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__field {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-sm);
   }
 
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__field > label {
