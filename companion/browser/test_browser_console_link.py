@@ -6,7 +6,6 @@ current, no wrapping and no horizontal overflow. Phone: a row of the More panel
 beside Account, naming the space it leads to, at least 44px, legible at 360 px.
 Both in English and French, light and dark; one tap moves between the spaces; a
 user never sees it."""
-import time
 import pytest
 
 from nav_spaces_support import (
