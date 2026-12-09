@@ -45,12 +45,6 @@ audited.
 - Not touched: the 4-step bar of the pending card and the Console button,
   dialog and sidebar sizing (owned by the Console feedback round 2 change).
 
-## Old Add a frame page
-
-Owner decision: an administrator opening `/pair-frame` is redirected to
-`/fleet`; the page stays unchanged for every other user (their label QR and
-code flow). The POST is untouched.
-
 ## Tests first
 
 `companion/test_console_pair_page.py`: content and form, owner default and
@@ -62,3 +56,4 @@ render baseline (unauthenticated GET row).
 
 - English title is "Pair the frame"; button "Pair". Change if another wording
   is preferred.
+- The old "Add a frame" page (`/pair-frame`) stays as it is for personal use.
