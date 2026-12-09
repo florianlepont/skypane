@@ -220,10 +220,11 @@ def _ids(server):
     try:
         owned = conn.execute("SELECT id FROM devices WHERE name = 'Kitchen'").fetchone()["id"]
         owner = fleet_db.get_user_by_email(conn, fx.OWNER_EMAIL)["id"]
+        pending = fleet_db.get_pending_by_mac(conn, fx.MAC_PENDING)["id"]
     finally:
         conn.close()
     return {
-        "owned": owned, "slug": _slug(owned), "owner_user": owner,
+        "pending": pending, "owned": owned, "slug": _slug(owned), "owner_user": owner,
         "rule_dialog": "remove-look-%s-%s" % (RULE[0], _digest(RULE[1]))}
 
 
@@ -233,7 +234,8 @@ def _case(persona, path, dialog=None, label=None):
 
 CASES = (
     _case("admin", "/fleet", None, "fleet"),
-    _case("admin", "/pair-frame", None, "admin-pair-frame"),
+    _case("admin", "/fleet/pair/{pending}", None, "admin-pair-page"),
+    _case("owner", "/pair-frame", None, "user-pair-frame"),
     _case("admin", "/fleet?frame={owned}", "dlg-delete-history-{slug}", "fleet-delete-history-dialog"),
     _case("admin", "/users", None, "users"),
     _case("admin", "/users", "dlg-invite-user", "users-invite-dialog"),
@@ -274,7 +276,8 @@ CASES = (
 
 # The administrator's Console pages. From 960px they draw compact controls with a 44px hit area
 # that only a touch pointer gets, so the target and box checks on them run on a touch screen.
-CONSOLE_PATHS = ("/fleet", "/users", "/audit", "/update", "/airlines/manage")
+CONSOLE_PATHS = (
+    "/fleet", "/users", "/audit", "/update", "/airlines/manage", "/fleet/pair/{pending}")
 
 
 def _console_desktop(persona, path, viewport):

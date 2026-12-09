@@ -88,6 +88,9 @@ def handle_get(h, m):
     principal = h._safe_principal()
     if principal is None or principal.user_id is None:
         return h.send_html(404, h._not_found_page())
+    if _is_admin(principal):
+        # An administrator pairs a pending frame from the Console page.
+        return h.redirect(console_pairing.FLEET_PATH)
     # The kept code is put back once: the cookie is ended by this response.
     code, name, clear = pair_code_cookie.take_with_name(
         h.headers.get("Cookie"), console_pairing.session_key(h))
@@ -97,12 +100,9 @@ def handle_get(h, m):
     query = parse_qs(m.query or "")
     if query.get("refused") == ["1"] and clear:
         error = fleet_page.claim_refused_error()
-    # The kept choice is only an id: it is checked against the list below.
-    owner = (query.get(OWNER_QUERY) or [""])[0]
     return _respond(
         h, 200, pair_frame_page.PairView(
-            code_value=code, code_error=error, name_value=name,
-            **_owner_view(h, principal, owner)),
+            code_value=code, code_error=error, name_value=name),
         set_cookies=(clear,) if clear else ())
 
 

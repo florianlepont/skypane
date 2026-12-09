@@ -47,11 +47,12 @@ audited.
 
 ## Old Add a frame page
 
-Owner decision: an administrator opening `/pair-frame` should be sent to
-`/fleet`. Not in this change: about forty browser tests drive the old page as
-an administrator (owner picker, 44px checks, the pairing flows), so the
-redirect and their migration are a follow-up of their own. Until then the page
-is unchanged for everyone.
+Owner decision: an administrator opening `GET /pair-frame` is redirected
+(303) to `/fleet`; the page stays unchanged for every other user (their label
+QR and code flow). The POST is untouched. The browser and HTTP tests that
+drove the page as an administrator now use a plain user where they check the
+page's own behaviour, and the Console page where they check the
+administrator's pairing flow.
 
 ## Tests first
 
@@ -64,4 +65,3 @@ render baseline (unauthenticated GET row).
 
 - English title is "Pair the frame"; button "Pair". Change if another wording
   is preferred.
-- The old "Add a frame" page (`/pair-frame`) stays as it is for personal use.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser flows of the Fleet dialogs and of the Add a frame page they lead
-to: pair a frame in four actions, refuse a wrong code with the page shown
-again, delete history in two actions (the one
+to and the Console page that pairs a frame: pair a frame from the Console, refuse a
+wrong code on the old page with the page shown again, delete history in two actions (the one
 confirmation dialog), reassign from the owner row's button with one confirmation, re-activate; initial focus, Tab containment, Esc and focus return; and
 the same forms through plain hash links with scripts blocked. Dialog geometry
 holds at 360 and 1280px, in English and French, in both themes."""
@@ -58,11 +58,22 @@ _DELETE_LINK = "a.fleet-option__button--danger[href^='#dlg-delete-history']"
 _PREPARE_BUTTON = ".fleet-prepare-button"
 
 
-def click_add(page):
-    """Open the Add a frame page. An administrator's list of frames leads to Prepare a
-    frame instead, so the pairing page is reached by its address."""
-    page.goto(page.url.split("/", 3)[0] + "//" + page.url.split("/")[2] + "/pair-frame")
-    page.wait_for_url("**/pair-frame")
+def open_pair_page(page, pending_id):
+    """Open the Console page that pairs one pending frame (an administrator who opens
+    the old Add a frame page is sent to the Fleet page)."""
+    page.goto(page.url.split("/", 3)[0] + "//" + page.url.split("/")[2]
+              + "/fleet/pair/" + pending_id)
+    page.locator("form.pair-console").wait_for(state="visible")
+
+
+def _plain_user_page(new_context, server):
+    """A signed-in plain user, who keeps the Add a frame page."""
+    name, value = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL).split("=", 1)
+    context = new_context(viewport=VIEWPORT_DESKTOP)
+    context.add_cookies([{
+        "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
+        "sameSite": "Strict"}])
+    return context, context.new_page()
 
 
 def _device(server, device_id):
@@ -73,18 +84,16 @@ def _device(server, device_id):
         conn.close()
 
 
-def test_pair_a_frame_in_four_actions(new_context, app_server_in_process):
+def test_pair_a_frame_in_three_actions_from_the_pending_card(new_context, app_server_in_process):
     server = app_server_in_process
     context, page, seed = _open(new_context, server)
     try:
-        click_add(page)  # 1
-        page.wait_for_url("**/pair-frame")
-        # Focus starts on the code field; wait for it so the keystrokes cannot start before it.
-        page.wait_for_function("() => document.activeElement && document.activeElement.id === 'pair-code'")
-        page.keyboard.type(fx.FAKE_CODE)  # 2
-        page.select_option("#pair-owner", label=fx.OWNER_EMAIL)  # 3
-        page.locator("form.pair-form button[type=submit]").click()  # 4
-        page.wait_for_url("**/fleet")
+        page.goto(server.base_url() + "/fleet?frame=" + seed.pending_id)
+        page.locator("a[href='/fleet/pair/%s']" % seed.pending_id).click()  # 1
+        page.wait_for_url("**/fleet/pair/%s" % seed.pending_id)
+        page.select_option("#pair-owner", label=fx.OWNER_EMAIL)  # 2
+        page.locator("form.pair-console button[type=submit]").click()  # 3
+        page.wait_for_url("**/fleet?frame=*")
         page.locator(".toast, [role=status], [role=alert]").first.wait_for()
         assert "Frame paired" in page.locator("main").inner_text() + page.locator(
             "body").inner_text()
@@ -100,42 +109,45 @@ def test_pair_a_frame_in_four_actions(new_context, app_server_in_process):
         context.close()
 
 
-def test_a_wrong_code_shows_the_page_again_with_the_typed_value_and_owner(
+def test_a_wrong_code_shows_the_page_again_with_the_typed_value(
         new_context, app_server_in_process):
     server = app_server_in_process
-    context, page, _seed_rows = _open(new_context, server)
+    _seed(server)
+    context, page = _plain_user_page(new_context, server)
     try:
-        click_add(page)
+        page.goto(server.base_url() + "/pair-frame")
         page.fill("#pair-code", "kkkk-2222")
-        page.select_option("#pair-owner", label=fx.OWNER_EMAIL)
         page.locator("form.pair-form button[type=submit]").click()
         page.wait_for_url("**/pair-frame?refused=1*")
         assert page.input_value("#pair-code") == "KKKK-2222"
         assert page.locator("#pair-code").get_attribute("aria-invalid") == "true"
         assert "Code not recognised" in page.locator("form.pair-form").inner_text()
-        assert page.locator("#pair-owner option:checked").inner_text().startswith(
-            fx.OWNER_EMAIL)
+        assert page.locator("#pair-owner").count() == 0
     finally:
         context.close()
 
 
-def test_an_owner_who_became_unavailable_is_a_field_error(
+def test_an_owner_who_became_unavailable_is_refused_on_the_console_page(
         new_context, app_server_in_process):
     server = app_server_in_process
-    context, page, _seed_rows = _open(new_context, server)
+    context, page, seed = _open(new_context, server)
     try:
-        click_add(page)
-        page.fill("#pair-code", fx.FAKE_CODE)
+        open_pair_page(page, seed.pending_id)
         page.select_option("#pair-owner", label=fx.OWNER_EMAIL)
         conn = fleet_db.connect(server.state_dir)
         try:
             fleet_db.set_user_disabled(conn, fx.OWNER_EMAIL, True)
         finally:
             conn.close()
-        page.locator("form.pair-form button[type=submit]").click()
-        page.locator("#pair-owner[aria-invalid=true]").wait_for(state="visible")
-        assert "That user is no longer available." in page.locator(
-            "form.pair-form").inner_text()
+        page.locator("form.pair-console button[type=submit]").click()
+        page.wait_for_url("**/fleet")
+        page.locator("[role=status], [role=alert]").first.wait_for()
+        assert "Choose an active owner" in page.locator("body").inner_text()
+        conn = fleet_db.connect(server.state_dir)
+        try:
+            assert fleet_db.get_device_by_mac(conn, fx.MAC_PENDING) is None
+        finally:
+            conn.close()
     finally:
         context.close()
 
@@ -376,11 +388,10 @@ def test_the_prepare_button_leads_to_prepare_a_frame_and_pairing_works_without_s
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.locator(_PREPARE_BUTTON).click()
         page.wait_for_url("**/fleet/prepare")
-        page.goto(server.base_url() + "/pair-frame")
-        page.fill("#pair-code", fx.FAKE_CODE)
+        page.goto(server.base_url() + "/fleet/pair/" + seed.pending_id)
         page.select_option("#pair-owner", label=fx.OWNER_EMAIL)
-        page.locator("form.pair-form button[type=submit]").click()
-        page.wait_for_url("**/fleet")
+        page.locator("form.pair-console button[type=submit]").click()
+        page.wait_for_url("**/fleet?frame=*")
         conn = fleet_db.connect(server.state_dir)
         try:
             device = fleet_db.get_device_by_mac(conn, fx.MAC_PENDING)
@@ -441,12 +452,11 @@ def test_dialogs_fit_and_every_control_is_44px(
             page.keyboard.press("Escape")
             assert not dialog.evaluate("d => d.open")
         page.goto(server.base_url() + "/fleet")
-        click_add(page)
-        page.wait_for_url("**/pair-frame")
+        open_pair_page(page, seed.pending_id)
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         for control in (
-                "#pair-code", "#pair-owner", "form.pair-form button[type=submit]",
-                "a.pair-form__cancel"):
+                "#pair-owner", "form.pair-console button[type=submit]",
+                "form.pair-console a.btn--secondary"):
             assert_hit_target(page, control, where)
     finally:
         context.close()
