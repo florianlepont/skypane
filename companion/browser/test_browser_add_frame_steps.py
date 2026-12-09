@@ -3,7 +3,7 @@
 frame, Step 2 takes its pairing code, one Add frame button; English and French
 at 360 and 1280px in both themes, 44px targets, no sideways scroll, readable
 text, no motion under reduced motion, the typed name kept after a refusal and
-applied after a success, and the administrator-only Owner field."""
+applied after a success; an administrator is sent to the Console instead."""
 import re
 
 import animation_settle
@@ -82,12 +82,10 @@ def _name_of_pending(server):
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=["360", "1280"])
-@pytest.mark.parametrize("role", ["user", "admin"])
-def test_the_page_is_two_numbered_steps_that_fit(new_context, seeded, role, viewport, lang, theme):
+def test_the_page_is_two_numbered_steps_that_fit(new_context, seeded, viewport, lang, theme):
     server, _seed = seeded
-    cookie = fx.user_cookie(server.state_dir) if role == "user" else fx.admin_cookie(
-        server.state_dir)
-    context, page = _open(new_context, server, cookie, lang, theme, viewport)
+    context, page = _open(
+        new_context, server, fx.user_cookie(server.state_dir), lang, theme, viewport)
     try:
         text = TEXT[lang]
         assert page.locator("main h1").inner_text() == text["title"]
@@ -101,7 +99,7 @@ def test_the_page_is_two_numbered_steps_that_fit(new_context, seeded, role, view
         assert page.locator("label[for=pair-code]").count() == 1
         assert page.locator("form.pair-card button[type=submit]").inner_text() == text["submit"]
         assert page.locator("form.pair-card button[type=submit]").count() == 1
-        assert (page.locator("#pair-owner").count() == 1) == (role == "admin")
+        assert page.locator("#pair-owner").count() == 0
         for selector in ("#pair-name", "#pair-code", "form.pair-card button[type=submit]",
                          "a.pair-form__cancel"):
             assert _height(page, selector) >= MIN_TAP_PX, selector
@@ -209,5 +207,21 @@ def test_the_name_field_limits_what_can_be_typed(new_context, seeded):
     try:
         page.fill("#pair-name", "y" * 60)
         assert page.input_value("#pair-name") == "y" * 40
+    finally:
+        context.close()
+
+
+def test_an_administrator_opening_the_page_lands_on_the_fleet_page(new_context, seeded):
+    server, _seed = seeded
+    context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
+    try:
+        name, value = fx.admin_cookie(server.state_dir).split("=", 1)
+        context.add_cookies([{
+            "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
+            "sameSite": "Strict"}])
+        page = context.new_page()
+        page.goto(server.base_url() + "/pair-frame")
+        page.wait_for_url(re.compile(r".*/fleet$"))
+        assert page.locator("form.pair-card").count() == 0
     finally:
         context.close()

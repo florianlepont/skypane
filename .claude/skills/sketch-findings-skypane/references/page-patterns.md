@@ -366,7 +366,7 @@ Pause, Cancel promotion, the Critical and Paused chips and every button colour e
   hardware type. A refused pairing code on the Add a frame page is one tinted alert (icon, bold
   sentence, validity line), and the page tells a frame that shows no code to press Reset.
 - **Pair the frame** (Console, `/fleet/pair/<pending-id>`, `pair_console_page.py`): one group of two rows (Hardware type, read only; Owner, a 240px select trailing the row with the helper sentence under its label) then Cancel (secondary) and Pair (primary) as shared 30px Console buttons, right-aligned under the group, 560px wide at most. No pairing code. The Owner select lists active users with the signed-in administrator first as "Me (email)". The pending frame's card on the Fleet page links here.
-- **Add a frame** (`/pair-frame`, `pair_frame_page.py`): one card holding an ordered list of two steps
+- **Add a frame** (`/pair-frame`, `pair_frame_page.py`; an administrator who opens it is redirected to `/fleet`, every other user keeps it): one card holding an ordered list of two steps
   (`.pair-steps` > `.pair-step`), each with a 17px semibold title that carries its number as text:
   "Step 1: name it" (a Frame name field, optional, 40 characters, help line "Optional. You can change
   it later.") and "Step 2: enter its pairing code" (the identifier-treatment code field, then the

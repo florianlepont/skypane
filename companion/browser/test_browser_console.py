@@ -100,11 +100,22 @@ def _user_context(new_context, server, viewport=None):
     return context, seed
 
 
-def click_add(page):
-    """Open the Add a frame page. An administrator's Fleet list leads to Prepare a frame
-    instead, so the pairing page is reached by its address."""
-    page.goto(page.url.split("/", 3)[0] + "//" + page.url.split("/")[2] + "/pair-frame")
-    page.wait_for_url("**/pair-frame")
+def open_pair_page(page, pending_id):
+    """Open the Console page that pairs one pending frame. An administrator who
+    opens the old Add a frame page is sent to the Fleet page instead."""
+    page.goto(page.url.split("/", 3)[0] + "//" + page.url.split("/")[2]
+              + "/fleet/pair/" + pending_id)
+    page.locator("form.pair-console").wait_for(state="visible")
+
+
+def _plain_user_page(new_context, server, viewport=VIEWPORT_DESKTOP):
+    """A signed-in plain user (the frames' owner), who keeps the Add a frame page."""
+    name, value = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL).split("=", 1)
+    context = new_context(viewport=viewport)
+    context.add_cookies([{
+        "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
+        "sameSite": "Strict"}])
+    return context, context.new_page()
 
 
 def _flash(page):
@@ -168,13 +179,16 @@ def test_audit_co_manager_row_shows_person_and_reason(
 def test_forms_and_confirm_controls_meet_the_touch_target(
         new_context, app_server_in_process):
     server = app_server_in_process
-    context, page = _admin_page(new_context, server, "/fleet", VIEWPORT_MIN_SUPPORTED)
+    seed = fx.seed_fleet(server.state_dir)
+    context, page = _admin_page(
+        new_context, server, "/fleet", VIEWPORT_MIN_SUPPORTED, seed=False)
     try:
         assert _height(page, ".fleet-prepare-button") >= MIN_TAP_PX
         assert _height(page, "li.fleet-frame-row > a") >= MIN_TAP_PX
-        click_add(page)
+        open_pair_page(page, seed.pending_id)
         for selector in (
-                "#pair-code", "#pair-owner", 'form.pair-form button[type=submit]'):
+                "#pair-owner", "form.pair-console button[type=submit]",
+                "form.pair-console a.btn--secondary"):
             assert _height(page, selector) >= MIN_TAP_PX, selector
         page.goto(server.base_url() + "/users")
         assert _height(page, "a.page-header__action") >= MIN_TAP_PX
@@ -248,11 +262,10 @@ def test_pair_form_posts_and_redirects_with_scripts_blocked(
         page = context.new_page()
         _login(page, server.base_url())
         page.goto(server.base_url() + "/fleet")
-        click_add(page)
-        page.fill("#pair-code", code)
+        open_pair_page(page, seed.pending_id)
         page.select_option("#pair-owner", str(seed.user_id))
-        page.click('form.pair-form button[type=submit]')
-        page.wait_for_url("**/fleet")
+        page.click('form.pair-console button[type=submit]')
+        page.wait_for_url("**/fleet?frame=*")
         assert "Frame paired" in _flash(page).inner_text()
     finally:
         context.close()
@@ -417,31 +430,33 @@ def test_pairing_flow_in_the_browser(new_context, app_server_in_process, monkeyp
             conn.close()
         code = _issue_through_byos(server.state_dir, pending_id, monkeypatch)
 
-        wrong = pairing_code.generate_code()
-        while wrong == code:
+        # The old Add a frame page keeps the code flow for a plain user.
+        user_context, user_page = _plain_user_page(new_context, server)
+        try:
             wrong = pairing_code.generate_code()
-        page.goto(server.base_url() + "/fleet")
-        click_add(page)
-        page.fill("#pair-code", wrong)
-        page.click('form.pair-form button[type=submit]')
-        first_text = _refusal_text(page)
-        assert first_text
-
-        page.goto(server.base_url() + "/fleet")
-        other = pairing_code.generate_code()
-        while other in (code, wrong):
+            while wrong == code:
+                wrong = pairing_code.generate_code()
             other = pairing_code.generate_code()
-        click_add(page)
-        page.fill("#pair-code", other)
-        page.click('form.pair-form button[type=submit]')
-        assert _strip_codes(first_text, wrong) == _strip_codes(_refusal_text(page), other)
+            while other in (code, wrong):
+                other = pairing_code.generate_code()
+            texts = []
+            for typed in (wrong, other):
+                user_page.goto(server.base_url() + "/pair-frame")
+                user_page.fill("#pair-code", typed)
+                user_page.click('form.pair-form button[type=submit]')
+                texts.append(_strip_codes(_refusal_text(user_page), typed))
+            assert texts[0] and texts[0] == texts[1]
+        finally:
+            user_context.close()
 
-        page.goto(server.base_url() + "/fleet")
-        click_add(page)
-        page.fill("#pair-code", code)
-        page.select_option("#pair-owner", str(_owner_id(server.state_dir)))
-        page.click('form.pair-form button[type=submit]')
+        # An administrator pairs it from the Console page, with no code to type.
+        page.goto(server.base_url() + "/pair-frame")
         page.wait_for_url("**/fleet")
+        page.goto(server.base_url() + "/fleet")
+        open_pair_page(page, pending_id)
+        page.select_option("#pair-owner", str(_owner_id(server.state_dir)))
+        page.click('form.pair-console button[type=submit]')
+        page.wait_for_url("**/fleet?frame=*")
         assert "Frame paired" in _flash(page).inner_text()
         conn = fleet_db.connect(server.state_dir)
         try:
