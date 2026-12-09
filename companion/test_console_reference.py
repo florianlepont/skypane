@@ -534,3 +534,17 @@ def test_the_reference_holds_no_identifier_address_or_mail(reference_text):
 ])
 def test_each_kind_of_forbidden_text_is_reported_by_name(reference_text, sentence, expected):
     assert _hygiene_problems(reference_text + "\n" + sentence + "\n") == [expected]
+
+
+# --- The other references point at the Console reference ------------------------------------
+
+POINTING_REFERENCES = (
+    "tokens-and-theming.md", "accessibility.md", "navigation.md", "components.md", "page-patterns.md")
+
+
+@pytest.mark.parametrize("name", POINTING_REFERENCES)
+def test_each_reference_with_a_console_part_links_the_console_reference(name):
+    text = _read(os.path.join(REFERENCES_DIR, name))
+    targets = [target for _label, target in _links(text) if target.startswith("console.md")]
+    assert targets, "%s has no link to console.md" % name
+    assert _link_problems(text, REFERENCES_DIR, only=lambda target: "console.md" in target) == []

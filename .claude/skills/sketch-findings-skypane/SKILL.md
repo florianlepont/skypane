@@ -73,7 +73,7 @@ lines, a function at most 80 lines.
 - **Targets:** every control is 44px (an icon-only control draws a 44px hit area). Minimum width
   360px, no horizontal scroll (320px is the floor the More sheet and tab bar are still measured at).
   **Console, from 960px:** controls are drawn 28px for every pointer; a coarse pointer adds an
-  invisible 44px hit area and 16px field text (`accessibility.md`).
+  invisible 44px hit area and 16px field text ([Touch](references/console.md#touch)).
 - **Names:** an icon-only control has an accessible name (`aria-label` and a tooltip), always.
 - **Bilingual:** every user-facing string is an `i18n.msg` with a French entry in `companion/i18n_fr/`;
   French must fit.

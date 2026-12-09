@@ -202,7 +202,7 @@ The summary is one 34px line: a 14px decorative icon, the name (semi-bold, in th
 a 6px dot, the headline and a chevron that turns when the row opens. A block that needs attention (warning or error)
 is open on first view. The body is the block's own card drawn as plain rows (its head is left out when the summary
 already says it), without the card's `id`, so the page keeps one element per id. The list is Console-only markup and
-replaces the tiles and the topic groups, which a phone keeps.
+replaces the tiles and the topic groups, which a phone keeps. A row with no card is a summary-only line with no marker.
 
 ### Back link
 
@@ -259,7 +259,10 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Plain steps.** Prepare a frame and Reset a frame lose their card: a hairline above each step, the sub-heading voice
   for step titles, 28px controls and a 28px address box. Markup and script are untouched.
 - **Release surfaces.** A card is a section between two hairlines; the rollout card keeps its 2px outline in the colour
-  of its state; a version is one 34px row; Pause, Cancel promotion and the Critical chip keep their words and colours.
+  of its state; a version is one 34px row with its chips and a quiet text action; the policy groups share the
+  key-value row rules; the Releases type chooser and the policy type strip are 28px tracks, and the promote version
+  keeps its large mono size. The rollout segments, chips, dots and buttons keep their base colours, and Pause, Cancel
+  promotion and the Critical chip keep their words.
 
 ## Touch
 

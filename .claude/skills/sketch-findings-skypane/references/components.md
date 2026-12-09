@@ -66,88 +66,14 @@ browser test. Tokens: `tokens-and-theming.md`.
 
 ## Console variants (from 960px)
 
-Components that look different inside the Console (`dashboard-shell--console`, `style-console.css`);
-the base entry above stays the contract everywhere else. Each later Console plan adds its entry.
-
-- **Toasts:** flat (no shadow, 6px radius via `--console-radius`, no blur) and offset from the
-  176px sidebar column (`left: var(--console-sidebar-w)`), not from the personal sidebar. The
-  toast regions sit outside the shell, so their rules are written under
-  `html:has(.dashboard-shell.dashboard-shell--console)`. A personal page keeps the floating toast.
-- **Key-value rows:** a row's label may lead with `.console-row-icon`, a 14px decorative icon built by
-  `ui.console_only.row_icon_html` from an existing sprite symbol (never a new one), `aria-hidden` so the label
-  stays the accessible name. Person rows use `icon-person`; Diagnostics rows use the closest symbol (Last report
-  `icon-nav-history`, Last restart `icon-refresh`, Memory `icon-server`, Wi-Fi `icon-radio`, Failed wakes
-  `icon-warning`, Screen `icon-device`, the single Diagnostics row `icon-info`). An action row (Add a co-manager,
-  Reassign, Retire, Pair frame, Re-activate) never gets one.
-- **Tiles as rows:** the Fleet State and Settings tiles become one hairline row each (icon and label, value
-  and muted line, Details link); the tone dot is decorative and the value's words carry the state. The System
-  view's tiles are unchanged here.
-- **Back link:** `.console-back`, built by `ui.console_only.back_link_html`: a 28px "Fleet" link with a 16px
-  chevron at the top of a frame screen, displayed only from 960 to 1199px under the Console scope; elsewhere its
-  `hidden` attribute keeps it out of layout and out of the accessibility tree. Between those widths it replaces
-  the phone's `.fleet-switch` chips.
-- **Wizard:** the progress (`.console-wizard__progress`, built by `ui.console_only.wizard_progress_html`) is a
-  count in words ("Step 3 of 4"), then one bar and label per step; steps before the current one carry
-  `data-step="done"`, the current one `aria-current="step"` (semi-bold, text colour), and the bars of done and
-  current steps are drawn in the accent colour, the others in `--console-line`. The words are the cue that does
-  not rely on colour. A full wizard step adds `.console-wizard__panel` (the step's heading and one line of content
-  between two hairlines) and `.console-wizard__actions` (right-aligned, Back as a secondary and Continue or
-  Finish as a primary button, 28px, each with the invisible 44px hit area under a touch pointer). The pending
-  Fleet screen uses the progress alone, with no actions. The interactive four-state sample lives on the Console
-  components page; its Back, Continue and Finish are in-page links and the sample has no step logic, which comes
-  with the screens that own the steps.
-- **Console components page:** `/components/console` (`pages/components_console.py`, administrator only, linked
-  from the System view next to the Components link, not in the navigation) shows each Console variant above in
-  the real Console look: a sidebar item (current and not), key-value rows with their icon and an action row
-  without one, list rows, a 32px table, details rows (closed and open), the back link (made visible for the
-  sample), the Editor thumbnail, dashed empty frame, dimmed inherited picture and dashed add slot, a flat toast
-  and the four wizard states. It is separate from the companion catalogue (`/components`), which keeps the shared
-  look. The page is itself a Console page, so a sample carries no scope class; `.console-sample` only spaces it.
-  A new Console variant adds a sample there, in English and French, and the sweep
-  (`companion/browser/test_browser_console_sweep.py`) covers the page like every other Console route.
-- **Console-only elements:** every element that exists only on the Console desktop carries `data-console-only`
-  and `hidden`; the Console sheet shows it with a `display` rule under its scope (an author `display` beats the
-  user-agent `[hidden]` rule), so a phone and a personal page render as if it were absent, and the phone
-  instrument (`test-support/console_phone_snapshot.py`) leaves these subtrees out of its walk.
-- **Stacks of controls:** the Fleet list body, the list head, the frame's sections and the step panel are
-  isolated stacks: everything that is not a control passes a tap through, controls take it, and each control's
-  invisible 44px extension sits under its neighbours' drawn boxes.
-- **Lists and tables:** no card, no corners and no fill. A list row is 34px (`--console-row-h`), a table row is 32px
-  (`--console-table-row-h`) with a hairline under it, and a table header is plain (no tint). The Users list and the
-  Editor table use these; a row's tint is only for a selected or opened row.
-- **Filter bar and chips:** the search field and the chips are 28px; the search field carries the stronger
-  `--console-line-strong` edge, a chip is a 28px label with a 22px box, and the scrolling chip strip keeps its
-  strong edge.
-- **Row menu:** a 28px trigger, a flat panel (no shadow or blur) with 28px items and the danger entry kept.
-- **Editor thumbnail and dashed slot:** a 44x26 picture on the tint (`object-fit: contain`) before an airline's
-  name, and a dashed 44x26 slot where a type can take a picture; a type row without its own picture keeps the
-  dimmed inherited picture. The airline's lead thumbnail is Console-only markup and decorative.
-- **Details list:** `.system-list` (`pages/system_list.py`), native `details` and `summary` with no script. A row
-  is one 34px `summary` (`--console-row-h`) under a hairline: a 14px decorative icon (`aria-hidden`), the name
-  (semi-bold), the state in words with a 6px status dot, the headline, and a chevron (`::before`) that turns when the
-  row opens, so the accessible name is the words. A click, Enter or Space toggles it and the focus ring is the
-  global one. A block that needs attention (warn or error) is `open` on first view. The body is the existing card
-  drawn as plain rows, without the card's `id` (`system_cards.without_card_id`) so the page keeps unique ids; a
-  topic with several cards drops each card's id. The list is Console-only markup (`data-console-only hidden`)
-  shown only by the Console sheet from 960px, where it replaces the tiles and the topic groups; a phone keeps those.
-  A row with no card is a summary-only `div` with no marker. A touch pointer adds the 44px extension (`::after`,
-  z-index -1) in an isolated stack, the drawn row staying 34px.
-- **Segmented switch, Battery:** the Percentage and Voltage switch is a 28px track (2px padding) of 24px choices
-  with a 4px radius and a 44px extension under a touch pointer, like the theme switch.
-- **Plain steps:** Prepare a frame's card loses its border, fill, shadow and radius and the steps are separated by
-  a hairline; step titles use the sub-heading voice. The markup and the script are untouched.
-- **Release surfaces:** a frame's Versions page, the fleet release policy page (rollout bar, policy rows, promote
-  panel, paused releases, frames in error) and Releases use the existing classes and no new markup. Cards
-  (`.update-cta`, `.update-hist__list`, `.update-confirm`, `.promote .group--panel`) are sections between two hairlines
-  with no fill, shadow or corner, except the rollout card, which keeps its 2px outline in the colour of its state; a version is one 34px row with its chips and a quiet text action; the policy
-  groups share the key-value row rules of the frame page. Buttons, the Releases type chooser and the policy
-  page's type strip are 28px, and the promote version keeps its large mono size. The rollout segments, the chips, the dots and the button colours are the base ones, so a
-  state is still read from its words and its colour, never the colour alone. An isolated stack gives the controls
-  their invisible 44px hit area under a coarse pointer.
-- **Touch rule for rows:** the same drawing for every pointer. Under a coarse pointer a row's controls get an
-  invisible 44px hit area (`::after` with `inset: calc((100% - var(--console-hit)) / 2) ...`) in an isolated
-  stack: non-controls pass a tap through, controls take it, and each extension sits under its neighbours' drawn
-  boxes. Fields keep the transparent-border recipe with 16px text.
+The components that look different inside the Console (`dashboard-shell--console`) are described once, in
+[console.md](console.md#components); the base entries above stay the contract everywhere else. That file holds the
+toasts, key-value rows and the tiles drawn as rows, the back link, the wizard progress and step, the lists and
+tables, the details list, the Editor thumbnail and dashed slot, and, under
+[Other Console controls and patterns](console.md#other-console-controls-and-patterns), the filter bar and chips, the
+row menu, the segmented switch, the plain steps and the release surfaces. The Console-only elements, the stacks of
+controls and the touch rule for rows are in [Scope and breakpoints](console.md#scope-and-breakpoints) and
+[Touch](console.md#touch); the variants are shown on the Console components page.
 
 ## Foreign-frame marker
 
