@@ -430,6 +430,15 @@ def test_touch_keeps_a_44px_hit_area_on_the_fleet_controls(new_context, rig):
         assert_touch_target(page, page.locator(".fleet-tiles--rows a.fleet-tile").first, stacked=True)
 
 
+def test_every_frame_option_button_is_a_secondary_outline_button(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE) as page:
+        buttons = page.locator(".fleet-option__button")
+        assert buttons.count() == 4
+        for index in range(4):
+            fill = buttons.nth(index).evaluate("el => getComputedStyle(el).backgroundColor")
+            assert fill == "rgba(0, 0, 0, 0)", index
+
+
 _STACK_CONTROLS = """() => {
   const stacks = ['.fleet-list__head', '.fleet-list__body', '.fleet-frame .fleet-blocks'];
   const sel = 'a[href], button, select, input:not([type=hidden]):not([type=radio])';

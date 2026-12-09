@@ -138,7 +138,7 @@ def _label_button_html(row, csrf):
     opens the label page in a new tab (the entry point redirects to it)."""
     return (
         '<form method="post" action="%s" target="_blank" class="fleet-option__form">%s'
-        '<button type="submit" class="fleet-option__button" aria-label="%s">%s</button>'
+        '<button class="fleet-option__button" aria-label="%s">%s</button>'
         '</form>' % (
             _esc(ACTION_PREFIX + row.frame_id + LABEL_SUFFIX), csrf,
             _esc(i18n.t(_LABEL_ARIA) % _display_name(row)), _t(_LABEL_BUTTON)))
