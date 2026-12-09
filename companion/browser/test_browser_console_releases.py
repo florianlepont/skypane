@@ -2,7 +2,7 @@
 """Real-browser checks of the release surfaces of the administrator Console from 960px: the fleet
 release policy page with its rollout bar, a frame's Versions page and the Releases page. At 1280
 and 1000px in Light and Dark they are flat (no shadow, no surface radius above 6px, hairline
-borders) with 28px controls, and their text and their emphasis (segment, chip and button colours,
+borders) with compact controls, and their text and their emphasis (segment, chip and button colours,
 Pause, Cancel promotion, the critical chip, the rollout counts in words) are exactly what the page
 shows without the Console stylesheets. Under a touch pointer every control is drawn as it is for a
 mouse and keeps a 44px hit area that never covers a neighbour."""
@@ -12,7 +12,7 @@ import console_release_support as crs
 import pytest
 
 from companion.browser.test_browser_console_helpers import (
-    CONTROLS_JS, RADII_JS, SHADOWS_JS, ConsoleRig, assert_hit_area, assert_same_drawing,
+    CONTROL_PX, CONTROLS_JS, RADII_JS, SHADOWS_JS, ConsoleRig, assert_hit_area, assert_same_drawing,
     backdrop_offenders, console_page, drawn_rects, same_drawing_label, seed_console,
     set_console_sheets_enabled)
 
@@ -22,7 +22,7 @@ WIDE = {"width": 1280, "height": 900}
 VIEWPORTS = (pytest.param(WIDE, id="1280"), pytest.param({"width": 1000, "height": 800}, id="1000"))
 THEMES = ("light", "dark")
 PAGES = ("policy", "promote", "versions", "releases")
-COMPACT_PX = 28
+COMPACT_PX = CONTROL_PX
 
 
 @pytest.fixture(scope="module")
@@ -115,7 +115,7 @@ _LINK_BUTTONS = """() => [...document.querySelectorAll('.dashboard-shell--consol
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
 @pytest.mark.parametrize("name", PAGES)
-def test_every_visible_button_and_field_of_a_release_page_is_28px(
+def test_every_visible_button_and_field_of_a_release_page_is_control_height(
         new_context, rig, name, viewport, theme):
     with _open(new_context, rig, name, viewport, theme) as page:
         controls = page.evaluate(CONTROLS_JS) + page.evaluate(_LINK_BUTTONS)
@@ -124,7 +124,7 @@ def test_every_visible_button_and_field_of_a_release_page_is_28px(
             assert abs(control["height"] - COMPACT_PX) <= 1, (name, control)
 
 
-# The switch between hardware types is a 28px track on both pages: the Releases page's chooser
+# The switch between hardware types is a control-height track on both pages: the Releases page's chooser
 # and the policy page's strip of links.
 _TRACK = """() => {
   const e = document.querySelector('.dashboard-shell--console main :is(.theme-form, .release-type-nav)');
@@ -137,13 +137,13 @@ _STRIP_LINKS = """() => [...document.querySelectorAll(
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_releases_type_switch_is_a_28px_track(new_context, rig, viewport):
+def test_the_releases_type_switch_is_a_control_height_track(new_context, rig, viewport):
     with _open(new_context, rig, "releases", viewport) as page:
         assert abs(page.evaluate(_TRACK) - COMPACT_PX) <= 1
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_policy_type_strip_is_a_28px_track_of_28px_segments(new_context, rig, viewport):
+def test_the_policy_type_strip_is_a_control_height_track_of_segments(new_context, rig, viewport):
     with _open(new_context, rig, "policy", viewport) as page:
         assert abs(page.evaluate(_TRACK) - COMPACT_PX) <= 1
         heights = page.evaluate(_STRIP_LINKS)
@@ -248,7 +248,7 @@ _SUBMIT_INSTALL_FORM = (
     "document.querySelector('.update-cta form'))")
 
 
-def test_the_install_confirmation_page_is_flat_with_28px_buttons(new_context, rig):
+def test_the_install_confirmation_page_is_flat_with_compact_buttons(new_context, rig):
     with _open(new_context, rig, "versions") as page:
         # The server's own confirmation (the gate without scripts): the form is submitted
         # past the dialog the script would open, and nothing is scheduled by it.

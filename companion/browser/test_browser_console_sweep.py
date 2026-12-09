@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The closing sweep over every Console route built so far, at 960 and 1280px in Light and Dark:
 no blur, no shadow, no surface or rectangular control with a radius above 6px, no horizontal
-overflow and compact 28px controls for every pointer. Under a touch pointer every control is
+overflow and compact controls for every pointer. Under a touch pointer every control is
 drawn exactly as it is for a mouse and keeps a 44px hit area that never covers a neighbour. The
 French Console fits. The routes are read from `SWEPT_CONSOLE_ROUTES`, so a later page joins the
 sweep by being added to that tuple."""
@@ -14,7 +14,7 @@ import frame_prep_browser_support as fp
 import skypane_frame_set as built
 from companion import oidc
 from companion.browser.test_browser_console_helpers import (
-    CONTROLS_JS, RADII_JS, SHADOWS_JS, SWEPT_CONSOLE_ROUTES, ConsoleRig, assert_hit_area,
+    CONTROL_PX, CONTROLS_JS, RADII_JS, SHADOWS_JS, SWEPT_CONSOLE_ROUTES, ConsoleRig, assert_hit_area,
     assert_same_drawing, backdrop_offenders, console_page, drawn_rects, same_drawing_label,
     seed_console)
 from companion.console import prepare as console_prepare
@@ -100,13 +100,13 @@ def test_every_console_route_is_flat_unblurred_and_fits_the_width(
     assert seen == len(ROUTES)
 
 
-# --- compact: 28px controls ---------------------------------------------------------------
+# --- compact controls ---------------------------------------------------------------
 
 # The one documented exception: the add-picture button of an Editor type row is that row's 26px
-# slot (the add button of the missing-pictures section is a plain 28px button).
+# slot (the add button of the missing-pictures section is a plain compact button).
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_every_visible_button_input_and_select_is_28px(new_context, rig, viewport, theme):
+def test_every_visible_button_input_and_select_is_control_height(new_context, rig, viewport, theme):
     counted = 0
     for route, page in _pages(new_context, rig, viewport, theme):
         for control in page.evaluate(CONTROLS_JS):
@@ -114,7 +114,7 @@ def test_every_visible_button_input_and_select_is_28px(new_context, rig, viewpor
             if control["slot"]:
                 assert abs(control["height"] - 26) <= 1, (route, control)
             else:
-                assert abs(control["height"] - 28) <= 1, (route, control)
+                assert abs(control["height"] - CONTROL_PX) <= 1, (route, control)
     assert counted > 20
 
 

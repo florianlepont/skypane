@@ -7,6 +7,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import LIST_PX, ROW_PX
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login,
     _set_ui_theme)
@@ -82,9 +83,9 @@ def test_the_blocks_lay_out_and_nothing_overflows(
             rows = page.evaluate(_ROWS)
             assert len(rows) >= 4, where
             for row in rows:
-                # A Console list row is one 34px line from 960px; its 44px target is the hit
+                # A Console list row is one row-height line from 960px; its 44px target is the hit
                 # area a touch context measures (test_browser_console_fleet.py).
-                assert row["h"] >= 34 - 0.5, (where, row)
+                assert row["h"] >= ROW_PX - 0.5, (where, row)
             assert rows[0]["w"] < blocks[0]["x"], (where, rows[0], blocks[0])
     finally:
         context.close()
@@ -215,8 +216,8 @@ def test_thirty_frames_stay_usable_and_the_search_filters_the_list(
         rows = page.evaluate(_ROWS)
         assert len(rows) >= 30, where
         for row in rows:
-            # A Console list row is one 34px line (its 44px target is the touch hit area).
-            assert row["h"] >= 34 - 0.5 and row["w"] > 0, (where, row)
+            # A Console list row is one row-height line (its 44px target is the touch hit area).
+            assert row["h"] >= ROW_PX - 0.5 and row["w"] > 0, (where, row)
         search = page.locator("#fleet-frame-search")
         assert search.is_visible()
         assert (search.get_attribute("placeholder") or "").count("30") == 1
@@ -254,8 +255,8 @@ def test_the_list_is_a_full_height_column_attached_to_the_sidebar(
     try:
         box = page.evaluate(_COLUMNS)
         side, listing = box["side"], box["list"]
-        # The Console list column is 320px wide.
-        assert abs(listing["w"] - 320) <= 1, (where, listing)
+        # The Console list column has the manifest width.
+        assert abs(listing["w"] - LIST_PX) <= 1, (where, listing)
         # Against the sidebar: same top, same height, a small gap and not the page's centred column.
         assert 0 <= listing["x"] - side["r"] <= 24, (where, side, listing)
         assert abs(listing["y"] - side["y"]) <= 1 and abs(listing["h"] - side["h"]) <= 1, (

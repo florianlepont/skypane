@@ -8,7 +8,7 @@ import re
 
 import animation_settle
 import fleet_console_support as fx
-from console_manifest import console_checks
+from console_manifest import console_checks, console_manifest
 from console_release_support import FRAMELESS_TYPE
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
@@ -169,9 +169,34 @@ def console_mismatches(page, section, theme, scope=CONSOLE_SCOPE):
     return [r for r in results if r["problem"] or r["actual"] != r["expected"]]
 
 
-# From 960px the administrator Console draws its controls compact (28px) for every pointer and
-# adds its 44px hit area only under a coarse pointer, which the Console token tests measure.
-CONSOLE_COMPACT_PX = 28
+def _manifest_px(token):
+    """A pixel length of the manifest's `console` section as a number."""
+    return float(console_manifest()["lengths"][token].removesuffix("px"))
+
+
+# The Console's own scale, read from the manifest that the served sheets are checked against,
+# so a test names what a measure is (a control, a row) and not its current number.
+SIDEBAR_PX = _manifest_px("--console-sidebar-w")
+CONTROL_PX = _manifest_px("--console-control-h")
+ITEM_PX = _manifest_px("--console-item-h")
+ROW_PX = _manifest_px("--console-row-h")
+TABLE_ROW_PX = _manifest_px("--console-table-row-h")
+LIST_PX = _manifest_px("--console-list-w")
+TITLE_PX = _manifest_px("--console-title-size")
+TEXT_PX = _manifest_px("--console-text-size")
+CAPTION_PX = _manifest_px("--console-caption-size")
+SUBHEADING_PX = _manifest_px("--console-subheading-size")
+
+
+def px(value):
+    """A pixel length in the form the browser serialises it (`"14px"`)."""
+    return "%gpx" % value
+
+
+# From 960px the administrator Console draws its controls compact (one control height) for
+# every pointer and adds its 44px hit area only under a coarse pointer, which the Console token
+# tests measure.
+CONSOLE_COMPACT_PX = CONTROL_PX
 _ON_CONSOLE_DESKTOP = ("() => !!document.querySelector('.dashboard-shell--console')"
                        " && matchMedia('screen and (min-width: 960px)').matches")
 
