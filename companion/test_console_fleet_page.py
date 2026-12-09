@@ -99,10 +99,11 @@ def test_prepare_a_frame_lives_in_the_list_header_and_there_is_no_register_form(
     _status, _headers, page = fx.get(server, cookie, "/fleet")
     head = re.search(r'<div class="fleet-list__head">.*?<div class="fleet-list__body">',
                      page, re.S).group(0)
-    # An administrator's header has the one primary Prepare button and the quiet Reset link,
-    # and no Add a frame control (adding a frame is on the person's own pages).
+    # An administrator's header has the one primary Prepare button and no Reset link (the
+    # factory reset is a row of each frame) and no Add a frame control (adding a frame is on
+    # the person's own pages).
     assert 'class="fleet-prepare-button" href="/fleet/prepare"' in head
-    assert 'class="fleet-prepare-link" href="/fleet/reset"' in head
+    assert "/fleet/reset" not in head and "fleet-prepare-link" not in page
     assert page.count('class="fleet-prepare-button"') == 1
     assert "fleet-add-button" not in page and "Add a frame" not in head
     assert "frame-menu" not in page
@@ -130,12 +131,14 @@ def test_each_frame_state_offers_only_its_useful_action(fleet):
     prefix = "/devices/%s" % seed.owned_id
     assert 'href="%s/"' % prefix in owned
     assert 'href="#dlg-rename-%s"' % seed.owned_id.replace("_", "-") in owned
-    # Health and Device are sections of the page; access, reassign and retire are inline in the
-    # Access section (the retire link opens the one confirmation dialog).
+    # Health and Device are sections of the page; access and reassign are inline in the Access
+    # section and the frame options in the Frame section (each link opens its confirmation).
     assert "/health" not in owned and '/device"' not in owned
     assert "dlg-access" not in page
     assert 'href="#dlg-reassign-%s" class="row-action"' % _slug(seed.owned_id) in page
-    assert 'href="#dlg-retire-%s" class="fleet-retire__link"' % _slug(seed.owned_id) in page
+    for dialog in ("reset-settings", "delete-history", "factory-reset"):
+        assert 'href="#dlg-%s-%s"' % (dialog, _slug(seed.owned_id)) in page
+    assert "dlg-retire" not in page and "fleet-retire" not in page
     assert 'action="%s%s%s"' % (
         console_routes.FRAME_ACTION_PREFIX, seed.owned_id,
         console_routes.FRAME_REASSIGN_SUFFIX) in page
@@ -161,25 +164,29 @@ def test_dialogs_post_to_the_unchanged_routes_with_csrf(fleet):
     _status, _headers, page = fx.get(server, cookie, "/fleet")
     prefix = console_routes.FRAME_ACTION_PREFIX
     # A live frame's dialogs dismiss back to that frame's view.
+    _status, _headers, frame_page = fx.get(server, cookie, "/fleet?frame=" + seed.owned_id)
+    frame_dismiss = "/fleet?frame=" + seed.owned_id
     cases = (
-        ("dlg-retire-" + _slug(seed.owned_id),
-         prefix + seed.owned_id + console_routes.FRAME_RETIRE_SUFFIX,
-         "/fleet?frame=" + seed.owned_id + "&amp;tab=access"),
-        ("dlg-reactivate-" + _slug(seed.retired_id),
-         prefix + seed.retired_id + console_routes.FRAME_REACTIVATE_SUFFIX, "/fleet"))
-    for dialog_id, action, dismiss in cases:
-        dialog = _dialog(page, dialog_id)
+        (page, "dlg-reactivate-" + _slug(seed.retired_id),
+         prefix + seed.retired_id + console_routes.FRAME_REACTIVATE_SUFFIX, "/fleet"),
+        (frame_page, "dlg-reset-settings-" + _slug(seed.owned_id),
+         prefix + seed.owned_id + console_routes.FRAME_RESET_SETTINGS_SUFFIX, frame_dismiss),
+        (frame_page, "dlg-delete-history-" + _slug(seed.owned_id),
+         prefix + seed.owned_id + console_routes.FRAME_DELETE_HISTORY_SUFFIX, frame_dismiss))
+    for source, dialog_id, action, dismiss in cases:
+        dialog = _dialog(source, dialog_id)
         assert dialog is not None, dialog_id
         assert 'action="%s"' % action in dialog and 'name="csrf_token"' in dialog
         assert ' open' not in dialog.split(">", 1)[0]
         assert 'href="%s" data-modal-close' % dismiss in dialog
-    retire = _dialog(page, "dlg-retire-" + _slug(seed.owned_id))
-    assert "Retire \u201cKitchen\u201d?" in retire and "Keep frame" in retire
-    assert "btn--danger" in retire and "Retire frame" in retire
-    # A confirm-only dialog focuses its dismiss link, so Enter never confirms.
-    assert re.search(r'<a class="modal__dismiss"[^>]* autofocus', retire)
+    delete = _dialog(frame_page, "dlg-delete-history-" + _slug(seed.owned_id))
+    assert "Delete the history of \u201cKitchen\u201d?" in delete
+    assert "btn--danger" in delete and "erased for good" in delete
+    reset = _dialog(frame_page, "dlg-reset-settings-" + _slug(seed.owned_id))
+    assert "Reset the settings of \u201cKitchen\u201d?" in reset and "btn--danger" not in reset
+    factory = _dialog(frame_page, "dlg-factory-reset-" + _slug(seed.owned_id))
+    assert "Factory reset \u201cKitchen\u201d?" in factory and "btn--danger" in factory
     # Reassign is a button beside the owner that opens one confirmation dialog.
-    _status, _headers, frame_page = fx.get(server, cookie, "/fleet?frame=" + seed.owned_id)
     reassign = _dialog(frame_page, "dlg-reassign-" + _slug(seed.owned_id))
     assert reassign is not None
     assert 'action="%s"' % (
@@ -284,8 +291,9 @@ def test_french_rendering_uses_the_console_terms(fleet):
         headers={"Accept-Language": "fr"})
     for term in ("Flotte", "Préparer un cadre", "Retiré",
                  "Code affich\u00e9 il y a 20\u00a0min",
-                 "Tous les cadres (4)", "En service", "Retirés", "Garder le cadre",
-                 "Laisser retiré", "Retirer ce cadre", "Renommer Kitchen",
+                 "Tous les cadres (4)", "En service", "Retirés", "Cadre",
+                 "Laisser retiré", "Réinitialiser les paramètres",
+                 "Supprimer l’historique", "Réglages d’usine…", "Renommer Kitchen",
                  "Retiré le ", "Nouveau cadre"):
         assert term in page, term
     assert "Pair frame" not in page and "Code shown" not in page
@@ -303,3 +311,21 @@ def test_a_long_frame_name_is_escaped_into_the_row_and_dialog_titles(fleet):
         conn.close()
     _status, _headers, page = fx.get(server, cookie, "/fleet")
     assert "<i>x</i>" not in page and "&lt;i&gt;x&lt;/i&gt;" in page
+
+
+def test_every_frame_page_has_the_four_frame_options_in_order(fleet):
+    server, seed, cookie = fleet
+    for frame_id in (seed.owned_id, seed.live_id):
+        _status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % frame_id)
+        section = page.split('id="fleet-section-options"', 1)[1].split("</section>", 1)[0]
+        keys = re.findall(r'<span class="row__label">([^<]*)</span>', section)
+        assert keys == ["Reset settings", "Delete history", "Label", "Factory reset"]
+        # The label button posts to the entry point and opens the label in a new tab.
+        form = re.search(r'<form method="post" action="([^"]*)" target="_blank"[^>]*>(.*?)</form>',
+                         section, re.S)
+        assert form.group(1) == "/fleet/frames/%s/label" % frame_id
+        assert 'name="csrf_token"' in form.group(2) and "Print…" in form.group(2)
+    _status, _headers, french = fx.get(
+        server, cookie, "/fleet?frame=%s" % seed.owned_id, headers={"Accept-Language": "fr"})
+    for text in ("Étiquette", "Imprime à nouveau l’étiquette d’identité du cadre.", "Imprimer…"):
+        assert text in french, text

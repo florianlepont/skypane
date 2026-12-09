@@ -503,7 +503,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     font-weight: var(--weight-semibold);
   }
 
-  /* The list head: the title, a compact Prepare button, the quiet Reset link and search. */
+  /* The list head: the title, a compact Prepare button, and search. */
   .dashboard-shell--console .fleet-list__head {
     gap: var(--space-sm);
     border-bottom: 0;
@@ -511,16 +511,20 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
-  .dashboard-shell--console .fleet-frame a.row-action,
-  .dashboard-shell--console .fleet-frame a.fleet-retire__link {
+  .dashboard-shell--console .fleet-frame a.row-action {
     height: var(--console-control-h);
     min-height: var(--console-control-h);
     min-width: 0;
     padding: 0 var(--space-12);
   }
 
-  .dashboard-shell--console .fleet-prepare-link {
+  /* The buttons of the Frame section are the secondary button: 30px tall, 76px wide at least,
+   * the text centred. */
+  .dashboard-shell--console .fleet-frame .fleet-option__button {
+    height: var(--console-control-h);
     min-height: var(--console-control-h);
+    min-width: 76px;
+    padding: 0 var(--space-12);
   }
 
   /* The frame page. The title is the page title, its state line a caption, its two icon
@@ -1289,10 +1293,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main,
   .dashboard-shell--console .fleet-prepare-button,
-  .dashboard-shell--console .fleet-prepare-link,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
-  .dashboard-shell--console .fleet-frame a.fleet-retire__link,
+  .dashboard-shell--console .fleet-frame .fleet-option__button,
   .dashboard-shell--console .fleet-frame .fleet-step,
   .dashboard-shell--console .fleet-icon-button,
   .dashboard-shell--console .console-back,
@@ -1307,10 +1310,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile::after,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main::after,
   .dashboard-shell--console .fleet-prepare-button::after,
-  .dashboard-shell--console .fleet-prepare-link::after,
   .dashboard-shell--console .fleet-other a.fleet-action-button::after,
   .dashboard-shell--console .fleet-frame a.row-action::after,
-  .dashboard-shell--console .fleet-frame a.fleet-retire__link::after,
+  .dashboard-shell--console .fleet-frame .fleet-option__button::after,
   .dashboard-shell--console .fleet-frame .fleet-step::after,
   .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link)::after {
     content: "";

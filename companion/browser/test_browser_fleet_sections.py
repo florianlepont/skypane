@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Fleet page from 960px: one column of sections (State, Settings,
-Access, Diagnostics), each present once and in that order at 1280 and 1440px, every fact shown once, every
+Access, Frame, Diagnostics), each present once and in that order at 1280 and 1440px, every fact shown once, every
 setting edited inline (no dialog) and saved through the page's unsaved-changes bar, the version
-history on the Versions page as a flat list, and Retire this frame as the only confirmation
-dialog. A phone stacks the same four sections under its four anchors.
+history on the Versions page as a flat list, and the frame options each with one confirmation
+dialog. A phone stacks the same sections under its four anchors.
 
 State is always waited for (settled page, an open dialog), never read right after an input."""
 import animation_settle
@@ -24,8 +24,11 @@ DESKTOP_1280 = {"width": 1280, "height": 900}
 DESKTOP_1440 = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 HEADINGS = {
-    "en": ["State", "Settings", "Access", "Diagnostics"],
-    "fr": ["État", "Réglages", "Accès", "Diagnostic"]}
+    "en": ["State", "Settings", "Access", "Frame", "Diagnostics"],
+    "fr": ["État", "Réglages", "Accès", "Cadre", "Diagnostic"]}
+# The anchors of a phone name every section but the Frame one.
+ANCHORS = {lang: [h for h in names if h not in ("Frame", "Cadre")]
+           for lang, names in HEADINGS.items()}
 MODEL = "XIAO ePaper EE02 13.3in Spectra 6"
 COLUMN = ".fleet-frame"
 BAR = "[data-dirty-bar]"
@@ -181,7 +184,7 @@ def test_settings_are_edited_inline_and_saved_through_the_bar(
         context.close()
 
 
-def test_retire_this_frame_is_the_only_dialog_and_asks_before_acting(
+def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
         new_context, app_server_in_process):
     server = app_server_in_process
     context = None
@@ -193,16 +196,16 @@ def test_retire_this_frame_is_the_only_dialog_and_asks_before_acting(
         page.goto(server.base_url() + "/fleet?frame=" + seed.owned_id)
         page.wait_for_function(_SETTLED, timeout=15000)
         page.wait_for_function(_OWNS_CENTRE, arg=COLUMN + " h2.section-label", timeout=10000)
-        # Every other control of the page is inline: nothing but the confirmation is a dialog
-        # that can open from the Access section.
+        # Every other control of the page is inline: nothing but a confirmation is a dialog
+        # that can open from the Frame section.
         assert page.locator("dialog[open]").count() == 0
-        link = page.locator("a.fleet-retire__link")
-        assert link.count() == 1
-        link.click()
+        links = page.locator(".fleet-option__button")
+        assert links.count() == 4
+        links.nth(1).click()
         page.wait_for_function(
             "() => document.querySelectorAll('dialog[open]').length === 1", timeout=10000)
         dialog = page.locator("dialog[open]")
-        assert "Retire" in dialog.inner_text()
+        assert "Delete the history" in dialog.inner_text()
         assert dialog.locator("button[type=submit]").count() == 1
         page.keyboard.press("Escape")
         page.wait_for_function("() => !document.querySelector('dialog[open]')", timeout=10000)
@@ -210,10 +213,10 @@ def test_retire_this_frame_is_the_only_dialog_and_asks_before_acting(
         context.close()
 
 
-def test_the_served_frame_offers_no_retire_row(new_context, app_server_in_process):
+def test_the_served_frame_offers_the_same_frame_options(new_context, app_server_in_process):
     context, page, _seed = _open(new_context, app_server_in_process)
     try:
-        assert page.locator("a.fleet-retire__link").count() == 0
+        assert page.locator(".fleet-option__button").count() == 4
     finally:
         context.close()
 
@@ -226,7 +229,7 @@ def test_the_sections_work_without_scripts(new_context, app_server_in_process):
         assert page.locator("#wake-interval-m").is_visible()
         assert page.locator("details.update-all").count() in (0, 1)
         page.goto(server.base_url() + "/fleet?frame=" + seed.owned_id)
-        link = page.locator("a.fleet-retire__link")
+        link = page.locator(".fleet-option__button").first
         link.click()
         assert page.locator("dialog.modal:target, dialog.modal[open]").first.is_visible()
     finally:
@@ -234,13 +237,13 @@ def test_the_sections_work_without_scripts(new_context, app_server_in_process):
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_a_phone_stacks_the_four_sections_under_its_four_anchors(
+def test_a_phone_stacks_the_sections_under_its_four_anchors(
         new_context, app_server_in_process, lang):
     context, page, _seed = _open(
         new_context, app_server_in_process, PHONE, lang)
     try:
         assert page.locator("nav.fleet-anchors").is_visible()
-        assert page.locator("nav.fleet-anchors a").all_inner_texts() == HEADINGS[lang]
+        assert page.locator("nav.fleet-anchors a").all_inner_texts() == ANCHORS[lang]
         shown = page.evaluate(_SECTIONS)
         assert [s["title"] for s in shown] == HEADINGS[lang]
         assert all(abs(s["x"] - shown[0]["x"]) < 1 and abs(s["w"] - shown[0]["w"]) < 1 for s in shown)

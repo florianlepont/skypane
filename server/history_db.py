@@ -45,6 +45,7 @@ import os
 import pathlib
 import sqlite3
 import threading
+from typing import NamedTuple
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -609,6 +610,39 @@ def _commit(conn):
 
 
 # --- Writers -------------------------------------------------------------
+
+
+class HistoryCleared(NamedTuple):
+    """Rows `clear_history` removed: flights seen and battery measurements."""
+    flights: int
+    battery: int
+
+
+# The tables `clear_history` empties; every other table (diagnostics, wake
+# changes, route lookups, meta) is kept.
+_DELETE_FLIGHTS = ("DELETE FROM runway_events",)
+_DELETE_BATTERY = ("DELETE FROM device_health", "DELETE FROM device_health_hourly")
+
+
+def clear_history(state_dir):
+    """Delete every flight seen and every battery measurement of the frame at
+    `state_dir`, in one transaction, then fold the write-ahead log back and
+    return the freed pages so the deleted rows do not stay in the file. The
+    airline collection is computed from the flights, so it is emptied with
+    them. Returns the row counts."""
+    conn = connect(state_dir)
+    try:
+        # Overwrite the deleted content with zeros rather than leave it on a
+        # free page.
+        conn.execute("PRAGMA secure_delete = ON").fetchall()
+        with conn:
+            flights = sum(conn.execute(sql).rowcount for sql in _DELETE_FLIGHTS)
+            battery = sum(conn.execute(sql).rowcount for sql in _DELETE_BATTERY)
+        conn.execute("PRAGMA incremental_vacuum").fetchall()
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+    finally:
+        conn.close()
+    return HistoryCleared(flights, battery)
 
 
 def record_runway_event(conn, **fields):

@@ -233,16 +233,24 @@ def test_link_from_prepare_alert_is_not_offered_for_a_registered_frame_of_anothe
     assert rig.page.locator("#prepare-alert a").count() == 0
 
 
-def test_link_from_the_fleet_page_opens_the_reset_page_empty(start):
+def test_the_factory_reset_row_of_a_frame_page_opens_the_reset_page_with_that_frame(start):
     rig = start()
-    rig.page.goto(rig.server.url("/fleet"))
-    rig.page.get_by_role("link", name="Reset a frame").click()
+    conn = fleet_db.connect(rig.server.state_dir)
+    try:
+        frame_id = fleet_db.get_device_by_mac(conn, fx.MAC_OWNED)["id"]
+    finally:
+        conn.close()
+    assert rig.page.goto(rig.server.url("/fleet")).ok
+    assert rig.page.get_by_role("link", name="Reset a frame").count() == 0
+    rig.page.goto(rig.server.url("/fleet?frame=%s" % frame_id))
+    rig.page.locator(".fleet-option__button").nth(3).click()
+    rig.page.get_by_role("link", name="Continue with the USB cable").click()
     rig.page.wait_for_selector('#prepare[data-intent="reset"]')
     fp.wait_state(rig.page, "idle")
 
-    assert rig.page.url == rig.server.url(RESET_PAGE)
-    assert rig.page.locator("#prepare-expected-row").is_hidden()
-    assert rig.page.locator("#prepare-expected").inner_text() == ""
+    assert rig.page.url == rig.server.url(RESET_PAGE), "the fragment is gone from the address bar"
+    assert rig.page.locator("#prepare-type").input_value() == LIVE
+    assert rig.page.locator("#prepare-expected").inner_text() == fx.MAC_OWNED
     assert rig.page.locator("#prepare-confirm").input_value() == ""
 
 

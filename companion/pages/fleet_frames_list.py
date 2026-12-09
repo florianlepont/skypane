@@ -13,7 +13,7 @@ import datetime
 from companion import frame_status, i18n
 from companion.ui import (
     console_only, filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
-from companion.pages import fleet_page, pair_frame_page, prepare_page, reset_page
+from companion.pages import fleet_page, pair_frame_page, prepare_page
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -161,7 +161,7 @@ def _heading_html(landing):
 
 def list_panel_html(view, selected_id="", landing=False):
     """The list of frames: a header (title, the primary Prepare a frame button,
-    the quiet Reset a frame link, search from `SEARCH_FROM` frames), then the
+    search from `SEARCH_FROM` frames), then the
     Live, Waiting and Retired groups. `landing` is the view with no frame
     chosen. The list is an administrator's page: another signed-in person gets
     no Fleet page, and finds Add a frame on their own pages."""
@@ -183,13 +183,11 @@ def list_panel_html(view, selected_id="", landing=False):
         _group(_GROUP_LIVE, kinds[fleet_page.KIND_LIVE], view, selected_id, "live")
         + _group(_GROUP_PENDING, kinds[fleet_page.KIND_PENDING], view, selected_id, "pending")
         + _group(_GROUP_RETIRED, kinds[fleet_page.KIND_RETIRED], view, selected_id, "retired"))
-    reset = '<a class="fleet-prepare-link" href="%s">%s<span>%s</span></a>' % (
-        reset_page.RESET_ROUTE, icon_html("icon-power", 20), _t(fleet_page.RESET_TITLE))
     return (
         '<div class="fleet-list"><div class="fleet-list__head">'
-        '<div class="fleet-list__title">%s%s</div>%s%s'
+        '<div class="fleet-list__title">%s%s</div>%s'
         '</div><div class="fleet-list__body">%s%s</div></div>') % (
-            _heading_html(landing), prepare, reset, search, body, empty)
+            _heading_html(landing), prepare, search, body, empty)
 
 
 def switch_html(view, selected_id=""):

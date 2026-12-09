@@ -8,7 +8,7 @@ is the one place its rules are written; the page that shows every variant in the
 ## Scope and breakpoints
 
 - **Which pages.** Fleet (the list, a frame and its pages, Battery, Versions), the fleet release policy, Releases,
-  System, Users, Editor, Activity, Prepare a frame, Reset a frame, the frame label on screen and the Console
+  System, Users, Editor, Activity, Prepare a frame, Factory reset, the frame label on screen and the Console
   components page. The server puts `dashboard-shell--console` on the shell element of such a page, chosen from the
   page and the signed-in principal and never from the request. There is no body class, and a bare page or an error
   page never carries it. The Console components page is itself a Console page, so its samples need no scope of their
@@ -181,7 +181,7 @@ must. A label may lead with `.console-row-icon`, a 14px decorative icon (`aria-h
 accessible name) built by `row_icon_html` in `companion/ui/console_only.py` from an existing symbol: person rows
 `icon-person`, Diagnostics rows `icon-nav-history` (Last report), `icon-refresh` (Last restart), `icon-server`
 (Memory), `icon-radio` (Wi-Fi), `icon-warning` (Failed wakes) and `icon-device` (Screen). An action row (Add a
-co-manager, Reassign, Retire, Pair frame, Re-activate) never has an icon, and the plus chip of Add a co-manager is
+co-manager, Reassign, the Frame section buttons, Pair frame, Re-activate) never has an icon, and the plus chip of Add a co-manager is
 hidden because the row is the control. On a frame, the State and Settings tiles are drawn as these rows: icon and
 label in the `--console-key-w` column, the value (its state in words with a 6px dot), an optional Details link, and the
 controls of a Settings row under the value.
@@ -264,7 +264,7 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Row menu.** A 30px icon trigger, a flat panel on a hairline, 30px items, the danger entry kept.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
-- **Plain steps.** Prepare a frame and Reset a frame lose their card: a hairline above each step, the sub-heading voice
+- **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice
   for step titles, 30px controls and a 30px address box. Markup and script are untouched.
 - **Release surfaces.** A card is a section under one hairline; the rollout card keeps its 2px outline in the colour
   of its state; a version is one 36px row with its chips and a quiet text action; the policy groups share the

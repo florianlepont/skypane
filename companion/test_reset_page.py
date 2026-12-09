@@ -192,13 +192,23 @@ def test_warning_text_the_reset_control_is_a_danger_button_in_the_last_step(rig)
 # ---- the entry from the Fleet page ------------------------------------------
 
 
-def test_entry_link_an_administrator_finds_reset_beside_prepare(rig):
+def test_entry_an_administrator_reaches_the_factory_reset_from_the_frame_page(rig):
     server, cookie = rig
-    page = _page(server, cookie, "/fleet")[2]
-    assert re.search(r'<a class="fleet-prepare-link" href="/fleet/reset">.*?'
-                     r'<span>Reset a frame</span></a>', page, re.S)
-    assert page.index('href="/fleet/prepare"') < page.index('href="/fleet/reset"')
-    assert "<span>Réinitialiser un cadre</span>" in _page(server, cookie, "/fleet", lang="fr")[2]
+    assert 'href="/fleet/reset"' not in _page(server, cookie, "/fleet")[2]
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        owned = fleet_db.get_device_by_mac(conn, fx.MAC_OWNED)
+        frame_id, hardware_type = owned["id"], owned["hardware_type"]
+    finally:
+        conn.close()
+    page = _page(server, cookie, "/fleet?frame=%s" % frame_id)[2]
+    link = re.search(r'<a class="btn btn--danger" href="(/fleet/reset#[^"]+)"[^>]*>'
+                     r'Continue with the USB cable</a>', page)
+    assert link is not None
+    assert link.group(1) == "/fleet/reset#type=%s&amp;address=%s" % (
+        hardware_type, fx.MAC_OWNED.replace(":", "%3A"))
+    french = _page(server, cookie, "/fleet?frame=%s" % frame_id, lang="fr")[2]
+    assert "Continuer avec le câble USB" in french and "Réglages d’usine…" in french
 
 
 def test_entry_link_users_owners_and_co_managers_have_neither_link_nor_page(rig):
@@ -215,7 +225,7 @@ def test_entry_link_users_owners_and_co_managers_have_neither_link_nor_page(rig)
         for path in ("/fleet", PAGE):
             status, _headers, body = http_request(server.url(path), cookie=cookie)
             text = body.decode("utf-8")
-            assert "/fleet/reset" not in text and "Reset a frame" not in text, (email, path)
+            assert "/fleet/reset" not in text and "Factory reset" not in text, (email, path)
             assert "/fleet/prepare" not in text, (email, path)
             if path == PAGE:
                 assert status == 404 and body == unknown[2]
