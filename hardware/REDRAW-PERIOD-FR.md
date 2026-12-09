@@ -124,6 +124,24 @@ Ne touchez ni aux réglages, ni à la batterie, ni au câble de charge d'un cadr
 
 À tout moment, sur chaque cadre : dans la liste « Rafraîchissement de l'image », choisissez **Désactivé** et enregistrez. Au réveil suivant, le cadre montre l'avion le plus récent et se comporte comme avant.
 
+### Résultat du test de 48 h
+
+Les deux cadres sont jugés **démontrés**, chacun contre sa propre référence et sa propre prédiction (exports et sorties du juge dans `hardware/logs/redraw-period-*`).
+
+| Cadre | Fenêtre (UTC) | Prédit (mV/h) | Observé (mV/h) | Référence (mV/h) | Réveils par heure de jour | Redessins par heure active | Verdict |
+|-------|---------------|---------------|----------------|------------------|---------------------------|----------------------------|---------|
+| 13,3 pouces | 7 déc. 21 h 28 au 9 déc. 21 h 28 | 0,173 (0,135 à 0,358) | 0,021 (-0,004 à 0,047) | 0,483 | 11,89 | 1,03 | démontré |
+| 7,3 pouces | 7 déc. 22 h 42 au 9 déc. 22 h 42 | 0,216 (0,166 à 0,428) | 0,202 (0,176 à 0,227) | 0,753 | 11,93 | 0,93 | démontré |
+
+Ce sont des estimations relatives de tension, pas un courant ni des mAh, et elles ne donnent pas d'autonomie en mois. Le grand cadre est démontré parce que sa baisse est inférieure à la référence de plus des deux demi-largeurs. Sa fourchette observée est sous la fourchette prédite. Le petit cadre l'est par les deux règles.
+
+Ce qui s'est passé pendant les fenêtres:
+
+- Le petit cadre avait ses heures calmes activées par erreur: pas de réveil d'environ 23 h 03 à 23 h 36 (Paris) le 7 décembre. Sa fenêtre a été relancée à son premier réveil normal après le redémarrage (22 h 42 UTC).
+- Le grand cadre a gardé ses heures calmes (23 h 30 à 6 h) tout le temps, comme prévu: environ 6 h 25 sans réveil chaque nuit.
+- Les deux cadres tournaient en fw-v1.2.2 pendant les fenêtres de test et en fw-v1.2.1 pendant leurs références. La comparaison à la référence porte donc aussi cette différence de micrologiciel.
+- Le 9 décembre à 20 h 24 UTC, un déploiement a déplacé l'historique du grand cadre vers son propre fichier. Les réveils ont continué toutes les 5 minutes sans trou.
+
 ### Comment le résultat est jugé
 
 Chaque cadre est jugé séparément, une fois par cadre, avec sa propre prévision et son propre enregistrement de référence. Deux contrôles. Le premier est le comptage : le cadre doit se réveiller toutes les 5 min et redessiner une fois par heure **active**, chacun à 10 % près. Une heure active est une heure de la journée (heure de Paris) où le même cadre a redessiné au moins une fois pendant son enregistrement de référence (5 min / 5 min). Le petit cadre ne change jamais d'image la nuit, et le grand cadre ne se réveille pas pendant ses heures calmes : ils ne peuvent pas redessiner alors, quelle que soit la période, et la nuit n'est donc pas comptée (pour le grand cadre, les heures actives sont de 6 h à 23 h). Les heures actives sont lues dans les données par l'outil, jamais choisies à la main, et il les affiche. Si le comptage est faux, le résultat est « rejeté », quelle que soit la baisse de tension. Le second contrôle est la baisse de tension, comparée à ma prévision et à l'enregistrement de référence ; il n'a pas changé.

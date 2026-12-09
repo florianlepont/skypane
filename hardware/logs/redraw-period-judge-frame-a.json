@@ -1,0 +1,64 @@
+{
+  "active_hours_of_day": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "below_reference": true,
+  "counts": {
+    "active_hours": 35.0,
+    "daytime_hours": 35.0,
+    "redraws_per_active_hour": 1.028571,
+    "wakes_per_hour": 11.885714
+  },
+  "expected_counts": {
+    "redraws_per_active_hour": 1.0,
+    "wakes_per_hour": 12.0
+  },
+  "functional_proof": true,
+  "observed_range": [
+    -0.003773,
+    0.046653
+  ],
+  "overlaps_prediction": false,
+  "reasons": [],
+  "refused": false,
+  "span_mv": {
+    "reference": 23.0,
+    "window": 4.0
+  },
+  "verdict": "demonstrated",
+  "windows": {
+    "reference": {
+      "fall": 0.483343,
+      "half_width": 0.055605,
+      "median_mv": 3870.0,
+      "name": "ref",
+      "se": 0.027803,
+      "usable_hours": 35
+    },
+    "window": {
+      "fall": 0.02144,
+      "half_width": 0.025213,
+      "median_mv": 3860.0,
+      "name": "new",
+      "se": 0.012607,
+      "usable_hours": 37
+    }
+  }
+}
