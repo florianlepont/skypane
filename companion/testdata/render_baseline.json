@@ -590,6 +590,10 @@
    "location": "/login?next=%2Fdetection&expired=1",
    "status": 303
   },
+  "POST /fleet/frames/d_00000000/label": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /fleet/frames/d_00000000/reassign": {
    "location": "/login?expired=1",
    "status": 303
@@ -599,6 +603,10 @@
    "status": 303
   },
   "POST /fleet/frames/p_00000000/reactivate": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /fleet/pair/p_00000000": {
    "location": "/login?expired=1",
    "status": 303
   },
