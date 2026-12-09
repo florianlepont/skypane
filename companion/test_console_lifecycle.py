@@ -105,23 +105,24 @@ def _identity(state_dir, device_id):
 # --- reassign ---------------------------------------------------------------
 
 
-def test_reassign_wipes_the_previous_owners_data_and_keeps_the_identity(rig):
+def test_reassign_keeps_the_frames_data_and_changes_only_the_owner(rig):
     server, fleet, cookie = rig
     directory = _dirty(server.state_dir, fleet.a1)
-    assert {"history.db", "poll_state.json", "calendar_secret.json",
-            "gallery/sample.png"} <= _files(directory)
+    before_files = _tree_bytes(directory)
     before = _identity(server.state_dir, fleet.a1)
+    before_row = _device_row(server.state_dir, fleet.a1)
     status, headers, _ = _frame_post(
         server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
     assert status == 303 and headers["Location"] == "/fleet?frame=%s&tab=access" % fleet.a1
     assert "Frame reassigned" in _flash_page(server, cookie, headers)
-    assert _files(directory) == {device_dirs.CONFIG_FILENAME, device_dirs.PANEL_FILENAME}
-    with open(os.path.join(directory, device_dirs.CONFIG_FILENAME)) as fh:
-        assert json.load(fh) == {"wake_interval_s": 900}
+    assert _tree_bytes(directory) == before_files
+    assert {"history.db", "poll_state.json", "calendar_secret.json",
+            "gallery/sample.png"} <= _files(directory)
     row = _device_row(server.state_dir, fleet.a1)
     assert row["owner_user_id"] == fleet.b_id
-    assert row["location_id"] is None and row["name"] is None
+    assert row["location_id"] == before_row["location_id"] and row["name"] == before_row["name"]
     assert _identity(server.state_dir, fleet.a1) == before
+    assert fx.audit_rows(server.state_dir, "device.history_archive") == []
     audit_rows = fx.audit_rows(server.state_dir, "device.reassign")
     assert audit_rows[-1]["outcome"] == "ok" and audit_rows[-1]["target_id"] == fleet.a1
 
@@ -137,7 +138,7 @@ def test_the_previous_owner_loses_access_and_the_new_owner_gains_it(rig):
     assert fx.get(server, old_cookie, path)[0] == 404
     status, _headers, body = fx.get(server, new_cookie, path)
     assert status == 200
-    assert pf.NAME_A1 not in body
+    assert pf.NAME_A1 in body  # the frame keeps its name
 
 
 def test_reassigning_the_live_frame_changes_only_the_owner(rig):
@@ -290,11 +291,8 @@ def test_a_failed_reassign_restores_everything_and_flashes_instead_of_a_500(
     assert after_tables["devices"] == tables["devices"]
     assert "calendar_secret.json" in _files(directory)
     new = _only_new_audit_rows(fx.audit_rows(server.state_dir), before_audit)
-    assert [r["outcome"] for r in new if r["action"] == "device.history_archive"] == ["ok"]
-    new = _without_archive_rows(new)
     assert [(r["action"], r["outcome"]) for r in new] == [("device.reassign", "failed")]
     assert json.loads(new[0]["detail"]) == {"reason": "storage_error"}
-    assert not [n for n in os.listdir(os.path.dirname(directory)) if n.startswith(".wipe-")]
 
 
 def test_a_failed_reactivate_restores_everything_and_flashes_instead_of_a_500(
@@ -318,26 +316,6 @@ def test_a_failed_reactivate_restores_everything_and_flashes_instead_of_a_500(
     new = _only_new_audit_rows(fx.audit_rows(server.state_dir), before_audit)
     new = _without_archive_rows(new)
     assert [(r["action"], r["outcome"]) for r in new] == [("device.reactivate", "failed")]
-
-
-def test_a_reassign_with_a_foreign_state_path_is_refused_and_audited(rig):
-    server, fleet, cookie = rig
-    conn = fleet_db.connect(server.state_dir)
-    try:
-        conn.execute(
-            "UPDATE devices SET state_path = ? WHERE id = ?",
-            ("devices/" + fleet.b1, fleet.a1))
-    finally:
-        conn.close()
-    files = _root_snapshot(server.state_dir)
-    status, headers, _ = _frame_post(
-        server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
-    assert status == 303
-    assert _root_snapshot(server.state_dir) == files
-    assert "Action failed" in _flash_page(server, cookie, headers)
-    last = fx.audit_rows(server.state_dir, "device.reassign")[-1]
-    assert last["outcome"] == "failed"
-    assert json.loads(last["detail"]) == {"reason": "refused"}
 
 
 # --- history archive refusal ------------------------------------------------
@@ -393,64 +371,46 @@ def test_archive_refusal_on_reactivate_changes_nothing_and_says_so(rig):
     assert [(r["action"], r["outcome"]) for r in new] == [("device.history_archive", "failed")]
 
 
-def test_archive_refusal_on_reassign_changes_nothing_and_says_so(rig):
+def test_an_unusable_archive_directory_does_not_block_a_reassign(rig):
     server, fleet, cookie = rig
-    directory = _dirty(server.state_dir, fleet.a1)
+    _dirty(server.state_dir, fleet.a1)
     _block_archive_directory(server.state_dir)
-    before_dir = _tree_bytes(directory)
-    before_row = _device_row(server.state_dir, fleet.a1)
-    before_audit = fx.audit_rows(server.state_dir)
     status, headers, _ = _frame_post(
         server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
-    assert status == 303 and headers["Location"] == "/fleet"
+    assert status == 303
     page = _archive_refusal_texts(server, cookie, headers)
-    assert "History not archived" in page and "Nothing was changed" in page
-    assert "Frame reassigned" not in page and "Action failed" not in page
-    assert _tree_bytes(directory) == before_dir
-    assert _device_row(server.state_dir, fleet.a1) == before_row
-    new = _only_new_audit_rows(fx.audit_rows(server.state_dir), before_audit)
-    assert [(r["action"], r["outcome"]) for r in new] == [("device.history_archive", "failed")]
+    assert "Frame reassigned" in page and "History not archived" not in page
+    assert _device_row(server.state_dir, fleet.a1)["owner_user_id"] == fleet.b_id
 
 
 def test_the_archive_refusal_text_is_fixed_and_leaks_no_path(rig):
     server, fleet, cookie = rig
-    _dirty(server.state_dir, fleet.a1)
+    _retired_directory_with_history(server.state_dir, fleet.retired)
     _block_archive_directory(server.state_dir)
-    _status, headers, _ = _frame_post(
-        server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
+    _status, headers, _ = _frame_post(server, cookie, fleet.retired, "reactivate")
     page = _archive_refusal_texts(server, cookie, headers)
     assert history_archive.ARCHIVE_DIRNAME not in page
     assert str(server.state_dir) not in page
 
 
-@pytest.mark.parametrize("action", ["reactivate", "reassign"])
-def test_the_archive_refusal_is_in_french(rig, action):
+def test_the_archive_refusal_is_in_french(rig):
     server, fleet, cookie = rig
-    _dirty(server.state_dir, fleet.a1)
     _retired_directory_with_history(server.state_dir, fleet.retired)
     _block_archive_directory(server.state_dir)
-    if action == "reactivate":
-        _status, headers, _ = _frame_post(server, cookie, fleet.retired, action)
-    else:
-        _status, headers, _ = _frame_post(
-            server, cookie, fleet.a1, action, owner_user_id=str(fleet.b_id))
+    _status, headers, _ = _frame_post(server, cookie, fleet.retired, "reactivate")
     page = _archive_refusal_texts(server, cookie, headers, lang="fr")
     assert "Historique non archivé" in page
     assert "Rien n’a été modifié\u00a0:" in page
     assert "History not archived" not in page
 
 
-def test_a_usable_archive_directory_still_reactivates_and_reassigns(rig):
+def test_a_usable_archive_directory_still_reactivates(rig):
     server, fleet, cookie = rig
     _retired_directory_with_history(server.state_dir, fleet.retired)
-    _dirty(server.state_dir, fleet.a1)
     _status, headers, _ = _frame_post(server, cookie, fleet.retired, "reactivate")
     assert "Frame re-activated" in _flash_page(server, cookie, headers)
-    _status, headers, _ = _frame_post(
-        server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
-    assert "Frame reassigned" in _flash_page(server, cookie, headers)
     assert [r["outcome"] for r in fx.audit_rows(server.state_dir, "device.history_archive")] == [
-        "ok", "ok"]
+        "ok"]
 
 
 # --- guards -----------------------------------------------------------------
@@ -517,33 +477,30 @@ def test_reassigning_to_the_same_owner_changes_nothing(rig):
     assert "Already the owner" in _flash_page(server, cookie, headers)
 
 
-def test_a_busy_frame_is_refused_without_changes(rig):
+def test_a_busy_frame_can_still_be_reassigned(rig):
     server, fleet, cookie = rig
     directory = pf.device_dir(server.state_dir, fleet.a1)
     lock = device_scope.poll_lock_for(directory)
     assert lock.acquire(blocking=False)
     try:
-        before = _state_fingerprint(server)
         status, headers, _ = _frame_post(
             server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
         assert status == 303
-        assert _state_fingerprint(server) == before
-        assert "Frame is busy" in _flash_page(server, cookie, headers)
+        assert "Frame reassigned" in _flash_page(server, cookie, headers)
+        assert _device_row(server.state_dir, fleet.a1)["owner_user_id"] == fleet.b_id
     finally:
         lock.release()
 
 
-def test_a_poll_cycle_in_another_process_blocks_the_wipe(rig):
+def test_a_poll_cycle_in_another_process_does_not_block_a_reassign(rig):
     from server import poll_cycle
     server, fleet, cookie = rig
     directory = pf.device_dir(server.state_dir, fleet.a1)
     with poll_cycle.poll_cycle_lock(directory):
-        before = _state_fingerprint(server)
         status, headers, _ = _frame_post(
             server, cookie, fleet.a1, "reassign", owner_user_id=str(fleet.b_id))
         assert status == 303
-        assert _state_fingerprint(server) == before
-        assert "Frame is busy" in _flash_page(server, cookie, headers)
+        assert "Frame reassigned" in _flash_page(server, cookie, headers)
 
 
 def test_the_busy_guard_releases_both_locks(rig):

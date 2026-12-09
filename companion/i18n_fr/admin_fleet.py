@@ -60,15 +60,9 @@ MESSAGES = {
         "Ses réglages et son historique sont effacés.",
     "admin_fleet.reactivate_it_returns_to_pairing":
         "Il repasse en association et affiche un nouveau code.",
-    "admin_fleet.reassign_settings_history_and_gallery_are_erased":
-        "Les réglages, l’historique et la galerie de %s sur ce cadre sont "
-        "effacés.",
-    "admin_fleet.reassign_the_frame_restarts_like_a_new_one":
-        "Le cadre redémarre comme un neuf.",
     "admin_fleet.reassign_only_the_owner_changes": "Seul le propriétaire change.",
-    "admin_fleet.only_the_owner_changes_nothing_is_erased":
-        "Rien n’est effacé.",
-    "admin_fleet.the_current_owner": "Le propriétaire actuel",
+    "admin_fleet.reassign_settings_history_and_gallery_are_kept":
+        "Les réglages, l’historique et la galerie sont conservés.",
     "admin_fleet.pair_owner": "Propriétaire",
     "admin_fleet.choose_an_owner_option": "Choisissez un propriétaire",
     "admin_fleet.pair_frame": "Associer le cadre",
