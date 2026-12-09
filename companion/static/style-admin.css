@@ -4086,11 +4086,10 @@ a.fleet-action-button {
   -moz-appearance: textfield;
 }
 
-/* The image-refresh stepper names a choice ("Off", "15 min", "Désactivé"), not
- * a number: its field is wide enough for the longest, and the list that posts
+/* The image-refresh stepper's field shows the number of a choice, the unit
+ * follows it outside the field like the wake interval's; the list that posts
  * is out of sight once a script can drive the stepper. */
 .config-form input.fleet-minutes.fleet-choice {
-  width: 7rem;
   cursor: default;
 }
 

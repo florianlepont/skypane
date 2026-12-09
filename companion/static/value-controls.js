@@ -761,7 +761,8 @@
 
   // The image-refresh tile: a stepper over the choices of one native list.
   // [data-choice-control] holds a "-" and a "+" button ([data-choice-step]),
-  // a read-only spinbutton ([data-choice-input]) and a status region
+  // a read-only spinbutton ([data-choice-input]) showing the number of the
+  // choice, the unit after it ([data-choice-unit]) and a status region
   // ([data-choice-live]); the list ([data-choice-select]) stays the control
   // that posts, so its value is the only thing steered here and its options
   // are the only source of the choices and their text. The buttons stop at
@@ -787,8 +788,15 @@
       return;
     }
     var last = list.options.length - 1;
-    var text = list.options[list.selectedIndex].text;
-    writeValue(input, text);
+    var option = list.options[list.selectedIndex];
+    var text = option.text;
+    // The field shows the number and the unit follows it, outside the field;
+    // a screen reader hears the whole choice.
+    writeValue(input, option.getAttribute("data-number") || text);
+    var unit = choicePart(control, "unit");
+    if (unit) {
+      unit.textContent = option.getAttribute("data-unit") || "";
+    }
     input.setAttribute("aria-valuemax", String(last));
     input.setAttribute("aria-valuenow", String(list.selectedIndex));
     input.setAttribute("aria-valuetext", text);

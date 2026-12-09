@@ -919,7 +919,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame .config-form input.fleet-minutes.fleet-choice {
-    width: 6.5rem;
     position: relative;
   }
 

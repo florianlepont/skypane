@@ -25,7 +25,7 @@ TEXTS = {
                          "The frame still checks for new data at its wake interval.",
     },
     "fr": {
-        "wake": "Intervalle de réveil", "image": "Rafraîchissement de l’image",
+        "wake": "Intervalle de réveil", "image": "Actualisation",
         "image_caption": "Choisissez au bout de combien de temps l’image est redessinée. "
                          "Le cadre vérifie toujours les nouvelles données à son intervalle de réveil.",
     },

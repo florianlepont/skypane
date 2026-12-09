@@ -105,7 +105,7 @@ Faites les étapes ci-dessous **pour chaque cadre**, l'un après l'autre. Chaque
 
 1. Ouvrez l'application de réglage du cadre (petit, puis grand).
 2. Dans la carte « Intervalle de réveil », vérifiez que l'intervalle est **5 min** (changez-le sinon).
-3. Dans la liste « Rafraîchissement de l'image », choisissez **1 h**. La phrase sous la liste doit dire qu'un nouvel avion apparaît au plus tard après 1 h, et un changement de réglage au plus tard après 5 min.
+3. Dans la liste « Actualisation », choisissez **1 h**. La phrase sous la liste doit dire qu'un nouvel avion apparaît au plus tard après 1 h, et un changement de réglage au plus tard après 5 min.
 4. Enregistrez.
 5. **Notez l'heure exacte** de l'enregistrement de ce cadre et dites-la-moi : c'est le début de ses 48 h. Vous me donnez donc deux heures, une par cadre (« petit cadre : heure X », « grand cadre : heure Y »).
 6. Sur le grand cadre, ne touchez pas à ses heures calmes : elles restent allumées.
@@ -122,7 +122,7 @@ Ne touchez ni aux réglages, ni à la batterie, ni au câble de charge d'un cadr
 
 ### 6. Le chemin du retour
 
-À tout moment, sur chaque cadre : dans la liste « Rafraîchissement de l'image », choisissez **Désactivé** et enregistrez. Au réveil suivant, le cadre montre l'avion le plus récent et se comporte comme avant.
+À tout moment, sur chaque cadre : dans la liste « Actualisation », choisissez **15 min** et enregistrez. Au réveil suivant, le cadre se comporte comme avant l’essai.
 
 ### Comment le résultat est jugé
 
