@@ -10,6 +10,7 @@ image hash, its sleep_s and the set of files its polls write.
 import hashlib
 import json
 import os
+import re
 import sys
 
 import pytest
@@ -87,7 +88,8 @@ def _live_poll(state_dir, with_pending):
         server.stop()
     after = snapshot_dir(state_dir)
     changed = {n for n in after if before.get(n) != after[n]}
-    return status, doc, changed - set(NOISE)
+    # The frame id differs between state directories; compare paths without it.
+    return status, doc, {re.sub(r"devices/d_[0-9a-f]{8}", "devices/<id>", n) for n in changed - set(NOISE)}
 
 
 def test_live_frame_unchanged_by_pending_and_retired_rows(tmp_path):
@@ -99,7 +101,8 @@ def test_live_frame_unchanged_by_pending_and_retired_rows(tmp_path):
     assert sorted(doc_b) == sorted(_freeze_keys())
     assert doc_b["image_hash"] == doc_a["image_hash"]
     assert doc_b["sleep_s"] == doc_a["sleep_s"]
-    assert doc_b["image_url"].split("/", 3)[3] == doc_a["image_url"].split("/", 3)[3]
+    # The frame id in the path differs between the two state directories.
+    assert doc_b["image_url"].rsplit("/", 1)[1] == doc_a["image_url"].rsplit("/", 1)[1]
     assert changed_b == changed_a
     assert not any(n.startswith("pairing") for n in changed_b)
 

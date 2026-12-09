@@ -539,7 +539,7 @@ def _seed_user_fleet(mode):
     """A provisioned fleet (user A owns two frames) whose first frame is fresh, never seen,
     long silent or switched off, by `mode`."""
     def seed(state_dir):
-        fleet = provision_fleet(state_dir)
+        fleet = provision_fleet(state_dir, legacy_live=True)
         directory = device_dir(state_dir, fleet.a1)
         stamp = {"fresh": datetime.now(timezone.utc).isoformat(), "silent": STALE_TS}.get(mode)
         if stamp is not None:

@@ -217,7 +217,7 @@ _STATE_ROWS = """() => [...document.querySelectorAll('.fleet-block .health-row__
 @pytest.fixture(scope="module")
 def fleet_server(module_app_server_factory):
     def seed(state_dir):
-        fleet = provision_fleet(state_dir)
+        fleet = provision_fleet(state_dir, legacy_live=True)
         mark_checked_in(state_dir, fleet.a1)
         stale = (datetime.now(timezone.utc) - timedelta(days=97)).isoformat()
         with history_db.open_db(device_dir(state_dir, fleet.a1)) as conn:

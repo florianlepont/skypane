@@ -144,7 +144,7 @@ def test_the_pill_is_there_for_a_plain_user_without_a_dial(new_context, make_app
 
 def _user_seed():
     def seed(state_dir):
-        seed.fleet = provision_fleet(state_dir)
+        seed.fleet = provision_fleet(state_dir, legacy_live=True)
         directory = device_dir(state_dir, seed.fleet.a1)
         with history_db.open_db(directory) as conn:
             _record(conn, datetime.now(timezone.utc) - timedelta(minutes=2), _mv_for(70))

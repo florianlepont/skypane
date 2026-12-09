@@ -119,7 +119,7 @@ def _iso(epoch):
 
 def _build_fleet(root, clock, count):
     """Live frame plus count-1 simulated devices, all recently created."""
-    live_state.seed_live_like_state(root)
+    live_state.seed_live_like_state(root, moved=False)
     fleet_migrate.migrate(root, two_fleet.OWNER_EMAIL, dry_run=False)
     conn = fleet_db.connect(root)
     try:
