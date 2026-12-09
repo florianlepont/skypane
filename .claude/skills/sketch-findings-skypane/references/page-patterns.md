@@ -213,7 +213,7 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
 - **List** (`/fleet`): the page opens on the list of frames, never on the first frame; from 1200px the pane beside
   the list is a neutral "Select a frame" state (icon, short heading, one muted line, no frame data, no
   selected row) until a row is chosen, and the list's title is the only `h1`. One name per page: the list's title reads Fleet / Flotte, the same as the navigation entry and the page title. A list
-  panel with the title, a primary "Prepare a frame" button (an administrator's list has no "Add a frame"; a quiet "Reset a frame" link sits below it), a search field from 8 frames, groups Live / Waiting to be
+  panel with the title, a primary "Prepare a frame" button (an administrator's list has no "Add a frame" and no reset link: the factory reset is a row of each frame's Frame section), a search field from 8 frames, groups Live / Waiting to be
   paired / Retired with counts, and a System row; each row is one link (status dot, name, state and
   owner, last seen, chevron; the name and the detail line are one line each and end in an ellipsis
   rather than wrap or clip the row, as does the System tiles' meta line; the selected row is `aria-current` and is scrolled into view in its
@@ -349,9 +349,20 @@ gap. A version is one 34px line (status dot, mono version, its chips, date and a
 Install or Revert at the right). Every button is 28px and the Releases type chooser and the policy page's type strip are 28px tracks (the promote version keeps its 28px mono size); the rollout bar keeps every segment colour and the three counts in words, with
 Pause, Cancel promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Touch: see [console.md](console.md#touch).
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
-  compact section: the owner with Reassign, the co-managers, one Add control and Retire with its
-  one-line hint (no helper sentences; the long wording lives in the confirmation dialogs). The
-  personal side's access list (the Access group on Frame settings) is a separate surface.
+  compact section: the owner with Reassign, the co-managers and one Add control (no helper
+  sentences; the long wording lives in the confirmation dialogs). The personal side's access list
+  (the Access group on Frame settings) is a separate surface.
+- **Frame section** (`pages/fleet_options.py`, after Access, one group of rows, every frame): key,
+  one short description and a secondary button per row (30px in the Console, 76px wide at least,
+  text centred; the danger variant is outlined red): Reset settings ("Reset…", puts the wake
+  interval, the image refresh and the LED back to their defaults; a primary confirm), Delete
+  history ("Delete…", erases the flights seen, the battery and the collection for good, no archive
+  copy; a red confirm), Factory reset ("Factory reset…", a warning dialog whose red button
+  "Continue with the USB cable" is a link to `/fleet/reset#type=…&address=…`). Each dialog is the
+  compact Reassign pattern: the title is the question, no sentence, a bordered effects box (a
+  warning mark for what is lost, a tick for what is kept), 30px right-aligned buttons, the safe
+  button first in focus when the confirm is red. Every row is a link to its dialog (a hash), so
+  the page works without script.
 - **Retired and waiting frames:** a retired frame's page shows only its action: "Re-activate" with
   a sentence that the frame shows its pairing code at its next wake (up to 24 hours) unless Reset is
   pressed, and a header "Retired · Belonged to <owner>"; a pending frame shows "Pair frame". The
@@ -647,11 +658,12 @@ bold uppercase in the text colour); the numbered badge keeps its 28px circle. Bu
 a 30px box. A touch pointer draws the same boxes and adds only an invisible 44px hit area and 16px field
 text. These rules live in the Console sheet only, so the page for a phone is as before.
 
-## Reset a frame (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)
+## Factory reset (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)
 
 An administrator-only console page for giving an already prepared or registered frame a new secret. It is
-reached from a quiet link under the Fleet list's Prepare a frame button ("Reset a frame",
-`.fleet-prepare-link`, power icon) and from the "Reset this frame..." link in the
+reached from the Factory reset row of a frame's Frame section (its red "Continue with the USB cable"
+button carries the frame's type and address in the URL fragment, so the frame is chosen and the typed-address
+confirmation stays) and from the "Reset this frame..." link in the
 Prepare page's refusal alert (shown only for a waiting frame, or a registered frame of the chosen type). It
 reuses the Prepare page's card, steps, picker, alert, status line, technical details and finished panel (the
 same ids, the same script, `data-intent="reset"` on the mount); it also shows one step at a time, with the same badges and the same Continue and Connect the frame buttons; only step 3 differs: "Check, type the

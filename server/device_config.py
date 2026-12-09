@@ -94,6 +94,10 @@ CLEAR_UPDATE_ACCEPTED = object()
 # this sentinel removes the key (the period is off), a listed value sets it.
 CLEAR_REDRAW_INTERVAL = object()
 
+# Same idiom for the wake interval: `None` carries the stored value forward,
+# this sentinel stores "unset" (the deployed default applies).
+CLEAR_WAKE_INTERVAL = object()
+
 _ICAO_RE = re.compile(r"[A-Z]{2}[A-Z0-9]{2}\Z", re.ASCII)
 _DESIGNATOR_PAIR_RE = re.compile(r"\d{2}[LRC]?/\d{2}[LRC]?\Z", re.ASCII)
 
@@ -422,7 +426,7 @@ def _validate_wake_interval(wake_interval_s: Any) -> None:
     """`wake_interval_s`'s own validation, extracted from
     `save_device_config()` verbatim.
     """
-    if wake_interval_s is not None and not (
+    if wake_interval_s is not None and wake_interval_s is not CLEAR_WAKE_INTERVAL and not (
         isinstance(wake_interval_s, int)
         and not isinstance(wake_interval_s, bool)
         and WAKE_INTERVAL_MIN_S <= wake_interval_s <= WAKE_INTERVAL_MAX_S
@@ -469,6 +473,12 @@ def _merged_update_keys(current: dict[str, Any], update_mode: Any, update_accept
     return keys
 
 
+def _merged_wake_interval(current: dict[str, Any], wake_interval_s: Any) -> Any:
+    if wake_interval_s is CLEAR_WAKE_INTERVAL:
+        return None
+    return wake_interval_s if wake_interval_s is not None else current["wake_interval_s"]
+
+
 def _merged_config(
     current: dict[str, Any], theme: Any = None, theme_arriving: Any = None,
     calendar_theme_id: Any = None, tracked_runway: Any = None,
@@ -503,7 +513,7 @@ def _merged_config(
         "quiet_hours_enabled": quiet_hours_enabled if quiet_hours_enabled is not None else current["quiet_hours_enabled"],
         "quiet_hours_start": quiet_hours_start if quiet_hours_start is not None else current["quiet_hours_start"],
         "quiet_hours_end": quiet_hours_end if quiet_hours_end is not None else current["quiet_hours_end"],
-        "wake_interval_s": wake_interval_s if wake_interval_s is not None else current["wake_interval_s"],
+        "wake_interval_s": _merged_wake_interval(current, wake_interval_s),
         "display_enabled": display_enabled if display_enabled is not None else current["display_enabled"],
     }
     if new_timezone != DEFAULT_TIMEZONE:
@@ -570,6 +580,8 @@ def save_device_config(
     one of `redraw_policy.REDRAW_INTERVAL_CHOICES_S`; like `timezone` it is
     written only when set: `None` carries forward, `CLEAR_REDRAW_INTERVAL`
     removes the key, so a frame that never chose one keeps its file bytes.
+
+    `wake_interval_s` accepts `CLEAR_WAKE_INTERVAL` to store it as unset.
 
     `theme_arriving` has a three-state contract instead of two: `None`
     carries forward, `CLEAR_THEME_ARRIVING` (an identity-compared

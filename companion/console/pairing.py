@@ -134,7 +134,8 @@ def _device_rows(state_dir, device_rows, now):
                 page_context.device_curve(device)),
             is_live_frame=device.state_path == device_dirs.LIVE_STATE_PATH,
             offline=status == device_scope.STATUS_OFFLINE,
-            state=state, screen_off=screen_off))
+            state=state, screen_off=screen_off,
+            hardware_type=device.hardware_type, mac=str(row["mac"])))
     return rows
 
 

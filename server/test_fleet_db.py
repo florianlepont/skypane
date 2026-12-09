@@ -394,24 +394,28 @@ def test_add_device_auto_state_path_uses_generated_id(conn):
     assert row["state_path"] == "devices/" + device_id
 
 
-def test_add_device_default_state_path_is_live(conn):
+def test_add_device_default_state_path_is_the_frames_own_directory(conn):
     owner = fleet_db.add_user(conn, "o@example.com", "admin")
-    device_id = _dev(conn, owner)
-    row = conn.execute("SELECT state_path FROM devices WHERE id = ?", (device_id,)).fetchone()
-    assert row["state_path"] == "."
+    first = _dev(conn, owner)
+    second = _dev(conn, owner, mac="aa:bb:cc:dd:ee:02")
+    paths = {
+        device_id: conn.execute(
+            "SELECT state_path FROM devices WHERE id = ?", (device_id,)).fetchone()["state_path"]
+        for device_id in (first, second)}
+    assert paths == {first: "devices/" + first, second: "devices/" + second}
 
 
 def test_add_device_rejects_a_second_live_state_path(conn):
     owner = fleet_db.add_user(conn, "o@example.com", "admin")
-    _dev(conn, owner)
+    _dev(conn, owner, state_path=".")
     with pytest.raises(ValueError, match="already uses the live state path"):
-        _dev(conn, owner, mac="aa:bb:cc:dd:ee:02")
+        _dev(conn, owner, mac="aa:bb:cc:dd:ee:02", state_path=".")
     assert conn.execute("SELECT count(*) FROM devices").fetchone()[0] == 1
 
 
 def test_add_device_auto_rows_never_conflict_with_the_live_row(conn):
     owner = fleet_db.add_user(conn, "o@example.com", "admin")
-    _dev(conn, owner)
+    _dev(conn, owner, state_path=".")
     first = _dev(conn, owner, mac="aa:bb:cc:dd:ee:02", state_path="auto")
     second = _dev(conn, owner, mac="aa:bb:cc:dd:ee:03", state_path="auto")
     assert first != second
@@ -421,8 +425,8 @@ def test_add_device_auto_rows_never_conflict_with_the_live_row(conn):
 
 def test_add_device_legacy_import_may_share_the_live_path(conn):
     owner = fleet_db.add_user(conn, "o@example.com", "admin")
-    _dev(conn, owner)
-    _dev(conn, owner, mac="aa:bb:cc:dd:ee:02", allow_shared_live=True)
+    _dev(conn, owner, state_path=".")
+    _dev(conn, owner, mac="aa:bb:cc:dd:ee:02", state_path=".", allow_shared_live=True)
     assert conn.execute(
         "SELECT count(*) FROM devices WHERE state_path = '.'").fetchone()[0] == 2
 

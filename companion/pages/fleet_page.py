@@ -53,11 +53,8 @@ _OPEN_PERSONAL_ARIA = i18n.msg(
     "admin_fleet.open_personal_view_aria", "Open the personal view of %s")
 _ACTION_REASSIGN = i18n.msg("admin_fleet.reassign", "Reassign")
 _ACTION_REACTIVATE = i18n.msg("admin_fleet.re_activate", "Re-activate")
-_CONFIRM_RETIRE = i18n.msg("admin_fleet.retire_frame", "Retire frame")
 _CONFIRM_REACTIVATE = i18n.msg("admin_fleet.re_activate_frame", "Re-activate frame")
-_KEEP_FRAME = i18n.msg("admin_fleet.keep_frame", "Keep frame")
 _KEEP_RETIRED = i18n.msg("admin_fleet.keep_retired", "Keep retired")
-_TITLE_RETIRE = i18n.msg("admin_fleet.retire_frame_title", "Retire “%s”?")
 _TITLE_REACTIVATE = i18n.msg(
     "admin_fleet.re_activate_frame_title", "Re-activate “%s”?")
 _NEW_OWNER = i18n.msg("admin_fleet.new_owner", "New owner")
@@ -69,12 +66,6 @@ _REASSIGN_CO_MANAGERS = i18n.msg(
     "admin_fleet.reassign_co_managers_lose_access",
     "Co-managers lose their access to this frame.")
 _REASSIGN_ARIA = i18n.msg("admin_fleet.reassign_aria", "Reassign %s to another owner")
-_RETIRE_SENTENCE = i18n.msg(
-    "admin_fleet.retire_it_stops_updating",
-    "It stops updating and shows a retired screen.")
-_RETIRE_DETAIL = i18n.msg(
-    "admin_fleet.retire_its_data_is_kept",
-    "Its data is kept and you can re-activate it later.")
 _REACTIVATE_SENTENCE = i18n.msg(
     "admin_fleet.reactivate_settings_and_history_are_erased",
     "Its settings and history are erased.")
@@ -86,14 +77,8 @@ _REASSIGN_ONLY_OWNER = i18n.msg(
 _REASSIGN_KEPT = i18n.msg(
     "admin_fleet.reassign_settings_history_and_gallery_are_kept",
     "Settings, history and gallery are kept.")
-_RETIRE_THIS_FRAME = i18n.msg("admin_fleet.retire_this_frame", "Retire this frame…")
-_RETIRE_HINT = i18n.msg(
-    "admin_fleet.retire_this_frame_hint",
-    "The frame stops showing anything and its owner is released.")
-_RETIRE_ACTION = i18n.msg("admin_fleet.retire_this_frame_action", "Retire…")
 
 _PREPARE_TITLE = i18n.msg("admin_fleet.prepare_a_frame", "Prepare a frame")
-_RESET_TITLE = i18n.msg("admin_fleet.reset_a_frame", "Reset a frame")
 PAIR_OWNER_LABEL = i18n.msg("admin_fleet.pair_owner", "Owner")
 _PAIR_OWNER_CHOOSE = i18n.msg("admin_fleet.choose_an_owner_option", "Choose an owner")
 _PAIR_SUBMIT = i18n.msg("admin_fleet.pair_frame", "Pair frame")
@@ -147,6 +132,8 @@ class FleetRow(NamedTuple):
     screen_off: bool = False
     retired_at: int | None = None
     code_issued_at: int | None = None
+    hardware_type: str = ""
+    mac: str = ""
 
 
 class FleetView(NamedTuple):
@@ -278,21 +265,6 @@ def _check_item(text, ok):
         "ok" if ok else "warn", icon, _esc(text))
 
 
-def retire_row_html(row):
-    """The Retire row of a live frame that can be retired: the warning in the
-    danger colour and the link that opens the one confirmation dialog. Empty
-    for the served frame, which cannot be retired."""
-    if row.kind != KIND_LIVE or row.is_live_frame:
-        return ""
-    return (
-        '<li class="row fleet-retire"><div class="row__main"><span class="row__text">'
-        '<span class="row__label">%s</span><span class="row__detail">%s</span></span></div>'
-        '%s</li>' % (
-            _t(_RETIRE_THIS_FRAME), _t(_RETIRE_HINT),
-            ui_modal.trigger_html(
-                _slug("dlg-retire", row.frame_id), _t(_RETIRE_ACTION), "fleet-retire__link")))
-
-
 def _row_dialogs(row):
     if row.kind == KIND_RETIRED:
         return _frame_dialog(
@@ -301,12 +273,7 @@ def _row_dialogs(row):
             i18n.t(_REACTIVATE_SENTENCE), i18n.t(_REACTIVATE_DETAIL), _CONFIRM_REACTIVATE,
             _KEEP_RETIRED,
             destructive=True, confirm_only=True, sentence_class="text-body modal__question")
-    if row.kind != KIND_LIVE or row.is_live_frame:
-        return ""
-    return _frame_dialog(
-        row, _slug("dlg-retire", row.frame_id), _routes().FRAME_RETIRE_SUFFIX,
-        i18n.t(_TITLE_RETIRE), i18n.t(_RETIRE_SENTENCE), i18n.t(_RETIRE_DETAIL), _CONFIRM_RETIRE,
-        _KEEP_FRAME, destructive=True, confirm_only=True)
+    return ""
 
 
 def _register_errors_html(view):
@@ -346,7 +313,6 @@ ACTION_REACTIVATE = _ACTION_REACTIVATE
 PAIR_SUBMIT = _PAIR_SUBMIT
 WAITING_FOR_PAIRING = _WAITING_FOR_PAIRING
 PREPARE_TITLE = _PREPARE_TITLE
-RESET_TITLE = _RESET_TITLE
 slug = _slug
 display_name = _display_name
 owner_line = _owner_line

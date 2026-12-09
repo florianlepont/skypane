@@ -173,10 +173,18 @@ class Harness:
     this pytest process.
     """
 
-    def __init__(self, state_dir, env=None):
+    def __init__(self, state_dir, env=None, mac="aa:bb:cc:dd:ee:01"):
         self.tmpdir = state_dir
         self.port = self._pick_free_port()
-        self.image_path = os.path.join(self.tmpdir, "panel.bin")
+        # Setup is registry-gated: register both fixture MACs against this
+        # instance's own --state-dir before the subprocess starts.
+        for fixture_mac in ("aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"):
+            fleet_identity.register_device(
+                self.tmpdir, fixture_mac,
+                hashlib.sha256(HARNESS_ENROL_SECRET.encode("ascii")).hexdigest(),
+                replace=True)
+        self.frame_dir = fleet_identity.device_dir(self.tmpdir, mac)
+        self.image_path = os.path.join(self.frame_dir, "panel.bin")
         self.stdout_path = os.path.join(self.tmpdir, "server.stdout.log")
         self.env = env if env is not None else child_env()
         self.proc = None
@@ -205,13 +213,6 @@ class Harness:
         return out_path
 
     def start_server(self, sleep_s=300, image_url_scheme=None):
-        # Setup is registry-gated: register both fixture MACs against this
-        # instance's own --state-dir before the subprocess starts.
-        for mac in ("aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"):
-            fleet_identity.register_device(
-                self.tmpdir, mac,
-                hashlib.sha256(HARNESS_ENROL_SECRET.encode("ascii")).hexdigest(),
-                replace=True)
         stdout_fh = open(self.stdout_path, "w")
         cmd = [sys.executable, SERVER_PATH,
                "--image", self.image_path,
@@ -944,7 +945,7 @@ def test_device_protocol_end_to_end_over_real_http(tmp_path):
         # rewrite.
         https_state_dir = os.path.join(tmpdir, "https-harness")
         os.makedirs(https_state_dir)
-        https_harness = Harness(https_state_dir)
+        https_harness = Harness(https_state_dir, mac="aa:bb:cc:dd:ee:02")
         try:
             https_harness.generate_panel("palette")
             https_harness.start_server(sleep_s=300, image_url_scheme="https")
@@ -964,21 +965,22 @@ def test_device_protocol_end_to_end_over_real_http(tmp_path):
             assert https_url.startswith("https://"), (
                 "expected image_url to start with https://, got %r" % (https_url,))
             # Compare host (not port - each harness instance binds its own
-            # free port by design) and the /img/<digest>.bin path: only
-            # the scheme should differ.
+            # free port by design) and the digest file name (the frame id
+            # in the path is per state directory): only the scheme should
+            # differ.
             https_parts = urllib.parse.urlsplit(https_url)
             default_parts = urllib.parse.urlsplit(image_url)
             assert https_parts.hostname == default_parts.hostname, (
                 "expected identical host, got %r vs %r" % (https_parts.hostname, default_parts.hostname))
-            assert https_parts.path == default_parts.path, (
-                "expected identical digest path, got %r vs %r" % (https_parts.path, default_parts.path))
+            assert https_parts.path.rsplit("/", 1)[1] == default_parts.path.rsplit("/", 1)[1], (
+                "expected identical digest name, got %r vs %r" % (https_parts.path, default_parts.path))
         finally:
             https_harness.stop_server()
 
         # --- X-Battery-Mv validation/persistence ------------------------
 
         def _battery_state_path():
-            return os.path.join(harness.tmpdir, "battery_state.json")
+            return os.path.join(harness.frame_dir, "battery_state.json")
 
         def _read_battery_state():
             try:
@@ -1063,7 +1065,7 @@ def test_device_protocol_end_to_end_over_real_http(tmp_path):
         # per-request, so no server restart is needed.
 
         def _device_config_fixture_path():
-            return os.path.join(harness.tmpdir, "device_config.json")
+            return os.path.join(harness.frame_dir, "device_config.json")
 
         # 18. A document whose led_enabled is JSON false yields a 200
         # whose response field is exactly False.
@@ -1229,7 +1231,7 @@ def test_device_protocol_end_to_end_over_real_http(tmp_path):
         # still-critical X-Battery-Mv reading (3290, below
         # BATTERY_CRITICAL_RECOVER_MV) returns sleep_s exactly 3600 -
         # the parked pin, over the real do_GET response construction.
-        poll_state_path = os.path.join(harness.tmpdir, "poll_state.json")
+        poll_state_path = os.path.join(harness.frame_dir, "poll_state.json")
         with open(poll_state_path, "w") as fh:
             json.dump({"battery_critical_active": True}, fh)
         try:

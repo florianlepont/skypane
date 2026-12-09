@@ -562,8 +562,10 @@ administrators only) or with `fleet_cli.py`. Nothing here deploys anything.
    are throttled. A claimed frame that is not the live frame stays white (or on
    its last image) until a poll writes its image; there is no poll-now for
    users.
-5. **Retire** a frame from its Fleet row (it keeps its data and its token and
-   shows a "retired" image) and **re-activate** it from the pending list; a
+5. A frame an owner removes from their own account is parked as **retired**
+   (it keeps its data and its token and shows a "retired" image); an
+   administrator **re-activates** it from the Retired group of the Fleet list.
+   The Console has no Retire action of its own. A
    re-activated frame is wiped of its previous owner's data and shows a new
    code. Reassigning a frame to another owner keeps the frame's settings,
    history and gallery (only the owner changes) and removes all of the
@@ -673,7 +675,7 @@ runs again.
   committed.
 - *A frame that is registered or already pending.* It is shown as an alert
   that points to "Reset this frame…", and preparation does not replace it.
-  Replacing a frame is the job of Reset a frame, below.
+  Replacing a frame is the job of Factory reset, below.
 - *A retired frame.* Re-activate it first (see "Pairing, retiring and
   re-activating a frame").
 - *A board that is a different chip or has another flash size* than the chosen
@@ -725,10 +727,10 @@ its owner pairs it from the Add a frame page.
 
 ### Resetting a frame
 
-Use "Reset a frame" to give a frame that is already pending or registered a
+Use "Factory reset" to give a frame that is already pending or registered a
 new secret over USB: a frame whose secret was lost, a board that is being
-handed on, or a frame to start over. It is a quiet link under "Prepare a
-frame" in Fleet's header; the alert of the Prepare page also links to it with
+handed on, or a frame to start over. It is a row of the frame's own "Frame"
+section on its Fleet page; the alert of the Prepare page also links to it with
 the type, the release and the chip's address filled in (carried in the part
 of the address after `#`, which the browser never sends to the server).
 

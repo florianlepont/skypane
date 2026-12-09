@@ -257,8 +257,8 @@ def test_every_key_value_row_has_a_14px_decorative_icon_before_its_label(new_con
 
 
 _ACTION_ICONS = """() => [
-  ['.fleet-retire', '.fleet-retire'],
-  ['a.row-action', 'a.row-action'], ['.fleet-retire__link', '.fleet-retire__link']].map(
+  ['.fleet-option', '.fleet-option'],
+  ['a.row-action', 'a.row-action'], ['.fleet-option__button', '.fleet-option__button']].map(
   ([sel, scope]) => {
     const el = document.querySelector(sel);
     const area = el && document.querySelector(scope);
@@ -423,8 +423,19 @@ def test_touch_keeps_a_44px_hit_area_on_the_fleet_controls(new_context, rig):
         assert_touch_target(page, page.locator(".fleet-step").first, stacked=True)
         assert_touch_target(page, page.locator(".fleet-prepare-button"), stacked=True)
         assert_touch_target(page, page.locator("a.row-action").first, stacked=True)
-        assert_touch_target(page, page.locator("a.fleet-retire__link"), stacked=True)
+        for index in range(4):
+            assert_touch_target(
+                page, page.locator(".fleet-option__button").nth(index), stacked=True)
         assert_touch_target(page, page.locator(".fleet-tiles--rows a.fleet-tile").first, stacked=True)
+
+
+def test_every_frame_option_button_is_a_secondary_outline_button(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE) as page:
+        buttons = page.locator(".fleet-option__button")
+        assert buttons.count() == 4
+        for index in range(4):
+            fill = buttons.nth(index).evaluate("el => getComputedStyle(el).backgroundColor")
+            assert fill == "rgba(0, 0, 0, 0)", index
 
 
 _STACK_CONTROLS = """() => {

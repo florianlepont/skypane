@@ -30,6 +30,7 @@ Usage:
 import hashlib
 import json
 import os
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -111,6 +112,9 @@ class Harness:
         """
         fleet_identity.register_device(
             self.tmpdir, mac, _sha256_hex(secret_hex), replace=True)
+        shutil.copyfile(
+            self.image_path,
+            os.path.join(fleet_identity.device_dir(self.tmpdir, mac), "panel.bin"))
 
     def start(self, extra_args=None):
         stdout_fh = open(self.stdout_path, "w")

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the lighter console dialogs at 360x800, English and French, Light and
-Dark: Retire, Re-activate and Reassign (Fleet), Leave and Remove this frame (Frame settings),
+Dark: Delete history, Re-activate and Reassign (Fleet), Leave and Remove this frame (Frame settings),
 Delete user (Users).
 
 Each asks one question in one sentence; the rest sits behind a closed native disclosure whose
@@ -123,10 +123,10 @@ def _open_via(page, opener, dialog):
     return dialog
 
 
-def _retire(new_context, server, lang, theme, **kwargs):
+def _delete_history(new_context, server, lang, theme, **kwargs):
     context, page, seed = _fleet_page(new_context, server, lang, theme, **kwargs)
-    dialog = "#dlg-retire-" + _slug(seed.owned_id)
-    return context, page, dialog, lambda: page.locator("a.fleet-retire__link")
+    dialog = "#dlg-delete-history-" + _slug(seed.owned_id)
+    return context, page, dialog, lambda: page.locator("a[href='%s']" % dialog)
 
 
 def _reassign(new_context, server, lang, theme, **kwargs):
@@ -204,14 +204,17 @@ def _delete_user(new_context, server, lang, theme, **kwargs):
 
 
 CASES = {
-    "retire": _retire, "reactivate": _reactivate, "reassign": _reassign,
+    "delete-history": _delete_history, "reactivate": _reactivate, "reassign": _reassign,
     "leave": _leave, "remove-frame": _remove_frame,
     "delete-user": _delete_user,
 }
 # The dialogs whose confirm button destroys something: two actions, safe default focus, the
 # danger style and no text input.
-GUARDED = ("retire", "reactivate", "leave", "remove-frame", "delete-user")
+GUARDED = ("delete-history", "reactivate", "leave", "remove-frame", "delete-user")
 SENTENCE_BREAK = re.compile(r"[.!?…]\s+\S")
+# The frame options' dialogs have no sentence and no disclosure: the title is the question and
+# a bordered box lists what is erased and what is kept.
+COMPACT = ("delete-history",)
 
 
 @pytest.fixture
@@ -235,9 +238,16 @@ def test_a_dialog_asks_one_question_in_one_sentence_with_detail_behind_a_44px_di
     where = (case, lang, theme)
     try:
         facts = page.evaluate(_FACTS, dialog)
-        assert not SENTENCE_BREAK.search(facts["text"]), (where, facts["text"])
         assert facts["height"] <= facts["vh"] * 0.85 + 1, (where, facts)
         assert not facts["sideways"], (where, facts)
+        if case in COMPACT:
+            assert facts["more"] == [], (where, facts["more"])
+            assert page.locator(dialog + " .modal__effects .modal__effect").count() == 2, where
+            assert page.locator(dialog + " .modal__body > p").count() == 0, where
+            for ink, flat, name in page.evaluate(_PAIRS, dialog):
+                assert skypane_contrast_check.contrast_ratio(ink, flat) >= 4.5, (where, name, ink)
+            return
+        assert not SENTENCE_BREAK.search(facts["text"]), (where, facts["text"])
         for more in facts["more"]:
             assert not more["open"], (where, more)
             assert more["summary"] >= 44, (where, more)
@@ -271,7 +281,7 @@ def test_a_destructive_dialog_keeps_two_actions_the_safe_default_focus_and_no_te
 
 
 @pytest.mark.parametrize("case,words", [
-    ("retire", ("Retire", "Retirer")), ("reactivate", ("Re-activate", "Réactiver")),
+    ("delete-history", ("Delete history", "Supprimer l’historique")), ("reactivate", ("Re-activate", "Réactiver")),
     ("leave", ("Leave this frame", "Quitter ce cadre")),
     ("remove-frame", ("Remove this frame", "Retirer ce cadre")),
     ("delete-user", ("Delete user", "Supprimer l’utilisateur"))])
@@ -285,7 +295,7 @@ def test_the_confirm_button_names_the_action(new_context, server, case, words, l
         context.close()
 
 
-@pytest.mark.parametrize("case", ["retire", "reactivate", "reassign", "leave", "remove-frame"])
+@pytest.mark.parametrize("case", ["delete-history", "reactivate", "reassign", "leave", "remove-frame"])
 def test_escape_closes_the_dialog_and_returns_the_focus_to_its_opener(
         new_context, server, case):
     context, page, dialog, opener = _opened(new_context, server, case, "en", "light")

@@ -231,11 +231,17 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
     tmpdir = str(tmp_path)
     multi_snapshot = load_fixture("geofence_multi_aircraft.json")
     empty_snapshot = load_fixture("geofence_empty.json")
-    panel_path = os.path.join(tmpdir, "panel.bin")
+    for mac in HARNESS_MACS:
+        fleet_identity.register_device(
+            tmpdir, mac,
+            hashlib.sha256(HARNESS_ENROL_SECRET.encode("ascii")).hexdigest(),
+            replace=True)
+    frame_dir = fleet_identity.device_dir(tmpdir, HARNESS_MACS[0])
+    panel_path = os.path.join(frame_dir, "panel.bin")
 
     # 1. run_once() with the multi-aircraft fixture writes a panel.bin of
     #    exactly 960000 bytes.
-    poll_cycle.run_once(snapshot=multi_snapshot, state_dir=tmpdir, geofence=GEOFENCE_PATH)
+    poll_cycle.run_once(snapshot=multi_snapshot, state_dir=frame_dir, geofence=GEOFENCE_PATH)
     assert os.path.exists(panel_path), "run_once did not write panel.bin"
     with open(panel_path, "rb") as fh:
         panel_bytes = fh.read()
@@ -254,10 +260,10 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
 
     # 3. byos_server.py serves that panel.bin through the real protocol:
     #    setup -> bearer token -> display metadata.
-    harness = byos_server_factory(panel_path)
+    harness = byos_server_factory(panel_path, state_dir=tmpdir)
     status, _, body = http_request(
         harness.base_url() + "/device/v1/setup", method="POST",
-        json_body={"mac": "aa:bb:cc:dd:ee:02", "hw_rev": "pipeline-e2e-harness",
+        json_body={"mac": HARNESS_MACS[0], "hw_rev": "pipeline-e2e-harness",
                    "provision_secret": HARNESS_ENROL_SECRET})
     assert status == 200, "setup expected 200, got %d" % status
     token = json.loads(body.decode())["device_token"]
@@ -282,7 +288,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
     # 5. run_once() with an empty geofence snapshot leaves the
     #    already-served panel.bin byte-identical - no waiting screen, no
     #    expiry.
-    poll_cycle.run_once(snapshot=empty_snapshot, state_dir=tmpdir, geofence=GEOFENCE_PATH)
+    poll_cycle.run_once(snapshot=empty_snapshot, state_dir=frame_dir, geofence=GEOFENCE_PATH)
     with open(panel_path, "rb") as fh:
         after_empty = fh.read()
     assert after_empty == panel_bytes, "panel.bin changed after an empty-snapshot cycle (violates D-04)"
@@ -298,7 +304,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
     battery_harness = byos_server_factory(panel_path, state_dir=tmpdir)
     status, _, body = http_request(
         battery_harness.base_url() + "/device/v1/setup", method="POST",
-        json_body={"mac": "aa:bb:cc:dd:ee:03", "hw_rev": "pipeline-e2e-battery",
+        json_body={"mac": HARNESS_MACS[0], "hw_rev": "pipeline-e2e-battery",
                    "provision_secret": HARNESS_ENROL_SECRET})
     assert status == 200, "battery-check setup expected 200, got %d" % status
     token = json.loads(body.decode())["device_token"]
@@ -306,7 +312,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
     # Healthy-battery baseline: re-run the multi-aircraft cycle (same
     # aircraft already on screen - a re-detection, not a new one) with no
     # battery signal ever reported yet.
-    poll_cycle.run_once(snapshot=multi_snapshot, state_dir=tmpdir, geofence=GEOFENCE_PATH)
+    poll_cycle.run_once(snapshot=multi_snapshot, state_dir=frame_dir, geofence=GEOFENCE_PATH)
     with open(panel_path, "rb") as fh:
         panel_before = fh.read()
 
@@ -316,7 +322,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
     assert status == 200, "battery-carrying display poll expected 200, got %d" % status
     time.sleep(1.0)  # allow the child process's write to land
 
-    result_after = poll_cycle.run_once(snapshot=multi_snapshot, state_dir=tmpdir, geofence=GEOFENCE_PATH)
+    result_after = poll_cycle.run_once(snapshot=multi_snapshot, state_dir=frame_dir, geofence=GEOFENCE_PATH)
     with open(panel_path, "rb") as fh:
         panel_after = fh.read()
 
@@ -375,7 +381,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
     park_harness = byos_server_factory(panel_path, state_dir=tmpdir)
     status, _, body = http_request(
         park_harness.base_url() + "/device/v1/setup", method="POST",
-        json_body={"mac": "aa:bb:cc:dd:ee:04", "hw_rev": "pipeline-e2e-battery-critical",
+        json_body={"mac": HARNESS_MACS[0], "hw_rev": "pipeline-e2e-battery-critical",
                    "provision_secret": HARNESS_ENROL_SECRET})
     assert status == 200, "battery-critical setup expected 200, got %d" % status
     token = json.loads(body.decode())["device_token"]
@@ -389,7 +395,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
     assert status == 200, "3290 mV check-in expected 200, got %d" % status
     time.sleep(1.0)  # allow the child process's write to land
 
-    result1 = poll_cycle.run_once(snapshot=multi_snapshot, state_dir=tmpdir, geofence=GEOFENCE_PATH)
+    result1 = poll_cycle.run_once(snapshot=multi_snapshot, state_dir=frame_dir, geofence=GEOFENCE_PATH)
     assert result1.get("state") == "battery_empty", (
         "expected state='battery_empty' after a 3290 mV check-in, got %r" % (result1.get("state"),)
     )
@@ -415,7 +421,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
 
     # A second run_once() with the panel already parked changes nothing -
     # the hash-skip the whole park exists to produce.
-    poll_cycle.run_once(snapshot=multi_snapshot, state_dir=tmpdir, geofence=GEOFENCE_PATH)
+    poll_cycle.run_once(snapshot=multi_snapshot, state_dir=frame_dir, geofence=GEOFENCE_PATH)
     with open(panel_path, "rb") as fh:
         panel_parked_2 = fh.read()
     assert panel_parked_2 == panel_parked_1, (
@@ -441,7 +447,7 @@ def test_full_pipeline_end_to_end_through_the_real_device_protocol(tmp_path, fak
 
     # The next run_once() clears the park and repaints the live board - a
     # different hash from the parked one.
-    result2 = poll_cycle.run_once(snapshot=multi_snapshot, state_dir=tmpdir, geofence=GEOFENCE_PATH)
+    result2 = poll_cycle.run_once(snapshot=multi_snapshot, state_dir=frame_dir, geofence=GEOFENCE_PATH)
     assert result2.get("state") != "battery_empty", (
         "expected the park to clear after a 4100 mV recovery, but state is still 'battery_empty'"
     )
