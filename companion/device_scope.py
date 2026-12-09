@@ -67,11 +67,10 @@ def _live_from_row(root, row):
 
 
 def live_device(root):
-    """The live frame, named from its fleet row when there is one."""
-    for row in _fleet_rows(root):
-        if row["state_path"] == device_dirs.LIVE_STATE_PATH:
-            return _live_from_row(root, row)
-    return _live_from_row(root, None)
+    """The default device: the legacy "." row when there is one, else the
+    first frame by name, else the synthetic root entry of a pre-fleet install.
+    Never a root-reading entry while a frame lives in devices/<id>/."""
+    return load_devices(root)[0]
 
 
 def _fleet_rows(root):
@@ -117,7 +116,9 @@ def load_devices(root):
 
 def _devices_from_rows(root, rows, with_fallback):
     """Devices for `rows`, live first then by name then id. The synthetic
-    live entry (no fleet row) is added only when `with_fallback`."""
+    live entry (no fleet row) is added only when `with_fallback` and no
+    other device exists, so a fleet whose frames all live in devices/<id>/
+    never gets a root-reading default."""
     live = None
     others = []
     real_devices = device_dirs.real_devices_dir(root)
@@ -130,7 +131,7 @@ def _devices_from_rows(root, rows, with_fallback):
         else:
             others.append(device)
     others.sort(key=lambda d: (d.name, d.id))
-    if live is None and with_fallback:
+    if live is None and with_fallback and not others:
         live = _live_from_row(root, None)
     return ([live] if live is not None else []) + others
 

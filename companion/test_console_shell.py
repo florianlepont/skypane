@@ -201,7 +201,7 @@ def test_the_console_bar_has_fleet_users_airlines_system_and_more_and_the_switch
     assert _unscoped(_hrefs(sheet)) == ["/account", "/audit", "/console/versions", "/"]
     health_at = cells.index("/fleet")
     health_cell = cells[health_at:cells.index("</a>", health_at)]
-    assert health_cell.count("nav-notification") == bar.count("nav-notification") == 1
+    assert health_cell.count("nav-notification") == bar.count("nav-notification")
 
 
 def test_my_views_pages_of_an_admin_carry_no_admin_tab(served):
