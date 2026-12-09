@@ -120,6 +120,38 @@ def _write_fake_fleet_migrate(path, log_path, current_link, argv_log):
     path.chmod(0o755)
 
 
+def _write_fake_live_frame_migrate(path, log_path, current_link, argv_log):
+    """A stand-in for server/live_frame_migrate.py: `--help` exits
+    FAKE_SMOKE_RC; `--check` exits FAKE_LIVE_CHECK_RC (0 = nothing to move,
+    10 = work pending); the move itself exits FAKE_LIVE_MOVE_RC. Every call
+    is logged with what `current` pointed to at invocation time.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json\n"
+        "import os\n"
+        "import sys\n"
+        f"_LOG = {str(log_path)!r}\n"
+        f"_CURRENT_LINK = {str(current_link)!r}\n"
+        f"_ARGV_LOG = {str(argv_log)!r}\n"
+        "_args = sys.argv[1:]\n"
+        + _ARGV_RECORDING +
+        "if '--help' in _args:\n"
+        "    sys.exit(int(os.environ.get('FAKE_SMOKE_RC', '0')))\n"
+        "try:\n"
+        "    _current = os.readlink(_CURRENT_LINK)\n"
+        "except OSError:\n"
+        "    _current = '<none>'\n"
+        "_mode = 'check' if '--check' in _args else 'move'\n"
+        "with open(_LOG, 'a') as f:\n"
+        "    f.write('live_frame_migrate ' + _mode + ' current=' + _current + chr(10))\n"
+        "_key = 'FAKE_LIVE_CHECK_RC' if _mode == 'check' else 'FAKE_LIVE_MOVE_RC'\n"
+        "sys.exit(int(os.environ.get(_key, '0')))\n"
+    )
+    path.chmod(0o755)
+
+
 def _write_fake_smoke_script(path):
     """A minimal stand-in for companion/app.py, server/poll_loop.py and
     stub-server/byos_server.py inside a fake release: it only needs to
@@ -420,6 +452,9 @@ def fake_release(fake_root):
         _write_fake_fleet_migrate(
             incoming / "server" / "fleet_migrate.py", fake_root.call_log, fake_root.current_link,
             fake_root.argv_log)
+        _write_fake_live_frame_migrate(
+            incoming / "server" / "live_frame_migrate.py", fake_root.call_log,
+            fake_root.current_link, fake_root.argv_log)
         _write_fake_migration_report(incoming / "server" / "sqlite_migrations.py")
         (incoming / "server" / "requirements.txt").write_text("stubpkg==1.0.0\n")
         (incoming / "server" / "data").mkdir(parents=True, exist_ok=True)

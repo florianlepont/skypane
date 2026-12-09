@@ -485,63 +485,49 @@ def _directory_for(state_path: str | None, root: str) -> str | None:
 
 def reassign_frame(
     conn: sqlite3.Connection,
-    root: str,
     device_id: str,
     new_owner_user_id: int,
     actor: fleet_db.AuditActor,
-    busy_guard: BusyGuard | None = None,
-    environ: Mapping[str, str] | None = None,
 ) -> None:
     """Give a frame to another owner.
 
-    A non-live frame loses the previous owner's data (config, history, poll
-    state, gallery), location and name; MAC, secret and token are kept. The
-    live frame only changes owner and its files are not touched. Every
-    co-manager of the frame is removed and audited.
+    Only the owner changes: the frame keeps its settings, history, gallery and
+    name, and no file is read, moved or deleted, so there is no directory
+    argument. Its location is kept unless it is a place private to another
+    user, which then leaves the frame. Every co-manager of the frame is
+    removed and audited.
     """
-    first = fleet_db.get_device(conn, device_id)
-    if first is None:
+    if fleet_db.get_device(conn, device_id) is None:
         raise NotFound("no such frame")
     _require_owner(conn, new_owner_user_id)
-    _require_canonical_path(str(first["state_path"]), device_id)
-    moved: list[tuple[str, str] | None] = []
-    with _guarded(busy_guard, _directory_for(str(first["state_path"]), root)):
-        if first["state_path"] != device_dirs.LIVE_STATE_PATH:
-            archive_history_or_refuse(
-                conn, root, str(first["state_path"]), device_id, "reassign", actor
-            )
-        with _transaction_keeping_directory(conn, moved):
-            dev = fleet_db.get_device(conn, device_id)
-            if dev is None or dev["state_path"] != first["state_path"]:
-                raise NotFound("no such frame")
-            _require_owner(conn, new_owner_user_id)
-            old_owner = dev["owner_user_id"]
-            # A new owner starts with a fresh frame, so the whole co-manager
-            # set goes. This also keeps the owner and co-manager sets
-            # disjoint: the rows must be gone before the owner column changes
-            # (a trigger aborts the update otherwise).
-            removed = fleet_db.clear_co_managers(conn, device_id)
-            fleet_db.audit_co_manager_removals(
-                conn, actor, device_id, removed, "reassign"
-            )
-            if dev["state_path"] == device_dirs.LIVE_STATE_PATH:
-                conn.execute(
-                    "UPDATE devices SET owner_user_id = ? WHERE id = ?",
-                    (new_owner_user_id, device_id),
-                )
-            else:
-                conn.execute(
-                    "UPDATE devices SET owner_user_id = ?, location_id = NULL, "
-                    "name = NULL WHERE id = ?",
-                    (new_owner_user_id, device_id),
-                )
-                moved.append(_reset_directory(
-                    root, str(dev["state_path"]), str(dev["hardware_type"]), environ
-                ))
-            fleet_db.audit_append(
-                conn, actor, ACTION_REASSIGN, "device", device_id, "ok",
-                {"old_owner_user_id": old_owner, "new_owner_user_id": new_owner_user_id},
-            )
+    with fleet_db.transaction(conn):
+        dev = fleet_db.get_device(conn, device_id)
+        if dev is None:
+            raise NotFound("no such frame")
+        _require_owner(conn, new_owner_user_id)
+        old_owner = dev["owner_user_id"]
+        # The owner and co-manager sets stay disjoint: the rows must be gone
+        # before the owner column changes (a trigger aborts the update
+        # otherwise), and a co-manager does not keep a frame it was lent by
+        # the previous owner.
+        removed = fleet_db.clear_co_managers(conn, device_id)
+        fleet_db.audit_co_manager_removals(conn, actor, device_id, removed, "reassign")
+        conn.execute(
+            "UPDATE devices SET owner_user_id = ? WHERE id = ?",
+            (new_owner_user_id, device_id),
+        )
+        # A place private to someone else stays with them; a shared (admin)
+        # place or one the new owner owns is part of the frame's settings.
+        conn.execute(
+            "UPDATE devices SET location_id = NULL WHERE id = ? AND location_id IN ("
+            "SELECT id FROM locations WHERE owner_user_id IS NOT NULL "
+            "AND owner_user_id != ?)",
+            (device_id, new_owner_user_id),
+        )
+        fleet_db.audit_append(
+            conn, actor, ACTION_REASSIGN, "device", device_id, "ok",
+            {"old_owner_user_id": old_owner, "new_owner_user_id": new_owner_user_id},
+        )
 
 
 # ---- retire and re-activate -------------------------------------------

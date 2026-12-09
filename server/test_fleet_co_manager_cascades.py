@@ -115,7 +115,7 @@ def test_reassign_to_a_co_manager_removes_every_co_manager(conn, root, owner, cm
     did = _claimed(conn, root, owner)
     fleet_db.add_co_manager(conn, did, cm1, owner)
     fleet_db.add_co_manager(conn, did, cm2, owner)
-    fleet_ops.reassign_frame(conn, root, did, cm1, ACTOR)
+    fleet_ops.reassign_frame(conn, did, cm1, ACTOR)
     assert fleet_db.get_device(conn, did)["owner_user_id"] == cm1
     assert _members(conn, did) == []
     removals = _audit(conn, fleet_ops.ACTION_CO_MANAGER_REMOVE)
@@ -131,7 +131,7 @@ def test_reassign_to_a_non_co_manager_removes_every_co_manager(conn, root, owner
     did = _claimed(conn, root, owner)
     fleet_db.add_co_manager(conn, did, cm1, owner)
     fleet_db.add_co_manager(conn, did, cm2, owner)
-    fleet_ops.reassign_frame(conn, root, did, third, ACTOR)
+    fleet_ops.reassign_frame(conn, did, third, ACTOR)
     assert _members(conn, did) == []
     removals = _audit(conn, fleet_ops.ACTION_CO_MANAGER_REMOVE)
     assert sorted(_detail(r)["co_manager_user_id"] for r in removals) == sorted([cm1, cm2])
@@ -139,7 +139,7 @@ def test_reassign_to_a_non_co_manager_removes_every_co_manager(conn, root, owner
 
 def test_reassign_without_co_managers_writes_no_removal_rows(conn, root, owner, cm1):
     did = _claimed(conn, root, owner)
-    fleet_ops.reassign_frame(conn, root, did, cm1, ACTOR)
+    fleet_ops.reassign_frame(conn, did, cm1, ACTOR)
     assert not _audit(conn, fleet_ops.ACTION_CO_MANAGER_REMOVE)
 
 
@@ -150,9 +150,9 @@ def test_reassign_rollback_restores_the_co_manager_row(conn, root, owner, cm1, m
     def boom(*_a, **_k):
         raise OSError("disk")
 
-    monkeypatch.setattr(fleet_ops, "_reset_directory", boom)
+    monkeypatch.setattr(fleet_db, "audit_append", boom)
     with pytest.raises(OSError):
-        fleet_ops.reassign_frame(conn, root, did, cm1, ACTOR)
+        fleet_ops.reassign_frame(conn, did, cm1, ACTOR)
     assert _members(conn, did) == [cm1]
     assert fleet_db.get_device(conn, did)["owner_user_id"] == owner
     assert not _audit(conn, fleet_ops.ACTION_CO_MANAGER_REMOVE)
@@ -163,7 +163,7 @@ def test_reassign_live_frame_to_a_co_manager_touches_no_files(conn, root, owner,
     did = fleet_db.add_device(conn, ns.mac, SECRET, HW, owner, token="live-tok")
     fleet_db.add_co_manager(conn, did, cm1, owner)
     snap = {k: v for k, v in live.snapshot_dir(root).items() if not k.startswith("fleet.db")}
-    fleet_ops.reassign_frame(conn, root, did, cm1, ACTOR)
+    fleet_ops.reassign_frame(conn, did, cm1, ACTOR)
     after = {k: v for k, v in live.snapshot_dir(root).items() if not k.startswith("fleet.db")}
     assert after == snap
     assert fleet_db.get_device(conn, did)["owner_user_id"] == cm1

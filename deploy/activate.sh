@@ -16,7 +16,9 @@
 # import firmware -> render SkyPane's own Caddy site file and validate the
 # whole host config with it in place -> stage the units and the backup gate
 # beside their destinations -> back up state, dry-run then apply the fleet
-# database migration -> move the staged files into place, daemon-reload,
+# database migration -> move the live frame's state into its own directory
+# when that has not happened yet (services stopped for the move) -> move the
+# staged files into place, daemon-reload,
 # enable, swap `current` atomically (ln -sfn + mv -T) -> restart services and
 # reload Caddy only if the site file actually changed -> probe
 # skypane-byos.service, skypane-companion.service, skypane-poll.timer and
@@ -90,6 +92,10 @@ CADDY_RELOADED=0
 # units"): empty until created, removed by the EXIT trap while set.
 UNIT_STAGE_DIR=""
 GATE_STAGE_DIR=""
+# 1 while the live frame move has the services stopped: the EXIT trap starts
+# them again on any failure, whatever state the move reached (every state of
+# the move is served by the release that was running before).
+SERVICES_STOPPED=0
 
 echo "==> Root guard"
 if [ "${SKYPANE_ACTIVATE_ALLOW_NONROOT}" != "1" ] && [ "$(id -u)" -ne 0 ]; then
@@ -223,7 +229,8 @@ if ! "${VENV}/bin/python3" "${RELEASE_DIR}/companion/app.py" --help >/dev/null 2
     || ! "${VENV}/bin/python3" "${RELEASE_DIR}/stub-server/byos_server.py" --help >/dev/null 2>&1 \
     || ! "${VENV}/bin/python3" "${RELEASE_DIR}/deploy/backup/skypane_backup.py" --help >/dev/null 2>&1 \
     || ! "${VENV}/bin/python3" "${RELEASE_DIR}/server/history_maintenance.py" --help >/dev/null 2>&1 \
-    || ! ( cd "${RELEASE_DIR}" && "${VENV}/bin/python3" -m server.fleet_migrate --help >/dev/null 2>&1 ); then
+    || ! ( cd "${RELEASE_DIR}" && "${VENV}/bin/python3" -m server.fleet_migrate --help >/dev/null 2>&1 ) \
+    || ! ( cd "${RELEASE_DIR}" && "${VENV}/bin/python3" -m server.live_frame_migrate --help >/dev/null 2>&1 ); then
     echo "activate.sh: smoke check failed for release ${SHA} - not swapping" >&2
     exit 1
 fi
@@ -286,6 +293,10 @@ on_exit() {
     fi
     if [ "${_rc}" -ne 0 ] && [ "${CADDY_REPLACED}" = "1" ] && [ "${CADDY_RELOADED}" != "1" ]; then
         restore_site_file || :
+    fi
+    if [ "${_rc}" -ne 0 ] && [ "${SERVICES_STOPPED}" = "1" ]; then
+        echo "activate.sh: starting the services again after a failed deploy" >&2
+        systemctl start skypane-byos.service skypane-companion.service skypane-poll.timer || :
     fi
 }
 trap on_exit EXIT
@@ -391,6 +402,36 @@ if [ "${MIGRATE_RC}" -ne 0 ]; then
     exit 1
 fi
 
+echo "==> Live frame state move"
+# The historical live frame kept its files in the state root; every frame has
+# its own devices/<id>/ directory. The move runs once, only when the check
+# reports work (exit 10), with the services that touch the frame's files
+# stopped, and never deletes anything: the originals are kept in
+# retired-legacy/. A failed move leaves the old layout or the new one, both of
+# which the running release serves; the EXIT trap starts the services again.
+LIVE_CHECK_RC=0
+( cd "${RELEASE_DIR}" \
+    && runuser -u skypane -- "${VENV}/bin/python3" -m server.live_frame_migrate \
+        --state-dir "${STATE_DIR}" --check ) || LIVE_CHECK_RC=$?
+if [ "${LIVE_CHECK_RC}" -eq 10 ]; then
+    SERVICES_STOPPED=1
+    systemctl stop skypane-poll.timer skypane-poll.service \
+        skypane-history-maintenance.service skypane-byos.service skypane-companion.service
+    LIVE_MOVE_RC=0
+    ( cd "${RELEASE_DIR}" \
+        && runuser -u skypane -- "${VENV}/bin/python3" -m server.live_frame_migrate \
+            --state-dir "${STATE_DIR}" ) || LIVE_MOVE_RC=$?
+    if [ "${LIVE_MOVE_RC}" -ne 0 ]; then
+        echo "activate.sh: live frame state move failed for ${SHA} - not swapping" >&2
+        exit 1
+    fi
+elif [ "${LIVE_CHECK_RC}" -ne 0 ]; then
+    echo "activate.sh: live frame state check failed for ${SHA} - not swapping" >&2
+    exit 1
+else
+    echo "    nothing to move"
+fi
+
 if [ "${REDEPLOY}" != "1" ]; then
     echo "==> Installing units and the off-box backup gate"
     for _staged in "${UNIT_STAGE_DIR}"/*; do
@@ -425,6 +466,7 @@ systemctl restart skypane-byos.service
 systemctl restart skypane-companion.service
 systemctl restart skypane-poll.timer
 systemctl start skypane-backup.timer
+SERVICES_STOPPED=0
 
 if [ "${CADDY_REPLACED}" = "1" ]; then
     CADDY_RELOADED=1

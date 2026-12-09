@@ -844,6 +844,77 @@ def test_migration_failure_blocks_swap(fake_root, fake_release, run_activate):
     assert os.readlink(fake_root.current_link) == "releases/b0a7001"
 
 
+# ---- live frame state move --------------------------------------------
+
+
+def _calls(fake_root, start=0):
+    return fake_root.call_log.read_text().splitlines()[start:]
+
+
+def _stop_lines(lines):
+    return [ln for ln in lines if ln.startswith("systemctl stop")]
+
+
+def test_nothing_pending_stops_no_service_and_moves_nothing(fake_root, fake_release, run_activate):
+    start = _deploy_first_release(fake_root, fake_release, run_activate)
+    fake_release("b0a7021")
+    r = run_activate("b0a7021")
+    assert r.returncode == 0, r.stderr
+    lines = _calls(fake_root, start)
+    assert [ln for ln in lines if ln.startswith("live_frame_migrate")] == [
+        "live_frame_migrate check current=releases/b0a7001"]
+    assert _stop_lines(lines) == []
+
+
+def test_pending_move_stops_the_services_and_runs_before_the_swap(fake_root, fake_release, run_activate):
+    start = _deploy_first_release(fake_root, fake_release, run_activate)
+    fake_release("b0a7022")
+    r = run_activate("b0a7022", FAKE_LIVE_CHECK_RC="10")
+    assert r.returncode == 0, r.stderr
+    lines = _calls(fake_root, start)
+    move = next(i for i, ln in enumerate(lines) if ln.startswith("live_frame_migrate move"))
+    assert lines[move].endswith("current=releases/b0a7001")
+    mig = next(i for i, ln in enumerate(lines)
+               if ln.startswith("fleet_migrate ") and "--dry-run" not in ln and "--help" not in ln)
+    stop = next(i for i, ln in enumerate(lines) if ln.startswith("systemctl stop"))
+    restart = next(i for i, ln in enumerate(lines) if ln.startswith("systemctl restart skypane-byos"))
+    assert mig < stop < move < restart
+    for unit in ("skypane-byos.service", "skypane-companion.service", "skypane-poll.timer",
+                 "skypane-poll.service", "skypane-history-maintenance.service"):
+        assert unit in lines[stop]
+    assert os.readlink(fake_root.current_link) == "releases/b0a7022"
+
+
+def test_move_failure_blocks_the_swap_and_starts_the_services_again(fake_root, fake_release, run_activate):
+    start = _deploy_first_release(fake_root, fake_release, run_activate)
+    fake_release("b0a7023")
+    r = run_activate("b0a7023", FAKE_LIVE_CHECK_RC="10", FAKE_LIVE_MOVE_RC="2")
+    assert r.returncode != 0
+    assert "live frame state move failed" in r.stderr
+    assert os.readlink(fake_root.current_link) == "releases/b0a7001"
+    lines = _calls(fake_root, start)
+    stop = next(i for i, ln in enumerate(lines) if ln.startswith("systemctl stop"))
+    started = [i for i, ln in enumerate(lines) if ln.startswith("systemctl start skypane-byos")]
+    assert started and started[-1] > stop
+
+
+def test_a_failing_check_blocks_the_swap_without_stopping_anything(fake_root, fake_release, run_activate):
+    start = _deploy_first_release(fake_root, fake_release, run_activate)
+    fake_release("b0a7024")
+    r = run_activate("b0a7024", FAKE_LIVE_CHECK_RC="2")
+    assert r.returncode != 0
+    assert "live frame state check failed" in r.stderr
+    assert os.readlink(fake_root.current_link) == "releases/b0a7001"
+    assert _stop_lines(_calls(fake_root, start)) == []
+
+
+def test_failing_live_move_smoke_blocks_swap(fake_root, fake_release, run_activate):
+    fake_release("b0a7025")
+    r = run_activate("b0a7025", FAKE_SMOKE_RC="1")
+    assert r.returncode != 0
+    assert "smoke check failed" in r.stderr
+
+
 def test_same_sha_redeploy_repeats_backup_and_migration(fake_root, fake_release, run_activate):
     start = _deploy_first_release(fake_root, fake_release, run_activate)
     fake_release("b0a7001")
@@ -1040,6 +1111,7 @@ def test_python_commands_run_with_their_real_argv(fake_root, fake_release, run_a
     modules = [call["module"] for call in calls]
     assert modules.count("server.firmware.cli") == 1
     assert modules.count("server.fleet_migrate") == 3  # smoke check, dry run, real run
+    assert modules.count("server.live_frame_migrate") == 2  # smoke check, check
     import_dir = tmp_path / "empty-import-dir"
     import_dir.mkdir()
     for number, call in enumerate(calls):
