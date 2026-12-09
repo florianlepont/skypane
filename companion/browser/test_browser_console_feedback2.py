@@ -170,12 +170,12 @@ def test_each_setting_is_one_line_with_its_description_in_the_middle(
         assert len(rows) == 3, rows
         for row in rows:
             # The key may wrap (the longest French label does); the line itself does not.
-            # Content plus the row's padding (up to 8 above and 12 below the control): the
+            # Content plus the row's padding (8 above and 12 below the control, and the label column's gap): the
             # line holds the key, the description and the control side by side, none under another.
             content = max(
                 (b["bottom"] - b["top"] for b in (row["key"], row["brief"], row["ui"]) if b),
                 default=0)
-            assert row["tile"]["height"] <= content + 24, row
+            assert row["tile"]["height"] <= content + 30, row
             assert row["brief"] and row["brief"]["text"], row
             assert len(row["brief"]["text"]) <= 48, row
             # One line: the description and the control share a centre line.
