@@ -476,6 +476,55 @@ identity from it; it falls back to the legacy files only while they are
 still in place, and not at all once quarantined. Do not rely on `activate.sh`'s automatic swap-back after the schema
 step has run, since it restores the code and not the data.
 
+## Moving the live frame's state into its own directory
+
+The first frame used to keep its files in the state root while every other
+frame has `devices/<id>/`. `activate.sh` moves them once, automatically, after
+the pre-deploy backup and the fleet migration and before the release swap:
+
+1. `python3 -m server.live_frame_migrate --check` reports whether a frame still
+   has the legacy state path `.` (exit 10) or not (exit 0, "nothing to move").
+2. When work is pending, the poll timer and service, the history maintenance
+   service, the device server and the companion are stopped, so nothing writes
+   the files being moved (frames keep their last image and retry).
+3. `python3 -m server.live_frame_migrate` copies `device_config.json`,
+   `poll_state.json`, `battery_state.json`, `calendar_rules.json`,
+   `calendar_url.secret`, `colour_rules.json`, `panel.bin`, `gallery/` and
+   `history.db` (through the SQLite backup API, then an integrity check and a
+   row count per table) into a staging directory, renames it to
+   `devices/<id>/`, moves the frame's `devices` row to `devices/<id>` in one
+   transaction, empties `live_frame_macs.json`, and renames the originals into
+   `retired-legacy/live-frame-<UTC>/`. Nothing is deleted. Fleet-shared files
+   (registries, `firmware/`, `fleet.db`, locks, previews) stay in the root.
+4. The services are restarted by the usual restart step and probed.
+
+It is safe to run twice: a second run prints `nothing to do` and writes
+nothing. A run killed at any step leaves either the old layout (row still `.`)
+or the new one (row moved), both served by the release that was running, and
+the next run finishes it (`live_frame_migration.json` is the journal; a
+`devices/<id>/` directory carrying the `.live-frame-migration` marker whose row
+still says `.` is scratch and is rebuilt). A directory that exists without the
+marker, a symbolic link, a failed integrity check or a running poll stops the
+move with exit 2 and changes nothing. When the move fails the deploy aborts
+before the swap and the services are started again.
+
+**Rollback.** The previous release serves the migrated frame as an ordinary
+frame, so a failed probe needs no data action (the deploy's rollback restores
+code only). To put the data layout back as well, with the services stopped:
+
+```bash
+cd /opt/skypane/current
+sudo -u skypane /opt/skypane/venv/bin/python3 -m server.live_frame_migrate \
+    --state-dir /opt/skypane/state --revert
+```
+
+This renames the originals back, sets the row back to `.`, restores
+`live_frame_macs.json` and sets the new `devices/<id>/` directory aside under
+`retired-legacy/live-frame-reverted-<UTC>/` (never deleted). Data written under
+`devices/<id>/` since the move is in that set-aside directory and is not merged
+back; if it matters, restore the pre-deploy archive instead (see Restore). A
+revert refuses when a moved file name exists again in the root.
+
 ## Pairing, retiring and re-activating a frame
 
 A frame can be added to a user from the companion console (the Fleet page,

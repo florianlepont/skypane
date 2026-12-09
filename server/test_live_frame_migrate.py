@@ -3,6 +3,7 @@
 """Tests for server/live_frame_migrate.py: the explicit, idempotent, atomic
 move of the live frame's state from the state root into devices/<id>/."""
 import json
+import sqlite3
 import os
 
 import pytest
@@ -289,3 +290,78 @@ def test_journal_shape(root):
     assert doc["status"] == lfm.STATUS_DONE
     assert doc["ids"] == [_live_id(state)]
     assert "history.db" in doc["items"]
+
+
+# ---- refusals and edges -------------------------------------------------
+
+
+def test_an_unreadable_or_unknown_journal_stops_the_run(root):
+    state = root.state_dir
+    path = os.path.join(state, lfm.JOURNAL_FILENAME)
+    with open(path, "w") as fh:
+        fh.write("not json")
+    assert lfm.main(["--state-dir", state]) == 2
+    with open(path, "w") as fh:
+        fh.write('{"version": 99}')
+    assert lfm.main(["--state-dir", state]) == 2
+    assert _row_path(state, _live_id(state)) == "."
+
+
+def test_a_legacy_row_with_an_unusable_id_stops_the_run(root):
+    state = root.state_dir
+    conn = fleet_db.connect(state)
+    try:
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("UPDATE devices SET id = 'bad-id' WHERE mac = ?", (live.DEFAULT_MAC,))
+        conn.commit()
+    finally:
+        conn.close()
+    assert lfm.main(["--state-dir", state]) == 2
+
+
+def test_a_history_that_fails_its_integrity_check_is_refused(root, monkeypatch):
+    state = root.state_dir
+    real_connect = sqlite3.connect
+
+    class _Corrupt(sqlite3.Connection):
+        def execute(self, sql, *args):
+            if sql.startswith("PRAGMA integrity_check"):
+                return real_connect(":memory:").execute("SELECT 'corrupt'")
+            return super().execute(sql, *args)
+
+    def connect(target, *args, **kwargs):
+        if lfm.STAGING_PREFIX in str(target):
+            kwargs["factory"] = _Corrupt
+        return real_connect(target, *args, **kwargs)
+
+    monkeypatch.setattr(lfm.sqlite3, "connect", connect)
+    assert lfm.main(["--state-dir", state]) == 2
+    assert _row_path(state, _live_id(state)) == "."
+
+
+def test_revert_with_nothing_done_and_without_a_fleet(tmp_path, root):
+    assert lfm.revert(root.state_dir).pending is False
+    assert lfm.main(["--state-dir", root.state_dir, "--revert"]) == 0
+
+
+def test_a_database_error_is_reported_without_detail(root, monkeypatch, capsys):
+    def boom(*args, **kwargs):
+        raise sqlite3.OperationalError("disk I/O error with /secret/path")
+
+    monkeypatch.setattr(lfm, "migrate", boom)
+    assert lfm.main(["--state-dir", root.state_dir]) == 1
+    assert "/secret/path" not in capsys.readouterr().err
+
+
+def test_an_interrupted_run_is_described_by_the_dry_run(root, monkeypatch, capsys):
+    state = root.state_dir
+
+    def boom(*args, **kwargs):
+        raise KeyboardInterrupt("simulated kill")
+
+    monkeypatch.setattr(lfm, "_retire_originals", boom)
+    with pytest.raises(KeyboardInterrupt):
+        lfm.migrate(state)
+    monkeypatch.undo()
+    assert lfm.main(["--state-dir", state, "--check"]) == lfm.EXIT_PENDING
+    assert "finish a previous run" in capsys.readouterr().out
