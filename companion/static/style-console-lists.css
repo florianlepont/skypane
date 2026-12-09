@@ -158,7 +158,7 @@
   }
 
   /* The one rule of the table is under its header row. */
-  .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) thead > tr {
+  .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) :is(thead, .airline-group) > tr:is(thead > tr) {
     border-bottom: 1px solid var(--console-line);
   }
 

@@ -212,15 +212,14 @@ _SEPARATORS = """() => [...document.querySelectorAll(
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_frame_sections_are_flat_rows_with_hairlines(new_context, rig, theme):
+def test_the_frame_sections_are_flat_rows_with_no_rule_between_them(new_context, rig, theme):
     with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE, theme=theme) as page:
         flat = page.evaluate(_FLATNESS)
         assert flat["count"] > 40, flat
         assert flat["shadows"] == [] and flat["radii"] == [] and flat["fills"] == [], flat
         separators = page.evaluate(_SEPARATORS)
         assert separators, "no consecutive rows"
-        line = _token_colour(page, "--console-line")
-        assert all(sep == ["1px", "solid", line] for sep in separators), separators
+        assert all(sep[0] == "0px" for sep in separators), separators
 
 
 _ROW_ICONS = """() => {

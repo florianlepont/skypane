@@ -99,7 +99,7 @@ def test_system_is_a_list_of_rows_in_place_of_the_tiles(new_context, rig, viewpo
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
-def test_a_closed_row_is_row_height_with_a_hairline_a_14px_icon_and_a_named_state(
+def test_a_closed_row_is_row_height_with_no_rule_a_14px_icon_and_a_named_state(
         new_context, rig, viewport, theme):
     with console_page(new_context, rig.server, SYSTEM, viewport, theme=theme) as page:
         closed = page.locator(ROW + ":not([open]) > summary")
@@ -115,10 +115,10 @@ def test_a_closed_row_is_row_height_with_a_hairline_a_14px_icon_and_a_named_stat
             assert name and word in STATE_WORDS
             aria = summary.aria_snapshot()
             assert name in aria and word in aria, aria
-        # A hairline above each row.
+        # A row carries no rule of its own.
         borders = page.locator(ROW).evaluate_all(
             "rows => rows.map(r => getComputedStyle(r).borderTopWidth)")
-        assert set(borders) == {"1px"}, borders
+        assert set(borders) == {"0px"}, borders
 
 
 def test_the_notices_stay_visible_above_the_list(new_context, rig):

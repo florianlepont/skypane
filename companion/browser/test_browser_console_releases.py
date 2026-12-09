@@ -292,13 +292,13 @@ def test_touch_draws_the_release_controls_as_a_mouse_does_with_a_44px_hit_area(
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("name", PAGES)
-def test_a_card_is_a_section_between_hairlines_not_a_box(new_context, rig, name, theme):
+def test_a_card_is_a_section_without_a_box_or_a_rule_below_it(new_context, rig, name, theme):
     with _open(new_context, rig, name, theme=theme) as page:
         cards = page.evaluate(_CARDS)
     assert cards, name
     for card in cards:
         assert card["sides"] == [0, 0], card
-        assert 0 < card["top"] <= 1 and 0 < card["bottom"] <= 1, card
+        assert card["top"] <= 1 and card["bottom"] == 0, card
         assert card["radius"] == 0 and card["fill"] == "rgba(0, 0, 0, 0)", card
 
 

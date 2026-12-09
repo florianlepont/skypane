@@ -340,7 +340,7 @@ def test_a_closed_group_hides_its_type_rows_and_a_filtered_group_is_hidden(new_c
 
 @pytest.mark.parametrize("viewport", (WIDE, MID), ids=("1280", "1000"))
 @pytest.mark.parametrize("theme", THEMES)
-def test_activity_is_flat_hairline_rows_with_a_caption_size_secondary_line(
+def test_activity_is_flat_rows_without_rules_with_a_caption_size_secondary_line(
         new_context, rig, theme, viewport):
     with console_page(new_context, rig.server, "/audit", viewport, theme=theme) as page:
         for selector in (".audit-cards", ".audit-event"):
@@ -349,11 +349,10 @@ def test_activity_is_flat_hairline_rows_with_a_caption_size_secondary_line(
         assert len(heights) == 50 and all(ROW_PX <= h <= ROW_PX + 6 for h in heights), heights[:3]
         ages = _styles(page, ".audit-event__when .time-value__age")
         assert ages and all(item["fontSize"] == CAPTION_PX for item in ages)
-        line = _colour(page, "--console-line")
         rows = page.evaluate(
             "() => [...document.querySelectorAll('.audit-event + .audit-event')].map("
-            "e => getComputedStyle(e).borderTopColor + ' ' + getComputedStyle(e).borderTopWidth)")
-        assert rows and set(rows) == {line + " 1px"}, rows[:2]
+            "e => getComputedStyle(e).borderTopWidth)")
+        assert rows and set(rows) == {"0px"}, rows[:2]
 
 
 @pytest.mark.parametrize("theme", THEMES)

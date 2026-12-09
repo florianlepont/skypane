@@ -1056,7 +1056,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console :is(.update-cta, .update-hist__list, .update-hist__empty, .update-rollback, .update-confirm, .promote .group--panel) {
     overflow: visible;
     background: transparent;
-    border-width: 1px 0;
+    border-width: 1px 0 0;
     border-radius: 0;
   }
 
