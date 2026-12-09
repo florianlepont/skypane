@@ -390,7 +390,17 @@ def test_the_invite_and_pairing_fields_are_not_autofilled(new_context, app_serve
         # A text field that still asks for the e-mail keyboard: browsers suggest no address.
         _assert_no_autofill(page, "#invite-email", "text")
         assert page.get_attribute("#invite-email", "inputmode") == "email"
-        page.goto(app_server_in_process.base_url() + "/pair-frame")
+    finally:
+        context.close()
+    server = app_server_in_process
+    context = new_context(viewport=VIEWPORT_DESKTOP)
+    name, value = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL).split("=", 1)
+    context.add_cookies([{
+        "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
+        "sameSite": "Strict"}])
+    page = context.new_page()
+    try:
+        page.goto(server.base_url() + "/pair-frame")
         page.wait_for_function(_COMPLETE, timeout=15000)
         _assert_no_autofill(page, "#pair-code", "text")
     finally:

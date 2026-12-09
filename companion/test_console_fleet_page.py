@@ -269,7 +269,10 @@ def test_the_empty_state_and_the_owner_choice_of_the_add_page(app_server_in_proc
     assert "Switch a frame on. When its pairing code appears" in page
     assert "dlg-add-frame" not in page and "confirm(" not in page
     assert "Register a frame" not in page
-    _status, _headers, add = fx.get(server, cookie, "/pair-frame")
+    status, headers, _body = fx.get(server, cookie, "/pair-frame")
+    assert (status, headers["Location"]) == (303, "/fleet")
+    # The refusal page of the old form still lists active owners only.
+    _status, _headers, add = fx.post(server, cookie, "/pair-frame", {"code": ""})
     owners = re.search(r'<select id="pair-owner".*?</select>', add, re.S).group(0)
     assert fx.ADMIN_EMAIL in owners and fx.OWNER_EMAIL in owners
     assert fx.USER_EMAIL not in owners

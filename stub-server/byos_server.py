@@ -12,25 +12,25 @@ server.state_store and server.firmware.registry.
 Implements the three device endpoints from docs/PROTOCOL.md well enough
 to run a stock frame: point the frame at this host during BLE
 provisioning (PROTOCOL.md §5) and it will set up, poll, download, and
-display whatever panel image you serve.
+display the panel image of its own frame directory.
 
-    python3 byos_server.py --image path/to/panel.bin [--port 8642]
-        [--sleep 3600] [--state-dir DIR] [--image-url-scheme http|https]
+    python3 byos_server.py [--port 8642] [--sleep 3600] [--state-dir DIR]
+        [--image-url-scheme http|https]
     python3 byos_server.py --check-fleet [--state-dir DIR]
 
 The second form starts no server: it prints one line (fleet.db ok, absent
 or fault and the error class) and exits 0 only when this release can serve
 frames from fleet.db. The deploy script runs it after every swap.
 
-The image must be exactly 960,000 bytes in the PROTOCOL.md §1 format
-(the calibration patterns in first-flash/bins/ work); swap the file on
-disk and the next poll advertises the new content's own hash. Each
-GET /device/v1/display publishes the served image under
-<state-dir>/img/<sha256>.bin (content-addressed, keeping the newest
-IMG_KEEP files) before answering, so GET /img/<sha>.bin always serves
-exactly the bytes that hash names, even if the on-disk --image changes
-before the device downloads; any other /img/ path, or a hash never
-published, is 404. Enrolment is gated by a per-device registry
+Each frame's panel image is <state-dir>/devices/<id>/panel.bin, in the
+PROTOCOL.md §1 format; replace the file and the next poll advertises the
+new content's own hash. Each GET /device/v1/display publishes the served
+image under <frame dir>/img/<sha256>.bin (content-addressed, keeping the
+newest IMG_KEEP files) before answering, so GET /img/<id>/<sha>.bin always
+serves exactly the bytes that hash names, even if panel.bin changes before
+the device downloads; any other /img/ path, or a hash never published, is
+404. --image is accepted and ignored so an older service unit still
+starts. Enrolment is gated by a per-device registry
 (fleet.db in --state-dir maps
 each MAC to the SHA-256 of its own enrolment secret, managed with
 stub-server/fleet_cli.py); a missing, unmigrated or unreadable fleet.db
@@ -117,9 +117,9 @@ from server.wake_stats import parse_wake_stats
 # the handlers below, fleet_cli.py and the tests resolve them on this module.
 from byos_identity import (  # noqa: F401
     IMAGE_BYTES, DeviceContext, PendingContext, _claim_mismatch_lock, _claim_mismatch_logged,
-    _context_without_fleet_db, _device_context, _fleet_device_type, _fleet_row,
+    _device_context, _fleet_device_type, _fleet_row,
     _fleet_status_cache, _fleet_status_lock, _FLEET_UNAVAILABLE, _HW_TYPE_CLAIM_RE,
-    _live_context, _log_claim_mismatch_once, _log_unresolved_type_once, _NO_DEVICE,
+    _log_claim_mismatch_once, _log_unresolved_type_once, _NO_DEVICE,
     _note_fleet_status, _pending_context, _resolve_device_id, _row_by_id, _row_by_mac,
     _STATE_UNAVAILABLE, _unresolved_logged, _unresolved_logged_lock, claim_contradicts,
     resolve_hardware_type,
@@ -283,7 +283,6 @@ IMG_DIRNAME = "img"
 IMG_KEEP = 8
 
 _IMG_NAME_RE = re.compile(r"\A[0-9a-f]{64}\.bin\Z")
-_IMG_PATH_RE = re.compile(r"\A/img/([0-9a-f]{64})\.bin\Z")
 _DEVICE_IMG_PATH_RE = re.compile(r"\A/img/(d_[0-9a-f]{8})/([0-9a-f]{64})\.bin\Z")
 
 # Matched against the raw request path (never a query-stripped copy), so
@@ -1014,10 +1013,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/device/v1/display":
             return self._handle_display()
-        match = _IMG_PATH_RE.match(self.path)
-        if match is not None:
-            return self._serve_image_file(
-                _img_dir(self.args.state_dir), match.group(1))
         match = _DEVICE_IMG_PATH_RE.match(self.path)
         if match is not None:
             return self._serve_device_image(match.group(1), match.group(2))
@@ -1045,14 +1040,12 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def _serve_device_image(self, device_id, digest):
-        """GET /img/<device id>/<sha>.bin: only that non-live device's own
+        """GET /img/<device id>/<sha>.bin: only that device's own
         img/ directory is read. The id must have a fleet.db row whose
         state_path is a devices/ directory; every failure is the same 404.
         """
         row = _fleet_row(self.args.state_dir, _row_by_id(device_id))
         if row is _FLEET_UNAVAILABLE or row is None:
-            return self.send_json(404, {"detail": "unknown image"})
-        if row["state_path"] == device_dirs.LIVE_STATE_PATH:
             return self.send_json(404, {"detail": "unknown image"})
         try:
             directory = device_dirs.resolve_state_dir(
@@ -1134,10 +1127,7 @@ class Handler(BaseHTTPRequestHandler):
             # never a 500 - the panel poll above already succeeded
             # and must still be answered.
             offer = None
-        if ctx.is_live:
-            image_path = "/img/%s.bin" % digest
-        else:
-            image_path = "/img/%s/%s.bin" % (ctx.device_id, digest)
+        image_path = "/img/%s/%s.bin" % (ctx.device_id, digest)
         _record_device_health(ctx.state_dir, self.headers, battery_mv)
         return self.send_json(200, {
             "image_url": "%s://%s%s" % (
@@ -1243,8 +1233,8 @@ def check_fleet(state_dir):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--image", default=None,
-                    help="960,000-byte panel image to serve (required "
-                         "unless --check-fleet)")
+                    help="accepted and ignored: every frame serves the "
+                         "panel.bin of its own directory")
     ap.add_argument("--check-fleet", action="store_true",
                     help="print one line saying whether this release can "
                          "read fleet.db, exit 0 only when it can serve "
@@ -1280,10 +1270,6 @@ def main():
         args.state_dir = os.path.dirname(os.path.abspath(__file__))
     if args.check_fleet:
         sys.exit(check_fleet(args.state_dir))
-    if args.image is None:
-        ap.error("the following arguments are required: --image")
-    if not os.path.exists(args.image):
-        sys.exit("no such image: %s" % args.image)
     if args.secret:
         # Accepted-and-ignored rather than removed outright, so a systemd
         # unit still passing the old flag (mid-migration) starts cleanly
@@ -1297,8 +1283,8 @@ def main():
     _fleet_view(args.state_dir)
     Handler.timeout = args.request_timeout
     server = ThreadingHTTPServer((args.bind, args.port), Handler)
-    print("serving %s on %s:%d — point the frame at http://<this-host>:%d"
-          % (args.image, args.bind, args.port, args.port))
+    print("serving frames from %s on %s:%d — point the frame at http://<this-host>:%d"
+          % (args.state_dir, args.bind, args.port, args.port))
     server.serve_forever()
 
 

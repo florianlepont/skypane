@@ -101,13 +101,12 @@ def test_settings_isolation_end_to_end(stack):
     assert stack.served(fleet.live) == served_live
 
 
-def test_live_frame_still_gets_the_raw_live_image(stack):
+def test_the_first_frame_gets_its_own_image_url_like_every_frame(stack):
     live = stack.fleet.live
     status, body = stack.display(live)
     assert status == 200
     digest = body["image_hash"].split(":", 1)[1]
-    assert body["image_url"].endswith("/img/%s.bin" % digest)
-    assert "/devices/" not in body["image_url"]
+    assert body["image_url"].endswith("/img/%s/%s.bin" % (live.id, digest))
     image_status, image = stack.image(body["image_url"])
     assert image_status == 200
     assert len(image) == IMAGE_BYTES

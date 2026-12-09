@@ -214,7 +214,8 @@ def _refusal_cases(server, seed):
 
 
 def test_wrong_expired_used_and_malformed_codes_get_one_identical_answer(rig):
-    server, seed, cookie = rig
+    server, seed, _admin = rig
+    cookie = fx.user_cookie(server.state_dir)
     cases = _refusal_cases(server, seed)
     assert _pair(server, cookie, cases["used"], seed.owner_id)[0] == 303
     answers = {}
@@ -235,7 +236,8 @@ def test_wrong_expired_used_and_malformed_codes_get_one_identical_answer(rig):
 
 
 def test_the_typed_value_is_escaped_in_the_input(rig):
-    server, seed, cookie = rig
+    server, seed, _admin = rig
+    cookie = fx.user_cookie(server.state_dir)
     for _ in range(5):
         _refused(server, cookie, WRONG_CODE, seed.owner_id)
     status, _headers, body = _pair(server, cookie, '"><b>x</b>', seed.owner_id)
@@ -244,7 +246,8 @@ def test_the_typed_value_is_escaped_in_the_input(rig):
 
 
 def test_the_guess_is_stored_nowhere_and_echoed_only_into_the_input(rig):
-    server, seed, cookie = rig
+    server, seed, _admin = rig
+    cookie = fx.user_cookie(server.state_dir)
     status, headers, body = _pair(server, cookie, GUESS, seed.owner_id)
     assert status == 303 and GUESS not in body
     assert GUESS not in headers["Location"]
@@ -347,7 +350,9 @@ def test_two_simultaneous_claims_of_one_code_have_exactly_one_winner(rig):
     assert where == ["/fleet", PAIR_PATH]
     assert _count(server.state_dir, "devices", "mac = '%s'" % fx.MAC_PENDING) == 1
     loser = next(result for result in results if result[1]["Location"].startswith(PAIR_PATH))
-    assert "Code not recognised" in _refusal_page(server, second, loser[1])
+    assert loser[1]["Location"].startswith(PAIR_PATH + "?refused=1")
+    outcomes = sorted(row["outcome"] for row in fx.audit_rows(server.state_dir, "pairing.claim"))
+    assert outcomes.count("failed") == 1
 
 
 def test_missing_fields_are_400_and_are_not_counted(rig, monkeypatch):
@@ -435,24 +440,31 @@ def test_an_inactive_or_unknown_owner_is_refused(rig):
     assert _pair(server, cookie, fx.FAKE_CODE, seed.owner_id)[0] == 303
 
 
-def test_a_refused_code_keeps_the_owner_choice(rig):
+def test_an_administrator_is_sent_to_the_console_instead_of_the_add_a_frame_page(rig):
+    server, _seed, cookie = rig
+    status, headers, _body = fx.get(server, cookie, PAIR_PATH)
+    assert (status, headers["Location"]) == (303, "/fleet")
+    status, _headers, page = fx.get(server, fx.user_cookie(server.state_dir), PAIR_PATH)
+    assert status == 200 and 'name="code"' in page and 'name="owner_user_id"' not in page
+
+
+def test_a_refused_form_of_an_administrator_keeps_the_owner_choice(rig):
     server, seed, cookie = rig
-    _status, page = _refused(server, cookie, WRONG_CODE, seed.owner_id)
+    status, _headers, page = fx.post(
+        server, cookie, PAIR_PATH, {"code": "", "owner_user_id": str(seed.owner_id)})
+    assert status == 400
     chosen = re.findall(r'<option value="(\d+)" selected', page)
     assert chosen == [str(seed.owner_id)]
 
 
-def test_an_administrator_sees_the_owner_picker_with_themselves_first(rig):
+def test_an_administrator_refusal_page_has_the_owner_picker_with_themselves_first(rig):
     server, seed, cookie = rig
-    page = _pair_card(fx.get(server, cookie, PAIR_PATH)[2])
+    page = _pair_card(fx.post(server, cookie, PAIR_PATH, {"code": ""})[2])
     options = re.findall(r'<option value="(\d+)"( selected)?>([^<]*)</option>', page)
     assert options[0][0] == str(seed.admin_id) and options[0][1] == " selected"
     assert {value for value, _sel, _label in options} == {
         str(seed.admin_id), str(seed.owner_id), str(seed.admin2_id), str(seed.user_id)}
     assert 'name="owner_user_id"' in page and ">Owner<" in page
-    status, _headers, french = http_request(
-        server.url(PAIR_PATH), cookie=cookie, extra_headers={"Accept-Language": "fr"})
-    assert status == 200 and ">Propri\u00e9taire<" in french.decode("utf-8")
 
 
 def test_an_administrator_without_script_pairs_the_frame_to_the_chosen_user(rig):

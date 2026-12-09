@@ -155,14 +155,17 @@ def test_a_refused_pairing_code_is_shown_once(new_context, app_server_in_process
     server = app_server_in_process
     seed = fx.seed_fleet(server.state_dir)
     fx.issue_code(server.state_dir, seed.pending_id)
-    context, page = _context(new_context, server, VIEWPORT_PHONE)
+    context = new_context(viewport=VIEWPORT_PHONE)
+    name, value = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL).split("=", 1)
+    context.add_cookies([{
+        "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
+        "sameSite": "Strict"}])
+    page = context.new_page()
     try:
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.base_url() + "/pair-frame")
         page.locator("main").wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=10000)
-        page.goto(server.base_url() + "/pair-frame")
         page.fill("#pair-code", "kkkk-2222")
-        page.select_option("#pair-owner", label=fx.OWNER_EMAIL)
         card = page.locator("form.pair-form")
         card.locator("button[type=submit]").click()
         card.locator(".field-error").wait_for(state="visible")

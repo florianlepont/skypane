@@ -232,21 +232,20 @@ def test_a2_invite_a_user(world, new_context):
 def test_a3_pair_a_frame(world, new_context):
     context, page, steps = _admin(world, new_context)
     try:
-        # The Fleet list no longer carries Add a frame for an administrator; the frame menu's
-        # Add a frame row (the same page) is one move, counted as the tap it replaces.
-        steps._add("tap", "Add a frame")
-        page.goto(world.base + "/pair-frame")
-        steps.type_value(page.locator("#pair-code"), fx.FAKE_CODE, "pairing code")
+        # The pending frame's card on the Fleet page links to the Console page that pairs
+        # it; the link is one move, counted as the tap it replaces. No code is typed.
+        steps._add("tap", "Pair the frame")
+        page.goto(world.base + "/fleet/pair/" + world.seed.pending_id)
         steps.choose(page.locator("#pair-owner"), fx.OWNER_EMAIL, "owner")
-        steps.tap(page.locator("form.pair-form button[type=submit]"), "Pair frame")
-        page.wait_for_url("**/fleet")
+        steps.tap(page.locator("form.pair-console button[type=submit]"), "Pair frame")
+        page.wait_for_url("**/fleet?frame=*")
         conn = fleet_db.connect(world.state_dir)
         try:
             device = fleet_db.get_device_by_mac(conn, fx.MAC_PENDING)
         finally:
             conn.close()
         assert device is not None and device["owner_user_id"] == world.seed.owner_id
-        _report("A3", steps, 5)
+        _report("A3", steps, 4)
     finally:
         context.close()
 

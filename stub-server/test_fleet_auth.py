@@ -245,15 +245,16 @@ def test_failed_fleet_token_write_gives_503_and_keeps_the_existing_token(live, s
     assert server.display(live.token)[0] == 200
 
 
-def test_simulated_hardware_row_authenticates_with_gate_off(live, servers):
+def test_simulated_hardware_row_follows_the_gate_like_any_frame(live, servers):
     _register_new(live.state_dir)
     _migrate(live.state_dir)
     conn = fleet_db.connect(live.state_dir)
     conn.execute("UPDATE devices SET hardware_type = ?, token = ? WHERE mac = ?",
-                 ("sim-gated-type", "sim-token", NEW_MAC))
+                 ("sim-ee02-clone", "sim-token", NEW_MAC))
     conn.close()
-    server = servers(live.state_dir)
-    assert server.display("sim-token")[0] == 200
+    assert servers(live.state_dir).display("sim-token")[0] == 503
+    gated = servers(live.state_dir, env_overrides={"SKYPANE_SIM_HARDWARE": "1"})
+    assert gated.display("sim-token")[0] == 200
 
 
 @pytest.mark.parametrize("value", [

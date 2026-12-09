@@ -8012,6 +8012,14 @@ html:has(dialog[open]) .is-breathing {
   margin: 0 var(--space-md) 0 0;
 }
 
+/* The pairing page's Owner select shrinks with its row on a phone instead of
+ * running past the form. */
+.pair-console .group > .row > select.row__trailing {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* Cards that hold free content (forms, notes, versions) sit on the same
  * glass tier as a group and carry a card title one step below the page
  * title; the section label above a group is the small 13px one. A card does
