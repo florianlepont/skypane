@@ -1254,40 +1254,28 @@ def apply_reconcile(state_dir, now=None, hardware_type=hardware.LEGACY_KEY):
 
 
 def apply_reconcile_all(state_dir, now=None):
-    """Reconcile the legacy document and every other available type that
-    has a document on disk. Returns all outcomes, legacy first. A type
-    whose reconciled_seq did not move is not rewritten.
-    """
-    now = now if now is not None else _utc_now_iso()
-    outcomes = list(apply_reconcile(state_dir, now))
-    for hardware_type in hardware.available_types():
-        if hardware_type == hardware.LEGACY_KEY:
-            continue
-        if not os.path.exists(registry_path(state_dir, hardware_type)):
-            continue
-        outcomes.extend(apply_reconcile(state_dir, now, hardware_type))
-    return outcomes
-
-
-def apply_reconcile_other_types(state_dir, now=None):
-    """Reconcile every available non-legacy type that has a document on
-    disk, leaving the legacy document alone. A failure for one type is
-    logged by type name only (never the error text or a device
+    """Reconcile the registry document of every available hardware type that
+    has one on disk, the original type first. Returns all outcomes. A type
+    whose reconciled_seq did not move is not rewritten. A failure for one
+    type is logged by type name only (never the error text or a device
     identifier) and the remaining types still run.
     """
     now = now if now is not None else _utc_now_iso()
-    for hardware_type in hardware.available_types():
-        if hardware_type == hardware.LEGACY_KEY:
-            continue
-        if not os.path.exists(registry_path(state_dir, hardware_type)):
+    outcomes = []
+    types = [hardware.LEGACY_KEY] + [
+        t for t in hardware.available_types() if t != hardware.LEGACY_KEY]
+    for hardware_type in types:
+        if hardware_type != hardware.LEGACY_KEY and not os.path.exists(
+                registry_path(state_dir, hardware_type)):
             continue
         try:
-            apply_reconcile(state_dir, now, hardware_type)
+            outcomes.extend(apply_reconcile(state_dir, now, hardware_type))
         except Exception:
             print(
                 "firmware_registry: reconcile failed for type %s" % hardware_type,
                 file=sys.stderr,
             )
+    return outcomes
 
 
 def relevant_types(state_dir, device_report):

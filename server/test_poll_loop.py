@@ -3038,11 +3038,24 @@ def test_run_once_waits_for_a_held_lock_then_completes(tmp_path):
     )
 
 
+def _one_frame_fleet(monkeypatch, state_dir):
+    """A fleet of one frame whose directory is `state_dir`, with no network."""
+    from server import hardware
+    from server.polling import fleet_cycle, fleet_zones, zone_fetch
+
+    frame = fleet_cycle.FleetDevice("frame1", state_dir, hardware.LEGACY_KEY, 1e12)
+    monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root, now=None: [frame])
+    monkeypatch.setattr(fleet_zones, "device_is_active", lambda *args: True)
+    monkeypatch.setattr(
+        zone_fetch, "fetch_zone", lambda *args, **kwargs: zone_fetch.ZoneFetch.not_fetched())
+
+
 def test_main_busy_lock_prints_the_lock_path_and_exits_1(tmp_path, monkeypatch, capsys):
-    """with the lock held elsewhere and POLL_LOCK_WAIT_S monkeypatched to 0.2,
+    """with the frame's lock held elsewhere and POLL_LOCK_WAIT_S monkeypatched to 0.2,
     main(["--state-dir", sd]) returns 1 and stdout names the busy lock"""
     state_dir = str(tmp_path)
     monkeypatch.setattr(poll_cycle, "POLL_LOCK_WAIT_S", 0.2)
+    _one_frame_fleet(monkeypatch, state_dir)
     holder = _spawn_poll_lock_holder(state_dir, "_holder.py", _POLL_LOCK_HOLDER_TEMPLATE)
     try:
         exit_code = poll_loop.main(["--state-dir", state_dir, "--geofence", GEOFENCE_PATH])
@@ -3126,6 +3139,7 @@ def test_main_generic_failure_prints_traceback_to_stdout(tmp_path, monkeypatch, 
     def _raise(*args, **kwargs):
         raise ValueError("boom")
 
+    _one_frame_fleet(monkeypatch, str(tmp_path))
     monkeypatch.setattr(poll_loop, "run_once", _raise)
     exit_code = poll_loop.main(["--state-dir", str(tmp_path), "--geofence", GEOFENCE_PATH])
     assert exit_code == 1, "expected main() to return 1 on a generic failure, got %r" % (exit_code,)
@@ -3208,29 +3222,27 @@ def _fleet_outcomes(*outcomes):
     return fleet_cycle.FleetResult(outcomes=list(outcomes))
 
 
-def test_main_exits_zero_when_only_another_device_failed(tmp_path, monkeypatch, capsys):
-    from server.polling import fleet_cycle
-
-    result = _fleet_outcomes(
-        fleet_cycle.DeviceOutcome("live", True, "ok"),
-        fleet_cycle.DeviceOutcome("dev1", False, "failed", "ValueError: boom", "trace"))
-    monkeypatch.setattr(poll_loop, "run_fleet", lambda *args, **kwargs: result)
-    assert poll_loop.main(["--state-dir", str(tmp_path), "--geofence", GEOFENCE_PATH]) == 0
-    out = capsys.readouterr().out
-    assert "device dev1 failed: ValueError: boom" in out
-    assert "trace" not in out
-
-
-def test_main_exits_one_when_the_live_frame_failed_or_was_busy(tmp_path, monkeypatch, capsys):
+def test_main_exits_one_when_any_frame_failed_or_was_busy(tmp_path, monkeypatch, capsys):
     from server.polling import fleet_cycle
 
     for status in ("failed", "busy"):
         result = _fleet_outcomes(
-            fleet_cycle.DeviceOutcome("live", True, status, "live-detail", "live-trace\n"),
-            fleet_cycle.DeviceOutcome("dev1", False, "ok"))
+            fleet_cycle.DeviceOutcome("frame1", status, "frame-detail", "frame-trace\n"),
+            fleet_cycle.DeviceOutcome("frame2", "ok"))
         monkeypatch.setattr(poll_loop, "run_fleet", lambda *args, **kwargs: result)
         assert poll_loop.main(["--state-dir", str(tmp_path), "--geofence", GEOFENCE_PATH]) == 1
-        assert "live-detail" in capsys.readouterr().out
+        assert "frame-detail" in capsys.readouterr().out
+
+
+def test_main_exits_zero_when_every_frame_is_ok_held_deferred_or_skipped(
+        tmp_path, monkeypatch, capsys):
+    from server.polling import fleet_cycle
+
+    result = _fleet_outcomes(*(
+        fleet_cycle.DeviceOutcome("frame%d" % i, status)
+        for i, status in enumerate(("ok", "held", "deferred", "skipped"))))
+    monkeypatch.setattr(poll_loop, "run_fleet", lambda *args, **kwargs: result)
+    assert poll_loop.main(["--state-dir", str(tmp_path), "--geofence", GEOFENCE_PATH]) == 0
 
 
 def _foreign_run(args):

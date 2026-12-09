@@ -167,6 +167,9 @@ def test_a_cycle_never_makes_an_outbound_push_request(tmp_path, monkeypatch):
 
     assert calls == [], "expected zero outbound push requests, got %d" % len(calls)
     assert _read_poll_state(d).get("battery_low_active") is True
+    assert firmware_registry.load_registry(d)["schedule"] is not None
+
+    firmware_registry.apply_reconcile_all(d)
     registry = firmware_registry.load_registry(d)
     assert registry["schedule"] is None
     assert registry["last_outcome"]["kind"] == "installed"

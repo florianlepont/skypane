@@ -8,7 +8,6 @@ import pytest
 from server.polling.fleet_zones import (
     INACTIVE_AFTER_S,
     Zone,
-    ZoneEntry,
     device_is_active,
     order_zones,
     zone_from_geofence,
@@ -73,14 +72,14 @@ def test_malformed_geofence_raises_value_error(geofence):
 
 def _entries():
     zones = [Zone(40.0 + i, 2.0, 5.0) for i in range(6)]
-    return zones, [ZoneEntry(z, has_live=(i == 4)) for i, z in enumerate(zones)]
+    return zones, list(zones)
 
 
-def test_live_zone_first_then_oldest_served_with_never_served_oldest():
+def test_never_served_zones_first_then_oldest_served():
     zones, entries = _entries()
     last_served = {zones[0].key: 300.0, zones[1].key: 100.0, zones[2].key: 200.0, zones[4].key: 999.0}
     ordered = order_zones(entries, last_served)
-    assert ordered == [zones[4], zones[3], zones[5], zones[1], zones[2], zones[0]]
+    assert ordered == [zones[3], zones[5], zones[1], zones[2], zones[0], zones[4]]
 
 
 def test_order_is_deterministic_for_any_input_order():
@@ -94,42 +93,37 @@ def test_order_is_deterministic_for_any_input_order():
         assert order_zones(shuffled, last_served) == expected
 
 
-def test_duplicate_zone_entries_collapse_and_keep_live_flag():
+def test_duplicate_zone_entries_collapse():
     a, b = Zone(48.0, 2.0, 5.0), Zone(49.0, 2.0, 5.0)
-    ordered = order_zones([ZoneEntry(b), ZoneEntry(a), ZoneEntry(a, has_live=True)], {a.key: 10.0, b.key: 1.0})
-    assert ordered == [a, b]
+    ordered = order_zones([b, a, a], {a.key: 10.0, b.key: 1.0})
+    assert ordered == [b, a]
 
 
 def test_inactive_threshold_is_seven_days():
     assert INACTIVE_AFTER_S == 7 * 86400
 
 
-def test_live_frame_is_always_active():
-    assert device_is_active(True, None, None, NOW)
-    assert device_is_active(True, NOW - 30 * DAY, NOW - 30 * DAY, NOW)
-
-
 def test_recent_check_in_is_active_and_old_check_in_is_not():
-    assert device_is_active(False, NOW - 90 * DAY, NOW - 6 * DAY, NOW)
-    assert not device_is_active(False, NOW - 90 * DAY, NOW - 8 * DAY, NOW)
-    assert not device_is_active(False, NOW - 90 * DAY, NOW - 7 * DAY, NOW)
+    assert device_is_active(NOW - 90 * DAY, NOW - 6 * DAY, NOW)
+    assert not device_is_active(NOW - 90 * DAY, NOW - 8 * DAY, NOW)
+    assert not device_is_active(NOW - 90 * DAY, NOW - 7 * DAY, NOW)
 
 
 def test_new_check_in_makes_a_skipped_device_active_again():
-    assert not device_is_active(False, NOW - 90 * DAY, NOW - 20 * DAY, NOW)
-    assert device_is_active(False, NOW - 90 * DAY, NOW - 1.0, NOW)
+    assert not device_is_active(NOW - 90 * DAY, NOW - 20 * DAY, NOW)
+    assert device_is_active(NOW - 90 * DAY, NOW - 1.0, NOW)
 
 
 def test_new_device_without_check_in_is_exempt_for_seven_days():
-    assert device_is_active(False, NOW - 6 * DAY, None, NOW)
-    assert not device_is_active(False, NOW - 7 * DAY, None, NOW)
-    assert not device_is_active(False, NOW - 30 * DAY, None, NOW)
+    assert device_is_active(NOW - 6 * DAY, None, NOW)
+    assert not device_is_active(NOW - 7 * DAY, None, NOW)
+    assert not device_is_active(NOW - 30 * DAY, None, NOW)
 
 
 def test_no_timestamps_at_all_is_inactive():
-    assert not device_is_active(False, None, None, NOW)
+    assert not device_is_active(None, None, NOW)
 
 
 def test_future_timestamps_count_as_recent():
-    assert device_is_active(False, NOW - 90 * DAY, NOW + 10 * DAY, NOW)
-    assert device_is_active(False, NOW + 10 * DAY, None, NOW)
+    assert device_is_active(NOW - 90 * DAY, NOW + 10 * DAY, NOW)
+    assert device_is_active(NOW + 10 * DAY, None, NOW)

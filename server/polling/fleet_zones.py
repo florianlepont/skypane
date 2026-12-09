@@ -56,14 +56,6 @@ class Zone:
         return "%r|%r|%r" % (self.lat, self.lon, self.radius_nm)
 
 
-@dataclass(frozen=True)
-class ZoneEntry:
-    """One zone as seen by the cycle, with whether the live frame is in it."""
-
-    zone: Zone
-    has_live: bool = False
-
-
 def zone_from_geofence(geofence: Any) -> Zone:
     """Build a Zone from a geofence document's `center` and `radius_nm`."""
     try:
@@ -73,43 +65,34 @@ def zone_from_geofence(geofence: Any) -> Zone:
         raise ValueError("malformed geofence: %s" % type(exc).__name__) from exc
 
 
-def order_zones(entries: Iterable[ZoneEntry], last_served: Mapping[str, float]) -> list[Zone]:
-    """Serving order: live-frame zones first, then oldest-served first.
+def order_zones(zones: Iterable[Zone], last_served: Mapping[str, float]) -> list[Zone]:
+    """Serving order: oldest-served first.
 
     A zone absent from `last_served` has never been served and sorts before
     every served zone. Ties break on the zone key, so the result does not
-    depend on the input order. Duplicate zones collapse into one, live if any
-    of its entries is live.
+    depend on the input order. Duplicate zones collapse into one.
     """
-    live: dict[str, bool] = {}
-    zones: dict[str, Zone] = {}
-    for entry in entries:
-        key = entry.zone.key
-        zones[key] = entry.zone
-        live[key] = live.get(key, False) or entry.has_live
+    unique = {zone.key: zone for zone in zones}
 
-    def sort_key(key: str) -> tuple[bool, float, str]:
+    def sort_key(key: str) -> tuple[float, str]:
         served = last_served.get(key)
-        return (not live[key], -math.inf if served is None else float(served), key)
+        return (-math.inf if served is None else float(served), key)
 
-    return [zones[key] for key in sorted(zones, key=sort_key)]
+    return [unique[key] for key in sorted(unique, key=sort_key)]
 
 
 def device_is_active(
-    is_live: bool,
     created_epoch: float | None,
     last_check_in_epoch: float | None,
     now: float,
 ) -> bool:
     """Whether the fleet cycle should serve a device.
 
-    The live frame is always active. A device that checked in within
+    A device that checked in within
     `INACTIVE_AFTER_S` is active; one with no check-in is active only while
     it was created less than that long ago. Timestamps in the future count as
     recent so a skewed clock never skips a device.
     """
-    if is_live:
-        return True
     reference = last_check_in_epoch if last_check_in_epoch is not None else created_epoch
     if reference is None:
         return False

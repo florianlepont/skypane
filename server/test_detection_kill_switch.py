@@ -70,7 +70,8 @@ class Fleet:
         self.root = str(root)
         self.fetches = []
         self.record = _approach_record()
-        self.devices = [fleet_cycle.FleetDevice("live", self.root, True, hardware.LEGACY_KEY, None)]
+        os.makedirs(os.path.join(self.root, "live"), exist_ok=True)
+        self.devices = [fleet_cycle.FleetDevice("live", os.path.join(self.root, "live"), hardware.LEGACY_KEY, 1e12)]
         self.devices.append(self._device(root, "lfpg", None, detection={
             "mode": "runway", "airport": "LFPG", "runway": "08L/26R"}))
         self.devices.append(self._device(root, "pos", POSITION, detection=POSITION_SETTING))
@@ -82,7 +83,7 @@ class Fleet:
         directory = os.path.join(str(root), name)
         os.makedirs(directory, exist_ok=True)
         device_config.save_device_config(directory, **config)
-        return fleet_cycle.FleetDevice(name, directory, False, hardware.LEGACY_KEY, 1e12, location)
+        return fleet_cycle.FleetDevice(name, directory, hardware.LEGACY_KEY, 1e12, location)
 
     def device(self, name):
         return next(d for d in self.devices if d.id == name)
@@ -165,7 +166,7 @@ def test_kill_switch_off_serves_orly_with_identical_observable_output(monkeypatc
         fleet = Fleet(monkeypatch, tmp_path / label)
         zone, document = fleet_cycle.detection_resolver(GEOFENCE)(fleet.device("live"))
         assert fleet.run().count("ok") == 3
-        with open(os.path.join(fleet.root, "poll_state.json"), "rb") as fh:
+        with open(os.path.join(fleet.root, "live", "poll_state.json"), "rb") as fh:
             state = fh.read()
         assert b"3c6001" in state
         outcomes[label] = (zone.key, document, fleet.panel_hash(), sorted(fleet.fetches), state)
@@ -190,7 +191,7 @@ def test_kill_switch_value_rule(monkeypatch, value):
 
 def test_config_bytes_unchanged_by_switch(monkeypatch, tmp_path):
     fleet = Fleet(monkeypatch, tmp_path)
-    device_config.save_device_config(fleet.root, tracked_runway="06-24")
+    device_config.save_device_config(os.path.join(fleet.root, "live"), tracked_runway="06-24")
     snapshots = [fleet.config_bytes()]
     for value in ("1", None):
         if value is None:
