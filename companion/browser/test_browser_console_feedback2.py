@@ -411,3 +411,108 @@ def test_the_version_list_marks_the_running_one_green_and_sizes_pills_and_button
             assert action["border"] != "0px", action  # a secondary button has an edge
         rights = {round(a["right"]) for a in found["actions"]}
         assert len(rights) == 1, found
+
+
+# --- 13, 19, 26. the compact dialogs ----------------------------------------------------------
+
+RENAME_HELPER = {"en": "This name appears in your list of frames.",
+                 "fr": "Ce nom apparaît dans votre liste de cadres."}
+INVITE_HELPER = {"en": "You get a link to send them. It is shown only once.",
+                 "fr": "Vous obtenez un lien à lui envoyer. Il n’est affiché qu’une fois."}
+
+_DIALOG = """(sel) => {
+  const dlg = document.querySelector(sel);
+  const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const box = e => { if (!vis(e)) { return null; } const r = e.getBoundingClientRect();
+    return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height,
+            text: e.textContent.trim().replace(/\\s+/g, ' ')}; };
+  const q = s => dlg.querySelector(s);
+  const style = (e, p) => e ? getComputedStyle(e)[p] : '';
+  const buttons = [...dlg.querySelectorAll('.modal__actions > button, .modal__actions > a, .modal__actions > form > button')]
+    .filter(vis).map(e => ({...box(e), text: e.textContent.trim(), align: style(e, 'textAlign'),
+      justify: style(e, 'justifyContent')}));
+  const field = dlg.querySelector('.modal__field input:not([type=hidden]), .modal__field select');
+  const effects = [...dlg.querySelectorAll('.modal__effects')].filter(vis)[0];
+  const items = effects ? [...effects.querySelectorAll('.modal__effect')] : [];
+  const check = dlg.querySelector('input[type=checkbox]');
+  return {open: dlg.open, rect: box(dlg), pad: parseFloat(style(dlg, 'paddingRight')),
+    title: {size: style(q('.modal__title'), 'fontSize')},
+    label: {size: style(q('.modal__field label'), 'fontSize'), weight: style(q('.modal__field label'), 'fontWeight'),
+            color: style(q('.modal__field label'), 'color')},
+    text: style(dlg, 'color'),
+    helper: box(q('.modal__helper')), field: box(field), buttons,
+    intro: box(q('.modal__intro')), more: box(q('.modal__more')), hint: box(q('[data-gate-hint]')),
+    cross: box(q('.modal__close')),
+    effects: effects ? {...box(effects), edge: style(effects, 'borderTopWidth'), radius: style(effects, 'borderTopLeftRadius'),
+      items: items.map(i => ({pad: parseFloat(style(i, 'paddingTop')), size: style(i, 'fontSize'),
+        icon: i.querySelector('svg').getBoundingClientRect().width,
+        rule: style(i, 'borderTopWidth')}))} : null,
+    focused: document.activeElement === field, fieldType: field ? field.getAttribute('type') : '',
+    fieldAttrs: field ? {inputmode: field.getAttribute('inputmode'), cap: field.getAttribute('autocapitalize'),
+      correct: field.getAttribute('autocorrect')} : null,
+    check: box(check ? check.closest('label') : null)};
+}"""
+
+
+def _open_dialog(page, trigger, dialog):
+    page.click(trigger)
+    page.wait_for_selector(dialog + "[open]")
+    page.wait_for_timeout(150)
+    return page.evaluate(_DIALOG, dialog)
+
+
+def _assert_compact(found, label_muted=True):
+    assert found["open"], found
+    assert found["title"]["size"] == "16px", found
+    assert found["label"]["size"] == "13px", found
+    assert found["label"]["color"] != found["text"], found  # muted
+    assert abs(found["field"]["h"] - CONTROL_PX) <= 1, found
+    assert found["buttons"], found
+    right = found["rect"]["right"] - found["pad"] - 1  # inside the dialog's border
+    for button in found["buttons"]:
+        assert abs(button["h"] - CONTROL_PX) <= 1 and button["w"] >= 75.5, button
+        assert button["w"] < found["rect"]["w"] / 2, button  # natural width, not stretched
+    by_left = sorted(found["buttons"], key=lambda b: b["left"])
+    assert abs(by_left[-1]["right"] - right) <= 2, found  # right-aligned
+    assert by_left[0]["text"] in ("Cancel", "Annuler"), found  # dismiss first
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_rename_dialog_is_compact_with_a_helper_line(new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, _frame(rig), viewport, lang=lang) as page:
+        found = _open_dialog(page, 'a[href^="#dlg-rename"]', 'dialog[id^="dlg-rename"]')
+        _assert_compact(found)
+        assert found["helper"] and found["helper"]["text"] == RENAME_HELPER[lang], found
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_invite_dialog_is_compact_keeps_the_administrator_box_and_a_plain_email_field(
+        new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, "/users", viewport, lang=lang) as page:
+        found = _open_dialog(page, 'a[href="#dlg-invite-user"]', "#dlg-invite-user")
+        _assert_compact(found)
+        assert found["helper"] and found["helper"]["text"] == INVITE_HELPER[lang], found
+        assert found["check"] and found["check"]["top"] > found["field"]["bottom"], found
+        assert found["fieldType"] == "text", found
+        assert found["fieldAttrs"] == {"inputmode": "email", "cap": "off", "correct": "off"}, found
+        assert found["focused"], found
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_reassign_dialog_shows_its_effects_in_a_box_with_no_intro_or_disclosure(
+        new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, _frame(rig) + "&tab=access", viewport, lang=lang) as page:
+        found = _open_dialog(page, 'a[href^="#dlg-reassign"]', 'dialog[id^="dlg-reassign"]')
+        _assert_compact(found)
+        assert found["intro"] is None and found["more"] is None and found["cross"] is None, found
+        page.select_option('dialog[id^="dlg-reassign"] select', index=1)
+        assert page.evaluate(_DIALOG, 'dialog[id^="dlg-reassign"]')["hint"] is None
+        box = found["effects"]
+        assert box and box["edge"] != "0px" and box["radius"] == "8px", found
+        assert len(box["items"]) == 2, found
+        for item in box["items"]:
+            assert item["size"] == "13px" and abs(item["pad"] - 10) <= 1 and item["icon"] == 16, item
+        assert box["items"][0]["rule"] == "0px" and box["items"][1]["rule"] != "0px", found

@@ -26,6 +26,12 @@ BRIEF_LED = i18n.msg("console.brief_led", "Lights at every check")
 BRIEF_UPDATES_OFF = i18n.msg(
     "console.brief_updates_off", "Off: the update stays offered on this page.")
 
+# The one line under the field of a short dialog.
+HELPER_RENAME = i18n.msg(
+    "console.helper_rename", "This name appears in your list of frames.")
+HELPER_INVITE = i18n.msg(
+    "console.helper_invite", "You get a link to send them. It is shown only once.")
+
 # The Versions page leads with one row that states the software.
 VERSIONS_STATE_HEADING = i18n.msg("console.versions_state", "State")
 VERSIONS_SOFTWARE_LABEL = i18n.msg("console.versions_software", "Software")
@@ -89,3 +95,8 @@ def wizard_progress_html(step_labels, current_index, count_text):
         "div", "console-wizard__progress",
         '<p class="console-wizard__count">%s</p><ol class="console-wizard__steps">%s</ol>' % (
             escape(count_text), steps))
+
+
+def helper_html(message):
+    """The muted line under a dialog's field, shown in place of nothing on a phone."""
+    return wrap_html("div", "modal__helper", escape(i18n.t(message)))
