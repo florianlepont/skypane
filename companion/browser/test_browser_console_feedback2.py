@@ -254,3 +254,83 @@ def test_the_zebra_tint_is_lighter_than_the_selection_tint_in_both_themes(new_co
             page_bg = resolve_in_scope(
                 page, [{"kind": "color", "token": "--console-page", "expected": "red"}])[0]["actual"]
             assert zebra != strong and zebra != page_bg, (zebra, strong, page_bg)
+
+
+# --- 24. the Battery page ---------------------------------------------------------------------
+
+BATTERY_HEIGHT_PX = 180
+CONTROL_PX = 30
+
+_BATTERY = """() => {
+  const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const box = s => { const e = document.querySelector(s); if (!vis(e)) { return null; }
+    const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top,
+      bottom: r.bottom, mid: (r.top + r.bottom) / 2, text: e.textContent.trim().replace(/\\s+/g, ' ')}; };
+  const edges = e => { const s = getComputedStyle(e);
+    return parseFloat(s.borderTopWidth) + parseFloat(s.borderBottomWidth) + parseFloat(s.borderLeftWidth)
+      + parseFloat(s.borderRightWidth); };
+  const rows = document.querySelector('.health-rows'), chartWrap = document.querySelector('.battery-chart-wrap');
+  const svg = document.querySelector('.battery-chart__view:not([hidden]) svg.drawing__figure, .battery-chart__view:not([hidden]) .sparkline > svg');
+  const swatch = document.querySelector('.sparkline-swatch');
+  return {title: box('h1'), name: box('.health-row__name'), value: box('.battery-gauge__value'),
+          volt: box('.battery-volt'), status: box('.battery-status'), last: box('.battery-last'),
+          ring: box('.battery-gauge > svg'), unit: box('.battery-unit'),
+          frame: edges(rows), wrapEdge: parseFloat(getComputedStyle(chartWrap).borderTopWidth),
+          rowsShadow: getComputedStyle(rows).boxShadow, main: box('.fleet-head'),
+          chartHeight: svg ? svg.getBoundingClientRect().height : 0,
+          zone: box('.sparkline-zone'), legend: box('.sparkline-legend'),
+          swatch: swatch ? getComputedStyle(swatch).borderTopStyle : '',
+          download: box('.fleet-head__action a'), footer: box('.fleet-system-footer'),
+          downloadStyle: (() => { const a = document.querySelector('.fleet-head__action a');
+            return a && vis(a) ? {height: a.getBoundingClientRect().height, icon: !!a.querySelector('svg'),
+              border: getComputedStyle(a).borderTopWidth, href: a.getAttribute('href')} : null; })()};
+}"""
+
+
+def _battery(rig):
+    return "/fleet?frame=%s&view=battery" % rig.seed.live_id
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_battery_page_is_one_title_and_one_summary_line_without_a_frame(
+        new_context, rig, viewport, lang):
+    with console_page(new_context, rig.server, _battery(rig), viewport, lang=lang) as page:
+        found = page.evaluate(_BATTERY)
+        assert found["title"] and found["name"] is None, found  # one title, not two
+        assert found["frame"] == 0 and found["wrapEdge"] == 0 and found["rowsShadow"] == "none", found
+        assert found["ring"] is None, found  # no big gauge
+        parts = [found[k] for k in ("value", "volt", "status", "last")]
+        assert all(parts), found
+        assert all(abs(p["mid"] - parts[0]["mid"]) <= 12 for p in parts), found
+        assert all(a["right"] <= b["left"] + 0.5 for a, b in zip(parts, parts[1:])), found
+        assert "%" in found["value"]["text"] and "mV" in found["volt"]["text"], found
+        # The reading time sits at the right edge of the page column.
+        assert found["main"]["right"] - found["last"]["right"] <= 40, found
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_battery_chart_is_half_as_tall_and_names_its_threshold_without_a_band(
+        new_context, rig, viewport):
+    with console_page(new_context, rig.server, _battery(rig), viewport) as page:
+        found = page.evaluate(_BATTERY)
+        assert abs(found["chartHeight"] - BATTERY_HEIGHT_PX) <= 1, found
+        assert found["zone"] is None, found  # no tinted band below the low-battery line
+        # The low-battery line is dashed wherever it is explained.
+        assert found["swatch"] in ("dashed", ""), found
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_battery_unit_switch_is_30px_and_the_download_is_a_header_button(
+        new_context, rig, viewport):
+    with console_page(new_context, rig.server, _battery(rig), viewport) as page:
+        found = page.evaluate(_BATTERY)
+        assert abs(found["unit"]["bottom"] - found["unit"]["top"] - CONTROL_PX) <= 1, found
+        style = found["downloadStyle"]
+        assert style and abs(style["height"] - CONTROL_PX) <= 1 and style["icon"], found
+        assert style["border"] != "0px", found  # a secondary button has an edge
+        assert "export" in style["href"] or "battery" in style["href"], style
+        assert found["footer"] is None, found  # the old link under the card is not drawn
+        # Top right of the page header, level with the title.
+        assert found["main"]["right"] - found["download"]["right"] <= 8, found
+        assert abs(found["download"]["mid"] - found["title"]["mid"]) <= 14, found

@@ -265,14 +265,15 @@ def head_html(row, view):
             _esc(name), _state_line(row, view), buttons, dialog)
 
 
-def title_head_html(title, sub=""):
+def title_head_html(title, sub="", action_html=""):
     """A title block with the page's one `<h1>` and, when given, one line of
     plain text under it: the System view, and a frame with no fleet row (the
-    legacy single frame). `title` and `sub` are already-safe markup."""
+    legacy single frame). `action_html` is a control for the end of the head
+    (already-safe, and Console-only markup). `title` and `sub` are already-safe markup."""
     line = '<p class="fleet-head__sub">%s</p>' % sub if sub else ""
     return (
         '<div class="fleet-head"><div class="fleet-head__text">'
-        '<h1 class="fleet-head__title">%s</h1>%s</div></div>') % (title, line)
+        '<h1 class="fleet-head__title">%s</h1>%s</div>%s</div>') % (title, line, action_html)
 
 
 def plain_head_html(device):

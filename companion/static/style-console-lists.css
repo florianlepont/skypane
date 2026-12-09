@@ -984,3 +984,144 @@
     border-top: 0;
   }
 }
+
+/* The Battery page from 960px: one title, then one summary line (level, voltage, status tag and,
+ * at the right edge, when it was read) with no frame around it, a chart half as tall as the
+ * personal page's and no ring gauge. The download link moves to a secondary button at the end of
+ * the page header. The markup is the shared one: the rules below only hide, flatten and reorder. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console #health-row-battery.health-row {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .health-rows:has(#health-row-battery) {
+    border-width: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* The title above is the page's name: the row's own name line, icon and empty verdict go, and
+   * the summary row stays only when it holds the "Probably charging" pill. */
+  .dashboard-shell--console #health-row-battery .health-row__icon,
+  .dashboard-shell--console #health-row-battery .health-row__name,
+  .dashboard-shell--console #health-row-battery .health-row__verdict,
+  .dashboard-shell--console #health-row-battery .health-row__value:empty {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery.health-row .health-row__summary {
+    padding: 0 0 var(--space-sm);
+    min-height: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .health-row__summary:not(:has(.health-row__charging)) {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-hero {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-sm) var(--space-12);
+    padding: 0 0 var(--space-md);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts {
+    display: contents;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge {
+    order: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge > svg {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value {
+    position: static;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 3px;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value b {
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value span {
+    margin-top: 0;
+    font-size: 20px;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-volt {
+    order: 1;
+    font-size: 20px;
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-volt::before {
+    content: "·";
+    margin-inline-end: var(--space-12);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-volt small {
+    font-size: 20px;
+    color: inherit;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-status {
+    order: 2;
+    align-self: center;
+    min-height: 24px;
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-last {
+    order: 3;
+    margin-inline-start: auto;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart-wrap {
+    padding: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .battery-trend-section .battery-chart svg:not(.icon) {
+    height: 180px;
+  }
+
+  .dashboard-shell--console .sparkline-zone {
+    display: none;
+  }
+
+  /* The old link under the card gives way to the header button. */
+  .dashboard-shell--console .fleet-system-footer:has(a[href*="battery-history"]) {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-head__action {
+    display: block;
+    flex: none;
+  }
+
+  .dashboard-shell--console .fleet-head__action .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-sm);
+    height: var(--console-control-h);
+    min-height: 0;
+    padding-block: 0;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .fleet-head__download-icon {
+    transform: rotate(180deg);
+  }
+}
