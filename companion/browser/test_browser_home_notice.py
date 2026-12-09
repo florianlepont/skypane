@@ -57,7 +57,7 @@ def _seed_for(state, administrator=True):
     no_contact, with user B a co-manager of it; overdue is on the live frame (a non-live
     frame past its overdue point is already without contact)."""
     def seed(state_dir):
-        fleet = provision_fleet(state_dir)
+        fleet = provision_fleet(state_dir, legacy_live=True)
         directory = device_dir(state_dir, fleet.a1)
         if state == "low_battery":
             _record(directory, 0, mv=3381)
