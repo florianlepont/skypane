@@ -1017,11 +1017,12 @@ a:hover {
 
 /* The administrator's single link into the Console, above the personal
  * sidebar's navigation: one 44px sidebar row, set off from the list below by
- * a hairline. */
+ * a hairline; the extra pixel keeps the first navigation row where the former
+ * two-segment control left it. */
 .console-link {
   display: flex;
   flex-direction: column;
-  margin-bottom: var(--space-sm);
+  margin-bottom: calc(var(--space-sm) + 1px);
   padding-bottom: var(--space-sm);
   border-bottom: 1px solid var(--color-border);
 }
@@ -6585,6 +6586,12 @@ dialog.modal--compact[open] > *,
 
 .modal__box > p > .icon {
   flex: none;
+  color: var(--color-status-warn);
+}
+
+.modal__box > p > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .modal--confirm .modal__actions {

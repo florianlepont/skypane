@@ -17,6 +17,7 @@ from companion import i18n
 from companion.ui import console_only
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
+from companion.ui.base import icon_html
 from companion.ui.base import validation_attrs
 
 # The Console's key-value rows lead with this decorative icon for each person.
@@ -362,8 +363,8 @@ def remove_dialogs_html(view, device_id, return_to, dismiss_href):
     posts the same fields the Remove control always posted; `return_to` is the
     page the person lands on and `dismiss_href` where Cancel goes without script."""
     from companion.ui import modal as ui_modal
-    body_note = '<div class="modal__box"><p class="text-body">%s%s</p></div>' % (
-        _warning_icon(), _t(_REMOVE_PERSON_CONSEQUENCE))
+    body_note = '<div class="modal__box"><p class="text-body">%s<span>%s</span></p></div>' % (
+        icon_html("icon-warning", size=20), _t(_REMOVE_PERSON_CONSEQUENCE))
     return "".join(
         ui_modal.dialog_html(
             remove_person_dialog_id(device_id, user_id),
