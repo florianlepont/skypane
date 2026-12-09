@@ -1060,6 +1060,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-radius: 0;
   }
 
+  /* The list of versions, or its empty note, sits under its own heading, which carries the
+   * section's rule. */
+  .dashboard-shell--console .update-versions :is(.update-hist__list, .update-hist__empty) {
+    border-width: 0;
+  }
+
   /* The rollout card keeps its heavier outline in the colour of its state. */
   .dashboard-shell--console .update-cta.update-cta--rollout {
     border-width: 2px;
