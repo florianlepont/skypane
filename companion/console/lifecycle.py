@@ -29,6 +29,8 @@ FRAME_ACTION_PREFIX = "/fleet/frames/"
 RETIRE_SUFFIX = "/retire"
 REACTIVATE_SUFFIX = "/reactivate"
 REASSIGN_SUFFIX = "/reassign"
+LABEL_SUFFIX = "/label"
+LABEL_PAGE_PREFIX = "/fleet/prepare/label/"
 FLEET_PATH = "/fleet"
 AUDIT_PATH = "/audit"
 
@@ -181,6 +183,23 @@ def handle_retire(h, m):
     finally:
         conn.close()
     return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_RETIRED, frame=label))
+
+
+def handle_label(h, m):
+    """Mint (once) and open the identity label of any registered frame."""
+    device_id = m.captured
+    if not device_dirs.DEVICE_ID_RE.match(device_id):
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        label_id = fleet_ops.label_for_device(conn, device_id)
+    except fleet_ops.NotFound:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    except _OPERATION_ERRORS:
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_FAILED))
+    finally:
+        conn.close()
+    return h.redirect(LABEL_PAGE_PREFIX + label_id)
 
 
 def handle_reactivate(h, m):
@@ -343,6 +362,9 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, REASSIGN_SUFFIX),
         handle_reassign, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, LABEL_SUFFIX),
+        handle_label, route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(
         "GET", route_types.Exact(AUDIT_PATH), handle_audit_get, route_types.ADMIN_ONLY),
 )

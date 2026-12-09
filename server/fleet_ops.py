@@ -654,6 +654,9 @@ MODE_REPLACE_REGISTERED = "replace_registered"
 
 PREPARE_META_PREFIX = "frame_prep:"
 LABEL_META_PREFIX = "frame_label:"
+# Reverse of LABEL_META_PREFIX for a label minted on demand for a frame that was
+# not prepared from the console: MAC -> label id.
+LABEL_OF_META_PREFIX = "frame_label_of:"
 _RELEASE_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 _UUID4_RE = re.compile(
     r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
@@ -822,6 +825,65 @@ def prepared_record(conn: sqlite3.Connection, label_id: str) -> PreparedRecord |
         return None
     found = _prepared_for_mac(conn, mac)
     return found if found is not None and found.label_id == label_id else None
+
+
+class LabelTarget(NamedTuple):
+    """What the identity label of a frame needs: its label id and type."""
+
+    label_id: str
+    hardware_type: str
+
+
+def _frame_type(conn: sqlite3.Connection, mac: str) -> str | None:
+    row = fleet_db.get_device_by_mac(conn, mac) or fleet_db.get_pending_by_mac(conn, mac)
+    return None if row is None else str(row["hardware_type"])
+
+
+def label_target(conn: sqlite3.Connection, label_id: str) -> LabelTarget | None:
+    """The label id and hardware type a printed label id points to, or None.
+
+    A frame prepared from the console resolves through its preparation
+    record. Any other frame resolves through the reverse key written by
+    `label_for_device`, and only while that key still names this label id.
+    """
+    prepared = prepared_record(conn, label_id)
+    if prepared is not None:
+        return LabelTarget(prepared.label_id, prepared.hardware_type)
+    if not isinstance(label_id, str) or not _UUID4_RE.fullmatch(label_id):
+        return None
+    mac = fleet_db.meta_get(conn, LABEL_META_PREFIX + label_id)
+    if mac is None or not fleet_db.is_mac(mac):
+        return None
+    if fleet_db.meta_get(conn, LABEL_OF_META_PREFIX + mac) != label_id:
+        return None
+    kind = _frame_type(conn, mac)
+    return None if kind is None else LabelTarget(label_id, kind)
+
+
+def label_for_device(conn: sqlite3.Connection, device_id: str) -> str:
+    """The label id of a registered frame, minted and stored when it has none.
+
+    A frame prepared from the console keeps the id of its preparation record.
+    For any other frame a random id is stored under `frame_label:<id>` (to
+    the MAC) and `frame_label_of:<mac>` (to the id); no preparation record is
+    invented. The id carries no secret and is the same on every later call.
+    Raises NotFound for an unknown frame.
+    """
+    device = fleet_db.get_device(conn, device_id)
+    if device is None:
+        raise NotFound("no such frame")
+    mac = str(device["mac"])
+    with fleet_db.transaction(conn):
+        record = _load_record(conn, mac)
+        if record is not None:
+            return str(record["label_id"])
+        existing = fleet_db.meta_get(conn, LABEL_OF_META_PREFIX + mac)
+        if existing is not None and _UUID4_RE.fullmatch(existing):
+            return existing
+        label_id = str(uuid.uuid4())
+        fleet_db.meta_set(conn, LABEL_META_PREFIX + label_id, mac)
+        fleet_db.meta_set(conn, LABEL_OF_META_PREFIX + mac, label_id)
+        return label_id
 
 
 CONTACT_WAITING = "waiting"
