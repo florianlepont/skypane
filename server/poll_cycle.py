@@ -29,7 +29,6 @@ import dataclasses
 import hashlib
 import os
 import sqlite3
-import sys
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -42,7 +41,6 @@ import server.detection as detection
 import server.device_config as device_config
 import server.device_dirs as device_dirs
 import server.device_policy as device_policy
-import server.firmware.registry as firmware_registry
 import server.history_db as history_db
 import server.panel_format as panel_format
 import server.plane.calendar_rules as calendar_rules

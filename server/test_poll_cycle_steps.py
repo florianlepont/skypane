@@ -226,7 +226,7 @@ def test_reconcile_step_closes_only_the_reporting_types_schedule(tmp_path, monke
     with open(legacy_path, "rb") as fh:
         legacy_before = fh.read()
 
-    poll_cycle._reconcile_firmware(state, _RECONCILE_NOW)
+    firmware_registry.apply_reconcile_all(state, _RECONCILE_NOW)
 
     assert firmware_registry.load_registry(state, other)["schedule"] is None
     with open(legacy_path, "rb") as fh:
@@ -240,7 +240,7 @@ def test_reconcile_step_with_only_the_legacy_type_closes_its_schedule(tmp_path):
     with open(firmware_registry.device_report_path(state), "w") as fh:
         json.dump(_installed_report(hardware.LEGACY_KEY), fh)
 
-    poll_cycle._reconcile_firmware(state, _RECONCILE_NOW)
+    firmware_registry.apply_reconcile_all(state, _RECONCILE_NOW)
 
     assert firmware_registry.load_registry(state)["schedule"] is None
     assert not [n for n in os.listdir(os.path.join(state, "firmware"))
@@ -472,3 +472,19 @@ def test_without_a_route_transport_the_default_transport_is_used(tmp_path, monke
     _cycle(tmp_path, snapshot={"ac": [_aircraft("cccccc", "AFR5555 ")]})
 
     assert calls == ["AFR5555"]
+
+
+def test_a_cycle_without_a_profile_renders_like_one_with_the_legacy_profile(tmp_path):
+    fetched = zone_fetch.ZoneFetch(
+        results=(("adsbfi", [_aircraft("aaaaaa", "AFR1234 ")]),
+                 ("adsblol", [_aircraft("aaaaaa", "AFR1234 ")])),
+        queried=("adsbfi", "adsblol"))
+    panels = {}
+    for name, profile in (("bare", None), ("legacy", hardware.get_profile(hardware.LEGACY_KEY))):
+        directory = tmp_path / name
+        directory.mkdir()
+        poll_cycle.run_once(
+            state_dir=str(directory), geofence=_GEOFENCE, zone_fetch=fetched, profile=profile)
+        with open(directory / "panel.bin", "rb") as handle:
+            panels[name] = handle.read()
+    assert panels["bare"] == panels["legacy"]

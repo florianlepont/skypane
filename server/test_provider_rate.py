@@ -114,7 +114,7 @@ def test_a_per_device_directory_spends_the_ledger_in_the_state_root(tmp_path):
     device_dir = root / "devices" / "frame-1"
 
     with efficiency_probe.fake_provider_latency(0) as calls:
-        poll_cycle.run_once(state_dir=str(device_dir), geofence=GEOFENCE_PATH, reconcile_firmware=False)
+        poll_cycle.run_once(state_dir=str(device_dir), geofence=GEOFENCE_PATH)
 
     if not calls:
         pytest.fail("expected the standalone cycle to query the providers")
