@@ -68,26 +68,22 @@ class FrameServer:
         return "http://127.0.0.1:%d" % self.port
 
     def start(self) -> None:
-        image_path = os.path.join(self.state_dir, "panel.bin")
-        if not os.path.exists(image_path):
-            with open(image_path, "wb") as fh:
-                fh.write(bytes(IMAGE_BYTES))
         # The port is released before the child binds it, so a foreign
         # listener can take it in between; readiness is the child's own
         # "serving" line and a child that lost the port is relaunched.
         for _ in range(START_PORT_ATTEMPTS):
-            if self._launch_and_wait(image_path):
+            if self._launch_and_wait():
                 return
             self.port = _pick_free_port()
         raise RuntimeError("byos_server.py could not get a free port")
 
-    def _launch_and_wait(self, image_path) -> bool:
+    def _launch_and_wait(self) -> bool:
         env = child_env()
         env["PYTHONUNBUFFERED"] = "1"
         env.update(self.env_overrides)
         with open(self.stdout_path, "w") as stdout_fh:
             self.proc = subprocess.Popen(
-                [sys.executable, SERVER_PATH, "--image", image_path,
+                [sys.executable, SERVER_PATH,
                  "--port", str(self.port), "--sleep", str(DEFAULT_SLEEP_S),
                  "--state-dir", self.state_dir, *self.extra_args],
                 stdout=stdout_fh, stderr=subprocess.STDOUT, env=env)

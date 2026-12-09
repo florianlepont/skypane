@@ -364,41 +364,26 @@ def test_devices_add_state_path_auto_provisions_directory(sd, monkeypatch, capsy
     assert db_rows(sd)[0]["secret_prefix"] == SECRET[:12]
 
 
-def test_devices_add_without_flag_output_and_layout_unchanged(sd, capsys):
+def test_devices_add_without_flag_gives_every_frame_its_own_directory(sd, capsys):
     add_owner(sd)
     capsys.readouterr()
     assert add_device(sd) == 0
-    assert capsys.readouterr().out == "registered %s\n" % MAC
-    assert db_rows(sd)[0]["state_path"] == "."
-    assert not os.path.exists(os.path.join(sd, "devices"))
-
-
-def test_devices_add_second_default_is_refused_with_a_clear_message(sd, capsys):
-    add_owner(sd)
-    assert add_device(sd) == 0
-    capsys.readouterr()
-    assert add_device(sd, OTHER_MAC, SECRET2) == 2
-    err = capsys.readouterr().err
-    assert "--state-path auto" in err
-    assert [r["mac"] for r in db_rows(sd)] == [MAC]
-    assert not os.path.exists(os.path.join(sd, "devices"))
-
-
-def test_devices_add_second_explicit_dot_is_refused_too(sd):
-    add_owner(sd)
-    assert add_device(sd) == 0
-    assert add_device(sd, OTHER_MAC, SECRET2, "--state-path", ".") == 2
-    assert len(db_rows(sd)) == 1
-
-
-def test_devices_add_auto_records_the_live_mac_before_devices_appear(sd, monkeypatch):
-    monkeypatch.setenv("SKYPANE_SIM_HARDWARE", "1")
-    add_owner(sd)
-    assert add_device(sd) == 0
+    assert add_device(sd, OTHER_MAC, SECRET2) == 0
+    rows = db_rows(sd)
+    assert sorted(r["state_path"] for r in rows) == sorted(
+        "devices/" + r["id"] for r in rows)
+    for row in rows:
+        assert os.path.isdir(os.path.join(sd, "devices", row["id"]))
+    assert not os.path.exists(os.path.join(sd, "panel.bin"))
     assert fleet_cli.device_dirs.read_live_macs(sd) is None
-    assert add_device(sd, OTHER_MAC, SECRET2, "--hardware-type", "sim-ee02-clone",
-                      "--state-path", "auto") == 0
-    assert fleet_cli.device_dirs.read_live_macs(sd) == frozenset({MAC})
+
+
+def test_devices_add_refuses_the_retired_root_state_path(sd):
+    add_owner(sd)
+    with pytest.raises(SystemExit) as excinfo:
+        add_device(sd, MAC, SECRET, "--state-path", ".")
+    assert excinfo.value.code == 2
+    assert db_rows(sd) == []
 
 
 # ---- pending and retired frames ----------------------------------------
@@ -483,18 +468,20 @@ def test_pending_list_never_prints_secrets(sd, capsys):
 def test_retire_and_reactivate_use_shared_operations(sd, capsys):
     add_owner(sd)
     assert add_device(sd) == 0
-    assert add_device(sd, OTHER_MAC, SECRET2, "--state-path", "auto") == 0
+    assert add_device(sd, OTHER_MAC, SECRET2) == 0
     rows = {r["mac"]: r for r in db_rows(sd)}
-    live_id, auto_id = rows[MAC]["id"], rows[OTHER_MAC]["id"]
-    assert run(sd, "devices", "retire", "--id", live_id) != 0
-    assert len(db_rows(sd)) == 2
+    first_id, auto_id = rows[MAC]["id"], rows[OTHER_MAC]["id"]
     assert run(sd, "devices", "retire", "--id", auto_id) == 0
     assert [r["mac"] for r in db_rows(sd)] == [MAC]
-    retired = pending_rows(sd)
-    assert [(r["mac"], r["status"]) for r in retired] == [(OTHER_MAC, "retired")]
+    assert run(sd, "devices", "retire", "--id", first_id) == 0
+    assert db_rows(sd) == []
+    retired = {r["mac"]: r for r in pending_rows(sd)}
+    assert {m: r["status"] for m, r in retired.items()} == {
+        MAC: "retired", OTHER_MAC: "retired"}
     assert os.path.isdir(os.path.join(sd, "devices", auto_id))
-    assert run(sd, "devices", "reactivate", "--id", retired[0]["id"]) == 0
-    assert pending_rows(sd)[0]["status"] == "pending"
+    for row in retired.values():
+        assert run(sd, "devices", "reactivate", "--id", row["id"]) == 0
+    assert {r["status"] for r in pending_rows(sd)} == {"pending"}
     assert run(sd, "devices", "reactivate", "--id", "p_00000000") == 1
 
 
@@ -634,18 +621,18 @@ def tree_bytes(directory):
 
 
 def two_frames(sd):
-    """A live frame and a frame with its own directory, both with a history."""
+    """Two frames, each with its own directory and history."""
     add_owner(sd)
     assert add_device(sd) == 0
-    assert add_device(sd, OTHER_MAC, SECRET2, "--state-path", "auto") == 0
+    assert add_device(sd, OTHER_MAC, SECRET2) == 0
     rows = {r["mac"]: r for r in db_rows(sd)}
     directory = os.path.join(sd, "devices", rows[OTHER_MAC]["id"])
     seed_history(directory)
-    seed_history(sd, rows=5)
+    seed_history(os.path.join(sd, "devices", rows[MAC]["id"]), rows=5)
     return rows[MAC]["id"], rows[OTHER_MAC]["id"], directory
 
 
-def test_remove_archives_a_non_live_history_and_keeps_the_directory(sd):
+def test_remove_archives_the_history_and_keeps_the_directory(sd):
     _live_id, auto_id, directory = two_frames(sd)
     before = tree_bytes(directory)
     done = cli(sd, "devices", "remove", "--mac", OTHER_MAC)
@@ -659,12 +646,12 @@ def test_remove_archives_a_non_live_history_and_keeps_the_directory(sd):
     assert '"rows": 3' in row["detail"]
 
 
-def test_remove_archives_the_live_frames_root_history(sd):
+def test_remove_archives_the_first_frames_history_like_any_other(sd):
     live_id, _auto_id, _directory = two_frames(sd)
     done = cli(sd, "devices", "remove", "--mac", MAC)
     assert done.returncode == 0, done.stderr
     assert [r["mac"] for r in db_rows(sd)] == [OTHER_MAC]
-    assert os.path.isfile(os.path.join(sd, "history.db"))
+    assert os.path.isfile(os.path.join(sd, "devices", live_id, "history.db"))
     [name] = archive_files(sd)
     assert name.startswith(live_id + "-")
     [row] = archive_audit_rows(sd)
