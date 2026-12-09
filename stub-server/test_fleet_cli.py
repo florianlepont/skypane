@@ -550,7 +550,7 @@ def test_replace_secret_refuses_unknown_pending_and_malformed(sd, capsys):
                "--secret-sha256", SECRET2) == 2
 
 
-def test_assign_wipes_a_non_live_frame_and_keeps_the_live_one(sd):
+def test_assign_changes_only_the_owner_of_every_frame(sd):
     add_owner(sd)
     add_owner(sd, "second@example.com", "user")
     assert add_device(sd) == 0
@@ -561,17 +561,15 @@ def test_assign_wipes_a_non_live_frame_and_keeps_the_live_one(sd):
         fh.write("previous owner data")
     assert run(sd, "devices", "assign", "--mac", OTHER_MAC,
                "--owner-email", "second@example.com") == 0
-    assert not os.path.exists(marker)
+    assert os.path.exists(marker)
     assert os.path.exists(os.path.join(
         sd, "devices", auto["id"], "panel.bin"))
-    live_panel = os.path.join(sd, "panel.bin")
     live_note = os.path.join(sd, "live_note.txt")
     with open(live_note, "w") as fh:
         fh.write("live data")
     assert run(sd, "devices", "assign", "--mac", MAC,
                "--owner-email", "second@example.com") == 0
     assert os.path.exists(live_note)
-    assert not os.path.exists(live_panel) or os.path.getsize(live_panel) > 0
     owners = {r["mac"]: r["owner_email"] for r in db_rows(sd)}
     assert set(owners.values()) == {"second@example.com"}
     conn = fleet_db.connect_readonly(sd)
@@ -719,29 +717,28 @@ def test_archive_failure_refuses_reactivate_with_exit_2(sd):
     assert pending_rows(sd)[0]["status"] == "retired"
 
 
-def test_archive_failure_refuses_assign_with_exit_2(sd):
+def test_an_unusable_archive_directory_does_not_block_assign(sd):
     _live_id, _auto_id, directory = two_frames(sd)
     add_owner(sd, "second@example.com", "user")
     block_archive_directory(sd)
-    rows, files = db_rows(sd), tree_bytes(directory)
-    done = cli(sd, "devices", "assign", "--mac", OTHER_MAC,
-               "--owner-email", "second@example.com")
-    assert done.returncode == 2
-    assert "history archive failed" in done.stderr
-    assert db_rows(sd) == rows and tree_bytes(directory) == files
-
-
-def test_reactivate_and_assign_archive_through_the_real_cli(sd):
-    _live_id, auto_id, directory = two_frames(sd)
-    add_owner(sd, "second@example.com", "user")
+    files = tree_bytes(directory)
     done = cli(sd, "devices", "assign", "--mac", OTHER_MAC,
                "--owner-email", "second@example.com")
     assert done.returncode == 0, done.stderr
-    assert not os.path.exists(os.path.join(directory, "history.db"))
+    assert tree_bytes(directory) == files
+
+
+def test_assign_keeps_the_history_and_reactivate_archives_it_through_the_real_cli(sd):
+    _live_id, auto_id, directory = two_frames(sd)
+    add_owner(sd, "second@example.com", "user")
     seed_history(directory)
+    done = cli(sd, "devices", "assign", "--mac", OTHER_MAC,
+               "--owner-email", "second@example.com")
+    assert done.returncode == 0, done.stderr
+    assert os.path.exists(os.path.join(directory, "history.db"))
+    assert archive_files(sd) == []
     assert run(sd, "devices", "retire", "--id", auto_id) == 0
     done = cli(sd, "devices", "reactivate", "--id", pending_rows(sd)[0]["id"])
     assert done.returncode == 0, done.stderr
     names = archive_files(sd)
-    assert len(names) == 2
-    assert any("-reassign-" in n for n in names) and any("-reactivate-" in n for n in names)
+    assert len(names) == 1 and "-reactivate-" in names[0]

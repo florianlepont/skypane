@@ -197,6 +197,17 @@ def test_the_live_frame_form_is_still_refused_for_a_user(rig):
 # --- reassignment -------------------------------------------------------------------
 
 
+def test_a_reassignment_keeps_a_shared_location_and_drops_a_private_one(rig):
+    shared = rig.add_location("Shared Place")
+    rig.sql("UPDATE devices SET location_id = ? WHERE id = ?", (shared, rig.fleet.a1))
+    cookie = rig.cookies["admin"]
+    status, _headers, _body = http_request(
+        rig.server.url("/fleet/frames/%s/reassign" % rig.fleet.a1), method="POST",
+        data=with_csrf(cookie, {"owner_user_id": str(rig.fleet.b_id)}), cookie=cookie)
+    assert status == 303
+    assert rig.location_of(rig.fleet.a1) == shared
+
+
 def test_after_a_reassignment_the_new_owner_starts_with_no_location(rig):
     old = rig.add_location("Alpha Place", rig.fleet.a_id)
     rig.sql("UPDATE devices SET location_id = ? WHERE id = ?", (old, rig.fleet.a1))
