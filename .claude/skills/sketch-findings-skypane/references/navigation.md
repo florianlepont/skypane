@@ -79,7 +79,7 @@ links, current item a solid graphite (ivory in Dark) pill.
 - Personal: Home, Flights, Airlines, Style, Location, then an Account group.
 - Console: eyebrow "Admin" over Fleet, Users, Editor, Activity, System; then Account.
 - Administrators also get one **Console** link (`console_link_html`) above the sidebar navigation as
-  its own landmark (`nav.console-link`, named "Administration"): a plain 44px sidebar row with a shield glyph that
+  its own landmark (`nav.console-link`, named "Console navigation"): a plain 44px sidebar row with a shield glyph that
   goes to the Console home (`/fleet`), never marked current, set off from the list by a hairline. The way back is the
   Console sidebar's "My frames" entry (see below). The old two-segment My frames | Console switch is gone.
 - Footer: Sign out only. Language and Theme live on the Account page; the desktop sidebar has

@@ -113,10 +113,10 @@ def test_the_console_link_is_named_in_both_languages():
     _as_admin()
     english = ui_nav.console_link_html("home")
     assert ">Console<" in english and 'href="/fleet"' in english
-    assert 'aria-label="Administration"' in english
+    assert 'aria-label="Console navigation"' in english
     prefs.set_request_prefs(lang="fr")
     assert ">Console<" in ui_nav.console_link_html("home")
-    assert 'aria-label="Administration"' in ui_nav.console_link_html("home")
+    assert 'aria-label="Navigation de la console"' in ui_nav.console_link_html("home")
 
 
 def test_a_page_in_no_tab_selects_no_cell_on_an_error_page():

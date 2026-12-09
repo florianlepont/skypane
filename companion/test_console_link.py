@@ -92,7 +92,7 @@ def test_the_link_is_named_in_french_in_french(own_frame_scope):
     from companion.ui import nav as ui_nav
     prefs.set_request_prefs(lang="fr")
     link = _links(ui_nav.console_link_html("home"))[0]
-    assert 'aria-label="Administration"' in link
+    assert 'aria-label="Navigation de la console"' in link
     assert ">Console<" in link and "Mes cadres" not in link
 
 

@@ -10,7 +10,7 @@ the render baseline is regenerated. Tests first for each item, one commit per it
 - Before: an administrator saw a two-segment switch "My frames | Console" above the personal
   sidebar (and a Console row in the phone More sheet).
 - After: one plain "Console" link (shield glyph, 44px row, never current) above the personal
-  sidebar's navigation, in its own `nav.console-link` landmark named "Administration". It goes to
+  sidebar's navigation, in its own `nav.console-link` landmark named "Console navigation". It goes to
   the Console home (`/fleet`). The way back is the Console sidebar's existing "My frames" entry. The
   phone More sheet keeps its plain row to the other space (it was never a switch).
 - A hairline sets the link off from the list; one extra pixel of margin keeps the first navigation

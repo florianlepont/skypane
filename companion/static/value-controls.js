@@ -788,7 +788,7 @@
     }
     var last = list.options.length - 1;
     var text = list.options[list.selectedIndex].text;
-    input.value = text;
+    writeValue(input, text);
     input.setAttribute("aria-valuemax", String(last));
     input.setAttribute("aria-valuenow", String(list.selectedIndex));
     input.setAttribute("aria-valuetext", text);

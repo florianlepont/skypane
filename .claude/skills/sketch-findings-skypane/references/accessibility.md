@@ -51,7 +51,7 @@
   visually hidden word), a Fleet tile spells its state in a hidden word, a rarity is a word as well
   as a tint. The battery is a named dot on Account, never a percentage there.
 - **Console link:** an administrator's way into the Console is one plain link ("Console"), never current, so it carries
-  no current-state cue; it sits in its own `nav` landmark named "Administration" ("Administration" in French) above the
+  no current-state cue; it sits in its own `nav` landmark named "Console navigation" ("Navigation de la console" in French) above the
   personal sidebar's navigation, 44px high. The Console sidebar has no such link: its "My frames" link is a plain link
   named by its text and never current ([My frames link](console.md#my-frames-link)). The More sheet holds a plain row
   to the other space.

@@ -92,7 +92,7 @@ _CONSOLE_BAR_KEYS = ("fleet", "users", "editor", "system")
 _PERSONAL_SHORTCUT_LABEL = i18n.msg("nav.my_frames", "My frames")
 _CONSOLE_LABEL = i18n.msg("nav.console", "Console")
 # The landmark name of the single link that leads into the Console.
-_CONSOLE_LINK_NAV_LABEL = i18n.msg("nav.console_link", "Administration")
+_CONSOLE_LINK_NAV_LABEL = i18n.msg("nav.console_link", "Console navigation")
 # The Console sidebar's way back to the administrator's own frames.
 _BACK_TO_PERSONAL_LABEL = i18n.msg("nav.back_to_my_frames", "My frames")
 _BACK_TO_PERSONAL_ICON_ID = "icon-chevron-left"
