@@ -107,10 +107,13 @@ def test_unwritable_history_never_changes_the_response(served):
     assert shape(doc) == shape(baseline)
 
 
-def read_state(device):
+def read_state(device, root):
+    """The frame's battery reading and the fleet-wide OTA device report."""
     out = {}
-    for name in ("battery_state.json", os.path.join("firmware", "device_report.json")):
-        path = os.path.join(device.state_dir, name)
+    for directory, name in (
+            (device.frame_dir, "battery_state.json"),
+            (root, os.path.join("firmware", "device_report.json"))):
+        path = os.path.join(directory, name)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
                 out[name] = json.load(fh)
@@ -121,14 +124,14 @@ def test_live_device_state_files_are_unchanged_by_the_header(served):
     fleet, server = served
     extra = {"X-Battery-Mv": "3900"}
     poll(server, fleet.live, extra)
-    without = read_state(fleet.live)
+    without = read_state(fleet.live, fleet.live.state_dir)
     poll(server, fleet.live, dict(extra, **{"X-Wake-Stats": VALID}))
-    with_header = read_state(fleet.live)
+    with_header = read_state(fleet.live, fleet.live.state_dir)
     for name, doc in without.items():
         assert sorted(with_header[name]) == sorted(doc)
     assert with_header["battery_state.json"]["battery_mv"] == 3900
     # Both polls report 3900 mV within one second: one (ts, battery) row.
-    assert [r["battery_mv"] for r in rows(fleet.live.state_dir)] == [3900]
+    assert [r["battery_mv"] for r in rows(fleet.live.frame_dir)] == [3900]
 
 
 def test_header_value_never_reaches_stdout(served):

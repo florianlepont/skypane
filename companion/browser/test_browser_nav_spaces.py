@@ -126,7 +126,7 @@ CONSOLE_SIDEBAR_LABELS = [
     "Fleet", "Users", "Editor", "Activity", "Release policy", "System", "My frames", "Account"]
 PERSONAL_SIDEBAR_LABELS = [
     "Home", "Flights", "Airlines", "Style",
-    "Location", "Account"]
+    "Location", "Console", "Account"]
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])

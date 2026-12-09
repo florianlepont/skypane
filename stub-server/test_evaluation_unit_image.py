@@ -54,7 +54,7 @@ def _poll(server, device):
 
 
 def _panel(device):
-    with open(os.path.join(device.state_dir, "panel.bin"), "rb") as fh:
+    with open(os.path.join(device.frame_dir, "panel.bin"), "rb") as fh:
         return fh.read()
 
 

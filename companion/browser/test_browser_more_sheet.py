@@ -272,8 +272,8 @@ def test_the_console_sheet_starts_with_account_then_theme_language_and_sign_out(
 
 
 def test_a_personal_page_sheet_starts_with_account_and_lists_no_page_rows(new_context, app):
-    """Airlines and Place are bar tabs, so the sheet holds no page rows: Account and the space
-    switch first, then Theme, Language and Sign out"""
+    """Airlines and Place are bar tabs, so the sheet holds no page rows: the Console row and Account
+    come first, then Theme, Language and Sign out"""
     context, page = _open(new_context, app, _home(app), VIEWPORT_PHONE)
     try:
         _open_sheet(page)
@@ -284,7 +284,7 @@ def test_a_personal_page_sheet_starts_with_account_and_lists_no_page_rows(new_co
         assert order["account"] < order["theme"] < order["language"] < order["signOut"], order
         assert page.eval_on_selector_all(
             ".tab-bar__more-panel a",
-            "els => els.map(e => (e.querySelector('.link-card__title, .tab-bar__account-name') || e).textContent.trim())") == ["Account", "Console"]
+            "els => els.map(e => (e.querySelector('.link-card__title, .tab-bar__account-name') || e).textContent.trim())") == ["Console", "Account"]
     finally:
         context.close()
 

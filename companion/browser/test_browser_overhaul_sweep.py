@@ -482,7 +482,7 @@ def test_the_desktop_sidebar_controls_have_44px_hit_areas(
 def test_the_overdue_home_card_has_no_health_pill_on_desktop(
         new_context, make_app_server, lang, scheme):
     def seed(state_dir):
-        fleet = provision_fleet(state_dir)
+        fleet = provision_fleet(state_dir, legacy_live=True)
         with history_db.open_db(device_dir(state_dir, fleet.a1)) as conn:
             history_db.record_device_health(
                 conn, "2026-01-01T00:00:00+00:00", battery_mv=4000, fw_version="1.0.0",
@@ -541,7 +541,7 @@ def _seed_notice_fleet(state_dir, state, administrator):
     """A provisioned fleet whose first frame is in `state` (not_seen, low_battery or
     no_contact) or whose live frame is overdue, user B co-managing the first frame; with
     `administrator` false every administrator is disabled, so no contact address exists."""
-    fleet = provision_fleet(state_dir)
+    fleet = provision_fleet(state_dir, legacy_live=True)
     directory = device_dir(state_dir, fleet.a1)
     if state == "low_battery":
         _record_check_in(directory, 0, millivolts=3381)

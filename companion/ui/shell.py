@@ -99,7 +99,6 @@ from companion.ui.nav import (
     is_user_principal,
     current_space,
     sidebar_nav,
-    console_link_html,
     user_brand_href,
 )
 import companion.ui.components as ui_components
@@ -338,7 +337,7 @@ PAGE_END_HTML = '<span id="%s" hidden></span>' % PAGE_END_ID
 SIDEBAR_ASIDE_TEMPLATE = (
     '<aside class="dashboard-sidebar">\n'
     '<span class="brand">{brand_inner_sidebar}</span>\n'
-    "{sidebar_switch}{sidebar}\n"
+    "{sidebar}\n"
     "{sidebar_footer}\n"
     "</aside>\n"
 )
@@ -516,15 +515,9 @@ def _expect_link(marker_id, wanted):
 
 
 def _sidebar_aside_html(active, frame_notice, brand_inner, sidebar_html, footer_html):
-    """The sidebar block. Consulting someone else's frame, the only way out is
-    the notice's Back to Fleet: the Console link would be a second, ambiguous
-    one. The Console sidebar has no such link: its bottom group links back
-    to the personal space."""
+    """The sidebar block."""
     return SIDEBAR_ASIDE_TEMPLATE.format_map({
         "brand_inner_sidebar": brand_inner,
-        "sidebar_switch": (
-            "" if frame_notice or current_space(active) == CONSOLE_SPACE
-            else console_link_html(active)),
         "sidebar": sidebar_html,
         "sidebar_footer": footer_html})
 
@@ -603,8 +596,11 @@ def page_shell(
     frame_notice = frame_notice_html(active, console_page)
     resolved_theme = ui_theme if ui_theme in UI_THEME_CHOICES else "auto"
     resolved_lang = lang if lang in prefs.LANG_CHOICES else prefs.current_lang()
+    # Consulting someone else's frame, the only way out is the notice's Back to
+    # Fleet: the Console link would be a second, ambiguous one.
     sidebar_html = "" if bare else sidebar_nav(
-        active, health_alert=health_alert, device_config=device_config)
+        active, health_alert=health_alert, device_config=device_config,
+        console_link=not frame_notice)
     tab_bar_html = "" if bare else _tab_bar_html(
         active, health_alert=health_alert, device_config=device_config,
         ui_theme=resolved_theme, no_tab=no_tab, consulting=bool(frame_notice))

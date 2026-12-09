@@ -205,7 +205,7 @@ def test_display_response_values_and_image_hash(served):
     frozen = FREEZE["display_response_values"]
     _status, doc = server.display(live.token, POLL_HEADERS)
     image = fetch_bytes(doc["image_url"])
-    with open(os.path.join(live.state_dir, "panel.bin"), "rb") as fh:
+    with open(os.path.join(live.frame_dir, "panel.bin"), "rb") as fh:
         assert image == fh.read()
     digest = hashlib.sha256(image).hexdigest()
     observed = {
@@ -213,7 +213,8 @@ def test_display_response_values_and_image_hash(served):
         "image_hash_is_sha256_of_served_image":
             doc["image_hash"] == frozen["image_hash_prefix"] + digest,
         "image_url_path_template":
-            re.sub(r"^https?://[^/]+", "", doc["image_url"]).replace(digest, "{sha256}"),
+            re.sub(r"/img/d_[0-9a-f]{8}/", "/img/{device_id}/",
+                   re.sub(r"^https?://[^/]+", "", doc["image_url"])).replace(digest, "{sha256}"),
         "reset": doc["reset"],
         "firmware": doc["firmware"],
         "led_enabled": doc["led_enabled"],
@@ -241,7 +242,7 @@ DIAG_PROBE_COLUMNS = ("diag_crash_stage", "diag_reset_reason", "diag_heap_min")
 
 def probe_effects(server, live, header, value):
     """Which stores and the log a single request header reaches."""
-    battery_path = os.path.join(live.state_dir, "battery_state.json")
+    battery_path = os.path.join(live.frame_dir, "battery_state.json")
     report_path = os.path.join(live.state_dir, "firmware", "device_report.json")
     before = (sha_of_file(battery_path), sha_of_file(report_path), len(server.stdout_text()))
     assert server.display(live.token, {header: value})[0] == 200
@@ -316,7 +317,7 @@ def test_telemetry_headers_reach_exactly_the_frozen_places(served, tmp_path_fact
 def test_battery_state_has_exactly_the_frozen_keys(served):
     live, server = served
     server.display(live.token, {"X-Battery-Mv": "3900"})
-    doc = read_json(os.path.join(live.state_dir, "battery_state.json"))
+    doc = read_json(os.path.join(live.frame_dir, "battery_state.json"))
     assert doc["battery_mv"] == 3900
     assert_matches_freeze(
         "battery_state_keys", FREEZE["battery_state_keys"]["keys"], sorted(doc))
@@ -369,7 +370,7 @@ def prepare_scenario(state_dir, scenario):
     "scenario", FREEZE["sleep_scenarios"]["scenarios"], ids=lambda s: s["name"])
 def test_sleep_scenarios_serve_the_frozen_sleep_s(scenario, tmp_path, servers):
     live = seed_live_like_state(str(tmp_path))
-    prepare_scenario(live.state_dir, scenario)
+    prepare_scenario(live.frame_dir, scenario)
     server = servers(live.state_dir)
     status, doc = server.display(live.token, scenario["headers"])
     assert status == 200
@@ -417,7 +418,7 @@ def replay_across_migration(live, servers, headers=POLL_HEADERS):
 
 
 def test_replay_response_is_identical_after_migration(tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path))
+    live = seed_live_like_state(str(tmp_path), moved=False)
     before, after, legacy, server_b = replay_across_migration(live, servers)
     assert after[0] == before[0]
     assert after[0]["image_hash"] == before[0]["image_hash"]
@@ -429,7 +430,7 @@ def test_replay_response_is_identical_after_migration(tmp_path, servers):
 
 
 def test_replay_keeps_the_frame_credentials(tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path))
+    live = seed_live_like_state(str(tmp_path), moved=False)
     registry = read_json(live.devices_path)["devices"]
     secret_hash = registry[live.mac]["secret_sha256"]
     replay_across_migration(live, servers)
@@ -445,7 +446,7 @@ def test_replay_keeps_the_frame_credentials(tmp_path, servers):
 
 @pytest.mark.parametrize("variant", ["saved_interval", "battery_parked"])
 def test_replay_sleep_s_survives_migration(variant, tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path))
+    live = seed_live_like_state(str(tmp_path), moved=False)
     if variant == "saved_interval":
         write_json(os.path.join(live.state_dir, "device_config.json"), {"wake_interval_s": 900})
     else:
@@ -463,7 +464,7 @@ def fleet_db_main_file(state_dir):
 
 
 def test_migration_reruns_change_nothing(tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path))
+    live = seed_live_like_state(str(tmp_path), moved=False)
     legacy = snapshot_dir(live.state_dir)
     migrate(live.state_dir)
     server_b = servers(live.state_dir)
@@ -479,7 +480,7 @@ def test_migration_reruns_change_nothing(tmp_path, servers):
 
 
 def test_fleet_db_row_matches_the_legacy_files(tmp_path):
-    live = seed_live_like_state(str(tmp_path))
+    live = seed_live_like_state(str(tmp_path), moved=False)
     legacy_hash = read_json(live.devices_path)["devices"][live.mac]["secret_sha256"]
     legacy_token = read_json(live.state_path)["tokens"][live.mac]
     migrate(live.state_dir)
