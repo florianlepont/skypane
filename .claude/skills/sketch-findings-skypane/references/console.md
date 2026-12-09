@@ -92,6 +92,7 @@ the shared tokens.
 | `--console-sidebar-w` | `196px` | the sidebar column; the shell grid, the docked unsaved-changes bar and the toast regions all read it |
 | `--console-control-h` | `30px` | the drawn height of a button, field, select, switch button, add chip and segmented track |
 | `--console-item-h` | `34px` | a sidebar item |
+| `--console-dialog-gap` | `24px` | the space between the last part of a dialog and its buttons |
 | `--console-row-h` | `36px` | a list row, a key-value row, a details summary, a version row |
 | `--console-table-row-h` | `34px` | a table row and its header |
 | `--console-list-w` | `360px` | the Fleet list column from 1200px |

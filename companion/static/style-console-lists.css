@@ -1226,45 +1226,55 @@
   }
 }
 
+/* Every dialog from 960px puts the same space between its last part and its buttons. The compact
+ * dialogs below set it on their actions row; the others (confirmations of the Frame section, the
+ * question and choice dialogs) take it here and drop the bar's own top padding. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console dialog.modal:not(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions {
+    margin-top: var(--console-dialog-gap);
+    padding-top: 0;
+  }
+}
+
 /* The short dialogs from 960px (rename, invite, reassign and the other compact ones): a 16px
  * title, a 13px muted label, a muted helper line under the field, controls at the control height
  * and the two buttons at their natural width (never under 76px) at the right edge, dismiss
  * first. The Reassign dialog has no sentence and no disclosure: what the change does is a box
  * of lines in view. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) {
     width: min(400px, 88%);
     padding: var(--space-md) var(--space-md) 0;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"])[open],
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) form {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"])[open],
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) form {
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__body {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body {
     display: flex;
     flex-direction: column;
     gap: calc(var(--space-md) + var(--space-xs));
     margin: 0;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__title {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__title {
     font-size: 16px;
     font-weight: var(--weight-semibold);
     line-height: 1.3;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__field {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__field {
     margin-top: var(--space-xs);
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__field > label {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__field > label {
     font-size: var(--console-caption-size);
     font-weight: var(--weight-regular);
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
@@ -1276,24 +1286,24 @@
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions {
     flex-direction: row-reverse;
     justify-content: flex-start;
     align-items: center;
     gap: var(--space-10);
-    margin: 0;
+    margin: calc(var(--console-dialog-gap) - var(--space-md)) 0 0;
     padding: 0 0 calc(var(--space-md) + var(--space-xs));
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > button,
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > form > button {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > button,
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > form > button {
     flex: 0 0 auto;
     min-width: 76px;
     padding-inline: var(--space-12);
     text-align: center;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > a.modal__dismiss {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > a.modal__dismiss {
     flex: 0 0 auto;
     min-width: 76px;
     padding-inline: var(--space-12);
@@ -1304,7 +1314,7 @@
     box-sizing: border-box;
   }
 
-  .dashboard-shell--console dialog.modal[id^="dlg-reassign"] :is(.modal__intro, .modal__more, .modal__close, [data-gate-hint]) {
+  .dashboard-shell--console dialog.modal:is([id^="dlg-reassign"], [id^="dlg-add-co-manager"]) :is(.modal__intro, .modal__more, .modal__close, [data-gate-hint]) {
     display: none;
   }
 
