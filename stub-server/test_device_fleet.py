@@ -306,7 +306,7 @@ def render_landscape(fleet):
     poll_cycle.run_once(
         snapshot=snapshot, state_dir=fleet.landscape.state_dir,
         geofence=os.path.join(REPO_ROOT, "server", "data", "runway3.json"),
-        reconcile_firmware=False, profile=profile)
+        profile=profile)
 
 
 def test_polled_landscape_image_is_served_raw_and_as_container(served):
@@ -336,7 +336,7 @@ def test_portrait_polling_still_works_after_a_landscape_cycle(served):
     fleet, server = served
     render_landscape(fleet)
     poll_cycle.run_once(
-        snapshot={}, state_dir=fleet.dev_a.state_dir, reconcile_firmware=False,
+        snapshot={}, state_dir=fleet.dev_a.state_dir,
         profile=hardware.get_profile(hardware.SIM_CLONE_KEY, SIM_ENV))
     assert len(panel_of(fleet.dev_a)) == LIVE_PANEL_BYTES
     doc = poll(server, fleet.dev_a)
