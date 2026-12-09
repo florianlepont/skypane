@@ -102,6 +102,7 @@ def test_adding_and_removing_a_co_manager_work_in_place_on_the_page(
         assert INVITED in srig.members()
         assert page.locator(srig.group + " .co-manager__email", has_text=INVITED).count() == 1
         page.locator(srig.group + " .co-manager__remove-btn").first.click()
+        page.locator("dialog.modal--confirm button.btn--danger:visible").click()
         page.wait_for_url("**/frame-settings?flash=*")
         assert LONG_CO not in srig.members() and INVITED in srig.members()
         assert page.locator(srig.group + " .co-manager__email", has_text=LONG_CO).count() == 0
