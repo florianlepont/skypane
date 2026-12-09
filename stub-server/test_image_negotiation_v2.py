@@ -26,7 +26,7 @@ from server import image_container
 @pytest.fixture
 def served(tmp_path):
     live = seed_live_like_state(str(tmp_path))
-    with open(os.path.join(live.state_dir, "panel.bin"), "wb") as fh:
+    with open(os.path.join(live.frame_dir, "panel.bin"), "wb") as fh:
         fh.write(deterministic_panel())
     server = FrameServer(live.state_dir)
     server.start()
@@ -84,7 +84,7 @@ def test_incompressible_panel_is_served_as_v1_to_a_v2_frame(served):
     live, server = served
     rng = random.Random(11)
     noise = rng.randbytes(PANEL_BYTES)
-    with open(os.path.join(live.state_dir, "panel.bin"), "wb") as fh:
+    with open(os.path.join(live.frame_dir, "panel.bin"), "wb") as fh:
         fh.write(noise)
     _, body = _body(server, live, "2")
     assert body == image_container.encode_container(noise, 1200, 1600)

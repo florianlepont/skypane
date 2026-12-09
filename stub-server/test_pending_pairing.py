@@ -252,9 +252,10 @@ def test_pending_frames_leave_live_state_alone(world):
                   if n not in allowed and not n.startswith(allowed_prefixes)}
     assert unexpected == set()
     assert not any(n.startswith("img" + os.sep) for n in after)
-    assert not os.path.exists(os.path.join(world.state_dir, "devices"))
+    assert os.listdir(os.path.join(world.state_dir, "devices")) == [world.live.device_id]
     for name in ("battery_state.json", "poll_state.json"):
-        assert after[name] == live_before[name]
+        key = os.path.join("devices", world.live.device_id, name)
+        assert after[key] == live_before[key]
 
 
 def test_pending_image_route_rejects_bad_paths(world):

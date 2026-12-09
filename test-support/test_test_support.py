@@ -329,7 +329,7 @@ def test_two_device_fleet_has_three_rows_and_own_directories(tmp_path):
     finally:
         conn.close()
     assert rows == {
-        fleet.live.mac: ".",
+        fleet.live.mac: "devices/" + fleet.live.id,
         fleet.dev_a.mac: "devices/" + fleet.dev_a.id,
         fleet.dev_b.mac: "devices/" + fleet.dev_b.id,
     }
@@ -353,21 +353,19 @@ def test_two_device_fleet_tokens_authenticate(tmp_path):
     assert len({d.token for d in (fleet.live, fleet.dev_a, fleet.dev_b)}) == 3
 
 
-def test_two_device_fleet_leaves_live_frame_files_untouched(tmp_path):
+def test_two_device_fleet_keeps_the_first_frames_files_as_seeded(tmp_path):
     import skypane_live_state as live
     import skypane_two_device_fleet as tdf
 
-    root = str(tmp_path)
-    live.seed_live_like_state(root, migrated=False)
-    before = live.snapshot_dir(root)
-    # Re-seeding the same directory rewrites the live files with the same
-    # content; compare content digests of the files only the live frame owns.
-    import shutil
-    shutil.rmtree(root)
-    tdf.seed_two_device_fleet(root)
-    after = live.snapshot_dir(root)
-    for rel, (digest, _mtime) in before.items():
-        assert after[rel][0] == digest, rel
+    plain = str(tmp_path / "plain")
+    fleet_root = str(tmp_path / "fleet")
+    live.seed_live_like_state(plain, migrated=False)
+    before = live.snapshot_dir(plain)
+    fleet = tdf.seed_two_device_fleet(fleet_root)
+    after = live.snapshot_dir(fleet.live.frame_dir)
+    # Adding the two frames does not touch what the first frame owns.
+    for name in ("panel.bin", "device_config.json", "battery_state.json", "poll_state.json"):
+        assert after[name][0] == before[name][0], name
 
 
 def test_two_device_fleet_landscape_device(tmp_path):

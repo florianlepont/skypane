@@ -29,6 +29,14 @@ def rig(app_server_in_process):
     return server, fleet, fx.admin_cookie(server.state_dir)
 
 
+@pytest.fixture
+def legacy_rig(app_server_in_process):
+    """The rig with the original frame still in the state root."""
+    server = app_server_in_process
+    fleet = pf.provision_fleet(server.state_dir, legacy_live=True)
+    return server, fleet, fx.admin_cookie(server.state_dir)
+
+
 def _root_snapshot(state_dir):
     """Relative path -> sha256 of every file under the state
     directory except the database and its journal files."""
@@ -152,8 +160,8 @@ def test_reassigning_the_live_frame_changes_only_the_owner(rig):
     assert after == before
 
 
-def test_retiring_the_live_frame_is_refused_and_audited(rig):
-    server, fleet, cookie = rig
+def test_retiring_the_live_frame_is_refused_and_audited(legacy_rig):
+    server, fleet, cookie = legacy_rig
     before = _root_snapshot(server.state_dir)
     status, headers, _ = _frame_post(server, cookie, fleet.live, "retire")
     assert status == 303

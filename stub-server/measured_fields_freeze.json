@@ -8,7 +8,7 @@
     "measured_by": "The image hash is how the validation tells a refreshed panel from an unchanged one; reset and firmware must stay inert on a healthy frame.",
     "image_hash_prefix": "sha256:",
     "image_hash_is_sha256_of_served_image": true,
-    "image_url_path_template": "/img/{sha256}.bin",
+    "image_url_path_template": "/img/{device_id}/{sha256}.bin",
     "reset": false,
     "firmware": null,
     "led_enabled": true

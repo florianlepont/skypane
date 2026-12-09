@@ -23,7 +23,7 @@ def fleet(tmp_path):
     state_dir = str(tmp_path / "state")
     os.makedirs(state_dir)
     with sim_hardware_env():
-        seeded = seed_two_device_fleet(state_dir, with_landscape=True)
+        seeded = seed_two_device_fleet(state_dir, with_landscape=True, legacy_live=True)
     return state_dir, seeded
 
 

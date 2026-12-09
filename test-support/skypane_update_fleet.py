@@ -19,7 +19,7 @@ import skypane_live_state as live_state
 from skypane_fw_image import build_image
 from skypane_two_device_fleet import _simulated_device, sim_hardware_env
 
-from server import device_dirs, fleet_db, hardware
+from server import fleet_db, hardware
 from server.firmware import registry as firmware_registry
 
 _FILL_BASE = 0x50
@@ -39,9 +39,8 @@ def seed_same_type_frames(state_dir: str, count: int) -> SimpleNamespace:
         owner_id = int(live_row["owner_user_id"])
         live = SimpleNamespace(
             id=str(live_row["id"]), mac=seeded.mac, secret_hex=seeded.secret_hex,
-            token=seeded.token, state_dir=state_dir, fill=None,
+            token=seeded.token, state_dir=state_dir, frame_dir=seeded.frame_dir, fill=None,
             hardware_type=hardware.LEGACY_KEY)
-        device_dirs.record_live_macs(state_dir, {seeded.mac})
         with sim_hardware_env(), fleet_db.transaction(conn):
             frames = [
                 _simulated_device(
