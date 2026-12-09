@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Admin console routes for the lifecycle area: reassign, retire and
-re-activate a frame, and the read-only Audit log page.
+"""Admin console routes for the lifecycle area: reassign and re-activate a
+frame, reset its settings, delete its history, and the read-only Audit log
+page.
 
 Security invariants:
 - Every frame action is admin-only and carries a CSRF token.
 - The frame id in the path is shape-checked before any lookup.
 - A reassign changes only the owner and removes the co-managers; it never
   touches a frame's files.
+- Resetting settings and deleting history touch only the frame's own
+  `device_config.json` and `history.db`, and write no archive copy of what a
+  deletion removes.
 - A frame's directory is wiped only while no poll for it can write: the busy
   guard holds the in-process lock and the cross-process poll-cycle lock.
 - The audit page has one GET route; nothing here changes or deletes a row.
@@ -22,14 +26,15 @@ from companion.console import flash as console_flash
 from companion.console import pairing as console_pairing
 from companion.console.pairing import owner_choice as _owner_choice
 from companion.pages import audit_page, fleet_page
-from server import device_dirs, fleet_db, fleet_ops
+from server import device_dirs, fleet_db, fleet_ops, frame_options
 
 # Same literals as companion/console/routes.py (which imports this module, so
 # it cannot be imported at module level); a test pins that the two agree.
 FRAME_ACTION_PREFIX = "/fleet/frames/"
-RETIRE_SUFFIX = "/retire"
 REACTIVATE_SUFFIX = "/reactivate"
 REASSIGN_SUFFIX = "/reassign"
+RESET_SETTINGS_SUFFIX = "/reset-settings"
+DELETE_HISTORY_SUFFIX = "/delete-history"
 LABEL_SUFFIX = "/label"
 PAIR_PREFIX = "/fleet/pair/"
 LABEL_PAGE_PREFIX = "/fleet/prepare/label/"
@@ -39,9 +44,9 @@ AUDIT_PATH = "/audit"
 OWNER_FIELD = "owner_user_id"
 
 FLASH_REASSIGNED = "lifecycle.reassigned"
-FLASH_RETIRED = "lifecycle.retired"
 FLASH_REACTIVATED = "lifecycle.reactivated"
-FLASH_LIVE_PROTECTED = "lifecycle.live_protected"
+FLASH_SETTINGS_RESET = "lifecycle.settings_reset"
+FLASH_HISTORY_DELETED = "lifecycle.history_deleted"
 FLASH_BUSY = "lifecycle.busy"
 FLASH_NOT_FOUND = "lifecycle.not_found"
 FLASH_OWNER_UNAVAILABLE = "lifecycle.owner_unavailable"
@@ -54,12 +59,6 @@ console_flash.register_flash(
     i18n.msg("admin_lifecycle.flash_reassigned", "Frame reassigned"),
     i18n.msg("admin_lifecycle.flash_reassigned_detail", "{frame} now belongs to {email}."))
 console_flash.register_flash(
-    FLASH_RETIRED, "success",
-    i18n.msg("admin_lifecycle.flash_retired", "Frame retired"),
-    i18n.msg(
-        "admin_lifecycle.flash_retired_detail",
-        "{frame} shows a retired screen at its next update. Its data is kept."))
-console_flash.register_flash(
     FLASH_REACTIVATED, "success",
     i18n.msg("admin_lifecycle.flash_reactivated", "Frame re-activated"),
     i18n.msg(
@@ -67,11 +66,18 @@ console_flash.register_flash(
         "Press Reset on the frame to show its pairing code now. Otherwise it "
         "appears at its next wake, up to 24 hours from now."))
 console_flash.register_flash(
-    FLASH_LIVE_PROTECTED, "error",
-    i18n.msg("admin_lifecycle.flash_action_refused", "Action refused"),
+    FLASH_SETTINGS_RESET, "success",
+    i18n.msg("admin_lifecycle.flash_settings_reset", "Settings reset"),
     i18n.msg(
-        "admin_lifecycle.flash_live_protected_detail",
-        "The live frame cannot be retired."))
+        "admin_lifecycle.flash_settings_reset_detail",
+        "{frame} is back to its default wake interval, image refresh and LED."))
+console_flash.register_flash(
+    FLASH_HISTORY_DELETED, "success",
+    i18n.msg("admin_lifecycle.flash_history_deleted", "History deleted"),
+    i18n.msg(
+        "admin_lifecycle.flash_history_deleted_detail",
+        "The flights seen, the battery measurements and the airline collection "
+        "of {frame} are erased."))
 console_flash.register_flash(
     FLASH_BUSY, "error",
     i18n.msg("admin_lifecycle.flash_frame_busy", "Frame is busy"),
@@ -166,7 +172,9 @@ def _frame_label(device):
 # ---- handlers -------------------------------------------------------------
 
 
-def handle_retire(h, m):
+def _frame_option(h, m, operation, action, flash_key):
+    """Run `operation` (a `frame_options` function) on the frame in the path
+    and answer with the frame's page and a flash."""
     device_id = m.captured
     if not device_dirs.DEVICE_ID_RE.match(device_id):
         return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
@@ -177,14 +185,30 @@ def handle_retire(h, m):
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
         label = _frame_label(device)
         try:
-            fleet_ops.retire_frame(conn, h.args.state_dir, device_id, audit.actor_for(h))
-        except fleet_ops.LiveFrameProtected:
-            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_LIVE_PROTECTED))
+            operation(conn, h.args.state_dir, device_id, audit.actor_for(h), busy_guard)
         except fleet_ops.NotFound:
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+        except fleet_ops.FrameBusy:
+            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_BUSY))
+        except _OPERATION_ERRORS as exc:
+            return _failed(conn, h, action, "device", device_id, exc)
     finally:
         conn.close()
-    return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_RETIRED, frame=label))
+    return h.redirect(
+        "%s?frame=%s" % (FLEET_PATH, device_id),
+        set_cookie=_back(flash_key, frame=label))
+
+
+def handle_reset_settings(h, m):
+    return _frame_option(
+        h, m, frame_options.reset_settings, frame_options.ACTION_RESET_SETTINGS,
+        FLASH_SETTINGS_RESET)
+
+
+def handle_delete_history(h, m):
+    return _frame_option(
+        h, m, frame_options.delete_history, frame_options.ACTION_DELETE_HISTORY,
+        FLASH_HISTORY_DELETED)
 
 
 def handle_label(h, m):
@@ -378,14 +402,17 @@ def handle_audit_get(h, m):
 
 ROUTES = (
     route_types.Route(
-        "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, RETIRE_SUFFIX),
-        handle_retire, route_types.ADMIN_ONLY, csrf=True),
-    route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, REACTIVATE_SUFFIX),
         handle_reactivate, route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, REASSIGN_SUFFIX),
         handle_reassign, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, RESET_SETTINGS_SUFFIX),
+        handle_reset_settings, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, DELETE_HISTORY_SUFFIX),
+        handle_delete_history, route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, LABEL_SUFFIX),
         handle_label, route_types.ADMIN_ONLY, csrf=True),

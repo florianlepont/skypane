@@ -81,7 +81,7 @@ def start_fleet_app(make_app_server, seed_extra=None, fake_providers=False):
     holder = {}
 
     def seed(state_dir):
-        fleet = seed_two_device_fleet(state_dir, with_landscape=True)
+        fleet = seed_two_device_fleet(state_dir, with_landscape=True, legacy_live=True)
         if seed_extra is not None:
             seed_extra(fleet)
         holder["fleet"] = fleet

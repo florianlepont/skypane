@@ -209,8 +209,8 @@ def test_the_route_needs_an_administrator(server):
     assert plain_user == 404
 
 
-def _seeded_fleet(server):
-    fleet = provision_fleet(server.state_dir)
+def _seeded_fleet(server, legacy_live=False):
+    fleet = provision_fleet(server.state_dir, legacy_live=legacy_live)
     when = NOW - timedelta(days=3)
     _seed_at(device_dir(server.state_dir, fleet.a1), [when, when + timedelta(hours=1)])
     _seed_at(device_dir(server.state_dir, fleet.b1), [when])
@@ -285,7 +285,7 @@ def test_a_retired_frame_with_kept_data_stays_readable(server):
 
 
 def test_the_live_frame_starts_at_the_recorded_cut_off(server):
-    fleet, cookie = _seeded_fleet(server)
+    fleet, cookie = _seeded_fleet(server, legacy_live=True)
     cut_off = NOW - timedelta(days=2)
     _record_cut_off(server, cut_off)
     live_rows = [cut_off - timedelta(days=1), cut_off, cut_off + timedelta(hours=1)]
@@ -304,7 +304,7 @@ def test_the_live_frame_starts_at_the_recorded_cut_off(server):
 
 
 def test_the_live_frame_carries_null_clean_without_a_recorded_instant(server):
-    fleet, cookie = _seeded_fleet(server)
+    fleet, cookie = _seeded_fleet(server, legacy_live=True)
     _seed_at(server.state_dir, [NOW - timedelta(days=1)])
 
     _status, _h, body = _get(server, "?frame=" + fleet.live, cookie)

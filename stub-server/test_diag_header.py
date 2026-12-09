@@ -128,12 +128,14 @@ def _without_clock(value):
     return value
 
 
-def read_state(device):
-    """The live frame's state files the field validation measures, minus
-    their timestamps."""
+def read_state(device, root):
+    """The state files the field validation measures (the frame's battery
+    reading and the fleet-wide OTA report), minus their timestamps."""
     out = {}
-    for name in ("battery_state.json", os.path.join("firmware", "device_report.json")):
-        path = os.path.join(device.state_dir, name)
+    for directory, name in (
+            (device.frame_dir, "battery_state.json"),
+            (root, os.path.join("firmware", "device_report.json"))):
+        path = os.path.join(directory, name)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
                 out[name] = _without_clock(json.load(fh))
@@ -291,9 +293,9 @@ def test_live_device_poll_stores_and_counts_like_a_fleet_frame(served):
     fleet, server = served
     poll(server, fleet.live, {"X-Diag": VALID})
     poll(server, fleet.live, {"X-Diag": INVALID["unknown_key"]})
-    stored = rows(fleet.live.state_dir)
+    stored = rows(fleet.live.frame_dir)
     assert any(diag_columns_of(r) == VALID_COLUMNS for r in stored)
-    assert dropped(fleet.live.state_dir)[0] == 1
+    assert dropped(fleet.live.frame_dir)[0] == 1
 
 
 DISTINCT = (
@@ -319,13 +321,13 @@ def test_live_state_files_are_identical_with_and_without_the_header(served):
     fleet, server = served
     extra = {"X-Battery-Mv": "3900"}
     poll(server, fleet.live, extra)
-    without = read_state(fleet.live)
-    files_without = state_files(fleet.live.state_dir)
+    without = read_state(fleet.live, fleet.live.state_dir)
+    files_without = state_files(fleet.live.frame_dir)
     assert without["battery_state.json"] == {"battery_mv": 3900}
     for variant, value in VARIANTS.items():
         poll(server, fleet.live, dict(extra, **{"X-Diag": value}))
-        assert read_state(fleet.live) == without, variant
-        assert state_files(fleet.live.state_dir) == files_without, variant
+        assert read_state(fleet.live, fleet.live.state_dir) == without, variant
+        assert state_files(fleet.live.frame_dir) == files_without, variant
 
 
 def test_the_header_leaves_no_trace_in_the_server_output(served):
@@ -359,15 +361,14 @@ def test_each_frames_events_land_only_in_its_own_database(served):
         ("crash", "wifi", 4, 11), ("failed_wake", "http", 5, 0)]
     assert summary(fleet.dev_b.state_dir) == [
         ("crash", "json", 9, 22), ("failed_wake", "blit", 6, 0)]
-    assert summary(fleet.live.state_dir) == [
+    assert summary(fleet.live.frame_dir) == [
         ("crash", "boot", 15, 33), ("failed_wake", "wifi", 7, 0)]
-    assert os.path.exists(os.path.join(fleet.live.state_dir, "history.db"))
-    for device in (fleet.dev_a, fleet.dev_b):
-        assert os.path.dirname(device.state_dir) == os.path.join(
+    for device in (fleet.dev_a, fleet.dev_b, fleet.live):
+        assert os.path.dirname(device.frame_dir) == os.path.join(
             fleet.live.state_dir, "devices")
-        assert os.path.exists(os.path.join(device.state_dir, "history.db"))
+        assert os.path.exists(os.path.join(device.frame_dir, "history.db"))
     for device, crash in ((fleet.dev_a, "wifi"), (fleet.dev_b, "json"), (fleet.live, "boot")):
-        stored = rows(device.state_dir)
+        stored = rows(device.frame_dir)
         assert [r["diag_crash_stage"] for r in stored] == [crash]
 
 

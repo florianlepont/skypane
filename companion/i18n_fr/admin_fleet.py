@@ -15,10 +15,8 @@ MESSAGES = {
         "Allumez un cadre. Quand son code d’association s’affiche à l’écran, "
         "choisissez Ajouter un cadre.",
     "admin_fleet.keep_retired": "Laisser retiré",
-    "admin_fleet.retire_frame_title": "Retirer «\u00a0%s\u00a0»\u00a0?",
     "admin_fleet.re_activate_frame_title": "Réactiver «\u00a0%s\u00a0»\u00a0?",
     "admin_fleet.prepare_a_frame": "Préparer un cadre",
-    "admin_fleet.reset_a_frame": "Réinitialiser un cadre",
     "admin_fleet.group_live": "En service",
     "admin_fleet.step_count": "Étape %d sur %d",
     "admin_fleet.step_prepare": "Préparer",
@@ -42,9 +40,7 @@ MESSAGES = {
     "admin_fleet.reassign": "Réattribuer",
     "admin_fleet.open_personal_view_aria": "Ouvrir la vue personnelle de %s",
     "admin_fleet.re_activate": "Réactiver",
-    "admin_fleet.retire_frame": "Retirer le cadre",
     "admin_fleet.re_activate_frame": "Réactiver le cadre",
-    "admin_fleet.keep_frame": "Garder le cadre",
     "admin_fleet.new_owner": "Nouveau propriétaire",
     "admin_fleet.reassign_frame_title": "Réattribuer «\u00a0%s\u00a0»\u00a0?",
     "admin_fleet.cancel": "Annuler",
@@ -52,10 +48,6 @@ MESSAGES = {
     "admin_fleet.reassign_co_managers_lose_access":
         "Les cogestionnaires perdent l’accès à ce cadre.",
     "admin_fleet.reassign_aria": "Réattribuer %s à un autre propriétaire",
-    "admin_fleet.retire_it_stops_updating":
-        "Il cesse de se mettre à jour et affiche un écran «\u00a0retiré\u00a0».",
-    "admin_fleet.retire_its_data_is_kept":
-        "Ses données sont conservées et vous pourrez le réactiver plus tard.",
     "admin_fleet.reactivate_settings_and_history_are_erased":
         "Ses réglages et son historique sont effacés.",
     "admin_fleet.reactivate_it_returns_to_pairing":
@@ -107,8 +99,4 @@ MESSAGES = {
     "admin_fleet.select_frame": "Sélectionnez un cadre",
     "admin_fleet.select_frame_hint":
         "Choisissez un cadre dans la liste pour voir son état et ses réglages.",
-    "admin_fleet.retire_this_frame": "Retirer ce cadre…",
-    "admin_fleet.retire_this_frame_hint":
-        "Le cadre n’affiche plus rien et libère son propriétaire.",
-    "admin_fleet.retire_this_frame_action": "Retirer…",
 }

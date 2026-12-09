@@ -234,7 +234,7 @@ def _case(persona, path, dialog=None, label=None):
 CASES = (
     _case("admin", "/fleet", None, "fleet"),
     _case("admin", "/pair-frame", None, "admin-pair-frame"),
-    _case("admin", "/fleet", "dlg-retire-{slug}", "fleet-retire-dialog"),
+    _case("admin", "/fleet?frame={owned}", "dlg-delete-history-{slug}", "fleet-delete-history-dialog"),
     _case("admin", "/users", None, "users"),
     _case("admin", "/users", "dlg-invite-user", "users-invite-dialog"),
     _case("admin", "/audit", None, "audit"),

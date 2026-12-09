@@ -1333,7 +1333,7 @@ class TestAfterTheLiveFrameMove:
         from server import live_frame_migrate
 
         state_dir = tmp_path / "state"
-        skypane_live_state.seed_live_like_state(str(state_dir))
+        skypane_live_state.seed_live_like_state(str(state_dir), moved=False)
         (state_dir / "gallery").mkdir()
         (state_dir / "gallery" / "x.png").write_bytes(b"png")
         conn = history_db.connect(str(state_dir))

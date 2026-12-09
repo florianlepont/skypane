@@ -18,7 +18,7 @@ NOW = 2_000_000_000.0
 def fleet(tmp_path):
     state_dir = str(tmp_path)
     with two_fleet.sim_hardware_env():
-        seeded = two_fleet.seed_two_device_fleet(state_dir)
+        seeded = two_fleet.seed_two_device_fleet(state_dir, legacy_live=True)
         yield seeded
 
 
@@ -91,7 +91,7 @@ def test_unknown_or_unrenderable_hardware_is_skipped(fleet, tmp_path):
 
 def test_landscape_hardware_is_skipped_while_simulation_is_off(tmp_path):
     with two_fleet.sim_hardware_env():
-        seeded = two_fleet.seed_two_device_fleet(str(tmp_path), with_landscape=True)
+        seeded = two_fleet.seed_two_device_fleet(str(tmp_path), with_landscape=True, legacy_live=True)
         devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
         keep, skipped = fleet_cycle.runnable_devices(devices, NOW, _env())
     assert seeded.landscape.id in {device_id for device_id, _ in skipped}
@@ -555,7 +555,7 @@ def test_overlapping_runs_never_space_requests_closer_than_the_budget(monkeypatc
 
 def test_landscape_hardware_is_kept_when_simulation_is_on(tmp_path):
     with two_fleet.sim_hardware_env():
-        seeded = two_fleet.seed_two_device_fleet(str(tmp_path), with_landscape=True)
+        seeded = two_fleet.seed_two_device_fleet(str(tmp_path), with_landscape=True, legacy_live=True)
         devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
         keep, skipped = fleet_cycle.runnable_devices(
             devices, NOW, {"SKYPANE_SIM_HARDWARE": "1"})

@@ -6794,11 +6794,6 @@ a.page-header__action:hover {
   margin-top: var(--space-md);
 }
 
-.fleet-retire .row__label {
-  color: var(--color-status-error);
-  font-weight: var(--weight-semibold);
-}
-
 .access-add .row__label {
   font-weight: var(--weight-semibold);
 }
@@ -7411,7 +7406,7 @@ button.row-menu__item {
   }
 }
 
-/* A phone stacks State, Settings, Access and then Diagnostics under the
+/* A phone stacks State, Settings, Access, Frame and then Diagnostics under the
  * frame's header row and the anchors: they count on from them, one step each. */
 @media (max-width: 959px) {
   .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(1) {
@@ -7426,8 +7421,12 @@ button.row-menu__item {
     --reveal-index: 4;
   }
 
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--diag {
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--options {
     --reveal-index: 5;
+  }
+
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--diag {
+    --reveal-index: 6;
   }
 }
 
