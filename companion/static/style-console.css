@@ -21,20 +21,24 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   /* The edge of an input, select or search field: at least 3:1 against the page, the sidebar
    * and the tint. The hairline above is for row separators only. */
   --console-line-strong: #79818F;
-  --console-sidebar-w: 176px;
-  --console-control-h: 28px;
-  --console-item-h: 28px;
-  --console-row-h: 34px;
-  --console-table-row-h: 32px;
-  --console-list-w: 320px;
+  --console-sidebar-w: 188px;
+  --console-control-h: 30px;
+  --console-item-h: 30px;
+  --console-row-h: 36px;
+  --console-table-row-h: 34px;
+  --console-list-w: 360px;
   /* The label column of a key-value row. */
-  --console-key-w: 11rem;
+  --console-key-w: 11.5rem;
+  /* The type scale: the page title, the text of rows, controls and headings, and a caption. */
+  --console-title-size: 19px;
+  --console-text-size: 14px;
+  --console-caption-size: 13px;
   --console-hit: 44px;
   --console-radius: 6px;
   /* Text size of a field under a coarse pointer: below 16px iPad Safari zooms the page on focus. */
   --console-field-touch-size: 16px;
-  --console-subheading-size: 11px;
-  --console-subheading-tracking: 0.06em;
+  --console-subheading-size: 13px;
+  --console-subheading-tracking: 0.05em;
 }
 
 /* Auto-dark: the colours only; the lengths do not depend on the theme. */
@@ -58,19 +62,19 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 }
 
 @media screen and (min-width: 960px) {
-  /* The Console type scale (page title 18, headings and body 13, captions 12), the flat
+  /* The Console type scale (page title 19, headings and body 14, captions 13), the flat
    * radius and shadow scale, and one flat fill and hairline for every surface. A shared
    * component reads these tokens, so it flattens without a rule of its own. Sizes that
    * inherit are computed at the body, so the scope sets its own text size too. The pill
    * radius and the spacing scale are deliberately not remapped: switches, dots and layout
    * keep their shape. */
   .dashboard-shell--console {
-    --font-page-title-size: 18px;
-    --font-heading-size: 13px;
-    --font-card-title-size: 13px;
-    --font-body-size: 13px;
-    --font-label-size: 13px;
-    --font-caption-size: 12px;
+    --font-page-title-size: var(--console-title-size);
+    --font-heading-size: var(--console-text-size);
+    --font-card-title-size: var(--console-text-size);
+    --font-body-size: var(--console-text-size);
+    --font-label-size: var(--console-text-size);
+    --font-caption-size: var(--console-caption-size);
     --tracking-title: -0.01em;
     --radius-control: 6px;
     --radius-card: 6px;
@@ -131,10 +135,10 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     font-size: var(--font-caption-size);
   }
 
-  /* The release list's head is as tall as its 22px chip whether or not a row has one, so the
+  /* The release list's head is as tall as its chip whether or not a row has one, so the
    * version and the count under it sit at the same offset in every row at the smaller type. */
   .dashboard-shell--console .update-item__head {
-    min-height: 22px;
+    min-height: 24px;
   }
 
   /* The shell grid: the sidebar column is the sidebar width and the page follows it. The
@@ -206,7 +210,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-top: 0;
   }
 
-  /* An item is 28px high at the label size; the current one is a plain tint with semi-bold
+  /* An item is the item height high at the label size; the current one is a plain tint with semi-bold
    * text, never an accent fill. The item rules sit on the scope and not on the sidebar, so a
    * sample of the item outside the sidebar looks the same. */
   .dashboard-shell--console .sidebar-link {
@@ -240,7 +244,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     background: color-mix(in srgb, var(--console-tint) 60%, transparent);
   }
 
-  /* Sign out is the last item of the column: the same 28px item, left aligned, no edge,
+  /* Sign out is the last item of the column: the same compact item, left aligned, no edge,
    * no fill. */
   .dashboard-shell--console .sidebar-footer .logout-form button {
     box-sizing: border-box;
@@ -271,7 +275,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
       calc(100% - var(--console-sidebar-w) - 2 * var(--space-3xl)));
   }
 
-  /* Compact controls: every button, input and select is drawn 28px high, whatever the
+  /* Compact controls: every button, input and select is drawn at the control height, whatever the
    * pointer. The base rules force 44px on both axes, so both minimums are overridden. */
   .dashboard-shell--console .btn {
     height: var(--console-control-h);
@@ -312,7 +316,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding-block: 0;
   }
 
-  /* A segmented control (a track of two to five choices) is 28px: 22px choices inside the
+  /* A segmented control (a track of two to five choices) is one control height: smaller choices inside the
    * 2px padding and 1px edge of the track. */
   .dashboard-shell--console .theme-form .theme-option {
     height: calc(var(--console-control-h) - 6px);
@@ -414,7 +418,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
  * a blur, a fill other than the page colour, or a radius above the Console radius. */
 @media screen and (min-width: 960px) {
   /* The list: group labels carry the sub-heading voice (set above for every section label)
-   * with a hairline above each group; rows are one 34px line. */
+   * with a hairline above each group; rows are one row-height line. */
   .dashboard-shell--console .fleet-list-group {
     margin: 0;
     padding-top: var(--space-sm);
@@ -440,13 +444,14 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     height: var(--console-row-h);
     min-height: var(--console-row-h);
     padding: 0 var(--space-sm);
+    gap: var(--space-6);
     border-radius: var(--radius-control);
   }
 
   .dashboard-shell--console .fleet-frame-row .row__text {
     flex-direction: row;
     align-items: baseline;
-    gap: var(--space-sm);
+    gap: var(--space-6);
     overflow: hidden;
   }
 
@@ -459,6 +464,29 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame-row .row__detail {
     flex: 1 1 0;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__value {
+    flex: none;
+    max-width: none;
+  }
+
+  /* The status dot already says an Online frame is online, so its word is not drawn. It is
+   * clipped like visually hidden text, never removed, so a screen reader still reads it. Every
+   * other status keeps its visible word. */
+  .dashboard-shell--console .fleet-frame-state[data-status="up_to_date"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .dashboard-shell--console .fleet-frame-row.is-selected .row__main {
@@ -472,6 +500,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   /* The list head: the title, a compact Prepare button, the quiet Reset link and search. */
   .dashboard-shell--console .fleet-list__head {
     gap: var(--space-sm);
+    border-bottom: 0;
   }
 
   .dashboard-shell--console .fleet-prepare-button,
@@ -489,7 +518,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   /* The frame page. The title is the page title, its state line a caption, its two icon
-   * buttons 28px boxes. */
+   * buttons compact boxes. */
   .dashboard-shell--console .fleet-split__main .fleet-head__state {
     margin-top: var(--space-xs);
     font-size: var(--font-caption-size);
@@ -506,10 +535,20 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame .fleet-blocks {
-    gap: var(--space-lg);
+    gap: 0;
+  }
+
+  /* A section after the first starts with one rule, 24px below the previous section and 16px
+   * above its heading: the heading, not a line under every row, tells sections apart. */
+  .dashboard-shell--console .fleet-frame .fleet-blocks > .group-block ~ .group-block,
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page) > * + :is(.group-block, .update-versions) {
+    margin-top: var(--space-lg);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .fleet-frame .fleet-blocks .section-label {
+    margin: 0 0 var(--space-sm);
     padding: 0 var(--space-sm);
   }
 
@@ -517,8 +556,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     margin-bottom: 0;
   }
 
-  /* A section of rows is a run of hairline-separated rows between two hairlines, on the page
-   * colour: the group loses its frame and radius, its rows keep their separators. */
+  /* A section of rows is a run of rows on the page colour: the group loses its frame and
+   * radius, and its rows carry no rule of their own (a row is told apart by its height and its
+   * hover tint). The one separator of a section is the rule above its heading, below. */
   .dashboard-shell--console .fleet-frame .group,
   .dashboard-shell--console .fleet-other .group,
   .dashboard-shell--console .fleet-versions .group,
@@ -526,8 +566,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .console-sample .group {
     overflow: visible;
     background: transparent;
-    border-width: 1px 0;
+    border-width: 0;
     border-radius: 0;
+  }
+
+  .dashboard-shell--console .group > .row + .row {
+    border-top: 0;
   }
 
   .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy, .console-sample) .group > .row {
@@ -580,16 +624,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
    * and a small dot, never a colour alone. */
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows {
     display: block;
-    border-block: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows > li {
     display: block;
     min-width: 0;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows > li + li {
-    border-top: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile {
@@ -714,10 +753,25 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__ui {
+    flex-flow: row wrap;
+    align-items: center;
     flex: none;
-    gap: var(--space-sm);
-    max-width: 26rem;
+    column-gap: var(--space-md);
+    row-gap: var(--space-sm);
+    max-width: 30rem;
     margin-inline-start: calc(var(--console-key-w) + var(--space-md));
+  }
+
+  /* The stepper and the 5, 15, 30, 60 strip share a line while the column holds both; the
+   * strip then gives way to the next line. Everything else under them takes a line of its own. */
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :not(.fleet-stepper, .fleet-presets) {
+    flex: 0 0 100%;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-presets {
+    flex: 0 1 15rem;
+    width: auto;
+    min-width: 12rem;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-stepper {
@@ -791,7 +845,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 }
 
 /* The one step of a wizard and its actions. The panel is the heading and one line of content on
- * the page colour; the actions sit at the right, Back before Continue, as 28px controls. */
+ * the page colour; the actions sit at the right, Back before Continue, as compact controls. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console .console-wizard__panel {
     margin: 0 0 var(--space-sm);
@@ -849,7 +903,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 }
 
 /* The base rule that centres a text-only button's capitals pads by a 44px box; the compact
- * button pads by its own 28px. */
+ * button pads by its own control height. */
 @media screen and (min-width: 960px) {
   @supports (text-box: trim-both cap alphabetic) and (padding: 1cap) {
     .dashboard-shell--console .btn:not(:has(> *)) {
@@ -858,204 +912,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 }
 
-/* System from 960px: one compact list of expandable rows, one per block, in place of the tiles
- * and the topic groups (both stay in the page for a phone). A row's summary is one 34px line
- * with the block's icon, its name, its state in words and its headline; the detail opens
- * below it as plain rows. The state word is secondary ink with a status dot, so colour is
- * never the only cue. */
-@media screen and (min-width: 960px) {
-  .dashboard-shell--console .fleet-tiles--system,
-  .dashboard-shell--console .system-topics {
-    display: none;
-  }
-
-  .dashboard-shell--console .system-list {
-    display: block;
-    margin: 0 0 var(--space-md);
-    border-bottom: 1px solid var(--console-line);
-  }
-
-  /* The list takes the tiles' place in the page opening: one step after the header. */
-  .dashboard-shell--console .dashboard-main .system-list.reveal {
-    --reveal-index: 1;
-  }
-
-  .dashboard-shell--console .system-list__row {
-    --list-tone: color-mix(in srgb, var(--color-text) 50%, transparent);
-    border-top: 1px solid var(--console-line);
-  }
-
-  .dashboard-shell--console .system-list__row[data-state="ok"] {
-    --list-tone: var(--color-status-ok);
-  }
-
-  .dashboard-shell--console .system-list__row[data-state="warn"] {
-    --list-tone: var(--color-status-warn);
-  }
-
-  .dashboard-shell--console .system-list__row[data-state="error"] {
-    --list-tone: var(--color-status-error);
-  }
-
-  .dashboard-shell--console .system-list__head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-sm);
-    box-sizing: border-box;
-    height: var(--console-row-h);
-    min-height: var(--console-row-h);
-    padding: 0 var(--space-sm);
-    border-radius: var(--radius-control);
-    color: var(--color-text);
-    list-style: none;
-  }
-
-  .dashboard-shell--console summary.system-list__head {
-    cursor: pointer;
-  }
-
-  .dashboard-shell--console summary.system-list__head::-webkit-details-marker {
-    display: none;
-  }
-
-  /* The disclosure marker: a chevron after the headline that turns when the row opens. */
-  .dashboard-shell--console summary.system-list__head::before {
-    content: "";
-    order: 9;
-    flex: none;
-    width: 6px;
-    height: 6px;
-    margin-inline: var(--space-xs);
-    border-right: 1.5px solid color-mix(in srgb, var(--color-text) 70%, transparent);
-    border-bottom: 1.5px solid color-mix(in srgb, var(--color-text) 70%, transparent);
-    transform: translateY(-2px) rotate(45deg);
-  }
-
-  .dashboard-shell--console .system-list__row[open] > summary.system-list__head::before {
-    transform: translateY(1px) rotate(-135deg);
-  }
-
-  .dashboard-shell--console summary.system-list__head:hover {
-    background: var(--console-tint);
-  }
-
-  .dashboard-shell--console .system-list__icon {
-    display: inline-flex;
-    flex: none;
-    width: 14px;
-    height: 14px;
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .dashboard-shell--console .system-list__icon svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .dashboard-shell--console .system-list__name {
-    flex: 0 0 var(--console-key-w);
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: var(--weight-semibold);
-  }
-
-  .dashboard-shell--console .system-list__state {
-    display: inline-flex;
-    align-items: center;
-    flex: 0 0 9rem;
-    gap: var(--space-6);
-    min-width: 0;
-    font-size: var(--font-caption-size);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-    white-space: nowrap;
-  }
-
-  .dashboard-shell--console .system-list__state::before {
-    content: "";
-    flex: none;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--list-tone);
-  }
-
-  .dashboard-shell--console .system-list__value {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* The detail: the block's card drawn as plain rows under the summary. A block with one card
-   * already said its name and verdict in the summary, so the card's own head is left out when
-   * the card has something else to show. */
-  .dashboard-shell--console .system-list__body {
-    padding: 0 var(--space-sm) var(--space-sm) calc(var(--space-sm) * 2 + 14px);
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .dashboard-shell--console .system-list__body > .sys-card:only-child:has(> :not(.sys-card__head)) > .sys-card__head {
-    display: none;
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card__head {
-    min-height: var(--console-row-h);
-    padding: 0;
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card__icon {
-    display: none;
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card + .sys-card {
-    border-top: 1px solid var(--console-line);
-  }
-
-  .dashboard-shell--console .system-list__body :is(.sys-card__facts, .sys-card__note, .sys-card__outcomes, .sys-card__table) {
-    padding-inline: 0;
-    border-top: 0;
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card__facts {
-    gap: 0;
-    padding-block: 0;
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card__facts > div {
-    align-items: center;
-    min-height: var(--console-table-row-h);
-    border-top: 1px solid var(--console-line);
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card__facts > div:first-child {
-    border-top: 0;
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card__outcomes > li {
-    padding-inline: 0;
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card__table :is(th, td) {
-    padding-inline: var(--space-sm);
-  }
-
-  .dashboard-shell--console .system-list__body .sys-card > .route-bar {
-    margin-inline: 0;
-  }
-}
-
 /* The remaining Console pages from 960px: the way back from Battery and Versions to the frame is
- * a 28px link, and Prepare a frame is plain steps (no card around them, a hairline between
- * them) with 28px controls. Nothing is hidden or reordered, and the markup is the page's own. */
+ * a compact link, and Prepare a frame is plain steps (no card around them, a hairline between
+ * them) with compact controls. Nothing is hidden or reordered, and the markup is the page's own. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console .fleet-back {
     min-height: var(--console-control-h);
@@ -1074,7 +933,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-radius: 0;
   }
 
-  /* The Percentage and Voltage switch is a 28px track of 24px choices, like the other segmented
+  /* The Percentage and Voltage switch is a compact track of smaller choices, like the other segmented
    * controls. */
   .dashboard-shell--console .battery-unit {
     gap: 2px;
@@ -1150,18 +1009,61 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
 /* The release surfaces from 960px: a frame's Versions page, the fleet release policy page with
  * its rollout bar, and Releases. A card is a section between two hairlines (the rollout card in
- * the colour of its state), the versions are plain rows and every button is 28px. The colours of
+ * the colour of its state), the versions are plain rows and every button is one control height. The colours of
  * the rollout segments, chips, dots and buttons are the pages' own. */
 @media screen and (min-width: 960px) {
+  /* A switch is drawn 32 by 18px with a 14px thumb, in a button as tall as a control; the
+   * track keeps its colours and its state words. */
+  .dashboard-shell--console button.switch {
+    box-sizing: border-box;
+    min-width: 32px;
+    width: 32px;
+    min-height: var(--console-control-h);
+    height: var(--console-control-h);
+    padding: 0;
+  }
+
+  .dashboard-shell--console .switch__track {
+    width: 32px;
+    height: 18px;
+  }
+
   .dashboard-shell--console .switch__thumb {
+    top: 1px;
+    left: 1px;
+    width: 14px;
+    height: 14px;
     box-shadow: none;
+  }
+
+  .dashboard-shell--console .switch[aria-checked="true"] .switch__thumb {
+    transform: translateX(14px);
+  }
+
+  /* The plus chip of an add row is a compact square, like a button. */
+  .dashboard-shell--console .row__chip {
+    width: var(--console-control-h);
+    height: var(--console-control-h);
+    margin-right: var(--space-sm);
+    border-radius: var(--radius-chip);
+  }
+
+  .dashboard-shell--console .row__chip svg {
+    width: 16px;
+    height: 16px;
   }
 
   .dashboard-shell--console :is(.update-cta, .update-hist__list, .update-hist__empty, .update-rollback, .update-confirm, .promote .group--panel) {
     overflow: visible;
     background: transparent;
-    border-width: 1px 0;
+    border-width: 1px 0 0;
     border-radius: 0;
+  }
+
+  /* The list of versions, or its empty note, sits under its own heading, which carries the
+   * section's rule. */
+  .dashboard-shell--console .update-versions :is(.update-hist__list, .update-hist__empty) {
+    border-width: 0;
   }
 
   /* The rollout card keeps its heavier outline in the colour of its state. */
@@ -1176,18 +1078,18 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console :is(.fleet-versions, .release-policy) .section-label,
   .dashboard-shell--console .update-versions .update-hist__title {
-    margin: 0 0 var(--space-xs);
+    margin: 0 0 var(--space-sm);
     padding: 0 var(--space-sm);
   }
 
   .dashboard-shell--console :is(.fleet-versions, .release-policy-page) {
     display: flex;
     flex-direction: column;
-    gap: var(--space-lg);
+    gap: 0;
   }
 
-  .dashboard-shell--console :is(.fleet-versions, .release-policy-page) :is(.group-block, .update-versions) {
-    margin: 0;
+  .dashboard-shell--console :is(.fleet-versions, .release-policy-page) > :is(.group-block, .update-versions) {
+    margin-bottom: 0;
   }
 
   /* A version is one line: the version and its chips, the date and the notes toggle. */
@@ -1215,7 +1117,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding: 0 var(--space-12);
   }
 
-  /* The hardware type switch of the policy page is a 28px track of 24px links. */
+  /* The hardware type switch of the policy page is a compact track of smaller links. */
   .dashboard-shell--console .release-type-nav .personalisation-nav__link {
     min-height: var(--console-control-h);
     padding: 2px;
@@ -1226,7 +1128,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     line-height: calc(var(--console-control-h) - 4px);
   }
 
-  /* The hardware type switch of Releases is a 28px track of 22px choices. */
+  /* The hardware type switch of Releases is a compact track of smaller choices. */
   .dashboard-shell--console .update-type-chooser .theme-option {
     min-height: calc(var(--console-control-h) - 6px);
     padding-block: 0;
@@ -1258,7 +1160,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
   }
 
-  /* The sidebar is the first dense stack: items 28px apart with a 44px target each, so the
+  /* The sidebar is the first dense stack: items a control height apart with a 44px target each, so the
    * targets overlap. The extension sits under the drawn controls (z-index -1 inside the
    * isolated sidebar), and every wrapper between the sidebar and its controls lets a tap
    * through, so a tap inside a drawn control reaches it and an extension takes only free
@@ -1313,19 +1215,19 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     inset: -11px 0;
   }
 
-  /* A field draws its 28px box with the edge inside the padding box (an inset shadow) and
+  /* A field draws its one control height box with the edge inside the padding box (an inset shadow) and
    * carries the hit area as a transparent border above and below, pulled back by the same
    * negative margin so nothing around it moves. The radius is elliptical so the padding
-   * box keeps its 6px corners inside the 8px border. */
+   * box keeps its 6px corners inside the hit-area border. */
   .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]),
   .dashboard-shell.dashboard-shell--console select {
     height: var(--console-hit);
     min-height: var(--console-hit);
-    margin-block: -8px;
-    border-width: 8px 0;
+    margin-block: calc((var(--console-control-h) - var(--console-hit)) / 2);
+    border-width: calc((var(--console-hit) - var(--console-control-h)) / 2) 0;
     border-color: transparent;
     padding-inline-start: calc(var(--space-sm) + 1px);
-    border-radius: var(--radius-control) / calc(var(--radius-control) + 8px);
+    border-radius: var(--radius-control) / calc(var(--radius-control) + (var(--console-hit) - var(--console-control-h)) / 2);
     font-size: var(--console-field-touch-size);
     background-clip: padding-box;
     box-shadow: inset 0 0 0 1px var(--console-line-strong);
@@ -1340,7 +1242,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   /* The Fleet page's stacks: the list head, the list body (a scroller), the frame's sections
-   * and the pending or retired step panel. Controls sit 28 to 34px apart, so their 44px
+   * and the pending or retired step panel. Controls sit a control height to a row height apart, so their 44px
    * targets overlap; the extension sits under the drawn controls (z-index -1 in the isolated
    * stack) and everything that is not a control lets a tap through, so a tap inside a drawn
    * control reaches it and an extension takes only free space. A dialog inside a stack keeps
@@ -1372,6 +1274,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame-row .row__main,
+  .dashboard-shell--console .fleet-frame .fleet-blocks .switch,
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main,
   .dashboard-shell--console .fleet-prepare-button,
@@ -1389,6 +1292,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame-row .row__main::after,
+  .dashboard-shell--console .fleet-frame .fleet-blocks .switch::after,
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile::after,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main::after,
   .dashboard-shell--console .fleet-prepare-button::after,
@@ -1404,7 +1308,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     z-index: -1;
   }
 
-  /* The System list is the same kind of stack: rows 34px apart, each summary with a 44px
+  /* The System list is the same kind of stack: rows a row height apart, each summary with a 44px
    * target under its neighbours' drawn boxes. */
   .dashboard-shell--console .system-list {
     isolation: isolate;
@@ -1465,7 +1369,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 }
 
 /* Forced colours paint a transparent border, so the field's hit-area border would show as a
- * heavy band. A field then goes back to a plain, bordered 28px box. */
+ * heavy band. A field then goes back to a plain, bordered one control height box. */
 @media screen and (min-width: 960px) and (any-pointer: coarse) and (forced-colors: active), screen and (min-width: 960px) and (pointer: coarse) and (forced-colors: active) {
   .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]),
   .dashboard-shell.dashboard-shell--console select {

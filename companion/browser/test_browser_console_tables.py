@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Console's flat lists and tables from 960px: Users, the Airline
-editor and Activity have no card, hairline rows of 34px (32px in a wide table) under a plain
-header, compact 28px filter chips, search fields, menus and pager buttons, and the Editor leads
+editor and Activity have no card, hairline rows of one row height (a table row height in a wide table) under a plain
+header, compact filter chips, search fields, menus and pager buttons, and the Editor leads
 every airline and type row with a 44 by 26px thumbnail or a dashed add slot (the dimmed inherited
 picture stays in a type row without a picture of its own). Touch draws the same boxes and adds
 only invisible 44px hit areas. The phone layout and the personal pages are measured as the
@@ -13,8 +13,8 @@ import pytest
 import fleet_console_support as fx
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
 from companion.browser.test_browser_console_helpers import (
-    assert_same_drawing, assert_touch_target, console_page, console_rig, drawn_rects,
-    resolve_in_scope, set_console_sheets_enabled)
+    CAPTION_PX, CONTROL_PX, ROW_PX, TABLE_ROW_PX, assert_same_drawing, assert_touch_target,
+    console_page, console_rig, drawn_rects, resolve_in_scope, set_console_sheets_enabled)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 from server import fleet_db
 
@@ -224,14 +224,14 @@ def _assert_flat(page, selector):
 
 
 def _assert_plain_header(page, selector, edge_selector=None):
-    """Transparent, 12px semi-bold, a 1px bottom hairline in the Console line colour (on
+    """Transparent, caption size semi-bold, a 1px bottom hairline in the Console line colour (on
     `edge_selector` when the table draws it on the header row)."""
     line = _colour(page, "--console-line")
     found = _styles(page, selector)
     assert found, selector
     for item in found:
         assert item["bg"] == TRANSPARENT, (selector, item)
-        assert item["fontSize"] == 12 and item["weight"] >= 600, (selector, item)
+        assert item["fontSize"] == CAPTION_PX and item["weight"] >= 600, (selector, item)
     for item in _styles(page, edge_selector or selector):
         assert item["borderBottom"] == "1px" and item["borderBottomColor"] == line, (selector, item)
 
@@ -243,26 +243,27 @@ def _heights(page, selector):
 # --- Users ----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_users_list_form_is_flat_hairline_rows_of_at_least_34px(new_context, rig, theme):
+def test_users_list_form_is_flat_rows_of_at_least_row_height(new_context, rig, theme):
+    # A row carries no rule of its own (checked on every swept page by the feedback tests).
     with console_page(new_context, rig.server, "/users", MID, theme=theme) as page:
         assert page.locator("thead").is_hidden()
         for selector in (".users-table", ".users-table tbody", ".users-row", ".users-section"):
             _assert_flat(page, selector)
         heights = _heights(page, ".users-row")
         assert len(heights) == 4
-        assert all(34 <= h < 54 for h in heights), heights
+        assert all(ROW_PX <= h < 54 for h in heights), heights
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_users_table_form_has_32px_rows_under_a_plain_header(new_context, rig, theme):
+def test_users_table_form_has_table_rows_under_a_plain_header(new_context, rig, theme):
     with console_page(new_context, rig.server, "/users", WIDE, theme=theme) as page:
         assert page.locator("thead").is_visible()
         for selector in (".users-table", ".users-row"):
             _assert_flat(page, selector)
         heights = _heights(page, ".users-table tbody .users-row")
-        assert len(heights) == 4 and all(abs(h - 32) <= 1 for h in heights), heights
+        assert len(heights) == 4 and all(abs(h - TABLE_ROW_PX) <= 1 for h in heights), heights
         _assert_plain_header(page, ".users-col")
-        assert abs(_heights(page, "thead tr")[0] - 32) <= 1
+        assert abs(_heights(page, "thead tr")[0] - TABLE_ROW_PX) <= 1
 
 
 @pytest.mark.parametrize("theme", THEMES)
@@ -292,7 +293,7 @@ def test_the_users_table_keeps_its_table_roles(new_context, rig):
 # --- the Editor -----------------------------------------------------------------------------
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_editor_table_has_32px_rows_under_a_plain_header(new_context, rig, theme):
+def test_the_editor_table_has_table_rows_under_a_plain_header(new_context, rig, theme):
     with console_page(new_context, rig.server, EDITOR, WIDE, theme=theme) as page:
         _open_group(page)
         table = "table.airlines-table:not(.airlines-table--gaps)"
@@ -300,11 +301,11 @@ def test_the_editor_table_has_32px_rows_under_a_plain_header(new_context, rig, t
         for selector in (table, table + " tbody", table + " tr.airlines-row"):
             _assert_flat(page, selector)
         rows = _heights(page, table + " tr.airlines-row")
-        assert len(rows) > 30 and all(31 <= h <= 34 for h in rows), rows
+        assert len(rows) > 30 and all(TABLE_ROW_PX - 1 <= h <= TABLE_ROW_PX + 2 for h in rows), rows
         sub = _heights(page, table + " tr.airlines-subrow")
-        assert len(sub) == 3 and all(31 <= h <= 34 for h in sub), sub
+        assert len(sub) == 3 and all(TABLE_ROW_PX - 1 <= h <= TABLE_ROW_PX + 2 for h in sub), sub
         _assert_plain_header(page, table + " thead th", table + " thead tr")
-        assert abs(_heights(page, table + " thead tr")[0] - 32) <= 1
+        assert abs(_heights(page, table + " thead tr")[0] - TABLE_ROW_PX) <= 1
 
 
 @pytest.mark.parametrize("theme", THEMES)
@@ -340,27 +341,26 @@ def test_a_closed_group_hides_its_type_rows_and_a_filtered_group_is_hidden(new_c
 
 @pytest.mark.parametrize("viewport", (WIDE, MID), ids=("1280", "1000"))
 @pytest.mark.parametrize("theme", THEMES)
-def test_activity_is_flat_hairline_rows_with_a_12px_secondary_line(
+def test_activity_is_flat_rows_without_rules_with_a_caption_size_secondary_line(
         new_context, rig, theme, viewport):
     with console_page(new_context, rig.server, "/audit", viewport, theme=theme) as page:
         for selector in (".audit-cards", ".audit-event"):
             _assert_flat(page, selector)
         heights = _heights(page, ".audit-event__row")
-        assert len(heights) == 50 and all(34 <= h <= 40 for h in heights), heights[:3]
+        assert len(heights) == 50 and all(ROW_PX <= h <= ROW_PX + 6 for h in heights), heights[:3]
         ages = _styles(page, ".audit-event__when .time-value__age")
-        assert ages and all(item["fontSize"] == 12 for item in ages)
-        line = _colour(page, "--console-line")
+        assert ages and all(item["fontSize"] == CAPTION_PX for item in ages)
         rows = page.evaluate(
             "() => [...document.querySelectorAll('.audit-event + .audit-event')].map("
-            "e => getComputedStyle(e).borderTopColor + ' ' + getComputedStyle(e).borderTopWidth)")
-        assert rows and set(rows) == {line + " 1px"}, rows[:2]
+            "e => getComputedStyle(e).borderTopWidth)")
+        assert rows and set(rows) == {"0px"}, rows[:2]
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_activity_pager_buttons_are_28px(new_context, rig, theme):
+def test_the_activity_pager_buttons_are_control_height(new_context, rig, theme):
     with console_page(new_context, rig.server, "/audit", WIDE, theme=theme) as page:
         pager = _styles(page, ".audit-pager .text-link")
-        assert len(pager) == 1 and abs(pager[0]["height"] - 28) <= 0.5, pager
+        assert len(pager) == 1 and abs(pager[0]["height"] - CONTROL_PX) <= 0.5, pager
         edge = _colour(page, "--console-line-strong")
         assert pager[0]["borderColor"] == edge, pager
 
@@ -368,20 +368,20 @@ def test_the_activity_pager_buttons_are_28px(new_context, rig, theme):
 # --- filter bars, chips, search fields, row menus -------------------------------------------
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_filter_chips_and_the_search_field_are_28px_with_the_strong_edge(
+def test_filter_chips_and_the_search_field_are_control_height_with_the_strong_edge(
         new_context, rig, theme):
     with console_page(new_context, rig.server, EDITOR, WIDE, theme=theme) as page:
         edge = _colour(page, "--console-line-strong")
         search = _styles(page, ".filter-bar__search input")
-        assert len(search) == 1 and search[0]["height"] == 28, search
+        assert len(search) == 1 and search[0]["height"] == CONTROL_PX, search
         assert search[0]["borderColor"] == edge, search
         chips = _styles(page, ".filter-bar--scroll-chips .filter-chip__box")
-        assert len(chips) >= 4 and all(abs(c["height"] - 28) <= 0.5 for c in chips), chips
+        assert len(chips) >= 4 and all(abs(c["height"] - CONTROL_PX) <= 0.5 for c in chips), chips
     with console_page(new_context, rig.server, "/audit", WIDE, theme=theme) as page:
         track = _styles(page, ".filter-bar__chips")
-        assert len(track) == 1 and abs(track[0]["height"] - 28) <= 0.5, track
+        assert len(track) == 1 and abs(track[0]["height"] - CONTROL_PX) <= 0.5, track
         chips = _styles(page, ".filter-bar__chips .filter-chip")
-        assert len(chips) == 7 and all(abs(c["height"] - 28) <= 0.5 for c in chips), chips
+        assert len(chips) == 7 and all(abs(c["height"] - CONTROL_PX) <= 0.5 for c in chips), chips
         # The current chip keeps a non-colour cue besides its fill.
         current = page.locator(".filter-bar__chips .filter-chip--current")
         assert current.count() == 1 and current.get_attribute("aria-current") is not None
@@ -393,14 +393,14 @@ _MENU_ITEMS = """() => [...document.querySelectorAll('.users-row .row-menu[open]
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_a_row_menu_is_a_28px_trigger_and_a_flat_panel_with_a_kept_danger_item(
+def test_a_row_menu_is_a_compact_trigger_and_a_flat_panel_with_a_kept_danger_item(
         new_context, rig, theme):
     with console_page(new_context, rig.server, "/users", WIDE, theme=theme) as page:
         triggers = page.locator(".users-row .row-menu__toggle")
         assert triggers.count() == 3
         for index in range(triggers.count()):
             box = triggers.nth(index).bounding_box()
-            assert box["width"] == 28 and box["height"] == 28, box
+            assert box["width"] == CONTROL_PX and box["height"] == CONTROL_PX, box
             assert triggers.nth(index).get_attribute("aria-label")
         triggers.nth(0).click()
         panel = page.locator(".users-row .row-menu[open] .row-menu__panel")
@@ -422,7 +422,7 @@ def test_a_row_menu_is_a_28px_trigger_and_a_flat_panel_with_a_kept_danger_item(
         set_console_sheets_enabled(page, True)
 
 
-def test_the_editor_buttons_and_menus_are_28px(new_context, rig):
+def test_the_editor_buttons_and_menus_are_control_size(new_context, rig):
     with console_page(new_context, rig.server, EDITOR, WIDE, theme="light") as page:
         _open_group(page)
         for selector in (GROUP + " .row-menu__toggle", SUBROWS + " .airlines-act--icon",
@@ -430,9 +430,9 @@ def test_the_editor_buttons_and_menus_are_28px(new_context, rig):
             found = _styles(page, selector)
             assert found, selector
         menus = _styles(page, GROUP + " .row-menu__toggle")
-        assert all(item["width"] == 28 and item["height"] == 28 for item in menus), menus
+        assert all(item["width"] == CONTROL_PX and item["height"] == CONTROL_PX for item in menus), menus
         changes = _styles(page, SUBROWS + " label.airlines-act--icon")
-        assert changes and all(item["width"] == 28 and item["height"] == 28 for item in changes)
+        assert changes and all(item["width"] == CONTROL_PX and item["height"] == CONTROL_PX for item in changes)
 
 
 @pytest.mark.parametrize("path", ("/airlines", "/flights"))

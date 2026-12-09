@@ -8,6 +8,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import CAPTION_PX, TABLE_ROW_PX, px
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _set_ui_theme,
     seed_state_dir)
@@ -109,7 +110,8 @@ _TABLE = """(sel) => {
 @pytest.mark.parametrize("scheme", THEMES)
 @pytest.mark.parametrize("lang", LANGS)
 @pytest.mark.parametrize("path,sel,head_size", [
-    ("/users", ".users-table", "12px"), ("/airlines/manage", ".airlines-table", "12px")])
+    ("/users", ".users-table", px(CAPTION_PX)),
+    ("/airlines/manage", ".airlines-table", px(CAPTION_PX))])
 def test_console_tables_have_the_quiet_header_and_tall_rows(
         new_context, server, path, sel, head_size, lang, scheme):
     context, page = _open(new_context, server, "admin", path, None, VIEWPORT_DESKTOP, lang, scheme)
@@ -118,8 +120,8 @@ def test_console_tables_have_the_quiet_header_and_tall_rows(
         assert out["heads"], path
         for head in out["heads"]:
             assert head["size"] == head_size and head["weight"] == "600" and head["upper"] == "none", head
-        # A Console table row is 32px (`--console-table-row-h`); the rows are no longer tall.
-        assert out["rows"] and min(out["rows"]) >= 32, out["rows"]
+        # A Console table row is `--console-table-row-h`; the rows are no longer tall.
+        assert out["rows"] and min(out["rows"]) >= TABLE_ROW_PX, out["rows"]
     finally:
         context.close()
 

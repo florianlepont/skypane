@@ -11,8 +11,8 @@ from console_manifest import console_manifest
 
 from companion.browser.test_browser_console_helpers import (
     COARSE_QUERIES, CONSOLE_SHEET_PREFIX, assert_touch_target, backdrop_offenders,
-    capture_computed, console_mismatches, console_page, console_rig,
-    resolve_in_scope, set_console_sheets_enabled)
+    CAPTION_PX, CONTROL_PX, SUBHEADING_PX, TEXT_PX, TITLE_PX, capture_computed, console_mismatches, console_page,
+    console_rig, px, resolve_in_scope, set_console_sheets_enabled)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
 
 pytestmark = pytest.mark.browser
@@ -57,13 +57,13 @@ def test_the_console_type_scale_reaches_a_console_page_only(new_context, rig, th
         sheets = page.eval_on_selector_all(
             "link[rel=stylesheet]", "links => links.map(l => l.getAttribute('href'))")
         assert sheets[-1].startswith(CONSOLE_SHEET_PREFIX)
-        assert page.locator("main h1").first.evaluate(_FONT_SIZE) == "18px"
-        assert page.locator("main .entity-count").first.evaluate(_FONT_SIZE) == "13px"
+        assert page.locator("main h1").first.evaluate(_FONT_SIZE) == px(TITLE_PX)
+        assert page.locator("main .entity-count").first.evaluate(_FONT_SIZE) == px(TEXT_PX)
         probe = {"kind": "color", "token": "--console-page", "expected": PAGE_COLOUR[theme]}
         result = resolve_in_scope(page, [probe])[0]
         assert result["problem"] is None and result["actual"] == result["expected"]
     with console_page(new_context, rig.server, "/fleet", VIEWPORT_DESKTOP, theme=theme) as page:
-        assert page.locator(".fleet-frame-row .row__label").first.evaluate(_FONT_SIZE) == "13px"
+        assert page.locator(".fleet-frame-row .row__label").first.evaluate(_FONT_SIZE) == px(TEXT_PX)
 
 
 def test_the_auto_dark_theme_serves_the_dark_console_page_colour(new_context, rig):
@@ -157,7 +157,7 @@ def test_sub_headings_are_small_bold_uppercase_in_the_text_colour(new_context, r
     for route, page in _pages(new_context, rig, theme):
         for heading in page.evaluate(_SUBHEADINGS):
             assert (heading["size"], heading["weight"], heading["transform"]) == (
-                "11px", "700", "uppercase"), (route, heading)
+                px(SUBHEADING_PX), "700", "uppercase"), (route, heading)
             assert heading["tracking"] > 0 and heading["colour"] == heading["ink"], (
                 route, heading)
             found.append(heading["text"])
@@ -165,16 +165,16 @@ def test_sub_headings_are_small_bold_uppercase_in_the_text_colour(new_context, r
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_secondary_lines_are_twelve_pixels(new_context, rig, theme):
+def test_secondary_lines_are_caption_size(new_context, rig, theme):
     sizes = []
     for route, page in _pages(new_context, rig, theme):
         sizes += [(route, c["text"], c["size"]) for c in page.evaluate(_CAPTIONS)]
     assert sizes
-    assert [s for s in sizes if s[2] != "12px"] == []
+    assert [s for s in sizes if s[2] != px(CAPTION_PX)] == []
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_buttons_inputs_and_selects_are_28px_with_the_stronger_edge(new_context, rig, theme):
+def test_buttons_inputs_and_selects_are_control_height_with_the_stronger_edge(new_context, rig, theme):
     edge = {"kind": "color", "token": "--console-line-strong", "expected": EDGE_COLOUR[theme]}
     buttons, fields = [], []
     for route, page in _pages(new_context, rig, theme):
@@ -187,8 +187,8 @@ def test_buttons_inputs_and_selects_are_28px_with_the_stronger_edge(new_context,
         fields += [(route, f) for f in facts["field"]]
     assert buttons and fields
     for route, control in buttons + fields:
-        assert abs(control["height"] - 28) <= 1, (route, control)
-        assert control["font"] == "13px", (route, control)
+        assert abs(control["height"] - CONTROL_PX) <= 1, (route, control)
+        assert control["font"] == px(TEXT_PX), (route, control)
 
 
 @pytest.mark.parametrize("theme", THEMES)
@@ -224,7 +224,7 @@ _DIALOG_FACTS = """d => { const s = getComputedStyle(d); const b = getComputedSt
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_a_dialog_is_flat_with_an_unblurred_backdrop_and_28px_buttons(new_context, rig, theme):
+def test_a_dialog_is_flat_with_an_unblurred_backdrop_and_compact_buttons(new_context, rig, theme):
     buttons = []
     for trigger in ("dlg-rename-", "dlg-add-co-manager-"):
         with console_page(new_context, rig.server, _path(rig, "frame"), VIEWPORT_DESKTOP,
@@ -236,7 +236,7 @@ def test_a_dialog_is_flat_with_an_unblurred_backdrop_and_28px_buttons(new_contex
             assert facts["radius"] <= 6 and facts["shadow"] == "none", trigger
             assert facts["filter"] in ("none", ""), trigger
             buttons += facts["buttons"] + facts["fields"]
-    assert len(buttons) >= 4 and all(abs(h - 28) <= 1 for h in buttons), buttons
+    assert len(buttons) >= 4 and all(abs(h - CONTROL_PX) <= 1 for h in buttons), buttons
 
 
 # --- touch: the same drawn size, an invisible 44px hit area -------------------------------
@@ -257,11 +257,11 @@ _DRAWN = """el => {
 }"""
 
 TOUCH_CASES = (
-    pytest.param("/airlines/manage", "main a.btn", "13px", id="button"),
-    pytest.param("/airlines/manage", "main .airlines-missing__add", "13px", id="icon-button"),
-    pytest.param("frame", "main input.fleet-minutes", "13px", id="input"),
-    pytest.param("/users", "main select", "13px", id="select"),
-    pytest.param("frame", "main .theme-option:not(.theme-option--active)", "12px", id="segment"),
+    pytest.param("/airlines/manage", "main a.btn", px(TEXT_PX), id="button"),
+    pytest.param("/airlines/manage", "main .airlines-missing__add", px(TEXT_PX), id="icon-button"),
+    pytest.param("frame", "main input.fleet-minutes", px(TEXT_PX), id="input"),
+    pytest.param("/users", "main select", px(TEXT_PX), id="select"),
+    pytest.param("frame", "main .theme-option:not(.theme-option--active)", px(CAPTION_PX), id="segment"),
 )
 
 
@@ -305,13 +305,13 @@ _FIELD_FACTS = """el => { const s = getComputedStyle(el); const r = el.getBoundi
           shadow: s.boxShadow}; }"""
 
 
-def test_a_field_keeps_a_plain_visible_28px_box_under_forced_colours_on_a_touch_screen(
+def test_a_field_keeps_a_plain_visible_compact_box_under_forced_colours_on_a_touch_screen(
         new_context, rig):
     with console_page(new_context, rig.server, _path(rig, "frame"), VIEWPORT_DESKTOP,
                       coarse=True, forced_colors="active") as page:
         facts = page.locator("main input.fleet-minutes").first.evaluate(_FIELD_FACTS)
     assert facts["border"] == "1px" and facts["margin"] == "0px"
-    assert abs(facts["height"] - 28) <= 1 and facts["shadow"] == "none"
+    assert abs(facts["height"] - CONTROL_PX) <= 1 and facts["shadow"] == "none"
 
 
 def test_a_focused_field_draws_its_ring_on_the_drawn_box_for_every_pointer(new_context, rig):
