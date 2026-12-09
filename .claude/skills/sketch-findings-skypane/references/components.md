@@ -68,7 +68,7 @@ browser test. Tokens: `tokens-and-theming.md`.
 
 The components that look different inside the Console (`dashboard-shell--console`) are described once, in
 [console.md](console.md#components); the base entries above stay the contract everywhere else. That file holds the
-toasts, key-value rows and the tiles drawn as rows, the back link, the wizard progress and step, the lists and
+toasts, key-value rows and the tiles drawn as rows, the back link, the lists and
 tables, the details list, the Editor thumbnail and dashed slot, and, under
 [Other Console controls and patterns](console.md#other-console-controls-and-patterns), the filter bar and chips, the
 row menu, the segmented switch, the plain steps and the release surfaces. The Console-only elements, the stacks of

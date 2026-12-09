@@ -402,10 +402,7 @@ dot that is never the only cue) and its muted line, an optional Details link and
 the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
 no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
 under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
-A pending frame's screen shows the wizard layout: the count in words ("Step 3 of 4"), a four-step progress
-(Prepare, Flash, Pair, Online; Prepare and Flash done, Pair current by `aria-current="step"`, semi-bold and the
-accent bar) above the one panel with its Pair frame action. It is a picture of where the frame stands: no Back
-or Continue and no step logic. Touch: see [console.md](console.md#touch).
+A pending frame's screen is the title, then one row: the Pair frame action with "Ready to pair" as its line. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
 (`.system-list`, `pages/system_list.py`, one native `details` row per tile, in the tiles' order, with the app's
@@ -725,8 +722,7 @@ It does not render `.page-section`, the fleet tiles (`.fleet-tile`, regular and 
 pages that use them (`components.md`).
 
 The Console family has its own page, `/components/console` (`pages/components_console.py`), a Console
-page in the real Console look with every Console variant and the interactive four-state wizard sample
-(Back, Continue and Finish are in-page links, no step logic); [console.md](console.md#components) lists its samples.
+page in the real Console look with every Console variant; [console.md](console.md#components) lists its samples.
 
 ## Opening splash
 

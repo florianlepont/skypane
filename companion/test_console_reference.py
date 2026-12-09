@@ -430,13 +430,13 @@ def _selector_matches(root, selector):
 
 def test_the_components_table_matches_the_served_page(reference_text, served_page):
     rows, _h2, _h3 = _table(reference_text, COMPONENTS_HEADER)
-    assert len(rows) >= 9
+    assert len(rows) >= 8
     assert _sample_problems(reference_text, served_page) == []
 
 
-def test_the_page_has_the_nine_families_the_table_must_cover(served_page):
+def test_the_page_has_the_eight_families_the_table_must_cover(served_page):
     ids = [family.attrs["id"] for family in served_page.select("section.console-family")]
-    assert len(ids) == 9 and len(set(ids)) == 9
+    assert len(ids) == 8 and len(set(ids)) == 8
 
 
 def test_an_unknown_class_and_an_unknown_sample_id_are_reported(reference_text, served_page):

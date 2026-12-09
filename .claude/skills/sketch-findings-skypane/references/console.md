@@ -64,7 +64,6 @@ is the one place its rules are written; the page that shows every variant in the
 | Many things with several columns | [Table](#table) | rows with columns faked by spacing |
 | Blocks of detail most readers skip, state first | [Details row](#details-row) | tiles with a topic group below |
 | Return from a frame screen to the list between 960 and 1199px | [Back link](#back-link) | the phone's frame chips |
-| Where a thing stands in a known sequence | [Wizard progress](#wizard-progress), with the [Wizard step](#wizard-step) panel when the step is its own screen | a numbered card |
 | A picture beside a name | [Editor thumbnail](#editor-thumbnail), or the [Dashed slot](#dashed-slot) when it is missing | a large picture |
 | Something just happened | [Toast](#toast) | a dialog |
 | Anything else: buttons, fields, switches, filters, menus, steps | [Other Console controls and patterns](#other-console-controls-and-patterns) | a new look for a shared component |
@@ -126,7 +125,7 @@ The scope also re-declares shared tokens, so every shared component flattens wit
 | Role | Size | Weight | Used for |
 |------|------|--------|----------|
 | Page title | 19px | bold, tracking -0.01em | the one page heading |
-| Heading, card title | 14px | semi-bold | headings inside a page, dialog titles, the wizard panel title |
+| Heading, card title | 14px | semi-bold | headings inside a page, dialog titles |
 | Body, label | 14px | regular | rows, fields, controls, sidebar items |
 | Caption | 13px | regular, secondary ink | a row's detail line, state words, hints, Activity and Editor figures |
 | Table header | 13px | semi-bold, secondary ink in the Editor | the head row of a table |
@@ -146,8 +145,6 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 | Table | `.users-table` | 34px rows | [sample](/components/console#components-console-table) |
 | Details row | `.system-list__row` | 36px summary, 14px icon | [sample](/components/console#components-console-details-rows) |
 | Back link | `.console-back` | 30px high, 16px chevron | [sample](/components/console#components-console-back-link) |
-| Wizard progress | `.console-wizard__progress`, `.console-wizard__step` | 3px bar, 13px label | [sample](/components/console#components-console-wizard) |
-| Wizard step | `.console-wizard__panel`, `.console-wizard__actions` | 30px actions | [sample](/components/console#components-wizard-step-2) |
 | Editor thumbnail | `.airlines-lead` | 44 by 26px | [sample](/components/console#components-console-editor-pictures) |
 | Dashed slot | `.airlines-missing__slot` | 44 by 26px | [sample](/components/console#components-console-editor-pictures) |
 | Toast | `.toast` | flat, 6px radius | [sample](/components/console#components-console-toast) |
@@ -219,20 +216,6 @@ replaces the tiles and the topic groups, which a phone keeps. A row with no card
 at the top of a frame screen. It is shown from 960 to 1199px, where the list and a frame are two screens and the
 phone's frame chips are hidden; elsewhere its `hidden` attribute keeps it out of layout and out of the accessibility
 tree. The Battery and Versions pages have their own 30px back link to the frame (`.fleet-back`).
-
-### Wizard progress
-
-`wizard_progress_html` in `companion/ui/console_only.py`: the count in words ("Step 3 of 4"), then one bar and one
-label per step. A step before the current one carries `data-step="done"`, the current one `aria-current="step"`
-(semi-bold, text colour); done and current bars are drawn in the accent colour, the others in `--console-line`. The
-words are the cue that does not rely on colour. A pending frame shows the four steps (Prepare, Flash, Pair, Online)
-with no Back or Continue and no step logic.
-
-### Wizard step
-
-The one panel under the progress: a heading and one line of content between two hairlines, then the actions at the
-right, Back as a secondary and Continue or Finish as a primary 30px button. The Console components page shows four
-states whose actions are in-page links; the sample has no step logic.
 
 ### Editor thumbnail
 

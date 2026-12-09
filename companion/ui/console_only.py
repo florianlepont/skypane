@@ -71,32 +71,6 @@ def back_link_html():
         escape(i18n.t(_FLEET)))
 
 
-def _step_html(label, index, current_index):
-    """One step of the progress: done before the current one, `aria-current` on it."""
-    if index < current_index:
-        attrs = ' data-step="done"'
-    elif index == current_index:
-        attrs = ' aria-current="step"'
-    else:
-        attrs = ""
-    return '<li class="console-wizard__step"%s>%s</li>' % (attrs, escape(label))
-
-
-def wizard_progress_html(step_labels, current_index, count_text):
-    """The progress of a wizard: the count in words ("Step 3 of 4"), then the steps in order
-    with those before `current_index` done and that one current. The count and the
-    `aria-current` mark are the cues that do not rely on colour. Presentational only: nothing
-    here moves between steps."""
-    if not 0 <= current_index < len(step_labels):
-        raise ValueError("the current step %r is not one of the %d steps" % (
-            current_index, len(step_labels)))
-    steps = "".join(_step_html(label, i, current_index) for i, label in enumerate(step_labels))
-    return wrap_html(
-        "div", "console-wizard__progress",
-        '<p class="console-wizard__count">%s</p><ol class="console-wizard__steps">%s</ol>' % (
-            escape(count_text), steps))
-
-
 def helper_html(message):
     """The muted line under a dialog's field, shown in place of nothing on a phone."""
     return wrap_html("div", "modal__helper", escape(i18n.t(message)))

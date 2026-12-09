@@ -896,84 +896,13 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: none;
   }
 
-  /* The pending and retired screens: the one step panel is a flat row under the progress. */
+  /* The pending and retired screens: the one action panel is a flat row under the title. */
   .dashboard-shell--console .fleet-other {
     margin-top: var(--space-sm);
   }
-
-  /* The progress of a wizard: the count in words, then one bar and label per step. Done
-   * and current steps draw their bar in the accent colour; the current label is semi-bold in
-   * the text colour, the others secondary. The count and `aria-current` carry the state. */
-  .dashboard-shell--console .console-wizard__progress {
-    display: block;
-    margin: 0 0 var(--space-sm);
-  }
-
-  .dashboard-shell--console .console-wizard__count {
-    margin: 0 0 var(--space-xs);
-    font-size: var(--font-caption-size);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .dashboard-shell--console .console-wizard__steps {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: var(--space-xs);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .dashboard-shell--console .console-wizard__step {
-    min-width: 0;
-    padding-top: var(--space-xs);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border-top: 3px solid var(--console-line);
-    font-size: var(--font-caption-size);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .dashboard-shell--console .console-wizard__step[data-step="done"] {
-    border-top-color: var(--color-accent);
-  }
-
-  .dashboard-shell--console .console-wizard__step[aria-current="step"] {
-    border-top-color: var(--color-accent);
-    font-weight: var(--weight-semibold);
-    color: var(--color-text);
-  }
 }
 
-/* The one step of a wizard and its actions. The panel is the heading and one line of content on
- * the page colour; the actions sit at the right, Back before Continue, as compact controls. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console .console-wizard__panel {
-    margin: 0 0 var(--space-sm);
-    padding: var(--space-sm) 0;
-    border-block: 1px solid var(--console-line);
-    border-radius: 0;
-    font-size: var(--font-body-size);
-  }
-
-  .dashboard-shell--console .console-wizard__panel > h3 {
-    margin: 0 0 var(--space-xs);
-    font-size: var(--font-heading-size);
-    font-weight: var(--weight-semibold);
-  }
-
-  .dashboard-shell--console .console-wizard__panel > p {
-    margin: 0;
-  }
-
-  .dashboard-shell--console .console-wizard__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-sm);
-  }
-
   /* The Console components page: a sample holder spaces its sample and a family spaces its
    * section. Neither draws anything; the page's own shell is what makes the sample look like
    * the Console. */
@@ -994,9 +923,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     max-width: var(--console-sidebar-w);
   }
 
-  .dashboard-shell--console .console-wizard + .console-wizard {
-    margin-top: var(--space-lg);
-  }
 
   /* The System view's second footer link, for the Console only. */
   .dashboard-shell--console .fleet-system-footer__console {

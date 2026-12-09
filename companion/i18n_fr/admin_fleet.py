@@ -18,16 +18,12 @@ MESSAGES = {
     "admin_fleet.re_activate_frame_title": "Réactiver «\u00a0%s\u00a0»\u00a0?",
     "admin_fleet.prepare_a_frame": "Préparer un cadre",
     "admin_fleet.group_live": "En service",
-    "admin_fleet.step_count": "Étape %d sur %d",
-    "admin_fleet.step_prepare": "Préparer",
-    "admin_fleet.step_flash": "Flasher",
-    "admin_fleet.step_pair": "Associer",
-    "admin_fleet.step_online": "En ligne",
     "admin_fleet.group_pending": "En attente d’appairage",
     "admin_fleet.group_retired": "Retirés",
     "admin_fleet.search_frames": "Rechercher parmi %d cadres",
     "admin_fleet.all_frames_n": "Tous les cadres (%d)",
     "admin_fleet.no_frame_found": "Aucun cadre trouvé",
+    "admin_fleet.ready_to_pair": "Prêt à être associé",
     "admin_fleet.reactivate_wake_hint":
         "Le cadre affichera son code à son prochain réveil (24\u00a0h au plus). "
         "Appuyez sur Reset pour le relancer tout de suite.",
