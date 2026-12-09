@@ -16,6 +16,7 @@ import fleet_console_support as fx
 from companion import prefs
 from companion_markup import parse_html
 from console_manifest import console_manifest
+from skypane_contrast_check import WCAG_AA_UI_COMPONENT, contrast_ratio
 from skypane_test_support import REPO_ROOT
 
 SKILL_DIR = os.path.join(REPO_ROOT, ".claude", "skills", "sketch-findings-skypane")
@@ -27,6 +28,16 @@ CONSOLE_ROUTE = "/components/console"
 COLOURS_HEADER = ("Token", "Light", "Dark", "Used for")
 LENGTHS_HEADER = ("Token", "Value", "Used for")
 INDEX_HEADER = ("File", "Read when")
+COMPONENTS_HEADER = ("Component", "Class", "Drawn size", "Sample")
+CONTRAST_HEADER = ("Edge against", "Light", "Dark")
+SECTIONS = (
+    "Scope and breakpoints", "Rules that never bend", "Which component for which job", "Tokens",
+    "Type scale", "Components", "Touch", "Contrast and focus", "Where it is checked")
+SECTIONS_WITH_SUBHEADINGS = ("Tokens", "Components", "Touch")
+CONTRAST_ROWS = {
+    "the page": "--console-page", "the sidebar": "--console-sidebar", "the tint": "--console-tint"}
+EDGE_TOKEN = "--console-line-strong"
+PATH_SUFFIXES = (".py", ".css", ".js", ".json", ".md")
 
 _CODE_SPAN = re.compile(r"`([^`]+)`")
 _ONE_CODE_SPAN = re.compile(r"^`([^`]+)`$")
@@ -259,3 +270,267 @@ def _routes_named(text):
 def test_the_route_the_reference_names_is_a_real_administrator_page(reference_text, served_page):
     assert _routes_named(reference_text) == [CONSOLE_ROUTE]
     assert served_page.select_one("main h1").text() == "Console components"
+
+
+# --- Headings and links ----------------------------------------------------------------------
+
+
+def _headings(text):
+    """Every heading of `text` as `(level, title)`."""
+    found = []
+    for line in text.splitlines():
+        match = re.match(r"^(#{1,6}) +(.+?) *$", line)
+        if match:
+            found.append((len(match.group(1)), match.group(2)))
+    return found
+
+
+def _slug(title):
+    """The GitHub-style anchor of a heading: lower case, punctuation other than hyphens
+    removed, spaces turned into hyphens."""
+    return re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+
+
+def _links(text):
+    """`(label, target)` of every Markdown link outside a code span."""
+    return re.findall(r"\[([^\]]*)\]\(([^)\s]+)\)", _CODE_SPAN.sub("", text))
+
+
+def _link_problems(text, base_dir, only=lambda target: True):
+    """Links of `text` (a document in `base_dir`) that do not resolve: a file that is not there,
+    a fragment that is no heading of its target, a route other than the Console page."""
+    problems = []
+    for _label, target in _links(text):
+        if not only(target) or "://" in target:
+            continue
+        if target.startswith("/"):
+            if target.split("#")[0] != CONSOLE_ROUTE:
+                problems.append("unknown route %s" % target)
+            continue
+        name, _hash, fragment = target.partition("#")
+        path = os.path.normpath(os.path.join(base_dir, name)) if name else None
+        if name and not os.path.isfile(path):
+            problems.append("broken link %s" % target)
+            continue
+        if fragment:
+            body = _read(path) if path else text
+            slugs = [_slug(title) for _level, title in _headings(body)]
+            if fragment not in slugs:
+                problems.append("broken fragment %s" % target)
+    return problems
+
+
+def test_the_sections_are_the_agreed_ones_in_order(reference_text):
+    headings = _headings(reference_text)
+    assert [title for level, title in headings if level == 1] == ["The Console design system"]
+    assert tuple(title for level, title in headings if level == 2) == SECTIONS
+
+
+def test_every_heading_slug_is_unique_and_sub_headings_sit_in_three_sections(reference_text):
+    headings = _headings(reference_text)
+    slugs = [_slug(title) for _level, title in headings]
+    assert len(slugs) == len(set(slugs)), sorted({s for s in slugs if slugs.count(s) > 1})
+    parent = ""
+    for level, title in headings:
+        if level == 2:
+            parent = title
+        if level == 3:
+            assert parent in SECTIONS_WITH_SUBHEADINGS, (title, parent)
+
+
+def test_every_link_of_the_reference_resolves(reference_text):
+    assert _link_problems(reference_text, REFERENCES_DIR) == []
+
+
+def test_every_link_to_the_reference_from_the_skill_resolves():
+    names = ["SKILL.md"] + ["references/" + n for n in sorted(os.listdir(REFERENCES_DIR))
+                            if n.endswith(".md")]
+    for name in names:
+        path = os.path.join(SKILL_DIR, name)
+        problems = _link_problems(_read(path), os.path.dirname(path),
+                                  only=lambda target: "console.md" in target)
+        assert problems == [], (name, problems)
+
+
+def test_a_broken_file_link_and_a_broken_fragment_are_reported(reference_text):
+    file_problems = _link_problems(
+        reference_text + "\n[x](no-such-reference.md)\n", REFERENCES_DIR)
+    assert file_problems == ["broken link no-such-reference.md"]
+    fragment_problems = _link_problems(
+        reference_text + "\n[x](tokens-and-theming.md#no-such-heading)\n", REFERENCES_DIR)
+    assert fragment_problems == ["broken fragment tokens-and-theming.md#no-such-heading"]
+    own = _link_problems(reference_text + "\n[x](#no-such-heading)\n", REFERENCES_DIR)
+    assert own == ["broken fragment #no-such-heading"]
+
+
+# --- Paths ---------------------------------------------------------------------------------
+
+
+def _path_problems(text):
+    """Code spans that name a repository file which is not there. A span with a slash is a path
+    from the repository root; a bare name must be a sibling reference."""
+    problems = []
+    for span in _CODE_SPAN.findall(text):
+        if not span.endswith(PATH_SUFFIXES) or "*" in span or "<" in span or " " in span:
+            continue
+        base = REPO_ROOT if "/" in span else REFERENCES_DIR
+        if not os.path.isfile(os.path.join(base, span)):
+            problems.append("missing path %s" % span)
+    return problems
+
+
+def test_every_file_the_reference_names_exists(reference_text):
+    assert _path_problems(reference_text) == []
+
+
+def test_a_missing_path_and_a_bare_file_name_are_reported(reference_text):
+    damaged = reference_text + "\n`companion/no_such_file.py` and `style-console.css`\n"
+    assert _path_problems(damaged) == [
+        "missing path companion/no_such_file.py", "missing path style-console.css"]
+
+
+# --- The components table against the served page -------------------------------------------
+
+
+def _sample_problems(text, root):
+    """Problems of the Components table: a class that is not drawn on the page, a Sample link
+    that is not an id of the page, a family of the page that has no Sample link."""
+    rows, _h2, _h3 = _table(text, COMPONENTS_HEADER)
+    problems, linked = [], set()
+    for cells in rows:
+        name, classes, sample = cells[0], cells[1], cells[3]
+        if classes != "none":
+            selectors = _CODE_SPAN.findall(classes)
+            if not selectors:
+                problems.append("%s: no selector in the Class cell" % name)
+            for selector in selectors:
+                if not _selector_matches(root, selector):
+                    problems.append("%s: unknown class %s" % (name, selector))
+        if sample == "none":
+            continue
+        link = re.match(r"^\[[^\]]+\]\(%s#([\w-]+)\)$" % re.escape(CONSOLE_ROUTE), sample)
+        if not link:
+            problems.append("%s: the Sample cell is not a link to the page" % name)
+        elif not root.select("#" + link.group(1)):
+            problems.append("%s: unknown sample id %s" % (name, link.group(1)))
+        else:
+            linked.add(link.group(1))
+    for family in root.select("section.console-family"):
+        if family.attrs["id"] not in linked:
+            problems.append("family %s has no entry" % family.attrs["id"])
+    return problems
+
+
+def _selector_matches(root, selector):
+    try:
+        return bool(root.select(selector))
+    except ValueError:
+        return False
+
+
+def test_the_components_table_matches_the_served_page(reference_text, served_page):
+    rows, _h2, _h3 = _table(reference_text, COMPONENTS_HEADER)
+    assert len(rows) >= 9
+    assert _sample_problems(reference_text, served_page) == []
+
+
+def test_the_page_has_the_nine_families_the_table_must_cover(served_page):
+    ids = [family.attrs["id"] for family in served_page.select("section.console-family")]
+    assert len(ids) == 9 and len(set(ids)) == 9
+
+
+def test_an_unknown_class_and_an_unknown_sample_id_are_reported(reference_text, served_page):
+    unknown_class = reference_text.replace("`.console-back`", "`.console-nope`", 1)
+    assert _sample_problems(unknown_class, served_page) == [
+        "Back link: unknown class .console-nope"]
+    unknown_id = reference_text.replace("#components-console-toast", "#components-console-nope", 1)
+    problems = _sample_problems(unknown_id, served_page)
+    assert "Toast: unknown sample id components-console-nope" in problems
+
+
+def test_a_family_without_an_entry_is_reported(reference_text, served_page):
+    row = [line for line in reference_text.splitlines()
+           if "#components-console-toast" in line and line.startswith("| ")]
+    assert len(row) == 1
+    damaged = reference_text.replace(row[0] + "\n", "")
+    assert _sample_problems(damaged, served_page) == [
+        "family components-console-toast has no entry"]
+
+
+# --- Contrast ------------------------------------------------------------------------------
+
+
+def _contrast_problems(text, section):
+    """Differences between the contrast table and the ratios of the manifest's edge colour
+    against the page, the sidebar and the tint."""
+    rows, _h2, _h3 = _table(text, CONTRAST_HEADER)
+    problems, seen = [], set()
+    for cells in rows:
+        label = cells[0]
+        token = CONTRAST_ROWS.get(label)
+        if token is None:
+            problems.append("%s: unknown row" % label)
+            continue
+        seen.add(label)
+        for theme, cell in (("light", cells[1]), ("dark", cells[2])):
+            ratio = contrast_ratio(
+                section["colors"][theme][EDGE_TOKEN], section["colors"][theme][token])
+            if cell != "%.2f" % ratio:
+                problems.append("%s %s is %r, the manifest gives %.2f" % (label, theme, cell, ratio))
+            if ratio < WCAG_AA_UI_COMPONENT:
+                problems.append("%s %s is below 3:1" % (label, theme))
+    problems += ["%s: missing row" % label for label in CONTRAST_ROWS if label not in seen]
+    return problems
+
+
+def test_the_contrast_table_is_what_the_manifest_gives(reference_text):
+    assert _contrast_problems(reference_text, console_manifest()) == []
+
+
+def test_a_changed_contrast_value_is_reported_by_row(reference_text):
+    line = [ln for ln in reference_text.splitlines() if ln.startswith("| the sidebar |")]
+    assert len(line) == 1
+    first = re.search(r"\d\.\d\d", line[0]).group(0)
+    damaged = reference_text.replace(line[0], line[0].replace(first, "9.99", 1))
+    problems = _contrast_problems(damaged, console_manifest())
+    assert len(problems) == 1 and problems[0].startswith("the sidebar light is '9.99'")
+
+
+# --- Nothing that must not be published ----------------------------------------------------
+
+HYGIENE_PATTERNS = {
+    "decision identifier": r"\b(?:OD|D)-\d{1,3}\b",
+    "phase number": r"\bPhase\s+\d+",
+    "requirement identifier": r"\bCON-\d+",
+    "threat identifier": r"\bT-\d+(?:-\d+)+",
+    "plan artefact": r"\b\d+(?:\.\d+)?-\d+-(?:PLAN|SUMMARY|CONTEXT|RESEARCH)",
+    "plan number": r"\b[Pp]lan\s+\d+-\d+",
+    "web address": r"://",
+    "MAC address": r"\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b",
+    "e-mail address": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+}
+
+
+def _hygiene_problems(text):
+    return ["%s: %s" % (name, hit.group(0)) for name, pattern in HYGIENE_PATTERNS.items()
+            for hit in re.finditer(pattern, text)]
+
+
+def test_the_reference_holds_no_identifier_address_or_mail(reference_text):
+    assert _hygiene_problems(reference_text) == []
+
+
+@pytest.mark.parametrize("sentence, expected", [
+    ("The rule of D-31 applies.", "decision identifier: D-31"),
+    ("Owner question OD-16.", "decision identifier: OD-16"),
+    ("Shipped in Phase 79.", "phase number: Phase 79"),
+    ("Requirement CON-04.", "requirement identifier: CON-04"),
+    ("Threat T-79-21.", "threat identifier: T-79-21"),
+    ("See 79-08-PLAN.md.", "plan artefact: 79-08-PLAN"),
+    ("Done in plan 79-07.", "plan number: plan 79-07"),
+    ("See https://example.test/x.", "web address: ://"),
+    ("Frame aa:bb:cc:00:00:01 here.", "MAC address: aa:bb:cc:00:00:01"),
+    ("Write to someone@example.test.", "e-mail address: someone@example.test"),
+])
+def test_each_kind_of_forbidden_text_is_reported_by_name(reference_text, sentence, expected):
+    assert _hygiene_problems(reference_text + "\n" + sentence + "\n") == [expected]
