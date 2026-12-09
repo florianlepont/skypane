@@ -28,6 +28,8 @@ REDRAW_CAPTION = i18n.msg(
     "The frame still checks for new data at its wake interval.")
 REDRAW_SHORTER_LABEL = i18n.msg("display.redraw_period_shorter", "Shorter period")
 REDRAW_LONGER_LABEL = i18n.msg("display.redraw_period_longer", "Longer period")
+REDRAW_UNIT_MIN = i18n.msg("display.wake_interval_unit_min", "min")
+REDRAW_UNIT_HOUR = i18n.msg("display.redraw_period_unit_h", "h")
 _CHOICE_LABELS = {
     900: i18n.msg("display.redraw_period_15_min", "15 min"),
     1800: i18n.msg("display.redraw_period_30_min", "30 min"),
@@ -37,6 +39,18 @@ _CHOICE_LABELS = {
     21600: i18n.msg("display.redraw_period_6_h", "6 h"),
     43200: i18n.msg("display.redraw_period_12_h", "12 h"),
 }
+_MINUTES_PER_HOUR = 60
+
+
+def choice_number_and_unit(period_s):
+    """The number the stepper's field shows for one period and the (not yet
+    translated) unit that follows the field: whole hours from one hour up."""
+    minutes = period_s // _MINUTES_PER_HOUR
+    if minutes >= _MINUTES_PER_HOUR:
+        return str(minutes // _MINUTES_PER_HOUR), REDRAW_UNIT_HOUR
+    return str(minutes), REDRAW_UNIT_MIN
+
+
 # The cost, said honestly. The first names both delays; the second is for a
 # frame whose wake interval is not known; the third for a period the server
 # ignores because it is not longer than the wake interval.
@@ -91,10 +105,16 @@ def _choices():
 
 
 def _options_html(selected):
-    return "".join(
-        '<option value="%s"%s>%s</option>' % (
-            escape_html(value), " selected" if value == selected else "", escape_html(label))
-        for value, label in _choices())
+    """The list that posts. Each option also names the number and the unit the
+    stepper draws (the field shows the number, the unit follows it)."""
+    parts = []
+    for value, label in _choices():
+        number, unit = choice_number_and_unit(int(value))
+        parts.append(
+            '<option value="%s" data-number="%s" data-unit="%s"%s>%s</option>' % (
+                escape_html(value), number, escape_html(i18n.t(unit)),
+                " selected" if value == selected else "", escape_html(label)))
+    return "".join(parts)
 
 
 def _step_button_html(delta, label, disabled):
@@ -114,19 +134,22 @@ def _stepper_html(selected, error_attrs):
     values = [value for value, _label in _choices()]
     labels = dict(_choices())
     position = values.index(selected)
+    number, unit = choice_number_and_unit(int(selected))
     return (
         '<span class="fleet-stepper fleet-stepper--choice %s" role="group" '
         'data-choice-control>%s'
         '<input type="text" id="%s" class="fleet-minutes fleet-choice" readonly '
         'role="spinbutton" data-choice-input value="%s" aria-valuemin="0" '
         'aria-valuemax="%d" aria-valuenow="%d" aria-valuetext="%s" '
-        'aria-labelledby="%s"%s>%s'
+        'aria-labelledby="%s"%s>'
+        '<span class="fleet-unit" aria-hidden="true" data-choice-unit>%s</span>%s'
         '<span class="visually-hidden" role="status" aria-live="polite" '
         'data-choice-live></span></span>') % (
         ui_base.JS_GATE_CLASS,
         _step_button_html(-1, REDRAW_SHORTER_LABEL, position == 0),
-        REDRAW_VALUE_ID, escape_html(labels[selected]), len(values) - 1, position,
+        REDRAW_VALUE_ID, number, len(values) - 1, position,
         escape_html(labels[selected]), REDRAW_LABEL_ID, error_attrs,
+        escape_html(i18n.t(unit)),
         _step_button_html(1, REDRAW_LONGER_LABEL, position == len(values) - 1))
 
 

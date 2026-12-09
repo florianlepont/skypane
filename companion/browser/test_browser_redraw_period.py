@@ -37,7 +37,7 @@ TEXTS = {
         "wake_heading": "Wake interval",
     },
     "fr": {
-        "label": "Rafraîchissement de l’image", "default": "15 min", "one_hour": "1 h",
+        "label": "Actualisation", "default": "15 min", "one_hour": "1 h",
         "default_sentence": (
             "Un nouvel avion apparaît au plus tard après 15 min ; un changement de "
             "réglage au plus tard après 10 min."),
@@ -68,8 +68,21 @@ def _open(new_context, server, viewport, lang, redraw_s=None):
     return context, page
 
 
-def _shown(page):
+UNIT = IMAGE_TILE + " [data-choice-unit]"
+
+
+def _field(page):
+    """What the field itself holds: the number alone."""
     return page.locator(VALUE).input_value()
+
+
+def _unit(page):
+    return page.locator(UNIT).inner_text()
+
+
+def _shown(page):
+    """The choice as a person reads it: the field's number, then the unit after the field."""
+    return _field(page) + " " + _unit(page)
 
 
 def _posted(page):
@@ -186,7 +199,7 @@ def test_the_keys_step_and_jump_like_a_spinbutton(new_context, app_server_in_pro
                 ("ArrowDown", "900")):
             page.keyboard.press(key)
             assert _posted(page) == expected, key
-        assert page.locator(VALUE).input_value() == "15 min"
+        assert _shown(page) == "15 min"
         page.keyboard.press("ArrowUp")
         page.locator(BAR).wait_for(state="visible")
     finally:
@@ -241,7 +254,7 @@ def test_cancel_puts_the_saved_choice_back(new_context, app_server_in_process):
         page.locator(BAR).wait_for(state="hidden")
         page.wait_for_function(
             "() => document.querySelector('#redraw-period').value === '1800'"
-            " && document.querySelector('#redraw-period-value').value === '30 min'"
+            " && document.querySelector('#redraw-period-value').value === '30'"
             " && !document.querySelector('[data-choice-step=\\'1\\']').disabled", timeout=10000)
         assert page.locator("[data-choice-step='-1']").is_enabled()
         assert page.locator("[data-choice-step='1']").is_enabled()
@@ -347,3 +360,53 @@ def test_without_script_the_plain_list_is_shown_and_posts_the_choice(
         new_context, base_url, route, "redraw_interval_s", "7200", read_back,
         viewport=VIEWPORT_MIN_SUPPORTED, shows_back=False)
     assert str(result["stored"]) == "7200", result
+
+
+_NUMBERS = ["15", "30", "1", "2", "3", "6", "12"]
+_UNITS = {"en": ["min", "min", "h", "h", "h", "h", "h"], "fr": ["min", "min", "h", "h", "h", "h", "h"]}
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_field_holds_only_the_number_and_the_unit_follows_it_outside_the_field(
+        new_context, app_server_in_process, lang):
+    context, page = _open(new_context, app_server_in_process, VIEWPORT_DESKTOP, lang)
+    try:
+        for index in range(7):
+            assert _field(page) == _NUMBERS[index]
+            assert _unit(page) == _UNITS[lang][index]
+            assert page.locator(VALUE).get_attribute("aria-valuenow") == str(index)
+            full = page.locator(VALUE).get_attribute("aria-valuetext")
+            assert _plain(full) == _NUMBERS[index] + " " + _UNITS[lang][index]
+            field_box = page.locator(VALUE).bounding_box()
+            unit_box = page.locator(UNIT).bounding_box()
+            assert unit_box["x"] >= field_box["x"] + field_box["width"] - 0.5
+            assert page.locator(VALUE).evaluate("el => el.scrollWidth <= el.clientWidth")
+            if index < 6:
+                _press(page, 1)
+        assert page.locator("[data-choice-live]").inner_text() == page.locator(
+            VALUE).get_attribute("aria-valuetext")
+    finally:
+        context.close()
+
+
+_UNIT_LOOK = """root => { const u = root.querySelector('.fleet-unit'); const s = getComputedStyle(u);
+  const f = root.querySelector('input.fleet-minutes').getBoundingClientRect();
+  const r = u.getBoundingClientRect();
+  return {size: s.fontSize, color: s.color, weight: s.fontWeight, gap: Math.round(r.left - f.right),
+          width: Math.round(f.width), height: Math.round(f.height)}; }"""
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_DESKTOP], ids=["360", "1280"])
+def test_the_unit_and_the_field_are_drawn_like_the_wake_intervals(
+        new_context, app_server_in_process, viewport, scheme):
+    context, page = _open(new_context, app_server_in_process, viewport, "en", redraw_s=3600)
+    try:
+        page.emulate_media(color_scheme=scheme)
+        page.wait_for_timeout(600)
+        page.wait_for_function(_SETTLED, timeout=15000)
+        wake = page.locator(TILE).evaluate(_UNIT_LOOK)
+        image = page.locator(IMAGE_TILE).evaluate(_UNIT_LOOK)
+        assert image == wake, (image, wake)
+    finally:
+        context.close()

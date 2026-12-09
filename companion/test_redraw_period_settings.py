@@ -313,7 +313,7 @@ def test_no_english_text_leaks_on_the_french_page(seconds):
         assert text in english
         assert text not in french
     assert ">15 min<" in english and ">15 min<" not in french
-    assert "Rafraîchissement de l’image" in french
+    assert "Actualisation" in french and "Rafraîchissement" not in french
     assert "%s" not in french and "%d" not in french
 
 
@@ -325,7 +325,7 @@ def test_every_choice_is_reachable_by_keyboard_and_named():
 
 @pytest.mark.parametrize("lang,heading,caption", [
     ("en", "Image refresh", "Choose how long a picture is kept before it is redrawn."),
-    ("fr", "Rafraîchissement de l’image", "Choisissez au bout de combien de temps"),
+    ("fr", "Actualisation", "Choisissez au bout de combien de temps"),
 ])
 def test_the_image_refresh_tile_has_its_own_heading_caption_icon_and_sentence(
         lang, heading, caption):
@@ -336,3 +336,51 @@ def test_the_image_refresh_tile_has_its_own_heading_caption_icon_and_sentence(
     assert image_card.find("span", cls="fleet-tile__icon").find("svg") is not None
     assert image_card.find("span", attrs={"id": "redraw-period-hint"}) is not None
     assert select in image_card.find_all("select")
+
+
+# --- the unit sits outside the field ----------------------------------------
+
+NUMBERS = ["15", "30", "1", "2", "3", "6", "12"]
+UNITS = ["min", "min", "h", "h", "h", "h", "h"]
+
+
+def _stepper(markup):
+    doc = parse_html(markup)
+    return doc, doc.find("span", cls="fleet-stepper--choice")
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_each_option_names_its_number_and_unit_for_the_stepper(lang):
+    _doc, _select, options = _control(_render_device({}, lang=lang))
+    assert [o.attrs["data-number"] for o in options] == NUMBERS
+    assert [o.attrs["data-unit"] for o in options] == UNITS
+    # The list that posts still reads in full without script.
+    assert [o.text() for o in options][2] == _plain("1 h")
+
+
+@pytest.mark.parametrize("seconds,number,unit", [(None, "15", "min"), (1800, "30", "min"),
+                                                  (3600, "1", "h"), (43200, "12", "h")])
+def test_the_field_shows_only_the_number_and_the_unit_follows_it(seconds, number, unit):
+    cfg = {} if seconds is None else {FIELD: seconds}
+    _doc, stepper = _stepper(_render_device(cfg))
+    field = stepper.find("input", attrs={"id": "redraw-period-value"})
+    assert field.attrs["value"] == number
+    unit_el = stepper.find("span", cls="fleet-unit")
+    assert unit_el.text() == unit and "data-choice-unit" in unit_el.attrs
+    assert unit_el.attrs.get("aria-hidden") == "true"
+    markup = _render_device(cfg)
+    assert markup.index('id="redraw-period-value"') < markup.index("data-choice-unit")
+    assert markup.index("data-choice-unit") < markup.index('data-choice-step="1"')
+
+
+def test_the_field_still_announces_the_full_value_and_the_seven_positions():
+    _doc, stepper = _stepper(_render_device({FIELD: 3600}))
+    field = stepper.find("input", attrs={"id": "redraw-period-value"})
+    assert field.attrs["aria-valuetext"] == "1 h"
+    assert [field.attrs["aria-valuemin"], field.attrs["aria-valuemax"],
+            field.attrs["aria-valuenow"]] == ["0", "6", "2"]
+
+
+def test_the_french_unit_comes_from_the_catalogue():
+    _doc, stepper = _stepper(_render_device({FIELD: 3600}, lang="fr"))
+    assert stepper.find("span", cls="fleet-unit").text() == "h"

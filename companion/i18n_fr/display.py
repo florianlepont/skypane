@@ -132,10 +132,11 @@ MESSAGES = {
     "display.wake_interval_decrease": "Diminuer d’une minute",
     "display.wake_interval_increase": "Augmenter d’une minute",
     # The redraw period: choices keep a non-breaking space before the unit.
-    "display.redraw_period": "Rafraîchissement de l’image",
+    "display.redraw_period": "Actualisation",
     "display.redraw_period_caption":
         "Choisissez au bout de combien de temps l’image est redessinée. "
         "Le cadre vérifie toujours les nouvelles données à son intervalle de réveil.",
+    "display.redraw_period_unit_h": "h",
     "display.redraw_period_shorter": "Période plus courte",
     "display.redraw_period_longer": "Période plus longue",
     "display.redraw_period_15_min": "15\u00a0min",
