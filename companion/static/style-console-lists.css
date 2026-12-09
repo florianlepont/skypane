@@ -1247,7 +1247,7 @@
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-md);
+    gap: calc(var(--space-md) + var(--space-xs));
     margin: 0;
   }
 
@@ -1258,6 +1258,7 @@
   }
 
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__field {
+    margin-top: var(--space-xs);
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
@@ -1281,7 +1282,7 @@
     align-items: center;
     gap: var(--space-10);
     margin: 0;
-    padding: 0 0 var(--space-md);
+    padding: 0 0 calc(var(--space-md) + var(--space-xs));
   }
 
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > button,
@@ -1309,6 +1310,7 @@
 
   .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effects-box {
     display: block;
+    margin-top: var(--space-xs);
   }
 
   .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effects {
@@ -1324,7 +1326,7 @@
 
   .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effect {
     min-height: 0;
-    padding: var(--space-10) 0;
+    padding: var(--space-12) 0;
   }
 
   .dashboard-shell--console dialog.modal[id^="dlg-reassign"] .modal__effect + .modal__effect {

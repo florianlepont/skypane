@@ -170,7 +170,12 @@ def test_each_setting_is_one_line_with_its_description_in_the_middle(
         assert len(rows) == 3, rows
         for row in rows:
             # The key may wrap (the longest French label does); the line itself does not.
-            assert row["tile"]["height"] <= 60, row
+            # Content plus the row's padding (up to 8 above and 12 below the control): the
+            # line holds the key, the description and the control side by side, none under another.
+            content = max(
+                (b["bottom"] - b["top"] for b in (row["key"], row["brief"], row["ui"]) if b),
+                default=0)
+            assert row["tile"]["height"] <= content + 24, row
             assert row["brief"] and row["brief"]["text"], row
             assert len(row["brief"]["text"]) <= 48, row
             # One line: the description and the control share a centre line.
@@ -514,7 +519,7 @@ def test_the_reassign_dialog_shows_its_effects_in_a_box_with_no_intro_or_disclos
         assert box and box["edge"] != "0px" and box["radius"] == "8px", found
         assert len(box["items"]) == 2, found
         for item in box["items"]:
-            assert item["size"] == "13px" and abs(item["pad"] - 10) <= 1 and item["icon"] == 16, item
+            assert item["size"] == "13px" and abs(item["pad"] - 12) <= 1 and item["icon"] == 16, item
         assert box["items"][0]["rule"] == "0px" and box["items"][1]["rule"] != "0px", found
 
 

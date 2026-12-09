@@ -831,7 +831,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     flex-direction: row;
     align-items: center;
     gap: var(--space-md);
-    padding-block: var(--space-xs);
+    /* The room under the control keeps its touch extension clear of the next row's. */
+    padding-block: var(--space-sm) var(--space-12);
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__text > :is(.fleet-tile__value, .fleet-tile__meta),
