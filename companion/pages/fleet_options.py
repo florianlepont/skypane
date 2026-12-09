@@ -147,7 +147,7 @@ def _action_dialog(row, slug_prefix, suffix, title, effects, confirm, destructiv
         _slug(slug_prefix, row.frame_id), i18n.t(title) % _display_name(row),
         ACTION_PREFIX + row.frame_id + suffix, csrf, _effects_html(*effects),
         i18n.t(confirm), i18n.t(_CANCEL), _dismiss_href(row),
-        secondary_dismiss=True, destructive=destructive)
+        secondary_dismiss=True, destructive=destructive, confirm_only=destructive)
 
 
 def dialogs_html(row, csrf):
@@ -163,5 +163,6 @@ def dialogs_html(row, csrf):
         _slug("dlg-factory-reset", row.frame_id), i18n.t(_FACTORY_TITLE) % _display_name(row),
         RESET_PAGE, "", _effects_html((_FACTORY_WARN_ERASED, False), (_FACTORY_WARN_BLANK, False)),
         i18n.t(_FACTORY_CONFIRM), i18n.t(_CANCEL), _dismiss_href(row),
-        secondary_dismiss=True, destructive=True, submit_href=factory_reset_href(row))
+        secondary_dismiss=True, destructive=True, confirm_only=True,
+        submit_href=factory_reset_href(row))
     return reset + delete + factory

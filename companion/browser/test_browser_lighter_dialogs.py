@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the lighter console dialogs at 360x800, English and French, Light and
-Dark: Retire, Re-activate and Reassign (Fleet), Leave and Remove this frame (Frame settings),
+Dark: Delete history, Re-activate and Reassign (Fleet), Leave and Remove this frame (Frame settings),
 Delete user (Users).
 
 Each asks one question in one sentence; the rest sits behind a closed native disclosure whose
@@ -123,10 +123,10 @@ def _open_via(page, opener, dialog):
     return dialog
 
 
-def _retire(new_context, server, lang, theme, **kwargs):
+def _delete_history(new_context, server, lang, theme, **kwargs):
     context, page, seed = _fleet_page(new_context, server, lang, theme, **kwargs)
-    dialog = "#dlg-retire-" + _slug(seed.owned_id)
-    return context, page, dialog, lambda: page.locator("a.fleet-retire__link")
+    dialog = "#dlg-delete-history-" + _slug(seed.owned_id)
+    return context, page, dialog, lambda: page.locator("a[href='%s']" % dialog)
 
 
 def _reassign(new_context, server, lang, theme, **kwargs):
@@ -204,13 +204,13 @@ def _delete_user(new_context, server, lang, theme, **kwargs):
 
 
 CASES = {
-    "retire": _retire, "reactivate": _reactivate, "reassign": _reassign,
+    "delete-history": _delete_history, "reactivate": _reactivate, "reassign": _reassign,
     "leave": _leave, "remove-frame": _remove_frame,
     "delete-user": _delete_user,
 }
 # The dialogs whose confirm button destroys something: two actions, safe default focus, the
 # danger style and no text input.
-GUARDED = ("retire", "reactivate", "leave", "remove-frame", "delete-user")
+GUARDED = ("delete-history", "reactivate", "leave", "remove-frame", "delete-user")
 SENTENCE_BREAK = re.compile(r"[.!?…]\s+\S")
 
 
@@ -271,7 +271,7 @@ def test_a_destructive_dialog_keeps_two_actions_the_safe_default_focus_and_no_te
 
 
 @pytest.mark.parametrize("case,words", [
-    ("retire", ("Retire", "Retirer")), ("reactivate", ("Re-activate", "Réactiver")),
+    ("delete-history", ("Delete history", "Supprimer l’historique")), ("reactivate", ("Re-activate", "Réactiver")),
     ("leave", ("Leave this frame", "Quitter ce cadre")),
     ("remove-frame", ("Remove this frame", "Retirer ce cadre")),
     ("delete-user", ("Delete user", "Supprimer l’utilisateur"))])
@@ -285,7 +285,7 @@ def test_the_confirm_button_names_the_action(new_context, server, case, words, l
         context.close()
 
 
-@pytest.mark.parametrize("case", ["retire", "reactivate", "reassign", "leave", "remove-frame"])
+@pytest.mark.parametrize("case", ["delete-history", "reactivate", "reassign", "leave", "remove-frame"])
 def test_escape_closes_the_dialog_and_returns_the_focus_to_its_opener(
         new_context, server, case):
     context, page, dialog, opener = _opened(new_context, server, case, "en", "light")

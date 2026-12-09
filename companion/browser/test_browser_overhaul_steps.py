@@ -185,7 +185,7 @@ def _select_frame(steps, page, name):
 
 def _access_tab(steps, page, name):
     """The frame `name` (selected first when it is not): its Access section, with the owner,
-    the co-managers, Reassign and Retire, is stacked under Settings on the page, so no tap
+    the co-managers, Reassign and the frame options, is stacked under Settings on the page, so no tap
     leads to it."""
     _select_frame(steps, page, name)
 
@@ -251,16 +251,17 @@ def test_a3_pair_a_frame(world, new_context):
         context.close()
 
 
-def test_a4_retire_a_frame(world, new_context):
+def test_a4_delete_a_frames_history(world, new_context):
     context, page, steps = _admin(world, new_context)
     try:
         _access_tab(steps, page, "Kitchen")
-        steps.tap(page.locator("a.fleet-retire__link"), "Retire this frame")
-        dialog = page.locator("#dlg-retire-" + world.seed.owned_id.lower().replace("_", "-"))
-        steps.tap(dialog.locator("button[type=submit]"), "confirm Retire")
-        page.wait_for_url("**/fleet")
-        assert world.device(world.seed.owned_id) is None
-        _report("A4-retire", steps, 6)
+        slug = world.seed.owned_id.lower().replace("_", "-")
+        steps.tap(page.locator("a[href='#dlg-delete-history-%s']" % slug), "Delete history")
+        dialog = page.locator("#dlg-delete-history-" + slug)
+        steps.tap(dialog.locator("button[type=submit]"), "confirm Delete history")
+        page.wait_for_url("**/fleet?frame=%s" % world.seed.owned_id)
+        assert world.device(world.seed.owned_id) is not None
+        _report("A4-delete-history", steps, 6)
     finally:
         context.close()
 
