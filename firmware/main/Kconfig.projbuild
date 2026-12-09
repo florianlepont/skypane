@@ -77,6 +77,8 @@ menu "SkyPane"
             bool "keep running past the wake budget"
         config SKYPANE_FAULT_INJECT_NVS
             bool "treat nvs_flash_init() as failed at boot"
+        config SKYPANE_FAULT_INJECT_BROWNOUT_SIM
+            bool "restart after Wi-Fi connects, next boot reads as a brownout"
     endchoice
 
     choice SKYPANE_LEVER_ARM
