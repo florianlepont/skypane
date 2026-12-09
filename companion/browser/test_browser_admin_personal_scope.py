@@ -213,7 +213,7 @@ _NOTICE_AT_TOP = (
     " covers: !!centre && e.contains(centre)}; }")
 
 _VISIBLE_SWITCHES = (
-    "() => [...document.querySelectorAll('.space-switch, .tab-bar__space-link')]"
+    "() => [...document.querySelectorAll('.console-link, .tab-bar__space-link')]"
     ".filter((n) => n.getClientRects().length > 0).length")
 
 

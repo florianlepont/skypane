@@ -133,6 +133,8 @@ def _dialogs_html(view):
     html = ""
     if view.can_rename:
         html += frame_name_page.dialog_html(view.device_id, view.name, path)
+    if view.access is not None:
+        html += co_managers_card.remove_dialogs_html(view.access, view.device_id, path, path)
     if view.can_leave:
         html += co_managers_card.leave_dialog_html(view.device_id, view.name, path)
     if view.access is not None and view.access.can_remove_frame:

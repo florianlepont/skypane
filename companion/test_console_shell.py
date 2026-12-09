@@ -150,7 +150,7 @@ def test_admin_sidebar_lists_the_administration_group_in_order(served):
     assert "Admin" in group
     assert "Releases<" not in sidebar
     aside = page[page.index("<aside"):page.index("</aside>")]
-    assert "space-switch" not in aside
+    assert "console-link" not in aside
     assert re.search(
         r'class="sidebar-link sidebar-link--to-personal" href="/"[^>]*>(<[^>]*>)*My frames<',
         aside)
@@ -226,7 +226,7 @@ def test_the_switch_is_a_row_of_the_more_panel_for_an_admin_and_absent_for_a_use
     server, cookies = served
     _status, console = _get(server, cookies["admin"], "/fleet")
     header = console[console.index('<header class="site-header"'):console.index("</header>")]
-    assert "space-switch" not in header and "<a " not in header.replace(
+    assert "console-link" not in header and "<a " not in header.replace(
         'class="brand__link"', "")
     bar = _tab_bar(console)
     assert "tab-bar__link--switch" not in bar
@@ -238,7 +238,7 @@ def test_the_switch_is_a_row_of_the_more_panel_for_an_admin_and_absent_for_a_use
     assert "tab-bar__link--switch" not in mine_bar
     assert "tab-bar__space-link" not in mine_bar
     _status, account = _get(server, cookies["owner"], "/account")
-    assert "space-switch" not in account and "tab-bar__space-link" not in account
+    assert "console-link" not in account and "tab-bar__space-link" not in account
 
 
 def test_a_user_still_cannot_open_the_console(served):

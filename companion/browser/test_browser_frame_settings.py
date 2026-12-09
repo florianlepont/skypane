@@ -108,7 +108,8 @@ def test_the_add_field_refuses_an_empty_or_malformed_address_before_sending(new_
 def test_an_owner_removes_a_co_manager_from_the_access_group(new_context, srig):
     context, page = _open_settings(new_context, srig, "owner")
     try:
-        page.get_by_role("button", name="Remove %s from this frame" % LONG_CO).click()
+        page.get_by_role("link", name="Remove %s from this frame" % LONG_CO).click()
+        page.locator("dialog.modal--confirm button.btn--danger:visible").click()
         page.wait_for_url("**/frame-settings?flash=*")
         assert srig.members() == []
         assert "Co-manager removed" in page.locator(".toast-region--flash .toast").inner_text()
@@ -176,7 +177,8 @@ def test_the_rows_and_their_dialog_fit_and_meet_the_tap_targets(
         assert page.locator("h1").inner_text().strip() == labels["title"]
         assert _no_sideways_scroll(page)
         openers = page.locator("a[data-modal-open]")
-        assert openers.count() == (2 if who == "owner" else 1)
+        # Rename and the one co-manager's Remove, for an owner; Leave for a co-manager.
+        assert openers.count() == (3 if who == "owner" else 1)
         rows = page.locator("li.row a.row__main, .frame-danger a.btn")
         for index in range(rows.count()):
             box = rows.nth(index).bounding_box()
@@ -228,7 +230,8 @@ def test_the_owner_flow_works_with_scripts_blocked(new_context, srig):
         page.wait_for_url("**/frame-settings?flash=*")
         assert INVITED in srig.members()
         assert page.locator(srig.group + " li.row", has_text=INVITED).count() == 1
-        page.get_by_role("button", name="Remove %s from this frame" % INVITED).click()
+        page.get_by_role("link", name="Remove %s from this frame" % INVITED).click()
+        page.locator("dialog.modal--confirm:target button.btn--danger").click()
         page.wait_for_url("**/frame-settings?flash=*")
         assert INVITED not in srig.members()
         assert _no_sideways_scroll(page)

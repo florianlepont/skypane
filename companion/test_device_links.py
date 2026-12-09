@@ -19,7 +19,7 @@ LIVE_PAGES = ("/", "/display", "/flights", "/airlines")
 PERSONAL_NAV_ROUTES = ("/", "/flights", "/detection", "/display", "/airlines")
 # The airline editor is one global list: its address is never frame-scoped.
 GLOBAL_CONSOLE_ADDRESS = "/airlines/manage"
-SPACE_SWITCH_CLASSES = ("space-switch", "tab-bar__space-link", "sidebar-link--to-personal")
+SPACE_LINK_CLASSES = ("console-link", "tab-bar__space-link", "sidebar-link--to-personal")
 
 
 @pytest.fixture(scope="module")
@@ -218,7 +218,7 @@ def _local_urls(body):
     not a frame-scoped address."""
     urls = []
     for node in parse_html(body).find_all():
-        if any(name in str(node.attrs.get("class", "")) for name in SPACE_SWITCH_CLASSES):
+        if any(name in str(node.attrs.get("class", "")) for name in SPACE_LINK_CLASSES):
             continue
         if _inside_frame_switcher(node):
             continue
