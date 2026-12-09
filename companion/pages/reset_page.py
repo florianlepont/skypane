@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Reset a frame page: markup only.
+"""The Factory reset page (a frame reset over USB): markup only.
 
 An administrator gives a frame that is already prepared or registered a new
 secret in three steps, one shown at a time: the hardware type and release,
@@ -29,7 +29,7 @@ CONFIRM_ID = "prepare-confirm"
 WARNING_ID = "reset-warning"
 INTENT = "reset"
 
-TITLE = i18n.msg("admin_reset.title", "Reset a frame")
+TITLE = i18n.msg("admin_reset.title", "Factory reset")
 PURPOSE = i18n.msg(
     "admin_reset.purpose",
     "Give a frame that is already prepared a new secret over USB, after "

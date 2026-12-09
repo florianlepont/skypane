@@ -65,9 +65,9 @@ def test_the_blocks_lay_out_and_nothing_overflows(
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         blocks = page.evaluate(_BLOCKS)
-        # The four sections (State, Settings, Access, Diagnostics) are stacked on the page at
+        # The five sections (State, Settings, Access, Frame, Diagnostics) are stacked on the page at
         # every width.
-        assert len(blocks) == 4, where
+        assert len(blocks) == 5, where
         for upper, lower in zip(blocks, blocks[1:]):
             assert abs(lower["x"] - upper["x"]) < 2 and lower["y"] > upper["y"], (where, blocks)
         for block in blocks:
@@ -161,7 +161,7 @@ def test_a_list_row_is_a_plain_link_that_selects_the_frame_on_desktop(
         page.wait_for_function(_SETTLED, timeout=15000)
         assert page.locator(".fleet-list [aria-current='page']").count() == 1
         assert page.locator(target).get_attribute("aria-current") == "page"
-        assert page.locator("section.fleet-block").count() == 4
+        assert page.locator("section.fleet-block").count() == 5
         assert page.locator(".fleet-list a[href='/fleet?view=system']").count() == 0
         page.locator("nav.sidebar-nav a[href='/fleet?view=system']").click()
         page.wait_for_url("**/fleet?view=system")

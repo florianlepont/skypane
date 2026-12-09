@@ -88,6 +88,10 @@ ACTION_LABELS = {
     "pairing.claim": i18n.msg("admin_lifecycle.action_pairing_claim", "Pairing code claimed"),
     "device.reassign": i18n.msg("admin_lifecycle.action_device_reassign", "Frame reassigned"),
     "device.retire": i18n.msg("admin_lifecycle.action_device_retire", "Frame retired"),
+    "device.reset_settings": i18n.msg(
+        "admin_lifecycle.action_device_reset_settings", "Frame settings reset"),
+    "device.delete_history": i18n.msg(
+        "admin_lifecycle.action_device_delete_history", "Frame history deleted"),
     "device.rename": i18n.msg("admin_lifecycle.action_device_rename", "Frame renamed"),
     "device.reactivate": i18n.msg(
         "admin_lifecycle.action_device_reactivate", "Frame re-activated"),

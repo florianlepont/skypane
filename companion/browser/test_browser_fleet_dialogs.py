@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser flows of the Fleet dialogs and of the Add a frame page they lead
 to: pair a frame in four actions, refuse a wrong code with the page shown
-again, retire in two actions (the one
+again, delete history in two actions (the one
 confirmation dialog), reassign from the owner row's button with one confirmation, re-activate; initial focus, Tab containment, Esc and focus return; and
 the same forms through plain hash links with scripts blocked. Dialog geometry
 holds at 360 and 1280px, in English and French, in both themes."""
@@ -41,7 +41,7 @@ def _seed(server):
 
 def _open(new_context, server, viewport=VIEWPORT_DESKTOP, lang="en", scheme="light"):
     """The Fleet page with the Kitchen frame selected (its Access section holds
-    Reassign and Retire; the list of frames holds Add a frame)."""
+    Reassign and the frame options; the list of frames holds Add a frame)."""
     seed = _seed(server)
     context = new_context(viewport=viewport, color_scheme=scheme)
     context.add_cookies([{
@@ -54,7 +54,7 @@ def _open(new_context, server, viewport=VIEWPORT_DESKTOP, lang="en", scheme="lig
     return context, page, seed
 
 
-_RETIRE_LINK = "a.fleet-retire__link"
+_DELETE_LINK = "a.fleet-option__button--danger[href^='#dlg-delete-history']"
 _PREPARE_BUTTON = ".fleet-prepare-button"
 
 
@@ -140,40 +140,37 @@ def test_an_owner_who_became_unavailable_is_a_field_error(
         context.close()
 
 
-def test_retire_in_two_actions_with_focus_on_the_dismiss_control(
+def test_delete_history_in_two_actions_with_focus_on_the_dismiss_control(
         new_context, app_server_in_process):
     server = app_server_in_process
     context, page, seed = _open(new_context, server)
     try:
-        dialog = page.locator("#dlg-retire-%s" % _slug(seed.owned_id))
-        page.locator(_RETIRE_LINK).click()  # 1
+        dialog = page.locator("#dlg-delete-history-%s" % _slug(seed.owned_id))
+        page.locator(_DELETE_LINK).click()  # 1
         assert dialog.evaluate("d => d.open")
-        assert page.evaluate(_ACTIVE) == "Keep frame"
+        assert page.evaluate(_ACTIVE) == "Cancel"
         # The confirmation is the only dialog open.
         assert page.locator("dialog[open]").count() == 1
         dialog.locator("button[type=submit]").click()  # 2
-        page.wait_for_url("**/fleet")
-        assert _device(server, seed.owned_id) is None
-        page.wait_for_function(
-            "() => document.querySelector('#fleet-list-retired').textContent"
-            ".trim().endsWith('2')", timeout=10000)
+        page.wait_for_url("**/fleet?frame=%s" % seed.owned_id)
+        assert _device(server, seed.owned_id) is not None
     finally:
         context.close()
 
 
-def test_escape_closes_the_retire_confirmation_and_returns_focus_to_its_link(
+def test_escape_closes_the_delete_confirmation_and_returns_focus_to_its_link(
         new_context, app_server_in_process):
     server = app_server_in_process
     context, page, seed = _open(new_context, server)
     try:
-        dialog = page.locator("#dlg-retire-%s" % _slug(seed.owned_id))
-        page.locator(_RETIRE_LINK).click()
+        dialog = page.locator("#dlg-delete-history-%s" % _slug(seed.owned_id))
+        page.locator(_DELETE_LINK).click()
         page.keyboard.press("Escape")
         assert not dialog.evaluate("d => d.open")
         # Focus goes back to the link when the dialog's close event fires, which can land a
         # frame after Escape returns.
         page.wait_for_function(
-            "() => document.activeElement.classList.contains('fleet-retire__link')",
+            "() => document.activeElement.classList.contains('fleet-option__button')",
             timeout=5000)
         assert _device(server, seed.owned_id) is not None
     finally:
@@ -185,8 +182,8 @@ def test_tab_stays_inside_the_dialog_and_escape_returns_focus_to_the_trigger(
     server = app_server_in_process
     context, page, seed = _open(new_context, server)
     try:
-        dialog_id = "#dlg-retire-%s" % _slug(seed.owned_id)
-        page.locator(_RETIRE_LINK).click()
+        dialog_id = "#dlg-delete-history-%s" % _slug(seed.owned_id)
+        page.locator(_DELETE_LINK).click()
         handle = page.locator(dialog_id).element_handle()
         for _ in range(12):
             page.keyboard.press("Tab")
@@ -197,7 +194,7 @@ def test_tab_stays_inside_the_dialog_and_escape_returns_focus_to_the_trigger(
         page.keyboard.press("Escape")
         assert not page.locator(dialog_id).evaluate("d => d.open")
         page.wait_for_function(
-            "() => document.activeElement.classList.contains('fleet-retire__link')",
+            "() => document.activeElement.classList.contains('fleet-option__button')",
             timeout=5000)
     finally:
         context.close()
@@ -392,23 +389,23 @@ def test_the_prepare_button_leads_to_prepare_a_frame_and_pairing_works_without_s
         assert device is not None and device["owner_user_id"] == seed.owner_id
 
 
-def test_the_no_script_dismiss_link_returns_to_the_page_and_retire_posts(
+def test_the_no_script_dismiss_link_returns_to_the_page_and_delete_history_posts(
         new_context, app_server_in_process):
     server = app_server_in_process
     seed = _seed(server)
     with _no_js_page(new_context, server.base_url(),
                      "/fleet?tab=access&frame=" + seed.owned_id,
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
-        dialog_id = "#dlg-retire-%s" % _slug(seed.owned_id)
-        page.locator(_RETIRE_LINK).click()
+        dialog_id = "#dlg-delete-history-%s" % _slug(seed.owned_id)
+        page.locator(_DELETE_LINK).click()
         assert page.locator(dialog_id).is_visible()
         page.locator(dialog_id + " a.modal__dismiss").click()
         assert not page.locator(dialog_id).is_visible()
         assert _device(server, seed.owned_id) is not None
-        page.locator(_RETIRE_LINK).click()
+        page.locator(_DELETE_LINK).click()
         page.locator(dialog_id + " button[type=submit]").click()
-        page.wait_for_url("**/fleet")
-        assert _device(server, seed.owned_id) is None
+        page.wait_for_url("**/fleet?frame=%s" % seed.owned_id)
+        assert _device(server, seed.owned_id) is not None
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
@@ -421,12 +418,17 @@ def test_dialogs_fit_and_every_control_is_44px(
     context, page, seed = _open(new_context, server, viewport, lang, scheme)
     where = "dialogs/%d/%s/%s" % (viewport["width"], lang, scheme)
     try:
+        slug = _slug(seed.owned_id)
         for dialog_id, controls in (
-                ("dlg-retire-%s" % _slug(seed.owned_id), (
-                    "button[type=submit]", "a.modal__dismiss", "a.modal__close")),):
-            if not page.locator(_RETIRE_LINK).is_visible():
+                ("dlg-delete-history-%s" % slug, (
+                    "button[type=submit]", "a.modal__dismiss", "a.modal__close")),
+                ("dlg-reset-settings-%s" % slug, (
+                    "button[type=submit]", "a.modal__dismiss", "a.modal__close")),
+                ("dlg-factory-reset-%s" % slug, (
+                    "a.btn--danger", "a.modal__dismiss", "a.modal__close"))):
+            if not page.locator("a[href='#%s']" % dialog_id).is_visible():
                 page.goto(server.base_url() + "/fleet?tab=access&frame=" + seed.owned_id)
-            page.locator(_RETIRE_LINK).click()
+            page.locator("a[href='#%s']" % dialog_id).click()
             dialog = page.locator("#" + dialog_id)
             assert dialog.evaluate("d => d.open"), where
             fit = dialog.evaluate(_FIT)

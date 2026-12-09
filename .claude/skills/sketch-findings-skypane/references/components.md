@@ -105,11 +105,11 @@ co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
   part of a wide screen. The modifier is on that dialog only; every other dialog keeps its own
   spacing. Used by the Users invite (address field, one Administrator checkbox, Cancel and Invite)
   and the role and delete confirmations (even margins, one sentence, no subtitle).
-- **Confirmation dialogs** (Retire, Re-activate, Reassign, Leave this frame, Remove this frame,
+- **Confirmation dialogs** (Reset settings, Delete history, Factory reset, Re-activate, Reassign, Leave this frame, Remove this frame,
   Delete user): the title is the one question, the body is one sentence, and any further detail sits
   behind `ui.modal.more_html` (a closed native `<details class="modal__more">` whose summary "More
   detail" / "Plus de détails" is a 44px row with a chevron that turns when it opens; no motion).
-  The confirm button names the action (Retire, Delete user, ...) in the danger style, the safe
+  The confirm button names the action (Delete history, Delete user, ...) in the danger style, the safe
   button keeps the default focus, and there are exactly two actions. There is no typed-name
   confirmation and none is added. Removing a person from a frame's access asks first with the
   `confirm` variant (`ui_modal.dialog_html(variant="confirm")`, `modal--compact modal--confirm`): the title is a 16px
