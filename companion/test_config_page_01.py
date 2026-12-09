@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def test_render_emits_no_fieldset_or_legend_three_groups_no_runway_cards_and_save_button():
     """render() emits no <fieldset>/<legend> and no .theme-chip-grid on this legacy SCOPE_ALL
-    render, three theme-status-wrapped groups (Diagnostic LED/Quiet hours/Wake interval), no
+    render, four dirty-tracked tiles (Diagnostic LED/Quiet hours/Wake interval/Image refresh), no
     runway-card label, and a Save submit button"""
     ctx = {
         "device_config": {"theme": "black", "tracked_runway": "3", "led_enabled": True},
@@ -41,7 +41,7 @@ def test_render_emits_no_fieldset_or_legend_three_groups_no_runway_cards_and_sav
     rendered = config_page.render(ctx)
     assert "<fieldset" not in rendered
     assert "<legend" not in rendered
-    assert rendered.count(config_page.DIRTY_SECTION_ATTR) == 3
+    assert rendered.count(config_page.DIRTY_SECTION_ATTR) == 4
     assert "theme-chip-grid" not in rendered
     assert '<label class="runway-card' not in rendered
     assert 'name="tracked_runway"' not in rendered

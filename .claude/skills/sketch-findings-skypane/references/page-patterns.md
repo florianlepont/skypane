@@ -126,10 +126,17 @@ offline (no contact).
   saving?": two equal answers and a cross; see `components.md`), on the bottom bar, the desktop
   sidebar, a link in the open More sheet and the browser's own back. Without script the tabs are
   plain links. Wake interval slider and wake settings live in `settings/wake_interval.py`. The
-  Wake interval card ends with the Redraw period (`settings/redraw_period.py`): a label, a native
-  list of named choices (Off, 15 min to 12 h, Off by default) and one caption-size sentence of the
-  cost (a new plane appears at most one period later, a settings change at most one wake interval
-  later); it adds no stylesheet rule and inherits the card's access rule.
+  wake interval and the image refresh are two settings, so two tiles, one under the other: the
+  Wake interval tile (`wake_interval_group()`: stepper, shortcuts, range sentence) and the Image
+  refresh tile (`image_refresh_group()`, `settings/redraw_period.py`). Both are `fleet-tile
+  fleet-tile--wide fleet-tile--control` and each is its own dirty section, so they look alike on a
+  phone, a tablet and in the Console. The Image refresh tile has the picture icon, the heading
+  (the `label` of its list), a caption of what it does (a picture is kept this long before it is
+  redrawn; the frame still checks at its wake interval), a native list of named choices (Off, 15
+  min to 12 h, Off by default) and one caption-size sentence of the cost (a new plane appears at
+  most one period later, a settings change at most one wake interval later). It adds no
+  stylesheet rule, inherits the tile rules and the access rule of the wake interval group, and
+  has no value line (the list shows the choice).
 
 ## Airlines (`pages/airline_collection_page.py`, `airline_types_fragment.py`, `style-airlines.css`)
 
