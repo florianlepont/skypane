@@ -141,7 +141,6 @@ def test_each_frame_state_offers_only_its_useful_action(fleet):
         console_routes.FRAME_REASSIGN_SUFFIX) in page
     _status, _headers, live_page = fx.get(server, cookie, "/fleet?frame=%s" % seed.live_id)
     assert "dlg-retire-%s" % _slug(seed.live_id) not in live_page
-    assert "Nothing is erased." in live_page
     assert _dialog(live_page, "dlg-retire-%s" % _slug(seed.live_id)) is None
     _status, _headers, pending_page = fx.get(
         server, cookie, "/fleet?frame=%s" % seed.pending_id)
@@ -186,13 +185,30 @@ def test_dialogs_post_to_the_unchanged_routes_with_csrf(fleet):
     assert 'action="%s"' % (
         prefix + seed.owned_id + console_routes.FRAME_REASSIGN_SUFFIX) in reassign
     assert 'name="csrf_token"' in reassign
-    assert "%s&#x27;s settings" % fx.OWNER_EMAIL in reassign
+    assert "Only the owner changes." in reassign
     assert "<select" in reassign and " required" in reassign
     assert "Reassign \u201cKitchen\u201d?" in reassign and "Cancel" in reassign
     assert "Keep current owner" not in reassign and "modal__subtitle" not in reassign
     reactivate = _dialog(page, "dlg-reactivate-" + _slug(seed.retired_id))
     assert "Keep retired" in reactivate and "Re-activate frame" in reactivate
     assert "{owner_email}" not in page
+
+
+def test_the_reassign_dialog_has_one_variant_for_every_frame(fleet):
+    server, seed, cookie = fleet
+    for frame_id in (seed.owned_id, seed.live_id):
+        _status, _headers, page = fx.get(server, cookie, "/fleet?frame=" + frame_id)
+        dialog = _dialog(page, "dlg-reassign-" + _slug(frame_id))
+        assert dialog is not None
+        tick = re.search(
+            r'<li class="modal__effect modal__effect--ok">.*?</li>', dialog, re.S).group(0)
+        assert "icon-check" in tick and "Settings, history and gallery are kept." in tick
+        warn = re.search(
+            r'<li class="modal__effect modal__effect--warn">.*?</li>', dialog, re.S).group(0)
+        assert "Co-managers lose their access to this frame." in warn
+        assert dialog.count("modal__effect--") == 2
+        for gone in ("erased", "restarts like a new one", "Nothing is erased", "btn--danger"):
+            assert gone not in dialog, gone
 
 
 def test_ordering_puts_problems_first_then_others_by_name_then_pending(fleet):

@@ -5,8 +5,8 @@ re-activate a frame, and the read-only Audit log page.
 Security invariants:
 - Every frame action is admin-only and carries a CSRF token.
 - The frame id in the path is shape-checked before any lookup.
-- The live frame is never wiped or retired: `fleet_ops` refuses (and audits)
-  a retire, and a reassign of it changes only the owner.
+- A reassign changes only the owner and removes the co-managers; it never
+  touches a frame's files.
 - A frame's directory is wiped only while no poll for it can write: the busy
   guard holds the in-process lock and the cross-process poll-cycle lock.
 - The audit page has one GET route; nothing here changes or deletes a row.
@@ -229,16 +229,11 @@ def handle_reassign(h, m):
         if refusal is not None:
             return h.redirect(FLEET_PATH, set_cookie=_back(refusal))
         try:
-            fleet_ops.reassign_frame(
-                conn, h.args.state_dir, device_id, owner_id, audit.actor_for(h), busy_guard)
+            fleet_ops.reassign_frame(conn, device_id, owner_id, audit.actor_for(h))
         except fleet_ops.NotFound:
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
         except fleet_ops.OwnerUnavailable:
             return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_OWNER_UNAVAILABLE))
-        except fleet_ops.FrameBusy:
-            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_BUSY))
-        except fleet_ops.ArchiveFailed:
-            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_ARCHIVE_FAILED))
         except _OPERATION_ERRORS as exc:
             return _failed(conn, h, fleet_ops.ACTION_REASSIGN, "device", device_id, exc)
         device = fleet_db.get_device(conn, device_id)
