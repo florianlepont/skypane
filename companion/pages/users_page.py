@@ -572,7 +572,8 @@ def _invite_dialog(view):
     body = (
         '<div class="modal__field"><label for="invite-email">%s</label>'
         '<input type="text" inputmode="email" id="invite-email" name="%s" required '
-        'maxlength="254" autocomplete="off" autocapitalize="off" autocorrect="off" '
+        'maxlength="254" pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]+" autocomplete="off" '
+        'autocapitalize="off" autocorrect="off" '
         'data-1p-ignore data-lpignore="true" data-bwignore="true" '
         'data-form-type="other" spellcheck="false" placeholder="name@example.com" '
         'value="%s"%s%s>%s%s</div>'

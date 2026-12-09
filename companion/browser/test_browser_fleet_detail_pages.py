@@ -93,7 +93,7 @@ def test_the_battery_row_shows_its_evidence_without_a_tap(
         assert rows.first.locator(".health-row__body").is_visible()
         # The battery row's chart and readings table are on the page.
         assert page.locator("#health-row-battery .battery-readout").is_visible()
-        assert page.locator("#health-row-battery svg").first.is_visible()
+        assert page.locator("#health-row-battery .sparkline__canvas:visible").first.is_visible()
         # Nothing of the platform: no flight data row, no link to the unresolved airlines.
         assert page.locator("#health-row-flight-data").count() == 0
         assert page.locator("main a[href*='airlines/manage']").count() == 0
@@ -115,7 +115,9 @@ def test_the_connection_tile_states_the_last_and_next_connection_and_fits(
         lines = tile.locator(".fleet-stat")
         assert lines.count() == 2, where
         box = tile.bounding_box()
-        assert box["height"] >= 44, (where, box)
+        # A phone's tile is a 44px target; the Console's row is 36px (its hit area is added only
+        # under a touch pointer).
+        assert box["height"] >= (36 if viewport["width"] >= 960 else 44), (where, box)
         for index in range(2):
             line = lines.nth(index).bounding_box()
             assert line["x"] >= box["x"] - 0.5, (where, index, line, box)

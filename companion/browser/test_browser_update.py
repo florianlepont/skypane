@@ -734,7 +734,8 @@ def test_older_release_rollback_button_is_quiet_and_only_the_update_card_uses_th
         rollback = older.locator("form button[type=submit]")
         assert rollback.inner_text() == "Revenir"
         assert rollback.get_attribute("aria-label") == "Revenir à %s" % _MANY_OLDEST
-        assert _background(rollback) == "rgba(0, 0, 0, 0)"
+        # The Console draws it as a secondary button: a 6% wash of the text colour, no accent.
+        assert _background(rollback).endswith("/ 0.06)") and _background(rollback) != accent
 
         newest = page.locator("li.update-item").nth(0)
         assert newest.locator("form").count() == 0, "the offered release has no second button"

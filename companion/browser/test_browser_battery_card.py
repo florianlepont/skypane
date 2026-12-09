@@ -217,18 +217,20 @@ def test_the_readings_table_fits_the_narrowest_phone_with_its_level_column(
 
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
-def test_the_wide_page_uses_the_width_with_a_tall_chart_and_the_readings_below(
+def test_the_wide_page_uses_the_width_with_a_half_height_chart_and_the_readings_below(
         new_context, normal, lang):
     context, page = _open(new_context, normal, {"width": 1440, "height": 900}, lang)
     try:
         hero = page.locator(ROW + " .battery-hero").bounding_box()
-        facts = page.locator(ROW + " .battery-facts").bounding_box()
-        gauge = page.locator(ROW + " .battery-gauge").bounding_box()
-        assert facts["x"] > gauge["x"] + gauge["width"] - 0.5 and facts["width"] > hero["width"] / 2, (
-            "the facts run across the header row", facts, gauge)
+        last = page.locator(ROW + " .battery-last").bounding_box()
+        level = page.locator(ROW + " .battery-gauge__value").bounding_box()
+        # The Console draws one summary line: the reading time sits at the far end of the row.
+        assert last["x"] > level["x"] + level["width"] - 0.5 and (
+            hero["x"] + hero["width"] - (last["x"] + last["width"])) <= 8, (
+            "the facts run across the header row", last, level, hero)
         chart = page.locator(ROW + " .sparkline__canvas:visible").first.bounding_box()
         card = page.locator(ROW).bounding_box()
-        assert 320 <= chart["height"] <= 420, chart
+        assert 170 <= chart["height"] <= 190, chart
         assert chart["width"] >= card["width"] - 80, (chart, card)
         readings = page.locator(ROW + " .battery-readings").bounding_box()
         assert readings["y"] > chart["y"] + chart["height"] - 0.5

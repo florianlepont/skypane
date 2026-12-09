@@ -263,7 +263,8 @@ TOUCH_CASES = (
     pytest.param("/airlines/manage", "main .airlines-missing__add", px(TEXT_PX), id="icon-button"),
     pytest.param("frame", "main input.fleet-minutes", px(TEXT_PX), id="input"),
     pytest.param("/users", "main select", px(TEXT_PX), id="select"),
-    pytest.param("battery", "main .theme-option:not(.theme-option--active)", px(CAPTION_PX), id="segment"),
+    pytest.param(
+        "battery", 'main .battery-unit__option[aria-checked="false"]', px(TEXT_PX), id="segment"),
 )
 
 

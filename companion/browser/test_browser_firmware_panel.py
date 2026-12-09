@@ -231,7 +231,8 @@ def test_history_is_a_flat_list_with_status_chips_and_a_quiet_revert(
         new_context, servers, width, lang, theme):
     """The history is a flat list, no table: a status dot, the
     version in monospace and a date and age line per row; "Newest" and "Running"
-    chips; a quiet text-style Revert (still a 44px target) on every older version."""
+    chips; a quiet text-style Revert (still a 44px target; a secondary button from 960px) on every
+    older version."""
     words = {
         "en": ("Versions", "Newest", "Running", "Revert", "Notes (4)", "Installed"),
         "fr": ("Versions", "Plus récente", "En cours", "Revenir", "Notes (4)", "Installée"),
@@ -268,8 +269,15 @@ def test_history_is_a_flat_list_with_status_chips_and_a_quiet_revert(
                 "revert under 44px at %s" % where)
             assert button["rect"][0] + button["rect"][2] <= width + 0.5, where
             assert button["bg"] != accent_bg, "revert must stay quiet at %s" % where
-            assert button["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), (
-                "revert is text-style at %s: %r" % (where, button["bg"]))
+            # Text-style on a phone and a personal page; the Console (960px and up) draws it as
+            # a 30px secondary button, a 6% wash of the text colour, still no accent fill.
+            quiet = ("rgba(0, 0, 0, 0)", "transparent")
+            if width >= 960:
+                assert button["bg"].endswith("/ 0.06)"), (
+                    "revert is a secondary button at %s: %r" % (where, button["bg"]))
+            else:
+                assert button["bg"] in quiet, (
+                    "revert is text-style at %s: %r" % (where, button["bg"]))
         assert no_horizontal_overflow(page), "overflow at %s" % where
     finally:
         context.close()
