@@ -136,13 +136,12 @@ def test_the_list_screen_alone_shows_row_height_rows_and_strong_group_labels(new
         assert len(facts["rows"]) == 4
         assert all(abs(row["height"] - ROW_PX) <= 1 for row in facts["rows"]), facts["rows"]
         assert len(facts["labels"]) == 3 and len(facts["groups"]) == 3
-        line = _token_colour(page, "--console-line")
         for label in facts["labels"]:
             assert (label["size"], label["weight"], label["transform"]) == (px(SUBHEADING_PX), "700", "uppercase")
             assert label["tracking"] > 0
             assert label["colour"] == facts["text"], label
         for group in facts["groups"]:
-            assert (group["width"], group["style"], group["colour"]) == ("1px", "solid", line)
+            assert group["width"] == "0px", group  # a group has no rule above its label
 
 
 @pytest.mark.parametrize("theme", THEMES)
