@@ -30,6 +30,11 @@ static inline bool fp_fault_inject_nvs(void)
     return false;
 }
 
+static inline int fp_fault_inject_reset_reason(int reason)
+{
+    return reason;
+}
+
 #else
 
 /* Called once, right after Wi-Fi connects (state_machine.c) — the
@@ -47,5 +52,11 @@ void fp_fault_inject_point(void);
  * as unusable: the wake logs `poll fail step=nvs` and sleeps the fixed
  * interval without the radio starting. False in every other build. */
 bool fp_fault_inject_nvs(void);
+
+/* The reset reason this boot acts on: `reason` itself, except in the
+ * brownout simulation, where the boot after the injected restart reads as
+ * ESP_RST_BROWNOUT (once). A real brownout cannot be caused from software;
+ * this exercises everything after the hardware's reason code. */
+int fp_fault_inject_reset_reason(int reason);
 
 #endif

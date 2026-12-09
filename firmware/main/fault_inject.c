@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Florian Lepont
  * SPDX-License-Identifier: Apache-2.0 */
-/* Fault triggers for the five CONFIG_SKYPANE_FAULT_INJECT_* choices
+/* Fault triggers for the six CONFIG_SKYPANE_FAULT_INJECT_* choices
  * other than NONE — see fault_inject.h for why this file compiles to
  * nothing when NONE is selected. Bench-only: never reachable from a
  * production build. */
@@ -27,7 +27,33 @@ static const char *TAG = "fp_fault";
 #define FP_FAULT_NAME "slow_wake"
 #elif CONFIG_SKYPANE_FAULT_INJECT_NVS
 #define FP_FAULT_NAME "nvs"
+#elif CONFIG_SKYPANE_FAULT_INJECT_BROWNOUT_SIM
+#define FP_FAULT_NAME "brownout_sim"
 #endif
+
+#if CONFIG_SKYPANE_FAULT_INJECT_BROWNOUT_SIM
+#include "esp_attr.h"
+#include "esp_system.h"
+
+#include "reset_reason.h"
+
+/* Survives esp_restart() like the diagnostic breadcrumb does. */
+#define FP_BROWNOUT_SIM_MAGIC 0x42524F57u /* "BROW" */
+static RTC_NOINIT_ATTR uint32_t s_brownout_sim;
+#endif
+
+int fp_fault_inject_reset_reason(int reason)
+{
+#if CONFIG_SKYPANE_FAULT_INJECT_BROWNOUT_SIM
+    if (s_brownout_sim == FP_BROWNOUT_SIM_MAGIC) {
+        s_brownout_sim = 0;
+        ESP_LOGE(TAG, "SKYPANE-FAULT-INJECT %s reset reason %d read as brownout",
+                 FP_FAULT_NAME, reason);
+        return FP_RST_BROWNOUT;
+    }
+#endif
+    return reason;
+}
 
 bool fp_fault_inject_nvs(void)
 {
@@ -66,6 +92,13 @@ void fp_fault_inject_point(void)
     portDISABLE_INTERRUPTS();
     for (;;) {
     }
+#elif CONFIG_SKYPANE_FAULT_INJECT_BROWNOUT_SIM
+    /* A software restart that the next boot reads as a brownout
+     * (fp_fault_inject_reset_reason), so the stage breadcrumb, the crash
+     * record, the reset backoff and the X-Diag report run exactly as after
+     * a real one. */
+    s_brownout_sim = FP_BROWNOUT_SIM_MAGIC;
+    esp_restart();
 #elif CONFIG_SKYPANE_FAULT_INJECT_SLOW_WAKE
     /* Keeps making progress (feeding the watchdog, checkpointing) past
      * every legitimate wake's duration, so only CONFIG_SKYPANE_WAKE_

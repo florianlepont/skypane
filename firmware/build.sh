@@ -20,6 +20,7 @@
 # EE02 profile and uses build-second / build-second-dev directories.
 #
 # SKYPANE_FAULT: none (default) | panic | task_wdt | int_wdt | slow_wake |
+# brownout_sim |
 # nvs -- selects one fault-injection Kconfig choice for bench verification.
 # Refused outside SKYPANE_PROFILE=dev; a production image can never carry one.
 #
@@ -78,9 +79,9 @@ case "${SKYPANE_PROFILE}" in
 esac
 
 case "${SKYPANE_FAULT}" in
-    none|panic|task_wdt|int_wdt|slow_wake|nvs) ;;
+    none|panic|task_wdt|int_wdt|slow_wake|nvs|brownout_sim) ;;
     *)
-        echo "ERROR: SKYPANE_FAULT must be one of none|panic|task_wdt|int_wdt|slow_wake|nvs (got '${SKYPANE_FAULT}')" >&2
+        echo "ERROR: SKYPANE_FAULT must be one of none|panic|task_wdt|int_wdt|slow_wake|nvs|brownout_sim (got '${SKYPANE_FAULT}')" >&2
         exit 2
         ;;
 esac

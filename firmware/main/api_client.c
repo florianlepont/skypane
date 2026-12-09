@@ -315,6 +315,9 @@ static void diag_header(esp_http_client_handle_t http)
     fp_diag_snapshot(&d);
     if (fp_diag_format(buf, sizeof(buf), &d) > 0) {
         esp_http_client_set_header(http, "X-Diag", buf);
+        /* Serial only, outside the Log Line Contract: the bench capture of
+         * exactly what the header carried. */
+        ESP_LOGI("fp_diag", "x-diag %s", buf);
     }
 }
 

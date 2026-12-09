@@ -345,7 +345,8 @@ void app_main(void)
     uint32_t boot_count = nvs_increment_boot_count(nvs);
     s_boot_count = boot_count;
     s_timing.seq = boot_count;
-    esp_reset_reason_t rr = esp_reset_reason();
+    esp_reset_reason_t rr =
+        (esp_reset_reason_t)fp_fault_inject_reset_reason((int)esp_reset_reason());
     fp_diag_note_boot(nvs, (int)rr);
     nvs_commit(nvs);
     nvs_close(nvs);
