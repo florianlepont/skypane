@@ -243,7 +243,8 @@ def _heights(page, selector):
 # --- Users ----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_users_list_form_is_flat_hairline_rows_of_at_least_row_height(new_context, rig, theme):
+def test_users_list_form_is_flat_rows_of_at_least_row_height(new_context, rig, theme):
+    # A row carries no rule of its own (checked on every swept page by the feedback tests).
     with console_page(new_context, rig.server, "/users", MID, theme=theme) as page:
         assert page.locator("thead").is_hidden()
         for selector in (".users-table", ".users-table tbody", ".users-row", ".users-section"):
