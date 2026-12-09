@@ -102,7 +102,7 @@ def test_a_frame_without_history_returns_none_and_writes_nothing(tmp_path):
     root = str(tmp_path)
     os.makedirs(tmp_path / "devices" / DEVICE)
     assert history_archive.archive_history(
-        root, f"devices/{DEVICE}", DEVICE, "reassign") is None
+        root, f"devices/{DEVICE}", DEVICE, "remove") is None
     assert not os.path.exists(_archive_dir(root))
 
 

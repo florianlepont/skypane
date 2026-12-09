@@ -209,8 +209,8 @@ def cmd_devices_list(args):
 
 
 def cmd_devices_assign(args):
-    """Reassign through the shared operation: a non-live frame is wiped and
-    re-provisioned for its new owner, the live frame only changes owner.
+    """Reassign through the shared operation: only the owner changes and the
+    frame keeps its data.
     """
     mac = _mac_or_none(args.mac)
     if mac is None:
@@ -222,8 +222,7 @@ def cmd_devices_assign(args):
     device = fleet_db.get_device_by_mac(conn, mac)
     if device is None:
         return _fail("%s is not registered" % mac, 1)
-    fleet_ops.reassign_frame(
-        conn, args.state_dir, str(device["id"]), owner_id, CLI_ACTOR)
+    fleet_ops.reassign_frame(conn, str(device["id"]), owner_id, CLI_ACTOR)
     print("assigned %s to %s" % (mac, args.owner_email))
     return 0
 
