@@ -237,9 +237,9 @@ def _display_once(fleet, device, extra=None):
         server.stop()
 
 
-def test_pre_fleet_install_serves_the_live_frame_unchanged(tmp_path):
+def test_the_first_frame_is_served_from_its_own_directory_like_any_other(tmp_path):
     state_dir = str(tmp_path)
-    seeded = live_state_seed(state_dir, moved=False)
+    seeded = live_state_seed(state_dir)
     server = FrameServer(state_dir, env_overrides=SIM_ENV)
     server.start()
     try:
@@ -247,11 +247,11 @@ def test_pre_fleet_install_serves_the_live_frame_unchanged(tmp_path):
     finally:
         server.stop()
     assert status == 200
-    with open(os.path.join(state_dir, "panel.bin"), "rb") as fh:
+    with open(os.path.join(seeded.frame_dir, "panel.bin"), "rb") as fh:
         digest = hashlib.sha256(fh.read()).hexdigest()
     assert doc["image_hash"] == "sha256:" + digest
-    assert doc["image_url"].endswith("/img/%s.bin" % digest)
-    assert not os.path.exists(os.path.join(state_dir, "devices"))
+    assert doc["image_url"].endswith("/img/%s/%s.bin" % (seeded.device_id, digest))
+    assert not os.path.exists(os.path.join(state_dir, "panel.bin"))
 
 
 @pytest.mark.parametrize("damage", [_remove_fleet_db, _corrupt_fleet_db])
@@ -263,8 +263,7 @@ def test_unavailable_fleet_db_refuses_every_device(fleet, damage):
         assert (status, doc) == (401, {"detail": "unknown token"})
     after = snapshot_dir(fleet.live.state_dir)
     changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
-    # The harness creates the placeholder image the server is started with.
-    assert changed <= {"fleet_status.json", "byos.stdout.log", "panel.bin"}
+    assert changed <= {"fleet_status.json", "byos.stdout.log"}
     assert "battery_state.json" not in changed
 
 
@@ -462,13 +461,13 @@ def test_img_route_404_for_cross_device_unknown_live_and_malformed(served):
         assert json.loads(get(base + path)[1]) == {"detail": "unknown image"}
 
 
-def test_img_live_path_never_serves_a_non_live_image(served):
+def test_the_bare_img_path_serves_no_frames_image(served):
     fleet, server = served
     doc = poll(server, fleet.dev_a)
     digest = doc["image_hash"].split(":")[1]
     status, body = get(server.base_url + "/img/%s.bin" % digest)
     assert status == 404
-    assert json.loads(body) == {"detail": "unknown image"}
+    assert json.loads(body) == {"detail": "unknown endpoint"}
 
 
 # ---- per-device health ---------------------------------------------------------------

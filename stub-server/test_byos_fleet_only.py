@@ -238,15 +238,11 @@ def _context_for_mac(state_dir, mac):
     return byos_server._device_context(args, mac)
 
 
-def test_a_mac_dropped_from_the_live_record_is_refused_while_fleet_db_is_unreadable(fleet):
+def test_an_unreadable_fleet_db_refuses_every_mac_including_the_first_frames(fleet):
     _corrupt_fleet_db(fleet.state_dir)
-    served = _context_for_mac(fleet.state_dir, fleet.mac)
-    assert served is not byos_server._STATE_UNAVAILABLE
-    assert served.is_live
-    successor = "aa:bb:cc:dd:ee:77"
-    device_dirs.record_live_macs(fleet.state_dir, {successor})
     assert _context_for_mac(fleet.state_dir, fleet.mac) is byos_server._STATE_UNAVAILABLE
-    assert _context_for_mac(fleet.state_dir, successor).is_live
+    assert _context_for_mac(
+        fleet.state_dir, "aa:bb:cc:dd:ee:77") is byos_server._STATE_UNAVAILABLE
 
 
 # ---- the read-only check the deploy probe runs ----------------------------
@@ -306,10 +302,12 @@ def test_check_fleet_prints_no_row_and_records_the_same_status_as_the_server(fle
     assert (status["state"], status["detail"]) == ("fault", "FleetDbTooNew")
 
 
-def test_the_server_still_requires_an_image_without_the_check_mode(fleet):
-    result = subprocess.run(
-        [sys.executable, BYOS_SERVER, "--state-dir", fleet.state_dir],
-        capture_output=True, text=True, timeout=60, check=False,
-    )
-    assert result.returncode == 2
-    assert "--image" in result.stderr
+def test_the_server_starts_without_an_image_argument_and_ignores_one(fleet, tmp_path):
+    from skypane_frame_server import FrameServer
+
+    server = FrameServer(fleet.state_dir, extra_args=("--image", str(tmp_path / "ignored.bin")))
+    server.start()
+    try:
+        assert "serving" in server.stdout_text()
+    finally:
+        server.stop()

@@ -22,7 +22,7 @@ Usage:
     fleet_cli.py --state-dir DIR locations list
     fleet_cli.py --state-dir DIR devices add --mac M --secret-sha256 H \\
         --owner-email E [--hardware-type K] [--location-id N] [--name S] \\
-        [--state-path .|auto]
+        [--state-path auto]
     fleet_cli.py --state-dir DIR devices list
     fleet_cli.py --state-dir DIR devices assign --mac M --owner-email E
     fleet_cli.py --state-dir DIR devices register-pending --mac M \\
@@ -162,13 +162,6 @@ def cmd_devices_add(args):
     owner_id = _owner_id(conn, args.owner_email)
     if owner_id is None:
         return _fail("no such owner: %s" % args.owner_email, 1)
-    live_macs = {str(row["mac"]) for row in conn.execute(
-        "SELECT mac FROM devices WHERE state_path = ?",
-        (device_dirs.LIVE_STATE_PATH,))}
-    if args.state_path != "auto" and live_macs:
-        return _fail(
-            "a live frame already exists; add this device with "
-            "--state-path auto so it gets its own directory")
     new_id = None
     created_dir = None
     try:
@@ -176,22 +169,17 @@ def cmd_devices_add(args):
             new_id = fleet_db.add_device(
                 conn, mac, args.secret_sha256, args.hardware_type, owner_id,
                 location_id=args.location_id, name=args.name,
-                state_path=args.state_path)
-            if args.state_path == "auto":
-                profile = hardware.get_profile(args.hardware_type, os.environ)
-                # Recorded before devices/ first appears, so a corrupt
-                # fleet.db can never leave per-device state without it.
-                device_dirs.record_live_macs(args.state_dir, live_macs)
-                created_dir = device_dirs.provision_device_dir(
-                    args.state_dir, new_id, profile.width, profile.height)
+                state_path="auto")
+            profile = hardware.get_profile(args.hardware_type, os.environ)
+            created_dir = device_dirs.provision_device_dir(
+                args.state_dir, new_id, profile.width, profile.height)
     except BaseException:
         # The row is rolled back; do not leave its directory behind.
         if created_dir is not None:
             shutil.rmtree(created_dir, ignore_errors=True)
         raise
     print("registered %s" % mac)
-    if args.state_path == "auto":
-        print("device id %s" % new_id)
+    print("device id %s" % new_id)
     return 0
 
 
@@ -422,8 +410,9 @@ def _add_devices(sub):
     add.add_argument("--hardware-type", default=hardware.LEGACY_KEY)
     add.add_argument("--location-id", type=int, default=None)
     add.add_argument("--name", default=None)
-    add.add_argument("--state-path", choices=[".", "auto"], default=".",
-                     help="'auto' gives the device its own directory under devices/")
+    add.add_argument("--state-path", choices=["auto"], default="auto",
+                     help="accepted for older scripts; every device gets its "
+                          "own directory under devices/")
     add.set_defaults(func=cmd_devices_add)
     verbs.add_parser("list", help="list devices (hash prefix only)").set_defaults(
         func=cmd_devices_list)

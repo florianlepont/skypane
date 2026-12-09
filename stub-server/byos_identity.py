@@ -20,7 +20,6 @@ import threading
 from collections import namedtuple
 
 from server import device_dirs, device_policy, fleet_db, hardware
-from server.panel_format import HEIGHT, WIDTH
 
 
 IMAGE_BYTES = 960000
@@ -169,7 +168,7 @@ def resolve_hardware_type(state_dir, mac):
 # ever falls back to the live frame's image or root state.
 DeviceContext = namedtuple(
     "DeviceContext",
-    "device_id mac state_dir image_path width height expected_bytes is_live "
+    "device_id mac state_dir image_path width height expected_bytes "
     "recover_mv",
     defaults=(device_policy.BATTERY_CRITICAL_RECOVER_MV,))
 # A registered but unassigned (pending) or retired frame: it has a token
@@ -216,26 +215,6 @@ def _row_by_id(device_id):
         (device_id,)).fetchone()
 
 
-def _live_context(args, mac, device_id=None):
-    return DeviceContext(device_id, mac, args.state_dir, args.image,
-                         WIDTH, HEIGHT, IMAGE_BYTES, True)
-
-
-def _context_without_fleet_db(args, mac):
-    """The live frame's context, or _STATE_UNAVAILABLE, while fleet.db
-    cannot answer. An install without a devices/ directory has only the
-    live frame, so every authenticated MAC is it. Once per-device state
-    exists only a MAC recorded as live is served the live image and
-    state; any other MAC, or a missing or unreadable record, is refused.
-    """
-    if not device_dirs.devices_dir_exists(args.state_dir):
-        return _live_context(args, mac)
-    live_macs = device_dirs.read_live_macs(args.state_dir)
-    if live_macs is not None and mac in live_macs:
-        return _live_context(args, mac)
-    return _STATE_UNAVAILABLE
-
-
 def _pending_context(state_dir, mac):
     """PendingContext for a MAC with a pending or retired row, else
     _NO_DEVICE (or _STATE_UNAVAILABLE when fleet.db cannot answer).
@@ -252,20 +231,18 @@ def _pending_context(state_dir, mac):
 def _device_context(args, mac):
     """The DeviceContext for `mac`, or _NO_DEVICE (answer 401) when fleet.db
     is usable but has no row for it, or _STATE_UNAVAILABLE (answer 503)
-    when the stored state_path or hardware type cannot be used. With
-    fleet.db unusable see _context_without_fleet_db.
+    when the stored state_path or hardware type cannot be used, or when
+    fleet.db cannot answer: no frame is served without its row.
     """
     row = _fleet_row(args.state_dir, _row_by_mac(mac))
     if row is _FLEET_UNAVAILABLE:
-        return _context_without_fleet_db(args, mac)
+        return _STATE_UNAVAILABLE
     if row is None:
         return _pending_context(args.state_dir, mac)
     try:
         directory = device_dirs.resolve_state_dir(args.state_dir, row["state_path"])
     except (ValueError, TypeError, OSError):
         return _STATE_UNAVAILABLE
-    if row["state_path"] == device_dirs.LIVE_STATE_PATH:
-        return _live_context(args, mac, row["id"])
     try:
         profile = hardware.get_profile(row["hardware_type"], os.environ)
     except (hardware.UnknownHardwareType, TypeError):
@@ -274,4 +251,4 @@ def _device_context(args, mac):
         row["id"], mac, directory,
         os.path.join(directory, device_dirs.PANEL_FILENAME),
         profile.width, profile.height, (profile.width // 2) * profile.height,
-        False, profile.battery.critical_recover_mv)
+        profile.battery.critical_recover_mv)
