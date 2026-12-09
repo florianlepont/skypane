@@ -13,7 +13,7 @@ A path may end with `::<css selector>`: that control is clicked before the captu
 dialog trigger, for example). The words `frame`, `pending` and `retired` stand for the page
 of the seeded live, pending and retired frame, `battery` for the Battery page and `versions` for the
 Versions page of the live frame and `label` for the printable label page of a seeded prepared
-frame. `--online` gives the live frame a fresh check-in so the list shows an Online row. `--releases` seeds a rollout and a type with no frame first (the release policy page, a
+frame and `pair` for the pairing page of the seeded pending frame. `--online` gives the live frame a fresh check-in so the list shows an Online row. `--releases` seeds a rollout and a type with no frame first (the release policy page, a
 frame's Versions page and `/update?type=seeed-ee04-7in3-spectra6`). `--lang fr` captures the French pages. The
 output folder must lie outside the repository work tree, because the screenshots show
 seeded fixture data and never belong in the public repository (exit status 2 otherwise).
@@ -94,6 +94,8 @@ def resolve_path(spec, seed):
         path = "/fleet?frame=%s&view=versions" % seed.live_id
     elif path == "label":
         path = "/fleet/prepare/label/%s" % seed.label_id
+    elif path == "pair":
+        path = "/fleet/pair/%s" % seed.pending_id
     return path, (selector or None)
 
 

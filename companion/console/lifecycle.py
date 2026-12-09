@@ -25,8 +25,8 @@ from companion import audit, device_scope, i18n, route_types
 from companion.console import flash as console_flash
 from companion.console import pairing as console_pairing
 from companion.console.pairing import owner_choice as _owner_choice
-from companion.pages import audit_page, fleet_page
-from server import device_dirs, fleet_db, fleet_ops, frame_options
+from companion.pages import audit_page, fleet_page, pair_console_page
+from server import device_dirs, fleet_db, fleet_ops, frame_options, hardware
 
 # Same literals as companion/console/routes.py (which imports this module, so
 # it cannot be imported at module level); a test pins that the two agree.
@@ -228,6 +228,43 @@ def handle_label(h, m):
     return h.redirect(LABEL_PAGE_PREFIX + label_id)
 
 
+def _pairing_target(h, pending_id):
+    """(hardware type name, owner choices) for a pending frame, or None when
+    the id is malformed or names no frame waiting to be paired."""
+    if not fleet_db.PENDING_ID_RE.match(pending_id):
+        return None
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        row = fleet_db.get_pending(conn, pending_id)
+        users = fleet_db.list_users(conn)
+    finally:
+        conn.close()
+    if row is None or row["status"] != fleet_db.PENDING_STATUS_PENDING:
+        return None
+    principal = h._principal()
+    profile = hardware.REGISTRY.get(row["hardware_type"])
+    options = console_pairing.owner_options(users, principal.user_id)
+    return (
+        profile.label if profile is not None else row["hardware_type"],
+        pair_console_page.owner_choices(options, principal.user_id, principal.email))
+
+
+def handle_pair_get(h, m):
+    """The page where an administrator chooses the owner of a pending frame."""
+    pending_id = m.captured
+    try:
+        target = _pairing_target(h, pending_id)
+    except (sqlite3.Error, fleet_db.FleetDbError):
+        return h.send_html(503, h._not_found_page())
+    if target is None:
+        return h.send_html(404, h._not_found_page())
+    from companion.console import routes as console_routes
+    type_name, choices = target
+    return h._console_page(
+        console_routes.FLEET_ROUTE, pair_console_page.TITLE,
+        lambda: pair_console_page.render(pending_id, type_name, choices))
+
+
 def handle_pair(h, m):
     """Associate a pending frame with the chosen active owner, no code typed."""
     pending_id = m.captured
@@ -419,6 +456,9 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(PAIR_PREFIX, ""),
         handle_pair, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "GET", route_types.PrefixSuffix(PAIR_PREFIX, ""),
+        handle_pair_get, route_types.ADMIN_ONLY),
     route_types.Route(
         "GET", route_types.Exact(AUDIT_PATH), handle_audit_get, route_types.ADMIN_ONLY),
 )

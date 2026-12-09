@@ -15,6 +15,7 @@ ROWS = {
     ("POST", "/fleet/frames/{}/reset-settings"): "admin-only",
     ("POST", "/fleet/frames/{}/delete-history"): "admin-only",
     ("POST", "/fleet/frames/{}/label"): "admin-only",
+    ("GET", "/fleet/pair/{}"): "admin-only",
     ("POST", "/fleet/pair/{}"): "admin-only",
 }
 SAMPLES = {

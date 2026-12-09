@@ -614,6 +614,28 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     margin-right: var(--space-sm);
   }
 
+  /* The pairing page: the type and the owner as two rows of one group, the actions under it. */
+  .dashboard-shell--console .pair-console {
+    max-width: 560px;
+  }
+
+  .dashboard-shell--console .pair-console .row__value {
+    margin-right: var(--space-sm);
+    font-size: var(--font-body-size);
+  }
+
+  .dashboard-shell--console .pair-console select.row__trailing {
+    width: 240px;
+    max-width: 100%;
+  }
+
+  .dashboard-shell--console .pair-console__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+  }
+
   /* The 14px decorative icon before a row's label. */
   .dashboard-shell--console .console-row-icon {
     display: inline-flex;
