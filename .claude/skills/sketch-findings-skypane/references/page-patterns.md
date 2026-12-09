@@ -264,7 +264,9 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
   190px on a phone). Too few readings shows a dashed note and keeps the gauge. This page replaced the Health
   view; the old Health addresses are gone and answer the ordinary not-found page. The user's own Home battery pill is separate.
   Under the card, a 44px text link "Download the battery history" (`.fleet-system-footer`) downloads
-  that frame's history as NDJSON (also when the frame never checked in).
+  that frame's history as NDJSON (also when the frame never checked in). From 960px the Console draws the page as
+  one summary line (level, voltage, status tag, reading time at the right) over a 180px chart, with no frame, no ring and no
+  tinted band, and the download is a 30px secondary button at the end of the page header.
 - **Versions page** (`?frame=<id>&view=versions`): the Update panel. One card per state (up to
   date, update available, scheduled, installing, failed) with an icon headline, the version in
   mono, the release age, the release note cut at two lines and one action on the right (full width
@@ -333,6 +335,8 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
     Retry this frame posts the companion frame id, the version and the type (never an address), gives
     that frame its attempts back on that release and on no other frame, writes the Activity row
     "Frame retried" and answers with a toast; it works with scripts blocked.
+
+**Console from 960px, Versions of a frame:** a "State" section of one row ("Software", what the frame runs or the update on offer with its action, when it was installed), the "Updates" row with the Install automatically switch (its off description is one sentence), the version list as zebra lines with 20px pills and a 30px secondary action at the right; the "This frame" and "For all frames" sections are not drawn (the policy has its sidebar entry).
 
 **Console from 960px:** the frame's Versions page, the fleet release policy page and Releases are flat with
 their markup, text and actions unchanged. A card (`.update-cta`, the version list, the confirmation card, the promote
@@ -416,7 +420,8 @@ Last-reading and status chips use the 4px chip radius. Touch: see [console.md](c
   From 79.5rem a glass table: the role is a bordered select with a chevron (still a real native
   `<select>` with a no-script Save), the frames and last sign-in cells show.
 - The **invite sheet** is a short compact dialog (labelled address field, one Administrator
-  checkbox, Cancel and Invite) that stays above the keyboard. The result is an "Invitation ready"
+  checkbox, Cancel and Invite) that stays above the keyboard. Its address field is a text field asking for the e-mail
+  keyboard (no browser address suggestions); from 960px it also carries a helper line saying the link is shown once. The result is an "Invitation ready"
   dialog with the Auth0 password-change link shown once (Copy writes a message with the link and
   the address to open; Done removes it and a reload never posts again); a failure keeps the local
   invite and offers Try again. Re-inviting someone who has not signed in renews the link for 24

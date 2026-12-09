@@ -516,3 +516,15 @@ def test_the_reassign_dialog_shows_its_effects_in_a_box_with_no_intro_or_disclos
         for item in box["items"]:
             assert item["size"] == "13px" and abs(item["pad"] - 10) <= 1 and item["icon"] == 16, item
         assert box["items"][0]["rule"] == "0px" and box["items"][1]["rule"] != "0px", found
+
+
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_components_page_shows_the_zebra_tint_on_every_second_sample_row(
+        new_context, rig, viewport):
+    with console_page(new_context, rig.server, "/components/console", viewport) as page:
+        tints = page.evaluate("""() => [...document.querySelectorAll(
+            '#components-console-key-value-rows .group')].map(group => [...group.querySelectorAll(':scope > .row')]
+            .map(row => getComputedStyle(row).backgroundColor))""")
+        zebra = resolve_in_scope(page, [{"kind": "color", "token": "--console-zebra",
+                                         "expected": "red"}])[0]["actual"]
+        assert tints and all(t[0] == TRANSPARENT and t[1] == zebra for t in tints if len(t) > 1), tints

@@ -89,6 +89,8 @@ co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
 
 ## Dialogs and sheets
 
+From 960px the Console draws the compact dialogs (rename, invite, reassign) at the control height with a helper line; see [Compact dialog](console.md#other-console-controls-and-patterns).
+
 `ui.modal.dialog_html` renders a `<dialog class="modal">` opened by `modal.js` from a trigger.
 - Opaque surface over a dimmed page, not glass. On a phone a bottom sheet with 28px top
   radius and a grabber; the dialog container draws no focus ring (its controls do).

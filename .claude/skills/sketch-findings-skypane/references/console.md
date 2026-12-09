@@ -39,7 +39,7 @@ is the one place its rules are written; the page that shows every variant in the
 
 - No shadow and no blur anywhere in the scope, a dialog backdrop included, and one flat page colour.
 - A radius is at most 6px (4px for a chip); circles, switches and status dots keep their round shape.
-- No card, tile or glass: a block is a run of rows on the page colour. A row carries no rule of its own; a section has one hairline above its heading, and a table header is plain over one hairline.
+- No card, tile or glass: a block is a run of rows on the page colour. A row carries no rule of its own, and neither does a section: the room above a heading (`--console-section-gap`, 56px, never above the first) and below it (`--console-heading-gap`, 18px) separates sections. A table header is plain over one hairline. Every second row of a list, table or section has the light `--console-zebra` tint; a selected, hovered or warning row keeps its own.
 - A control is drawn 30px high for every pointer; a coarse pointer adds only an invisible 44px hit area, never a bigger
   control and never more space (see [Touch](#touch)).
 - A hairline is never the only edge of a control: a field, select, search field and chip use the strong edge.
@@ -158,6 +158,7 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 | Add chip | none | 30px square, 16px icon | none |
 | Filter bar and chips | none | 30px | none |
 | Row menu | none | 30px trigger and items | none |
+| Zebra rows | `.row` | every second row on `--console-zebra`, no rule | [sample](/components/console#components-console-key-value-rows) |
 | Dialog action row | none | 30px buttons | none |
 | Unsaved-changes bar | none | docked beside the sidebar | none |
 | Plain steps | none | hairline steps | none |
@@ -265,6 +266,23 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Filter bar and chips.** A 30px search field and 30px chips with the strong edge; the scrolling strip keeps its edge
   and its checked colour.
 - **Row menu.** A 30px icon trigger, a flat panel on a hairline, 30px items, the danger entry kept.
+- **Compact dialog.** The rename, invite and reassign dialogs (and the other compact ones): a 16px semi-bold title, a
+  13px muted label over a 30px field, an optional muted 13px helper line under it (`.modal__helper`, Console-only markup:
+  "This name appears in your list of frames.", "You get a link to send them. It is shown only once."), 16px between
+  blocks, and Cancel and the action at their natural width (at least 76px, text centred) at the right edge, Cancel
+  first. The Reassign dialog has no sentence, no "More details" disclosure and no choose-an-owner hint; what the change
+  does is a box (0.5px edge, 8px radius, a hairline between lines, 10px above and below each, 13px text, 16px icons) in
+  view, a second copy of the disclosure's list that is Console-only markup. The invite field is a plain text field with
+  `inputmode="email"`, `autocapitalize="off"` and `autocorrect="off"` so a browser offers no address suggestions; the
+  server validates the address. The Administrator checkbox stays under the field.
+- **Battery summary.** The Battery page has one title and no frame: one line of the level, the voltage, a status tag and,
+  at the right edge, when it was read; a 180px chart with the low-battery line dashed and no tinted band; the history
+  download is a 30px secondary button with a download icon at the end of the page header (Console-only markup; the link
+  under the card is not drawn). No ring gauge.
+- **State row of Versions.** One row under the "State" heading: "Software", what the frame runs (or the update on
+  offer, with its Install button at the right) and when it was installed. The frame's facts and the link to the fleet
+  policy are not drawn; a release is a line with 20px pills and a 30px secondary button (76px at least, text centred) at
+  the right edge.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Reset a frame lose their card: a hairline above each step, the sub-heading voice

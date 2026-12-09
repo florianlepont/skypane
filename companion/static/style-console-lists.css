@@ -965,6 +965,7 @@
     .fleet-frame .fleet-tiles--rows > li:nth-child(even),
     .fleet-frame .fleet-blocks .group > li:nth-child(even),
     .fleet-versions .update-hist__list > li:nth-child(even),
+    .console-sample .group > .row:nth-child(even),
     .system-list > .system-list__row:nth-child(even),
     .audit-cards > .audit-event:nth-child(odd),
     .airlines-missing__list > .airlines-missing__airline:nth-child(even)) {
