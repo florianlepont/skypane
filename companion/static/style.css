@@ -6562,6 +6562,45 @@ dialog.modal--compact[open] > *,
   color: var(--color-on-accent);
 }
 
+/* The confirmation before removing a person (ui_modal variant "confirm"): a
+ * 16px question, one bordered box holding the consequence on a single line,
+ * and the two buttons right-aligned at their own width (76px at least, the
+ * label centred). The Console draws the buttons at its own control height. */
+.modal--confirm .modal__title {
+  font-size: 16px;
+}
+
+.modal__box {
+  min-width: 0;
+  padding: var(--space-10) var(--space-12);
+  border: 0.5px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.modal__box > p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.modal__box > p > .icon {
+  flex: none;
+}
+
+.modal--confirm .modal__actions {
+  justify-content: flex-start;
+}
+
+.modal--confirm .modal__actions > *,
+.modal--confirm .modal__actions > a.modal__dismiss {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  text-align: center;
+}
+
 @media (min-width: 700px) {
   dialog.modal.modal--top {
     margin: 16svh auto auto;
