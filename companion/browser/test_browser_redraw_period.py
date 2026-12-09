@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser proof of the redraw-period list in the wake-interval card of a
-frame's settings: shown off by default, changed, saved and shown again in
+"""Real-browser proof of the image-refresh list in its own tile of a
+frame's settings, next to the wake interval: shown off by default, changed, saved and shown again in
 English and French, reachable by keyboard, named, and fitting at 360 px and on
 a desktop."""
 import animation_settle
@@ -20,11 +20,12 @@ _SETTLED = animation_settle.SETTLED
 BAR = "[data-dirty-bar]"
 SELECT = "#redraw-period"
 TILE = ".fleet-tile:has(#wake-interval-m)"
+IMAGE_TILE = ".fleet-tile:has(#redraw-period)"
 WAKE_S = 600
 
 TEXTS = {
     "en": {
-        "label": "Redraw period", "off": "Off", "one_hour": "1 h",
+        "label": "Image refresh", "off": "Off", "one_hour": "1 h",
         "wake_sentence": "A plane reaches the frame at most 10 min later.",
         "cost_sentence": (
             "A new plane appears at most 1 h later; a settings change at most 10 min later."),
@@ -69,7 +70,7 @@ def _hint(page):
 
 
 def _wake_texts(page):
-    """The wake-interval card's own text, the redraw block left out."""
+    """The wake-interval tile's own text."""
     return page.locator(TILE).evaluate(
         """tile => {
             const own = [];
@@ -94,8 +95,9 @@ def test_the_list_is_off_by_default_and_shows_today_s_sentence(
         assert page.get_by_label(texts["label"]).count() == 1
         options = page.locator(SELECT + " option")
         assert options.count() == 8
-        # The control sits inside the wake-interval card.
-        assert page.locator(TILE + " " + SELECT).count() == 1
+        # The control sits in the image-refresh tile, not in the wake-interval one.
+        assert page.locator(IMAGE_TILE + " " + SELECT).count() == 1
+        assert page.locator(TILE + " " + SELECT).count() == 0
         assert page.locator(BAR).is_hidden()
     finally:
         context.close()
@@ -183,7 +185,7 @@ def test_the_list_is_reachable_by_keyboard_and_picks_a_choice_by_typing(
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_DESKTOP], ids=["360", "1280"])
-def test_the_list_and_its_sentence_fit_inside_the_card(
+def test_the_list_and_its_sentence_fit_inside_their_tile(
         new_context, app_server_in_process, viewport, lang):
     context, page = _open(
         new_context, app_server_in_process, viewport, lang, redraw_s=10800)
@@ -191,7 +193,7 @@ def test_the_list_and_its_sentence_fit_inside_the_card(
         assert page.evaluate(
             "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
         ) <= 0
-        card = page.locator(TILE).bounding_box()
+        card = page.locator(IMAGE_TILE).bounding_box()
         for target in (SELECT, "#redraw-period-hint", "label[for='redraw-period']"):
             box = page.locator(target).bounding_box()
             assert box["x"] >= card["x"] - 0.5, (target, box, card)

@@ -404,7 +404,7 @@ def _redraw_hint(redraw_interval_s, wake_interval_s, submitted):
 
 
 def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, next_wake_clock=None,
-                        battery_rows=None, default_interval_s=None, redraw_interval_s=None):
+                        battery_rows=None, default_interval_s=None):
     """The Wake interval tile: one control in whole minutes (1 to 60) over
     the stored seconds. The minutes field posts `wake_interval_min`; a hidden
     `wake_interval_s` carries minutes x 60 for scripts and the server
@@ -454,7 +454,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         '<span class="fleet-tile__meta" id="%s">%s</span></span>'
         '<span class="fleet-tile__ui">%s'
         '<input type="hidden" name="%s" value="%s" data-minutes-seconds>%s'
-        '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s%s</span>'
+        '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s</span>'
         "</div>"
     ) % (
         DIRTY_SECTION_ATTR, heading,
@@ -471,7 +471,13 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         escape_html(WAKE_INTERVAL_FIELD_NAME), escape_html(seconds_value),
         _wake_presets_html(minutes),
         escape_html(i18n.t(WAKE_INTERVAL_HINT)), escape_html(default_hint), error_html,
-        redraw_period.redraw_period_control_html(
-            redraw_interval_s, _redraw_hint(redraw_interval_s, current_wake_interval_s, submitted),
-            errors=errors, submitted=submitted),
     )
+
+
+def image_refresh_group(redraw_interval_s, current_wake_interval_s, errors=None, submitted=None):
+    """The Image refresh tile that follows the Wake interval tile: its own
+    list, with the sentence written for the period the person would see
+    selected and for the wake interval it is measured against."""
+    return redraw_period.image_refresh_tile_html(
+        redraw_interval_s, _redraw_hint(redraw_interval_s, current_wake_interval_s, submitted),
+        errors=errors, submitted=submitted)

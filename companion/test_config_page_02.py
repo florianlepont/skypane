@@ -1313,16 +1313,17 @@ def test_the_pair_seam_publishes_both_handles_onto_the_shared_ancestor(value_con
 # ======================================================================
 
 
-def test_render_exactly_three_dirty_sections_in_order():
-    """render() carries exactly three data-dirty-section elements, in document order
-    Diagnostic LED/Quiet hours/Wake interval (Theme, Calendar and Display each have no entry
+def test_render_exactly_four_dirty_sections_in_order():
+    """render() carries exactly four data-dirty-section elements, in document order
+    Diagnostic LED/Quiet hours/Wake interval/Image refresh (the last two are two separate
+    settings in two tiles; Theme, Calendar and Display each have no entry
     on this legacy scope, and there is no Runway section any more)"""
     rendered = config_page.render({
         "device_config": {"theme": "sky", "tracked_runway": "3", "led_enabled": True},
     })
     found = re.findall(
         r'%s="([^"]*)"' % re.escape(config_page.DIRTY_SECTION_ATTR), rendered)
-    expected = ["Diagnostic LED", "Quiet hours", "Wake interval"]
+    expected = ["Diagnostic LED", "Quiet hours", "Wake interval", "Image refresh"]
     assert found == expected, "expected %r in document order, got %r" % (expected, found)
 
 

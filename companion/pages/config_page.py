@@ -196,6 +196,7 @@ from companion.settings.wake_interval import (
     wake_gauge_interval_s as wake_gauge_interval_s,
     wake_gauges_html as wake_gauges_html,
     wake_interval_group as wake_interval_group,
+    image_refresh_group as image_refresh_group,
     wake_screen_off_text as wake_screen_off_text)
 # handle_post()'s own per-group resolvers moved to form_post.py (that
 # module never imports this one back), so its shared error/checkbox
@@ -414,6 +415,18 @@ CALENDAR_ERROR_UNREACHABLE = "unreachable"
 
 DETECTION_ROUTE = "/detection"
 
+# The builders-table key of the Image refresh tile, which is not a group of its own.
+IMAGE_REFRESH_BUILDER = "image_refresh"
+
+
+def _group_tiles(builders, group):
+    """The tiles of one group, each its own row. The wake interval group is two
+    settings, so two tiles: the interval, then the image refresh."""
+    tiles = [builders[group]()]
+    if group == screens.GROUP_WAKE_INTERVAL:
+        tiles.append(builders[IMAGE_REFRESH_BUILDER]())
+    return tiles
+
 
 def _device_groups_html(builders, groups):
     """Device shows only the controls that change the frame's behaviour.
@@ -422,9 +435,10 @@ def _device_groups_html(builders, groups):
     repeat information a person needs to scan and act on.
     """
     tiles = "".join(
-        '<li class="fleet-tiles__span">%s</li>' % builders[group]()
+        '<li class="fleet-tiles__span">%s</li>' % html
         for group in (screens.GROUP_WAKE_INTERVAL, screens.GROUP_LED)
-        if group in groups and group in builders)
+        if group in groups and group in builders
+        for html in _group_tiles(builders, group))
     return '<ul class="fleet-tiles fleet-tiles--rows">%s</ul>' % tiles
 
 
@@ -514,8 +528,10 @@ def _group_builders(ctx, values, errors, submitted, next_wake_clock):
         screens.GROUP_WAKE_INTERVAL: lambda: wake_interval_group(
             values["wake_interval_s"], errors=errors, submitted=submitted,
             next_wake_clock=next_wake_clock,
-            default_interval_s=ctx.wake_interval_env_default,
-            redraw_interval_s=values["redraw_interval_s"]),
+            default_interval_s=ctx.wake_interval_env_default),
+        IMAGE_REFRESH_BUILDER: lambda: image_refresh_group(
+            values["redraw_interval_s"], values["wake_interval_s"],
+            errors=errors, submitted=submitted),
     }
 
 
@@ -590,7 +606,8 @@ def _render_all_scope(groups, builders):
     return {
         "header": layout.page_header(i18n.t(SCOPE_ALL_PAGE_TITLE)),
         "frame_strip_section_html": "", "hidden_html": "",
-        "groups_html": "".join(builders[g]() for g in groups if g in builders),
+        "groups_html": "".join(
+            html for g in groups if g in builders for html in _group_tiles(builders, g)),
         "aspect_section_html": "", "display_watches_supersection_html": "",
         "display_on_supersection_html": "",
     }

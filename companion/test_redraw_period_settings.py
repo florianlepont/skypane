@@ -85,13 +85,14 @@ def test_the_control_lists_the_named_choices_with_off_selected_by_default(lang, 
     assert _selected_value(options) == "off"
 
 
-def test_the_control_sits_inside_the_wake_interval_card_and_has_a_label():
+def test_the_control_sits_in_its_own_image_refresh_tile_and_has_a_label():
     doc, select, _options = _control(_render_device({}))
-    card = doc.find("div", cls="fleet-tile--control")
-    assert select in card.find_all("select")
+    wake_card, image_card = doc.find_all("div", cls="fleet-tile--control")[:2]
+    assert select in image_card.find_all("select")
+    assert not wake_card.find_all("select")
     label = doc.find("label", attrs={"for": SELECT})
-    assert label in card.find_all("label")
-    assert label.text() == "Redraw period"
+    assert label in image_card.find_all("label")
+    assert label.text() == "Image refresh"
 
 
 @pytest.mark.parametrize("seconds", [900, 1800, 3600, 7200, 10800, 21600, 43200])
@@ -287,7 +288,7 @@ def test_a_period_not_longer_than_the_wake_interval_says_it_changes_nothing():
 def test_no_english_text_leaks_on_the_french_page(seconds):
     english = _render_device({FIELD: seconds, "wake_interval_s": 300})
     french = _render_device({FIELD: seconds, "wake_interval_s": 300}, lang="fr")
-    for text in ("Redraw period", "A new plane", "settings change"):
+    for text in ("Image refresh", "Choose how long a picture", "A new plane", "settings change"):
         assert text in english
         assert text not in french
     assert ">Off<" in english and ">Off<" not in french
@@ -299,3 +300,18 @@ def test_every_choice_is_reachable_by_keyboard_and_named():
     _doc, select, _options = _control(_render_device({}))
     assert "disabled" not in select.attrs
     assert select.attrs.get("tabindex") in (None, "0")
+
+
+@pytest.mark.parametrize("lang,heading,caption", [
+    ("en", "Image refresh", "Choose how long a picture is kept before it is redrawn."),
+    ("fr", "Rafraîchissement de l’image", "Choisissez au bout de combien de temps"),
+])
+def test_the_image_refresh_tile_has_its_own_heading_caption_icon_and_sentence(
+        lang, heading, caption):
+    doc, select, _options = _control(_render_device({FIELD: 3600, "wake_interval_s": 300}, lang=lang))
+    image_card = doc.find_all("div", cls="fleet-tile--control")[1]
+    assert image_card.attrs[config_page.DIRTY_SECTION_ATTR] == heading
+    assert heading in image_card.text() and caption in image_card.text()
+    assert image_card.find("span", cls="fleet-tile__icon").find("svg") is not None
+    assert image_card.find("span", attrs={"id": "redraw-period-hint"}) is not None
+    assert select in image_card.find_all("select")
