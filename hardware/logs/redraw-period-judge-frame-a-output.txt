@@ -1,0 +1,11 @@
+redraw-period judgement, frame a, check every 300 s, redraw every 3600 s
+These figures are relative voltage-based estimates in mV per hour, not current measurements.
+costs file SHA-256 read: b9019e7749a925b9e6025eb5e9c5573be2d28bbb4387c53b3ce40e73adf4b853 (prediction made with b9019e7749a925b9e6025eb5e9c5573be2d28bbb4387c53b3ce40e73adf4b853)
+predicted fall: 0.173 mV/h (range 0.135 to 0.358)
+observed fall (new): 0.021 mV/h (95% range -0.004 to 0.047), 37 usable hours
+reference fall (ref): 0.483 mV/h (95% half-width 0.056)
+observed range overlaps the predicted range: no
+observed fall below the reference by the half-widths: yes
+active hours of the day (Europe/Paris), hours with a redraw in the reference: 6-23; 35.0 active hours in the window
+wakes per daytime hour: 11.89 observed, 12.00 expected; redraws per active hour: 1.03 observed, 1.00 expected (within 10 percent: yes)
+verdict: demonstrated
