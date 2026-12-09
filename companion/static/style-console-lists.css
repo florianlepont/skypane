@@ -555,7 +555,6 @@
   .dashboard-shell--console .airlines-missing__empty {
     background: none;
     border: 0;
-    border-top: 1px solid var(--console-line);
     border-radius: 0;
     box-shadow: none;
   }
@@ -565,7 +564,6 @@
     min-height: var(--console-row-h);
     padding: 0 var(--space-sm);
     background: var(--console-tint);
-    border-top: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .airlines-missing__item {
@@ -978,12 +976,6 @@
   .dashboard-shell--console .airlines-table > tbody.airline-group:nth-of-type(even) > tr.airlines-row {
     background: var(--console-zebra);
   }
-
-  /* A row of the unidentified list draws no rule of its own. */
-  .dashboard-shell--console .airlines-missing__list,
-  .dashboard-shell--console .airlines-missing__head {
-    border-top: 0;
-  }
 }
 
 /* The Battery page from 960px: one title, then one summary line (level, voltage, status tag and,
@@ -1136,12 +1128,12 @@
     border-width: 0;
   }
 
-  .dashboard-shell--console .update-cta__section,
-  .dashboard-shell--console .update-cta__label {
+  .dashboard-shell--console .update-cta__section {
     display: block;
   }
 
   .dashboard-shell--console .update-cta__label {
+    display: block;
     flex: none;
     font-size: var(--font-body-size);
   }
@@ -1293,7 +1285,6 @@
   }
 
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > button,
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > a.modal__dismiss,
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > form > button {
     flex: 0 0 auto;
     min-width: 76px;
@@ -1302,6 +1293,10 @@
   }
 
   .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"]) .modal__actions > a.modal__dismiss {
+    flex: 0 0 auto;
+    min-width: 76px;
+    padding-inline: var(--space-12);
+    text-align: center;
     display: inline-flex;
     align-items: center;
     justify-content: center;
