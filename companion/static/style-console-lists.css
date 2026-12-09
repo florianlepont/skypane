@@ -58,7 +58,7 @@
   .dashboard-shell--console .airlines-subrow .airlines-cell--art a.airlines-thumb::after {
     content: "";
     position: absolute;
-    inset: -1px 0;
+    inset: calc((26px - var(--console-control-h)) / 2) 0;
   }
 
   .dashboard-shell--console .airlines-subrow .airlines-thumb__image {
@@ -605,6 +605,10 @@
     height: var(--console-table-row-h);
     padding: 0 var(--space-sm);
     border-bottom-width: 0;
+  }
+
+  .dashboard-shell--console .users-table tbody .users-row:last-child .users-cell {
+    padding-bottom: 0;
   }
 
   .dashboard-shell--console .users-cell--user {

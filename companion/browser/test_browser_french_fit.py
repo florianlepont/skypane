@@ -7,6 +7,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import CONTROL_PX
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow,
     seed_state_dir)
@@ -166,7 +167,7 @@ def test_the_role_select_of_the_users_table_shows_its_longest_role(new_context, 
         for select in selects:
             assert "Administrateur" in select["options"], select
             assert select["shown"] >= select["natural"] - 0.5, select
-            assert select["inside"] and abs(select["height"] - 28) <= 1, select
+            assert select["inside"] and abs(select["height"] - CONTROL_PX) <= 1, select
         assert not _assert_no_page_overflow(page, "Users", 1280)
     finally:
         context.close()

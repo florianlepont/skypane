@@ -289,16 +289,16 @@ MESSAGES = {
     "components.console_toast_detail": "Le nouveau nom s’affiche partout.",
     "components.console_family_sidebar": "Élément de la barre latérale",
     "components.console_family_sidebar_desc":
-        "Un élément de 28\u00a0px\u00a0: l’élément courant est une teinte unie avec un texte demi-gras.",
+        "Un élément de 30\u00a0px\u00a0: l’élément courant est une teinte unie avec un texte demi-gras.",
     "components.console_family_rows": "Lignes clé-valeur",
     "components.console_family_rows_desc":
-        "Une petite icône décorative, le libellé et sa valeur entre deux filets\u00a0; "
+        "Une petite icône décorative, le libellé et sa valeur, sans filet entre les lignes\u00a0; "
         "une ligne d’action n’a pas d’icône.",
     "components.console_family_lists": "Lignes de liste",
     "components.console_family_lists_desc":
-        "Une ligne de 34\u00a0px\u00a0: pastille d’état, nom, légende et dernière apparition.",
+        "Une ligne de 36\u00a0px\u00a0: pastille d’état, nom, légende et dernière apparition.",
     "components.console_family_table": "Tableau",
-    "components.console_family_table_desc": "Un en-tête simple et des lignes de 32\u00a0px, sans carte.",
+    "components.console_family_table_desc": "Un en-tête simple et des lignes de 34\u00a0px, sans carte.",
     "components.console_family_details": "Lignes dépliables",
     "components.console_family_details_desc":
         "Une ligne native par bloc\u00a0: fermée, ou ouverte quand le bloc demande de l’attention.",

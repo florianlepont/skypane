@@ -8,6 +8,7 @@ browser hit-tests, the classes the script leaves behind.
 """
 import pytest
 
+from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
     _assert_hit_target, _login, _no_js_page, seed_state_dir,
@@ -213,16 +214,17 @@ def test_the_switch_springs_ticks_and_keeps_its_44px_target(new_context, server,
         _wait(page, "getComputedStyle(document.querySelector(a + ' .switch__thumb')).scale"
                     " !== 'none'", SWITCH)
         box = page.locator(SWITCH).bounding_box()
-        assert box["width"] >= 44 and box["height"] >= 44, box
+        floor = tap_floor(page)
+        assert box["width"] >= floor and box["height"] >= floor, box
         page.mouse.up()
         _wait(page, "document.querySelector(a).classList.contains('switch--tick')", SWITCH)
         box = page.locator(SWITCH).bounding_box()
-        assert box["width"] >= 44 and box["height"] >= 44, box
+        assert box["width"] >= floor and box["height"] >= floor, box
         assert _eval(page, "window.__vibrations") == [10]
         _wait(page, "document.querySelector(a.sel).getAttribute('aria-checked') !== a.before",
               {"sel": SWITCH, "before": before})
         _wait_animations_end(page)
-        _assert_hit_target(page, SWITCH, "settings switch after the toggle")
+        assert_hit_target(page, SWITCH, "settings switch after the toggle")
     finally:
         context.close()
 

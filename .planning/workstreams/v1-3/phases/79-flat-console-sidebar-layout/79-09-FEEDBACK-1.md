@@ -25,6 +25,8 @@ The Console scale grows by about 1.06. Three new tokens carry the type scale
 `--font-*` tokens of the scope read them. Lengths: control 28 to 30px, sidebar item 28 to 30px, row 34
 to 36px, table row 32 to 34px, sidebar 176 to 188px, key column 11 to 11.5rem, Fleet list column 320 to
 360px (more than the plain scale, so a row's name, owner and last-seen word stay on one line, point 4).
+The Fleet page now links both Console sheets: the System list's rules moved from the base Console sheet
+to the lists sheet to keep each sheet under the 1500-line cap.
 Icons keep their size. The manifest `console` section is updated with the code.
 
 Test: computed sizes of title, body, caption, control, row and sidebar; nothing overflows at 960 and
@@ -77,14 +79,24 @@ Test: a heading is bold, uppercase, larger than the caption size, and has more s
 
 ## 8. The add chip is too big
 
-The plus chip of "Add a co-manager" (`.row__chip`) is drawn 28 by 28px in the Console (it is 32 by 32
-in the shared sheet), with a 14px icon, and keeps the 44px hit area on touch (the row is the control).
+The plus chip of "Add a co-manager" (`.row__chip`) is drawn one control height square (30px, from
+`--console-control-h`) in the Console (it is 32 by 32 in the shared sheet), with a 16px icon, and keeps the 44px hit area on touch (the row is the control).
 Other `.row__chip` uses on Console pages get the same.
 
-Test: every `.row__chip` of the swept Console routes is 28px, and its hit area is 44px under touch.
+Test: every `.row__chip` of the swept Console routes is 30px, and its hit area is 44px under touch.
 
 ## Docs
 
 Skill `references/*`, the "as of" line and the manifest `console` section move together with the code.
 `references/console.md` and `companion/test_console_reference.py` come with the open reference PR:
 once it is on main, its token and size tables are updated in the same PR (see the PR description).
+
+## Tests outside the Console files
+
+Tests that read the Console scale from other files were re-pointed to the manifest constants and not
+skipped or deleted: airline editor, family rows, missing label, LED switch, French fit, motion (the
+switch hit area now uses the Console floor), nav spaces, overhaul sweep, round 11 (Users switch 32 by
+18px with a 14px thumb), save bar (the bar is shorter by 44 minus the control height), table card (a
+Console row carries no rule), Users rows. The Users table's last row keeps no extra bottom padding now
+that rows carry no rule, and the Editor sub-row thumbnail link keeps a one-control-height hit area.
+The render baseline moves only for the Fleet page markup (the status word span).

@@ -11,7 +11,7 @@ import pytest
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
 from companion.browser.test_browser_ux_helpers import _login
-from companion.browser.test_browser_console_helpers import on_console_desktop
+from companion.browser.test_browser_console_helpers import SUBHEADING_PX, on_console_desktop, px
 from server import history_db
 
 pytestmark = pytest.mark.browser
@@ -64,8 +64,8 @@ def test_the_label_matches_the_airlines_label_and_sits_between_the_tables(
         assert page.locator(SECTION + " > .section-caption").count() == 1
         airlines = page.locator(TABLES + ":not(.airlines-table--gaps) " + LABEL)
         assert label.evaluate(STYLE) == airlines.evaluate(STYLE)
-        # From 960px the Console draws this label in its sub-heading voice (11px bold).
-        size_px, weight = ("11px", "700") if on_console_desktop(page) else ("13px", "600")
+        # From 960px the Console draws this label in its sub-heading voice (sub-heading size, bold).
+        size_px, weight = (px(SUBHEADING_PX), "700") if on_console_desktop(page) else ("13px", "600")
         assert label.evaluate(STYLE)[:2] == [size_px, weight]
         labelled = page.locator(SECTION).get_attribute("aria-labelledby")
         assert labelled == "airlines-missing-title"

@@ -6,6 +6,7 @@ switch or its region at rest, while the keyboard focus ring stays visible.
 import pytest
 
 from companion import auth
+from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED,
     _assert_no_page_overflow, _login, _set_ui_theme, seed_state_dir,
@@ -77,7 +78,8 @@ def test_the_led_switch_has_no_accent_box_at_rest(
         assert paint["sw"]["background"] == "rgba(0, 0, 0, 0)", (
             "the switch button paints a box behind its track: %s" % paint["sw"]["background"])
         size = page.locator(SWITCH).bounding_box()
-        assert size["width"] >= 44 and size["height"] >= 44
+        floor = tap_floor(page)
+        assert size["width"] >= floor and size["height"] >= floor
         assert _assert_no_page_overflow(page, "Device", viewport["width"]) == ""
     finally:
         context.close()

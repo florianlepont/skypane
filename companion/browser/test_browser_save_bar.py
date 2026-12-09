@@ -12,6 +12,7 @@ import pytest
 
 from co_manager_browser_support import SUBPIXEL
 from companion import auth, layout
+from companion.browser.test_browser_console_helpers import CONTROL_PX
 from companion.browser.test_browser_ux_helpers import _login, seed_state_dir
 from companion_app_server import TEST_ADMIN_EMAIL, session_cookie_for_state_dir
 from place_map_support import Hosts
@@ -177,7 +178,7 @@ def test_every_page_shows_the_same_save_bar(new_context, server, viewport, lang,
         assert m["role"] == "region" and m["label"], where
         assert m["cancel"]["right"] <= m["save"]["left"] + SUBPIXEL, where
         for button in ("cancel", "save"):
-            floor = 28 if m["compact"] else 44
+            floor = CONTROL_PX if m["compact"] else 44
             assert m[button]["height"] >= floor - SUBPIXEL and m[button]["width"] >= floor, (
                 where, button)
         assert m["scrollW"] <= m["clientW"], where
@@ -205,7 +206,8 @@ def test_every_page_shows_the_same_save_bar(new_context, server, viewport, lang,
         if compact:
             assert m["height"] >= 44 - SUBPIXEL and m["right"] <= viewport["width"], (where, m)
         if m["compact"]:
-            assert shrink == 16 and m["cancel"]["height"] == m["save"]["height"] == 28, (where, m)
+            assert shrink == 44 - CONTROL_PX, (where, m)
+            assert m["cancel"]["height"] == m["save"]["height"] == CONTROL_PX, (where, m)
         for key in ("width", "height"):
             for button in ("cancel", "save"):
                 assert (abs(m[button][key] - reference[button][key] + (shrink if key == "height" else 0))

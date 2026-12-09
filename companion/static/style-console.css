@@ -1012,10 +1012,6 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
  * the colour of its state), the versions are plain rows and every button is one control height. The colours of
  * the rollout segments, chips, dots and buttons are the pages' own. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console .switch__thumb {
-    box-shadow: none;
-  }
-
   /* A switch is drawn 32 by 18px with a 14px thumb, in a button as tall as a control; the
    * track keeps its colours and its state words. */
   .dashboard-shell--console button.switch {
@@ -1037,6 +1033,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     left: 1px;
     width: 14px;
     height: 14px;
+    box-shadow: none;
   }
 
   .dashboard-shell--console .switch[aria-checked="true"] .switch__thumb {

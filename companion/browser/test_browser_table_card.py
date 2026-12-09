@@ -19,7 +19,8 @@ import fleet_console_support as fx
 import skypane_contrast_check
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
-from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
+from companion.browser.test_browser_console_helpers import (
+    TABLE_ROW_PX, on_console_desktop, tap_floor)
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _set_ui_theme)
 
@@ -180,16 +181,16 @@ def test_the_card_takes_the_table_corners_tints_its_header_and_ends_without_a_ru
 
 def _assert_flat_console_table(page, table, facts, where):
     """From 960px the Console draws the table flat: no card corners or fill, a plain header on
-    the page, a hairline under every row and rows of the Console table row height."""
+    the page, one hairline under the header, no rule under a row and rows of the Console table row height."""
     radius = page.locator(table["card"]).evaluate(
         "el => getComputedStyle(el).borderTopLeftRadius")
     assert radius == "0px", (where, radius)
     assert facts["headFill"]["alpha"] == 0, (where, facts)
     row_rule = page.locator(table["last_row"]).evaluate(
         "el => getComputedStyle(el).borderBottomWidth")
-    # The rule sits under the cell (Users) or under the grid row that holds the cells (Editor).
-    assert "1px" in (facts["lastRule"], row_rule), (where, facts, row_rule)
-    assert facts["rowHeight"] >= 32, (where, facts)
+    # A row carries no rule: not under the cell (Users) and not under the grid row (Editor).
+    assert facts["lastRule"] == "0px" and row_rule == "0px", (where, facts, row_rule)
+    assert facts["rowHeight"] >= TABLE_ROW_PX, (where, facts)
 
 
 def _assert_corners_hit_nothing(page, table, where):
