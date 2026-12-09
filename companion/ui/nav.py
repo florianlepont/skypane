@@ -207,11 +207,11 @@ def _switch_target(space):
     return None
 
 
-def console_link_html(active):
+def console_link_html(active=None):
     """The administrator's way into the Console: one plain GET link to the
-    Console home, shown above the personal sidebar's navigation. "" for every
-    other caller and when the Console has no page to go to. The way back is the
-    Console sidebar's own "My frames" entry."""
+    Console home, shown in the personal sidebar's bottom group right above
+    Account. "" for every other caller and when the Console has no page to go
+    to. The way back is the Console sidebar's own "My frames" entry."""
     if not is_admin_principal() or not console_routes.available_nav_entries():
         return ""
     return (
@@ -371,16 +371,20 @@ def _console_sidebar_parts(active, health_alert):
     return parts
 
 
-def _personal_sidebar_parts(active):
-    """The personal sidebar, identical for an administrator and a user: the
-    reachable frame pages, then the Account footer group. No Health dot."""
+def _personal_sidebar_parts(active, console_link=True):
+    """The personal sidebar: the reachable frame pages, then the bottom group,
+    which holds an administrator's Console link right above Account. No Health
+    dot. `console_link` is false where the link would be a second, ambiguous
+    way out (consulting another owner's frame)."""
     links = [
         _sidebar_link_html(_frame_entry(route, active))
         for route in _personal_routes(_PERSONAL_PAGES)]
-    return links + [_group_html([_sidebar_link_html(_account_entry(active))])]
+    bottom = [console_link_html() if console_link else "",
+              _sidebar_link_html(_account_entry(active))]
+    return links + [_group_html([part for part in bottom if part])]
 
 
-def sidebar_nav(active, health_alert=None, device_config=None):
+def sidebar_nav(active, health_alert=None, device_config=None, console_link=True):
     """The vertical Primary-navigation landmark shown by page_shell()'s
     dashboard sidebar column at desktop width. Its content follows the
     caller's space (see current_space()); the 960px CSS media query, not this
@@ -399,7 +403,7 @@ def sidebar_nav(active, health_alert=None, device_config=None):
     if current_space(active) == CONSOLE_SPACE:
         parts += _console_sidebar_parts(active, health_alert)
     else:
-        parts += _personal_sidebar_parts(active)
+        parts += _personal_sidebar_parts(active, console_link)
     return _nav_landmark_html(parts)
 
 
@@ -648,15 +652,19 @@ def _sheet_preference_row(label, icon_id, form_html):
 
 
 def _more_panel_html(active, sheet, ui_theme, space, consulting=False):
-    """The More sheet, top to bottom: the Account row and, for an
-    administrator, the row that switches to the other space; theme and
+    """The More sheet, top to bottom: for an administrator, the row that
+    switches to the other space (above Account when it leads to the Console,
+    below it when it leads back); the Account row; theme and
     language (one tap each, plain POST forms); Sign out.
     The Account page already carries all of its own controls, so there the
     sheet holds the links alone and a second Sign out never appears."""
+    switch = "" if consulting else _switch_row_html(space)
+    to_console = space != CONSOLE_SPACE
     links = (
-        _account_sheet_link(sheet[0])
+        (switch if to_console else "")
+        + _account_sheet_link(sheet[0])
         + "".join(_sheet_page_link(entry) for entry in sheet[1:])
-        + ("" if consulting else _switch_row_html(space)))
+        + ("" if to_console else switch))
     links_html = '<div class="tab-bar__links">%s</div>' % links
     grab = '<span class="tab-bar__grab" aria-hidden="true"></span>'
     if active == ACCOUNT_NAV_SLUG:

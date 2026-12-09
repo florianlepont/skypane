@@ -47,9 +47,10 @@ def test_a_console_page_has_no_console_link_in_its_sidebar(active):
 
 
 @pytest.mark.parametrize("active", PERSONAL_PAGES)
-def test_a_personal_page_keeps_its_console_link_above_its_navigation(active):
+def test_a_personal_page_keeps_its_console_link_directly_above_account(active):
     aside = _aside(_page(active))
-    assert aside.index('class="console-link"') < aside.index('class="sidebar-nav"')
+    assert aside.index('class="sidebar-nav"') < aside.index('class="console-link"')
+    assert _labels(aside)[-2:] == [("/fleet", "Console"), ("/account", "Account")]
 
 
 @pytest.mark.parametrize("active", CONSOLE_PAGES)

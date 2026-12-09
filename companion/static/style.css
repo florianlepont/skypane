@@ -1015,16 +1015,11 @@ a:hover {
   }
 }
 
-/* The administrator's single link into the Console, above the personal
- * sidebar's navigation: one 44px sidebar row, set off from the list below by
- * a hairline; the extra pixel keeps the first navigation row where the former
- * two-segment control left it. */
+/* The administrator's single link into the Console, in the personal sidebar's
+ * bottom group right above Account: one 44px sidebar row. */
 .console-link {
   display: flex;
   flex-direction: column;
-  margin-bottom: calc(var(--space-sm) + 1px);
-  padding-bottom: var(--space-sm);
-  border-bottom: 1px solid var(--color-border);
 }
 @media (prefers-reduced-motion: reduce) {
   /* The global override would leave a 0.01ms loop running; the halo is
