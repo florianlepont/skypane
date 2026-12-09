@@ -324,25 +324,6 @@ def _classify_state_source(vertical_rate_fpm: object) -> str:
     return "held"
 
 
-def _reconcile_firmware(state_dir: str, now: str) -> None:
-    """Fold every device-reported OTA outcome into the release registry
-    of its hardware type, once per cycle, called before the hold decision so a battery-hold,
-    quiet-hours or display-off cycle still closes out an install,
-    rollback or failure exactly like a live cycle would. The outcomes
-    the registry reports are recorded there (its `last_outcome`) and
-    shown by the companion; nothing here sends them anywhere. Never
-    raises: any exception is logged by type name only, and the cycle
-    continues untouched - a reconcile failure must never break polling.
-    """
-    try:
-        firmware_registry.apply_reconcile_all(state_dir, now)
-    except Exception as exc:
-        print(
-            "poll_loop: firmware reconcile failed: %s" % type(exc).__name__,
-            file=sys.stderr,
-        )
-
-
 def write_panel_atomic(state_dir: str, rendered: bytes) -> bool:
     """Write `rendered` (packed panel bytes) to <state_dir>/panel.bin only if
     its SHA-256 differs from the currently-served bytes - a same-directory-
@@ -1619,7 +1600,6 @@ def run_once(
     state_dir: str | None = None,
     geofence: str | None = None,
     lock_timeout_s: float | None = None,
-    reconcile_firmware: bool = True,
     zone_fetch: zone_fetch.ZoneFetch | None = None,
     route_transport: object | None = None,
     ledger_root: str | None = None,
@@ -1650,16 +1630,13 @@ def run_once(
     is keyed on the displayed aircraft, never on this cycle's raw
     detection.
 
-    Before any hold decision, `_reconcile_firmware()` folds every
-    device-reported OTA outcome into the release registry, unconditionally -
-    a battery-hold, quiet-hours or display-off cycle still closes out a
-    pending update exactly like a live cycle would. The firmware registry
-    lives in the root state directory only, so a caller polling a
-    per-device directory passes `reconcile_firmware=False`.
+    Device-reported OTA outcomes live in the shared release registry under
+    the fleet root, so they are reconciled once per fleet run by
+    `server.polling.fleet_cycle`, not by a single frame's cycle.
 
-    `profile`: the device's `hardware.HardwareProfile`. `None` is the
-    legacy live-frame path; otherwise rendering and the battery
-    thresholds come from the profile.
+    `profile`: the device's `hardware.HardwareProfile`. `None` renders with
+    the default layout and battery thresholds, which are those of the
+    original hardware profile.
 
     Hold states: a quiet-hours window and the manual display-off toggle
     both gate through one shared `poll_state["hold_state"]` latch
@@ -1692,11 +1669,6 @@ def run_once(
                 snapshot, state_dir, geofence, zone_fetch=zone_fetch,
                 route_transport=route_transport, ledger_root=ledger_root, profile=profile,
                 location=location)
-            # Before the hold decision, so a battery-hold, quiet-hours or
-            # display-off cycle still reconciles device-reported OTA
-            # outcomes exactly like a live cycle would.
-            if reconcile_firmware:
-                _reconcile_firmware(ctx.state_dir, history_db.utc_now_iso())
             ctx.hold_kind = decide_hold(ctx.battery_critical, ctx.display_enabled, ctx.quiet_remaining)
             if ctx.hold_kind is not None:
                 return run_hold_cycle(ctx)

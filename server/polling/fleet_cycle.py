@@ -6,8 +6,8 @@ the ones this cycle must not serve, and `plan_zones` groups the rest by
 exact zone so one upstream request set serves every device in a zone.
 Device directories come only from `device_dirs.resolve_state_dir` on the
 stored `state_path`; a row that does not resolve is skipped, never joined
-onto a path. With no readable fleet.db the fleet is the live frame alone,
-served from the state root.
+onto a path. With no readable fleet.db the fleet is empty: there is
+nothing to serve.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from server.plane.shared_route_cache import SharedRouteTransport
 from server.polling import fleet_zones, request_budget, zone_fetch
 
 # No new zone or device starts after this many seconds into a run. The timer
-# fires every 30 s, so a longer run would delay the live frame's next cycle;
+# fires every 30 s, so a longer run would delay every frame's next cycle;
 # one zone costs two spaced requests, so roughly a dozen zones fit.
 FLEET_START_DEADLINE_S = 25.0
 
@@ -61,7 +61,6 @@ class FleetDevice:
 
     id: str
     state_dir: str
-    is_live: bool
     hardware_type: str
     created_epoch: float | None
     # The device's own assigned location, or None when it has none.
@@ -104,13 +103,11 @@ def _device_from_row(
     """A FleetDevice for the row; ValueError when its state_path is unusable."""
     state_path = str(row["state_path"])
     state_dir = device_dirs.resolve_state_dir(root, state_path)
-    is_live = state_path == device_dirs.LIVE_STATE_PATH
-    if not is_live and not os.path.isdir(state_dir):
+    if not os.path.isdir(state_dir):
         raise ValueError("device directory is missing")
     return FleetDevice(
         id=str(row["id"]),
         state_dir=state_dir,
-        is_live=is_live,
         hardware_type=str(row["hardware_type"]),
         created_epoch=_created_epoch(row["created_at"]),
         location=(locations or {}).get(str(row["id"])),
@@ -141,14 +138,12 @@ def _fleet_rows(root: str) -> tuple[list[sqlite3.Row], dict[str, tuple[float, fl
 
 
 def load_fleet(root: str, now: float | None = None) -> list[FleetDevice]:
-    """The devices stored in fleet.db, live frame first.
+    """The devices stored in fleet.db.
 
-    Falls back to the live frame alone (served from `root`) when fleet.db is
-    absent, unreadable or not migrated, or holds no live row. A bad row is
+    Empty when fleet.db is absent, unreadable or not migrated. A bad row is
     logged and skipped without affecting the others.
     """
-    live: FleetDevice | None = None
-    others: list[FleetDevice] = []
+    devices: list[FleetDevice] = []
     rows, locations = _fleet_rows(root)
     for row in rows:
         try:
@@ -156,13 +151,8 @@ def load_fleet(root: str, now: float | None = None) -> list[FleetDevice]:
         except (ValueError, KeyError, IndexError, TypeError):
             print("fleet: skipping a device row with an unusable state_path", file=sys.stderr)
             continue
-        if device.is_live:
-            live = device
-        else:
-            others.append(device)
-    if live is None:
-        live = FleetDevice("live", root, True, hardware.LEGACY_KEY, None)
-    return [live] + others
+        devices.append(device)
+    return devices
 
 
 def last_check_in_epoch(state_dir: str) -> float | None:
@@ -194,10 +184,7 @@ def _renders_here(device: FleetDevice, environ: Mapping[str, str] | None) -> boo
 
 
 def _cycle_profile_kwargs(device: FleetDevice) -> dict[str, Any]:
-    """`profile` keyword for a non-live device's cycle; empty for the live
-    frame, which keeps the legacy render path."""
-    if device.is_live:
-        return {}
+    """`profile` keyword for a device's cycle: its own hardware profile."""
     try:
         return {"profile": hardware.get_profile(device.hardware_type, os.environ)}
     except hardware.UnknownHardwareType:
@@ -211,18 +198,16 @@ def runnable_devices(
 ) -> tuple[list[FleetDevice], list[tuple[str, str]]]:
     """Split `devices` into those to serve and (id, reason) pairs skipped.
 
-    The live frame is always served. Others are skipped when their hardware
-    cannot be rendered by this cycle or when they have been inactive too long.
+    A device is skipped when its hardware cannot be rendered by this cycle or
+    when it has been inactive too long.
     """
     keep: list[FleetDevice] = []
     skipped: list[tuple[str, str]] = []
     for device in devices:
-        if device.is_live:
-            keep.append(device)
-        elif not _renders_here(device, environ):
+        if not _renders_here(device, environ):
             skipped.append((device.id, "unsupported_hardware"))
         elif not fleet_zones.device_is_active(
-            False, device.created_epoch, last_check_in_epoch(device.state_dir), now
+            device.created_epoch, last_check_in_epoch(device.state_dir), now
         ):
             skipped.append((device.id, "inactive"))
         else:
@@ -291,7 +276,6 @@ class DeviceOutcome:
     """What happened to one device in a run."""
 
     device_id: str
-    is_live: bool
     status: str
     detail: str = ""
     trace: str = ""
@@ -354,7 +338,7 @@ class _FleetRun:
         return self.monotonic() >= self.deadline_at
 
     def _defer(self, device: FleetDevice) -> None:
-        self.result.outcomes.append(DeviceOutcome(device.id, device.is_live, STATUS_DEFERRED))
+        self.result.outcomes.append(DeviceOutcome(device.id, STATUS_DEFERRED))
 
     def run_device(
         self, device: FleetDevice, fetched: zone_fetch.ZoneFetch | None, held: bool = False,
@@ -370,7 +354,6 @@ class _FleetRun:
                 zone_fetch=fetched,
                 route_transport=self.route_transport,
                 ledger_root=self.root,
-                reconcile_firmware=device.is_live,
                 **extra,
             )
         except poll_cycle.PollBusy as exc:
@@ -384,7 +367,7 @@ class _FleetRun:
         else:
             status, detail, trace = (STATUS_HELD if held else STATUS_OK), "", ""
         self.result.outcomes.append(
-            DeviceOutcome(device.id, device.is_live, status, detail, trace))
+            DeviceOutcome(device.id, status, detail, trace))
         return status
 
     def fetch(self, group: ZoneGroup) -> zone_fetch.ZoneFetch:
@@ -404,16 +387,15 @@ class _FleetRun:
         return fetched
 
     def serve_zone(self, group: ZoneGroup) -> None:
-        has_live = any(d.is_live for d in group.devices)
-        ordered = sorted(group.devices, key=lambda d: (not d.is_live, _last_run(d)))
-        if self.expired() and not has_live:
+        ordered = sorted(group.devices, key=_last_run)
+        if self.expired():
             for device in ordered:
                 self._defer(device)
             return
         fetched = self.fetch(group)
         ran = False
         for device in ordered:
-            if self.expired() and not device.is_live:
+            if self.expired():
                 self._defer(device)
                 continue
             status = self.run_device(device, fetched)
@@ -430,7 +412,7 @@ class _FleetRun:
     def serve_held(self, devices: Iterable[FleetDevice]) -> None:
         """Held devices run without a fetch; they cost no request."""
         for device in devices:
-            if self.expired() and not device.is_live:
+            if self.expired():
                 self._defer(device)
             else:
                 self.run_device(device, zone_fetch.ZoneFetch.not_fetched(), held=True)
@@ -440,20 +422,17 @@ class _FleetRun:
             last_served = self.ledger.zone_last_served()
         except (request_budget.BudgetUnavailable, OSError, ValueError):
             last_served = {}
-        entries = [
-            fleet_zones.ZoneEntry(g.zone, any(d.is_live for d in g.devices))
-            for g in plan.zones.values()
-        ]
-        return [plan.zones[zone.key] for zone in fleet_zones.order_zones(entries, last_served)]
+        ordered = fleet_zones.order_zones((g.zone for g in plan.zones.values()), last_served)
+        return [plan.zones[zone.key] for zone in ordered]
 
 
-def _reconcile_other_types(state_root: str) -> None:
-    """Record second-type OTA outcomes in their own registries, once per
-    run, whether or not the live frame's cycle gets that far. Never
-    raises: a reconcile failure must not break polling.
+def _reconcile_firmware(state_root: str) -> None:
+    """Record device-reported OTA outcomes in the release registry of each
+    hardware type, once per run, whether or not any frame's cycle gets that
+    far. Never raises: a reconcile failure must not break polling.
     """
     try:
-        firmware_registry.apply_reconcile_other_types(state_root)
+        firmware_registry.apply_reconcile_all(state_root)
     except Exception as exc:
         print(
             "fleet_cycle: firmware reconcile failed: %s" % type(exc).__name__,
@@ -478,7 +457,7 @@ def run_fleet(
 ) -> FleetResult:
     """Serve every runnable device once: one budgeted fetch per zone.
 
-    Zones holding the live frame go first, then the rest oldest-served first.
+    Zones are served oldest-served first.
     After `start_deadline_s` no new zone or device starts and the devices not
     reached keep their current image. A failing device, zone fetch or lock wait
     never stops the others. Held devices cost no request.
@@ -495,21 +474,14 @@ def run_fleet(
         fetcher if fetcher is not None else zone_fetch.fetch_zone,
         route_transport if route_transport is not None else SharedRouteTransport(state_root),
     )
-    _reconcile_other_types(state_root)
+    _reconcile_firmware(state_root)
     devices, skipped = runnable_devices(load_fleet(state_root, wall()), wall(), environ)
     for device_id, reason in skipped:
-        run.result.outcomes.append(DeviceOutcome(device_id, False, STATUS_SKIPPED, reason))
+        run.result.outcomes.append(DeviceOutcome(device_id, STATUS_SKIPPED, reason))
     plan = plan_zones(devices, resolver if resolver is not None else detection_resolver(geofence_path))
-    live_first = [d for d in plan.held + plan.unzoned if d.is_live]
-    for device in live_first:
-        if device in plan.unzoned:
-            run.run_device(device, None)
-        else:
-            run.serve_held([device])
     for device in plan.unzoned:
-        if not device.is_live:
-            run.result.outcomes.append(DeviceOutcome(device.id, False, STATUS_SKIPPED, "no_zone"))
+        run.result.outcomes.append(DeviceOutcome(device.id, STATUS_SKIPPED, "no_zone"))
     for group in run.ordered_groups(plan):
         run.serve_zone(group)
-    run.serve_held([d for d in plan.held if not d.is_live])
+    run.serve_held(plan.held)
     return run.result
