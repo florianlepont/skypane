@@ -24,8 +24,8 @@ The poll cycle itself (detect/infer/enrich/render/publish/record) lives in
 server/poll_cycle.py, shared by every device. One run of
 this module serves every device of the fleet through server/polling/fleet_cycle.py:
 devices sharing a zone cost one request set, and a failure for one device
-never stops the others. Without a fleet.db it serves the live frame alone,
-as a single-device cycle. The exit status reflects the live frame only.
+never stops the others. Without a fleet.db there is nothing to serve. The
+exit status is 1 when any device's cycle failed or found its state busy.
 
 Usage:
     server/.venv/bin/python3 server/poll_loop.py --once
@@ -71,7 +71,7 @@ def build_parser():
 
 
 def _report(result: FleetResult) -> int:
-    """Print the run summary and per-failure lines; 1 only for a live-frame failure."""
+    """Print the run summary and per-failure lines; 1 when any device failed or was busy."""
     print(
         "poll_loop: fleet ok=%d held=%d busy=%d failed=%d deferred=%d skipped=%d "
         "zones=%d requests=%d" % (
@@ -80,18 +80,14 @@ def _report(result: FleetResult) -> int:
             result.zone_fetches, result.requests))
     exit_code = 0
     for outcome in result.outcomes:
-        if outcome.status not in ("busy", "failed"):
-            continue
-        if not outcome.is_live:
-            print("poll_loop: device %s %s: %s" % (outcome.device_id, outcome.status, outcome.detail))
-        elif outcome.status == "busy":
+        if outcome.status == "busy":
             # Another process (the companion, or an overlapping timer firing)
             # is mid-cycle: an expected, bounded wait outcome, not a bug.
-            print(outcome.detail)
+            print("poll_loop: device %s busy: %s" % (outcome.device_id, outcome.detail))
             exit_code = 1
-        else:
+        elif outcome.status == "failed":
             # journald captures stdout, so the traceback goes there too.
-            print("poll_loop: cycle failed: %s" % outcome.detail)
+            print("poll_loop: device %s cycle failed: %s" % (outcome.device_id, outcome.detail))
             print(outcome.trace, end="")
             exit_code = 1
     return exit_code

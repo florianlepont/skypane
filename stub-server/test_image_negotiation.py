@@ -37,10 +37,10 @@ POLL_HEADERS = {
     "X-Boot-Reason": "timer",
     "X-Rssi": "-60",
 }
-STATE_FILES = (
-    "devices.json", "byos_state.json", "device_config.json",
-    "battery_state.json", os.path.join("firmware", "device_report.json"),
-)
+# Per-frame files, read from the frame's directory, and the fleet-wide OTA
+# device report, read from the state root.
+FRAME_STATE_FILES = ("device_config.json", "battery_state.json")
+ROOT_STATE_FILES = (os.path.join("firmware", "device_report.json"),)
 FREEZE_PATH = os.path.join(HERE, "measured_fields_freeze.json")
 
 REFERENCE_PANEL_SHA256 = "46d99bcb92a8c1e39f5da6aeb7d46d974d24cacaac9dee63080c01e93bb86378"
@@ -69,7 +69,7 @@ def _no_sim(monkeypatch):
 @pytest.fixture
 def served(tmp_path):
     live = seed_live_like_state(str(tmp_path))
-    with open(os.path.join(live.state_dir, "panel.bin"), "wb") as fh:
+    with open(os.path.join(live.frame_dir, "panel.bin"), "wb") as fh:
         fh.write(deterministic_panel())
     server = FrameServer(live.state_dir)
     server.start()
@@ -84,7 +84,7 @@ def fetch_bytes(url):
 
 def normalise(doc):
     out = dict(doc)
-    out["image_url"] = re.sub(r"^https?://[^/]+", "", doc["image_url"])
+    out["image_url"] = re.sub(r"^https?://[^/]+/img/d_[0-9a-f]{8}/", "/img/", doc["image_url"])
     return out
 
 
@@ -140,11 +140,13 @@ def without_timestamps(node):
     return node
 
 
-def read_state_files(state_dir):
+def read_state_files(live):
     out = {}
-    for name in STATE_FILES:
-        with open(os.path.join(state_dir, name), encoding="utf-8") as fh:
-            out[name] = without_timestamps(json.load(fh))
+    for directory, names in (
+            (live.frame_dir, FRAME_STATE_FILES), (live.state_dir, ROOT_STATE_FILES)):
+        for name in names:
+            with open(os.path.join(directory, name), encoding="utf-8") as fh:
+                out[name] = without_timestamps(json.load(fh))
     return out
 
 
@@ -152,9 +154,9 @@ def read_state_files(state_dir):
 def test_legacy_state_files_ignore_announcement_header(served, value):
     live, server = served
     poll(server, live)
-    baseline = read_state_files(live.state_dir)
+    baseline = read_state_files(live)
     poll(server, live, {"X-Img-Fmt": value})
-    assert read_state_files(live.state_dir) == baseline
+    assert read_state_files(live) == baseline
 
 
 CONTAINER_BYTES = PANEL_BYTES + image_container.HEADER_LEN
@@ -193,9 +195,9 @@ def test_announce_and_legacy_urls_both_stay_fetchable(served):
 def test_announce_leaves_state_files_unchanged(served):
     live, server = served
     poll(server, live)
-    baseline = read_state_files(live.state_dir)
+    baseline = read_state_files(live)
     poll(server, live, {"X-Img-Fmt": "1"})
-    assert read_state_files(live.state_dir) == baseline
+    assert read_state_files(live) == baseline
 
 
 def test_announce_uses_the_shared_container_encoder():

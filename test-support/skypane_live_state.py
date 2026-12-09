@@ -18,7 +18,7 @@ import os
 import shutil
 from types import SimpleNamespace
 
-from server import atomic_io, fleet_migrate, state_store
+from server import atomic_io, device_dirs, fleet_db, fleet_migrate, live_frame_migrate, state_store
 
 COPY_ENV_VAR = "SKYPANE_LIVE_STATE_COPY"
 
@@ -59,6 +59,8 @@ def _namespace(
         token=token,
         devices_path=os.path.join(state_dir, "devices.json"),
         state_path=os.path.join(state_dir, "byos_state.json"),
+        frame_dir=state_dir,
+        device_id=None,
     )
 
 
@@ -68,26 +70,54 @@ def seed_live_like_state(
     secret_hex: str = DEFAULT_SECRET_HEX,
     token: str = DEFAULT_TOKEN,
     migrated: bool = True,
+    moved: bool = True,
 ) -> SimpleNamespace:
     """Populate `state_dir` like a live frame's state directory.
 
     The device server reads identity from fleet.db only, so by default the
     legacy files are imported into a migrated fleet.db through the same
     one-time import the deployment runs (the legacy files stay in place).
-    Pass `migrated=False` for the pre-import state a migration test needs.
+    The frame ends up where production keeps it: in `devices/<id>/` under
+    `state_dir` (the fleet root), with `frame_dir` and `device_id` on the
+    result. Pass `migrated=False` for the pre-import legacy layout, or
+    `moved=False` for the imported-but-not-yet-moved one; a migration test
+    needs those, and there `frame_dir` is `state_dir` itself.
     """
     copy = os.environ.get(COPY_ENV_VAR)
     if copy:
         seeded = _copy_identity(copy, state_dir)
-        return _migrate_seeded(seeded) if migrated else seeded
+        return _migrate_seeded(seeded, moved) if migrated else seeded
     seeded = _seed_legacy_files(state_dir, mac, secret_hex, token)
-    return _migrate_seeded(seeded) if migrated else seeded
+    return _migrate_seeded(seeded, moved) if migrated else seeded
 
 
-def _migrate_seeded(seeded: SimpleNamespace) -> SimpleNamespace:
+def _migrate_seeded(seeded: SimpleNamespace, moved: bool) -> SimpleNamespace:
+    root = seeded.state_dir
     with contextlib.redirect_stdout(io.StringIO()):
-        fleet_migrate.migrate(seeded.state_dir, OWNER_EMAIL, dry_run=False)
+        fleet_migrate.migrate(root, OWNER_EMAIL, dry_run=False)
+    if not moved:
+        return seeded
+    with contextlib.redirect_stdout(io.StringIO()):
+        live_frame_migrate.migrate(root)
+    conn = fleet_db.connect(root)
+    try:
+        row = fleet_db.get_device_by_mac(conn, seeded.mac)
+    finally:
+        conn.close()
+    assert row is not None
+    seeded.device_id = str(row["id"])
+    seeded.frame_dir = os.path.join(root, device_dirs.DEVICES_DIRNAME, seeded.device_id)
+    _drop_retired_originals(root)
     return seeded
+
+
+def _drop_retired_originals(root: str) -> None:
+    """Remove what the move set aside, so the root holds only fleet-wide
+    files, as a fleet that never had a root frame does."""
+    shutil.rmtree(os.path.join(root, live_frame_migrate.RETIRED_DIRNAME), ignore_errors=True)
+    journal = os.path.join(root, live_frame_migrate.JOURNAL_FILENAME)
+    if os.path.exists(journal):
+        os.remove(journal)
 
 
 def _seed_legacy_files(

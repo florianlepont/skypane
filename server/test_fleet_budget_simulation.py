@@ -19,7 +19,7 @@ import requests
 import skypane_live_state as live_state
 import skypane_two_device_fleet as two_fleet
 
-from server import device_config, device_dirs, fleet_db, fleet_migrate, hardware
+from server import device_config, device_dirs, fleet_db, fleet_migrate, hardware, history_db
 from server.polling import fleet_cycle, fleet_zones, request_budget, zone_fetch
 from server.plane import detect
 
@@ -118,8 +118,13 @@ def _iso(epoch):
 
 
 def _build_fleet(root, clock, count):
-    """Live frame plus count-1 simulated devices, all recently created."""
-    live_state.seed_live_like_state(root)
+    """The first frame plus count-1 simulated devices, all recently created."""
+    first = live_state.seed_live_like_state(root)
+    with history_db.open_db(first.frame_dir) as history:
+        history.execute("DELETE FROM device_health")
+    battery = os.path.join(first.frame_dir, "battery_state.json")
+    if os.path.exists(battery):
+        os.remove(battery)
     fleet_migrate.migrate(root, two_fleet.OWNER_EMAIL, dry_run=False)
     conn = fleet_db.connect(root)
     try:
@@ -132,8 +137,7 @@ def _build_fleet(root, clock, count):
                     name="sim-%d" % index, token="tok-%04d-" % index + "e" * 36,
                     state_path="auto")
                 device_dirs.provision_device_dir(root, device_id, 2, 2)
-        conn.execute("UPDATE devices SET created_at = ? WHERE state_path != '.'",
-                     (_iso(clock.now - 86400),))
+        conn.execute("UPDATE devices SET created_at = ?", (_iso(clock.now - 86400),))
     finally:
         conn.close()
     return fleet_cycle.load_fleet(root, clock.now)
@@ -160,7 +164,7 @@ def fleet_root(tmp_path, clock):
 
 
 def assign_zones(devices, zone_count, weights=None):
-    """Device id -> zone index; the live frame is in zone 0 unless overridden."""
+    """Device id -> zone index, round-robin or by `weights`."""
     mapping = {}
     for position, device in enumerate(devices):
         if weights is None:
@@ -243,17 +247,15 @@ def _expected_capacity(deadline_s):
     return started if 2.2 * (started - 1) - 1.1 < deadline_s else started - 1
 
 
-def _model_order(zone_count, live_index, served):
+def _model_order(zone_count, served):
     def sort_key(index):
         seen = served.get(index)
-        return (index != live_index, seen is not None, seen or 0, zone_lat(index))
+        return (seen is not None, seen or 0, fleet_zones.Zone(zone_lat(index), 2.0, ZONE_RADIUS_NM).key)
     return sorted(range(zone_count), key=sort_key)
 
 
-def _capacity_scenario(fleet_root, clock, providers, zone_count, live_index, cycles, **kwargs):
+def _capacity_scenario(fleet_root, clock, providers, zone_count, cycles, **kwargs):
     mapping = assign_zones(fleet_root.devices, zone_count)
-    live = next(d for d in fleet_root.devices if d.is_live)
-    mapping[live.id] = live_index
     recorder = Recorder(mapping)
     served = {}
     seen_zones = set()
@@ -264,11 +266,10 @@ def _capacity_scenario(fleet_root, clock, providers, zone_count, live_index, cyc
         run_cycle(fleet_root, clock, recorder, mapping, **kwargs)
         order = _first_request_order(providers)
         capacity = _expected_capacity(kwargs.get("start_deadline_s", detect_deadline()))
-        expected = [zone_lat(i) for i in _model_order(zone_count, live_index, served)][:capacity]
+        expected = [zone_lat(i) for i in _model_order(zone_count, served)][:capacity]
         assert order == expected
         assert len(providers.log) == 2 * capacity
         assert max_requests_in_window(providers.times(), 1.0) == 1
-        assert order[0] == zone_lat(live_index)
         fetched_zones = {round((lat - 40.0) / 0.5) for lat in order}
         served_now = {mapping[d.id] for d in fleet_root.devices
                       if d.state_dir in recorder.run_dirs()}
@@ -289,7 +290,7 @@ def test_capacity_exceeding_fleet_serves_twelve_zones_oldest_first(
         fleet_root, clock, providers):
     assert _expected_capacity(fleet_cycle.FLEET_START_DEADLINE_S) == 12
     seen, zones_fetched = _capacity_scenario(
-        fleet_root, clock, providers, 30, live_index=17, cycles=3)
+        fleet_root, clock, providers, 30, cycles=3)
     assert zones_fetched == 12
     assert seen == set(range(30))
 
@@ -298,7 +299,7 @@ def test_small_deadline_serves_three_of_ten_zones_with_same_ordering(
         fleet_root, clock, providers):
     assert _expected_capacity(5.0) == 3
     seen, zones_fetched = _capacity_scenario(
-        fleet_root, clock, providers, 10, live_index=4, cycles=10, start_deadline_s=5.0)
+        fleet_root, clock, providers, 10, cycles=10, start_deadline_s=5.0)
     assert zones_fetched == 3
     assert seen == set(range(10))
 
@@ -481,7 +482,7 @@ def test_runner_error_for_one_device_leaves_the_other_ninety_nine_run(
 
 def test_held_devices_alone_in_a_zone_cost_no_request(fleet_root, clock, providers):
     mapping = assign_zones(fleet_root.devices, 6, weights=UNEVEN)
-    held = [d for d in fleet_root.devices if not d.is_live][:4]
+    held = fleet_root.devices[:4]
     for device in held:
         mapping[device.id] = 6
         device_config.save_device_config(device.state_dir, display_enabled=False)
@@ -497,7 +498,7 @@ def test_held_devices_alone_in_a_zone_cost_no_request(fleet_root, clock, provide
 
 def test_inactive_devices_are_never_run(fleet_root, clock, providers):
     mapping = assign_zones(fleet_root.devices, 6, weights=UNEVEN)
-    stale = [d for d in fleet_root.devices if not d.is_live][:5]
+    stale = fleet_root.devices[:5]
     conn = fleet_db.connect(fleet_root.root)
     try:
         for device in stale:
@@ -509,8 +510,7 @@ def test_inactive_devices_are_never_run(fleet_root, clock, providers):
     result = run_cycle(fleet_root, clock, recorder, mapping)
     ran = set(recorder.run_dirs())
     assert not ran & {d.state_dir for d in stale}
-    live = next(d for d in fleet_root.devices if d.is_live)
-    fresh = next(d for d in fleet_root.devices if d not in stale and not d.is_live)
-    assert live.state_dir in ran and fresh.state_dir in ran
+    fresh = next(d for d in fleet_root.devices if d not in stale)
+    assert fresh.state_dir in ran
     assert result.count(fleet_cycle.STATUS_SKIPPED) == len(stale)
     assert len(recorder.runs) == DEVICE_COUNT - len(stale)

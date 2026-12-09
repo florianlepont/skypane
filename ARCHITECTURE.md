@@ -910,6 +910,7 @@ The routes, all administrator-only in the default-deny table
 | `POST /fleet/prepare/commit` | `prepare.py` | Registers the frame as pending from the chip's address, the type, the release and `secret_sha256`; answers the label id and the type's standard battery capacity. |
 | `GET /fleet/prepare/status/<label-id>` | `prepare.py` | A prepared frame's first-contact state. |
 | `GET /fleet/prepare/label/<label-id>` | `prepare_label.py` | The printable identity label. |
+| `GET /fleet/pair/<pending-id>` | `lifecycle.py` | The page where an administrator picks the owner of a pending frame; it posts to `POST /fleet/pair/<pending-id>`. |
 | `GET /fleet/reset` | `reset.py` | The Reset a frame page (a quiet link under Fleet's primary button), driven by the same script. |
 | `POST /fleet/reset/check`, `POST /fleet/reset/commit` | `reset.py` | The reset verdict and the reset commit, with throttles of their own. |
 

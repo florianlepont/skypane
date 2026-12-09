@@ -13,7 +13,7 @@ import datetime
 from companion import frame_status, i18n
 from companion.ui import (
     filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
-from companion.pages import fleet_page, pair_frame_page, prepare_page
+from companion.pages import fleet_page, pair_console_page, prepare_page
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -286,7 +286,7 @@ def other_page_html(row, view):
     else:
         label = i18n.t(fleet_page.PAIR_SUBMIT)
         action = '<a class="fleet-action-button row__trailing" href="%s">%s</a>' % (
-            pair_frame_page.PAIR_FRAME_ROUTE, _esc(label))
+            pair_console_page.pair_href(row.frame_id), _esc(label))
         item = ui_groups.row(label, detail=i18n.t(_READY_TO_PAIR),
                              trailing_html=action)
         block = ui_groups.group(item, label=label, label_id="fleet-other-action")

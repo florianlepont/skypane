@@ -33,7 +33,13 @@ POLL_HEADERS = {
     "X-Boot-Reason": "timer",
     "X-Rssi": "-60",
 }
-LEGACY_FILES = ("devices.json", "byos_state.json", "device_config.json")
+IMPORTED_FILES = ("devices.json", "byos_state.json")
+
+
+def _watched_files(live):
+    """Paths under the state root a membership change must leave alone."""
+    return IMPORTED_FILES + (os.path.join("devices", live.device_id, "device_config.json"),)
+
 # The database and the server's own log are the only files a membership
 # change or a running server may touch.
 _MOVING_PREFIXES = ("fleet.db", "byos.stdout.log")
@@ -146,7 +152,7 @@ def test_co_managers_do_not_change_the_live_frame_poll_files_or_row(tmp_path, se
     poll = _poll_via_url(server, live.token)
     row = _device_row(live.state_dir, live.mac)
     snapshot_before_change = _stable_snapshot(live.state_dir)
-    assert row["token"] == live.token and row["state_path"] == "."
+    assert row["token"] == live.token and row["state_path"] == "devices/" + live.device_id
 
     _add_two_co_managers(live.state_dir, device_id)
 
@@ -156,7 +162,7 @@ def test_co_managers_do_not_change_the_live_frame_poll_files_or_row(tmp_path, se
     assert _device_row(live.state_dir, live.mac) == row
     assert _poll_via_url(server, live.token) == poll
     now = _stable_snapshot(live.state_dir)
-    for name in LEGACY_FILES:
+    for name in _watched_files(live):
         assert now[name] == snapshot_before_change[name], name
     assert _device_row(live.state_dir, live.mac) == row
 
@@ -175,7 +181,7 @@ def test_removing_the_co_managers_leaves_the_live_frame_unchanged(tmp_path, serv
     assert _device_row(live.state_dir, live.mac) == row
     assert _poll_via_url(server, live.token) == poll
     now = _stable_snapshot(live.state_dir)
-    for name in LEGACY_FILES:
+    for name in _watched_files(live):
         assert now[name] == snapshot_before_change[name], name
 
 
@@ -186,15 +192,15 @@ def test_co_managers_do_not_change_what_the_byos_loaders_read(tmp_path, servers)
     registry_before = byos.effective_registry(live.state_dir)
     tokens_before = byos.effective_tokens(live.state_dir)
     raw_before = {
-        name: _read_json(os.path.join(live.state_dir, name)) for name in LEGACY_FILES}
+        name: _read_json(os.path.join(live.state_dir, name)) for name in _watched_files(live)}
     bytes_before = {
-        name: _file_bytes(os.path.join(live.state_dir, name)) for name in LEGACY_FILES}
+        name: _file_bytes(os.path.join(live.state_dir, name)) for name in _watched_files(live)}
 
     _add_two_co_managers(live.state_dir, device_id)
 
     assert byos.effective_registry(live.state_dir) == registry_before
     assert byos.effective_tokens(live.state_dir) == tokens_before
-    for name in LEGACY_FILES:
+    for name in _watched_files(live):
         path = os.path.join(live.state_dir, name)
         assert _file_bytes(path) == bytes_before[name], name
         assert _read_json(path) == raw_before[name], name

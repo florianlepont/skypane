@@ -21,7 +21,7 @@ def root(tmp_path):
     """A production-shaped root: the live frame at ".", its files in the root,
     a gallery, a WAL history, fleet-shared files and one ordinary frame."""
     state = str(tmp_path)
-    seeded = live.seed_live_like_state(state)
+    seeded = live.seed_live_like_state(state, moved=False)
     (tmp_path / "gallery").mkdir()
     (tmp_path / "gallery" / "20260101T000000Z.png").write_bytes(b"png-one")
     (tmp_path / "colour_rules.json").write_text('{"rules": []}')

@@ -75,7 +75,7 @@ def _schedule_release(state_dir, hardware_type=None):
 @pytest.fixture
 def served(tmp_path):
     live = seed_live_like_state(str(tmp_path))
-    with open(os.path.join(live.state_dir, "panel.bin"), "wb") as fh:
+    with open(os.path.join(live.frame_dir, "panel.bin"), "wb") as fh:
         fh.write(_panel())
     _schedule_release(live.state_dir)
     server = FrameServer(live.state_dir)

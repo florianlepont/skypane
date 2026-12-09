@@ -1,21 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Cycle-level tests for the firmware reconcile step server/poll_cycle.py
-runs every poll cycle: folding server/firmware/registry.py's
-apply_reconcile() into the registry.
-
-Every test drives the real run_once() cycle body with display_enabled set
-to False, so it takes the display-off hold branch and never needs any
-live ADS-B/adsbdb network seam stubbed here - this doubles as the
-requirement that the reconcile step runs inside every hold branch,
-parametrised at the end of this file for the other two hold kinds
-(quiet hours, battery-empty).
+"""Tests of the firmware reconcile step the fleet run performs once at the
+state root: folding server/firmware/registry.py's apply_reconcile() into
+the registry of every hardware type. The step does not depend on any frame
+being served, held or even present.
 """
 import hashlib
 import json
 import os
 import sys
 
-import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -104,9 +97,8 @@ def test_installed_result_updates_the_registry(tmp_path):
     d = _mkdir(tmp_path, "installed")
     schedule_id = _schedule(d)
     _installed_report(d, schedule_id)
-    _save_cfg(d, _DISPLAY_OFF)
 
-    poll_cycle.run_once(state_dir=d)
+    firmware_registry.apply_reconcile_all(d)
 
     registry = firmware_registry.load_registry(d)
     assert registry["schedule"] is None, "expected the schedule cleared after install, got %r" % (registry["schedule"],)
@@ -122,18 +114,17 @@ def test_third_counted_failure_marks_failed_and_a_replay_changes_nothing(tmp_pat
         {"seq": 2, "at": NOW, "kind": "result", "schedule_id": schedule_id, "token": "fail-hash", "version": NEXT_VERSION},
         {"seq": 3, "at": NOW, "kind": "result", "schedule_id": schedule_id, "token": "fail-hash", "version": NEXT_VERSION},
     ])
-    _save_cfg(d, _DISPLAY_OFF)
 
-    poll_cycle.run_once(state_dir=d)
+    firmware_registry.apply_reconcile_all(d)
 
     registry = firmware_registry.load_registry(d)
     assert registry["schedule"]["state"] == "failed"
     assert registry["last_outcome"]["kind"] == "failed"
     assert registry["last_outcome"]["back_on"] == RUNNING_VERSION
 
-    # A second cycle over the same, already-reconciled events changes
+    # A second run over the same, already-reconciled events changes
     # nothing (reconciled_seq already covers them).
-    poll_cycle.run_once(state_dir=d)
+    firmware_registry.apply_reconcile_all(d)
     assert firmware_registry.load_registry(d) == registry
 
 
@@ -143,63 +134,57 @@ def test_rollback_result_records_an_attempt(tmp_path):
     _write_device_report(d, [
         {"seq": 1, "at": NOW, "kind": "result", "schedule_id": schedule_id, "token": "rollback", "version": NEXT_VERSION},
     ])
-    _save_cfg(d, _DISPLAY_OFF)
 
-    poll_cycle.run_once(state_dir=d)
+    firmware_registry.apply_reconcile_all(d)
 
     registry = firmware_registry.load_registry(d)
     assert registry["schedule"]["attempts"] == 1
     assert registry["last_outcome"]["kind"] == "rollback"
 
 
-def test_reconcile_raising_does_not_break_the_cycle(tmp_path, monkeypatch, capsys):
-    d = _mkdir(tmp_path, "raise")
-    _save_cfg(d, _DISPLAY_OFF)
+class _NoLedger:
+    def zone_last_served(self):
+        return {}
 
-    def _boom(state_dir, now=None):
+
+def _fleet_without_frames(monkeypatch):
+    from server.polling import fleet_cycle
+
+    monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root, now=None: [])
+    return fleet_cycle
+
+
+def test_the_fleet_run_reconciles_even_with_no_frame_to_serve(tmp_path, monkeypatch):
+    d = _mkdir(tmp_path, "no-frames")
+    schedule_id = _schedule(d)
+    _installed_report(d, schedule_id)
+
+    _fleet_without_frames(monkeypatch).run_fleet(d, None, ledger=_NoLedger(), environ={})
+
+    assert firmware_registry.load_registry(d)["schedule"] is None
+
+
+def test_reconcile_raising_does_not_break_the_fleet_run(tmp_path, monkeypatch, capsys):
+    d = _mkdir(tmp_path, "raise")
+
+    def _boom(state_dir, now=None, hardware_type=None):
         raise RuntimeError("simulated reconcile failure")
 
-    monkeypatch.setattr(poll_cycle.firmware_registry, "apply_reconcile", _boom)
+    monkeypatch.setattr(firmware_registry, "apply_reconcile", _boom)
 
-    result = poll_cycle.run_once(state_dir=d)
+    result = _fleet_without_frames(monkeypatch).run_fleet(d, None, ledger=_NoLedger(), environ={})
 
-    assert result is not None and result.get("state") is not None, (
-        "run_once() did not complete its normal hold-branch work: %r" % (result,)
-    )
+    assert result.outcomes == []
     err = capsys.readouterr().err
-    assert "firmware reconcile failed: RuntimeError" in err, "expected a one-line exception-type-only log, got %r" % (err,)
+    assert "reconcile failed for type %s" % hardware.LEGACY_KEY in err
     assert "simulated reconcile failure" not in err, "the raw exception text must never be logged"
 
 
-@pytest.mark.parametrize("hold_kwargs", [
-    {"display_enabled": False},
-    {"quiet_hours_enabled": True, "quiet_hours_start": "00:00", "quiet_hours_end": "23:59"},
-])
-def test_reconcile_runs_on_every_hold_branch(tmp_path, hold_kwargs):
-    d = _mkdir(tmp_path, "hold-" + "-".join(str(v) for v in hold_kwargs.values()))
-    schedule_id = _schedule(d)
-    _installed_report(d, schedule_id)
-    _save_cfg(d, hold_kwargs)
-
-    result = poll_cycle.run_once(state_dir=d)
-
-    assert result.get("state") is not None, "expected a hold-branch result, got %r" % (result,)
-    registry = firmware_registry.load_registry(d)
-    assert registry["schedule"] is None, "the reconcile step must run even inside a hold branch"
-
-
-def test_reconcile_runs_on_battery_empty_hold_branch(tmp_path):
-    d = _mkdir(tmp_path, "hold-battery-empty")
-    schedule_id = _schedule(d)
-    _installed_report(d, schedule_id)
-    _save_cfg(d, {})  # display enabled, no quiet hours - battery alone forces the hold
-    _write_battery_state(d, 3000)  # below device_policy.BATTERY_CRITICAL_MV (3300)
-
-    result = poll_cycle.run_once(state_dir=d)
-
-    assert result.get("state") == "battery_empty", "expected the battery-empty hold branch, got %r" % (result,)
-    registry = firmware_registry.load_registry(d)
-    assert registry["schedule"] is None, "the reconcile step must run even inside the battery-empty hold branch"
+def test_a_frame_cycle_leaves_firmware_files_to_the_fleet_run(tmp_path):
+    frame = _mkdir(tmp_path, "frame")
+    _save_cfg(frame, _DISPLAY_OFF)
+    poll_cycle.run_once(state_dir=frame)
+    assert not os.path.exists(os.path.join(frame, "firmware"))
 
 
 def test_apply_reconcile_all_scopes_each_type_and_skips_unmoved_writes(tmp_path, monkeypatch):
@@ -237,20 +222,6 @@ def test_apply_reconcile_all_scopes_each_type_and_skips_unmoved_writes(tmp_path,
     before = (open(legacy_path, "rb").read(), os.stat(legacy_path).st_mtime_ns)
     assert firmware_registry.apply_reconcile_all(state, NOW) == []
     assert (open(legacy_path, "rb").read(), os.stat(legacy_path).st_mtime_ns) == before
-
-
-def test_reconcile_can_be_skipped_for_a_per_device_directory(tmp_path):
-    """A caller polling a per-device directory passes reconcile_firmware=False: the
-    firmware registry is global, so no firmware/ directory appears there."""
-    skipped = _mkdir(tmp_path, "device")
-    _save_cfg(skipped, _DISPLAY_OFF)
-    poll_cycle.run_once(state_dir=skipped, reconcile_firmware=False)
-    assert not os.path.exists(os.path.join(skipped, "firmware"))
-
-    reconciled = _mkdir(tmp_path, "live")
-    _save_cfg(reconciled, _DISPLAY_OFF)
-    poll_cycle.run_once(state_dir=reconciled)
-    assert os.path.isdir(os.path.join(reconciled, "firmware"))
 
 
 # --- type-level reconcile independent of the live cycle -----------------------
@@ -299,7 +270,7 @@ def test_other_types_install_is_recorded_and_legacy_bytes_are_untouched(tmp_path
     legacy = firmware_registry.registry_path(state)
     before = _read(legacy)
 
-    firmware_registry.apply_reconcile_other_types(state, NOW)
+    firmware_registry.apply_reconcile_all(state, NOW)
 
     doc = firmware_registry.load_registry(state, key)
     assert doc["last_outcome"]["kind"] == "installed"
@@ -309,7 +280,7 @@ def test_other_types_install_is_recorded_and_legacy_bytes_are_untouched(tmp_path
 
     typed = firmware_registry.registry_path(state, key)
     after_first = _read(typed)
-    firmware_registry.apply_reconcile_other_types(state, NOW)
+    firmware_registry.apply_reconcile_all(state, NOW)
     assert _read(typed) == after_first
     assert _read(legacy) == before
 
@@ -320,7 +291,7 @@ def test_other_types_failure_records_attempts_and_never_installs(tmp_path, monke
     _seed_type_registry(state, key)
     _report_for(state, key, ["rollback"])
 
-    firmware_registry.apply_reconcile_other_types(state, NOW)
+    firmware_registry.apply_reconcile_all(state, NOW)
 
     doc = firmware_registry.load_registry(state, key)
     assert doc["schedule"]["attempts"] == 1
@@ -338,12 +309,12 @@ def test_other_types_closed_switch_and_missing_file_touch_nothing(tmp_path, monk
 
     monkeypatch.delenv(hardware.SIM_ENV_VAR)
     monkeypatch.delenv(hardware.SECOND_ENV_VAR, raising=False)
-    firmware_registry.apply_reconcile_other_types(state, NOW)
+    firmware_registry.apply_reconcile_all(state, NOW)
     assert _read(typed) == before
 
     os.remove(typed)
     monkeypatch.setenv(hardware.SIM_ENV_VAR, "1")
-    firmware_registry.apply_reconcile_other_types(state, NOW)
+    firmware_registry.apply_reconcile_all(state, NOW)
     assert not os.path.exists(typed)
 
 
@@ -364,9 +335,9 @@ def test_other_types_one_failure_is_logged_by_type_only_and_others_continue(tmp_
         return real(state_dir, now, hardware_type)
 
     monkeypatch.setattr(firmware_registry, "apply_reconcile", flaky)
-    firmware_registry.apply_reconcile_other_types(state, NOW)
+    firmware_registry.apply_reconcile_all(state, NOW)
 
-    assert called == keys
+    assert called == [hardware.LEGACY_KEY] + keys
     err = capsys.readouterr().err
     assert keys[0] in err
     assert "RuntimeError" not in err and "secret-detail" not in err and "aa:bb" not in err

@@ -261,7 +261,7 @@ class _InProcessFleet:
         monkeypatch.setenv("SKYPANE_SIM_HARDWARE", SIM_ENV["SKYPANE_SIM_HARDWARE"])
         state_dir = str(tmp_path / "state")
         os.makedirs(state_dir)
-        self.fleet = seed_two_device_fleet(state_dir)
+        self.fleet = seed_two_device_fleet(state_dir, legacy_live=True)
         for device in (self.fleet.dev_a, self.fleet.dev_b, self.fleet.live):
             calendar_rules.save_calendar_url(device.state_dir, "https://old.example/x.ics")
         self.server = InProcessAppServer(state_dir)

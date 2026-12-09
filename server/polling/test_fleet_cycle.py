@@ -4,11 +4,12 @@ import dataclasses
 import json
 import os
 import sqlite3
+import time
 
 import pytest
 import skypane_two_device_fleet as two_fleet
 
-from server import device_dirs, fleet_db, hardware
+from server import device_dirs, fleet_db, hardware, history_db
 from server.polling import fleet_cycle, fleet_zones
 
 NOW = 2_000_000_000.0
@@ -19,7 +20,16 @@ def fleet(tmp_path):
     state_dir = str(tmp_path)
     with two_fleet.sim_hardware_env():
         seeded = two_fleet.seed_two_device_fleet(state_dir)
+        _forget_old_check_ins(seeded.live.frame_dir)
         yield seeded
+
+
+def _forget_old_check_ins(frame_dir):
+    """The seeded frame has recorded health from long ago; make it look new."""
+    with history_db.open_db(frame_dir) as conn:
+        conn.execute("DELETE FROM device_health")
+        conn.commit()
+    _write_battery(frame_dir, time.time())
 
 
 def _env():
@@ -40,25 +50,26 @@ def _write_battery(state_dir, received_at):
         json.dump({"received_at": received_at, "battery_mv": 3900}, fh)
 
 
-def test_no_fleet_db_is_the_live_frame_alone(tmp_path):
-    devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
-    assert len(devices) == 1
-    assert devices[0].is_live
-    assert devices[0].state_dir == str(tmp_path)
+def test_no_fleet_db_means_nothing_to_serve(tmp_path):
+    assert fleet_cycle.load_fleet(str(tmp_path), NOW) == []
 
 
-def test_rows_map_to_resolved_directories_live_first(fleet, tmp_path):
+def test_rows_map_to_resolved_directories(fleet, tmp_path):
     devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
-    assert [d.is_live for d in devices] == [True, False, False]
-    assert devices[0].state_dir == str(tmp_path)
-    assert {d.state_dir for d in devices[1:]} == {fleet.dev_a.state_dir, fleet.dev_b.state_dir}
-    assert {d.id for d in devices[1:]} == {fleet.dev_a.id, fleet.dev_b.id}
+    expected = {
+        d.id: d.state_dir for d in (fleet.live, fleet.dev_a, fleet.dev_b)}
+    assert {d.id: d.state_dir for d in devices} == {
+        device_id: os.path.join(str(tmp_path), "devices", device_id)
+        for device_id in expected}
+    assert {d.id: d.state_dir for d in devices if d.id != fleet.live.id} == {
+        d.id: d.state_dir for d in (fleet.dev_a, fleet.dev_b)}
+    assert next(d for d in devices if d.id == fleet.live.id).state_dir == fleet.live.frame_dir
 
 
 def test_bad_state_path_rows_are_skipped_others_unaffected(fleet, tmp_path):
     _set_row(str(tmp_path), fleet.dev_a.id, state_path="devices/../x")
     devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
-    assert [d.id for d in devices if not d.is_live] == [fleet.dev_b.id]
+    assert sorted(d.id for d in devices if d.id != fleet.live.id) == [fleet.dev_b.id]
 
 
 def test_symlinked_device_directory_is_skipped(fleet, tmp_path):
@@ -67,26 +78,26 @@ def test_symlinked_device_directory_is_skipped(fleet, tmp_path):
     os.rename(fleet.dev_a.state_dir, str(tmp_path / "moved"))
     os.symlink(str(elsewhere), fleet.dev_a.state_dir)
     devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
-    assert [d.id for d in devices if not d.is_live] == [fleet.dev_b.id]
+    assert sorted(d.id for d in devices if d.id != fleet.live.id) == [fleet.dev_b.id]
 
 
 def test_missing_device_directory_is_skipped(fleet, tmp_path):
     os.rename(fleet.dev_b.state_dir, str(tmp_path / "gone"))
     devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
-    assert [d.id for d in devices if not d.is_live] == [fleet.dev_a.id]
+    assert sorted(d.id for d in devices if d.id != fleet.live.id) == [fleet.dev_a.id]
 
 
-def test_unreadable_fleet_db_falls_back_to_live(tmp_path):
+def test_unreadable_fleet_db_means_nothing_to_serve(tmp_path):
     (tmp_path / "fleet.db").write_bytes(b"not a database")
-    devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
-    assert [d.is_live for d in devices] == [True]
+    assert fleet_cycle.load_fleet(str(tmp_path), NOW) == []
 
 
 def test_unknown_or_unrenderable_hardware_is_skipped(fleet, tmp_path):
     devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
     keep, skipped = fleet_cycle.runnable_devices(devices, NOW, {})
-    assert [d.is_live for d in keep] == [True]
-    assert {reason for _, reason in skipped} == {"unsupported_hardware"}
+    unsupported = {d for d, reason in skipped if reason == "unsupported_hardware"}
+    assert unsupported == {fleet.dev_a.id, fleet.dev_b.id}
+    assert fleet.live.id not in unsupported
 
 
 def test_landscape_hardware_is_skipped_while_simulation_is_off(tmp_path):
@@ -107,11 +118,13 @@ def test_fresh_device_without_check_in_is_kept(fleet, tmp_path):
     assert fleet.dev_a.id in {d.id for d in keep}
 
 
-def test_old_device_without_check_in_is_inactive_but_live_stays(fleet, tmp_path):
+def test_old_device_without_check_in_is_inactive_whichever_frame_it_is(fleet, tmp_path):
     devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
     later = max(d.created_epoch or 0 for d in devices) + 30 * 86400
     keep, skipped = fleet_cycle.runnable_devices(devices, later, _env())
-    assert [d.is_live for d in keep] == [True]
+    assert keep == []
+    assert {device_id for device_id, _ in skipped} == {
+        fleet.live.id, fleet.dev_a.id, fleet.dev_b.id}
     assert {reason for _, reason in skipped} == {"inactive"}
 
 
@@ -136,7 +149,7 @@ def _zone(lat):
 
 
 def _devices(count):
-    return [fleet_cycle.FleetDevice("d%d" % i, "/x/%d" % i, i == 0, hardware.LEGACY_KEY, None)
+    return [fleet_cycle.FleetDevice("d%d" % i, "/x/%d" % i, hardware.LEGACY_KEY, None)
             for i in range(count)]
 
 
@@ -181,7 +194,6 @@ def test_state_dirs_never_come_from_unvalidated_paths(fleet, tmp_path):
 
 # --- run_fleet ----------------------------------------------------------------
 
-import shutil
 import threading
 
 from server import poll_cycle, state_store
@@ -264,13 +276,13 @@ class Recorder:
 
 
 def _fleet(monkeypatch, tmp_path, names):
-    """Patch load_fleet to the live root plus one device directory per name."""
+    """Patch load_fleet to one device directory per name."""
     root = str(tmp_path)
-    devices = [fleet_cycle.FleetDevice("live", root, True, hardware.LEGACY_KEY, None)]
+    devices = []
     for name in names:
         directory = tmp_path / name
         directory.mkdir(exist_ok=True)
-        devices.append(fleet_cycle.FleetDevice(name, str(directory), False, hardware.LEGACY_KEY, 1e12))
+        devices.append(fleet_cycle.FleetDevice(name, str(directory), hardware.LEGACY_KEY, 1e12))
     monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root_, now=None: devices)
     monkeypatch.setattr(poll_cycle, "peek_hold", lambda state_dir, now=None: None)
     return root
@@ -296,7 +308,7 @@ def test_one_zone_is_fetched_once_and_shared(monkeypatch, tmp_path):
     rec = Recorder()
     result = _run(root, rec)
     assert len(rec.fetches) == 1
-    assert len(rec.runs) == 3
+    assert len(rec.runs) == 2
     assert result.zone_fetches == 1
     assert len({id(kw["zone_fetch"]) for _, kw in rec.runs}) == 1
     assert all(kw["ledger_root"] == root for _, kw in rec.runs)
@@ -322,14 +334,14 @@ def test_held_device_gets_not_fetched_and_costs_no_request(monkeypatch, tmp_path
     assert result.count("held") == 1
 
 
-def test_live_zone_first_then_oldest_served(monkeypatch, tmp_path):
+def test_zones_are_served_never_served_first_then_oldest_served(monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, ["a", "b", "c"])
     rec = Recorder()
     zone_c = fleet_zones.Zone(50.0, 2.0, 20.0)
     ledger = FakeLedger({ZONE_B.key: 500.0, zone_c.key: 100.0})
     _run(root, rec, ledger=ledger,
-         resolver=_resolver({"live": ZONE_A, "a": ZONE_B, "b": zone_c, "c": ZONE_A}))
-    assert rec.names()[0] == os.path.basename(root)
+         resolver=_resolver({"a": ZONE_B, "b": zone_c, "c": ZONE_A}))
+    assert rec.names()[0] == "c"
     assert [centre for centre, _ in rec.fetches] == [
         (ZONE_A.lat, ZONE_A.lon, ZONE_A.radius_nm),
         (zone_c.lat, zone_c.lon, zone_c.radius_nm),
@@ -338,7 +350,7 @@ def test_live_zone_first_then_oldest_served(monkeypatch, tmp_path):
 
 
 def test_unanswered_zone_is_not_marked_served(monkeypatch, tmp_path):
-    root = _fleet(monkeypatch, tmp_path, ["a"])
+    root = _fleet(monkeypatch, tmp_path, ["a", "b"])
     rec = Recorder({(ZONE_B.lat, ZONE_B.lon, ZONE_B.radius_nm): ALL_FAILED})
     ledger = FakeLedger()
     _run(root, rec, ledger=ledger, resolver=_resolver({"a": ZONE_B}))
@@ -348,23 +360,23 @@ def test_unanswered_zone_is_not_marked_served(monkeypatch, tmp_path):
 
 
 def test_deadline_defers_unreached_devices(monkeypatch, tmp_path):
-    root = _fleet(monkeypatch, tmp_path, ["a", "b"])
+    root = _fleet(monkeypatch, tmp_path, ["a", "b", "c"])
     clock = FakeClock()
     rec = Recorder(clock=clock, step=30.0)
     ledger = FakeLedger()
     result = _run(root, rec, ledger=ledger, monotonic=clock.time,
-                  resolver=_resolver({"a": ZONE_B, "b": ZONE_B}))
-    assert rec.names() == [os.path.basename(root)]
+                  resolver=_resolver({"a": ZONE_B, "b": ZONE_B, "c": ZONE_B}))
+    assert rec.names() == ["a"]
     assert len(rec.fetches) == 1
     assert result.count("deferred") == 2
-    for name in ("a", "b"):
+    for name in ("b", "c"):
         assert not os.path.exists(tmp_path / name / state_store.POLL_STATE_FILENAME)
     deadline_at = rec.fetches[0][1]["deadline_at"]
     assert deadline_at <= 1000.0 + fleet_cycle.FLEET_START_DEADLINE_S
 
 
 def test_fetch_deadline_follows_the_injected_start_deadline(monkeypatch, tmp_path):
-    root = _fleet(monkeypatch, tmp_path, [])
+    root = _fleet(monkeypatch, tmp_path, ["a"])
     clock = FakeClock()
     rec = Recorder()
     _run(root, rec, monotonic=clock.time, start_deadline_s=7.0)
@@ -372,7 +384,7 @@ def test_fetch_deadline_follows_the_injected_start_deadline(monkeypatch, tmp_pat
 
 
 def test_mid_zone_deadline_and_next_cycle_order(monkeypatch, tmp_path):
-    names = ["a", "b", "c"]
+    names = ["a", "b", "c", "d"]
     root = _fleet(monkeypatch, tmp_path, names)
     clock = FakeClock()
     rec = Recorder(clock=clock, step=10.0)
@@ -385,12 +397,11 @@ def test_mid_zone_deadline_and_next_cycle_order(monkeypatch, tmp_path):
     assert ledger.marked == [ZONE_A.key]
     rec.runs.clear()
     _run(root, rec, ledger=ledger, monotonic=clock.time)
-    assert rec.names()[0] == os.path.basename(root)
-    assert rec.names()[1] == deferred[0]
+    assert rec.names()[0] == deferred[0]
 
 
 def test_zone_whose_devices_were_all_deferred_is_not_marked(monkeypatch, tmp_path):
-    root = _fleet(monkeypatch, tmp_path, ["a"])
+    root = _fleet(monkeypatch, tmp_path, ["a", "z"])
     clock = FakeClock()
 
     def slow_fetcher(ledger, lat, lon, radius_nm, **kwargs):
@@ -412,9 +423,9 @@ def test_runner_failure_does_not_stop_other_devices(monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, ["a", "b", "c"])
     rec = Recorder(raises=["b"])
     result = _run(root, rec, resolver=_resolver({"c": ZONE_B}))
-    assert sorted(rec.names()) == sorted([os.path.basename(root), "a", "b", "c"])
+    assert sorted(rec.names()) == ["a", "b", "c"]
     assert result.count("failed") == 1
-    assert result.count("ok") == 3
+    assert result.count("ok") == 2
 
 
 def test_busy_device_is_counted_and_skipped(monkeypatch, tmp_path):
@@ -431,7 +442,7 @@ def test_busy_device_is_counted_and_skipped(monkeypatch, tmp_path):
         root, GEOFENCE, ledger=FakeLedger(), runner=runner, fetcher=rec.fetcher,
         route_transport="t", environ={}, resolver=_resolver({}))
     assert result.count("busy") == 1
-    assert result.count("ok") == 2
+    assert result.count("ok") == 1
 
 
 def test_failed_zone_does_not_touch_other_zones(monkeypatch, tmp_path):
@@ -441,21 +452,21 @@ def test_failed_zone_does_not_touch_other_zones(monkeypatch, tmp_path):
     received = {name: kw["zone_fetch"] for name, kw in rec.runs}
     assert _unstamped(received["a"]) == ALL_FAILED
     assert _unstamped(received["b"]) == ALL_FAILED
-    assert _unstamped(received[os.path.basename(root)]) == ANSWERED
 
 
-def test_only_the_live_frame_runs_with_reconcile(monkeypatch, tmp_path):
-    root = _fleet(monkeypatch, tmp_path, ["a"])
+def test_firmware_is_reconciled_once_per_run_at_the_root(monkeypatch, tmp_path):
+    root = _fleet(monkeypatch, tmp_path, ["a", "b"])
+    reconciled = []
+    monkeypatch.setattr(
+        firmware_registry, "apply_reconcile_all", lambda state_root: reconciled.append(state_root))
     rec = Recorder()
     _run(root, rec)
-    by_name = dict(rec.runs)
-    live = by_name[os.path.basename(root)]
-    assert live["reconcile_firmware"] is True
-    assert by_name["a"]["reconcile_firmware"] is False
+    assert reconciled == [root]
+    assert all("reconcile_firmware" not in kw for _, kw in rec.runs)
     assert {kw["route_transport"] for _, kw in rec.runs} == {"transport"}
 
 
-def test_live_frame_with_unresolvable_zone_runs_standalone(monkeypatch, tmp_path):
+def test_frame_with_unresolvable_zone_is_skipped_like_any_other(monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, ["a"])
     rec = Recorder()
 
@@ -463,7 +474,7 @@ def test_live_frame_with_unresolvable_zone_runs_standalone(monkeypatch, tmp_path
         raise OSError("no geofence")
 
     result = _run(root, rec, resolver=resolver)
-    assert dict(rec.runs)[os.path.basename(root)]["zone_fetch"] is None
+    assert rec.runs == []
     assert rec.fetches == []
     assert result.count("skipped") == 1
 
@@ -475,7 +486,6 @@ def test_fetcher_crash_becomes_a_failed_fetch(monkeypatch, tmp_path):
     received = dict(rec.runs)["a"]["zone_fetch"]
     assert received != zone_fetch.ZoneFetch.not_fetched()
     assert received.queried == received.failed == detect.DEFAULT_PROVIDER_ORDER
-    assert _unstamped(dict(rec.runs)[os.path.basename(root)]["zone_fetch"]) == ANSWERED
 
 
 def test_real_cycle_reports_source_fault_only_for_the_failed_zone(fleet, tmp_path):
@@ -500,24 +510,22 @@ def test_real_cycle_reports_source_fault_only_for_the_failed_zone(fleet, tmp_pat
     assert result.count("ok") == 3
     assert outcomes[fleet.dev_a.state_dir]["source_fault"] is True
     assert outcomes[fleet.dev_b.state_dir]["source_fault"] is False
-    assert outcomes[str(tmp_path)]["source_fault"] is False
+    assert outcomes[fleet.live.frame_dir]["source_fault"] is False
 
 
-def test_real_cycles_update_every_device_and_match_a_direct_live_run(fleet, tmp_path):
+def test_real_cycles_update_every_device_including_the_first_frame(fleet, tmp_path):
     root = str(tmp_path)
-    copy = str(tmp_path.parent / (tmp_path.name + "-copy"))
-    shutil.copytree(root, copy)
-    before = {fleet.dev_a.id: _panel(fleet.dev_a.state_dir), fleet.dev_b.id: _panel(fleet.dev_b.state_dir)}
+    dirs = {f.id: f.frame_dir if f is fleet.live else f.state_dir
+            for f in (fleet.live, fleet.dev_a, fleet.dev_b)}
+    before = {device_id: _panel(path) for device_id, path in dirs.items()}
     result = fleet_cycle.run_fleet(
         root, GEOFENCE, ledger=FakeLedger(), fetcher=lambda *a, **k: ANSWERED,
         route_transport=None, environ=_env())
     assert result.count("ok") == 3
-    assert _panel(fleet.dev_a.state_dir) != before[fleet.dev_a.id]
-    assert _panel(fleet.dev_b.state_dir) != before[fleet.dev_b.id]
-    assert os.path.exists(os.path.join(fleet.dev_a.state_dir, state_store.POLL_STATE_FILENAME))
-    poll_cycle.run_once(state_dir=copy, geofence=GEOFENCE, zone_fetch=ANSWERED, ledger_root=copy,
-                        reconcile_firmware=True)
-    assert _panel(root) == _panel(copy)
+    for device_id, path in dirs.items():
+        assert _panel(path) != before[device_id]
+        assert os.path.exists(os.path.join(path, state_store.POLL_STATE_FILENAME))
+    assert not os.path.exists(os.path.join(root, "panel.bin"))
 
 
 def _panel(state_dir):
@@ -526,7 +534,7 @@ def _panel(state_dir):
 
 
 def test_overlapping_runs_never_space_requests_closer_than_the_budget(monkeypatch, tmp_path):
-    root = _fleet(monkeypatch, tmp_path, [])
+    root = _fleet(monkeypatch, tmp_path, ["a"])
     clock = FakeClock()
     stamps = []
 
@@ -562,22 +570,20 @@ def test_landscape_hardware_is_kept_when_simulation_is_on(tmp_path):
     assert (seeded.landscape.id, "unsupported_hardware") not in skipped
 
 
-def test_only_non_live_devices_cycle_through_their_profile(monkeypatch, tmp_path):
+def test_every_device_cycles_through_its_own_hardware_profile(monkeypatch, tmp_path):
     monkeypatch.setenv("SKYPANE_SIM_HARDWARE", "1")
-    root = _fleet(monkeypatch, tmp_path, ["a"])
+    root = _fleet(monkeypatch, tmp_path, ["a", "b"])
     devices = fleet_cycle.load_fleet(root)
     devices[1] = fleet_cycle.FleetDevice(
-        "a", devices[1].state_dir, False, hardware.SIM_LANDSCAPE_KEY, 1e12)
+        "b", devices[1].state_dir, hardware.SIM_LANDSCAPE_KEY, 1e12)
     monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root_, now=None: devices)
     rec = Recorder()
     fleet_cycle.run_fleet(
         root, GEOFENCE, ledger=FakeLedger(), runner=rec.runner,
         fetcher=rec.fetcher, route_transport="transport",
         environ={"SKYPANE_SIM_HARDWARE": "1"}, resolver=_resolver({}))
-    live = [kw for _, kw in rec.runs if kw["state_dir"] == root]
-    other = [kw for _, kw in rec.runs if kw["state_dir"] != root]
-    assert len(live) == 1 and "profile" not in live[0]
-    assert [kw["profile"].key for kw in other] == [hardware.SIM_LANDSCAPE_KEY]
+    profiles = {os.path.basename(kw["state_dir"]): kw["profile"].key for _, kw in rec.runs}
+    assert profiles == {"a": hardware.LEGACY_KEY, "b": hardware.SIM_LANDSCAPE_KEY}
 
 
 # --- per-device detection resolver --------------------------------------------
@@ -599,20 +605,20 @@ def _plan(tmp_path, devices):
     return fleet_cycle.plan_zones(devices, resolver, hold_of=lambda path: None)
 
 
-def _device(tmp_path, name, location=None, live=False, **config):
+def _device(tmp_path, name, location=None, **config):
     directory = str(tmp_path / name)
     os.makedirs(directory, exist_ok=True)
     if config:
         device_config.save_device_config(directory, **config)
     return fleet_cycle.FleetDevice(
-        name, directory, live, hardware.LEGACY_KEY, 1e12, location)
+        name, directory, hardware.LEGACY_KEY, 1e12, location)
 
 
 def test_devices_of_one_airport_share_a_zone_across_runways(tmp_path):
-    live = _device(tmp_path, "live", live=True)
+    plain = _device(tmp_path, "plain")
     a = _device(tmp_path, "a", detection=_runway_setting("LFPG", "08L/26R"))
     b = _device(tmp_path, "b", detection=_runway_setting("LFPG", "08R/26L"))
-    plan = _plan(tmp_path, [live, a, b])
+    plan = _plan(tmp_path, [plain, a, b])
     assert len(plan.zones) == 2
     sizes = sorted(len(g.devices) for g in plan.zones.values())
     assert sizes == [1, 2]
@@ -623,7 +629,7 @@ def test_shared_airport_zone_is_fetched_once_and_each_device_keeps_its_runway(
         monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, [])
     devices = [
-        fleet_cycle.FleetDevice("live", root, True, hardware.LEGACY_KEY, None),
+        _device(tmp_path, "plain"),
         _device(tmp_path, "a", detection=_runway_setting("LFPG", "08L/26R")),
         _device(tmp_path, "b", detection=_runway_setting("LFPG", "08R/26L")),
     ]
@@ -644,7 +650,7 @@ def test_shared_airport_zone_is_fetched_once_and_each_device_keeps_its_runway(
     assert len(rec.fetches) == 2
     assert seen["a"] == "LFPG:08L/26R"
     assert seen["b"] == "LFPG:08R/26L"
-    assert seen[os.path.basename(root)] == "3"
+    assert seen["plain"] == "3"
 
 
 def test_neighbouring_position_devices_share_one_zone(tmp_path):
@@ -666,12 +672,12 @@ def test_position_devices_with_different_radius_are_different_zones(tmp_path):
 
 def test_position_device_without_usable_location_joins_no_zone_and_is_served_held(tmp_path):
     setting = {"mode": "position", "radius_km": 9}
-    live = _device(tmp_path, "live", live=True)
+    plain = _device(tmp_path, "plain")
     nowhere = _device(tmp_path, "nowhere", detection=setting)
     abroad = _device(tmp_path, "abroad", location=(40.7128, -74.006), detection=setting)
-    plan = _plan(tmp_path, [live, nowhere, abroad])
+    plan = _plan(tmp_path, [plain, nowhere, abroad])
     assert len(plan.zones) == 1
-    assert [d.id for d in next(iter(plan.zones.values())).devices] == ["live"]
+    assert [d.id for d in next(iter(plan.zones.values())).devices] == ["plain"]
     assert [d.id for d in plan.held] == ["nowhere", "abroad"]
     assert plan.unzoned == []
 
@@ -680,10 +686,12 @@ def test_run_fleet_renders_set_location_screen_without_any_fetch(monkeypatch, tm
     root = _fleet(monkeypatch, tmp_path, [])
     setting = {"mode": "position", "radius_km": 9}
     nowhere = _device(tmp_path, "nowhere", detection=setting)
-    devices = [fleet_cycle.FleetDevice("live", root, True, hardware.LEGACY_KEY, None), nowhere]
+    plain = _device(tmp_path, "plain", detection=_runway_setting("LFPO", "02/20"))
+    devices = [plain, nowhere]
     monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root_, now=None: devices)
     rec = Recorder()
-    live_zone = detection.spec_for({"tracked_runway": "3"}, legacy_geofence_path=GEOFENCE).zone
+    live_zone = detection.spec_for(
+        device_config.load_device_config(plain.state_dir), legacy_geofence_path=GEOFENCE).zone
     result = fleet_cycle.run_fleet(
         root, GEOFENCE, ledger=FakeLedger(), runner=rec.runner,
         fetcher=rec.fetcher, route_transport="transport", environ={})
@@ -691,14 +699,15 @@ def test_run_fleet_renders_set_location_screen_without_any_fetch(monkeypatch, tm
     runs = dict(rec.runs)
     assert runs["nowhere"]["zone_fetch"].queried == ()
     assert runs["nowhere"]["zone_fetch"].results == ()
-    assert runs[os.path.basename(root)]["zone_fetch"] is not runs["nowhere"]["zone_fetch"]
+    assert runs["plain"]["zone_fetch"] is not runs["nowhere"]["zone_fetch"]
     assert [o.status for o in result.outcomes if o.device_id == "nowhere"] == ["held"]
 
 
-def test_real_cycle_shows_set_location_and_leaves_the_live_frame_alone(monkeypatch, tmp_path):
+def test_real_cycle_shows_set_location_and_leaves_the_other_frame_alone(monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, [])
     nowhere = _device(tmp_path, "nowhere", detection={"mode": "position", "radius_km": 9})
-    devices = [fleet_cycle.FleetDevice("live", root, True, hardware.LEGACY_KEY, None), nowhere]
+    plain = _device(tmp_path, "plain", detection=_runway_setting("LFPO", "02/20"))
+    devices = [plain, nowhere]
     monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root_, now=None: devices)
     rec = Recorder()
     drawn = []
@@ -714,7 +723,7 @@ def test_real_cycle_shows_set_location_and_leaves_the_live_frame_alone(monkeypat
         fetcher=rec.fetcher, route_transport="transport", environ={})
     assert len(rec.fetches) == 1
     assert ("nowhere", detection.NO_LOCATION_DISPLAY_ID) in drawn
-    assert (os.path.basename(root), "3") in drawn
+    assert ("plain", "02-20") in drawn
     assert os.path.exists(os.path.join(nowhere.state_dir, "panel.bin"))
     with open(os.path.join(nowhere.state_dir, "poll_state.json")) as fh:
         assert json.load(fh).get("last_flight") is None
@@ -728,7 +737,7 @@ def test_real_cycle_shows_set_location_and_leaves_the_live_frame_alone(monkeypat
 def test_setting_changed_after_planning_is_not_gated_against_the_old_zone(monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, [])
     mover = _device(tmp_path, "mover", detection=_runway_setting("LFPG", "08L/26R"))
-    devices = [fleet_cycle.FleetDevice("live", root, True, hardware.LEGACY_KEY, None), mover]
+    devices = [_device(tmp_path, "plain"), mover]
     monkeypatch.setattr(fleet_cycle, "load_fleet", lambda root_, now=None: devices)
     rec = Recorder()
     resolver = fleet_cycle.detection_resolver(GEOFENCE)
@@ -749,7 +758,7 @@ def test_setting_changed_after_planning_is_not_gated_against_the_old_zone(monkey
     first = run(moving_resolver)
     assert [o.status for o in first.outcomes if o.device_id == "mover"] == ["stale_zone"]
     assert not os.path.exists(os.path.join(mover.state_dir, "panel.bin"))
-    assert [o.status for o in first.outcomes if o.is_live] == ["ok"]
+    assert [o.status for o in first.outcomes if o.device_id == "plain"] == ["ok"]
 
     second = run(resolver)
     assert [o.status for o in second.outcomes if o.device_id == "mover"] == ["ok"]
@@ -757,11 +766,11 @@ def test_setting_changed_after_planning_is_not_gated_against_the_old_zone(monkey
 
 
 def test_corrupt_device_config_falls_back_to_the_legacy_zone(tmp_path):
-    live = _device(tmp_path, "live", live=True)
+    plain = _device(tmp_path, "plain")
     broken = _device(tmp_path, "broken")
     with open(os.path.join(broken.state_dir, "device_config.json"), "w") as fh:
         fh.write("{not json")
-    plan = _plan(tmp_path, [live, broken])
+    plan = _plan(tmp_path, [plain, broken])
     assert len(plan.zones) == 1
     assert plan.unzoned == []
 
@@ -770,15 +779,15 @@ def test_missing_legacy_file_with_kill_switch_leaves_the_device_unzoned(monkeypa
     monkeypatch.setenv(detection.LEGACY_GEOFENCE_ENV, "1")
     resolver = fleet_cycle.detection_resolver(str(tmp_path / "nope.json"))
     plan = fleet_cycle.plan_zones(
-        [_device(tmp_path, "live", live=True)], resolver, hold_of=lambda path: None)
-    assert [d.id for d in plan.unzoned] == ["live"]
+        [_device(tmp_path, "plain")], resolver, hold_of=lambda path: None)
+    assert [d.id for d in plan.unzoned] == ["plain"]
 
 
-def test_generic_and_kill_switch_resolvers_give_the_live_frame_one_zone(monkeypatch, tmp_path):
-    live = _device(tmp_path, "live", live=True)
-    generic_zone, _ = fleet_cycle.detection_resolver(GEOFENCE)(live)
+def test_generic_and_kill_switch_resolvers_give_a_frame_without_settings_one_zone(monkeypatch, tmp_path):
+    plain = _device(tmp_path, "plain")
+    generic_zone, _ = fleet_cycle.detection_resolver(GEOFENCE)(plain)
     monkeypatch.setenv(detection.LEGACY_GEOFENCE_ENV, "1")
-    legacy_zone, _ = fleet_cycle.detection_resolver(GEOFENCE)(live)
+    legacy_zone, _ = fleet_cycle.detection_resolver(GEOFENCE)(plain)
     assert generic_zone == legacy_zone
     assert generic_zone.key == legacy_zone.key
 
@@ -786,7 +795,7 @@ def test_generic_and_kill_switch_resolvers_give_the_live_frame_one_zone(monkeypa
 def test_runner_receives_location_only_for_devices_that_have_one(monkeypatch, tmp_path):
     root = _fleet(monkeypatch, tmp_path, [])
     devices = [
-        fleet_cycle.FleetDevice("live", root, True, hardware.LEGACY_KEY, None),
+        _device(tmp_path, "plain"),
         _device(tmp_path, "p", location=(48.86, 2.35),
                 detection={"mode": "position", "radius_km": 9}),
     ]
@@ -794,7 +803,7 @@ def test_runner_receives_location_only_for_devices_that_have_one(monkeypatch, tm
     rec = Recorder()
     _run(root, rec, resolver=_resolver({}))
     by_name = dict(rec.runs)
-    assert "location" not in by_name[os.path.basename(root)]
+    assert "location" not in by_name["plain"]
     assert by_name["p"]["location"] == (48.86, 2.35)
 
 
@@ -842,7 +851,7 @@ def _seed_second_type(root):
     return key
 
 
-def test_run_fleet_records_second_type_result_even_when_the_live_cycle_raises(monkeypatch, tmp_path):
+def test_run_fleet_records_second_type_result_even_when_a_frame_cycle_raises(monkeypatch, tmp_path):
     monkeypatch.setenv(hardware.SIM_ENV_VAR, "1")
     root = _fleet(monkeypatch, tmp_path, [])
     key = _seed_second_type(root)
@@ -863,12 +872,12 @@ def test_run_fleet_records_second_type_result_even_when_the_live_cycle_raises(mo
 def test_run_fleet_reconcile_error_never_breaks_polling(monkeypatch, tmp_path, capsys):
     root = _fleet(monkeypatch, tmp_path, ["a"])
 
-    def boom(state_dir, now=None):
+    def boom(state_dir):
         raise RuntimeError("secret-detail")
 
-    monkeypatch.setattr(firmware_registry, "apply_reconcile_other_types", boom)
+    monkeypatch.setattr(firmware_registry, "apply_reconcile_all", boom)
     rec = Recorder()
     _run(root, rec)
-    assert len(rec.runs) == 2
+    assert len(rec.runs) == 1
     err = capsys.readouterr().err
     assert "RuntimeError" in err and "secret-detail" not in err

@@ -20,7 +20,7 @@ EXTRA_HASH = "7" * 64
 
 @pytest.fixture
 def seeded(tmp_path):
-    return live.seed_live_like_state(str(tmp_path))
+    return live.seed_live_like_state(str(tmp_path), moved=False)
 
 
 def _secrets(seeded):

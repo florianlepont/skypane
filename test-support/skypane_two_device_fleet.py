@@ -85,19 +85,24 @@ def _simulated_device(
         state_dir, device_id, profile.width, profile.height, fill=fill)
     return SimpleNamespace(
         id=device_id, mac=mac, secret_hex=secret_hex, token=token,
-        state_dir=directory, fill=fill, hardware_type=hardware_type)
+        state_dir=directory, frame_dir=directory, fill=fill,
+        hardware_type=hardware_type)
 
 
 def seed_two_device_fleet(
     state_dir: str,
     with_landscape: bool = False,
     landscape_type: str = hardware.SIM_LANDSCAPE_KEY,
+    legacy_live: bool = False,
 ) -> SimpleNamespace:
-    """Seed the live frame plus two simulated devices; see module docstring.
+    """Seed the first frame plus two simulated devices; see module docstring.
 
     `landscape_type` is the hardware type of the optional third device.
+    `legacy_live` keeps the first frame in the state root, as it was before
+    the move into `devices/<id>/`, for tests of the code that still serves
+    that layout.
     """
-    seeded = live_state.seed_live_like_state(state_dir)
+    seeded = live_state.seed_live_like_state(state_dir, moved=not legacy_live)
     conn = fleet_db.connect(state_dir)
     try:
         live_row = fleet_db.get_device_by_mac(conn, seeded.mac)
@@ -105,10 +110,10 @@ def seed_two_device_fleet(
         owner_id = int(live_row["owner_user_id"])
         live = SimpleNamespace(
             id=str(live_row["id"]), mac=seeded.mac, secret_hex=seeded.secret_hex,
-            token=seeded.token, state_dir=state_dir, fill=None,
+            token=seeded.token, state_dir=state_dir, frame_dir=seeded.frame_dir, fill=None,
             hardware_type=hardware.LEGACY_KEY)
-        # As `fleet_cli devices add --state-path auto` does before devices/ exists.
-        device_dirs.record_live_macs(state_dir, {seeded.mac})
+        if legacy_live:
+            device_dirs.record_live_macs(state_dir, {seeded.mac})
         with sim_hardware_env(), fleet_db.transaction(conn):
             dev_a = _simulated_device(
                 state_dir, conn, owner_id, 1, hardware.SIM_CLONE_KEY, FILL_A)

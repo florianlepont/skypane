@@ -117,22 +117,22 @@ def test_each_device_gets_its_own_image_and_hash(served):
     assert fetch(server, doc_b) == (200, panel_of(fleet.dev_b))
 
 
-def test_live_unchanged_url_hash_and_keys_with_other_devices(served):
+def test_original_frame_url_hash_and_keys_match_every_other_frame(served):
     fleet, server = served
-    with open(os.path.join(fleet.live.state_dir, "panel.bin"), "rb") as fh:
-        root_panel = fh.read()
+    with open(os.path.join(fleet.live.frame_dir, "panel.bin"), "rb") as fh:
+        panel = fh.read()
     doc = poll(server, fleet.live)
-    digest = hashlib.sha256(root_panel).hexdigest()
+    digest = hashlib.sha256(panel).hexdigest()
     assert doc["image_hash"] == "sha256:" + digest
-    assert doc["image_url"].endswith("/img/%s.bin" % digest)
+    assert doc["image_url"].endswith("/img/%s/%s.bin" % (fleet.live.id, digest))
     with open(FREEZE_PATH, encoding="utf-8") as fh:
         frozen = json.load(fh)["display_response_keys"]["keys"]
     assert sorted(doc) == sorted(frozen)
     assert doc["sleep_s"] == 1800
-    assert get(server.base_url + "/img/%s.bin" % digest) == (200, root_panel)
+    assert get(doc["image_url"]) == (200, panel)
 
 
-def test_non_live_poll_leaves_root_state_and_img_untouched(served):
+def test_a_poll_leaves_root_state_and_img_untouched(served):
     fleet, server = served
     before = root_snapshot(fleet.live)
     poll(server, fleet.dev_a)
@@ -239,7 +239,7 @@ def _display_once(fleet, device, extra=None):
 
 def test_pre_fleet_install_serves_the_live_frame_unchanged(tmp_path):
     state_dir = str(tmp_path)
-    seeded = live_state_seed(state_dir)
+    seeded = live_state_seed(state_dir, moved=False)
     server = FrameServer(state_dir, env_overrides=SIM_ENV)
     server.start()
     try:
@@ -263,7 +263,8 @@ def test_unavailable_fleet_db_refuses_every_device(fleet, damage):
         assert (status, doc) == (401, {"detail": "unknown token"})
     after = snapshot_dir(fleet.live.state_dir)
     changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
-    assert changed <= {"fleet_status.json", "byos.stdout.log"}
+    # The harness creates the placeholder image the server is started with.
+    assert changed <= {"fleet_status.json", "byos.stdout.log", "panel.bin"}
     assert "battery_state.json" not in changed
 
 
@@ -305,7 +306,7 @@ def render_landscape(fleet):
     poll_cycle.run_once(
         snapshot=snapshot, state_dir=fleet.landscape.state_dir,
         geofence=os.path.join(REPO_ROOT, "server", "data", "runway3.json"),
-        reconcile_firmware=False, profile=profile)
+        profile=profile)
 
 
 def test_polled_landscape_image_is_served_raw_and_as_container(served):
@@ -335,7 +336,7 @@ def test_portrait_polling_still_works_after_a_landscape_cycle(served):
     fleet, server = served
     render_landscape(fleet)
     poll_cycle.run_once(
-        snapshot={}, state_dir=fleet.dev_a.state_dir, reconcile_firmware=False,
+        snapshot={}, state_dir=fleet.dev_a.state_dir,
         profile=hardware.get_profile(hardware.SIM_CLONE_KEY, SIM_ENV))
     assert len(panel_of(fleet.dev_a)) == LIVE_PANEL_BYTES
     doc = poll(server, fleet.dev_a)
@@ -388,7 +389,7 @@ def test_read_timezone_fails_open(tmp_path):
 
 def test_battery_report_is_written_to_that_devices_state_only(served):
     fleet, server = served
-    root_battery = os.path.join(fleet.live.state_dir, "battery_state.json")
+    root_battery = os.path.join(fleet.live.frame_dir, "battery_state.json")
     with open(root_battery, "rb") as fh:
         before = fh.read()
     mtime = os.stat(root_battery).st_mtime_ns
@@ -494,7 +495,7 @@ def test_health_row_lands_in_the_devices_own_history(served):
 def test_live_poll_writes_its_own_health_row(served):
     fleet, server = served
     poll(server, fleet.live, {"X-Battery-Mv": "4002"})
-    rows = health_rows(fleet.live.state_dir)
+    rows = health_rows(fleet.live.frame_dir)
     assert [r["battery_mv"] for r in rows] == [4002]
     assert rows[0]["fw_version"] == "1.0.0"
     assert rows[0]["boot_reason"] == "timer"
@@ -507,7 +508,7 @@ def test_two_frames_keep_their_own_battery_history(served):
     poll(server, fleet.dev_a, {"X-Battery-Mv": "3974"})
     poll(server, fleet.live, {"X-Battery-Mv": "4001"})
     poll(server, fleet.dev_a, {"X-Battery-Mv": "3973"})
-    assert sorted(r["battery_mv"] for r in health_rows(fleet.live.state_dir)) == [4001, 4002]
+    assert sorted(r["battery_mv"] for r in health_rows(fleet.live.frame_dir)) == [4001, 4002]
     assert sorted(r["battery_mv"] for r in health_rows(fleet.dev_a.state_dir)) == [3973, 3974]
 
 
@@ -570,7 +571,7 @@ def test_fleet_device_recover_threshold_comes_from_its_profile(fleet, monkeypatc
         base, ctx.state_dir, 3500, ctx.recover_mv) == pinned
 
 
-def test_live_context_keeps_the_legacy_recover_threshold(fleet, monkeypatch):
+def test_original_frame_recovers_at_the_default_threshold(fleet, monkeypatch):
     ctx = _context_for(fleet, fleet.live, monkeypatch)
-    assert ctx.is_live
+    assert ctx.device_id == fleet.live.id
     assert ctx.recover_mv == byos_server.BATTERY_CRITICAL_RECOVER_MV
