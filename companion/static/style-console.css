@@ -789,6 +789,10 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     width: 64px;
   }
 
+  .dashboard-shell--console .fleet-frame .config-form input.fleet-minutes.fleet-choice {
+    width: 6.5rem;
+  }
+
   .dashboard-shell--console .fleet-frame .switch__thumb {
     box-shadow: none;
   }

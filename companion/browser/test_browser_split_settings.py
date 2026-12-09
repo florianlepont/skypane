@@ -15,7 +15,7 @@ pytestmark = pytest.mark.browser
 _SETTLED = animation_settle.SETTLED
 WAKE_TILE = ".fleet-tile:has(#wake-interval-m)"
 IMAGE_TILE = ".fleet-tile:has(#redraw-period)"
-SELECT = "#redraw-period"
+SELECT = "#redraw-period-value"
 WIDTHS = [(360, "360"), (768, "768"), (1280, "1280")]
 
 TEXTS = {
@@ -73,7 +73,7 @@ def test_the_wake_interval_and_the_image_refresh_are_two_tiles(
         assert page.locator(WAKE_TILE + " .fleet-tile__label").inner_text().strip() == texts["wake"]
         assert page.locator(IMAGE_TILE + " .fleet-tile__label").inner_text().strip() == texts["image"]
         # The select is named by the tile's own heading.
-        assert page.get_by_label(texts["image"]).count() == 1
+        assert page.get_by_role("spinbutton", name=texts["image"]).count() == 1
         assert page.locator(IMAGE_TILE + " .fleet-tile__icon svg").count() == 1
         caption = page.locator(IMAGE_TILE + " .fleet-tile__meta").inner_text()
         assert _plain(caption) == texts["image_caption"]
@@ -144,7 +144,7 @@ def test_the_image_refresh_follows_the_wake_interval_in_the_keyboard_order(
         for _ in range(12):
             page.keyboard.press("Tab")
             if page.evaluate("() => document.activeElement && document.activeElement.id") == (
-                    "redraw-period"):
+                    "redraw-period-value"):
                 reached = True
                 break
         assert reached
