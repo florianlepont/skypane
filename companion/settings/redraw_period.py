@@ -7,6 +7,7 @@ The choices are the periods the server accepts
 saved value, so choosing it removes the key.
 """
 from companion import i18n
+import companion.ui.base as ui_base
 from companion.ui.base import escape_html, icon_html
 from companion.settings.form import (
     DIRTY_SECTION_ATTR, _field_error_attrs, _field_error_html)
@@ -15,6 +16,8 @@ from server import redraw_policy
 REDRAW_FIELD_NAME = "redraw_interval_s"
 REDRAW_SELECT_ID = "redraw-period"
 REDRAW_HINT_ID = "redraw-period-hint"
+REDRAW_LABEL_ID = "redraw-period-label"
+REDRAW_VALUE_ID = "redraw-period-value"
 # The posted value of the "Off" choice; every other choice posts its seconds.
 REDRAW_OFF_VALUE = "off"
 
@@ -24,6 +27,8 @@ REDRAW_CAPTION = i18n.msg(
     "Choose how long a picture is kept before it is redrawn. "
     "The frame still checks for new data at its wake interval.")
 REDRAW_OFF_LABEL = i18n.msg("display.redraw_period_off", "Off")
+REDRAW_SHORTER_LABEL = i18n.msg("display.redraw_period_shorter", "Shorter period")
+REDRAW_LONGER_LABEL = i18n.msg("display.redraw_period_longer", "Longer period")
 _CHOICE_LABELS = {
     900: i18n.msg("display.redraw_period_15_min", "15 min"),
     1800: i18n.msg("display.redraw_period_30_min", "30 min"),
@@ -80,14 +85,52 @@ def _shown_value(current_period_s, submitted):
     return REDRAW_OFF_VALUE if chosen is None else str(chosen)
 
 
-def _options_html(selected):
-    choices = [(REDRAW_OFF_VALUE, i18n.t(REDRAW_OFF_LABEL))] + [
+def _choices():
+    """Every choice as (posted value, visible label), "Off" first, in the order
+    the stepper walks them."""
+    return [(REDRAW_OFF_VALUE, i18n.t(REDRAW_OFF_LABEL))] + [
         (str(period_s), choice_label(period_s))
         for period_s in redraw_policy.REDRAW_INTERVAL_CHOICES_S]
+
+
+def _options_html(selected):
     return "".join(
         '<option value="%s"%s>%s</option>' % (
             escape_html(value), " selected" if value == selected else "", escape_html(label))
-        for value, label in choices)
+        for value, label in _choices())
+
+
+def _step_button_html(delta, label, disabled):
+    return (
+        '<button type="button" class="fleet-step" data-choice-step="%d" '
+        'aria-label="%s"%s>%s</button>' % (
+            delta, escape_html(i18n.t(label)), " disabled" if disabled else "",
+            "\u2212" if delta < 0 else "+"))
+
+
+def _stepper_html(selected, error_attrs):
+    """The script-only way to pick a choice: a "−" button, a read-only field
+    that names the choice, a "+" button. The field is a spinbutton over the
+    choices' positions (its text is the position's label); the list below it
+    stays the control that posts. The server draws the resting state, so a
+    page with script shows it at once; value-controls.js moves it."""
+    values = [value for value, _label in _choices()]
+    labels = dict(_choices())
+    position = values.index(selected)
+    return (
+        '<span class="fleet-stepper fleet-stepper--choice %s" role="group" '
+        'data-choice-control>%s'
+        '<input type="text" id="%s" class="fleet-minutes fleet-choice" readonly '
+        'role="spinbutton" data-choice-input value="%s" aria-valuemin="0" '
+        'aria-valuemax="%d" aria-valuenow="%d" aria-valuetext="%s" '
+        'aria-labelledby="%s"%s>%s'
+        '<span class="visually-hidden" role="status" aria-live="polite" '
+        'data-choice-live></span></span>') % (
+        ui_base.JS_GATE_CLASS,
+        _step_button_html(-1, REDRAW_SHORTER_LABEL, position == 0),
+        REDRAW_VALUE_ID, escape_html(labels[selected]), len(values) - 1, position,
+        escape_html(labels[selected]), REDRAW_LABEL_ID, error_attrs,
+        _step_button_html(1, REDRAW_LONGER_LABEL, position == len(values) - 1))
 
 
 def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None):
@@ -99,21 +142,24 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None)
     hint_html = (
         '<span class="fleet-tile__hint" id="%s">%s</span>' % (
             REDRAW_HINT_ID, escape_html(hint)) if hint else "")
+    selected = _shown_value(current_period_s, submitted)
+    error_attrs = _field_error_attrs(
+        errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID, hint_id=hint_id)
     return (
         '<div class="fleet-tile fleet-tile--wide fleet-tile--control" data-state="off" %s="%s">'
         '<span class="fleet-tile__text">'
         '<span class="fleet-tile__head"><span class="fleet-tile__icon">%s</span>'
-        '<label class="fleet-tile__label" for="%s">%s</label></span>'
+        '<label class="fleet-tile__label" id="%s" for="%s">%s</label></span>'
         '<span class="fleet-tile__meta">%s</span></span>'
-        '<span class="fleet-tile__ui">'
-        '<select id="%s" name="%s"%s>%s</select>%s%s</span>'
+        '<span class="fleet-tile__ui">%s'
+        '<select id="%s" class="fleet-choice-select" name="%s" data-choice-select%s>%s</select>'
+        '%s%s</span>'
         "</div>"
     ) % (
         DIRTY_SECTION_ATTR, escape_html(i18n.t(REDRAW_LABEL)),
         icon_html("icon-picture", 20),
-        REDRAW_SELECT_ID, escape_html(i18n.t(REDRAW_LABEL)),
+        REDRAW_LABEL_ID, REDRAW_SELECT_ID, escape_html(i18n.t(REDRAW_LABEL)),
         escape_html(i18n.t(REDRAW_CAPTION)),
-        REDRAW_SELECT_ID, REDRAW_FIELD_NAME,
-        _field_error_attrs(errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID, hint_id=hint_id),
-        _options_html(_shown_value(current_period_s, submitted)),
+        _stepper_html(selected, error_attrs),
+        REDRAW_SELECT_ID, REDRAW_FIELD_NAME, error_attrs, _options_html(selected),
         hint_html, _field_error_html(errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID))

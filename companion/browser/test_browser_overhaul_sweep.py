@@ -157,7 +157,7 @@ PERSONAL_ADMIN_PATHS = PERSONAL_PAGES + (
 # notice set aside: the two things an administrator's personal page may add.
 _PERSONAL_BODY = """
 () => {
-  const hidden = [...document.querySelectorAll('.space-switch, .tab-bar__space-link, .frame-notice')];
+  const hidden = [...document.querySelectorAll('.console-link, .tab-bar__space-link, .frame-notice')];
   const was = hidden.map((e) => e.style.display);
   hidden.forEach((e) => { e.style.display = 'none'; });
   const text = document.body.innerText;
@@ -687,7 +687,7 @@ def test_the_home_notification_has_a_french_translation(
 # cell: More with its sheet for an administrator, Account for a user.
 _PAGE_SHAPE = """
 () => {
-  const skip = '.tab-bar__space-link, .space-switch, .frame-notice,'
+  const skip = '.tab-bar__space-link, .console-link, .frame-notice,'
     + ' .tab-bar > details, .tab-bar > a:last-child, .frame-menu, script, style, template';
   const keep = (e) => !e.closest(skip);
   const q = (s) => [...document.querySelectorAll(s)].filter(keep);
@@ -699,7 +699,7 @@ _PAGE_SHAPE = """
     controls: q('main input:not([type=hidden]), main select, main textarea, main button').map(
       (e) => e.tagName.toLowerCase() + ':' + (e.name || e.id || e.textContent.trim().slice(0, 30))),
     notice: document.querySelectorAll('.frame-notice').length,
-    switchControls: document.querySelectorAll('.space-switch').length,
+    switchControls: document.querySelectorAll('.console-link').length,
   };
 }
 """

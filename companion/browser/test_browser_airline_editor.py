@@ -78,7 +78,7 @@ def test_the_editor_is_a_console_page_without_a_frame_strip_and_with_usable_cont
         title = "Airline editor" if lang == "en" else "Éditeur de compagnies"
         assert page.locator("h1.page-title").inner_text() == title
         # A Console page has no space switch; its sidebar links back to the personal space.
-        assert page.locator(".space-switch").count() == 0
+        assert page.locator(".console-link").count() == 0
         assert page.locator(".sidebar-link--to-personal").count() == 1
         assert page.locator("details.frame-menu").count() == 0
         for _paint in _in_both_themes(page):

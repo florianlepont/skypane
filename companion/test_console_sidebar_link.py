@@ -42,14 +42,14 @@ def _labels(markup):
 
 
 @pytest.mark.parametrize("active", CONSOLE_PAGES)
-def test_a_console_page_has_no_space_switch_in_its_sidebar(active):
-    assert "space-switch" not in _aside(_page(active))
+def test_a_console_page_has_no_console_link_in_its_sidebar(active):
+    assert "console-link" not in _aside(_page(active))
 
 
 @pytest.mark.parametrize("active", PERSONAL_PAGES)
-def test_a_personal_page_keeps_its_space_switch_above_its_navigation(active):
+def test_a_personal_page_keeps_its_console_link_above_its_navigation(active):
     aside = _aside(_page(active))
-    assert aside.index('class="space-switch"') < aside.index('class="sidebar-nav"')
+    assert aside.index('class="console-link"') < aside.index('class="sidebar-nav"')
 
 
 @pytest.mark.parametrize("active", CONSOLE_PAGES)
@@ -78,4 +78,4 @@ def test_the_my_frames_link_is_named_in_french():
     prefs.set_request_prefs(lang="fr")
     aside = _aside(_page("fleet"))
     assert _labels(aside)[-2] == ("/", "Mes cadres")
-    assert aside.count("Mes cadres") == 1 and "space-switch" not in aside
+    assert aside.count("Mes cadres") == 1 and "console-link" not in aside

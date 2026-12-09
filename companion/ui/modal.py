@@ -118,6 +118,7 @@ _VARIANT_CLASSES = {
     "": "modal",
     "compact": "modal modal--compact",
     "compact-top": "modal modal--compact modal--top",
+    "confirm": "modal modal--compact modal--confirm",
 }
 
 

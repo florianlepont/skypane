@@ -4086,6 +4086,28 @@ a.fleet-action-button {
   -moz-appearance: textfield;
 }
 
+/* The image-refresh stepper names a choice ("Off", "15 min", "Désactivé"), not
+ * a number: its field is wide enough for the longest, and the list that posts
+ * is out of sight once a script can drive the stepper. */
+.config-form input.fleet-minutes.fleet-choice {
+  width: 7rem;
+  cursor: default;
+}
+
+.js .fleet-choice-select {
+  display: none;
+}
+
+/* A script-only stepper: like the shortcut row below, the script gate would
+ * lose to the stepper's own display, so both states are restated. */
+.fleet-stepper--choice.js-gate {
+  display: none;
+}
+
+.js .fleet-stepper--choice.js-gate {
+  display: flex;
+}
+
 .fleet-minutes::-webkit-outer-spin-button,
 .fleet-minutes::-webkit-inner-spin-button {
   -webkit-appearance: none;

@@ -174,7 +174,7 @@ def test_console_frame_pages_render_in_the_console_chrome_for_each_frame(served,
         assert "Admin<" in sidebar and "Frame tools" not in sidebar
         aside = markup[markup.index("<aside"):markup.index("</aside>")]
         # The Console sidebar has no space switch: a link row leads back to the personal space.
-        assert "space-switch" not in aside
+        assert "console-link" not in aside
         assert 'class="sidebar-link sidebar-link--to-personal" href="/"' in aside
         assert ">My frames<" in aside
         tools = {

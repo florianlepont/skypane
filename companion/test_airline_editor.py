@@ -433,7 +433,7 @@ def test_the_editor_is_titled_and_framed_as_a_console_page(rig):
     assert '<h1 class="page-title">Airline editor</h1>' in page
     assert "frame-menu" not in page
     # A Console page has no space switch: its sidebar links back to the personal space.
-    assert "space-switch" not in page
+    assert "console-link" not in page
     assert re.search(
         r'<a class="sidebar-link sidebar-link--to-personal" href="/"', page)
 

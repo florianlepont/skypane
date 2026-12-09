@@ -17,6 +17,7 @@ from companion import i18n
 from companion.ui import console_only
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
+from companion.ui.base import icon_html
 from companion.ui.base import validation_attrs
 
 # The Console's key-value rows lead with this decorative icon for each person.
@@ -112,6 +113,9 @@ _ADD_BUTTON = i18n.msg("co_managers.add_button", "Add a co-manager")
 _ADD_SHORT = i18n.msg("co_managers.add_short", "Add")
 _REMOVE_BUTTON = i18n.msg("co_managers.remove_button", "Remove")
 _REMOVE_ARIA = i18n.msg("co_managers.remove_aria", "Remove %s from this frame")
+_REMOVE_PERSON_TITLE = i18n.msg("co_managers.remove_person_title", "Remove %s?")
+_REMOVE_PERSON_CONSEQUENCE = i18n.msg(
+    "co_managers.remove_person_loses_access", "This person will lose access to this frame.")
 _LEAVE_TEXT = i18n.msg("co_managers.leave", "Leave this frame")
 _LEAVE_CONSEQUENCE = i18n.msg(
     "co_managers.leave_loses_access", "You lose access to this frame and its settings.")
@@ -202,15 +206,19 @@ def _pill(message):
     return ui_components.pill_html(i18n.t(message))
 
 
-def _remove_form_html(device_id, user_id, email, return_to):
+def remove_person_dialog_id(device_id, user_id):
+    """The slug of the dialog that asks before one co-manager is removed."""
+    return "%s-%d" % (dialog_id("dlg-remove-person", device_id), int(user_id))
+
+
+def _remove_trigger_html(device_id, user_id, email):
+    """The Remove control of a co-manager row: a link that opens that person's
+    confirmation (a hash link, so it works without script)."""
+    from companion.ui import modal as ui_modal
     return (
-        '<form method="post" action="%s" class="co-manager__remove">%s%s'
-        '<input type="hidden" name="%s" value="%d">'
-        '<button type="submit" class="btn btn--ghost co-manager__remove-btn" aria-label="%s">%s</button>'
-        "</form>" % (
-            _esc(_frame_route(device_id, REMOVE_ROUTE)), _csrf_field(),
-            _return_field(return_to), FIELD_USER_ID, int(user_id),
-            _esc(i18n.t(_REMOVE_ARIA) % email), _t(_REMOVE_BUTTON)))
+        '<span class="co-manager__remove">%s</span>' % ui_modal.trigger_html(
+            remove_person_dialog_id(device_id, user_id), _t(_REMOVE_BUTTON),
+            "btn btn--ghost co-manager__remove-btn", i18n.t(_REMOVE_ARIA) % email))
 
 
 def _empty_html(view):
@@ -256,8 +264,8 @@ def _select_field_html(device_id, candidates, prefix="co-manager"):
             validation_attrs("select"), options))
 
 
-def _inline_remove_html(device_id, user_id, email, return_to):
-    return _remove_form_html(device_id, user_id, email, return_to).replace(
+def _inline_remove_html(device_id, user_id, email):
+    return _remove_trigger_html(device_id, user_id, email).replace(
         'class="co-manager__remove"', 'class="co-manager__remove row__trailing"', 1)
 
 
@@ -349,6 +357,27 @@ def add_dialog_html(view, device_id, return_to, dismiss_href, frame_name=""):
         i18n.t(_ADD_BUTTON), i18n.t(_CANCEL), dismiss_href, subtitle=frame_name or None)
 
 
+def remove_dialogs_html(view, device_id, return_to, dismiss_href):
+    """One confirmation dialog per co-manager of the frame: the person's address
+    in the title, one line saying what they lose, Cancel and Remove. The form
+    posts the same fields the Remove control always posted; `return_to` is the
+    page the person lands on and `dismiss_href` where Cancel goes without script."""
+    from companion.ui import modal as ui_modal
+    body_note = '<div class="modal__box"><p class="text-body">%s<span>%s</span></p></div>' % (
+        icon_html("icon-warning", size=20), _t(_REMOVE_PERSON_CONSEQUENCE))
+    return "".join(
+        ui_modal.dialog_html(
+            remove_person_dialog_id(device_id, user_id),
+            i18n.t(_REMOVE_PERSON_TITLE) % email,
+            _frame_route(device_id, REMOVE_ROUTE), _csrf_field(),
+            _return_field(return_to)
+            + '<input type="hidden" name="%s" value="%d">' % (FIELD_USER_ID, int(user_id))
+            + body_note,
+            i18n.t(_REMOVE_BUTTON), i18n.t(_CANCEL), dismiss_href,
+            destructive=True, confirm_only=True, variant="confirm")
+        for user_id, email, _disabled in view.members)
+
+
 def _email_html(email):
     """An address as one ellipsised line whose title holds the full value."""
     return '<span class="co-manager__email" title="%s">%s</span>' % (_esc(email), _esc(email))
@@ -379,7 +408,7 @@ def access_rows_html(
         rows.append(ui_groups.row(
             label_html=_email_html(email), lead_html=lead,
             value_html=_pills_html(pills),
-            trailing_html=_inline_remove_html(device_id, user_id, email, return_to),
+            trailing_html=_inline_remove_html(device_id, user_id, email),
             extra_class="access-person"))
     if not view.members and not compact:
         rows.append('<li class="fleet-group__item">%s</li>' % _empty_html(view))
@@ -426,7 +455,7 @@ def access_group_html(view, device_id, return_to, label):
         if disabled:
             pills.append(_PILL_DISABLED)
         rows.append(_person_row(
-            email, pills, _inline_remove_html(device_id, user_id, email, return_to)))
+            email, pills, _inline_remove_html(device_id, user_id, email)))
     rows.append(
         _inline_add_row(view, device_id, return_to, "co-manager", short=True)
         if view.members else _empty_add_row(view, device_id, return_to))
