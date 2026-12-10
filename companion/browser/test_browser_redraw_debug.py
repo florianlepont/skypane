@@ -10,7 +10,7 @@ import time
 import pytest
 
 import fleet_console_support as fx
-from companion.browser.test_browser_redraw_period import (
+from companion.browser.test_browser_redraw_helpers import (
     BAR, IMAGE_TILE, SELECT, VALUE, WAKE_S, _SETTLED, _hint, _open, _plain, _posted, _press, _save,
     _shown)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, _no_js_page
