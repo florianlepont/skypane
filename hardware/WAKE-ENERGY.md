@@ -287,6 +287,47 @@ Two ways of making the panel wait cheaper are built and host-checked: light slee
 
 Each release is the owner's own action with approval at each gate. At most one firmware release is in flight at a time, and none lands inside an open measurement window on that frame without the owner's agreement. The 7.3 inch frame is installed first; the 13.3 inch frame follows only after three correct refreshes on the 7.3 inch frame on a day with the bundle on. An explicit install is offered only when the battery reports at least 3700 mV, and the update is refused at or below 3500 mV. A charge is a break in a window (24 h left out), so a recharge is placed just before an install, never inside a window.
 
+## Bundle of three frame changes
+
+The bundle is the compressed image container, the cached Wi-Fi channel and a cheaper panel wait, shipped in one firmware release and measured once (see "What is judged together"). Every one of them is a Kconfig switch that defaults off, and the release turns them on together. Two ways of making the panel wait cheaper exist, and only one can ride in the bundle; the bench check below decides which.
+
+### Bench check
+
+The owner runs this check on the 7.3 inch frame before the bundle release. Claude writes the steps, reads the export and applies the rule; it builds, signs, flashes and installs nothing. The owner's steps, in plain French, are in WAKE-ENERGY-FR.md, "Partie C".
+
+**Why first.** A panel wait that is wrong shows on the glass (stripes, a half-drawn picture, a stale picture) or as a reset, and the bundle release would carry that into both frames. The 7.3 inch frame is the smaller risk: it is checked alone, on the cable, by the person who can see it.
+
+**When it may start.** All of these hold, and the owner has said go:
+
+- the redraw-period window of this frame is closed and its setting has been in its final state for at least 48 h, so no measurement window is open on the frame;
+- the server change that serves the compressed image only to a frame that announces it is online (the bench image announces it); the owner's deploy is the first step if it is not;
+- no other firmware release is in flight (no open release pull request, no tag newer than the last published one);
+- the CI "Firmware Build" of main is green for both boards.
+
+**Pass rule** (fixed beforehand, the same as under "Panel-wait mechanism and the bench check"). All three:
+
+1. the owner sees three consecutive refreshes correct on the glass: whole picture, right colours, no stripes, no half-drawn image;
+2. the device-reported draw of every redraw of the session is within 0.3 s of the frame's baseline median draw (31.171 s);
+3. no watchdog or panic reset, and the frame keeps waking normally for at least one hour.
+
+**Order.** Light sleep first. The reduced clock is tried only if light sleep failed for a reason of its own, with the same rule. If neither passes, the bundle carries no panel-wait mechanism. A download or verify failure, or a glass that keeps the previous picture, is a defect of the compressed image or of the channel hint, not of the mechanism: the session stops, the bundle waits for the fix, and such a failure never makes the reduced clock the carried mechanism. If the owner declines the check, the bundle carries no panel-wait mechanism.
+
+**Build.** The bench image is the dev profile of the second board, built with `SKYPANE_BENCH_PANEL_WAIT=light-sleep` (then `reduced-clock`). That option selects the mechanism, the compressed image and the channel hint, and sets the shared day switch to "on every wake", so the check does not depend on the UTC day. The image is built from a clean, separate clone of main without tags, with a local tag equal to the last published firmware tag and the version label `bench1` (light sleep) or `bench2` (reduced clock), so the frame reports for instance `fw-v1.2.2-bench1`. A clone is used because a published tag of that name already points at another commit, and moving it in the owner's own clone would corrupt it; in the separate clone the tag is local to it. The build refuses a tree that is not clean and a HEAD that does not carry exactly the tag.
+
+**Why the frame is not offered an update meanwhile.** The device server offers a frame a release in two ways only (`server/firmware/offer_policy.py`, tested in `stub-server/test_ota_offer.py` and `server/firmware/test_offer_policy.py`): an explicit schedule that the owner made on the Update page, offered to a frame whose reported version differs from the scheduled one; and the recommended release of the hardware type, which is only ever a newer number than the running one. The version ordering ignores the label, so a bench build of the last published number is "not newer" and is offered nothing. So no offer arrives unless the owner has a scheduled update open or a release with a higher number has been recommended; neither exists while the check is allowed to start (no release is in flight), and the owner can cancel a schedule on the Update page. The Update page is looked at before the install, and the frame's update mode stays as it is.
+
+**Signing.** The image is signed on the owner's Mac with the release key, in the pinned container with the network off and the key mounted read-only, as "Local signing for bench images" in `firmware/SIGNING.md` describes, and checked against the committed public key. It is never signed with a bench key: a frame running a bench-key image refuses every release-signed update until a USB reflash. The decrypted copy of the key, if one was made, is deleted right after.
+
+**Cable flash.** `firmware/flash-second.sh` in the dev profile, without `SKYPANE_BENCH_PUBKEY`. It prints the chip MAC, needs it typed back, refuses the live frame by `SKYPANE_LIVE_FRAME_MAC` or `SKYPANE_LIVE_FRAME_PORT` when they are set, verifies the signature against the release key and writes only the files that the build's `flasher_args.json` lists: the bootloader, the partition table, the OTA data and the app. None of them is an NVS or secret partition image, and none of their ranges touches the `nvs` partition (0x9000) or the `secret` partition (0x13000). Before flashing, the owner prints the list and stops if it holds anything else. There is no provisioning step, so the frame keeps its Wi-Fi, server address and enrolment. The console's "Prepare a frame" page is never used here: it erases the main configuration region and writes a new enrolment. The 13.3 inch frame is never connected to the bench computer.
+
+**Server.** The frame stays on the production server, so its wakes appear in the export. This differs from the throwaway-server rule that `SECOND-HARDWARE-BENCH-RUNBOOK.md` wrote for a unit that was not yet in the fleet. The cable stays plugged during the session and the battery charges; that is expected, and it is a break in any battery measurement (24 h left out), which is why the check sits between the redraw-period window and the bundle window.
+
+**What is read.** From the export, for every redraw of the session: the device-reported draw time, the download outcome and the boot reason; and the regularity of the wakes over at least one hour. The reported version shows the bench label while the bench image runs.
+
+**End of the session.** The published release for the second board goes back by cable: its release-signed assets are downloaded from the GitHub Release, laid out in the build directory that `flash-second.sh` reads in the production profile (the flash list is copied from the bench build, the file names are the standard ones) and flashed the same way. The export then shows the published version again. Local copies of the images and the clone are deleted.
+
+**Length.** About 2 h 15 min for one image: 10 to 20 min for the build (not measured), 5 min to sign, 10 min to install, at least 1 h of watching from the first boot (three refreshes inside it, the last two forced by a theme change, which makes the next wake redraw), 15 min to put the release back, and some margin. If the second image is needed, about 1 h 45 min more.
+
 ## Claim tools
 
 Four tools judge the changes under the claim rules above. They use the standard library only, exit 0 for any verdict, 2 for a refusal and 1 for a usage error, and `--out` writes JSON that is byte-identical on two runs. Every voltage figure they print is a relative estimate, not a current measurement, and no tool gives a charge or capacity figure; durations are device-reported.

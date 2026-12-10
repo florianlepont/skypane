@@ -230,3 +230,215 @@ Aujourd'hui, pendant qu'un écran de 7,3 pouces se dessine, le processeur tourne
 | Attente de l'écran | essai sur le petit cadre : sommeil léger, puis processeur ralenti, sinon rien |
 | Période de redessin | testée à part, avant le lot |
 | Mises en ligne | votre action, avec votre approbation à chaque porte |
+
+---
+
+## Partie C : le test sur le petit cadre, avant la mise à jour
+
+Cette partie vous guide pour l'essai de la Partie B, section 5. Je vous la donne **une étape à la fois** dans le chat, et j'attends votre réponse avant la suivante. Ici, tout est réuni pour que vous puissiez la relire d'avance.
+
+Les mêmes règles que plus haut valent ici : **c'est vous qui décidez et qui branchez**. Je ne fabrique, ne signe, n'installe ni ne branche rien. Vous pouvez vous arrêter après n'importe quelle étape. Ne tapez aucun mot de passe ni aucune clé dans le chat.
+
+Quelques mots :
+
+- **Image de test** : une version du programme du cadre, fabriquée pour l'essai, dans laquelle le changement à vérifier agit à **chaque** réveil. Elle s'appelle par exemple `fw-v1.2.2-bench1`. Elle n'est jamais publiée.
+- **Sommeil léger** : pendant que l'écran se dessine, le processeur s'endort et l'écran le réveille quand il a fini.
+- **Processeur ralenti** : le processeur reste éveillé mais tourne moins vite pendant le dessin.
+- **Câble** : le câble USB-C entre votre Mac et le petit cadre.
+
+### 1. Pourquoi ce test
+
+L'attente de l'écran peut se rendre moins coûteuse de deux façons (voir la Partie B, section 5). Avant de mettre l'une d'elles dans la mise à jour des deux cadres, on la regarde d'abord sur le **petit** cadre, tout seul, sous vos yeux, avec le câble branché. On commence par la plus sûre, le **sommeil léger**. Le processeur ralenti ne sert que si le sommeil léger échoue pour une raison qui lui est propre.
+
+Le test dit si l'écran se dessine correctement. Il ne dit pas combien d'énergie on économise : cela, c'est la mesure de la mise à jour, plus tard.
+
+### 2. Ce qu'il faut, et combien de temps
+
+**Ce qu'il faut :**
+
+- votre Mac, avec Docker lancé, et le câble USB-C ;
+- le **petit** cadre (7,3 pouces) seulement. **Le grand cadre ne se branche jamais au Mac pour ce test** : laissez-le accroché, il continue de vivre normalement ;
+- la clé de signature que vous utilisez pour une version (la même, voir l'étape 6) ;
+- l'étiquette du petit cadre, pour comparer son adresse matérielle (l'étape 7).
+
+**Ce qui doit être vrai avant de commencer.** Je vous dis, dans le chat, que ces quatre points sont réunis, puis je vous demande « go ou attendre » :
+
+1. la fenêtre de mesure du réglage de redessin du petit cadre est fermée, et le réglage est resté dans son état final au moins 48 heures ;
+2. le changement du serveur pour l'image compressée est en ligne (sinon, étape 3) ;
+3. aucune autre mise à jour du cadre n'est en cours ;
+4. le contrôle GitHub de la branche principale est vert pour les deux cartes.
+
+**Combien de temps.** Environ **2 h 15** avec une seule image de test :
+
+| Moment | Durée |
+|--------|-------|
+| copie propre et fabrication de l'image (étapes 4 et 5) | 15 à 25 min (la fabrication n'est pas mesurée) |
+| signature (étape 6) | 5 min |
+| installation par câble (étape 7) | 10 min |
+| regarder trois rafraîchissements et laisser le cadre vivre (étapes 8 et 9) | au moins 1 h |
+| remettre la version publiée (étape 11) | 15 min |
+| marge | 15 min |
+
+Si la première image ne passe pas et qu'il faut la seconde (étape 10), comptez environ **1 h 45** de plus, donc jusqu'à environ 4 h en tout. La plus grande partie est de l'attente : une heure où vous n'avez rien à faire d'autre que regarder l'écran de temps en temps.
+
+**Pour avoir trois rafraîchissements sans attendre.** Le cadre vérifie toutes les 5 minutes, mais il ne redessine qu'une fois par heure si l'image n'a pas changé. Si vous changez l'**allure des départs** (page **Style** du site de réglage, bouton « Modifier », par exemple la couleur principale, puis « Enregistrer »), l'image change : le cadre la redessine à son prochain réveil, dans les 5 minutes qui suivent. Notez votre allure d'aujourd'hui pour la remettre à la fin. C'est le seul réglage que vous touchez. Les noms des pages et des boutons viennent du site : s'ils sont un peu différents chez vous, dites-moi ce que vous voyez. **Ne changez ni la vérification toutes les 5 minutes, ni la période de redessin d'une heure, ni les heures calmes** pendant le test.
+
+**Ce que cela change pour les mesures.** Le cadre change de version deux fois (l'image de test, puis la version publiée) et se recharge par le câble. Je le note : la mesure de la mise à jour commence après, avec ces heures écartées.
+
+### 3. Mettre en ligne le changement du serveur (seulement si je vous dis qu'il ne l'est pas encore)
+
+Le serveur doit savoir envoyer l'image compressée aux cadres qui la demandent. Pour un cadre qui ne la demande pas, ce changement ne modifie rien. **Sauter cette étape si je vous ai écrit que le serveur est déjà à jour.**
+
+1. *Vous* : dans GitHub, onglet **Actions**, flux **Deploy to production**, bouton **Run workflow**. Il demande les sept premiers caractères de la dernière version de la branche principale : je vous les donne dans le chat (et, si besoin, l'autre case).
+2. *Vous* : quand la ligne attend votre accord, cliquez sur **Review deployments**, cochez **production**, validez.
+3. *Moi* : je ne lance jamais cette mise en ligne. Quand elle est finie, je compare la version en ligne avec le changement et je vous dis « le serveur est prêt ».
+
+### 4. Préparer une copie propre
+
+On fabrique l'image de test dans une copie neuve du projet, pour ne pas toucher à votre copie de travail. Elle n'a pas les étiquettes de version : une étiquette `fw-v…` existe déjà chez vous pour la version publiée, et on ne doit pas la déplacer.
+
+Dans le Terminal, depuis votre copie du projet, ligne par ligne (je vous réécris les lignes avec le bon nom de version au moment du test) :
+
+```bash
+mkdir -p ~/skypane-bench/images
+git clone --no-tags --branch main "$(git remote get-url origin)" ~/skypane-bench/clean
+cd ~/skypane-bench/clean
+git tag fw-v1.2.2
+git describe --tags --exact-match
+grep -c SKYPANE_BENCH_PANEL_WAIT firmware/build.sh
+```
+
+Ce qu'il faut voir : `fw-v1.2.2` (ou le nom de la dernière version publiée que je vous aurai donné), puis un nombre égal ou supérieur à 1. Sinon, arrêtez-vous et dites-le-moi.
+
+### 5. Fabriquer l'image de test
+
+Toujours dans `~/skypane-bench/clean` :
+
+```bash
+SKYPANE_BOARD=second SKYPANE_PROFILE=dev SKYPANE_BENCH_PANEL_WAIT=light-sleep SKYPANE_RELEASE_TAG=fw-v1.2.2 SKYPANE_VERSION_LABEL=bench1 firmware/build.sh
+```
+
+Cela prend un moment. Ce qu'il faut voir vers le début : `Firmware version: fw-v1.2.2-bench1`, et à la fin : `Artifact:` suivi du chemin de `skypane.bin`. Si la commande s'arrête sur une erreur, copiez-moi les dernières lignes dans le chat (elles ne contiennent aucun secret).
+
+### 6. La signer sur le Mac
+
+L'image doit être signée avec **la même clé que pour une version publiée**, jamais avec une autre : ainsi le cadre continue d'accepter les mises à jour publiées. La signature se fait dans le même conteneur que la fabrication, sans réseau, avec la clé en lecture seule. Remplacez `CHEMIN_DE_LA_CLE` par le chemin complet de votre fichier de clé (lisible par vous seul) :
+
+```bash
+KEY=CHEMIN_DE_LA_CLE
+chmod 600 "$KEY"
+docker run --rm --network none -u "$(id -u):$(id -g)" -v "$PWD/firmware/build-second-dev:/in:ro" -v "$HOME/skypane-bench/images:/out" -v "$KEY:/key.pem:ro" espressif/idf:v5.3.1 espsecure.py sign_data --version 2 --keyfile /key.pem --output /out/bench1-signed.bin /in/skypane.bin
+docker run --rm --network none -u "$(id -u):$(id -g)" -v "$HOME/skypane-bench/images:/out:ro" -v "$PWD/firmware/signing/skypane-signing-pubkey.pem:/pub.pem:ro" espressif/idf:v5.3.1 espsecure.py verify_signature --version 2 --keyfile /pub.pem /out/bench1-signed.bin
+cp ~/skypane-bench/images/bench1-signed.bin firmware/build-second-dev/skypane.bin
+```
+
+La deuxième commande doit dire que la signature est valide. Si vous avez dû déchiffrer la clé pour cette étape, **supprimez la copie déchiffrée tout de suite** (`rm -P` suivi de son chemin), comme pour une version. Les avertissements sur `espsecure.py` ou `sign_data` sont sans gravité. Je ne vois jamais la clé et vous ne me la donnez pas.
+
+### 7. L'installer par câble
+
+Cette étape écrit le nouveau programme dans le cadre. **Elle ne touche ni au Wi-Fi, ni à l'adresse du serveur, ni à l'inscription du cadre** : il n'y a aucune étape de préparation ni de remise à zéro. N'utilisez surtout pas la page « Préparer un cadre » de la console : elle efface la configuration.
+
+1. *Vous* : repérez le port avant de brancher : `ls /dev/cu.usbmodem*`. Branchez **le petit cadre seulement**, puis relancez la même commande : la nouvelle ligne est le port du petit cadre. Si rien n'apparaît, débranchez et rebranchez le câble : un cadre endormi n'a pas de port visible.
+2. *Vous* : affichez la liste des fichiers que le script va écrire, et vérifiez-la :
+
+   ```bash
+   python3 -c "import json; print(json.dumps(json.load(open('firmware/build-second-dev/flasher_args.json'))['flash_files'], indent=1))"
+   ```
+
+   Il doit y avoir **quatre lignes** exactement : les décalages `0x0`, `0x8000`, `0xf000` et `0x20000` (le chargeur, la table des partitions, les données de mise à jour et le programme). S'il y en a une de plus, ou un autre décalage, **arrêtez-vous** et dites-le-moi : rien ne doit écrire dans la configuration ni dans le secret du cadre.
+3. *Vous* : lancez l'installation, avec le port trouvé à l'étape 1 :
+
+   ```bash
+   unset SKYPANE_BENCH_PUBKEY
+   export SKYPANE_PROFILE=dev
+   firmware/flash-second.sh /dev/cu.usbmodemXXXX
+   ```
+
+   Le script affiche l'adresse matérielle de la puce (« Chip MAC ») **avant** d'écrire quoi que ce soit, puis la demande en retour. **Comparez-la à l'étiquette du petit cadre.** Si elle est la même, tapez-la. Sinon, appuyez seulement sur Entrée : le script refuse et n'écrit rien. Si vous avez déclaré l'adresse ou le port du grand cadre dans votre profil, le script les refuse aussi. **Ne m'envoyez pas cette adresse.**
+4. Le script vérifie la signature, écrit les fichiers, relit le programme et finit par `SUCCESS`. Le cadre redémarre. **Le câble reste branché** : la batterie se recharge pendant le test, c'est normal et voulu (sa tension monte, je le sais).
+
+Si le script dit qu'il ne peut pas lire la puce, débranchez, rebranchez, relancez tout de suite. Si `esptool` ou `espsecure.py` est introuvable, dites-le-moi.
+
+Avant d'aller plus loin, **regardez la page Versions** (la page « Mise à jour » de la Partie A) : aucune mise à jour ne doit y être planifiée pour le petit cadre. Si une carte « Mise à jour planifiée » est là, cliquez sur **Annuler** et dites-le-moi. Aucune offre n'arrive pour l'image de test dans le cas normal : le serveur ne propose jamais une version plus ancienne ou du même numéro que celle que le cadre fait tourner, hors planification.
+
+### 8. Regarder trois rafraîchissements
+
+Dans les minutes qui suivent l'installation, le cadre redessine l'écran. Un dessin dure environ une demi-minute, pendant laquelle l'écran change plusieurs fois de couleur : c'est normal.
+
+1. Regardez le premier rafraîchissement jusqu'au bout. Si l'écran ne bouge pas en 10 minutes, passez à la suite.
+2. Quand il est fini, changez l'allure des départs dans **Style** (étape 2). Au réveil suivant (5 minutes au plus), le cadre redessine. Regardez-le.
+3. Recommencez une fois : trois rafraîchissements en tout.
+
+À chaque fois, vérifiez : **l'image est entière**, **les couleurs sont justes**, **pas de rayures**, **pas d'image à moitié dessinée**, **ce n'est pas l'ancienne image qui reste**. Puis écrivez-moi : « sommeil léger : correct » ou « pas correct » en disant ce que vous avez vu (quel rafraîchissement, quel défaut). Remettez votre allure d'origine, et laissez le cadre vivre : le test dure **au moins une heure** depuis l'installation, sans que vous touchiez à rien.
+
+### 9. Ce que je vérifie de mon côté
+
+Je lis l'export (par le service de réseau de la plateforme, sans que vous colliez rien, et sans mot de passe ni jeton). Si ce service n'est pas disponible, je vous demanderai le fichier fait comme dans la fiche `FIELD-VALIDATION-FR.md` (« Faire l'export »), jamais un jeton. Je regarde :
+
+- la **durée de dessin** de chaque redessin du test : elle doit rester à moins de 0,3 seconde de la durée habituelle du petit cadre (31,171 secondes) ;
+- le **résultat du téléchargement** de chaque image (l'image compressée s'est bien chargée) ;
+- les **redémarrages** : aucun redémarrage anormal (chien de garde, plantage) ;
+- la **régularité** des réveils pendant au moins une heure ;
+- la **version** du cadre : elle doit afficher l'image de test.
+
+Je vous donne ensuite le résultat selon la règle fixée d'avance : **réussi** (le sommeil léger est dans la mise à jour), **échec de téléchargement ou de vérification** (on s'arrête : c'est un défaut à corriger avant la mise à jour, pas un défaut de l'attente), ou **autre échec** (étape 10).
+
+### 10. Si le premier essai ne passe pas
+
+Seulement si l'échec ne vient pas du téléchargement, on essaie le processeur ralenti, avec les **mêmes étapes** 5 à 9, en changeant trois mots : dans la ligne de fabrication, `light-sleep` devient `reduced-clock` et `bench1` devient `bench2`, et dans les lignes de signature, `bench1-signed.bin` devient `bench2-signed.bin`. Si cette image ne passe pas non plus, la mise à jour ne contient que l'image compressée et le canal Wi-Fi. Je vous le dis alors, au moment de décider.
+
+### 11. Remettre la version publiée
+
+Quel que soit le résultat, le petit cadre ne reste pas sur une image de test : on remet la version publiée, aussi par câble, avec le même script, en mode « production ». Le script lit un dossier de fabrication : on y range les fichiers de la version publiée (récupérés sur GitHub). Le script en vérifie la signature avant d'écrire. Toujours dans `~/skypane-bench/clean` (le cadre reste branché) :
+
+```bash
+mkdir -p ~/skypane-bench/release
+gh release download fw-v1.2.2 --pattern 'bootloader-*' --pattern 'partition-table-*' --pattern 'ota_data_initial-*' --pattern 'skypane-seeed-ee04-7in3-spectra6-*.bin' --dir ~/skypane-bench/release
+mkdir -p firmware/build-second/bootloader firmware/build-second/partition_table
+cp firmware/build-second-dev/flasher_args.json firmware/build-second/flasher_args.json
+cp ~/skypane-bench/release/bootloader-fw-v1.2.2.bin firmware/build-second/bootloader/bootloader.bin
+cp ~/skypane-bench/release/partition-table-fw-v1.2.2.bin firmware/build-second/partition_table/partition-table.bin
+cp ~/skypane-bench/release/ota_data_initial-fw-v1.2.2.bin firmware/build-second/ota_data_initial.bin
+cp ~/skypane-bench/release/skypane-seeed-ee04-7in3-spectra6-fw-v1.2.2.bin firmware/build-second/skypane.bin
+unset SKYPANE_BENCH_PUBKEY
+export SKYPANE_PROFILE=prod
+firmware/flash-second.sh /dev/cu.usbmodemXXXX
+```
+
+Même contrôle que l'étape 7 : l'adresse matérielle à comparer avec l'étiquette et à taper, puis `SUCCESS`. Ensuite, le cadre redémarre sur la version publiée et vous pouvez **débrancher le câble**. Je confirme dans l'export, au réveil suivant, que la version publiée est revenue, et j'écris l'heure.
+
+Quand c'est fait, nettoyez :
+
+```bash
+cd ~
+rm -rf ~/skypane-bench/clean ~/skypane-bench/release ~/skypane-bench/images
+```
+
+La copie neuve contient l'étiquette locale : elle disparaît avec elle. Si vous aviez déchiffré la clé de signature, vérifiez qu'il n'en reste aucune copie.
+
+### 12. Le chemin du retour
+
+À n'importe quelle étape, si quelque chose vous paraît anormal (une image bizarre, un écran d'erreur, un cadre qui ne se réveille plus, un message que vous ne comprenez pas) :
+
+1. arrêtez-vous, ne faites rien de plus ;
+2. dites-moi ce que vous voyez et depuis quand ;
+3. remettez la version publiée avec les lignes de l'étape 11. Cela marche aussi si le cadre ne démarre plus : débranchez et rebranchez le câble pour que le port apparaisse, puis lancez le script.
+
+Le cadre ne reste jamais sur l'image de test. Les anciennes versions publiées restent toutes disponibles.
+
+### Récapitulatif : qui fait quoi
+
+| Étape | Qui |
+|-------|-----|
+| Dire « go », « attendre » ou « pas de test » | vous |
+| Vérifier les quatre conditions de départ | moi |
+| Mettre en ligne le changement du serveur, si besoin | vous (je ne le lance jamais) |
+| Copie propre et fabrication de l'image de test | vous (j'écris les lignes) |
+| Signer l'image avec votre clé | vous |
+| Installer par câble, comparer et taper l'adresse matérielle | vous |
+| Regarder trois rafraîchissements et me répondre | vous |
+| Lire l'export et appliquer la règle | moi |
+| Remettre la version publiée par câble | vous |
+| Confirmer dans l'export que la version publiée est revenue | moi |
+
+Dans tous les cas : aucun mot de passe, aucune clé et aucun jeton ne passe par le chat, et l'adresse matérielle de la puce reste sur votre écran.
