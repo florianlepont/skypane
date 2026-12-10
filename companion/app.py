@@ -723,7 +723,7 @@ class Handler(
     def _console_page(
             self, route, title_msg, body_html, purpose_msg=None, status=200,
             action_html=None, scripts=(), page_flash=None, omit_title=False,
-            policy=DEFAULT_PAGE_POLICY):
+            policy=DEFAULT_PAGE_POLICY, splash=True):
         """Render one admin console page: the page header (the title falls
         back to the console registry when `title_msg` is None), then
         `body_html`, inside the shell with the console route's own nav slug
@@ -732,7 +732,9 @@ class Handler(
         request language is known). A queued console flash is shown once and its
         cookie cleared. `policy` is the page's response policy pair (the
         default unless the page names its own). `status` is the HTTP status of
-        the response (an invalid submission re-renders its page at 400 or 429). Console pages
+        the response (an invalid submission re-renders its page at 400 or 429).
+        `splash=False` leaves out the opening splash (a page made to be printed).
+        Console pages
         are not in `layout.NAV_TABS`, so they carry no tab scripts of their
         own. `body_html` may be a callable returning the markup.
         """
@@ -753,7 +755,7 @@ class Handler(
             title=title, active=layout.nav_slug(route), body=body,
             ui_theme=ctx.ui_theme, flash=flash_html or None,
             health_alert=ctx.health_severity, device_config=ctx.device_config,
-            scripts=scripts)
+            scripts=scripts, splash=splash)
         return self.send_html(
             status, page, set_cookies=(clear_cookie,) if clear_cookie else (),
             policy=policy)
