@@ -70,6 +70,10 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [x] **CON-03**: The Fleet frame page and the Console lists and tables use hairline-separated rows and key-value sections instead of tiles and cards; the Fleet list keeps its 320px column from 1200px.
 - [x] **CON-04**: Every Console control keeps a 44px hit area on touch and coarse-pointer devices, contrast stays at 4.5:1 in light and dark, and the skill references (including one dedicated Console reference), drift manifest and the Console components page match the new Console.
 
+### Per-frame screen calibration (owner request of 2026-12-10)
+
+- [ ] **CAL-01**: Each frame has its own visible window behind its mat: calibrated during preparation, adjustable from the Console, used by every screen; a frame without one keeps its hardware type's window.
+
 ### One kind of frame (owner decision of 2026-12-09)
 
 - [ ] **UNI-01**: The live frame's state moves from the state root into `devices/<id>/` through an explicit, idempotent, atomic, backed-up deploy step with a documented rollback, and the service stays consistent while code and data are on different versions.
@@ -83,7 +87,6 @@ Deferred; tracked but not in the current roadmap.
 - **BLE-01**: Bluetooth Wi-Fi provisioning.
 - **LOG-01**: On-request upload of a bounded frame log.
 - **TOK-01**: Export tokens scoped to frames or hardware types.
-- **CAL-01**: Per-frame visible-window calibration at setup (a per-type profile stays for now).
 - **SOAK-01**: A delay before automatic offers beyond the recommended-pointer step.
 - **NET-01**: Memory of several Wi-Fi networks beyond last-known-good.
 
@@ -148,15 +151,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-02 | Phase 79 | Pending |
 | CON-03 | Phase 79 | Complete |
 | CON-04 | Phase 79 | Complete |
+| CAL-01 | Phase 74.2 | Pending |
 | UNI-01 | Phase 80 | Pending |
 | UNI-02 | Phase 80 | Pending |
 | UNI-03 | Phase 80 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 44 total
-- Mapped to phases: 44
+- v1.3 requirements: 45 total
+- Mapped to phases: 45
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-06 after adding Phase 79 (Flat Console)*
+*Last updated: 2026-12-10 after adding Phase 74.2 (Per-frame calibration, CAL-01 moved from v2)*
