@@ -622,7 +622,7 @@ def test_every_console_dialog_has_the_same_gap_between_its_last_part_and_its_but
         dialogs = page.evaluate(_DIALOG_GAPS)
     assert len(dialogs) >= 3, dialogs
     for dialog in dialogs:
-        assert dialog["gap"] == 24, dialog
+        assert dialog["gap"] == 40, dialog
         assert 20 <= dialog["foot"] <= 25, dialog
         if dialog["lead"] is not None:
             assert dialog["lead"] <= 24, dialog
