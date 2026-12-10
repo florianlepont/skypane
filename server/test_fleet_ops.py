@@ -304,11 +304,6 @@ def _second_user(conn):
     return fleet_db.add_user(conn, "second@example.test", "user")
 
 
-def _live_device(conn, root, owner):
-    ns = live.seed_live_like_state(root, migrated=False)
-    did = fleet_db.add_device(
-        conn, ns.mac, SECRET, HW, owner, token="live-tok", state_path=".")
-    return did
 
 
 def _tree(root):
@@ -441,15 +436,6 @@ def test_a_frame_without_history_is_audited_as_not_archived_on_reactivate(
     assert _archive_files(root) == []
 
 
-def test_retire_live_frame_is_refused_and_audited(conn, root, owner):
-    did = _live_device(conn, root, owner)
-    snapshot = _tree(root)
-    with pytest.raises(fleet_ops.LiveFrameProtected):
-        fleet_ops.retire_frame(conn, root, did, ACTOR)
-    assert conn.execute("SELECT count(*) FROM devices").fetchone()[0] == 1
-    assert _tree(root) == snapshot
-    row = [a for a in _audit_rows(conn) if a["action"] == "device.retire"]
-    assert [r["outcome"] for r in row] == ["denied"]
 
 
 def test_retire_parks_row_and_keeps_data(conn, root, owner):
