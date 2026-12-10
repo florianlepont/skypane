@@ -88,6 +88,11 @@
     }
   }
 
+  // A page made to be printed carries no overlay and never starts the splash.
+  if (bootTag && bootTag.hasAttribute("data-splash-off")) {
+    return;
+  }
+
   try {
     if (window.sessionStorage.getItem(KEY)) {
       return;

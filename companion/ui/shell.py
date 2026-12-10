@@ -352,7 +352,7 @@ PAGE_SHELL_TEMPLATE = (
     '<link rel="stylesheet" href="/static/style.css">\n'
     "{extra_styles}"
     "{tab_bar_expect}{page_expect}{strip_expect}"
-    '<script src="{splash_boot_src}" data-splash-src="{splash_src}"></script>\n'
+    '<script src="{splash_boot_src}" data-splash-src="{splash_src}"{splash_off}></script>\n'
     "{favicon_link}\n"
     "</head>\n"
     "<body{body_attrs}>\n"
@@ -534,6 +534,13 @@ def _splash_preload(active, bare, device_config):
         active, prefs.current_request_path() or "", device_config)
 
 
+def _splash_markup(splash, active, bare, device_config):
+    """The opening splash's overlay, or nothing for a page that opts out."""
+    if not splash:
+        return ""
+    return ui_splash.splash_html(_splash_preload(active, bare, device_config))
+
+
 def _shell_modifier(active, bare):
     """The modifier class of the shell element.
 
@@ -552,7 +559,7 @@ def _shell_modifier(active, bare):
 def page_shell(
         title, active, body, ui_theme="auto", flash=None, banner=None,
         health_alert=None, lang=None, device_config=None, scripts=(),
-        refresh_token=None, console_page=False, styles=(), no_tab=False, bare=False):
+        refresh_token=None, console_page=False, styles=(), no_tab=False, bare=False, splash=True):
     """Return a complete HTML5 document wrapping `body` in the shared shell.
 
     `title` and nav labels are escaped here. `body`, `flash` and `banner` are
@@ -590,7 +597,7 @@ def page_shell(
 
     `bare` (default `False`) drops every piece of navigation: no sidebar, no
     tab bar, no space switch, no frame button and no wordmark link. The page
-    itself then holds its only way out.
+    itself then holds its only way out. `splash=False` (a page made to be printed) leaves out the opening splash.
     """
     script_tags_html = _script_tags_html(scripts)
     frame_notice = frame_notice_html(active, console_page)
@@ -652,7 +659,8 @@ def page_shell(
         "body_attrs": body_attrs,
         "skip_link": skip_link_html,
         "icon_defs": ICON_DEFS_HTML,
-        "splash": ui_splash.splash_html(_splash_preload(active, bare, device_config)),
+        "splash": _splash_markup(splash, active, bare, device_config),
+        "splash_off": "" if splash else " data-splash-off",
         "splash_boot_src": SPLASH_BOOT_SCRIPT_SRC,
         "splash_src": SPLASH_SCRIPT_SRC,
         "shell_modifier": _shell_modifier(active, bare),

@@ -261,6 +261,16 @@ def test_route_content_an_administrator_gets_the_label(rig):
     assert "frames.example.test/frame-data" in page
 
 
+def test_route_content_the_label_page_plays_no_opening_splash(rig):
+    server, _seed = rig
+    label_id = _prepare(server.state_dir)
+    _status, _headers, page = fx.get(
+        server, fx.admin_cookie(server.state_dir), _path(label_id))
+
+    assert "data-splash-off" in page
+    assert 'class="splash' not in page and "data-splash>" not in page
+
+
 def test_route_content_the_label_holds_no_mac_hash_code_or_other_frame(rig):
     server, seed = rig
     label_id = _prepare(server.state_dir)
