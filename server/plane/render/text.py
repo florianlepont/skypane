@@ -15,6 +15,7 @@ from PIL import ImageDraw, ImageFont
 from server.panel_format import WIDTH
 from server.plane import enrich, runway_config
 from server.plane.render import style
+from server.plane.render.identifier import flight_identifier
 from server.themes import band_text_ink
 
 _font_cache = {}
@@ -133,19 +134,17 @@ def _flight_line1_text(flight, state, route):
       omitted; callers must promote line 2 into its slot).
     - **Tier 4**: nothing usable -> `"Unknown flight"`.
 
-    The raw ADS-B callsign is never reachable at any tier. Never raises;
-    a malformed `route` or a hostile `route.get()` degrades a tier
-    rather than propagating.
+    The identifier is `identifier.flight_identifier()`'s: the IATA flight
+    number, else the aircraft registration, else the ICAO callsign from
+    the ADS-B feed. Tier 4 stays "Unknown flight" whenever `route` is not
+    a dict. Never raises; a malformed `route` or a hostile `route.get()`
+    degrades a tier rather than propagating.
     """
     fallback_word = "Unknown flight"
     if not isinstance(route, dict):
         return fallback_word
 
-    try:
-        identifier_raw = route.get("callsign_iata")
-    except Exception:
-        identifier_raw = None
-    identifier = identifier_raw.strip() if isinstance(identifier_raw, str) and identifier_raw.strip() else None
+    identifier = flight_identifier(flight, route)
 
     try:
         city = enrich.city_for_state(route, state)
@@ -358,8 +357,7 @@ def _main_block_band_classify(flight, state, route):
     line1_full = _flight_line1_text(flight, state, route)
     line2_full = _flight_line2_text(route, flight.get("aircraft_type"))
 
-    identifier_raw = route.get("callsign_iata") if isinstance(route, dict) else None
-    identifier = identifier_raw.strip() if isinstance(identifier_raw, str) and identifier_raw.strip() else None
+    identifier = flight_identifier(flight, route)
 
     if line1_full == "":
         return None, None, line2_full
@@ -538,8 +536,7 @@ def draw_previous_text_block(canvas, flight, state, route, prev_placement, ink_i
         line1_full = _flight_line1_text(flight, state, route)
         line2_full = _flight_line2_text(route, (flight or {}).get("aircraft_type"))
 
-        identifier_raw = route.get("callsign_iata") if isinstance(route, dict) else None
-        identifier = identifier_raw.strip() if isinstance(identifier_raw, str) and identifier_raw.strip() else None
+        identifier = flight_identifier(flight, route)
 
         if line1_full == "":
             number_text, tracked_text, plain_text = None, None, line2_full

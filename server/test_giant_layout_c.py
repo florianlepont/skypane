@@ -18,8 +18,8 @@ ROUTE = {
 }
 
 
-def _render(pairing="blue_light", route=ROUTE, state="departing"):
-    return giant.build_canvas(SIZE, "c", FLIGHT, state, route=route, pairing=PAIRINGS[pairing])
+def _render(pairing="blue_light", route=ROUTE, state="departing", flight=FLIGHT):
+    return giant.build_canvas(SIZE, "c", flight, state, route=route, pairing=PAIRINGS[pairing])
 
 
 @pytest.mark.parametrize("pairing", sorted(PAIRINGS))
@@ -74,5 +74,14 @@ def test_airline_only_and_unknown_flight_texts():
 
 def test_flight_number_and_direction_are_drawn():
     plain = _render()
-    assert _render(route={**ROUTE, "callsign_iata": None}).tobytes() != plain.tobytes()
+    assert _render(route={**ROUTE, "callsign_iata": None}, flight={"hex": "3985a7"}).tobytes() != plain.tobytes()
     assert _render(state="arriving").tobytes() != plain.tobytes()
+
+
+def test_flight_number_slot_falls_back_to_registration_then_callsign():
+    no_iata = {**ROUTE, "callsign_iata": None}
+    iata = _render()
+    registration = _render(route=no_iata, flight={**FLIGHT, "registration": "F-HNCO"})
+    callsign = _render(route=no_iata, flight={**FLIGHT, "callsign": "AFR12AB"})
+    nothing = _render(route=no_iata, flight={"hex": "3985a7"})
+    assert len({i.tobytes() for i in (iata, registration, callsign, nothing)}) == 4

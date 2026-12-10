@@ -21,11 +21,13 @@ ROUTE = {
     "callsign_iata": "AF1006",
 }
 AIRLINE_ONLY = {"airline_name": "Air France"}
+NO_IDENTIFIER_FLIGHT = {"hex": "3985a7", "aircraft_type": "B738"}
+NO_IATA = {**ROUTE, "callsign_iata": None}
 RENDER_BUDGET_S = 10.0
 
 
-def _render(layout, pairing="blue_light", route=ROUTE, state="departing", **kwargs):
-    return giant_canvas(SIZE, layout, FLIGHT, state, route=route, pairing=PAIRINGS[pairing], **kwargs)
+def _render(layout, pairing="blue_light", route=ROUTE, state="departing", flight=FLIGHT, **kwargs):
+    return giant_canvas(SIZE, layout, flight, state, route=route, pairing=PAIRINGS[pairing], **kwargs)
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
@@ -88,7 +90,7 @@ def test_diagonal_lettering_inside_the_band_takes_the_field_shade():
 
 def test_flight_number_is_drawn_bottom_right():
     with_number = _render("b")
-    without = _render("b", route={**ROUTE, "callsign_iata": None})
+    without = _render("b", route={**ROUTE, "callsign_iata": None}, flight=NO_IDENTIFIER_FLIGHT)
     diff = Image.eval(
         Image.frombytes("L", SIZE, bytes(a != b for a, b in zip(with_number.tobytes(), without.tobytes()))),
         lambda p: 255 if p else 0)
@@ -136,3 +138,16 @@ def test_render_time_is_far_below_the_poll_period():
 def test_overhead_uses_the_destination_city():
     lines, _ = compose.lettering_split(ROUTE, "overhead")
     assert "".join(lines.lines) == "MARSEILLE"
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_flight_number_slot_falls_back_to_registration_then_callsign(layout):
+    iata = _render(layout)
+    registration = _render(layout, route=NO_IATA, flight={**FLIGHT, "registration": "F-HNCO"})
+    callsign = _render(layout, route=NO_IATA, flight={**FLIGHT, "callsign": "AFR12AB"})
+    nothing = _render(layout, route=NO_IATA, flight=NO_IDENTIFIER_FLIGHT)
+    images = [i.tobytes() for i in (iata, registration, callsign, nothing)]
+    assert len(set(images)) == 4
+    both = _render(layout, route=NO_IATA, flight={**FLIGHT, "registration": "F-HNCO", "callsign": "AFR12AB"})
+    assert both.tobytes() == registration.tobytes()
+    assert _render(layout, flight={**FLIGHT, "registration": "F-HNCO"}).tobytes() == iata.tobytes()
