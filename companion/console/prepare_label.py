@@ -47,7 +47,7 @@ def _page(h, body_html, status=200):
     from companion.console import routes as console_routes
     return h._console_page(
         console_routes.FLEET_ROUTE, prepare_label_page.TITLE, body_html,
-        prepare_label_page.PURPOSE, status=status)
+        prepare_label_page.PURPOSE, status=status, splash=False)
 
 
 def handle_label(h, m):
