@@ -289,7 +289,7 @@ def normalise_redraw_interval_s(value: Any) -> int | None:
 def load_device_config(state_dir: str) -> dict[str, Any]:
     """Read device_config.json; a missing/unreadable/malformed/non-dict
     file falls back to an empty dict, never raises. Always returns all
-    sixteen keys with valid values via the normalise_*() functions above,
+    seventeen keys with valid values via the normalise_*() functions above,
     so a hostile or stale value on disk never reaches a caller.
     `theme_arriving`, `calendar_theme_id` are read with
     `.get()` so an older file missing them resolves to their documented
@@ -331,6 +331,7 @@ def load_device_config(state_dir: str) -> dict[str, Any]:
         "update_mode": update_settings.normalise_update_mode(data.get("update_mode")),
         "update_accepted_version": update_settings.normalise_accepted_version(data.get("update_accepted_version")),
         "redraw_interval_s": normalise_redraw_interval_s(data.get("redraw_interval_s")),
+        "redraw_debug_until_s": redraw_policy.normalise_deadline_s(data.get("redraw_debug_until_s")),
     }
 
 
@@ -437,7 +438,7 @@ def _validate_wake_interval(wake_interval_s: Any) -> None:
         )
 
 
-def _validate_redraw_interval(redraw_interval_s: Any) -> None:
+def _validate_redraw_interval(redraw_interval_s: Any, redraw_debug_until_s: Any = None) -> None:
     """`redraw_interval_s`'s own validation: `None` and
     `CLEAR_REDRAW_INTERVAL` pass; anything else must be one of the offered
     periods (floor and cap included), or the save is refused.
@@ -447,8 +448,12 @@ def _validate_redraw_interval(redraw_interval_s: Any) -> None:
     if normalise_redraw_interval_s(redraw_interval_s) is None:
         raise ValueError(
             "redraw_interval_s must be one of %s seconds, got %r"
-            % (", ".join(str(v) for v in redraw_policy.REDRAW_INTERVAL_CHOICES_S), redraw_interval_s)
+            % (", ".join(str(v) for v in redraw_policy.ALL_REDRAW_INTERVAL_CHOICES_S), redraw_interval_s)
         )
+    if redraw_policy.is_debug_period(redraw_interval_s) and (
+        redraw_policy.normalise_deadline_s(redraw_debug_until_s) is None
+    ):
+        raise ValueError("a debug redraw period needs a deadline, got %r" % (redraw_debug_until_s,))
 
 
 def _merged_update_keys(current: dict[str, Any], update_mode: Any, update_accepted_version: Any) -> dict[str, Any]:
@@ -486,7 +491,7 @@ def _merged_config(
     quiet_hours_end: Any = None, wake_interval_s: Any = None, display_enabled: Any = None,
     timezone: Any = None, detection: Any = None,
     layout: Any = None, update_mode: Any = None, update_accepted_version: Any = None,
-    redraw_interval_s: Any = None,
+    redraw_interval_s: Any = None, redraw_debug_until_s: Any = None,
 ) -> dict[str, Any]:
     """The dict `save_device_config()` writes (ten keys, plus `timezone`
     only when it differs from `DEFAULT_TIMEZONE` and `detection` only
@@ -538,7 +543,21 @@ def _merged_config(
         new_redraw = current["redraw_interval_s"]
     if new_redraw is not None:
         merged["redraw_interval_s"] = new_redraw
+    new_deadline = _merged_debug_deadline(current, redraw_interval_s, redraw_debug_until_s)
+    if new_redraw is not None and new_deadline is not None and redraw_policy.is_debug_period(new_redraw):
+        merged["redraw_debug_until_s"] = new_deadline
     return merged
+
+
+def _merged_debug_deadline(current: dict[str, Any], redraw_interval_s: Any, supplied: Any) -> Any:
+    """The debug deadline a save writes: the supplied one with a debug
+    period, none with any other period or a clear, the stored one when the
+    period is not touched. A normal choice therefore clears the deadline."""
+    if redraw_interval_s is None:
+        return current["redraw_debug_until_s"]
+    if redraw_policy.is_debug_period(redraw_interval_s):
+        return supplied
+    return None
 
 
 def save_device_config(
@@ -548,7 +567,7 @@ def save_device_config(
     calendar_theme_id: Any = None, timezone: Any = None,
     detection: Any = None, layout: Any = None,
     update_mode: Any = None, update_accepted_version: Any = None,
-    redraw_interval_s: Any = None,
+    redraw_interval_s: Any = None, redraw_debug_until_s: Any = None,
 ) -> None:
     """Validate and persist any subset of the device settings; `None`
     means "not supplied, carry the current on-disk value forward" for
@@ -580,6 +599,9 @@ def save_device_config(
     one of `redraw_policy.REDRAW_INTERVAL_CHOICES_S`; like `timezone` it is
     written only when set: `None` carries forward, `CLEAR_REDRAW_INTERVAL`
     removes the key, so a frame that never chose one keeps its file bytes.
+    A debug period (`redraw_policy.DEBUG_REDRAW_INTERVAL_CHOICES_S`) must come
+    with `redraw_debug_until_s`, the epoch second after which it is no longer
+    honoured; choosing any other period or clearing it removes the deadline.
 
     `wake_interval_s` accepts `CLEAR_WAKE_INTERVAL` to store it as unset.
 
@@ -609,7 +631,7 @@ def save_device_config(
     _validate_detection(detection)
     _validate_layout(layout)
     _validate_update_settings(update_mode, update_accepted_version)
-    _validate_redraw_interval(redraw_interval_s)
+    _validate_redraw_interval(redraw_interval_s, redraw_debug_until_s)
 
     os.makedirs(state_dir, exist_ok=True)
     with _SAVE_LOCK:
@@ -626,7 +648,7 @@ def save_device_config(
                 wake_interval_s=wake_interval_s, display_enabled=display_enabled,
                 timezone=timezone, detection=detection, layout=layout,
                 update_mode=update_mode, update_accepted_version=update_accepted_version,
-                redraw_interval_s=redraw_interval_s,
+                redraw_interval_s=redraw_interval_s, redraw_debug_until_s=redraw_debug_until_s,
             )
             atomic_io.atomic_write(device_config_path(state_dir), json.dumps(new_config, indent=1))
 

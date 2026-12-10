@@ -17,14 +17,15 @@ from companion.settings.form import (
     DIRTY_SECTION_ATTR, _field_error_attrs, _field_error_html)
 
 
-WAKE_INTERVAL_SECTION_HEADING = i18n.msg("display.wake_interval", "Wake interval")
+WAKE_INTERVAL_SECTION_HEADING = i18n.msg("display.wake_interval", "How often the frame connects to the server")
 WAKE_INTERVAL_SECTION_CAPTION = i18n.msg(
     "display.choose_how_often_the_frame_checks",
-    "Choose how often the frame checks for new flight data.")
+    "Choose how often the frame connects to the server.")
 # The minutes field's own accessible name; the tile's visible label is the
 # section heading.
 WAKE_INTERVAL_INPUT_LABEL = i18n.msg(
-    "display.wake_interval_minutes_input", "Wake interval (minutes)")
+    "display.wake_interval_minutes_input",
+    "How often the frame connects to the server (minutes)")
 WAKE_INTERVAL_UNIT_LABEL = i18n.msg("display.wake_interval_unit_min", "min")
 # The tile's headline value ("#" is the minute count, repainted by script).
 WAKE_INTERVAL_MINUTES_TEXT = i18n.msg("display.wake_minutes_value", "# min")
@@ -163,7 +164,7 @@ def wake_redraw_text(period_s, interval_s):
     later. A period that is not longer than the wake interval changes nothing,
     and says so.
     """
-    period_s = redraw_policy.effective_period_s(period_s)
+    period_s = redraw_policy.normalise_period_s(period_s) or redraw_policy.DEFAULT_REDRAW_INTERVAL_S
     period = redraw_period.choice_label(period_s)
     if interval_s is None:
         return i18n.t(redraw_period.REDRAW_COST_ONLY_PERIOD_TEXT) % period
@@ -389,16 +390,10 @@ def _wake_stepper_html(minutes_value, placeholder, error_attrs):
                 'class="fleet-step"', 'class="fleet-step js-gate"')))
 
 
-def _redraw_hint(redraw_interval_s, wake_interval_s, submitted):
+def _redraw_hint(redraw_interval_s, wake_interval_s, submitted, view=redraw_period.NO_VIEW):
     """The sentence for the redraw list, written for the period the person
     would see selected (their own rejected submission included)."""
-    shown = redraw_interval_s
-    if submitted is not None and redraw_period.REDRAW_FIELD_NAME in submitted:
-        try:
-            shown = redraw_period.posted_choice(
-                str(submitted[redraw_period.REDRAW_FIELD_NAME]))
-        except ValueError:
-            pass
+    shown = redraw_period.shown_period_s(redraw_interval_s, submitted, view)
     return wake_redraw_text(shown, wake_interval_s)
 
 
@@ -474,10 +469,19 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
     )
 
 
-def image_refresh_group(redraw_interval_s, current_wake_interval_s, errors=None, submitted=None):
+def image_refresh_group(redraw_interval_s, current_wake_interval_s, errors=None, submitted=None,
+                        view=redraw_period.NO_VIEW):
     """The Image refresh tile that follows the Wake interval tile: its own
     list, with the sentence written for the period the person would see
     selected and for the wake interval it is measured against."""
     return redraw_period.image_refresh_tile_html(
-        redraw_interval_s, _redraw_hint(redraw_interval_s, current_wake_interval_s, submitted),
-        errors=errors, submitted=submitted)
+        redraw_interval_s,
+        _redraw_hint(redraw_interval_s, current_wake_interval_s, submitted, view),
+        errors=errors, submitted=submitted, view=view)
+
+
+def debug_mode_group(redraw_interval_s, submitted=None, view=redraw_period.NO_VIEW):
+    """The Debug mode row that follows the Image refresh tile, drawn for an
+    administrator only ("" otherwise)."""
+    selected = redraw_period.shown_period_s(redraw_interval_s, submitted, view)
+    return redraw_period.debug_row_html(selected, view)

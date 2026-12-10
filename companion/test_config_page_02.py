@@ -1323,7 +1323,9 @@ def test_render_exactly_four_dirty_sections_in_order():
     })
     found = re.findall(
         r'%s="([^"]*)"' % re.escape(config_page.DIRTY_SECTION_ATTR), rendered)
-    expected = ["Diagnostic LED", "Quiet hours", "Wake interval", "Image refresh"]
+    expected = [
+        "Diagnostic LED", "Quiet hours", "How often the frame connects to the server",
+        "Image refresh"]
     assert found == expected, "expected %r in document order, got %r" % (expected, found)
 
 
@@ -1567,6 +1569,7 @@ def test_valid_save_writes_both_and_returns_saved_key(tmp_path):
         "quiet_hours_start": "23:00", "quiet_hours_end": "07:00", "display_enabled": True,
         "wake_interval_s": None, "timezone": "Europe/Paris", "detection": None, "layout": DEFAULT_LAYOUT_ID,
         "update_mode": "auto", "update_accepted_version": None, "redraw_interval_s": None,
+        "redraw_debug_until_s": None,
     }, "on-disk config does not match the posted values: %r" % (on_disk,)
 
 

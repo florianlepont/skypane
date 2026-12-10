@@ -8,7 +8,8 @@ MESSAGES = {
     "frame_options.heading": "Cadre",
     "frame_options.reset_settings": "Réinitialiser les paramètres",
     "frame_options.reset_settings_description":
-        "Remet le réveil, le rafraîchissement de l’image et la LED par défaut.",
+        "Remet la fréquence de connexion, le rafraîchissement de l’image et la LED "
+        "par défaut.",
     "frame_options.reset_settings_button": "Réinitialiser…",
     "frame_options.reset_settings_title":
         "Réinitialiser les paramètres de « %s » ?",

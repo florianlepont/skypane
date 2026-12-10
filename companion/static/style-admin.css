@@ -3990,6 +3990,24 @@ a.fleet-action-button {
   grid-column: 1 / -1;
 }
 
+/* The Debug mode row is hidden until a debugging period is chosen; its own
+ * display would otherwise beat the hidden attribute. */
+.fleet-tile--debug[hidden] {
+  display: none;
+}
+
+.fleet-tile--debug {
+  border-inline-start: 3px solid var(--color-status-warn);
+}
+
+.fleet-tile--debug .fleet-tile__icon {
+  color: var(--color-status-warn);
+}
+
+.fleet-stepper[data-debug] input.fleet-minutes.fleet-choice {
+  border-color: var(--color-status-warn);
+}
+
 .fleet-tile--wide {
   min-height: 0;
 }

@@ -809,6 +809,33 @@
     if (live && announce) {
       live.textContent = text;
     }
+    syncDebugRows(control, list, option);
+  }
+
+  // A debugging period (an option marked data-debug) turns the stepper's field
+  // warning-coloured and shows the Debug mode row that names the list
+  // ([data-debug-row][data-debug-for]); the row's own text carries the minute
+  // count's place as "#", repainted here. The server draws the same state, so
+  // this only follows the stepper.
+  function syncDebugRows(control, list, option) {
+    var isDebug = option.hasAttribute("data-debug");
+    if (isDebug) {
+      control.setAttribute("data-debug", "");
+    } else {
+      control.removeAttribute("data-debug");
+    }
+    var rows = document.querySelectorAll("[data-debug-row]");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-debug-for") !== list.id) {
+        continue;
+      }
+      rows[i].hidden = !isDebug;
+      var message = rows[i].querySelector("[data-debug-message]");
+      var template = rows[i].getAttribute("data-debug-text");
+      if (message && template) {
+        message.textContent = template.replace("#", option.getAttribute("data-number") || "");
+      }
+    }
   }
 
   function syncChoiceControls() {

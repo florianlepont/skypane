@@ -20,14 +20,14 @@ WIDTHS = [(360, "360"), (768, "768"), (1280, "1280")]
 
 TEXTS = {
     "en": {
-        "wake": "Wake interval", "image": "Image refresh",
+        "wake": "How often the frame connects to the server", "image": "Image refresh",
         "image_caption": "Choose how long a picture is kept before it is redrawn. "
-                         "The frame still checks for new data at its wake interval.",
+                         "The frame still connects to the server as often as set above.",
     },
     "fr": {
-        "wake": "Intervalle de réveil", "image": "Actualisation",
+        "wake": "Fréquence de connexion au serveur", "image": "Actualisation",
         "image_caption": "Choisissez au bout de combien de temps l’image est redessinée. "
-                         "Le cadre vérifie toujours les nouvelles données à son intervalle de réveil.",
+                         "Le cadre se connecte toujours au serveur à la fréquence réglée plus haut.",
     },
 }
 
