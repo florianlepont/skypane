@@ -210,7 +210,8 @@ BACK_NAMES = {"en": "Fleet", "fr": "Flotte"}
 @pytest.mark.parametrize("lang", ["en", "fr"])
 def test_system_opens_with_a_fleet_back_link_between_960_and_1199px(new_context, rig, lang):
     with console_page(new_context, rig.server, SYSTEM, MID, theme="light", lang=lang) as page:
-        link = page.get_by_role("link", name=BACK_NAMES[lang], exact=True)
+        link = page.locator("#main-content").get_by_role(
+            "link", name=BACK_NAMES[lang], exact=True)
         assert link.is_visible() and link.get_attribute("href") == "/fleet"
         assert link.bounding_box()["y"] < page.locator(LIST).bounding_box()["y"]
         first_in_main = page.locator("main a[href]").first

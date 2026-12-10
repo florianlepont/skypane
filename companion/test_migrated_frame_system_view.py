@@ -2,7 +2,6 @@
 """A frame moved into devices/<id>/ is the one frame the System view, the
 frame's own pages and the navigation dot all read: never the state root."""
 import hashlib
-import re
 
 import pytest
 
@@ -68,11 +67,12 @@ def test_the_system_view_reads_the_frame_not_the_state_root(served):
     assert STALE_RUN not in frame
 
 
-def test_the_system_view_and_the_frame_page_show_the_same_verdict(served):
+def test_the_error_page_dot_follows_the_frame_and_system_keeps_to_the_platform(served):
     server, seeded = served
     _s, system = _get(server, "/fleet?view=system")
-    _s, frame = _get(server, "/devices/%s/health" % seeded.device_id)
+    _s, frame = _get(server, "/fleet?frame=%s" % seeded.device_id)
     _s, error = _get(server, "/no-such-page")
-    assert _dots(system) == _dots(frame) == _dots(error)
-    assert set(re.findall(r"health-(?:ok|warn|error)", system)) == set(
-        re.findall(r"health-(?:ok|warn|error)", frame))
+    # The frame's own fault lights its dot (and the error page's); the System
+    # view, which holds only the server as a whole, carries none.
+    assert _dots(frame) == _dots(error) > 0
+    assert _dots(system) == 0

@@ -215,11 +215,10 @@ def test_health_markup_builds_only_on_the_fleet_page(app_server_in_process, monk
             % (expected_state_calls, route, len(state_calls)))
 
 
-def test_nav_dot_shows_warn_on_flights_and_equals_the_health_banner(app_server_in_process):
+def test_nav_dot_shows_warn_on_the_frame_and_the_system_view_carries_none(app_server_in_process):
     """seeded stale-device (warn) scenario: the Console nav dot on /fleet shows the warn state
     while the personal /flights navigation carries none, and on
-    the System view of /fleet the nav dot's severity equals the banner's severity, parsed from the same response -
-    they can never disagree since both come from the one shared health_signals() snapshot"""
+    the System view of /fleet neither the nav dot nor the banner reports the frame's fault"""
     server = app_server_in_process
     _seed_warn_scenario(server.state_dir)
     session = login(server)
@@ -238,15 +237,10 @@ def test_nav_dot_shows_warn_on_flights_and_equals_the_health_banner(app_server_i
 
     status2, _headers2, body2 = http_request(server.url("/fleet?view=system"), cookie=session)
     assert status2 == 200, "expected 200 from GET /fleet?view=system, got %d" % status2
-    dot_match2 = _NAV_DOT_RE.search(body2)
-    banner_match = _BANNER_RE.search(body2)
-    assert dot_match2 and banner_match, (
-        "expected both a nav dot and an anomaly banner on the seeded Health page")
-    dot_severity = _DOT_TO_SEVERITY[dot_match2.group(1)]
-    banner_severity = _BANNER_TO_SEVERITY[banner_match.group(1)]
-    assert dot_severity == banner_severity, (
-        "expected the nav dot's severity (%r) to equal the Health banner's severity (%r) in "
-        "the same response" % (dot_severity, banner_severity))
+    # A silent frame is that frame's fault: the System view carries neither a
+    # dot nor a banner for it, so the two agree (both absent).
+    assert _NAV_DOT_RE.search(body2) is None
+    assert _BANNER_RE.search(body2) is None
 
 
 # ==========================================================================

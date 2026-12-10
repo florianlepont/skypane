@@ -320,18 +320,27 @@ def test_anomaly_active_agrees_with_the_banner_both_directions(tmp_path):
     shp.seed_meta(battery_drop, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
     fixtures.append((battery_drop, shp.iso(now)))
 
+    source_fault = tmp_path / "source-fault"
+    source_fault.mkdir()
+    source_fault = str(source_fault)
+    shp.seed_device_health(source_fault, [(shp.iso(now), 4200)])
+    shp.seed_meta(source_fault, **{
+        history_db.META_LAST_PIPELINE_RUN: shp.iso(now), history_db.META_SOURCE_FAULT: "True"})
+    fixtures.append((source_fault, shp.iso(now)))
+
     for state_dir, ts in fixtures:
-        # The live nav-tab severity path app.py's page_context() calls
-        # (health_page.safe_health_state()), reduced to a single "is
-        # there an anomaly" bool.
+        # The System view's banner follows the platform verdict alone: a frame's
+        # own fault (stale check-in, battery drop) lives on that frame's page.
         state = health_page.safe_health_state(state_dir, ts)
-        severity = state["severity"] if state else "ok"
-        verdict = severity != "ok"
+        platform = health_page.health_signals_module.platform_state(state, state_dir, ts)
+        verdict = platform["severity"] != "ok"
         rendered = health_page.system_html(shp.ctx(state_dir, ts))
         banner_present = health_page.ANOMALY_BANNER_TEXT in rendered
         assert verdict == banner_present, (
-            "the severity path (%r)=%r disagreed with the banner's presence=%r for %r"
-            % (severity, verdict, banner_present, state_dir))
+            "the platform verdict (%r) disagreed with the banner's presence=%r for %r"
+            % (platform["severity"], banner_present, state_dir))
+        if state_dir == source_fault:
+            assert banner_present
 
 
 def test_section_builder_markup_survives_the_row_reframe(tmp_path):
@@ -643,9 +652,10 @@ def test_uir_03_07_12_13_one_line_fixes_hold_together(tmp_path, css_text):
 
     banner_dir = tmp_path / "banner"
     banner_dir.mkdir()
+    shp.seed_meta(str(banner_dir), **{history_db.META_SOURCE_FAULT: "True"})
     rendered = health_page.system_html(shp.ctx(str(banner_dir)))
     banners = parse_html(rendered).select(".sys-banner." + health_page.HEALTH_ANOMALY_CLASS)
-    assert len(banners) == 1, "expected a fresh empty state dir to render the System banner"
+    assert len(banners) == 1, "expected a platform fault to render the System banner"
     label_text = banners[0].select_one(".sys-banner__title").text()
     assert re.search(r"\A\d+ (warning|error)s?:\Z", label_text), (
         "expected the count-and-noun lead text as the banner's title, got %r"

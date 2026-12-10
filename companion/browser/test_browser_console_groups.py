@@ -73,8 +73,8 @@ _FLEET = """() => {
     if (inner.length) bad.push('card surface inside a group: ' + inner.slice(0, 3));
   });
   const tiles = [...document.querySelectorAll('.fleet-tile')].filter((t) => t.checkVisibility());
-  // Three State tiles and the three Settings tiles (wake interval, image refresh, LED).
-  if (tiles.length !== 6) bad.push('tiles: ' + tiles.length);
+  // Four State tiles (contact, battery, flight data, software) and the three Settings tiles (wake interval, image refresh, LED).
+  if (tiles.length !== 7) bad.push('tiles: ' + tiles.length);
   return {bad: bad, count: blocks.length};
 }"""
 
