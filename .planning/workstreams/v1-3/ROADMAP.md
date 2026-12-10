@@ -208,12 +208,28 @@ Plans:
 - The progress bar and stage names need no firmware change and can ship first.
 - A frame prepared without a self-test (an older release) must say so plainly, not report a pass.
 
-**Requirements**: TBD
+**Requirements**: TOOL-09, TOOL-10, TOOL-11
 **Depends on:** Phase 74 (the flow), Phase 75 (a release carrying changes to the boot path)
-**Plans:** 0 plans
+**Plans:** 15 plans (15 waves)
+
+Two deliveries. Delivery 1 (plans 01 to 03) is companion only and can ship alone: the mockup sign-off, then the progress bar and stage line, then the failure and retry display. Delivery 2 (plans 04 to 15) starts after Phase 75 is released and promoted, because it edits the boot path that Phase 75 also edits. The waves are serial on purpose: executors share one working tree.
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 74.1 to break down)
+- [ ] 74.1-01-PLAN.md — Mockup of the progress bar, the stage line and step 4 in every state, shown to the owner before any page code (wave 0, checkpoint)
+- [ ] 74.1-02-PLAN.md — Tracer: the bar rises for one write end to end; stage events, pause hook, stage line in English and French (wave 1)
+- [ ] 74.1-03-PLAN.md — A failed write names its region and stops the bar; retry keeps it; error colour, contrast and 320 px (wave 2)
+- [ ] 74.1-04-PLAN.md — Bench spike on the owner's EE04: console read on the same port, battery, display, Wi-Fi scan and print timing; the battery wording decision (wave 3, checkpoint)
+- [ ] 74.1-05-PLAN.md — Firmware pure logic: first-start gate, fixed lines, verdicts and the golden fixture, host-tested (wave 4)
+- [ ] 74.1-06-PLAN.md — Firmware glue: request key read, scan summary, the gated call, the structural proof that a normal wake pays one compare; merges after Phase 75 (wave 5)
+- [ ] 74.1-07-PLAN.md — The page writes the request key into the secret image; golden vectors against the real generator; page and firmware key parity (wave 6)
+- [ ] 74.1-08-PLAN.md — Console reader: reopen the port after the restart, forward text, survive loss and flood (wave 7)
+- [ ] 74.1-09-PLAN.md — Allow-list parser and self-test state model on the shared golden fixture (wave 8)
+- [ ] 74.1-10-PLAN.md — Step 4 markup, words in both languages and look on the Prepare and Reset pages (wave 9)
+- [ ] 74.1-11-PLAN.md — Step 4 controller: Run again, Continue anyway with a confirmation per failed check, Skip (wave 10)
+- [ ] 74.1-12-PLAN.md — Wire step 4 after registration on both pages; failure paths never listen; no console text leaks (wave 11)
+- [ ] 74.1-13-PLAN.md — One audit line per self-test through a new admin-only route; the owner decides when it is written for a failed run (wave 12, checkpoint)
+- [ ] 74.1-14-PLAN.md — Release and the hardware session on the owner's EE04, never the live frame; the energy proof decision (wave 13, checkpoint)
+- [ ] 74.1-15-PLAN.md — The live frame over the air only, with its wake statistics before and after (wave 14, checkpoint)
 
 ### Phase 74.2: Per-Frame Screen Calibration (INSERTED)
 
@@ -407,6 +423,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 14/17 | In progress | - |
+| 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 0/15 | Planned | - |
 | 74.2. Per-Frame Screen Calibration | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
