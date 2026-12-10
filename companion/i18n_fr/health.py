@@ -103,9 +103,9 @@ MESSAGES = {
     "health.a_little_behind": "Un peu en retard",
     "health.has_not_run_for_a_long_time": "N’a pas fonctionné depuis longtemps",
     # The pipeline's real never-ran state.
-    "health.no_detection_yet": "Aucune détection pour l’instant.",
-    "health.the_frame_has_not_reported_a_flight_since_it":
-        "Le cadre n’a signalé aucun vol depuis son démarrage.",
+    "health.poll_has_not_run": "L’interrogation des sources n’a pas encore eu lieu.",
+    "health.poll_has_not_run_detail":
+        "Le serveur n’a pas encore cherché d’avion.",
     "health.sources_agree": "Les sources concordent",
     "health.sources_disagreed_recently": "Les sources ont divergé récemment",
     "health.nothing_to_compare_yet": "Rien à comparer pour l’instant",
