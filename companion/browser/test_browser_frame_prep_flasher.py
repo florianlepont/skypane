@@ -82,7 +82,7 @@ def module_server(module_app_server_factory):
 def modules(new_context, module_server):
     """A page on which the served modules can be imported by URL."""
     page = new_context().new_page()
-    page.goto(module_server.base_url() + "/static/style.css")
+    page.goto(module_server.url("/static/style.css"))
     return page
 
 

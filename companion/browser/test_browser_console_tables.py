@@ -16,6 +16,7 @@ from companion.browser.test_browser_console_helpers import (
     CAPTION_PX, CONTROL_PX, ROW_PX, TABLE_ROW_PX, assert_same_drawing, assert_touch_target,
     console_page, console_rig, drawn_rects, resolve_in_scope, set_console_sheets_enabled)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+from companion_app_server import frame_path
 from server import fleet_db
 
 pytestmark = pytest.mark.browser
@@ -28,6 +29,8 @@ EDITOR = "/airlines/manage"
 GROUP = "#airline-transavia-france"
 SUBROWS = GROUP + " .airlines-subrow"
 THUMB = (44, 26)
+# The seeded users plus the owner of the frame every test server starts with.
+USER_ROWS = 5
 # The Editor's type row of an aircraft with no picture of its own: its add trigger and the name
 # the page already gave it.
 ADD_SLOT = SUBROWS + " .airlines-act-gate .airlines-act"
@@ -251,7 +254,7 @@ def test_users_list_form_is_flat_rows_of_at_least_row_height(new_context, rig, t
         for selector in (".users-table", ".users-table tbody", ".users-row", ".users-section"):
             _assert_flat(page, selector)
         heights = _heights(page, ".users-row")
-        assert len(heights) == 4
+        assert len(heights) == USER_ROWS
         assert all(ROW_PX <= h < 54 for h in heights), heights
 
 
@@ -262,7 +265,7 @@ def test_users_table_form_has_table_rows_under_a_plain_header(new_context, rig, 
         for selector in (".users-table", ".users-row"):
             _assert_flat(page, selector)
         heights = _heights(page, ".users-table tbody .users-row")
-        assert len(heights) == 4 and all(abs(h - TABLE_ROW_PX) <= 1 for h in heights), heights
+        assert len(heights) == USER_ROWS and all(abs(h - TABLE_ROW_PX) <= 1 for h in heights), heights
         _assert_plain_header(page, ".users-col")
         assert abs(_heights(page, "thead tr")[0] - TABLE_ROW_PX) <= 1
 
@@ -283,7 +286,7 @@ def test_the_users_table_keeps_its_table_roles(new_context, rig):
         table = page.locator("table.users-table")
         counts = {role: table.get_by_role(role).count()
                   for role in ("row", "rowheader", "columnheader", "cell")}
-        assert counts["row"] == 5 and counts["rowheader"] == 4 and counts["columnheader"] == 5
+        assert counts["row"] == USER_ROWS + 1 and counts["rowheader"] == USER_ROWS and counts["columnheader"] == 5
         snapshot = table.aria_snapshot()
         assert set_console_sheets_enabled(page, False) >= 1
         page.wait_for_timeout(100)
@@ -398,7 +401,7 @@ def test_a_row_menu_is_a_compact_trigger_and_a_flat_panel_with_a_kept_danger_ite
         new_context, rig, theme):
     with console_page(new_context, rig.server, "/users", WIDE, theme=theme) as page:
         triggers = page.locator(".users-row .row-menu__toggle")
-        assert triggers.count() == 3
+        assert triggers.count() == USER_ROWS - 1
         for index in range(triggers.count()):
             box = triggers.nth(index).bounding_box()
             assert box["width"] == CONTROL_PX and box["height"] == CONTROL_PX, box
@@ -438,7 +441,8 @@ def test_the_editor_buttons_and_menus_are_control_size(new_context, rig):
 
 @pytest.mark.parametrize("path", ("/airlines", "/flights"))
 def test_personal_pages_that_share_the_sheets_keep_their_sizes(new_context, rig, path):
-    with console_page(new_context, rig.server, path, WIDE, theme="light") as page:
+    url_path = frame_path(rig.server.frame_id, path)
+    with console_page(new_context, rig.server, url_path, WIDE, theme="light") as page:
         assert page.locator(".dashboard-shell--console").count() == 0
         search = _styles(page, ".filter-bar__search input")
         assert search and all(item["height"] == 44 for item in search), search

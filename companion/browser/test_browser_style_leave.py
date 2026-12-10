@@ -5,8 +5,11 @@ tapped destination, Discard leaves without saving, Stay here (and Escape)
 changes nothing and gives the focus back to the tapped link. Any unsaved value
 asks - the layout, a colour, a special look - and the bottom tab bar, the More
 sheet and the Style sub-tabs all ask. A clean page never asks."""
+import re
+
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
@@ -48,18 +51,21 @@ SETTLED = animation_settle.SETTLED
 
 
 def _seed(state_dir):
-    seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, layout="classic")
+    frame = frame_dir(state_dir)
+    seed_state_dir(frame)
+    device_config.save_device_config(frame, layout="classic")
 
 
 def _seed_with_look(state_dir):
-    seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, layout="classic", theme="band_red_field")
+    frame = frame_dir(state_dir)
+    seed_state_dir(frame)
+    device_config.save_device_config(frame, layout="classic", theme="band_red_field")
 
 
 def _seed_pairings(state_dir):
-    seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, layout="b", theme="grey")
+    frame = frame_dir(state_dir)
+    seed_state_dir(frame)
+    device_config.save_device_config(frame, layout="b", theme="grey")
 
 
 @pytest.fixture(scope="module")
@@ -88,7 +94,7 @@ def _open(new_context, server, viewport, lang, route=None):
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base}])
     page = context.new_page()
     _login(page, base)
-    page.goto(base + (route or layout.DISPLAY_ROUTE))
+    page.goto(server.url(route or layout.DISPLAY_ROUTE))
     page.locator("#personalisation-layout [data-layout-toggle]").wait_for(state="attached")
     page.wait_for_function(SETTLED, timeout=15000)
     return context, page
@@ -132,14 +138,25 @@ def _tap_tab(page, view, how="tap"):
     _press(page, '[data-tabs="display"] a[data-pers-view="%s"]' % view, how)
 
 
+def _home_url(server):
+    """The address of the frame's own home page."""
+    return "%s/devices/%s/" % (server.base_url(), server.frame_id)
+
+
+def _scoped_href(page, route):
+    """`route` under the frame prefix of the page's own address."""
+    prefix = re.match(r"https?://[^/]+(/devices/[^/?#]+)", page.url).group(1)
+    return prefix + route
+
+
 def _tap_bottom_tab(page, route, how="tap"):
     """A cell of the phone's bottom tab bar, the way out the owner used."""
-    _press(page, '.tab-bar__link[href="%s"]' % route, how)
+    _press(page, '.tab-bar__link[href="%s"]' % _scoped_href(page, route), how)
 
 
 def _tap_sidebar_link(page, route, how="tap"):
     """The wide screen's equivalent: a link of the sidebar navigation."""
-    _press(page, '.sidebar-link[href="%s"]' % route, how)
+    _press(page, '.sidebar-link[href="%s"]' % _scoped_href(page, route), how)
 
 
 def _wait_dialog_open(page):
@@ -155,11 +172,11 @@ def _wait_dialog_closed(page):
 
 
 def _stored_layout(server):
-    return device_config.load_device_config(server.state_dir).get("layout")
+    return device_config.load_device_config(server.frame_dir).get("layout")
 
 
 def _stored_theme(server):
-    return device_config.load_device_config(server.state_dir).get("theme")
+    return device_config.load_device_config(server.frame_dir).get("theme")
 
 
 @pytest.mark.parametrize("name,viewport,lang", CASES, ids=CASE_IDS)
@@ -215,7 +232,7 @@ def test_a_clean_page_navigates_and_no_dialog_opens(
             _tap_bottom_tab(page, layout.HOME_ROUTE)
         else:
             _tap_sidebar_link(page, layout.HOME_ROUTE)
-        page.wait_for_url(server.base_url() + "/", timeout=10000)
+        page.wait_for_url(_home_url(server), timeout=10000)
     finally:
         context.close()
 
@@ -280,7 +297,7 @@ def test_the_bottom_tab_bar_asks_before_leaving_and_saves_on_continue(
         assert page.url == start
         with page.expect_navigation(timeout=20000):
             page.click(PRIMARY)
-        page.wait_for_url(server.base_url() + "/*", timeout=15000)
+        page.wait_for_url(_home_url(server) + "*", timeout=15000)
         page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
         assert "green" in _stored_theme(server)
         assert prompts == []
@@ -381,7 +398,8 @@ def test_staying_puts_the_bottom_bar_back_on_the_style_tab(new_context, read_onl
         _wait_dialog_closed(page)
         page.wait_for_function(
             "() => { const a = document.querySelector('.tab-bar__link--active');"
-            " return !!a && a.getAttribute('href') === '%s'; }" % layout.DISPLAY_ROUTE,
+            " return !!a && a.getAttribute('href') === '%s'; }"
+            % _scoped_href(page, layout.DISPLAY_ROUTE),
             timeout=5000)
         assert _stored_theme(server) == "band_red_field"
     finally:
@@ -520,7 +538,7 @@ def test_without_script_the_tabs_are_plain_links_and_the_dialog_stays_closed(
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.DISPLAY_ROUTE)
+        page.goto(server.url(layout.DISPLAY_ROUTE))
         assert not page.locator(DIALOG).is_visible()
         _tab(page, "arrivals").click()
         page.wait_for_url("**" + layout.DISPLAY_ARRIVALS_ROUTE, timeout=10000)

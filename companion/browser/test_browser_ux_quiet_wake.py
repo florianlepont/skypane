@@ -73,8 +73,13 @@ def _wait_at_rest(page, selector):
         }""" % _MOVING_NEAR, arg=selector, timeout=10000)
 
 
-def _open_dialog(page, base_url):
-    page.goto(base_url + "/")
+def _settings(server):
+    """The Settings tab of the frame `server` serves."""
+    return "/fleet?frame=%s&tab=settings" % server.frame_id
+
+
+def _open_dialog(page, server):
+    page.goto(server.url("/"))
     _wait_at_rest(page, WINDOW_LINK)
     page.click(WINDOW_LINK)
     page.wait_for_function(
@@ -85,14 +90,14 @@ def _open_dialog(page, base_url):
     _wait_at_rest(page, START)
 
 
-def _save_window(page, base_url, state_dir, start, end):
+def _save_window(page, server, start, end):
     """Set both ends in the dialog and save, then wait for the stored window."""
-    _open_dialog(page, base_url)
+    _open_dialog(page, server)
     page.fill(START, start)
     page.fill(END, end)
     with page.expect_navigation():
         page.click(SAVE)
-    assert _quiet_hours_on_disk(state_dir) == (start, end)
+    assert _quiet_hours_on_disk(server.frame_dir) == (start, end)
 
 
 def test_the_quiet_window_saves_with_scripts_blocked_through_the_dialog(new_context, server):
@@ -100,10 +105,10 @@ def test_the_quiet_window_saves_with_scripts_blocked_through_the_dialog(new_cont
     dialog the schedule link opens, submitted through the real form, re-read from disk and
     restored the same way, at 360px and in both shipped languages."""
     base_url = server.base_url()
-    before = _quiet_hours_on_disk(server.tmpdir)
+    before = _quiet_hours_on_disk(server.frame_dir)
     for lang in ("en", "fr"):
         cookies = [{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}]
-        with _no_js_page(new_context, base_url, "/", viewport=VIEWPORT_MIN_SUPPORTED,
+        with _no_js_page(new_context, server, "/", viewport=VIEWPORT_MIN_SUPPORTED,
                          cookies=cookies, reduced_motion="reduce") as page:
             page.click(WINDOW_LINK)
             page.wait_for_selector(DIALOG + ":target", state="visible", timeout=10000)
@@ -112,8 +117,8 @@ def test_the_quiet_window_saves_with_scripts_blocked_through_the_dialog(new_cont
             page.fill(END, "06:15")
             with page.expect_navigation():
                 page.click(SAVE)
-        assert _quiet_hours_on_disk(server.tmpdir) == ("21:45", "06:15"), lang
-        with _no_js_page(new_context, base_url, "/", viewport=VIEWPORT_MIN_SUPPORTED,
+        assert _quiet_hours_on_disk(server.frame_dir) == ("21:45", "06:15"), lang
+        with _no_js_page(new_context, server, "/", viewport=VIEWPORT_MIN_SUPPORTED,
                          cookies=cookies, reduced_motion="reduce") as page:
             page.click(WINDOW_LINK)
             page.wait_for_selector(DIALOG + ":target", state="visible", timeout=10000)
@@ -121,28 +126,28 @@ def test_the_quiet_window_saves_with_scripts_blocked_through_the_dialog(new_cont
             page.fill(END, before[1])
             with page.expect_navigation():
                 page.click(SAVE)
-        assert _quiet_hours_on_disk(server.tmpdir) == before, lang
+        assert _quiet_hours_on_disk(server.frame_dir) == before, lang
 
 
 def test_a_preset_reaches_disk_through_the_dialog(new_context, server):
     """A preset fills both fields (the night preset wraps through midnight) and the saved
     window reaches disk; the original window is restored afterwards."""
     base_url = server.base_url()
-    before = _quiet_hours_on_disk(server.tmpdir)
+    before = _quiet_hours_on_disk(server.frame_dir)
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     page = context.new_page()
     try:
         _login(page, base_url)
-        _save_window(page, base_url, server.tmpdir, "08:00", "18:00")
-        _open_dialog(page, base_url)
+        _save_window(page, server, "08:00", "18:00")
+        _open_dialog(page, server)
         page.locator(PRESETS).nth(0).click()
         page.wait_for_function(
             "() => document.querySelector('%s').value === '23:00'"
             " && document.querySelector('%s').value === '07:00'" % (START, END), timeout=10000)
         with page.expect_navigation():
             page.click(SAVE)
-        assert _quiet_hours_on_disk(server.tmpdir) == ("23:00", "07:00")
-        _save_window(page, base_url, server.tmpdir, before[0], before[1])
+        assert _quiet_hours_on_disk(server.frame_dir) == ("23:00", "07:00")
+        _save_window(page, server, before[0], before[1])
     finally:
         context.close()
 
@@ -155,7 +160,7 @@ def test_the_dialog_controls_meet_their_floors_at_360px_in_both_themes(new_conte
     page = context.new_page()
     try:
         _login(page, base_url)
-        _open_dialog(page, base_url)
+        _open_dialog(page, server)
         for _theme in _in_both_themes(page):
             _wait_at_rest(page, START)
             problems = page.evaluate(
@@ -205,7 +210,9 @@ def _assert_no_gauge_sentences(page):
 
 # Set the interval (a whole number of minutes) through the real UI and save, so every arrangement measured below is
 # reached the way a visitor reaches it. Raises on failure.
-def _set_interval(page, base_url, state_dir, seconds):
+def _set_interval(page, server, seconds):
+    base_url = server.base_url()
+    state_dir = server.frame_dir
     # Commits reveal the bar; only a click on its own Save persists. Playwright's `.fill()`
     # dispatches `input` only, never `change` (the trigger the bar's document-level listener
     # needs), so `_commit_field()` fires the real event a blur would.
@@ -213,7 +220,7 @@ def _set_interval(page, base_url, state_dir, seconds):
     # Idempotent: "set it to what it already is" fires no `change` at all, so the bar never
     # reveals and _wait_for_bar() below would time out waiting for a reveal that correctly
     # never comes.
-    page.goto(base_url + "/fleet?frame=live&tab=settings")
+    page.goto(base_url + _settings(server))
     if _wake_interval_on_disk(state_dir) == seconds:
         return
     page.fill(WAKE_NUMBER_SEL, str(seconds // 60))
@@ -225,7 +232,7 @@ def _set_interval(page, base_url, state_dir, seconds):
         raise AssertionError(
             "setting the interval to %r through the UI stored %r"
             % (seconds, stored))
-    page.goto(base_url + "/fleet?frame=live&tab=settings")
+    page.goto(base_url + _settings(server))
 
 
 
@@ -240,34 +247,34 @@ def test_the_wake_interval_still_saves_with_scripts_blocked_through_the_minutes_
     Settings form still saves a corrected value.
     """
     base_url = server.base_url()
-    before = _wake_interval_on_disk(server.tmpdir)
+    before = _wake_interval_on_disk(server.frame_dir)
 
     def read_back():
         """The stored interval in minutes, the unit the field is typed in."""
-        seconds = _wake_interval_on_disk(server.tmpdir)
+        seconds = _wake_interval_on_disk(server.frame_dir)
         return None if seconds is None else seconds // 60
 
     for lang in ("en", "fr"):
         cookies = [{"name": auth.UI_LANG_COOKIE_NAME,
                     "value": lang, "url": base_url}]
         result = _persist_without_js(
-            new_context, base_url, "/fleet?frame=live&tab=settings", "wake_interval_min",
+            new_context, base_url, _settings(server), "wake_interval_min",
             "15", read_back, viewport=VIEWPORT_MIN_SUPPORTED, cookies=cookies,
             shows_back=False)
         if str(result["stored"]) != "15":
             raise AssertionError(
                 "%s: 15 typed minutes did not reach disk as 900 s, it reads %r"
                 % (lang, result["stored"]))
-    if _wake_interval_on_disk(server.tmpdir) != before:
+    if _wake_interval_on_disk(server.frame_dir) != before:
         raise AssertionError(
             "the scripts-blocked saves left the interval at %r; it started at %r"
-            % (_wake_interval_on_disk(server.tmpdir), before))
+            % (_wake_interval_on_disk(server.frame_dir), before))
 
     _assert_js_gate(
-        new_context, base_url, "/fleet?frame=live&tab=settings", WAKE_STEP_SEL,
+        new_context, base_url, _settings(server), WAKE_STEP_SEL,
         viewport=VIEWPORT_MIN_SUPPORTED)
 
-    with _no_js_page(new_context, base_url, "/fleet?frame=live&tab=settings",
+    with _no_js_page(new_context, base_url, _settings(server),
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         blocked_number = page.locator(WAKE_NUMBER_SEL).count()
         blocked_unit = page.locator(".fleet-unit").count()
@@ -286,7 +293,7 @@ def test_the_wake_interval_still_saves_with_scripts_blocked_through_the_minutes_
     # a native numeric input fails HTML5 constraint validation, which blocks submission of the
     # entire Settings form. The below-floor state is written to the config file directly,
     # since save_device_config() raises on 30; the file's exact bytes are restored.
-    config_path = device_config.device_config_path(server.tmpdir)
+    config_path = device_config.device_config_path(server.frame_dir)
     with open(config_path, encoding="utf-8") as fh:
         original_bytes = fh.read()
     try:
@@ -294,7 +301,7 @@ def test_the_wake_interval_still_saves_with_scripts_blocked_through_the_minutes_
         doc["wake_interval_s"] = 30
         with open(config_path, "w", encoding="utf-8") as fh:
             json.dump(doc, fh)
-        with _no_js_page(new_context, base_url, "/fleet?frame=live&tab=settings",
+        with _no_js_page(new_context, base_url, _settings(server),
                          viewport=VIEWPORT_MIN_SUPPORTED) as page:
             below_value = page.get_attribute(WAKE_NUMBER_SEL, "value")
         if below_value is not None:
@@ -303,7 +310,7 @@ def test_the_wake_interval_still_saves_with_scripts_blocked_through_the_minutes_
                 "fails HTML5 constraint validation and blocks submission of the ENTIRE "
                 "Settings form" % below_value)
         corrected = _persist_without_js(
-            new_context, base_url, "/fleet?frame=live&tab=settings", "wake_interval_min", "20",
+            new_context, base_url, _settings(server), "wake_interval_min", "20",
             read_back, viewport=VIEWPORT_MIN_SUPPORTED, restore=False, shows_back=False)
         if str(corrected["stored"]) != "20":
             raise AssertionError(
@@ -312,10 +319,10 @@ def test_the_wake_interval_still_saves_with_scripts_blocked_through_the_minutes_
     finally:
         with open(config_path, "w", encoding="utf-8") as fh:
             fh.write(original_bytes)
-    if _wake_interval_on_disk(server.tmpdir) != before:
+    if _wake_interval_on_disk(server.frame_dir) != before:
         raise AssertionError(
             "this check left the interval at %r; it started at %r"
-            % (_wake_interval_on_disk(server.tmpdir), before))
+            % (_wake_interval_on_disk(server.frame_dir), before))
 
 
 def test_stepping_and_typing_the_wake_minutes_reach_disk(new_context, server):
@@ -326,13 +333,13 @@ def test_stepping_and_typing_the_wake_minutes_reach_disk(new_context, server):
     never render beside the control.
     """
     base_url = server.base_url()
-    before = _wake_interval_on_disk(server.tmpdir)
+    before = _wake_interval_on_disk(server.frame_dir)
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     page = None
     try:
         page = context.new_page()
         _login(page, base_url)
-        _set_interval(page, base_url, server.tmpdir, 600)
+        _set_interval(page, server, 600)
         _assert_no_gauge_sentences(page)
 
         page.eval_on_selector(
@@ -343,11 +350,11 @@ def test_stepping_and_typing_the_wake_minutes_reach_disk(new_context, server):
             raise AssertionError("two presses of + did not move 10 min to 12 min / 720 s")
         _wait_for_bar(page)
         _save_via_bar(page)
-        if _wake_interval_on_disk(server.tmpdir) != 720:
+        if _wake_interval_on_disk(server.frame_dir) != 720:
             raise AssertionError(
                 "the stepped value did not reach disk; it reads %r"
-                % (_wake_interval_on_disk(server.tmpdir),))
-        page.goto(base_url + "/fleet?frame=live&tab=settings")
+                % (_wake_interval_on_disk(server.frame_dir),))
+        page.goto(base_url + _settings(server))
         if page.input_value(WAKE_NUMBER_SEL) != "12":
             raise AssertionError("the reloaded page does not show the stepped value")
 
@@ -367,12 +374,12 @@ def test_stepping_and_typing_the_wake_minutes_reach_disk(new_context, server):
             raise AssertionError(
                 "typing 30 into the minutes field left the posted seconds at %r"
                 % (page.input_value(WAKE_SECONDS_SEL),))
-        _set_interval(page, base_url, server.tmpdir, before - before % 60 or 60)
+        _set_interval(page, server, before - before % 60 or 60)
         _ = keyed
     finally:
         try:
             if page is not None:
-                _set_interval(page, base_url, server.tmpdir, before - before % 60 or 60)
+                _set_interval(page, server, before - before % 60 or 60)
         except Exception:
             pass
         context.close()
@@ -386,12 +393,12 @@ def test_the_wake_tile_meets_its_floors_at_360px_in_both_themes(new_context, ser
     canvas colour.
     """
     base_url = server.base_url()
-    before = _wake_interval_on_disk(server.tmpdir)
+    before = _wake_interval_on_disk(server.frame_dir)
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     try:
         page = context.new_page()
         _login(page, base_url)
-        page.goto(base_url + "/fleet?frame=live&tab=settings")
+        page.goto(base_url + _settings(server))
         for selector in ("[data-minutes-step='-1']", "[data-minutes-step='1']"):
             _assert_hit_target(page, selector, "the wake-interval step button on /fleet")
         width_at_360 = page.evaluate(
@@ -441,9 +448,9 @@ def test_the_wake_tile_meets_its_floors_at_360px_in_both_themes(new_context, ser
                     "%s: the caption's text is the canvas colour (%r) — it is not legible"
                     % (theme, sampled["caption"]))
         _set_ui_theme(page, "light")
-        if _wake_interval_on_disk(server.tmpdir) != before:
+        if _wake_interval_on_disk(server.frame_dir) != before:
             raise AssertionError(
                 "this check changed the stored interval (%r, started at %r)"
-                % (_wake_interval_on_disk(server.tmpdir), before))
+                % (_wake_interval_on_disk(server.frame_dir), before))
     finally:
         context.close()

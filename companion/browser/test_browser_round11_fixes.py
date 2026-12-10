@@ -15,6 +15,8 @@ import animation_settle
 import pytest
 
 import fleet_console_support as fx
+from companion_app_server import InProcessAppServer
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion.browser.test_browser_console_helpers import on_console_desktop
 from companion.browser.test_browser_ux_helpers import (
@@ -38,7 +40,7 @@ def _airline_seed(state_dir):
     """Transavia seen on two A320 and one B738, so its type rows are three."""
     seed_state_dir(state_dir)
     now = datetime.now(timezone.utc)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         for index, code in enumerate(("A320", "A320", "B738")):
             history_db.record_runway_event(
                 conn, ts=(now - timedelta(days=index + 1)).isoformat(), hex="tv%04d" % index,
@@ -48,7 +50,7 @@ def _airline_seed(state_dir):
 
 def _look_seed(state_dir):
     seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, theme="band_red_field")
+    device_config.save_device_config(frame_dir(state_dir), theme="band_red_field")
 
 
 def _open(new_context, server, path, viewport, lang="en", theme="light"):
@@ -57,7 +59,7 @@ def _open(new_context, server, path, viewport, lang="en", theme="light"):
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(_COMPLETE, timeout=15000)
     _set_ui_theme(page, theme)
@@ -101,14 +103,23 @@ _SWITCH_GEOMETRY = (
     "  right: k.left - t.left > 12}; })")
 
 
+@pytest.fixture
+def users_only_server(tmp_path):
+    """A server whose fleet holds only the users a test seeds (no default frame, so no
+    extra user owns one)."""
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
+    yield server
+    server.stop()
+
+
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED], ids=["1280", "360"])
 def test_the_users_active_switch_is_a_whole_standard_switch(
-        new_context, app_server_in_process, viewport, theme):
+        new_context, users_only_server, viewport, theme):
     """The knob sits inside a 52x32 track at both ends, a round 24px, and an off switch has
     another fill than an on one (also after the in-place flip), in both themes."""
-    fx.seed_users(app_server_in_process.state_dir)
-    context, page = _open(new_context, app_server_in_process, "/users", viewport, theme=theme)
+    fx.seed_users(users_only_server.state_dir)
+    context, page = _open(new_context, users_only_server, "/users", viewport, theme=theme)
     try:
         before = page.evaluate(_SWITCH_GEOMETRY)
         assert len(before) == 4 and any(row["disabled"] for row in before), before
@@ -240,7 +251,7 @@ def test_the_flights_sort_looks_like_the_airlines_collection_sort(
     try:
         page.locator(".collection-sort > summary").wait_for(state="visible")
         flights = page.evaluate(_TOGGLE_STYLE)
-        page.goto(server.base_url() + "/airlines")
+        page.goto(server.url("/airlines"))
         page.wait_for_function(_COMPLETE, timeout=15000)
         _set_ui_theme(page, theme)
         page.locator(".collection-sort > summary").wait_for(state="visible")
@@ -255,7 +266,7 @@ def test_the_flights_sort_looks_like_the_airlines_collection_sort(
 
 def test_the_flights_sort_menu_works_without_scripts(new_context, make_app_server):
     server = make_app_server(seed=seed_state_dir, fake_providers=True)
-    with _no_js_page(new_context, server.base_url(), "/flights",
+    with _no_js_page(new_context, server, "/flights",
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.locator(".collection-sort > summary").click()
         page.locator('.collection-sort__option:has(input[value="airline"])').click()
@@ -336,9 +347,9 @@ def test_the_calendar_row_links_to_a_look_page_with_its_own_save_bar(
         page.locator(".dirty-bar").wait_for(state="visible")
         page.locator(".dirty-bar__save").click()
         page.wait_for_url("**/display/calendar")
-        saved = device_config.load_device_config(server.state_dir)["calendar_theme_id"]
+        saved = device_config.load_device_config(server.frame_dir)["calendar_theme_id"]
         assert saved in device_config.THEME_IDS, saved
-        assert saved != device_config.load_device_config(server.state_dir)["theme"], saved
+        assert saved != device_config.load_device_config(server.frame_dir)["theme"], saved
         page.locator("a.special-row__edit").click()
         page.wait_for_url("**" + CALENDAR_LOOK)
         page.locator("[data-look-same]").click()
@@ -352,13 +363,13 @@ def test_the_calendar_row_links_to_a_look_page_with_its_own_save_bar(
 
 def test_the_calendar_look_page_saves_without_scripts(new_context, make_app_server):
     server = make_app_server(seed=_look_seed, fake_providers=True)
-    with _no_js_page(new_context, server.base_url(), CALENDAR_LOOK,
+    with _no_js_page(new_context, server, CALENDAR_LOOK,
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.locator("summary.look-edit__summary").click()
         page.locator("label.look-option:has(input[name=calendar_theme_id]:not([value='']))").first.click()
         page.locator(".dirty-bar__save").click()
         page.wait_for_url("**/display/calendar*")
-    assert device_config.load_device_config(server.state_dir)["calendar_theme_id"]
+    assert device_config.load_device_config(server.frame_dir)["calendar_theme_id"]
 
 
 # --- Location: one search, and the save bar over the map ------------------------------
@@ -371,7 +382,7 @@ def _open_place(new_context, server, viewport=VIEWPORT_DESKTOP, lang="en", theme
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/detection")
+    page.goto(server.url("/detection"))
     page.wait_for_function(
         "() => document.documentElement.classList.contains('map-ready')", timeout=15000)
     page.wait_for_function(

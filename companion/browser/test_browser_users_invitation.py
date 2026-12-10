@@ -231,13 +231,13 @@ def test_other_dialogs_keep_their_own_spacing(new_context, app_server_in_process
     server = app_server_in_process
     seed_state_dir(server.state_dir)
     device_config.save_device_config(
-        server.state_dir, display_enabled=True, quiet_hours_enabled=True,
+        server.frame_dir, display_enabled=True, quiet_hours_enabled=True,
         quiet_hours_start="23:00", quiet_hours_end="07:00", wake_interval_s=600)
     context = _context(new_context, server, VIEWPORT_DESKTOP)
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         page.locator("a.home-pill--quiet").click()
         _settled(page, "dialog#dlg-quiet-hours")
         seen = page.evaluate("""() => { const d = document.querySelector('dialog#dlg-quiet-hours');

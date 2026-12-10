@@ -97,7 +97,7 @@ def test_no_script_save_with_both_external_hosts_aborted(new_context, make_app_s
             context.route(pattern, lambda route: (requested.append(route.request.url), route.abort()))
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/detection?mode=runway")
+        page.goto(server.url("/detection?mode=runway"))
         if not page.is_visible(".place-fallback"):
             raise AssertionError("the no-script explanation is not shown")
         if not page.eval_on_selector("#details", "el => el.open"):

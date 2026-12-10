@@ -31,7 +31,8 @@ def _ago(**delta):
 
 def _seed(server, with_counters):
     fx.seed_fleet(server.state_dir)
-    with history_db.open_db(server.state_dir) as conn:
+    # The System view reads the route counters of the frame it is opened for.
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
         if with_counters:
             history_db.record_route_lookups(

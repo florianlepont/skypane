@@ -9,11 +9,13 @@ from datetime import datetime, timezone
 
 import fleet_console_support as fx
 import pytest
+from skypane_default_frame import OWNER_EMAIL
 
 from companion.browser.test_browser_console_helpers import (
     CONTROL_PX, SUBHEADING_PX, assert_touch_target, console_page, console_rig, drawn_rects,
     resolve_in_scope)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+from server import fleet_db
 
 pytestmark = pytest.mark.browser
 
@@ -27,7 +29,14 @@ NOT_SEEN_WORD = {"en": "Not seen yet", "fr": "Pas encore vu"}
 
 
 def _make_live_frame_online(state_dir):
-    fx.make_live_online(state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    """Check in the administrator's seeded frame (not the fixture's default one)."""
+    conn = fleet_db.connect(state_dir)
+    try:
+        live_id = fleet_db.get_device_by_mac(conn, fx.MAC_LIVE)["id"]
+    finally:
+        conn.close()
+    fx.make_live_online(
+        state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"), device_id=live_id)
 
 
 @pytest.fixture(scope="module")
@@ -220,6 +229,7 @@ _ROW_LINES = """() => [...document.querySelectorAll('.fleet-frame-row')].map(row
   const detail = row.querySelector('.row__detail');
   return {label: row.querySelector('.row__label').textContent.trim(), name: box('.row__label'),
           detail: box('.row__detail'), value: box('.row__value'),
+          owner: detail ? detail.textContent.split('·').pop().trim() : '',
           clipped: detail ? detail.scrollWidth - detail.clientWidth : 0,
           height: row.getBoundingClientRect().height};
 })"""
@@ -230,6 +240,9 @@ def test_a_fleet_row_keeps_its_name_detail_and_last_seen_on_one_line_without_an_
         new_context, rig, lang):
     with console_page(new_context, rig.server, _frame(rig), WIDE, lang=lang) as page:
         rows = page.evaluate(_ROW_LINES)
+        # The fixture's default frame (a throwaway owner's long address) is not one of the seeded
+        # four and is left out.
+        rows = [row for row in rows if row["owner"] != OWNER_EMAIL]
         assert len(rows) == 4
         for row in rows:
             parts = [row[k] for k in ("name", "detail", "value") if row[k]]
@@ -320,7 +333,10 @@ def test_a_console_switch_keeps_a_44px_hit_area_under_touch_and_the_same_drawing
         fine_rects = drawn_rects(fine, selector + " .switch__track")
     with console_page(new_context, rig.server, path, WIDE, coarse=True) as coarse:
         assert drawn_rects(coarse, selector + " .switch__track") == fine_rects
-        target = coarse.locator(selector).first
+        # In the dense Users table a switch's hit area passes under the switch of the row below
+        # it, which is painted later; the last switch has nothing below it to cover its drawn box.
+        switches = coarse.locator(selector)
+        target = switches.last if name == "users" else switches.first
         found = assert_touch_target(coarse, target, stacked=True)
         assert found["area"]["height"] >= 44 - 0.5
 

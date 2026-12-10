@@ -181,14 +181,22 @@ def first_view_preview_srcs(device_cfg):
     cfg = device_cfg or {}
     theme_id = departures_safe_theme_id(cfg.get("theme", device_config.DEFAULT_THEME_ID), None)
     departing = theme_preview.FRAME_PREVIEW_STATE_DEPARTING
+    frame_layout = screen_layouts.normalise_layout_id(cfg.get("layout"))
     srcs = []
-    if not offers_pairings(screen_layouts.normalise_layout_id(cfg.get("layout"))):
+    if not offers_pairings(frame_layout):
         srcs.append(theme_preview.frame_preview_src(
             theme_id, departing, theme_preview.FRAME_PREVIEW_SIZE_LARGE))
     srcs.extend(
         theme_preview.frame_preview_src(
             theme_id, departing, theme_preview.FRAME_PREVIEW_SIZE_SMALL, layout=layout_id)
         for layout_id in screen_layouts.LAYOUT_IDS)
+    if offers_pairings(frame_layout):
+        # A giant-layout frame's page also draws one card per pairing.
+        srcs.extend(
+            theme_preview.frame_preview_src(
+                pairing_id, departing, theme_preview.FRAME_PREVIEW_SIZE_SMALL,
+                layout=frame_layout)
+            for pairing_id in look.offered_pairing_ids())
     return srcs
 
 

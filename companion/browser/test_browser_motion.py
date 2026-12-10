@@ -6,6 +6,8 @@ feedback, the tab bar's sliding pill and the spring switch with its tick.
 Every check reads the real served page in a real browser: the computed style, the box the
 browser hit-tests, the classes the script leaves behind.
 """
+from urllib.parse import urlsplit
+
 import pytest
 
 from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
@@ -41,6 +43,16 @@ def server(module_app_server_factory):
     return module_app_server_factory(seed=seed_state_dir, fake_providers=True)
 
 
+def _path(server, route):
+    """The path a plain page route has on the server's frame (`/flights` is
+    `/devices/<id>/flights`)."""
+    return urlsplit(server.url(route)).path
+
+
+def _settings_route(server):
+    return "/fleet?frame=%s&tab=settings" % server.frame_id
+
+
 def _wait(page, body, arg=None):
     """wait_for_function on a function form: the page's CSP refuses string evaluation."""
     page.wait_for_function("(a) => " + body, arg=arg)
@@ -74,14 +86,14 @@ def test_the_tab_pill_ends_under_the_active_tab(new_context, server, viewport):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         _wait_ready(page)
         seen = _settle_geometry(page)
         assert seen["on"], "the script never took over the active pill on Home"
         for target in ("/flights", "/display", "/"):
-            link = page.locator('.tab-bar a.tab-bar__link[href="%s"]' % target)
+            link = page.locator('.tab-bar a.tab-bar__link[href="%s"]' % _path(server, target))
             link.click()
-            page.wait_for_url("**" + target)
+            page.wait_for_url("**" + _path(server, target))
             _wait_ready(page)
             _wait(page, "document.querySelector('.tab-bar').classList.contains('tab-bar--slider')")
             seen = _settle_geometry(page)
@@ -103,13 +115,13 @@ def test_a_cancelled_tab_click_returns_the_pill_to_the_current_tab(new_context, 
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         _wait_ready(page)
         before = _settle_geometry(page)
         _eval(page, "document.addEventListener('click', e => e.preventDefault())")
-        page.locator('.tab-bar a.tab-bar__link[href="/flights"]').click()
+        page.locator('.tab-bar a.tab-bar__link[href="%s"]' % _path(server, "/flights")).click()
         _wait(page, "document.querySelector('.tab-bar__link--active')"
-                    ".getAttribute('href') === '/'")
+                    ".getAttribute('href') === a", _path(server, "/"))
         after = _settle_geometry(page)
         assert abs(after["slider"]["left"] - before["slider"]["left"]) <= 1
         assert abs(after["slider"]["left"] - after["active"]["left"]) <= 1
@@ -119,7 +131,7 @@ def test_a_cancelled_tab_click_returns_the_pill_to_the_current_tab(new_context, 
 
 def test_without_the_script_the_active_tab_keeps_its_own_pill(new_context, server):
     """Scripts blocked: no slider takes over, and the active link paints its own pill."""
-    with _no_js_page(new_context, server.base_url(), "/", viewport=VIEWPORT_PHONE) as page:
+    with _no_js_page(new_context, server, "/", viewport=VIEWPORT_PHONE) as page:
         page.wait_for_selector(".tab-bar__link--active")
         seen = page.evaluate("""() => ({
           on: document.querySelector('.tab-bar').classList.contains('tab-bar--slider'),
@@ -140,7 +152,7 @@ def test_pictures_show_a_placeholder_until_they_load(new_context, server):
         page = context.new_page()
         _login(page, server.base_url())
         page.route("**/gallery/**", lambda route: held.append(route))
-        page.goto(server.base_url() + "/", wait_until="domcontentloaded")
+        page.goto(server.url("/"), wait_until="domcontentloaded")
         page.wait_for_selector(".preview-frame__image", state="attached")
         _wait(page, "document.querySelector('.preview-frame').classList.contains('is-loading')")
         assert held, "the picture request was never made"
@@ -161,7 +173,7 @@ def test_reduced_motion_runs_no_motion(new_context, server):
         page = context.new_page()
         page.add_init_script("(" + _VIBRATE_SPY + ")()")
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/fleet?frame=live&tab=settings")
+        page.goto(server.base_url() + _settings_route(server))
         _wait_ready(page)
         durations = page.evaluate("""() => {
           const out = {};
@@ -203,7 +215,7 @@ def test_the_switch_springs_ticks_and_keeps_its_44px_target(new_context, server,
         page = context.new_page()
         page.add_init_script("(" + _VIBRATE_SPY + ")()")
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/fleet?frame=live&tab=settings")
+        page.goto(server.base_url() + _settings_route(server))
         _wait_ready(page)
         page.wait_for_selector(SWITCH)
         before = page.locator(SWITCH).get_attribute("aria-checked")
@@ -235,7 +247,7 @@ def test_a_press_scales_a_button_and_releases_to_rest(new_context, server):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         _wait_ready(page)
         selector = ".tab-bar__more > summary.tab-bar__link .tab-bar__pill"
         page.wait_for_selector(selector)
@@ -252,7 +264,7 @@ def test_a_press_scales_a_button_and_releases_to_rest(new_context, server):
         context.close()
 
 
-@pytest.mark.parametrize("route", ["/", "/flights", "/fleet?frame=live&tab=settings"])
+@pytest.mark.parametrize("route", ["/", "/flights", "settings"])
 def test_hit_targets_settle_on_the_swept_pages(new_context, server, route):
     """With the motion layer on, the tab links and the page's own controls still own their
     centres once the page has settled, on a phone."""
@@ -260,7 +272,8 @@ def test_hit_targets_settle_on_the_swept_pages(new_context, server, route):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + route)
+        page.goto(server.base_url() + _settings_route(server) if route == "settings"
+                  else server.url(route))
         _wait_ready(page)
         _assert_hit_target(
             page, ".tab-bar a.tab-bar__link", route)

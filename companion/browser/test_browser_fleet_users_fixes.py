@@ -34,8 +34,8 @@ def _page(new_context, server, path, viewport, lang="en", who="admin", theme=Non
         context.add_cookies([{
             "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
             "sameSite": "Strict"}])
-    page.goto(server.base_url() + path.replace("{owned}", seed.owned_id).replace(
-        "{live}", seed.live_id))
+    page.goto(server.url(path.replace("{owned}", seed.owned_id).replace(
+        "{live}", seed.live_id)))
     page.wait_for_function(_SETTLED, timeout=15000)
     return context, page, seed
 

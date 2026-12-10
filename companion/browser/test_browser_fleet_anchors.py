@@ -339,7 +339,9 @@ def test_a_desktop_shows_every_section_in_one_column_and_no_anchors(
 def test_the_unsaved_changes_bar_shows_in_the_settings_section(new_context, app_server_in_process):
     context, page = _open(new_context, app_server_in_process, PHONE, "en", "&tab=settings")
     try:
-        page.locator("#wake-interval-m").fill("15")
+        # A value other than the stored one, so the form really changes.
+        current = page.locator("#wake-interval-m").input_value()
+        page.locator("#wake-interval-m").fill("30" if current == "15" else "15")
         page.locator("[data-dirty-bar]").wait_for(state="visible")
     finally:
         context.close()
@@ -352,7 +354,7 @@ def test_a_frame_with_no_picture_shows_a_designed_empty_state(
     page = context.new_page()
     try:
         _login(page, app_server_in_process.base_url())
-        page.goto(app_server_in_process.base_url() + "/")
+        page.goto(app_server_in_process.url("/"))
         page.wait_for_function(_SETTLED, timeout=15000)
         _set_ui_theme(page, theme)
         empty = page.locator(".preview-empty")

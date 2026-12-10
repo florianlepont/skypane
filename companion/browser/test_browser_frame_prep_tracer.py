@@ -25,7 +25,7 @@ import nvs_decode
 import skypane_frame_set as built
 from companion import page_policy
 from companion.console import prepare as console_prepare
-from server import device_dirs, fleet_db, hardware
+from server import fleet_db, hardware
 from server.firmware import frame_set
 
 pytestmark = pytest.mark.browser
@@ -280,19 +280,16 @@ def test_no_write_before_prepare_click_and_no_address_is_typed(start):
 
 
 _REFUSALS = (
-    pytest.param(fx.MAC_OWNED, False, "already registered", id="registered"),
-    pytest.param(fx.MAC_PENDING, False, "already waiting to be paired", id="pending"),
-    pytest.param(fx.MAC_RETIRED, False, "was retired", id="retired"),
-    pytest.param(fx.MAC_LIVE, False, "live frame", id="live-device-row"),
-    pytest.param(CHIP_MAC, True, "live frame", id="live-recorded-only-in-the-state-root"),
+    pytest.param(fx.MAC_OWNED, "already registered", id="registered"),
+    pytest.param(fx.MAC_PENDING, "already waiting to be paired", id="pending"),
+    pytest.param(fx.MAC_RETIRED, "was retired", id="retired"),
+    pytest.param(fx.MAC_LIVE, "already registered", id="registered-first-frame"),
 )
 
 
-@pytest.mark.parametrize("mac, record_live, wording", _REFUSALS)
-def test_refused_mac_resets_chip(start, mac, record_live, wording):
+@pytest.mark.parametrize("mac, wording", _REFUSALS)
+def test_refused_mac_resets_chip(start, mac, wording):
     rig = start(mac)
-    if record_live:
-        device_dirs.record_live_macs(rig.server.state_dir, {mac})
     before_devices = _device_rows(rig.server.state_dir, mac)
     before_pending = _pending_rows(rig.server.state_dir, mac)
     _open(rig)

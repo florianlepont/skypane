@@ -8,6 +8,7 @@ Calendar views as one group of rows with a dashed add row instead of a titled ca
 """
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
@@ -45,6 +46,7 @@ _PROBE = """() => {
 
 
 def _seed(state_dir):
+    state_dir = frame_dir(state_dir)
     seed_state_dir(state_dir)
     assert colour_rules.add_rule(state_dir, "prefix", "TVF", "white") == colour_rules.ADD_OK_NEW
 
@@ -55,7 +57,7 @@ def _open(new_context, server, viewport, lang, route, theme="light"):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_function(_SETTLED, timeout=15000)
     page.locator(NAV + ".is-enhanced").wait_for(state="visible")
     _set_ui_theme(page, theme)
@@ -127,7 +129,7 @@ def test_special_looks_and_calendar_are_one_group_with_a_dashed_add_row(new_cont
         assert measured["groupRows"] >= 1 and not measured["addInGroup"], measured
         assert measured["addBorder"] == "dashed" and measured["addBelow"], measured
         assert measured["addHeight"] >= 44 - 0.5, measured
-        page.goto(server.base_url() + layout.DISPLAY_CALENDAR_ROUTE)
+        page.goto(server.url(layout.DISPLAY_CALENDAR_ROUTE))
         page.wait_for_function(_SETTLED, timeout=15000)
         connect = page.locator("#personalisation-calendar a.calendar-manage--primary")
         assert connect.inner_text().strip() == (

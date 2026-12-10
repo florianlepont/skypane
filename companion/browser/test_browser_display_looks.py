@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import animation_settle
 import pytest
 
+from skypane_default_frame import frame_dir
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP,
@@ -33,15 +34,21 @@ ARRIVALS = '[data-look-usage="arrivals"]'
 
 def _seed(state_dir):
     seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, theme="band_red_field")
+    device_config.save_device_config(frame_dir(state_dir), theme="band_red_field")
 
 
-def _open_display(new_context, base_url, viewport, lang="en", route=layout.DISPLAY_ROUTE):
+def _scoped(server, route):
+    """`route` as it is served for the server's default frame (path and query, no origin)."""
+    return server.url(route)[len(server.base_url()):]
+
+
+def _open_display(new_context, server, viewport, lang="en", route=layout.DISPLAY_ROUTE):
+    base_url = server.base_url()
     context = new_context(viewport=viewport)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     page = context.new_page()
     _login(page, base_url)
-    page.goto(base_url + route)
+    page.goto(server.url(route))
     if route in (layout.DISPLAY_ROUTE, layout.DISPLAY_ARRIVALS_ROUTE):
         page.locator(SHEET + "[data-look-inline]").wait_for(state="visible")
     elif route == layout.DISPLAY_CALENDAR_LOOK_ROUTE:
@@ -89,7 +96,7 @@ def test_picker_choices_swap_the_picture_live(new_context, make_app_server):
     that theme's full-frame preview, rewrites the read-back, raises the dirty bar, and the image
     really loads"""
     server = make_app_server(seed=_seed)
-    context, page = _open_display(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open_display(new_context, server, VIEWPORT_DESKTOP)
     try:
         sheet = page.locator(SHEET)
         assert sheet.get_attribute("role") is None
@@ -102,7 +109,7 @@ def test_picker_choices_swap_the_picture_live(new_context, make_app_server):
         page.click(_axis("colour", "blue"))
         assert _checked(page, "theme") == "band_blue_field"
         src = _picture_src(page, DEPARTURES)
-        assert src.startswith("/frame-preview/band_blue_field.png?state=departing")
+        assert src.startswith(_scoped(server, "/frame-preview/band_blue_field.png?state=departing"))
         page.wait_for_function(
             "() => document.querySelector('%s img.look-frame__image').alt.endsWith('%s')" % (
                 DEPARTURES, "Blue, stripe on soft"), timeout=10000)
@@ -111,7 +118,8 @@ def test_picker_choices_swap_the_picture_live(new_context, make_app_server):
             " return i.complete && i.naturalWidth === 600; }" % DEPARTURES)
         page.locator("[data-dirty-bar]").wait_for(state="visible")
         # Arrivals follow departures until they get a look of their own.
-        assert _picture_src(page, ARRIVALS).startswith("/frame-preview/band_blue_field.png?state=arriving")
+        assert _picture_src(page, ARRIVALS).startswith(
+            _scoped(server, "/frame-preview/band_blue_field.png?state=arriving"))
     finally:
         context.close()
 
@@ -133,7 +141,7 @@ def test_combinations_without_a_theme_stay_visible_greyed_with_their_reason(
     full one) stays in its row, greyed and disabled, with the reason written under the row; the
     row is never removed; the new yellow looks (black text in the stripe) are reachable"""
     server = make_app_server(seed=_seed)
-    context, page = _open_display(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open_display(new_context, server, VIEWPORT_DESKTOP)
     try:
         _show_tab(page, "arrivals")
         page.locator(SHEET + " button.switch").wait_for(state="visible")
@@ -171,7 +179,7 @@ def test_the_colour_row_is_greyed_with_a_reason_on_plain_white_paper(new_context
     """on a white background with no stripe the colour changes nothing: the colour row stays
     but is disabled with its reason; choosing a background or a stripe enables it again"""
     server = make_app_server(seed=_seed)
-    context, page = _open_display(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open_display(new_context, server, VIEWPORT_DESKTOP)
     try:
         def colours_disabled():
             return [off for _value, off in _axis_state(page, "colour")]
@@ -197,7 +205,7 @@ def test_calendar_look_page_picker_is_in_the_page_and_works_from_the_keyboard(
     picker's choices check a calendar theme radio; Cancel leads back to the Calendar list"""
     server = make_app_server(seed=_seed)
     context, page = _open_display(
-        new_context, server.base_url(), VIEWPORT_DESKTOP, route=layout.DISPLAY_CALENDAR_LOOK_ROUTE)
+        new_context, server, VIEWPORT_DESKTOP, route=layout.DISPLAY_CALENDAR_LOOK_ROUTE)
     try:
         assert page.locator(SHEET).get_attribute("role") is None
         assert page.locator("dialog[open]").count() == 0
@@ -216,7 +224,7 @@ def test_calendar_look_page_picker_is_in_the_page_and_works_from_the_keyboard(
             timeout=5000)
         with page.expect_navigation():
             page.click(".dirty-bar a.dirty-bar__cancel")
-        assert urlsplit(page.url).path == layout.DISPLAY_CALENDAR_ROUTE
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_CALENDAR_ROUTE)
     finally:
         context.close()
 
@@ -226,14 +234,14 @@ def test_save_bar_persists_the_new_look_and_same_as_departures(new_context, make
     form, for departures and for an arrivals override, and turning "Same as departures" back on
     saves the clear signal"""
     server = make_app_server(seed=_seed)
-    context, page = _open_display(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open_display(new_context, server, VIEWPORT_DESKTOP)
     try:
         page.click(_axis("colour", "green"))
         page.click(_axis("background", "paper"))
         page.click(_axis("stripe", "soft"))
         _save_via_bar(page, timeout=30000)
-        assert device_config.load_device_config(server.state_dir)["theme"] == "band_green_light"
-        assert urlsplit(page.url).path == layout.DISPLAY_ROUTE
+        assert device_config.load_device_config(server.frame_dir)["theme"] == "band_green_light"
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_ROUTE)
         page.wait_for_function(
             "() => document.querySelector('%s img.look-frame__image').alt.endsWith('%s')" % (
                 DEPARTURES, "Green, soft stripe"), timeout=10000)
@@ -243,15 +251,15 @@ def test_save_bar_persists_the_new_look_and_same_as_departures(new_context, make
         page.click(_axis("colour", "black"))
         page.click(_axis("background", "soft"))
         _save_via_bar(page, timeout=30000)
-        saved = device_config.load_device_config(server.state_dir)
+        saved = device_config.load_device_config(server.frame_dir)
         assert (saved["theme"], saved["theme_arriving"]) == ("band_green_light", "grey")
-        assert urlsplit(page.url).path == layout.DISPLAY_ARRIVALS_ROUTE
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_ARRIVALS_ROUTE)
 
         page.locator(SHEET + "[data-look-inline]").wait_for(state="visible")
         page.click(SHEET + " button.switch")
         assert page.locator(SHEET + " button.switch").get_attribute("aria-checked") == "true"
         _save_via_bar(page, timeout=30000)
-        assert device_config.load_device_config(server.state_dir)["theme_arriving"] is None
+        assert device_config.load_device_config(server.frame_dir)["theme_arriving"] is None
     finally:
         context.close()
 
@@ -262,12 +270,12 @@ def test_add_a_special_look_is_a_page_that_posts_a_rule(new_context, make_app_se
     the floating bar adds the rule with that look; Cancel returns to the list"""
     server = make_app_server(seed=_seed)
     context, page = _open_display(
-        new_context, server.base_url(), VIEWPORT_DESKTOP, route=layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
+        new_context, server, VIEWPORT_DESKTOP, route=layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
     cards = "form#special-look-form label.look-pick__card"
     try:
         with page.expect_navigation():
             page.click(".special-add__summary")
-        assert urlsplit(page.url).path == layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE)
         page.locator(cards).first.wait_for(state="visible")
         assert page.locator(
             "[data-look-axes-host], .look-frame__image, .form-page__preview").count() == 0
@@ -279,7 +287,7 @@ def test_add_a_special_look_is_a_page_that_posts_a_rule(new_context, make_app_se
         page.once("dialog", lambda dialog: dialog.accept())
         with page.expect_navigation():
             page.click(".dirty-bar a.dirty-bar__cancel")
-        assert urlsplit(page.url).path == layout.DISPLAY_SPECIAL_LOOKS_ROUTE
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
         page.locator(".special-add__summary").wait_for(state="visible")
         with page.expect_navigation():
             page.click(".special-add__summary")
@@ -291,8 +299,8 @@ def test_add_a_special_look_is_a_page_that_posts_a_rule(new_context, make_app_se
         assert _checked(page, "rule_theme_id") == "band_blue_light"
         with page.expect_navigation():
             page.click('.dirty-bar button[type="submit"]')
-        assert urlsplit(page.url).path == layout.DISPLAY_SPECIAL_LOOKS_ROUTE
-        rows = colour_rules.rule_rows(colour_rules.load_colour_rules(server.state_dir))
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
+        rows = colour_rules.rule_rows(colour_rules.load_colour_rules(server.frame_dir))
         assert ("prefix", "AFR", "band_blue_light") in [row[:3] for row in rows]
     finally:
         context.close()
@@ -303,13 +311,13 @@ def test_edit_a_special_look_is_a_page_that_replaces_the_rule(new_context, make_
     and saving replaces that rule's look without adding another"""
     server = make_app_server(seed=_seed)
     assert colour_rules.add_rule(
-        server.state_dir, "prefix", "TVF", "white") == colour_rules.ADD_OK_NEW
+        server.frame_dir, "prefix", "TVF", "white") == colour_rules.ADD_OK_NEW
     context, page = _open_display(
-        new_context, server.base_url(), VIEWPORT_DESKTOP, route=layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
+        new_context, server, VIEWPORT_DESKTOP, route=layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
     try:
         with page.expect_navigation():
             page.click('li.rule-row a.special-row__edit[href$="rule_key=TVF"]')
-        assert urlsplit(page.url).path == layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE)
         assert page.locator(".dirty-bar__message").inner_text() == "Edit special look"
         assert page.input_value('input[name="rule_key"]') == "TVF"
         assert _checked(page, "rule_theme_id") == "white"
@@ -321,7 +329,7 @@ def test_edit_a_special_look_is_a_page_that_replaces_the_rule(new_context, make_
         with page.expect_navigation():
             page.click('.dirty-bar button[type="submit"]')
         rows = [row[:3] for row in colour_rules.rule_rows(
-            colour_rules.load_colour_rules(server.state_dir))]
+            colour_rules.load_colour_rules(server.frame_dir))]
         tvf = [row for row in rows if row[:2] == ("prefix", "TVF")]
         assert len(tvf) == 1 and tvf[0][2] == "green_light"
     finally:
@@ -336,7 +344,7 @@ def test_on_phones_the_calendar_look_page_has_no_sheet_and_nothing_overflows(
     sideways"""
     server = make_app_server(seed=_seed)
     context, page = _open_display(
-        new_context, server.base_url(), viewport, route=layout.DISPLAY_CALENDAR_LOOK_ROUTE)
+        new_context, server, viewport, route=layout.DISPLAY_CALENDAR_LOOK_ROUTE)
     try:
         overflow = _assert_no_page_overflow(page, "calendar look", viewport["width"])
         assert not overflow, overflow
@@ -363,7 +371,7 @@ def test_on_phones_the_picker_sits_under_the_picture_and_nothing_overflows(
     in the page at the full content width, every choice at least 44px tall, and no sideways scroll,
     on both tabs"""
     server = make_app_server(seed=_seed)
-    context, page = _open_display(new_context, server.base_url(), viewport)
+    context, page = _open_display(new_context, server, viewport)
     try:
         for usage in ("departures", "arrivals"):
             _show_tab(page, usage)
@@ -390,7 +398,7 @@ def test_desktop_layout_has_no_overflow_and_44px_targets(new_context, make_app_s
     card on the right and level with it; the page does not scroll sideways, and every choice is
     at least 44px in both directions"""
     server = make_app_server(seed=_seed)
-    context, page = _open_display(new_context, server.base_url(), VIEWPORT_DESKTOP, lang=lang)
+    context, page = _open_display(new_context, server, VIEWPORT_DESKTOP, lang=lang)
     try:
         overflow = _assert_no_page_overflow(page, "display", VIEWPORT_DESKTOP["width"])
         assert not overflow, overflow
@@ -417,7 +425,7 @@ def test_the_new_special_look_page_fits_a_phone(new_context, make_app_server, vi
     scrolling, every card is at least 44px tall, and nothing overflows"""
     server = make_app_server(seed=_seed)
     context, page = _open_display(
-        new_context, server.base_url(), viewport, route=layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE)
+        new_context, server, viewport, route=layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE)
     try:
         page.locator("form#special-look-form label.look-pick__card").first.wait_for(state="visible")
         page.wait_for_function(

@@ -9,6 +9,7 @@ background refresh swaps (which keeps the ages current). Also checks that Displa
 pages, shows no visible freshness line while keeping its hidden refresh marker.
 """
 import pytest
+from skypane_default_frame import frame_dir
 
 import companion.test_view_pages_helpers as vp
 from companion import auth
@@ -26,7 +27,9 @@ SECTION = 'section[aria-labelledby="home-flights"]'
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
     """A read-only server seeded with every flight variant and one repeated pass."""
-    return module_app_server_factory(seed=vp.seed_home_tile_variety, fake_providers=True)
+    return module_app_server_factory(
+        seed=lambda state_dir: vp.seed_home_tile_variety(frame_dir(state_dir)),
+        fake_providers=True)
 
 
 def _open_home(new_context, server, viewport, lang="en"):
@@ -35,7 +38,7 @@ def _open_home(new_context, server, viewport, lang="en"):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/")
+    page.goto(server.url("/"))
     page.locator(TILE).first.wait_for(state="visible")
     return context, page
 
@@ -89,7 +92,7 @@ def test_the_heading_row_and_its_link_are_44px(new_context, server):
             "  return {row: h.height, link: [l.width, l.height], labelRight: t.right, linkLeft: l.left}; }")
         assert seen["row"] >= 44 and seen["link"][1] >= 44 and seen["link"][0] >= 44, seen
         assert seen["labelRight"] <= seen["linkLeft"], seen
-        assert page.locator(".home-strip__more").get_attribute("href") == "/flights"
+        assert page.locator(".home-strip__more").get_attribute("href") == "/devices/%s/flights" % server.frame_id
     finally:
         context.close()
 
@@ -97,7 +100,7 @@ def test_the_heading_row_and_its_link_are_44px(new_context, server):
 def test_tiles_render_with_scripts_blocked(new_context, server):
     """The tiles are server-rendered: with scripts blocked a phone still gets five tiles with
     their captions; only the heading's link goes to Flights."""
-    with _no_js_page(new_context, server.base_url(), "/", viewport=VIEWPORT_PHONE) as page:
+    with _no_js_page(new_context, server, "/", viewport=VIEWPORT_PHONE) as page:
         assert page.locator(TILE).count() == 5
         assert page.locator("%s figcaption span" % TILE).first.is_visible()
         assert page.locator("%s a" % SECTION).count() == 1
@@ -109,7 +112,7 @@ def test_desktop_shows_the_same_tiles(new_context, server):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         page.locator(TILE).first.wait_for(state="visible")
         seen = page.evaluate(
             "() => ({tiles: [...document.querySelectorAll('figure.home-strip__tile')].map("
@@ -183,7 +186,7 @@ def test_display_shows_no_freshness_line_but_keeps_the_refresh_marker(
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/display")
+        page.goto(server.url("/display"))
         page.locator(".page-header h1").wait_for(state="visible")
         header_text = page.locator(".page-header").inner_text()
         assert visible_word not in header_text, header_text

@@ -36,7 +36,7 @@ def _open(new_context, server):
     Hosts(context)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/detection")
+    page.goto(server.url("/detection"))
     page.wait_for_function(
         "() => document.documentElement.classList.contains('map-ready')", timeout=15000)
     return page

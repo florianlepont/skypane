@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from skypane_default_frame import frame_dir
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_PHONE, _login, _no_js_page, seed_state_dir,
 )
@@ -46,18 +47,29 @@ _RECORDER = """() => {
 }""" % COUNTDOWN
 
 
+def _seed_frame(state_dir):
+    """The shared seed, written into the default frame's own directory."""
+    seed_state_dir(state_dir)
+
+
 def _seed_checkin(minutes_ago):
     """A frame that checked in `minutes_ago` minutes ago on a five-minute cadence."""
     def seed(state_dir):
+        frame = frame_dir(state_dir)
         seed_state_dir(state_dir)
         device_config.save_device_config(
-            state_dir, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=300)
+            frame, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=300)
         stamp = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
-        with history_db.open_db(state_dir) as conn:
+        with history_db.open_db(frame) as conn:
             history_db.record_device_health(
                 conn, stamp.isoformat(), battery_mv=4100, fw_version="1.0.0",
                 boot_reason="wake", rssi="-60")
     return seed
+
+
+def _route(server, path):
+    """`path` as the server serves it for its default frame (no origin)."""
+    return server.url(path)[len(server.base_url()):]
 
 
 def _wait(page, body, arg=None, timeout=15000):
@@ -106,8 +118,8 @@ def test_the_countdown_counts_up_once_and_ends_at_the_servers_text(new_context, 
     server = make_app_server(seed=_seed_checkin(0.4), fake_providers=True)
     context, page = _open(new_context, server, "/")
     try:
-        served = _served_countdown(page, server.base_url() + "/")
-        _goto_recorded(page, server.base_url() + "/")
+        served = _served_countdown(page, server.url("/"))
+        _goto_recorded(page, server.url("/"))
         _wait(page, "window.__texts.length > 0")
         _wait(page, "window.__texts.length > 2 && document.querySelector(a.sel).textContent"
                     " === a.served", {"sel": COUNTDOWN, "served": served})
@@ -124,7 +136,7 @@ def test_the_countdown_counts_up_once_and_ends_at_the_servers_text(new_context, 
     finally:
         context.close()
 
-    with _no_js_page(new_context, server.base_url(), "/", viewport=VIEWPORT_PHONE) as page:
+    with _no_js_page(new_context, server.base_url(), _route(server, "/"), viewport=VIEWPORT_PHONE) as page:
         assert page.locator(COUNTDOWN).inner_text() == served
 
 
@@ -139,7 +151,7 @@ def test_the_countdown_ticks_down_in_its_last_minute_without_any_roll(
     server = make_app_server(seed=_seed_checkin(4.4), fake_providers=True)
     context, page = _open(new_context, server, "/")
     try:
-        _goto_recorded(page, server.base_url() + "/")
+        _goto_recorded(page, server.url("/"))
         _wait(page, "window.__texts.length > 0")
         _wait(page, "(() => { const n = window.__texts.map(t => parseInt(t.match(/\\d+/)[0], 10));"
                     " let falls = 0; for (let i = 1; i < n.length; i++) { if (n[i] < n[i - 1]) falls++; }"
@@ -173,9 +185,9 @@ def test_a_minute_less_rolls_the_countdown_once(new_context, make_app_server):
     server = make_app_server(seed=_seed_checkin(2.8), fake_providers=True)
     context, page = _open(new_context, server, "/")
     try:
-        _goto_recorded(page, server.base_url() + "/")
+        _goto_recorded(page, server.url("/"))
         _wait(page, "window.__texts.length > 0")
-        served = _served_countdown(page, server.base_url() + "/")
+        served = _served_countdown(page, server.url("/"))
         _wait(page, "document.querySelector(a.sel).textContent === a.served",
               {"sel": COUNTDOWN, "served": served})
         assert _number(served) == 2, served
@@ -195,8 +207,8 @@ def test_reduced_motion_leaves_the_countdown_as_text_only(new_context, make_app_
     server = make_app_server(seed=_seed_checkin(4.4), fake_providers=True)
     context, page = _open(new_context, server, "/", reduced=True)
     try:
-        served = _served_countdown(page, server.base_url() + "/")
-        _goto_recorded(page, server.base_url() + "/")
+        served = _served_countdown(page, server.url("/"))
+        _goto_recorded(page, server.url("/"))
         _wait(page, "window.__texts.length >= 3", timeout=20000)
         seen = _eval(page, "window.__texts")
         assert _number(seen[0]) >= _number(served) - 2, (seen, served)
@@ -221,7 +233,7 @@ def test_an_overdue_refresh_pulses_for_a_while_then_rests(new_context, make_app_
     server = make_app_server(seed=_seed_checkin(5.2), fake_providers=True)
     context, page = _open(new_context, server, "/")
     try:
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         _wait(page, "!!document.querySelector(a)", _WAITING)
         _wait(page, "document.getAnimations().some(x => x.effect"
                     " && x.effect.target === document.querySelector(a))", _WAITING)
@@ -240,7 +252,7 @@ def test_reduced_motion_shows_an_overdue_refresh_without_any_pulse(new_context, 
     server = make_app_server(seed=_seed_checkin(5.2), fake_providers=True)
     context, page = _open(new_context, server, "/", reduced=True)
     try:
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         _wait(page, "document.readyState === 'complete'")
         _wait(page, "!!document.querySelector(a)", _WAITING)
         assert page.evaluate(_WAITING_ANIMATIONS, _WAITING) == []
@@ -279,10 +291,10 @@ def test_a_new_flight_slides_in_at_the_start_and_everything_ends_in_place(
     server = make_app_server(seed=_seed_checkin(1), fake_providers=True)
     context, page = _open(new_context, server, "/")
     try:
-        _goto_recorded(page, server.base_url() + "/")
+        _goto_recorded(page, server.url("/"))
         _wait(page, "document.getAnimations().every(a => !Number.isFinite(a.effect.getComputedTiming().endTime) || a.playState !== 'running')")
         before = page.evaluate(_ROW_BOXES)
-        _record_a_detection(server.tmpdir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
+        _record_a_detection(server.frame_dir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
         _request_refresh(page)
         _wait(page, "document.querySelector(a).textContent.includes('NEWDET')", HOME_ROWS)
         moves = [a for a in _eval(page, "window.__animations") if a["tag"] == "FIGURE"]
@@ -310,8 +322,8 @@ def test_reduced_motion_brings_a_new_flight_in_without_any_slide(new_context, ma
     server = make_app_server(seed=_seed_checkin(1), fake_providers=True)
     context, page = _open(new_context, server, "/", reduced=True)
     try:
-        _goto_recorded(page, server.base_url() + "/")
-        _record_a_detection(server.tmpdir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
+        _goto_recorded(page, server.url("/"))
+        _record_a_detection(server.frame_dir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
         _request_refresh(page)
         _wait(page, "document.querySelector(a).textContent.includes('NEWDET')", HOME_ROWS)
         assert _eval(page, "window.__animations") == []
@@ -338,11 +350,11 @@ def test_a_live_update_of_home_never_replays_the_page_opening(new_context, make_
     context, page = _open(new_context, server, "/")
     try:
         page.context.add_init_script("(" + _CSS_RECORDER + ")()")
-        _goto_recorded(page, server.base_url() + "/")
+        _goto_recorded(page, server.url("/"))
         _wait(page, "window.__css.some(e => e.name === 'skypane-reveal-fade')")
         _wait(page, "!document.querySelector('main[data-page-open]') && " + _QUIET)
         mark = _eval(page, "window.__css.length")
-        _record_a_detection(server.tmpdir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
+        _record_a_detection(server.frame_dir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
         _request_refresh(page)
         _wait(page, "document.querySelector(a).textContent.includes('NEWDET')", HOME_ROWS)
         _wait(page, _QUIET)
@@ -352,7 +364,7 @@ def test_a_live_update_of_home_never_replays_the_page_opening(new_context, make_
         button = page.locator(".home-pill--switch button[role='switch']").first
         was = button.get_attribute("aria-checked")
         with page.expect_response(lambda r: r.request.method == "GET"
-                                  and r.url.rstrip("/") == server.base_url()):
+                                  and r.url.rstrip("/") == server.url("/").rstrip("/")):
             button.click()
         _wait(page, "document.querySelector(\".home-pill--switch button[role='switch']\")"
                     ".getAttribute('aria-checked') !== a"
@@ -368,16 +380,16 @@ def test_a_live_update_of_home_never_replays_the_page_opening(new_context, make_
 CARD = "li.history-card"
 
 
-def _count_refreshes(page, base_url):
+def _count_refreshes(page, server):
     seen = []
     page.on("request", lambda request: seen.append(request.url) if (
-        request.url.split("?")[0] == base_url + "/flights"
+        request.url.split("?")[0] == server.url("/flights")
         and request.headers.get("x-requested-with") == "freshness") else None)
     return seen
 
 
-def _flights_ready(page, base_url):
-    _goto_recorded(page, base_url + "/flights")
+def _flights_ready(page, server):
+    _goto_recorded(page, server.url("/flights"))
     _wait(page, "document.querySelector(a) !== null", CARD)
     # A cross-document view transition may still own the pixels just after the navigation.
     _wait(page, "(() => { const card = document.querySelector(a);"
@@ -401,11 +413,11 @@ def test_a_pull_past_the_threshold_refreshes_once_and_the_list_comes_back(
     """Dragging the list down from the top shows the indicator, a release past the threshold
     asks for exactly one refresh, then the indicator goes and the cards enter one after the
     other; a short pull does nothing."""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context, page = _open(new_context, server, "/flights")
     try:
-        refreshes = _count_refreshes(page, server.base_url())
-        x, y = _flights_ready(page, server.base_url())
+        refreshes = _count_refreshes(page, server)
+        x, y = _flights_ready(page, server)
         mouse = _drag(page, x, y, 60)
         mouse.up()
         _wait(page, "document.querySelector('.history-cards').style.transform === ''")
@@ -434,10 +446,10 @@ def test_a_pull_past_the_threshold_refreshes_once_and_the_list_comes_back(
 def test_a_refreshed_list_plays_one_entrance_not_two(new_context, make_app_server):
     """after a pull the cards enter one after the other and the group holding them does not
     replay the page-opening entrance as well; the spinner is a finite animation"""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context, page = _open(new_context, server, "/flights")
     try:
-        x, y = _flights_ready(page, server.base_url())
+        x, y = _flights_ready(page, server)
         _wait(page, "document.getAnimations().every(a => !Number.isFinite("
                     "a.effect.getComputedTiming().endTime) || a.playState !== 'running')")
         page.evaluate("() => { window.__css = [];"
@@ -451,7 +463,7 @@ def test_a_refreshed_list_plays_one_entrance_not_two(new_context, make_app_serve
                       "  if (this.classList.contains('pull-indicator__icon')) { window.__spins.push(o); }"
                       "  return real.call(this, f, o); }; }")
         # A flight arrives while the page is open, so the refresh swaps the list.
-        with history_db.open_db(server.state_dir) as conn:
+        with history_db.open_db(server.frame_dir) as conn:
             history_db.record_runway_event(
                 conn, ts=datetime.now(timezone.utc).isoformat(), hex="4c9999",
                 callsign="AFR9999", airline="Air France", origin="ORY", destination="NCE",
@@ -471,11 +483,11 @@ def test_a_refreshed_list_plays_one_entrance_not_two(new_context, make_app_serve
 
 
 def test_a_pull_that_starts_scrolled_down_does_not_refresh(new_context, make_app_server):
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context, page = _open(new_context, server, "/flights")
     try:
-        refreshes = _count_refreshes(page, server.base_url())
-        x, y = _flights_ready(page, server.base_url())
+        refreshes = _count_refreshes(page, server)
+        x, y = _flights_ready(page, server)
         page.evaluate("() => window.scrollTo(0, 300)")
         _wait(page, "window.scrollY > 100")
         box = page.locator(CARD).nth(3).bounding_box()
@@ -491,11 +503,11 @@ def test_a_pull_that_starts_scrolled_down_does_not_refresh(new_context, make_app
 def test_a_touch_drag_at_the_top_refreshes_once(new_context, make_app_server):
     """The same gesture with a finger: the browser leaves a downward drag at the top to the
     page."""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context, page = _open(new_context, server, "/flights", has_touch=True)
     try:
-        refreshes = _count_refreshes(page, server.base_url())
-        x, y = _flights_ready(page, server.base_url())
+        refreshes = _count_refreshes(page, server)
+        x, y = _flights_ready(page, server)
         cdp = context.new_cdp_session(page)
         cdp.send("Input.dispatchTouchEvent", {
             "type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
@@ -512,11 +524,11 @@ def test_a_touch_drag_at_the_top_refreshes_once(new_context, make_app_server):
 def test_reduced_motion_pulls_without_any_animation(new_context, make_app_server):
     """With reduced motion the gesture still refreshes once, but the list never moves and no
     animation is started."""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context, page = _open(new_context, server, "/flights", reduced=True)
     try:
-        refreshes = _count_refreshes(page, server.base_url())
-        x, y = _flights_ready(page, server.base_url())
+        refreshes = _count_refreshes(page, server)
+        x, y = _flights_ready(page, server)
         mouse = _drag(page, x, y, 160)
         assert _eval(page, "document.querySelector('.history-cards').style.transform") == ""
         mouse.up()
@@ -530,11 +542,11 @@ def test_reduced_motion_pulls_without_any_animation(new_context, make_app_server
 
 def test_a_pull_inside_an_open_dialog_page_does_nothing(new_context, make_app_server):
     """With a dialog open the page behind it does not take the drag."""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context, page = _open(new_context, server, "/flights")
     try:
-        refreshes = _count_refreshes(page, server.base_url())
-        x, y = _flights_ready(page, server.base_url())
+        refreshes = _count_refreshes(page, server)
+        x, y = _flights_ready(page, server)
         page.evaluate("() => { const d = document.createElement('dialog');"
                       " document.body.appendChild(d); d.show(); }")
         mouse = _drag(page, x, y, 160)

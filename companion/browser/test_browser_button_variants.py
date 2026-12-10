@@ -16,6 +16,11 @@ from companion.browser.test_browser_ux_helpers import (
 
 pytestmark = pytest.mark.browser
 
+
+def _seed(state_dir):
+    seed_state_dir(state_dir)
+
+
 # Pages that link different sets of area stylesheets (the airline editor links no console sheet).
 ROUTES = ("/airlines/manage", "/flights", "/airlines", "/display", "/account")
 
@@ -43,12 +48,12 @@ _PAINT = """() => {
 @pytest.mark.parametrize("theme", UI_THEMES_EXPLICIT)
 @pytest.mark.parametrize("route", ROUTES)
 def test_a_button_variant_paints_the_same_on_every_page(new_context, make_app_server, route, theme):
-    server = make_app_server(seed=seed_state_dir)
+    server = make_app_server(seed=_seed)
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + route)
+        page.goto(server.url(route))
         page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
         _set_ui_theme(page, theme)
         paint = page.evaluate(_PAINT)
@@ -66,12 +71,12 @@ def test_a_button_variant_paints_the_same_on_every_page(new_context, make_app_se
 @pytest.mark.parametrize("theme", UI_THEMES_EXPLICIT)
 def test_save_and_continue_is_the_primary_of_the_unsaved_changes_question(
         new_context, make_app_server, theme):
-    server = make_app_server(seed=seed_state_dir)
+    server = make_app_server(seed=_seed)
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
         _set_ui_theme(page, theme)
         paint = page.evaluate("""() => {
@@ -90,7 +95,7 @@ def test_save_and_continue_is_the_primary_of_the_unsaved_changes_question(
 
 
 def test_the_catalogue_choice_sample_has_the_same_primary(new_context, make_app_server):
-    server = make_app_server(seed=seed_state_dir)
+    server = make_app_server(seed=_seed)
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     try:
         page = context.new_page()

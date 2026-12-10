@@ -635,7 +635,7 @@ def test_an_unchanged_tick_gets_a_304_with_no_swap_and_no_failure_badge(
     is shown"""
     monkeypatch.setenv(auth.INSECURE_COOKIES_ENV_VAR, "1")
     server = app_server_in_process
-    seed_state_dir(server.frame_dir)
+    seed_state_dir(server.state_dir)
 
     recorded = []
     monkeypatch.setattr(app.Handler, "send_response", _recording_send_response(recorded))
@@ -680,7 +680,7 @@ def test_the_first_tick_after_a_first_visit_fetches_the_page_once_and_keeps_the_
     tick is answered 200 once, keeps every row, and the tick after it is a 304"""
     monkeypatch.setenv(auth.INSECURE_COOKIES_ENV_VAR, "1")
     server = app_server_in_process
-    seed_state_dir(server.frame_dir)
+    seed_state_dir(server.state_dir)
 
     recorded = []
     monkeypatch.setattr(app.Handler, "send_response", _recording_send_response(recorded))
@@ -708,7 +708,7 @@ def test_a_changed_tick_swaps_in_the_new_row_and_updates_the_token(
     swap happened), and the body's data-refresh-token equals the new token"""
     monkeypatch.setenv(auth.INSECURE_COOKIES_ENV_VAR, "1")
     server = app_server_in_process
-    seed_state_dir(server.frame_dir)
+    seed_state_dir(server.state_dir)
 
     _login(page, server.base_url())
     page.clock.install()
@@ -740,7 +740,7 @@ def test_forced_full_refresh_lands_within_seven_ticks(app_server_in_process, mon
     no If-None-Match at all (a forced full refresh) and still gets 200"""
     monkeypatch.setenv(auth.INSECURE_COOKIES_ENV_VAR, "1")
     server = app_server_in_process
-    seed_state_dir(server.frame_dir)
+    seed_state_dir(server.state_dir)
 
     recorded = []
     monkeypatch.setattr(app.Handler, "send_response", _recording_send_response(recorded))
@@ -777,7 +777,7 @@ def test_a_304_updates_loaded_at_from_the_response_date_header(
     really carries the stale value the header named, not a fresh one"""
     monkeypatch.setenv(auth.INSECURE_COOKIES_ENV_VAR, "1")
     server = app_server_in_process
-    seed_state_dir(server.frame_dir)
+    seed_state_dir(server.state_dir)
 
     recorded = []
     monkeypatch.setattr(app.Handler, "send_response", _recording_send_response(recorded))

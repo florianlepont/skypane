@@ -8,6 +8,7 @@ import pytest
 import companion.test_view_pages_helpers as vp
 import fleet_console_support as fx
 from companion import auth
+from skypane_default_frame import frame_dir
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_no_page_overflow,
     seed_state_dir)
@@ -25,7 +26,7 @@ _READY = animation_settle.SETTLED
 def _seed(state_dir):
     seed_state_dir(state_dir)
     fx.seed_fleet(state_dir)
-    vp.seed_runway_events(state_dir, [
+    vp.seed_runway_events(frame_dir(state_dir), [
         {"ts": ts, "hex": "4c%04x" % index, "callsign": callsign, "airline": airline,
          "origin": origin, "destination": destination, "confirmed_state": state,
          "aircraft_type": "Boeing 737-8K2 (WL)"}
@@ -46,7 +47,7 @@ def _admin(new_context, rig, viewport, path, lang="en", **options):
         {"name": name, "value": value, "url": base, "httpOnly": True, "sameSite": "Strict"},
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base}])
     page = context.new_page()
-    page.goto(base + path)
+    page.goto(rig.url(path))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(_READY, timeout=15000)
     return context, page

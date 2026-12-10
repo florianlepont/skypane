@@ -59,7 +59,7 @@ def _open(new_context, server, viewport, lang="en", scheme="light", **context_ar
         "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
         "sameSite": "Strict"}])
     page = context.new_page()
-    page.goto(server.base_url() + "/users")
+    page.goto(server.url("/users"))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(_SETTLED)
     page.wait_for_function(_OWNS_CENTRE, arg="a.page-header__action", timeout=10000)

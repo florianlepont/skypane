@@ -16,10 +16,11 @@ import pytest
 
 import fleet_console_support as fx
 import companion.test_view_pages_helpers as vp
-from companion import auth, device_scope
+from companion import auth
 from companion.pages import history_page
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, seed_state_dir)
+from skypane_default_frame import frame_dir
 from place_map_support import SETTLED, Hosts, seed as place_seed
 
 pytestmark = pytest.mark.browser
@@ -111,8 +112,9 @@ def _is_header(cls):
 
 
 def _seed(state_dir):
-    seed_state_dir(state_dir)
+    # The fleet first: the frame the pages open is then the first one of the whole fleet.
     fx.seed_fleet(state_dir)
+    seed_state_dir(state_dir)
 
 
 @pytest.fixture(scope="module")
@@ -133,8 +135,7 @@ def _admin_context(new_context, server, viewport, **options):
 
 
 def _open(page, server, path):
-    live = device_scope.live_device(server.state_dir).id
-    page.goto(server.base_url() + path.replace("{live}", live))
+    page.goto(server.url(path.replace("{live}", server.frame_id)))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(_SETTLED_PAGE, timeout=15000)
 
@@ -578,7 +579,7 @@ TOTAL = LIMIT + 20
 
 
 def _seed_flights(state_dir):
-    vp.seed_runway_events(state_dir, [
+    vp.seed_runway_events(frame_dir(state_dir), [
         {"ts": "2026-09-03T%02d:%02d:00+00:00" % (hour, minute),
          "hex": "4c%04x" % (hour * 60 + minute), "callsign": "AFR%d" % (100 + hour * 60 + minute),
          "airline": "Air France", "origin": "ORY", "destination": "NCE",
@@ -596,7 +597,7 @@ def _flights_page(new_context, server, viewport):
     context.add_init_script(_RECORD)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/flights")
+    page.goto(server.url("/flights"))
     page.locator("li.history-card, tr[data-flight-row]").first.wait_for(state="attached")
     page.wait_for_function(_SETTLED_PAGE, timeout=15000)
     return context, page
@@ -702,7 +703,7 @@ def test_the_location_mode_switch_replays_the_sheet(new_context, place_server, v
     try:
         page = context.new_page()
         _login(page, place_server.base_url())
-        page.goto(place_server.base_url() + "/detection")
+        page.goto(place_server.url("/detection"))
         page.wait_for_function(
             "() => document.documentElement.classList.contains('map-ready')", timeout=15000)
         page.wait_for_function(SETTLED, timeout=10000)
@@ -806,7 +807,7 @@ def test_location_under_reduced_motion_shifts_no_layout(new_context, place_serve
             "document.addEventListener('transitionrun', (e) => {"
             " if (/^(width|height|min-|max-|padding|margin|flex|top|left|right|bottom|inset|gap"
             "|grid)/.test(e.propertyName)) { window.__layout.push(e.propertyName); } }, true);")
-        page.goto(place_server.base_url() + "/detection")
+        page.goto(place_server.url("/detection"))
         page.wait_for_function(
             "() => document.documentElement.classList.contains('map-ready')", timeout=15000)
         page.wait_for_function(SETTLED, timeout=10000)
@@ -834,7 +835,7 @@ def test_location_opens_on_a_wide_screen_without_moving_anything(new_context, pl
         page = context.new_page()
         _login(page, place_server.base_url())
         context.add_init_script(_SHIFT_RECORDER)
-        page.goto(place_server.base_url() + "/detection")
+        page.goto(place_server.url("/detection"))
         page.wait_for_function(
             "() => document.documentElement.classList.contains('map-ready')", timeout=15000)
         page.wait_for_function(SETTLED, timeout=10000)
@@ -861,7 +862,7 @@ def test_map_tiles_do_not_fade_in_under_reduced_motion(new_context, place_server
             "document.addEventListener('transitionrun', (e) => {"
             " if (e.target.classList && e.target.classList.contains('leaflet-tile')) {"
             " window.__tileFades += 1; } }, true);")
-        page.goto(place_server.base_url() + "/detection")
+        page.goto(place_server.url("/detection"))
         page.wait_for_function(
             "() => document.documentElement.classList.contains('map-ready')", timeout=15000)
         page.wait_for_function(
@@ -915,7 +916,7 @@ def test_the_style_page_opens_on_a_wide_screen_without_the_picture_moving(
     context.add_init_script(_SHIFT_RECORDER)
     try:
         page = context.new_page()
-        page.goto(server.base_url() + path)
+        page.goto(server.url(path))
         page.wait_for_function(_SETTLED_PAGE, timeout=10000)
         page.evaluate("() => new Promise((done) => requestAnimationFrame("
                       "() => requestAnimationFrame(() => setTimeout(done, 400))))")
@@ -934,7 +935,7 @@ def test_the_flights_filter_bar_opens_in_its_final_layout(new_context, server, w
     context.add_init_script(_SHIFT_RECORDER)
     try:
         page = context.new_page()
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function(_SETTLED_PAGE, timeout=10000)
         page.evaluate("() => new Promise((done) => requestAnimationFrame("
                       "() => requestAnimationFrame(() => setTimeout(done, 600))))")
@@ -954,7 +955,7 @@ def test_the_flights_table_columns_do_not_depend_on_the_rows_that_arrive(
         new_context, server, {"width": width, "height": 900}, reduced_motion="reduce")
     try:
         page = context.new_page()
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function(_SETTLED_PAGE, timeout=10000)
         read = ("() => Array.from(document.querySelector("
                 "'table.data-table--flights tbody tr[data-flight-row]').cells).map("

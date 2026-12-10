@@ -84,7 +84,7 @@ def _open(new_context, server, scheme, path, lang="en", width=390):
     page = context.new_page()
     if path != "/users":
         _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(animation_settle.SETTLED, timeout=15000)
     return context, page
 

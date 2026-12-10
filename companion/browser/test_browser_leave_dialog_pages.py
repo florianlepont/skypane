@@ -47,29 +47,36 @@ SETTLED = animation_settle.SETTLED
 
 
 def _seed(state_dir):
-    """The administrator owns the live frame and one location, with a look, a
+    """The administrator owns one frame and one location, with a look, a
     special look and a runway detection already stored."""
-    seed_state_dir(state_dir)
     session_cookie_for_state_dir(state_dir)
     conn = fleet_db.connect(state_dir)
     try:
         owner = fleet_db.get_user_by_email(conn, TEST_ADMIN_EMAIL)["id"]
         fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
-        fleet_db.add_device(
+        device_id = fleet_db.add_device(
             conn, "aa:bb:cc:00:00:04", "d" * 64, hardware.LEGACY_KEY, owner,
-            name="Live frame", state_path=device_dirs.LIVE_STATE_PATH)
+            name="Test frame")
         fleet_db.add_location(conn, "Home", 48.8566, 2.3522, "Europe/Paris", owner_user_id=owner)
     finally:
         conn.close()
+    profile = hardware.REGISTRY[hardware.LEGACY_KEY]
+    frame = device_dirs.provision_device_dir(state_dir, device_id, profile.width, profile.height)
+    seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, theme="band_red_field", layout="classic",
+        frame, theme="band_red_field", layout="classic",
         detection={"mode": "runway", "airport": "LFPG", "runway": "08L/26R"})
-    colour_rules.add_rule(state_dir, "prefix", "TVF", "white")
+    colour_rules.add_rule(frame, "prefix", "TVF", "white")
 
 
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
     return module_app_server_factory(seed=_seed, fake_providers=True)
+
+
+def _scoped(server, route):
+    """`route` as the frame-scoped path the server serves it at (no origin)."""
+    return server.url(route)[len(server.base_url()):]
 
 
 def _fleet_route(server):
@@ -129,7 +136,7 @@ def _open(new_context, server, page_case, viewport=VIEWPORT_MIN_SUPPORTED, lang=
     prompts = []
     page.on("dialog", lambda d: (prompts.append(d.type), d.accept()))
     _login(page, server.base_url())
-    page.goto(server.base_url() + (route(server) if callable(route) else route))
+    page.goto(server.base_url() + _scoped(server, route(server) if callable(route) else route))
     page.locator(ready).first.wait_for(state="attached", timeout=15000)
     if name == "location":
         page.wait_for_function(

@@ -87,7 +87,7 @@ def _open(new_context, server, viewport, lang, theme, route):
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_function(READY, timeout=15000)
     page.wait_for_function(TILES_LOADED, timeout=15000)
     page.wait_for_function(ANIMATIONS_DONE, timeout=10000)

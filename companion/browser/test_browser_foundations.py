@@ -72,7 +72,10 @@ _RADII = """
 
 def _same_stack(a, b):
     """Font stacks compare without quotes (computed style drops them where it can)."""
-    return a.replace('"', "") == b.replace('"', "")
+    def normal(stack):
+        # Chromium reports the BlinkMacSystemFont alias as system-ui.
+        return stack.replace('"', "").replace("BlinkMacSystemFont", "system-ui")
+    return normal(a) == normal(b)
 
 
 @pytest.fixture(scope="module")
@@ -85,7 +88,7 @@ def _open_page(new_context, server, route, viewport, scheme="light", hash_=""):
     Hosts(context)  # the map tiles and the geocoder are served locally
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + route + hash_)
+    page.goto(server.url(route) + hash_)
     page.wait_for_load_state("load")
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(FINITE_ANIMATIONS_DONE, timeout=10000)

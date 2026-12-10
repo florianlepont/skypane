@@ -27,7 +27,7 @@ def _open(new_context, server, lang):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/users")
+    page.goto(server.url("/users"))
     page.wait_for_function("() => document.readyState === 'complete'")
     page.locator(FIELD).wait_for(state="attached")
     return context, page

@@ -89,7 +89,7 @@ def _open(new_context, server, viewport, client):
 
 
 def _boxes_on(page, server, route):
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_function(AT_REST, timeout=15000)
     if route == "/detection":
         page.wait_for_function(SETTLED, timeout=10000)
@@ -158,7 +158,7 @@ def test_the_location_loading_state_follows_the_app_bar(new_context, make_app_se
     _hold_the_map_script(context)
     drop = DROP[client]
     try:
-        page.goto(server.base_url() + "/detection")
+        page.goto(server.url("/detection"))
         page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
         page.locator(".place-boot__search").wait_for(state="visible")
         got = page.evaluate(BOXES)

@@ -31,7 +31,7 @@ def _open(new_context, server, viewport):
     context = new_context(viewport=viewport)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/audit")
+    page.goto(server.url("/audit"))
     page.locator("main").wait_for(state="visible")
     return context, page
 
@@ -129,7 +129,7 @@ def test_phone_filter_is_one_scrolling_row_with_the_chosen_chip_marked(
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/audit?category=failed")
+        page.goto(server.url("/audit?category=failed"))
         page.locator("main").wait_for(state="visible")
         page.wait_for_function("document.readyState === 'complete'")
         assert _no_sideways_scroll(page)
@@ -178,7 +178,7 @@ def test_opened_event_is_a_tinted_label_and_value_panel(
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/audit")
+        page.goto(server.url("/audit"))
         _wait_ready(page)
         first = page.locator(".audit-event").first
         first.locator("summary").click()

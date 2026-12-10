@@ -22,7 +22,7 @@ import frame_prep_leak_scan as scan
 import skypane_frame_set as built
 from companion.console import prepare as console_prepare
 from companion.console import reset as console_reset
-from server import device_dirs, fleet_db, fleet_ops, hardware
+from server import fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 
 pytestmark = pytest.mark.browser
@@ -205,16 +205,8 @@ def test_link_from_prepare_alert_opens_the_reset_page_prefilled_and_sends_nothin
     assert page.locator("#prepare-expected").inner_text() == mac
 
 
-@pytest.mark.parametrize("mac, in_live_file", (
-    pytest.param(fx.MAC_RETIRED, False, id="retired"),
-    pytest.param(fx.MAC_LIVE, False, id="live-device-row"),
-    pytest.param(fx.MAC_NEW, True, id="live-address-file"),
-))
-def test_link_from_prepare_alert_is_not_offered_for_a_frame_that_cannot_be_reset(
-        start, app_server_in_process, mac, in_live_file):
-    if in_live_file:
-        device_dirs.record_live_macs(app_server_in_process.state_dir, {mac})
-    rig = start(mac)
+def test_link_from_prepare_alert_is_not_offered_for_a_frame_that_cannot_be_reset(start):
+    rig = start(fx.MAC_RETIRED)
     fp.open_page(rig)
 
     assert fp.choose_port(rig, "refused") == "refused"
@@ -432,20 +424,15 @@ def test_reset_registered_flow_takes_the_frame_off_its_owner_and_keeps_its_label
 
 def _refusal_cases():
     return (
-        pytest.param(fp.CHIP_MAC, False, "not registered", id="unknown"),
-        pytest.param(fx.MAC_RETIRED, False, "was retired", id="retired"),
-        pytest.param(fx.MAC_LIVE, False, "live frame", id="live-device-row"),
-        pytest.param(fx.MAC_NEW, True, "live frame", id="live-address-file"),
-        pytest.param(fx.MAC_PENDING, True, "live frame", id="pending-and-live-address-file"),
+        pytest.param(fp.CHIP_MAC, "not registered", id="unknown"),
+        pytest.param(fx.MAC_RETIRED, "was retired", id="retired"),
     )
 
 
-@pytest.mark.parametrize("mac, in_live_file, wording", _refusal_cases())
+@pytest.mark.parametrize("mac, wording", _refusal_cases())
 def test_reset_refused_cases_write_nothing_and_say_why(
-        start, app_server_in_process, mac, in_live_file, wording):
+        start, app_server_in_process, mac, wording):
     server = app_server_in_process
-    if in_live_file:
-        device_dirs.record_live_macs(server.state_dir, {mac})
     rig = start(mac)
     _open_reset(rig, mac)
     before = _database(server.state_dir)
@@ -454,8 +441,7 @@ def test_reset_refused_cases_write_nothing_and_say_why(
 
     alert = rig.page.locator("#prepare-alert")
     assert wording in alert.inner_text()
-    if wording != "live frame":
-        assert "Nothing was written" in alert.inner_text()
+    assert "Nothing was written" in alert.inner_text()
     if wording == "not registered":
         assert "Prepare a frame" in alert.inner_text()
     assert alert.get_attribute("role") == "alert" and alert.locator("a, button").count() == 0

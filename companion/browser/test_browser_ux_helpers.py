@@ -40,6 +40,7 @@ import server.poll_cycle as poll_cycle  # noqa: E402
 import server.state_store as state_store  # noqa: E402
 from server import atomic_io  # noqa: E402
 from server.firmware import registry as fr  # noqa: E402
+from skypane_default_frame import frame_dir  # noqa: E402
 from skypane_fw_image import build_image  # noqa: E402
 
 RELEASE_SEED_NOW = "2026-09-28T12:00:00+00:00"
@@ -138,13 +139,18 @@ VIEWPORT_WIDTHS_ALL = (
 SEED_BASE_TS = datetime(2026, 8, 1, 6, 0, 0, tzinfo=timezone.utc)
 
 
-def seed_state_dir(state_dir, base_ts=SEED_BASE_TS):
+def seed_state_dir(state_dir, base_ts=SEED_BASE_TS, frame=None):
     """Write a fixture into a fresh temp state directory, through the same modules
     companion/app.py, server/poll_cycle.py and server/state_store.py use to write this
-    data themselves.
+    data themselves. The frame's own data goes to `frame` (a frame directory), by default the
+    directory of the root's first frame (the default frame, registered when the root holds none).
     """
     runway_ids = device_config.RUNWAY_IDS
     theme_ids = device_config.THEME_IDS
+    root = state_dir
+    # A frame's history, config, poll state, rules and gallery live in its own directory; the
+    # shared airline registry stays in the root.
+    state_dir = frame_dir(root) if frame is None else frame
 
     with history_db.open_db(state_dir) as conn:
         # 36 runway events over 17h.
@@ -196,7 +202,7 @@ def seed_state_dir(state_dir, base_ts=SEED_BASE_TS):
     }})
 
     # 1 manual resolution.
-    manual_resolutions.add_entry(state_dir, "RYR", "Ryanair", now=now_iso)
+    manual_resolutions.add_entry(root, "RYR", "Ryanair", now=now_iso)
 
     # 2 colour rules.
     colour_rules.add_rule(
@@ -234,7 +240,12 @@ def _no_js_page(make_context, base_url, route, viewport=None, sign_in=True,
     installs it under `no-preference`): right after a navigation the transition's overlay is the
     hit target (`<html>`), so a coordinate click can time out on a slow machine. Opt in only where the
     test is about form flows, never where it asserts motion.
+    `base_url` may also be the server itself: `route` is then a plain page path and lands on
+    that server's frame (`server.url(route)`).
     """
+    server = None if isinstance(base_url, str) else base_url
+    if server is not None:
+        base_url = server.base_url()
     extra = {} if viewport is None else {"viewport": viewport}
     if reduced_motion is not None:
         extra["reduced_motion"] = reduced_motion
@@ -245,7 +256,7 @@ def _no_js_page(make_context, base_url, route, viewport=None, sign_in=True,
         page = context.new_page()
         if sign_in:
             browser_login(page, base_url)
-        page.goto(base_url + route)
+        page.goto(base_url + route if server is None else server.url(route))
         yield page
     finally:
         context.close()
@@ -1429,7 +1440,7 @@ _DISPLAY_HEIGHT_PROBE = (
     "})")
 
 
-def _display_page_height(make_context, base_url, viewport):
+def _display_page_height(make_context, server, viewport):
     """Display's full rendered document height at `viewport`, with the instrument proved to be
     pointed at Display.
 
@@ -1443,8 +1454,8 @@ def _display_page_height(make_context, base_url, viewport):
     context = make_context(viewport=viewport)
     try:
         page = context.new_page()
-        _login(page, base_url)
-        page.goto(base_url + "/display")
+        _login(page, server.base_url())
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
         seen = page.evaluate(
             _DISPLAY_HEIGHT_PROBE,

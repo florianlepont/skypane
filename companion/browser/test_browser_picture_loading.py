@@ -5,6 +5,7 @@ the picture once it has arrived (or on a second tap if the network stalls)."""
 import pytest
 
 import companion.test_view_pages_helpers as vp
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login
 
@@ -18,9 +19,13 @@ IMAGE_READY = (
     " return !!i && i.complete && i.naturalWidth > 0; }")
 
 
+def _seed(state_dir):
+    vp.seed_flight_card_variety(frame_dir(state_dir))
+
+
 @pytest.fixture(scope="module")
 def flights_server(module_app_server_factory):
-    return module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    return module_app_server_factory(seed=_seed, fake_providers=True)
 
 
 def _open_flights(new_context, server, viewport):
@@ -28,7 +33,7 @@ def _open_flights(new_context, server, viewport):
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": "en", "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/flights")
+    page.goto(server.url("/flights"))
     page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
     page.locator(THUMB).first.wait_for(state="visible")
     return context, page

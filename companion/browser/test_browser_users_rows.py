@@ -2,6 +2,7 @@
 """Real-browser checks of the Users rows from a tablet width up: every address is one line
 that ends in an ellipsis when it is too long (the whole address is its title and the row's
 name), the last sign-in never wraps, and rows that show the same parts are equally tall."""
+import os
 import time
 
 import animation_settle
@@ -69,8 +70,8 @@ def rig(module_app_server_factory):
     """Four people who differ in everything a row shows: a recent sign-in, a co-manager, a
     very long address and two who never signed in."""
     def seed(state_dir):
-        seed_state_dir(state_dir)
         people = fx.seed_fleet(state_dir)
+        seed_state_dir(os.path.join(state_dir, "devices", people.live_id))
         conn = fleet_db.connect(state_dir)
         try:
             conn.execute(

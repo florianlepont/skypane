@@ -21,12 +21,12 @@ VIEWPORTS = [{"width": 320, "height": 700}, {"width": 390, "height": 844}, VIEWP
 def _open(new_context, server, tmp_path, monkeypatch, viewport, lang, theme):
     fx.seed_fleet(server.state_dir)
     now = datetime.datetime.now(datetime.timezone.utc)
-    seed_runway_events(server.state_dir, [dict(
+    seed_runway_events(server.frame_dir, [dict(
         ts=(now - datetime.timedelta(minutes=10 + 20 * i)).isoformat(), hex="39%04x" % i,
         callsign="AFR%03d" % i, aircraft_type="A320", confirmed_state="confirmed",
         corroborated=i % 4 != 0, route_source="adsb", airline="Air France",
         origin="LFPO", destination="LFPG") for i in range(20)])
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
     stamp = (now - datetime.timedelta(hours=2)).strftime("%Y%m%dT%H%M%SZ")
     marker = tmp_path / "marker"
@@ -37,7 +37,7 @@ def _open(new_context, server, tmp_path, monkeypatch, viewport, lang, theme):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/fleet?view=system")
+    page.goto(server.url("/fleet?view=system"))
     page.locator("main").wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page

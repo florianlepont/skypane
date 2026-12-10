@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
@@ -44,10 +45,17 @@ _OWNS_CENTRE = (
     " return !!hit && (hit === el || el.contains(hit) || hit.contains(el)); }")
 
 
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _seed(state_dir):
     """The shared fixture (36 Air France flights) plus Iberia three times and TAP Portugal once,
     the last a minute ago so it carries the New pill."""
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     now = datetime.now(timezone.utc)
     with history_db.open_db(state_dir) as conn:
         for index, days in enumerate((20, 10, 5)):
@@ -80,12 +88,12 @@ def _wait_theme_painted(page):
         " return same && " + animation_settle.DONE_EXPR + "; }", timeout=10000)
 
 
-def _open(new_context, base_url, viewport, lang="en", theme="light", query=""):
+def _open(new_context, server, viewport, lang="en", theme="light", query=""):
     context = new_context(viewport=viewport)
-    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    _login(page, base_url)
-    page.goto(base_url + "/airlines" + query)
+    _login(page, server.base_url())
+    page.goto(server.url("/airlines" + query))
     page.wait_for_function(_SETTLED, timeout=15000)
     page.locator(SEEN_CARD).first.wait_for(state="visible")
     _set_ui_theme(page, theme)
@@ -126,7 +134,7 @@ def _contrast(foreground, background):
 def test_the_collection_does_not_overflow_and_its_targets_are_44px(
         new_context, make_app_server, label, viewport, theme, lang):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang, theme=theme)
+    context, page = _open(new_context, server, viewport, lang=lang, theme=theme)
     try:
         assert not _assert_no_page_overflow(page, "collection", viewport["width"])
         columns = page.eval_on_selector(
@@ -176,7 +184,7 @@ def _assert_bar_is_one_unclipped_unit(page, width):
 
 def test_the_goal_line_sits_under_the_title_with_room_to_breathe(new_context, make_app_server):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
         geometry = page.evaluate(
             "() => { const box = sel => document.querySelector(sel).getBoundingClientRect();"
@@ -201,7 +209,7 @@ def test_the_goal_line_sits_under_the_title_with_room_to_breathe(new_context, ma
 def test_the_phone_header_takes_no_more_than_a_third_of_the_screen(
         new_context, make_app_server, lang):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED, lang=lang)
+    context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED, lang=lang)
     try:
         geometry = page.evaluate(
             "() => { const box = sel => document.querySelector(sel).getBoundingClientRect();"
@@ -229,7 +237,7 @@ def test_the_phone_header_takes_no_more_than_a_third_of_the_screen(
 def test_a_card_opens_its_read_only_sheet_and_escape_returns_to_the_card(
         new_context, make_app_server, label, viewport):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport)
+    context, page = _open(new_context, server, viewport)
     try:
         card = page.locator(SEEN_CARD).first
         target = card.get_attribute("href").lstrip("#")
@@ -266,7 +274,7 @@ def _wait_settled(page, timeout=15.0):
 def test_sort_and_the_field_work_through_apply_without_script(
         new_context, make_app_server):
     server = make_app_server(seed=_seed)
-    with _no_js_page(new_context, server.base_url(), "/airlines",
+    with _no_js_page(new_context, server.base_url(), _page_path(server, "/airlines"),
                      viewport=VIEWPORT_MIN_SUPPORTED, reduced_motion="reduce") as page:
         _wait_settled(page)
         assert page.locator(CARD).count() == TOTAL_SPOTTED
@@ -290,7 +298,7 @@ def test_sort_and_the_field_work_through_apply_without_script(
 
 def test_the_sort_applies_on_change_with_script(new_context, make_app_server):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED)
+    context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED)
     try:
         summary = page.locator(".collection-sort > summary")
         assert "Rarest" in summary.get_attribute("aria-label")
@@ -327,7 +335,7 @@ def test_a_sort_reorders_the_cards_already_there_without_asking_the_server(
     page are put in that order, the menu names it, the address follows, and for every order the
     result is the very order the server gives for that address"""
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED, lang=lang)
+    context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED, lang=lang)
     try:
         page.evaluate("() => { window.__marker = 'same document'; }")
         asked = []
@@ -353,7 +361,7 @@ def test_a_sort_reorders_the_cards_already_there_without_asking_the_server(
         assert orders["az"] == sorted(orders["az"], key=str.casefold)
         assert len({tuple(names) for names in orders.values()}) > 1, "no order changed anything"
         for value, names in orders.items():
-            page.goto(server.base_url() + "/airlines" + ("?sort=" + value if value != "rarest" else ""))
+            page.goto(server.url("/airlines" + ("?sort=" + value if value != "rarest" else "")))
             page.wait_for_function(_SETTLED, timeout=15000)
             assert page.evaluate(_CARD_NAMES) == names, value
     finally:
@@ -364,7 +372,7 @@ def test_a_sort_reorders_the_cards_already_there_without_asking_the_server(
 def test_rare_and_occasional_airlines_and_aircraft_stand_out_by_colour_and_by_word(
         new_context, make_app_server, theme):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED, theme=theme)
+    context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED, theme=theme)
     try:
         probe = (
             "sel => { const el = document.querySelector(sel); const s = getComputedStyle(el);"
@@ -400,7 +408,7 @@ def test_rare_and_occasional_airlines_and_aircraft_stand_out_by_colour_and_by_wo
 def test_a_card_opens_its_sheet_through_the_hash_link_without_script(
         new_context, make_app_server):
     server = make_app_server(seed=_seed)
-    with _no_js_page(new_context, server.base_url(), "/airlines",
+    with _no_js_page(new_context, server.base_url(), _page_path(server, "/airlines"),
                      viewport=VIEWPORT_MIN_SUPPORTED, reduced_motion="reduce") as page:
         page.wait_for_function(_SETTLED, timeout=15000)
         card = page.locator(SEEN_CARD).first
@@ -416,7 +424,7 @@ def test_a_card_opens_its_sheet_through_the_hash_link_without_script(
 
 def test_the_text_filter_hides_cards_instantly_with_script(new_context, make_app_server):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
         page.fill("#collection-filter", "tap por")
         page.wait_for_function(
@@ -435,7 +443,7 @@ def test_a_search_with_no_match_shows_the_empty_card_and_clear_brings_the_cards_
     """Typing something no airline has leaves a card saying so (not a blank page) with a Clear
     button; Clear empties the field and shows the cards again."""
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport, lang)
+    context, page = _open(new_context, server, viewport, lang)
     try:
         card = page.locator("[data-filter-empty]")
         assert not card.is_visible()
@@ -463,7 +471,7 @@ def test_a_server_side_search_with_no_match_shows_the_empty_card_with_a_clear_li
     """Opening the page with a search nothing matches (the no-script path) shows the same card,
     whose Clear is a plain link back to the whole collection."""
     server = make_app_server(seed=_seed)
-    with _no_js_page(new_context, server.base_url(), "/airlines?q=zzzzq") as page:
+    with _no_js_page(new_context, server.base_url(), _page_path(server, "/airlines?q=zzzzq")) as page:
         card = page.locator("[data-collection-empty]")
         card.wait_for(state="visible")
         assert page.locator(CARD).count() == 0
@@ -479,7 +487,7 @@ def test_the_collection_is_one_tap_from_home_on_a_phone_and_on_desktop(
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         page.wait_for_function(_SETTLED, timeout=15000)
         link = page.locator(".tab-bar > a", has_text="Airlines")
         link.wait_for(state="visible")
@@ -493,7 +501,7 @@ def test_the_collection_is_one_tap_from_home_on_a_phone_and_on_desktop(
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         page.wait_for_function(_SETTLED, timeout=15000)
         with page.expect_navigation():
             page.locator("nav.sidebar-nav a", has_text="Airlines").click()
@@ -508,7 +516,7 @@ def test_the_collection_is_one_tap_from_home_on_a_phone_and_on_desktop(
 def test_the_detail_sheet_fits_the_screen_with_its_head_and_close_in_reach(
         new_context, make_app_server, label, viewport, lang):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang)
+    context, page = _open(new_context, server, viewport, lang=lang)
     try:
         page.locator(SEEN_CARD).first.click()
         page.wait_for_function(
@@ -545,13 +553,13 @@ def test_the_detail_sheet_fits_the_screen_with_its_head_and_close_in_reach(
 def test_the_page_title_has_the_size_of_the_other_pages_titles(
         new_context, make_app_server, label, viewport):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport)
+    context, page = _open(new_context, server, viewport)
     try:
         read = ("() => { const h = document.querySelector('main h1.page-title');"
                 " const s = getComputedStyle(h); return [s.fontSize, s.fontWeight, s.lineHeight]; }")
         collection = page.evaluate(read)
         assert page.locator("main h1.page-title").inner_text() == "Airlines"
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function(_SETTLED, timeout=15000)
         page.locator("main h1.page-title").wait_for(state="visible")
         assert page.evaluate(read) == collection
@@ -565,7 +573,7 @@ def test_a_chip_narrows_the_cards_and_the_count_line_follows(new_context, make_a
     and the "N of M" line follows; All brings every card back; a chip that empties the list shows
     the empty card, whose Clear resets the chips too."""
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_PHONE, lang)
+    context, page = _open(new_context, server, VIEWPORT_PHONE, lang)
     try:
         chips = page.locator(".filter-chip")
         assert chips.count() == 4
@@ -593,7 +601,7 @@ def test_a_chip_narrows_the_cards_and_the_count_line_follows(new_context, make_a
 def test_the_new_pill_sits_in_the_card_corner_clear_of_the_picture_and_only_a_new_airline_has_one(
         new_context, make_app_server):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
         assert page.locator(".rarity-pill--new").count() == 1
         clear = page.evaluate(
@@ -623,7 +631,7 @@ def test_the_new_pill_sits_in_the_card_corner_clear_of_the_picture_and_only_a_ne
 def test_the_goal_reads_coherently_in_both_languages_and_no_total_is_shown(
         new_context, make_app_server, lang, goal):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP, lang=lang)
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP, lang=lang)
     try:
         assert page.locator(".collection-progress__goal").inner_text() == goal
         assert page.locator(".collection-progress__headline").count() == 0
@@ -640,7 +648,7 @@ def test_the_aircraft_picture_uses_the_cards_content_width_with_no_box_inside_th
     least 60 % of the card's width, keeps its aspect ratio, and no tinted box sits between the card
     and the picture"""
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport)
+    context, page = _open(new_context, server, viewport)
     try:
         page.wait_for_function(
             "() => { const i = document.querySelector('a.collection-card"

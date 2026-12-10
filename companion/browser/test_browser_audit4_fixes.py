@@ -20,6 +20,8 @@ _SETTLED = animation_settle.SETTLED
 def _open(new_context, server, path, viewport, lang="en", who="admin", theme="light",
           js_enabled=True, seed=None):
     seed = seed or fx.seed_fleet(server.state_dir)
+    # Saved once the fleet exists: the frame a plain page path stands for is chosen among its frames.
+    device_config.save_device_config(server.frame_dir, layout="classic")
     context = new_context(
         viewport=viewport, color_scheme=theme, java_script_enabled=js_enabled)
     context.add_cookies([{
@@ -32,7 +34,7 @@ def _open(new_context, server, path, viewport, lang="en", who="admin", theme="li
         context.add_cookies([{
             "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
             "sameSite": "Strict"}])
-    page.goto(server.base_url() + path.replace("{owned}", seed.owned_id))
+    page.goto(server.url(path.replace("{owned}", seed.owned_id)))
     if js_enabled:
         page.wait_for_function(_SETTLED, timeout=15000)
     return context, page, seed
@@ -47,7 +49,6 @@ def _bar_hidden(page):
 def test_a_form_page_bar_appears_only_once_a_field_changed(
         new_context, app_server_in_process, path, field, who):
     server = app_server_in_process
-    device_config.save_device_config(server.state_dir, layout="classic")
     context, page, _seed = _open(new_context, server, path, VIEWPORT_PHONE, who=who)
     try:
         page.wait_for_function(
@@ -180,7 +181,6 @@ def test_the_phone_tab_bar_more_glyph_sits_clear_of_the_bar_edge(new_context, ap
 def test_pictures_that_have_not_arrived_show_a_tint_of_the_ink(
         new_context, app_server_in_process, theme):
     server = app_server_in_process
-    device_config.save_device_config(server.state_dir, layout="classic")
     context, page, _seed = _open(
         new_context, server, "/display", VIEWPORT_DESKTOP, theme=theme)
     try:
@@ -281,7 +281,6 @@ def test_the_flight_card_picture_sits_inside_its_card_and_the_page_column(
 
 def test_the_pending_colour_dots_keep_their_colours(new_context, app_server_in_process):
     server = app_server_in_process
-    device_config.save_device_config(server.state_dir, layout="classic")
     context, page, _seed = _open(new_context, server, "/display", VIEWPORT_DESKTOP)
     try:
         dots = page.evaluate("""() => [...document.querySelectorAll('.look-dot:has(input:disabled)')]

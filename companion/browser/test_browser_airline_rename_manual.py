@@ -48,7 +48,7 @@ def _open(new_context, server, size, lang, theme):
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/airlines/manage")
+    page.goto(server.url("/airlines/manage"))
     page.wait_for_function(_SETTLED, timeout=15000)
     page.wait_for_timeout(500)
     return context, page

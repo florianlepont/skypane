@@ -10,6 +10,7 @@ import animation_settle
 import pytest
 
 import fleet_console_support as fx
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _login, seed_state_dir)
@@ -30,7 +31,7 @@ _SETTLED = animation_settle.SETTLED
 def _seed_quiet(state_dir):
     seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, display_enabled=True, quiet_hours_enabled=True,
+        frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=True,
         quiet_hours_start="23:00", quiet_hours_end="07:00", wake_interval_s=600)
 
 
@@ -45,7 +46,7 @@ def _context(new_context, server, viewport, reduced=False, lang="en"):
 
 
 def _open_quiet(page, server):
-    page.goto(server.base_url() + "/")
+    page.goto(server.url("/"))
     page.locator(QUIET_LINK).wait_for(state="visible")
     page.wait_for_function(_SETTLED, timeout=10000)
     page.locator(QUIET_LINK).click()
@@ -263,7 +264,7 @@ def test_a_sheet_closed_by_drag_leaves_the_forms_unsent(new_context, app_server_
     posts = []
     page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
     try:
-        page.goto(server.base_url() + "/users")
+        page.goto(server.url("/users"))
         page.locator(INVITE_LINK).wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=10000)
         page.locator(INVITE_LINK).click()

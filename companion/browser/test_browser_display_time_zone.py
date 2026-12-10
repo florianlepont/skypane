@@ -59,7 +59,7 @@ def _open(new_context, server, viewport, lang, theme=None, path="/display", read
     Hosts(context)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_selector(ready)
     if theme:
         _set_ui_theme(page, theme)
@@ -123,10 +123,10 @@ def test_the_note_leads_to_the_open_details_card_of_the_location_page(
     try:
         page.click(NOTE_LINK)
         page.wait_for_function(
-            "() => location.pathname === '/detection' && location.hash === '#details'"
+            "path => location.pathname === path && location.hash === '#details'"
             " && document.readyState === 'complete'"
             " && document.documentElement.classList.contains('map-ready')",
-            timeout=15000)
+            arg="/devices/%s/detection" % server.frame_id, timeout=15000)
         page.wait_for_function(
             "() => { const d = document.getElementById('details');"
             " const s = document.querySelector('#details select[name=timezone]');"

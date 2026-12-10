@@ -64,7 +64,7 @@ def _both_views(new_context, server, viewport, lang, script):
     context, page = _admin_page(new_context, server, _own_frame_home, viewport, lang)
     try:
         personal = _read(page, script)
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.url("/fleet"))
         page.locator("main").wait_for(state="visible")
         console = _read(page, script)
         return console, personal
@@ -109,7 +109,7 @@ def test_switching_space_from_the_more_sheet_keeps_the_bar_and_lands_at_the_top(
         new_context, app_server_in_process, _own_frame_home, VIEWPORT_PHONE, lang)
     try:
         direct = _read(page, _PHONE_BOXES)["bar"]
-        page.goto(app_server_in_process.base_url() + "/fleet")
+        page.goto(app_server_in_process.url("/fleet"))
         page.locator("main").wait_for(state="visible")
         page.wait_for_function(_SETTLED)
         page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")

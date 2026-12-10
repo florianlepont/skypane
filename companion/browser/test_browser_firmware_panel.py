@@ -19,13 +19,14 @@ import pytest
 from companion import auth
 from companion.browser.test_browser_ux_helpers import _login
 from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
-from server import atomic_io
+from server import atomic_io, fleet_db
 from server.firmware import registry as fr
+from skypane_default_frame import frame_id
 from skypane_fw_image import build_image
 
 pytestmark = pytest.mark.browser
 
-FLEET_ROUTE = "/fleet?frame=live&view=versions"
+FLEET_ROUTE = "/fleet?frame=%s&view=versions"
 WIDTHS = (360, 1280)
 THEMES = ("light", "dark")
 LANGS = ("en", "fr")
@@ -38,10 +39,22 @@ _HISTORY = (
 _RELEASE_TITLE = "Plane screen design exploration (DRAFT - do not merge)"
 
 
+def _frame_mac(state_dir):
+    """The registered address of the server's default frame: the key its
+    firmware report entry is stored under."""
+    device_id = frame_id(state_dir)
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        return fleet_db.get_device(conn, device_id)["mac"]
+    finally:
+        conn.close()
+
+
 def _seed_history(state_dir, running="fw-v1.0.3", count=5):
     """`count` releases (the oldest of _HISTORY dropped first) with `running`
     reported by the frame and installed one day ago."""
     os.makedirs(str(state_dir), exist_ok=True)
+    mac = _frame_mac(str(state_dir))
     now = datetime.now(timezone.utc)
     for index, (version, age_days, note_count) in enumerate(_HISTORY):
         if index < len(_HISTORY) - count:
@@ -69,7 +82,7 @@ def _seed_history(state_dir, running="fw-v1.0.3", count=5):
     fr._save_registry(str(state_dir), registry)
     device_report = {
         "schema": 1, "next_seq": 1,
-        "devices": {"dev1": {
+        "devices": {mac: {
             "fw_version": running, "reported_at": now.replace(microsecond=0).isoformat(),
             "events": []}},
     }
@@ -96,7 +109,7 @@ def open_panel(new_context, server, width, lang, theme):
     base_url = server.base_url()
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     _login(page, base_url)
-    page.goto(base_url + FLEET_ROUTE)
+    page.goto(base_url + FLEET_ROUTE % server.frame_id)
     page.wait_for_function("document.readyState === 'complete'")
     page.wait_for_selector(".fleet-versions")
     return context, page
@@ -342,7 +355,7 @@ def test_release_notes_open_from_the_row_by_pointer_and_keyboard(
 def test_release_notes_open_with_scripts_blocked(new_context, servers):
     from companion.browser.test_browser_ux_helpers import _no_js_page
     with _no_js_page(
-            new_context, servers["update"].base_url(), FLEET_ROUTE,
+            new_context, servers["update"].base_url(), FLEET_ROUTE % servers["update"].frame_id,
             viewport={"width": 360, "height": 900}, reduced_motion="reduce") as page:
         oldest = page.locator(".update-item").nth(4).locator("details")
         assert oldest.evaluate("el => el.open") is False

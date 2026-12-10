@@ -36,16 +36,16 @@ def _connect(server, entries, age_s=0, url=URL, host="old-calendar.example"):
     body = cah.ics_body(entries)
     with cah.stubbed_calendar_transport(cah.make_calendar_transport(body=body)), \
             cah.fake_public_hostname(host):
-        assert calendar_rules.save_calendar_url(server.state_dir, url)
+        assert calendar_rules.save_calendar_url(server.frame_dir, url)
         calendar_rules.refresh_calendar_registry(
-            server.state_dir, datetime.now().timestamp() - age_s, min_interval_s=0)
+            server.frame_dir, datetime.now().timestamp() - age_s, min_interval_s=0)
 
 
 def _arrange(server, state, monkeypatch):
     """Put the calendar into `state` through the real save and refresh paths."""
     if state == "pending":
         with cah.fake_public_hostname("old-calendar.example"):
-            assert calendar_rules.save_calendar_url(server.state_dir, URL)
+            assert calendar_rules.save_calendar_url(server.frame_dir, URL)
     elif state == "ok":
         _connect(server, [("AF1234", "CDG", "ORY", 2), ("BA5678", "LHR", "CDG", 4)])
     elif state == "zero":
@@ -57,7 +57,7 @@ def _arrange(server, state, monkeypatch):
         failing = cah.make_calendar_transport(raise_exc=ConnectionError("boom"))
         with cah.stubbed_calendar_transport(failing), cah.fake_public_hostname("old-calendar.example"):
             calendar_rules.refresh_calendar_registry(
-                server.state_dir, datetime.now().timestamp(), min_interval_s=0)
+                server.frame_dir, datetime.now().timestamp(), min_interval_s=0)
     elif state == "ignored":
         monkeypatch.setattr(calendar_rules, "calendar_secret_mode_is_unsafe", lambda *a, **k: True)
 
@@ -116,7 +116,7 @@ def test_choose_calendar_sits_with_the_text_row(
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/display/calendar")
+        page.goto(server.url("/display/calendar"))
         page.locator(BUTTON).wait_for(state="visible")
         assert page.locator(ROW).get_attribute("data-calendar-state") == state
         for theme in _in_both_themes(page):
@@ -131,12 +131,13 @@ def test_choose_calendar_sits_with_the_text_row(
 def test_with_scripts_blocked_the_button_is_still_a_link_on_the_right(new_context, server):
     """no script: the same row layout, and the button stays the plain link to the connection page"""
     _connect(server, [("AF1234", "CDG", "ORY", 2)])
+    calendar_page = "/devices/%s/display/calendar" % server.frame_id
     for viewport in (VIEWPORT_PHONE, VIEWPORT_DESKTOP):
-        with _no_js_page(new_context, server.base_url(), "/display/calendar", viewport=viewport,
+        with _no_js_page(new_context, server.base_url(), calendar_page, viewport=viewport,
                          reduced_motion="reduce") as page:
             page.wait_for_load_state("load")
             page.locator(BUTTON).wait_for(state="visible")
-            assert page.locator(BUTTON).get_attribute("href") == "/display/calendar/connect"
+            assert page.locator(BUTTON).get_attribute("href") == calendar_page + "/connect"
             _assert_inline(_measure(page), "no-js %d" % viewport["width"], phone=viewport["width"] < 960)
 
 
@@ -155,7 +156,7 @@ def test_an_icloud_row_is_as_short_as_its_tile_and_two_text_lines(
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/display/calendar")
+        page.goto(server.url("/display/calendar"))
         page.locator(BUTTON).wait_for(state="visible")
         assert page.locator(".calendar-status__title b").inner_text() == "iCloud"
         m = _measure(page)

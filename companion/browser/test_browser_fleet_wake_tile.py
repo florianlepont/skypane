@@ -9,7 +9,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
-from server import device_config
+from server import device_config, device_dirs, fleet_db
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login,
 )
@@ -24,9 +24,25 @@ MINUTES = "#wake-interval-m"
 TILE = ".fleet-tile:has(#wake-interval-m)"
 
 
+def _frame_dir(server, device_id):
+    """The directory of one frame of the seeded fleet."""
+    return device_dirs.resolve_state_dir(
+        server.state_dir, device_dirs.state_path_for(device_id))
+
+
+def _seeded_live_dir(server):
+    """The directory of the seeded fleet's own "Orly frame" (the one the page above shows)."""
+    conn = fleet_db.connect_readonly(server.state_dir)
+    try:
+        row = fleet_db.get_device_by_mac(conn, fx.MAC_LIVE)
+    finally:
+        conn.close()
+    return _frame_dir(server, row["id"])
+
+
 def _open(new_context, server, viewport, lang, stored_s=600):
     seed = fx.seed_fleet(server.state_dir)
-    device_config.save_device_config(server.state_dir, wake_interval_s=stored_s)
+    device_config.save_device_config(_frame_dir(server, seed.live_id), wake_interval_s=stored_s)
     context = new_context(viewport=viewport)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
@@ -127,7 +143,7 @@ def test_a_typed_number_of_minutes_saves_as_seconds(new_context, app_server_in_p
             page.locator(BAR + " .dirty-bar__save").click()
         page.locator(MINUTES).wait_for(state="visible")
         assert page.locator(MINUTES).input_value() == "7"
-        assert device_config.load_device_config(server.state_dir)["wake_interval_s"] == 420
+        assert device_config.load_device_config(_seeded_live_dir(server))["wake_interval_s"] == 420
     finally:
         context.close()
 
@@ -170,7 +186,7 @@ def test_cancel_restores_the_minutes_and_the_seconds(new_context, app_server_in_
 def test_without_a_script_the_minutes_field_alone_saves(new_context, app_server_in_process):
     server = app_server_in_process
     seed = fx.seed_fleet(server.state_dir)
-    device_config.save_device_config(server.state_dir, wake_interval_s=600)
+    device_config.save_device_config(_frame_dir(server, seed.live_id), wake_interval_s=600)
     context = new_context(viewport=VIEWPORT_DESKTOP, java_script_enabled=False)
     try:
         page = context.new_page()
@@ -181,7 +197,7 @@ def test_without_a_script_the_minutes_field_alone_saves(new_context, app_server_
         page.locator(MINUTES).fill("20")
         page.locator(".dirty-bar [data-static-save-fallback]").click()
         page.wait_for_load_state()
-        assert device_config.load_device_config(server.state_dir)["wake_interval_s"] == 1200
+        assert device_config.load_device_config(_frame_dir(server, seed.live_id))["wake_interval_s"] == 1200
     finally:
         context.close()
 

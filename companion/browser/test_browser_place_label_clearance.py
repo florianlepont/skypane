@@ -19,7 +19,6 @@ PHONE = {"width": 390, "height": 844}
 DESKTOP = {"width": 1280, "height": 800}
 
 
-
 def _open(new_context, server, viewport, route):
     context = new_context(viewport=viewport)
     hosts = Hosts(context)
@@ -27,7 +26,7 @@ def _open(new_context, server, viewport, route):
         {"name": auth.UI_LANG_COOKIE_NAME, "value": "en", "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_function(READY, timeout=15000)
     page.wait_for_function(TILES, timeout=15000)
     page.wait_for_function(IDLE, timeout=10000)

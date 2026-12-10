@@ -18,6 +18,7 @@ from companion.browser.test_browser_ux_helpers import (
     _set_ui_theme, seed_state_dir,
 )
 from server import history_db
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -28,26 +29,29 @@ VIEWPORTS = (("360", VIEWPORT_MIN_SUPPORTED), ("1280", VIEWPORT_DESKTOP))
 
 @pytest.fixture(scope="module")
 def flights_server(module_app_server_factory):
-    return module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    return module_app_server_factory(
+        seed=lambda state_dir: vp.seed_flight_card_variety(frame_dir(state_dir)),
+        fake_providers=True)
 
 
 def seed_collection(state_dir):
     """The shared fixture plus TAP Portugal seen a minute ago: the one newly seen airline."""
     seed_state_dir(state_dir)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         history_db.record_runway_event(
             conn, ts=(datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
             hex="tp0001", callsign="TAP001", aircraft_type="A21N",
             confirmed_state="arriving", airline="TAP Portugal")
 
 
-def _page(new_context, base_url, path, viewport, reduced=False):
+def _page(new_context, server, path, viewport, reduced=False):
     context = new_context(
         viewport=viewport, reduced_motion="reduce" if reduced else "no-preference")
-    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": "en", "url": base_url}])
+    context.add_cookies([
+        {"name": auth.UI_LANG_COOKIE_NAME, "value": "en", "url": server.base_url()}])
     page = context.new_page()
-    _login(page, base_url)
-    page.goto(base_url + path)
+    _login(page, server.base_url())
+    page.goto(server.url(path))
     page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
     return context, page
 
@@ -65,7 +69,7 @@ def _open_picture(page):
 @pytest.mark.parametrize("label,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
 def test_the_picture_dialog_is_one_opaque_panel_and_close_returns_to_the_thumbnail(
         new_context, flights_server, label, viewport, theme):
-    context, page = _page(new_context, flights_server.base_url(), "/flights", viewport)
+    context, page = _page(new_context, flights_server, "/flights", viewport)
     try:
         _set_ui_theme(page, theme)
         _open_picture(page)
@@ -105,7 +109,7 @@ def test_the_tab_bar_is_not_a_named_group_while_the_picture_transition_runs(
     """a named tab bar would paint above the page snapshot that holds the dialog, covering its
     Close button for the length of the transition: while the transition runs the bar and its
     pill carry no view-transition name, and both get their names back afterwards"""
-    context, page = _page(new_context, flights_server.base_url(), "/flights", VIEWPORT_MIN_SUPPORTED)
+    context, page = _page(new_context, flights_server, "/flights", VIEWPORT_MIN_SUPPORTED)
     try:
         page.evaluate("""() => {
             window.__samples = [];
@@ -139,7 +143,7 @@ def test_the_tab_bar_is_not_a_named_group_while_the_picture_transition_runs(
 
 
 def test_the_picture_dialog_keeps_a_focus_trap_and_a_labelled_dialog(new_context, flights_server):
-    context, page = _page(new_context, flights_server.base_url(), "/flights", VIEWPORT_DESKTOP)
+    context, page = _page(new_context, flights_server, "/flights", VIEWPORT_DESKTOP)
     try:
         _open_picture(page)
         assert page.get_attribute(DIALOG, "aria-label")
@@ -160,7 +164,7 @@ def _wait_flip_settled(page):
 
 def test_a_new_airline_card_flips_once_and_not_on_reload(new_context, make_app_server):
     server = make_app_server(seed=seed_collection)
-    context, page = _page(new_context, server.base_url(), "/airlines", VIEWPORT_DESKTOP)
+    context, page = _page(new_context, server, "/airlines", VIEWPORT_DESKTOP)
     try:
         page.wait_for_function(
             "() => localStorage.length > 0 && Object.keys(localStorage).some("
@@ -189,7 +193,7 @@ def test_the_first_airlines_visit_unlocks_cards_without_any_page_error(
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines")
+        page.goto(server.url("/airlines"))
         page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
         page.wait_for_function(
             "() => Object.keys(localStorage).some(k => k.indexOf('skypane.unlocked.') === 0)",
@@ -212,7 +216,7 @@ def test_a_new_airline_card_plays_the_flip_first_time(new_context, make_app_serv
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines")
+        page.goto(server.url("/airlines"))
         page.wait_for_function("() => window.__sparked === true", timeout=10000)
         _wait_flip_settled(page)
     finally:
@@ -248,7 +252,7 @@ def test_the_unlock_timings_follow_the_motion_tokens(new_context, make_app_serve
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines")
+        page.goto(server.url("/airlines"))
         page.wait_for_function(
             "() => window.__timings.some(t => t.cls.indexOf('unlock-spark') >= 0)", timeout=10000)
         timings = page.evaluate("() => window.__timings")
@@ -270,7 +274,7 @@ def test_the_picture_transition_takes_its_length_from_the_picture_token(
     page = context.new_page()
     try:
         _login(page, flights_server.base_url())
-        page.goto(flights_server.base_url() + "/flights")
+        page.goto(flights_server.url("/flights"))
         page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
         page.evaluate("""() => { window.__vt = [];
             const tick = () => { for (const a of document.getAnimations()) {
@@ -290,7 +294,7 @@ def test_under_reduced_motion_the_new_card_is_shown_flipped_without_animation(
         new_context, make_app_server):
     server = make_app_server(seed=seed_collection)
     context, page = _page(
-        new_context, server.base_url(), "/airlines", VIEWPORT_DESKTOP, reduced=True)
+        new_context, server, "/airlines", VIEWPORT_DESKTOP, reduced=True)
     try:
         page.locator(NEW_ITEM).wait_for(state="visible")
         page.wait_for_timeout(600)
@@ -305,7 +309,7 @@ def test_under_reduced_motion_the_new_card_is_shown_flipped_without_animation(
 
 def test_without_scripts_the_new_card_is_shown_flipped(new_context, make_app_server):
     server = make_app_server(seed=seed_collection)
-    with _no_js_page(new_context, server.base_url(), "/airlines") as page:
+    with _no_js_page(new_context, server, "/airlines") as page:
         page.locator(NEW_ITEM).wait_for(state="visible")
         assert page.eval_on_selector(
             NEW_ITEM + " a.collection-card", "el => getComputedStyle(el).transform") == "none"

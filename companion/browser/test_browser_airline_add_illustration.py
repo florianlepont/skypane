@@ -37,13 +37,19 @@ WORDS = {
 }
 
 
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _open(new_context, server, viewport, lang, path="/airlines/manage"):
     context = new_context(viewport=viewport)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(_SETTLED, timeout=15000)
     return context, page
 
@@ -187,7 +193,7 @@ def test_the_row_menu_is_beside_the_artwork_button_in_a_table_and_under_it_in_a_
 def test_without_a_script_a_type_row_offers_the_plain_upload_form(new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
     with _no_js_page(
-            new_context, server.base_url(), "/airlines/manage?types=all",
+            new_context, server.base_url(), _page_path(server, "/airlines/manage?types=all"),
             viewport=VIEWPORT_DESKTOP) as page:
         page.locator(TRANSAVIA + " .airlines-expand > summary").click()
         row = page.locator(A333_ROW)

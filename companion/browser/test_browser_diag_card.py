@@ -6,6 +6,7 @@ and a frame that never reported says so in a row that fits too."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from skypane_default_frame import frame_dir
 
 import diag_seed
 from companion import auth
@@ -15,7 +16,8 @@ from companion.browser.test_browser_ux_helpers import (
 
 pytestmark = pytest.mark.browser
 
-ROUTE = "/fleet?frame=live"
+
+ROUTE = "/fleet?frame={frame}"
 BLOCK = "#fleet-section-diagnostics"
 VIEWPORTS = (
     ("320", {"width": 320, "height": 740}),
@@ -37,11 +39,13 @@ def _hours_ago(hours):
 
 def _seed_reported(state_dir):
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     diag_seed.seed_report(state_dir, _hours_ago(2), diag_seed.CRASH_HEADER, battery_mv=3811)
 
 
 def _seed_long(state_dir):
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     diag_seed.seed_report(state_dir, _hours_ago(2), LONG_HEADER, battery_mv=3812)
 
 
@@ -66,7 +70,7 @@ def _open(new_context, server, viewport, lang="en", theme="light"):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + ROUTE)
+    page.goto(server.url(ROUTE.format(frame=server.frame_id)))
     page.locator(BLOCK).wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page

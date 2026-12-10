@@ -8,8 +8,10 @@ import animation_settle
 import pytest
 
 from companion import auth
+from companion import airline_fleet_world
 from companion.airline_fleet_world import World
 from companion.browser.test_browser_ux_helpers import _assert_no_page_overflow
+from server import device_dirs
 
 pytestmark = pytest.mark.browser
 
@@ -24,7 +26,14 @@ OTHER_USER = {
 
 
 def _seed(state_dir):
-    WORLD["world"] = World(state_dir)
+    world = World(state_dir)
+    # The administrator's own frame keeps its sightings and unresolved prefixes in its
+    # directory, like every other frame.
+    live_dir = device_dirs.resolve_state_dir(
+        state_dir, device_dirs.state_path_for(world.seed.live_id))
+    World._seed_frame(
+        live_dir, airline_fleet_world.SIGHTINGS_LIVE, airline_fleet_world.GAPS_LIVE)
+    WORLD["world"] = world
 
 
 @pytest.fixture(scope="module")
@@ -40,7 +49,7 @@ def _open(new_context, server, cookie, path, size, lang):
         {"name": name, "value": value, "url": server.base_url(),
          "httpOnly": True, "sameSite": "Strict"}])
     page = context.new_page()
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(_SETTLED, timeout=15000)
     return context, page
 

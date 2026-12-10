@@ -228,8 +228,9 @@ def test_the_rollout_bar_shows_every_segment_and_its_count_in_words(
     assert len(facts["segments"]) >= 2
     assert all(segment["w"] > 0 for segment in facts["segments"]), facts
     assert all(segment["fill"] != "rgba(0, 0, 0, 0)" for segment in facts["segments"]), facts
-    # Each count is a number followed by its state in words.
-    assert facts["pills"] == ["0 up to date", "1 waiting", "1 in error"], facts
+    # Each count is a number followed by its state in words. The waiting count includes the
+    # fixture's default frame, which has not checked in.
+    assert facts["pills"] == ["0 up to date", "2 waiting", "1 in error"], facts
 
 
 def test_pause_cancel_and_the_critical_chip_keep_their_words(new_context, rig):

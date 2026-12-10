@@ -34,7 +34,7 @@
   var MARKER_COOKIE = "sp_mut";
   // Routes that are not plain pages, the bare root (a redirect) and the
   // airline editor (a heavy page nobody opens on a whim).
-  var EXCLUDED = /^\/(login|logout|quick|static)(\/|$)|^\/$|(^|\/devices\/d_[0-9a-f]{8})\/airlines\/manage$/;
+  var EXCLUDED = /^(\/devices\/d_[0-9a-f]{8})?\/(login|logout|quick|static)(\/|$)|^\/$|(^|\/devices\/d_[0-9a-f]{8})\/airlines\/manage$/;
   // When idle, only the next pages a visitor most likely opens are warmed
   // (two, by the page they are on); every other link is warmed on intent.
   var IDLE_LIKELY = {

@@ -6,7 +6,7 @@ import pytest
 import fleet_console_support as fx
 from companion import auth
 from companion.browser.test_browser_ux_helpers import _login
-from server import device_config
+from server import device_config, device_dirs
 
 pytestmark = pytest.mark.browser
 
@@ -22,6 +22,12 @@ _GAPS = (
     "  pad: parseFloat(getComputedStyle(main).paddingLeft), width: b.width}; }")
 
 
+def _frame_dir(server, device_id):
+    """The directory of one frame of the seeded fleet."""
+    return device_dirs.resolve_state_dir(
+        server.state_dir, device_dirs.state_path_for(device_id))
+
+
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport", sorted(VIEWPORTS))
 @pytest.mark.parametrize("which", ["retired_id", "pending_id"])
@@ -29,7 +35,7 @@ def test_other_frame_action_keeps_right_margin(
         app_server_in_process, new_context, which, viewport, lang):
     server = app_server_in_process
     seed = fx.seed_fleet(server.state_dir)
-    device_config.save_device_config(server.state_dir, wake_interval_s=600)
+    device_config.save_device_config(_frame_dir(server, seed.live_id), wake_interval_s=600)
     context = new_context(viewport=VIEWPORTS[viewport])
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])

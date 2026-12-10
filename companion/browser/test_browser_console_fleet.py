@@ -11,9 +11,11 @@ import diag_seed
 import pytest
 
 from companion.browser.test_browser_console_helpers import (
-    CONTROL_PX, LIST_PX, ROW_PX, SIDEBAR_PX, SUBHEADING_PX, TITLE_PX, assert_same_drawing,
-    assert_touch_target, console_page, console_rig, drawn_rects, px, resolve_in_scope)
+    CONTROL_PX, LIST_PX, ROW_PX, SIDEBAR_PX, SUBHEADING_PX, TITLE_PX, ConsoleRig,
+    assert_same_drawing, assert_touch_target, console_page, drawn_rects, px, resolve_in_scope,
+    seed_console)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+from server import device_dirs
 
 pytestmark = pytest.mark.browser
 
@@ -26,17 +28,25 @@ FLEET_NAME = {"en": "Fleet", "fr": "Flotte"}
 MAIN = ".fleet-split__main"
 
 
-def _seed_reported_diagnostics(state_dir):
-    """The served frame reports a crash, so its Diagnostics section shows every row kind."""
+def _seed_reported_diagnostics(state_dir, device_id):
+    """The seeded administrator's frame reports a crash, so its Diagnostics section shows
+    every row kind."""
     moment = datetime.now(timezone.utc) - timedelta(hours=2)
     diag_seed.seed_report(
-        state_dir, moment.strftime("%Y-%m-%dT%H:%M:%S+00:00"), diag_seed.CRASH_HEADER,
-        battery_mv=3811)
+        device_dirs.resolve_state_dir(state_dir, device_dirs.state_path_for(device_id)),
+        moment.strftime("%Y-%m-%dT%H:%M:%S+00:00"), diag_seed.CRASH_HEADER, battery_mv=3811)
 
 
 @pytest.fixture(scope="module")
 def rig(module_app_server_factory):
-    return console_rig(module_app_server_factory, extra_seed=_seed_reported_diagnostics)
+    seeds = []
+
+    def seed(state_dir):
+        seeds.append(seed_console(state_dir))
+        _seed_reported_diagnostics(state_dir, seeds[0].live_id)
+
+    server = module_app_server_factory(seed=seed, fake_providers=True)
+    return ConsoleRig(server, seeds[0])
 
 
 def _frame_path(rig, which):
@@ -133,7 +143,8 @@ def test_the_list_screen_alone_shows_row_height_rows_and_strong_group_labels(new
         assert page.locator(".fleet-split__list").is_visible()
         assert not page.locator(MAIN).is_visible()
         facts = page.evaluate(_LIST_FACTS)
-        assert len(facts["rows"]) == 4
+        # The server's default frame, the administrator's, the owned and the retired one.
+        assert len(facts["rows"]) == 5
         assert all(abs(row["height"] - ROW_PX) <= 1 for row in facts["rows"]), facts["rows"]
         assert len(facts["labels"]) == 3 and len(facts["groups"]) == 3
         for label in facts["labels"]:

@@ -16,6 +16,7 @@ from companion.browser.test_browser_ux_helpers import (
 )
 from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
 from server import history_db
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -36,7 +37,7 @@ CHANGE_ARIA = {
 def _seed(state_dir):
     seed_airline_editor(state_dir)
     now = datetime.now(timezone.utc)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         for index, code in enumerate(("A320", "A20N", "A333")):
             history_db.record_runway_event(
                 conn, ts=(now - timedelta(hours=index + 1)).isoformat(), hex="ib%04d" % index,
@@ -55,7 +56,7 @@ def _open(new_context, server, viewport, lang="fr", theme="light"):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/airlines/manage")
+    page.goto(server.url("/airlines/manage"))
     page.wait_for_function(_SETTLED, timeout=15000)
     chevron = page.locator(AIR_FRANCE + " .airlines-expand > summary")
     chevron.scroll_into_view_if_needed()

@@ -18,6 +18,7 @@ import re
 
 import pytest
 
+
 import skypane_contrast_check
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
@@ -29,6 +30,7 @@ from companion.browser.test_browser_ux_helpers import (
 )
 
 pytestmark = pytest.mark.browser
+
 
 NEW_SPACING_TOKENS = {"--space-6": "6px", "--space-10": "10px", "--space-12": "12px",
                       "--space-14": "14px"}
@@ -200,7 +202,7 @@ def _open(new_context, server, route, lang="en", theme=None, reduced_motion="red
     _login(page, server.base_url())
     context.add_cookies([
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
     if theme is not None:
         _set_ui_theme(page, theme)

@@ -83,7 +83,7 @@ def _admin_page(new_context, server, path, viewport=None, seed=True, **context_a
     context = new_context(**extra, **context_args)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator("main").wait_for(state="visible")
     return context, page
 
@@ -190,7 +190,7 @@ def test_forms_and_confirm_controls_meet_the_touch_target(
                 "#pair-owner", "form.pair-console button[type=submit]",
                 "form.pair-console a.btn--secondary"):
             assert _height(page, selector) >= MIN_TAP_PX, selector
-        page.goto(server.base_url() + "/users")
+        page.goto(server.url("/users"))
         assert _height(page, "a.page-header__action") >= MIN_TAP_PX
         # A phone card has no select: the role changes from the person's menu.
         page.locator("tr.users-row .row-menu__toggle").first.click()
@@ -236,12 +236,12 @@ def test_console_works_with_scripts_blocked(new_context, app_server_in_process):
         page = context.new_page()
         _login(page, server.base_url())
 
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.url("/fleet"))
         page.locator("li.fleet-frame-row > a[href*='frame=']").first.click()
         page.wait_for_url("**/fleet?frame=*")
         assert page.locator(".fleet-head__title").is_visible()
 
-        page.goto(server.base_url() + "/users")
+        page.goto(server.url("/users"))
         page.click("a.page-header__action")
         page.fill("#invite-email", "invited@example.test")
         page.click('#dlg-invite-user button[type=submit]')
@@ -261,7 +261,7 @@ def test_pair_form_posts_and_redirects_with_scripts_blocked(
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.url("/fleet"))
         open_pair_page(page, seed.pending_id)
         page.select_option("#pair-owner", str(seed.user_id))
         page.click('form.pair-console button[type=submit]')
@@ -296,7 +296,7 @@ def test_console_renders_in_french(new_context, app_server_in_process):
             "url": server.base_url()}])
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.url("/fleet"))
         nav = page.locator("nav.sidebar-nav").inner_text()
         # The Console sidebar has no space switch: a link row leads back to the personal space.
         assert page.locator("nav.console-link").count() == 0
@@ -347,9 +347,9 @@ def test_admin_urls_are_the_unknown_path_page_for_a_user(
     context, seed = _user_context(new_context, server)
     try:
         page = context.new_page()
-        unknown = page.goto(server.base_url() + "/no-such-page-here")
+        unknown = page.goto(server.url("/no-such-page-here"))
         unknown_body = page.locator("main").inner_text()
-        response = page.goto(server.base_url() + path)
+        response = page.goto(server.url(path))
         assert unknown.status == 404
         assert response.status == 404
         assert page.locator("main").inner_text() == unknown_body
@@ -388,7 +388,7 @@ _ADD_AUDIT_PANEL_PAINT = (
 def _resolved_values(page, server, paths, probe=False):
     colours, motion = set(), set()
     for path in paths:
-        page.goto(server.base_url() + path)
+        page.goto(server.url(path))
         page.locator("main").wait_for(state="visible")
         if probe:
             page.evaluate(_ADD_EXISTING_BUTTONS)
@@ -441,7 +441,7 @@ def test_pairing_flow_in_the_browser(new_context, app_server_in_process, monkeyp
                 other = pairing_code.generate_code()
             texts = []
             for typed in (wrong, other):
-                user_page.goto(server.base_url() + "/pair-frame")
+                user_page.goto(server.url("/pair-frame"))
                 user_page.fill("#pair-code", typed)
                 user_page.click('form.pair-form button[type=submit]')
                 texts.append(_strip_codes(_refusal_text(user_page), typed))
@@ -450,9 +450,9 @@ def test_pairing_flow_in_the_browser(new_context, app_server_in_process, monkeyp
             user_context.close()
 
         # An administrator pairs it from the Console page, with no code to type.
-        page.goto(server.base_url() + "/pair-frame")
+        page.goto(server.url("/pair-frame"))
         page.wait_for_url("**/fleet")
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.url("/fleet"))
         open_pair_page(page, pending_id)
         page.select_option("#pair-owner", str(_owner_id(server.state_dir)))
         page.click('form.pair-console button[type=submit]')

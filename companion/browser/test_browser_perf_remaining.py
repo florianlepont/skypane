@@ -12,6 +12,7 @@ from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_PHONE, _login, seed_state_dir)
 from place_map_support import Hosts
 from server import device_config
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -22,7 +23,7 @@ TILES_LOADED = "() => document.querySelectorAll('#place-map .leaflet-tile-loaded
 def _seed(state_dir):
     seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, display_enabled=True, quiet_hours_enabled=False)
+        frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=False)
 
 
 def test_the_tab_bar_and_its_marker_come_before_the_page_body(new_context, make_app_server):
@@ -30,7 +31,7 @@ def test_the_tab_bar_and_its_marker_come_before_the_page_body(new_context, make_
     context = new_context(viewport=VIEWPORT_PHONE)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'")
     order = page.evaluate("""() => {
       const marker = document.getElementById('tab-bar-end');
@@ -58,7 +59,7 @@ def test_the_airport_list_is_filled_from_the_maps_catalogue_and_still_filters(
     Hosts(context)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/detection")
+    page.goto(server.url("/detection"))
     page.wait_for_function(READY, timeout=15000)
     page.wait_for_function(
         "() => document.querySelectorAll('li.place-airport').length > 100", timeout=10000)
@@ -96,7 +97,7 @@ def test_zoomed_in_only_the_pins_near_the_screen_are_elements(new_context, make_
     Hosts(context)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/detection?mode=runway&airport=LFPO")
+    page.goto(server.url("/detection?mode=runway&airport=LFPO"))
     page.wait_for_function(READY, timeout=15000)
     page.wait_for_function(TILES_LOADED, timeout=15000)
     page.wait_for_function(
@@ -118,7 +119,7 @@ def test_a_phone_group_has_no_blur_and_a_desktop_group_keeps_the_glass(
         context = new_context(viewport=viewport)
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'")
         seen[name] = page.evaluate("""() => {
           const el = document.querySelector('.group');
@@ -148,7 +149,7 @@ def test_the_editor_opens_an_airlines_types_on_demand_and_keeps_them_filterable(
         "name": auth.UI_LANG_COOKIE_NAME, "value": "en", "url": editor_server.base_url()}])
     page = context.new_page()
     _login(page, editor_server.base_url())
-    page.goto(editor_server.base_url() + "/airlines/manage")
+    page.goto(editor_server.url("/airlines/manage"))
     page.wait_for_function("() => document.readyState === 'complete'")
     group = 'tbody.airline-group:has(input[value="Transavia France"])'
     page.locator(group).wait_for(state="attached")

@@ -7,6 +7,7 @@ import re
 
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 import fleet_console_support as fx
 from companion import auth
@@ -49,9 +50,14 @@ PAGES = {
 }
 
 
+def _seed_flights(state_dir):
+    """The flight-card variety, written into the default frame's own directory."""
+    vp.seed_flight_card_variety(frame_dir(state_dir))
+
+
 @pytest.fixture(scope="module")
 def flights_server(module_app_server_factory):
-    return module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    return module_app_server_factory(seed=_seed_flights, fake_providers=True)
 
 
 @pytest.fixture(scope="module")
@@ -78,7 +84,7 @@ def _open(new_context, server, path, width, lang):
     page = context.new_page()
     # The Location page asks OpenStreetMap for map tiles; the suite allows loopback only.
     page.route("https://tile.openstreetmap.org/**", lambda route: route.fulfill(status=204))
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(SETTLED, timeout=10000)
     return context, page
 

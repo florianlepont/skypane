@@ -18,6 +18,7 @@ from companion.browser.test_browser_ux_helpers import (
 )
 from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import airline_suggest as ais
+from skypane_default_frame import frame_dir
 from server.plane import illustrations, manual_resolutions
 
 pytestmark = pytest.mark.browser
@@ -36,7 +37,7 @@ DELETE = {"en": "Delete my name", "fr": "Supprimer mon nom"}
 
 def _seed(state_dir):
     seed_state_dir(state_dir)
-    shp.seed_unresolved_prefixes(state_dir, {
+    shp.seed_unresolved_prefixes(frame_dir(state_dir), {
         prefix: {"count": count, "first_seen": STAMP, "last_seen": STAMP, "example_callsign": prefix + "1"}
         for prefix, count in (("ITI", 8), ("CMA", 6))})
     entries = {"ITI": {"state": "suggested", "name": "Itavia Express", "model": ais.MODEL_ID, "asked_at": STAMP}}
@@ -50,7 +51,7 @@ def _open(new_context, server, size, lang="en", theme="light", path="/airlines/m
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(_SETTLED, timeout=15000)
     return context, page
 

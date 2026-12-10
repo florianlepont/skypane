@@ -11,8 +11,9 @@ import console_release_support as crs
 import fleet_console_support as fx
 
 from companion.browser.test_browser_console_helpers import (
-    ITEM_PX, ConsoleRig, console_page, resolve_in_scope, seed_console)
-from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+    ITEM_PX, ConsoleRig, console_page, resolve_in_scope)
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, seed_state_dir
+from server import device_dirs
 
 pytestmark = pytest.mark.browser
 
@@ -26,6 +27,10 @@ HEADING_GAP_PX = 18
 TRANSPARENT = "rgba(0, 0, 0, 0)"
 
 
+def _frame_dir(state_dir, device_id):
+    return device_dirs.resolve_state_dir(state_dir, device_dirs.state_path_for(device_id))
+
+
 @pytest.fixture(scope="module")
 def rig(module_app_server_factory):
     """The Console fleet and a rollout, so the live frame reports a firmware version, and a live
@@ -33,9 +38,13 @@ def rig(module_app_server_factory):
     seeds = []
 
     def seed(state_dir):
-        seeds.append(seed_console(state_dir))
+        fleet = fx.seed_fleet(state_dir)
+        seeds.append(fleet)
+        seed_state_dir(state_dir, frame=_frame_dir(state_dir, fleet.live_id))
         crs.seed_release_pages(state_dir)
-        fx.make_live_online(state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        fx.make_live_online(
+            state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            device_id=fleet.live_id)
 
     server = module_app_server_factory(
         seed=seed, fake_providers=True, env_overrides=crs.SECOND_HARDWARE_ENV)

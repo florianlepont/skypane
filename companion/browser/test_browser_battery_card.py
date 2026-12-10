@@ -6,10 +6,11 @@ fit, and nothing overflows at 320, 390 and 1440 px in both languages and both th
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth, battery
 from companion.browser.test_browser_console_helpers import on_console_desktop
-from companion.browser.test_browser_battery_helpers import _seed_charging
+from companion.browser.test_browser_battery_helpers import _seed_readings
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, _assert_no_page_overflow, _login, _set_ui_theme,
     seed_state_dir)
@@ -17,7 +18,8 @@ from server import history_db
 
 pytestmark = pytest.mark.browser
 
-ROUTE = "/fleet?frame=live&view=battery"
+
+ROUTE = "/fleet?frame={frame}&view=battery"
 VIEWPORTS = (
     ("320", {"width": 320, "height": 740}),
     ("390", {"width": 390, "height": 844}),
@@ -36,8 +38,14 @@ def _replace_readings(state_dir, readings):
                 fw_version="1.0.0", boot_reason="wake", rssi="-60")
 
 
+def _seed_charging(state_dir):
+    seed_state_dir(state_dir)
+    _seed_readings(frame_dir(state_dir), [3700 + 12 * i for i in range(12)])
+
+
 def _seed_low(state_dir):
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     low = battery.low_display_mv()
     _replace_readings(state_dir, [
         (timedelta(days=day, minutes=2), low - 70 + day * 6) for day in range(40, -1, -1)])
@@ -45,6 +53,7 @@ def _seed_low(state_dir):
 
 def _seed_one_reading(state_dir):
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     _replace_readings(state_dir, [(timedelta(seconds=25), 3969)])
 
 
@@ -74,7 +83,7 @@ def _open(new_context, server, viewport, lang="en", theme="light"):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + ROUTE)
+    page.goto(server.url(ROUTE.format(frame=server.frame_id)))
     page.locator(ROW).wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page

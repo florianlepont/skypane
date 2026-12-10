@@ -10,6 +10,7 @@ import pytest
 from companion import auth, battery, layout
 from companion_app_server import session_cookie_for_state_dir
 from provisioned_fleet import USER_A_EMAIL, device_dir, provision_fleet
+from skypane_default_frame import frame_dir
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP,
     VIEWPORT_MIN_SUPPORTED,
@@ -62,10 +63,11 @@ def _write_scene(state_dir, scene):
 
 def _seed_scene(scene):
     def seed(state_dir):
-        seed_state_dir(state_dir)
+        frame = frame_dir(state_dir)
+        seed_state_dir(frame)
         device_config.save_device_config(
-            state_dir, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=300)
-        _write_scene(state_dir, scene)
+            frame, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=300)
+        _write_scene(frame, scene)
     return seed
 
 
@@ -84,7 +86,7 @@ def _open_user_home(new_context, make_app_server, scene, lang, viewport, scheme)
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + layout.HOME_ROUTE)
+    page.goto(server.url(layout.HOME_ROUTE))
     page.locator(".home-battery-pill").wait_for(state="visible")
     page.wait_for_function("document.readyState === 'complete'")
     return context, page
@@ -144,7 +146,7 @@ def test_the_pill_is_there_for_a_plain_user_without_a_dial(new_context, make_app
 
 def _user_seed():
     def seed(state_dir):
-        seed.fleet = provision_fleet(state_dir, legacy_live=True)
+        seed.fleet = provision_fleet(state_dir)
         directory = device_dir(state_dir, seed.fleet.a1)
         with history_db.open_db(directory) as conn:
             _record(conn, datetime.now(timezone.utc) - timedelta(minutes=2), _mv_for(70))

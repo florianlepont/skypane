@@ -39,7 +39,7 @@ def _open(new_context, server, email, path, lang="en", theme=None,
          "sameSite": "Strict"},
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function("() => document.readyState === 'complete'")
     if theme is not None:
@@ -311,7 +311,7 @@ def test_the_fleet_page_header_has_no_add_a_frame_button(new_context, seeded):
             "name": name, "value": value, "url": server.base_url(), "httpOnly": True,
             "sameSite": "Strict"}])
         page = context.new_page()
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.url("/fleet"))
         page.locator("main").wait_for(state="visible")
         assert page.locator(".page-header a.page-header__action").count() == 0
         assert page.locator("a.frame-row--add").count() == 0
@@ -346,7 +346,7 @@ def test_the_console_pair_page_keeps_its_controls_inside_the_form(
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     try:
-        page.goto(server.base_url() + "/fleet/pair/" + seed.pending_id)
+        page.goto(server.url("/fleet/pair/" + seed.pending_id))
         page.locator("form.pair-console").wait_for(state="visible")
         _set_ui_theme(page, theme)
         page.wait_for_function(animation_settle.SETTLED, timeout=15000)

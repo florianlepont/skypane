@@ -11,6 +11,7 @@ under reduced motion); the retired Screen address lands on Departures; without s
 look views offer the native look cards and tables."""
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
@@ -50,9 +51,15 @@ _OWNS_CENTRE = (
 _SETTLED = animation_settle.SETTLED_APART_FROM_TOASTS
 
 
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _seed(state_dir):
     seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, theme=SAVED_LOOK)
+    device_config.save_device_config(frame_dir(state_dir), theme=SAVED_LOOK)
 
 
 @pytest.fixture(scope="module")
@@ -71,13 +78,13 @@ def _ready(page, route):
     page.wait_for_function(_SETTLED, timeout=15000)
 
 
-def _open(new_context, base_url, viewport, lang="en", theme="light", route=layout.DISPLAY_ROUTE,
+def _open(new_context, server, viewport, lang="en", theme="light", route=layout.DISPLAY_ROUTE,
           **context_options):
     context = new_context(viewport=viewport, **context_options)
-    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    _login(page, base_url)
-    page.goto(base_url + route)
+    _login(page, server.base_url())
+    page.goto(server.url(route))
     _ready(page, route)
     # Reduced motion leaves a 0.01 ms colour transition that the theme probe would read mid-way.
     if theme is not None:
@@ -116,18 +123,20 @@ def test_the_whole_look_picker_fits_one_phone_screen_above_the_tab_bar(
         new_context, read_only_server, viewport, lang):
     """after load, with no scrolling, the picture (a little over half the width), the colour swatches, the background and band
     controls are all inside the viewport and end above the floating tab bar once the frame-level
-    Layout card above the tabs is scrolled out (on a phone as short
+    Layout card above the tabs (and the notice that an administrator is viewing the owner's frame) is scrolled out (on a phone as short
     as 740px only the reason under a greyed choice may run below it);
     the swatches are drawn 32px inside their 44px targets"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang)
+    context, page = _open(new_context, server, viewport, lang=lang)
     try:
         page.wait_for_function("() => window.scrollY === 0")
         geometry = page.evaluate(
             "() => { const box = (sel) => document.querySelector(sel).getBoundingClientRect();"
             " const segments = [...document.querySelectorAll('%s .look-seg')];"
             " const dot = document.querySelector('%s .look-dot__ink').getBoundingClientRect();"
-            " const above = box('.personalisation-nav').top - box('#personalisation-layout').top;"
+            " const notice = document.querySelector('.frame-notice');"
+            " const above = box('.personalisation-nav').top - box('#personalisation-layout').top"
+            "  + (notice ? notice.getBoundingClientRect().height : 0);"
             " return {tab: box('.tab-bar').top + above, picker: box('%s').bottom,"
             "  segments: segments.map((s) => [s.getBoundingClientRect().bottom,"
             "    s.getBoundingClientRect().height]),"
@@ -157,7 +166,7 @@ def test_no_overflow_and_every_control_is_44px_and_reachable(
     least 44x44 and own their centre; the Arrivals view's switch likewise; the picker has no
     Save or Reset button of its own"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang, theme=theme)
+    context, page = _open(new_context, server, viewport, lang=lang, theme=theme)
     try:
         overflow = _assert_no_page_overflow(page, "personalisation", viewport["width"])
         assert not overflow, overflow
@@ -173,7 +182,7 @@ def test_no_overflow_and_every_control_is_44px_and_reachable(
             for box, owns in measured:
                 assert box["width"] >= 44 - 0.5 and box["height"] >= 44 - 0.5, (selector, box)
                 assert owns, selector
-        page.goto(server.base_url() + layout.DISPLAY_ARRIVALS_ROUTE)
+        page.goto(server.url(layout.DISPLAY_ARRIVALS_ROUTE))
         _ready(page, layout.DISPLAY_ARRIVALS_ROUTE)
         for selector in (".personalisation-nav__link", "[data-look-same]"):
             measured = _measure(page, selector)
@@ -204,11 +213,11 @@ def test_every_view_fits_the_screen_in_both_languages_and_themes(
     """none of the four views scrolls sideways, and the navigation holds all four links with the
     current view marked"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang, theme=theme)
+    context, page = _open(new_context, server, viewport, lang=lang, theme=theme)
     try:
         for position, (slug, route) in enumerate(VIEW_ROUTES):
             if route != layout.DISPLAY_ROUTE:
-                page.goto(server.base_url() + route)
+                page.goto(server.url(route))
                 _ready(page, route)
             overflow = _assert_no_page_overflow(page, slug, viewport["width"])
             assert not overflow, overflow
@@ -226,7 +235,7 @@ def test_on_a_phone_the_navigation_fits_without_scrolling_and_shows_the_current_
     in the page) and the current link sits fully on screen"""
     server = read_only_server
     context, page = _open(
-        new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED, lang="fr",
+        new_context, server, VIEWPORT_MIN_SUPPORTED, lang="fr",
         route=layout.DISPLAY_CALENDAR_ROUTE)
     try:
         assert page.evaluate(
@@ -248,7 +257,7 @@ def test_choosing_in_the_picker_raises_the_bar_naming_look_and_save_persists_it(
     """one tap in the picker raises the save bar with the one message every page uses, Save stores
     the look the picker chose and the reloaded page shows it checked and in the picture"""
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang)
+    context, page = _open(new_context, server, viewport, lang=lang)
     try:
         message = "Unsaved changes" if lang == "en" else "Modifications non enregistrées"
         assert _checked_theme(page) == SAVED_LOOK
@@ -266,7 +275,7 @@ def test_choosing_in_the_picker_raises_the_bar_naming_look_and_save_persists_it(
             "t => document.querySelector('.look-pick [data-look-image]').getAttribute('src')"
             ".indexOf(t) !== -1", arg=chosen, timeout=5000)
         _save_via_bar(page, timeout=30000)
-        assert device_config.load_device_config(server.state_dir)["theme"] == chosen
+        assert device_config.load_device_config(server.frame_dir)["theme"] == chosen
         _ready(page, layout.DISPLAY_ROUTE)
         assert _checked_theme(page) == chosen
         assert page.is_checked(
@@ -279,7 +288,7 @@ def test_the_floating_save_bar_saves_the_look(new_context, make_app_server):
     """the picker card has no Save button of its own: the floating bar's Save submits the
     settings form, the look is stored and the page returns to the Look view"""
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
         page.click(PICKER + ' .look-dot:has(input[data-look-axis="colour"][value="green"])')
         _wait_for_bar(page)
@@ -287,7 +296,7 @@ def test_the_floating_save_bar_saves_the_look(new_context, make_app_server):
         with page.expect_navigation(timeout=30000):
             page.click(".dirty-bar button[type=submit]")
         _ready(page, layout.DISPLAY_ROUTE)
-        assert device_config.load_device_config(server.state_dir)["theme"] == chosen
+        assert device_config.load_device_config(server.frame_dir)["theme"] == chosen
         assert page.url.split("?")[0].endswith(layout.DISPLAY_ROUTE)
     finally:
         context.close()
@@ -300,7 +309,7 @@ def test_the_views_show_their_own_picture_and_cancel_restores_the_saved_look(
     "Same as departures"; a choice there changes only Arrivals; Cancel puts the saved Arrivals
     look back"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), viewport)
+    context, page = _open(new_context, server, viewport)
     try:
         departures = page.locator('[data-look-panel="departures"]')
         arrivals = page.locator('[data-look-panel="arrivals"]')
@@ -345,7 +354,7 @@ def test_on_desktop_the_picture_and_the_picker_are_two_columns_that_fit_the_scre
     server = read_only_server
     viewport = {"width": 1280, "height": 800}
     for route in LOOK_ROUTES:
-        context, page = _open(new_context, server.base_url(), viewport, route=route)
+        context, page = _open(new_context, server, viewport, route=route)
         try:
             boxes = page.evaluate(
                 "() => { const pic = document.querySelector('.look-panel:not([hidden]) .look-frame__picture')"
@@ -368,7 +377,7 @@ def test_the_picker_is_in_the_page_not_a_dialog(new_context, read_only_server):
     """the picker never covers the page: no scrim, no dialog role, Escape leaves it where it is
     and the page behind it stays reachable"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED)
+    context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED)
     try:
         assert page.get_attribute("[data-look-sheet]", "role") is None
         assert not page.locator("[data-look-scrim]").is_visible()
@@ -390,7 +399,7 @@ def test_the_navigation_links_are_plain_links_one_view_each(
         new_context, read_only_server, label, viewport):
     """each link opens its own view at its own address, and the current link follows"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), viewport, theme=None, reduced_motion="reduce")
+    context, page = _open(new_context, server, viewport, theme=None, reduced_motion="reduce")
     try:
         links = page.locator(".personalisation-nav__link")
         assert [links.nth(i).evaluate("el => el.tagName") for i in range(4)] == ["A"] * 4
@@ -425,7 +434,7 @@ def test_the_highlight_is_under_the_current_link_and_never_slides_after_a_page_c
     """after a click the new page shows the highlight under the current link from the start:
     the page change carries the selection, so no script slides the thumb afterwards"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP, theme=None,
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP, theme=None,
         reduced_motion="no-preference")
     context.add_init_script(
         "new MutationObserver((records) => { for (const r of records) {"
@@ -457,7 +466,7 @@ def test_under_reduced_motion_the_highlight_does_not_slide(new_context, read_onl
     """with prefers-reduced-motion the highlight sits under the current link at once: no sliding
     class, no transition time"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP, theme=None, reduced_motion="reduce")
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP, theme=None, reduced_motion="reduce")
     try:
         with page.expect_navigation():
             page.click('.personalisation-nav__link[href$="%s"]' % layout.DISPLAY_CALENDAR_ROUTE)
@@ -478,7 +487,7 @@ def test_without_scripts_the_links_work_and_the_look_view_offers_the_native_card
     highlight itself, the look cards are there, and the script-only picker is not; the Arrivals
     link opens the arrivals table"""
     server = read_only_server
-    with _no_js_page(new_context, server.base_url(), layout.DISPLAY_ROUTE,
+    with _no_js_page(new_context, server.base_url(), _page_path(server, layout.DISPLAY_ROUTE),
                      viewport=VIEWPORT_MIN_SUPPORTED, reduced_motion="reduce") as page:
         page.wait_for_load_state("load")
         page.locator(".look-pick__card").first.wait_for(state="visible")
@@ -503,7 +512,7 @@ def test_the_floating_bar_save_button_is_the_short_word_on_one_line(
     """the floating bar's Save reads just "Save" / "Enregistrer": one line, 44px tall, inside the
     bar, with Cancel beside it"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang)
+    context, page = _open(new_context, server, viewport, lang=lang)
     try:
         page.click(PICKER + ' .look-dot:has(input[data-look-axis="colour"][value="green"])')
         _wait_for_bar(page)
