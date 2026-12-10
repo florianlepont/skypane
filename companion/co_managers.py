@@ -234,8 +234,7 @@ def handle_leave(h, m):
 
 def handle_remove_frame(h, m):
     """The owner retires their own frame: it leaves their account, keeps its
-    history and can be assigned again by an administrator. The live frame is
-    refused and left untouched. The form is never read."""
+    history and can be assigned again by an administrator. The form is never read."""
     device = m.device
     principal = h._safe_principal()
     if principal is None or principal.user_id != device.owner_user_id:
@@ -248,8 +247,6 @@ def handle_remove_frame(h, m):
                 owner_user_id=principal.user_id)
         finally:
             conn.close()
-    except fleet_ops.LiveFrameProtected:
-        return h.redirect("%s?flash=%s" % (_ACCOUNT_PATH, card.FLASH_FRAME_REMOVE_LIVE))
     except fleet_ops.NotFound:
         return h.redirect("%s?flash=%s" % (_ACCOUNT_PATH, card.FLASH_FRAME_REMOVE_REFUSED))
     except (*_STORE_ERRORS, fleet_ops.OpsError, ValueError):

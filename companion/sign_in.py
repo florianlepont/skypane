@@ -62,7 +62,7 @@ _ACCOUNT_FLASH_KEYS = (
     co_managers_card.FLASH_LEFT, co_managers_card.FLASH_ADD_REFUSED,
     co_managers_card.FLASH_FAILED, co_managers_card.FLASH_LEAVE_NOOP,
     co_managers_card.FLASH_FRAME_REMOVED, co_managers_card.FLASH_FRAME_REMOVE_REFUSED,
-    co_managers_card.FLASH_FRAME_REMOVE_LIVE, frame_name_page.FLASH_FRAME_RENAMED)
+    frame_name_page.FLASH_FRAME_RENAMED)
 
 
 def _log(message):

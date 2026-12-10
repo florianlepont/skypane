@@ -229,7 +229,7 @@ def test_ordering_puts_problems_first_then_others_by_name_then_pending(fleet):
     base = fleet_page.FleetRow(
         kind="live", frame_id="d_a", name="Zeta", mono_id="d_a", owner_email="a@x",
         previous_owner=False, hardware="h", last_seen=1.0, battery_percent=90,
-        is_live_frame=False, offline=False)
+        offline=False)
     rows = [
         base,
         base._replace(frame_id="d_b", name="Alpha"),

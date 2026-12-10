@@ -246,7 +246,7 @@ def test_switcher_is_in_french_when_the_language_is_french(fleet_app):
     assert "Ajouter un cadre" in page
     assert "Tous les cadres" not in page
     assert "Sans contact" in page and "Pas encore vu" in page
-    assert "Cadre d’Orly" in page
+    assert "Orly frame" in page and "Cadre d’Orly" not in page
 
 
 def test_switch_redirects_to_the_same_page_under_the_device(fleet_app):

@@ -71,6 +71,5 @@ MESSAGES = {
     "nav.frame_tile_seen": "Vu %s",
     "nav.frame_tile_add": "Ajouter un cadre",
     "nav.frame_button": "Choisir un cadre",
-    "nav.device_default_name": "Cadre d’Orly",
     "nav.skip_to_content": "Aller au contenu",
 }

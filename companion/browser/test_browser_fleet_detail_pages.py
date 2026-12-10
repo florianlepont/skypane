@@ -72,7 +72,7 @@ def test_a_detail_page_has_its_title_a_way_back_and_overflows_nowhere(
         back = page.locator("a.fleet-back")
         box = back.bounding_box()
         assert box["height"] >= tap_floor(page) - 0.5 and box["x"] >= 0, (where, box)
-        assert ("Orly frame" if lang == "en" else "Cadre d’Orly") in back.inner_text(), where
+        assert "Orly frame" in back.inner_text(), where
         title = page.locator("main h1").bounding_box()
         assert box["x"] <= title["x"] + 1, (where, box, title)
         assert page.locator("details.frame-menu").count() == 0

@@ -12,7 +12,7 @@ code, escaped into the input's `value` on the immediate response.
 import datetime
 from typing import NamedTuple
 
-from companion import device_scope, frame_status, i18n
+from companion import frame_status, i18n
 from companion.ui import console_only, modal as ui_modal
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
@@ -35,7 +35,6 @@ PAIR_QUERY_FLAG = "pair"
 
 _FRAMES_TEXT = i18n.msg("nav.fleet", "Fleet")
 # Same id and English as the frame button's, so one name reads one way.
-_LIVE_FRAME_NAME = i18n.msg("nav.device_default_name", "Orly frame")
 _UNNAMED_FRAME = i18n.msg("admin_fleet.unnamed_frame", "Unnamed frame")
 _NEW_FRAME = i18n.msg("admin_fleet.new_frame", "New frame")
 _WAITING_FOR_PAIRING = i18n.msg("admin_fleet.waiting_for_pairing", "Waiting for pairing")
@@ -126,7 +125,6 @@ class FleetRow(NamedTuple):
     hardware: str
     last_seen: float | None
     battery_percent: int | None
-    is_live_frame: bool
     offline: bool
     state: str | None = None
     screen_off: bool = False
@@ -176,8 +174,6 @@ def _slug(prefix, frame_id):
 def _display_name(row):
     if row.kind == KIND_PENDING:
         return i18n.t(_NEW_FRAME)
-    if row.is_live_frame and row.name == device_scope.LIVE_NAME:
-        return i18n.t(_LIVE_FRAME_NAME)
     return row.name or i18n.t(_UNNAMED_FRAME)
 
 
