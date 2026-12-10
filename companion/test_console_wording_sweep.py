@@ -46,11 +46,11 @@ def test_home_titles_carry_the_frame_name_for_every_role(fleet):
         "Home - Kitchen - SkyPane"
 
 
-def test_the_live_frame_name_is_translated_in_the_title_the_heading_and_the_button(fleet):
+def test_a_frame_name_is_shown_as_stored_in_every_language(fleet):
     server, seed = fleet
     admin = fx.admin_cookie(server.state_dir)
     home = _page(server, admin, "/devices/%s/" % seed.live_id, "fr")
-    assert _title(home).endswith("Cadre d’Orly - SkyPane")
+    assert _title(home).endswith("Orly frame - SkyPane")
     fleet_page = _page(server, admin, "/fleet?frame=%s" % seed.live_id, "fr")
-    assert 'aria-label="Renommer Cadre d’Orly"' in fleet_page
-    assert "Orly frame" not in fleet_page
+    assert 'aria-label="Renommer Orly frame"' in fleet_page
+    assert "Cadre d’Orly" not in fleet_page

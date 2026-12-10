@@ -175,11 +175,10 @@ def test_the_rename_dialog_carries_no_standing_help_or_purpose_sentence(rig, lan
     assert dialog.select_one('input[name="name"]').attrs["maxlength"] == "40"
 
 
-@pytest.mark.parametrize("lang,shown", [("en", "Orly frame"), ("fr", "Cadre d’Orly")])
+@pytest.mark.parametrize("lang,shown", [("en", "Orly frame"), ("fr", "Orly frame")])
 def test_the_first_frames_default_name_reads_one_way_on_every_page(rig, lang, shown):
-    """the first frame keeps its default name until someone renames it, and that name reads
-    in the viewer's language everywhere it is shown: Home's title, the frame list of Account
-    and the Rename field of its Frame settings all say the same thing"""
+    """a frame's stored name reads the same in every language and on every page: Home's
+    title, the frame list of Account and the Rename field of its Frame settings"""
     server, seed, cookies = rig
     headers = {"Accept-Language": lang}
     live = "/devices/%s" % seed.live_id
@@ -188,8 +187,7 @@ def test_the_first_frames_default_name_reads_one_way_on_every_page(rig, lang, sh
     account = parse_html(fx.get(server, cookies["admin"], "/account", headers=headers)[2])
     rows = [link.text() for link in account.select('.account-frame a[href="%s/"]' % live)]
     assert rows and all(shown in row for row in rows), rows
-    other = "Cadre d’Orly" if lang == "en" else "Orly frame"
-    assert other not in account.text()
+    assert "Cadre d’Orly" not in account.text()
     field = _dialog(
         fx.get(server, cookies["admin"], _settings(seed.live_id), headers=headers)[2], seed.live_id)
     assert field.select_one('input[name="name"]').attrs["value"] == shown
