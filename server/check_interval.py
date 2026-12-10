@@ -94,10 +94,12 @@ def _has_saved_redraw_period(state_dir: str) -> bool:
     it always did.
     """
     # Local import keeps this module light for the byos import chain.
-    from server import device_config
+    from server import device_config, redraw_policy
 
     try:
-        return device_config.load_device_config(state_dir).get("redraw_interval_s") is not None
+        cfg = device_config.load_device_config(state_dir)
+        return redraw_policy.honoured_period_s(
+            cfg.get("redraw_interval_s"), cfg.get("redraw_debug_until_s"), time.time()) is not None
     except Exception:
         return False
 
