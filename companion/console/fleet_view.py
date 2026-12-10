@@ -336,6 +336,47 @@ def versions_html(ctx, device):
         device_html, facts_html, mode_html, releases_html, link_html)
 
 
+_SEVERITY_RANK = {"ok": 0, "warn": 1, "error": 2}
+
+
+def fleet_severity(root, scoped=None, scoped_severity=None):
+    """The Fleet navigation dot of an administrator: the worst state across
+    every frame that has checked in and the platform. A frame that never
+    checked in has nothing to warn about yet. `scoped_severity` is the
+    already-computed severity of the frame `scoped` in view, so that frame's
+    state is not read twice. "ok" when nothing can be read."""
+    from companion import health_signals, page_context
+    now = history_db.utc_now_iso()
+    worst = "ok"
+    for device in device_scope.load_devices(root):
+        if device_scope.device_status(device, device_scope.now_epoch()) == (
+                device_scope.STATUS_NEVER_SEEN):
+            continue
+        if scoped is not None and device.id == scoped.id:
+            severity = scoped_severity
+        else:
+            signals = health_signals.safe_health_signals(
+                device.state_dir, now, root, page_context.device_curve(device))
+            severity = signals["severity"] if signals else "ok"
+        if _SEVERITY_RANK[severity] > _SEVERITY_RANK[worst]:
+            worst = severity
+    return worst
+
+
+def system_severity(ctx):
+    """The navigation dot of the System view: the severity of what the view
+    shows (the server as a whole), never one frame's fault. "ok" when the
+    default frame has not checked in or the state cannot be read."""
+    from companion.pages import health_page
+    ctx = health_page.page_context.coerce(ctx)
+    parts = health_page._state_parts(ctx)
+    if parts is None:
+        return "ok"
+    state, now = parts
+    return health_page.health_signals_module.platform_state(
+        state, ctx.root_state_dir or ctx.state_dir, now)["severity"]
+
+
 def system_html(ctx):
     """The System view for `ctx` (the live frame's context)."""
     from companion.pages import health_page

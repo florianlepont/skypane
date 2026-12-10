@@ -15,10 +15,10 @@ import urllib.parse
 import pytest
 
 import companion.app as app_module
-from companion import flash, i18n, layout, prefs
+from companion import device_scope, flash, i18n, layout, prefs
 from companion_app_server import get, http_request, login, served_asset, with_csrf
 from companion_markup import flash_toast, parse_html, toast_title_detail
-from server import device_config
+from server import device_config, history_db
 
 _SUCCESS = layout.TOAST_TONE_SUCCESS
 _INFO = layout.TOAST_TONE_INFO
@@ -282,10 +282,12 @@ def test_undo_round_trip_without_scripts(make_app_server):
 def test_toast_hooks_render_only_on_the_flash_toast_not_on_persistent_states(server, session):
     """a persistent warnings banner (the System view's anomaly) carries neither the toast.js hook nor a
     dismiss control nor a timer, so it can never be hidden by script"""
+    with history_db.open_db(device_scope.live_device(server.state_dir).state_dir) as conn:
+        history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
     body = _page(server, session, "/fleet?view=system")
     doc = parse_html(body)
     docked = doc.select(".toast--docked") + doc.select(".sys-banner")
-    assert docked, "expected the fresh install's System view to show its anomaly state"
+    assert docked, "expected the System view to show a platform fault as its anomaly state"
     for node in docked:
         assert layout.TOAST_ATTR not in node.attrs
         assert not node.select(".toast__dismiss") and not node.select(".toast__timer")

@@ -209,12 +209,12 @@ def test_the_state_section_is_two_equal_tiles_over_a_full_width_firmware_tile(
     context, page = _open(new_context, app_server_in_process, viewport, lang)
     try:
         tiles = page.evaluate(_TILES)
-        assert len(tiles) == 3, tiles
-        connection, battery, firmware = tiles
+        assert len(tiles) == 4, tiles
+        connection, battery, flight, firmware = tiles
         if viewport["width"] >= 960:
-            # The Console from 960px lays the three tiles out as full-width rows in a column,
+            # The Console from 960px lays the four tiles out as full-width rows in a column,
             # one under the other, each at least a compact 34px row high.
-            assert connection["y"] < battery["y"] < firmware["y"], tiles
+            assert connection["y"] < battery["y"] < flight["y"] < firmware["y"], tiles
             assert len({round(t["x"]) for t in tiles}) == 1, tiles
             assert len({round(t["w"]) for t in tiles}) == 1, tiles
             assert min(t["h"] for t in tiles) >= 34
@@ -225,6 +225,9 @@ def test_the_state_section_is_two_equal_tiles_over_a_full_width_firmware_tile(
             assert abs(connection["y"] - battery["y"]) < 1 and battery["x"] > connection["x"]
             assert abs(firmware["x"] - connection["x"]) < 1 and firmware["y"] > connection["y"]
             assert abs(firmware["x"] + firmware["w"] - (battery["x"] + battery["w"])) < 1
+            # Flight data is full width too, between the pair and Firmware.
+            assert abs(flight["x"] - connection["x"]) < 1 and flight["y"] > connection["y"]
+            assert abs(flight["w"] - firmware["w"]) < 1 and flight["y"] < firmware["y"]
             assert min(t["h"] for t in tiles) >= 44
         assert page.evaluate(
             "() => document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0

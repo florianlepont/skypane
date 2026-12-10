@@ -61,13 +61,13 @@ def _tiles(page):
 
 
 LABELS = {
-    "en": ["Last contact", "Battery", "Software"],
-    "fr": ["Dernier contact", "Batterie", "Logiciel"]}
+    "en": ["Last contact", "Battery", "Flight data", "Software"],
+    "fr": ["Dernier contact", "Batterie", "Données de vol", "Logiciel"]}
 DETAILS = {"en": "Details", "fr": "Détails"}
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_state_section_is_three_tiles_two_with_a_details_link(fleet, lang):
+def test_the_state_section_is_four_tiles_two_with_a_details_link(fleet, lang):
     server, seed, cookie = fleet
     _seed_readings(server.state_dir)
     seed_two_releases(server.state_dir)
@@ -75,20 +75,21 @@ def test_the_state_section_is_three_tiles_two_with_a_details_link(fleet, lang):
     tiles = _tiles(page)
     assert [t[0] for t in tiles] == LABELS[lang]
     base = "/fleet?frame=%s&view=" % seed.live_id
-    # Connection holds its own story; flight data is platform data, on the System view only.
-    assert [t[3] for t in tiles] == ["", base + "battery", base + "versions"]
+    # Connection and flight data hold their own story; the System view keeps the
+    # fleet-wide poll heartbeat.
+    assert [t[3] for t in tiles] == ["", base + "battery", "", base + "versions"]
     assert "system-topic-flight-data" not in page
     assert page.count('<span class="fleet-tile__more">%s' % DETAILS[lang]) == 2
     battery = tiles[1]
     assert re.match(r"\d+\s?% · \d+\s?mV", battery[1]), battery
-    assert tiles[2][1] == "fw-v1.0.0" and tiles[2][2]
+    assert tiles[3][1] == "fw-v1.0.0" and tiles[3][2]
     # The battery tile draws the curve; the others carry no drawing.
     assert page.count("fleet-tile__spark") == 1
     # The three statuses of the old State block are not rows any more.
     assert "health-row" not in page
 
 
-def test_a_frame_that_never_checked_in_still_has_its_three_tiles(fleet):
+def test_a_frame_that_never_checked_in_still_has_its_four_tiles(fleet):
     server, seed, cookie = fleet
     page = _page(server, cookie, "/fleet?frame=" + seed.owned_id)
     tiles = _tiles(page)
@@ -248,21 +249,23 @@ _NAV_DOT = re.compile(r'class="dot (dot--\w+) nav-notification"')
 _BANNER = re.compile(r'class="sys-banner health-anomaly" data-severity="(\w+)"')
 
 
-def test_a_low_level_lights_the_nav_dot_and_the_warnings_banner(fleet):
+def test_a_low_level_lights_the_frames_nav_dot_and_stays_off_the_system_view(fleet):
     normal, low, server, seed, cookie = _normal_and_low_pages(fleet)
     assert _NAV_DOT.search(normal) is None and _BANNER.search(normal) is None
     assert _NAV_DOT.search(low).group(1) == "dot--warn"
+    # A low battery is the frame's own fault: the System view does not carry it.
     health = _page(server, cookie, "/fleet?view=system")
-    assert _BANNER.search(health).group(1) == "warn"
-    assert "Battery level is low" in html.unescape(health)
+    assert "Battery level is low" not in html.unescape(health)
     assert "Battery dropped abnormally" not in health
 
 
-def test_a_low_level_is_a_warning_in_french_in_the_banner_too(fleet):
+def test_a_low_level_is_in_french_on_the_frame_page_and_not_on_system(fleet):
     server, seed, cookie = fleet
     _seed_low_readings(server.state_dir)
+    battery = _page(server, cookie, "/fleet?frame=%s&view=battery" % seed.live_id, "fr")
+    assert "Le niveau est bas" in html.unescape(battery)
     health = _page(server, cookie, "/fleet?view=system", "fr")
-    assert "Niveau de batterie bas" in html.unescape(health)
+    assert "Niveau de batterie bas" not in html.unescape(health)
 
 
 def test_the_low_mark_is_the_cards_own_mark(fleet):
@@ -306,14 +309,14 @@ def _seed_low_and_dropping_readings(state_dir):
 @pytest.mark.parametrize("lang,low,dropped,words", [
     ("en", "Battery level is low", "Battery dropped abnormally", "Level is low"),
     ("fr", "Niveau de batterie bas", "Baisse anormale de batterie", "Le niveau est bas")])
-def test_the_battery_page_says_a_low_level_in_words_and_the_system_banner_names_it(
+def test_the_battery_page_says_a_low_level_in_words_and_the_system_banner_leaves_it_out(
         fleet, lang, low, dropped, words):
     server, seed, cookie = fleet
     _seed_low_and_dropping_readings(server.state_dir)
     battery = html.unescape(_page(server, cookie, "/fleet?frame=%s&view=battery" % seed.live_id, lang))
     assert words in battery and "health-anomaly" not in battery
     overview = html.unescape(_page(server, cookie, "/fleet?view=system", lang))
-    assert low in overview and dropped not in overview
+    assert low not in overview and dropped not in overview
 
 
 def _not_found(server, cookie):
@@ -322,11 +325,11 @@ def _not_found(server, cookie):
     return body if isinstance(body, str) else body.decode("utf-8")
 
 
-def test_the_error_page_nav_dot_never_reads_a_guessed_battery_curve(fleet):
+def test_the_error_page_nav_dot_reads_each_frames_own_battery_curve(fleet):
     server, seed, cookie = fleet
     _seed_low_readings(server.state_dir)
     assert _NAV_DOT.search(_page(server, cookie, "/fleet?frame=" + seed.live_id)).group(1) == "dot--warn"
-    assert _NAV_DOT.search(_not_found(server, cookie)) is None
+    assert _NAV_DOT.search(_not_found(server, cookie)).group(1) == "dot--warn"
 
 
 def test_the_error_page_nav_dot_keeps_the_other_signals(fleet):
