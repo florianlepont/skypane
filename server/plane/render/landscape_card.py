@@ -18,6 +18,7 @@ from server import panel_format as pf
 from server.plane import dither, illustrations
 from server.plane.render import canvas_helpers, style, text
 from server.plane.render import landscape_common as common
+from server.plane.render.identifier import flight_identifier
 
 ILLUSTRATION_LEFT_FRACTION = 0.0
 ILLUSTRATION_RIGHT_FRACTION = 0.55
@@ -213,12 +214,11 @@ def _draw_illustration(canvas, size, geom, flight, route, state_dir):
     return placement
 
 
-def _split_identifier(line1, route):
+def _split_identifier(line1, flight, route):
     """(identifier, rest) when `line1` is "<identifier> to|from <city>" for
-    the route's flight identifier, else (None, line1)."""
-    identifier = (route or {}).get("callsign_iata") if isinstance(route, dict) else None
-    if isinstance(identifier, str) and identifier.strip():
-        identifier = identifier.strip()
+    the flight identifier, else (None, line1)."""
+    identifier = flight_identifier(flight, route)
+    if identifier:
         for word in ("to", "from"):
             prefix = "%s %s " % (identifier, word)
             if line1.startswith(prefix):
@@ -237,7 +237,7 @@ def _main_text_lines(size, geom, flight, state, route, weight):
     initial, minimum = round(size[1] * LINE1_HEIGHT_FRACTION), round(size[1] * LINE1_MIN_FRACTION)
     groups = []
     if line1:
-        identifier, rest = _split_identifier(line1, route)
+        identifier, rest = _split_identifier(line1, flight, route)
         if identifier:
             groups.append(_fit_lines(path, initial, minimum, identifier, width, 1))
         groups.append(_fit_lines(path, initial, minimum, rest, width, LINE1_MAX_LINES))

@@ -47,6 +47,6 @@ def compose_c(size: Size, flight: object, state: str, route: object, pairing: Pa
                           ink_index(pairing.lettering_ink))
     _paint_whole(canvas, _aircraft_path(flight, route, state_dir), AIRCRAFT_WIDTH_FRAC,
                  AIRCRAFT_CENTER_X_FRAC, AIRCRAFT_CENTER_Y_FRAC)
-    _paint_small_text(canvas, pairing, state, route, is_airline, None)
+    _paint_small_text(canvas, pairing, state, flight, route, is_airline, None)
     _paint_status_marks(canvas, pairing, source_fault, battery_low)
     return canvas

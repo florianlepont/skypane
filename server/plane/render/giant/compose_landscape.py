@@ -11,10 +11,11 @@ from PIL import Image, ImageDraw
 
 from server.pairing.pairings import Pairing
 from server.plane.render import landscape_card, landscape_common, style
+from server.plane.render.identifier import flight_identifier
 from server.plane.render.giant import fonts, lettering, split
 from server.plane.render.giant.compose import (
     MAX_FLIGHT_CHARS, _aircraft_path, _airline_name,
-    _binary, _fit_font, _marker_ink, _paint_halves, _paint_whole, _route_field, band_mask,
+    _binary, _fit_font, _marker_ink, _paint_halves, _paint_whole, band_mask,
     lettering_split, paint_text_mask)
 from server.plane.render.giant.field import field_pattern, ink_index
 from server.plane.render.giant.geometry_landscape import (
@@ -40,7 +41,7 @@ def _footer_x(spec: LandscapeSpec, source_fault: bool, battery_low: bool) -> flo
     return FOOTER_X_BATTERY if battery_low else foot.x
 
 
-def _small_text_mask(size: Size, spec: LandscapeSpec, state: str, route: object,
+def _small_text_mask(size: Size, spec: LandscapeSpec, state: str, flight: object, route: object,
                      hide_airline: bool, footer_x: float) -> Image.Image:
     """Binary mask of the direction word (top-left), the flight number and
     the airline name."""
@@ -54,7 +55,7 @@ def _small_text_mask(size: Size, spec: LandscapeSpec, state: str, route: object,
     x = round(w * footer_x)
     anchor = "ra" if foot.align_right else "la"
     room = (x if foot.align_right else w - x) - round(w * MARGIN)
-    flight_no = (_route_field(route, "callsign_iata") or "")[:MAX_FLIGHT_CHARS]
+    flight_no = (flight_identifier(flight, route) or "")[:MAX_FLIGHT_CHARS]
     if flight_no:
         font = _fit_font(round(h * foot.flight_px), flight_no, min(room, w * FLIGHT_MAX_WIDTH_FRAC))
         draw.text((x, round(h * foot.flight_top)), flight_no, font=font, fill=255, anchor=anchor)
@@ -110,7 +111,7 @@ def compose_landscape(layout: str, size: Size, flight: object, state: str, route
     _paint_aircraft(canvas, spec, _aircraft_path(flight, route, state_dir))
     footer_x = _footer_x(spec, source_fault, battery_low)
     paint_text_mask(
-        canvas, pairing, _small_text_mask(size, spec, state, route, is_airline, footer_x), band)
+        canvas, pairing, _small_text_mask(size, spec, state, flight, route, is_airline, footer_x), band)
     _paint_marks(canvas, pairing, source_fault, battery_low)
     return canvas
 

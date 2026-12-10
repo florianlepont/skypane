@@ -254,10 +254,11 @@ previous-flight card.
 ### Round 2 Results
 
 **Confirmed, added to `MANIFEST.md`'s Requirements:**
-- Raw ICAO callsign never displayed; `callsign_iata` (currently
-  discarded by `enrich._parse_route()`) becomes the displayed flight
-  identifier when present, with a 4-tier content fallback ladder that
-  never re-introduces the raw callsign at any tier.
+- `callsign_iata` (currently discarded by `enrich._parse_route()`)
+  becomes the displayed flight identifier when present, with a 4-tier
+  content fallback ladder. Superseded on 2026-12-10: when there is no
+  `callsign_iata`, the slot shows the aircraft registration, then the
+  ICAO callsign from the ADS-B feed (`server/plane/render/identifier.py`).
 - `PREVIOUS_LINE2_FONT`: 16px → 20px.
 - Previous card's text block: 20px intentional left offset from
   `prev_placement.content[2]`, an optical correction on top of the
