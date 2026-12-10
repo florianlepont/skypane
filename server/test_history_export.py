@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
 """The battery read-out core: the frame list, the selection, the date bounds,
-the live frame's clean flag, every reading exactly once (above the old row
+every frame's readings, every reading exactly once (above the old row
 cap and while a prune commits mid-stream) and the per-frame error line.
 """
 import json
@@ -25,7 +25,6 @@ import server.history_export as history_export  # noqa: E402
 import server.history_maintenance as history_maintenance  # noqa: E402
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
-CUT_OFF = datetime(2026, 10, 1, 12, 8, 0, tzinfo=timezone.utc)
 _SECRET = "d" * 64
 _INSERT = (
     "INSERT INTO device_health (" + ", ".join(history_db.DEVICE_HEALTH_COLUMNS)
@@ -34,7 +33,7 @@ _WAKE_WIDTH = len(history_db.DEVICE_HEALTH_COLUMNS[5:])
 
 
 class Fleet:
-    """A fleet.db in a temp state root with a live frame and two others."""
+    """A fleet.db in a temp state root with three frames and a retired one."""
 
     def __init__(self, root):
         self.root = str(root)
@@ -42,7 +41,7 @@ class Fleet:
         try:
             fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
             owner = fleet_db.add_user(conn, "admin@example.test", "admin")
-            self.live = self._add(conn, "aa:bb:cc:00:00:01", owner, "Live", ".")
+            self.first = self._add(conn, "aa:bb:cc:00:00:01", owner, "First", "auto")
             self.second = self._add(conn, "aa:bb:cc:00:00:02", owner, "Second", "auto")
             self.other_type = self._add(
                 conn, "aa:bb:cc:00:00:03", owner, "Other", "auto",
@@ -51,7 +50,7 @@ class Fleet:
             fleet_db.park_retired(conn, self.gone, 1_700_000_000)
         finally:
             conn.close()
-        for frame_id in (self.second, self.other_type, self.gone):
+        for frame_id in (self.first, self.second, self.other_type, self.gone):
             os.makedirs(self.directory(frame_id), exist_ok=True)
 
     @staticmethod
@@ -61,19 +60,8 @@ class Fleet:
             state_path=state_path, environ={hardware.SECOND_ENV_VAR: "1"})
 
     def directory(self, frame_id):
-        if frame_id == self.live:
-            return self.root
         return device_dirs.resolve_state_dir(
             self.root, device_dirs.state_path_for(frame_id))
-
-    def record_cut_off(self, moment=CUT_OFF):
-        conn = fleet_db.connect(self.root)
-        try:
-            fleet_db.meta_set(
-                conn, fleet_db.META_LIVE_BATTERY_CLEAN_SINCE,
-                fleet_db.format_clean_since(moment))
-        finally:
-            conn.close()
 
 
 @pytest.fixture
@@ -126,11 +114,8 @@ def test_the_frame_list_is_ordered_and_carries_no_identity(fleet):
     frames = history_export.list_export_frames(fleet.root)
 
     assert [f.frame_id for f in frames] == sorted(
-        [fleet.live, fleet.second, fleet.other_type, fleet.gone])
+        [fleet.first, fleet.second, fleet.other_type, fleet.gone])
     by_id = {f.frame_id: f for f in frames}
-    assert by_id[fleet.live].live is True
-    assert by_id[fleet.second].live is False
-    assert by_id[fleet.gone].live is False
     assert by_id[fleet.other_type].hardware_type == hardware.EVALUATION_KEY
     flat = json.dumps([list(f) for f in frames])
     assert "aa:bb:cc" not in flat and "example.test" not in flat and _SECRET not in flat
@@ -151,7 +136,7 @@ def test_a_retired_frame_registered_again_is_listed_once(fleet):
             "name, state_path, created_at) SELECT ?, ?, secret_sha256, hardware_type, "
             "owner_user_id, 'Back', ?, 'x' FROM devices WHERE id = ?",
             (fleet.second, "aa:bb:cc:00:00:0a", device_dirs.state_path_for(fleet.second),
-             fleet.live))
+             fleet.first))
     finally:
         conn.close()
 
@@ -171,7 +156,7 @@ def test_a_row_with_a_foreign_state_path_is_left_out(fleet):
 
     ids = [f.frame_id for f in history_export.list_export_frames(fleet.root)]
 
-    assert fleet.second not in ids and fleet.live in ids
+    assert fleet.second not in ids and fleet.first in ids
 
 
 def test_an_absent_fleet_db_lists_no_frame(tmp_path):
@@ -188,7 +173,7 @@ def test_selecting_a_type_streams_only_that_type_in_id_order(fleet):
     one = history_export.select_frames(
         frames, history_export.Selection(frame_id=fleet.second))
 
-    assert [f.frame_id for f in chosen] == sorted([fleet.live, fleet.second, fleet.gone])
+    assert [f.frame_id for f in chosen] == sorted([fleet.first, fleet.second, fleet.gone])
     assert [f.frame_id for f in one] == [fleet.second]
     assert len(history_export.select_frames(frames, history_export.Selection())) == 4
 
@@ -271,67 +256,43 @@ def test_a_since_older_than_400_days_is_accepted(fleet):
     assert len(data) == 2
 
 
-# the live frame's clean flag
+# one read-out for every frame
 
-def test_live_clean_starts_at_the_cut_off_by_default(fleet):
-    fleet.record_cut_off()
-    seed(fleet.root, [CUT_OFF - timedelta(seconds=1), CUT_OFF, CUT_OFF + timedelta(hours=1)])
-    conn = fleet_db.connect_readonly(fleet.root)
+def test_every_frame_reads_out_from_its_own_first_reading(fleet):
+    first = fleet.directory(fleet.first)
+    seed(first, [NOW - timedelta(days=3), NOW])
+    seed(fleet.directory(fleet.second), [NOW - timedelta(days=3), NOW])
+
+    first_data, _ = read(frames_of(fleet, fleet.first))
+    second_data, _ = read(frames_of(fleet, fleet.second))
+
+    assert len(first_data) == len(second_data) == 2
+
+
+def test_an_old_dot_row_is_not_a_frame_of_the_read_out(tmp_path):
+    root = str(tmp_path)
+    conn = fleet_db.connect(root)
     try:
-        clean_since = fleet_db.live_battery_clean_since(conn)
+        fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
+        owner = fleet_db.add_user(conn, "admin@example.test", "admin")
+        fleet_db.add_device(
+            conn, "aa:bb:cc:00:00:09", _SECRET, hardware.LEGACY_KEY, owner,
+            name="Old", state_path=".", environ={hardware.SECOND_ENV_VAR: "1"})
     finally:
         conn.close()
-    assert clean_since == CUT_OFF
 
-    data, _ = read(frames_of(fleet, fleet.live), clean_since=clean_since)
-
-    assert [line["ts"] for line in data] == [
-        history_db.utc_text(CUT_OFF), history_db.utc_text(CUT_OFF + timedelta(hours=1))]
-    assert all(line["clean"] is True for line in data)
-
-
-def test_live_clean_marks_rows_before_the_cut_off_false_for_an_earlier_since(fleet):
-    seed(fleet.root, [CUT_OFF - timedelta(days=1), CUT_OFF, CUT_OFF + timedelta(days=1)])
-
-    data, _ = read(
-        frames_of(fleet, fleet.live), clean_since=CUT_OFF,
-        selection=history_export.Selection(since=CUT_OFF - timedelta(days=2)))
-
-    assert [line["clean"] for line in data] == [False, True, True]
-
-
-def test_live_clean_is_null_without_a_recorded_instant(fleet):
-    seed(fleet.root, [CUT_OFF])
-    seed(fleet.directory(fleet.second), [CUT_OFF])
-
-    live, _ = read(frames_of(fleet, fleet.live))
-    other, _ = read(frames_of(fleet, fleet.second))
-
-    assert [line["clean"] for line in live] == [None]
-    assert [line["clean"] for line in other] == [True]
-
-
-def test_clean_applies_to_hourly_lines_of_the_live_frame(fleet):
-    seed(fleet.root, hourly_moments(CUT_OFF - timedelta(days=100), 3))
-    seed(fleet.root, [NOW])
-    history_maintenance.rollup_file(fleet.root, NOW)
-
-    data, _ = read(
-        frames_of(fleet, fleet.live), clean_since=CUT_OFF,
-        selection=history_export.Selection(
-            since=CUT_OFF - timedelta(days=200), until=CUT_OFF))
-
-    assert data and all(line["kind"] == "hourly" and line["clean"] is False for line in data)
+    assert history_export.list_export_frames(root) == []
 
 
 def test_a_line_carries_no_identity_key(fleet):
-    seed(fleet.root, [NOW - timedelta(days=200), NOW])
+    seed(fleet.directory(fleet.first), [NOW - timedelta(days=200), NOW])
     history_maintenance.rollup_file(fleet.root, NOW)
 
-    data, _ = read(frames_of(fleet, fleet.live))
+    data, _ = read(frames_of(fleet, fleet.first))
 
     keys = set().union(*(set(line) for line in data))
-    assert {"kind", "frame", "hardware_type", "clean"} <= keys
+    assert {"kind", "frame", "hardware_type"} <= keys
+    assert "clean" not in keys
     assert not keys & {"mac", "owner_email", "name", "token", "secret", "location"}
 
 

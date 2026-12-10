@@ -152,10 +152,10 @@ def test_roll_up_still_folds_old_rows_and_leaves_events_alone(tmp_path):
     assert [r[0] for r in hourly] == [5]
 
 
-RAW_KEYS = {"kind", "frame", "hardware_type", "clean"} | set(
+RAW_KEYS = {"kind", "frame", "hardware_type"} | set(
     history_db.DEVICE_HEALTH_COLUMNS)
 HOURLY_KEYS = {
-    "kind", "frame", "hardware_type", "clean", "ts", "row_count",
+    "kind", "frame", "hardware_type", "ts", "row_count",
     "battery_count", "battery_min_mv", "battery_max_mv", "battery_sum_mv",
     "battery_mean_mv", "battery_last_mv", "last_ts", "fw_version",
 } | {name + suffix for name in history_db.HOURLY_WAKE_COLUMNS
@@ -163,7 +163,7 @@ HOURLY_KEYS = {
 
 
 def export_lines(state_dir):
-    frame = history_export.ExportFrame("frame-test", "legacy", str(state_dir), False)
+    frame = history_export.ExportFrame("frame-test", "legacy", str(state_dir))
     payload = b"".join(history_export.stream_lines([frame]))
     return [json.loads(line) for line in payload.splitlines()]
 

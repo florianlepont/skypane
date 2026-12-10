@@ -13,11 +13,8 @@ Invariants:
 - One read transaction per frame: a nightly roll-up committing mid-stream
   cannot move a reading from the raw part to the hourly part (or back), so
   each reading is counted exactly once.
-- A line carries readings, the frame id, the hardware type and the `clean`
-  flag only; never a MAC, an owner, a frame name, a token or a secret.
-- `clean` is true for every reading of a frame that is not the live frame.
-  For the live frame it is true at or after the recorded cut-off instant,
-  false before it and null while no instant is recorded.
+- A line carries readings, the frame id and the hardware type only; never a
+  MAC, an owner, a frame name, a token or a secret.
 """
 from __future__ import annotations
 
@@ -54,7 +51,6 @@ class ExportFrame(NamedTuple):
     frame_id: str
     hardware_type: str
     state_dir: str
-    live: bool
 
 
 class Selection(NamedTuple):
@@ -69,7 +65,6 @@ class Selection(NamedTuple):
 class _Bounds(NamedTuple):
     since_text: str | None
     until_text: str | None
-    clean_text: str | None
 
 
 def _export_frame(
@@ -79,14 +74,13 @@ def _export_frame(
     canonical one or the directory cannot be resolved."""
     if device_dirs.DEVICE_ID_RE.match(frame_id) is None:
         return None
-    live = state_path == device_dirs.LIVE_STATE_PATH
-    if not live and state_path != device_dirs.state_path_for(frame_id):
+    if state_path != device_dirs.state_path_for(frame_id):
         return None
     try:
         directory = device_dirs.resolve_state_dir(root, state_path)
     except ValueError:
         return None
-    return ExportFrame(frame_id, hardware_type, directory, live)
+    return ExportFrame(frame_id, hardware_type, directory)
 
 
 def _retired_rows(conn: sqlite3.Connection, registered: set[str]) -> list[sqlite3.Row]:
@@ -171,18 +165,10 @@ def _line(payload: dict[str, Any]) -> bytes:
     return (json.dumps(payload, separators=(",", ":")) + "\n").encode("utf-8")
 
 
-def _clean_flag(frame: ExportFrame, stamp: Any, clean_text: str | None) -> bool | None:
-    if not frame.live:
-        return True
-    if clean_text is None:
-        return None
-    return str(stamp) >= clean_text
-
-
-def _hourly_line(frame: ExportFrame, values: dict[str, Any], clean: bool | None) -> bytes:
+def _hourly_line(frame: ExportFrame, values: dict[str, Any]) -> bytes:
     payload: dict[str, Any] = {
         "kind": "hourly", "frame": frame.frame_id,
-        "hardware_type": frame.hardware_type, "clean": clean,
+        "hardware_type": frame.hardware_type,
         "ts": values["hour_start"],
         "row_count": values["row_count"], "battery_count": values["battery_count"],
         "battery_min_mv": values["battery_min_mv"],
@@ -199,10 +185,10 @@ def _hourly_line(frame: ExportFrame, values: dict[str, Any], clean: bool | None)
     return _line(payload)
 
 
-def _raw_line(frame: ExportFrame, values: dict[str, Any], clean: bool | None) -> bytes:
+def _raw_line(frame: ExportFrame, values: dict[str, Any]) -> bytes:
     payload: dict[str, Any] = {
         "kind": "raw", "frame": frame.frame_id,
-        "hardware_type": frame.hardware_type, "clean": clean}
+        "hardware_type": frame.hardware_type}
     payload.update({name: values[name] for name in _RAW_COLUMNS})
     return _line(payload)
 
@@ -248,30 +234,21 @@ def _frame_lines(
             "SELECT " + _select_list(hourly, _HOURLY_COLUMNS)
             + " FROM device_health_hourly" + where + " ORDER BY hour_start", params)
         for values in _drain(cursor, _HOURLY_COLUMNS, chunk_rows):
-            yield _hourly_line(
-                frame, values, _clean_flag(frame, values["hour_start"], bounds.clean_text))
+            yield _hourly_line(frame, values)
     if raw:
         where, params = _range_clause("ts", bounds)
         cursor = conn.execute(
             "SELECT " + _select_list(raw, _RAW_COLUMNS)
             + " FROM device_health" + where + " ORDER BY ts, id", params)
         for values in _drain(cursor, _RAW_COLUMNS, chunk_rows):
-            yield _raw_line(
-                frame, values, _clean_flag(frame, values["ts"], bounds.clean_text))
+            yield _raw_line(frame, values)
 
 
-def _bounds_for(
-    frame: ExportFrame, selection: Selection, clean_since: datetime | None
-) -> _Bounds:
-    """The text bounds for one frame. The live frame starts at the recorded
-    cut-off unless the caller asked for an earlier or later `since`."""
-    since = selection.since
-    if since is None and frame.live:
-        since = clean_since
+def _bounds_for(selection: Selection) -> _Bounds:
+    """The text bounds of the selected date range, the same for every frame."""
     return _Bounds(
-        None if since is None else history_db.utc_text(since),
-        None if selection.until is None else history_db.utc_text(selection.until),
-        history_db.utc_text(clean_since) if clean_since is not None and frame.live else None)
+        None if selection.since is None else history_db.utc_text(selection.since),
+        None if selection.until is None else history_db.utc_text(selection.until))
 
 
 def _read_frame(
@@ -295,19 +272,17 @@ def stream_lines(
     chunk_rows: int = DEFAULT_CHUNK_ROWS,
     *,
     selection: Selection | None = None,
-    clean_since: datetime | None = None,
 ) -> Iterator[bytes]:
     """Every frame's hourly lines then raw lines, then one `end` line
     (`rows`, `frames`, `errors`), as byte chunks of up to `chunk_rows` lines.
-    `selection.since` and `until` bound the readings; `clean_since` is the
-    live frame's recorded cut-off. A frame whose history cannot be read
+    `selection.since` and `until` bound the readings. A frame whose history cannot be read
     contributes one `{"kind": "error", "frame": id}` line and the stream goes
     on with the next frame."""
     chosen = Selection() if selection is None else selection
     count = errors = 0
     pending: list[bytes] = []
+    bounds = _bounds_for(chosen)
     for frame in frames:
-        bounds = _bounds_for(frame, chosen, clean_since)
         try:
             for line in _read_frame(frame, chunk_rows, bounds):
                 count += 1
