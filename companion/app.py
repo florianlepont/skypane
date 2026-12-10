@@ -34,7 +34,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from companion import access, audit, auth, credits_page, detection_actions, device_dispatch, device_scope, export_api, flash, fleet_moves, freshness, i18n, layout, legacy_pages, login_page, next_route as next_route_check, page_context, page_policy, post_actions, preview_images, prefs, preload_assets, quiet_server, request_body, response_helpers, routes, server_error, sign_in, sign_in_config, static_files, static_serving, theme_preview, user_view  # noqa: E402
-from companion.console import flash as console_flash, routes as console_routes  # noqa: E402
+from companion.console import fleet_view, flash as console_flash, routes as console_routes  # noqa: E402
 # Defined beside the code that reads them; kept importable from this module
 # for the tests and callers that name them here.
 from companion.response_helpers import (  # noqa: E402
@@ -743,6 +743,15 @@ class Handler(
             body_html = body_html()
         if callable(action_html):
             action_html = action_html()
+        # The body may have scoped the request to the frame it shows (the
+        # Fleet page does), so the navigation dot reads that frame.
+        scoped = device_scope.current_device()
+        if scoped is not None and scoped is not ctx.device:
+            ctx = self.page_context(scoped)
+        health_alert = ctx.health_severity
+        if (route == console_routes.FLEET_ROUTE
+                and parse_qs(urlsplit(self.path).query).get("view") == ["system"]):
+            health_alert = fleet_view.system_severity(ctx)
         title = i18n.t(title_msg or console_routes.CONSOLE_TITLES[route])
         purpose = i18n.t(purpose_msg) if purpose_msg else None
         flash_html, clear_cookie = console_flash.take_flash(self.headers.get("Cookie"))
@@ -752,7 +761,7 @@ class Handler(
         page = layout.page_shell(
             title=title, active=layout.nav_slug(route), body=body,
             ui_theme=ctx.ui_theme, flash=flash_html or None,
-            health_alert=ctx.health_severity, device_config=ctx.device_config,
+            health_alert=health_alert, device_config=ctx.device_config,
             scripts=scripts)
         return self.send_html(
             status, page, set_cookies=(clear_cookie,) if clear_cookie else (),

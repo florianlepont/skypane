@@ -27,6 +27,7 @@ _FIRMWARE = i18n.msg("admin_fleet.tile_firmware", "Software")
 _NO_CHECK_IN = i18n.msg("health.row_no_check_in", "No check-in yet")
 _LABEL_CONNECTION = i18n.msg("admin_fleet.tile_connection", "Last contact")
 _LABEL_BATTERY = i18n.msg("health.row_battery", "Battery")
+_LABEL_FLIGHT_DATA = i18n.msg("health.row_flight_data", "Flight data")
 
 _TONE_STATES = {"ok": "ok", "warn": "warn", "error": "error"}
 
@@ -112,9 +113,10 @@ def tiles_section_html(frame_id, tiles, firmware):
         none = i18n.t(_NO_CHECK_IN)
         cells = (
             _tile(None, "off", "icon-info", i18n.t(_LABEL_CONNECTION), escape_html(none), ""),
-            _tile(battery, "off", "icon-battery", i18n.t(_LABEL_BATTERY), "", ""))
+            _tile(battery, "off", "icon-battery", i18n.t(_LABEL_BATTERY), "", ""),
+            _tile(None, "off", "icon-server", i18n.t(_LABEL_FLIGHT_DATA), "", ""))
     else:
-        conn, batt = tiles.connection, tiles.battery
+        conn, batt, flight = tiles.connection, tiles.battery, tiles.pipeline
         cells = (
             _tile(None, conn.state, health_rows.STATE_ICON_IDS[
                 health_rows.resolved_state(conn.state)], i18n.t(_LABEL_CONNECTION),
@@ -122,7 +124,9 @@ def tiles_section_html(frame_id, tiles, firmware):
             _tile(battery, batt.state, "icon-battery", i18n.t(_LABEL_BATTERY),
                   escape_html(batt.value or batt.verdict),
                   escape_html(batt.verdict if batt.value else ""),
-                  _spark_html(tiles.battery_curve)))
+                  _spark_html(tiles.battery_curve)),
+            _tile(None, flight.state, "icon-server", i18n.t(_LABEL_FLIGHT_DATA),
+                  escape_html(flight.verdict), flight.age_html))
     headline = escape_html(i18n.t(firmware.headline))
     version = '<span class="mono">%s</span>' % escape_html(firmware.version)
     firmware_cell = _tile(

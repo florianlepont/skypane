@@ -336,6 +336,20 @@ def versions_html(ctx, device):
         device_html, facts_html, mode_html, releases_html, link_html)
 
 
+def system_severity(ctx):
+    """The navigation dot of the System view: the severity of what the view
+    shows (the server as a whole), never one frame's fault. "ok" when the
+    default frame has not checked in or the state cannot be read."""
+    from companion.pages import health_page
+    ctx = health_page.page_context.coerce(ctx)
+    parts = health_page._state_parts(ctx)
+    if parts is None:
+        return "ok"
+    state, now = parts
+    return health_page.health_signals_module.platform_state(
+        state, ctx.root_state_dir or ctx.state_dir, now)["severity"]
+
+
 def system_html(ctx):
     """The System view for `ctx` (the live frame's context)."""
     from companion.pages import health_page

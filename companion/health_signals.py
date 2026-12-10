@@ -677,6 +677,56 @@ def health_signals(state_dir, now=None, fleet_root=None, curve=None, curve_known
     }
 
 
+def fleet_heartbeat(fleet_root):
+    """What the poll as a whole last did: the freshest pipeline run, the
+    freshest detection and whether any frame saw every source fail, read from
+    each frame's own history.db. The pipeline values are `_DB_UNAVAILABLE`
+    only when no frame database could be read; a frame whose database cannot
+    be read is skipped, never an error of the others."""
+    from companion import device_scope
+    runs, detections, faults = [], [], []
+    for device in device_scope.load_devices(fleet_root):
+        for key, found in (
+                (history_db.META_LAST_PIPELINE_RUN, runs),
+                (history_db.META_LAST_DETECTION, detections),
+                (history_db.META_SOURCE_FAULT, faults)):
+            value = _safe_query(
+                device.state_dir, lambda conn, key=key: history_db.get_meta(conn, key))
+            if value is not _DB_UNAVAILABLE:
+                found.append(value)
+    return {
+        "pipeline_ts": max((v for v in runs if v), default=None) if runs else _DB_UNAVAILABLE,
+        "last_detection": max((v for v in detections if v), default=None) if detections else _DB_UNAVAILABLE,
+        "source_fault_raw": "True" if any(_meta_flag_true(v) for v in faults) else None,
+    }
+
+
+def platform_state(state, fleet_root, now):
+    """`state` (a Health state dict) re-read for the System view: what
+    concerns the server as a whole and nothing of one frame. The pipeline
+    verdict comes from the freshest run of any frame, the source fault is set
+    when any frame saw it, and the severity and anomalies leave out the frame
+    check-in and the battery."""
+    beat = fleet_heartbeat(fleet_root)
+    inputs = dict(state["inputs"], **beat)
+    pipeline_state = _pipeline_state(beat["pipeline_ts"], beat["last_detection"], now)
+    source_fault = _meta_flag_true(beat["source_fault_raw"])
+    offbox = state.get("offbox")
+    offbox_state = offbox["state"] if offbox is not None else "ok"
+    fleet_status = inputs.get("fleet_status")
+    fleet_fault = bool(fleet_status and fleet_status.get("state") == fleet_db.STATUS_FAULT)
+    disagreement = state["disagreement_warn"]
+    return dict(
+        state, inputs=inputs, pipeline_state=pipeline_state,
+        source_fault_raw=beat["source_fault_raw"],
+        severity=overall_severity(
+            "ok", pipeline_state, "ok", disagreement, source_fault=source_fault,
+            offbox_state=offbox_state, fleet_fault=fleet_fault),
+        anomalies=collect_anomalies(
+            "ok", pipeline_state, "ok", disagreement, source_fault=source_fault,
+            offbox=offbox, fleet_fault=fleet_fault))
+
+
 def safe_health_signals(state_dir, now=None, fleet_root=None, curve=None, curve_known=True):
     """Fail-closed wrapper around `health_signals()`, mirroring
     `safe_health_state()`'s broad `except Exception` and "`None` means

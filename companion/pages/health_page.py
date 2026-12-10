@@ -853,11 +853,12 @@ class TileFacts(NamedTuple):
 
 
 class FrameTiles(NamedTuple):
-    """The two state-backed tiles of a frame (connection and battery) and the
-    battery's recent percentages, oldest first."""
+    """The state-backed tiles of a frame (connection, battery and flight data)
+    and the battery's recent percentages, oldest first."""
     connection: TileFacts
     battery: TileFacts
     battery_curve: tuple
+    pipeline: TileFacts
 
 
 def _connection_tile(state, now):
@@ -919,6 +920,23 @@ def _battery_tile(state, device):
         _battery_curve_percents(inputs, curve))
 
 
+def _pipeline_tile(state, now):
+    """This frame's flight data: the verdict of its own poll run and the age
+    of the last run, so a frame whose data went stale says so on its own page."""
+    inputs = state["inputs"]
+    if inputs["pipeline_ts"] is _DB_UNAVAILABLE:
+        return TileFacts("off", i18n.t(_ROW_UNAVAILABLE_TEXT), "", "")
+    pipeline_state = state["pipeline_state"]
+    ts = inputs["pipeline_ts"]
+    age = (
+        '<span class="fleet-stats"><span class="fleet-stat">%s</span></span>'
+        % _age_html(ts, now) if ts else "")
+    return TileFacts(
+        pipeline_state,
+        i18n.t(PIPELINE_STATE_TEXT.get(pipeline_state, PIPELINE_STATE_TEXT["warn"])),
+        "", age)
+
+
 def frame_tiles(ctx):
     """The facts of the overview's connection and battery tiles,
     built from the same snapshot as the Battery view; None for a frame that
@@ -930,7 +948,7 @@ def frame_tiles(ctx):
     state, now = parts
     battery_tile, curve = _battery_tile(state, ctx.device)
     return FrameTiles(
-        _connection_tile(state, now), battery_tile, curve)
+        _connection_tile(state, now), battery_tile, curve, _pipeline_tile(state, now))
 
 
 class BatteryView(NamedTuple):
@@ -966,6 +984,7 @@ def system_html(ctx):
     if parts is None:
         return ""
     state, now = parts
+    state = health_signals_module.platform_state(state, ctx.root_state_dir or ctx.state_dir, now)
     platform = _platform_parts(ctx, state, now)
     if not platform["system_cards"]:
         return ""
