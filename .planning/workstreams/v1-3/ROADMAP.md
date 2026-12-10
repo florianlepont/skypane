@@ -60,7 +60,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [ ] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 13px text), while the personal pages and the phone layout stay exactly as they are.
 - [ ] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
-- [ ] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
+- [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 
 ## Phase Details
 
@@ -401,16 +401,16 @@ Plans:
   8. The Flight data "off" state says the poll has not run yet (English and French), since it can only occur before the first poll run.
 **Not in this phase**: the Console stylesheet and templates (Phase 79), Phase 74 files, per-frame pages and their rows (unchanged), the poll heartbeat read (`fleet_heartbeat` already spans every frame; moving it is an owner option, see below), any production deploy (the owner deploys).
 **Owner decisions needed before 81-02 and 81-03** (the plan states a recommendation for each):
-  - Old data: start the store from zero (the System view shows "No flights in the last 30 days" for up to a month) or back-fill once from every frame's `history.db` (route requests of 14 days, identifications of 30 days) and the frames' unresolved registries. Recommended: back-fill, once, idempotent, in one transaction with its done marker, run by the first poll cycle after the release (no deploy step); the read switch (81-03) then waits no time for data.
+  - Old data (decided: back-fill once; heartbeat decided: moved into the store; unresolved prefixes decided: one merged registry): start the store from zero (the System view shows "No flights in the last 30 days" for up to a month) or back-fill once from every frame's `history.db` (route requests of 14 days, identifications of 30 days) and the frames' unresolved registries. Recommended: back-fill, once, idempotent, in one transaction with its done marker, run by the first poll cycle after the release (no deploy step); the read switch (81-03) then waits no time for data.
   - Heartbeat: keep `fleet_heartbeat` reading every frame's `meta` (recommended: it is already fleet-wide and works), or move the three meta keys into the store too.
   - Unresolved prefixes: the store keeps one merged registry (counts summed, first and last seen), while each frame keeps its own `poll_state.json` registry for the poll's own logic. Confirm that the System table may show the merged one.
-**Plans:** 0/4 plans executed
+**Plans:** 4/4 plans executed (+ one follow-up change, see 81-05-SUMMARY.md)
 
 Plans:
-- [ ] 81-01-PLAN.md — the store and its write path: `server/metrics_store.py` (schema, versioned migration, bounded busy wait, additive upserts, prune), one isolated call from the poll's record step, fixtures for overlapping writers and every fault (PR 1; reads nothing yet)
-- [ ] 81-02-PLAN.md — the old data and the safety net: one-time back-fill (per the owner's decision), backup snapshot and drift list in `deploy/backup/skypane_backup.py`, restore notes, `ARCHITECTURE.md` and `deploy/README.md` (PR 2)
-- [ ] 81-03-PLAN.md — the read switch: System view blocks read the store only, uniform tests replace the single-frame ones, unavailable states, French and English strings checked (PR 3; after 81-01 and 81-02 are deployed and the store holds data)
-- [ ] 81-04-PLAN.md — wording: the Flight data "off" text says the poll has not run yet, in English and French (PR 4; independent, tiny; merge before 81-03 because both touch `companion/pages/health_page.py`)
+- [x] 81-01-PLAN.md — the store and its write path: `server/metrics_store.py` (schema, versioned migration, bounded busy wait, additive upserts, prune), one isolated call from the poll's record step, fixtures for overlapping writers and every fault (PR 1; reads nothing yet)
+- [x] 81-02-PLAN.md — the old data and the safety net: one-time back-fill (per the owner's decision), backup snapshot and drift list in `deploy/backup/skypane_backup.py`, restore notes, `ARCHITECTURE.md` and `deploy/README.md` (PR 2)
+- [x] 81-03-PLAN.md — the read switch: System view blocks read the store only, uniform tests replace the single-frame ones, unavailable states, French and English strings checked (PR 3; after 81-01 and 81-02 are deployed and the store holds data)
+- [x] 81-04-PLAN.md — wording: the Flight data "off" text says the poll has not run yet, in English and French (PR 4; independent, tiny; merge before 81-03 because both touch `companion/pages/health_page.py`)
 
 ## Progress
 
@@ -431,4 +431,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
 | 79. Flat Console (Sidebar Layout) | v1.3 | 8/8 | In Progress | - |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 0/3 | Planned | - |
-| 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 0/4 | Planned | - |
+| 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
