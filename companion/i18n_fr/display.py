@@ -119,10 +119,10 @@ MESSAGES = {
     "display.diagnostic_led": "LED de diagnostic",
     "display.lights_briefly_while_the_frame_checks_for_flights":
         "S’allume brièvement lorsque le cadre vérifie de nouvelles données de vol.",
-    "display.wake_interval": "Intervalle de réveil",
+    "display.wake_interval": "Fréquence de connexion au serveur",
     "display.choose_how_often_the_frame_checks":
-        "Choisissez à quelle fréquence le cadre vérifie les nouvelles données de vol.",
-    "display.wake_interval_minutes_input": "Intervalle de réveil (minutes)",
+        "Choisissez à quelle fréquence le cadre se connecte au serveur.",
+    "display.wake_interval_minutes_input": "Fréquence de connexion au serveur (minutes)",
     "display.wake_interval_unit_min": "min",
     "display.wake_minutes_value": "# min",
     "display.wake_interval_default_tag": "Par défaut",
@@ -135,7 +135,7 @@ MESSAGES = {
     "display.redraw_period": "Actualisation",
     "display.redraw_period_caption":
         "Choisissez au bout de combien de temps l’image est redessinée. "
-        "Le cadre vérifie toujours les nouvelles données à son intervalle de réveil.",
+        "Le cadre se connecte toujours au serveur à la fréquence réglée plus haut.",
     "display.redraw_period_unit_h": "h",
     "display.redraw_period_shorter": "Période plus courte",
     "display.redraw_period_longer": "Période plus longue",
@@ -152,7 +152,7 @@ MESSAGES = {
     "display.redraw_period_cost_only_period":
         "Un nouvel avion apparaît au plus tard après %s.",
     "display.redraw_period_no_effect":
-        "Cette durée n’est pas plus longue que l’intervalle de réveil\u00a0: "
+        "Cette durée n’est pas plus longue que la fréquence de connexion au serveur\u00a0: "
         "rien ne change.",
     # The two gauges: "#" is the quantity's place in both, and the unit
     # is always whole minutes in both languages, which keeps these

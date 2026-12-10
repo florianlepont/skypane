@@ -25,7 +25,7 @@ REDRAW_LABEL = i18n.msg("display.redraw_period", "Image refresh")
 REDRAW_CAPTION = i18n.msg(
     "display.redraw_period_caption",
     "Choose how long a picture is kept before it is redrawn. "
-    "The frame still checks for new data at its wake interval.")
+    "The frame still connects to the server as often as set above.")
 REDRAW_SHORTER_LABEL = i18n.msg("display.redraw_period_shorter", "Shorter period")
 REDRAW_LONGER_LABEL = i18n.msg("display.redraw_period_longer", "Longer period")
 REDRAW_UNIT_MIN = i18n.msg("display.wake_interval_unit_min", "min")
@@ -62,7 +62,8 @@ REDRAW_COST_ONLY_PERIOD_TEXT = i18n.msg(
     "A new plane appears at most %s later.")
 REDRAW_NO_EFFECT_TEXT = i18n.msg(
     "display.redraw_period_no_effect",
-    "This period is not longer than the wake interval, so nothing changes.")
+    "This period is not longer than how often the frame connects to the server, "
+    "so nothing changes.")
 
 
 def choice_label(period_s):

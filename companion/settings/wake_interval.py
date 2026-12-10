@@ -17,14 +17,15 @@ from companion.settings.form import (
     DIRTY_SECTION_ATTR, _field_error_attrs, _field_error_html)
 
 
-WAKE_INTERVAL_SECTION_HEADING = i18n.msg("display.wake_interval", "Wake interval")
+WAKE_INTERVAL_SECTION_HEADING = i18n.msg("display.wake_interval", "How often the frame connects to the server")
 WAKE_INTERVAL_SECTION_CAPTION = i18n.msg(
     "display.choose_how_often_the_frame_checks",
-    "Choose how often the frame checks for new flight data.")
+    "Choose how often the frame connects to the server.")
 # The minutes field's own accessible name; the tile's visible label is the
 # section heading.
 WAKE_INTERVAL_INPUT_LABEL = i18n.msg(
-    "display.wake_interval_minutes_input", "Wake interval (minutes)")
+    "display.wake_interval_minutes_input",
+    "How often the frame connects to the server (minutes)")
 WAKE_INTERVAL_UNIT_LABEL = i18n.msg("display.wake_interval_unit_min", "min")
 # The tile's headline value ("#" is the minute count, repainted by script).
 WAKE_INTERVAL_MINUTES_TEXT = i18n.msg("display.wake_minutes_value", "# min")

@@ -302,7 +302,8 @@ def test_with_nothing_saved_the_sentence_is_the_one_of_the_default_period():
 def test_a_period_not_longer_than_the_wake_interval_says_it_changes_nothing():
     markup = _render_device({FIELD: 900, "wake_interval_s": 3600})
     assert _hint(markup) == (
-        "This period is not longer than the wake interval, so nothing changes.")
+        "This period is not longer than how often the frame connects to the server, "
+        "so nothing changes.")
 
 
 @pytest.mark.parametrize("seconds", [900, 3600, 43200])

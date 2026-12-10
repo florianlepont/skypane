@@ -11,8 +11,8 @@ MESSAGES = {
     "admin_lifecycle.flash_reassigned_detail": "{frame} appartient maintenant à {email}.",
     "admin_lifecycle.flash_settings_reset": "Paramètres réinitialisés",
     "admin_lifecycle.flash_settings_reset_detail":
-        "{frame} est revenu au réveil, au rafraîchissement de l’image et à la "
-        "LED par défaut.",
+        "{frame} est revenu à la fréquence de connexion, au rafraîchissement de "
+        "l’image et à la LED par défaut.",
     "admin_lifecycle.flash_history_deleted": "Historique supprimé",
     "admin_lifecycle.flash_history_deleted_detail":
         "Les vols vus, les mesures de batterie et la collection de compagnies "

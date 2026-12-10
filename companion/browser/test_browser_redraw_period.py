@@ -34,7 +34,7 @@ TEXTS = {
             "A new plane appears at most 15 min later; a settings change at most 10 min later."),
         "cost_sentence": (
             "A new plane appears at most 1 h later; a settings change at most 10 min later."),
-        "wake_heading": "Wake interval",
+        "wake_heading": "How often the frame connects to the server",
     },
     "fr": {
         "label": "Actualisation", "default": "15 min", "one_hour": "1 h",
@@ -44,7 +44,7 @@ TEXTS = {
         "cost_sentence": (
             "Un nouvel avion apparaît au plus tard après 1 h ; un changement de "
             "réglage au plus tard après 10 min."),
-        "wake_heading": "Intervalle de réveil",
+        "wake_heading": "Fréquence de connexion au serveur",
     },
 }
 
