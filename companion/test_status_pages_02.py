@@ -507,12 +507,13 @@ def test_pipeline_never_ran_renders_neutral_no_warn_no_banner(tmp_path):
         "expected no 'Last aircraft detected' fact in a never-ran pipeline card — last_detection is "
         "falsy by definition here, so the sentence below says so instead of a dated fact")
     assert i18n.t(health_page.PIPELINE_NEVER_RAN_DETAIL_TEXT) in card.text()
+    assert never == "The poll has not run yet"
+    assert i18n.t(health_page.PIPELINE_NEVER_RAN_DETAIL_TEXT) == "The server has not looked for flights yet."
     assert "sys-banner" not in rendered, "expected no banner for a never-ran pipeline with a healthy device"
 
 
 def test_pipeline_never_ran_renders_neutral_in_french(tmp_path):
-    """the same never-ran flight data card reads in French — 'Aucune détection
-    pour l’instant.', zero dot--warn, zero French battery-fallback text"""
+    """the same never-ran flight data card reads in French — 'L’interrogation des sources n’a pas encore eu lieu.', zero dot--warn, zero French battery-fallback text"""
     state_dir = str(tmp_path)
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
@@ -523,7 +524,8 @@ def test_pipeline_never_ran_renders_neutral_in_french(tmp_path):
         prefs.set_request_prefs(lang="en")
     card = parse_html(rendered).select_one("#system-card-flight-data")
     assert card.select_one(".sys-card__label").text() == "Données de vol"
-    assert "Aucune détection pour l’instant" in card.text(), "expected the French never-ran verdict text in the flight data card"
+    assert "L’interrogation des sources n’a pas encore eu lieu" in card.text(), "expected the French never-ran verdict text in the flight data card"
+    assert "Le serveur n’a pas encore cherché d’avion" in card.text()
     card_html = rendered[rendered.index('id="system-card-flight-data"'):rendered.index('id="system-card-sources"')]
     assert "dot--warn" not in card_html, "expected zero dot--warn occurrences in a never-ran pipeline card under French"
     assert "aucune mesure pour l’instant" not in card_html, "expected zero French battery-fallback occurrences in a never-ran pipeline card"

@@ -137,8 +137,8 @@ LAST_DETECTION_LABEL = i18n.msg("health.last_aircraft_detected", "Last aircraft 
 # safe to publish verdict-free as compute_health_state()'s
 # "pipeline_detail_html" key.
 PIPELINE_NEVER_RAN_DETAIL_TEXT = i18n.msg(
-    "health.the_frame_has_not_reported_a_flight_since_it",
-    "The frame has not reported a flight since it started.")
+    "health.poll_has_not_run_detail",
+    "The server has not looked for flights yet.")
 
 # A short plain-sentence verdict for each row whose state would otherwise
 # live only in an icon and its colour (WCAG 1.4.1: colour must never be
@@ -164,7 +164,7 @@ PIPELINE_STATE_TEXT = {
     "ok": i18n.msg("health.running_on_schedule", "Running on schedule"),
     "warn": i18n.msg("health.a_little_behind", "A little behind"),
     "error": i18n.msg("health.has_not_run_for_a_long_time", "Has not run for a long time"),
-    "off": i18n.msg("health.no_detection_yet", "No detection yet"),
+    "off": i18n.msg("health.poll_has_not_run", "The poll has not run yet"),
 }
 CORROBORATION_STATE_TEXT = {
     "ok": i18n.msg("health.sources_agree", "Sources agree"),
