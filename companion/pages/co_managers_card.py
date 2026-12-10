@@ -50,7 +50,6 @@ FLASH_FAILED = "co_manager_failed"
 FLASH_LEAVE_NOOP = "co_manager_leave_noop"
 FLASH_FRAME_REMOVED = "frame_removed"
 FLASH_FRAME_REMOVE_REFUSED = "frame_remove_refused"
-FLASH_FRAME_REMOVE_LIVE = "frame_remove_live"
 
 # None of these texts carries a placeholder: the typed address, an id or a
 # frame name never reaches a flash.
@@ -80,9 +79,6 @@ FLASH_FRAME_REMOVED_TEXT = i18n.msg(
 FLASH_FRAME_REMOVE_REFUSED_TEXT = i18n.msg(
     "co_managers.flash_frame_remove_refused",
     "Nothing changed — only the owner of a frame can remove it.")
-FLASH_FRAME_REMOVE_LIVE_TEXT = i18n.msg(
-    "co_managers.flash_frame_remove_live",
-    "This frame cannot be removed. Ask an administrator.")
 
 _CANCEL = i18n.msg("co_managers.cancel", "Cancel")
 # Same id and English as the Rename frame page's action.

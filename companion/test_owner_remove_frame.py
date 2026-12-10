@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """An owner removing their own frame over real HTTP: the owner alone may do
-it, the live frame is refused and untouched, co-managers lose access, the
+it, co-managers lose access, the
 history is kept, and the Account dialog offers it to the owner only."""
 import html
 
@@ -9,7 +9,7 @@ import pytest
 import fleet_console_support as fx
 from companion import prefs
 from companion_app_server import http_request
-from server import fleet_db
+from server import fleet_db, hardware
 
 CO_EMAIL = "co@example.test"
 
@@ -91,19 +91,22 @@ def test_a_co_manager_loses_access_when_the_owner_removes_the_frame(rig):
     assert fx.get(server, co, "/devices/%s/" % seed.owned_id)[0] == 404
 
 
-def test_the_live_frame_is_refused_and_left_untouched(rig):
+def test_the_administrators_own_frame_is_removed_like_any_other(rig):
     server, seed = rig
-    before = _sql(server.state_dir, "SELECT * FROM devices WHERE id = ?", (seed.live_id,))
-    status, headers, _ = _remove(server, fx.admin_cookie(server.state_dir), seed.live_id)
-    assert (status, headers["Location"]) == (303, "/account?flash=frame_remove_live")
-    assert _sql(server.state_dir, "SELECT * FROM devices WHERE id = ?", (seed.live_id,)) == before
-    assert _sql(server.state_dir, "SELECT COUNT(*) FROM pending_devices WHERE "
-                "previous_device_id = ?", (seed.live_id,)) == [(0,)]
-    rows = fx.audit_rows(server.state_dir, "device.retire")
-    assert [row["outcome"] for row in rows] == ["denied"]
-    body = html.unescape(fx.get(
-        server, fx.admin_cookie(server.state_dir), "/account?flash=frame_remove_live")[2])
-    assert "cannot be removed" in body
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        own = fleet_db.add_device(
+            conn, "aa:bb:cc:00:10:01", fx.SECRET_HASH, hardware.LEGACY_KEY,
+            seed.admin_id, name="Hall", state_path="auto")
+    finally:
+        conn.close()
+    cookie = fx.admin_cookie(server.state_dir)
+
+    status, headers, _ = _remove(server, cookie, own)
+
+    assert (status, headers["Location"]) == (303, "/account?flash=frame_removed")
+    assert _device_count(server, own) == 0
+    assert [row["outcome"] for row in fx.audit_rows(server.state_dir, "device.retire")] == ["ok"]
 
 
 @pytest.mark.parametrize("who", ["stranger", "co"])

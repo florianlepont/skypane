@@ -23,7 +23,7 @@ from companion import audit, co_managers, device_scope, frame_state, i18n, route
 from companion.console import fleet_view as console_fleet_view, flash as console_flash
 from companion.pages import co_managers_card, fleet_page
 from server import (
-    device_config, device_dirs, fleet_db, fleet_ops, hardware, state_store)
+    device_config, fleet_db, fleet_ops, hardware, state_store)
 from server.pairing import code as pairing_code
 
 # Same literals as companion/console/routes.py and the Add a frame page (both
@@ -132,7 +132,6 @@ def _device_rows(state_dir, device_rows, now):
             battery_percent=0 if critical else _percent(
                 state_store.load_battery_state(device.state_dir),
                 page_context.device_curve(device)),
-            is_live_frame=device.state_path == device_dirs.LIVE_STATE_PATH,
             offline=status == device_scope.STATUS_OFFLINE,
             state=state, screen_off=screen_off,
             hardware_type=device.hardware_type, mac=str(row["mac"])))
@@ -170,7 +169,7 @@ def _pending_rows(pending_rows, emails):
             last_seen=row["last_seen_at"],
             battery_percent=_percent(
                 row["battery_mv"], _stored_type_curve(str(row["hardware_type"]))),
-            is_live_frame=False, offline=False,
+            offline=False,
             retired_at=_epoch(row["retired_at"]) if retired else None,
             code_issued_at=None if retired else _code_issued_at(row)))
     return rows

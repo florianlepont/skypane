@@ -199,7 +199,7 @@ def resolve_device_state_dir(root, device_id):
         conn.close()
     if state_path is None:
         return None
-    if state_path != device_dirs.LIVE_STATE_PATH and state_path != device_dirs.state_path_for(device_id):
+    if state_path != device_dirs.state_path_for(device_id):
         return None
     try:
         return device_dirs.resolve_state_dir(root, state_path)
