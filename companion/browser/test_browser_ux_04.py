@@ -736,7 +736,7 @@ def test_a_settings_card_title_renders_identically_on_both_settings_pages(new_co
                 key = "/device" if route == "/device" else "/display"
                 if key == "/device":
                     tile_labels.append(page.locator(
-                        ".fleet-block--settings .fleet-tile__label").all_inner_texts())
+                        ".fleet-block--settings .fleet-tile__label:visible").all_inner_texts())
                     continue
                 for title in _settings_card_title_probe(page):
                     if title["underSectionHeading"]:
@@ -806,6 +806,7 @@ def _submit_shaped_controls(page):
         "     tag: el.tagName.toLowerCase(),"
         "     type: el.getAttribute('type') || '(default submit)',"
         "     formId: el.form ? el.form.id : null,"
+        "     name: el.getAttribute('name') || '',"
         "     text: text,"
         "     fallback: el.hasAttribute('%s'),"
         "     inBar: !!el.closest('[data-dirty-bar]')"
@@ -840,7 +841,11 @@ def test_exactly_one_submit_shaped_control_resolves_to_the_settings_form(new_con
                     "/fleet?frame=live&tab=settings" if scope_route == "/device"
                     else scope_route))
 
-                controls = _submit_shaped_controls(page)
+                # The Debug mode row's "Back to 15 min" is a named secondary submit of the
+                # settings form (it must work without script); it is not the Save control.
+                controls = [
+                    c for c in _submit_shaped_controls(page)
+                    if c["name"] != redraw_period.REDRAW_BACK_FIELD_NAME]
                 settings_controls = [
                     c for c in controls
                     if c["formId"] == config_page.SETTINGS_FORM_ID]

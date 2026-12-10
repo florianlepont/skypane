@@ -108,7 +108,7 @@ def test_no_fact_is_shown_twice_in_the_column(new_context, app_server_in_process
         assert MODEL not in text, text
         # The frame's name is the column's title and appears once.
         assert text.count("Orly frame") == 1, text
-        for label in ("Wake interval", "Diagnostic LED"):
+        for label in ("How often the frame connects to the server", "Diagnostic LED"):
             assert page.locator(COLUMN + " .fleet-tile__label", has_text=label).count() == 1
         # The owner is named once (the Reassign picker's options are choices, not facts).
         owners = page.locator(COLUMN + " .co-manager__email").all_inner_texts()

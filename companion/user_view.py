@@ -45,6 +45,12 @@ def _role():
     return None if principal is None else principal[1]
 
 
+def is_admin_view():
+    """True only when the current request's principal is an administrator: a
+    bare render, a user and any unknown role are not."""
+    return _role() == access.ADMIN
+
+
 def is_user_view():
     """True when the current request's principal is a plain user."""
     return _role() == access.USER

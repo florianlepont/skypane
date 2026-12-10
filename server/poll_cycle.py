@@ -529,7 +529,8 @@ def _resolve_check_interval(
         state_dir, device_cfg["wake_interval_s"], battery_mv, now_s())
     # An experiment takes the frame's pacing for its duration; the default period waits.
     period = None if experiment is not None else redraw_policy.active_period_s(
-        device_cfg["redraw_interval_s"], _frame_check_interval_s(device_cfg))
+        device_cfg["redraw_interval_s"], _frame_check_interval_s(device_cfg),
+        device_cfg["redraw_debug_until_s"], now_s())
     if experiment is None and period is None:
         poll_state.pop(check_interval.LAST_FLIGHT_REDRAW_KEY, None)
         poll_state.pop(redraw_policy.SETTINGS_SIGNATURE_KEY, None)

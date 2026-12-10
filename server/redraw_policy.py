@@ -19,13 +19,21 @@ import math
 from collections.abc import Mapping
 from typing import Any
 
-# A period shorter than this is not a lever worth offering.
-REDRAW_INTERVAL_MIN_S = 300
+# The shortest period the setting accepts: the shorter debug choice below.
+REDRAW_INTERVAL_MIN_S = 120
 # Twelve hours: beyond that a frame would show a plane from another half-day.
 REDRAW_INTERVAL_MAX_S = 12 * 3600
-# The values the setting accepts: 15 min, 30 min, 1 h, 2 h, 3 h, 6 h, 12 h.
+# The values everyone may choose: 15 min, 30 min, 1 h, 2 h, 3 h, 6 h, 12 h.
 # The absence of the key means the default below, not "off".
 REDRAW_INTERVAL_CHOICES_S: tuple[int, ...] = (900, 1800, 3600, 7200, 10800, 21600, 43200)
+# Debugging periods (2 min, 5 min): only an administrator may choose them, and
+# each is honoured for DEBUG_WINDOW_S after the choice, then the default
+# period applies again.
+DEBUG_REDRAW_INTERVAL_CHOICES_S: tuple[int, ...] = (120, 300)
+DEBUG_WINDOW_S = 24 * 3600
+# Every value the setting can hold, in the order a stepper walks them.
+ALL_REDRAW_INTERVAL_CHOICES_S: tuple[int, ...] = (
+    DEBUG_REDRAW_INTERVAL_CHOICES_S + REDRAW_INTERVAL_CHOICES_S)
 
 # The period of a frame with nothing saved (and the one a reset restores).
 DEFAULT_REDRAW_INTERVAL_S = 900
@@ -50,28 +58,68 @@ def normalise_period_s(value: object) -> int | None:
     """
     if isinstance(value, bool) or not isinstance(value, int):
         return None
-    if value in REDRAW_INTERVAL_CHOICES_S:
+    if value in ALL_REDRAW_INTERVAL_CHOICES_S:
         return value
     return None
+
+
+def is_debug_period(period_s: object) -> bool:
+    """Whether `period_s` is one of the debugging periods."""
+    return period_s in DEBUG_REDRAW_INTERVAL_CHOICES_S and not isinstance(period_s, bool)
+
+
+def debug_deadline_s(now_s: float) -> float:
+    """The instant a debug period chosen at `now_s` stops being honoured."""
+    return now_s + DEBUG_WINDOW_S
+
+
+def normalise_deadline_s(value: object) -> float | None:
+    """`value` as an epoch deadline when it is a finite positive number."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value <= 0:
+        return None
+    return float(value)
+
+
+def honoured_period_s(saved_period_s: object, debug_until_s: object = None, now_s: object = None) -> int | None:
+    """The saved period that is still in force, or None. A debug period is
+    honoured only before its deadline: without a valid deadline or without a
+    clock reading it is not (default-deny), so a stale or hand-edited debug
+    value never keeps a frame on a short period.
+    """
+    period = normalise_period_s(saved_period_s)
+    if period is None or not is_debug_period(period):
+        return period
+    deadline = normalise_deadline_s(debug_until_s)
+    if deadline is None or isinstance(now_s, bool) or not isinstance(now_s, (int, float)):
+        return None
+    return period if now_s < deadline else None
 
 
 def _is_positive_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
-def effective_period_s(saved_period_s: object) -> int:
-    """The period in force for a saved value: a listed period, else the default."""
-    period = normalise_period_s(saved_period_s)
+def effective_period_s(
+    saved_period_s: object, debug_until_s: object = None, now_s: object = None,
+) -> int:
+    """The period in force for a saved value: a listed period still in force,
+    else the default (an expired or unprovable debug period included)."""
+    period = honoured_period_s(saved_period_s, debug_until_s, now_s)
     return DEFAULT_REDRAW_INTERVAL_S if period is None else period
 
 
-def active_period_s(saved_period_s: object, check_interval_s: object) -> int | None:
+def active_period_s(
+    saved_period_s: object, check_interval_s: object,
+    debug_until_s: object = None, now_s: object = None,
+) -> int | None:
     """The period in force for a frame, or None when the frame behaves as
     without a period: the frame's check interval unknown, or a period not
     longer than the check interval (the picture can change at every check
     anyway). A missing saved period is the default one.
     """
-    period = effective_period_s(saved_period_s)
+    period = effective_period_s(saved_period_s, debug_until_s, now_s)
     if not _is_positive_int(check_interval_s):
         return None
     if not isinstance(check_interval_s, int) or period <= check_interval_s:

@@ -29,7 +29,7 @@ HEADING = i18n.msg("frame_options.heading", "Frame")
 _RESET_KEY = i18n.msg("frame_options.reset_settings", "Reset settings")
 _RESET_DESC = i18n.msg(
     "frame_options.reset_settings_description",
-    "Puts the wake interval, the image refresh and the LED back to their defaults.")
+    "Puts the connection frequency, the image refresh and the LED back to their defaults.")
 _RESET_BUTTON = i18n.msg("frame_options.reset_settings_button", "Reset…")
 _RESET_TITLE = i18n.msg("frame_options.reset_settings_title", "Reset the settings of “%s”?")
 _RESET_WARN = i18n.msg(
