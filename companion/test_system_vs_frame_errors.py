@@ -147,6 +147,18 @@ def test_the_fleet_dot_is_the_worst_state_of_every_frame(rig):
     assert _fleet_dot(rig) == "error"
 
 
+def test_the_system_view_shows_the_platform_when_the_default_frame_never_checked_in(rig):
+    default = device_scope.live_device(rig.state_dir).id
+    for device_id in (rig.fleet.a1, rig.fleet.a2, rig.fleet.b1):
+        if device_id != default:
+            _beat(rig, device_id, check_in_age_s=60, run_age_s=3 * 86400)
+
+    system = rig.page("/fleet?view=system")
+
+    assert "No system information is available yet" not in system
+    assert SERVER_STALE in system
+
+
 def test_the_system_view_dot_stays_platform_only(rig):
     _healthy_fleet(rig)
     _beat(rig, rig.fleet.b1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)

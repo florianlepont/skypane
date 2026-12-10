@@ -150,7 +150,7 @@ def test_a_file_without_the_keys_reads_as_automatic(tmp_path):
     cfg = dc.load_device_config(str(tmp_path))
     assert cfg["update_mode"] == "auto"
     assert cfg["update_accepted_version"] is None
-    assert len(cfg) == 16
+    assert len(cfg) == 17
 
 
 @pytest.mark.parametrize("raw", [b"", b"{not json", b"[1, 2]", b"\xff\xfe"])

@@ -189,8 +189,8 @@ def test_device_keeps_only_actionable_advanced_controls_in_both_languages():
         "now": "2026-08-27T12:00:00+00:00",
     }
     expected = {
-        "en": ("Wake interval", "Diagnostic LED"),
-        "fr": ("Intervalle de réveil", "LED de diagnostic"),
+        "en": ("How often the frame connects to the server", "Diagnostic LED"),
+        "fr": ("Fréquence de connexion au serveur", "LED de diagnostic"),
     }
     retired = (
         "Screen:", "Next wake", "Hardware, data and diagnostics for the frame.",

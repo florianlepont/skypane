@@ -6,8 +6,7 @@ rows, then one `end` line of the selected frames as newline-delimited JSON
 with no row cap (see `server/history_export.py` for the line format). The
 selection is one frame (`frame=<id>`), one hardware type (`type=<key>`) or
 the whole fleet (no parameter), optionally bounded by `since` (inclusive) and
-`until` (exclusive) in `YYYY-MM-DDTHH:MM:SSZ` form. The live frame starts at
-its recorded clean cut-off instant unless `since` is given.
+`until` (exclusive) in `YYYY-MM-DDTHH:MM:SSZ` form.
 
 Security invariants:
 - One GET route, admin-only in the route table; a session grants it, there is
@@ -63,7 +62,7 @@ def _instant(text):
     """The aware UTC instant of a strict `YYYY-MM-DDTHH:MM:SSZ` text, or None."""
     if _INSTANT_RE.fullmatch(text) is None:
         return None
-    return fleet_db.parse_clean_since(text)
+    return fleet_db.parse_instant(text)
 
 
 def _parse_values(query):
@@ -125,20 +124,8 @@ def _send_stream_headers(h, selection):
     h.end_headers()
 
 
-def _clean_cut_off(state_dir):
-    """The live frame's recorded cut-off instant, or None."""
-    try:
-        conn = fleet_db.connect_readonly(state_dir)
-    except fleet_db.FleetDbAbsent:
-        return None
-    try:
-        return fleet_db.live_battery_clean_since(conn)
-    finally:
-        conn.close()
-
-
 def _instant_text(moment):
-    return None if moment is None else fleet_db.format_clean_since(moment)
+    return None if moment is None else fleet_db.format_instant(moment)
 
 
 def _record_read(h, selection):
@@ -168,10 +155,9 @@ def _chosen_frames(h, selection):
     return frames
 
 
-def _write_stream(h, frames, selection, clean_since):
+def _write_stream(h, frames, selection):
     try:
-        for chunk in history_export.stream_lines(
-                frames, selection=selection, clean_since=clean_since):
+        for chunk in history_export.stream_lines(frames, selection=selection):
             h.wfile.write(chunk)
     except quiet_server.CLIENT_ABORTS:
         return
@@ -187,7 +173,6 @@ def handle_battery_history_get(h, m):
         return _send_plain(h, 400, _BAD_REQUEST_BODY)
     try:
         frames = _chosen_frames(h, selection)
-        clean_since = _clean_cut_off(h.args.state_dir)
         if frames is not None and h.command != "HEAD":
             _record_read(h, selection)
     except _STORAGE_ERRORS:
@@ -198,7 +183,7 @@ def handle_battery_history_get(h, m):
     h.close_connection = True
     _send_stream_headers(h, selection)
     if h.command != "HEAD":
-        _write_stream(h, frames, selection, clean_since)
+        _write_stream(h, frames, selection)
     return None
 
 

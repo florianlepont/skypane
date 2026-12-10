@@ -288,12 +288,11 @@ def test_horizon_cap_lowers_the_horizon(tmp_path):
     assert uncapped.rows_rolled == 4
 
 
-# ---- whole-fleet run: live gate, enumeration, isolation, CLI, dry run ----
+# ---- whole-fleet run: enumeration, isolation, CLI, dry run ----
 
 DEV_A = "d_aaaaaaaa"
 DEV_B = "d_bbbbbbbb"
 DEV_C = "d_cccccccc"
-CUT_OFF = "2026-01-20T00:00:00Z"
 
 
 def _frame_dir(root, device_id=None):
@@ -303,7 +302,7 @@ def _frame_dir(root, device_id=None):
 
 
 def _seed_frame(directory, battery=3987):
-    """Two old rows (before and after CUT_OFF) and one recent row."""
+    """Two old rows and one recent row."""
     conn = history_db.connect(str(directory))
     _insert(conn, "2026-01-10T10:00:00+00:00", battery)
     _insert(conn, "2026-02-05T10:00:00+00:00", battery + 1)
@@ -312,16 +311,12 @@ def _seed_frame(directory, battery=3987):
     conn.close()
 
 
-def _seed_fleet_db(root, cut_off=None):
-    conn = fleet_db.connect(str(root))
-    if cut_off is not None:
-        with fleet_db.transaction(conn):
-            fleet_db.meta_set(conn, fleet_db.META_LIVE_BATTERY_CLEAN_SINCE, cut_off)
-    conn.close()
+def _seed_fleet_db(root):
+    fleet_db.connect(str(root)).close()
 
 
-def _seed_fleet(root, cut_off=CUT_OFF):
-    _seed_fleet_db(root, cut_off)
+def _seed_fleet(root):
+    _seed_fleet_db(root)
     for directory in (_frame_dir(root), _frame_dir(root, DEV_A), _frame_dir(root, DEV_B)):
         _seed_frame(directory)
 
@@ -340,69 +335,38 @@ def _run(root, **kwargs):
     return code, out.getvalue()
 
 
-def test_live_frame_included_rolls_the_root_and_every_device_file(tmp_path):
+def test_every_file_rolls_the_same_way_from_the_first_night(tmp_path):
     _seed_fleet(tmp_path)
 
     code, text = _run(tmp_path)
 
     assert code == 0
-    assert "done files=3 failed=0 skipped=0" in text
-    assert _hourly_hours(tmp_path) == ["2026-02-05T10:00:00+00:00"]
-    assert _raw_stamps(tmp_path) == ["2026-01-10T10:00:00+00:00", "2026-06-01T00:00:00+00:00"]
-    for device in (DEV_A, DEV_B):
-        directory = tmp_path / "devices" / device
+    assert "done files=3 failed=0" in text
+    for directory in (tmp_path, tmp_path / "devices" / DEV_A, tmp_path / "devices" / DEV_B):
         assert _hourly_hours(directory) == [
             "2026-01-10T10:00:00+00:00", "2026-02-05T10:00:00+00:00"]
         assert _raw_stamps(directory) == ["2026-06-01T00:00:00+00:00"]
 
 
-def test_live_gate_without_a_recorded_instant_leaves_the_root_file_alone(tmp_path):
-    _seed_fleet(tmp_path, cut_off=None)
-    before = (tmp_path / "history.db").read_bytes()
-
-    code, text = _run(tmp_path)
-
-    assert code == 0
-    assert (tmp_path / "history.db").read_bytes() == before
-    assert "history.db skipped: no clean cut-off instant recorded" in text
-    assert "done files=2 failed=0 skipped=1" in text
-    assert _hourly_hours(tmp_path / "devices" / DEV_A) == [
-        "2026-01-10T10:00:00+00:00", "2026-02-05T10:00:00+00:00"]
-
-
-def test_live_gate_without_a_readable_fleet_db_leaves_the_root_file_alone(tmp_path):
-    _seed_fleet(tmp_path, cut_off=None)
-    before = (tmp_path / "history.db").read_bytes()
+def test_a_missing_or_unreadable_fleet_db_stops_no_file(tmp_path):
+    _seed_fleet(tmp_path)
     (tmp_path / "fleet.db").unlink()
 
     absent_code, absent_text = _run(tmp_path)
 
     (tmp_path / "fleet.db").write_bytes(b"this is not a database" * 100)
-    broken_code, broken_text = _run(tmp_path)
+    broken_code, _broken_text = _run(tmp_path)
 
-    assert (tmp_path / "history.db").read_bytes() == before
-    for code, text in ((absent_code, absent_text), (broken_code, broken_text)):
-        assert code == 0
-        assert "history.db skipped: no clean cut-off instant recorded" in text
-
-
-def test_live_gate_ignores_a_malformed_stored_instant(tmp_path):
-    _seed_fleet(tmp_path, cut_off="yesterday")
-
-    code, text = _run(tmp_path)
-
-    assert code == 0
-    assert "history.db skipped" in text
-    assert _hourly_hours(tmp_path) == []
+    assert absent_code == 0 and broken_code == 0
+    assert "done files=3 failed=0" in absent_text
+    for directory in (tmp_path, tmp_path / "devices" / DEV_A):
+        assert _raw_stamps(directory) == ["2026-06-01T00:00:00+00:00"]
 
 
-def test_live_gate_rolls_only_readings_from_the_recorded_instant_on(tmp_path):
-    _seed_fleet_db(tmp_path, "2026-02-05T10:30:00Z")
+def test_a_frame_with_readings_of_one_hour_keeps_them_together(tmp_path):
     conn = history_db.connect(str(tmp_path))
-    _insert(conn, "2026-01-10T10:00:00+00:00", 3000)
     _insert(conn, "2026-02-05T10:00:00+00:00", 3100)
     _insert(conn, "2026-02-05T10:45:00+00:00", 3200)
-    _insert(conn, "2026-02-06T08:00:00+00:00", 3300)
     _insert(conn, "2026-06-01T00:00:00+00:00", 3700)
     conn.commit()
     conn.close()
@@ -410,11 +374,9 @@ def test_live_gate_rolls_only_readings_from_the_recorded_instant_on(tmp_path):
     code, _text_out = _run(tmp_path)
 
     assert code == 0
-    assert _raw_stamps(tmp_path) == [
-        "2026-01-10T10:00:00+00:00", "2026-02-05T10:00:00+00:00", "2026-06-01T00:00:00+00:00"]
-    mixed = _hourly_row(tmp_path, "2026-02-05T10:00:00+00:00")
-    assert (mixed["row_count"], mixed["battery_sum_mv"]) == (1, 3200)
-    assert _hourly_row(tmp_path, "2026-02-06T08:00:00+00:00")["row_count"] == 1
+    assert _raw_stamps(tmp_path) == ["2026-06-01T00:00:00+00:00"]
+    hour = _hourly_row(tmp_path, "2026-02-05T10:00:00+00:00")
+    assert (hour["row_count"], hour["battery_sum_mv"]) == (2, 6300)
 
 
 def test_a_dormant_frame_keeps_its_last_ninety_days_raw(tmp_path):
@@ -457,9 +419,9 @@ def test_one_failing_file_does_not_stop_the_others(tmp_path):
 
     assert code == 1
     assert f"devices/{DEV_C}/history.db failed: DatabaseError" in text
-    assert "done files=3 failed=1 skipped=0" in text
+    assert "done files=3 failed=1" in text
     assert _raw_stamps(tmp_path / "devices" / DEV_B) == ["2026-06-01T00:00:00+00:00"]
-    assert _raw_stamps(tmp_path) == ["2026-01-10T10:00:00+00:00", "2026-06-01T00:00:00+00:00"]
+    assert _raw_stamps(tmp_path) == ["2026-06-01T00:00:00+00:00"]
 
 
 def test_time_limit_names_the_files_left_for_the_next_run(tmp_path):
@@ -546,28 +508,29 @@ def test_dry_run_reports_each_file_and_changes_none(tmp_path):
     assert after == before
     assert "device_health_hourly" not in after[tmp_path / "devices" / DEV_C][0]
     assert f"sqlite={sqlite3.sqlite_version}" in text and "free_bytes=" in text
-    assert "live gate: open, clean since 2026-01-20T00:00:00Z" in text
     assert "dry run: no file is changed" in text
     lines = {line.split(" ")[0]: line for line in text.splitlines()
              if " diagnostics " not in line}
     root_line = lines["history.db"]
     assert "auto_vacuum=2" in root_line and "freelist=0" in root_line
-    assert "to_roll_hours=1 to_delete_rows=1" in root_line
+    assert "to_roll_hours=2 to_delete_rows=2" in root_line
     legacy = lines[f"devices/{DEV_C}/history.db"]
     assert "hourly_table=would-be-created" in legacy
     assert "to_roll_hours=1 to_delete_rows=2" in legacy
     assert "bytes=" in legacy
 
 
-def test_dry_run_with_a_closed_live_gate_reports_the_state_and_rolls_nothing(tmp_path):
-    _seed_fleet(tmp_path, cut_off=None)
+def test_dry_run_counts_the_root_file_like_any_other(tmp_path):
+    _seed_fleet(tmp_path)
 
     code, text = _run(tmp_path, dry_run=True)
 
     assert code == 0
-    assert "live gate: closed" in text
+    assert "live gate" not in text
     root_line = next(line for line in text.splitlines() if line.startswith("history.db "))
-    assert "to_roll_hours=0 to_delete_rows=0" in root_line
+    device_line = next(
+        line for line in text.splitlines() if line.startswith(f"devices/{DEV_A}/history.db "))
+    assert root_line.split("to_roll_hours=")[1] == device_line.split("to_roll_hours=")[1]
 
 
 def _names(directory):
@@ -642,7 +605,6 @@ def test_auto_vacuum_conversion_keeps_every_row_and_the_wal_mode(tmp_path):
     shutil.copy(original / "history.db", copy / "history.db")
     history_maintenance.rollup_file(str(copy), NOW)
     expected = _tables(copy)
-    _seed_fleet_db(original, "2025-12-01T00:00:00Z")
     version = _pragma(original, "user_version")
     assert _pragma(original, "auto_vacuum") == 0
 
@@ -663,7 +625,6 @@ def test_auto_vacuum_conversion_keeps_every_row_and_the_wal_mode(tmp_path):
 def test_a_conversion_without_room_is_skipped_and_not_a_failure(tmp_path, monkeypatch):
     _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
     _make_plain(tmp_path)
-    _seed_fleet_db(tmp_path, CUT_OFF)
     footprint = history_maintenance._file_footprint(str(tmp_path))
     usage = collections.namedtuple("usage", "total used free")
     monkeypatch.setattr(
@@ -680,7 +641,6 @@ def test_a_conversion_without_room_is_skipped_and_not_a_failure(tmp_path, monkey
 def test_a_conversion_with_exactly_enough_room_goes_ahead(tmp_path, monkeypatch):
     _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
     _make_plain(tmp_path)
-    _seed_fleet_db(tmp_path, CUT_OFF)
     usage = collections.namedtuple("usage", "total used free")
     monkeypatch.setattr(shutil, "disk_usage", lambda _path: usage(10**12, 0, 10**12))
 
@@ -692,7 +652,6 @@ def test_a_conversion_with_exactly_enough_room_goes_ahead(tmp_path, monkeypatch)
 
 def test_reclaim_returns_the_pruned_pages_and_shrinks_the_file(tmp_path):
     _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 40000, step=timedelta(minutes=5))
-    _seed_fleet_db(tmp_path, "2025-12-01T00:00:00Z")
     before = os.path.getsize(tmp_path / "history.db")
     assert _pragma(tmp_path, "auto_vacuum") == 2
 
@@ -747,7 +706,6 @@ def test_reclaim_steps_free_about_the_step_size(tmp_path):
 def test_a_busy_checkpoint_is_reported_as_deferred_not_failed(tmp_path, monkeypatch):
     monkeypatch.setattr(sqlite_migrations_module(), "BUSY_TIMEOUT_MS", 50)
     _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
-    _seed_fleet_db(tmp_path, "2025-12-01T00:00:00Z")
     reader = sqlite3.connect(str(tmp_path / "history.db"), isolation_level=None)
     reader.execute("BEGIN")
     reader.execute("SELECT count(*) FROM device_health").fetchone()
@@ -770,7 +728,6 @@ def test_concurrent_writer_loses_no_row_and_never_waits_near_the_busy_timeout(tm
     _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 60000, step=timedelta(minutes=3))
     _make_plain(tmp_path)
     _convert_to_incremental(tmp_path)
-    _seed_fleet_db(tmp_path, "2025-12-01T00:00:00Z")
     stop = threading.Event()
     waits, errors, written = [], [], []
 

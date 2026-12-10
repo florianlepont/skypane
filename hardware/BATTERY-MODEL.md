@@ -331,8 +331,10 @@ The owner noticed that in past data the battery never shows 100 %. This section 
 The live frame's `history.db` once held readings that belong to another frame:
 an earlier release copied every `/device/v1/display` request from Caddy's access
 log into it, whichever frame sent the request. The nightly history maintenance
-rolls up and prunes the live file only from a recorded clean cut-off instant on;
-rows before it stay raw.
+rolled up and pruned the live file only from a recorded clean cut-off instant on;
+rows before it stayed raw. That gate and the tool that recorded the instant were
+removed when the live frame became an ordinary frame in its own `devices/<id>/`
+directory; this section is the record of what was decided and run.
 
 - **Recorded instant:** `2026-12-02T00:00:00Z` (ISO 8601 UTC instant, not a date).
   The owner recorded it on 2026-12-07 on the VPS with

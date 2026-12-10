@@ -807,6 +807,16 @@ def _state_parts(ctx):
     return state, now
 
 
+def _platform_only_parts(ctx):
+    """`(health state, now)` for the System view of a frame that never checked
+    in: the platform rows do not depend on that frame, so they are built from
+    the same snapshot a frame that did check in would use."""
+    now = ctx.now or history_db.utc_now_iso()
+    state = ctx.health_state or compute_health_state(
+        ctx.state_dir, now, ctx.root_state_dir, page_context.device_curve(ctx.device))
+    return state, now
+
+
 def _platform_parts(ctx, state, now):
     """The platform-wide parts of the System view: its tiles, its cards and
     the source-fault notice. Empty for a principal who may not see the
@@ -982,9 +992,7 @@ def system_html(ctx):
     from companion.ui import groups as ui_groups
     from companion.pages import fleet_tiles, system_cards, system_list
     ctx = page_context.coerce(ctx)
-    parts = _state_parts(ctx)
-    if parts is None:
-        return ""
+    parts = _state_parts(ctx) or _platform_only_parts(ctx)
     state, now = parts
     state = health_signals_module.platform_state(state, ctx.root_state_dir or ctx.state_dir, now)
     platform = _platform_parts(ctx, state, now)

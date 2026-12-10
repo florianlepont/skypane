@@ -1293,7 +1293,7 @@ def test_tier2_city_known_no_identifier():
         "airline_name": "Air France", "origin_iata": "ORY", "origin_city": "Paris",
         "destination_iata": "JFK", "destination_city": "New York", "callsign_iata": None,
     }
-    flight = {"hex": "aaaaaa", "callsign": "AFR001"}
+    flight = {"hex": "aaaaaa"}
     departing = render._flight_line1_text(flight, "departing", route)
     arriving = render._flight_line1_text(flight, "arriving", route)
     if departing != "To New York":
@@ -1330,8 +1330,8 @@ def test_tier4_nothing_resolved_returns_unknown_flight():
             pytest.fail("tier 4 arriving expected 'Unknown flight' for route=%r, got %r" % (route, arriving))
 
 
-def test_d08_no_raw_callsign_or_hex_anywhere_across_all_tiers():
-    """no drawn text on either card contains the raw callsign or hex, across all four content-ladder tiers (end-to-end guard)"""
+def test_d08_hex_never_drawn_and_callsign_only_as_the_last_identifier_fallback():
+    """no drawn text on either card contains the ICAO hex at any tier, and the raw callsign appears only where the route has no IATA number (the identifier fallback), never on the other tiers"""
     import server.plane.enrich as enrich
 
     main_flight = {"hex": "dddddd", "callsign": "MAINDISTINCT01", "aircraft_type": "B738"}
@@ -1339,21 +1339,37 @@ def test_d08_no_raw_callsign_or_hex_anywhere_across_all_tiers():
     tier1_route = dict(TEST_ROUTE)
     tier2_route = dict(TEST_ROUTE, callsign_iata=None)
     tier3_route = enrich.airline_only_route("Distinct Airline Tier3")
-    forbidden = (
-        main_flight["callsign"], main_flight["hex"].upper(),
-        prev_flight["callsign"], prev_flight["hex"].upper(),
-    )
+    hexes = (main_flight["hex"].upper(), prev_flight["hex"].upper())
+    callsigns = (main_flight["callsign"], prev_flight["callsign"])
     for route in (tier1_route, tier2_route, tier3_route, None):
+        forbidden = hexes if route is tier2_route else hexes + callsigns
         with _TextSpy(render) as spy:
             render.build_canvas(
                 main_flight, "departing", route=route,
                 previous_flight=prev_flight, previous_route=route, previous_state="arriving",
             )
         texts = [t for t, _xy, _anchor in spy.calls]
+        if route is tier2_route and not any(callsigns[0] in t for t in texts):
+            pytest.fail("the callsign fallback must be drawn when the route has no IATA number, got %r" % (texts,))
         for text in texts:
             for banned in forbidden:
                 if banned in text:
                     pytest.fail("raw callsign/hex %r leaked into drawn text %r at route=%r (D-08)" % (banned, text, route))
+
+
+def test_line1_identifier_falls_back_to_registration_then_callsign():
+    """the classic text line shows the IATA number, else the registration, else the ICAO callsign; with none of them it keeps the tier 2 wording, and a missing route stays 'Unknown flight'"""
+    route = {
+        "airline_name": "Air France", "origin_city": "Paris",
+        "destination_city": "New York", "callsign_iata": None,
+    }
+    flight = {"hex": "aaaaaa", "callsign": "AFR12AB", "registration": "F-HNCO"}
+    with_iata = dict(route, callsign_iata="AF1234")
+    assert render._flight_line1_text(flight, "departing", with_iata) == "AF1234 to New York"
+    assert render._flight_line1_text(flight, "departing", route) == "F-HNCO to New York"
+    assert render._flight_line1_text(dict(flight, registration=None), "arriving", route) == "AFR12AB from Paris"
+    assert render._flight_line1_text({"hex": "aaaaaa"}, "departing", route) == "To New York"
+    assert render._flight_line1_text(flight, "departing", None) == "Unknown flight"
 
 
 def test_hostile_route_shapes_degrade_a_tier_without_raising():
@@ -2299,11 +2315,10 @@ def test_cli_no_identifier_is_a_noop_with_no_route_and_airline_only(tmp_path):
 
 
 
-def test_cli_never_draws_raw_callsign_across_all_four_tiers(tmp_path):
-    """no CLI path at any of the four content-ladder tiers draws the raw callsign passed via --callsign"""
+def test_cli_draws_raw_callsign_only_without_an_iata_number(tmp_path):
+    """the CLI draws the --callsign value only as the fallback identifier (no IATA number), never at the other content-ladder tiers"""
     combos = [
         [],  # tier 1, default
-        ["--no-identifier"],  # tier 2
         ["--preview-airline-only"],  # tier 3
         ["--no-route"],  # tier 4
     ]
@@ -2316,6 +2331,15 @@ def test_cli_never_draws_raw_callsign_across_all_four_tiers(tmp_path):
         texts = [t for t, _xy, _a in spy.calls]
         if any("DISTINCTCLI99" in t for t in texts):
             pytest.fail("the raw callsign 'DISTINCTCLI99' leaked into a drawn text with flags %r (D-08): %r" % (extra, texts))
+
+
+def test_cli_no_identifier_draws_the_callsign_as_the_fallback(tmp_path):
+    """--no-identifier strips the IATA number, so the --callsign value takes the flight-number slot"""
+    with _TextSpy(render) as spy:
+        rc = render.main(["--state", "departing", "--callsign", "DISTINCTCLI99", "--no-identifier",
+                          "--preview", str(tmp_path / "cli.png")])
+    assert rc == 0
+    assert any("DISTINCTCLI99 to " in t for t, _xy, _a in spy.calls)
 
 
 # The previous card's optical offset, spot-checked across a deliberately

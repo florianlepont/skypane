@@ -140,6 +140,9 @@ MIN_SECONDS_BETWEEN_CALLS = 1.1
 # aggregator; a value that doesn't match this shape is treated the same
 # as a missing designator, never passed through as-is.
 _VALID_AIRCRAFT_TYPE_RE = re.compile(r"^[A-Z0-9]+$")
+# An aircraft registration: letters, digits and hyphens only (F-HNCO, N123AB,
+# D-AIUA), short enough to never be free text.
+_VALID_REGISTRATION_RE = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,9}$")
 
 _M_PER_NM = 1852.0
 # Slack for float rounding when a record sits exactly on the radius.
@@ -475,6 +478,12 @@ def _normalise_selection(winner, selected_runway=DEFAULT_RUNWAY_ID):
         aircraft_type = candidate_type if _VALID_AIRCRAFT_TYPE_RE.match(candidate_type) else None
     else:
         aircraft_type = None
+    raw_registration = winner.get("r")
+    registration = None
+    if isinstance(raw_registration, str):
+        candidate_registration = raw_registration.strip().upper()
+        if _VALID_REGISTRATION_RE.match(candidate_registration):
+            registration = candidate_registration
     vertical_rate_fpm = winner.get("baro_rate")
     if vertical_rate_fpm is None:
         vertical_rate_fpm = winner.get("geom_rate")
@@ -482,6 +491,7 @@ def _normalise_selection(winner, selected_runway=DEFAULT_RUNWAY_ID):
     return {
         "hex": winner.get("hex"),
         "callsign": callsign,
+        "registration": registration,
         "aircraft_type": aircraft_type,
         "altitude_ft": effective_altitude_ft(winner),
         "on_ground": bool(winner.get("on_ground")),
@@ -521,14 +531,16 @@ def select_aircraft_for_runway(aircraft, geofence, runway_id=DEFAULT_RUNWAY_ID):
     being admitted into the wrong (too-wide) corridor, not the ranking
     itself.
 
-    Returns a normalised dict (hex, callsign, aircraft_type, altitude_ft,
+    Returns a normalised dict (hex, callsign, registration, aircraft_type, altitude_ft,
     on_ground, vertical_rate_fpm, lat, lon, gs, seen_pos, plus the
     along_track_m / cross_track_m / track_deg / track_deviation_deg
     geometry the gate accepted it on, plus `selected_runway` - the
     runway id actually gated on, resolved via `runway_block()` so an
     unrecognised `runway_id` reports the default it fell back to) for
     the winner, or `None` if no candidate is on the selected runway and
-    below the ceiling. `aircraft_type` is the ICAO type designator as
+    below the ceiling. `registration` is the feed's `r` field uppercased,
+    or `None` when it is missing or not shaped like a registration.
+    `aircraft_type` is the ICAO type designator as
     reported (uppercased), or `None` for anything missing, empty, or not
     shaped like a real designator - an ordinary, expected case, not an
     error.

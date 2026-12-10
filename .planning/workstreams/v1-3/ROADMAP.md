@@ -60,6 +60,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [ ] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 13px text), while the personal pages and the phone layout stay exactly as they are.
 - [ ] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
+- [ ] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 
 ## Phase Details
 
@@ -369,6 +370,32 @@ Plans:
 - [ ] 80-02-PLAN.md — reassign keeps data for every frame: server operation, single Console dialog variant, strings, docs (PR 2, independent of 80-01)
 - [ ] 80-03-PLAN.md — contract: delete the `.` state path, the live context, `is_live` everywhere, the live-macs record, the legacy poll path and their tests, docs and skill references (PR 3, merge only after 80-01 has been deployed and reported "done")
 
+### Phase 81: Server-Level Metrics Store (System View Describes the Server)
+**Goal**: The Console System view (`/fleet?view=system`) describes the server, not one frame. The blocks that are not about a frame (sources agreement, identification, route directories, unresolved prefixes) read one server-level store at the state root, written by the poll; they show the same numbers whichever frame is selected, and a frame that is offline or has never checked in no longer empties them.
+**Depends on**: Phase 80 (every frame lives in `devices/<id>/`, so the store has one writer path and no live-frame layout; 80-03 edits `server/poll_cycle.py`, `server/history_db.py` and `companion/health_signals.py`, so Phase 81 plans 81-01 and 81-03 start after 80-03 has merged). PR 906 (System view shows platform rows for a never-checked-in frame) is merged and is the starting point.
+**Requirements**: MET-01, MET-02, MET-03, MET-04
+**Success Criteria** (what must be TRUE):
+  1. One database file at the state root (`metrics.db`, SQLite, WAL) holds server-level counters only: route-directory requests per directory and outcome, identification outcomes per route source and route directory, source comparison (corroborated, not corroborated, none), and the unresolved-prefix registry. No frame id, MAC, callsign beyond the existing example callsign of an unresolved prefix, or position is stored.
+  2. The poll writes it once per frame cycle, after that frame's own history write, with additive writes only (hourly buckets updated by `INSERT ... ON CONFLICT DO UPDATE n = n + excluded.n`; "last answer" and "reachable" updated only by a newer timestamp), so two overlapping cycles (the timer run and a companion-triggered run, two frames served in one run) never lose or double an update and never hold a lock across network I/O.
+  3. A fault of the store (locked, full, corrupt, missing directory) is caught, logged in one line and skipped: no poll cycle fails, no frame image is delayed, and the frame's own `history.db` rows are written exactly as before. A busy wait is bounded (at most one second).
+  4. Retention is bounded without a roll-up: counters are hourly buckets (size grows with hours and keys, never with traffic), pruned past the longest window the System view shows (30 days plus a margin); the unresolved-prefix registry keeps its existing entry cap.
+  5. The System view's blocks read only the store: Identification, Sources agreement, Route directories, Answered by and Airlines we could not name. They show identical values for any selected frame, for a frame that never checked in and for a frame whose `history.db` is unreadable. A store that cannot be read shows each block's existing "unavailable" state. The frame page keeps reading the frame's own rows; the Console markup, CSS and templates are not touched.
+  6. The nightly backup carries the store as a WAL-safe snapshot (not left out as drift), and the restore steps and the state-root map in `ARCHITECTURE.md` and `deploy/README.md` name it.
+  7. The tests that seeded one frame's database to feed the System view are replaced by tests that seed the store, with one uniform case set (no frame, two frames, offline frame, unreadable frame database, unreadable store, overlapping writers, store fault during a cycle).
+  8. The Flight data "off" state says the poll has not run yet (English and French), since it can only occur before the first poll run.
+**Not in this phase**: the Console stylesheet and templates (Phase 79), Phase 74 files, per-frame pages and their rows (unchanged), the poll heartbeat read (`fleet_heartbeat` already spans every frame; moving it is an owner option, see below), any production deploy (the owner deploys).
+**Owner decisions needed before 81-02 and 81-03** (the plan states a recommendation for each):
+  - Old data: start the store from zero (the System view shows "No flights in the last 30 days" for up to a month) or back-fill once from every frame's `history.db` (route requests of 14 days, identifications of 30 days) and the frames' unresolved registries. Recommended: back-fill, once, idempotent, in one transaction with its done marker, run by the first poll cycle after the release (no deploy step); the read switch (81-03) then waits no time for data.
+  - Heartbeat: keep `fleet_heartbeat` reading every frame's `meta` (recommended: it is already fleet-wide and works), or move the three meta keys into the store too.
+  - Unresolved prefixes: the store keeps one merged registry (counts summed, first and last seen), while each frame keeps its own `poll_state.json` registry for the poll's own logic. Confirm that the System table may show the merged one.
+**Plans:** 0/4 plans executed
+
+Plans:
+- [ ] 81-01-PLAN.md — the store and its write path: `server/metrics_store.py` (schema, versioned migration, bounded busy wait, additive upserts, prune), one isolated call from the poll's record step, fixtures for overlapping writers and every fault (PR 1; reads nothing yet)
+- [ ] 81-02-PLAN.md — the old data and the safety net: one-time back-fill (per the owner's decision), backup snapshot and drift list in `deploy/backup/skypane_backup.py`, restore notes, `ARCHITECTURE.md` and `deploy/README.md` (PR 2)
+- [ ] 81-03-PLAN.md — the read switch: System view blocks read the store only, uniform tests replace the single-frame ones, unavailable states, French and English strings checked (PR 3; after 81-01 and 81-02 are deployed and the store holds data)
+- [ ] 81-04-PLAN.md — wording: the Flight data "off" text says the poll has not run yet, in English and French (PR 4; independent, tiny; merge before 81-03 because both touch `companion/pages/health_page.py`)
+
 ## Progress
 
 **Execution Order:**
@@ -387,3 +414,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
 | 79. Flat Console (Sidebar Layout) | v1.3 | 8/8 | In Progress | - |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 0/3 | Planned | - |
+| 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 0/4 | Planned | - |

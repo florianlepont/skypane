@@ -14,6 +14,7 @@ from server import panel_format as pf
 from server.pairing.pairings import Pairing
 from server.plane import enrich, illustrations
 from server.plane.render import glyphs, style, text
+from server.plane.render.identifier import flight_identifier
 from server.plane.render.giant import aircraft, fonts, lettering, split
 from server.plane.render.giant.field import field_pattern, ink_index, small_text_ink_pattern
 
@@ -140,7 +141,8 @@ def _fit_font(px: int, label: str, max_width: float) -> ImageFont.FreeTypeFont:
     return fonts.inter_bold(MIN_TEXT_PX)
 
 
-def _small_text_mask(size: Size, state: str, route: object, hide_airline: bool) -> Image.Image:
+def _small_text_mask(size: Size, state: str, flight: object, route: object,
+                     hide_airline: bool) -> Image.Image:
     """Binary mask of the direction word (top-left) and the flight number and
     airline name (bottom-right)."""
     w, h = size
@@ -151,7 +153,7 @@ def _small_text_mask(size: Size, state: str, route: object, hide_airline: bool) 
     draw.text((margin, round(h * DIRECTION_TOP_FRAC)), direction,
               font=fonts.inter_bold(round(w * DIRECTION_PX_FRAC)), fill=255)
     right = w - margin
-    flight_no = (_route_field(route, "callsign_iata") or "")[:MAX_FLIGHT_CHARS]
+    flight_no = (flight_identifier(flight, route) or "")[:MAX_FLIGHT_CHARS]
     if flight_no:
         font = _fit_font(round(w * FLIGHT_PX_FRAC), flight_no, w * FLIGHT_MAX_WIDTH_FRAC)
         draw.text((right, round(h * FLIGHT_TOP_FRAC)), flight_no, font=font, fill=255, anchor="ra")
@@ -172,9 +174,10 @@ def paint_text_mask(canvas: Image.Image, pairing: Pairing, mask: Image.Image,
     canvas.paste(ink, (0, 0), mask)
 
 
-def _paint_small_text(canvas: Image.Image, pairing: Pairing, state: str, route: object,
-                      hide_airline: bool, band: Optional[Image.Image]) -> None:
-    paint_text_mask(canvas, pairing, _small_text_mask(canvas.size, state, route, hide_airline), band)
+def _paint_small_text(canvas: Image.Image, pairing: Pairing, state: str, flight: object,
+                      route: object, hide_airline: bool, band: Optional[Image.Image]) -> None:
+    paint_text_mask(
+        canvas, pairing, _small_text_mask(canvas.size, state, flight, route, hide_airline), band)
 
 
 def _marker_ink(pairing: Pairing) -> int:
@@ -261,7 +264,7 @@ def _compose(size: Size, flight: object, state: str, route: object, pairing: Pai
         _paint_halves(canvas, path)
     else:
         _paint_whole(canvas, path)
-    _paint_small_text(canvas, pairing, state, route, is_airline, band)
+    _paint_small_text(canvas, pairing, state, flight, route, is_airline, band)
     _paint_status_marks(canvas, pairing, source_fault, battery_low)
     return canvas
 

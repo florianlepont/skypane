@@ -46,6 +46,9 @@ def _add_flight_arguments(parser):
         default="empty",
     )
     parser.add_argument("--callsign", default=None, help="Manual QA only: fake callsign for a departing/arriving preview.")
+    parser.add_argument(
+        "--registration", default=None,
+        help="Manual QA only: fake aircraft registration, shown when the route has no IATA number.")
     parser.add_argument("--hex", default="000000", help="Manual QA only: fake ICAO hex (used if --callsign is omitted).")
     parser.add_argument(
         "--previous-callsign",
@@ -233,7 +236,7 @@ def _preview_inputs(args):
     if args.state not in (runway_config.STATE_DEPARTING, runway_config.STATE_ARRIVING):
         return None, None, None, None, None
 
-    flight = {"hex": args.hex, "callsign": args.callsign}
+    flight = {"hex": args.hex, "callsign": args.callsign, "registration": args.registration}
     # --airline/--city (callsign_iata_owner=True) apply only to the main
     # card's route, matching the original single-function implementation.
     route = _preview_route_for(args, _PREVIEW_ROUTE, callsign_iata_owner=True)

@@ -229,7 +229,8 @@ _ROW_ICONS = """() => {
     diagnostics: '.fleet-block--diag .group > li'};
   const out = {};
   for (const [key, sel] of Object.entries(rows)) {
-    out[key] = [...document.querySelectorAll(sel)].map(row => {
+    out[key] = [...document.querySelectorAll(sel)]
+      .filter(row => row.getClientRects().length > 0).map(row => {
       const icon = row.querySelector('.fleet-tile__icon svg, .console-row-icon svg');
       const box = icon && icon.getBoundingClientRect();
       const label = row.querySelector('.fleet-tile__label, .row__label');

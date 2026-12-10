@@ -305,22 +305,50 @@ def resolve_wake_interval(form, errors):
     return {"wake_interval_s": wake_interval_s}
 
 
-def resolve_redraw_period(form, errors):
-    """Redraw period group: the save keyword for a listed choice, the clear
-    value for the default period (nothing is stored for it), an empty dict when the form carries no such field (an
-    older form, or a page without the control), or `FAILED` with a field
-    error for anything else."""
+def resolve_redraw_period(form, errors, view=redraw_period.NO_VIEW, stored_period_s=None):
+    """Redraw period group: the save keyword for a choice offered to the poster,
+    the clear value for the default period (nothing is stored for it), an
+    empty dict when the form carries no such field (an older form, or a page
+    without the control), or `FAILED` with a field error for anything else.
+
+    A debug period is accepted from an administrator only (`view.admin`; the
+    list refuses it for anyone else however it was posted) and is saved with a
+    deadline 24 h after now. Posting the debug period already in force keeps
+    its deadline, so an unrelated save never extends it; choosing another debug
+    period, or one again after it expired, starts the 24 h over. The debug
+    row's button (`REDRAW_BACK_FIELD_NAME`) returns to the default period.
+    """
+    if form.get(redraw_period.REDRAW_BACK_FIELD_NAME) is not None:
+        if not view.admin:
+            _note_error(errors, redraw_period.REDRAW_FIELD_NAME, ERROR_INVALID_CHOICE)
+            return FAILED
+        return {redraw_period.REDRAW_FIELD_NAME: device_config.CLEAR_REDRAW_INTERVAL}
     if redraw_period.REDRAW_FIELD_NAME not in form:
         return {}
     try:
         period_s = redraw_period.posted_choice(
-            str(form[redraw_period.REDRAW_FIELD_NAME]))
+            str(form[redraw_period.REDRAW_FIELD_NAME]), view.admin)
     except ValueError:
         _note_error(errors, redraw_period.REDRAW_FIELD_NAME, ERROR_INVALID_CHOICE)
         return FAILED
     if period_s == redraw_policy.DEFAULT_REDRAW_INTERVAL_S:
         return {redraw_period.REDRAW_FIELD_NAME: device_config.CLEAR_REDRAW_INTERVAL}
-    return {redraw_period.REDRAW_FIELD_NAME: period_s}
+    if not redraw_policy.is_debug_period(period_s):
+        return {redraw_period.REDRAW_FIELD_NAME: period_s}
+    return {
+        redraw_period.REDRAW_FIELD_NAME: period_s,
+        "redraw_debug_until_s": _debug_deadline(period_s, view, stored_period_s)}
+
+
+def _debug_deadline(period_s, view, stored_period_s):
+    """The deadline to save with a posted debug period: the stored one while
+    the same period is still in force, else 24 h after now."""
+    if (
+        stored_period_s == period_s
+        and redraw_policy.honoured_period_s(period_s, view.debug_until_s, view.now_s) == period_s
+    ):
+        return view.debug_until_s
+    return redraw_policy.debug_deadline_s(view.now_s)
 
 
 def resolve_display(form, errors):

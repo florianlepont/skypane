@@ -23,8 +23,8 @@ SHORT = {**ROUTE, "destination_city": "Pau"}
 AIRLINE_ONLY = {"airline_name": "Air France"}
 
 
-def _render(layout_id, pairing="blue_light", route=ROUTE, state="departing"):
-    return giant.build_canvas(SIZE, layout_id, FLIGHT, state, route=route, pairing=PAIRINGS[pairing])
+def _render(layout_id, pairing="blue_light", route=ROUTE, state="departing", flight=FLIGHT):
+    return giant.build_canvas(SIZE, layout_id, flight, state, route=route, pairing=PAIRINGS[pairing])
 
 
 def _ink_bands(canvas, layout_id, pairing="blue_light"):
@@ -133,7 +133,20 @@ def test_layout_a_aircraft_enters_from_both_side_edges():
 
 def test_flight_number_changes_the_picture():
     for layout_id in LAYOUTS:
-        assert _render(layout_id, route={**ROUTE, "callsign_iata": None}).tobytes() != _render(layout_id).tobytes()
+        blank = _render(layout_id, route={**ROUTE, "callsign_iata": None}, flight={"hex": "3985a7"})
+        assert blank.tobytes() != _render(layout_id).tobytes()
+
+
+@pytest.mark.parametrize("layout_id", LAYOUTS)
+def test_flight_number_slot_falls_back_to_registration_then_callsign(layout_id):
+    no_iata = {**ROUTE, "callsign_iata": None}
+    iata = _render(layout_id)
+    registration = _render(layout_id, route=no_iata, flight={**FLIGHT, "registration": "F-HNCO"})
+    callsign = _render(layout_id, route=no_iata, flight={**FLIGHT, "callsign": "AFR12AB"})
+    nothing = _render(layout_id, route=no_iata, flight={"hex": "3985a7"})
+    assert len({i.tobytes() for i in (iata, registration, callsign, nothing)}) == 4
+    both = _render(layout_id, route=no_iata, flight={**FLIGHT, "registration": "F-HNCO", "callsign": "AFR12AB"})
+    assert both.tobytes() == registration.tobytes()
 
 
 @pytest.mark.parametrize("layout_id", LAYOUTS)

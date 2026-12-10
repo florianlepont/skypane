@@ -70,7 +70,7 @@ console_flash.register_flash(
     i18n.msg("admin_lifecycle.flash_settings_reset", "Settings reset"),
     i18n.msg(
         "admin_lifecycle.flash_settings_reset_detail",
-        "{frame} is back to its default wake interval, image refresh and LED."))
+        "{frame} is back to its default connection frequency, image refresh and LED."))
 console_flash.register_flash(
     FLASH_HISTORY_DELETED, "success",
     i18n.msg("admin_lifecycle.flash_history_deleted", "History deleted"),

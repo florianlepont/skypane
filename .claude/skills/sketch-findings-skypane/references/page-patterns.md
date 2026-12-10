@@ -127,18 +127,27 @@ offline (no contact).
   sidebar, a link in the open More sheet and the browser's own back. Without script the tabs are
   plain links. Wake interval slider and wake settings live in `settings/wake_interval.py`. The
   wake interval and the image refresh are two settings, so two tiles, one under the other: the
-  Wake interval tile (`wake_interval_group()`: stepper, shortcuts, range sentence) and the Image
+  "How often the frame connects to the server" tile (`wake_interval_group()`: stepper, shortcuts, range
+  sentence; the setting is stored as `wake_interval_s`) and the Image
   refresh tile (`image_refresh_group()`, `settings/redraw_period.py`). Both are `fleet-tile
   fleet-tile--wide fleet-tile--control` and each is its own dirty section, so they look alike on a
   phone, a tablet and in the Console. The Image refresh tile has the picture icon, the heading
   (the `label` of its list), a caption of what it does (a picture is kept this long before it is
-  redrawn; the frame still checks at its wake interval), a "-" / "+" stepper over the named choices
-  (Off, 15 min to 12 h, Off by default: `fleet-stepper fleet-stepper--choice` with the wake stepper's own buttons and
-  field classes, a read-only spinbutton field, "-" disabled at Off and "+" at 12 h; `value-controls.js` steps the native
+  redrawn; the frame still connects to the server as often as set above), a "-" / "+" stepper over the named choices
+  (15 min to 12 h, 15 min by default, and for an administrator only the debug choices 2 min and 5 min before 15 min: `fleet-stepper fleet-stepper--choice` with the wake stepper's own buttons and
+  field classes, a read-only spinbutton field, "-" disabled at the first choice and "+" at 12 h; `value-controls.js` steps the native
   list under it, which posts and is the whole control without script) and one caption-size sentence of the cost (a new plane appears at
   most one period later, a settings change at most one wake interval later). It adds only the field width and the
   script gate of the stepper, inherits the tile rules and the access rule of the wake interval group, and
-  has no value line (the list shows the choice).
+  has no value line (the list shows the choice). A debug choice turns the field's edge to the warning
+  colour (`--color-status-warn`, `data-debug` on the stepper) and shows a "Debug mode" row under the
+  Image refresh row (`debug_mode_group()`, `fleet-tile--debug`, administrators only): a flat Console row with
+  the warning icon, the key, a sentence (an image every # min drains the battery; back to 15 min
+  automatically on the deadline, in the display zone) and a secondary "Back to 15 min" button that
+  posts `redraw_back_to_default`. The server draws the row hidden for a normal choice and
+  `value-controls.js` shows it and repaints the number as the stepper moves. The server refuses a
+  debug period from anyone else and stores it with a deadline 24 h later; after it the effective
+  period is 15 min again.
 
 ## Airlines (`pages/airline_collection_page.py`, `airline_types_fragment.py`, `style-airlines.css`)
 
