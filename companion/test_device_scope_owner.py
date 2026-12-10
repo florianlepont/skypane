@@ -62,15 +62,15 @@ def test_device_gains_a_defaulted_owner_field_and_load_devices_fills_it(fleet):
     owners = {d.id: d.owner_user_id for d in device_scope.load_devices(state_dir)}
     assert owners[seeded.owner_device] == seeded.owner_id
     assert owners[seeded.other_device] == seeded.other_id
-    assert owners[device_scope.LIVE_ID] is None
+    assert device_scope.LIVE_ID not in owners
 
 
-def test_an_admin_sees_every_device_with_the_live_frame_first(fleet):
+def test_an_admin_sees_every_device_by_name_without_a_synthetic_entry(fleet):
     state_dir, seeded = fleet
     devices = device_scope.load_devices_for(state_dir, _principal(seeded, "admin"))
-    assert [d.id for d in devices][1:] == sorted(
-        [seeded.owner_device, seeded.other_device])
-    assert devices[0].is_live and devices[0].id == device_scope.LIVE_ID
+    assert {d.id for d in devices} == {seeded.owner_device, seeded.other_device}
+    assert [(d.name, d.id) for d in devices] == sorted((d.name, d.id) for d in devices)
+    assert not any(d.is_live for d in devices)
     assert devices == device_scope.load_devices(state_dir)
 
 
@@ -224,9 +224,8 @@ def test_an_admin_addresses_a_live_frame_with_a_fleet_row_by_its_id(fleet):
     assert device_scope.selector_value(live) == live_id
 
 
-def test_a_live_frame_without_a_fleet_row_stays_unprefixed(fleet):
-    state_dir, seeded = fleet
-    synthetic = device_scope.live_device(state_dir)
+def test_a_pre_fleet_root_entry_stays_unprefixed(tmp_path):
+    synthetic = device_scope.live_device(str(tmp_path))
     assert synthetic.id == device_scope.LIVE_ID
     _enter("admin", [synthetic], synthetic)
     assert device_scope.current_prefix() == ""
@@ -311,10 +310,13 @@ def test_a_user_with_no_frame_goes_to_the_account_page(fleet):
 
 def test_an_admin_keeps_the_previous_referring_tab_behaviour(fleet):
     state_dir, seeded = fleet
-    referer = "https://x.test/devices/%s/flights" % seeded.other_device
-    assert _referring(seeded, "admin", referer, state_dir) == "/flights"
+    default = device_scope.load_devices(state_dir)[0].id
+    other = (set((seeded.owner_device, seeded.other_device)) - {default}).pop()
+    referer = "https://x.test/devices/%s/flights" % other
+    assert _referring(seeded, "admin", referer, state_dir) == (
+        "/devices/%s/flights" % default)
     assert _referring(seeded, "admin", referer, state_dir, any_device=True) == (
-        "/devices/%s/flights" % seeded.other_device)
+        "/devices/%s/flights" % other)
 
 
 # --- over real HTTP -------------------------------------------------------------

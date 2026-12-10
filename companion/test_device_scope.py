@@ -298,3 +298,23 @@ def test_profile_for_reads_the_row_hardware_type_and_falls_back(fleet):
         assert device_scope.profile_for(device).key in (
             device.hardware_type, hardware.LEGACY_KEY)
     assert device_scope.profile_for(None).key == hardware.LEGACY_KEY
+
+
+class TestMigratedFrameIsTheDefaultDevice:
+    """A fleet whose only frame was moved into devices/<id>/ has no row at
+    state_path ".": the administrator's default device is that frame, never a
+    synthetic entry reading the state root."""
+
+    def test_admin_default_device_is_the_migrated_frame(self, tmp_path):
+        from skypane_live_state import seed_live_like_state
+        root = str(tmp_path / "state")
+        os.makedirs(root)
+        seeded = seed_live_like_state(root)
+        devices = device_scope.load_devices_for(root, None)
+        assert [d.id for d in devices] == [seeded.device_id]
+        assert devices[0].state_dir == seeded.frame_dir
+        assert devices[0].state_dir != root
+
+    def test_no_fleet_rows_keeps_the_root_fallback(self, tmp_path):
+        devices = device_scope.load_devices(str(tmp_path))
+        assert [d.id for d in devices] == [device_scope.LIVE_ID]

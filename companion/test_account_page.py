@@ -350,7 +350,7 @@ def test_an_admin_sees_only_the_frames_they_own_on_the_account_page(fleet_server
     card = _frames_card(body)
     assert card.select_one(".empty-state__heading").text() == "Your frames will appear here"
     assert seeded.owner_device not in body and seeded.other_device not in body
-    assert 'href="/devices/' not in body
+    assert not [a for a in card.select("a") if a.attrs.get("href", "").startswith("/devices/")]
 
 
 def test_the_hardware_model_is_shown_to_nobody_not_even_an_administrator():
