@@ -169,8 +169,8 @@ def test_the_invite_dialog_is_short_and_evenly_spaced(
         # From 960px a helper line sits under the field, and the 20px gap follows the helper.
         above_check = INVITE + " .modal__helper" if viewport["width"] >= 960 else "#invite-email"
         assert _gap(page, above_check, check) == gap
-        # From 960px the last part sits 24px above the buttons, the one gap of every Console dialog.
-        assert _gap(page, check, actions) == (24 if viewport["width"] >= 960 else gap)
+        # From 960px the last part sits 40px above the buttons, the one gap of every Console dialog.
+        assert _gap(page, check, actions) == (40 if viewport["width"] >= 960 else gap)
         assert page.locator(INVITE).evaluate("d => d.scrollWidth <= d.clientWidth")
         for control in ("#invite-email", "#invite-role", "button[type=submit]", "a.modal__dismiss"):
             assert_hit_target(page, "%s %s" % (INVITE, control), "invite")
@@ -220,7 +220,7 @@ def test_the_role_confirmation_has_even_margins_and_no_subtitle(
         gap = 16 if viewport["width"] >= 960 else 14
         assert _gap(page, dialog + " .modal__head", dialog + " .modal__note") == gap
         assert _gap(page, dialog + " .modal__note", dialog + " .modal__actions") == (
-            24 if viewport["width"] >= 960 else gap)
+            40 if viewport["width"] >= 960 else gap)
         assert fx.USER_EMAIL in page.locator(dialog + " .modal__note").inner_text()
         assert page.locator(dialog).evaluate("d => d.scrollWidth <= d.clientWidth")
     finally:
