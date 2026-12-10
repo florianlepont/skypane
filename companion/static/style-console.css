@@ -938,8 +938,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     background: color-mix(in srgb, var(--color-status-warn) 12%, var(--console-page));
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--debug[hidden],
-  .dashboard-shell--console .fleet-frame .fleet-tiles__span:has(> .fleet-tile--debug[hidden]) {
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--debug[hidden] {
     display: none;
   }
 

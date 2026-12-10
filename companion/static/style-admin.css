@@ -3992,8 +3992,7 @@ a.fleet-action-button {
 
 /* The Debug mode row is hidden until a debugging period is chosen; its own
  * display would otherwise beat the hidden attribute. */
-.fleet-tile--debug[hidden],
-.fleet-tiles__span:has(> .fleet-tile--debug[hidden]) {
+.fleet-tile--debug[hidden] {
   display: none;
 }
 

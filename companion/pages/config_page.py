@@ -426,10 +426,9 @@ def _group_tiles(builders, group):
     settings, so two tiles: the interval, then the image refresh."""
     tiles = [builders[group]()]
     if group == screens.GROUP_WAKE_INTERVAL:
-        tiles.append(builders[IMAGE_REFRESH_BUILDER]())
-        debug_row = builders[DEBUG_MODE_BUILDER]()
-        if debug_row:
-            tiles.append(debug_row)
+        # The Debug mode row shares the Image refresh row's list item, so a hidden row
+        # never shifts the alternating tint of the rows after it.
+        tiles.append(builders[IMAGE_REFRESH_BUILDER]() + builders[DEBUG_MODE_BUILDER]())
     return tiles
 
 

@@ -76,8 +76,8 @@ def test_the_stepper_walks_to_2_and_5_minutes_and_shows_the_warning_row(
         # The row sits under the Image refresh row, in the same list.
         assert page.evaluate(
             """() => {
-                const image = document.querySelector('%s').closest('li');
-                return image.nextElementSibling.contains(document.querySelector('%s'));
+                const image = document.querySelector('%s');
+                return image.nextElementSibling === document.querySelector('%s');
             }""" % (IMAGE_TILE, ROW))
         _press(page, 1, 2)
         assert _posted(page) == "900"

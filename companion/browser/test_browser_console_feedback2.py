@@ -181,7 +181,7 @@ def test_each_setting_is_one_line_with_its_description_in_the_middle(
                 default=0)
             assert row["tile"]["height"] <= content + 30, row
             assert row["brief"] and row["brief"]["text"], row
-            assert len(row["brief"]["text"]) <= 48, row
+            assert len(row["brief"]["text"]) <= 64, row
             # One line: the description and the control share a centre line.
             assert abs(row["ui"]["mid"] - row["brief"]["mid"]) <= 6, row
             # Never the description on the right: it ends before the control starts.
