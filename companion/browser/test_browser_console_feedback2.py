@@ -592,3 +592,37 @@ def test_the_page_header_actions_share_one_button_height_padding_and_type(
     if reference is not None:
         assert (reference["fontSize"], reference["weight"], reference["radius"]) == (
             actions[0]["fontSize"], actions[0]["weight"], actions[0]["radius"]), (reference, actions)
+
+
+# --- every Console dialog spaces its parts the same way ---------------------------------------
+
+_DIALOG_GAPS = """() => [...document.querySelectorAll('dialog.modal')].map(d => {
+  if (!d.open) { d.showModal(); }
+  const r = e => e.getBoundingClientRect();
+  const act = d.querySelector('.modal__actions');
+  const buttons = [...act.querySelectorAll('button, a')].filter(b => b.getClientRects().length);
+  const top = Math.min(...buttons.map(b => r(b).top)), bottom = Math.max(...buttons.map(b => r(b).bottom));
+  let last = 0;
+  for (const e of d.querySelectorAll('*')) {
+    if (act.contains(e) || e.matches('.visually-hidden, input[type=hidden]') || !e.checkVisibility({contentVisibilityAuto: true})) continue;
+    if (r(e).height > 0 && r(e).bottom <= top + 1 && r(e).bottom >= last) { last = r(e).bottom; }
+  }
+  const title = d.querySelector('.modal__title'), field = d.querySelector('.modal__field label, select, input:not([type=hidden])');
+  return {id: d.id.replace(/\\d+/g, 'N'), gap: Math.round(top - last), foot: Math.round(r(d).bottom - bottom),
+          lead: title && field ? Math.round(r(field).top - r(title).bottom) : null};
+})"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("page_name", ("frame", "users"))
+def test_every_console_dialog_has_the_same_gap_between_its_last_part_and_its_buttons(
+        new_context, rig, page_name, theme):
+    path = _frame(rig) if page_name == "frame" else "/users"
+    with console_page(new_context, rig.server, path, WIDE, theme=theme) as page:
+        dialogs = page.evaluate(_DIALOG_GAPS)
+    assert len(dialogs) >= 3, dialogs
+    for dialog in dialogs:
+        assert dialog["gap"] == 24, dialog
+        assert 20 <= dialog["foot"] <= 25, dialog
+        if dialog["lead"] is not None:
+            assert dialog["lead"] <= 24, dialog

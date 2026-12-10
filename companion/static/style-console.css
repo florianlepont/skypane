@@ -27,6 +27,7 @@ html:has(.dashboard-shell.dashboard-shell--console), .dashboard-shell--console {
   --console-sidebar-w: 196px;
   --console-control-h: 30px;
   --console-item-h: 34px;
+  --console-dialog-gap: 24px;
   --console-row-h: 36px;
   --console-table-row-h: 34px;
   --console-list-w: 360px;
