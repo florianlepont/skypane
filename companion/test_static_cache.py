@@ -92,7 +92,7 @@ def test_every_served_script_route_has_the_same_validators_and_policy(static_ser
     the same validator/policy contract as the stylesheet.
     """
     cookie = login(static_server)
-    status, _headers, body = http_request(static_server.base_url() + "/", cookie=cookie)
+    status, _headers, body = http_request(static_server.url("/"), cookie=cookie)
     assert status == 200, "expected 200 from /, got %d" % status
     doc = parse_html(body.decode("utf-8"))
     srcs = {node.attrs["src"] for node in doc.select("script[src]")}
@@ -122,7 +122,7 @@ def test_a_stale_or_missing_version_token_keeps_the_revalidating_policy(static_s
 
 def test_the_served_stylesheet_has_no_comments_and_its_url_names_its_bytes(static_server):
     cookie = login(static_server)
-    _status, _headers, page = http_request(static_server.base_url() + "/", cookie=cookie)
+    _status, _headers, page = http_request(static_server.url("/"), cookie=cookie)
     doc = parse_html(page.decode("utf-8"))
     href = doc.select('link[rel="stylesheet"]')[0].attrs["href"]
     assert re.fullmatch(r"/static/style\.css\?v=[0-9a-f]{12}", href), href
@@ -332,7 +332,7 @@ def test_second_page_load_gets_304_for_every_static_request(
     monkeypatch.setattr(app_module.Handler, "send_response", recording_send_response)
 
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/")
+    page.goto(server.url("/"))
 
     static_srcs = sorted({
         src for src in page.eval_on_selector_all(

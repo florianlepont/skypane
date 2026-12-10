@@ -31,6 +31,7 @@ from companion_app_server import (
     http_request, login, served_stylesheet, with_csrf)
 from companion_markup import at_rule_blocks, css_rules, custom_properties, declarations_for
 from server import device_config
+from skypane_default_frame import frame_dir
 
 import companion.app as app_module
 
@@ -407,12 +408,12 @@ def test_deep_link_return_is_carried_into_the_sign_in_link(make_app_server):
     """an unauthenticated GET /flights redirects with ?next=%2Fflights, and the login page
     carries that destination on the Auth0 start link"""
     server = make_app_server(fake_providers=True)
-    base = server.base_url()
-    status, headers, _ = http_request(base + "/flights")
+    status, headers, _ = http_request(server.url("/flights"))
     assert status == 303, "expected 303 for GET /flights, got %d" % status
-    assert headers.get("Location") == "/login?next=%2Fflights", (
-        "expected Location /login?next=%%2Fflights, got %r" % headers.get("Location"))
-    status, _headers, body = http_request(base + "/login?next=%2Fflights")
+    flights = "/devices/%s/flights" % server.frame_id
+    assert headers.get("Location") == "/login?next=" + urllib.parse.quote(flights, safe=""), (
+        "expected Location to carry the frame's flights page, got %r" % headers.get("Location"))
+    status, _headers, body = http_request(server.url("/login?next=%2Fflights"))
     assert status == 200
     assert b'href="/login/auth0?next=/flights"' in body
 
@@ -484,6 +485,11 @@ def test_both_shells_agree_on_document_language():
 # ==========================================================================
 
 
+def _loc(server, path):
+    """`path` as a redirect Location names it: under the frame's own prefix."""
+    return server.url(path)[len(server.base_url()):]
+
+
 @pytest.mark.parametrize(
     "tab_path,heading",
     [("/", "Home"), ("/display", "Style"), ("/flights", "Flights"),
@@ -491,7 +497,7 @@ def test_both_shells_agree_on_document_language():
 def test_authenticated_tab_returns_200_with_its_own_heading(app04_server, session_cookie, tab_path, heading):
     """authenticated GET %s returns 200 and contains its own %r heading"""
     status, _headers, body = http_request(
-        app04_server.base_url() + tab_path, cookie=session_cookie)
+        app04_server.url(tab_path), cookie=session_cookie)
     assert status == 200, "expected 200, got %d" % status
     assert heading.encode() in body, "expected the %r heading in the response body" % heading
 
@@ -499,7 +505,7 @@ def test_authenticated_tab_returns_200_with_its_own_heading(app04_server, sessio
 @pytest.mark.parametrize("path", ["/preview", "/history", "/preview?next=/settings&evil=https://evil.example"])
 def test_removed_page_routes_are_the_not_found_page(app04_server, session_cookie, path):
     """authenticated GET of the removed Preview and History addresses is the ordinary 404"""
-    status, headers, _body = http_request(app04_server.base_url() + path, cookie=session_cookie)
+    status, headers, _body = http_request(app04_server.url(path), cookie=session_cookie)
     assert status == 404, "expected 404, got %d" % status
     assert not headers.get("Location")
 
@@ -509,9 +515,9 @@ def test_legacy_page_route_redirects_with_a_fixed_literal_target(app04_server, s
     """authenticated GET %s (a pre-phase-18 page route) redirects to %s with a fixed literal
     target"""
     status, headers, body = http_request(
-        app04_server.base_url() + legacy, cookie=session_cookie)
+        app04_server.url(legacy), cookie=session_cookie)
     assert status == 303, "expected a 303 redirect for %s, got %d" % (legacy, status)
-    assert headers.get("Location") == target, (
+    assert headers.get("Location") == _loc(app04_server, target), (
         "expected %s to redirect to %s exactly, got %r" % (legacy, target, headers.get("Location")))
     assert not body, "expected an empty redirect body"
 
@@ -520,7 +526,7 @@ def test_old_settings_path_404s_authenticated(app04_server, session_cookie):
     """authenticated GET /config (the retired settings path) returns 404 — declines a
     redirect since this is a fresh URL at inception, not a deprecated bookmark"""
     status, _headers, body = http_request(
-        app04_server.base_url() + "/config", cookie=session_cookie)
+        app04_server.url("/config"), cookie=session_cookie)
     assert status == 404, "expected 404 for the retired /config path, got %d" % status
     assert b"Page not found." in body, "expected the exact 404 copy in the response body"
 
@@ -531,11 +537,11 @@ def test_settings_post_redirects_to_display_with_flash(make_app_server):
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
     status, headers, _ = http_request(
-        server.base_url() + "/settings", method="POST", cookie=session_cookie,
+        server.url("/settings"), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie))
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
-    assert location.startswith("/display?flash="), (
+    assert location.startswith(_loc(server, "/display?flash=")), (
         "expected a redirect to /display?flash=..., got %r" % location)
 
 
@@ -545,11 +551,11 @@ def test_rejected_settings_save_rerenders_200_with_input_and_error_persists_noth
     flash banner, and persists nothing on disk"""
     server = make_app_server(
         fake_providers=True,
-        seed=lambda state_dir: device_config.save_device_config(state_dir, layout="classic"))
+        seed=lambda state_dir: device_config.save_device_config(frame_dir(state_dir), layout="classic"))
     session_cookie = login(server)
-    before = device_config.load_device_config(server.state_dir)
+    before = device_config.load_device_config(server.frame_dir)
     status, headers, body = http_request(
-        server.base_url() + "/settings", method="POST", cookie=session_cookie,
+        server.url("/settings"), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {
             "scope": "display", "return_to": "/display",
             "theme": "black", "tracked_runway": before["tracked_runway"],
@@ -566,7 +572,7 @@ def test_rejected_settings_save_rerenders_200_with_input_and_error_persists_noth
         "expected the field-level error message in the response body")
     assert "toast-region--flash" not in body_text, (
         "expected no top-of-page flash toast on a field-level rejection (D-07)")
-    after = device_config.load_device_config(server.state_dir)
+    after = device_config.load_device_config(server.frame_dir)
     assert after == before, "expected nothing to be persisted on a rejected save, got %r (was %r)" % (after, before)
 
 
@@ -581,17 +587,17 @@ def test_home_page_renders_widgets(app04_server, session_cookie):
     flight), the pills (the screen POST control, the quiet-hours opener, the place and the
     battery) and the recent-flights strip, while retired
     configuration, healthy diagnostics, and activity-band dashboard material stay absent."""
-    status, _headers, body = http_request(app04_server.base_url() + "/", cookie=session_cookie)
+    status, _headers, body = http_request(app04_server.url("/"), cookie=session_cookie)
     assert status == 200, "expected 200 for GET /, got %d" % status
     text = body.decode("utf-8", errors="replace")
     for needle in (
             '<div class="title-action">',
             'class="home-state home-state--',
             'class="home-strip reveal"',
-            "Recent flights", 'href="/flights"',
+            "Recent flights", 'href="/devices/%s/flights"' % app04_server.frame_id,
             'class="nav-group"',
             'aria-labelledby="home-frame-state"',
-            'action="%s"' % app_module.QUICK_DISPLAY_ROUTE,
+            'action="/devices/%s%s"' % (app04_server.frame_id, app_module.QUICK_DISPLAY_ROUTE),
             'href="#dlg-quiet-hours"',
             "data-loaded-at="):
         assert needle in text, "expected %r in the Home page" % needle
@@ -619,23 +625,23 @@ def test_quick_display_toggle_round_trip(make_app_server):
             ("off", app_module.FLASH_KEY_DISPLAY_OFF, False),
             ("on", app_module.FLASH_KEY_DISPLAY_ON, True)):
         status, headers, _ = http_request(
-            server.base_url() + app_module.QUICK_DISPLAY_ROUTE, method="POST",
+            server.url(app_module.QUICK_DISPLAY_ROUTE), method="POST",
             cookie=session_cookie, data=with_csrf(session_cookie, {"state": state}))
         assert status == 303, "expected 303 for state=%s, got %d" % (state, status)
-        assert headers.get("Location") == "/display?flash=%s" % expected_flash, (
+        assert headers.get("Location") == _loc(server, "/display?flash=%s" % expected_flash), (
             "expected a redirect to /display?flash=%s, got %r"
             % (expected_flash, headers.get("Location")))
-        on_disk = device_config.load_device_config(server.state_dir)
+        on_disk = device_config.load_device_config(server.frame_dir)
         assert on_disk["display_enabled"] is expected_value, (
             "expected display_enabled %r on disk after state=%s, got %r"
             % (expected_value, state, on_disk["display_enabled"]))
     status, headers, _ = http_request(
-        server.base_url() + app_module.QUICK_DISPLAY_ROUTE, method="POST", cookie=session_cookie,
+        server.url(app_module.QUICK_DISPLAY_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"state": "toggle"}))
-    assert status == 303 and headers.get("Location") == "/display?flash=%s" % app_module.FLASH_KEY_QUICK_FAILED, (
+    assert status == 303 and headers.get("Location") == _loc(server, "/display?flash=%s" % app_module.FLASH_KEY_QUICK_FAILED), (
         "expected a crafted state value to redirect with the quick_failed flash, got %d/%r"
         % (status, headers.get("Location")))
-    assert device_config.load_device_config(server.state_dir)["display_enabled"] is True, (
+    assert device_config.load_device_config(server.frame_dir)["display_enabled"] is True, (
         "expected a rejected quick action to leave display_enabled untouched")
 
 
@@ -645,20 +651,20 @@ def test_quick_quiet_hours_toggle_round_trip(make_app_server):
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
     status, headers, _ = http_request(
-        server.base_url() + app_module.QUICK_QUIET_HOURS_ROUTE, method="POST",
+        server.url(app_module.QUICK_QUIET_HOURS_ROUTE), method="POST",
         cookie=session_cookie, data=with_csrf(session_cookie, {"state": "on"}))
-    assert status == 303 and headers.get("Location") == "/display?flash=%s" % app_module.FLASH_KEY_QUIET_ON, (
+    assert status == 303 and headers.get("Location") == _loc(server, "/display?flash=%s" % app_module.FLASH_KEY_QUIET_ON), (
         "expected a redirect to /display?flash=quiet_on, got %d/%r" % (status, headers.get("Location")))
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk["quiet_hours_enabled"] is True, "expected quiet_hours_enabled True on disk"
     assert on_disk["display_enabled"] is True, (
         "expected the quiet-hours toggle to carry display_enabled forward untouched")
     status, headers, _ = http_request(
-        server.base_url() + app_module.QUICK_QUIET_HOURS_ROUTE, method="POST",
+        server.url(app_module.QUICK_QUIET_HOURS_ROUTE), method="POST",
         cookie=session_cookie, data=with_csrf(session_cookie, {"state": "off"}))
-    assert headers.get("Location") == "/display?flash=%s" % app_module.FLASH_KEY_QUIET_OFF, (
+    assert headers.get("Location") == _loc(server, "/display?flash=%s" % app_module.FLASH_KEY_QUIET_OFF), (
         "expected a redirect to /display?flash=quiet_off, got %r" % headers.get("Location"))
-    assert device_config.load_device_config(server.state_dir)["quiet_hours_enabled"] is False, (
+    assert device_config.load_device_config(server.frame_dir)["quiet_hours_enabled"] is False, (
         "expected quiet_hours_enabled False on disk")
 
 
@@ -669,7 +675,6 @@ def _quick_toggle_return_to_check(server, session_cookie, route, flash_key):
     /quick/quiet-hours below, so the two forms' whitelist-then-fallback contract can never
     silently diverge.
     """
-    base = server.base_url()
     for return_to, expected_location in (
             ("/", "/?flash=%s" % flash_key),
             ("/display", "/display?flash=%s" % flash_key),
@@ -677,23 +682,23 @@ def _quick_toggle_return_to_check(server, session_cookie, route, flash_key):
             ("//evil.example", "/display?flash=%s" % flash_key),
             ("/flights", "/display?flash=%s" % flash_key)):
         status, headers, _ = http_request(
-            base + route, method="POST", cookie=session_cookie,
+            server.url(route), method="POST", cookie=session_cookie,
             data=with_csrf(session_cookie, {"state": "on", "return_to": return_to}))
-        assert status == 303 and headers.get("Location") == expected_location, (
+        assert status == 303 and headers.get("Location") == _loc(server, expected_location), (
             "return_to=%r: expected 303 to %r, got %d/%r"
             % (return_to, expected_location, status, headers.get("Location")))
     status, headers, _ = http_request(
-        base + route, method="POST", cookie=session_cookie,
+        server.url(route), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"state": "off"}))
     expected_off_flash = (
         app_module.FLASH_KEY_DISPLAY_OFF if route == app_module.QUICK_DISPLAY_ROUTE
         else app_module.FLASH_KEY_QUIET_OFF)
-    assert status == 303 and headers.get("Location") == "/display?flash=%s" % expected_off_flash, (
+    assert status == 303 and headers.get("Location") == _loc(server, "/display?flash=%s" % expected_off_flash), (
         "expected an absent return_to to fall back to Display")
     status, headers, _ = http_request(
-        base + route, method="POST", cookie=session_cookie,
+        server.url(route), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"state": "toggle", "return_to": "/"}))
-    assert status == 303 and headers.get("Location") == "/?flash=%s" % app_module.FLASH_KEY_QUICK_FAILED, (
+    assert status == 303 and headers.get("Location") == _loc(server, "/?flash=%s" % app_module.FLASH_KEY_QUICK_FAILED), (
         "expected the invalid-state early return to honour return_to=/, got %d/%r"
         % (status, headers.get("Location")))
 
@@ -724,22 +729,21 @@ def test_quick_routes_answer_204_for_a_fetch_and_303_for_a_form(make_app_server)
     — the same write either way, and a crafted state value is never a 204"""
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
-    base = server.base_url()
     for route, state, field, expected_value, flash_key in (
             (app_module.QUICK_DISPLAY_ROUTE, "off", "display_enabled", False,
              app_module.FLASH_KEY_DISPLAY_OFF),
             (app_module.QUICK_QUIET_HOURS_ROUTE, "on", "quiet_hours_enabled", True,
              app_module.FLASH_KEY_QUIET_ON)):
         status, headers, body = http_request(
-            base + route, method="POST", cookie=session_cookie,
+            server.url(route), method="POST", cookie=session_cookie,
             data=with_csrf(session_cookie, {"state": state, "return_to": "/"}))
-        assert status == 303 and headers.get("Location") == "/?flash=%s" % flash_key, (
+        assert status == 303 and headers.get("Location") == _loc(server, "/?flash=%s" % flash_key), (
             "%s: a form POST must still answer 303 to /?flash=%s, got %d/%r"
             % (route, flash_key, status, headers.get("Location")))
-        assert device_config.load_device_config(server.state_dir)[field] is expected_value, (
+        assert device_config.load_device_config(server.frame_dir)[field] is expected_value, (
             "%s: expected %s %r on disk after the form post" % (route, field, expected_value))
         status, headers, body = http_request(
-            base + route, method="POST", cookie=session_cookie,
+            server.url(route), method="POST", cookie=session_cookie,
             data=with_csrf(
                 session_cookie, {"state": "on" if state == "off" else "off", "return_to": "/"}),
             extra_headers={"X-Requested-With": app_module.QUICK_FETCH_HEADER_VALUE})
@@ -750,11 +754,11 @@ def test_quick_routes_answer_204_for_a_fetch_and_303_for_a_form(make_app_server)
             "%s: a 204 must carry no Location — fetch() follows a same-origin redirect silently "
             "by default, and a redirect read as success is the expired-session hole freshness.js "
             "already documents" % route)
-        assert device_config.load_device_config(server.state_dir)[field] is not expected_value, (
+        assert device_config.load_device_config(server.frame_dir)[field] is not expected_value, (
             "%s: the 204 branch must still SAVE — content negotiation picks the response shape, "
             "never whether the write happens" % route)
         status, headers, _ = http_request(
-            base + route, method="POST", cookie=session_cookie,
+            server.url(route), method="POST", cookie=session_cookie,
             data=with_csrf(session_cookie, {"state": "toggle", "return_to": "/"}),
             extra_headers={"X-Requested-With": app_module.QUICK_FETCH_HEADER_VALUE})
         assert status != 204, (
@@ -770,60 +774,59 @@ def test_quick_led_route_saves_redirects_and_negotiates(make_app_server):
     all"""
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
-    base = server.base_url()
     device_config.save_device_config(
-        server.state_dir, led_enabled=True, display_enabled=True, quiet_hours_enabled=True)
+        server.frame_dir, led_enabled=True, display_enabled=True, quiet_hours_enabled=True)
 
     status, headers, _ = http_request(
-        base + app_module.QUICK_LED_ROUTE, method="POST", cookie=session_cookie,
+        server.url(app_module.QUICK_LED_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"state": "off", "return_to": "/device"}))
-    assert status == 303 and headers.get("Location") == "/fleet?frame=live&tab=settings&flash=%s" % app_module.FLASH_KEY_LED_OFF, (
+    assert status == 303 and headers.get("Location") == "/fleet?frame=%s&tab=settings&flash=%s" % (server.frame_id, app_module.FLASH_KEY_LED_OFF), (
         "expected a 303 to the settings tab with flash=led_off, got %d/%r" % (status, headers.get("Location")))
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk["led_enabled"] is False, "expected led_enabled False on disk, got %r" % (on_disk["led_enabled"],)
     assert on_disk["display_enabled"] is True and on_disk["quiet_hours_enabled"] is True, (
         "expected /quick/led to carry every other flag forward untouched, got %r" % (on_disk,))
 
     status, headers, body = http_request(
-        base + app_module.QUICK_LED_ROUTE, method="POST", cookie=session_cookie,
+        server.url(app_module.QUICK_LED_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"state": "on", "return_to": "/device"}),
         extra_headers={"X-Requested-With": app_module.QUICK_FETCH_HEADER_VALUE})
     assert status == 204 and not body and not headers.get("Location"), (
         "expected an empty 204 with no Location for the fetch shape, got %d/%r/%r"
         % (status, body[:80], headers.get("Location")))
-    assert device_config.load_device_config(server.state_dir)["led_enabled"] is True, (
+    assert device_config.load_device_config(server.frame_dir)["led_enabled"] is True, (
         "expected the 204 branch to still save led_enabled True")
 
     status, headers, _ = http_request(
-        base + app_module.QUICK_LED_ROUTE, method="POST", cookie=session_cookie,
+        server.url(app_module.QUICK_LED_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"state": "toggle", "return_to": "/device"}))
-    assert status == 303 and headers.get("Location") == "/fleet?frame=live&tab=settings&flash=%s" % app_module.FLASH_KEY_QUICK_FAILED, (
+    assert status == 303 and headers.get("Location") == "/fleet?frame=%s&tab=settings&flash=%s" % (server.frame_id, app_module.FLASH_KEY_QUICK_FAILED), (
         "expected a crafted state value to redirect with the generic quick_failed flash, got "
         "%d/%r" % (status, headers.get("Location")))
-    assert device_config.load_device_config(server.state_dir)["led_enabled"] is True, (
+    assert device_config.load_device_config(server.frame_dir)["led_enabled"] is True, (
         "expected a rejected quick action to write nothing")
 
     for hostile in ("https://evil.example/", "//evil.example", "/flights",
                     "/device/../flights", "/", "/display"):
         status, headers, _ = http_request(
-            base + app_module.QUICK_LED_ROUTE, method="POST", cookie=session_cookie,
+            server.url(app_module.QUICK_LED_ROUTE), method="POST", cookie=session_cookie,
             data=with_csrf(session_cookie, {"state": "on", "return_to": hostile}))
-        assert status == 303 and headers.get("Location") == "/fleet?frame=live&tab=settings&flash=%s" % app_module.FLASH_KEY_LED_ON, (
+        assert status == 303 and headers.get("Location") == "/fleet?frame=%s&tab=settings&flash=%s" % (server.frame_id, app_module.FLASH_KEY_LED_ON), (
             "return_to=%r: expected the settings tab, got %d/%r"
             % (hostile, status, headers.get("Location")))
 
-    device_config.save_device_config(server.state_dir, led_enabled=False)
+    device_config.save_device_config(server.frame_dir, led_enabled=False)
     status, _headers, _body = http_request(
-        base + app_module.QUICK_LED_ROUTE + "?state=on", cookie=session_cookie)
+        server.url(app_module.QUICK_LED_ROUTE + "?state=on"), cookie=session_cookie)
     assert status == 404, "expected GET /quick/led to 404, got %d" % status
-    assert device_config.load_device_config(server.state_dir)["led_enabled"] is False, (
+    assert device_config.load_device_config(server.frame_dir)["led_enabled"] is False, (
         "a GET must never write")
 
 
 def test_unauth_post_quick_led_redirects_to_login(app04_server):
     """unauthenticated POST /quick/led redirects to /login without page content"""
     status, headers, body = http_request(
-        app04_server.base_url() + app_module.QUICK_LED_ROUTE, method="POST",
+        app04_server.url(app_module.QUICK_LED_ROUTE), method="POST",
         data=b"state=off")
     assert status == 303, "expected 303, got %d" % status
     assert headers.get("Location") == "/login?expired=1", (
@@ -834,7 +837,7 @@ def test_unauth_post_quick_led_redirects_to_login(app04_server):
 def test_unauth_post_quick_display_redirects_to_login(app04_server):
     """unauthenticated POST /quick/display redirects to /login without page content"""
     status, headers, body = http_request(
-        app04_server.base_url() + app_module.QUICK_DISPLAY_ROUTE, method="POST",
+        app04_server.url(app_module.QUICK_DISPLAY_ROUTE), method="POST",
         data=b"state=off")
     assert status == 303, "expected 303, got %d" % status
     assert headers.get("Location") == "/login?expired=1", (
@@ -848,36 +851,35 @@ def test_scoped_settings_save_carries_other_page_forward(make_app_server):
     redirects to the page it came from, and never honours a crafted return_to"""
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
-    base = server.base_url()
 
     status, _headers, _ = http_request(
-        base + "/settings", method="POST", cookie=session_cookie,
+        server.url("/settings"), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {
             "theme": "white", "tracked_runway": "3", "led_enabled": "on",
             "display_enabled": "on"}))
     assert status == 303, "expected 303 on the full save, got %d" % status
 
     status, headers, _ = http_request(
-        base + "/settings", method="POST", cookie=session_cookie,
+        server.url("/settings"), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {
             "scope": "display", "return_to": "/display",
             "theme": "black", "display_enabled": "on"}))
-    assert status == 303 and headers.get("Location") == "/display?flash=saved", (
+    assert status == 303 and headers.get("Location") == _loc(server, "/display?flash=saved"), (
         "expected a 303 to /display?flash=saved, got %d/%r" % (status, headers.get("Location")))
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk["theme"] == "black", "expected the Display-page save to persist theme=black"
     assert on_disk["led_enabled"] is True, (
         "expected a Display-page save to leave led_enabled True (out of scope), got %r"
         % (on_disk["led_enabled"],))
 
-    runway_before = device_config.load_device_config(server.state_dir)["tracked_runway"]
+    runway_before = device_config.load_device_config(server.frame_dir)["tracked_runway"]
     status, headers, _ = http_request(
-        base + "/settings", method="POST", cookie=session_cookie,
+        server.url("/settings"), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {
             "scope": "device", "return_to": "/device", "tracked_runway": "06-24"}))
-    assert status == 303 and headers.get("Location") == "/fleet?frame=live&tab=settings&flash=saved", (
+    assert status == 303 and headers.get("Location") == "/fleet?frame=%s&tab=settings&flash=saved" % server.frame_id, (
         "expected a 303 to the Fleet view of the served frame with flash=saved, got %d/%r" % (status, headers.get("Location")))
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk["tracked_runway"] == runway_before, (
         "expected the Device-page save to ignore a posted tracked_runway, got %r"
         % (on_disk["tracked_runway"],))
@@ -890,20 +892,22 @@ def test_scoped_settings_save_carries_other_page_forward(make_app_server):
     assert on_disk["theme"] == "black", "expected the Device-page save to leave the theme untouched"
 
     status, headers, _ = http_request(
-        base + "/settings", method="POST", cookie=session_cookie,
+        server.url("/settings"), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {
             "scope": "display", "return_to": "https://evil.example", "theme": "white"}))
-    assert headers.get("Location") == "/display?flash=saved", (
+    assert headers.get("Location") == _loc(server, "/display?flash=saved"), (
         "expected a crafted return_to to fall back to /display, got %r" % headers.get("Location"))
 
 
 def test_display_page_and_fleet_settings_split_the_groups(app04_server, session_cookie):
     """GET /display and the settings of GET /fleet split the settings groups per companion/screens.py each carrying its hidden
     scope/return_to fields; Refresh now lives on Device only."""
-    base = app04_server.base_url()
-    _s, _h, display_body = http_request(base + "/display", cookie=session_cookie)
-    _s, _h, special_body = http_request(base + "/display/special-looks/new", cookie=session_cookie)
-    _s, _h, device_body = http_request(base + "/fleet?frame=live", cookie=session_cookie)
+    server = app04_server
+    _s, _h, display_body = http_request(server.url("/display"), cookie=session_cookie)
+    _s, _h, special_body = http_request(
+        server.url("/display/special-looks/new"), cookie=session_cookie)
+    _s, _h, device_body = http_request(
+        server.url("/fleet?frame=%s" % server.frame_id), cookie=session_cookie)
     display_text = display_body.decode("utf-8", errors="replace")
     special_text = special_body.decode("utf-8", errors="replace")
     device_text = device_body.decode("utf-8", errors="replace")
@@ -945,12 +949,12 @@ def test_html_pages_are_no_store(app04_server, session_cookie):
     """every HTML response (an authenticated page and the login page alike) carries
     Cache-Control: no-store, so the back button and shared caches never replay a page after
     sign-out"""
-    status, headers, _ = http_request(app04_server.base_url() + "/", cookie=session_cookie)
+    status, headers, _ = http_request(app04_server.url("/"), cookie=session_cookie)
     assert status == 200, "expected 200, got %d" % status
     assert headers.get("Cache-Control") == "no-store", (
         "expected Cache-Control: no-store on an authenticated HTML page, got %r"
         % headers.get("Cache-Control"))
-    _status, headers, _ = http_request(app04_server.base_url() + "/login")
+    _status, headers, _ = http_request(app04_server.url("/login"))
     assert headers.get("Cache-Control") == "no-store", (
         "expected Cache-Control: no-store on the login page, got %r" % headers.get("Cache-Control"))
 
@@ -958,7 +962,7 @@ def test_html_pages_are_no_store(app04_server, session_cookie):
 def test_authenticated_html_carries_exact_csp(app04_server, session_cookie):
     """an authenticated HTML response carries a Content-Security-Policy header equal (string
     equality, not substring) to companion.app.CONTENT_SECURITY_POLICY"""
-    status, headers, _ = http_request(app04_server.base_url() + "/", cookie=session_cookie)
+    status, headers, _ = http_request(app04_server.url("/"), cookie=session_cookie)
     assert status == 200, "expected 200, got %d" % status
     csp = headers.get("Content-Security-Policy")
     assert csp == app_module.CONTENT_SECURITY_POLICY, (

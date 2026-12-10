@@ -77,7 +77,7 @@ def _healthy_fleet(rig):
 
 def test_a_silent_frame_shows_its_error_on_its_own_page_and_not_on_system(rig):
     _healthy_fleet(rig)
-    default = device_scope.live_device(rig.state_dir).id
+    default = device_scope.default_device(rig.state_dir).id
     _beat(rig, default, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
     own = _frame_page(rig, default)
     assert FRAME_SILENT in own
@@ -148,7 +148,7 @@ def test_the_fleet_dot_is_the_worst_state_of_every_frame(rig):
 
 
 def test_the_system_view_shows_the_platform_when_the_default_frame_never_checked_in(rig):
-    default = device_scope.live_device(rig.state_dir).id
+    default = device_scope.default_device(rig.state_dir).id
     for device_id in (rig.fleet.a1, rig.fleet.a2, rig.fleet.b1):
         if device_id != default:
             _beat(rig, device_id, check_in_age_s=60, run_age_s=3 * 86400)

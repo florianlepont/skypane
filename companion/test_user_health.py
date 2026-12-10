@@ -15,6 +15,7 @@ from companion.layout import escape_html
 from companion.pages import config_page, health_page, home_page
 import health_page_composition
 from server import history_db
+from skypane_default_frame import frame_dir
 
 NOW = "2026-06-01T12:00:00+00:00"
 
@@ -146,7 +147,9 @@ def test_the_system_view_cards_are_the_administrators_alone(tmp_path):
 
 
 def test_user_health_hides_source_fault_block(tmp_path):
-    _set_meta(tmp_path, history_db.META_SOURCE_FAULT, "True")
+    # The platform view reads the fault from each frame of the fleet's own
+    # history, so the fault is set on a registered frame.
+    _set_meta(frame_dir(str(tmp_path)), history_db.META_SOURCE_FAULT, "True")
     _as("admin")
     admin_html = health_page.system_html(_live_ctx(tmp_path))
     assert i18n.t(health_page.SOURCE_FAULT_HEADING) in admin_html

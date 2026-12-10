@@ -105,11 +105,12 @@ def test_the_page_lists_every_user_as_a_table_row_with_role_frames_and_pills(rig
     assert status == 200
     for email in (fx.ADMIN_EMAIL, fx.OWNER_EMAIL, fx.SECOND_ADMIN_EMAIL, fx.USER_EMAIL):
         assert email in body
-    assert body.count('<tr class="users-row') == 4
+    # The four seeded users and the server's default frame's owner.
+    assert body.count('<tr class="users-row') == 5
     assert "entity-row" not in body and "dlg-user-" not in body and "Manage" not in body
     for heading in ("User", "Role", "Frames", "Last sign-in", "Active"):
         assert ">%s</th>" % heading in body
-    assert "4 users" in body
+    assert "5 users" in body
     assert 'value="admin" selected' in _row_html(body, seed.admin2_id)
     assert "0 frames" in _row_html(body, seed.admin2_id)
     assert _visible_status(_row_html(body, seed.owner_id)) == ["disabled"]

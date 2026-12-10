@@ -12,7 +12,7 @@ import companion.prefs as prefs
 
 FRAME = device_scope.Device(
     id="abc123", name="Kitchen", hardware_type="x", state_path="devices/abc123",
-    state_dir="", is_live=False)
+    state_dir="", owner_user_id=1)
 
 CONSOLE_PAGES = ("fleet", "users", "audit", "airlines/manage", "update", "device")
 PERSONAL_PAGES = ("home", "flights", "airlines", "display", "detection", "account")

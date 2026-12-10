@@ -785,7 +785,7 @@ class TestDeviceDirectories:
         state_dir = tmp_path / "state"
         _seed_minimal_state(state_dir)
         _seed_device(state_dir)
-        bad = state_dir / "devices" / "D_1A2B3C4D"
+        bad = state_dir / "devices" / "D_5E6F7A8B"
         bad.mkdir()
         (bad / "device_config.json").write_text("{}")
         (state_dir / "devices" / "stray.txt").write_text("x")
@@ -793,9 +793,9 @@ class TestDeviceDirectories:
         rc, archive_dir = _run_backup(tmp_path)
         assert rc == 0
         members = _members(archive_dir / _archive_names(archive_dir)[0])
-        assert not any("D_1A2B3C4D" in m or "stray.txt" in m for m in members)
+        assert not any("D_5E6F7A8B" in m or "stray.txt" in m for m in members)
         out = capsys.readouterr().out
-        assert "not in include list: devices/D_1A2B3C4D" in out
+        assert "not in include list: devices/D_5E6F7A8B" in out
 
     def test_unexpected_file_in_device_directory_is_drift(self, tmp_path, capsys):
         state_dir = tmp_path / "state"

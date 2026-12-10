@@ -267,7 +267,7 @@ def test_gallery_route_serves_a_frame_with_a_mat_window_cut_to_the_window(
     server = app_server_in_process
     session = login(server)
     window = LANDSCAPE.visible_window
-    gallery = os.path.join(server.state_dir, "gallery")
+    gallery = os.path.join(server.frame_dir, "gallery")
     os.makedirs(gallery, exist_ok=True)
     with open(os.path.join(gallery, "2026-11-27T07-00-00Z.png"), "wb") as fh:
         fh.write(_panel_png((LANDSCAPE.width, LANDSCAPE.height)))

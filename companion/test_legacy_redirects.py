@@ -9,8 +9,8 @@ import html
 import pytest
 
 import fleet_console_support as fx
-from companion import prefs
-from companion_app_server import http_request
+from companion import device_scope, prefs
+from companion_app_server import InProcessAppServer, http_request
 
 
 @pytest.fixture(autouse=True)
@@ -20,14 +20,17 @@ def _english():
 
 
 @pytest.fixture
-def fleet(app_server_in_process):
-    server = app_server_in_process
+def fleet(tmp_path):
+    # The seeded fleet is the only one: no extra default frame.
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
     seed = fx.seed_fleet(server.state_dir)
-    return server, seed
+    yield server, seed
+    server.stop()
 
 
 def _get(server, cookie, path):
-    status, headers, body = http_request(server.url(path), cookie=cookie)
+    # The path is requested as written: an old bookmark carries no frame prefix.
+    status, headers, body = http_request(server.base_url() + path, cookie=cookie)
     return status, headers.get("Location"), html.unescape(body.decode("utf-8"))
 
 
@@ -35,7 +38,10 @@ def test_old_bookmarks_reach_the_equivalent_page_for_every_signed_in_role(fleet)
     server, seed = fleet
     owner = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL)
     admin = fx.admin_cookie(server.state_dir)
-    for cookie, frame in ((owner, seed.owned_id), (admin, seed.live_id)):
+    # An owner is sent to their frame; an administrator to the fleet's first frame.
+    for cookie, frame in (
+            (owner, seed.owned_id),
+            (admin, device_scope.default_device(server.state_dir).id)):
         status, location, _body = _get(server, cookie, "/settings")
         assert (status, location) == (303, "/devices/%s/display" % frame)
 
@@ -97,6 +103,6 @@ def test_the_reserved_message_is_in_french(fleet):
     server, _seed = fleet
     owner = fx.user_cookie(server.state_dir, fx.OWNER_EMAIL)
     status, _headers, body = http_request(
-        server.url("/users"), cookie=owner + "; sp_ui_lang=fr")
+        server.base_url() + "/users", cookie=owner + "; sp_ui_lang=fr")
     assert status == 404
     assert "elle est réservée aux administrateurs." in body.decode("utf-8")

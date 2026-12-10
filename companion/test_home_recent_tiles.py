@@ -13,6 +13,7 @@ import companion.test_view_pages_helpers as vp
 from companion import auth
 from companion_app_server import get, login
 from companion_markup import parse_html
+from skypane_default_frame import frame_dir
 
 _SECTION = 'section[aria-labelledby="home-flights"]'
 _FLIGHTS = vp.FLIGHT_CARD_FLIGHTS
@@ -20,7 +21,7 @@ _FLIGHTS = vp.FLIGHT_CARD_FLIGHTS
 
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
-    return module_app_server_factory(seed=vp.seed_home_tile_variety)
+    return module_app_server_factory(seed=lambda state_dir: vp.seed_home_tile_variety(frame_dir(state_dir)))
 
 
 def _home_section(server, lang="en"):
@@ -53,7 +54,7 @@ def test_every_recent_flight_is_one_tile(server):
         assert tile.select("a") == [] and tile.select("button") == []
         assert tile.select_one("figcaption span").text()
     links = section.select("a")
-    assert [a.attrs["href"] for a in links] == ["/flights"]
+    assert [a.attrs["href"] for a in links] == ["/devices/%s/flights" % server.frame_id]
     assert links[0].text() == "See all flights"
     assert section.select("[style]") == []
 
@@ -81,7 +82,7 @@ def test_a_pass_stored_twice_within_a_minute_shows_once(server):
 
 def _pair_seed(second_ts, second_state="departing"):
     def seed(state_dir):
-        vp.seed_runway_events(state_dir, [
+        vp.seed_runway_events(frame_dir(state_dir), [
             {"ts": "2026-09-03T20:55:00+00:00", "hex": "4b0001", "callsign": "TVF49NS",
              "airline": "Transavia France", "origin": "ORY", "destination": "BRI",
              "confirmed_state": "departing", "corroborated": True},
@@ -120,7 +121,7 @@ def _overhead_seed(state_dir):
 @pytest.mark.parametrize("lang,label", [("en", "Overhead"), ("fr", "Au-dessus")])
 def test_an_overhead_row_is_labelled_on_home(make_app_server, lang, label):
     """a flight stored as overhead reads Overhead (Au-dessus) in its row"""
-    server = make_app_server(seed=_overhead_seed)
+    server = make_app_server(seed=lambda state_dir: _overhead_seed(frame_dir(state_dir)))
     section = _home_section(server, lang)
     tile = _tiles(section)["AFR1234"]
     assert label in tile.select_one("figcaption span").text()

@@ -11,6 +11,7 @@ import pytest
 
 import companion.test_status_pages_helpers as shp
 from companion import resolve_dialog
+from skypane_default_frame import frame_dir
 from companion_app_server import http_request, login, with_csrf, with_csrf_part
 from server.plane import manual_resolutions
 
@@ -23,7 +24,7 @@ REGISTRY = {
 
 
 def _seed(state_dir):
-    shp.seed_unresolved_prefixes(state_dir, REGISTRY)
+    shp.seed_unresolved_prefixes(frame_dir(state_dir), REGISTRY)
 
 
 def _resolve_links(page, prefix):
@@ -36,14 +37,14 @@ def _panel_attrs(tag):
 
 
 def _get(server, session, path):
-    status, _, body = http_request(server.base_url() + path, cookie=session)
+    status, _, body = http_request(server.url(path), cookie=session)
     assert status == 200, path
     return body.decode()
 
 
 def _post(server, session, path, **fields):
     return http_request(
-        server.base_url() + path, method="POST", cookie=session,
+        server.url(path), method="POST", cookie=session,
         data=with_csrf(session, fields))
 
 
@@ -63,7 +64,7 @@ def test_the_system_view_has_no_unresolved_table_and_no_resolve_dialog(served):
     them and carries no resolve dialog, whatever the registry holds"""
     server, session = served
     health = _get(server, session, "/fleet?view=system")
-    for text in ("QXA", "QXB", 'action="/airlines/resolve"', "data-view-panel-src",
+    for text in ("QXA", "QXB", 'action="/devices/%s/airlines/resolve"' % server.frame_id, "data-view-panel-src",
                  "unresolved-prefixes", "data-table--registry"):
         assert text not in health, text
     airlines = _get(server, session, "/airlines/manage")
@@ -111,9 +112,10 @@ def test_any_other_return_value_keeps_the_airlines_redirects(served, return_valu
     fields = {} if return_value is None else {"return": return_value}
     _, headers, _ = _post(
         server, session, "/airlines/resolve", prefix="QXA", airline_name="Totally Novel Airline", **fields)
-    assert _location(headers) == ("/airlines/manage", {"resolve": ["QXA"], "flash": ["manual_resolved"]})
+    airlines = "/devices/%s/airlines/manage" % server.frame_id
+    assert _location(headers) == (airlines, {"resolve": ["QXA"], "flash": ["manual_resolved"]})
     _, headers, _ = _post(server, session, "/airlines/resolve", prefix="NOPE", airline_name="X", **fields)
-    assert _location(headers) == ("/airlines/manage", {"flash": ["manual_prefix_stale"]})
+    assert _location(headers) == (airlines, {"flash": ["manual_prefix_stale"]})
 
 
 @pytest.mark.parametrize("name, flash", [
@@ -157,9 +159,10 @@ def test_an_upload_started_from_health_returns_to_health(served):
     server, session = served
     body, multipart = with_csrf_part(
         session, b"--zz--\r\n", "multipart/form-data; boundary=zz")
-    for suffix, route in (("?return=health", "/fleet"), ("?return=evil", "/airlines/manage"), ("", "/airlines/manage")):
+    airlines = "/devices/%s/airlines/manage" % server.frame_id
+    for suffix, route in (("?return=health", "/fleet"), ("?return=evil", airlines), ("", airlines)):
         status, headers, _ = http_request(
-            server.base_url() + "/illustration/air-france.png" + suffix,
+            server.url("/illustration/air-france.png" + suffix),
             method="POST",
             cookie=session, data=body, content_type=multipart)
         path, query = _location(headers)

@@ -359,8 +359,8 @@ def test_two_device_fleet_keeps_the_first_frames_files_as_seeded(tmp_path):
 
     plain = str(tmp_path / "plain")
     fleet_root = str(tmp_path / "fleet")
-    live.seed_live_like_state(plain, migrated=False)
-    before = live.snapshot_dir(plain)
+    seeded = live.seed_live_like_state(plain)
+    before = live.snapshot_dir(seeded.frame_dir)
     fleet = tdf.seed_two_device_fleet(fleet_root)
     after = live.snapshot_dir(fleet.live.frame_dir)
     # Adding the two frames does not touch what the first frame owns.

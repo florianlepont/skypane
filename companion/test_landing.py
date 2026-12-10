@@ -45,6 +45,12 @@ def _add_frame(state_dir, owner_id, name, index):
         conn.close()
 
 
+def _raw(rig, path):
+    """An un-prefixed URL exactly as written (`server.url` would add the
+    default frame's prefix)."""
+    return rig.server.base_url() + path
+
+
 def _sign_in(rig, email, role="user", sub="auth0|landing", **kwargs):
     rig.invite(email, role)
     return login_via_auth0(rig.server, rig.fake, sub=sub, email=email, **kwargs)
@@ -138,7 +144,7 @@ def landing_rig(auth0_rig):
 @pytest.mark.parametrize("page", FRAME_PAGE_REDIRECTS)
 def test_a_user_is_moved_from_an_unprefixed_page_to_their_frame(landing_rig, page):
     status, headers, _b = http_request(
-        landing_rig.server.url(page), cookie=landing_rig.cookies["owner"])
+        _raw(landing_rig, page), cookie=landing_rig.cookies["owner"])
     assert status == 303
     assert headers["Location"] == "/devices/%s%s" % (landing_rig.frame, page)
     follow, _h, _b = http_request(
@@ -151,7 +157,7 @@ def test_a_user_is_moved_from_an_unprefixed_page_to_their_frame(landing_rig, pag
 def test_a_user_is_moved_from_an_old_bookmark_to_the_page_that_replaced_it(
         landing_rig, page):
     status, headers, _b = http_request(
-        landing_rig.server.url(page), cookie=landing_rig.cookies["owner"])
+        _raw(landing_rig, page), cookie=landing_rig.cookies["owner"])
     assert status == 303
     assert headers["Location"] == "/devices/%s%s" % (
         landing_rig.frame, LEGACY_PAGE_TARGETS[page])
@@ -163,7 +169,7 @@ def test_a_user_is_moved_from_an_old_bookmark_to_the_page_that_replaced_it(
 @pytest.mark.parametrize("page", FRAME_PAGE_REDIRECTS + tuple(LEGACY_PAGE_TARGETS))
 def test_a_user_without_a_frame_is_sent_to_the_account_page(landing_rig, page):
     status, headers, _b = http_request(
-        landing_rig.server.url(page), cookie=landing_rig.cookies["none"])
+        _raw(landing_rig, page), cookie=landing_rig.cookies["none"])
     assert (status, headers["Location"]) == (303, "/account")
 
 
@@ -178,14 +184,14 @@ def test_another_users_frame_path_stays_404(landing_rig):
 @pytest.mark.parametrize("page", FRAME_PAGE_REDIRECTS)
 def test_an_admin_without_a_frame_is_moved_to_the_account_page(landing_rig, page):
     status, headers, _b = http_request(
-        landing_rig.server.url(page), cookie=landing_rig.cookies["admin"])
+        _raw(landing_rig, page), cookie=landing_rig.cookies["admin"])
     assert (status, headers["Location"]) == (303, "/account")
 
 
 @pytest.mark.parametrize("page", FRAME_PAGE_REDIRECTS)
 def test_an_admin_is_moved_to_their_default_frame_like_a_user(landing_rig, page):
     status, headers, _b = http_request(
-        landing_rig.server.url(page), cookie=landing_rig.cookies["keeper"])
+        _raw(landing_rig, page), cookie=landing_rig.cookies["keeper"])
     assert status == 303
     assert headers["Location"] == "/devices/%s%s" % (landing_rig.keeper_frame, page)
     follow, _h, _b = http_request(
@@ -196,7 +202,7 @@ def test_an_admin_is_moved_to_their_default_frame_like_a_user(landing_rig, page)
 
 def test_an_admin_redirect_keeps_the_query_re_encoded(landing_rig):
     status, headers, _b = http_request(
-        landing_rig.server.url("/airlines?resolve=A%26B&x=1"),
+        _raw(landing_rig, "/airlines?resolve=A%26B&x=1"),
         cookie=landing_rig.cookies["keeper"])
     assert status == 303
     assert headers["Location"] == "/devices/%s/airlines?resolve=A%%26B&x=1" % (
@@ -217,7 +223,7 @@ def test_an_admin_can_still_open_any_frame_by_its_id(landing_rig):
     "%5Cevil.example", "/%2F%2Fevil.example"])
 def test_the_redirect_never_follows_request_text(landing_rig, who, hostile):
     status, headers, _b = http_request(
-        landing_rig.server.url("/display?next=%s&x=%s" % (hostile, hostile)),
+        _raw(landing_rig, "/display?next=%s&x=%s" % (hostile, hostile)),
         cookie=landing_rig.cookies[who])
     assert status == 303
     location = headers["Location"]
@@ -231,7 +237,7 @@ def test_the_redirect_never_follows_request_text(landing_rig, who, hostile):
 
 def test_the_redirect_ignores_request_text(landing_rig):
     status, headers, _b = http_request(
-        landing_rig.server.url("/display?device=%s&x=//evil.example" % landing_rig.foreign),
+        _raw(landing_rig, "/display?device=%s&x=//evil.example" % landing_rig.foreign),
         cookie=landing_rig.cookies["owner"])
     assert status == 303
     assert headers["Location"] == (

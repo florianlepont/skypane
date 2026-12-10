@@ -5,10 +5,11 @@ import re
 import urllib.parse
 
 from companion_app_server import http_request, login
+from skypane_default_frame import frame_dir
 
 
 def _images(server, session, path):
-    _status, _headers, body = http_request(server.base_url() + path, cookie=session)
+    _status, _headers, body = http_request(server.url(path), cookie=session)
     return re.findall(r"<img[^>]*>", body.decode("utf-8"))
 
 
@@ -34,12 +35,12 @@ def test_the_refused_key_query_only_carries_a_known_kind_and_look(make_app_serve
         "rule_refused": "1", "rule_kind": "<script>", "rule_theme_id": "nope",
         "rule_key": "x" * 500})
     _status, _headers, body = http_request(
-        server.base_url() + "/display/special-looks/new?" + query, cookie=session)
+        server.url("/display/special-looks/new?" + query), cookie=session)
     page = body.decode("utf-8")
     assert 'value="%s"' % ("x" * 80) in page and "x" * 81 not in page
     assert 'id="rule-key-error"' in page
     _status, _headers, body = http_request(
-        server.base_url() + "/display/special-looks/new?rule_key=abc", cookie=session)
+        server.url("/display/special-looks/new?rule_key=abc"), cookie=session)
     assert b'id="rule-key-error"' not in body and b'value="abc"' not in body
 
 
@@ -57,13 +58,13 @@ def test_the_flights_direction_chips_carry_a_label_and_no_count(make_app_server)
     import companion.test_view_pages_helpers as vp
     server = make_app_server(
         fake_providers=True,
-        seed=lambda d: vp.seed_runway_events(d, [
+        seed=lambda d: vp.seed_runway_events(frame_dir(d), [
             {"ts": "2026-09-03T10:%02d:00+00:00" % minute, "hex": "4c%04x" % minute,
              "callsign": "AFR%d" % (100 + minute), "airline": "Air France", "origin": "ORY",
              "destination": "NCE", "confirmed_state": state}
             for minute, state in ((1, "departing"), (2, "arriving"))]))
     session = login(server)
-    _status, _headers, body = http_request(server.base_url() + "/flights", cookie=session)
+    _status, _headers, body = http_request(server.url("/flights"), cookie=session)
     page = body.decode("utf-8")
     chips = re.findall(r'<span class="filter-chip__text">([^<]*)</span>', page)
     assert len(chips) == 3

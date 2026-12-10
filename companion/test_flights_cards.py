@@ -98,7 +98,7 @@ def test_the_route_line_draws_the_direction_and_speaks_it(pictured):
 
 @pytest.mark.parametrize("lang,prefix", [("en", "View picture of "), ("fr", "Voir l’image de ")])
 def test_the_thumbnail_is_the_one_picture_control_named_for_its_flight(pictured, lang, prefix):
-    """with a render of its own every row's lead is one real /gallery/ link to that render with the lightbox
+    """with a render of its own every row's lead is one real gallery link to that render with the lightbox
     trigger attributes and a per-flight accessible name, drawn as the picture's thumbnail
     alone (no plane icon on it, no separate image button, no plane chip), in English and
     French"""
@@ -108,7 +108,8 @@ def test_the_thumbnail_is_the_one_picture_control_named_for_its_flight(pictured,
         link = links[0]
         assert link.parent.attrs["class"] == "row__main", callsign
         assert link.attrs["class"] == "history-card__thumb flight-picture-link"
-        assert link.attrs["href"] == "/gallery/" + _GALLERY_BY_CALLSIGN[callsign]
+        assert link.attrs["href"] == "/devices/%s/gallery/%s" % (
+            pictured.frame_id, _GALLERY_BY_CALLSIGN[callsign])
         assert link.attrs["data-view-panel-src"] == link.attrs["href"]
         assert link.attrs["data-view-panel-caption"]
         assert link.attrs["aria-label"] == prefix + callsign
@@ -211,7 +212,7 @@ def _event(ts, callsign="TVF49NS", state="departing", hex_="4b0001", corroborate
 
 
 def _doc_for(make_app_server, events, path="/flights"):
-    server = make_app_server(seed=lambda d: vp.seed_runway_events(d, events))
+    server = make_app_server(seed=lambda d: vp.seed_runway_events(frame_dir(d), events))
     status, _, body = get(server, path, cookie=login(server))
     assert status == 200
     return parse_html(body.decode("utf-8"))
@@ -301,7 +302,7 @@ def test_all_fifty_flights_are_in_the_first_response_with_no_paging_step(make_ap
 
 def test_a_legacy_limit_query_is_ignored(make_app_server):
     """a hand-typed ?limit= changes nothing: the page is identical to the one without it"""
-    server = make_app_server(seed=lambda d: vp.seed_runway_events(d, _fifty_events()))
+    server = make_app_server(seed=lambda d: vp.seed_runway_events(frame_dir(d), _fifty_events()))
     cookie = login(server)
     plain = get(server, "/flights", cookie=cookie)
     for query in ("?limit=5", "?limit=30", "?limit=abc", "?limit=-1", "?limit=999999"):
@@ -351,7 +352,7 @@ _LIST_CLASS = {"cards": "history-cards", "table": "data-table-wrap"}
 @pytest.fixture(scope="module")
 def many(module_app_server_factory):
     return module_app_server_factory(
-        seed=lambda d: vp.seed_runway_events(d, _fifty_events(60)))
+        seed=lambda d: vp.seed_runway_events(frame_dir(d), _fifty_events(60)))
 
 
 def _request(server, path, layout_value=None, extra_headers=None):
@@ -359,7 +360,7 @@ def _request(server, path, layout_value=None, extra_headers=None):
     if layout_value is not None:
         cookie += "; %s=%s" % (_LAYOUT_COOKIE, layout_value)
     status, headers, body = http_request(
-        server.base_url() + path, cookie=cookie, extra_headers=extra_headers)
+        server.url(path), cookie=cookie, extra_headers=extra_headers)
     return status, headers, body.decode("utf-8")
 
 

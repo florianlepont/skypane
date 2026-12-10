@@ -147,7 +147,7 @@ def test_illustration_override_effects_after_a_real_upload(make_app_server):
 
     # Row 270: select_illustration() resolves through the override / vendored fallback.
     override_result = server_illustrations.select_illustration(
-        {"airline_name": "Air France"}, state_dir=server.state_dir)
+        {"airline_name": "Air France"}, state_dir=server.frame_dir)
     vendored_result = server_illustrations.select_illustration({"airline_name": "Air France"})
     assert override_result == override_path, (
         "expected select_illustration(..., state_dir=...) to return %r, got %r"
@@ -264,12 +264,12 @@ def test_manual_resolve_and_delete_routes_require_auth_and_write_nothing(make_ap
     manual_resolutions.json — the state dir is unchanged, not only the status code"""
     server = make_app_server(fake_providers=True)
     base = server.base_url()
-    cah.seed_unresolved_prefixes(server.state_dir, {
+    cah.seed_unresolved_prefixes(server.frame_dir, {
         "PQR": {
             "count": 1, "first_seen": "2026-01-01T00:00:00+00:00",
             "last_seen": "2026-01-01T00:00:00+00:00", "example_callsign": "PQR100"},
     })
-    manual_resolutions_path = manual_resolutions.manual_resolutions_path(server.state_dir)
+    manual_resolutions_path = manual_resolutions.manual_resolutions_path(server.frame_dir)
 
     resolve_data = urllib.parse.urlencode(
         {"prefix": "PQR", "airline_name": "Unauthorized Air"}).encode()
@@ -298,7 +298,7 @@ def test_manual_resolve_post_revalidates_prefix_against_live_registry(make_app_s
     server = make_app_server(fake_providers=True)
     base = server.base_url()
     session = login(server)
-    manual_resolutions_path = manual_resolutions.manual_resolutions_path(server.state_dir)
+    manual_resolutions_path = manual_resolutions.manual_resolutions_path(server.frame_dir)
 
     resolve_data = with_csrf(session, {"prefix": "XYZ", "airline_name": "Ghost Air"})
     status, headers, _ = http_request(
@@ -310,7 +310,7 @@ def test_manual_resolve_post_revalidates_prefix_against_live_registry(make_app_s
         "expected no manual_resolutions.json for a prefix absent from the live registry — even "
         "though its shape is valid")
 
-    cah.seed_unresolved_prefixes(server.state_dir, {
+    cah.seed_unresolved_prefixes(server.frame_dir, {
         "XYZ": {
             "count": 1, "first_seen": "2026-01-01T00:00:00+00:00",
             "last_seen": "2026-01-01T00:00:00+00:00", "example_callsign": "XYZ100"},
@@ -322,7 +322,7 @@ def test_manual_resolve_post_revalidates_prefix_against_live_registry(make_app_s
     assert "flash=manual_resolved" in location, (
         "expected the resolved flash key once the prefix is a live registry member, got %r"
         % location)
-    registry = manual_resolutions.load_manual_resolutions(server.state_dir)
+    registry = manual_resolutions.load_manual_resolutions(server.frame_dir)
     assert "XYZ" in registry and registry["XYZ"].get("airline_name") == "Ghost Air", (
         "expected the entry to be persisted once the prefix is live, got %r" % registry)
 
@@ -337,14 +337,14 @@ def test_manual_resolve_post_rejection_mapping_and_d03_branch(make_app_server):
     session = login(server)
 
     def _seed_gap(prefix):
-        state = state_store.load_poll_state(server.state_dir)
+        state = state_store.load_poll_state(server.frame_dir)
         registry = state.get("unresolved_prefixes")
         if not isinstance(registry, dict):
             registry = {}
         registry[prefix] = {
             "count": 1, "first_seen": "2026-01-01T00:00:00+00:00",
             "last_seen": "2026-01-01T00:00:00+00:00", "example_callsign": prefix + "100"}
-        cah.seed_unresolved_prefixes(server.state_dir, registry)
+        cah.seed_unresolved_prefixes(server.frame_dir, registry)
 
     def _resolve_post(prefix, airline_name):
         data = with_csrf(session, {"prefix": prefix, "airline_name": airline_name})
@@ -363,7 +363,7 @@ def test_manual_resolve_post_rejection_mapping_and_d03_branch(make_app_server):
         location = headers.get("Location", "")
         assert expected_flash in location, (
             "prefix %r: expected %r in the redirect, got %r" % (prefix, expected_flash, location))
-        registry = manual_resolutions.load_manual_resolutions(server.state_dir)
+        registry = manual_resolutions.load_manual_resolutions(server.frame_dir)
         assert prefix not in registry, "prefix %r: expected the rejected entry to NOT be persisted" % (prefix,)
 
     # branch: run BEFORE the cap-fill below, since once the registry
@@ -383,7 +383,7 @@ def test_manual_resolve_post_rejection_mapping_and_d03_branch(make_app_server):
         "expected NO resolve= param when the named airline already has artwork, got %r" % location)
     assert "flash=manual_resolved" in location, "expected the resolved flash key, got %r" % location
 
-    existing_count = len(manual_resolutions.load_manual_resolutions(server.state_dir))
+    existing_count = len(manual_resolutions.load_manual_resolutions(server.frame_dir))
     needed = manual_resolutions.MANUAL_RESOLUTION_MAX_ENTRIES - existing_count
     cap_prefixes = []
     count = 0
@@ -396,7 +396,7 @@ def test_manual_resolve_post_rejection_mapping_and_d03_branch(make_app_server):
         if count >= needed:
             break
     for i, pfx in enumerate(cap_prefixes):
-        result = manual_resolutions.add_entry(server.state_dir, pfx, "Cap Filler %d" % i)
+        result = manual_resolutions.add_entry(server.frame_dir, pfx, "Cap Filler %d" % i)
         assert result == manual_resolutions.ADD_OK, (
             "test setup failure filling the cap: add_entry(%r, ...) returned %r" % (pfx, result))
     _seed_gap("CAP")
@@ -405,7 +405,7 @@ def test_manual_resolve_post_rejection_mapping_and_d03_branch(make_app_server):
     location = headers.get("Location", "")
     assert "flash=manual_registry_full" in location, (
         "expected the registry-full flash key, got %r" % location)
-    registry = manual_resolutions.load_manual_resolutions(server.state_dir)
+    registry = manual_resolutions.load_manual_resolutions(server.frame_dir)
     assert "CAP" not in registry, "expected the at-cap entry to NOT be persisted"
 
 
@@ -418,7 +418,7 @@ def test_manual_resolution_delete_route_full_contract(make_app_server):
     base = server.base_url()
     session = login(server)
 
-    add_result = manual_resolutions.add_entry(server.state_dir, "DEL", "Deletable Air")
+    add_result = manual_resolutions.add_entry(server.frame_dir, "DEL", "Deletable Air")
     assert add_result == manual_resolutions.ADD_OK, "test setup failure: add_entry() returned %r" % (add_result,)
     key = manual_resolutions.illustration_key_for_name("Deletable Air")
     override_dir = os.path.join(server.state_dir, "illustration_overrides")
@@ -431,8 +431,9 @@ def test_manual_resolution_delete_route_full_contract(make_app_server):
         base + "/airlines/manual-resolutions/DEL/delete", method="POST", data=with_csrf(session), cookie=session)
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
-    assert location == "/airlines/manage", "expected a redirect to /airlines/manage with no flash, got %r" % location
-    registry = manual_resolutions.load_manual_resolutions(server.state_dir)
+    manage = "/devices/%s/airlines/manage" % server.frame_id
+    assert location == manage, "expected a redirect to /airlines/manage with no flash, got %r" % location
+    registry = manual_resolutions.load_manual_resolutions(server.frame_dir)
     assert "DEL" not in registry, "expected the DEL entry to be removed from the registry"
     assert os.path.isfile(override_path), "expected the override file to survive the delete (D-08)"
 
@@ -441,7 +442,7 @@ def test_manual_resolution_delete_route_full_contract(make_app_server):
     assert status == 303, (
         "expected a second, identical delete POST to also redirect (idempotent), got %d" % status)
     location = headers.get("Location", "")
-    assert location == "/airlines/manage", (
+    assert location == manage, (
         "expected the same no-flash redirect on a second delete of an already-absent prefix, "
         "got %r" % location)
 
@@ -465,7 +466,7 @@ def test_rules_routes_require_auth_and_write_nothing(make_app_server):
     colour_rules.json — the state dir is unchanged, not only the status code"""
     server = make_app_server(fake_providers=True)
     base = server.base_url()
-    rules_path = colour_rules.colour_rules_path(server.state_dir)
+    rules_path = colour_rules.colour_rules_path(server.frame_dir)
 
     add_data = urllib.parse.urlencode(
         {"rule_kind": "callsign", "rule_key": "AFR1234", "rule_theme_id": "white"}).encode()
@@ -491,23 +492,24 @@ def test_rules_add_and_delete_forms_sit_outside_settings_form(make_app_server):
     base = server.base_url()
     session = login(server)
 
-    add_result = colour_rules.add_rule(server.state_dir, "callsign", "AFR9001", "white")
+    add_result = colour_rules.add_rule(server.frame_dir, "callsign", "AFR9001", "white")
     assert add_result == colour_rules.ADD_OK_NEW, "test setup failure: add_rule() returned %r" % (add_result,)
 
-    status, _headers, body = http_request(base + "/display/special-looks", cookie=session)
+    status, _headers, body = http_request(server.url("/display/special-looks"), cookie=session)
     assert status == 200, "expected 200 GET /display/special-looks, got %d" % status
     page = body.decode("utf-8")
-    status, _headers, body = http_request(base + "/display/special-looks/new", cookie=session)
+    status, _headers, body = http_request(server.url("/display/special-looks/new"), cookie=session)
     assert status == 200, "expected 200 GET /display/special-looks/new, got %d" % status
     new_page = body.decode("utf-8")
 
-    add_form_marker = 'action="%s"' % config_page.RULES_ADD_ROUTE
+    add_form_marker = 'action="/devices/%s%s"' % (server.frame_id, config_page.RULES_ADD_ROUTE)
     add_tag_start = new_page.rindex("<form", 0, new_page.index(add_form_marker))
     add_tag_end = new_page.index(">", add_tag_start)
     add_form_tag = new_page[add_tag_start:add_tag_end + 1]
 
-    expected_delete_action = "%scallsign/AFR9001%s" % (
-        config_page.RULES_DELETE_ROUTE_PREFIX, config_page.RULES_DELETE_ROUTE_SUFFIX)
+    expected_delete_action = "/devices/%s%scallsign/AFR9001%s" % (
+        server.frame_id, config_page.RULES_DELETE_ROUTE_PREFIX,
+        config_page.RULES_DELETE_ROUTE_SUFFIX)
     delete_form_marker = 'action="%s"' % expected_delete_action
     delete_tag_start = page.rindex("<form", 0, page.index(delete_form_marker))
     delete_tag_end = page.index(">", delete_tag_start)
@@ -522,10 +524,10 @@ def test_rules_add_and_delete_forms_sit_outside_settings_form(make_app_server):
         base + "/settings", method="POST",
         data=with_csrf(session, {"tracked_runway": "3"}), cookie=session)
     assert status == 303, "expected a 303 redirect from the settings save, got %d" % status
-    registry = colour_rules.load_colour_rules(server.state_dir)
+    registry = colour_rules.load_colour_rules(server.frame_dir)
     assert "AFR9001" in registry.get("callsign", {}), (
         "expected the rule to survive an unrelated settings-form save")
-    cfg = device_config.load_device_config(server.state_dir)
+    cfg = device_config.load_device_config(server.frame_dir)
     assert cfg.get("tracked_runway") == "3", (
         "expected the settings save to persist independently of the rule add")
 
@@ -558,7 +560,7 @@ def test_rules_add_route_no_js_added_then_replaced(make_app_server):
     assert "flash=rule_replaced" in location and "rule=AFR1234" in location, (
         "expected the replaced flash key echoing the normalised key, got %r" % location)
 
-    registry = colour_rules.load_colour_rules(server.state_dir)
+    registry = colour_rules.load_colour_rules(server.frame_dir)
     callsign_entries = registry.get("callsign", {})
     assert list(callsign_entries.keys()) == ["AFR1234"], (
         "expected exactly one callsign entry keyed AFR1234, got %r" % (callsign_entries,))
@@ -574,7 +576,7 @@ def test_rules_add_route_rejection_paths(make_app_server):
     import itertools
 
     server = make_app_server(fake_providers=True)
-    device_config.save_device_config(server.state_dir, layout="classic")
+    device_config.save_device_config(server.frame_dir, layout="classic")
     base = server.base_url()
     session = login(server)
 
@@ -586,7 +588,7 @@ def test_rules_add_route_rejection_paths(make_app_server):
     # Post/Redirect/Get: the refusal is a page of its own, so a reload never posts again.
     assert status == 303, "expected a redirect to the form, got %d" % status
     location = headers.get("Location", "")
-    assert location.startswith("/display/special-looks/new?"), location
+    assert location.startswith("/devices/%s/display/special-looks/new?" % server.frame_id), location
     status, _headers, body = http_request(base + location, cookie=session)
     assert status == 200
     page = body.decode("utf-8")
@@ -595,9 +597,9 @@ def test_rules_add_route_rejection_paths(make_app_server):
     assert 'id="rule-key-error"' in page and "doesn" in page
     assert re.search(r'name="rule_theme_id"[^>]*value="blue"[^>]*checked', page) or re.search(
         r'name="rule_theme_id"[^>]*checked[^>]*value="blue"', page)
-    status, _headers, clean = http_request(base + "/display/special-looks/new", cookie=session)
+    status, _headers, clean = http_request(server.url("/display/special-looks/new"), cookie=session)
     assert b'id="rule-key-error"' not in clean and b'value="TOOLONG"' not in clean
-    registry = colour_rules.load_colour_rules(server.state_dir)
+    registry = colour_rules.load_colour_rules(server.frame_dir)
     assert not registry.get("prefix"), "expected nothing written for a malformed value"
 
     status, headers, _ = _add("../../etc/passwd", "AFR", "white")
@@ -609,7 +611,7 @@ def test_rules_add_route_rejection_paths(make_app_server):
     assert status == 303, "expected a 303 redirect, got %d" % status
     assert "flash=rule_save_failed" in headers.get("Location", ""), (
         "expected the generic save-failed flash key for a crafted theme id, got %r" % headers.get("Location"))
-    registry = colour_rules.load_colour_rules(server.state_dir)
+    registry = colour_rules.load_colour_rules(server.frame_dir)
     assert "AFR9999" not in registry.get("callsign", {}), "expected nothing written for a crafted theme id"
 
     existing_count = sum(len(v) for v in registry.values())
@@ -620,14 +622,14 @@ def test_rules_add_route_rejection_paths(make_app_server):
             break
         cap_prefixes.append("".join(combo))
     for prefix in cap_prefixes:
-        result = colour_rules.add_rule(server.state_dir, "prefix", prefix, "white")
+        result = colour_rules.add_rule(server.frame_dir, "prefix", prefix, "white")
         assert result == colour_rules.ADD_OK_NEW, (
             "test setup failure filling the cap: add_rule(%r, ...) returned %r" % (prefix, result))
     status, headers, _ = _add("prefix", "ZZZ", "white")
     assert status == 303, "expected a 303 redirect for the at-cap POST, got %d" % status
     assert "flash=rule_registry_full" in headers.get("Location", ""), (
         "expected the registry-full flash key, got %r" % headers.get("Location"))
-    registry_after = colour_rules.load_colour_rules(server.state_dir)
+    registry_after = colour_rules.load_colour_rules(server.frame_dir)
     assert "ZZZ" not in registry_after.get("prefix", {}), "expected the at-cap entry to NOT be persisted"
 
 
@@ -640,7 +642,7 @@ def test_rules_delete_route_full_contract(make_app_server):
     base = server.base_url()
     session = login(server)
 
-    add_result = colour_rules.add_rule(server.state_dir, "hex", "3944F2", "blue")
+    add_result = colour_rules.add_rule(server.frame_dir, "hex", "3944F2", "blue")
     assert add_result == colour_rules.ADD_OK_NEW, "test setup failure: add_rule() returned %r" % (add_result,)
 
     delete_path = "%shex/3944F2%s" % (
@@ -649,7 +651,7 @@ def test_rules_delete_route_full_contract(make_app_server):
     assert status == 303, "expected a 303 redirect, got %d" % status
     assert "flash=rule_deleted" in headers.get("Location", ""), (
         "expected the deleted flash key, got %r" % headers.get("Location"))
-    registry = colour_rules.load_colour_rules(server.state_dir)
+    registry = colour_rules.load_colour_rules(server.frame_dir)
     assert "3944F2" not in registry.get("hex", {}), "expected the entry to be removed from the registry"
 
     status, headers, _ = http_request(base + delete_path, method="POST", data=with_csrf(session), cookie=session)
@@ -657,7 +659,7 @@ def test_rules_delete_route_full_contract(make_app_server):
     assert "flash=" not in headers.get("Location", ""), (
         "expected no flash on a repeat delete of an already-absent entry, got %r" % headers.get("Location"))
 
-    add_result = colour_rules.add_rule(server.state_dir, "callsign", "AFR1234", "white")
+    add_result = colour_rules.add_rule(server.frame_dir, "callsign", "AFR1234", "white")
     assert add_result == colour_rules.ADD_OK_NEW, "test setup failure: add_rule() returned %r" % (add_result,)
     bad_kind_path = "%sbogus/AFR1234%s" % (
         config_page.RULES_DELETE_ROUTE_PREFIX, config_page.RULES_DELETE_ROUTE_SUFFIX)
@@ -667,7 +669,7 @@ def test_rules_delete_route_full_contract(make_app_server):
         config_page.RULES_DELETE_ROUTE_PREFIX, config_page.RULES_DELETE_ROUTE_SUFFIX)
     status, _headers, _body = http_request(base + bad_value_path, method="POST", data=with_csrf(session), cookie=session)
     assert status == 404, "expected 404 for a malformed value segment, got %d" % status
-    registry_after = colour_rules.load_colour_rules(server.state_dir)
+    registry_after = colour_rules.load_colour_rules(server.frame_dir)
     assert "AFR1234" in registry_after.get("callsign", {}), (
         "expected the unrelated entry to survive both 404'd delete attempts")
 
@@ -677,17 +679,16 @@ def test_rules_page_context_reads_fresh_per_request(make_app_server):
     second render — proving page_context() reads colour_rules fresh per request rather than
     through any process-scoped cache"""
     server = make_app_server(fake_providers=True)
-    base = server.base_url()
     session = login(server)
 
-    status, _headers, body = http_request(base + "/display/special-looks", cookie=session)
+    status, _headers, body = http_request(server.url("/display/special-looks"), cookie=session)
     assert status == 200, "expected 200, got %d" % status
     assert b"FRESHRD1" not in body, "expected the rule to be absent before it is written"
 
-    add_result = colour_rules.add_rule(server.state_dir, "callsign", "FRESHRD1", "white")
+    add_result = colour_rules.add_rule(server.frame_dir, "callsign", "FRESHRD1", "white")
     assert add_result == colour_rules.ADD_OK_NEW, "test setup failure: add_rule() returned %r" % (add_result,)
 
-    status, _headers, body = http_request(base + "/display/special-looks", cookie=session)
+    status, _headers, body = http_request(server.url("/display/special-looks"), cookie=session)
     assert status == 200, "expected 200, got %d" % status
     assert b"FRESHRD1" in body, (
         "expected page_context() to read the rules registry fresh per request, not through the "
@@ -789,7 +790,7 @@ def test_calendar_sync_failure_reports_generic_message_and_still_saves(app_serve
     location = headers.get("Location", "")
     assert "flash=calendar_sync_failed" in location, (
         "expected the single calendar_sync_failed flash key, got %r" % location)
-    assert calendar_rules.calendar_is_configured(server.state_dir), (
+    assert calendar_rules.calendar_is_configured(server.frame_dir), (
         "the URL must be saved regardless of whether the immediate fetch succeeded")
     # The toast shows the copy split at its dash into a title and a
     # detail; compared as parsed text, never as raw escaped bytes.
@@ -852,7 +853,7 @@ def test_calendar_disconnect_reports_deletion_and_erases_entries(app_server_in_p
         http_request(
             server.base_url() + "/settings", method="POST",
             data=with_csrf(session, {"calendar_url": url}), cookie=session)
-    registry_before = calendar_rules.load_calendar_registry(server.state_dir)
+    registry_before = calendar_rules.load_calendar_registry(server.frame_dir)
     assert registry_before["entries"], "test setup failure: expected at least one entry before disconnecting"
 
     status, headers, _b = http_request(
@@ -862,8 +863,8 @@ def test_calendar_disconnect_reports_deletion_and_erases_entries(app_server_in_p
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
     assert "flash=calendar_disconnected" in location, "expected the calendar_disconnected flash key, got %r" % location
-    assert not calendar_rules.calendar_is_configured(server.state_dir), "expected the calendar to be disconnected"
-    registry_after = calendar_rules.load_calendar_registry(server.state_dir)
+    assert not calendar_rules.calendar_is_configured(server.frame_dir), "expected the calendar to be disconnected"
+    registry_after = calendar_rules.load_calendar_registry(server.frame_dir)
     assert not registry_after["entries"], (
         "expected every fetched flight to be deleted on disconnect, found %r" % (registry_after["entries"],))
     status2, _h2, page_body = http_request(server.base_url() + location, cookie=session)
@@ -885,14 +886,14 @@ def test_calendar_disconnect_route_bare_post_renders_confirmation_and_touches_no
     server = app_server_in_process
     session = login(server)
     url = "https://bare-post.example/feed.ics?token=BAREPOSTTOKEN"
-    calendar_rules.save_calendar_url(server.state_dir, url)
+    calendar_rules.save_calendar_url(server.frame_dir, url)
     status, _headers, body = http_request(
         server.base_url() + config_page.CALENDAR_DISCONNECT_ROUTE,
         method="POST", data=with_csrf(session), cookie=session)
     assert status == 200, "expected a 200 confirmation page for a bare POST, got %d" % status
     assert html.escape(config_page.CALENDAR_DISCONNECT_CONFIRM_SENTENCE, quote=True).encode() in body, (
         "expected the confirmation copy in the rendered page")
-    assert calendar_rules.calendar_is_configured(server.state_dir), (
+    assert calendar_rules.calendar_is_configured(server.frame_dir), (
         "expected the calendar to remain connected after a bare POST")
 
 
@@ -902,7 +903,7 @@ def test_calendar_disconnect_route_confirm_maybe_renders_confirmation_and_touche
     server = app_server_in_process
     session = login(server)
     url = "https://confirm-maybe.example/feed.ics?token=MAYBETOKEN"
-    calendar_rules.save_calendar_url(server.state_dir, url)
+    calendar_rules.save_calendar_url(server.frame_dir, url)
     status, _headers, body = http_request(
         server.base_url() + config_page.CALENDAR_DISCONNECT_ROUTE, method="POST",
         data=with_csrf(session, {config_page.CALENDAR_DISCONNECT_CONFIRM_FIELD: "maybe"}),
@@ -910,7 +911,7 @@ def test_calendar_disconnect_route_confirm_maybe_renders_confirmation_and_touche
     assert status == 200, "expected a 200 confirmation page for confirm=maybe, got %d" % status
     assert html.escape(config_page.CALENDAR_DISCONNECT_CONFIRM_SENTENCE, quote=True).encode() in body, (
         "expected the confirmation copy in the rendered page")
-    assert calendar_rules.calendar_is_configured(server.state_dir), (
+    assert calendar_rules.calendar_is_configured(server.frame_dir), (
         "expected the calendar to remain connected after confirm=maybe")
 
 
@@ -920,7 +921,7 @@ def test_calendar_disconnect_route_confirm_yes_disconnects(app_server_in_process
     server = app_server_in_process
     session = login(server)
     url = "https://confirm-yes.example/feed.ics?token=YESTOKEN"
-    calendar_rules.save_calendar_url(server.state_dir, url)
+    calendar_rules.save_calendar_url(server.frame_dir, url)
     status, headers, _body = http_request(
         server.base_url() + config_page.CALENDAR_DISCONNECT_ROUTE, method="POST",
         data=with_csrf(session, {
@@ -930,7 +931,7 @@ def test_calendar_disconnect_route_confirm_yes_disconnects(app_server_in_process
     assert status == 303, "expected a 303 redirect for confirm=yes, got %d" % status
     location = headers.get("Location", "")
     assert "flash=calendar_disconnected" in location, "expected the calendar_disconnected flash key, got %r" % location
-    assert not calendar_rules.calendar_is_configured(server.state_dir), "expected the calendar to be disconnected"
+    assert not calendar_rules.calendar_is_configured(server.frame_dir), "expected the calendar to be disconnected"
 
 
 def test_calendar_disconnect_route_unauthenticated_redirects_to_login(app_server_in_process):
@@ -938,7 +939,7 @@ def test_calendar_disconnect_route_unauthenticated_redirects_to_login(app_server
     /login and writes nothing"""
     server = app_server_in_process
     url = "https://unauth-disconnect.example/feed.ics?token=UNAUTHTOKEN"
-    calendar_rules.save_calendar_url(server.state_dir, url)
+    calendar_rules.save_calendar_url(server.frame_dir, url)
     status, headers, _body = http_request(
         server.base_url() + config_page.CALENDAR_DISCONNECT_ROUTE, method="POST",
         data=urllib.parse.urlencode({
@@ -946,7 +947,7 @@ def test_calendar_disconnect_route_unauthenticated_redirects_to_login(app_server
         }).encode())
     assert status == 303, "expected a 303 redirect for an unauthenticated POST, got %d" % status
     assert headers.get("Location") == "/login?expired=1", "expected a redirect to /login?expired=1, got %r" % headers.get("Location")
-    assert calendar_rules.calendar_is_configured(server.state_dir), (
+    assert calendar_rules.calendar_is_configured(server.frame_dir), (
         "expected the calendar to remain connected — nothing should be written")
 
 
@@ -966,7 +967,7 @@ def test_calendar_connect_route_valid_url_persists_syncs_once_and_leaves_other_s
     # 's own pinned regression: seed Quiet hours and the screen ON,
     # connect a calendar, and assert both are STILL on afterwards.
     device_config.save_device_config(
-        server.state_dir, quiet_hours_enabled=True, display_enabled=True)
+        server.frame_dir, quiet_hours_enabled=True, display_enabled=True)
     session = login(server)
     hostname = "connect-route.example"
     url = "https://%s/feed.ics?token=CONNECTROUTETOKEN" % hostname
@@ -979,14 +980,14 @@ def test_calendar_connect_route_valid_url_persists_syncs_once_and_leaves_other_s
             data=with_csrf(session, {"calendar_url": url}), cookie=session)
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
-    assert location.startswith("/display"), "expected a redirect to Display, got %r" % location
+    assert location.startswith("/devices/%s/display" % server.frame_id), "expected a redirect to Display, got %r" % location
     assert "flash=calendar_connect_ok" in location, "expected the calendar_connect_ok flash key, got %r" % location
-    assert calendar_rules.calendar_is_configured(server.state_dir), "expected the calendar to be configured"
-    assert calendar_rules.configured_calendar_url(server.state_dir) == url, "expected the submitted URL to be stored"
+    assert calendar_rules.calendar_is_configured(server.frame_dir), "expected the calendar to be configured"
+    assert calendar_rules.configured_calendar_url(server.frame_dir) == url, "expected the submitted URL to be stored"
     assert len(calls) == 1, "expected exactly one registry refresh (one transport call), got %d" % len(calls)
-    registry = calendar_rules.load_calendar_registry(server.state_dir)
+    registry = calendar_rules.load_calendar_registry(server.frame_dir)
     assert len(registry["entries"]) == 2, "expected two fetched entries, got %r" % (registry["entries"],)
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk.get("quiet_hours_enabled") is True, "expected quiet_hours_enabled to remain True (T-20-11 regression)"
     assert on_disk.get("display_enabled") is True, "expected display_enabled to remain True (T-20-11 regression)"
     status2, _h2, page_body = http_request(server.base_url() + location, cookie=session)
@@ -1004,7 +1005,7 @@ def test_calendar_connect_route_invalid_url_rejects_and_persists_nothing(app_ser
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
     assert "flash=calendar_connect_invalid" in location, "expected the calendar_connect_invalid flash key, got %r" % location
-    assert not calendar_rules.calendar_is_configured(server.state_dir), (
+    assert not calendar_rules.calendar_is_configured(server.frame_dir), (
         "expected the calendar to remain unconfigured — nothing should be written")
 
 
@@ -1016,7 +1017,7 @@ def test_calendar_connect_route_unauthenticated_redirects_to_login(app_server_in
         data=urllib.parse.urlencode({"calendar_url": "https://unauth-connect.example/feed.ics"}).encode())
     assert status == 303, "expected a 303 redirect for an unauthenticated POST, got %d" % status
     assert headers.get("Location") == "/login?expired=1", "expected a redirect to /login?expired=1, got %r" % headers.get("Location")
-    assert not calendar_rules.calendar_is_configured(server.state_dir), (
+    assert not calendar_rules.calendar_is_configured(server.frame_dir), (
         "expected nothing to be written for an unauthenticated POST")
 
 
@@ -1033,8 +1034,8 @@ def test_calendar_sync_bypasses_the_throttle_via_min_interval_zero(app_server_in
     hostname = "calendar-sync-throttle.example"
     url = "https://%s/feed.ics?token=THROTTLEBYPASSTOKEN" % hostname
     now = time.time()
-    calendar_rules.save_calendar_url(server.state_dir, url)
-    calendar_rules.write_calendar_registry(server.state_dir, [], now - 60, None, now=now)
+    calendar_rules.save_calendar_url(server.frame_dir, url)
+    calendar_rules.write_calendar_registry(server.frame_dir, [], now - 60, None, now=now)
 
     captured_intervals = []
     real_refresh = calendar_rules.refresh_calendar_registry
@@ -1086,7 +1087,7 @@ def test_calendar_sync_lock_contention_is_honest(app_server_in_process):
     hostname = "calendar-sync-contention.example"
     url = "https://%s/feed.ics?token=CONTENTIONTOKEN" % hostname
     calls = []
-    poll_lock = device_scope.poll_lock_for(server.state_dir)
+    poll_lock = device_scope.poll_lock_for(server.frame_dir)
     locked = poll_lock.acquire(blocking=False)
     assert locked, "test setup failure: could not acquire the poll lock from the test thread"
     try:
@@ -1101,7 +1102,7 @@ def test_calendar_sync_lock_contention_is_honest(app_server_in_process):
     location = headers.get("Location", "")
     assert "flash=calendar_sync_deferred" in location, "expected the calendar_sync_deferred flash key, got %r" % location
     assert not calls, "expected no transport call while the lock was held, got %r" % (calls,)
-    assert calendar_rules.calendar_is_configured(server.state_dir), (
+    assert calendar_rules.calendar_is_configured(server.frame_dir), (
         "expected the URL to be saved even though the sync was deferred")
 
 
@@ -1117,7 +1118,7 @@ def test_calendar_sync_lock_is_released_after_a_failed_sync(app_server_in_proces
         http_request(
             server.base_url() + "/settings", method="POST",
             data=with_csrf(session, {"calendar_url": url}), cookie=session)
-    poll_lock = device_scope.poll_lock_for(server.state_dir)
+    poll_lock = device_scope.poll_lock_for(server.frame_dir)
     reacquired = poll_lock.acquire(blocking=False)
     if reacquired:
         poll_lock.release()
@@ -1140,7 +1141,7 @@ def test_unrelated_settings_save_never_reaches_the_refresh_call(app_server_in_pr
         http_request(
             server.base_url() + "/settings", method="POST",
             data=with_csrf(session, {"calendar_url": url}), cookie=session)
-    registry_before = calendar_rules.load_calendar_registry(server.state_dir)
+    registry_before = calendar_rules.load_calendar_registry(server.frame_dir)
 
     calls = []
     with cah.stubbed_calendar_transport(cah.make_calendar_transport(calls=calls)):
@@ -1151,8 +1152,8 @@ def test_unrelated_settings_save_never_reaches_the_refresh_call(app_server_in_pr
     location = headers.get("Location", "")
     assert "flash=saved" in location, "expected the ordinary saved flash key, got %r" % location
     assert not calls, "expected an unrelated save to never reach the refresh call, got %r" % (calls,)
-    assert calendar_rules.calendar_is_configured(server.state_dir), "expected the calendar to remain configured"
-    registry_after = calendar_rules.load_calendar_registry(server.state_dir)
+    assert calendar_rules.calendar_is_configured(server.frame_dir), "expected the calendar to remain configured"
+    registry_after = calendar_rules.load_calendar_registry(server.frame_dir)
     assert registry_after["entries"] == registry_before["entries"], (
         "expected the fetched entries to be untouched by an unrelated save")
 
@@ -1310,7 +1311,6 @@ def test_site_wide_editorial_floor_all_six_routes_both_languages(make_app_server
     import companion.browser.test_browser_ux_helpers as browser_ux_helpers
 
     server = make_app_server(fake_providers=True)
-    base = server.base_url()
     cookie = login(server)
 
     # --- route-list parity: layout's own six constants vs.
@@ -1351,8 +1351,8 @@ def test_site_wide_editorial_floor_all_six_routes_both_languages(make_app_server
         for lang in ("en", "fr"):
             cookie_header = "%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang)
             # The Fleet route is measured on a frame: the bare landing is the neutral pane.
-            url = route + "?frame=live" if route == "/fleet" else route
-            status, _headers, body = http_request(base + url, cookie=cookie_header)
+            url = route + "?frame=" + server.frame_id if route == "/fleet" else route
+            status, _headers, body = http_request(server.url(url), cookie=cookie_header)
             assert status == 200, "%s/%s: expected an authenticated 200, got %d" % (route, lang, status)
             rendered = body.decode("utf-8", errors="replace")
             expected_lang_attr = '<html lang="%s"' % lang

@@ -153,7 +153,7 @@ def _claim(server, pending_id, owner_id):
     (fx.MAC_OWNED, "registered", True),
     (NEW_MAC, "new", False),
     (fx.MAC_RETIRED, "retired", False),
-    (fx.MAC_LIVE, "live", False),
+    (fx.MAC_LIVE, "registered", True),
 ])
 def test_reset_check_http_names_the_frame_and_whether_a_reset_applies(
         rig, mac, verdict, reset_allowed):
@@ -301,49 +301,30 @@ def test_reset_audit_action_one_frame_reset_row_per_commit_and_never_a_prepare_r
 
 def test_reset_audit_action_a_refused_commit_appends_one_denied_row_with_the_reason_only(rig):
     server, cookie, _seed = rig
-    assert _commit(server, cookie, mac=fx.MAC_LIVE)[0] == 409
+    assert _commit(server, cookie, mac=fx.MAC_RETIRED)[0] == 409
     rows = fx.audit_rows(server.state_dir, fleet_ops.ACTION_RESET)
     assert [(row["outcome"], json.loads(row["detail"])) for row in rows] == [
-        ("denied", {"reason": "live_frame"})]
+        ("denied", {"reason": "retired"})]
     assert NEW_HASH not in rows[0]["detail"]
 
 
 # ---- refusals --------------------------------------------------------------
 
 
-def _live_snapshot(state_dir, mac):
-    return (_rows(state_dir, "devices", mac), _rows(state_dir, "pending_devices", mac))
-
-
-def test_reset_refusals_the_live_frame_by_its_device_row(rig):
+def test_reset_of_the_administrators_own_frame_is_an_ordinary_reset(rig):
     server, cookie, _seed = rig
     conn = fleet_db.connect(server.state_dir)
     try:
-        fleet_db.set_device_token(conn, fx.MAC_LIVE, "live-device-token")
+        fleet_db.set_device_token(conn, fx.MAC_LIVE, "frame-device-token")
     finally:
         conn.close()
-    before = _live_snapshot(server.state_dir, fx.MAC_LIVE)
-    logical = _logical(server.state_dir)
+    assert _rows(server.state_dir, "devices", fx.MAC_LIVE)
 
     status, _headers, answer = _commit(server, cookie, mac=fx.MAC_LIVE)
 
-    assert (status, answer) == (409, {"error": "refused", "reason": "live_frame"})
-    assert _live_snapshot(server.state_dir, fx.MAC_LIVE) == before
-    assert [line for line in _logical(server.state_dir) if "audit_log" not in line] == [
-        line for line in logical if "audit_log" not in line]
-
-
-def test_reset_refusals_the_live_frame_by_the_live_address_file_even_when_pending(rig):
-    server, cookie, _seed = rig
-    device_dirs.record_live_macs(server.state_dir, {fx.MAC_PENDING})
-    before = _live_snapshot(server.state_dir, fx.MAC_PENDING)
-
-    status, _headers, answer = _commit(server, cookie, mac=fx.MAC_PENDING)
-
-    assert (status, answer) == (409, {"error": "refused", "reason": "live_frame"})
-    assert _live_snapshot(server.state_dir, fx.MAC_PENDING) == before
-    check = _check(server, cookie, mac=fx.MAC_PENDING)[2]
-    assert (check["verdict"], check["reset_allowed"]) == ("live", False)
+    assert status == 200 and answer.get("verdict") != "refused"
+    assert not _rows(server.state_dir, "devices", fx.MAC_LIVE)
+    assert _rows(server.state_dir, "pending_devices", fx.MAC_LIVE)
 
 
 def test_reset_refusals_an_unknown_frame_a_retired_frame_and_another_hardware_type(rig):
@@ -416,7 +397,7 @@ def test_reset_refusals_every_json_answer_is_never_cached(rig):
     answers = [
         _check(server, cookie), _check(server, cookie, mac="x"),
         _check(server, cookie, release="fw-v9.9.9"), _commit(server, cookie, mac="x"),
-        _commit(server, cookie, mac=fx.MAC_LIVE), _commit(server, cookie),
+        _commit(server, cookie, mac=fx.MAC_RETIRED), _commit(server, cookie),
     ]
     assert [a[0] for a in answers] == [200, 400, 404, 400, 409, 200]
     assert all(a[1]["Cache-Control"] == "no-store" for a in answers)
@@ -465,7 +446,7 @@ def test_reset_refusals_do_not_lock_the_preparation_routes_and_the_reverse(rig, 
     monkeypatch.setattr(
         console_reset, "THROTTLE", console_prepare.RefusalThrottle(2, 300, 1000, 900))
     for _ in range(2):
-        assert _commit(server, cookie, mac=fx.MAC_LIVE)[0] == 409
+        assert _commit(server, cookie, mac=fx.MAC_RETIRED)[0] == 409
     assert _commit(server, cookie)[0] == 429
     status, _headers, _body = fx.post(server, cookie, console_prepare.CHECK_PATH, {
         "mac": NEW_MAC, "hardware_type": LIVE, "release": TAG})
@@ -552,7 +533,7 @@ def test_reset_throttle_locks_a_session_before_the_database_is_opened(rig, monke
     server, cookie, _seed = rig
     _throttle(monkeypatch)
     for _ in range(3):
-        assert _check(server, cookie, mac=fx.MAC_LIVE)[2]["verdict"] == "live"
+        assert _check(server, cookie, mac=fx.MAC_RETIRED)[2]["verdict"] == "retired"
     attempts = _database_down(monkeypatch)
     # Another session reaches the broken database, so it is the lockout that
     # answered the first one.
@@ -570,20 +551,20 @@ def test_reset_throttle_a_second_session_is_not_locked_by_the_first(rig, monkeyp
     server, cookie, _seed = rig
     _throttle(monkeypatch)
     for _ in range(3):
-        _check(server, cookie, mac=fx.MAC_LIVE)
+        _check(server, cookie, mac=fx.MAC_RETIRED)
     assert _check(server, cookie)[0] == 429
     assert _check(server, _second_admin(server))[0] == 200
 
 
 @pytest.mark.parametrize("attempt", [
-    lambda s, c: _check(s, c, mac=fx.MAC_LIVE),
+    lambda s, c: _check(s, c, mac=fx.MAC_RETIRED),
     lambda s, c: _check(s, c, mac=NEW_MAC),
     lambda s, c: _check(s, c, mac="nope"),
     lambda s, c: _check(s, c, release="fw-v9.9.9"),
     lambda s, c: _commit(s, c, mac=fx.MAC_RETIRED),
     lambda s, c: _commit(s, c, secret_sha256="nope"),
     lambda s, c: _commit(s, c, replace="1"),
-], ids=["live-verdict", "unknown-verdict", "bad-mac", "unknown-release", "commit-409",
+], ids=["retired-verdict", "unknown-verdict", "bad-mac", "unknown-release", "commit-409",
         "bad-hash", "replace-field"])
 def test_reset_throttle_counts_every_kind_of_refused_attempt(rig, monkeypatch, attempt):
     server, cookie, _seed = rig
@@ -622,17 +603,17 @@ def test_reset_throttle_probing_cannot_grow_the_audit_table(rig, monkeypatch):
     server, cookie, _seed = rig
     _throttle(monkeypatch, session=3)
     for _ in range(3):
-        assert _commit(server, cookie, mac=fx.MAC_LIVE)[0] == 409
+        assert _commit(server, cookie, mac=fx.MAC_RETIRED)[0] == 409
     audited = _count(server.state_dir, "audit_log")
     for _ in range(25):
-        assert _commit(server, cookie, mac=fx.MAC_LIVE)[0] == 429
+        assert _commit(server, cookie, mac=fx.MAC_RETIRED)[0] == 429
     assert _count(server.state_dir, "audit_log") == audited
 
 
 def test_reset_throttle_the_default_limits_allow_a_few_mistakes(rig):
     server, cookie, _seed = rig
     for _ in range(console_prepare.SESSION_LIMIT - 1):
-        assert _check(server, cookie, mac=fx.MAC_LIVE)[0] == 200
+        assert _check(server, cookie, mac=fx.MAC_RETIRED)[0] == 200
     assert _check(server, cookie)[0] == 200
 
 

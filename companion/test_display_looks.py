@@ -18,6 +18,7 @@ from companion import i18n, prefs, theme_preview
 from companion.pages import config_page
 from companion.settings import look
 from companion_app_server import get, http_request, login, with_csrf
+from skypane_default_frame import frame_dir
 from companion_markup import parse_html
 from server import device_config, themes
 from server.plane import colour_rules
@@ -32,7 +33,8 @@ _DISPLAY_CTX = {
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
     return module_app_server_factory(
-        seed=lambda state_dir: device_config.save_device_config(state_dir, layout="classic"))
+        seed=lambda state_dir: device_config.save_device_config(
+            frame_dir(state_dir), layout="classic"))
 
 
 @pytest.fixture(scope="module")
@@ -313,10 +315,10 @@ def test_each_theme_saves_through_the_existing_form_post(make_app_server, theme_
         "layout": "classic", "tracked_runway": "3", "quiet_hours_start": "23:00", "quiet_hours_end": "07:00",
     }
     status, headers, _ = http_request(
-        server.base_url() + config_page.SETTINGS_ROUTE, method="POST", cookie=session,
+        server.url(config_page.SETTINGS_ROUTE), method="POST", cookie=session,
         data=with_csrf(session, form))
     assert status == 303 and "flash=saved" in headers.get("Location", ""), headers
-    saved = device_config.load_device_config(server.state_dir)
+    saved = device_config.load_device_config(server.frame_dir)
     assert (saved["theme"], saved["theme_arriving"], saved["calendar_theme_id"]) == (
         theme_id, theme_id, theme_id)
     for field, page in (
@@ -341,15 +343,15 @@ def test_same_as_departures_and_an_unknown_id_keep_their_existing_meaning(make_a
     def post(extra):
         data = with_csrf(session, dict(base, **extra))
         return http_request(
-            server.base_url() + config_page.SETTINGS_ROUTE, method="POST", cookie=session, data=data)
+            server.url(config_page.SETTINGS_ROUTE), method="POST", cookie=session, data=data)
 
     post({"theme_arriving": "blue", "calendar_theme_id": "yellow"})
     post({"theme_arriving": "", "calendar_theme_id": ""})
-    saved = device_config.load_device_config(server.state_dir)
+    saved = device_config.load_device_config(server.frame_dir)
     assert saved["theme_arriving"] is None and not saved["calendar_theme_id"]
     status, _headers, body = post({"theme": "red_stripe_on_full"})
     assert status == 200 and b"field-error" in body
-    assert device_config.load_device_config(server.state_dir)["theme"] == "red"
+    assert device_config.load_device_config(server.frame_dir)["theme"] == "red"
 
 
 def test_a_special_look_posts_through_the_rules_route_with_its_theme(make_app_server):
@@ -357,7 +359,7 @@ def test_a_special_look_posts_through_the_rules_route_with_its_theme(make_app_se
     to the rules route; its extra script-only choices are ignored, and the saved rule shows in
     the list with its look read back"""
     server = make_app_server()
-    device_config.save_device_config(server.state_dir, layout="classic")
+    device_config.save_device_config(server.frame_dir, layout="classic")
     session = login(server)
     form = {
         "rule_kind": colour_rules.RULE_KIND_PREFIX, "rule_key": "vlg",
@@ -365,10 +367,10 @@ def test_a_special_look_posts_through_the_rules_route_with_its_theme(make_app_se
         "rule_look_colour": "blue", "rule_look_background": "paper", "rule_look_stripe": "soft",
     }
     status, headers, _ = http_request(
-        server.base_url() + config_page.RULES_ADD_ROUTE, method="POST", cookie=session,
+        server.url(config_page.RULES_ADD_ROUTE), method="POST", cookie=session,
         data=with_csrf(session, form))
     assert status == 303 and "flash=rule_added" in headers.get("Location", ""), headers
-    rows = colour_rules.rule_rows(colour_rules.load_colour_rules(server.state_dir))
+    rows = colour_rules.rule_rows(colour_rules.load_colour_rules(server.frame_dir))
     assert [row[:3] for row in rows] == [(colour_rules.RULE_KIND_PREFIX, "VLG", "band_blue_light")]
     _s, _h, body = get(server, "/display/special-looks", cookie=session)
     row = parse_html(body.decode("utf-8")).select_one("li.rule-row")

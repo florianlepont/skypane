@@ -11,7 +11,7 @@ import os
 import sqlite3
 
 from companion import app, auth, static_files
-from companion_app_server import http_request, login, with_csrf
+from companion_app_server import InProcessAppServer, http_request, login, with_csrf
 from server import fleet_db, fleet_sessions
 
 
@@ -121,11 +121,15 @@ def test_an_unreadable_fleet_db_answers_503_on_gated_routes_only(app_server_in_p
     assert b"/login/auth0" in body
 
 
-def test_a_static_asset_request_does_not_create_fleet_db(app_server_in_process):
-    server = app_server_in_process
-    route = next(iter(static_files.STATIC_ROUTES))
-    assert http_request(server.url(route))[0] == 200
-    assert not os.path.exists(fleet_db.fleet_db_path(server.state_dir))
+def test_a_static_asset_request_does_not_create_fleet_db(tmp_path):
+    # A root with no frame has no fleet.db; serving an asset must not make one.
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
+    try:
+        route = next(iter(static_files.STATIC_ROUTES))
+        assert http_request(server.url(route))[0] == 200
+        assert not os.path.exists(fleet_db.fleet_db_path(server.state_dir))
+    finally:
+        server.stop()
 
 
 def test_a_user_role_session_gets_the_unknown_path_404_on_admin_routes(app_server_in_process):

@@ -14,6 +14,7 @@ import companion_markup
 from companion import auth
 from companion.pages import health_page, system_cards, system_list
 from server import history_db
+from skypane_default_frame import frame_dir
 
 # Built by the card helper before the list existed: the markup of a topic card must not move.
 BACKUP_CARD = (
@@ -163,8 +164,7 @@ def _ago(**delta):
 
 def _seed_system(state_dir):
     """A frame that checked in, one route directory that failed (a warning tile) and answers."""
-    import os
-    os.makedirs(state_dir, exist_ok=True)
+    state_dir = frame_dir(state_dir)
     with history_db.open_db(state_dir) as conn:
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
         history_db.record_route_lookups(conn, _ago(hours=3), [("vrs", "found")] * 5)

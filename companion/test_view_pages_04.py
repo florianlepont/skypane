@@ -30,6 +30,7 @@ import health_page_composition
 from companion_app_server import get, login, served_stylesheet
 from companion_markup import declarations_for, parse_html, rules_with_selector
 from server import device_config, history_db
+from skypane_default_frame import frame_dir
 from skypane_test_support import REPO_ROOT, child_env
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -961,7 +962,8 @@ def test_frame_state_is_view_free_and_localises_its_own_copy():
 
 # --- End-to-end HTTP round trips -----------------------------------------
 
-def _seed_view_pages_e2e_fixture(state_dir):
+def _seed_view_pages_e2e_fixture(root):
+    state_dir = frame_dir(root)
     vp.seed_runway_events(state_dir, [
         {"ts": "2026-08-27T10:00:00+00:00", "hex": "e2e001", "callsign": "E2E001"},
     ])

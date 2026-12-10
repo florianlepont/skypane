@@ -456,7 +456,7 @@ _FRENCH_PAGE_CASES = (
 def test_authenticated_page_renders_in_french(route, needle, label, french_render_server, french_session):
     _session_cookie, lang_cookie = french_session
     status, _headers, body = companion_app_server.http_request(
-        french_render_server.base_url() + route, cookie=lang_cookie)
+        french_render_server.url(route), cookie=lang_cookie)
     text = body.decode("utf-8", "replace")
     assert status == 200, "GET %s under lang=fr returned %d, expected 200" % (route, status)
     assert needle in text, "GET %s under lang=fr did not contain %r" % (route, needle)

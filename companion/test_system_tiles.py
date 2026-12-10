@@ -8,9 +8,9 @@ import re
 import pytest
 
 import fleet_console_support as fx
-from companion import auth, health_signals, prefs
+from companion import auth, device_scope, health_signals, prefs
 from companion.test_view_pages_helpers import seed_runway_events
-from server import history_db
+from server import device_dirs, history_db
 
 PATH = "/fleet?view=system"
 
@@ -22,19 +22,32 @@ def _english():
     prefs.set_request_prefs(lang="en")
 
 
-def _seed(server, tmp_path, monkeypatch, disagree=True, backup=True):
-    fx.seed_fleet(server.state_dir)
-    now = datetime.datetime.now(datetime.timezone.utc)
+def _frame_dirs(state_dir):
+    return [
+        device_dirs.resolve_state_dir(state_dir, device.state_path)
+        for device in device_scope.load_devices(state_dir)]
+
+
+def _seed_history(frame_dir, now, disagree):
     events = [dict(
         ts=(now - datetime.timedelta(minutes=10 + 20 * i)).isoformat(), hex="39%04x" % i,
         callsign="AFR%03d" % i, aircraft_type="A320", confirmed_state="confirmed",
         corroborated=False if (disagree and i % 5 == 0) else True, route_source="adsb",
         airline="Air France", origin="LFPO", destination="LFPG") for i in range(20)]
-    seed_runway_events(server.state_dir, events)
-    with history_db.open_db(server.state_dir) as conn:
+    seed_runway_events(frame_dir, events)
+    with history_db.open_db(frame_dir) as conn:
         history_db.set_meta(
             conn, history_db.META_LAST_PIPELINE_RUN,
             (now - datetime.timedelta(seconds=40)).isoformat())
+
+
+def _seed(server, tmp_path, monkeypatch, disagree=True, backup=True):
+    fx.seed_fleet(server.state_dir)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    # The System page reads the first frame by name then id; every frame of
+    # the fleet gets the same history, so which one is first does not matter.
+    for frame_dir in _frame_dirs(server.state_dir):
+        _seed_history(frame_dir, now, disagree)
     if backup:
         stamp = (now - datetime.timedelta(hours=2)).strftime("%Y%m%dT%H%M%SZ")
         marker = tmp_path / "marker"

@@ -169,7 +169,7 @@ CALENDAR_URL = "https://csrf.example/feed.ics?token=CSRFTOKEN"
 @pytest.fixture
 def live(app_server_in_process):
     server = app_server_in_process
-    state = server.state_dir
+    state = server.frame_dir
     colour_rules.add_rule(state, "callsign", "ZZR9999", "grey")
     manual_resolutions.add_entry(state, "ABC", "Abc Air", now="2026-01-01T00:00:00+00:00")
     name_overrides.set_names(state, ["AFR"], "Renamed Air")
@@ -178,7 +178,7 @@ def live(app_server_in_process):
 
 
 def _state_of(server):
-    state = server.state_dir
+    state = server.frame_dir
     return (
         colour_rules.load_colour_rules(state),
         manual_resolutions.load_manual_resolutions(state),
@@ -287,9 +287,9 @@ def _form_tokens(page_html, action_fragment):
     ("/airlines/manage", airlines_page.LIGHTBOX_DELETE_CLASS),
     ("/", "/quick/display"),
     ("/", "/quick/quiet-hours"),
-    ("/fleet?frame=live&tab=settings", "/quick/led"),
-    ("/display", 'action="/settings"'),
-    ("/display/calendar-look", 'action="/settings"'),
+    ("/fleet?frame={frame}&tab=settings", "/quick/led"),
+    ("/display", 'action="/devices/{frame}/settings"'),
+    ("/display/calendar-look", 'action="/devices/{frame}/settings"'),
     ("/account", 'action="/ui-theme"'),
     ("/account", 'action="/ui-lang"'),
     ("/account", 'action="/logout"'),
@@ -300,6 +300,8 @@ def _form_tokens(page_html, action_fragment):
 def test_served_forms_carry_the_requesting_sessions_token(live, page, action):
     cookie = login(live)
     expected = auth.csrf_token(_token_of(cookie))
+    page = page.replace("{frame}", live.frame_id)
+    action = action.replace("{frame}", live.frame_id)
     status, _h, body = http_request(live.url(page), cookie=cookie)
     assert status == 200
     found = _form_tokens(body.decode("utf-8"), action)

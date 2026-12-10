@@ -31,7 +31,7 @@ STAMP = "2026-01-01T00:00:00+00:00"
 @pytest.fixture
 def rig(tmp_path):
     state_dir = str(tmp_path / "state")
-    server = InProcessAppServer(state_dir)
+    server = InProcessAppServer(state_dir, default_frame=False)
     seed = fx.seed_fleet(state_dir)
     cookies = {
         "owner": fx.user_cookie(state_dir, email=fx.OWNER_EMAIL),
@@ -44,7 +44,10 @@ def rig(tmp_path):
         fleet_db.add_co_manager(conn, seed.owned_id, co_id, None)
     finally:
         conn.close()
-    yield Rig(server, seed, cookies)
+    rig = Rig(server, seed, cookies)
+    # What a freshly provisioned frame already holds; edits are measured against it.
+    rig.baseline = rig.stored()
+    yield rig
     server.stop()
 
 
@@ -112,7 +115,7 @@ def test_a_picture_is_replaced_and_a_bad_file_is_refused(rig):
     status, headers = rig.upload("admin", path, b"not an image at all")
     assert (status, _query(headers)[0]) == (303, rig.frame + EDITOR)
     assert _query(headers)[1]["flash"] == ["illustration_not_png"]
-    assert not rig.stored()
+    assert rig.stored() == rig.baseline
     with open(os.path.join(VENDORED, "vueling-airlines.png"), "rb") as handle:
         good = handle.read()
     status, headers = rig.upload("admin", path, good)
@@ -157,7 +160,7 @@ def test_a_refused_picture_says_which_rule_it_broke(rig, case):
     status, headers = rig.upload("admin", path, payload)
     assert (status, _query(headers)[0]) == (303, rig.frame + EDITOR)
     assert _query(headers)[1]["flash"] == [key]
-    assert not rig.stored()
+    assert rig.stored() == rig.baseline
     page = html.unescape(rig.get("admin", rig.frame + EDITOR + "?flash=" + key)[2])
     assert detail in page
 

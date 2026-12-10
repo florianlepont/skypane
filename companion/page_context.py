@@ -403,7 +403,8 @@ def build_page_context(handler, device):
     # resolve_flash_text() before ever being interpolated.
     rule_key = params.get("rule", [None])[0]
     root_state_dir = handler.args.state_dir
-    state_dir = device.state_dir
+    # A fleet with no frame has no device: the page then reads the state root.
+    state_dir = root_state_dir if device is None else device.state_dir
     now = history_db.utc_now_iso()
     # Must run before any Health work below: a fresh per-thread
     # ContextVar defaults to English, so setting the language late

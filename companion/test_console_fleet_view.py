@@ -12,6 +12,7 @@ import pytest
 import fleet_console_support as fx
 from companion import auth, prefs
 from companion.pages import co_managers_card
+from companion_app_server import InProcessAppServer
 from server.pairing import code as pairing_code
 
 
@@ -22,10 +23,12 @@ def _english():
 
 
 @pytest.fixture
-def fleet(app_server_in_process):
-    server = app_server_in_process
+def fleet(tmp_path):
+    # The seeded fleet is the only one: no extra default frame.
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
     seed = fx.seed_fleet(server.state_dir)
-    return server, seed, fx.admin_cookie(server.state_dir)
+    yield server, seed, fx.admin_cookie(server.state_dir)
+    server.stop()
 
 
 def _list(page):

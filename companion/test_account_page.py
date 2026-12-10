@@ -55,6 +55,12 @@ def _get(server, path, cookie=None):
     return status, headers, body.decode("utf-8", "replace")
 
 
+def _get_raw(server, path, cookie=None):
+    """GET `path` exactly as written, never rewritten to a frame's own address."""
+    status, headers, body = http_request(server.base_url() + path, cookie=cookie)
+    return status, headers, body.decode("utf-8", "replace")
+
+
 def _post(server, path, cookie, form=None, referer=None):
     extra = {"Origin": server.base_url()}
     if referer:
@@ -134,7 +140,7 @@ def test_every_admin_get_is_the_same_404_as_an_unknown_path(server, user_cookie)
     paths = _admin_get_paths()
     assert "/airlines/manage" in paths and "/" in paths
     for path in paths:
-        status, headers, body = _get(server, path, user_cookie)
+        status, headers, body = _get_raw(server, path, user_cookie)
         if path in FRAME_PAGES_FOR_FRAMELESS:
             # A user with no frame is sent to the page that offers to add one.
             assert (status, headers["Location"]) == (303, "/account"), path
@@ -194,8 +200,10 @@ def test_user_preference_posts_return_to_account(server, user_cookie, path, refe
 
 def test_admin_preference_return_is_unchanged(server, admin_cookie):
     form = {"ui_theme": "dark"}
-    assert _post(server, "/ui-theme", admin_cookie, form, referer="/airlines/manage")[1]["Location"] == "/airlines/manage"
-    assert _post(server, "/ui-theme", admin_cookie, form, referer="/nowhere")[1]["Location"] == "/"
+    frame_page = "/devices/%s/airlines/manage" % server.frame_id
+    assert _post(server, "/ui-theme", admin_cookie, form, referer="/airlines/manage")[1]["Location"] == frame_page
+    assert _post(server, "/ui-theme", admin_cookie, form, referer="/nowhere")[1]["Location"] == (
+        "/devices/%s/" % server.frame_id)
     assert _post(server, "/ui-theme", admin_cookie, form, referer="/account")[1]["Location"] == "/account"
 
 

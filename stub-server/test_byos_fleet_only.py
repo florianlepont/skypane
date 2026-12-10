@@ -24,7 +24,7 @@ for _p in (REPO_ROOT, HERE, os.path.join(REPO_ROOT, "test-support")):
 
 import byos_server  # noqa: E402
 from server import (  # noqa: E402
-    device_dirs, fleet_db, fleet_migrate, fleet_ops, hardware,
+    device_dirs, fleet_db, fleet_ops, hardware,
 )
 from skypane_frame_server import FrameServer  # noqa: E402
 from skypane_live_state import seed_live_like_state, secret_hash  # noqa: E402
@@ -62,10 +62,9 @@ def servers():
 
 @pytest.fixture
 def fleet(tmp_path):
-    """A migrated fleet.db with a live frame holding a token, a registered
-    frame with no token yet and a pending frame; no legacy file remains."""
+    """A migrated fleet.db with a frame holding a token, a registered frame
+    with no token yet and a pending frame; no legacy file exists."""
     live = seed_live_like_state(str(tmp_path))
-    assert fleet_migrate.main(["--state-dir", live.state_dir, "--owner-email", OWNER]) == 0
     conn = fleet_db.connect(live.state_dir)
     try:
         owner_id = int(fleet_db.get_user_by_email(conn, OWNER)["id"])
@@ -75,15 +74,12 @@ def fleet(tmp_path):
                 conn, FRESH_MAC, secret_hash(FRESH_SECRET), hw_type, owner_id,
                 state_path="auto")
             profile = hardware.get_profile(hw_type, os.environ)
-            device_dirs.record_live_macs(live.state_dir, {live.mac})
             device_dirs.provision_device_dir(
                 live.state_dir, new_id, profile.width, profile.height)
         fleet_ops.register_frame(
             conn, PENDING_MAC, secret_hash(PENDING_SECRET), live_hardware(conn, live.mac), ACTOR)
     finally:
         conn.close()
-    for name in LEGACY_FILES:
-        os.unlink(os.path.join(live.state_dir, name))
     return live
 
 
@@ -128,7 +124,7 @@ def test_unknown_and_malformed_macs_are_refused(fleet, servers):
     assert server.display("")[0] == 401
 
 
-def test_live_frame_keeps_polling_with_its_token(fleet, servers):
+def test_an_enrolled_frame_keeps_polling_with_its_token(fleet, servers):
     server = servers(fleet.state_dir)
     status, doc = server.display(fleet.token)
     assert status == 200

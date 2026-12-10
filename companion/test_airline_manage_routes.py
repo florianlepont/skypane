@@ -37,13 +37,13 @@ class Rig:
 
     def get(self, who, path):
         status, headers, body = http_request(
-            self.server.url(path), cookie=self.cookies.get(who))
+            self.server.base_url() + path, cookie=self.cookies.get(who))
         return status, headers, body.decode("utf-8", "replace")
 
     def post(self, who, path, form):
         cookie = self.cookies.get(who)
         status, headers, body = http_request(
-            self.server.url(path), method="POST", cookie=cookie,
+            self.server.base_url() + path, method="POST", cookie=cookie,
             data=with_csrf(cookie, form),
             extra_headers={"Origin": self.server.base_url()})
         return status, headers, body.decode("utf-8", "replace")
@@ -60,7 +60,7 @@ class Rig:
 @pytest.fixture
 def rig(tmp_path):
     state_dir = str(tmp_path / "state")
-    server = InProcessAppServer(state_dir)
+    server = InProcessAppServer(state_dir, default_frame=False)
     seed = fx.seed_fleet(state_dir)
     cookies = {
         "owner": fx.user_cookie(state_dir, email=fx.OWNER_EMAIL),

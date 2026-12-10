@@ -23,6 +23,7 @@ import companion.wake as wake
 from companion_app_server import served_asset, served_stylesheet
 from companion_markup import css_rules, custom_properties, declarations_for, parse_html, rules_with_selector
 from server import device_config, history_db
+from skypane_default_frame import frame_dir
 
 
 # --- module-scoped read-only server, for the served-CSS/JS checks only -----
@@ -365,14 +366,24 @@ def test_no_anomaly_banner_when_all_healthy(tmp_path):
         "did not expect the anomaly banner when every signal is healthy")
 
 
+def _fleet_ctx(root, now_value=None):
+    """A page context over a fleet root holding one frame, plus that frame's
+    directory (where its history is seeded): the System view reads the root's
+    frames."""
+    frame = frame_dir(str(root))
+    context = shp.ctx(frame, now_value=now_value)
+    context["root_state_dir"] = str(root)
+    return frame, context
+
+
 def test_stale_pipeline_shows_banner_exactly_once(tmp_path):
     """a stale ADS-B pipeline shows the System view's banner copy exactly once"""
-    state_dir = str(tmp_path)
+    state_dir, context = _fleet_ctx(tmp_path, shp.iso(shp.now()))
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{
         history_db.META_LAST_PIPELINE_RUN: shp.ago(health_page.STALE_PIPELINE_ERROR_S + 60)})
-    rendered = health_page.system_html(shp.ctx(state_dir, now_value=shp.iso(now)))
+    rendered = health_page.system_html(context)
     count = rendered.count(health_page.ANOMALY_BANNER_TEXT)
     assert count == 1, "expected the banner copy exactly once, found %d" % count
 
@@ -388,9 +399,9 @@ def test_unreadable_database_degrades_without_raising(tmp_path):
 
 def test_source_fault_set_shows_landing_explanation(tmp_path):
     """with the source-fault meta key set, the System view shows the explanation"""
-    state_dir = str(tmp_path)
+    state_dir, context = _fleet_ctx(tmp_path)
     shp.seed_meta(state_dir, **{history_db.META_SOURCE_FAULT: "True"})
-    rendered = health_page.system_html(shp.ctx(state_dir))
+    rendered = health_page.system_html(context)
     assert health_page.SOURCE_FAULT_HEADING in rendered, (
         "expected the CFG-05 landing explanation when the source-fault flag is set")
 
@@ -1010,14 +1021,14 @@ def test_nested_heading_tier_promoted_to_sans_semibold_emphasis_role(tmp_path, c
     when it renders, and style.css's nested-heading rule declares the sans family, the Body size (16px)
     and the semibold weight explicitly (plus its retained bottom margin), sitting below a
     .text-heading section-heading tier confirmed still 22px/regular at the token level too"""
-    state_dir = str(tmp_path)
     now = shp.now()
+    state_dir, context = _fleet_ctx(tmp_path, shp.iso(now))
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_SOURCE_FAULT: "True"})
     # Seed one runway event so the identification row still carries a table,
     # unrelated to what this check is actually about.
     shp.seed_runway_events(state_dir, [{"ts": shp.iso(now), "hex": "abc123", "route_source": "fresh_hit"}])
-    rendered = health_page.system_html(shp.ctx(state_dir, now_value=shp.iso(now)))
+    rendered = health_page.system_html(context)
 
     assert "page-section--nested" not in rendered, (
         "expected no page-section--nested block: the unresolved-prefix card is gone")

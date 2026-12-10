@@ -16,6 +16,7 @@ from companion import auth, prefs
 from companion_app_server import http_request, with_csrf
 from fake_auth0 import MGMT_TOKEN
 from server import fleet_db
+from skypane_default_frame import OWNER_EMAIL as DEFAULT_FRAME_OWNER
 
 NEW_EMAIL = "new.person@example.test"
 LINK_RE = re.compile(r"http://127\.0\.0\.1:\d+/lo/reset\?ticket=[A-Za-z0-9_-]+")
@@ -226,6 +227,8 @@ def test_the_row_menu_offers_a_new_invitation_only_to_a_person_who_has_not_signe
     page = fx.get(server, cookie, "/users")[2]
     forms = re.findall(
         r'<form method="post" action="/users/invite"[^>]*>(.*?)</form>', page, re.S)
+    # The server's own default frame belongs to one more user who never signed in.
+    forms = [f for f in forms if 'value="%s"' % DEFAULT_FRAME_OWNER not in f]
     assert len(forms) == 3  # the waiting user, the second administrator and the idle user
     waiting = [f for f in forms if 'value="%s"' % fx.USER_EMAIL in f]
     assert len(waiting) == 1 and "Send a new invitation" in waiting[0]

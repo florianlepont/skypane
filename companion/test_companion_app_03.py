@@ -1280,7 +1280,7 @@ _NO_JS_CONTROL_REGISTRY = (
         "field": "wake_interval_min",
         "form": config_page.SETTINGS_FORM_ID,
         "form_assoc": "enclosing",
-        "page_route": "/fleet?frame=live",
+        "page_route": "/fleet?frame={frame}",
         "render": lambda: config_page.wake_interval_group(600),
     },
     {
@@ -1371,12 +1371,12 @@ def test_no_js_control_contract_holds_for_every_registered_control(make_app_serv
     wrapper rendered outside the gate, and a value held by a div instead of a native input)"""
     server = make_app_server(fake_providers=True)
     session = login(server)
-    base = server.base_url()
     page_cache = {}
 
     def fetch_page(route):
         if route not in page_cache:
-            status, _headers, body = http_request(base + route, cookie=session)
+            status, _headers, body = http_request(
+                server.url(route.replace("{frame}", server.frame_id)), cookie=session)
             page_cache[route] = body.decode("utf-8") if status == 200 else None
         return page_cache[route]
 
@@ -1397,7 +1397,7 @@ def test_no_js_control_contract_holds_for_every_registered_control(make_app_serv
             "control": "fixture", "plan": "25-01-PLAN.md Task 4",
             "wrapper_attr": gate_attr, "field": field,
             "form": config_page.SETTINGS_FORM_ID, "form_assoc": "enclosing",
-            "page_route": "/fleet?frame=live", "render": render,
+            "page_route": "/fleet?frame={frame}", "render": render,
         }
 
     good = fixture(lambda: real_group + wrapper_ok)

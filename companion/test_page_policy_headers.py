@@ -41,7 +41,8 @@ class Rig:
         return "/devices/%s" % self.fleet.owner_device
 
     def get(self, who, path):
-        return http_request(self.server.url(path), cookie=self.cookies[who])
+        # Requested exactly as given: an un-prefixed address stays un-prefixed.
+        return http_request(self.server.base_url() + path, cookie=self.cookies[who])
 
     def post(self, who, path, form, csrf=True):
         cookie = self.cookies[who]

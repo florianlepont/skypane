@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Device-aware dispatch: a request under /devices/<id>/ reads that device's
-directory only; an unknown id is a 404 page; the live frame's un-prefixed
-URLs keep reading the root. Real app subprocess over a seeded two-device fleet.
+directory only; an unknown id is a 404 page; an un-prefixed page address sends
+a signed-in user to their own frame's prefixed page. Real app subprocess over a
+seeded multi-frame fleet.
 """
 import os
 
@@ -14,7 +15,7 @@ from server import fleet_db, history_db
 UNKNOWN_ID = "d_00000000"
 CALLSIGN_A = "ZZA1111"
 CALLSIGN_B = "ZZB2222"
-CALLSIGN_LIVE = "ZZL3333"
+CALLSIGN_FIRST = "ZZL3333"
 FW_A = "9.1.1-devA"
 BATTERY_A_TEXT = "3777 mV"
 
@@ -37,7 +38,7 @@ def fleet_app(make_app_server):
     def seed_extra(fleet):
         _seed_history(fleet.dev_a.state_dir, CALLSIGN_A, FW_A)
         _seed_history(fleet.dev_b.state_dir, CALLSIGN_B)
-        _seed_history(fleet.live.state_dir, CALLSIGN_LIVE)
+        _seed_history(fleet.live.frame_dir, CALLSIGN_FIRST)
         gallery = os.path.join(fleet.dev_a.state_dir, "gallery")
         os.makedirs(gallery, exist_ok=True)
         with open(os.path.join(gallery, "only-a.png"), "wb") as fh:
@@ -57,7 +58,7 @@ def test_device_flights_page_reads_only_that_devices_history(fleet_app):
     status, _, page = _get(server, "/devices/%s/flights" % fleet.dev_a.id, cookie)
     assert status == 200
     assert CALLSIGN_A in page
-    assert CALLSIGN_B not in page and CALLSIGN_LIVE not in page
+    assert CALLSIGN_B not in page and CALLSIGN_FIRST not in page
 
 
 def test_device_health_isolation(fleet_app):
@@ -77,20 +78,20 @@ def test_device_pages_render_for_a_known_device(fleet_app, route):
     assert status == 200
 
 
-def test_live_frame_pages_still_read_the_root(fleet_app):
+def test_the_first_frame_reads_only_its_own_directory(fleet_app):
     server, fleet, cookie = fleet_app
     status, _, page = _get(server, "/devices/%s/flights" % fleet.live.id, cookie)
     assert status == 200
-    assert CALLSIGN_LIVE in page
+    assert CALLSIGN_FIRST in page
     assert CALLSIGN_A not in page and CALLSIGN_B not in page
 
 
-def test_unknown_device_id_is_a_404_page_not_the_live_frame(fleet_app):
+def test_unknown_device_id_is_a_404_page_not_another_frame(fleet_app):
     server, _fleet, cookie = fleet_app
     for route in ("/health", "/flights", "/display", "/"):
         status, _, page = _get(server, "/devices/%s%s" % (UNKNOWN_ID, route), cookie)
         assert status == 404, route
-        assert CALLSIGN_LIVE not in page
+        assert CALLSIGN_FIRST not in page
 
 
 def test_login_under_a_device_prefix_is_a_404(fleet_app):
@@ -155,11 +156,11 @@ def test_legacy_redirects_keep_the_device_prefix(fleet_app, legacy, target):
 
 def test_history_scope_is_opened_on_the_device_directory(fleet_app):
     server, fleet, cookie = fleet_app
-    # The root history.db has only the live callsign; a page that showed
-    # dev_a's callsign must have read dev_a's own history.db.
+    # The first frame's history.db has only its own callsign; a page that
+    # showed dev_a's callsign must have read dev_a's own history.db.
     assert os.path.exists(history_db.history_db_path(fleet.dev_a.state_dir))
     _, _, page = _get(server, "/devices/%s/flights" % fleet.dev_a.id, cookie)
-    assert CALLSIGN_A in page and CALLSIGN_LIVE not in page
+    assert CALLSIGN_A in page and CALLSIGN_FIRST not in page
 
 
 def test_reading_a_device_page_changes_no_data_file(fleet_app):

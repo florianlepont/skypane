@@ -184,12 +184,10 @@ def test_a_user_still_cannot_post_to_a_frame_they_do_not_own(rig):
     assert rig.config(rig.fleet.b1) == before
 
 
-def test_the_live_frame_form_is_still_refused_for_a_user(rig):
+def test_a_user_cannot_post_to_the_first_frame_when_an_admin_owns_it(rig):
     mine = rig.add_location("Alpha Place", rig.fleet.a_id)
-    status, _headers, _body = http_request(
-        rig.server.url("/settings"), method="POST",
-        data=with_csrf(rig.cookies["a"], {"scope": "display", "location_id": str(mine)}),
-        cookie=rig.cookies["a"], extra_headers={"Origin": rig.server.base_url()})
+    status, _headers, _body = rig.save_display(
+        rig.fleet.live, "a", location_id=str(mine))
     assert status == 404
     assert rig.location_of(rig.fleet.live) is None
 

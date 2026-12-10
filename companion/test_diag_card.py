@@ -13,6 +13,7 @@ import diag_seed
 import fleet_console_support as fx
 from companion import auth, diag_view, prefs
 from companion.pages import diag_card
+from companion_app_server import InProcessAppServer
 from server import device_dirs
 
 NBSP = "\u00a0"
@@ -27,10 +28,12 @@ def _english():
 
 
 @pytest.fixture
-def fleet(app_server_in_process):
-    server = app_server_in_process
+def fleet(tmp_path):
+    """A server over a fleet of its own: no default frame next to the seeded ones."""
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
     seed = fx.seed_fleet(server.state_dir)
-    return server, seed, fx.admin_cookie(server.state_dir)
+    yield server, seed, fx.admin_cookie(server.state_dir)
+    server.stop()
 
 
 def _ago(**delta):
@@ -38,10 +41,8 @@ def _ago(**delta):
     return moment.strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
 
-def _frame_dir(server, frame_id, live_id):
-    """The state directory of a seeded frame: the root for the live frame."""
-    if frame_id == live_id:
-        return server.state_dir
+def _frame_dir(server, frame_id):
+    """The state directory of a seeded frame."""
     return os.path.join(server.state_dir, device_dirs.state_path_for(frame_id))
 
 
@@ -78,7 +79,7 @@ def _seed(fleet, frame, ts, header, **kwargs):
     server, seed, _cookie = fleet
     frame_id = getattr(seed, frame + "_id")
     diag_seed.seed_report(
-        _frame_dir(server, frame_id, seed.live_id), ts, header, **kwargs)
+        _frame_dir(server, frame_id), ts, header, **kwargs)
 
 
 def _row(rows, label):
@@ -181,7 +182,7 @@ def test_the_not_reported_sentence_in_french(fleet):
 
 def test_a_frame_whose_reports_were_all_refused_shows_count_and_age(fleet):
     server, seed, _cookie = fleet
-    directory = _frame_dir(server, seed.owned_id, seed.live_id)
+    directory = _frame_dir(server, seed.owned_id)
     diag_seed.seed_refused(directory, _ago(hours=5), battery_mv=3801)
     diag_seed.seed_refused(directory, _ago(hours=3), battery_mv=3802)
     diag_seed.seed_refused(directory, _ago(hours=1), battery_mv=3803)
@@ -194,7 +195,7 @@ def test_a_frame_whose_reports_were_all_refused_shows_count_and_age(fleet):
 
 def test_one_refusal_reads_in_the_singular_and_in_french(fleet):
     server, seed, _cookie = fleet
-    directory = _frame_dir(server, seed.owned_id, seed.live_id)
+    directory = _frame_dir(server, seed.owned_id)
     diag_seed.seed_refused(directory, _ago(hours=2))
     assert _rows(_block(_page(fleet, "owned")))[0][1] == "1 report refused"
     french = _rows(_block(_page(fleet, "owned", "fr")))[0]

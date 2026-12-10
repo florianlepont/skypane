@@ -15,7 +15,7 @@ import urllib.parse
 import pytest
 
 import companion.app as app_module
-from companion import device_scope, flash, i18n, layout, prefs
+from companion import flash, i18n, layout, prefs
 from companion_app_server import get, http_request, login, served_asset, with_csrf
 from companion_markup import flash_toast, parse_html, toast_title_detail
 from server import device_config, history_db
@@ -49,6 +49,11 @@ def server(module_app_server_factory):
 @pytest.fixture(scope="module")
 def session(server):
     return login(server)
+
+
+def _scoped(server, route):
+    """The device-scoped form of an un-prefixed page route, as the page links to it."""
+    return "/devices/%s%s" % (server.frame_id, route)
 
 
 def _page(server, session, path, lang="en"):
@@ -123,7 +128,7 @@ def test_served_flash_toast_carries_its_tone_role_glyph_and_dismiss_link(
     assert prefix == i18n.t(layout.TOAST_TONE_PREFIX_TEXT[tone]), (
         "expected the spoken tone prefix, got %r" % prefix)
     dismiss = toast.select_one("a.toast__dismiss")
-    assert dismiss.attrs.get("href") == "%s?keep=1" % route, (
+    assert dismiss.attrs.get("href") == "%s?keep=1" % _scoped(server, route), (
         "expected the dismiss link to reload %s without ?flash=, keeping every other "
         "parameter, got %r" % (route, dismiss.attrs.get("href")))
     assert dismiss.attrs.get("aria-label") == i18n.t(layout.TOAST_DISMISS_TEXT)
@@ -222,7 +227,7 @@ def test_dismiss_link_reloads_the_page_without_the_toast(server, session):
     body = _page(server, session, "/airlines/manage?resolve=ABC&flash=%s&rule=AFR1"
                  % flash.FLASH_KEY_RULE_ADDED)
     href = flash_toast(body).select_one("a.toast__dismiss").attrs["href"]
-    assert href == "/airlines/manage?resolve=ABC", "expected only resolve= kept, got %r" % href
+    assert href == _scoped(server, "/airlines/manage?resolve=ABC"), "expected only resolve= kept, got %r" % href
     assert flash_toast(_page(server, session, href)) is None
 
 
@@ -248,7 +253,8 @@ def test_actions_are_real_controls_that_work_without_scripts(server, session):
             (flash.FLASH_KEY_LED_ON, app_module.QUICK_LED_ROUTE, "off")):
         toast = flash_toast(_page(server, session, "/?flash=%s" % key))
         form = toast.select_one("form.toast__action-form")
-        assert form.attrs.get("method") == "post" and form.attrs.get("action") == route
+        assert form.attrs.get("method") == "post" and (
+            form.attrs.get("action") == _scoped(server, route))
         fields = {node.attrs["name"]: node.attrs["value"] for node in form.select("input")}
         token = fields.pop("csrf_token", "")
         assert fields == {"state": state, "return_to": "/"}, "%s: got %r" % (key, fields)
@@ -266,7 +272,7 @@ def test_undo_round_trip_without_scripts(make_app_server):
     server = make_app_server(fake_providers=True)
     cookie = login(server)
     status, headers, _ = http_request(
-        server.base_url() + app_module.QUICK_QUIET_HOURS_ROUTE, method="POST", cookie=cookie,
+        server.url(app_module.QUICK_QUIET_HOURS_ROUTE), method="POST", cookie=cookie,
         data=with_csrf(cookie, {"state": "on", "return_to": "/"}))
     assert status == 303
     _s, _h, body = get(server, headers["Location"], cookie=cookie)
@@ -275,14 +281,15 @@ def test_undo_round_trip_without_scripts(make_app_server):
     status, headers, _ = http_request(
         server.base_url() + form.attrs["action"], method="POST", cookie=cookie,
         data=urllib.parse.urlencode(fields).encode())
-    assert status == 303 and headers["Location"] == "/?flash=%s" % flash.FLASH_KEY_QUIET_OFF
-    assert device_config.load_device_config(server.state_dir)["quiet_hours_enabled"] is False
+    assert status == 303 and headers["Location"] == _scoped(
+        server, "/?flash=%s" % flash.FLASH_KEY_QUIET_OFF)
+    assert device_config.load_device_config(server.frame_dir)["quiet_hours_enabled"] is False
 
 
 def test_toast_hooks_render_only_on_the_flash_toast_not_on_persistent_states(server, session):
     """a persistent warnings banner (the System view's anomaly) carries neither the toast.js hook nor a
     dismiss control nor a timer, so it can never be hidden by script"""
-    with history_db.open_db(device_scope.live_device(server.state_dir).state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
     body = _page(server, session, "/fleet?view=system")
     doc = parse_html(body)

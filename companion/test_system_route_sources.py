@@ -22,6 +22,7 @@ import companion_app_server  # noqa: E402
 import companion_markup  # noqa: E402
 from companion import auth  # noqa: E402
 from server import history_db  # noqa: E402
+from skypane_default_frame import frame_dir  # noqa: E402
 
 TEXT = {
     "en": {
@@ -77,7 +78,7 @@ def _seed_degraded(state_dir):
 
 
 def _system(make_app_server, seed, lang):
-    server = make_app_server(seed=seed)
+    server = make_app_server(seed=lambda d: seed(frame_dir(d)))
     cookie = "%s; %s=%s" % (companion_app_server.login(server), auth.UI_LANG_COOKIE_NAME, lang)
     code, _, body = companion_app_server.get(server, "/fleet?view=system", cookie=cookie)
     assert code == 200
@@ -167,7 +168,7 @@ def test_the_topics_follow_identification_and_precede_the_backup(make_app_server
 
 
 def test_the_route_topics_are_not_on_the_battery_view(make_app_server):
-    server = make_app_server(seed=_seed_degraded)
+    server = make_app_server(seed=lambda d: _seed_degraded(frame_dir(d)))
     cookie = companion_app_server.login(server)
     _code, headers, _ = companion_app_server.get(server, "/update", cookie=cookie)
     code, _, body = companion_app_server.get(

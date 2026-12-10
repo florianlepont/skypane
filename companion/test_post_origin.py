@@ -192,7 +192,7 @@ def _read_bytes_or_none(path):
 def test_quick_switch_cross_site_rejected_then_same_origin_applied(app_server):
     cookie = companion_app_server.login(app_server)
 
-    config_path = device_config.device_config_path(app_server.state_dir)
+    config_path = device_config.device_config_path(app_server.frame_dir)
     before = _read_bytes_or_none(config_path)
 
     form = companion_app_server.with_csrf(cookie, {
@@ -214,4 +214,4 @@ def test_quick_switch_cross_site_rejected_then_same_origin_applied(app_server):
     after = _read_bytes_or_none(config_path)
     assert after is not None
     assert after != before
-    assert device_config.load_device_config(app_server.state_dir)["display_enabled"] is False
+    assert device_config.load_device_config(app_server.frame_dir)["display_enabled"] is False

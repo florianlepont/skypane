@@ -99,11 +99,11 @@ def test_frame_mac_is_the_registered_address_of_the_frame(rig):
     assert firmware_frames.frame_mac(root, devices[fleet.dev_b.id]) == fleet.dev_b.mac
 
 
-def test_frame_mac_is_none_for_the_synthetic_live_frame(tmp_path):
-    root = str(tmp_path)
-    live = device_scope.live_device(root)
-    assert live.id == device_scope.LIVE_ID
-    assert firmware_frames.frame_mac(root, live) is None
+def test_frame_mac_of_the_first_frame_is_its_registered_address_too(rig):
+    ctx, fleet, devices = rig
+    first = device_scope.default_device(ctx["root_state_dir"])
+    assert first.id == fleet.live.id
+    assert firmware_frames.frame_mac(ctx["root_state_dir"], first) == fleet.live.mac
 
 
 def test_frame_mac_is_none_for_a_frame_without_a_row(rig):
@@ -151,10 +151,9 @@ def test_a_frame_that_never_reported_has_nothing_due(rig):
     assert facts["last_result"] is None
 
 
-def test_the_synthetic_live_frame_has_nothing_due(tmp_path):
-    root = str(tmp_path)
-    ctx = {"state_dir": root, "root_state_dir": root, "now": NOW}
-    facts = firmware_frames.frame_update_for(ctx, device_scope.live_device(root))
+def test_the_first_frame_without_a_report_has_nothing_due(rig):
+    ctx, fleet, devices = rig
+    facts = firmware_frames.frame_update_for(ctx, devices[fleet.live.id])
     assert (facts["running_version"], facts["owner_state"]) == (None, "none")
 
 

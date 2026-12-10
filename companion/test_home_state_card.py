@@ -19,6 +19,7 @@ from companion import auth
 from companion.pages import home_page, home_state
 from companion_app_server import http_request, login, with_csrf
 from companion_markup import parse_html
+from skypane_default_frame import frame_dir
 from server import device_config, history_db
 
 NOW = "2026-08-27T12:00:00+00:00"
@@ -348,10 +349,10 @@ def test_post_round_trip_persists_flashes_and_returns_to_home(make_app_server):
         body = with_csrf(
             cookie, {layout.QUICK_STATE_FIELD: state, "return_to": layout.HOME_ROUTE})
         status, headers, _ = http_request(
-            server.base_url() + "/quick/display", method="POST", cookie=cookie, data=body)
+            server.url("/quick/display"), method="POST", cookie=cookie, data=body)
         assert status == 303
-        assert headers.get("Location") == "/?flash=%s" % flash
-        assert device_config.load_device_config(server.state_dir)["display_enabled"] is expected
+        assert headers.get("Location") == "/devices/%s/?flash=%s" % (server.frame_id, flash)
+        assert device_config.load_device_config(server.frame_dir)["display_enabled"] is expected
         status, _headers, page = http_request(
             server.base_url() + headers["Location"], cookie=cookie)
         html = page.decode("utf-8")
@@ -367,7 +368,7 @@ def test_home_page_flash_is_translated(make_app_server):
     server = make_app_server(fake_providers=True)
     cookie = _lang_cookie(login(server), "fr")
     status, _headers, page = http_request(
-        server.base_url() + "/?flash=display_off", cookie=cookie)
+        server.url("/?flash=display_off"), cookie=cookie)
     assert status == 200 and "Écran éteint" in page.decode("utf-8")
 
 
@@ -375,12 +376,13 @@ def test_a_rejected_state_value_changes_nothing(make_app_server):
     """a crafted state value redirects back to Home with the failure flash and writes nothing"""
     server = make_app_server(fake_providers=True)
     cookie = login(server)
-    before = device_config.load_device_config(server.state_dir)
+    before = device_config.load_device_config(server.frame_dir)
     body = with_csrf(cookie, {"state": "toggle", "return_to": "/"})
     status, headers, _ = http_request(
-        server.base_url() + "/quick/display", method="POST", cookie=cookie, data=body)
-    assert status == 303 and headers.get("Location") == "/?flash=quick_failed"
-    assert device_config.load_device_config(server.state_dir) == before
+        server.url("/quick/display"), method="POST", cookie=cookie, data=body)
+    assert status == 303 and headers.get("Location") == (
+        "/devices/%s/?flash=quick_failed" % server.frame_id)
+    assert device_config.load_device_config(server.frame_dir) == before
 
 
 def _dash(svg, class_name):
@@ -436,10 +438,10 @@ def test_served_home_page_carries_no_inline_style(make_app_server):
     """the Home page served to a signed-in reader has no style attribute anywhere (the CSP
     forbids inline styles) and no battery dial, only the battery pill"""
     def seed(state_dir):
-        _seed_battery(state_dir, 3700)
+        _seed_battery(frame_dir(state_dir), 3700)
     server = make_app_server(seed=seed, fake_providers=True)
     cookie = login(server)
-    status, _headers, page = http_request(server.base_url() + "/", cookie=cookie)
+    status, _headers, page = http_request(server.url("/"), cookie=cookie)
     html = page.decode("utf-8")
     assert status == 200 and 'class="%s"' % draw.DRAWING_ARC_VALUE_CLASS not in html
     assert "home-battery__" not in html and "home-battery-pill" in html

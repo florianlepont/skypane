@@ -21,6 +21,7 @@ from companion import illustration_normalize, layout, prefs
 from companion.ui import base as ui_base
 from companion.pages import airlines_page, config_page, health_page, home_page
 import health_page_composition
+from skypane_default_frame import frame_dir
 from companion_app_server import get, login, served_asset, served_stylesheet
 from companion_markup import (
     css_rules, custom_properties, declarations_for, parse_html, rules_with_selector,
@@ -922,7 +923,8 @@ def test_both_tabs_ok_end_to_end(make_app_server):
     data-pause-text/wireToggle pause-branch hooks, and every
     health_page.REFRESH_SWAP_SELECTORS entry verbatim"""
 
-    def _seed(state_dir):
+    def _seed(root):
+        state_dir = frame_dir(root)
         now = shp.now()
         # Two readings, not one — the
         # readout element and its chart only render when at least two

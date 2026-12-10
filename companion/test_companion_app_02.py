@@ -35,6 +35,7 @@ from server.plane import illustrations as server_illustrations
 from server.plane import enrich, manual_resolutions
 from server.plane import render
 import server.device_policy as device_policy
+from skypane_default_frame import seed_default_frame
 from skypane_test_support import REPO_ROOT, child_env
 
 
@@ -525,6 +526,8 @@ class _FakePageContextHandler:
     """
 
     def __init__(self, state_dir):
+        # A page context is always built for a frame.
+        seed_default_frame(state_dir)
         self.path = "/settings"
         self.args = _FakePageContextArgs(state_dir)
         self.headers = _FakePageContextHeaders()

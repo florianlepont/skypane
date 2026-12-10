@@ -20,8 +20,8 @@ SUBROW = re.compile(r'<tr class="airlines-subrow">.*?</tr>(?=<tr class="airlines
 @pytest.fixture
 def editor(app_server_in_process):
     server = app_server_in_process
-    seed_airline_editor(server.state_dir)
     fx.seed_fleet(server.state_dir)
+    seed_airline_editor(server.frame_dir)
     status, _headers, body = fx.get(
         server, fx.admin_cookie(server.state_dir), "/airlines/manage?types=all")
     assert status == 200

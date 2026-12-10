@@ -27,8 +27,12 @@ from server import atomic_io
 from server.firmware import registry as fr
 from skypane_fw_image import build_image
 
-# Where an install or cancel result lands: the served frame's Fleet view.
-_FLEET_LIVE = "/fleet?frame=live&view=versions"
+
+
+def _fleet_view(server):
+    """Where an install or cancel result lands: the served frame's Fleet view."""
+    return "/fleet?frame=%s&view=versions" % server.frame_id
+
 
 _NOW = "2026-09-28T12:00:00+00:00"
 
@@ -135,7 +139,7 @@ def test_install_confirm_page_offers_a_plain_cancel_link_not_a_second_form(serve
     text = body.decode("utf-8")
     assert text.count('action="%s"' % update_page.INSTALL_ROUTE) == 1, (
         "expected exactly one form posting to %r" % (update_page.INSTALL_ROUTE,))
-    assert '<a class="%s" href="%s">' % (update_page._QUIET_BUTTON_CLASS, _FLEET_LIVE.replace("&", "&amp;")) in text
+    assert '<a class="%s" href="%s">' % (update_page._QUIET_BUTTON_CLASS, _fleet_view(server).replace("&", "&amp;")) in text
 
 
 # ==========================================================================
@@ -149,12 +153,12 @@ def test_install_confirm_yes_schedules_and_get_shows_scheduled(server, cookie):
         server, update_page.INSTALL_ROUTE, cookie,
         {"version": _DOWNGRADE_VERSION, "confirm": "yes"})
     assert status == 303
-    assert headers.get("Location") == _FLEET_LIVE
+    assert headers.get("Location") == _fleet_view(server)
     registry = fr.load_registry(server.state_dir)
     assert registry["schedule"]["state"] == "scheduled"
     assert registry["schedule"]["version"] == _DOWNGRADE_VERSION
 
-    status, _headers, body = get(server, _FLEET_LIVE, cookie=cookie)
+    status, _headers, body = get(server, _fleet_view(server), cookie=cookie)
     assert status == 200
     text = body.decode("utf-8")
     assert i18n.t(update_page.STATE_LABELS["scheduled"]) in text
@@ -192,7 +196,7 @@ def test_install_confirm_yes_unknown_version_flashes_failure(server, cookie, ver
     status, headers, _body = _post(
         server, update_page.INSTALL_ROUTE, cookie, {"version": version, "confirm": "yes"})
     assert status == 303
-    assert headers.get("Location", "").startswith(_FLEET_LIVE + "&flash=")
+    assert headers.get("Location", "").startswith(_fleet_view(server) + "&flash=")
     assert fr.load_registry(server.state_dir)["schedule"] == before
 
 
@@ -203,7 +207,7 @@ def test_install_confirm_yes_below_floor_flashes_failure(server, cookie):
         server, update_page.INSTALL_ROUTE, cookie,
         {"version": _FLOOR_VERSION, "confirm": "yes"})
     assert status == 303
-    assert headers.get("Location", "").startswith(_FLEET_LIVE + "&flash=")
+    assert headers.get("Location", "").startswith(_fleet_view(server) + "&flash=")
     assert fr.load_registry(server.state_dir)["schedule"] == before
 
 
@@ -213,7 +217,7 @@ def test_install_confirm_yes_same_as_running_flashes_failure(server, cookie):
         server, update_page.INSTALL_ROUTE, cookie,
         {"version": _RUNNING_VERSION, "confirm": "yes"})
     assert status == 303
-    assert headers.get("Location", "").startswith(_FLEET_LIVE + "&flash=")
+    assert headers.get("Location", "").startswith(_fleet_view(server) + "&flash=")
     assert fr.load_registry(server.state_dir)["schedule"] == before
 
 
@@ -235,7 +239,7 @@ def test_install_confirm_yes_while_busy_flashes_failure_original_schedule_unchan
         {"version": _FLOOR_VERSION, "confirm": "yes"})
     assert status == 303
     location = headers.get("Location", "")
-    assert location.startswith(_FLEET_LIVE + "&flash=")
+    assert location.startswith(_fleet_view(server) + "&flash=")
     assert urllib.parse.unquote(location.split("flash=", 1)[1]) == update_page.FLASH_UPDATE_BUSY, (
         "expected the busy-specific flash key, not the generic schedule-failed one")
     registry = fr.load_registry(server.state_dir)
@@ -258,7 +262,7 @@ def test_install_implausible_version_treated_as_unknown_never_echoed(server, coo
     location = headers.get("Location", "")
     assert hostile not in location
     assert location == "%s&flash=%s" % (
-        _FLEET_LIVE, urllib.parse.quote(update_page.FLASH_UPDATE_SCHEDULE_FAILED))
+        _fleet_view(server), urllib.parse.quote(update_page.FLASH_UPDATE_SCHEDULE_FAILED))
     assert fr.load_registry(server.state_dir)["schedule"] == before
 
     # Follow the redirect: neither the raw value nor its escaped form may
@@ -282,14 +286,14 @@ def test_cancel_with_no_offered_event_redirects_and_clears_schedule(server, cook
         {"version": _DOWNGRADE_VERSION, "confirm": "yes"})
     status, headers, _body = _post(server, update_page.CANCEL_ROUTE, cookie)
     assert status == 303
-    assert headers.get("Location") == _FLEET_LIVE
+    assert headers.get("Location") == _fleet_view(server)
     assert fr.load_registry(server.state_dir)["schedule"] is None
 
 
 def test_cancel_with_nothing_scheduled_is_a_no_op_redirect(server, cookie):
     status, headers, _body = _post(server, update_page.CANCEL_ROUTE, cookie)
     assert status == 303
-    assert headers.get("Location") == _FLEET_LIVE
+    assert headers.get("Location") == _fleet_view(server)
     assert fr.load_registry(server.state_dir)["schedule"] is None
 
 
@@ -302,7 +306,7 @@ def test_cancel_after_offered_event_flashes_failure_schedule_unchanged(server, c
 
     status, headers, _body = _post(server, update_page.CANCEL_ROUTE, cookie)
     assert status == 303
-    assert headers.get("Location", "").startswith(_FLEET_LIVE + "&flash=")
+    assert headers.get("Location", "").startswith(_fleet_view(server) + "&flash=")
     registry = fr.load_registry(server.state_dir)
     assert registry["schedule"]["id"] == schedule_id
     assert registry["schedule"]["state"] == "scheduled"
@@ -448,7 +452,7 @@ def _hidden_types(html):
 
 
 def test_one_relevant_type_shows_no_chooser_and_no_type_field(server, cookie):
-    status, _headers, body = get(server, _FLEET_LIVE, cookie=cookie)
+    status, _headers, body = get(server, _fleet_view(server), cookie=cookie)
     assert status == 200
     html = body.decode("utf-8")
     assert _type_buttons(html) == []
@@ -477,10 +481,10 @@ def test_other_type_page_shows_only_that_types_releases_and_schedule(
     assert 'action="%s"' % update_page.CANCEL_ROUTE not in legacy.decode("utf-8")
 
 
-def test_a_bare_type_query_is_the_legacy_frames_fleet_view(two_type_server, two_type_cookie):
+def test_a_bare_type_query_is_the_frames_fleet_view(two_type_server, two_type_cookie):
     status, headers, _body = get(
         two_type_server, layout.UPDATE_ROUTE + "?type=", cookie=two_type_cookie)
-    assert (status, headers.get("Location")) == (303, _FLEET_LIVE)
+    assert (status, headers.get("Location")) == (303, _fleet_view(two_type_server))
 
 
 def test_unknown_or_malformed_query_type_falls_back_to_legacy(two_type_server, two_type_cookie):
@@ -580,7 +584,7 @@ def test_older_release_above_the_floor_can_be_scheduled_in_each_type(
 
 
 def test_fleet_view_of_a_frame_has_no_chooser(two_type_server, two_type_cookie):
-    status, _headers, body = get(two_type_server, _FLEET_LIVE, cookie=two_type_cookie)
+    status, _headers, body = get(two_type_server, _fleet_view(two_type_server), cookie=two_type_cookie)
     html = body.decode("utf-8")
     assert status == 200
     assert _type_buttons(html) == []
@@ -609,7 +613,7 @@ def test_confirm_page_and_release_list_forms_carry_the_session_token(server, coo
     _status, _headers, body = _post(
         server, update_page.INSTALL_ROUTE, cookie, {"version": _DOWNGRADE_VERSION})
     _assert_token_in_forms(_forms_to(body.decode("utf-8"), update_page.INSTALL_ROUTE), cookie)
-    _status, _headers, page = http_request(server.base_url() + _FLEET_LIVE, cookie=cookie)
+    _status, _headers, page = http_request(server.base_url() + _fleet_view(server), cookie=cookie)
     _assert_token_in_forms(_forms_to(page.decode("utf-8"), update_page.INSTALL_ROUTE), cookie)
 
 
@@ -617,7 +621,7 @@ def test_cancel_form_carries_the_session_token_and_works_with_it(server, cookie)
     _post(
         server, update_page.INSTALL_ROUTE, cookie,
         {"version": _DOWNGRADE_VERSION, "confirm": "yes"})
-    _status, _headers, page = http_request(server.base_url() + _FLEET_LIVE, cookie=cookie)
+    _status, _headers, page = http_request(server.base_url() + _fleet_view(server), cookie=cookie)
     _assert_token_in_forms(_forms_to(page.decode("utf-8"), update_page.CANCEL_ROUTE), cookie)
     assert _post(server, update_page.CANCEL_ROUTE, cookie)[0] == 303
     assert fr.load_registry(server.state_dir)["schedule"] is None

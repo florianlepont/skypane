@@ -316,11 +316,11 @@ def _seed_connected(server, hostnames=("old-calendar.example",)):
     with cah.stubbed_calendar_transport(cah.make_calendar_transport(body=body)):
         for host in hostnames:
             with cah.fake_public_hostname(host):
-                assert calendar_rules.save_calendar_url(server.state_dir, _OLD_URL)
+                assert calendar_rules.save_calendar_url(server.frame_dir, _OLD_URL)
                 code, _registry = calendar_rules.refresh_calendar_registry(
-                    server.state_dir, datetime.now().timestamp(), min_interval_s=0)
+                    server.frame_dir, datetime.now().timestamp(), min_interval_s=0)
                 assert code == calendar_rules.FETCH_OK
-    return calendar_rules.load_calendar_registry(server.state_dir)
+    return calendar_rules.load_calendar_registry(server.frame_dir)
 
 
 def _post_connect(server, session, url, transport):
@@ -341,8 +341,8 @@ def test_replace_reads_the_new_link_before_anything_is_saved(app_server_in_proce
     inner = cah.make_calendar_transport(body=new_body)
 
     def spying_transport(url, timeout):
-        seen["stored_during_fetch"] = calendar_rules.configured_calendar_url(server.state_dir)
-        seen["entries_during_fetch"] = len(calendar_rules.load_calendar_registry(server.state_dir)["entries"])
+        seen["stored_during_fetch"] = calendar_rules.configured_calendar_url(server.frame_dir)
+        seen["entries_during_fetch"] = len(calendar_rules.load_calendar_registry(server.frame_dir)["entries"])
         return inner(url, timeout)
 
     status, headers, _b = _post_connect(server, session, _NEW_URL, spying_transport)
@@ -350,8 +350,8 @@ def test_replace_reads_the_new_link_before_anything_is_saved(app_server_in_proce
     assert "flash=calendar_connect_ok" in headers["Location"]
     assert seen["stored_during_fetch"] == _OLD_URL, "the old link must survive until the new one answered"
     assert seen["entries_during_fetch"] == 2
-    assert calendar_rules.configured_calendar_url(server.state_dir) == _NEW_URL
-    registry = calendar_rules.load_calendar_registry(server.state_dir)
+    assert calendar_rules.configured_calendar_url(server.frame_dir) == _NEW_URL
+    registry = calendar_rules.load_calendar_registry(server.frame_dir)
     assert len(registry["entries"]) == 1 and registry["last_synced_at"]
 
 
@@ -365,11 +365,11 @@ def test_a_failed_replace_leaves_the_old_link_and_flights_untouched(app_server_i
         server, session, _NEW_URL, cah.make_calendar_transport(raise_exc=ConnectionError("boom")))
     assert status == 303
     location = headers["Location"]
-    assert location.startswith("/display/calendar/connect?")
+    assert location.startswith("/devices/%s/display/calendar/connect?" % server.frame_id)
     assert "flash=calendar_connect_failed" in location
     assert "calendar_error=unreachable" in location
-    assert calendar_rules.configured_calendar_url(server.state_dir) == _OLD_URL
-    assert calendar_rules.load_calendar_registry(server.state_dir) == before
+    assert calendar_rules.configured_calendar_url(server.frame_dir) == _OLD_URL
+    assert calendar_rules.load_calendar_registry(server.frame_dir) == before
     status2, _h2, page = http_request(server.base_url() + location, cookie=session)
     assert status2 == 200
     text = page.decode()
@@ -392,8 +392,8 @@ def test_a_non_https_or_empty_paste_is_refused_without_fetching(app_server_in_pr
         assert "flash=calendar_connect_invalid" in headers["Location"], url
         assert "calendar_error=invalid" in headers["Location"], url
     assert calls == [], "a refused link is never fetched"
-    assert calendar_rules.configured_calendar_url(server.state_dir) == _OLD_URL
-    assert calendar_rules.load_calendar_registry(server.state_dir) == before
+    assert calendar_rules.configured_calendar_url(server.frame_dir) == _OLD_URL
+    assert calendar_rules.load_calendar_registry(server.frame_dir) == before
 
 
 def test_connecting_a_first_calendar_with_zero_flights_succeeds_and_reads_as_zero(app_server_in_process):
@@ -419,8 +419,8 @@ def test_the_secret_cannot_be_stored_so_nothing_changes(app_server_in_process, m
         server, session, _NEW_URL, cah.make_calendar_transport(body=cah.ics_body([("AF1", "CDG", "ORY", 2)])))
     assert status == 303 and "flash=calendar_connect_failed" in headers["Location"]
     monkeypatch.undo()
-    assert calendar_rules.configured_calendar_url(server.state_dir) == _OLD_URL
-    assert calendar_rules.load_calendar_registry(server.state_dir) == before
+    assert calendar_rules.configured_calendar_url(server.frame_dir) == _OLD_URL
+    assert calendar_rules.load_calendar_registry(server.frame_dir) == before
 
 
 def test_disconnect_still_needs_the_server_side_confirmation(app_server_in_process):
@@ -432,13 +432,13 @@ def test_disconnect_still_needs_the_server_side_confirmation(app_server_in_proce
     status, _h, body = http_request(
         server.base_url() + config_page.CALENDAR_DISCONNECT_ROUTE, method="POST",
         data=with_csrf(session), cookie=session)
-    assert status == 200 and calendar_rules.calendar_is_configured(server.state_dir)
+    assert status == 200 and calendar_rules.calendar_is_configured(server.frame_dir)
     status, headers, _b = http_request(
         server.base_url() + config_page.CALENDAR_DISCONNECT_ROUTE, method="POST",
         data=with_csrf(session, {"confirm": "yes"}), cookie=session)
     assert status == 303 and "flash=calendar_disconnected" in headers["Location"]
-    assert not calendar_rules.calendar_is_configured(server.state_dir)
-    assert calendar_rules.load_calendar_registry(server.state_dir)["entries"] == []
+    assert not calendar_rules.calendar_is_configured(server.frame_dir)
+    assert calendar_rules.load_calendar_registry(server.frame_dir)["entries"] == []
 
 
 def test_the_connection_page_loads_calendar_connect_js_and_it_is_es5_and_sink_free(

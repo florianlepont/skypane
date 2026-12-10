@@ -2,7 +2,7 @@
 """The reduced user view over the real handlers: a fleet with provisioned
 device directories, no stubbed routes, real session cookies. Proves page and
 derived-image access (owner, another user, admin), the identical 404, and the
-live-frame and selector rules, over HTTP.
+selector rules, over HTTP.
 """
 import json
 import os
@@ -75,7 +75,7 @@ class Rig:
 
     def __init__(self, state_dir, live_owner="admin"):
         self.state_dir = state_dir
-        self.server = InProcessAppServer(state_dir)
+        self.server = InProcessAppServer(state_dir, default_frame=False)
         self.fleet = provision_fleet(state_dir, live_owner=live_owner)
         self.cookies = {
             name: session_cookie_for_state_dir(state_dir, email)
@@ -88,8 +88,10 @@ class Rig:
             headers["Origin"] = self.server.base_url()
             if data is not None and self.cookies[who]:
                 data = data + b"&csrf_token=" + _csrf(self.cookies[who])
+        # The path is requested exactly as given: an un-prefixed page address
+        # stays un-prefixed.
         return http_request(
-            self.server.url(path), method=method, data=data,
+            self.server.base_url() + path, method=method, data=data,
             cookie=self.cookies[who], extra_headers=headers or None)
 
     def get(self, path, who):
@@ -125,7 +127,7 @@ def rig(tmp_path):
 
 
 @pytest.fixture
-def live_rig(tmp_path):
+def first_frame_rig(tmp_path):
     built = Rig(str(tmp_path / "state"), live_owner="a")
     yield built
     built.stop()
@@ -211,22 +213,21 @@ def test_admin_only_frame_routes_are_404_for_users_in_both_forms(rig, path):
         rig.assert_unknown("GET", "/devices/%s%s" % (rig.fleet.a1, path), who)
 
 
-def test_a_user_who_owns_the_live_frame_is_served_under_its_real_id(live_rig):
-    live = live_rig.fleet.live
-    home = live_rig.page("/devices/%s/" % live, "a")
+def test_a_user_who_owns_the_first_listed_frame_is_served_under_its_own_prefix(first_frame_rig):
+    live = first_frame_rig.fleet.live
+    home = first_frame_rig.page("/devices/%s/" % live, "a")
     assert "/devices/%s/" % live in home
-    status, headers, _body = live_rig.get("/", "a")
+    status, headers, _body = first_frame_rig.get("/", "a")
     assert status == 303
-    assert headers["Location"] == "/devices/%s/" % live_rig.fleet.a2
+    assert headers["Location"] == "/devices/%s/" % first_frame_rig.fleet.a2
     pages = ("/", "/display", "/flights", "/airlines")
     for path in pages:
-        body = live_rig.page("/devices/%s%s" % (live, path), "a")
+        body = first_frame_rig.page("/devices/%s%s" % (live, path), "a")
         links = re.findall(r'(?:data-)?href="([^"]*)"', body)
         for target in links:
             assert target not in ("/display", "/flights", "/airlines"), (
                 path, target)
         assert any(t.startswith("/devices/%s" % live) for t in links), path
-        assert 'value="live"' not in body
 
 
 def test_the_frame_sheet_lists_only_the_users_own_frames(rig):
@@ -245,7 +246,7 @@ def test_a_selector_value_naming_a_foreign_frame_is_a_404_that_hides_existence(r
     # answer for an id that exists nowhere: a foreign id must be no different.
     status, _h, unknown_id_body = rig.get("%s?device=%s" % (base, UNKNOWN_ID), "a")
     assert status == 404
-    for value in (rig.fleet.b1, rig.fleet.live, rig.fleet.pending, "live"):
+    for value in (rig.fleet.b1, rig.fleet.live, rig.fleet.pending):
         status, _h, body = rig.get("%s?device=%s" % (base, value), "a")
         assert status == 404, value
         assert body == unknown_id_body, value
@@ -335,11 +336,16 @@ def test_a_crafted_settings_post_to_another_users_frame_is_a_404_and_changes_not
         assert fh.read() == before
 
 
-def test_a_crafted_post_cannot_use_the_unprefixed_live_frame_form(rig):
-    live_before = device_config.load_device_config(rig.state_dir)
+def test_a_crafted_post_cannot_use_the_unprefixed_frame_form(rig):
+    frames = (rig.fleet.a1, rig.fleet.a2, rig.fleet.b1, rig.fleet.live)
+    before = {
+        frame: device_config.load_device_config(device_dir(rig.state_dir, frame))
+        for frame in frames}
     rig.assert_unknown(
         "POST", "/settings", "a", data=_form(wake_interval_s="60", scope="all"))
-    assert device_config.load_device_config(rig.state_dir) == live_before
+    assert before == {
+        frame: device_config.load_device_config(device_dir(rig.state_dir, frame))
+        for frame in frames}
 
 
 def test_user_display_has_no_runway_wake_interval_or_led_control(rig):
@@ -389,7 +395,7 @@ def test_home_has_one_dot_and_no_battery_tile_or_attention_bar_for_either_role(r
 def test_the_system_view_is_the_administrators_alone_and_keeps_its_platform_rows(rig):
     # The System view reads the default frame's own database, and only once
     # that frame has checked in, as the production frame has.
-    default = device_scope.live_device(rig.state_dir)
+    default = device_scope.default_device(rig.state_dir)
     mark_checked_in(rig.state_dir, default.id)
     with history_db.open_db(default.state_dir) as conn:
         history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")

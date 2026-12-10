@@ -18,7 +18,7 @@ from companion import auth, page_policy, prefs
 from companion.console import prepare as console_prepare
 from companion.console import prepare_label
 from companion_app_server import http_request
-from server import device_dirs, fleet_db, fleet_ops, hardware
+from server import fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 
 LIVE = hardware.LEGACY_KEY
@@ -210,7 +210,7 @@ def test_check_answers_new_with_the_device_address_for_an_unknown_chip(rig):
 
 
 @pytest.mark.parametrize("mac, verdict", [
-    (fx.MAC_LIVE, "live"), (fx.MAC_OWNED, "registered"),
+    (fx.MAC_LIVE, "registered"), (fx.MAC_OWNED, "registered"),
     (fx.MAC_PENDING, "pending"), (fx.MAC_RETIRED, "retired"),
 ])
 def test_check_names_every_kind_of_known_frame(rig, mac, verdict):
@@ -218,12 +218,6 @@ def test_check_names_every_kind_of_known_frame(rig, mac, verdict):
     status, _headers, body = _check(server, cookie, mac=mac)
     assert status == 200
     assert json.loads(body)["verdict"] == verdict
-
-
-def test_check_names_the_live_frame_recorded_only_in_the_state_root(rig):
-    server, cookie, _files = rig
-    device_dirs.record_live_macs(server.state_dir, {MAC})
-    assert json.loads(_check(server, cookie)[2])["verdict"] == "live"
 
 
 def test_check_writes_nothing(rig):
@@ -300,7 +294,7 @@ def test_commit_registers_the_frame_and_answers_without_the_hash(rig):
 
 
 @pytest.mark.parametrize("mac, reason", [
-    (fx.MAC_LIVE, "live_frame"), (fx.MAC_OWNED, "already_registered"),
+    (fx.MAC_LIVE, "already_registered"), (fx.MAC_OWNED, "already_registered"),
     (fx.MAC_PENDING, "already_registered"), (fx.MAC_RETIRED, "retired"),
 ])
 def test_commit_refuses_a_known_mac_with_a_409_and_the_reason_word(rig, mac, reason):

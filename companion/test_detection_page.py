@@ -38,10 +38,11 @@ class Rig:
     def scope(self):
         return "/devices/%s" % self.fleet.owner_device
 
-    def get(self, who, path, lang=None):
+    def get(self, who, path, lang=None, raw=False):
         headers = {"Accept-Language": lang} if lang else None
+        url = self.server.base_url() + path if raw else self.server.url(path)
         status, response, body = http_request(
-            self.server.url(path), cookie=self.cookies[who], extra_headers=headers)
+            url, cookie=self.cookies[who], extra_headers=headers)
         return status, response, body.decode("utf-8", "replace")
 
     def post(self, who, path, form, lang=None, extra=None, csrf=True):
@@ -474,12 +475,12 @@ def test_scoped_anonymous_goes_to_sign_in(rig):
 
 
 def test_scoped_unprefixed_form_follows_the_frame_rule(rig):
-    status, headers, _body = rig.get("owner", "/detection")
+    status, headers, _body = rig.get("owner", "/detection", raw=True)
     assert status == 303
     assert headers["Location"] == rig.scope() + "/detection"
     # The administrator owns no frame here, so the account page; any frame is
     # still open by its id.
-    status, headers, _body = rig.get("admin", "/detection")
+    status, headers, _body = rig.get("admin", "/detection", raw=True)
     assert (status, headers["Location"]) == (303, "/account")
     assert rig.get("admin", rig.scope() + "/detection")[0] == 200
 

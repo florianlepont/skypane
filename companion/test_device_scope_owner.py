@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Owner-aware device scope: a user's device list, URL prefix, selector and
-post-POST redirect are confined to the frames they own, and the live frame
+post-POST redirect are confined to the frames they own, and every frame
 is only ever reached through its real id. Admin behaviour is unchanged.
 """
 import hashlib
@@ -12,9 +12,8 @@ from access_matrix_support import (
     ADMIN_EMAIL, OTHER_EMAIL, OWNER_EMAIL, seed_matrix_fleet)
 from companion import access, app, device_dispatch, device_scope, frame_menu, prefs
 from companion_app_server import http_request, with_csrf
-from server import device_dirs, fleet_db, fleet_sessions, hardware
+from server import fleet_db, fleet_sessions, hardware
 
-_SECRET = "c" * 64
 
 
 @pytest.fixture(autouse=True)
@@ -40,16 +39,6 @@ def _principal(seeded, who):
     }[who]
 
 
-def _add_live_device(state_dir, owner_id):
-    conn = fleet_db.connect(state_dir)
-    try:
-        return fleet_db.add_device(
-            conn, "aa:bb:cc:dd:ee:09", _SECRET, hardware.LEGACY_KEY, owner_id,
-            name="Orly live", state_path=device_dirs.LIVE_STATE_PATH)
-    finally:
-        conn.close()
-
-
 def _enter(role, devices, current):
     prefs.set_request_principal(role, role)
     device_scope.set_request_scope(current, devices)
@@ -57,28 +46,26 @@ def _enter(role, devices, current):
 
 def test_device_gains_a_defaulted_owner_field_and_load_devices_fills_it(fleet):
     state_dir, seeded = fleet
-    legacy = device_scope.Device("d_00000001", "n", "t", "devices/x", "/x", False)
+    legacy = device_scope.Device("d_00000001", "n", "t", "devices/x", "/x")
     assert legacy.owner_user_id is None
     owners = {d.id: d.owner_user_id for d in device_scope.load_devices(state_dir)}
     assert owners[seeded.owner_device] == seeded.owner_id
     assert owners[seeded.other_device] == seeded.other_id
-    assert device_scope.LIVE_ID not in owners
+    assert set(owners) == {seeded.owner_device, seeded.other_device}
 
 
-def test_an_admin_sees_every_device_by_name_without_a_synthetic_entry(fleet):
+def test_an_admin_sees_every_device_by_name(fleet):
     state_dir, seeded = fleet
     devices = device_scope.load_devices_for(state_dir, _principal(seeded, "admin"))
     assert {d.id for d in devices} == {seeded.owner_device, seeded.other_device}
     assert [(d.name, d.id) for d in devices] == sorted((d.name, d.id) for d in devices)
-    assert not any(d.is_live for d in devices)
     assert devices == device_scope.load_devices(state_dir)
 
 
-def test_a_user_sees_only_their_own_frames_and_no_live_fallback(fleet):
+def test_a_user_sees_only_their_own_frames(fleet):
     state_dir, seeded = fleet
     devices = device_scope.load_devices_for(state_dir, _principal(seeded, "owner"))
     assert [d.id for d in devices] == [seeded.owner_device]
-    assert not any(d.is_live for d in devices)
 
 
 def _co_manager(state_dir, device_id, email="co@example.test"):
@@ -114,7 +101,6 @@ def test_a_user_sees_owned_and_co_managed_frames_in_name_order(fleet):
         [seeded.owner_device, own], key=lambda i: (
             {d.id: d.name for d in device_scope.load_devices(state_dir)}[i], i))
     assert seeded.other_device not in [d.id for d in devices]
-    assert not any(d.is_live for d in devices)
 
 
 def test_a_user_who_owns_nothing_sees_exactly_the_co_managed_frame(fleet):
@@ -185,52 +171,46 @@ def test_no_principal_keeps_the_previous_list(fleet):
     assert device_scope.load_devices_for(state_dir, None) == device_scope.load_devices(state_dir)
 
 
-def test_a_user_who_owns_the_live_frame_gets_real_id_urls(fleet):
+def test_a_user_gets_real_id_urls_for_their_frame(fleet):
     state_dir, seeded = fleet
-    live_id = _add_live_device(state_dir, seeded.owner_id)
-    principal = _principal(seeded, "owner")
-    devices = device_scope.load_devices_for(state_dir, principal)
-    live = next(d for d in devices if d.is_live)
-    assert live.id == live_id
-
-    _enter("user", devices, live)
-    assert device_scope.current_prefix() == "/devices/" + live_id
-    assert device_scope.scoped("/display") == "/devices/%s/display" % live_id
-    assert device_scope.target_path("/flights", live) == "/devices/%s/flights" % live_id
-    assert device_scope.selector_value(live) == live_id
-
-
-def test_the_switcher_links_never_use_the_unprefixed_live_frame_for_a_user(fleet):
-    state_dir, seeded = fleet
-    live_id = _add_live_device(state_dir, seeded.owner_id)
+    frame_id = seeded.owner_device
     devices = device_scope.load_devices_for(state_dir, _principal(seeded, "owner"))
-    live = next(d for d in devices if d.is_live)
-    _enter("user", devices, live)
+    frame = next(d for d in devices if d.id == frame_id)
+
+    _enter("user", devices, frame)
+    assert device_scope.current_prefix() == "/devices/" + frame_id
+    assert device_scope.scoped("/display") == "/devices/%s/display" % frame_id
+    assert device_scope.target_path("/flights", frame) == "/devices/%s/flights" % frame_id
+
+
+def test_the_switcher_links_always_carry_the_frame_prefix_for_a_user(fleet):
+    state_dir, seeded = fleet
+    frame_id = seeded.owner_device
+    devices = device_scope.load_devices_for(state_dir, _principal(seeded, "owner"))
+    _enter("user", devices, devices[0])
     html = frame_menu.personal_menu_html("display")
-    assert 'href="/devices/%s/display"' % live_id in html
+    assert 'href="/devices/%s/display"' % frame_id in html
     assert 'href="/display"' not in html
     assert 'value="live"' not in html
 
 
-def test_an_admin_addresses_a_live_frame_with_a_fleet_row_by_its_id(fleet):
+def test_an_admin_addresses_a_frame_by_its_id(fleet):
     state_dir, seeded = fleet
-    live_id = _add_live_device(state_dir, seeded.owner_id)
     devices = device_scope.load_devices_for(state_dir, _principal(seeded, "admin"))
-    live = next(d for d in devices if d.is_live)
-    assert live.id == live_id
-    _enter("admin", devices, live)
-    assert device_scope.current_prefix() == "/devices/%s" % live_id
-    assert device_scope.scoped("/display") == "/devices/%s/display" % live_id
-    assert device_scope.selector_value(live) == live_id
+    frame = next(d for d in devices if d.id == seeded.owner_device)
+    _enter("admin", devices, frame)
+    assert device_scope.current_prefix() == "/devices/%s" % frame.id
+    assert device_scope.scoped("/display") == "/devices/%s/display" % frame.id
 
 
-def test_a_pre_fleet_root_entry_stays_unprefixed(tmp_path):
-    synthetic = device_scope.live_device(str(tmp_path))
-    assert synthetic.id == device_scope.LIVE_ID
-    _enter("admin", [synthetic], synthetic)
-    assert device_scope.current_prefix() == ""
-    assert device_scope.scoped("/display") == "/display"
-    assert device_scope.selector_value(synthetic) == device_scope.LIVE_ID
+def test_the_default_frame_is_the_first_by_name_and_a_root_without_frames_has_none(
+        fleet, tmp_path):
+    state_dir, _seeded = fleet
+    default = device_scope.default_device(state_dir)
+    assert default == device_scope.load_devices(state_dir)[0]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert device_scope.default_device(str(empty)) is None
 
 
 def test_switch_target_for_a_user_refuses_a_foreign_or_unknown_id(fleet):
@@ -342,8 +322,9 @@ def http_fleet(app_server_in_process):
     return server, seeded, cookies
 
 
-def _get(server, path, cookie):
-    status, headers, body = http_request(server.url(path), cookie=cookie)
+def _get(server, path, cookie, raw=False):
+    url = server.base_url() + path if raw else server.url(path)
+    status, headers, body = http_request(url, cookie=cookie)
     return status, headers, body.decode("utf-8", "replace")
 
 
@@ -375,22 +356,22 @@ def test_the_unprefixed_personal_pages_follow_the_frame_rule_for_every_role(http
     for path in ("/", "/display", "/flights", "/airlines"):
         # The administrator owns no frame here: the account page, not the
         # served frame.
-        status, headers, _body = _get(server, path, cookies["admin"])
+        status, headers, _body = _get(server, path, cookies["admin"], raw=True)
         assert (status, headers["Location"]) == (303, "/account"), path
-        status, headers, _body = _get(server, path, cookies["owner"])
+        status, headers, _body = _get(server, path, cookies["owner"], raw=True)
         assert status == 303, path
         assert headers["Location"] == "/devices/%s%s" % (
             seeded.owner_device, path), path
-        status, headers, _body = _get(server, path, cookies["lonely"])
+        status, headers, _body = _get(server, path, cookies["lonely"], raw=True)
         assert (status, headers["Location"]) == (303, "/account"), path
     # The Airline editor is the administrator's: a user is not sent to their own
     # frame, the page is simply not there.
     unknown = _get(server, "/no-such-page-anywhere", cookies["owner"])
     for path in ("/airlines/manage",):
-        assert _get(server, path, cookies["admin"])[0] == 200, path
-        status, _headers, body = _get(server, path, cookies["owner"])
+        assert _get(server, path, cookies["admin"], raw=True)[0] == 200, path
+        status, _headers, body = _get(server, path, cookies["owner"], raw=True)
         assert (status, body) == (unknown[0], unknown[2]) == (404, unknown[2]), path
-        assert _get(server, path, cookies["lonely"])[0] == 404, path
+        assert _get(server, path, cookies["lonely"], raw=True)[0] == 404, path
     # The removed Health page is the ordinary not-found page for everyone.
     for who in ("admin", "owner", "lonely"):
         assert _get(server, "/health", cookies[who])[0] == 404, who

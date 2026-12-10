@@ -280,7 +280,8 @@ def test_verdict_table_names_every_case_and_when_replacement_is_allowed(conn, ro
     assert verdict(fx.MAC_PENDING) == ("pending", True)
     assert verdict(fx.MAC_OWNED) == ("registered", True)
     assert verdict(fx.MAC_RETIRED) == ("retired", False)
-    assert verdict(fx.MAC_LIVE) == ("live", False)
+    # The seeded default frame is an ordinary registered frame.
+    assert verdict(fx.MAC_LIVE) == ("registered", True)
     assert verdict(only_in_file) == ("live", False)
     assert verdict(fx.MAC_NEW, "nope") == ("unknown_type", False)
     # A registered frame offered under another type may not be replaced.
@@ -293,10 +294,11 @@ def test_verdict_table_names_every_case_and_when_replacement_is_allowed(conn, ro
 def test_live_never(conn, root, how, replace):
     mac = MAC
     if how == "row":
-        seed = fx.seed_fleet(root)
-        mac = fx.MAC_LIVE
+        # A row an older install still holds with the root as its state path.
+        mac = "aa:bb:cc:00:00:08"
+        owner = fleet_db.add_user(conn, "legacy-owner@example.test", "admin")
+        fleet_db.add_device(conn, mac, HASH, HW, owner, state_path=".")
         fleet_db.set_device_token(conn, mac, "live-device-token")
-        assert seed.live_id
     else:
         device_dirs.record_live_macs(root, {mac})
     live_row = fleet_db.get_device_by_mac(conn, mac)
@@ -385,7 +387,7 @@ def test_replace_registered_takes_the_frame_off_its_owner_and_parks_it_pending(c
     seed = fx.seed_fleet(root)
     fleet_db.set_device_token(conn, fx.MAC_OWNED, "issued-device-token")
     device_dir = os.path.join(root, device_dirs.DEVICES_DIRNAME, seed.owned_id)
-    os.makedirs(device_dir)
+    os.makedirs(device_dir, exist_ok=True)
     with open(os.path.join(device_dir, "config.json"), "w", encoding="utf-8") as handle:
         handle.write("{}")
 
@@ -708,9 +710,9 @@ def test_the_audit_action_follows_the_intent(conn, root):
     assert len(_audit(conn, "frame.reset")) == 1 and len(_audit(conn, "frame.prepare")) == 1
 
     with pytest.raises(fleet_ops.PrepareRefused):
-        _commit(conn, root, mac=fx.MAC_LIVE)
+        _commit(conn, root, mac=fx.MAC_RETIRED)
     with pytest.raises(fleet_ops.PrepareRefused):
-        _commit(conn, root, mac=fx.MAC_LIVE, replace=True)
+        _commit(conn, root, mac=fx.MAC_RETIRED, replace=True)
     assert [r["outcome"] for r in _audit(conn, "frame.prepare")] == ["ok", "denied"]
     assert [r["outcome"] for r in _audit(conn, "frame.reset")] == ["ok", "denied"]
     ok_reset = json.loads(_audit(conn, "frame.reset")[0]["detail"])

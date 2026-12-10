@@ -43,16 +43,16 @@ def test_settings_post_changes_only_that_devices_config(app):
     config = _config(fleet.dev_a)
     assert (config["quiet_hours_start"], config["quiet_hours_end"]) == ("22:15", "06:45")
     assert snapshot(fleet.dev_b.state_dir) == dev_b
-    assert snapshot(app.server.state_dir) == live
+    assert snapshot(fleet.live.frame_dir) == live
 
 
-def test_live_settings_post_changes_only_the_live_config(app):
+def test_the_first_frames_settings_post_changes_only_its_own_config(app):
     fleet = app.fleet
     _live, dev_a, dev_b = snapshot_all(app.server, fleet)
-    status, headers, _ = post(app, "/settings", QUIET)
+    status, headers, _ = post(app, _prefix(fleet.live) + "/settings", QUIET)
     assert status == 303
     assert headers["Location"].startswith(_prefix(fleet.live) + "/display?flash=")
-    assert device_config.load_device_config(app.server.state_dir)["quiet_hours_start"] == "22:15"
+    assert device_config.load_device_config(fleet.live.frame_dir)["quiet_hours_start"] == "22:15"
     assert snapshot(fleet.dev_a.state_dir) == dev_a
     assert snapshot(fleet.dev_b.state_dir) == dev_b
 
@@ -73,7 +73,7 @@ def test_each_quick_switch_changes_only_that_devices_config(app, route, field, s
     assert headers["Location"].startswith(expected_start)
     assert _config(fleet.dev_a)[field] is expected
     assert snapshot(fleet.dev_b.state_dir) == dev_b
-    assert snapshot(app.server.state_dir) == live
+    assert snapshot(fleet.live.frame_dir) == live
 
 
 @pytest.mark.parametrize("return_to,expected_path", [
@@ -106,9 +106,9 @@ def test_quick_return_to_with_another_devices_id_falls_back(app):
     assert headers["Location"].startswith(_prefix(fleet.dev_a) + "/display?flash=")
 
 
-def test_live_quick_return_to_never_follows_a_device_prefix(app):
+def test_the_first_frames_quick_return_to_never_follows_another_device_prefix(app):
     _status, headers, _ = post(
-        app, "/quick/display",
+        app, _prefix(app.fleet.live) + "/quick/display",
         {"state": "on", "return_to": _prefix(app.fleet.dev_a) + "/display"})
     assert headers["Location"].startswith(_prefix(app.fleet.live) + "/display?flash=")
 
@@ -226,7 +226,7 @@ def test_a_valid_timezone_is_saved_for_that_device_only(app):
     assert _config(fleet.dev_a)["timezone"] == "America/Martinique"
     assert b'"timezone": "America/Martinique"' in _config_bytes(fleet.dev_a)
     assert snapshot(fleet.dev_b.state_dir) == dev_b
-    assert snapshot(app.server.state_dir) == live
+    assert snapshot(fleet.live.frame_dir) == live
     assert '<option value="America/Martinique" selected>' in _timezone_select(
         _location_page(app))
 
@@ -242,14 +242,15 @@ def test_paris_or_omitted_never_adds_the_key(app):
     assert b"timezone" not in _config_bytes(fleet.dev_a)
 
 
-def test_a_save_that_keeps_paris_leaves_the_live_files_bytes_unchanged(app):
-    live_path = device_config.device_config_path(app.server.state_dir)
-    status, _, _ = post(app, "/settings", dict(QUIET, timezone="Europe/Paris"))
+def test_a_save_that_keeps_paris_leaves_the_files_bytes_unchanged(app):
+    live_path = device_config.device_config_path(app.fleet.live.frame_dir)
+    status, _, _ = post(
+        app, _prefix(app.fleet.live) + "/settings", dict(QUIET, timezone="Europe/Paris"))
     assert status == 303
     with open(live_path, "rb") as fh:
         first = fh.read()
     assert b"timezone" not in first
-    post(app, "/settings", dict(QUIET, timezone="Europe/Paris"))
+    post(app, _prefix(app.fleet.live) + "/settings", dict(QUIET, timezone="Europe/Paris"))
     with open(live_path, "rb") as fh:
         assert fh.read() == first
 

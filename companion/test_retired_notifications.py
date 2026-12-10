@@ -23,7 +23,7 @@ _LEGACY_TOPIC_URL = "https://push.example/secret-topic"
 def _device_page(server, cookie, lang):
     cookie_header = "%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang)
     status, _headers, body = http_request(
-        server.base_url() + "/fleet?frame=live", cookie=cookie_header)
+        server.url("/fleet?frame=%s" % server.frame_id), cookie=cookie_header)
     assert status == 200, "expected an authenticated 200 for /fleet, got %d" % status
     return body.decode("utf-8", errors="replace")
 
@@ -65,7 +65,7 @@ def test_device_page_never_renders_a_legacy_stored_topic_url(app_server_in_proce
     """a device_config.json still holding a legacy alert object renders the
     Device page normally and never echoes the stored topic URL"""
     server = app_server_in_process
-    _write_legacy_config(server.state_dir)
+    _write_legacy_config(server.frame_dir)
     session = login(server)
     for lang in ("en", "fr"):
         rendered = _device_page(server, session, lang)

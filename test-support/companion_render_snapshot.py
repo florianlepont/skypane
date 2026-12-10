@@ -54,6 +54,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 import companion_app_server
+import skypane_default_frame as default_frame
 import companion.app as companion_app
 from companion import auth, routes
 import companion.health_sections as health_sections
@@ -254,8 +255,15 @@ _CSRF_RE = re.compile(r'name="csrf_token" value="[0-9a-f]{64}"')
 _CSRF_PLACEHOLDER = 'name="csrf_token" value="normalised-per-session-token"'
 
 
+_FRAME_ID_RE = re.compile(r"d_[0-9a-f]{8}")
+_FRAME_ID_PLACEHOLDER = "d_00000000"
+
+
 def _normalise_body(body_text):
-    return _CSRF_RE.sub(_CSRF_PLACEHOLDER, _TOKEN_RE.sub(_TOKEN_PLACEHOLDER, body_text))
+    """The page with its anti-forgery token, session token and frame id (random
+    per run) replaced by fixed placeholders."""
+    body_text = _CSRF_RE.sub(_CSRF_PLACEHOLDER, _TOKEN_RE.sub(_TOKEN_PLACEHOLDER, body_text))
+    return _FRAME_ID_RE.sub(_FRAME_ID_PLACEHOLDER, body_text)
 
 
 @contextmanager
@@ -287,20 +295,22 @@ def frozen_clock(now_iso=FROZEN_NOW):
         health_sections.datetime = original_health_datetime
 
 
-def seed_snapshot_state(state_dir, now_iso):
+def seed_snapshot_state(state_dir, now_iso, frame_dir=None):
     """Deterministic state through the server's own write APIs, anchored
     to `now_iso`: flights in history within the last day, device health
     readings spanning the battery-trend window (the newest one AT
     `now_iso` itself, doubling as the device's last check-in), one
     unresolved callsign prefix, a connected calendar registry with a
     real entry and a recent `last_synced_at`, one colour rule, and one
-    manual resolution.
+    manual resolution. The frame's own data goes to `frame_dir` (default the
+    state root); the manual resolutions are fleet-wide and stay in the root.
     """
+    frame_dir = state_dir if frame_dir is None else frame_dir
     now_dt = datetime.fromisoformat(now_iso)
     runway_ids = device_config.RUNWAY_IDS
     theme_ids = device_config.THEME_IDS
 
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir) as conn:
         # 24 runway events over the last 20 hours — "within the last day".
         step = timedelta(hours=20) / 24
         for i in range(24):
@@ -328,7 +338,7 @@ def seed_snapshot_state(state_dir, now_iso):
                 fw_version="1.0.0", boot_reason="wake", rssi="-60")
 
     device_config.save_device_config(
-        state_dir, theme=theme_ids[0], tracked_runway=runway_ids[0],
+        frame_dir, theme=theme_ids[0], tracked_runway=runway_ids[0],
         wake_interval_s=300, quiet_hours_enabled=True,
         quiet_hours_start="23:00", quiet_hours_end="07:00",
         display_enabled=True, layout="classic",
@@ -336,7 +346,7 @@ def seed_snapshot_state(state_dir, now_iso):
 
     # One unresolved prefix, so Health's registry renders its First/Last
     # seen cells.
-    state_store.save_poll_state(state_dir, {"unresolved_prefixes": {
+    state_store.save_poll_state(frame_dir, {"unresolved_prefixes": {
         "TVF": {
             "count": 5, "first_seen": now_iso, "last_seen": now_iso,
             "example_callsign": "TVF123",
@@ -348,17 +358,17 @@ def seed_snapshot_state(state_dir, now_iso):
 
     # One colour rule.
     colour_rules.add_rule(
-        state_dir, colour_rules.RULE_KIND_PREFIX, "AFR", theme_ids[0], now=now_iso)
+        frame_dir, colour_rules.RULE_KIND_PREFIX, "AFR", theme_ids[0], now=now_iso)
 
     # A connected calendar: save_calendar_url() erases the registry as
     # part of staging the secret, so the real entry is written after it,
     # never before.
     calendar_rules.save_calendar_url(
-        state_dir, "https://example.invalid/roster.ics", now=now_dt.timestamp())
+        frame_dir, "https://example.invalid/roster.ics", now=now_dt.timestamp())
     entry_start = now_dt + timedelta(hours=3)
     entry_end = entry_start + timedelta(hours=2)
     calendar_rules.write_calendar_registry(
-        state_dir,
+        frame_dir,
         [{
             "airline_iata": "AF",
             "origin_iata": "ORY",
@@ -423,11 +433,11 @@ def capture_unauthenticated(server):
     for method, path in UNAUTH_REQUESTS:
         if method == "GET":
             status, headers, _body = companion_app_server.http_request(
-                server.url(path))
+                server.base_url() + path)
         else:
             data = b""
             status, headers, _body = companion_app_server.http_request(
-                server.url(path), method="POST", data=data,
+                server.base_url() + path, method="POST", data=data,
                 extra_headers=origin_header)
         key = "%s %s" % (method, path)
         result[key] = {"status": status, "location": headers.get("Location")}
@@ -457,7 +467,7 @@ def capture_snapshot(now_iso=FROZEN_NOW):
     with tempfile.TemporaryDirectory() as tmp_dir:
         state_dir = os.path.join(tmp_dir, "state")
         with frozen_clock(now_iso):
-            seed_snapshot_state(state_dir, now_iso)
+            seed_snapshot_state(state_dir, now_iso, default_frame.frame_dir(state_dir))
             server = companion_app_server.InProcessAppServer(state_dir)
             try:
                 cookie = companion_app_server.login(server)

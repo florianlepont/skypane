@@ -65,7 +65,7 @@ def own_frame_scope():
     from companion import device_scope, prefs
     frame = device_scope.Device(
         id="abc123", name="Kitchen", hardware_type="x", state_path="devices/abc123",
-        state_dir="", is_live=False)
+        state_dir="", owner_user_id=None)
     prefs.set_request_principal("admin", "admin")
     prefs.set_request_prefs(lang="en")
     device_scope.set_request_scope(frame, [frame])
