@@ -88,8 +88,8 @@ MESSAGES = {
         "L’écriture sur le cadre a échoué. Rien n’a été enregistré. "
         "Débranchez le cadre, rebranchez-le et réessayez.",
     "admin_prepare.failed_verify":
-        "Le cadre ne se relit pas correctement (%s). Rien n’a été "
-        "enregistré. Réessayez.",
+        "La mémoire du cadre ne correspond pas au fichier écrit (%s). Rien "
+        "n’a été enregistré. Réessayez.",
     "admin_prepare.failed_commit":
         "Le cadre a été écrit mais n’a pas pu être enregistré. "
         "Réessayez : il recevra un nouveau secret.",

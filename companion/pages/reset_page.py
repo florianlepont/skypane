@@ -90,8 +90,8 @@ _SCRIPT_OVERRIDES = {
         "changed. Unplug the frame, plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_reset.failed_verify",
-        "The frame did not read back correctly (%s). The frame's record on the "
-        "server was not changed. Try again."),
+        "The frame's memory does not match the file that was written (%s). The "
+        "frame's record on the server was not changed. Try again."),
     "failed_commit": i18n.msg(
         "admin_reset.failed_commit",
         "The frame was written but its record could not be updated. Try "

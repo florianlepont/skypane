@@ -160,8 +160,8 @@ _SCRIPT_TEXTS = {
         "plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_prepare.failed_verify",
-        "The frame did not read back correctly (%s). Nothing was registered. "
-        "Try again."),
+        "The frame's memory does not match the file that was written (%s). "
+        "Nothing was registered. Try again."),
     "failed_commit": i18n.msg(
         "admin_prepare.failed_commit",
         "The frame was written but could not be registered. Try again: it "

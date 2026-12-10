@@ -394,8 +394,8 @@ _WRITE, _VERIFY, _COMMIT = "write", "verify", "commit"
 _FAILURES = (
     (_WRITE, "en", "Writing to the frame failed"),
     (_WRITE, "fr", "L’écriture sur le cadre a échoué"),
-    (_VERIFY, "en", "did not read back correctly (app)"),
-    (_VERIFY, "fr", "ne se relit pas correctement (app)"),
+    (_VERIFY, "en", "does not match the file that was written (app)"),
+    (_VERIFY, "fr", "ne correspond pas au fichier écrit (app)"),
     (_COMMIT, "en", "could not be registered"),
     (_COMMIT, "fr", "pas pu être enregistré"),
 )

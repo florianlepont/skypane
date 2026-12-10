@@ -56,8 +56,9 @@ MESSAGES = {
         "serveur n’a pas été modifié. Débranchez le cadre, rebranchez-le et "
         "réessayez.",
     "admin_reset.failed_verify":
-        "Le cadre ne s’est pas relu correctement (%s). L’enregistrement du "
-        "cadre sur le serveur n’a pas été modifié. Réessayez.",
+        "La mémoire du cadre ne correspond pas au fichier écrit (%s). "
+        "L’enregistrement du cadre sur le serveur n’a pas été modifié. "
+        "Réessayez.",
     "admin_reset.failed_commit":
         "Le cadre a été écrit mais son enregistrement n’a pas pu être mis à "
         "jour. Réessayez : il recevra un nouveau secret.",
