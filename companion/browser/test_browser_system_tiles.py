@@ -31,6 +31,7 @@ def _open(new_context, server, tmp_path, monkeypatch, viewport, lang, theme):
     metrics_seed.seed_events(server.state_dir, events)
     with history_db.open_db(server.state_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
+    metrics_seed.seed_heartbeat(server.state_dir, server.state_dir, run=now.isoformat())
     stamp = (now - datetime.timedelta(hours=2)).strftime("%Y%m%dT%H%M%SZ")
     marker = tmp_path / "marker"
     marker.write_text("skypane-state-%s.tar.gz" % stamp)

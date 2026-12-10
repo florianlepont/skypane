@@ -227,10 +227,8 @@ def _run(clock, state_dir, snapshot, **kwargs):
 
 def _frame_rows(state_dir):
     with history_db.open_db(state_dir) as conn:
-        return (
-            [tuple(r) for r in conn.execute("SELECT directory, outcome FROM route_lookups ORDER BY id")],
-            [tuple(r) for r in conn.execute(
-                "SELECT route_source, route_directory, corroborated FROM runway_events ORDER BY id")])
+        return [tuple(r) for r in conn.execute(
+            "SELECT route_source, route_directory, corroborated FROM runway_events ORDER BY id")]
 
 
 def test_a_frame_cycle_adds_its_requests_and_identification_to_the_root_store(tmp_path, clock, directories):
@@ -273,7 +271,7 @@ def test_a_broken_store_leaves_the_cycle_and_the_frame_history_as_they_are(tmp_p
         results.append((result["flight"] is not None, result["event_recorded"]))
         rows.append(_frame_rows(frame))
     assert results[0] == results[1] and results[1][0] is True
-    assert rows[0] == rows[1] and rows[1][1]
+    assert rows[0] == rows[1] and rows[1]
 
 
 def test_route_sources_corroboration_and_unresolved_rows_are_read_back(tmp_path):
@@ -317,3 +315,85 @@ def test_reading_before_any_write_gives_empty_answers_and_a_broken_file_raises(t
             metrics_store.unresolved_rows(conn)
     finally:
         conn.close()
+
+
+def test_the_heartbeat_keeps_the_newest_run_and_detection_over_every_frame(tmp_path):
+    root = str(tmp_path)
+    a, b = metrics_store.frame_key("/state/devices/a"), metrics_store.frame_key("/state/devices/b")
+    metrics_store.record_cycle(root, "2026-12-01T10:00:00+00:00", frame=a, detected=True)
+    metrics_store.record_cycle(root, "2026-12-01T10:00:30+00:00", frame=b)
+    metrics_store.record_cycle(root, "2026-12-01T10:01:00+00:00", frame=a)
+    conn = metrics_store.open_read(root)
+    try:
+        assert metrics_store.heartbeat(conn) == {
+            "pipeline_ts": "2026-12-01T10:01:00+00:00",
+            "last_detection": "2026-12-01T10:00:00+00:00", "source_fault": False}
+    finally:
+        conn.close()
+
+
+def test_the_heartbeat_is_empty_before_any_cycle_and_a_late_older_cycle_changes_nothing(tmp_path):
+    root = str(tmp_path)
+    assert metrics_store.heartbeat(None) == {"pipeline_ts": None, "last_detection": None, "source_fault": False}
+    key = metrics_store.frame_key("/state")
+    metrics_store.record_cycle(root, "2026-12-01T10:05:00+00:00", frame=key, detected=True, source_fault=True)
+    metrics_store.record_cycle(root, "2026-12-01T10:00:00+00:00", frame=key, detected=True, source_fault=False)
+    conn = metrics_store.open_read(root)
+    try:
+        assert metrics_store.heartbeat(conn) == {
+            "pipeline_ts": "2026-12-01T10:05:00+00:00",
+            "last_detection": "2026-12-01T10:05:00+00:00", "source_fault": True}
+    finally:
+        conn.close()
+
+
+def test_a_source_fault_counts_while_its_frame_ran_recently_and_not_for_a_frame_that_stopped(tmp_path):
+    root = str(tmp_path)
+    old, live = metrics_store.frame_key("/state/devices/gone"), metrics_store.frame_key("/state/devices/live")
+    metrics_store.record_cycle(root, "2026-12-01T09:00:00+00:00", frame=old, source_fault=True)
+    metrics_store.record_cycle(root, "2026-12-01T10:00:00+00:00", frame=live)
+    conn = metrics_store.open_read(root)
+    try:
+        assert metrics_store.heartbeat(conn)["source_fault"] is False
+    finally:
+        conn.close()
+    metrics_store.record_cycle(root, "2026-12-01T10:00:30+00:00", frame=live, source_fault=True)
+    conn = metrics_store.open_read(root)
+    try:
+        assert metrics_store.heartbeat(conn)["source_fault"] is True
+    finally:
+        conn.close()
+
+
+def test_heartbeat_rows_of_frames_gone_for_longer_than_the_retention_are_pruned(tmp_path):
+    root = str(tmp_path)
+    metrics_store.record_cycle(root, "2026-10-01T10:00:00+00:00", frame=metrics_store.frame_key("/gone"))
+    metrics_store.record_cycle(root, "2026-12-01T10:00:00+00:00", frame=metrics_store.frame_key("/live"))
+    assert _rows(root, "SELECT COUNT(*) FROM heartbeat") == [(1,)]
+
+
+def test_a_frame_cycle_writes_its_heartbeat_even_when_it_counted_nothing(tmp_path, clock, directories):
+    root = str(tmp_path)
+    frame = os.path.join(root, "devices", "d_0000000a")
+    os.makedirs(frame)
+    _run(clock, frame, {"ac": []}, ledger_root=root)
+    conn = metrics_store.open_read(root)
+    try:
+        beat = metrics_store.heartbeat(conn)
+    finally:
+        conn.close()
+    assert beat["pipeline_ts"] is not None and beat["last_detection"] is None
+    assert beat["source_fault"] is False
+
+
+def test_an_older_store_is_given_the_heartbeat_table_on_the_next_write(tmp_path):
+    root = str(tmp_path)
+    metrics_store.record_cycle(root, NOW, lookups=[("vrs", "found")])
+    conn = sqlite3.connect(metrics_store.metrics_db_path(root))
+    conn.execute("DROP TABLE heartbeat")
+    conn.execute("PRAGMA user_version = 1")
+    conn.commit()
+    conn.close()
+    metrics_store.record_cycle(root, NOW, frame=metrics_store.frame_key("/state"))
+    assert _rows(root, "SELECT COUNT(*) FROM heartbeat") == [(1,)]
+    assert _rows(root, "PRAGMA user_version") == [(metrics_store.SCHEMA_VERSION,)]

@@ -70,7 +70,6 @@ from server.polling.cycle_history import (  # noqa: F401
     _run_isolated_write,
     _save_to_gallery,
     _should_record_event,
-    _write_route_lookups,
     _write_trace,
     _write_unshown,
 )
@@ -1504,6 +1503,7 @@ def _record_server_metrics(ctx: CycleContext) -> None:
         identification = {
             "route_source": ctx.route_source, "route_directory": ctx.route_directory,
             "corroborated": flight.get("corroborated")}
+    detected = ctx.flight is not None or (ctx.branch == "promoted" and bool(flight))
     unresolved = None
     if ctx.unknown_prefix:
         callsign = str(flight.get("callsign") or "")
@@ -1511,7 +1511,9 @@ def _record_server_metrics(ctx: CycleContext) -> None:
     metrics_store.record_cycle(
         ctx.ledger_root or _ledger_root_for(ctx.state_dir), ctx.now_iso,
         lookups=ctx.route_lookups, identification=identification,
-        unresolved=unresolved, resolved_prefix=ctx.resolved_prefix)
+        unresolved=unresolved, resolved_prefix=ctx.resolved_prefix,
+        frame=metrics_store.frame_key(ctx.state_dir), detected=detected,
+        source_fault=ctx.source_fault)
 
 
 def record(ctx: CycleContext) -> None:
@@ -1521,8 +1523,7 @@ def record(ctx: CycleContext) -> None:
     """
     unshown_rows = _unshown_event_rows(ctx)
     extras: dict[str, Any] = {
-        "trace": _cycle_trace(ctx), "unshown_rows": unshown_rows,
-        "route_lookups": list(ctx.route_lookups)}
+        "trace": _cycle_trace(ctx), "unshown_rows": unshown_rows}
     if ctx.branch == "promoted":
         _record_history(
             ctx.state_dir, ctx.current_flight, ctx.confirmed_state, ctx.route_source, ctx.route,

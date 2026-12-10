@@ -5,7 +5,9 @@
 answered, how flights were identified, whether the position sources agreed
 and which airline prefixes nobody could name. The poll adds to it once per
 frame cycle (`record_cycle`); the Console System view is its only reader.
-No frame id, device address or position is stored.
+It also keeps the poll's heartbeat: when each frame's cycle last ran, last
+detected an aircraft, and whether it saw every position source fail. A frame
+is only a hash there; no frame id, device address or position is stored.
 
 Every write is one short transaction of additive statements: counters are
 hourly buckets raised with `n = n + excluded.n`, and the "last" rows only
@@ -20,6 +22,7 @@ logged in one line and skipped: it never fails a poll cycle.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import pathlib
 import sqlite3
@@ -32,7 +35,7 @@ import server.plane.enrich as enrich
 import server.sqlite_migrations as sqlite_migrations
 
 METRICS_DB_FILENAME = "metrics.db"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # Counter buckets older than this are deleted; the System view's longest
 # window is 30 days.
@@ -80,7 +83,25 @@ def _create_tables(conn: sqlite3.Connection) -> None:
         "key TEXT PRIMARY KEY, value TEXT NOT NULL)")
 
 
-_STEPS = (sqlite_migrations.Step(1, "create tables", _create_tables),)
+def _create_heartbeat(conn: sqlite3.Connection) -> None:
+    # One row per frame, keyed by a hash of its state directory: the newest
+    # cycle, the newest cycle that detected an aircraft and whether the latest
+    # one found every position source failing.
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS heartbeat ("
+        "frame TEXT PRIMARY KEY, last_run TEXT NOT NULL, "
+        "last_detection TEXT, source_fault INTEGER NOT NULL)")
+
+
+_STEPS = (
+    sqlite_migrations.Step(1, "create tables", _create_tables),
+    sqlite_migrations.Step(2, "create heartbeat", _create_heartbeat),
+)
+
+# Frames whose newest cycle is older than this, measured from the newest cycle
+# of any frame, no longer count towards a source fault (a removed frame must
+# not hold one up).
+HEARTBEAT_FAULT_WINDOW = timedelta(minutes=10)
 
 
 def connect(root: str) -> sqlite3.Connection:
@@ -170,6 +191,24 @@ def _note_unresolved(conn: sqlite3.Connection, now_iso: str, prefix: str, exampl
             "ORDER BY count ASC, last_seen ASC, prefix ASC LIMIT ?)", (excess,))
 
 
+def frame_key(state_dir: str) -> str:
+    """The heartbeat key of a frame: a hash of its state directory."""
+    return hashlib.sha256(os.path.abspath(state_dir).encode()).hexdigest()[:16]
+
+
+def _beat(conn: sqlite3.Connection, frame: str, now_iso: str, detected: bool, source_fault: bool) -> None:
+    conn.execute(
+        "INSERT INTO heartbeat (frame, last_run, last_detection, source_fault) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT (frame) DO UPDATE SET "
+        "source_fault = CASE WHEN excluded.last_run >= last_run "
+        "THEN excluded.source_fault ELSE source_fault END, "
+        "last_detection = CASE WHEN excluded.last_detection IS NULL THEN last_detection "
+        "WHEN last_detection IS NULL OR excluded.last_detection > last_detection "
+        "THEN excluded.last_detection ELSE last_detection END, "
+        "last_run = MAX(last_run, excluded.last_run)",
+        (frame, now_iso, now_iso if detected else None, int(source_fault)))
+
+
 def _prune_once_a_day(conn: sqlite3.Connection, now: datetime) -> None:
     today = now.astimezone(timezone.utc).strftime("%Y-%m-%d")
     row = conn.execute("SELECT value FROM meta WHERE key = ?", (_PRUNED_META_KEY,)).fetchone()
@@ -178,6 +217,7 @@ def _prune_once_a_day(conn: sqlite3.Connection, now: datetime) -> None:
     cutoff = history_db.utc_text(now - timedelta(days=RETENTION_DAYS))
     conn.execute("DELETE FROM route_requests WHERE hour < ?", (cutoff,))
     conn.execute("DELETE FROM identifications WHERE hour < ?", (cutoff,))
+    conn.execute("DELETE FROM heartbeat WHERE last_run < ?", (cutoff,))
     conn.execute(
         "INSERT INTO meta (key, value) VALUES (?, ?) "
         "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (_PRUNED_META_KEY, today))
@@ -186,12 +226,14 @@ def _prune_once_a_day(conn: sqlite3.Connection, now: datetime) -> None:
 def _write(
     conn: sqlite3.Connection, now_iso: str, hour: str, lookups: Sequence[object],
     identification: dict[str, object] | None, unresolved: tuple[str, str] | None,
-    resolved_prefix: str | None,
+    resolved_prefix: str | None, beat: tuple[str, bool, bool] | None,
 ) -> None:
     moment = history_db.instant_or_none(now_iso)
     conn.execute("BEGIN IMMEDIATE")
     try:
         conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", (FIRST_WRITE_META_KEY, now_iso))
+        if beat is not None:
+            _beat(conn, beat[0], now_iso, beat[1], beat[2])
         if lookups:
             _add_requests(conn, hour, now_iso, lookups)
         if identification is not None:
@@ -215,15 +257,20 @@ def record_cycle(
     identification: dict[str, object] | None = None,
     unresolved: tuple[str, str] | None = None,
     resolved_prefix: str | None = None,
+    frame: str | None = None,
+    detected: bool = False,
+    source_fault: bool = False,
 ) -> None:
     """Add one frame cycle to the store. `lookups` are the `(directory,
     outcome)` requests the cycle made; `identification` is set only when the
     cycle recorded a flight (`route_source`, `route_directory`,
     `corroborated`); `unresolved` is `(prefix, example callsign)` of a prefix
     the cycle could not name; `resolved_prefix` one that now resolves.
+    `frame` (see `frame_key`) records the cycle in the heartbeat: it ran,
+    `detected` an aircraft, and saw `source_fault`.
     Never raises: a fault is logged in one line and the cycle goes on."""
     items = list(lookups)
-    if not (items or identification or unresolved or resolved_prefix):
+    if not (items or identification or unresolved or resolved_prefix or frame):
         return
     hour = _hour_of(now_iso)
     if hour is None:
@@ -231,7 +278,9 @@ def record_cycle(
     try:
         conn = connect(root)
         try:
-            _write(conn, now_iso, hour, items, identification, unresolved, resolved_prefix)
+            _write(
+                conn, now_iso, hour, items, identification, unresolved, resolved_prefix,
+                None if frame is None else (frame, detected, source_fault))
         finally:
             conn.close()
     except (sqlite3.Error, OSError) as exc:
@@ -340,3 +389,23 @@ def unresolved_rows(conn: sqlite3.Connection | None) -> list[tuple[str, int, str
         (row["prefix"], row["count"], row["first_seen"], row["last_seen"], row["example_callsign"])
         for row in conn.execute(
             "SELECT * FROM unresolved_prefixes ORDER BY count DESC, prefix ASC")]
+
+
+def heartbeat(conn: sqlite3.Connection | None) -> dict[str, Any]:
+    """What the poll as a whole last did: the newest cycle of any frame
+    (`pipeline_ts`), the newest detection (`last_detection`) and whether a
+    recently running frame saw every position source fail (`source_fault`).
+    Both timestamps are None before any frame has run."""
+    empty: dict[str, Any] = {"pipeline_ts": None, "last_detection": None, "source_fault": False}
+    if conn is None:
+        return empty
+    row = conn.execute("SELECT MAX(last_run) AS run, MAX(last_detection) AS det FROM heartbeat").fetchone()
+    if row is None or row["run"] is None:
+        return empty
+    newest = history_db.instant_or_none(row["run"])
+    fault = False
+    if newest is not None:
+        floor = history_db.utc_text(newest - HEARTBEAT_FAULT_WINDOW)
+        fault = conn.execute(
+            "SELECT 1 FROM heartbeat WHERE source_fault = 1 AND last_run >= ?", (floor,)).fetchone() is not None
+    return {"pipeline_ts": row["run"], "last_detection": row["det"], "source_fault": fault}

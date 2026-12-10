@@ -26,6 +26,10 @@ def _frame(root, frame_id, lookups=(), events=(), registry=None):
     state_dir = os.path.join(root, "devices", frame_id)
     os.makedirs(state_dir)
     with history_db.open_db(state_dir) as conn:
+        # The table a frame database made before the metrics store still has.
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS route_lookups (id INTEGER PRIMARY KEY, "
+            "ts TEXT NOT NULL, directory TEXT NOT NULL, outcome TEXT NOT NULL)")
         with history_db.write_batch(conn):
             for ts, directory, outcome in lookups:
                 conn.execute(
@@ -114,6 +118,9 @@ def test_an_unreadable_frame_is_logged_and_retried_while_the_others_are_done(tmp
 def test_the_root_layout_frame_is_carried_over_too(tmp_path):
     root = str(tmp_path)
     with history_db.open_db(root) as conn:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS route_lookups (id INTEGER PRIMARY KEY, "
+            "ts TEXT NOT NULL, directory TEXT NOT NULL, outcome TEXT NOT NULL)")
         with history_db.write_batch(conn):
             conn.execute("INSERT INTO route_lookups (ts, directory, outcome) VALUES (?, 'vrs', 'found')", (OLD,))
     metrics_backfill.backfill_missing(root)
@@ -129,3 +136,13 @@ def test_no_frame_creates_no_file_and_a_store_fault_is_not_raised(tmp_path, caps
         fh.write(b"garbage" * 100)
     metrics_backfill.backfill_missing(root)
     assert "metrics back-fill failed" in capsys.readouterr().out
+
+
+def test_a_frame_database_without_the_request_table_still_gives_its_flights(tmp_path):
+    root = str(tmp_path)
+    _frame(root, "d_0000000a", events=[(OLD, "fresh_hit", "vrs", True)])
+    with history_db.open_db(os.path.join(root, "devices", "d_0000000a")) as conn:
+        conn.execute("DROP TABLE route_lookups")
+    metrics_backfill.backfill_missing(root)
+    assert _rows(root, "SELECT SUM(n) FROM identifications") == [(1,)]
+    assert _rows(root, "SELECT COUNT(*) FROM route_requests") == [(0,)]

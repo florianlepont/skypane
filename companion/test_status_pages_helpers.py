@@ -10,6 +10,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import metrics_seed
+import server.poll_cycle as poll_cycle
 from server import history_db
 from server.plane import manual_resolutions
 import server.state_store as state_store
@@ -46,6 +47,22 @@ def seed_meta(state_dir, **kv):
     with history_db.open_db(state_dir) as conn:
         for key, value in kv.items():
             history_db.set_meta(conn, key, value)
+    seed_heartbeat(state_dir, kv)
+
+
+def seed_heartbeat(state_dir, meta):
+    """The frame meta keys the poll also writes into the server-level store
+    (what the System view reads): the pipeline run, the detection and the
+    source fault."""
+    run = meta.get(history_db.META_LAST_PIPELINE_RUN)
+    detection = meta.get(history_db.META_LAST_DETECTION)
+    fault = meta.get(history_db.META_SOURCE_FAULT)
+    if run is None and fault is not None:
+        run = iso(now())
+    if run is not None or detection is not None:
+        metrics_seed.seed_heartbeat(
+            poll_cycle._ledger_root_for(state_dir), state_dir, run=run, detection=detection,
+            source_fault=None if fault is None else fault == "True")
 
 
 def seed_runway_events(state_dir, events):

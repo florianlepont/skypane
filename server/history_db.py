@@ -112,12 +112,14 @@ _RUNWAY_EVENT_INSERT_SQL = (
 )
 
 # `PRAGMA user_version` of history.db. 0 is a database created before the
-# route-directory counters; 1 has the `route_lookups` table and the
-# `runway_events.route_directory` column; 2 adds the `device_health_hourly`
-# table; 3 adds the diagnostic columns of `device_health` and the
-# `device_events` table. `init_schema()` raises the stamp once the steps for it are done and
-# never lowers it.
-HISTORY_SCHEMA_VERSION = 3
+# route-directory counters; 1 has the `runway_events.route_directory` column
+# (and the per-frame request table step 4 removed); 2 adds the
+# `device_health_hourly` table; 3 adds the diagnostic columns of
+# `device_health` and the `device_events` table; 4 drops the per-frame
+# route request table, whose counters now live in the server-level store.
+# `init_schema()` raises the stamp once the steps for it are done and never
+# lowers it.
+HISTORY_SCHEMA_VERSION = 4
 
 # Raw `device_health` readings are kept this many days before the nightly job
 # rolls them up into `device_health_hourly`.
@@ -128,12 +130,10 @@ RAW_RETENTION_DAYS = 90
 # (`hardware/WAKE-ENERGY.md`), so the raw readings must cover both.
 ENERGY_BASELINE_WINDOW_DAYS = 28
 
-# The route directories `route_lookups` counts, and what a lookup can end in.
+# The route directories the server-level store counts, and what a request
+# can end in.
 ROUTE_DIRECTORIES = ("vrs", "adsbdb")
 ROUTE_LOOKUP_OUTCOMES = ("found", "none", "failed")
-
-# `route_lookups` keeps this many days of requests.
-ROUTE_LOOKUP_RETENTION_DAYS = 14
 
 _DEVICE_HEALTH_OLD_COLUMNS = ("ts", "battery_mv", "fw_version", "boot_reason", "rssi")
 
@@ -285,24 +285,8 @@ def _create_initial_schema(conn):
         ")"
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_poll_cycles_ts ON poll_cycles(ts)")
-    _create_route_lookups(conn)
     _add_missing_wake_columns(conn)
     _add_missing_runway_event_columns(conn)
-
-
-def _create_route_lookups(conn):
-    # One row per request that really went to a route directory (a cache hit
-    # makes none): when, which directory, and how it ended. Counts and times
-    # only, no callsign.
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS route_lookups ("
-        "id INTEGER PRIMARY KEY, "
-        "ts TEXT NOT NULL, "
-        "directory TEXT NOT NULL, "
-        "outcome TEXT NOT NULL"
-        ")"
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_route_lookups_ts ON route_lookups(ts)")
 
 
 def _add_missing_wake_columns(conn):
@@ -330,7 +314,6 @@ def _add_missing_runway_event_columns(conn):
 
 _HISTORY_TABLES = (
     "runway_events", "device_health", "meta", "wake_epochs", "poll_cycles",
-    "route_lookups",
 )
 
 
@@ -391,6 +374,20 @@ def _initial_schema_impact(conn):
     return "creates-tables:%d,adds-columns:%d" % (missing_tables, missing_columns)
 
 
+def _drop_route_lookups(conn):
+    """Remove the per-frame route request table and its index; idempotent.
+    The server-level store counts these requests now."""
+    conn.execute("DROP INDEX IF EXISTS idx_route_lookups_ts")
+    conn.execute("DROP TABLE IF EXISTS route_lookups")
+
+
+def _drop_route_lookups_impact(conn):
+    present = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' "
+        "AND name='route_lookups'").fetchone()
+    return "drops-tables:%d" % (1 if present else 0)
+
+
 HISTORY_STEPS = (
     sqlite_migrations.Step(
         1, "initial-schema", _create_initial_schema, _initial_schema_impact),
@@ -400,6 +397,8 @@ HISTORY_STEPS = (
     sqlite_migrations.Step(
         3, "diagnostics", history_diag.apply_diag_schema,
         history_diag.diag_schema_impact),
+    sqlite_migrations.Step(
+        4, "drop-route-lookups", _drop_route_lookups, _drop_route_lookups_impact),
 )
 
 # Idempotent and race-tolerant: the companion and the poll oneshot can open
@@ -777,34 +776,6 @@ def prune_poll_cycles(conn, now_iso):
         return 0
     cutoff = (now - timedelta(days=POLL_CYCLE_RETENTION_DAYS)).isoformat(timespec="seconds")
     deleted = conn.execute("DELETE FROM poll_cycles WHERE ts < ?", (cutoff,)).rowcount
-    _commit(conn)
-    return deleted
-
-
-def record_route_lookups(conn, ts, lookups):
-    """Insert one `route_lookups` row per `(directory, outcome)` in
-    `lookups`, all stamped `ts`. A pair naming a directory or outcome this
-    module does not know is skipped. Returns the number of rows added."""
-    rows = [
-        (ts, directory, outcome) for directory, outcome in lookups
-        if directory in ROUTE_DIRECTORIES and outcome in ROUTE_LOOKUP_OUTCOMES]
-    if rows:
-        conn.executemany(
-            "INSERT INTO route_lookups (ts, directory, outcome) VALUES (?, ?, ?)", rows)
-        _commit(conn)
-    return len(rows)
-
-
-def prune_route_lookups(conn, now_iso):
-    """Delete `route_lookups` rows older than `ROUTE_LOOKUP_RETENTION_DAYS`
-    before `now_iso`. An unparseable `now_iso` prunes nothing. Returns the
-    number of rows deleted."""
-    try:
-        now = datetime.fromisoformat(now_iso)
-    except (TypeError, ValueError):
-        return 0
-    cutoff = (now - timedelta(days=ROUTE_LOOKUP_RETENTION_DAYS)).isoformat(timespec="seconds")
-    deleted = conn.execute("DELETE FROM route_lookups WHERE ts < ?", (cutoff,)).rowcount
     _commit(conn)
     return deleted
 

@@ -62,9 +62,14 @@ def _before(ts: object, cutoff: datetime) -> datetime | None:
 def _read_history(state_dir: str, since: str, cutoff: datetime) -> tuple[list[sqlite3.Row], list[sqlite3.Row]]:
     conn = history_db._open_read_only(state_dir)
     try:
+        # A database already brought to the current schema no longer has the
+        # per-frame request table: its requests were carried over earlier or,
+        # on a fresh install, never existed.
+        has_lookups = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='route_lookups'").fetchone()
         lookups = conn.execute(
             "SELECT ts, directory, outcome FROM route_lookups WHERE ts >= ? ORDER BY ts, id",
-            (since,)).fetchall()
+            (since,)).fetchall() if has_lookups else []
         events = conn.execute(
             "SELECT ts, route_source, route_directory, corroborated FROM runway_events "
             "WHERE ts >= ?", (since,)).fetchall()

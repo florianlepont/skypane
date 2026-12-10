@@ -35,7 +35,7 @@ FLEET_TABLES = {
 }
 HISTORY_TABLES = {
     "runway_events", "device_health", "meta", "wake_epochs", "poll_cycles",
-    "route_lookups", "device_health_hourly", "device_events",
+    "device_health_hourly", "device_events",
 }
 DIAG_COLUMNS = diag_report.DIAG_COLUMNS
 # Version the history database ends at: it follows the steps, so a later
@@ -360,6 +360,7 @@ def _step_text(version, impact):
 
 STEP_2_IMPACT = "creates-tables:1"
 STEP_3_IMPACT = "creates-tables:1,adds-columns:%d" % len(DIAG_COLUMNS)
+STEP_4_IMPACT = "drops-tables:0"
 
 
 def _downgrade_history_file(path, version):
@@ -383,7 +384,7 @@ def test_history_steps_are_contiguous_and_the_constant_follows_them():
     assert len(set(names)) == len(names)
     assert history_db.HISTORY_SCHEMA_VERSION == sqlite_migrations.target_version(
         history_db.HISTORY_STEPS)
-    assert names[-1] == "diagnostics" and len(names) >= 3
+    assert names[-2:] == ["diagnostics", "drop-route-lookups"] and len(names) >= 4
 
 
 def test_history_fresh_file_ends_at_the_current_version_with_all_tables(tmp_path):
@@ -429,9 +430,10 @@ def test_history_file_at_version_one_reports_steps_two_and_three_then_gains_them
 
     assert code == sqlite_migrations.EXIT_PENDING
     assert line == (
-        "history.db pending current=1 target=%d pending=%d %s %s" % (
+        "history.db pending current=1 target=%d pending=%d %s %s %s" % (
             HISTORY_VERSION, HISTORY_VERSION - 1,
-            _step_text(2, STEP_2_IMPACT), _step_text(3, STEP_3_IMPACT)))
+            _step_text(2, STEP_2_IMPACT), _step_text(3, STEP_3_IMPACT),
+            _step_text(4, STEP_4_IMPACT)))
     history_db._SCHEMA_READY.clear()
     again = _history_conn(tmp_path)
     try:
@@ -456,8 +458,9 @@ def test_history_file_at_version_two_reports_step_three_then_gains_the_diagnosti
         "history.db", path, history_db.HISTORY_STEPS, history_db.HISTORY_POLICY)
 
     assert code == sqlite_migrations.EXIT_PENDING
-    assert line == "history.db pending current=2 target=%d pending=%d %s" % (
-        HISTORY_VERSION, HISTORY_VERSION - 2, _step_text(3, STEP_3_IMPACT))
+    assert line == "history.db pending current=2 target=%d pending=%d %s %s" % (
+        HISTORY_VERSION, HISTORY_VERSION - 2, _step_text(3, STEP_3_IMPACT),
+        _step_text(4, STEP_4_IMPACT))
     history_db._SCHEMA_READY.clear()
     again = _history_conn(tmp_path)
     try:
@@ -525,7 +528,7 @@ def test_history_two_processes_opening_one_new_file_both_succeed(tmp_path):
         check.close()
 
 
-def test_history_old_file_gains_route_lookups_and_columns_keeping_rows(tmp_path):
+def test_history_old_file_gains_columns_and_loses_the_request_table_keeping_rows(tmp_path):
     path = history_db.history_db_path(str(tmp_path))
     _make_old_history(path)
     conn = _history_conn(tmp_path)
@@ -589,14 +592,14 @@ def test_history_stamped_current_but_missing_table_is_repaired(tmp_path):
     _history_conn(tmp_path).close()
     path = history_db.history_db_path(str(tmp_path))
     raw = sqlite3.connect(path)
-    raw.execute("DROP TABLE route_lookups")
+    raw.execute("DROP TABLE wake_epochs")
     raw.commit()
     assert _version(raw) == HISTORY_VERSION
     raw.close()
     history_db._SCHEMA_READY.clear()
     conn = _history_conn(tmp_path)
     try:
-        assert "route_lookups" in _tables(conn)
+        assert "wake_epochs" in _tables(conn)
         assert _version(conn) == HISTORY_VERSION
     finally:
         conn.close()
@@ -629,7 +632,7 @@ def test_history_file_left_at_version_zero_is_repaired_by_the_next_open(
     # the stamp at 0. The file keeps its inode, so this process still has it
     # marked as prepared.
     older = sqlite3.connect(path)
-    older.execute("DROP TABLE route_lookups")
+    older.execute("DROP TABLE wake_epochs")
     older.execute("PRAGMA user_version = 0")
     older.close()
     assert os.stat(path).st_ino == inode
@@ -638,7 +641,7 @@ def test_history_file_left_at_version_zero_is_repaired_by_the_next_open(
     try:
         assert os.stat(path).st_ino == inode
         assert _version(conn) == history_db.HISTORY_SCHEMA_VERSION
-        assert "route_lookups" in _tables(conn)
+        assert "wake_epochs" in _tables(conn)
     finally:
         conn.close()
 
@@ -921,14 +924,15 @@ def test_report_never_prints_row_contents(tmp_path, capsys):
     assert code == 3
     assert FAKE_TOKEN not in text and FAKE_TOKEN.lower() not in text
     assert FAKE_HASH not in text
-    # The old-shape fixture lacks four tables, the wake columns and two more.
+    # The old-shape fixture lacks three tables, the wake columns and two more.
     assert lines[1] == (
         "history.db pending current=0 target=%d pending=%d "
-        "%s %s %s"
+        "%s %s %s %s"
         % (HISTORY_VERSION, len(history_db.HISTORY_STEPS),
-           _step_text(1, "creates-tables:4,adds-columns:%d"
+           _step_text(1, "creates-tables:3,adds-columns:%d"
                       % (len(history_db._WAKE_COLUMN_TYPES) + 2)),
-           _step_text(2, STEP_2_IMPACT), _step_text(3, STEP_3_IMPACT)))
+           _step_text(2, STEP_2_IMPACT), _step_text(3, STEP_3_IMPACT),
+           _step_text(4, STEP_4_IMPACT)))
 
 
 def test_report_newer_fleet_is_flagged_not_pending(tmp_path, capsys):

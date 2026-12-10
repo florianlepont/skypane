@@ -696,25 +696,19 @@ def health_signals(state_dir, now=None, fleet_root=None, curve=None, curve_known
 
 def fleet_heartbeat(fleet_root):
     """What the poll as a whole last did: the freshest pipeline run, the
-    freshest detection and whether any frame saw every source fail, read from
-    each frame's own history.db. The pipeline values are `_DB_UNAVAILABLE`
-    only when no frame database could be read; a frame whose database cannot
-    be read is skipped, never an error of the others."""
-    from companion import device_scope
-    runs, detections, faults = [], [], []
-    for device in device_scope.load_devices(fleet_root):
-        for key, found in (
-                (history_db.META_LAST_PIPELINE_RUN, runs),
-                (history_db.META_LAST_DETECTION, detections),
-                (history_db.META_SOURCE_FAULT, faults)):
-            value = _safe_query(
-                device.state_dir, lambda conn, key=key: history_db.get_meta(conn, key))
-            if value is not _DB_UNAVAILABLE:
-                found.append(value)
+    freshest detection and whether any recently running frame saw every
+    source fail, read from the server-level store. Before the first poll write
+    the timestamps are None; the pipeline values are `_DB_UNAVAILABLE` when
+    the store cannot be read."""
+    beat = safe_metrics_query(fleet_root, metrics_store.heartbeat)
+    if beat is _DB_UNAVAILABLE:
+        return {
+            "pipeline_ts": _DB_UNAVAILABLE, "last_detection": _DB_UNAVAILABLE,
+            "source_fault_raw": None}
     return {
-        "pipeline_ts": max((v for v in runs if v), default=None) if runs else _DB_UNAVAILABLE,
-        "last_detection": max((v for v in detections if v), default=None) if detections else _DB_UNAVAILABLE,
-        "source_fault_raw": "True" if any(_meta_flag_true(v) for v in faults) else None,
+        "pipeline_ts": beat["pipeline_ts"],
+        "last_detection": beat["last_detection"],
+        "source_fault_raw": "True" if beat["source_fault"] else None,
     }
 
 
