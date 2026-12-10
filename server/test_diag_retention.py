@@ -290,11 +290,10 @@ def test_a_failing_batch_rolls_back_and_raises(tmp_path, monkeypatch):
     assert _events(tmp_path) == before[1]
 
 
-# ---- the nightly run: order, gate independence, dry run, failures ----
+# ---- the nightly run: order, dry run, failures ----
 
 DEV_A = "d_aaaaaaaa"
 DEV_B = "d_bbbbbbbb"
-CUT_OFF = "2026-01-20T00:00:00Z"
 TYPICAL_HEADER = "v=1;cs=none;rr=8;rc=0;hi=61440;hp=7340032;wr=0;ch=6;pb=0;pd=0"
 
 
@@ -304,12 +303,8 @@ def _frame_dir(root, device_id=None):
     return directory
 
 
-def _seed_fleet_db(root, cut_off=None):
-    conn = fleet_db.connect(str(root))
-    if cut_off is not None:
-        with fleet_db.transaction(conn):
-            fleet_db.meta_set(conn, fleet_db.META_LIVE_BATTERY_CLEAN_SINCE, cut_off)
-    conn.close()
+def _seed_fleet_db(root):
+    fleet_db.connect(str(root)).close()
 
 
 def _seed_frame(directory):
@@ -325,8 +320,8 @@ def _seed_frame(directory):
     conn.close()
 
 
-def _seed_root(root, cut_off=CUT_OFF, frames=(None, DEV_A, DEV_B)):
-    _seed_fleet_db(root, cut_off)
+def _seed_root(root, frames=(None, DEV_A, DEV_B)):
+    _seed_fleet_db(root)
     for device in frames:
         _seed_frame(_frame_dir(root, device))
 
@@ -357,7 +352,7 @@ def test_the_diagnostics_line_follows_each_files_rollup_line(tmp_path):
     for label in ("history.db", f"devices/{DEV_A}/history.db", f"devices/{DEV_B}/history.db"):
         rolled = next(i for i, line in enumerate(lines) if line.startswith(label + " rolled="))
         assert lines[rolled + 1].startswith(label + " diagnostics cleared_rows=")
-    assert "done files=3 failed=0 skipped=0" in text
+    assert "done files=3 failed=0" in text
 
 
 def test_every_line_of_the_rollup_run_is_unchanged(tmp_path, monkeypatch):
@@ -388,25 +383,27 @@ def test_the_line_counts_what_the_prune_changed(tmp_path):
     assert f"devices/{DEV_A}/history.db diagnostics cleared_rows=0 events_deleted=1" in text
 
 
-def test_the_prune_runs_on_the_live_file_while_its_battery_gate_is_closed(tmp_path):
-    _seed_fleet_db(tmp_path, None)
-    live = _frame_dir(tmp_path)
-    conn = history_db.connect(str(live))
-    _insert_health(conn, _aged(120), 3900)
-    _insert_health(conn, _aged(1), 3700)
-    _insert_event(conn, _aged(100))
-    conn.commit()
-    conn.close()
+def test_the_prune_runs_the_same_way_on_a_file_at_the_root(tmp_path):
+    root_dir = _frame_dir(tmp_path)
+    device_dir = _frame_dir(tmp_path, DEV_A)
+    for directory in (root_dir, device_dir):
+        conn = history_db.connect(str(directory))
+        _insert_health(conn, _aged(120), 3900)
+        _insert_health(conn, _aged(1), 3700)
+        _insert_event(conn, _aged(100))
+        conn.commit()
+        conn.close()
 
     code, text = _run(tmp_path)
 
     assert code == 0
-    assert "history.db skipped: no clean cut-off instant recorded" in text
-    assert "history.db diagnostics cleared_rows=1 events_deleted=1" in text
-    old, recent = _rows_in(live)
-    assert _is_cleared(old) and old["battery_mv"] == 3900
-    assert not _is_cleared(recent)
-    assert "done files=0 failed=0 skipped=1" in text
+    assert "skipped" not in text
+    root_line = next(line for line in text.splitlines()
+                     if line.startswith("history.db diagnostics "))
+    device_line = next(line for line in text.splitlines()
+                       if line.startswith(f"devices/{DEV_A}/history.db diagnostics "))
+    assert root_line.split("diagnostics ")[1] == device_line.split("diagnostics ")[1]
+    assert "done files=2 failed=0" in text
 
 
 def test_a_row_the_rollup_deletes_is_not_left_for_the_prune(tmp_path):
@@ -457,13 +454,13 @@ def test_dry_run_reports_would_counts_and_changes_no_file(tmp_path):
     assert lines[rolled + 1].startswith("history.db diagnostics would_clear_rows=")
 
 
-def test_dry_run_reports_the_diagnostics_of_a_gated_live_file(tmp_path):
-    _seed_root(tmp_path, cut_off=None, frames=(None,))
+def test_dry_run_reports_the_diagnostics_of_a_file_at_the_root(tmp_path):
+    _seed_root(tmp_path, frames=(None,))
 
     code, text = _run(tmp_path, dry_run=True)
 
     assert code == 0
-    assert "live gate: closed" in text
+    assert "live gate" not in text
     assert "history.db diagnostics would_clear_rows=1 would_delete_events=1" in text
 
 
@@ -497,7 +494,7 @@ def test_a_failing_file_is_reported_counted_once_and_the_others_still_run(tmp_pa
     assert code == 1
     assert f"devices/{DEV_B}/history.db failed: DatabaseError" in text
     assert f"devices/{DEV_B}/history.db diagnostics failed: DatabaseError" in text
-    assert "done files=1 failed=1 skipped=0" in text
+    assert "done files=1 failed=1" in text
     assert f"devices/{DEV_A}/history.db diagnostics cleared_rows=0 events_deleted=1" in text
 
 
@@ -517,7 +514,7 @@ def test_a_diagnostics_only_failure_marks_the_file_failed_not_done(tmp_path, mon
     assert code == 1
     assert f"devices/{DEV_A}/history.db diagnostics failed: OperationalError" in text
     assert f"devices/{DEV_B}/history.db diagnostics cleared_rows=" in text
-    assert "done files=1 failed=1 skipped=0" in text
+    assert "done files=1 failed=1" in text
 
 
 def test_a_writer_between_two_batches_succeeds_and_keeps_its_diagnostics(tmp_path, monkeypatch):

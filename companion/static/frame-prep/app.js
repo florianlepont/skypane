@@ -102,6 +102,8 @@ function elements() {
     go: byId("prepare-go"),
     retry: byId("prepare-retry"),
     another: byId("prepare-another"),
+    backType: byId("prepare-back-type"),
+    backPort: byId("prepare-back-port"),
     details: byId("prepare-details"),
     addressRow: byId("prepare-address-row"),
     address: byId("prepare-address"),
@@ -115,7 +117,6 @@ function elements() {
     donePack: byId("prepare-done-pack"),
     labelLink: byId("prepare-label-link"),
     contact: byId("prepare-contact"),
-    contactHint: byId("prepare-contact-hint"),
     csrf: document.querySelector('input[name="csrf_token"]'),
   };
 }
@@ -242,6 +243,8 @@ function start() {
     ui.retry.hidden = !failed;
     ui.details.hidden = !failed;
     ui.another.disabled = locked;
+    ui.backType.disabled = locked;
+    ui.backPort.disabled = locked;
   }
 
   /** The alert's words and, when the verdict allows a reset, the link to it. */
@@ -402,6 +405,26 @@ function start() {
       state: "idle", failStep: "", alert: "", address: "", chipName: "", busy: false,
       status: texts.ready_to_connect,
     });
+  }
+
+  /** Back from step 2 to step 1: the chip, the alert and the terminal are
+   * dropped, and the type and the release can be changed. */
+  function backToType() {
+    dropRun();
+    prefill.address = "";
+    clearLog();
+    show({
+      state: "idle", started: false, failStep: "", alert: "", address: "", chipName: "",
+      busy: false, status: "",
+    });
+  }
+
+  /** Back from step 3 to step 2: the port is released, then a new run. */
+  async function backToPort() {
+    dropRun();
+    show({ busy: true });
+    await flasher.finish();
+    beginRun();
   }
 
   /** Try again (and Connect): a new run, so the last chip, the typed address and
@@ -592,7 +615,6 @@ function start() {
     if (words === null) return;
     ui.contact.textContent = words;
     ui.contact.dataset.contact = state;
-    ui.contactHint.hidden = state !== "waiting";
     if (state === "seen" || state === "paired") stopPolling();
   }
 
@@ -659,7 +681,6 @@ function start() {
     }
     ui.contact.textContent = contact.notYet;
     ui.contact.dataset.contact = "waiting";
-    ui.contactHint.hidden = false;
     ui.done.hidden = false;
     if (labelId) startPolling(labelId);
   }
@@ -723,6 +744,8 @@ function start() {
   ui.connect.addEventListener("click", guarded(chooseFrame));
   ui.retry.addEventListener("click", guarded(chooseFrame));
   ui.another.addEventListener("click", beginRun);
+  ui.backType.addEventListener("click", backToType);
+  ui.backPort.addEventListener("click", guarded(backToPort));
   if (ui.confirm) ui.confirm.addEventListener("input", render);
   ui.go.addEventListener("click", prepareFrame);
   document.addEventListener("visibilitychange", () => {

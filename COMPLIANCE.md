@@ -667,9 +667,6 @@ flash; it is never uploaded.
 | Web server access log | rolled over at 10 MiB, the newest 5 files kept | `deploy/Caddyfile` |
 | Device server log | not set by this project; the host's log service decides | `stub-server/byos_server.py` prints to the service's output |
 
-The live frame's roll-up waits for a recorded clean cut-off date, so its raw readings may stay
-longer than 90 days until that date exists; its diagnostic data is still pruned at 90 days.
-
 ### Who sees what
 
 - **The person who runs the service** sees every stored value in detail on the Fleet console

@@ -1455,9 +1455,7 @@ frame's battery history, one file at a time:
   its hour or still raw, never lost, never twice);
 - clears diagnostic data older than 90 days: it empties the diagnostic columns
   of old `device_health` rows and deletes old `device_events` rows, and never
-  deletes a battery reading. This runs after each file's roll-up, and also on
-  the live frame's file while its battery roll-up still waits for the clean
-  cut-off date. The pages already hide diagnostic data older than 90 days, so
+  deletes a battery reading. This runs after each file's roll-up. The pages already hide diagnostic data older than 90 days, so
   until the timer is enabled the old data is hidden but not yet deleted;
 - converts each populated history file once to incremental auto-vacuum (a
   one-time `VACUUM`, only when the disk has at least 2.5 times the file's
@@ -1465,10 +1463,7 @@ frame's battery history, one file at a time:
   another night);
 - hands the freed pages back to the disk and truncates the write-ahead log.
 
-The live frame's own file is left untouched until the clean cut-off date is
-recorded (see "Recording the clean cut-off date" under "Battery history
-source"), and nothing before that date is ever rolled up. Every other frame's
-file is bounded from the first night.
+Every frame's file is bounded from the first night, the same way.
 
 `activate.sh` installs both unit files and smoke-tests the script on every
 deploy, but it never enables or starts the timer: the owner does that once,
@@ -1478,25 +1473,23 @@ so a changed unit takes effect.
 First-time order, on the VPS:
 
 1. Take a backup and keep its name (see "Backups").
-2. Record the clean cut-off date (see "Recording the clean cut-off date").
-3. Dry run, which changes no file:
+2. Dry run, which changes no file:
 
    ```bash
    sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/history_maintenance.py --state-dir /opt/skypane/state --dry-run'
    ```
 
    Read the first line (the SQLite version and the free bytes: a file still
-   to be converted needs 2.5 times its own size free), the `live gate:` line
-   (open with the recorded instant, or closed), and one line per file with
+   to be converted needs 2.5 times its own size free), and one line per file with
    its `auto_vacuum`, `freelist`, `bytes`, `to_roll_hours` and
    `to_delete_rows`, then a second line per file,
    `<label> diagnostics would_clear_rows=<n> would_delete_events=<n>`, the
    diagnostic data older than 90 days that a real run would clear (an upper
    bound where the same night's roll-up deletes some of those rows first). The
-   last line is `done files=<n> failed=0 skipped=<n>`.
-4. Enable the timer once:
+   last line is `done files=<n> failed=0`.
+3. Enable the timer once:
    `sudo systemctl enable --now skypane-history-maintenance.timer`
-5. Next morning, `journalctl -u skypane-history-maintenance.service` shows
+4. Next morning, `journalctl -u skypane-history-maintenance.service` shows
    one line per file (`<label> rolled=... hours=... left=... auto_vacuum=...
    converted=... freed_pages=... checkpoint=...`), then for each file
    `<label> diagnostics cleared_rows=<n> events_deleted=<n>`, and `done
@@ -1826,11 +1819,9 @@ parameters, each at most once: `frame=<device id>` or `type=<hardware type key>`
 inclusive, `until` exclusive). The answer is NDJSON with no row cap: `hourly`
 lines (rolled-up hours) and `raw` lines per frame, an `error` line for a
 frame that could not be read (the others still follow), and a final `end`
-line with the row, frame and error counts. Each data line carries a `clean`
-flag: true for every frame except the live one, which is true from its clean
-cut-off instant on, false before it, and null while no instant is recorded.
-Without `since`, the live frame starts at its clean cut-off instant. Each
-accepted read writes one Activity row naming its scope (the frame, the type
+line with the row, frame and error counts. Every frame is read the same way,
+from its first reading unless `since` is given; a data line carries no
+`clean` flag. Each accepted read writes one Activity row naming its scope (the frame, the type
 or the fleet, and the bounds), never a reading. The bearer-token route above
 keeps serving raw rows only, so after the first nightly run it covers the
 last 90 days.
@@ -1985,8 +1976,8 @@ curl -sI --connect-timeout 3 http://<vps-ip>:8643/   # expect: refused or timeou
 
 A frame's `device_health` rows are written by the device server
 (`stub-server/byos_server.py`) while it answers `/device/v1/display`, into
-the history database of the frame that sent the request: the state root for
-the live frame, `devices/<id>/` for every other frame. Nothing reads Caddy's
+the history database of the frame that sent the request, in its own
+`devices/<id>/` directory. Nothing reads Caddy's
 access log for battery telemetry: the log is kept as an operational record
 only, and the poll timer no longer takes a `--caddy-log` argument.
 
@@ -1996,72 +1987,6 @@ address, but its format filter (`deploy/Caddyfile`) deletes the `X-Diag` and
 the log. The filter is part of the rendered site file, so it takes effect with
 the deploy of the release that contains it, and `caddy validate` in
 `activate.sh` checks it.
-
-**Cleaning battery readings that an earlier release mixed in.** Before this
-change, the live frame's `history.db` also received every other frame's
-display requests from the access log. Those rows are still there: the live
-`device_health` table holds readings with the same `ts` and `battery_mv` as a
-row in another frame's own `devices/<id>/history.db`. The tool below finds
-them and, only with `--apply`, deletes them from the live table. It never
-writes to another frame's database. Steps, run on the VPS:
-
-1. Take a backup and keep its name (`skypane-backup.service` writes a
-   checksummed archive; see "Backups" above).
-2. Dry run, which opens every database read-only and changes nothing:
-
-   ```bash
-   sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/repair_live_battery_history.py --state-dir /opt/skypane/state'
-   ```
-
-   It prints the number of matching live rows, per frame id.
-3. If the count is what you expect, run it again with `--apply`:
-
-   ```bash
-   sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/repair_live_battery_history.py --state-dir /opt/skypane/state --apply'
-   ```
-
-   The rows go in one transaction; a second run prints `nothing to do`.
-   A restore of the backup from step 1 undoes it.
-
-### Recording the clean cut-off date
-
-The live frame's readings from before the fix mix two frames. The dry run
-above reports, per frame, the first and last matching reading
-(`first=` and `last=`), one overall span line, and under "other frames' own
-history starts" a line `<frame id>: own_first=<time>` for every other frame
-(`own_first=none` when its history is empty). Live rows between another
-frame's own-history start and the cut-off are a grey zone even when no row
-matches exactly: they stay raw, and the fleet read-out marks them
-`clean: false`.
-
-The cut-off is an instant, not a date: UTC, to the second, written
-`YYYY-MM-DDTHH:MM:SSZ` (or with `+00:00` for the `Z`). It is the first instant
-from which the live history holds only the live frame's own readings, so it
-must be later than the last matching reading. The instant you choose, its
-source, the report counts and the grey zone are written into
-`hardware/BATTERY-MODEL.md`; this README keeps placeholders only.
-
-Steps, run on the VPS:
-
-1. Take a backup first and keep its name (as in step 1 above).
-2. Run the dry run again and read the report: the span of matching rows and
-   every `own_first=` line.
-3. Record the instant, with the same command form as the steps above:
-
-   ```bash
-   sudo -u skypane /bin/sh -c 'cd /opt/skypane/current && exec /opt/skypane/venv/bin/python3 -I server/repair_live_battery_history.py --state-dir /opt/skypane/state --record-clean-since YYYY-MM-DDTHH:MM:SSZ'
-   ```
-
-The tool refuses, writes nothing and exits 2 when the instant is malformed,
-lies in the future, or is not later than the last matching reading. A second
-run with the same instant prints `unchanged`. The instant is stored in
-`fleet.db` (no schema change, so the previous release still opens the file)
-and in the Activity log, with the previous value when one was replaced.
-
-Nothing before the instant is ever deleted or rolled up. Until it is
-recorded, the nightly history maintenance leaves the live frame's history
-untouched, and once it is recorded the fleet read-out of the live frame
-starts at that instant by default.
 
 ## Reading logs
 

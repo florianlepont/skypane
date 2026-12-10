@@ -23,9 +23,7 @@ After a file's roll-up, `prune_diagnostics_file()` removes the diagnostic
 data that outlived its retention: the diagnostic columns of old
 `device_health` rows are set to NULL and old `device_events` rows are
 deleted. It never deletes a `device_health` row, so no battery reading is
-lost to it, and it does not depend on the roll-up's clean cut-off date, so it
-also runs on the live frame's file while that roll-up is still gated. A row
-whose `ts` is not an ISO date is left as it is.
+lost to it. A row whose `ts` is not an ISO date is left as it is.
 """
 from __future__ import annotations
 
@@ -45,7 +43,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from server import (  # noqa: E402
-    device_dirs, diag_report, fleet_db, history_db, history_diag, sqlite_migrations,
+    device_dirs, diag_report, history_db, history_diag, sqlite_migrations,
 )
 
 DEFAULT_BATCH_ROWS = 5000
@@ -214,14 +212,11 @@ def horizon_for(conn: sqlite3.Connection, now: datetime) -> str | None:
         reference - timedelta(days=history_db.RAW_RETENTION_DAYS)))
 
 
-def _row_hour(
-    ts: Any, horizon: str, floor: datetime | None = None
-) -> tuple[datetime | None, str | None]:
+def _row_hour(ts: Any, horizon: str) -> tuple[datetime | None, str | None]:
     """The parsed instant of `ts` and its UTC hour, the hour None when the
-    reading must stay raw (unparseable, earlier than `floor`, or not strictly
-    before `horizon`)."""
+    reading must stay raw (unparseable or not strictly before `horizon`)."""
     instant = history_db.instant_or_none(ts)
-    if instant is None or (floor is not None and instant < floor):
+    if instant is None:
         return instant, None
     try:
         hour = history_db.utc_hour_start(instant)
@@ -274,7 +269,6 @@ class _BatchResult(NamedTuple):
 
 def _rollup_batch(
     conn: sqlite3.Connection, horizon: str, cursor: _Cursor, batch_rows: int,
-    floor: datetime | None = None,
 ) -> _BatchResult:
     """One transaction: read a batch, upsert its hours, delete its rows."""
     conn.execute("BEGIN IMMEDIATE")
@@ -282,7 +276,7 @@ def _rollup_batch(
         rows = conn.execute(_SELECT_SQL, {
             "horizon": horizon, "cursor_ts": cursor.ts,
             "cursor_id": cursor.row_id, "limit": batch_rows}).fetchall()
-        entries = [_Entry(row, *_row_hour(row["ts"], horizon, floor)) for row in rows]
+        entries = [_Entry(row, *_row_hour(row["ts"], horizon)) for row in rows]
         if len(rows) >= batch_rows:
             entries = _hold_back_newest(entries)
         hours, ids, left = _fold_entries(entries)
@@ -301,13 +295,12 @@ def _rollup_batch(
 
 def _run_batches(
     conn: sqlite3.Connection, horizon: str, batch_rows: int, deadline: float | None,
-    floor: datetime | None = None,
 ) -> RollupStats:
     cursor = _Cursor("", -1)
     rolled = left = 0
     hours: set[str] = set()
     while True:
-        result = _rollup_batch(conn, horizon, cursor, batch_rows, floor)
+        result = _rollup_batch(conn, horizon, cursor, batch_rows)
         rolled += result.rows_rolled
         left += result.rows_left
         hours.update(result.hours)
@@ -339,22 +332,19 @@ def rollup_file(
     batch_rows: int = DEFAULT_BATCH_ROWS,
     deadline: float | None = None,
     horizon_cap: datetime | None = None,
-    clean_since: datetime | None = None,
 ) -> RollupStats:
     """Roll the raw readings of `<state_dir>/history.db` that are older than
     the retention horizon up into hourly rows, in batches of `batch_rows`.
 
     `horizon_cap` lowers the horizon (nothing at or after it is touched);
-    `clean_since` raises the floor: a reading earlier than that instant is
-    neither rolled up nor deleted, the rest of its hour is; `deadline` is a `time.monotonic()` instant after which no new batch
-    starts. Creates the file and its schema when absent, like any writer."""
+    `deadline` is a `time.monotonic()` instant after which no new batch starts. Creates the file and its schema when absent, like any writer."""
     conn = history_db.connect(state_dir)
     try:
         conn.isolation_level = None
         horizon = effective_horizon(conn, now, horizon_cap)
         if horizon is None:
             return RollupStats(0, 0, 0)
-        return _run_batches(conn, horizon, max(1, batch_rows), deadline, clean_since)
+        return _run_batches(conn, horizon, max(1, batch_rows), deadline)
     finally:
         conn.close()
 
@@ -468,26 +458,6 @@ def dry_run_diagnostics(label: str, state_dir: str, now: datetime) -> str:
     return f"{label} diagnostics would_clear_rows={rows} would_delete_events={events}"
 
 
-def live_clean_gate(root: str) -> tuple[bool, datetime | None]:
-    """(allowed, instant) for the live frame's `history.db` at the state root.
-
-    The live history is rolled up only once the owner has recorded the
-    instant from which it is clean, and only from that instant on. (False, None) when
-    no instant is recorded or fleet.db is absent, unreadable or newer than
-    this code: the live file is then left alone for the night."""
-    try:
-        conn = fleet_db.connect_readonly(root)
-    except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return False, None
-    try:
-        since = fleet_db.live_battery_clean_since(conn)
-    except sqlite3.Error:
-        return False, None
-    finally:
-        conn.close()
-    return since is not None, since
-
-
 def _open_read_only(state_dir: str) -> sqlite3.Connection:
     """A read-only handle on `<state_dir>/history.db`: never creates, never
     migrates, cannot write."""
@@ -497,14 +467,12 @@ def _open_read_only(state_dir: str) -> sqlite3.Connection:
     return conn
 
 
-def _count_would_roll(
-    conn: sqlite3.Connection, horizon: str, floor: datetime | None
-) -> tuple[int, int]:
+def _count_would_roll(conn: sqlite3.Connection, horizon: str) -> tuple[int, int]:
     """(complete hours, rows) a run would roll up and delete."""
     hours: set[str] = set()
     rows = 0
     for (ts,) in conn.execute("SELECT ts FROM device_health WHERE ts < ?", (horizon,)):
-        hour = _row_hour(ts, horizon, floor)[1]
+        hour = _row_hour(ts, horizon)[1]
         if hour is not None:
             rows += 1
             hours.add(hour)
@@ -517,19 +485,14 @@ def _has_table(conn: sqlite3.Connection, name: str) -> bool:
     ).fetchone() is not None
 
 
-def dry_run_file(
-    label: str, state_dir: str, now: datetime, clean_since: datetime | None,
-    would_roll: bool = True,
-) -> str:
-    """The report line for one file; opens it read-only and writes nothing.
-    `would_roll` False reports the file's state but counts nothing to roll
-    (the live file while its gate is closed)."""
+def dry_run_file(label: str, state_dir: str, now: datetime) -> str:
+    """The report line for one file; opens it read-only and writes nothing."""
     conn = _open_read_only(state_dir)
     try:
         auto_vacuum = conn.execute("PRAGMA auto_vacuum").fetchone()[0]
         freelist = conn.execute("PRAGMA freelist_count").fetchone()[0]
-        horizon = effective_horizon(conn, now) if would_roll else None
-        hours, rows = (0, 0) if horizon is None else _count_would_roll(conn, horizon, clean_since)
+        horizon = effective_horizon(conn, now)
+        hours, rows = (0, 0) if horizon is None else _count_would_roll(conn, horizon)
         hourly = "present" if _has_table(conn, _HOURLY_TABLE) else "would-be-created"
     finally:
         conn.close()
@@ -537,12 +500,6 @@ def dry_run_file(
     return (
         f"{label} auto_vacuum={auto_vacuum} freelist={freelist} bytes={size} "
         f"hourly_table={hourly} to_roll_hours={hours} to_delete_rows={rows}")
-
-
-def _live_gate_line(allowed: bool, since: datetime | None) -> str:
-    if allowed and since is not None:
-        return "live gate: open, clean since " + fleet_db.format_clean_since(since)
-    return "live gate: closed, no clean cut-off instant recorded"
 
 
 _CONNECT_TIMEOUT_S = 5.0
@@ -653,10 +610,8 @@ def reclaim_file(state_dir: str, deadline: float) -> _Reclaim:
     return _Reclaim(mode, converted, seconds, freed, "deferred" if busy else "ok")
 
 
-def _process_file(
-    directory: str, now: datetime, deadline: float, since: datetime | None, batch_rows: int
-) -> str:
-    stats = rollup_file(directory, now, batch_rows, deadline, clean_since=since)
+def _process_file(directory: str, now: datetime, deadline: float, batch_rows: int) -> str:
+    stats = rollup_file(directory, now, batch_rows, deadline)
     reclaim = reclaim_file(directory, deadline)
     line = (
         f"rolled={stats.rows_rolled} hours={stats.hours_written} left={stats.rows_left} "
@@ -671,28 +626,18 @@ class _Totals:
     def __init__(self) -> None:
         self.done = 0
         self.failed = 0
-        self.skipped = 0
 
 
-def _run_entry(
-    label: str, directory: str, is_live: bool, gate: tuple[bool, datetime | None],
-    args: "_RunArgs", totals: _Totals,
-) -> str:
-    """Roll one file up and report it. Returns how it was counted: "done",
-    "failed" or "skipped"."""
-    allowed, since = gate
+def _run_entry(label: str, directory: str, args: "_RunArgs", totals: _Totals) -> str:
+    """Roll one file up and report it. Returns how it was counted: "done" or
+    "failed"."""
     out = args.out
-    if is_live and not allowed and not args.dry_run:
-        print(f"{label} skipped: no clean cut-off instant recorded", file=out)
-        totals.skipped += 1
-        return "skipped"
-    floor = since if is_live else None
     try:
         if args.dry_run:
-            line = dry_run_file(label, directory, args.now, floor, allowed or not is_live)
+            line = dry_run_file(label, directory, args.now)
         else:
             line = f"{label} " + _process_file(
-                directory, args.now, args.deadline, floor, args.batch_rows)
+                directory, args.now, args.deadline, args.batch_rows)
     except (sqlite3.Error, OSError, ValueError) as exc:
         print(f"{label} failed: {type(exc).__name__}", file=out)
         totals.failed += 1
@@ -706,8 +651,7 @@ def _diagnostics_entry(
     label: str, directory: str, args: "_RunArgs", totals: _Totals, outcome: str
 ) -> None:
     """Prune (or, in a dry run, count) one file's diagnostic data and report
-    it on its own line. Runs for every file after its roll-up, whatever the
-    live gate allowed. A failure is reported by error class and the file is
+    it on its own line. Runs for every file after its roll-up. A failure is reported by error class and the file is
     counted as failed once, even when its roll-up failed too."""
     try:
         if args.dry_run:
@@ -720,8 +664,6 @@ def _diagnostics_entry(
         print(f"{label} diagnostics failed: {type(exc).__name__}", file=args.out)
         if outcome == "done":
             totals.done -= 1
-        elif outcome == "skipped":
-            totals.skipped -= 1
         if outcome != "failed":
             totals.failed += 1
         return
@@ -746,11 +688,8 @@ def run(
 ) -> int:
     """Bound every frame's history under `root`, one file at a time: roll
     its raw battery readings up, then clear the diagnostic data past its
-    retention (a second line per file, also for a gated live file).
-
-    The live frame's file at the root waits for the recorded clean cut-off
-    instant; every `devices/<id>/history.db` runs from the first night. A
-    file that fails is reported by label and error class and the others
+    retention (a second line per file). Every file runs the same way, from
+    the first night. A file that fails is reported by label and error class and the others
     still run. Output lines carry labels and counts only. Returns 0, or 1
     when any file failed."""
     stream = sys.stdout if out is None else out
@@ -758,10 +697,8 @@ def run(
     args = _RunArgs(now, dry_run, start + max_seconds, batch_rows, stream)
     print(f"history maintenance sqlite={sqlite3.sqlite_version} "
           f"free_bytes={shutil.disk_usage(root).free}", file=stream)
-    gate = live_clean_gate(root)
     if dry_run:
         print("dry run: no file is changed", file=stream)
-        print(_live_gate_line(*gate), file=stream)
     totals = _Totals()
     entries = device_dirs.history_state_dirs(root)
     for index, (label, directory) in enumerate(entries):
@@ -769,10 +706,9 @@ def run(
             left = ", ".join(name for name, _dir in entries[index:])
             print(f"time limit reached, left for the next run: {left}", file=stream)
             break
-        outcome = _run_entry(label, directory, directory == root, gate, args, totals)
+        outcome = _run_entry(label, directory, args, totals)
         _diagnostics_entry(label, directory, args, totals, outcome)
-    print(f"done files={totals.done} failed={totals.failed} skipped={totals.skipped}",
-          file=stream)
+    print(f"done files={totals.done} failed={totals.failed}", file=stream)
     return 1 if totals.failed else 0
 
 
