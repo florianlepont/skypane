@@ -42,6 +42,7 @@ import server.device_config as device_config
 import server.device_dirs as device_dirs
 import server.device_policy as device_policy
 import server.history_db as history_db
+import server.metrics_store as metrics_store
 import server.panel_format as panel_format
 import server.plane.calendar_rules as calendar_rules
 import server.plane.colour_rules as colour_rules
@@ -487,6 +488,8 @@ class CycleContext:
     calendar_theme_id: str | None = None
     effective_theme_id: str | None = None
     unknown_prefix: str | None = None
+    # The prefix whose gap entry this cycle cleared because it now resolves.
+    resolved_prefix: str | None = None
     event_recorded: bool = False
     panel_changed: bool = False
     # File name of the render archived this cycle, or None when none was.
@@ -970,6 +973,7 @@ def load_display_slots(ctx: CycleContext) -> None:
     # Defined before any branching - the shared log statement needs it
     # even on a cycle that detects nothing.
     ctx.unknown_prefix = None
+    ctx.resolved_prefix = None
     # Whether this cycle wrote a runway_events row - surfaced so the
     # companion's manual-trigger handler can report it.
     ctx.event_recorded = False
@@ -1153,7 +1157,7 @@ def _enrich_current_flight(ctx: CycleContext) -> None:
     # Clear this prefix from the gap registry unconditionally if it now
     # resolves, before the miss-recording branch below - gating on
     # route_source would leave stale entries uncleaned.
-    enrich.clear_resolved_unresolved_prefix(
+    ctx.resolved_prefix = enrich.clear_resolved_unresolved_prefix(
         current_flight.get("callsign"), unresolved_prefixes, manual_registry=ctx.manual_registry)
     if route_source == "miss":
         ctx.unknown_prefix = enrich.note_unresolved_prefix(
@@ -1490,6 +1494,25 @@ def _unshown_event_rows(ctx: CycleContext) -> list[_Record]:
     return rows
 
 
+def _record_server_metrics(ctx: CycleContext) -> None:
+    """Add this cycle to the server-level store at the state root. Never
+    raises (the store catches its own faults)."""
+    flight = ctx.current_flight if isinstance(ctx.current_flight, dict) else {}
+    identification = None
+    if ctx.branch == "promoted" and ctx.event_recorded and flight:
+        identification = {
+            "route_source": ctx.route_source, "route_directory": ctx.route_directory,
+            "corroborated": flight.get("corroborated")}
+    unresolved = None
+    if ctx.unknown_prefix:
+        callsign = str(flight.get("callsign") or "")
+        unresolved = (ctx.unknown_prefix, callsign.strip().upper())
+    metrics_store.record_cycle(
+        ctx.ledger_root or _ledger_root_for(ctx.state_dir), ctx.now_iso,
+        lookups=ctx.route_lookups, identification=identification,
+        unresolved=unresolved, resolved_prefix=ctx.resolved_prefix)
+
+
 def record(ctx: CycleContext) -> None:
     """The single live `_record_history()` call, its arguments derived
     from `ctx.branch` exactly as each former branch passed them - see
@@ -1523,6 +1546,7 @@ def record(ctx: CycleContext) -> None:
             ctx.tracked_runway_id, ctx.source_fault, False, ctx.now_iso,
             wake_interval_s=ctx.effective_wake_interval_s, **extras,
         )
+    _record_server_metrics(ctx)
 
 
 def persist(ctx: CycleContext) -> None:
