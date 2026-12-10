@@ -50,9 +50,9 @@ class Rig:
         self.fleet = provision_fleet(state_dir, live_owner="admin")
         self.cookie = session_cookie_for_state_dir(state_dir, ADMIN_EMAIL)
 
-    def page(self, path, who="admin"):
+    def page(self, path, expect=200):
         status, _headers, body = http_request(self.server.url(path), cookie=self.cookie)
-        assert status == 200, (path, status)
+        assert status == expect, (path, status)
         return body.decode("utf-8")
 
     def stop(self):
@@ -67,12 +67,7 @@ def rig(tmp_path):
 
 
 def _frame_page(rig, device_id):
-    return rig.page("/fleet?frame=%s" % device_id, "admin")
-
-
-def _own_page(rig, device_id):
-    """The page of a frame as the administrator navigates: Fleet scoped to it."""
-    return _frame_page(rig, device_id)
+    return rig.page("/fleet?frame=%s" % device_id)
 
 
 def _healthy_fleet(rig):
@@ -86,7 +81,7 @@ def test_a_silent_frame_shows_its_error_on_its_own_page_and_not_on_system(rig):
     _beat(rig, default, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
     own = _frame_page(rig, default)
     assert FRAME_SILENT in own
-    system = rig.page("/fleet?view=system", "admin")
+    system = rig.page("/fleet?view=system")
     for text in (FRAME_STALE_ANOMALY, FLIGHT_DATA_ANOMALY, SERVER_STALE):
         assert text not in system, text
 
@@ -99,17 +94,10 @@ def test_each_error_lands_on_the_right_frame(rig):
     assert FRAME_SILENT not in _frame_page(rig, rig.fleet.b1)
 
 
-def test_the_navigation_dot_follows_the_frame_that_is_silent(rig):
-    _healthy_fleet(rig)
-    _beat(rig, rig.fleet.a1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
-    assert "nav-notification" in _own_page(rig, rig.fleet.a1)
-    assert "nav-notification" not in _own_page(rig, rig.fleet.a2)
-
-
 def test_the_poll_stopping_for_every_frame_is_a_server_error(rig):
     for device_id in (rig.fleet.a1, rig.fleet.a2, rig.fleet.b1):
         _beat(rig, device_id, check_in_age_s=60, run_age_s=3 * 86400)
-    system = rig.page("/fleet?view=system", "admin")
+    system = rig.page("/fleet?view=system")
     assert SERVER_STALE in system
 
 
@@ -117,7 +105,7 @@ def test_a_global_fault_shows_on_system_and_not_as_a_frame_error(rig):
     _healthy_fleet(rig)
     with history_db.open_db(device_dir(rig.state_dir, rig.fleet.a2)) as conn:
         history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
-    system = rig.page("/fleet?view=system", "admin")
+    system = rig.page("/fleet?view=system")
     assert SOURCES_FAILED in system
     assert FRAME_SILENT not in _frame_page(rig, rig.fleet.a1)
 
@@ -128,3 +116,38 @@ def test_a_frame_page_shows_that_frames_flight_data_row(rig):
     assert "Flight data" in _frame_page(rig, rig.fleet.a1)
     assert "Has not run for a long time" in _frame_page(rig, rig.fleet.a1)
     assert "Has not run for a long time" not in _frame_page(rig, rig.fleet.a2)
+
+
+def _fleet_dot(rig, path="/fleet"):
+    import re
+    page = rig.page(path, 404 if "no-such" in path else 200)
+    match = re.search(r'class="dot dot--(\w+) nav-notification"', page)
+    return match.group(1) if match else None
+
+
+def test_a_silent_frame_that_is_not_selected_still_lights_the_fleet_dot(rig):
+    _healthy_fleet(rig)
+    _beat(rig, rig.fleet.b1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
+    assert _fleet_dot(rig, "/fleet?frame=%s" % rig.fleet.a1) == "error"
+    assert _fleet_dot(rig) == "error"
+    assert _fleet_dot(rig, "/no-such-page") == "error"
+
+
+def test_healthy_frames_and_a_healthy_platform_light_no_fleet_dot(rig):
+    _healthy_fleet(rig)
+    assert _fleet_dot(rig) is None
+    assert _fleet_dot(rig, "/fleet?frame=%s" % rig.fleet.a1) is None
+
+
+def test_the_fleet_dot_is_the_worst_state_of_every_frame(rig):
+    _healthy_fleet(rig)
+    _beat(rig, rig.fleet.a1, check_in_age_s=60, run_age_s=400)
+    assert _fleet_dot(rig) == "warn"
+    _beat(rig, rig.fleet.b1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
+    assert _fleet_dot(rig) == "error"
+
+
+def test_the_system_view_dot_stays_platform_only(rig):
+    _healthy_fleet(rig)
+    _beat(rig, rig.fleet.b1, check_in_age_s=3 * 86400, run_age_s=3 * 86400)
+    assert _fleet_dot(rig, "/fleet?view=system") is None

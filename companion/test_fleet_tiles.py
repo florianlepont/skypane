@@ -325,11 +325,11 @@ def _not_found(server, cookie):
     return body if isinstance(body, str) else body.decode("utf-8")
 
 
-def test_the_error_page_nav_dot_never_reads_a_guessed_battery_curve(fleet):
+def test_the_error_page_nav_dot_reads_each_frames_own_battery_curve(fleet):
     server, seed, cookie = fleet
     _seed_low_readings(server.state_dir)
     assert _NAV_DOT.search(_page(server, cookie, "/fleet?frame=" + seed.live_id)).group(1) == "dot--warn"
-    assert _NAV_DOT.search(_not_found(server, cookie)) is None
+    assert _NAV_DOT.search(_not_found(server, cookie)).group(1) == "dot--warn"
 
 
 def test_the_error_page_nav_dot_keeps_the_other_signals(fleet):

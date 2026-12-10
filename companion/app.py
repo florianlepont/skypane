@@ -51,7 +51,6 @@ from companion.pages import (  # noqa: E402
     config_page,
     detection_page,
     place_page,
-    health_page,
     update_page,
 )
 from server import (  # noqa: E402
@@ -625,6 +624,17 @@ class Handler(
         frame = self._default_frame(principal)
         return access.home_for(principal, None if frame is None else frame.id)
 
+    def _nav_health_alert(self, ctx):
+        """The navigation dot of a page: for an administrator the worst state
+        of every frame and the platform, for anyone else the frame in view."""
+        principal = self._safe_principal()
+        if principal is not None and principal.role == access.ADMIN:
+            scoped = ctx.device
+            return fleet_view.fleet_severity(
+                self.args.state_dir, scoped,
+                ctx.health_severity if scoped is not None else None)
+        return ctx.health_severity
+
     def _health_alert_for_admin(self):
         """The Health nav-dot severity for an admin caller, else None: a
         plain user or an anonymous caller never learns fleet health. Also
@@ -636,13 +646,7 @@ class Handler(
         self._apply_principal(principal)
         if principal is None or principal.role != access.ADMIN:
             return None
-        # No device, so no known discharge curve: the low-battery signal is
-        # left out rather than read off a guessed one.
-        root = self.args.state_dir
-        signals = health_page.safe_health_signals(
-            device_scope.live_device(root).state_dir, history_db.utc_now_iso(),
-            root, curve_known=False)
-        return signals["severity"] if signals else "ok"
+        return fleet_view.fleet_severity(self.args.state_dir)
 
     def _unavailable_page(self):
         prefs.set_request_prefs(lang=self._lang_from_request())
@@ -681,7 +685,7 @@ class Handler(
             active=layout.nav_slug(route),
             body=body,
             ui_theme=ctx.ui_theme, flash=flash_html,
-            health_alert=ctx.health_severity, device_config=ctx.device_config,
+            health_alert=self._nav_health_alert(ctx), device_config=ctx.device_config,
             scripts=_PAGE_SCRIPTS[route], refresh_token=refresh_token,
             styles=place_page.PAGE_STYLES if route == detection_page.DETECTION_ROUTE else (),
             console_page=route in _CONSOLE_FRAME_ROUTES)
@@ -748,7 +752,7 @@ class Handler(
         scoped = device_scope.current_device()
         if scoped is not None and scoped is not ctx.device:
             ctx = self.page_context(scoped)
-        health_alert = ctx.health_severity
+        health_alert = self._nav_health_alert(ctx)
         if (route == console_routes.FLEET_ROUTE
                 and parse_qs(urlsplit(self.path).query).get("view") == ["system"]):
             health_alert = fleet_view.system_severity(ctx)
