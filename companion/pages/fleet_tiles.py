@@ -114,7 +114,7 @@ def tiles_section_html(frame_id, tiles, firmware):
         cells = (
             _tile(None, "off", "icon-info", i18n.t(_LABEL_CONNECTION), escape_html(none), ""),
             _tile(battery, "off", "icon-battery", i18n.t(_LABEL_BATTERY), "", ""),
-            _tile(None, "off", "icon-server", i18n.t(_LABEL_FLIGHT_DATA), "", ""))
+            _tile(None, "off", "icon-server", i18n.t(_LABEL_FLIGHT_DATA), "", "", wide=True))
     else:
         conn, batt, flight = tiles.connection, tiles.battery, tiles.pipeline
         cells = (
@@ -126,7 +126,7 @@ def tiles_section_html(frame_id, tiles, firmware):
                   escape_html(batt.verdict if batt.value else ""),
                   _spark_html(tiles.battery_curve)),
             _tile(None, flight.state, "icon-server", i18n.t(_LABEL_FLIGHT_DATA),
-                  escape_html(flight.verdict), flight.age_html))
+                  escape_html(flight.verdict), flight.age_html, wide=True))
     headline = escape_html(i18n.t(firmware.headline))
     version = '<span class="mono">%s</span>' % escape_html(firmware.version)
     firmware_cell = _tile(

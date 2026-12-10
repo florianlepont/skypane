@@ -929,8 +929,10 @@ def _pipeline_tile(state, now):
     pipeline_state = state["pipeline_state"]
     ts = inputs["pipeline_ts"]
     age = (
-        '<span class="fleet-stats"><span class="fleet-stat">%s</span></span>'
-        % _age_html(ts, now) if ts else "")
+        '<span class="fleet-stats"><span class="fleet-stat">'
+        '<span class="fleet-stat__k">%s</span><span class="fleet-stat__v">%s</span>'
+        '</span></span>' % (escape_html(i18n.t(_LAST_RUN_TEXT)), _age_html(ts, now))
+        if ts else "")
     return TileFacts(
         pipeline_state,
         i18n.t(PIPELINE_STATE_TEXT.get(pipeline_state, PIPELINE_STATE_TEXT["warn"])),

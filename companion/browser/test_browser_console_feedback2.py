@@ -121,7 +121,8 @@ def test_the_last_contact_row_is_one_line_with_a_dot_between_its_two_facts(
 def test_battery_and_software_rows_put_the_status_first_and_the_value_before_details(
         new_context, rig, viewport, lang):
     with console_page(new_context, rig.server, _frame(rig), viewport, lang=lang) as page:
-        battery, software = page.evaluate(_STATE_ROWS)[1:3]
+        rows = page.evaluate(_STATE_ROWS)
+        battery, software = rows[1], rows[3]
         for row in (battery, software):
             assert row["value"] and row["meta"] and row["more"], row
             # The words come first (left), the value sits at the right, right before Details.
@@ -131,6 +132,9 @@ def test_battery_and_software_rows_put_the_status_first_and_the_value_before_det
         assert "%" in battery["value"]["text"] and "mV" in battery["value"]["text"], battery
         assert "fw-" in software["value"]["text"], software
         assert battery["spark"] is None, battery
+        flight = rows[2]
+        # Flight data is a status row of its own: the words and the age of the last run, one line.
+        assert flight["value"] and flight["meta"] and flight["tile"]["height"] <= 40, flight
 
 
 def test_the_state_dot_stays_with_the_status_words(new_context, rig):
@@ -140,7 +144,7 @@ def test_the_state_dot_stays_with_the_status_words(new_context, rig):
           .filter(e => getComputedStyle(e, '::before').content !== 'none'
                        && e.getClientRects().length > 0)
           .map(e => e.textContent.trim())""")
-        assert len(found) == 3, found
+        assert len(found) == 4, found
         assert not any("mV" in text or text.startswith("fw-") for text in found), found
 
 
