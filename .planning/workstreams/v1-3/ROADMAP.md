@@ -339,6 +339,7 @@ Plans:
   4. The former live frame can be retired, removed by its owner and reassigned; it is polled and rendered through the same path, hardware profile and time budget as every other frame, with the same status, health and empty states and the same default name.
   5. No code, constant, string, test or document describes a live-frame exception any more.
 **Not in this phase**: the Console stylesheet and templates (Phase 79), Phase 74 files, any production deploy (the owner deploys).
+**Incident of 2026-12-09**: the deploy that shipped the poll and device-server changes of 80-03 (PR 886 and 888) reached production while the live frame's files were still at the state root. The poll then served one frame instead of two (`fleet ok=2` before, `ok=1` after, in the journal), so the owner's large frame stopped receiving new images and the Console raised "Frame not responding" and "Flight data is stale". The owner reported the problem fixed by Phase 80 the next day (owner-reported, not re-checked here). Rule for the remaining plans: a plan that deletes a code path for a state must first check that state on production, and 80-03 merges and deploys only after the data move of 80-01 has run there and its result is seen.
 **Plans:** 0/3 plans executed
 
 Plans:
