@@ -80,6 +80,13 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **UNI-02**: Reassigning any frame keeps its settings, history and gallery and removes its co-managers; the Console Reassign dialog has a single variant.
 - [ ] **UNI-03**: The former live frame is polled, rendered, retired, removed and reassigned like every other frame, and no live-frame special case remains in code, strings, tests or documents.
 
+### Server-level metrics (owner decision of 2026-12-10)
+
+- [ ] **MET-01**: The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, once per frame cycle, without losing updates between overlapping cycles; a fault of that store never fails a poll cycle; its size is bounded.
+- [ ] **MET-02**: The Console System view's server blocks (sources agreement, identification, route directories, unresolved prefixes) read only that store and show the same values for any selected frame, for a frame that never checked in and for a frame whose own database is unreadable.
+- [ ] **MET-03**: The store is part of the nightly backup, the restore steps and the architecture and deploy documents, and the existing frame data is handled by the owner's chosen rule (back-fill or start from zero).
+- [ ] **MET-04**: The Flight data "off" state tells the owner the poll has not run yet, in English and French.
+
 ## v2 Requirements
 
 Deferred; tracked but not in the current roadmap.
@@ -155,10 +162,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UNI-01 | Phase 80 | Pending |
 | UNI-02 | Phase 80 | Pending |
 | UNI-03 | Phase 80 | Pending |
+| MET-01 | Phase 81 | Pending |
+| MET-02 | Phase 81 | Pending |
+| MET-03 | Phase 81 | Pending |
+| MET-04 | Phase 81 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 45 total
-- Mapped to phases: 45
+- v1.3 requirements: 49 total
+- Mapped to phases: 49
 - Unmapped: 0
 
 ---
