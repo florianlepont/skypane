@@ -623,7 +623,7 @@ chooser). Step 3 "Check and prepare" holds a `dl.prepare-facts` of three rows (C
 address is a read-only `output`, never an input), no typed field (the page has none; there is no battery pack
 note), the refusal or failure alert, and the actions row: "Prepare this frame",
 plus, hidden until a frame fails or is refused, a secondary "Try again" (the only way back: there is no
-Start over; it clears the chip, the typed address and the terminal and asks for the port again, and the next write makes a new secret). The type picker lists each hardware type with the battery pack recorded
+Start over; it clears the chip, the typed address and the terminal and asks for the port again, and the next write makes a new secret). Steps 2 and 3 also carry a quiet ghost "Back" button (`#prepare-back-type`, `#prepare-back-port`): step 2 back to step 1 to change the type or the release, step 3 back to step 2 (the port is released and the frame is read again). The type picker lists each hardware type with the battery pack recorded
 for it ("name - 10,000 mAh battery pack") in the option text alone: no sentence sits under the picker to
 explain it (a hint saying each type records its pack was removed, on the Reset page too). Hidden regions the script fills: the status line (read aloud, drawn
 only while it is not redundant), the "Details for support" disclosure (the technical terminal, shown only

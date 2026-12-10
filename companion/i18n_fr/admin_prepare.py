@@ -115,6 +115,7 @@ MESSAGES = {
         "serveur : aucun cadre ne peut encore être préparé. Rien n’a été "
         "écrit.",
     "admin_prepare.retry": "Réessayer",
+    "admin_prepare.back": "Retour",
     "admin_prepare.another": "Préparer le cadre suivant",
     "admin_prepare.failed_title": "Non préparé",
     "admin_prepare.unsupported_title":

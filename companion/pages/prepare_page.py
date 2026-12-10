@@ -38,6 +38,8 @@ CONNECT_ID = "prepare-connect"
 ADDRESS_ID = "prepare-address"
 GO_ID = "prepare-go"
 RETRY_ID = "prepare-retry"
+BACK_TYPE_ID = "prepare-back-type"
+BACK_PORT_ID = "prepare-back-port"
 ANOTHER_ID = "prepare-another"
 CONTINUE_ID = "prepare-continue"
 CHIP_ID = "prepare-chip"
@@ -95,6 +97,7 @@ _CHECK_HELP = i18n.msg(
     "frame and registers it.")
 _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
+_BACK = i18n.msg("admin_prepare.back", "Back")
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare the next frame")
 _DETAILS = i18n.msg("admin_prepare.details", "Details for support")
 _NOSCRIPT = i18n.msg(
@@ -373,9 +376,11 @@ def step_html(name, body, current, title=None, collapsed_html=""):
 def port_step_html(help_message=None):
     connect = ui_components.button_html(
         i18n.t(_CONNECT), "primary", attrs=' id="%s" disabled' % CONNECT_ID)
+    back = ui_components.button_html(
+        i18n.t(_BACK), "ghost", attrs=' id="%s"' % BACK_TYPE_ID)
     return (
-        '<p class="text-label">%s</p><div class="prepare-actions">%s</div>'
-        % (_t(help_message or _PORT_HELP), connect))
+        '<p class="text-label">%s</p><div class="prepare-actions">%s%s</div>'
+        % (_t(help_message or _PORT_HELP), connect, back))
 
 
 def port_done_html():
@@ -418,7 +423,9 @@ def check_actions_html(go_html):
     script shows each when it applies."""
     retry = ui_components.button_html(
         i18n.t(_RETRY), "secondary", attrs=' id="%s" hidden' % RETRY_ID)
-    return '<div class="prepare-actions">%s</div>' % (go_html + retry)
+    back = ui_components.button_html(
+        i18n.t(_BACK), "ghost", attrs=' id="%s"' % BACK_PORT_ID)
+    return '<div class="prepare-actions">%s</div>' % (go_html + retry + back)
 
 
 def _check_step(view):
