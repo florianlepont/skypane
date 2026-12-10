@@ -6,6 +6,8 @@ drawn exactly as it is for a mouse and keeps a 44px hit area that never covers a
 French Console fits. The routes are read from `SWEPT_CONSOLE_ROUTES`, so a later page joins the
 sweep by being added to that tuple."""
 
+import time
+
 import pytest
 
 import console_release_support as crs
@@ -18,7 +20,7 @@ from companion.browser.test_browser_console_helpers import (
     assert_same_drawing, backdrop_offenders, console_page, drawn_rects, same_drawing_label,
     seed_console)
 from companion.console import prepare as console_prepare
-from server import fleet_db, fleet_ops
+from server import device_config, fleet_db, fleet_ops
 
 pytestmark = pytest.mark.browser
 
@@ -43,6 +45,11 @@ def rig(module_app_server_factory, tmp_path_factory):
 
     def seed(state_dir):
         seeds.append(seed_console(state_dir))
+        # The live frame sits on a debugging period, so its page also draws the Debug mode row
+        # and the warning field that the sweep checks for size, flatness, touch and French fit.
+        device_config.save_device_config(
+            state_dir, wake_interval_s=60, redraw_interval_s=120,
+            redraw_debug_until_s=time.time() + 24 * 3600)
         built.publish_with_frame_set(state_dir, fp.RELEASE_TAG, fp.LIVE_TYPE, scratch / "scratch")
         crs.seed_release_pages(state_dir)
         conn = fleet_db.connect(state_dir)
@@ -141,7 +148,8 @@ def test_the_french_console_fits_at_960px(new_context, rig, theme):
 # --- touch: the same drawing and an invisible 44px hit area -------------------------------
 
 # Every control the touch rule covers.
-_DRAWN = ("main .btn", "main summary", "main .filter-chip", ".dashboard-sidebar .sidebar-link")
+_DRAWN = ("main .btn", "main summary", "main .filter-chip", ".dashboard-sidebar .sidebar-link",
+          "main .fleet-debug-back")
 
 
 @pytest.mark.parametrize("theme", THEMES)

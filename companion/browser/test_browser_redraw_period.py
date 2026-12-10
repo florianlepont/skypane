@@ -53,10 +53,11 @@ def _plain(text):
     return " ".join(text.replace(" ", " ").split())
 
 
-def _open(new_context, server, viewport, lang, redraw_s=None):
+def _open(new_context, server, viewport, lang, redraw_s=None, debug_until_s=None):
     seed = fx.seed_fleet(server.state_dir)
     device_config.save_device_config(
-        server.state_dir, wake_interval_s=WAKE_S, redraw_interval_s=redraw_s)
+        server.state_dir, wake_interval_s=WAKE_S, redraw_interval_s=redraw_s,
+        redraw_debug_until_s=debug_until_s)
     context = new_context(viewport=viewport)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
@@ -132,13 +133,14 @@ def test_the_field_is_15_minutes_by_default_and_says_what_that_costs(
         assert page.locator("label[for='redraw-period']").inner_text() == texts["label"]
         assert page.get_by_role("spinbutton", name=texts["label"]).count() == 1
         assert page.get_by_role("combobox", name=texts["label"]).count() == 0
-        assert page.locator(SELECT + " option").count() == 7
+        # An administrator also walks the two debugging periods below 15 minutes.
+        assert page.locator(SELECT + " option").count() == 9
         assert page.locator(SELECT).is_hidden()
         # The control sits in the image-refresh tile, not in the wake-interval one.
         assert page.locator(IMAGE_TILE + " " + VALUE).count() == 1
         assert page.locator(TILE + " " + VALUE).count() == 0
         assert page.locator(BAR).is_hidden()
-        assert page.locator("[data-choice-step='-1']").is_disabled()
+        assert page.locator("[data-choice-step='-1']").is_enabled()
         assert page.locator("[data-choice-step='1']").is_enabled()
     finally:
         context.close()
@@ -160,6 +162,8 @@ def test_the_buttons_walk_the_choices_in_order_and_stop_at_both_ends(
         assert page.evaluate("() => document.activeElement.id") == "redraw-period-value"
         _press(page, -1, 6)
         assert _posted(page) == "900" and _plain(_shown(page)) == TEXTS[lang]["default"]
+        _press(page, -1, 2)
+        assert _posted(page) == "120"
         assert page.locator("[data-choice-step='-1']").is_disabled()
         assert page.locator("[data-choice-step='1']").is_enabled()
     finally:
@@ -175,10 +179,10 @@ def test_the_field_is_a_spinbutton_that_says_its_choice_and_announces_changes(
         assert field.get_attribute("role") == "spinbutton"
         assert field.get_attribute("readonly") is not None
         assert [field.get_attribute("aria-valuemin"), field.get_attribute("aria-valuemax"),
-                field.get_attribute("aria-valuenow")] == ["0", "6", "0"]
+                field.get_attribute("aria-valuenow")] == ["0", "8", "2"]
         assert _plain(field.get_attribute("aria-valuetext")) == TEXTS[lang]["default"]
         _press(page, 1, 2)
-        assert field.get_attribute("aria-valuenow") == "2"
+        assert field.get_attribute("aria-valuenow") == "4"
         assert _plain(field.get_attribute("aria-valuetext")) == "1 h"
         live = page.locator("[data-choice-live]")
         assert live.get_attribute("role") == "status"
@@ -195,8 +199,8 @@ def test_the_keys_step_and_jump_like_a_spinbutton(new_context, app_server_in_pro
         page.locator(VALUE).focus()
         for key, expected in (
                 ("ArrowUp", "1800"), ("ArrowUp", "3600"), ("ArrowDown", "1800"),
-                ("End", "43200"), ("ArrowUp", "43200"), ("Home", "900"),
-                ("ArrowDown", "900")):
+                ("End", "43200"), ("ArrowUp", "43200"), ("Home", "120"),
+                ("ArrowDown", "120"), ("ArrowUp", "300"), ("ArrowUp", "900")):
             page.keyboard.press(key)
             assert _posted(page) == expected, key
         assert _shown(page) == "15 min"
@@ -374,7 +378,7 @@ def test_the_field_holds_only_the_number_and_the_unit_follows_it_outside_the_fie
         for index in range(7):
             assert _field(page) == _NUMBERS[index]
             assert _unit(page) == _UNITS[lang][index]
-            assert page.locator(VALUE).get_attribute("aria-valuenow") == str(index)
+            assert page.locator(VALUE).get_attribute("aria-valuenow") == str(index + 2)
             full = page.locator(VALUE).get_attribute("aria-valuetext")
             assert _plain(full) == _NUMBERS[index] + " " + _UNITS[lang][index]
             field_box = page.locator(VALUE).bounding_box()
