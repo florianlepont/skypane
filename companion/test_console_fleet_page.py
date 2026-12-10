@@ -82,6 +82,10 @@ def test_the_frame_list_holds_every_frame_and_the_pages_of_the_others(fleet):
     assert 'aria-label="Open the personal view of Kitchen"' in header
     assert 'aria-label="Rename Kitchen"' in header
     assert fx.OWNER_EMAIL not in _text(header) and seed.owned_id not in _text(header)
+    # The ids are in the Identity section that opens the page, one copy row each.
+    identity = re.search(r'<section[^>]*fleet-block--ids.*?</section>', page, re.S).group(0)
+    assert "Identity" in identity and seed.owned_id in identity
+    assert identity.count("data-copy-value=") == 2, "the label id is not minted yet"
     pending = rows[seed.pending_id]
     # Its code was issued 20 minutes ago (the expiry minus the fixed code lifetime).
     assert "Code shown 20m ago" in pending and "dot--hollow" in pending

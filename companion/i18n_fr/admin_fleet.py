@@ -7,6 +7,13 @@ only carries the French.
 """
 
 MESSAGES = {
+    "admin_fleet.block_identity": "Identité",
+    "admin_fleet.ids_frame": "ID du cadre",
+    "admin_fleet.ids_address": "Adresse MAC",
+    "admin_fleet.ids_label": "ID étiquette",
+    "admin_fleet.ids_label_none": "Pas encore imprimée",
+    "admin_fleet.ids_copy_aria": "Copier : %s",
+    "admin_fleet.ids_copied": "Copié",
     "admin_fleet.system_sub":
         "Le serveur derrière chaque cadre. Visible des administrateurs.",
     "admin_fleet.new_frame": "Nouveau cadre",
