@@ -66,16 +66,6 @@ def _lines(body):
     return lines[:-1], lines[-1]
 
 
-def _record_cut_off(server, moment):
-    conn = fleet_db.connect(server.state_dir)
-    try:
-        fleet_db.meta_set(
-            conn, fleet_db.META_LIVE_BATTERY_CLEAN_SINCE,
-            fleet_db.format_clean_since(moment))
-    finally:
-        conn.close()
-
-
 def _seed_at(directory, moments):
     rows = [(history_db.utc_text(moment), 3700 + index, "1.0.0", "timer", "-60")
             + (None,) * len(history_db.DEVICE_HEALTH_COLUMNS[5:])
@@ -284,32 +274,17 @@ def test_a_retired_frame_with_kept_data_stays_readable(server):
     assert _lines(body)[1] == {"kind": "end", "rows": 0, "frames": 1, "errors": 0}
 
 
-def test_the_live_frame_starts_at_the_recorded_cut_off(server):
-    fleet, cookie = _seeded_fleet(server, legacy_live=True)
-    cut_off = NOW - timedelta(days=2)
-    _record_cut_off(server, cut_off)
-    live_rows = [cut_off - timedelta(days=1), cut_off, cut_off + timedelta(hours=1)]
-    _seed_at(server.state_dir, live_rows)
+def test_every_frame_reads_out_from_its_first_reading_without_a_clean_flag(server):
+    fleet, cookie = _seeded_fleet(server)
+    rows = [NOW - timedelta(days=9), NOW - timedelta(days=8), NOW - timedelta(days=7)]
+    _seed_at(device_dir(server.state_dir, fleet.a1), rows)
 
-    _status, _h, default_body = _get(server, "?frame=" + fleet.live, cookie)
-    earlier = history_db.utc_text(cut_off - timedelta(days=2)).replace("+00:00", "Z")
-    _status, _h, earlier_body = _get(
-        server, "?frame=%s&since=%s" % (fleet.live, earlier), cookie)
+    _status, _h, body = _get(server, "?frame=" + fleet.a1, cookie)
 
-    default = _lines(default_body)[0]
-    assert [line["clean"] for line in default] == [True, True]
-    assert default[0]["ts"] == history_db.utc_text(cut_off)
-    older = _lines(earlier_body)[0]
-    assert [line["clean"] for line in older] == [False, True, True]
-
-
-def test_the_live_frame_carries_null_clean_without_a_recorded_instant(server):
-    fleet, cookie = _seeded_fleet(server, legacy_live=True)
-    _seed_at(server.state_dir, [NOW - timedelta(days=1)])
-
-    _status, _h, body = _get(server, "?frame=" + fleet.live, cookie)
-
-    assert [line["clean"] for line in _lines(body)[0]] == [None]
+    lines = _lines(body)[0]
+    stamps = [line["ts"] for line in lines]
+    assert stamps[:3] == [history_db.utc_text(row) for row in rows]
+    assert all("clean" not in line for line in lines)
 
 
 def test_the_stream_headers_and_no_content_length(server):
