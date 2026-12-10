@@ -41,6 +41,10 @@ WRITE_BUSY_TIMEOUT_MS = 1000
 
 _PRUNED_META_KEY = "last_prune"
 
+# When the poll first wrote here; the back-fill of older frame data stops at it,
+# so a row is never counted both by the poll and by the back-fill.
+FIRST_WRITE_META_KEY = "first_write"
+
 METRICS_POLICY = sqlite_migrations.Policy(
     locking="idempotent", newer="keep", error=sqlite3.Error, label="metrics.db")
 
@@ -117,16 +121,24 @@ def _add_requests(conn: sqlite3.Connection, hour: str, now_iso: str, lookups: Se
     for directory in dict.fromkeys(directory for directory, _ in valid):
         outcomes = [outcome for d, outcome in valid if d == directory]
         answered = now_iso if any(o != "failed" for o in outcomes) else None
-        conn.execute(
-            "INSERT INTO directory_state (directory, last_ts, last_outcome, last_answer_ts) "
-            "VALUES (?, ?, ?, ?) ON CONFLICT (directory) DO UPDATE SET "
-            "last_outcome = CASE WHEN excluded.last_ts >= last_ts "
-            "THEN excluded.last_outcome ELSE last_outcome END, "
-            "last_answer_ts = CASE WHEN excluded.last_answer_ts IS NOT NULL "
-            "AND (last_answer_ts IS NULL OR excluded.last_answer_ts > last_answer_ts) "
-            "THEN excluded.last_answer_ts ELSE last_answer_ts END, "
-            "last_ts = MAX(last_ts, excluded.last_ts)",
-            (directory, now_iso, outcomes[-1], answered))
+        upsert_directory_state(conn, directory, now_iso, outcomes[-1], answered)
+
+
+def upsert_directory_state(
+    conn: sqlite3.Connection, directory: str, ts: str, outcome: str, answered_ts: str | None,
+) -> None:
+    """Move a directory's last request and last answer forward; an older
+    `ts` never overwrites a newer one."""
+    conn.execute(
+        "INSERT INTO directory_state (directory, last_ts, last_outcome, last_answer_ts) "
+        "VALUES (?, ?, ?, ?) ON CONFLICT (directory) DO UPDATE SET "
+        "last_outcome = CASE WHEN excluded.last_ts >= last_ts "
+        "THEN excluded.last_outcome ELSE last_outcome END, "
+        "last_answer_ts = CASE WHEN excluded.last_answer_ts IS NOT NULL "
+        "AND (last_answer_ts IS NULL OR excluded.last_answer_ts > last_answer_ts) "
+        "THEN excluded.last_answer_ts ELSE last_answer_ts END, "
+        "last_ts = MAX(last_ts, excluded.last_ts)",
+        (directory, ts, outcome, answered_ts))
 
 
 def _add_identification(conn: sqlite3.Connection, hour: str, ident: dict[str, object]) -> None:
@@ -177,6 +189,7 @@ def _write(
     moment = history_db.instant_or_none(now_iso)
     conn.execute("BEGIN IMMEDIATE")
     try:
+        conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", (FIRST_WRITE_META_KEY, now_iso))
         if lookups:
             _add_requests(conn, hour, now_iso, lookups)
         if identification is not None:
