@@ -128,7 +128,6 @@ def test_panel_walk_waiting_enrolled_seen_with_the_reported_firmware(start, devi
     _poll(page)
     assert _contact(page) == "enrolled"
     assert "Enrolled" in _text(page, "#prepare-contact")
-    assert page.locator("#prepare-contact-hint").is_hidden()
     assert len(_status_requests(page)) == 2
 
     status, _document = device_server.display(
@@ -180,26 +179,21 @@ def test_panel_walk_does_not_poll_before_the_first_interval(start):
 # ---- right after the commit --------------------------------------------------------
 
 
-@pytest.mark.parametrize("lang, line, hint_words", (
-    ("en", "Not yet", ("no network yet", "owner", "phone")),
-    ("fr", "Pas encore", ("pas encore de réseau", "propriétaire", "téléphone")),
-))
-def test_not_yet_hint_explains_the_missing_network(start, lang, line, hint_words):
+@pytest.mark.parametrize("lang, line", (("en", "Not yet"), ("fr", "Pas encore")))
+def test_first_contact_line_says_not_yet_and_the_done_panel_has_no_network_sentence(
+        start, lang, line):
     rig = start()
     page = _prepared(rig, lang=lang)
 
     assert _text(page, "#prepare-contact") == line
     assert _contact(page) == "waiting"
-    hint = page.locator("#prepare-contact-hint")
-    assert hint.is_visible()
-    for word in hint_words:
-        assert word in hint.inner_text()
+    assert page.locator("#prepare-contact-hint").count() == 0
     done = page.locator("#prepare-done").inner_text()
     assert "Reset" not in done and "Réinitialis" not in done
     assert "power" not in done.lower() and "allum" not in done.lower()
 
 
-def test_give_up_after_about_ten_minutes_keeps_the_line_and_the_hint(start):
+def test_give_up_after_about_ten_minutes_keeps_the_line(start):
     rig = start()
     page = _prepared(rig)
     _poll(page)
@@ -220,7 +214,6 @@ def test_give_up_after_about_ten_minutes_keeps_the_line_and_the_hint(start):
     assert len(_status_requests(page)) == asked + 2
 
     assert _text(page, "#prepare-contact") == "Not yet" and _contact(page) == "waiting"
-    assert page.locator("#prepare-contact-hint").is_visible()
     assert "Reset" not in page.locator("#prepare-done").inner_text()
 
 

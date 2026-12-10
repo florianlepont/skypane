@@ -38,6 +38,8 @@ CONNECT_ID = "prepare-connect"
 ADDRESS_ID = "prepare-address"
 GO_ID = "prepare-go"
 RETRY_ID = "prepare-retry"
+BACK_TYPE_ID = "prepare-back-type"
+BACK_PORT_ID = "prepare-back-port"
 ANOTHER_ID = "prepare-another"
 CONTINUE_ID = "prepare-continue"
 CHIP_ID = "prepare-chip"
@@ -95,6 +97,7 @@ _CHECK_HELP = i18n.msg(
     "frame and registers it.")
 _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
+_BACK = i18n.msg("admin_prepare.back", "Back")
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare the next frame")
 _DETAILS = i18n.msg("admin_prepare.details", "Details for support")
 _NOSCRIPT = i18n.msg(
@@ -114,9 +117,6 @@ _DONE_PACK = i18n.msg("admin_prepare.done_pack", "Battery pack recorded")
 _LABEL_LINK = i18n.msg("admin_prepare.label_link", "Print the label")
 _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
 _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
-_CONTACT_HINT = i18n.msg(
-    "admin_prepare.contact_hint",
-    "This frame has no network yet. Its owner sets it up from a phone.")
 
 # The wording the script shows, by key. The failure texts name the step that
 # failed; the verify text takes the name of the region that did not read back.
@@ -160,8 +160,8 @@ _SCRIPT_TEXTS = {
         "plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_prepare.failed_verify",
-        "The frame did not read back correctly (%s). Nothing was registered. "
-        "Try again."),
+        "The frame's memory does not match the file that was written (%s). "
+        "Nothing was registered. Try again."),
     "failed_commit": i18n.msg(
         "admin_prepare.failed_commit",
         "The frame was written but could not be registered. Try again: it "
@@ -373,9 +373,11 @@ def step_html(name, body, current, title=None, collapsed_html=""):
 def port_step_html(help_message=None):
     connect = ui_components.button_html(
         i18n.t(_CONNECT), "primary", attrs=' id="%s" disabled' % CONNECT_ID)
+    back = ui_components.button_html(
+        i18n.t(_BACK), "ghost", attrs=' id="%s"' % BACK_TYPE_ID)
     return (
-        '<p class="text-label">%s</p><div class="prepare-actions">%s</div>'
-        % (_t(help_message or _PORT_HELP), connect))
+        '<p class="text-label">%s</p><div class="prepare-actions">%s%s</div>'
+        % (_t(help_message or _PORT_HELP), connect, back))
 
 
 def port_done_html():
@@ -418,7 +420,9 @@ def check_actions_html(go_html):
     script shows each when it applies."""
     retry = ui_components.button_html(
         i18n.t(_RETRY), "secondary", attrs=' id="%s" hidden' % RETRY_ID)
-    return '<div class="prepare-actions">%s</div>' % (go_html + retry)
+    back = ui_components.button_html(
+        i18n.t(_BACK), "ghost", attrs=' id="%s"' % BACK_PORT_ID)
+    return '<div class="prepare-actions">%s</div>' % (go_html + retry + back)
 
 
 def _check_step(view):
@@ -457,7 +461,7 @@ def address_error_html():
     return _alert_box(ADDRESS_ERROR_ID, _ADDRESS_MISSING_TITLE, _ADDRESS_MISSING)
 
 
-def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
+def done_html(title=_DONE_TITLE):
     """The panel the script reveals once a frame is registered: the title, the
     recorded pack, the first-contact line, then the label and
     next-frame buttons."""
@@ -472,12 +476,11 @@ def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
         '<p class="text-label"><span>%s</span> <span id="%s-pack"></span></p>'
         '<p class="prepare-contact"><span>%s</span> '
         '<span id="%s" data-contact="waiting">%s</span></p>'
-        '<p class="text-label" id="%s-hint">%s</p>'
         '<div class="prepare-actions">%s%s</div></section>'
     ) % (
         DONE_ID, DONE_ID, _badge_html() % ("", icon_html("icon-check", 16)),
         DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID,
-        _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET), CONTACT_ID, _t(hint),
+        _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET),
         label, another)
 
 

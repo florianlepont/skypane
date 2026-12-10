@@ -53,9 +53,6 @@ MESSAGES = {
     "admin_prepare.label_link": "Imprimer l’étiquette",
     "admin_prepare.contact_label": "Premier contact",
     "admin_prepare.contact_not_yet": "Pas encore",
-    "admin_prepare.contact_hint":
-        "Ce cadre n’a pas encore de réseau. Son propriétaire le définit "
-        "depuis un téléphone.",
     "admin_prepare.loading": "Chargement des fichiers de la version…",
     "admin_prepare.ready_to_connect":
         "Branchez le cadre, appuyez sur son bouton Reset, puis choisissez le "
@@ -88,8 +85,8 @@ MESSAGES = {
         "L’écriture sur le cadre a échoué. Rien n’a été enregistré. "
         "Débranchez le cadre, rebranchez-le et réessayez.",
     "admin_prepare.failed_verify":
-        "Le cadre ne se relit pas correctement (%s). Rien n’a été "
-        "enregistré. Réessayez.",
+        "La mémoire du cadre ne correspond pas au fichier écrit (%s). Rien "
+        "n’a été enregistré. Réessayez.",
     "admin_prepare.failed_commit":
         "Le cadre a été écrit mais n’a pas pu être enregistré. "
         "Réessayez : il recevra un nouveau secret.",
@@ -115,6 +112,7 @@ MESSAGES = {
         "serveur : aucun cadre ne peut encore être préparé. Rien n’a été "
         "écrit.",
     "admin_prepare.retry": "Réessayer",
+    "admin_prepare.back": "Retour",
     "admin_prepare.another": "Préparer le cadre suivant",
     "admin_prepare.failed_title": "Non préparé",
     "admin_prepare.unsupported_title":
