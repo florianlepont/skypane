@@ -14,6 +14,7 @@ from companion import freshness, user_view
 from companion.layout import escape_html
 from companion.pages import config_page, health_page, home_page
 import health_page_composition
+import companion.test_status_pages_helpers as shp
 from server import history_db
 
 NOW = "2026-06-01T12:00:00+00:00"
@@ -62,6 +63,7 @@ def _live_ctx(state_dir):
 def _set_meta(state_dir, key, value):
     with history_db.open_db(str(state_dir)) as conn:
         history_db.set_meta(conn, key, value)
+    shp.seed_heartbeat(str(state_dir), {key: value})
 
 
 PLATFORM_TEXTS = (

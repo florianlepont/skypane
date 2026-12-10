@@ -37,6 +37,8 @@ def _seed(server, tmp_path, monkeypatch, disagree=True, backup=True):
         history_db.set_meta(
             conn, history_db.META_LAST_PIPELINE_RUN,
             (now - datetime.timedelta(seconds=40)).isoformat())
+    metrics_seed.seed_heartbeat(
+        server.state_dir, server.state_dir, run=(now - datetime.timedelta(seconds=40)).isoformat())
     if backup:
         stamp = (now - datetime.timedelta(hours=2)).strftime("%Y%m%dT%H%M%SZ")
         marker = tmp_path / "marker"

@@ -45,6 +45,7 @@ def _seed(state_dir):
     with history_db.open_db(state_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
+    metrics_seed.seed_heartbeat(state_dir, state_dir, run=now.isoformat())
     metrics_seed.seed_lookups(state_dir, _ago(hours=3), [("vrs", "found")] * 5)
     metrics_seed.seed_lookups(state_dir, _ago(hours=2), [("adsbdb", "failed")])
     metrics_seed.seed_events(state_dir, [{"ts": _ago(hours=1), "route_directory": "vrs"}])

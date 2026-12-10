@@ -32,3 +32,16 @@ def seed_unresolved(root, registry):
                  entry.get("example_callsign", "")))
     finally:
         conn.close()
+
+
+def seed_heartbeat(root, frame_dir, run=None, detection=None, source_fault=None):
+    """A frame's heartbeat as the poll writes it: its newest cycle at `run`,
+    its newest detection at `detection`, and whether its latest cycle saw
+    every position source fail. Each argument left None writes nothing."""
+    key = metrics_store.frame_key(frame_dir)
+    if detection is not None:
+        metrics_store.record_cycle(root, detection, frame=key, detected=True)
+    if run is not None:
+        metrics_store.record_cycle(root, run, frame=key, source_fault=bool(source_fault))
+    elif source_fault is not None:
+        raise ValueError("a source fault needs the run it was seen in")

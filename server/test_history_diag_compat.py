@@ -78,8 +78,8 @@ def migrated(tmp_path):
     return tmp_path
 
 
-def test_step_three_is_the_current_version_with_nullable_columns(migrated):
-    assert history_db.HISTORY_SCHEMA_VERSION == 3
+def test_step_three_added_the_nullable_columns_and_the_file_is_at_the_current_version(migrated):
+    assert history_db.HISTORY_SCHEMA_VERSION == len(history_db.HISTORY_STEPS)
     conn = sqlite3.connect(str(migrated / "history.db"))
     try:
         info = conn.execute("PRAGMA table_info(device_health)").fetchall()
@@ -93,7 +93,7 @@ def test_step_three_is_the_current_version_with_nullable_columns(migrated):
 def test_previous_release_steps_change_nothing_on_a_migrated_file(migrated):
     path = str(migrated / "history.db")
     before = snapshot(path)
-    assert before[2] == 3
+    assert before[2] == history_db.HISTORY_SCHEMA_VERSION
     conn = sqlite3.connect(path)
     try:
         sqlite_migrations.apply_steps(
@@ -227,7 +227,7 @@ def test_a_file_restored_at_the_previous_stamp_is_repaired_on_connect(
         stored = history_db.recent_device_health(conn)
     finally:
         conn.close()
-    assert stamp == 3
+    assert stamp == history_db.HISTORY_SCHEMA_VERSION
     assert set(diag_report.DIAG_COLUMNS) <= columns
     assert "device_events" in tables
     assert [tuple(r) for r in kept] == [(3700, 830)]

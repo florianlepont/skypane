@@ -4,6 +4,7 @@ sources, route-directory and unresolved-prefix blocks read the server-level
 store at the state root, whatever frame is selected and whatever state that
 frame's own files are in."""
 import os
+from datetime import timedelta
 
 import pytest
 
@@ -125,3 +126,27 @@ def test_a_prefix_the_owner_named_leaves_the_table_at_once(tmp_path, named):
         shp.seed_manual_resolutions(root, [("ZZZ", "Zed Air")])
     identification = _cards(_system(root, frame))["identification"][1]
     assert ("Nothing to resolve" in identification) is named
+
+
+def test_the_poll_heartbeat_comes_from_the_store_for_any_selected_frame(tmp_path):
+    root = str(tmp_path)
+    first, second = _frame(root, "d_0000000a"), _frame(root, "d_0000000b")
+    metrics_seed.seed_heartbeat(root, second, run=shp.iso(shp.now()), detection=shp.iso(shp.now()))
+    assert _cards(_system(root, first)) == _cards(_system(root, second))
+    assert "Has not run for a long time" not in _system(root, first)
+
+
+def test_a_stale_heartbeat_is_a_server_error_whichever_frame_is_selected(tmp_path):
+    root = str(tmp_path)
+    first = _frame(root, "d_0000000a")
+    long_ago = shp.iso(shp.now() - timedelta(days=3))
+    metrics_seed.seed_heartbeat(root, first, run=long_ago, detection=long_ago)
+    assert "Has not run for a long time" in _system(root, first)
+
+
+def test_a_store_that_cannot_be_read_does_not_claim_the_poll_stopped(tmp_path):
+    root = str(tmp_path)
+    frame = _frame(root, "d_0000000a")
+    with open(metrics_store.metrics_db_path(root), "wb") as fh:
+        fh.write(b"not a database" * 50)
+    assert "Has not run for a long time" not in _system(root, frame)
