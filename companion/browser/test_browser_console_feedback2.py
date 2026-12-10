@@ -630,3 +630,33 @@ def test_every_console_dialog_has_the_same_gap_between_its_last_part_and_its_but
         assert 20 <= dialog["foot"] <= 25, dialog
         if dialog["lead"] is not None:
             assert dialog["lead"] <= 24, dialog
+
+
+_LEAVE_SENTENCES = """() => {
+  const d = document.querySelector('dialog[data-leave-dialog]');
+  d.querySelector('[data-leave-dialog-note]').hidden = false;
+  const r = e => e.getBoundingClientRect();
+  const title = d.querySelector('.modal__title'), p = [...d.querySelectorAll('.modal__body > p')];
+  const buttons = [...d.querySelectorAll('.modal__actions button')];
+  return {sentences: p.length, lead: Math.round(r(p[0]).top - r(d.querySelector('.modal__head')).bottom),
+          between: Math.round(r(p[1]).top - r(p[0]).bottom),
+          foot: Math.round(Math.min(...buttons.map(b => r(b).top)) - r(p[p.length - 1]).bottom)};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_unsaved_changes_dialog_keeps_its_two_sentences_close_together(
+        new_context, rig, theme):
+    """the question's sentences sit 8px apart, 16px under the title and the usual gap above the
+    buttons"""
+    with console_page(new_context, rig.server, _frame(rig) + "&tab=settings", WIDE,
+                      theme=theme) as page:
+        field = page.locator("#wake-interval-m")
+        field.fill("5" if field.input_value() != "5" else "6")
+        page.locator(".dirty-bar").first.wait_for(state="visible", timeout=10000)
+        page.locator('a[href$="/users"]:visible').first.click()
+        page.wait_for_function(
+            "() => document.querySelector('dialog[data-leave-dialog]').open", timeout=5000)
+        shape = page.evaluate(_LEAVE_SENTENCES)
+    assert shape["sentences"] == 2, shape
+    assert (shape["lead"], shape["between"], shape["foot"]) == (16, 8, 40), shape
