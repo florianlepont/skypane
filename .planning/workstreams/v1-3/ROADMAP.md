@@ -229,7 +229,7 @@ Plans:
 - Every screen, status screens included, goes through the same window.
 
 **Requirements**: CAL-01
-**Depends on:** Phase 74 (the guided preparation page), Phase 80 (one kind of frame, so the window belongs to a frame row)
+**Depends on:** Phase 74 (the guided preparation page), Phase 80 (every frame is served the same way, the first frame included, so a frame's window is read from its own row; the hardware types stay what they are: the 13.3 inch frame and the 7.3 inch frame)
 **Plans:** 0 plans
 
 Plans:
