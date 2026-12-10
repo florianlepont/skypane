@@ -388,7 +388,7 @@ def test_reset_pending_flow_replaces_the_hash_and_keeps_the_label(start, app_ser
     assert fp.count_in_trace(page, COMMIT) == 1 and fp.count_in_trace(page, PREPARE_COMMIT) == 0
     done = page.locator("#prepare-done")
     assert done.is_visible() and "Frame reset" in done.inner_text()
-    assert "no network yet" in done.inner_text() and "sets it up from a phone" in done.inner_text()
+    assert "no network yet" not in done.inner_text()
     assert page.locator("#prepare-label-link").get_attribute("href").endswith(old.label_id)
     assert page.locator("#prepare-done-pack").inner_text() == ""
     assert rig.watch.page_errors == []

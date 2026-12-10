@@ -117,9 +117,6 @@ _DONE_PACK = i18n.msg("admin_prepare.done_pack", "Battery pack recorded")
 _LABEL_LINK = i18n.msg("admin_prepare.label_link", "Print the label")
 _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
 _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
-_CONTACT_HINT = i18n.msg(
-    "admin_prepare.contact_hint",
-    "This frame has no network yet. Its owner sets it up from a phone.")
 
 # The wording the script shows, by key. The failure texts name the step that
 # failed; the verify text takes the name of the region that did not read back.
@@ -464,7 +461,7 @@ def address_error_html():
     return _alert_box(ADDRESS_ERROR_ID, _ADDRESS_MISSING_TITLE, _ADDRESS_MISSING)
 
 
-def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
+def done_html(title=_DONE_TITLE):
     """The panel the script reveals once a frame is registered: the title, the
     recorded pack, the first-contact line, then the label and
     next-frame buttons."""
@@ -479,12 +476,11 @@ def done_html(title=_DONE_TITLE, hint=_CONTACT_HINT):
         '<p class="text-label"><span>%s</span> <span id="%s-pack"></span></p>'
         '<p class="prepare-contact"><span>%s</span> '
         '<span id="%s" data-contact="waiting">%s</span></p>'
-        '<p class="text-label" id="%s-hint">%s</p>'
         '<div class="prepare-actions">%s%s</div></section>'
     ) % (
         DONE_ID, DONE_ID, _badge_html() % ("", icon_html("icon-check", 16)),
         DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID,
-        _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET), CONTACT_ID, _t(hint),
+        _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET),
         label, another)
 
 

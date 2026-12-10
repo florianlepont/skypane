@@ -673,7 +673,7 @@ hints, off until a chip is read) and a `danger` "Reset this frame" button that s
 text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the live frame
 first. The type, release and expected address travel in the link's URL fragment, are read once and removed
 from the address bar; a chip whose address differs is refused before the server is asked. A failure or refusal is titled "Not reset" and offers Try again only. The finished panel
-says "Frame reset" and that the frame has no network yet and no account; the pack row stays hidden. The page
+says "Frame reset" (it carries no sentence about the network: the warning above the button already says the frame leaves its owner's account); the pack row stays hidden. The finished panel of Prepare a frame carries no network sentence either, only the First contact line. The page
 is sent with the same `Permissions-Policy: geolocation=(), serial=(self)` as Prepare a frame.
 
 ## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)

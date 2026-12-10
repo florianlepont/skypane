@@ -41,10 +41,6 @@ MESSAGES = {
         "étapes sont listées ci-dessous, mais elles ne sont pas utilisables "
         "dans ce navigateur en l’état.",
     "admin_reset.done_title": "Cadre réinitialisé",
-    "admin_reset.done_hint":
-        "Ce cadre n’a pas encore de réseau et n’est plus sur aucun compte. "
-        "Son propriétaire le configure depuis un téléphone et l’associe à "
-        "nouveau.",
     "admin_reset.ready":
         "Vérifiez l’adresse, saisissez-la, puis réinitialisez le cadre.",
     "admin_reset.registering":

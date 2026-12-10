@@ -437,7 +437,7 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
     assert re.search(r'<details class="prepare-details" id="prepare-details" hidden><summary>'
                      r'Details for support</summary>', page)
     assert 'id="prepare-contact" data-contact="waiting">Not yet<' in done
-    assert "This frame has no network yet. Its owner sets it up from a phone." in done
+    assert "no network yet" not in done and "prepare-contact-hint" not in done
     assert 'id="prepare-done-pack"' in done and 'id="prepare-done-note"' not in done
 
 

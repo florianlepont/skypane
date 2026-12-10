@@ -53,9 +53,6 @@ MESSAGES = {
     "admin_prepare.label_link": "Imprimer l’étiquette",
     "admin_prepare.contact_label": "Premier contact",
     "admin_prepare.contact_not_yet": "Pas encore",
-    "admin_prepare.contact_hint":
-        "Ce cadre n’a pas encore de réseau. Son propriétaire le définit "
-        "depuis un téléphone.",
     "admin_prepare.loading": "Chargement des fichiers de la version…",
     "admin_prepare.ready_to_connect":
         "Branchez le cadre, appuyez sur son bouton Reset, puis choisissez le "

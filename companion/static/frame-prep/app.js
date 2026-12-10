@@ -117,7 +117,6 @@ function elements() {
     donePack: byId("prepare-done-pack"),
     labelLink: byId("prepare-label-link"),
     contact: byId("prepare-contact"),
-    contactHint: byId("prepare-contact-hint"),
     csrf: document.querySelector('input[name="csrf_token"]'),
   };
 }
@@ -616,7 +615,6 @@ function start() {
     if (words === null) return;
     ui.contact.textContent = words;
     ui.contact.dataset.contact = state;
-    ui.contactHint.hidden = state !== "waiting";
     if (state === "seen" || state === "paired") stopPolling();
   }
 
@@ -683,7 +681,6 @@ function start() {
     }
     ui.contact.textContent = contact.notYet;
     ui.contact.dataset.contact = "waiting";
-    ui.contactHint.hidden = false;
     ui.done.hidden = false;
     if (labelId) startPolling(labelId);
   }

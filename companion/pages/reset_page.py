@@ -68,10 +68,6 @@ _NOSCRIPT = i18n.msg(
     "Serial, such as Chrome or Edge. The steps are listed below, but they "
     "cannot be used in this browser as it is now.")
 _DONE_TITLE = i18n.msg("admin_reset.done_title", "Frame reset")
-_DONE_HINT = i18n.msg(
-    "admin_reset.done_hint",
-    "This frame has no network yet and is no longer on an account. Its owner "
-    "sets it up from a phone and pairs it again.")
 
 # Wording of this flow that differs from the preparation page's; every other
 # text the script shows is the preparation page's.
@@ -170,7 +166,7 @@ def _card_html(view):
         (prepare_page.step_title(prepare_page.STEP_PORT), _PORT_HELP),
         (_STEP_CHECK_TITLE, _CHECK_HELP))
     return prepare_page.shell_html(
-        view, steps, prepare_page.done_html(_DONE_TITLE, _DONE_HINT),
+        view, steps, prepare_page.done_html(_DONE_TITLE),
         prepare_page.script_config(view.urls, script_messages()), INTENT, _NOSCRIPT, listed)
 
 
