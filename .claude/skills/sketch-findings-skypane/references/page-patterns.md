@@ -623,7 +623,7 @@ chooser). Step 3 "Check and prepare" holds a `dl.prepare-facts` of three rows (C
 address is a read-only `output`, never an input), no typed field (the page has none; there is no battery pack
 note), the refusal or failure alert, and the actions row: "Prepare this frame",
 plus, hidden until a frame fails or is refused, a secondary "Try again" (the only way back: there is no
-Start over; it clears the chip, the typed address and the terminal and asks for the port again, and the next write makes a new secret). The type picker lists each hardware type with the battery pack recorded
+Start over; it clears the chip, the typed address and the terminal and asks for the port again, and the next write makes a new secret). Steps 2 and 3 also carry a quiet ghost "Back" button (`#prepare-back-type`, `#prepare-back-port`): step 2 back to step 1 to change the type or the release, step 3 back to step 2 (the port is released and the frame is read again). The type picker lists each hardware type with the battery pack recorded
 for it ("name - 10,000 mAh battery pack") in the option text alone: no sentence sits under the picker to
 explain it (a hint saying each type records its pack was removed, on the Reset page too). Hidden regions the script fills: the status line (read aloud, drawn
 only while it is not redundant), the "Details for support" disclosure (the technical terminal, shown only
@@ -673,7 +673,7 @@ hints, off until a chip is read) and a `danger` "Reset this frame" button that s
 text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the live frame
 first. The type, release and expected address travel in the link's URL fragment, are read once and removed
 from the address bar; a chip whose address differs is refused before the server is asked. A failure or refusal is titled "Not reset" and offers Try again only. The finished panel
-says "Frame reset" and that the frame has no network yet and no account; the pack row stays hidden. The page
+says "Frame reset" (it carries no sentence about the network: the warning above the button already says the frame leaves its owner's account); the pack row stays hidden. The finished panel of Prepare a frame carries no network sentence either, only the First contact line. The page
 is sent with the same `Permissions-Policy: geolocation=(), serial=(self)` as Prepare a frame.
 
 ## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)

@@ -175,6 +175,31 @@ def test_steps_follow_the_flow(start):
     assert page.locator("#prepare-another").is_visible()
 
 
+def test_back_returns_to_the_previous_step_and_the_flow_runs_again(start):
+    rig = start()
+    page = rig.page
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert _step_states(page) == ["done", "done", "current"]
+
+    # Step 3 back to step 2: the frame is read again from there.
+    page.click("#prepare-back-port")
+    fp.wait_state(page, "idle")
+    assert _step_states(page) == ["done", "current", "later"]
+    assert page.locator("#prepare-facts").is_hidden()
+
+    # Step 2 back to step 1: the type and the release can be changed.
+    page.click("#prepare-back-type")
+    assert _step_states(page) == ["current", "later", "later"]
+    assert page.locator("#prepare-release").is_visible()
+    assert page.locator("#prepare-continue").is_enabled()
+
+    # Forward again, all the way to a prepared frame.
+    fp.press_continue(page)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert fp.click_prepare(rig) == "done"
+
+
 def test_steps_follow_the_flow_try_again_stays_at_step_three_and_keeps_the_release_out_of_reach(start):
     rig = start()
     fp.open_page(rig)
@@ -394,8 +419,8 @@ _WRITE, _VERIFY, _COMMIT = "write", "verify", "commit"
 _FAILURES = (
     (_WRITE, "en", "Writing to the frame failed"),
     (_WRITE, "fr", "L’écriture sur le cadre a échoué"),
-    (_VERIFY, "en", "did not read back correctly (app)"),
-    (_VERIFY, "fr", "ne se relit pas correctement (app)"),
+    (_VERIFY, "en", "does not match the file that was written (app)"),
+    (_VERIFY, "fr", "ne correspond pas au fichier écrit (app)"),
     (_COMMIT, "en", "could not be registered"),
     (_COMMIT, "fr", "pas pu être enregistré"),
 )
