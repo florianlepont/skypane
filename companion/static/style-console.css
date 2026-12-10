@@ -923,6 +923,39 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     position: relative;
   }
 
+  /* A debugging period turns the stepper's field warning-coloured and shows the Debug mode
+   * row under the Image refresh row: a flat warning row (the warning edge and tint, the
+   * words and the icon say the state too), its message in the middle column and the return
+   * to 15 minutes at the right edge. */
+  .dashboard-shell--console .fleet-frame .fleet-stepper[data-debug] input.fleet-minutes.fleet-choice {
+    border-color: var(--color-status-warn);
+    box-shadow: inset 0 0 0 1px var(--color-status-warn);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--debug {
+    border-radius: 0;
+    border-inline-start: 3px solid var(--color-status-warn);
+    background: color-mix(in srgb, var(--color-status-warn) 12%, var(--console-page));
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--debug[hidden],
+  .dashboard-shell--console .fleet-frame .fleet-tiles__span:has(> .fleet-tile--debug[hidden]) {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--debug .fleet-tile__icon {
+    color: var(--color-status-warn);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--control.fleet-tile--debug .fleet-tile__text > .fleet-tile__meta {
+    display: block;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-width: 0;
+    font-size: var(--font-caption-size);
+    color: var(--color-text);
+  }
+
   .dashboard-shell--console .fleet-frame .switch__thumb {
     box-shadow: none;
   }
@@ -1295,6 +1328,10 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: inset 0 0 0 1px var(--console-line-strong);
   }
 
+  .dashboard-shell.dashboard-shell--console .fleet-frame .fleet-stepper[data-debug] input.fleet-minutes.fleet-choice {
+    box-shadow: inset 0 0 0 1px var(--color-status-warn);
+  }
+
   /* The focus ring is redrawn on the drawn box; the transparent outline is what forced
    * colours show. */
   .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]):focus-visible,
@@ -1344,6 +1381,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame a.row-action,
   .dashboard-shell--console .fleet-frame .fleet-option__button,
   .dashboard-shell--console .fleet-frame .fleet-step,
+  .dashboard-shell--console .fleet-frame .fleet-debug-back,
   .dashboard-shell--console .fleet-icon-button,
   .dashboard-shell--console .console-back,
   .dashboard-shell--console .fleet-back,
@@ -1361,6 +1399,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame a.row-action::after,
   .dashboard-shell--console .fleet-frame .fleet-option__button::after,
   .dashboard-shell--console .fleet-frame .fleet-step::after,
+  .dashboard-shell--console .fleet-frame .fleet-debug-back::after,
   .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link)::after {
     content: "";
     position: absolute;

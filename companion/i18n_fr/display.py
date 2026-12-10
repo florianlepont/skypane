@@ -139,7 +139,14 @@ MESSAGES = {
     "display.redraw_period_unit_h": "h",
     "display.redraw_period_shorter": "Période plus courte",
     "display.redraw_period_longer": "Période plus longue",
+    "display.redraw_period_2_min": "2\u00a0min",
+    "display.redraw_period_5_min": "5\u00a0min",
     "display.redraw_period_15_min": "15\u00a0min",
+    "display.redraw_debug_label": "Mode débogage",
+    "display.redraw_debug_text":
+        "Une image toutes les # min épuise la batterie et use l’écran beaucoup "
+        "plus vite. Retour automatique à 15\u00a0min le %s.",
+    "display.redraw_debug_back": "Revenir à 15\u00a0min",
     "display.redraw_period_30_min": "30\u00a0min",
     "display.redraw_period_1_h": "1\u00a0h",
     "display.redraw_period_2_h": "2\u00a0h",

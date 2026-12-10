@@ -15,7 +15,7 @@ from server import device_config, screen_layouts
 from server.plane import calendar_rules
 
 from companion.pages import personalisation_cards
-from companion.settings import form_post
+from companion.settings import form_post, redraw_period
 
 # Every settings-group module's names, re-exported here (explicit,
 # aliased imports so ruff's F401 does not flag a name this module
@@ -197,6 +197,7 @@ from companion.settings.wake_interval import (
     wake_gauges_html as wake_gauges_html,
     wake_interval_group as wake_interval_group,
     image_refresh_group as image_refresh_group,
+    debug_mode_group as debug_mode_group,
     wake_screen_off_text as wake_screen_off_text)
 # handle_post()'s own per-group resolvers moved to form_post.py (that
 # module never imports this one back), so its shared error/checkbox
@@ -417,6 +418,7 @@ DETECTION_ROUTE = "/detection"
 
 # The builders-table key of the Image refresh tile, which is not a group of its own.
 IMAGE_REFRESH_BUILDER = "image_refresh"
+DEBUG_MODE_BUILDER = "debug_mode"
 
 
 def _group_tiles(builders, group):
@@ -425,6 +427,9 @@ def _group_tiles(builders, group):
     tiles = [builders[group]()]
     if group == screens.GROUP_WAKE_INTERVAL:
         tiles.append(builders[IMAGE_REFRESH_BUILDER]())
+        debug_row = builders[DEBUG_MODE_BUILDER]()
+        if debug_row:
+            tiles.append(debug_row)
     return tiles
 
 
@@ -468,6 +473,9 @@ def _render_current_values(ctx):
         "quiet_end": device_cfg.get("quiet_hours_end", device_config.DEFAULT_QUIET_HOURS_END),
         "wake_interval_s": wake_interval_s,
         "redraw_interval_s": device_cfg.get("redraw_interval_s"),
+        "redraw_view": redraw_period.RedrawView(
+            device_cfg.get("redraw_debug_until_s"), device_scope.now_epoch(),
+            user_view.is_admin_view()),
         "calendar_theme_id": device_cfg.get("calendar_theme_id"),
         "timezone": device_cfg.get("timezone", device_config.DEFAULT_TIMEZONE),
     }
@@ -531,7 +539,9 @@ def _group_builders(ctx, values, errors, submitted, next_wake_clock):
             default_interval_s=ctx.wake_interval_env_default),
         IMAGE_REFRESH_BUILDER: lambda: image_refresh_group(
             values["redraw_interval_s"], values["wake_interval_s"],
-            errors=errors, submitted=submitted),
+            errors=errors, submitted=submitted, view=values["redraw_view"]),
+        DEBUG_MODE_BUILDER: lambda: debug_mode_group(
+            values["redraw_interval_s"], submitted=submitted, view=values["redraw_view"]),
     }
 
 
@@ -780,6 +790,15 @@ def _resolve_timezone(form, scope, errors, current):
     return resolved
 
 
+def _redraw_view(ctx):
+    """What the redraw-period resolver needs of this request: the debug
+    deadline stored with the frame, the clock and whether the poster is an
+    administrator (default-deny: anything else is not)."""
+    return redraw_period.RedrawView(
+        (ctx.device_config or {}).get("redraw_debug_until_s"), device_scope.now_epoch(),
+        user_view.is_admin_view())
+
+
 def handle_post(form, ctx, errors=None):
     """Validate the submitted settings state against `device_config`'s
     own registries and validators, then persist all fields in one
@@ -828,7 +847,8 @@ def handle_post(form, ctx, errors=None):
         lambda: form_post.resolve_led(form, errors),
         lambda: _resolve_quiet_hours(form, scope, errors, times=False),
         lambda: form_post.resolve_wake_interval(form, errors),
-        lambda: form_post.resolve_redraw_period(form, errors),
+        lambda: form_post.resolve_redraw_period(
+            form, errors, _redraw_view(ctx), (ctx.device_config or {}).get("redraw_interval_s")),
         lambda: form_post.resolve_display(form, errors),
         lambda: _resolve_timezone(
             form, scope, errors, (ctx.device_config or {}).get(
