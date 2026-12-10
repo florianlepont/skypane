@@ -53,6 +53,9 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **TOOL-06**: An administrator can prepare several frames in a row, confirming each by its MAC address.
 - [ ] **TOOL-07**: The battery pack identity is recorded per frame during preparation.
 - [ ] **TOOL-08**: Tests exercise the real commands and the real browser-to-server contract, not stubs.
+- [ ] **TOOL-09**: While a frame is being prepared, the page shows one progress bar over the bytes written and the name of the stage in progress (connect, erase, write per region, verify, register, restart); a failure stops the bar and names the failing stage and region.
+- [ ] **TOOL-10**: After a frame is registered, a fourth step reads a self-test the freshly written frame prints over USB (Wi-Fi networks seen, battery voltage plausible, display answering), shows each result, blocks on a failed check until it is run again or confirmed, and says plainly when the release does not report a self-test.
+- [ ] **TOOL-11**: The self-test result is traced as one `frame.selftest` audit line per test (ok, failed or failed-and-confirmed per check) with no network name, count, signal, voltage, secret or pairing code, and the self-test never runs on a normal wake.
 
 ### Battery validation (SEED-019)
 
@@ -148,6 +151,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-06 | Phase 74 | Pending |
 | TOOL-07 | Phase 74 | Pending |
 | TOOL-08 | Phase 74 | Pending |
+| TOOL-09 | Phase 74.1 | Pending |
+| TOOL-10 | Phase 74.1 | Pending |
+| TOOL-11 | Phase 74.1 | Pending |
 | BAT-01 | Phase 71 | Complete |
 | BAT-02 | Phase 71 | Complete |
 | BAT-03 | Phase 71 | Complete |
@@ -168,10 +174,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MET-04 | Phase 81 | Pending |
 
 **Coverage:**
-- v1.3 requirements: 49 total
-- Mapped to phases: 49
+- v1.3 requirements: 52 total
+- Mapped to phases: 52
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-10 after adding Phase 74.2 (Per-frame calibration, CAL-01 moved from v2)*
+*Last updated: 2026-12-10 after planning Phase 74.1 (TOOL-09, TOOL-10 and TOOL-11 registered)*
