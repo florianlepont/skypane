@@ -7401,8 +7401,9 @@ button.row-menu__item {
   }
 }
 
-/* A phone stacks State, Settings, Access, Frame and then Diagnostics under the
- * frame's header row and the anchors: they count on from them, one step each. */
+/* A phone stacks Identity, State, Settings, Access, Frame and then Diagnostics
+ * under the frame's header row and the anchors: they count on from them, one
+ * step each. */
 @media (max-width: 959px) {
   .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(1) {
     --reveal-index: 2;
@@ -7416,12 +7417,16 @@ button.row-menu__item {
     --reveal-index: 4;
   }
 
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--options {
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .group-block:nth-child(4) {
     --reveal-index: 5;
   }
 
-  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--diag {
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--options {
     --reveal-index: 6;
+  }
+
+  .dashboard-main[data-page-open] .fleet-frame .fleet-blocks > .fleet-block--diag {
+    --reveal-index: 7;
   }
 }
 

@@ -30,6 +30,7 @@ from server import (
     fleet_db,
     hardware,
     history_db,
+    metrics_backfill,
     panel_format,
     poll_cycle,
     state_store,
@@ -475,6 +476,7 @@ def run_fleet(
         route_transport if route_transport is not None else SharedRouteTransport(state_root),
     )
     _reconcile_firmware(state_root)
+    metrics_backfill.backfill_missing(state_root)
     devices, skipped = runnable_devices(load_fleet(state_root, wall()), wall(), environ)
     for device_id, reason in skipped:
         run.result.outcomes.append(DeviceOutcome(device_id, STATUS_SKIPPED, reason))

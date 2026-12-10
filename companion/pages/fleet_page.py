@@ -132,6 +132,7 @@ class FleetRow(NamedTuple):
     code_issued_at: int | None = None
     hardware_type: str = ""
     mac: str = ""
+    label_id: str = ""
 
 
 class FleetView(NamedTuple):

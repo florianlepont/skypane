@@ -740,3 +740,12 @@ def test_claim_pending_rolls_back_and_removes_the_directory_when_the_audit_fails
     assert conn.execute("SELECT count(*) FROM devices").fetchone()[0] == 0
     devices = os.path.join(root, "devices")
     assert not os.path.isdir(devices) or os.listdir(devices) == []
+
+
+def test_existing_label_id_reads_only_and_returns_the_minted_id(conn, root, owner):
+    res = fleet_ops.claim_pending(conn, root, _pending(conn, code=None), owner, ACTOR)
+
+    assert fleet_ops.existing_label_id(conn, MAC) is None
+    assert fleet_ops.existing_label_id(conn, MAC) is None, "reading mints nothing"
+    minted = fleet_ops.label_for_device(conn, res.device_id)
+    assert fleet_ops.existing_label_id(conn, MAC) == minted

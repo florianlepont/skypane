@@ -1362,7 +1362,7 @@ airframe gives the most seen typed picture, or the airline is reported
 A nightly systemd timer (`skypane-backup.timer`, 03:15 UTC,
 `skypane-backup.service` running as `skypane`) archives
 `/opt/skypane/state` into `/var/lib/skypane-backup/archives/`. It takes a
-consistent online copy of `history.db` and `fleet.db` with SQLite's own backup API
+consistent online copy of `history.db`, `fleet.db` and `metrics.db` (the server-level counters the Console System view reads) with SQLite's own backup API
 (never a raw copy of the live `-wal`/`-shm` files), and copies everything
 else that cannot be regenerated from an **include list** — device
 tokens, device/colour/calendar/manual-resolution config, the airline
@@ -1538,7 +1538,9 @@ VPS's own state is actually lost or corrupted):
 2. `sudo mv /opt/skypane/state /opt/skypane/state.broken-<date>`
 3. `sudo install -d -o skypane -g skypane -m 2775 /opt/skypane/state`
 4. `sudo tar -xzf <archive> -C /opt/skypane/state` (this restores
-   `fleet.db` too)
+   `fleet.db` and `metrics.db` too; an archive from before `metrics.db` existed
+   restores without it, and the store restarts empty: the first poll run
+   carries each frame's older counters over from the frames' own databases)
 5. `sudo chown -R skypane:skypane /opt/skypane/state`
 6. Recreate `/opt/skypane/skypane.env` from the password manager if the
    box itself was lost, not just its state (root:root 0600, see above).
