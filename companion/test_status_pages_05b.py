@@ -627,8 +627,8 @@ def test_health_page_renders_the_statistics_headers_and_no_registry_headers(tmp_
     render the unresolved-prefix registry's (those prefixes are named in the Airlines table)"""
     tmp = str(tmp_path)
     registry = {"ABC": {"count": 1, "first_seen": "t1", "last_seen": "t2", "example_callsign": "ABC123"}}
-    shp.seed_unresolved_prefixes(tmp, registry)
-    shp.seed_runway_events(tmp, [{"ts": shp.iso(shp.now()), "hex": "abc123", "route_source": "fresh_hit"}])
+    shp.seed_server_unresolved(tmp, registry)
+    shp.seed_server_events(tmp, [{"ts": shp.iso(shp.now()), "hex": "abc123", "route_source": "fresh_hit"}])
     rendered = health_page.system_html(shp.ctx(tmp))
     for header in ("Source", "Description"):
         assert ("<th>%s</th>" % header) in rendered, header

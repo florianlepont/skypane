@@ -18,7 +18,8 @@ REPO_ROOT = os.path.dirname(HERE)
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-import companion_app_server  # noqa: E402
+import companion_app_server
+import metrics_seed  # noqa: E402
 import companion_markup  # noqa: E402
 from companion import auth  # noqa: E402
 from server import history_db  # noqa: E402
@@ -62,18 +63,15 @@ def _seed_degraded(state_dir):
     """VRS answers (18 found, 1 none, 1 failed, newest answered); adsbdb has
     failed 3 of its 10 requests and its newest one failed."""
     _check_in(state_dir)
-    with history_db.open_db(state_dir) as conn:
-        vrs = [("vrs", "found")] * 18 + [("vrs", "none"), ("vrs", "failed")]
-        history_db.record_route_lookups(conn, _ago(hours=3), vrs)
-        history_db.record_route_lookups(conn, _ago(minutes=4), [("vrs", "found")])
-        history_db.record_route_lookups(
-            conn, _ago(hours=5), [("adsbdb", "found")] * 4 + [("adsbdb", "none")] * 3 + [("adsbdb", "failed")] * 2)
-        history_db.record_route_lookups(conn, _ago(hours=2), [("adsbdb", "failed")])
-        for directory in ("vrs", "vrs", "vrs", "vrs", "adsbdb", None):
-            history_db.record_runway_event(
-                conn, ts=_ago(hours=1), callsign="AFR1000", route_directory=directory)
-        history_db.record_runway_event(
-            conn, ts=_ago(hours=1), callsign="AFR1001", route_directory="<img src=x onerror=alert(1)>")
+    vrs = [("vrs", "found")] * 18 + [("vrs", "none"), ("vrs", "failed")]
+    metrics_seed.seed_lookups(state_dir, _ago(hours=5), [("adsbdb", "found")] * 4 + [("adsbdb", "none")] * 3 + [("adsbdb", "failed")] * 2)
+    metrics_seed.seed_lookups(state_dir, _ago(hours=3), vrs)
+    metrics_seed.seed_lookups(state_dir, _ago(hours=2), [("adsbdb", "failed")])
+    metrics_seed.seed_lookups(state_dir, _ago(minutes=4), [("vrs", "found")])
+    metrics_seed.seed_events(state_dir, [
+        {"ts": _ago(hours=1), "route_directory": directory}
+        for directory in ("vrs", "vrs", "vrs", "vrs", "adsbdb", None,
+                          "<img src=x onerror=alert(1)>")])
 
 
 def _system(make_app_server, seed, lang):

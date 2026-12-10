@@ -22,7 +22,7 @@ import companion.test_status_pages_helpers as shp
 import companion.wake as wake
 from companion_app_server import served_asset, served_stylesheet
 from companion_markup import css_rules, custom_properties, declarations_for, parse_html, rules_with_selector
-from server import device_config, history_db
+from server import device_config, history_db, metrics_store
 
 
 # --- module-scoped read-only server, for the served-CSS/JS checks only -----
@@ -440,13 +440,16 @@ def test_source_rows_gains_fifth_manual_entry(tmp_path):
         % (health_page._SOURCE_ROWS[4][0],))
     state_dir = str(tmp_path)
     now = shp.now()
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc001", "route_source": "fresh_hit"},
         {"ts": shp.iso(now), "hex": "abc002", "route_source": "manual"},
         {"ts": shp.iso(now), "hex": "abc003", "route_source": "manual"},
     ])
-    with history_db.open_db(state_dir) as conn:
+    conn = metrics_store.open_read(state_dir)
+    try:
         stats = health_page.resolution_stats(conn, health_page.RESOLUTION_WINDOW_DAYS)
+    finally:
+        conn.close()
     assert stats["total"] == 3, (
         "expected the seeded 'manual' events to count toward the total, got %r" % (stats["total"],))
     manual_rows = [row for row in stats["rows"] if row[0] == "Manual"]
@@ -473,13 +476,16 @@ def test_resolution_stats_counts_unknown_route_source_as_other(tmp_path):
     # row in the window — never fewer than the database actually holds.
     state_dir = str(tmp_path)
     now = shp.now()
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc001", "route_source": "fresh_hit"},
         {"ts": shp.iso(now), "hex": "abc002"},  # NULL route_source
         {"ts": shp.iso(now), "hex": "abc003", "route_source": "some_future_value"},
     ])
-    with history_db.open_db(state_dir) as conn:
+    conn = metrics_store.open_read(state_dir)
+    try:
         stats = health_page.resolution_stats(conn, health_page.RESOLUTION_WINDOW_DAYS)
+    finally:
+        conn.close()
     assert stats["total"] == 3, (
         "expected every seeded row to count toward the total, got %r" % (stats["total"],))
     other_rows = [row for row in stats["rows"] if row[0] == health_page.i18n.t(
@@ -506,9 +512,12 @@ def test_resolution_stats_known_sources_alone_gain_no_other_row(tmp_path):
     events = []
     for source in ("fresh_hit", "cache_hit", "airline_only", "miss", "manual"):
         events.append({"ts": shp.iso(now), "hex": "abc123", "route_source": source})
-    shp.seed_runway_events(state_dir, events)
-    with history_db.open_db(state_dir) as conn:
+    shp.seed_server_events(state_dir, events)
+    conn = metrics_store.open_read(state_dir)
+    try:
         stats = health_page.resolution_stats(conn, health_page.RESOLUTION_WINDOW_DAYS)
+    finally:
+        conn.close()
     assert len(stats["rows"]) == len(health_page._SOURCE_ROWS), (
         "expected exactly %d rows (no 'Other' row) when every seeded value is known, got %d"
         % (len(health_page._SOURCE_ROWS), len(stats["rows"])))
@@ -546,7 +555,7 @@ def test_identification_card_shows_36_rows_never_no_events(tmp_path):
         events.append({"ts": shp.iso(now), "hex": "abc%03d" % i, "route_source": "fresh_hit"})
     for i in range(6):
         events.append({"ts": shp.iso(now), "hex": "def%03d" % i})  # NULL route_source
-    shp.seed_runway_events(state_dir, events)
+    shp.seed_server_events(state_dir, events)
     rendered = health_page.system_html(shp.ctx(state_dir, now_value=shp.iso(now)))
     card_text = parse_html(rendered).select_one("#system-card-identification").text()
     assert "No flights in the last" not in card_text, (
@@ -647,14 +656,11 @@ def test_quick_260902_gjj_muted_captions_compose_section_caption(tmp_path, css_t
 
 
 def test_migrated_cards_have_independent_failure_isolation(tmp_path):
-    """corrupting only the database degrades the stats card, and a malformed registry file
-    leaves the identification stats rendering"""
+    """corrupting the server-level store degrades the stats card, and a malformed frame
+    poll-state file leaves the identification stats rendering"""
     db_broken = str(tmp_path / "db-broken")
-    with history_db.open_db(db_broken):
-        pass
-    dbs = [f for f in os.listdir(db_broken) if f.endswith(".db")]
-    assert dbs, "expected a database file to have been created"
-    with open(os.path.join(db_broken, dbs[0]), "wb") as fh:
+    shp.seed_server_events(db_broken, [{"ts": shp.iso(shp.now()), "route_source": "fresh_hit"}])
+    with open(metrics_store.metrics_db_path(db_broken), "wb") as fh:
         fh.write(b"not a sqlite file at all")
     rendered = health_page.system_html(shp.ctx(db_broken))
     card = parse_html(rendered).select_one("#system-card-identification")
@@ -663,7 +669,7 @@ def test_migrated_cards_have_independent_failure_isolation(tmp_path):
 
     registry_broken = str(tmp_path / "registry-broken")
     now = shp.now()
-    shp.seed_runway_events(registry_broken, [{"ts": shp.iso(now), "hex": "abc123", "route_source": "fresh_hit"}])
+    shp.seed_server_events(registry_broken, [{"ts": shp.iso(now), "hex": "abc123", "route_source": "fresh_hit"}])
     poll_state_path = os.path.join(registry_broken, "poll_state.json")
     with open(poll_state_path, "w") as fh:
         fh.write("not valid json {")
@@ -921,7 +927,7 @@ def test_quick_260902_gjj_dot_removal_scoped_not_global(tmp_path):
         (shp.iso(now), 4200 - health_page.BATTERY_DROP_WARN_MV),
     ]
     shp.seed_device_health(state_dir, readings)
-    shp.seed_runway_events(state_dir, [{"ts": shp.iso(now), "hex": "abc123", "corroborated": True}])
+    shp.seed_server_events(state_dir, [{"ts": shp.iso(now), "hex": "abc123", "corroborated": True}])
     rendered = health_page_composition.render(shp.ctx(state_dir, now_value=shp.iso(now)))
 
     battery_slice = _row_html(rendered, "battery")

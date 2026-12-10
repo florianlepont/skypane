@@ -824,20 +824,19 @@ def _platform_parts(ctx, state, now):
     if not user_view.platform_visible():
         return {"system_tiles": (), "system_cards": [], "source_fault_html": ""}
     from companion.pages import route_sources_card, system_cards
-    state_dir = ctx.state_dir
-    # Registry (filesystem/JSON) and stats (SQLite) stay independent
-    # reads. Reuses state["registry_rows"] when already computed.
-    registry_rows = state.get("registry_rows")
-    if registry_rows is None:
-        registry_rows = unresolved_rows(state_dir)
-    stats = _safe_query(
-        state_dir, lambda conn: resolution_stats(conn, RESOLUTION_WINDOW_DAYS))
+    root = ctx.root_state_dir or ctx.state_dir
+    # Every block reads the server-level store at the state root, never the
+    # selected frame's own database. The prefix registry came with the state
+    # (`health_signals.platform_state`).
+    registry_rows = state.get("registry_rows") or []
+    stats = health_signals_module.safe_metrics_query(
+        root, lambda conn: resolution_stats(conn, RESOLUTION_WINDOW_DAYS))
     # A prefix the owner has just named leaves the table at once, rather
     # than lingering until the next poll prunes the registry.
-    named_prefixes = manual_resolutions.load_manual_resolutions(state_dir) if state_dir else {}
+    named_prefixes = manual_resolutions.load_manual_resolutions(root) if root else {}
     registry_rows = [row for row in registry_rows if row[0] not in named_prefixes]
-    route_data = _safe_query(
-        state_dir, lambda conn: route_sources_card.read(conn, now))
+    route_data = health_signals_module.safe_metrics_query(
+        root, lambda conn: route_sources_card.read(conn, now))
     return {
         "system_tiles": _system_tiles(
             state, stats, registry_rows, now, route_sources_card.tiles(route_data)),

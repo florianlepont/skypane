@@ -1005,18 +1005,6 @@ def test_record_and_recent_runway_events(tmp_path):
         pytest.fail("expected newest-first ['cccccc', 'bbbbbb'], got %r" % (hexes,))
 
 
-def test_route_source_counts_buckets_correctly(tmp_path):
-    """route_source_counts(since=...) returns fresh_hit/cache_hit/miss with counts 1/2/1"""
-    tmpdir = tmp_path
-    with history_db.open_db(tmpdir) as conn:
-        for i, source in enumerate(["fresh_hit", "cache_hit", "cache_hit", "miss"]):
-            history_db.record_runway_event(conn, ts="2026-08-27T10:0%d:00+00:00" % i, hex="h%d" % i, route_source=source)
-        counts = history_db.route_source_counts(conn, since="2026-08-27T10:00:00+00:00")
-    expected = {"fresh_hit": 1, "cache_hit": 2, "miss": 1}
-    if counts != expected:
-        pytest.fail("expected %r, got %r" % (expected, counts))
-
-
 def test_corroboration_counts_keeps_none_distinct_from_false(tmp_path):
     """corroboration_counts(since=...) buckets True/None/False separately, never collapsing None into False"""
     tmpdir = tmp_path

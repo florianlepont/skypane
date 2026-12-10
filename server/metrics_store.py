@@ -21,9 +21,11 @@ logged in one line and skipped: it never fails a poll cycle.
 from __future__ import annotations
 
 import os
+import pathlib
 import sqlite3
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 import server.history_db as history_db
 import server.plane.enrich as enrich
@@ -234,3 +236,107 @@ def record_cycle(
             conn.close()
     except (sqlite3.Error, OSError) as exc:
         print("poll_loop: metrics write failed: %s: %s" % (type(exc).__name__, exc))
+
+
+# --- Reads (the Console System view) ----------------------------------------
+#
+# Every reader takes the connection `open_read()` returns, which is None while
+# no poll has written yet (nothing to read: an empty answer, not a fault).
+
+
+def open_read(root: str) -> sqlite3.Connection | None:
+    """A read-only connection to `<root>/metrics.db`, or None when the file
+    does not exist yet. The caller closes it. A file that cannot be opened
+    or read raises `sqlite3.Error`."""
+    path = os.path.abspath(metrics_db_path(root))
+    if not os.path.exists(path):
+        return None
+    conn = sqlite3.connect(
+        pathlib.Path(path).as_uri() + "?mode=ro", uri=True, timeout=WRITE_BUSY_TIMEOUT_MS / 1000)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout=%d" % WRITE_BUSY_TIMEOUT_MS)
+        conn.execute("PRAGMA query_only=ON")
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
+def _since_hour(since: datetime) -> str:
+    return str(history_db.utc_hour_start(since))
+
+
+def route_source_counts(conn: sqlite3.Connection | None, since: datetime) -> dict[str | None, int]:
+    """`{route_source: flights}` since the hour of `since`; an event without
+    a recorded source is counted under None."""
+    if conn is None:
+        return {}
+    rows = conn.execute(
+        "SELECT route_source, SUM(n) AS n FROM identifications WHERE hour >= ? "
+        "GROUP BY route_source", (_since_hour(since),)).fetchall()
+    return {(row["route_source"] or None): row["n"] for row in rows}
+
+
+def corroboration_counts(conn: sqlite3.Connection | None, since: datetime) -> dict[str, int]:
+    """`{"True"|"False"|"None": flights}` since the hour of `since`."""
+    if conn is None:
+        return {}
+    rows = conn.execute(
+        "SELECT corroborated, SUM(n) AS n FROM identifications WHERE hour >= ? "
+        "GROUP BY corroborated", (_since_hour(since),)).fetchall()
+    return {row["corroborated"]: row["n"] for row in rows}
+
+
+def route_directory_counts(conn: sqlite3.Connection | None, since: datetime) -> dict[str, int]:
+    """`{directory: flights}` whose route a directory supplied since the hour
+    of `since`, for every known directory."""
+    counts = dict.fromkeys(history_db.ROUTE_DIRECTORIES, 0)
+    if conn is None:
+        return counts
+    for row in conn.execute(
+            "SELECT route_directory, SUM(n) AS n FROM identifications "
+            "WHERE hour >= ? AND route_directory != '' GROUP BY route_directory",
+            (_since_hour(since),)):
+        if row["route_directory"] in counts:
+            counts[row["route_directory"]] = row["n"]
+    return counts
+
+
+def route_directory_stats(conn: sqlite3.Connection | None, since: datetime) -> dict[str, dict[str, Any]]:
+    """`{directory: stats}` for every known directory: `lookups`, `found` and
+    `failed` requests since the hour of `since`, `last_answer_ts` (the newest
+    answered request, else None) and `reachable` (True when the newest
+    request was answered, False when it failed, None when there is none)."""
+    stats: dict[str, dict[str, Any]] = {
+        directory: {
+            "lookups": 0, "found": 0, "failed": 0, "last_answer_ts": None, "reachable": None}
+        for directory in history_db.ROUTE_DIRECTORIES}
+    if conn is None:
+        return stats
+    for row in conn.execute(
+            "SELECT directory, outcome, SUM(n) AS n FROM route_requests WHERE hour >= ? "
+            "GROUP BY directory, outcome", (_since_hour(since),)):
+        entry = stats.get(row["directory"])
+        if entry is None:
+            continue
+        entry["lookups"] += row["n"]
+        if row["outcome"] in ("found", "failed"):
+            entry[row["outcome"]] = row["n"]
+    for row in conn.execute("SELECT * FROM directory_state"):
+        entry = stats.get(row["directory"])
+        if entry is not None:
+            entry["last_answer_ts"] = row["last_answer_ts"]
+            entry["reachable"] = row["last_outcome"] != "failed"
+    return stats
+
+
+def unresolved_rows(conn: sqlite3.Connection | None) -> list[tuple[str, int, str, str, str]]:
+    """The unresolved-prefix registry as `(prefix, count, first_seen,
+    last_seen, example_callsign)`, most sightings first, then by prefix."""
+    if conn is None:
+        return []
+    return [
+        (row["prefix"], row["count"], row["first_seen"], row["last_seen"], row["example_callsign"])
+        for row in conn.execute(
+            "SELECT * FROM unresolved_prefixes ORDER BY count DESC, prefix ASC")]
