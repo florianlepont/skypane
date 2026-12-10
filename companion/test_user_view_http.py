@@ -11,7 +11,7 @@ import urllib.parse
 
 import pytest
 
-from companion import i18n, layout, routes
+from companion import device_scope, i18n, layout, routes
 from companion_markup import parse_html
 from companion.layout import escape_html
 from companion.pages import health_page
@@ -387,7 +387,11 @@ def test_home_has_one_dot_and_no_battery_tile_or_attention_bar_for_either_role(r
 
 
 def test_the_system_view_is_the_administrators_alone_and_keeps_its_platform_rows(rig):
-    with history_db.open_db(rig.state_dir) as conn:
+    # The System view reads the default frame's own database, and only once
+    # that frame has checked in, as the production frame has.
+    default = device_scope.live_device(rig.state_dir)
+    mark_checked_in(rig.state_dir, default.id)
+    with history_db.open_db(default.state_dir) as conn:
         history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
     platform_texts = (
         health_page.ROW_FLIGHT_DATA_NAME, health_page.ROW_SOURCES_NAME, health_page.SOURCE_FAULT_HEADING)
