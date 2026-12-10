@@ -75,9 +75,11 @@ console_flash.register_flash(
 def _read_all(state_dir):
     conn = fleet_db.connect(state_dir)
     try:
-        return (
-            fleet_db.list_users(conn), fleet_db.list_devices(conn),
-            fleet_db.list_pending(conn))
+        devices = fleet_db.list_devices(conn)
+        labels = {
+            str(row["mac"]): fleet_ops.existing_label_id(conn, str(row["mac"])) or ""
+            for row in devices}
+        return fleet_db.list_users(conn), devices, fleet_db.list_pending(conn), labels
     finally:
         conn.close()
 
@@ -112,7 +114,7 @@ def frame_signals(device, now_iso):
     return state, cfg.get("display_enabled") is False, critical
 
 
-def _device_rows(state_dir, device_rows, now):
+def _device_rows(state_dir, device_rows, now, labels):
     # Imported on use: page_context loads modules that import this one.
     from companion import page_context
     by_id = {str(row["id"]): row for row in device_rows}
@@ -135,7 +137,8 @@ def _device_rows(state_dir, device_rows, now):
             is_live_frame=device.state_path == device_dirs.LIVE_STATE_PATH,
             offline=status == device_scope.STATUS_OFFLINE,
             state=state, screen_off=screen_off,
-            hardware_type=device.hardware_type, mac=str(row["mac"])))
+            hardware_type=device.hardware_type, mac=str(row["mac"]),
+            label_id=labels.get(str(row["mac"]), "")))
     return rows
 
 
@@ -218,10 +221,10 @@ def pairing_owners(state_dir, first_id):
 def build_view(state_dir, principal=None, **state):
     """The `FleetView` for the current database plus the form state of a
     refused submission (`state` overrides the form fields)."""
-    users, device_rows, pending_rows = _read_all(state_dir)
+    users, device_rows, pending_rows, labels = _read_all(state_dir)
     now = datetime.datetime.now(datetime.timezone.utc)
     emails = {row["id"]: row["email"] for row in users}
-    rows = _device_rows(state_dir, device_rows, now)
+    rows = _device_rows(state_dir, device_rows, now, labels)
     rows += _pending_rows(pending_rows, emails)
     owners = owner_options(users)
     return fleet_page.FleetView(

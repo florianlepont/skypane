@@ -206,6 +206,39 @@ def switch_html(view, selected_id=""):
         _t(_SWITCH_ARIA), "".join(chips))
 
 
+_IDS_LABEL = i18n.msg("admin_fleet.ids_frame", "Frame ID")
+_IDS_ADDRESS = i18n.msg("admin_fleet.ids_address", "MAC address")
+_IDS_LABEL_ID = i18n.msg("admin_fleet.ids_label", "Label ID")
+_IDS_NO_LABEL = i18n.msg("admin_fleet.ids_label_none", "Not printed yet")
+_IDS_COPY_ARIA = i18n.msg("admin_fleet.ids_copy_aria", "Copy: %s")
+_IDS_COPIED = i18n.msg("admin_fleet.ids_copied", "Copied")
+
+
+def _id_row_html(label_msg, value):
+    """One identifier as a row of the Identity section: its name on the left and
+    its value on the right, which is the button that copies it.
+    A value that does not exist yet says so and is a plain row."""
+    name = i18n.t(label_msg)
+    if not value:
+        return ui_groups.row(
+            name, extra_class="fleet-ids__row",
+            trailing_html='<span class="fleet-ids__none">%s</span>' % _t(_IDS_NO_LABEL))
+    trailing = (
+        '<button type="button" class="fleet-ids__value" data-copy-value="%s" '
+        'data-copied-text="%s" aria-label="%s">%s<span class="copy-btn__label"></span></button>'
+        '<span class="visually-hidden" role="status" data-copy-feedback></span>' % (
+            _esc(value), _t(_IDS_COPIED), _esc(i18n.t(_IDS_COPY_ARIA) % name), _esc(value)))
+    return ui_groups.row(name, trailing_html=trailing, extra_class="fleet-ids__row")
+
+
+def ids_rows_html(row):
+    """The three numbers that name a live frame, for an administrator: the
+    frame ID, the MAC address read from the chip and the label ID."""
+    return (
+        _id_row_html(_IDS_LABEL, row.frame_id) + _id_row_html(_IDS_ADDRESS, row.mac)
+        + _id_row_html(_IDS_LABEL_ID, row.label_id))
+
+
 def _seen_html(text):
     """The detail after the status word; its dot separator is hidden where the
     detail takes its own line."""

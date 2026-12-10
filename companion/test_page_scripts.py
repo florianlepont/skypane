@@ -165,8 +165,10 @@ def test_shell_script_set_matches_global_and_route_tuple(servers, route, server_
         % (route, server_name, query, sorted(set(shell_srcs)), sorted(expected)))
 
     # The pre-per-page-scripts baseline was 15; the splash adds one global
-    # script (the synchronous boot script, which loads splash.js itself).
-    script_ceiling = 15 + 2
+    # script (the synchronous boot script, which loads splash.js itself) and
+    # the Fleet page adds copy-button.js for the copy buttons beside a frame's
+    # identifiers.
+    script_ceiling = 15 + 3
     assert len(shell_srcs) < script_ceiling, (
         "%s (%s state, query=%r): still serves %d shell script tags, no "
         "fewer than the ceiling of %d"

@@ -3699,6 +3699,64 @@ a.fleet-action-button {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
+/* The Identity section that opens a frame's page: three rows, name on the left,
+ * the value on the right in small mono text. The whole row copies its value; the
+ * copied word and its check follow the value. */
+.fleet-ids__row .row__text {
+  min-width: 0;
+}
+
+.fleet-ids__row .row__main {
+  min-width: 0;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.fleet-ids__row {
+  font-size: 12px;
+  gap: var(--space-sm);
+  padding-inline-end: var(--space-md);
+}
+
+.fleet-ids__row > .fleet-ids__none,
+.fleet-ids__row > .fleet-ids__value {
+  margin-left: auto;
+}
+
+.fleet-ids__value {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  max-width: 62%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: inherit;
+  font-weight: var(--weight-regular);
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fleet-ids__value:hover {
+  text-decoration-style: solid;
+}
+
+.fleet-ids__row .copy-btn--copied .copy-btn__label {
+  position: static;
+  transform: none;
+  margin-left: 0;
+}
+
 .fleet-head__buttons {
   display: flex;
   flex: none;

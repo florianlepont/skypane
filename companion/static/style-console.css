@@ -287,6 +287,17 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   /* Compact controls: every button, input and select is drawn at the control height, whatever the
    * pointer. The base rules force 44px on both axes, so both minimums are overridden. */
+  /* The copy button keeps its 44px target inside its own row. */
+  .dashboard-shell--console .fleet-frame .group > .row.fleet-ids__row {
+    min-height: 44px;
+  }
+
+  .dashboard-shell--console .fleet-ids__value {
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    min-width: 0;
+  }
+
   .dashboard-shell--console .btn {
     height: var(--console-control-h);
     min-height: var(--console-control-h);
@@ -1339,6 +1350,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-blocks .switch,
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main,
+  .dashboard-shell--console .fleet-frame .fleet-ids__value,
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
@@ -1356,6 +1368,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-blocks .switch::after,
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile::after,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main::after,
+  .dashboard-shell--console .fleet-frame .fleet-ids__value::after,
   .dashboard-shell--console .fleet-prepare-button::after,
   .dashboard-shell--console .fleet-other a.fleet-action-button::after,
   .dashboard-shell--console .fleet-frame a.row-action::after,

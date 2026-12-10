@@ -159,8 +159,8 @@ def test_the_selected_frame_shows_its_four_blocks_in_order(fleet):
     server, seed, cookie = fleet
     status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % seed.owned_id)
     assert status == 200
-    # One column of sections: State (the tiles), Settings, Access, Frame, Diagnostics.
-    assert _blocks(page) == ["State", "Settings", "Access", "Frame", "Diagnostics"]
+    # One column of sections: Identity, State (the tiles), Settings, Access, Frame, Diagnostics.
+    assert _blocks(page) == ["Identity", "State", "Settings", "Access", "Frame", "Diagnostics"]
     # The settings form posts to the frame's own route; the wake interval is there.
     assert 'action="/devices/%s/settings"' % seed.owned_id in page
     assert "name=\"wake_interval_s\"" in page
@@ -219,7 +219,7 @@ def test_french_block_headings(fleet):
     _status, _headers, page = fx.get(
         server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME,
         "/fleet?frame=%s" % seed.owned_id)
-    assert _blocks(page) == ["État", "Réglages", "Accès", "Cadre", "Diagnostic"]
+    assert _blocks(page) == ["Identité", "État", "Réglages", "Accès", "Cadre", "Diagnostic"]
 
 
 def test_the_fleet_page_refreshes_its_nav_dot_and_health_rows_in_place(fleet):

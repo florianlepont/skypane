@@ -222,7 +222,9 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
   or retired frame is reachable only from the list and has its own page (see below); an unknown
   `?frame=` shows the list with a not-found note. Scales to 30 frames.
 - **Frame page** (`/fleet?frame=<id>`): a header with the `h1` name, the state line and two 44px
-  icon buttons (personal view, Rename); then a State section of **three tiles** (a two-column grid:
+  icon buttons (personal view, Rename); then an **Identity** section (Frame ID, MAC address, Label ID: three
+  rows, name left, value right in 12px mono; the value is a button that copies it, "Not printed yet" when the frame has
+  no label; no anchor of its own) and a State section of **three tiles** (a two-column grid:
   Last contact and Battery side by side, the wide Software tile spanning both columns under them, its text and
   chevron side by side once the tile is 440px wide) and the
   Settings, Access and Diagnostics sections stacked in one column of equal cards (on a phone, four sticky
