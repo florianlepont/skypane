@@ -23,7 +23,7 @@ These are fixed for the milestone; they are not reopened at discuss-phase.
 - **Updates are automatic for every frame, the live one included** (UPD-01). The safety net is an administrator-promoted "recommended" release per hardware type (automatic frames follow only that release), a pause switch per release and type, and a breaker that pauses a release on its own after early failures. No staged rollout, no test groups, no soak delay before automatic offers (SOAK-01 is v2).
 - **Two firmware releases, observability first.** Phase 75 carries only observability; Phase 76 carries only Wi-Fi setup. Each release runs on the owner's EE04 first, then on the live frame, and is promoted to recommended only after that.
 - **Frame preparation (flashing, provisioning, registration) is done from the admin console** (TOOL-01 to TOOL-08). The earlier research had deferred browser flashing and proposed a script on the owner's machine; whether flashing over USB from the browser is feasible is the first research question of Phase 74.
-- Settled by the requirements: a per-session setup passphrase shown on the panel (WIFI-01); a label with no secret and no pairing code (TOOL-05); telemetry carries the Wi-Fi channel and reason code, never an SSID, BSSID or location (DIAG-02); a critical release never overrides the low-battery rule or quiet hours (UPD-04); a new network is committed only after one successful check-in (WIFI-02); the battery profile stays per hardware type (per-frame calibration CAL-01 is v2); export tokens scoped to frames or types are v2 (TOK-01).
+- Settled by the requirements: a per-session setup passphrase shown on the panel (WIFI-01); a label with no secret and no pairing code (TOOL-05); telemetry carries the Wi-Fi channel and reason code, never an SSID, BSSID or location (DIAG-02); a critical release never overrides the low-battery rule or quiet hours (UPD-04); a new network is committed only after one successful check-in (WIFI-02); the battery profile stays per hardware type (per-frame screen calibration CAL-01 is Phase 74.2); export tokens scoped to frames or types are v2 (TOK-01).
 
 The other open decisions listed in the research summary are settled at the discuss step of the phase they belong to; each phase below names its own.
 
@@ -53,6 +53,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
 - [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
 - [ ] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
+- [ ] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat.
 - [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
@@ -169,7 +170,7 @@ Plans:
   5. Tests run the real flashing and provisioning commands with their real arguments and the real browser-to-server contract, not stubs, and one recorded hardware session on the EE04 (never the live frame) is kept in `hardware/BRINGUP-LOG.md`.
 
 **Open decisions** (settled at discuss-phase, after the phase research): whether flashing over USB from the browser is feasible and safe. The server has no USB port, no Docker and no signing key, so the research must show how the console flow reaches the USB port (Web Serial works only in desktop Chrome and Edge and needs JavaScript, where every companion page otherwise works with scripts blocked), gets the signed image, and builds the provisioning data with the secret on the administrator's machine; if it is not feasible, the owner chooses the fallback that keeps the flow in the console. Also: which bytes are flashed (a published signed app image plus bootloader and partition table, or a local build and signature); how a frame prepared before Phase 76 ships gets its first network without the Wi-Fi password being typed into the console or reaching the server; how the label is printed.
-**Not in this phase**: per-frame visible-window calibration (CAL-01, v2); a flashing tool for customers; the enclosure of the 13.3-inch frame (SEED-022).
+**Not in this phase**: per-frame visible-window calibration (CAL-01, Phase 74.2); a flashing tool for customers; the enclosure of the 13.3-inch frame (SEED-022).
 **Must not break**: the live-frame guards of `firmware/provision.sh` and `firmware/flash-second.sh` (moved into the flow, never weakened), the pairing-code rules (hashed server-side, 1800 s lifetime), the route x role x owner matrix.
 **Research**: deeper research needed (browser flashing feasibility, which bytes are flashed, secret handling in the browser).
 **Plans:** 16 plans (9 waves)
@@ -212,6 +213,27 @@ Plans:
 
 Plans:
 - [ ] TBD (run /gsd-plan-phase 74.1 to break down)
+
+### Phase 74.2: Per-Frame Screen Calibration (INSERTED)
+
+**Goal**: A frame's screens are drawn inside the part of the panel that its own mat leaves visible. The administrator calibrates each frame once, during preparation, by reading four margins from a calibration screen, and can correct them later from the Console. A frame with no calibration keeps the visible window of its hardware type.
+
+**Why**: Reported by the owner on 2026-12-10. The visible window of the EE04 (x 48, y 30, 702 x 448) is one field of the hardware profile, read once from a photo of the first assembled frame. The mat is fitted by hand, so a second frame shows text cut by the mat. The window has to belong to the frame, not to the type.
+
+**Scope notes** (to settle in discussion, not decided here):
+- Per-frame storage of the four margins, with the profile window as the default; the poll, the device server and the pairing image read the frame's window, the type's window when it has none.
+- A calibration screen (rulers every 5 pixels, a number every 25 on the four edges) the server can show on a chosen frame, and a way to enter the four hidden-pixel counts (typed, or read from a photo). The first reading was made by hand from a photo; its method is in `hardware/ENCLOSURE-VISIBLE-WINDOW.md`.
+- A Console control on the frame page to read and change the margins, with a preview of the window; every refusal and range check explained.
+- A calibration step in the guided preparation page of Phase 74, once Phase 74 is closed; a frame prepared without it keeps the type's window and says so.
+- The window values stay free of any secret, and changing them never touches the frame's firmware.
+- Every screen, status screens included, goes through the same window.
+
+**Requirements**: CAL-01
+**Depends on:** Phase 74 (the guided preparation page), Phase 80 (every frame is served the same way, the first frame included, so a frame's window is read from its own row; the hardware types stay what they are: the 13.3 inch frame and the 7.3 inch frame)
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 74.2 to break down)
 
 ### Phase 75: Firmware Release 1 (Frame Observability)
 
@@ -291,7 +313,7 @@ Plans:
   3. The owner has fully discharged the live frame's new pack, and the analysis, read from the clean cut-off date, filtered to that frame and stating its censoring and uncertainty, is recorded; it is the same run that Phase 47.2's WAKE-04 waits for.
 
 **Open decisions** (settled at discuss-phase): the measurement plan (instrument, points and cells per type); censoring and sampling rules for the discharge analysis; when the discharge runs; whether a curve change is proposed to the owner.
-**Not in this phase**: per-frame calibration (CAL-01, v2), a machine-learned state of charge.
+**Not in this phase**: per-frame calibration (CAL-01, Phase 74.2), a machine-learned state of charge.
 **Must not break**: the golden hashes, `stub-server/test_measured_fields_freeze.py`, the live frame's displayed percentage until the owner signs off.
 **Research**: deeper research needed (measurement plan).
 **Plans**: TBD
@@ -358,6 +380,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 14/17 | In progress | - |
+| 74.2. Per-Frame Screen Calibration | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
