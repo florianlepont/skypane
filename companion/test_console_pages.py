@@ -10,6 +10,7 @@ import pytest
 
 import companion.prefs as prefs
 import companion_app_server
+import metrics_seed
 import companion_markup
 from companion import auth
 from companion.pages import health_page, system_cards, system_list
@@ -167,10 +168,9 @@ def _seed_system(state_dir):
     os.makedirs(state_dir, exist_ok=True)
     with history_db.open_db(state_dir) as conn:
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
-        history_db.record_route_lookups(conn, _ago(hours=3), [("vrs", "found")] * 5)
-        history_db.record_route_lookups(conn, _ago(hours=2), [("adsbdb", "failed")])
-        history_db.record_runway_event(
-            conn, ts=_ago(hours=1), callsign="AFR1000", route_directory="vrs")
+    metrics_seed.seed_lookups(state_dir, _ago(hours=3), [("vrs", "found")] * 5)
+    metrics_seed.seed_lookups(state_dir, _ago(hours=2), [("adsbdb", "failed")])
+    metrics_seed.seed_events(state_dir, [{"ts": _ago(hours=1), "route_directory": "vrs"}])
 
 
 @pytest.fixture(scope="module")

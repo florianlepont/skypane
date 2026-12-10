@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Seed the server-level metrics store (`metrics.db`) the way the poll fills
+it, for tests of what the Console System view reads from it."""
+import server.metrics_store as metrics_store
+
+
+def seed_events(root, events):
+    """`events`: kwarg dicts shaped like `history_db.record_runway_event()`'s;
+    only `ts`, `route_source`, `route_directory` and `corroborated` count."""
+    for fields in events:
+        metrics_store.record_cycle(root, fields["ts"], identification={
+            "route_source": fields.get("route_source"),
+            "route_directory": fields.get("route_directory"),
+            "corroborated": fields.get("corroborated")})
+
+
+def seed_lookups(root, ts, lookups):
+    """`lookups`: `(directory, outcome)` pairs requested at `ts`."""
+    metrics_store.record_cycle(root, ts, lookups=list(lookups))
+
+
+def seed_unresolved(root, registry):
+    """`registry`: `{prefix: {"count", "first_seen", "last_seen",
+    "example_callsign"}}`, the shape of a frame's poll state."""
+    conn = metrics_store.connect(root)
+    try:
+        for prefix, entry in registry.items():
+            conn.execute(
+                "INSERT OR REPLACE INTO unresolved_prefixes "
+                "(prefix, count, first_seen, last_seen, example_callsign) VALUES (?, ?, ?, ?, ?)",
+                (prefix, entry["count"], entry["first_seen"], entry["last_seen"],
+                 entry.get("example_callsign", "")))
+    finally:
+        conn.close()

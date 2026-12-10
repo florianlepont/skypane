@@ -274,3 +274,46 @@ def test_a_broken_store_leaves_the_cycle_and_the_frame_history_as_they_are(tmp_p
         rows.append(_frame_rows(frame))
     assert results[0] == results[1] and results[1][0] is True
     assert rows[0] == rows[1] and rows[1][1]
+
+
+def test_route_sources_corroboration_and_unresolved_rows_are_read_back(tmp_path):
+    from datetime import datetime, timezone
+    root = str(tmp_path)
+    since = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    for source, corroborated in [("fresh_hit", True), ("cache_hit", True), ("cache_hit", None), ("miss", False)]:
+        metrics_store.record_cycle(root, NOW, identification={
+            "route_source": source, "route_directory": None, "corroborated": corroborated})
+    metrics_store.record_cycle(root, NOW, identification={
+        "route_source": None, "route_directory": None, "corroborated": True})
+    metrics_store.record_cycle(root, "2026-09-01T10:00:00+00:00", identification={
+        "route_source": "miss", "route_directory": None, "corroborated": False})
+    metrics_store.record_cycle(root, NOW, unresolved=("AAA", "aaa1"))
+    for _ in range(2):
+        metrics_store.record_cycle(root, NOW, unresolved=("BBB", "bbb1"))
+    conn = metrics_store.open_read(root)
+    try:
+        assert metrics_store.route_source_counts(conn, since) == {
+            "fresh_hit": 1, "cache_hit": 2, "miss": 1, None: 1}
+        assert metrics_store.corroboration_counts(conn, since) == {"True": 3, "None": 1, "False": 1}
+        assert [(r[0], r[1]) for r in metrics_store.unresolved_rows(conn)] == [("BBB", 2), ("AAA", 1)]
+    finally:
+        conn.close()
+
+
+def test_reading_before_any_write_gives_empty_answers_and_a_broken_file_raises(tmp_path):
+    from datetime import datetime, timezone
+    since = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    assert metrics_store.open_read(str(tmp_path)) is None
+    assert metrics_store.route_source_counts(None, since) == {}
+    assert metrics_store.corroboration_counts(None, since) == {}
+    assert metrics_store.unresolved_rows(None) == []
+    assert metrics_store.route_directory_counts(None, since) == {"vrs": 0, "adsbdb": 0}
+    assert metrics_store.route_directory_stats(None, since)["vrs"]["reachable"] is None
+    with open(metrics_store.metrics_db_path(str(tmp_path)), "wb") as fh:
+        fh.write(b"not a database" * 50)
+    conn = metrics_store.open_read(str(tmp_path))
+    try:
+        with pytest.raises(sqlite3.Error):
+            metrics_store.unresolved_rows(conn)
+    finally:
+        conn.close()

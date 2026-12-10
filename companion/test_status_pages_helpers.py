@@ -9,6 +9,7 @@ collecting it directly.
 import re
 from datetime import datetime, timedelta, timezone
 
+import metrics_seed
 from server import history_db
 from server.plane import manual_resolutions
 import server.state_store as state_store
@@ -52,6 +53,17 @@ def seed_runway_events(state_dir, events):
     with history_db.open_db(state_dir) as conn:
         for fields in events:
             history_db.record_runway_event(conn, **fields)
+
+
+def seed_server_events(root, events):
+    """`seed_runway_events()`'s events, as the server-level store holds them
+    (what the System view reads)."""
+    metrics_seed.seed_events(root, events)
+
+
+def seed_server_unresolved(root, registry):
+    """`seed_unresolved_prefixes()`'s registry in the server-level store."""
+    metrics_seed.seed_unresolved(root, registry)
 
 
 def seed_unresolved_prefixes(state_dir, registry):

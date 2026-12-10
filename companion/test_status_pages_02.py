@@ -282,7 +282,7 @@ def test_sources_card_verdict_matches_disagreement_state(tmp_path, corroborated,
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_runway_events(state_dir, [{"ts": shp.iso(now), "hex": "abc123", "corroborated": corroborated}])
+    shp.seed_server_events(state_dir, [{"ts": shp.iso(now), "hex": "abc123", "corroborated": corroborated}])
     rendered = health_page.system_html(shp.ctx(state_dir, now_value=shp.iso(now)))
     assert _card_verdict(rendered, "sources") == (
         expected_state, i18n.t(health_page.CORROBORATION_STATE_TEXT[expected_state]))
@@ -296,7 +296,7 @@ def test_identification_card_carries_no_judgement(tmp_path):
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc%03d" % index,
          "route_source": "miss" if index == 0 else "fresh_hit"}
         for index in range(4)])
@@ -352,7 +352,7 @@ def test_only_one_saw_it_is_neutral_and_still_distinct(tmp_path, lang, agree_lab
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc001", "corroborated": True},
         {"ts": shp.iso(now), "hex": "abc002", "corroborated": None},
     ])
@@ -450,7 +450,7 @@ def test_resolution_window_line_has_a_singular_form(tmp_path, total, lang, expec
     '1 vols', in both languages"""
     state_dir = str(tmp_path)
     now = shp.now()
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc%03d" % index, "route_source": "fresh_hit"}
         for index in range(total)])
     try:

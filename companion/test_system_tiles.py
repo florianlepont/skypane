@@ -9,6 +9,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth, health_signals, prefs
+import metrics_seed
 from companion.test_view_pages_helpers import seed_runway_events
 from server import history_db
 
@@ -31,6 +32,7 @@ def _seed(server, tmp_path, monkeypatch, disagree=True, backup=True):
         corroborated=False if (disagree and i % 5 == 0) else True, route_source="adsb",
         airline="Air France", origin="LFPO", destination="LFPG") for i in range(20)]
     seed_runway_events(server.state_dir, events)
+    metrics_seed.seed_events(server.state_dir, events)
     with history_db.open_db(server.state_dir) as conn:
         history_db.set_meta(
             conn, history_db.META_LAST_PIPELINE_RUN,

@@ -3,7 +3,7 @@
 
 Two topics after Identification: the status of each route directory (VRS
 standing data, tried first, and adsbdb, the fallback) and, per flight of the
-last days, which directory supplied the route that was shown. Both read counters the poll cycle writes into history.db; nothing
+last days, which directory supplied the route that was shown. Both read the counters the poll writes into the server-level store (`metrics.db`); nothing
 here makes a network request, and a directory that was never asked reads as
 "no request yet", never as a fault.
 
@@ -16,7 +16,7 @@ from companion import i18n
 from companion.layout import escape_html
 from companion.pages import health_page as hp
 from companion.pages import system_cards as sc
-from server import history_db
+from server import history_db, metrics_store
 
 _DIRECTORY_ICON = "icon-server"
 _ANSWERS_ICON = "icon-plane"
@@ -64,11 +64,9 @@ def read(conn, now_iso):
     of the last day and the flights each directory answered over the last
     days."""
     now = history_db.instant_or_none(now_iso) or datetime.now(timezone.utc)
-    since_status = (now - timedelta(hours=STATUS_WINDOW_HOURS)).isoformat(timespec="seconds")
-    since_answers = (now - timedelta(days=ANSWER_WINDOW_DAYS)).isoformat(timespec="seconds")
     return {
-        "stats": history_db.route_directory_stats(conn, since_status),
-        "answers": history_db.route_directory_counts(conn, since_answers),
+        "stats": metrics_store.route_directory_stats(conn, now - timedelta(hours=STATUS_WINDOW_HOURS)),
+        "answers": metrics_store.route_directory_counts(conn, now - timedelta(days=ANSWER_WINDOW_DAYS)),
     }
 
 

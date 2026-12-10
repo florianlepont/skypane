@@ -836,62 +836,6 @@ def recent_runway_events(conn, limit=50, airline_names=None):
     return events
 
 
-def route_source_counts(conn, since=None):
-    """`{route_source: count}` over `runway_events`, optionally restricted
-    to `ts >= since`.
-    """
-    if since is not None:
-        rows = conn.execute(
-            "SELECT route_source, COUNT(*) AS n FROM runway_events WHERE ts >= ? GROUP BY route_source",
-            (since,),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT route_source, COUNT(*) AS n FROM runway_events GROUP BY route_source"
-        ).fetchall()
-    return {row["route_source"]: row["n"] for row in rows}
-
-
-def route_directory_stats(conn, since):
-    """`{directory: stats}` for every directory in `ROUTE_DIRECTORIES`, from
-    `route_lookups`. `stats` holds `lookups`, `found` and `failed` (requests
-    with `ts >= since`), `last_answer_ts` (the newest request that was
-    answered, found or none, over all retained rows, else None) and
-    `reachable` (True when the newest request was answered, False when it
-    failed, None when there is none)."""
-    stats = {}
-    for directory in ROUTE_DIRECTORIES:
-        counts = {
-            row["outcome"]: row["n"] for row in conn.execute(
-                "SELECT outcome, COUNT(*) AS n FROM route_lookups "
-                "WHERE directory = ? AND ts >= ? GROUP BY outcome", (directory, since))}
-        last = conn.execute(
-            "SELECT outcome FROM route_lookups WHERE directory = ? "
-            "ORDER BY ts DESC, id DESC LIMIT 1", (directory,)).fetchone()
-        answered = conn.execute(
-            "SELECT MAX(ts) AS ts FROM route_lookups "
-            "WHERE directory = ? AND outcome != 'failed'", (directory,)).fetchone()
-        stats[directory] = {
-            "lookups": sum(counts.values()),
-            "found": counts.get("found", 0),
-            "failed": counts.get("failed", 0),
-            "last_answer_ts": answered["ts"],
-            "reachable": None if last is None else last["outcome"] != "failed",
-        }
-    return stats
-
-
-def route_directory_counts(conn, since):
-    """`{directory: flights}` over `runway_events` with `ts >= since`, for the
-    directories in `ROUTE_DIRECTORIES`: how many flights each one's route was
-    shown for. Rows from before the column count for neither."""
-    rows = conn.execute(
-        "SELECT route_directory, COUNT(*) AS n FROM runway_events "
-        "WHERE ts >= ? AND route_directory IS NOT NULL GROUP BY route_directory", (since,)).fetchall()
-    by_directory = {row["route_directory"]: row["n"] for row in rows}
-    return {directory: by_directory.get(directory, 0) for directory in ROUTE_DIRECTORIES}
-
-
 def corroboration_counts(conn, since=None):
     """`{corroborated_text: count}` over `runway_events` - "True"/"False"/
     "None" bucketed separately, "None" never collapsed into "False".
