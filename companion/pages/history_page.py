@@ -554,7 +554,7 @@ def render(ctx):
         device = ctx.device
         heading, text = (
             (DEVICE_EMPTY_HEADING, DEVICE_EMPTY_BODY)
-            if device is not None and not device.is_live
+            if device is not None
             else (_NO_FLIGHTS_HEADING, _NO_FLIGHTS_BODY))
         return header + ui_groups.group_panel(layout.empty_state(
             i18n.t(heading), i18n.t(text), compact=True))

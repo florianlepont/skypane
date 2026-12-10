@@ -144,9 +144,9 @@ def last_contact_html(last_seen, now, base_interval_s):
 
 
 def _is_offline(ctx):
-    """Whether a non-live frame has gone quiet for twice its wake interval."""
+    """Whether the frame has gone quiet for twice its wake interval."""
     device = ctx.device
-    if device is None or getattr(device, "is_live", True):
+    if device is None:
         return False
     parsed = layout.parse_iso(ctx.now)
     now_epoch = parsed.timestamp() if parsed is not None else device_scope.now_epoch()

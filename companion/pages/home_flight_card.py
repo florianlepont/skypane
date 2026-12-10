@@ -70,7 +70,7 @@ def picture_html(ctx, row):
     if not newest:
         device = ctx.device
         body = (
-            DEVICE_NO_IMAGE_BODY if device is not None and not device.is_live
+            DEVICE_NO_IMAGE_BODY if device is not None
             else NO_PANEL_BODY)
         return (
             '<figure class="preview-frame preview-frame--empty">'

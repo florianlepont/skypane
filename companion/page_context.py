@@ -225,7 +225,7 @@ def _lazy_health_severity(ctx):
     fail-closed default `compute_health_state()`'s callers use.
     """
     device = ctx.device
-    if (device is not None and not device.is_live
+    if (device is not None
             and device_scope.device_status(device, device_scope.now_epoch())
             == device_scope.STATUS_NEVER_SEEN):
         # A frame that has never checked in has nothing to warn about yet;

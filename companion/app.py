@@ -533,12 +533,13 @@ class Handler(
         handle_post() receives — documented in full in
         companion/pages/__init__.py and companion/page_context.py.
         `device` is the request's device; omitted, it is the one the
-        dispatcher stored for this request, else the live frame.
+        dispatcher stored for this request, else the first frame (None
+        when the fleet has none).
         """
         if device is None:
             device = device_scope.current_device()
         if device is None:
-            device = device_scope.live_device(self.args.state_dir)
+            device = device_scope.default_device(self.args.state_dir)
         return page_context.build_page_context(self, device)
 
     # --- shared page fragments -------------------------------------------
@@ -902,13 +903,7 @@ class Handler(
             return None
         frame = self._default_frame(principal)
         if frame is None:
-            if principal.role != access.ADMIN:
-                return sign_in.ACCOUNT_ROUTE
-            try:
-                fleet = device_scope.has_fleet_rows(self.args.state_dir)
-            except _STORE_ERRORS:
-                return None
-            return sign_in.ACCOUNT_ROUTE if fleet else None
+            return sign_in.ACCOUNT_ROUTE
         target = "/devices/%s%s" % (frame.id, page)
         pairs = parse_qsl(route_match.query or "", keep_blank_values=True)
         return target + ("?" + urlencode(pairs) if pairs else "")

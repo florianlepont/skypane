@@ -68,15 +68,13 @@ def _add_frame(conn, mac, owner_id, name, state_path="auto"):
         state_path=state_path)
 
 
-def provision_fleet(state_dir, live_owner="admin", legacy_live=False):
+def provision_fleet(state_dir, live_owner="admin"):
     """Seed `state_dir` and return a ProvisionedFleet.
 
     Rows: an admin, user A (two frames), user B (one frame), a user with no
     frame, the frame named "Live frame" (owned by `live_owner`: "admin" or "a"),
     one pending frame and one retired frame. Every registered frame has a
-    directory with a config, a panel and a gallery image. With `legacy_live`
-    the "Live frame" keeps the state root as its directory (state path "."),
-    for tests of the code that still serves that layout.
+    directory with a config, a panel and a gallery image.
     """
     os.makedirs(state_dir, exist_ok=True)
     conn = fleet_db.connect(state_dir)
@@ -91,18 +89,15 @@ def provision_fleet(state_dir, live_owner="admin", legacy_live=False):
         b1 = _add_frame(conn, "aa:bb:cc:00:00:03", b_id, NAME_B1)
         live_owner_id = a_id if live_owner == "a" else admin_id
         live = _add_frame(
-            conn, "aa:bb:cc:00:00:04", live_owner_id, "Live frame",
-            state_path=device_dirs.LIVE_STATE_PATH if legacy_live else "auto")
+            conn, "aa:bb:cc:00:00:04", live_owner_id, "Live frame")
         retired_source = _add_frame(conn, "aa:bb:cc:00:00:05", b_id, "Retired frame")
         pending = fleet_db.register_pending(
             conn, "aa:bb:cc:00:00:06", _SECRET, hardware.LEGACY_KEY, admin_id)
         retired = fleet_db.park_retired(conn, retired_source, 1_700_000_000)
     finally:
         conn.close()
-    for device_id in (a1, a2, b1) + (() if legacy_live else (live,)):
+    for device_id in (a1, a2, b1, live):
         _provision(state_dir, device_id)
-    if legacy_live:
-        device_config.save_device_config(state_dir, **SEEDED_ADMIN_ONLY)
     return ProvisionedFleet(
         admin_id=admin_id, a_id=a_id, b_id=b_id, frameless_id=frameless_id,
         a1=a1, a2=a2, b1=b1, live=live, pending=pending, retired=retired)

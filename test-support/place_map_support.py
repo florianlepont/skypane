@@ -152,22 +152,23 @@ HIT_PROBE = (
 
 
 def seed(state_dir):
-    """One live frame owned by the test administrator."""
+    """One frame owned by the test administrator."""
     session_cookie_for_state_dir(state_dir)
     conn = fleet_db.connect(state_dir)
     try:
         owner = fleet_db.get_user_by_email(conn, TEST_ADMIN_EMAIL)["id"]
         fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
-        fleet_db.add_device(
+        device_id = fleet_db.add_device(
             conn, "aa:bb:cc:00:00:04", "d" * 64, hardware.LEGACY_KEY, owner,
-            name="Live frame", state_path=device_dirs.LIVE_STATE_PATH)
+            name="Live frame")
     finally:
         conn.close()
+    device_dirs.provision_device_dir(state_dir, device_id, 2, 2)
 
 
 def stored(server):
     """The detection setting on disk for the server's frame."""
-    return device_config.load_device_config(server.state_dir).get("detection")
+    return device_config.load_device_config(server.frame_dir).get("detection")
 
 
 def saved_place(server):

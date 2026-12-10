@@ -9,7 +9,7 @@ import time
 
 from companion_app_server import (
     http_request, http_request_full, session_cookie_for_state_dir, with_csrf)
-from server import fleet_db, fleet_ops, hardware
+from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.pairing import code as pairing_code
 
 ADMIN_EMAIL = "admin@example.test"
@@ -50,14 +50,14 @@ def seed_users(state_dir):
 
 
 def seed_fleet(state_dir):
-    """Users plus a live frame, an owned frame, a pending frame and a
-    retired frame."""
+    """Users plus the administrator's frame, an owned frame, a pending frame
+    and a retired frame, each registered with its own directory."""
     seed = seed_users(state_dir)
     conn = fleet_db.connect(state_dir)
     try:
         seed.live_id = fleet_db.add_device(
             conn, MAC_LIVE, SECRET_HASH, hardware.LEGACY_KEY, seed.admin_id,
-            name="Orly frame", state_path=".")
+            name="Orly frame", state_path="auto")
         seed.owned_id = fleet_db.add_device(
             conn, MAC_OWNED, SECRET_HASH, hardware.LEGACY_KEY, seed.owner_id,
             name="Kitchen", state_path="auto")
@@ -70,19 +70,32 @@ def seed_fleet(state_dir):
         seed.retired_id = fleet_db.park_retired(conn, retire_me, int(time.time()))
     finally:
         conn.close()
+    for device_id in (seed.live_id, seed.owned_id, seed.retired_device_id):
+        device_dirs.provision_device_dir(state_dir, device_id, 2, 2)
     return seed
 
 
-def make_live_online(state_dir, moment_iso):
-    """Give the live frame (its state is the state root) a check-in at `moment_iso` and no
-    quiet hours, so the Fleet list reads it as Online and not as Resting or Overdue."""
+def make_live_online(state_dir, moment_iso, device_id=None):
+    """Give the administrator's frame (`device_id`, default the "Orly frame" row)
+    a check-in at `moment_iso` and no quiet hours, so the Fleet list reads it as
+    Online and not as Resting or Overdue."""
     from server import device_config, history_db
 
-    with history_db.open_db(state_dir) as conn:
+    if device_id is None:
+        conn = fleet_db.connect(state_dir)
+        try:
+            device_id = [
+                row["id"] for row in fleet_db.list_devices(conn)
+                if row["name"] == "Orly frame"][0]
+        finally:
+            conn.close()
+    frame_dir = device_dirs.resolve_state_dir(
+        state_dir, device_dirs.state_path_for(device_id))
+    with history_db.open_db(frame_dir) as conn:
         history_db.record_device_health(
             conn, moment_iso, battery_mv=4100, fw_version="1.0.0", boot_reason="wake",
             rssi="-60")
-    device_config.save_device_config(state_dir, quiet_hours_enabled=False)
+    device_config.save_device_config(frame_dir, quiet_hours_enabled=False)
 
 
 def add_frames(state_dir, count, owner_id, prefix="Frame"):

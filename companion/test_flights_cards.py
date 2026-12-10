@@ -14,6 +14,7 @@ from companion import auth, layout
 from companion.pages import history_page
 from companion_app_server import get, http_request, login
 from companion_markup import parse_html
+from skypane_default_frame import frame_dir
 
 _GALLERY_BY_CALLSIGN = {
     f[0]: vp.flight_card_gallery_name(f[5]) for f in vp.FLIGHT_CARD_FLIGHTS}
@@ -21,7 +22,7 @@ _FLIGHTS = vp.FLIGHT_CARD_FLIGHTS
 
 
 def _seed(state_dir, with_gallery):
-    vp.seed_flight_card_variety(state_dir, with_gallery)
+    vp.seed_flight_card_variety(frame_dir(state_dir), with_gallery)
 
 
 @pytest.fixture(scope="module")
