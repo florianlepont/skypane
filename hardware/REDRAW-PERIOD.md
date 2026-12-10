@@ -109,7 +109,11 @@ Each frame has its own window and its own verdict; the rules below apply to each
 - Active hours: the hours of the day (Europe/Paris clock) in which the same frame's reference window (5 min / 5 min) recorded at least one redraw. This frame never changes image overnight, so it cannot redraw then whatever its period; counting the night would reject a correct test on counts alone (the replay at 60 min gives about 34 redraws in 47.7 h, 0.71 per hour over all hours). The set is derived by `judge` from the export it already reads, printed in its output, and never chosen by hand. On the committed 7.3 inch recording it is the hours 1 and 6 to 23; on the committed 13.3 inch recording it is the hours 6 to 23, because that frame keeps its quiet hours and never redraws between 23:30 and 06:00. Redraws outside these hours are not counted and neither is their time. Wake counts per hour are unchanged. A reference with no redraw, or a window with no active hour, is refused, not judged.
 - This refines the counts check only. The fall comparison (overlap with the predicted range, or below the reference by the half-widths) is unchanged, and so are the committed prediction and the costs file it records.
 
-### Outcome of the 48 h test
+### The way back
+
+Choose Off in the companion's redraw period list and save. The next check shows the newest picture. A settings change (theme, layout, mode) is shown within one check interval whatever the period.
+
+## Measured
 
 Both frames are judged demonstrated, each against its own reference and prediction, with `wakeclaim_regime.py judge` over one export per frame (`hardware/logs/redraw-period-frame-a-export.jsonl`, `hardware/logs/redraw-period-frame-b-export.jsonl`). The judge outputs are committed as written (`hardware/logs/redraw-period-judge-frame-a-output.txt`, `hardware/logs/redraw-period-judge-frame-b-output.txt`, and the matching `.json`).
 
@@ -127,7 +131,4 @@ What happened in the windows, so the record is complete:
 - Both frames ran fw-v1.2.2 throughout the test windows, and fw-v1.2.1 throughout their reference windows. The comparison to the reference therefore also carries that firmware difference; the prediction does not depend on it.
 - On 2026-12-09 at 20:24 UTC a deploy moved the 13.3 inch frame's history from the legacy single-frame file to its own per-frame file. Wakes went on every 5 min without a gap; the export was read from the new file.
 - The export of the 7.3 inch frame starts on 2026-12-02 so that it holds its whole reference window.
-
-### The way back
-
-Choose Off in the companion's redraw period list and save. The next check shows the newest picture. A settings change (theme, layout, mode) is shown within one check interval whatever the period.
+- Two more deploys ran during the windows (2026-12-08 20:41 UTC and 2026-12-09 12:29 UTC) and shipped other work; the wakes stayed every 5 min on both frames and no redraw pattern changed at those times.
