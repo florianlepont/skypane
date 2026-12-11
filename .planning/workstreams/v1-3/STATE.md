@@ -12,9 +12,9 @@ last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
 state_head: be709683439ee2de471dcca6534def3ed2a60a17
 progress:
   total_phases: 13
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 87
-  completed_plans: 68
+  completed_plans: 69
   percent: 46
 milestone_name: Ready to give
 ---
@@ -75,6 +75,7 @@ Progress: [█████░░░░░] 46%
 - [Phase 79]: 79-06: the Console components page is /components/console (Fleet slug, admin only, console-only System footer link); the manifest console section is checked by the Console tests, not the drift test; the sweep treats an inset zero-blur spread as an edge
 - [Phase 79]: 79-07: release surfaces are flat by CSS only; the policy type strip (44px) and the promote version (28px) stay as Phase 73's tests pin them; cards are two 1px hairlines, the rollout card in its state colour
 - [Phase 79]: 79-08: the Console design system has one reference (references/console.md, order B, rules first); the other references keep a heading and a pointer, and its token, contrast, link, path, class and anchor claims are checked by companion/test_console_reference.py
+- [Phase 75]: complete 2026-12-11. `fw-v1.2.3` (observability plus the energy bundle) runs on both frames and is the recommended release for both types after a pause drill. The owner shortened the soak to a few hours and closed the energy bound without measurement, because the bundle in the same release makes the comparison meaningless. See 75-VERIFICATION.md.
 - [Phase 81]: added 2026-12-10 on the owner's decision: a server-level metrics store (`metrics.db` at the state root, written by the poll, read only by the Console System view) so System describes the server and not one frame; delivered 2026-12-10/11 in #909, #913, #915, #914 and the follow-up #918 (heartbeat moved into the store, per-frame `route_lookups` dropped); the owner chose back-fill for old data, and all of it is deployed (last deploy `9100774`)
 
 ### Pending Todos

@@ -1872,6 +1872,13 @@
     width: 8px;
     height: 8px;
   }
+
+  /* A dot marks a problem only: a healthy, resting, waiting or retired frame says so in words, and
+   * its dot keeps its place so every name stays on one edge. */
+  .dashboard-shell--console .fleet-split :is(.dot--ok, .dot--off, .dot--hollow) {
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 /* A frame's Battery and Versions pages take the column of every other Console page. */
