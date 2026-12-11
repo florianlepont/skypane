@@ -379,7 +379,8 @@ _VERSIONS = """() => {
   const sw = document.querySelector('#update-updates + .group .switch__track');
   const list = document.querySelector('.update-hist__list');
   return {heads, cta: box(cta), ctaEdge: cta ? parseFloat(getComputedStyle(cta).borderTopWidth) : -1,
-    label: q('.update-cta__label'), title: q('.update-cta__title'),
+    label: q('.update-cta__label'), title: q('.update-cta__title'), running: q('.update-cta__running'),
+    band: {bg: getComputedStyle(document.querySelector('.update-cta__row')).backgroundColor},
     detail: q('.update-cta__detail'), factsGroup: q('.frame-facts'), fleetLink: q('#frame-fleet-link-label'),
     dot: running ? getComputedStyle(running).backgroundColor : '', pills, actions,
     list: box(list), mode: q('#update-updates ~ .group .row__text, #update-updates + .group .row__text'),
@@ -404,9 +405,12 @@ def test_the_versions_page_states_the_software_in_one_row_and_drops_two_sections
         assert found["heads"] == [state, updates, versions], found
         assert found["factsGroup"] is None and found["fleetLink"] is None, found
         assert found["ctaEdge"] == 0, found  # no rule above the section
-        label, title = found["label"], found["title"]
-        assert label and title and label["right"] <= title["left"] + 0.5, found
-        assert abs(label["mid"] - title["mid"]) <= 12, found
+        # An offer is a tinted band: its title says what the label would, so the label is not drawn,
+        # and the running version is a quiet line under it.
+        assert found["label"] is None and found["title"], found
+        assert found["running"] and found["running"]["text"].startswith(
+            "Installed software" if lang == "en" else "Logiciel installé"), found
+        assert found["band"]["bg"] != "rgba(0, 0, 0, 0)", found
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS)

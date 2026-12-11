@@ -328,6 +328,53 @@ The owner runs this check on the 7.3 inch frame before the bundle release. Claud
 
 **Length.** About 2 h 15 min for one image: 10 to 20 min for the build (not measured), 5 min to sign, 10 min to install, at least 1 h of watching from the first boot (three refreshes inside it, the last two forced by a theme change, which makes the next wake redraw), 15 min to put the release back, and some margin. If the second image is needed, about 1 h 45 min more.
 
+### Bench outcome
+
+The check ran on the 7.3 inch frame on 2026-12-11, with two images built from a clean copy of main, each carrying the three bundle changes together (compressed image, cached channel, panel wait with the 7.3 inch one-tick wait) and differing only in the panel-wait mechanism. Both were installed by cable and followed by the published release put back by cable. The rows are committed unmodified as `hardware/logs/bundle-bench-frame-b-export.jsonl` (41 rows, 09:07:15 to 10:49:54 UTC); every figure below is read from them.
+
+| Image | First bench row (UTC) | Redraws in the rows | Draw time of each redraw | Download | Outcome | Resets | Glass |
+|-------|-----------------------|---------------------|--------------------------|----------|---------|--------|-------|
+| light sleep, `bench1` | 09:08:13 | 6 (09:09 to 09:23) | 20269 ms five times, 20270 ms once | 99 to 128 ms | `ok` every time | none | the screen stayed on the previous picture, also after a change of the departures look |
+| published release, between the two | 09:26:41 | 2 (09:28, 09:29) | 30896 ms, 30897 ms | 670 and 711 ms | `ok` | none | the new picture at once |
+| reduced clock, `bench2` | 09:35:15 | 7 (09:40 to 10:32) | 30910, 30911, 30911, 30911, 30916, 30922, 31191 ms | 64 to 122 ms | `ok` every time | none | three refreshes, each forced by a change of the departures look, all correct |
+| published release, after | 10:44:23 | 1 (10:49) | 30898 ms | 611 ms | `ok` | none | not looked at |
+
+**Light sleep failed.** Its draw time was the same 20.27 s on every redraw, against about 30.9 s on the published release at the frame's own baseline of 31.171 s, and the glass kept the previous picture. The download and the verification were fine on every wake (outcome `ok`, a download of about 0.1 s), so by the fixed rule the failure is the mechanism's own. The reading of the code is that the busy wait ends after its first 20 s slice while the panel needs about 31 s, so the frame goes back to sleep before the panel has finished; that is an inference from the code and the constant duration, not a measurement of the line. The next image, with the same compressed image and the same channel hint and only the panel wait changed, drew correctly, which agrees with the mechanism and not the other two changes being the cause. The owner's answer on 2026-12-11: the picture did not change.
+
+**Reduced clock passed.** (a) The owner saw three consecutive refreshes correct on 2026-12-11 (whole picture, right colours, no stripes, no half-drawn area); each appeared within about 2 to 5 minutes of the change that forced it. (b) The seven draw times lie between 30910 and 31191 ms; the largest distance to the baseline median of 31.171 s is 261 ms, inside 0.3 s. (c) From the first bench row at 09:35:15 to the last at 10:42:59 UTC (about 67 minutes) every wake has the boot reason `rtc`, so no watchdog, panic or brownout restart, and the wakes follow each other about 5 minutes apart without a gap from 09:46. The `power-on` and `other` rows in the file are the cable installs and are not resets of the firmware.
+
+**Rule applied.** Light sleep first; it failed for its own reason; the reduced clock was then checked the same way and passed. The bundle therefore carries the reduced-clock panel wait, and not light sleep.
+
+**Mechanism carried: reduced clock** (`CONFIG_SKYPANE_PANEL_WAIT_REDUCED_CLOCK=y`).
+
+Limits of this evidence. Only the 7.3 inch frame was tested; the 13.3 inch frame is never connected to the bench computer, so the 13.3 inch panel wait rests on the host tests until the update reaches it, and its first three refreshes are checked on the glass before it counts. The bench shows that the frame still draws completely and wakes regularly, not that energy is saved: no energy figure is read from the session. The pack was on the cable during the session, so those hours are charge hours and are left out of any energy comparison.
+
+### Bundle release
+
+**What the release turns on.** In both board defaults files, and nothing else: the compressed image (`CONFIG_SKYPANE_IMAGE_V2=y`), the Wi-Fi channel hint (`CONFIG_SKYPANE_WIFI_CHANNEL_HINT=y`), the reduced-clock panel wait (`CONFIG_SKYPANE_PANEL_WAIT_REDUCED_CLOCK=y`) and the interleaved day switch (`CONFIG_SKYPANE_LEVER_ARM_INTERLEAVED=y`). The three changes act only on odd UTC days (`floor(unix_time / 86400)` odd); on even days the frame does what it always did. The sequential form, with the day switch left at "on every wake", was not needed: the CI build of the interleaved configuration passed on both boards, so the interleaved form applies. The panel-wait choice is shared by the two boards: the reduced clock is selected on both, but it was bench-checked on the 7.3 inch frame only (see "Bench outcome").
+
+**What changes on each frame.**
+
+- On an odd UTC day the frame announces the compressed image container and accepts a deflate-compressed body, inflates it once the radio is off, checks the length and the CRC and only then draws.
+- On an odd UTC day the frame starts its Wi-Fi scan on the channel of its last good join, kept in RTC memory only (never flash, lost at power-on) and without anything that identifies the network or the access point.
+- On an odd UTC day the processor is allowed to drop to 80 MHz in slices of at most 20 s while the panel draws, and the clock is put back to its default before the driver goes on.
+- At every UTC midnight, while the days alternate, each frame makes one extra redraw, because the served image changes format (compressed on odd days, uncompressed on even days) and a changed image is drawn again. That is one redraw per frame per day, on top of the normal ones, and it is part of the cost of the alternation.
+- The install itself costs one install wake per frame.
+
+**Also carried: the diagnostic firmware.** The release is cut from main, so it also carries the diagnostic changes merged since fw-v1.2.2: the diagnostic header sent with every check-in (always on, no switch), the ring that remembers recent failed wakes, and the bench brownout simulation. The owner chose on 2026-12-11 to ship them in this one update together with the three energy changes. Their cost is part of what the bundle verdict measures: the verdict is one verdict per frame for everything the release changes, and there is no separate verdict for the diagnostic work. The diagnostic work acts on every day, so both arms of the interleaved comparison carry it; its cost is therefore never measured on its own and never attributed to it.
+
+**What does not change.** The picture the frame shows, the wake interval, the hash-skip (an unchanged image is still not redrawn), the quiet hours, the display-off behaviour and the battery-critical overrides. The behaviour suites for those (hash-skip, quiet hours, display-off, battery-critical, freeze list) are part of the guard rails below and must be green on the release commit.
+
+**How it is judged.** Once per frame, as one verdict, under the bundle claim above: the redraw awake time (at least 100 redraw wakes per arm), the Wi-Fi time (at least 200 wakes per arm) and the energy comparison, on at least four usable 24 h blocks (two on, two off), extended block by block to the minimum counts and capped at 14 days per frame. The window starts 3 h after the release's `fw_version` first appears on the frame, with one constant regime (check interval, redraw period, quiet hours) and no charge inside. The guard rails are the failure share, the new failure outcome, the retry share, the owner's on-glass check of the first three refreshes on a day with the bundle on, the green behaviour suites, a median draw with the bundle on not longer than with it off by more than 0.3 s, and no watchdog or panic reset in the window; any breach, or a component worse by at least its own threshold, gives `rejected`. Otherwise it is `demonstrated` if at least one component is, and `not demonstrated` if none is. Component figures are facts of the window and are never read as the effect of one change.
+
+**Fallbacks inside the frame.** A compressed image that fails its length or CRC check keeps the last picture and makes the frame ask for the uncompressed image from the next wake on. A stale channel only costs the normal scan, and any disconnect or failed join forgets it.
+
+**Way back.** The frame goes back to the previous release from the Versions page (a voluntary rollback to an older release above the battery floor is allowed, see `firmware/SIGNING.md`), and a frame that cannot start the new release returns to the old one by itself. Nothing is switched off remotely: the three changes are compiled in and active on odd days.
+
+**What follows in every case.** Because the days alternate, a last short update follows whatever the verdict: where the bundle is demonstrated the day switch goes back to "on every wake" and the three changes stay on every day; where it is not demonstrated, rejected, refused or not tested, all three are switched off. That update carries no measurement. Until then, nothing is changed on the frames.
+
+**Release sequence.** The release is the owner's own action at every gate (tag, signing on the Mac, deploy, install). The 7.3 inch frame is installed first and the 13.3 inch frame only after three correct refreshes on the 7.3 inch frame on a day with the bundle on; each install time is read from the export and recorded, and opens that frame's window 3 h later. If anything is wrong on the glass, or a watchdog or panic reset appears, the 13.3 inch frame is not installed and the 7.3 inch frame goes back to the previous release. An explicit install is offered only when the battery reports at least 3700 mV, and the frame refuses an update at or below 3500 mV; a recharge is placed just before an install, never inside a window. The owner's steps, in plain French, are in WAKE-ENERGY-FR.md, "Partie D".
+
 ## Claim tools
 
 Four tools judge the changes under the claim rules above. They use the standard library only, exit 0 for any verdict, 2 for a refusal and 1 for a usage error, and `--out` writes JSON that is byte-identical on two runs. Every voltage figure they print is a relative estimate, not a current measurement, and no tool gives a charge or capacity figure; durations are device-reported.

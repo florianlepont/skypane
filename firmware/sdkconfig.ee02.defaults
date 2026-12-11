@@ -72,3 +72,13 @@ CONFIG_FP_LED_ACTIVE_LOW=y
 # Must equal the server's hardware vocabulary key (checked in CI by
 # tests/check_hw_type_key.sh).
 CONFIG_SKYPANE_HW_TYPE="xiao-ee02-13in3-spectra6"
+
+# --- Energy bundle ---
+# Turns on the three energy changes together (compressed image, cached Wi-Fi
+# channel, reduced-clock panel wait), acting on odd UTC days only so the
+# bundle is measured against its own off days. The release notes in
+# hardware/WAKE-ENERGY.md record what each one does and how it is judged.
+CONFIG_SKYPANE_IMAGE_V2=y
+CONFIG_SKYPANE_WIFI_CHANNEL_HINT=y
+CONFIG_SKYPANE_PANEL_WAIT_REDUCED_CLOCK=y
+CONFIG_SKYPANE_LEVER_ARM_INTERLEAVED=y

@@ -1403,6 +1403,116 @@
   }
 }
 
+/* The Versions page from 960px, second pass: an update on offer (or failed, or waiting) is a tinted
+ * band with its one button, the running version a quiet line under it, and the versions are
+ * columns (version, state, release day, notes) under their own heads. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-versions .update-cta:not(.update-cta--ok) .update-cta__label {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta:not(.update-cta--ok) .update-cta__row {
+    margin: 0 var(--space-sm) var(--space-sm);
+    padding: var(--space-12) var(--space-md);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 18%, transparent);
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta:not(.update-cta--ok) .update-cta__text {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta:not(.update-cta--ok) .update-cta__title {
+    font-size: var(--font-body-size);
+    font-weight: var(--weight-title);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta:not(.update-cta--ok) .update-cta__detail:first-of-type {
+    margin-inline-start: 0;
+  }
+
+  .dashboard-shell--console .update-cta__chip {
+    display: inline;
+    margin-inline-start: var(--space-sm);
+  }
+
+  .dashboard-shell--console .update-cta__running {
+    display: grid;
+    grid-template-columns: var(--console-key-w) 1fr auto;
+    align-items: center;
+    min-height: var(--console-row-h);
+    padding-inline: var(--space-sm);
+    border-bottom: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .update-cta__running-key {
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  }
+
+  .dashboard-shell--console .update-cta__running .mono {
+    font-weight: var(--weight-title);
+  }
+
+  .dashboard-shell--console .update-cta__running-state {
+    color: var(--color-status-ok-text);
+  }
+
+  .dashboard-shell--console :is(.update-hist__cols, .update-item__summary) {
+    display: grid;
+    grid-template-columns: 10px 6rem minmax(0, 8rem) 3.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-sm);
+  }
+
+  @media (min-width: 1200px) {
+    .dashboard-shell--console :is(.update-hist__cols, .update-item__summary) {
+      grid-template-columns: 14px 8.5rem 14rem 6rem minmax(0, 1fr);
+    }
+  }
+
+  .dashboard-shell--console .update-hist__cols {
+    padding: 0 var(--space-md) var(--space-xs) var(--space-sm);
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  }
+
+  .dashboard-shell--console .update-hist__cols > :first-child {
+    grid-column: 2;
+  }
+
+  .dashboard-shell--console :is(.update-item__text, .update-item__head, .update-item__meta) {
+    display: contents;
+  }
+
+  .dashboard-shell--console .update-item__count {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .dashboard-shell--console .update-item__chips {
+    display: flex;
+    gap: var(--space-xs);
+  }
+
+  .dashboard-shell--console .update-item__when {
+    display: none;
+  }
+
+  .dashboard-shell--console .update-item--running .update-item__head .banner__pill {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--color-status-ok) 16%, transparent);
+    color: var(--color-status-ok-text);
+  }
+
+  .dashboard-shell--console .update-item__day {
+    display: inline;
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  }
+}
+
 /* Every dialog from 960px puts the same space between its last part and its buttons. The compact
  * dialogs below set it on their actions row; the others (confirmations of the Frame section, the
  * question and choice dialogs) take it here and drop the bar's own top padding. */

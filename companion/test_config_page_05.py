@@ -1545,3 +1545,20 @@ def test_handle_post_saves_the_same_config_for_every_group_shape(
                 "%s/%s: expected calendar_is_configured() == %r"
                 % (group_name, shape_name, expected_configured))
 
+
+
+@pytest.mark.parametrize("fallback, readout", ((30, "30 s"), (300, "5 min")))
+def test_a_frame_with_no_stored_interval_reads_out_the_deployed_cadence(fallback, readout):
+    """After the settings are reset the frame follows the deployed cadence. The tile says
+    what it is, with the Default tag, even when it is shorter than the form's one-minute floor,
+    and does not show an empty value."""
+    markup = config_page.wake_interval_group(None, fallback_interval_s=fallback)
+    shown = re.search(r"<span data-minutes-readout>([^<]*)</span>", markup).group(1)
+    assert shown == readout
+    assert "banner__pill fleet-default" in markup and "fleet-default\" hidden" not in markup
+    assert "—" not in shown
+
+
+def test_a_frame_with_no_stored_interval_and_no_deployed_cadence_still_shows_a_dash():
+    markup = config_page.wake_interval_group(None)
+    assert re.search(r"<span data-minutes-readout>—</span>", markup)
