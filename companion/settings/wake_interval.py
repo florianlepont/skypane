@@ -29,6 +29,9 @@ WAKE_INTERVAL_INPUT_LABEL = i18n.msg(
 WAKE_INTERVAL_UNIT_LABEL = i18n.msg("display.wake_interval_unit_min", "min")
 # The tile's headline value ("#" is the minute count, repainted by script).
 WAKE_INTERVAL_MINUTES_TEXT = i18n.msg("display.wake_minutes_value", "# min")
+# The tile's headline value for a cadence under a minute (the deployed default
+# is shorter than the form's one-minute floor).
+WAKE_INTERVAL_SECONDS_TEXT = i18n.msg("display.wake_seconds_value", "# s")
 WAKE_INTERVAL_DEFAULT_TAG = i18n.msg("display.wake_interval_default_tag", "Default")
 WAKE_INTERVAL_HINT = i18n.msg(
     "display.wake_interval_range_hint", "1 to 60 min, in 1 min steps.")
@@ -397,8 +400,18 @@ def _redraw_hint(redraw_interval_s, wake_interval_s, submitted, view=redraw_peri
     return wake_redraw_text(shown, wake_interval_s)
 
 
+def _fallback_text(interval_s):
+    """The deployed cadence as the tile reads it: seconds under a minute,
+    minutes otherwise."""
+    if interval_s < WAKE_GAUGE_SECONDS_PER_MINUTE:
+        return i18n.t(WAKE_INTERVAL_SECONDS_TEXT).replace(
+            ui_base.VALUE_CONTROL_TEXT_TOKEN, str(interval_s))
+    return i18n.t(WAKE_INTERVAL_MINUTES_TEXT).replace(
+        ui_base.VALUE_CONTROL_TEXT_TOKEN, str(_wake_minutes(interval_s)))
+
+
 def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, next_wake_clock=None,
-                        battery_rows=None, default_interval_s=None):
+                        battery_rows=None, default_interval_s=None, fallback_interval_s=None):
     """The Wake interval tile: one control in whole minutes (1 to 60) over
     the stored seconds. The minutes field posts `wake_interval_min`; a hidden
     `wake_interval_s` carries minutes x 60 for scripts and the server
@@ -406,7 +419,9 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
     its "Default" tag are repainted by `value-controls.js` as the minutes
     change. On a rejected save the submitted text is echoed back verbatim, so
     the person sees what they typed. `next_wake_clock` and `battery_rows` are
-    accepted for callers built before the tile.
+    accepted for callers built before the tile. `fallback_interval_s` is the
+    deployed cadence a frame follows while none is stored; it is what the tile
+    reads out, with the Default tag, when no whole-minute value can be shown.
     """
     echoed = _submitted_minutes(submitted)
     if echoed is not None:
@@ -433,6 +448,9 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         ui_base.VALUE_CONTROL_TEXT_TOKEN, str(minutes))
         if minutes is not None else "—")
     is_default = default_minutes is not None and minutes == default_minutes
+    if minutes is None and echoed is None and fallback_interval_s:
+        shown = _fallback_text(fallback_interval_s)
+        is_default = True
     default_hint = (
         " " + i18n.t(WAKE_INTERVAL_HINT_DEFAULT).replace(
             ui_base.VALUE_CONTROL_TEXT_TOKEN, str(default_minutes))

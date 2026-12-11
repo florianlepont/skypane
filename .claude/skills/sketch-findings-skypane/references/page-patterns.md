@@ -659,7 +659,7 @@ seconds for about ten minutes (its hint about the missing network shows only whi
 and an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
 "Prepare the next frame" button, which returns to step 2 for the next frame on the same cable (the
 hardware type and release stay chosen; the address, alert, status, terminal and finished panel are
-cleared).
+cleared). A secondary "Back to the fleet" link follows them (also on the Reset a frame page) so the page is never a dead end. A frame with no stored wake interval reads out the deployed cadence with the Default tag ("30 s" when it is under a minute) instead of a dash.
 
 **Console from 960px:** Prepare a frame is plain steps without the card: no border, fill, shadow or radius, a hairline above
 each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (13px
