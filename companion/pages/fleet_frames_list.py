@@ -11,6 +11,7 @@ with "All frames". Every dynamic part is escaped.
 import datetime
 
 from companion import frame_status, i18n
+from companion.ui import console_only
 from companion.ui import (
     filter as ui_filter, groups as ui_groups, modal as ui_modal, time as ui_time)
 from companion.pages import fleet_page, pair_console_page, prepare_page
@@ -106,13 +107,18 @@ def _row_detail_html(row, view):
     `.fleet-frame-state` span carrying the status key, so the Console can clip the word of an
     Online frame (its dot already says it) while every other status stays visible and the
     whole sentence stays in the accessibility tree. The text is the same as `_row_detail`."""
+    if row.kind == fleet_page.KIND_RETIRED and row.owner_email and _retired_day(row, view.now):
+        retired = i18n.t(_RETIRED_ON) % _retired_day(row, view.now)
+        return '<span class="fleet-frame-owner">%s · </span>%s' % (_esc(row.owner_email), _esc(retired))
     if row.kind != fleet_page.KIND_LIVE:
         return _esc(_row_detail(row, view))
     status = frame_status.frame_status(row)
-    separator = " · " if row.owner_email else ""
+    separator = '<span class="fleet-frame-separator"> · </span>' if row.owner_email else ""
+    owner = (
+        '<span class="fleet-frame-owner">%s</span>' % _esc(fleet_page.owner_line(row))
+        if row.owner_email else "")
     return '<span class="fleet-frame-state" data-status="%s">%s%s</span>%s' % (
-        _esc(status.key), _esc(i18n.t(status.word)), separator,
-        _esc(fleet_page.owner_line(row)) if row.owner_email else "")
+        _esc(status.key), _esc(i18n.t(status.word)), separator, owner)
 
 
 def _row_item(row, view, selected_id):
@@ -225,9 +231,11 @@ def _id_row_html(label_msg, value):
             trailing_html='<span class="fleet-ids__none">%s</span>' % _t(_IDS_NO_LABEL))
     trailing = (
         '<button type="button" class="fleet-ids__value" data-copy-value="%s" '
-        'data-copied-text="%s" aria-label="%s">%s<span class="copy-btn__label"></span></button>'
+        'data-copied-text="%s" aria-label="%s">%s%s<span class="copy-btn__label"></span></button>'
         '<span class="visually-hidden" role="status" data-copy-feedback></span>' % (
-            _esc(value), _t(_IDS_COPIED), _esc(i18n.t(_IDS_COPY_ARIA) % name), _esc(value)))
+            _esc(value), _t(_IDS_COPIED), _esc(i18n.t(_IDS_COPY_ARIA) % name), _esc(value),
+            console_only.wrap_html(
+                "span", "fleet-ids__copy", icon_html("icon-copy", console_only.ROW_ICON_SIZE))))
     return ui_groups.row(name, trailing_html=trailing, extra_class="fleet-ids__row")
 
 

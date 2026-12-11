@@ -1359,3 +1359,77 @@
     margin-top: 1px;
   }
 }
+
+/* The frame page from 960px: one left text edge for every row (the 14px icon column and its gap,
+ * empty where a row has no icon), the setting rows one height, the
+ * Frame section's rows on one two-line template, and quieter marks. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-frame .group > .row.fleet-ids__row > .row__main {
+    padding-inline-start: calc(var(--space-sm) * 2 + 14px);
+  }
+
+  .dashboard-shell--console .fleet-frame .group > .row.fleet-option {
+    padding-inline-start: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .group > .row.fleet-option > .row__main {
+    padding-inline-start: calc(var(--space-sm) * 2 + 14px);
+  }
+
+  /* The unit after a stepper's field takes the same room whether it reads min or h, so the
+   * steppers of two rows line up. */
+  .dashboard-shell--console .fleet-frame .fleet-unit {
+    min-inline-size: 2.25em;
+  }
+
+  .dashboard-shell--console .fleet-frame .group > .row.fleet-option > .row__main > .row__text {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    row-gap: 0;
+  }
+
+  /* The plus of the add row is a plain 14px icon in the icon column. */
+  .dashboard-shell--console .fleet-frame .access-add .row__chip {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-right: 0;
+    border-radius: 0;
+    background: transparent;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-frame .access-add .row__chip svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* A copyable identifier shows a copy icon beside it on hover and keyboard focus. */
+  .dashboard-shell--console .fleet-ids__copy {
+    display: inline-flex;
+    order: -1;
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .fleet-ids__value:is(:hover, :focus-visible) .fleet-ids__copy {
+    opacity: 1;
+  }
+
+  /* The list says which frame and when it was seen; the owner is the Access section's. */
+  .dashboard-shell--console :is(.fleet-frame-owner, .fleet-frame-separator) {
+    display: none;
+  }
+
+  /* The three setting rows are one height whether or not a name wraps to two lines. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not([hidden]) {
+    min-height: 60px;
+  }
+
+  .dashboard-shell--console .fleet-split .dot {
+    width: 8px;
+    height: 8px;
+  }
+}

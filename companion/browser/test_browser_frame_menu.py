@@ -255,8 +255,9 @@ def test_the_fleet_page_has_no_frame_button_and_lists_every_frame_with_its_owner
             assert page.locator(
                 '.fleet-list li.fleet-frame-row > a[href="/fleet?frame=%s"]' % device.id
             ).count() == 1
+        # The Console list does not draw the owner, the row still carries it.
         notes = page.locator(
-            "section[aria-labelledby=fleet-list-live] .row__detail").all_inner_texts()
+            "section[aria-labelledby=fleet-list-live] .row__detail").all_text_contents()
         assert notes and all("@" in note for note in notes)
     finally:
         context.close()

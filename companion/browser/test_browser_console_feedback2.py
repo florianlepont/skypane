@@ -669,3 +669,53 @@ def test_the_unsaved_changes_dialog_keeps_its_two_sentences_close_together(
         shape = page.evaluate(_LEAVE_SENTENCES)
     assert shape["sentences"] == 2, shape
     assert (shape["lead"], shape["between"], shape["foot"]) == (16, 8, 40), shape
+
+
+# --- the frame page: one text edge, aligned settings, one template for the Frame section ----
+
+_FRAME_SHAPE = """() => {
+  const r = e => e.getBoundingClientRect();
+  const textLeft = e => { const g = document.createRange(); g.selectNodeContents(e); return Math.round(g.getBoundingClientRect().left); };
+  const sections = {};
+  for (const s of document.querySelectorAll('.fleet-frame .fleet-blocks > section')) {
+    const label = s.querySelector('.row__label, .fleet-tile__label');
+    sections[s.querySelector('.section-label').textContent.trim()] = label ? textLeft(label) : null;
+  }
+  const add = document.querySelector('.access-add .row__label');
+  const steppers = [...document.querySelectorAll('.fleet-frame .fleet-stepper')].map(e => Math.round(r(e).left));
+  const settings = [...document.querySelectorAll('.fleet-frame .fleet-tile--control:not([hidden])')].map(e => Math.round(r(e).height));
+  const options = [...document.querySelectorAll('.fleet-option__button')].map(e => [Math.round(r(e).width), Math.round(r(e).right)]);
+  const optionRows = [...document.querySelectorAll('.fleet-option .row__text')].map(e => getComputedStyle(e).flexDirection);
+  const chip = getComputedStyle(document.querySelector('.access-add .row__chip'));
+  const dots = [...document.querySelectorAll('.fleet-split .dot')].map(e => Math.round(r(e).width)).filter(w => w > 0);
+  const owners = [...document.querySelectorAll('.fleet-frame-owner')].map(e => getComputedStyle(e).display);
+  return {sections, add: textLeft(add), steppers, settings, options, optionRows,
+          chip: [chip.width, chip.backgroundColor], dots, owners};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_frame_page_shares_one_text_edge_and_aligns_its_settings_and_actions(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame(rig), WIDE, theme=theme, lang="fr") as page:
+        shape = page.evaluate(_FRAME_SHAPE)
+    edges = {shape["add"], *[v for v in shape["sections"].values() if v is not None]}
+    assert len(edges) == 1, shape
+    assert len(set(shape["steppers"])) == 1 and len(set(shape["settings"])) == 1, shape
+    assert len(set(width for width, _ in shape["options"])) == 1, shape
+    assert len(set(right for _, right in shape["options"])) == 1, shape
+    assert set(shape["optionRows"]) == {"column"}, shape
+    assert shape["chip"][0] == "14px" and shape["chip"][1] == "rgba(0, 0, 0, 0)", shape
+    assert set(shape["dots"]) == {8}, shape
+    assert shape["owners"] and set(shape["owners"]) == {"none"}, shape
+
+
+def test_a_copyable_identifier_shows_its_copy_icon_on_hover_only(new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        icon = page.locator(".fleet-ids__value .fleet-ids__copy").first
+        assert icon.evaluate("e => getComputedStyle(e).opacity") == "0"
+        page.locator(".fleet-ids__value").first.hover()
+        page.wait_for_function(
+            "() => getComputedStyle(document.querySelector('.fleet-ids__copy')).opacity === '1'",
+            timeout=3000)
+        assert icon.is_visible()

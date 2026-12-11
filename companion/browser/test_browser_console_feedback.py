@@ -245,7 +245,7 @@ def test_a_fleet_row_keeps_its_name_detail_and_last_seen_on_one_line_without_an_
         rows = [row for row in rows if row["owner"] != OWNER_EMAIL]
         assert len(rows) == 4
         for row in rows:
-            parts = [row[k] for k in ("name", "detail", "value") if row[k]]
+            parts = [row[k] for k in ("name", "detail", "value") if row[k] and row[k]["bottom"] > row[k]["top"]]
             first = parts[0]
             for part in parts[1:]:
                 assert abs(part["top"] - first["top"]) <= 6 and part["top"] < first["bottom"], row
@@ -347,7 +347,8 @@ _CHIPS = """() => [...document.querySelectorAll('.dashboard-shell--console main 
   .filter(e => e.getClientRects().length > 0)
   .map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
     const svg = e.querySelector('svg'), i = svg ? svg.getBoundingClientRect() : null;
-    return {cls: e.className, w: r.width, h: r.height, radius: parseFloat(s.borderTopLeftRadius),
+    return {cls: e.className, plain: !!e.closest('.access-add'), w: r.width, h: r.height,
+            radius: parseFloat(s.borderTopLeftRadius),
             icon: i ? i.width : 0, row: e.closest('li, a').getBoundingClientRect().height}; })"""
 
 CHIP_ROUTES = ("frame", "/users", "/fleet", SYSTEM, "/console/versions", "/audit")
@@ -362,6 +363,10 @@ def test_every_add_chip_of_a_console_page_is_compact(new_context, rig, route, th
         if route == "frame":
             assert len(chips) >= 1, "the Add a co-manager chip is missing"
         for chip in chips:
+            if chip["plain"]:
+                # The add row of the Access section is a plain 14px plus in the icon column.
+                assert chip["w"] == chip["h"] == 14 and chip["radius"] == 0, chip
+                continue
             assert abs(chip["w"] - CONTROL_PX) <= 0.5 and abs(chip["h"] - CONTROL_PX) <= 0.5, chip
             assert chip["radius"] <= 6 and 0 < chip["icon"] < CONTROL_PX, chip
 
