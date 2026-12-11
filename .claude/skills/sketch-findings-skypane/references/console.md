@@ -309,6 +309,9 @@ The page does not sample these; each is shown by the page that uses it, describe
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice
   for step titles, 30px controls and a 30px address box. Markup and script are untouched.
+- **Progress of a write.** A flat 6px bar (radius 3px, accent over the 12% text tint) under a 30px stage line, and the
+  stage list as key-value rows of 36px with the zebra tint on every second row, the size in the caption size and the
+  state as a dot and a word (`dot--ok` done, `dot--run` in progress, `dot--off` waiting).
 - **Release surfaces.** A card is a section under one hairline; the rollout card keeps its 2px outline in the colour
   of its state; a version is one 36px row with its chips and a quiet text action; the policy groups share the
   key-value row rules; the Releases type chooser and the policy type strip are 30px tracks, and the promote version

@@ -1954,3 +1954,29 @@ that stay out of the repository: board address `<MAC>`, console host
 - One "Reset a frame" run on real hardware.
 - Frame behaviour after the console's registration beyond the pending list
   (pairing by the owner of the frame).
+
+### Second session: refusals, Reset a frame and the label (2026-12-11)
+
+Owner-attended, on the production console, with EE04 boards. Board addresses
+stay out of the repository.
+
+- **Refusal of a registered board.** Preparing a board the server already
+  holds as registered stopped with "This frame is already registered. Nothing
+  was written." The board kept its settings and its pairing.
+- **Refusal of the live frame.** The flow answered that this is the live
+  frame, nothing was modified, and the frame kept waking on its schedule.
+- **Reset a frame.** A registered EE04 was reset from its frame page. A chip
+  whose address differs from the frame being reset was refused before anything
+  was written; with the right board the typed address matched and the reset
+  completed. The frame left its owner's account, as designed.
+- **Several frames in a row.** Boards were prepared one after another, each
+  with its own address read from its own chip.
+- **First contact.** The panel moved through its states as the frames reached
+  the server.
+- **Label.** A printed 62 mm by 29 mm label read well and its QR scanned from
+  paper.
+- **What the run taught.** A frame registered by hand with the default
+  hardware type was sent an image of the wrong size and refused it; the
+  registration command printed by `firmware/provision.sh` now names the type.
+  Re-registering a paired frame with remove then register-pending drops its
+  owner; `replace-secret` is the right command.

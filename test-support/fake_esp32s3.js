@@ -143,6 +143,9 @@
       this.dropAfter = null;
       this.dropDuring = null;
       this.dropAtVerify = null;
+      this.pause = null;
+      this.eraseHold = null;
+      this.held = null;
       this.failVerify = 0;
       this.dropped = false;
       this.flips = new Map();
@@ -229,7 +232,9 @@
         case OP.FLASH_BEGIN:
         case OP.FLASH_DEFL_BEGIN:
           this.beginWrite(op, data);
-          this.reply(op, 0);
+          if (!this.holdReply(op, this.eraseHold, this.session.offset, "erase-held")) {
+            this.reply(op, 0);
+          }
           break;
         case OP.FLASH_DATA:
         case OP.FLASH_DEFL_DATA:
@@ -304,7 +309,32 @@
         this.flash.set(payload.subarray(0, Math.max(0, this.flash.length - at)), at);
         session.sequence++;
       }
+      const hold = this.pause;
+      if (hold && !hold.fired && session.offset === hold.address) {
+        hold.seen += length;
+        if (hold.seen > hold.bytes && this.holdReply(op, hold, session.offset, "paused")) return;
+      }
       this.reply(op, 0);
+    }
+
+    // Withholds the reply to `op` when `hook` is armed for `address`: the host
+    // then waits, and the reply goes out on release. Only a reply is delayed;
+    // what the chip stores is never touched. Returns whether it was withheld.
+    holdReply(op, hook, address, eventType) {
+      if (!hook || hook.fired || hook.address !== address) return false;
+      hook.fired = true;
+      this.held = { op, hook };
+      this.events.push({ type: eventType, address });
+      return true;
+    }
+
+    // Sends the withheld reply, if any, through the normal reply path.
+    release(eventType) {
+      const held = this.held;
+      if (!held) return;
+      this.held = null;
+      this.events.push({ type: eventType, address: held.hook.address });
+      this.reply(held.op, 0);
     }
 
     async endWrite() {
@@ -397,6 +427,9 @@
       this.dropAfter = null;
       this.dropDuring = null;
       this.dropAtVerify = null;
+      this.pause = null;
+      this.eraseHold = null;
+      this.held = null;
       this.stub = false;
       this.session = null;
       this.reading = null;
@@ -488,6 +521,12 @@
     failVerifyCommand: (times = 1) => { chip.failVerify = times; },
     reconnect: () => chip.reconnect(),
     flipDigest: (address, times = 1) => { chip.flips.set(address, times); },
+    pauseWrite: (address, afterBytes = 0) => {
+      chip.pause = { address, bytes: afterBytes, seen: 0, fired: false };
+    },
+    resumeWrite: () => chip.release("resumed"),
+    holdErase: (address) => { chip.eraseHold = { address, fired: false }; },
+    releaseErase: () => chip.release("erase-released"),
     readFlashBase64: (offset, length) => toBase64(chip.flash.subarray(offset, offset + length)),
     snapshot: () => chip.snapshot(),
   };

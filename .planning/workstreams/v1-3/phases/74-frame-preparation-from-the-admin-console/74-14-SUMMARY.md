@@ -18,7 +18,7 @@ key-files:
   modified:
     - pyproject.toml
 requirements: [TOOL-01, TOOL-03, TOOL-05, TOOL-08]
-status: partial
+status: complete
 commits: 1
 plan_head_before: c8d439f0b92bc19d765e790577a91d81007235f1
 plan_head_after: 45f06fb0
@@ -30,7 +30,7 @@ actuals:
 
 # Phase 74 Plan 14: Bench launcher Summary (Task 1 only)
 
-Task 1 of 3 is done: the owner can start a safe local console for the bench with one command, and it leaves nothing behind. Task 2 (the owner's bench session on the EE04 or a spare board) and Task 3 (the hardware log section) are pending: no hardware session has happened, so the plan stays open and the phase cannot be verified complete.
+Task 1 of 3 was done by this plan: the owner can start a safe local console for the bench with one command, and it leaves nothing behind. Tasks 2 and 3 were done later, on 2026-12-09 and 2026-12-11: the owner ran the flow on EE04 boards through the production console (not through this launcher) and the sessions are recorded in `hardware/BRINGUP-LOG.md`.
 
 ## Commits (branch phase-74-14-bench-launcher, not pushed, no PR)
 
@@ -58,8 +58,8 @@ Task 1 of 3 is done: the owner can start a safe local console for the bench with
 
 ## Pending
 
-- Task 2, the owner's bench session (a blocking human checkpoint): not run.
-- Task 3, `hardware/BRINGUP-LOG.md`: not written; it records the session and has nothing to record yet.
+- Task 2, the owner's bench session (a blocking human checkpoint): done on 2026-12-09 and 2026-12-11, through the production console.
+- Task 3, `hardware/BRINGUP-LOG.md`: written, two sessions.
 
 ## Known Stubs
 

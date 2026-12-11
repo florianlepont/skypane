@@ -77,8 +77,11 @@ _SCRIPT_OVERRIDES = {
     "ready": i18n.msg(
         "admin_reset.ready",
         "Check the address, type it back, then reset the frame."),
-    "registering": i18n.msg(
+    "stage_register": i18n.msg(
         "admin_reset.registering", "Replacing the frame's secret on the server…"),
+    "sub_register": i18n.msg(
+        "admin_reset.sub_register",
+        "Everything written matches. The server is replacing the frame's secret."),
     "done": i18n.msg(
         "admin_reset.done",
         "Frame reset. It is waiting to be set up and paired again."),
@@ -150,11 +153,12 @@ def _check_step(view):
     reset = ui_components.button_html(
         i18n.t(_RESET), "primary", attrs=' id="%s" disabled' % prepare_page.GO_ID)
     return (
-        '<p class="text-label">%s</p>%s%s%s%s'
+        '<p class="text-label">%s</p>%s%s%s%s%s'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>%s'
     ) % (
         _t(_CHECK_HELP), prepare_page.facts_html(view), _expected_row_html(),
-        _notice_html(), _confirm_field_html(), prepare_page.ALERT_ID,
+        _notice_html(), _confirm_field_html(), prepare_page.progress_html(),
+        prepare_page.ALERT_ID,
         prepare_page.check_actions_html(reset))
 
 

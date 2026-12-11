@@ -121,12 +121,41 @@ export async function connect(port, options = {}) {
 }
 
 /**
+ * An event for the page to show: only the stage, a region's name and counts,
+ * never a byte of what is written or a digest. `written` and `total` are the
+ * library's own counts for a write event and null for any other; `index` and
+ * `count` place the region in the regions of this pass; `attempt` is 0 for the
+ * first write and 1 or 2 for a region written again. A display handler that
+ * throws must not fail the write, so its error is dropped here.
+ */
+function emitter(options, attempt) {
+  const onEvent = options.onEvent || (() => {});
+  return (stage, region, index, count, written = null, total = null) => {
+    try {
+      onEvent({ stage, region, written, total, attempt, index, count });
+    } catch (_ignored) {
+      // The write goes on whatever the page does with the event.
+    }
+  };
+}
+
+/**
  * Write regions [{name, address, data}] to flash with compression, leaving
  * the image's own flash parameters untouched.
- * Options: onProgress(regionIndex, written, total).
+ * Options: onProgress(regionIndex, written, total) with the library's own
+ * index; onEvent(event) with an "erase" event naming a region before its
+ * first byte is reported and a "write" event for each library callback (the
+ * region's name stays right when a retry passes fewer regions); attempt, the
+ * number of this pass, copied into each event. The library erases a region
+ * inside the command that precedes its first callback, so the erase of the
+ * next region is announced when the previous region's last callback arrives.
  */
 export async function writeRegions(regions, options = {}) {
   const { loader } = requireSession();
+  const onProgress = options.onProgress || (() => {});
+  const emit = emitter(options, options.attempt || 0);
+  const count = regions.length;
+  if (count > 0) emit("erase", regions[0].name, 0, count);
   await loader.writeFlash({
     fileArray: regions.map((region) => ({ address: region.address, data: region.data })),
     flashSize: "keep",
@@ -134,7 +163,13 @@ export async function writeRegions(regions, options = {}) {
     flashFreq: "keep",
     eraseAll: false,
     compress: true,
-    reportProgress: options.onProgress || (() => {}),
+    reportProgress: (index, written, total) => {
+      onProgress(index, written, total);
+      emit("write", regions[index].name, index, count, written, total);
+      if (written >= total && index + 1 < count) {
+        emit("erase", regions[index + 1].name, index + 1, count);
+      }
+    },
   });
 }
 
@@ -142,11 +177,15 @@ export async function writeRegions(regions, options = {}) {
  * Ask the chip for the MD5 of each region's written range and compare it with
  * the MD5 of the bytes that were sent. Returns [{name, address, length,
  * expected, actual, match}] in region order, both digests as lower-case hex.
+ * Options: onEvent, attempt; a "verify" event names each region before the
+ * chip is asked for its digest.
  */
-export async function verifyRegions(regions) {
+export async function verifyRegions(regions, options = {}) {
   const { loader } = requireSession();
+  const emit = emitter(options, options.attempt || 0);
   const verdicts = [];
-  for (const region of regions) {
+  for (const [index, region] of regions.entries()) {
+    emit("verify", region.name, index, regions.length);
     const expected = md5Hex(region.data);
     const actual = String(await loader.flashMd5sum(region.address, region.data.length))
       .toLowerCase();
@@ -169,7 +208,7 @@ export async function verifyRegions(regions) {
  * step "write" when the library failed to write, "verify" when the chip's
  * digest could not be had or when a region still differed after its last
  * retry (its name in `region`). A library failure carries its message as
- * `detail`. Options: onStage("writing" | "verifying"), onProgress.
+ * `detail`. Options: onStage("writing" | "verifying"), onProgress, onEvent.
  */
 export async function writeVerified(regions, options = {}) {
   const stage = options.onStage || (() => {});
@@ -177,14 +216,14 @@ export async function writeVerified(regions, options = {}) {
   for (let retries = 0; ; retries += 1) {
     stage("writing");
     try {
-      await writeRegions(pending, options);
+      await writeRegions(pending, { ...options, attempt: retries });
     } catch (error) {
       throw new FlashStepError("write", "", detailOf(error));
     }
     stage("verifying");
     let verdicts;
     try {
-      verdicts = await verifyRegions(pending);
+      verdicts = await verifyRegions(pending, { ...options, attempt: retries });
     } catch (error) {
       throw new FlashStepError("verify", "", detailOf(error));
     }
