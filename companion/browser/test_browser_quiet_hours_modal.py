@@ -75,8 +75,8 @@ _DIALOG_BOUNDS = """() => {
 
 
 def _seed(state_dir):
-    state_dir = frame_dir(state_dir)
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     device_config.save_device_config(
         state_dir, display_enabled=True, quiet_hours_enabled=True,
         quiet_hours_start="23:00", quiet_hours_end="07:00", wake_interval_s=600)
@@ -327,8 +327,8 @@ def test_saving_in_three_taps_changes_only_the_three_keys_and_home_follows(
 def test_a_schedule_stored_off_with_custom_hours_opens_with_the_switch_off_and_no_card(
         new_context, make_app_server):
     def seed_off(state_dir):
-        state_dir = frame_dir(state_dir)
         seed_state_dir(state_dir)
+        state_dir = frame_dir(state_dir)
         device_config.save_device_config(
             state_dir, display_enabled=True, quiet_hours_enabled=False,
             quiet_hours_start="21:00", quiet_hours_end="05:30", wake_interval_s=600)

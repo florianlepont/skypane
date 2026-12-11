@@ -51,20 +51,20 @@ SETTLED = animation_settle.SETTLED
 
 
 def _seed(state_dir):
+    seed_state_dir(state_dir)
     frame = frame_dir(state_dir)
-    seed_state_dir(frame)
     device_config.save_device_config(frame, layout="classic")
 
 
 def _seed_with_look(state_dir):
+    seed_state_dir(state_dir)
     frame = frame_dir(state_dir)
-    seed_state_dir(frame)
     device_config.save_device_config(frame, layout="classic", theme="band_red_field")
 
 
 def _seed_pairings(state_dir):
+    seed_state_dir(state_dir)
     frame = frame_dir(state_dir)
-    seed_state_dir(frame)
     device_config.save_device_config(frame, layout="b", theme="grey")
 
 

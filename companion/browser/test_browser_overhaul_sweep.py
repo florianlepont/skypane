@@ -205,8 +205,8 @@ def _seed(state_dir):
         conn.close()
     device_dirs.provision_device_dir(state_dir, attic_id, 2, 2)
     # The frame a plain page path stands for (the first by name) holds the fixture data.
+    seed_state_dir(state_dir)
     shown = frame_dir(state_dir)
-    seed_state_dir(shown)
     assert colour_rules.add_rule(shown, *RULE, "white") == colour_rules.ADD_OK_NEW
     manual_resolutions.add_entry(shown, "ZZZ", "Zed Air")
 

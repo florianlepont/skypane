@@ -40,14 +40,15 @@ def _ago(**delta):
             - datetime.timedelta(**delta)).isoformat(timespec="seconds")
 
 
-def _seed(state_dir):
-    """In a frame's directory, a live pipeline and a route directory that failed, so System has a block that needs
-    attention and blocks that do not."""
+def _seed(root, frame):
+    """A live pipeline in `frame`'s directory and, at the state root, a route directory that failed, so System
+    has a block that needs attention and blocks that do not."""
+    state_dir = root
     now = datetime.datetime.now(datetime.timezone.utc)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
-    metrics_seed.seed_heartbeat(state_dir, state_dir, run=now.isoformat())
+    metrics_seed.seed_heartbeat(root, frame, run=now.isoformat())
     metrics_seed.seed_lookups(state_dir, _ago(hours=3), [("vrs", "found")] * 5)
     metrics_seed.seed_lookups(state_dir, _ago(hours=2), [("adsbdb", "failed")])
     metrics_seed.seed_events(state_dir, [{"ts": _ago(hours=1), "route_directory": "vrs"}])
@@ -67,7 +68,7 @@ def rig(module_app_server_factory, tmp_path_factory):
         seed_state_dir(state_dir, frame=live_dir)
         # The System view reads the first frame by name; seed it as well as the live one.
         for directory in {live_dir, frame_dir(state_dir)}:
-            _seed(directory)
+            _seed(state_dir, directory)
         built.publish_with_frame_set(state_dir, fp.RELEASE_TAG, fp.LIVE_TYPE, scratch / "scratch")
         conn = fleet_db.connect(state_dir)
         try:

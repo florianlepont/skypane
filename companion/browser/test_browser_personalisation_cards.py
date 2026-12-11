@@ -43,8 +43,8 @@ _OWNS_CENTRE = (
 
 
 def _seed(state_dir):
+    seed_state_dir(state_dir)
     frame = frame_dir(state_dir)
-    seed_state_dir(frame)
     assert colour_rules.add_rule(frame, *RULE, "white") == colour_rules.ADD_OK_NEW
 
 

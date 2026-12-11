@@ -31,8 +31,8 @@ VIEWPORTS = (("desktop", VIEWPORT_DESKTOP), ("phone", VIEWPORT_PHONE))
 
 
 def _seed(state_dir):
+    seed_state_dir(state_dir)
     frame = frame_dir(state_dir)
-    seed_state_dir(frame)
     device_config.save_device_config(frame, layout="b", theme="grey", calendar_theme_id="green")
     colour_rules.add_rule(frame, "prefix", "TVF", "green")
 

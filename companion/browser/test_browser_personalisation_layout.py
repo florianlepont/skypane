@@ -44,14 +44,14 @@ VIEWPORTS = (
 
 
 def _seed_classic(state_dir):
+    seed_state_dir(state_dir)
     frame = frame_dir(state_dir)
-    seed_state_dir(frame)
     device_config.save_device_config(frame, layout="classic")
 
 
 def _seed_giant(state_dir):
+    seed_state_dir(state_dir)
     frame = frame_dir(state_dir)
-    seed_state_dir(frame)
     device_config.save_device_config(frame, layout="b", theme="grey")
 
 
