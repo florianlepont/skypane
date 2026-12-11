@@ -165,8 +165,7 @@ def _ago(**delta):
 
 def _seed_system(state_dir):
     """A frame that checked in, one route directory that failed (a warning tile) and answers."""
-    state_dir = frame_dir(state_dir)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
     metrics_seed.seed_lookups(state_dir, _ago(hours=3), [("vrs", "found")] * 5)
     metrics_seed.seed_lookups(state_dir, _ago(hours=2), [("adsbdb", "failed")])
