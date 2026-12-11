@@ -205,7 +205,7 @@ def test_the_block_is_the_last_section_of_the_frame_page(new_context, reported):
         sections = page.evaluate(
             "() => [...document.querySelectorAll('.fleet-blocks > section.fleet-block')]"
             ".map(s => ({id: s.id.replace('fleet-section-', ''), top: s.getBoundingClientRect().top}))")
-        assert [s["id"] for s in sections][0] == "state"
+        assert [s["id"] for s in sections][:2] == ["ids", "state"]
         assert [s["id"] for s in sections][-1] == "diagnostics"
         tops = [s["top"] for s in sections]
         assert tops == sorted(tops) and len(set(tops)) == len(tops)
