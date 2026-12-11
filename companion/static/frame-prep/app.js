@@ -33,6 +33,7 @@
  */
 import * as flasher from "/static/frame-prep/flasher.js";
 import * as plan from "/static/frame-prep/plan.js";
+import { createProgress } from "/static/frame-prep/progress.js";
 import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
 
 const MAX_LOG_LINES = 200;
@@ -47,6 +48,8 @@ const LABEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 const WAIT_SECONDS = /^[0-9]{1,6}$/;
 const ADDRESS = /^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i;
 const RESETTABLE = new Set(["pending", "registered"]);
+// The page states in which the bar is drawn: from the first byte written to the registration.
+const PROGRESS_STATES = new Set(["writing", "verifying", "registering"]);
 
 /** An address without its case, spaces, colons and hyphens, so that what is
  * typed and what the chip reports compare the same. */
@@ -113,6 +116,8 @@ function elements() {
     confirmHelp: byId("prepare-confirm-help"),
     confirmMatch: byId("prepare-confirm-match"),
     alert: byId("prepare-alert"),
+    progressBlock: byId("prepare-progress-block"),
+    bar: byId("prepare-progress"),
     status: byId("prepare-status"),
     log: byId("prepare-log"),
     done: byId("prepare-done"),
@@ -221,7 +226,9 @@ function start() {
     placeAlert(activeStep(model));
     paintAlert();
     ui.alert.hidden = !model.alert;
-    ui.status.textContent = model.status;
+    ui.progressBlock.hidden = !PROGRESS_STATES.has(model.state);
+    // Assigning the same text again would make a live region read it again.
+    if (ui.status.textContent !== model.status) ui.status.textContent = model.status;
     // The finished panel says what the status line says: keep it for assistive technology only.
     ui.status.classList.toggle("visually-hidden", model.state === "done");
     ui.summary.textContent = summaryText();
@@ -542,11 +549,27 @@ function start() {
     });
   }
 
+  /** Scale a fraction of 0..1 onto the bar, below its end until the write is complete. */
+  function paintBar(fraction) {
+    const top = Number(ui.bar.max);
+    ui.bar.value = fraction >= 1 ? top : Math.min(top - 1, Math.floor(fraction * top));
+  }
+
   async function writeAndVerify(regions) {
     const wording = { writing: texts.writing, verifying: texts.verifying };
-    const onStage = (stage) => show({ state: stage, status: wording[stage] });
+    const progress = createProgress(regions);
+    paintBar(0);
+    const onStage = (stage) => {
+      show({ state: stage, status: wording[stage] });
+      if (stage === "verifying") paintBar(progress.complete());
+    };
+    const onEvent = (event) => {
+      if (event.stage === "write") {
+        paintBar(progress.onWrite(event.region, event.written, event.total));
+      }
+    };
     try {
-      await flasher.writeVerified(regions, { onStage });
+      await flasher.writeVerified(regions, { onStage, onEvent });
     } catch (error) {
       const verify = error && error.step === "verify";
       throw new StepError(verify ? "verify" : "write", verify ? error.region : "", error);

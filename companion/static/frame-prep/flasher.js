@@ -123,10 +123,15 @@ export async function connect(port, options = {}) {
 /**
  * Write regions [{name, address, data}] to flash with compression, leaving
  * the image's own flash parameters untouched.
- * Options: onProgress(regionIndex, written, total).
+ * Options: onProgress(regionIndex, written, total) with the library's own
+ * index; onEvent({stage: "write", region, written, total}) with the region's
+ * name, which stays right when a retry passes fewer regions. An event holds
+ * counts and a name, never a byte of what is written.
  */
 export async function writeRegions(regions, options = {}) {
   const { loader } = requireSession();
+  const onProgress = options.onProgress || (() => {});
+  const onEvent = options.onEvent || (() => {});
   await loader.writeFlash({
     fileArray: regions.map((region) => ({ address: region.address, data: region.data })),
     flashSize: "keep",
@@ -134,7 +139,10 @@ export async function writeRegions(regions, options = {}) {
     flashFreq: "keep",
     eraseAll: false,
     compress: true,
-    reportProgress: options.onProgress || (() => {}),
+    reportProgress: (index, written, total) => {
+      onProgress(index, written, total);
+      onEvent({ stage: "write", region: regions[index].name, written, total });
+    },
   });
 }
 
@@ -169,7 +177,7 @@ export async function verifyRegions(regions) {
  * step "write" when the library failed to write, "verify" when the chip's
  * digest could not be had or when a region still differed after its last
  * retry (its name in `region`). A library failure carries its message as
- * `detail`. Options: onStage("writing" | "verifying"), onProgress.
+ * `detail`. Options: onStage("writing" | "verifying"), onProgress, onEvent.
  */
 export async function writeVerified(regions, options = {}) {
   const stage = options.onStage || (() => {});

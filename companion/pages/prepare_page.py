@@ -55,6 +55,10 @@ DONE_ID = "prepare-done"
 LABEL_LINK_ID = "prepare-label-link"
 CONTACT_ID = "prepare-contact"
 ADDRESS_ERROR_ID = "prepare-address-error"
+PROGRESS_ID = "prepare-progress"
+PROGRESS_BLOCK_ID = "prepare-progress-block"
+# The bar counts to this; the script scales the written share onto it.
+PROGRESS_MAX = 1000
 
 # The three steps, in order, with the attribute the script moves between them.
 STEP_TYPE, STEP_PORT, STEP_CHECK = "type", "port", "check"
@@ -416,6 +420,16 @@ def facts_html(view):
             ADDRESS_ID + "-row"))
 
 
+def progress_html():
+    """The progress of a write, drawn in step 3 and revealed by the script
+    while the frame is written, checked and registered. The bar is named by the
+    status line, which the script keeps to one sentence per stage."""
+    return (
+        '<div class="prepare-progress" id="%s" hidden>'
+        '<progress id="%s" max="%d" value="0" aria-labelledby="%s"></progress></div>'
+    ) % (PROGRESS_BLOCK_ID, PROGRESS_ID, PROGRESS_MAX, STATUS_ID)
+
+
 def check_actions_html(go_html):
     """Step 3's buttons: the one that writes (`go_html`) and Try again; the
     script shows each when it applies."""
@@ -430,10 +444,10 @@ def _check_step(view):
     prepare = ui_components.button_html(
         i18n.t(_PREPARE), "primary", attrs=' id="%s" disabled' % GO_ID)
     return (
-        '<div class="prepare-review"><p class="text-label">%s</p>%s</div>'
+        '<div class="prepare-review"><p class="text-label">%s</p>%s</div>%s'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>%s'
     ) % (
-        _t(_CHECK_HELP), facts_html(view), ALERT_ID,
+        _t(_CHECK_HELP), facts_html(view), progress_html(), ALERT_ID,
         check_actions_html(prepare))
 
 
