@@ -22,8 +22,8 @@ from server.plane import manual_resolutions
 pytestmark = pytest.mark.browser
 
 VIEWPORTS = (("360", VIEWPORT_MIN_SUPPORTED), ("1280", VIEWPORT_DESKTOP))
-ROW = '.airlines-missing__airline:has(form[action*="manual-resolutions/"])'
-DELETE_LINK = ROW + " .airlines-missing__head .row-menu__toggle"
+ROW = 'table:not(.airlines-table--gaps) tbody.airline-group:has(form[action*="manual-resolutions/"])'
+DELETE_LINK = ROW + " .airlines-row .row-menu__toggle"
 FRANCE = "#airline-air-france"
 FRANCE_NAME = FRANCE + " .airlines-name"
 FRANCE_MENU = FRANCE + " .airlines-row .row-menu__toggle"
@@ -126,7 +126,7 @@ def test_the_editor_is_reached_from_the_sidebar_on_desktop(new_context, server):
 
 def test_a_hand_named_airline_keeps_its_header_and_its_menu_deletes_the_name(
         new_context, make_app_server):
-    """no separate manual-resolutions table: the two owner-named airlines keep a header in the missing-illustrations section, and "Delete my name" in its menu removes the name"""
+    """no separate manual-resolutions table: the two owner-named airlines keep their row in the list, and "Delete my name" in its menu removes the name"""
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
@@ -201,8 +201,10 @@ def test_renaming_an_airline_through_the_editor_works_end_to_end(new_context, ma
         context.close()
 
 
-KNOWN_ROW = ".airlines-missing__item"
-KNOWN_ADD = KNOWN_ROW + " .airlines-missing__add"
+GROUPS = "table:not(.airlines-table--gaps) tbody.airline-group"
+TODO_ROW = GROUPS + ":has(.airlines-todo)"
+KNOWN_ROW = GROUPS + ":has(.airlines-ask)"
+KNOWN_ADD = KNOWN_ROW + " .airlines-ask .airlines-act"
 _CENTRED_TEXT = (
     "el => { const glyph = el.querySelector('svg').getBoundingClientRect(); const box = el.getBoundingClientRect();"
     " return Math.abs((glyph.top + glyph.height / 2) - (box.top + box.height / 2))"
@@ -211,13 +213,13 @@ _CENTRED_TEXT = (
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("name,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
-def test_missing_illustrations_are_rows_with_an_illustration_button_and_a_chip(
+def test_airlines_to_illustrate_are_rows_with_a_choose_type_button_and_a_chip(
         new_context, server, name, viewport, lang):
     context, page = _open(new_context, server, viewport, lang, ready=KNOWN_ROW)
     try:
         rows = page.locator(KNOWN_ROW)
         assert rows.count() >= 4
-        assert rows.first.locator("input:visible, form:visible").count() == 0
+        assert rows.first.locator(".airlines-ask input:visible, .airlines-ask form:visible").count() == 0
         for index in range(rows.count()):
             button = page.locator(KNOWN_ADD).nth(index)
             box = button.bounding_box()
@@ -228,15 +230,16 @@ def test_missing_illustrations_are_rows_with_an_illustration_button_and_a_chip(
             else:
                 assert box["height"] >= 44 and box["width"] >= 44
             assert button.evaluate(_CENTRED_TEXT) <= 2
-        chip_text = "Missing illustrations" if lang == "en" else "Illustrations manquantes"
+        chip_text = "To illustrate" if lang == "en" else "À illustrer"
+        todo = page.locator(TODO_ROW).count()
         chips = page.locator(".filter-bar__chips")
         assert chips.evaluate("el => getComputedStyle(el).flexWrap") == "nowrap" or viewport["width"] > 500
         chip = page.locator(".filter-chip", has_text=chip_text)
         chip.click()
         page.wait_for_function(
-            "n => document.querySelectorAll('.airlines-missing__item:not([hidden])').length === n",
-            arg=rows.count())
-        assert page.locator("tbody.airline-group:not([hidden])").count() == 0
+            "n => [...document.querySelectorAll(%r)].filter(g => !g.hidden).length === n" % TODO_ROW,
+            arg=todo)
+        assert page.locator(GROUPS + ":not([hidden]):not(:has(.airlines-todo))").count() == 0
         assert page.locator("tbody.airline-group--gap:not([hidden])").count() == 0
         assert not _assert_no_page_overflow(page, "missing", viewport["width"])
     finally:

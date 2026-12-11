@@ -48,12 +48,8 @@ def _card_slice(rendered, airline_name):
 
 
 def _known_slice(rendered, airline_name):
-    """The list of `airline_name` in the missing-illustrations section: its header and its rows."""
-    marker = 'airlines-missing__name">%s<' % layout.escape_html(airline_name)
-    index = rendered.find(marker)
-    assert index >= 0, airline_name
-    start = rendered.rindex('<ul class="airlines-missing__airline"', 0, index)
-    return rendered[start:rendered.index("</ul>", index)]
+    """The group of an airline the application knows by name and has no artwork for."""
+    return _card_slice(rendered, airline_name)
 
 
 def _grid_section(rendered):
@@ -187,8 +183,7 @@ def test_replace_control_escapes_hostile_airline_name(monkeypatch):
         rendered, re.DOTALL)
     assert form_match, "expected to find the lightbox replace form's own markup"
     assert "script" not in form_match.group(0).lower()
-    assert '<span class="airlines-missing__name">%s</span>' % (
-        layout.escape_html(hostile_name)) in rendered
+    assert 'airlines-name--fixed">%s</span>' % layout.escape_html(hostile_name) in rendered
 
 
 def test_replace_form_contains_no_revert_or_reset_control(tmp_path):
@@ -611,8 +606,8 @@ def test_active_manual_states_render_expected_attributes_and_no_chip(tmp_path):
     assert "Delete my name" in card_art
     assert "airline-card__chip" not in card_art
 
-    assert "Totally Novel Airline" not in _grid_section(rendered)
     known = _known_slice(rendered, "Totally Novel Airline")
+    assert "airlines-todo" in known
     assert 'aria-label="Add an illustration for Totally Novel Airline, type to choose"' in known
     assert 'data-view-panel-upload-action="/illustration/totally-novel-airline.png"' in known
     assert 'action="%s"' % airlines_page._manual_delete_action("XQZ") in known
@@ -679,15 +674,16 @@ def test_render_grid_injection_adds_exactly_one_novel_row_and_none_for_supersede
     os.makedirs(tmp_none)
     manual_resolutions.add_entry(tmp_novel, "XQZ", "Totally Novel Airline", now="2026-01-01T00:00:00+00:00")
     rendered_novel = airlines_page.render(shp.ctx(tmp_novel))
-    assert "Totally Novel Airline" not in _grid_section(rendered_novel)
-    assert rendered_novel.count('<span class="airlines-missing__name">Totally Novel Airline</span>') == 1
+    assert _grid_section(rendered_novel).count(
+        '<span class="airlines-name airlines-name--fixed">Totally Novel Airline</span>') == 1
+    assert "airlines-todo" in _known_slice(rendered_novel, "Totally Novel Airline")
     key_path = illustrations.override_path_for_key("totally-novel-airline", tmp_novel)
     os.makedirs(os.path.dirname(key_path), exist_ok=True)
     shutil.copy(os.path.join(illustrations.ILLUSTRATION_DIR, "vueling-airlines.png"), key_path)
     rendered_art = airlines_page.render(shp.ctx(tmp_novel))
     assert _grid_section(rendered_art).count(
         '<span class="airlines-name airlines-name--fixed">Totally Novel Airline</span>') == 1
-    assert "airlines-missing__name\">Totally Novel Airline" not in rendered_art
+    assert "airlines-todo" not in _known_slice(rendered_art, "Totally Novel Airline")
 
     manual_resolutions.add_entry(tmp_none, "AFR", "Some Other Airline", now="2026-01-01T00:00:00+00:00")
     manual_resolutions.add_entry(tmp_none, "OLD", "Air France", now="2026-01-01T00:00:00+00:00")

@@ -135,16 +135,24 @@ def test_deleting_the_picture_on_another_frame_removes_it_for_all(fleet):
     assert fleet.fleet_listing() == []
 
 
+def _zed_group(page):
+    """The table group of the hand-named airline "Zed Air"."""
+    return next(
+        group for group in re.findall(r'<tbody class="airline-group".*?</tbody>', page, re.S)
+        if "Zed Air" in group)
+
+
 def test_a_hand_named_airline_with_a_picture_on_another_frame_is_in_the_table(fleet):
     manual_resolutions.add_entry(fleet.frame_b, "ZZZ", "Zed Air", now="2026-01-01T00:00:00+00:00")
     before = fleet.manage(fleet.second_id)
-    assert 'airlines-missing__name">Zed Air<' in before
+    assert 'airlines-name--fixed">Zed Air<' in before
+    assert _zed_group(before).count('class="airlines-todo"') == 1
     status, _h = fleet.upload(fleet.seed.owned_id, "zed-air", _png())
     assert status == 303
     assert fleet.fleet_listing() == ["zed-air.png"]
     after = fleet.manage(fleet.second_id)
     assert "illustration/zed-air.png?v=" in after
-    assert 'airlines-missing__name">Zed Air<' not in after
+    assert 'class="airlines-todo"' not in _zed_group(after)
 
 
 @pytest.mark.parametrize("what", ["too_big", "not_png", "unknown_key", "path_key", "no_csrf", "wide"])

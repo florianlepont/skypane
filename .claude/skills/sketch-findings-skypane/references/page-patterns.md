@@ -176,31 +176,21 @@ Read-only, and different by role.
 Administrator only, **fleet-wide**: the airlines seen by any frame, one registry of names and one
 directory of artwork for the whole fleet (a name or picture given on one frame shows on every
 frame). Console label "Airline editor", bar label "Editor".
-- Order: the unidentified prefixes (first, compact), then the **Missing
-  illustrations** section, then the Airlines table. A filter bar with a search field and five wrapping chips with counts: All,
-  Unidentified, Missing illustrations, Seen, Not seen yet.
+- Order: the unidentified prefixes (first, compact), then the Airlines table. A filter bar with a search field and five wrapping chips with counts: All,
+  Unidentified, To illustrate, Seen, Not seen yet.
 - **Unidentified prefix:** one compact row on a phone and desktop: the prefix, an example callsign,
   the count and last seen, and one **Name it** button (a sheet on a phone, a centred card on
   desktop) that posts to the resolve route. There is no Ignore. When the suggestion service is on, a
   cached suggestion shows as a Suggestion tag with the proposed name in bold, an Edit link and a
   round 44px check (a real form), never blocking the Name it flow; a pending prefix says "Looking
   for a name".
-- **Missing illustrations · N:** a sibling of the two tables: the same small label (`.airlines-label`,
-  13px 600, 70% ink, 16px indent) lifted above its list, no 22px heading; one caption sentence under the label says once what
-  the "Choose type" rows mean (no sighting yet, pick the type in the dialog), never once per row,
-  and the empty state keeps its own sentence; the section keeps `id="airlines-missing"` and is named
-  by the label (`aria-labelledby`); 24px between blocks. N counts rows, one per airline x aircraft family without a picture
-  (a family is one of the picture slots, "Other" for rare designators). One solid list surface; each
-  airline has a small header (name, prefix, "No artwork yet" or "<family> already done", "· n to
-  do") and its rows: a dashed 44px slot, the family, the designators and views, and a 44px
-  icon-only add button (a picture with a plus, 44px, tooltip "Add artwork", aria-label "Add an illustration for <airline>, <family>") that opens the add dialog with the family in its chip. An airline with
-  no sighting and no artwork has one "Choose type" row (that label only, the airline name sits in its
-  header and in the button's aria-label) whose dialog asks the type first; one with
-  art and no sighting is not listed. The "..." menu (Rename, Reset or Delete my name) is in the
-  header of an airline that has no row in the table. After an upload the page reloads and the row is
-  gone; an empty list says "All illustrations are in place" with a check. The chip counts the same
-  rows and "All" adds the unidentified prefixes and the airlines of the table.
-- **Airlines table:** only airlines with artwork. The airline's name is plain text with its
+- **Airlines table:** every airline with artwork and every airline still to illustrate (there is no separate
+  section). An airline that needs pictures carries a "N to illustrate" badge beside its name, N being the aircraft
+  families seen without a picture of their own (or 1 for an airline with no sighting and no artwork); one with no
+  sighting has one icon-only "Choose type" button (tooltip "Add artwork", aria-label "Add an illustration for
+  <airline>, type to choose") that opens the add dialog asking the type first. The "To illustrate" chip keeps those rows
+  and counts them; "All" adds the unidentified prefixes and the airlines of the table. A seen family without a picture is
+  an add button on its type row, opening the dialog with the family in its chip. The airline's name is plain text with its
   default type's picture; Rename (a dialog), Reset to the original name and Delete my name are in
   the "..." menu (even padding, 44px items, Escape closes). The chevron opens one row per aircraft
   type, loaded lazily and quickly, with no overlap on the next row; a type row is labelled with its aircraft family name (interface font, 16px/600, no "(famille)"; focusable, the codes seen are a mono 14px tooltip on hover and keyboard focus beside the name, past the star, 320px wide at most; in a card they are a 13px secondary line, two lines then an ellipsis, a tap on the name expands it), the default type is a text-free star with an accessible name and its own tooltip, and it has one upload entry, an icon-only 44px outlined button (a picture with a plus for Add artwork, a picture with a pencil for Change artwork; aria-label names the airline and the family, tooltip on hover and keyboard focus, to the left of the button in the table; in a card it sits right of the thumbnail block with the menu under it) and a
@@ -214,8 +204,7 @@ tint (the default type's picture, or a dashed empty frame); the thumbnail carrie
 stays the row's label. A type row keeps its own 44x26 picture, or, without one, the dimmed inherited picture of the
 airline; a type that can take a picture shows a dashed 44x26 add slot with the picture button inside it. The
 70rem switch is unchanged: below 70rem the rows are flat card-form rows, from 70rem the rows are grid lines of the
-same tracks with the table's own tags and roles kept. The "Missing illustrations" label uses the sub-heading voice
-and its rows are 34px. Row menus, chips and the search field use the compact 28px sizes.
+same tracks with the table's own tags and roles kept. A "To illustrate" badge stays on the name's line (a long name is cut). Row menus, chips and the search field use the compact 28px sizes.
 
 ## Fleet (administrator: `console/fleet_view.py`, `fleet_page.py`, `pages/fleet_*.py`, `style-admin.css`)
 

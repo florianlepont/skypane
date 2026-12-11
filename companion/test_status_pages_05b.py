@@ -367,10 +367,10 @@ def test_airlines_page_opens_with_shared_page_header(tmp_path):
 
 def test_gallery_renders_one_row_per_target_airline(tmp_path):
     """the editor renders exactly one airline group with one main row per
-    illustrations.target_airline_names() entry (36 against today's data), as bodies of one
-    table, and no carousel or retired list markup"""
+    illustrations.target_airline_names() entry and per airline the application knows by name
+    and has no artwork for, as bodies of one table, and no carousel or retired list markup"""
     rendered = airlines_page.render(shp.ctx(str(tmp_path)))
-    expected = len(illustrations.target_airline_names())
+    expected = len(illustrations.target_airline_names()) + len(enrich.names_without_artwork())
     assert rendered.count('<tbody class="airline-group"') == expected
     assert rendered.count('<tr class="airlines-row">') == expected
     for retired in ("airline-card__track", "airline-card__dot", "data-airline-type=",
@@ -480,10 +480,10 @@ def test_gallery_filter_bar_carries_all_four_contract_markers_exactly_once(tmp_p
     assert 'data-filter-clear-all' in rendered
     labels = re.findall(r'<span class="filter-chip__text">([^<]*)</span>', rendered)
     assert labels == [
-        "All", "Unidentified", "Missing illustrations", "Seen", "Not seen yet"]
+        "All", "Unidentified", "To illustrate", "Seen", "Not seen yet"]
     counts = re.findall(r'<span class="filter-chip__count">([^<]*)</span>', rendered)
     known = len(enrich.names_without_artwork())
-    assert counts == [str(36 + known), "0", str(known), "0", "36"]
+    assert counts == [str(36 + known), "0", str(known), "0", str(36 + known)]
 
 
 def test_gallery_filter_clear_controls_are_real_buttons(tmp_path):
@@ -595,7 +595,8 @@ def test_every_row_carries_distinct_filter_text_and_group(tmp_path):
     caraibes = re.search(r'data-filter-text="(air caraïbes[^"]*)"', rendered).group(1)
     assert "a350-1000" in caraibes.split()
     groups = re.findall(r'<tbody class="airline-group"[^>]*data-filter-group="(\d+)"', rendered)
-    assert len(set(groups)) == len(illustrations.target_airline_names()), (
+    assert len(set(groups)) == len(illustrations.target_airline_names()) + len(
+            enrich.names_without_artwork()), (
         "expected as many distinct data-filter-group values as target airlines, got %d "
         "distinct of %d total occurrences" % (len(set(groups)), len(groups)))
 
@@ -779,10 +780,10 @@ def test_replace_form_action_matches_trigger_attribute_membership(tmp_path):
     assert len(actions) == expected + typed_with_art
     uploads = re.findall(r'<form class="airlines-art"[^>]* action="([^"]+)"', rendered)
     # One per type row: the legacy picture's airframe and each secondary type.
-    # Plus the plain upload form of each row of the missing-illustrations section.
+    # Plus the plain upload form of each airline to illustrate that has no sighting.
     assert len(uploads) == sum(
         len(shapes) + 1 for _name, shapes in illustrations.target_variants_by_airline()
-    ) + rendered.count('class="airlines-missing__item"')
+    ) + rendered.count('class="airlines-ask"')
     for action in actions + uploads:
         action = action.split("?", 1)[0]
         assert action.startswith(prefix) and action.endswith(".png"), (

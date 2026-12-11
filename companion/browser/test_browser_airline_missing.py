@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the Editor's "Missing illustrations" section: a row per airline x aircraft
-family under a small airline header, a 44px "+ Illustration" button that opens the add dialog with
-the family fixed (or the type select first for an airline with no sighting), an upload that removes
-the row, the filter chips and search agreeing with the title, and no horizontal overflow on a
-phone. English and French, light and dark, at 360, 390 and 1280 px; without a script every row
-offers a plain upload form."""
+"""Real-browser checks of the airlines still to illustrate, which are rows of the one Editor list:
+a badge with the number of pictures an airline needs, a tap-sized "Choose type" button for an
+airline with no sighting that asks the type first, the add button of a seen family in the opened
+row fixing the family, an upload that clears the badge, the "To illustrate" chip and the search
+agreeing with the rows, and no horizontal overflow on a phone. English and French, light and dark,
+at 360, 390 and 1280 px; without a script an airline to illustrate offers a plain upload form."""
 import os
 import re
 
@@ -25,11 +25,12 @@ pytestmark = pytest.mark.browser
 
 _PNG = os.path.join(illustrations.ILLUSTRATION_DIR, "vueling-airlines.png")
 _SETTLED = animation_settle.SETTLED_APART_FROM_TOASTS
-SECTION = "#airlines-missing"
-ITEM = SECTION + " .airlines-missing__item"
+GROUP = "table:not(.airlines-table--gaps) tbody.airline-group"
+TODO = GROUP + ":has(.airlines-todo)"
+ASKING = GROUP + ":has(.airlines-ask)"
 DIALOG = "#panel-lookup-dialog"
 SIZES = ((360, 740), (390, 844), (1280, 900))
-TITLE = {"en": "Missing illustrations", "fr": "Illustrations manquantes"}
+CHIP = {"en": "To illustrate", "fr": "À illustrer"}
 SIGHTINGS = (("Emirates", "A388", 4), ("Emirates", "B77W", 2), ("Korean Air", "AN24", 1))
 
 
@@ -60,41 +61,39 @@ def _open(new_context, server, size, lang="en", theme="light"):
 
 
 def _rows(page):
-    return page.locator(ITEM).count()
+    return page.locator(TODO).count()
 
 
-def _title_count(page):
-    return int(re.search(r"(\d+)$", page.locator("#airlines-missing-title").inner_text()).group(1))
+def _chip_count(page, lang="en"):
+    chip = page.locator("label.filter-chip", has_text=CHIP[lang])
+    return int(chip.locator(".filter-chip__count").inner_text())
 
 
 @pytest.mark.parametrize("lang,theme,size", (
     ("en", "light", SIZES[0]), ("fr", "dark", SIZES[1]), ("fr", "light", SIZES[2]),
     ("en", "dark", SIZES[2]), ("fr", "light", SIZES[0])))
-def test_the_section_fits_the_screen_with_44px_buttons(new_context, make_app_server, lang, theme, size):
+def test_an_airline_to_illustrate_is_a_row_with_a_badge_and_a_tap_sized_button(
+        new_context, make_app_server, lang, theme, size):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, size, lang, theme)
     try:
-        assert page.locator("#airlines-missing-title").inner_text().lower().startswith(TITLE[lang].lower())
-        assert _title_count(page) == _rows(page) > 0
-        assert not _assert_no_page_overflow(page, "missing illustrations", size[0])
+        assert _chip_count(page, lang) == _rows(page) > 0
+        assert page.locator("#airlines-missing").count() == 0
+        assert not _assert_no_page_overflow(page, "airlines to illustrate", size[0])
+        badge = page.locator(TODO + " .airlines-todo").first.inner_text()
+        assert re.match(r"^\d+ (to illustrate|à illustrer)$", badge), badge
         boxes = page.evaluate(
-            """sel => [...document.querySelectorAll(sel + ' .airlines-missing__add')].map(
-              e => { const b = e.getBoundingClientRect();
-                     return [b.width, b.height, b.left, b.right]; })""", SECTION)
+            """sel => [...document.querySelectorAll(sel + ' .airlines-ask .airlines-act')].filter(
+              e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect();
+                     return [b.width, b.height, b.left, b.right]; })""", GROUP)
         floor = tap_floor(page, 44) - 0.5
         assert boxes and all(w >= floor and h >= floor for w, h, _l, _r in boxes), boxes
         assert all(left >= 0 and right <= size[0] + 0.5 for _w, _h, left, right in boxes), boxes
-        inside = page.evaluate(
-            """sel => { const list = document.querySelector(sel + ' .airlines-missing__list').getBoundingClientRect();
-              return [...document.querySelectorAll(sel + ' li')].every(li => {
-                const b = li.getBoundingClientRect(); return b.left >= list.left - 0.5 && b.right <= list.right + 0.5; }); }""",
-            SECTION)
-        assert inside
     finally:
         context.close()
 
 
-def test_the_title_chips_and_filter_count_agree_and_follow_the_filter(new_context, make_app_server):
+def test_the_chip_count_agrees_with_the_rows_and_follows_the_filter(new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, SIZES[2])
     try:
@@ -102,37 +101,34 @@ def test_the_title_chips_and_filter_count_agree_and_follow_the_filter(new_contex
         labels = page.locator(".filter-chip__text").all_inner_texts()
         counts = [int(c) for c in page.locator(".filter-chip__count").all_inner_texts()]
         chips = dict(zip(labels, counts))
-        assert chips[TITLE["en"]] == rows == _title_count(page)
-        table = page.locator("tbody.airline-group:not(.airline-group--gap)").count()
+        assert chips[CHIP["en"]] == rows
+        groups = page.locator(GROUP).count()
         gaps = page.locator("tbody.airline-group--gap").count()
-        assert counts[0] == rows + table + gaps, (counts, rows, table, gaps)
-        page.locator("label.filter-chip", has_text=TITLE["en"]).click()
+        assert counts[0] == groups + gaps, (counts, groups, gaps)
+        page.locator("label.filter-chip", has_text=CHIP["en"]).click()
         page.wait_for_function(
-            "n => document.querySelectorAll('%s:not([hidden])').length === n" % ITEM.replace("'", ""),
+            "n => document.querySelectorAll('%s:not([hidden])').length === n" % TODO.replace("'", ""),
             arg=rows, timeout=10000)
-        assert page.locator("tbody.airline-group:not([hidden])").count() == 0
-        page.locator("label.filter-chip", has_text=re.compile("^Seen")).click()
-        page.wait_for_function(
-            "() => document.querySelectorAll('#airlines-missing li:not([hidden])').length === 0", timeout=10000)
-        assert page.locator(SECTION).is_hidden()
+        assert page.locator(GROUP + ":not([hidden]):not(:has(.airlines-todo))").count() == 0
         page.locator("label.filter-chip", has_text="All").first.click()
         page.locator("input[type=search]").fill("emirates")
         page.wait_for_function(
-            "() => [...document.querySelectorAll('#airlines-missing .airlines-missing__item:not([hidden])')].length === 2",
+            "() => [...document.querySelectorAll('%s')].filter(g => !g.hidden).length === 1" % GROUP,
             timeout=10000)
-        visible_heads = page.locator(SECTION + " .airlines-missing__head:not([hidden])")
-        assert visible_heads.count() == 1 and "Emirates" in visible_heads.first.inner_text()
+        assert "Emirates" in page.locator(GROUP + ":not([hidden])").first.inner_text()
     finally:
         context.close()
 
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
-def test_a_family_row_opens_the_dialog_with_the_family_fixed(new_context, make_app_server, lang):
+def test_a_seen_family_row_opens_the_dialog_with_the_family_fixed(new_context, make_app_server, lang):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, SIZES[2], lang)
     try:
-        row = page.locator(ITEM + '[data-filter-text*="a388"]')
-        row.locator(".airlines-missing__add").click()
+        group = page.locator(GROUP, has_text="Emirates").first
+        group.locator(".airlines-expand > summary").click()
+        row = group.locator(".airlines-subrow", has_text="A388")
+        row.locator(".airlines-act-gate .airlines-act").click()
         dialog = page.locator(DIALOG)
         dialog.wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=15000)
@@ -145,16 +141,15 @@ def test_a_family_row_opens_the_dialog_with_the_family_fixed(new_context, make_a
         context.close()
 
 
-def test_the_row_without_sighting_asks_the_type_and_an_upload_removes_the_row(new_context, make_app_server):
+def test_the_airline_without_sighting_asks_the_type_and_an_upload_clears_its_badge(
+        new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, SIZES[2])
     try:
         before = _rows(page)
-        row = page.locator(ITEM, has_text="Choose type").first
-        name = row.evaluate(
-            "li => { let e = li.previousElementSibling; while (!e.classList.contains('airlines-missing__head')) e = e.previousElementSibling;"
-            " return e.querySelector('.airlines-missing__name').textContent; }")
-        row.locator(".airlines-missing__add").click()
+        row = page.locator(ASKING).first
+        name = row.locator(".airlines-name").inner_text().strip()
+        row.locator(".airlines-ask .airlines-act").click()
         dialog = page.locator(DIALOG)
         dialog.wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=15000)
@@ -168,41 +163,41 @@ def test_the_row_without_sighting_asks_the_type_and_an_upload_removes_the_row(ne
         with page.expect_navigation():
             dialog.locator(".lightbox__upload").click()
         page.wait_for_function(_SETTLED, timeout=15000)
-        assert _rows(page) == before - 1 == _title_count(page)
-        names = page.locator(SECTION + " .airlines-missing__name").all_inner_texts()
-        assert name not in names
+        assert _rows(page) == before - 1 == _chip_count(page)
+        assert page.locator(GROUP, has_text=name).first.locator(".airlines-todo").count() == 0
     finally:
         context.close()
 
 
-def test_the_menu_of_a_hand_named_airline_opens_from_its_header(new_context, make_app_server):
+def test_the_menu_of_a_hand_named_airline_opens_from_its_row(new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, SIZES[1])
     try:
-        head = page.locator(SECTION + " .airlines-missing__head", has_text="Zephyr Air")
-        assert head.locator("summary.row-menu__toggle").count() == 1
-        assert page.locator(ITEM + " .row-menu").count() == 0
-        head.locator("summary.row-menu__toggle").click()
-        assert head.locator(".row-menu__item", has_text="Rename").is_visible()
-        assert head.locator("button.row-menu__item", has_text="Delete my name").is_visible()
-        box = head.locator(".row-menu__toggle").bounding_box()
+        row = page.locator(GROUP, has_text="Zephyr Air").first
+        toggle = row.locator("summary.row-menu__toggle").first
+        assert toggle.count() == 1
+        toggle.click()
+        assert row.locator(".row-menu__item", has_text="Rename").first.is_visible()
+        assert row.locator("button.row-menu__item", has_text="Delete my name").first.is_visible()
+        box = toggle.bounding_box()
         assert box["width"] >= 44 - 0.5 and box["height"] >= 44 - 0.5
-        assert not _assert_no_page_overflow(page, "header menu", SIZES[1][0])
+        assert not _assert_no_page_overflow(page, "row menu", SIZES[1][0])
     finally:
         context.close()
 
 
-def test_without_a_script_every_row_has_a_plain_upload_form(new_context, make_app_server):
+def test_without_a_script_an_airline_to_illustrate_has_a_plain_upload_form(
+        new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
     with _no_js_page(
             new_context, server.base_url(), server.url("/airlines/manage")[len(server.base_url()):],
             viewport=VIEWPORT_DESKTOP) as page:
-        rows = page.locator(ITEM)
-        assert rows.count() > 0
-        for index in range(rows.count()):
-            row = rows.nth(index)
-            assert row.locator("button.airlines-missing__add").is_hidden()
-            assert row.locator("form.airlines-art input[type=file]").count() == 1
-        asking = page.locator(ITEM, has_text="Choose type").first
-        assert asking.locator("select[name=default_type]").is_visible()
-        assert asking.locator("select").evaluate("s => s.required")
+        asking = page.locator(ASKING)
+        assert asking.count() > 0
+        for index in range(asking.count()):
+            row = asking.nth(index)
+            assert row.locator(".airlines-ask .airlines-act-gate").is_hidden()
+            assert row.locator(".airlines-ask form.airlines-art input[type=file]").count() == 1
+        first = asking.first
+        assert first.locator("select[name=default_type]").is_visible()
+        assert first.locator("select").evaluate("s => s.required")

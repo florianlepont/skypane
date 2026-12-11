@@ -25,7 +25,7 @@ GAP_META_RE = re.compile(
     r'<span class="airlines-gap__meta">([^<]*)<span class="cell-inline-sep">[^<]*</span>([^<]*)<')
 ITEM_RE = re.compile(r'<li class="collection-item" data-filter-text="([^"]*)".*?</li>', re.S)
 SEEN_RE = re.compile(r"Seen (once|\d+ times)")
-KNOWN_NAME_RE = re.compile(r'airlines-missing__name">([^<]+)<')
+KNOWN_NAME_RE = re.compile(r'airlines-name airlines-name--fixed">([^<]+)<')
 SUGGESTION_MARK = "Bravo Suggest Air"
 
 
