@@ -27,11 +27,11 @@ def _open(new_context, server, tmp_path, monkeypatch, viewport, lang, theme):
         callsign="AFR%03d" % i, aircraft_type="A320", confirmed_state="confirmed",
         corroborated=i % 4 != 0, route_source="adsb", airline="Air France",
         origin="LFPO", destination="LFPG") for i in range(20)]
-    seed_runway_events(server.state_dir, events)
+    seed_runway_events(server.frame_dir, events)
     metrics_seed.seed_events(server.state_dir, events)
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
-    metrics_seed.seed_heartbeat(server.state_dir, server.state_dir, run=now.isoformat())
+    metrics_seed.seed_heartbeat(server.state_dir, server.frame_dir, run=now.isoformat())
     stamp = (now - datetime.timedelta(hours=2)).strftime("%Y%m%dT%H%M%SZ")
     marker = tmp_path / "marker"
     marker.write_text("skypane-state-%s.tar.gz" % stamp)
@@ -41,7 +41,7 @@ def _open(new_context, server, tmp_path, monkeypatch, viewport, lang, theme):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/fleet?view=system")
+    page.goto(server.url("/fleet?view=system"))
     page.locator("main").wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page

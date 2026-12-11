@@ -9,6 +9,7 @@ from companion import layout
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _wait_for_bar, seed_state_dir)
 from server import device_config
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -20,14 +21,14 @@ SETTLED = animation_settle.SETTLED
 
 def _seed(state_dir):
     seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, theme=SAVED_LOOK)
+    device_config.save_device_config(frame_dir(state_dir), theme=SAVED_LOOK)
 
 
 def _open(new_context, server, viewport):
     context = new_context(viewport=viewport)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + layout.DISPLAY_ROUTE)
+    page.goto(server.url(layout.DISPLAY_ROUTE))
     page.locator(GREEN).wait_for(state="attached")
     page.wait_for_function(SETTLED, timeout=15000)
     return context, page
@@ -50,7 +51,7 @@ def test_cancel_returns_focus_to_the_control_that_was_changed(
         page.wait_for_function(
             "() => { const a = document.activeElement;"
             " return !!a && a.matches('input[data-look-axis=\"colour\"]'); }", timeout=5000)
-        assert device_config.load_device_config(server.state_dir).get("theme") == SAVED_LOOK
+        assert device_config.load_device_config(server.frame_dir).get("theme") == SAVED_LOOK
     finally:
         context.close()
 

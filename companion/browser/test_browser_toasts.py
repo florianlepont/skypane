@@ -36,9 +36,14 @@ _ERROR_FLASH = (layout.DISPLAY_ROUTE, flash.FLASH_KEY_SAVE_FAILED)
 _PENDING_FLASH = (layout.HOME_ROUTE, flash.FLASH_KEY_QUIET_ON)
 
 
+def _seed_frame(state_dir):
+    """The shared seed, written into the default frame's own directory."""
+    seed_state_dir(state_dir)
+
+
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
-    return module_app_server_factory(seed=seed_state_dir, fake_providers=True)
+    return module_app_server_factory(seed=_seed_frame, fake_providers=True)
 
 
 def _open(new_context, server, viewport=VIEWPORT_DESKTOP, lang="en", clock=False, **kwargs):
@@ -55,8 +60,13 @@ def _open(new_context, server, viewport=VIEWPORT_DESKTOP, lang="en", clock=False
     return context, page
 
 
+def _scoped(server, route):
+    """`route` as it is served for the server's default frame (path and query, no origin)."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _goto(page, server, route, key=None):
-    page.goto(server.base_url() + route + ("?flash=%s" % key if key else ""))
+    page.goto(server.url(route + ("?flash=%s" % key if key else "")))
     page.locator("main").wait_for(state="visible")
     if key:
         # The entrance drop is still running right after load (longer on a loaded runner);
@@ -320,11 +330,11 @@ def test_toast_never_takes_focus_on_arrival(new_context, server):
 def test_quick_switch_failure_is_a_sticky_error_toast(new_context, make_app_server):
     """a quick switch whose request fails shows the same error toast in the live region,
     which stays past the dwell and goes with its dismiss button"""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context, page = _open(new_context, server, clock=True)
     try:
         page.route("**/quick/led", lambda route: route.abort())
-        _goto(page, server, "/fleet?frame=live")
+        _goto(page, server, "/fleet?frame=%s" % server.frame_id)
         page.click('[data-quick-region] button[role="switch"]')
         page.locator(LIVE_TOAST).wait_for(state="visible")
         assert "toast--error" in page.get_attribute(LIVE_TOAST, "class")
@@ -340,12 +350,12 @@ def test_without_scripts_the_toast_is_in_flow_and_dismiss_reloads(new_context, s
     """with scripts blocked the same toast sits in flow under the title (no timer, nothing
     floating) and its dismiss link reloads the page without the flash"""
     route, key = _ERROR_FLASH
-    with _no_js_page(new_context, server.base_url(), route + "?flash=%s" % key) as page:
+    with _no_js_page(new_context, server.base_url(), _scoped(server, route + "?flash=%s" % key)) as page:
         assert page.evaluate(
             "s => getComputedStyle(document.querySelector(s).parentNode).position",
             TOAST) == "static"
         assert _rect(page, TOAST)["top"] > _rect(page, ".page-title")["bottom"]
         page.click(TOAST + " .toast__dismiss")
         page.wait_for_load_state("load")
-        assert urlsplit(page.url).path == route and "flash=" not in page.url
+        assert urlsplit(page.url).path == urlsplit(server.url(route)).path and "flash=" not in page.url
         assert _toast_count(page) == 0

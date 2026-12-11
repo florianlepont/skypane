@@ -59,6 +59,11 @@ class _StaticOriginServer:
         self._thread.join(timeout=5)
 
 
+def _frame_route(server):
+    """The Fleet page of the frame `server` serves."""
+    return "/fleet?frame=%s" % server.frame_id
+
+
 def _read_bytes_or_none(path):
     try:
         with open(path, "rb") as fh:
@@ -70,10 +75,10 @@ def _read_bytes_or_none(path):
 def test_cross_origin_form_post_is_rejected_and_device_config_unchanged(app_server, page):
     _login(page, app_server.base_url())
 
-    config_path = device_config.device_config_path(app_server.state_dir)
+    config_path = device_config.device_config_path(app_server.frame_dir)
     before = _read_bytes_or_none(config_path)
 
-    target = app_server.base_url() + app.QUICK_DISPLAY_ROUTE
+    target = app_server.url(app.QUICK_DISPLAY_ROUTE)
     html = (
         "<!doctype html><html>"
         "<body onload=\"document.getElementById('f').submit()\">"
@@ -104,18 +109,19 @@ def test_cross_origin_form_post_is_rejected_and_device_config_unchanged(app_serv
 
 def test_same_origin_quick_switch_and_settings_save_still_work(app_server, page, new_context):
     _login(page, app_server.base_url())
-    page.goto(app_server.base_url() + "/fleet?frame=live")
+    page.goto(app_server.base_url() + _frame_route(app_server))
 
     # No page renders a quick-switch control any more, but the endpoint stays routed and must
     # keep accepting the same-origin fetch shape companion/static/quick-switch.js sends
     # (urlencoded `state` body, matching Origin + Sec-Fetch-Site: same-origin).
-    before_enabled = device_config.load_device_config(app_server.state_dir)["display_enabled"]
+    before_enabled = device_config.load_device_config(app_server.frame_dir)["display_enabled"]
+    quick_route = app_server.url(app.QUICK_DISPLAY_ROUTE)[len(app_server.base_url()):]
     next_state = "off" if before_enabled else "on"
     # Wait on the POST's own response rather than a fixed sleep: under a
     # loaded parallel run the server subprocess can take seconds to answer.
     with page.expect_response(
             lambda resp: resp.request.method == "POST"
-            and app.QUICK_DISPLAY_ROUTE in resp.url,
+            and quick_route in resp.url,
             timeout=30000) as response_info:
         page.evaluate(
             "url => fetch(url, {method: 'POST', credentials: 'same-origin',"
@@ -126,7 +132,7 @@ def test_same_origin_quick_switch_and_settings_save_still_work(app_server, page,
             " + '&csrf_token=' + encodeURIComponent("
             "document.querySelector('input[name=\"csrf_token\"]').value)})"
             % (app.QUICK_FETCH_HEADER_VALUE, next_state, app.layout.DEVICE_ROUTE),
-            app.QUICK_DISPLAY_ROUTE)
+            quick_route)
     assert response_info.value.status < 400, (
         "the same-origin quick-switch POST was refused with %d — the SEC-03 "
         "gate must allow a matching Origin + Sec-Fetch-Site: same-origin "
@@ -135,7 +141,7 @@ def test_same_origin_quick_switch_and_settings_save_still_work(app_server, page,
     deadline = time.time() + 10.0
     changed = False
     while time.time() < deadline:
-        if (device_config.load_device_config(app_server.state_dir)["display_enabled"]
+        if (device_config.load_device_config(app_server.frame_dir)["display_enabled"]
                 != before_enabled):
             changed = True
             break
@@ -148,8 +154,8 @@ def test_same_origin_quick_switch_and_settings_save_still_work(app_server, page,
     # it uses its own scripts-blocked context via the guarded `new_context` factory from
     # companion/conftest.py.
     result = _persist_without_js(
-        new_context, app_server.base_url(), "/fleet?frame=live",
+        new_context, app_server.base_url(), _frame_route(app_server),
         "wake_interval_min", "10",
-        lambda: (device_config.load_device_config(app_server.state_dir)["wake_interval_s"] or 0) // 60,
+        lambda: (device_config.load_device_config(app_server.frame_dir)["wake_interval_s"] or 0) // 60,
         restore=False, shows_back=False)
     assert str(result["stored"]) == "10"

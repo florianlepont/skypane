@@ -43,8 +43,8 @@ _HERO = """() => {
 
 def _seed(fleet):
     """Seeded flights and a check-in two minutes ago, so the next-update line (and its "i") shows."""
-    vp.seed_flight_card_variety(fleet.live.state_dir, False)
-    with history_db.open_db(fleet.live.state_dir) as conn:
+    vp.seed_flight_card_variety(fleet.live.frame_dir, False)
+    with history_db.open_db(fleet.live.frame_dir) as conn:
         history_db.record_device_health(
             conn, (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat(),
             battery_mv=4000, fw_version="1.0.0", boot_reason="wake", rssi="-60")
@@ -72,9 +72,13 @@ def long_name_app(module_app_server_factory):
     return holder
 
 
+def _seed_frame(state_dir):
+    seed_state_dir(state_dir)
+
+
 @pytest.fixture(scope="module")
 def admin_server(module_app_server_factory):
-    return module_app_server_factory(seed=seed_state_dir, fake_providers=True)
+    return module_app_server_factory(seed=_seed_frame, fake_providers=True)
 
 
 def _fleet_page(new_context, app, path, lang="en", **context_args):
@@ -187,7 +191,7 @@ def test_an_administrator_from_fleet_ends_on_fleet(new_context, rename_app):
     context = new_context(viewport=VIEWPORT_DESKTOP)
     page = context.new_page()
     _login(page, rename_app.server.base_url())
-    page.goto(rename_app.server.base_url() + "/fleet?frame=%s" % rename_app.fleet.live.id)
+    page.goto(rename_app.server.url("/fleet?frame=%s" % rename_app.fleet.live.id))
     page.wait_for_function(_SETTLED)
     field = RENAME_DIALOG + " input[name=name]"
     page.locator(".fleet-head a.fleet-icon-button[title=\"Rename\"]").click()
@@ -258,7 +262,7 @@ def test_tab_bar_labels_are_legible_and_uncramped(new_context, admin_server, vie
     context = new_context(viewport=viewport)
     page = context.new_page()
     _login(page, admin_server.base_url())
-    page.goto(admin_server.base_url() + "/")
+    page.goto(admin_server.url("/"))
     page.wait_for_function(_SETTLED)
     for theme in _in_both_themes(page):
         where = "%s %dpx" % (theme["theme"], viewport["width"])

@@ -22,6 +22,7 @@ from companion.browser.test_browser_ux_helpers import (
     seed_state_dir,
 )
 from server import device_config, history_db
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -56,10 +57,9 @@ def _assert_zone_arrangement(page, label):
     assert not page.locator(".home-battery").count(), label
 
 
-SCREEN_BUTTON = 'form[action="/quick/display"] button[role="switch"]'
+# The action sits under the frame's /devices/<id> prefix.
+SCREEN_BUTTON = 'form[action$="/quick/display"] button[role="switch"]'
 QUIET_PILL = ".home-pill--quiet"
-# The same switches under a frame prefix (a user's Home lives at /devices/<id>/).
-SCOPED_SCREEN_BUTTON = 'form[action$="/quick/display"] button[role="switch"]'
 FLASH = '.toast-region--flash .toast[role="status"]'
 
 
@@ -67,19 +67,21 @@ def _seed(state_dir):
     """A frame that checked in two minutes ago (so Home reads "Online"), screen on, no schedule."""
     seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=900)
-    with history_db.open_db(state_dir) as conn:
+        frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=False,
+        wake_interval_s=900)
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         history_db.record_device_health(
             conn, (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat(),
             battery_mv=4000, fw_version="1.0.0", boot_reason="wake", rssi="-60")
 
 
-def _open_home(new_context, base_url, lang, viewport):
+def _open_home(new_context, server, lang, viewport):
+    base_url = server.base_url()
     context = new_context(viewport=viewport)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     page = context.new_page()
     _login(page, base_url)
-    page.goto(base_url + layout.HOME_ROUTE)
+    page.goto(server.url(layout.HOME_ROUTE))
     page.locator("main").wait_for(state="visible")
     return context, page
 
@@ -104,7 +106,7 @@ def test_blocks_layout_targets_and_keyboard(
     and a Space press on the screen switch persists display_enabled=false in place and the title
     block follows with "Resting" """
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    context, page = _open_home(new_context, server, lang, viewport)
     try:
         page.locator('section[aria-labelledby="home-frame-state"]').wait_for(state="visible")
         _assert_zone_arrangement(page, viewport_name)
@@ -136,8 +138,8 @@ def test_blocks_layout_targets_and_keyboard(
             " === document.querySelector('.home-state__title').textContent.trim()"
             " && document.querySelector('.home-state--off')", timeout=15000)
         assert page.evaluate("() => window.__noReload === true")
-        assert urlsplit(page.url).path == layout.HOME_ROUTE
-        assert device_config.load_device_config(server.state_dir)["display_enabled"] is False
+        assert urlsplit(page.url).path == urlsplit(server.url(layout.HOME_ROUTE)).path
+        assert device_config.load_device_config(server.frame_dir)["display_enabled"] is False
         assert page.locator(SCREEN_BUTTON).get_attribute("aria-checked") == "false"
         assert page.locator(".home-state__title").inner_text().strip() == (
             "Resting" if lang == "en" else "Au repos")
@@ -150,7 +152,7 @@ def test_text_is_centred_in_every_pill_and_chip(new_context, make_app_server, vi
     """in every pill and chip the text's own box is centred on the capsule's centre line (within
     a pixel and a half), so a label never sits high or low in its box"""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "fr", viewport)
+    context, page = _open_home(new_context, server, "fr", viewport)
     try:
         offsets = page.evaluate(
             """() => [...document.querySelectorAll(
@@ -174,7 +176,7 @@ def test_clicking_the_row_toggles_the_switch(new_context, make_app_server):
     """the whole Screen pill is the tap target: a click on the pill's left edge, away from the
     track, still presses the switch (in place, no page load)"""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "en", VIEWPORT_PHONE)
+    context, page = _open_home(new_context, server, "en", VIEWPORT_PHONE)
     try:
         page.evaluate("() => { window.__noReload = true; }")
         page.locator(".home-switch--on").first.click(position={"x": 8, "y": 22})
@@ -184,7 +186,7 @@ def test_clicking_the_row_toggles_the_switch(new_context, make_app_server):
         page.wait_for_function(
             "() => !document.querySelector('[data-quick-region][data-pending]')", timeout=15000)
         assert page.evaluate("() => window.__noReload === true")
-        assert device_config.load_device_config(server.state_dir)["display_enabled"] is False
+        assert device_config.load_device_config(server.frame_dir)["display_enabled"] is False
     finally:
         context.close()
 
@@ -199,10 +201,10 @@ def test_battery_is_read_on_health_not_on_the_personal_home(new_context, make_ap
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.locator(".home-state").wait_for(state="visible")
         assert page.locator(".home-battery").count() == 0
-        page.goto(server.base_url() + "/fleet?frame=live&view=battery")
+        page.goto(server.base_url() + "/fleet?frame=%s&view=battery" % server.frame_id)
         row = page.locator('div.health-row[id$="battery"]')
         row.wait_for(state="visible")
         assert "battery" in row.inner_text().lower()
@@ -216,13 +218,13 @@ def test_screen_switch_with_scripts_blocked(new_context, make_app_server):
     """with JavaScript disabled the Screen pill's switch still posts, persists, redirects to Home
     and shows the flash plus the flipped switch"""
     server = make_app_server(seed=_seed, fake_providers=True)
-    with _no_js_page(new_context, server.base_url(), layout.HOME_ROUTE) as page:
+    with _no_js_page(new_context, server, layout.HOME_ROUTE) as page:
         assert page.locator(SCREEN_BUTTON).get_attribute("aria-checked") == "true"
         with page.expect_navigation():
             page.locator(SCREEN_BUTTON).click()
-        assert page.url == server.base_url() + "/?flash=display_off"
+        assert page.url == server.url(layout.HOME_ROUTE) + "?flash=display_off"
         assert page.locator(FLASH).count() == 1
-        assert device_config.load_device_config(server.state_dir)["display_enabled"] is False
+        assert device_config.load_device_config(server.frame_dir)["display_enabled"] is False
         assert page.locator(SCREEN_BUTTON).get_attribute("aria-checked") == "false"
 
 
@@ -233,9 +235,10 @@ def _seed_checkin(minutes_ago, battery_mv):
     def seed(state_dir):
         seed_state_dir(state_dir)
         device_config.save_device_config(
-            state_dir, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=300)
+            frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=False,
+            wake_interval_s=300)
         ts = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
-        with history_db.open_db(state_dir) as conn:
+        with history_db.open_db(frame_dir(state_dir)) as conn:
             history_db.record_device_health(
                 conn, ts.isoformat(), battery_mv=battery_mv, fw_version="1.0.0",
                 boot_reason="wake", rssi="-60")
@@ -244,36 +247,36 @@ def _seed_checkin(minutes_ago, battery_mv):
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("viewport_name,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
-@pytest.mark.parametrize("minutes_ago,battery_mv,wording,amber", [
+@pytest.mark.parametrize("minutes_ago,battery_mv,wording,silent", [
     (2, 4100, "Next refresh in", False),
-    (16, 3700, None, True),
-    (30, 3381, None, True),
+    (16, 3700, "Last contact", True),
+    (30, 3381, "Last contact", True),
 ])
 def test_late_states_fit_every_viewport_without_a_battery_block(
         new_context, make_app_server, scheme, viewport_name, viewport,
-        minutes_ago, battery_mv, wording, amber):
-    """on time keeps its next-update line; late and long overdue say it once, in the notification
-    above the hero, with no second "Update overdue" line; only the on-time one keeps
-    the green dot, a late or long overdue frame turns the dot amber, and none of them links to a
-    Health page; the personal Home carries no battery block for an administrator, the zones
-    arrange for the card's width, and nothing overflows"""
+        minutes_ago, battery_mv, wording, silent):
+    """on time keeps its next-update line and the green dot; a frame silent for more than twice
+    its wake interval reads "No contact" with a red dot and the last-contact line (never an
+    "Update overdue" line), and none of them links to a Health page; the personal Home carries no
+    battery block for an administrator, the zones arrange for the card's width, and nothing
+    overflows"""
     server = make_app_server(seed=_seed_checkin(minutes_ago, battery_mv), fake_providers=True)
     context = new_context(viewport=viewport, color_scheme=scheme)
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.locator(".home-state").wait_for(state="visible")
-        if wording is not None:
-            assert wording in page.locator(".home-state__next").inner_text()
-        else:
-            assert page.locator(".home-state__next").count() == 0
+        assert wording in page.locator(".home-state__next").inner_text()
+        if silent:
             assert "Update overdue" not in page.locator("main").inner_text()
             assert page.locator(".home-facts").inner_text().strip() != ""
-        assert page.locator(".home-state__dot.dot--warn").count() == (1 if amber else 0)
+            assert page.locator(".home-state__dot.dot--error").count() == 1
+            assert "home-state--error" in page.locator(".home-state").get_attribute("class")
+        else:
+            assert page.locator(".home-state__dot.dot--ok").count() == 1
+        assert page.locator(".home-state__dot.dot--warn").count() == 0
         assert page.locator('.home-state a[href$="/health"]').count() == 0
-        if amber:
-            assert "home-state--warn" in page.locator(".home-state").get_attribute("class")
         _assert_zone_arrangement(page, "%s/%s" % (viewport_name, minutes_ago))
         overflow = _assert_no_page_overflow(
             page, "home/%s/%s/%s" % (scheme, viewport_name, minutes_ago), viewport["width"])
@@ -306,7 +309,7 @@ def test_cadence_tooltip_opens_on_hover_and_keyboard_focus(
     keyboard focus with the interval sentence, stays inside the viewport and the status card
     (including at 360px) and the page does not overflow while it is open"""
     server = make_app_server(seed=_seed_checkin(2, 4100), fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    context, page = _open_home(new_context, server, lang, viewport)
     try:
         button, bubble = page.locator(INFO_BUTTON), page.locator(INFO_BUBBLE)
         box = button.bounding_box()
@@ -342,7 +345,7 @@ def test_cadence_tooltip_is_legible_in_both_themes(new_context, make_app_server,
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.locator(INFO_BUTTON).focus()
         assert page.locator(INFO_BUBBLE).is_visible()
         ratio = page.evaluate(
@@ -390,7 +393,7 @@ def test_status_dot_halo_pulses_and_reduced_motion_stops_it(new_context, make_ap
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.locator(".home-state__dot").wait_for(state="visible")
         animation = _dot_animation(page)
         assert animation["name"] == "skypane-dot-halo" and animation["duration"] == "3.2s", animation
@@ -406,7 +409,7 @@ def test_status_dot_halo_pulses_and_reduced_motion_stops_it(new_context, make_ap
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.locator(".home-state__dot").wait_for(state="visible")
         assert _dot_animation(page)["name"] == "none"
     finally:
@@ -419,9 +422,9 @@ def test_resting_dot_does_not_pulse(new_context, make_app_server):
 
     def seed(state_dir):
         fresh(state_dir)
-        device_config.save_device_config(state_dir, display_enabled=False)
+        device_config.save_device_config(frame_dir(state_dir), display_enabled=False)
     server = make_app_server(seed=seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "en", VIEWPORT_PHONE)
+    context, page = _open_home(new_context, server, "en", VIEWPORT_PHONE)
     try:
         assert page.locator(".home-state__dot.dot--off").count() == 1
         assert page.locator(".home-state__dot").get_attribute("aria-label") == "Resting"
@@ -453,13 +456,13 @@ def test_dark_theme_unchecked_switch_thumb_stands_out_from_its_track(new_context
     3:1), not a dark-on-dark circle"""
     def seed_screen_off(state_dir):
         _seed(state_dir)
-        device_config.save_device_config(state_dir, display_enabled=False)
+        device_config.save_device_config(frame_dir(state_dir), display_enabled=False)
     server = make_app_server(seed=seed_screen_off, fake_providers=True)
     context = new_context(viewport=VIEWPORT_DESKTOP, color_scheme="dark")
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         assert page.locator(SCREEN_BUTTON).get_attribute("aria-checked") == "false"
         ratio = _contrast(page, SCREEN_BUTTON + " .switch__thumb", SCREEN_BUTTON + " .switch__track")
         assert ratio >= 3, ratio
@@ -472,7 +475,7 @@ def test_dark_theme_unchecked_switch_thumb_stands_out_from_its_track(new_context
 def test_the_quiet_hours_pill_is_a_44px_target_at_every_width(
         new_context, make_app_server, lang, viewport_name, viewport):
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    context, page = _open_home(new_context, server, lang, viewport)
     try:
         link = page.locator(QUIET_PILL)
         link.wait_for(state="visible")
@@ -509,19 +512,19 @@ def test_quiet_hours_pill_opens_the_dialog_from_the_keyboard(
     """the Quiet hours pill is a keyboard-focusable link; activating it opens the Quiet hours
     dialog on its title and changes nothing; Escape closes it and returns focus to the pill"""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "en", viewport)
+    context, page = _open_home(new_context, server, "en", viewport)
     try:
         link = page.locator(QUIET_PILL)
         link.focus()
         page.wait_for_function(
             "() => document.activeElement && document.activeElement.matches('.home-pill--quiet')")
         assert _has_visible_focus_indicator(page, QUIET_PILL)
-        before = device_config.load_device_config(server.state_dir)
+        before = device_config.load_device_config(server.frame_dir)
         page.keyboard.press("Enter")
         page.wait_for_function(
             "() => document.querySelector('#dlg-quiet-hours').open"
             " && document.activeElement.matches('#dlg-quiet-hours .modal__title')", timeout=10000)
-        assert device_config.load_device_config(server.state_dir) == before
+        assert device_config.load_device_config(server.frame_dir) == before
         page.keyboard.press("Escape")
         page.wait_for_function(
             "() => !document.querySelector('#dlg-quiet-hours').open"
@@ -539,7 +542,7 @@ def _seed_user_fleet(mode):
     """A provisioned fleet (user A owns two frames) whose first frame is fresh, never seen,
     long silent or switched off, by `mode`."""
     def seed(state_dir):
-        fleet = provision_fleet(state_dir, legacy_live=True)
+        fleet = provision_fleet(state_dir)
         directory = device_dir(state_dir, fleet.a1)
         stamp = {"fresh": datetime.now(timezone.utc).isoformat(), "silent": STALE_TS}.get(mode)
         if stamp is not None:
@@ -621,7 +624,7 @@ def test_user_home_layout_has_the_frame_button_first_and_no_battery_tile(
         # The title is the frame name inside the title block: the frame button is above or level
         # with it, and the pills and the strip come after.
         assert tops[0] <= tops[1] <= tops[2] < tops[3] < tops[4]
-        for selector in (SCOPED_SCREEN_BUTTON, ".home-pill--switch"):
+        for selector in (SCREEN_BUTTON, ".home-pill--switch"):
             box = page.locator(selector).bounding_box()
             assert box["height"] >= 44 and box["x"] + box["width"] <= viewport["width"]
         assert page.locator('.home-state a[href$="/health"]').count() == 0
@@ -651,7 +654,7 @@ def test_a_switch_flips_in_place_and_the_state_regions_follow(new_context, make_
     survives, no navigation happens), the switch, the title block and the saved config all change,
     and pressing it again restores them"""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "en", VIEWPORT_PHONE)
+    context, page = _open_home(new_context, server, "en", VIEWPORT_PHONE)
     try:
         _wait_controls_settled(page)
         navigations = []
@@ -663,12 +666,12 @@ def test_a_switch_flips_in_place_and_the_state_regions_follow(new_context, make_
             " && document.querySelector('.home-state__title').textContent.trim() === 'Resting'",
             timeout=15000)
         assert page.get_attribute(SCREEN_BUTTON, "aria-checked") == "false"
-        assert device_config.load_device_config(server.state_dir)["display_enabled"] is False
+        assert device_config.load_device_config(server.frame_dir)["display_enabled"] is False
         page.locator(SCREEN_BUTTON).click()
         page.wait_for_function(
             "() => document.querySelector('.home-state__title').textContent.trim() === 'Online'"
             " && !document.querySelector('[data-quick-region][data-pending]')", timeout=15000)
-        assert device_config.load_device_config(server.state_dir)["display_enabled"] is True
+        assert device_config.load_device_config(server.frame_dir)["display_enabled"] is True
         assert page.evaluate("() => window.__noReload === true")
         assert navigations == []
     finally:
@@ -679,7 +682,7 @@ def test_a_refused_switch_flips_back_and_says_so(new_context, make_app_server):
     """when the server answers with anything but 204 the switch returns to what it was and the
     failure toast appears, still without a page load"""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "en", VIEWPORT_DESKTOP)
+    context, page = _open_home(new_context, server, "en", VIEWPORT_DESKTOP)
     try:
         _wait_controls_settled(page)
         page.route("**/quick/display", lambda route: route.fulfill(status=500, body="no"))
@@ -689,7 +692,7 @@ def test_a_refused_switch_flips_back_and_says_so(new_context, make_app_server):
             "() => !!document.querySelector('.toast-region [role=alert], .toast-region .toast')",
             timeout=15000)
         assert page.get_attribute(SCREEN_BUTTON, "aria-checked") == "true"
-        assert device_config.load_device_config(server.state_dir)["display_enabled"] is True
+        assert device_config.load_device_config(server.frame_dir)["display_enabled"] is True
         assert page.evaluate("() => window.__noReload === true")
     finally:
         context.close()

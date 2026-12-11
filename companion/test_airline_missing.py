@@ -48,9 +48,12 @@ def _put_picture(state_dir, key):
 @pytest.fixture
 def missing(tmp_path):
     state_dir = str(tmp_path / "state")
-    server = InProcessAppServer(state_dir)
+    server = InProcessAppServer(state_dir, default_frame=False)
     fx.seed_fleet(state_dir)
-    _seed_sightings(state_dir, SIGHTINGS)
+    # The editor reads the frame its plain path stands for, so the sightings
+    # and pictures belong in that frame's own directory.
+    frame_dir = server.frame_dir
+    _seed_sightings(frame_dir, SIGHTINGS)
     cookie = fx.admin_cookie(state_dir)
 
     def get(lang="en"):
@@ -60,7 +63,7 @@ def missing(tmp_path):
         return raw.decode("utf-8")
 
     get.server, get.cookie = server, cookie
-    yield state_dir, get
+    yield frame_dir, get
     server.stop()
 
 

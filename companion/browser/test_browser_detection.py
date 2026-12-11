@@ -43,23 +43,26 @@ MODE_AREA_LABEL = "label:has(#place-mode-area)"
 
 
 def _seed(detection=None):
-    """A seed(state_dir) callback: the signed-in administrator owns one in-France location
-    named Home, and `detection`, when given, is the stored setting."""
+    """A seed(state_dir) callback: the signed-in administrator owns one frame and one in-France
+    location named Home, and `detection`, when given, is the stored setting."""
     def seed(state_dir):
         session_cookie_for_state_dir(state_dir)
         conn = fleet_db.connect(state_dir)
         try:
             owner = fleet_db.get_user_by_email(conn, TEST_ADMIN_EMAIL)["id"]
             fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
-            fleet_db.add_device(
+            device_id = fleet_db.add_device(
                 conn, "aa:bb:cc:00:00:04", "d" * 64, hardware.LEGACY_KEY, owner,
-                name="Live frame", state_path=device_dirs.LIVE_STATE_PATH)
+                name="Test frame")
             fleet_db.add_location(conn, "Home", 48.8566, 2.3522, "Europe/Paris",
                                   owner_user_id=owner)
         finally:
             conn.close()
+        profile = hardware.REGISTRY[hardware.LEGACY_KEY]
+        frame = device_dirs.provision_device_dir(
+            state_dir, device_id, profile.width, profile.height)
         if detection is not None:
-            device_config.save_device_config(state_dir, detection=detection)
+            device_config.save_device_config(frame, detection=detection)
     return seed
 
 
@@ -67,8 +70,13 @@ SAVED_RUNWAY = {"mode": "runway", "airport": CDG, "runway": CDG_RUNWAY}
 SAVED_POSITION = {"mode": "position", "radius_km": 7}
 
 
+def _scoped(server, route):
+    """`route` as the frame-scoped path the server serves it at (no origin)."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _stored(server):
-    return device_config.load_device_config(server.state_dir).get("detection")
+    return device_config.load_device_config(server.frame_dir).get("detection")
 
 
 def _place(server):
@@ -81,7 +89,7 @@ def _place(server):
 
 
 def _config_bytes(server):
-    path = device_config.device_config_path(server.state_dir)
+    path = device_config.device_config_path(server.frame_dir)
     if not os.path.exists(path):
         return None
     with open(path, "rb") as handle:
@@ -113,7 +121,7 @@ def test_no_js_filter_pick_save_360(new_context, make_app_server, lang, search_b
     are read back from disk, and the fallback explanation and the open details card show."""
     server = make_app_server(seed=_seed(), fake_providers=True)
     base_url = server.base_url()
-    with _no_js_page(new_context, base_url, "/detection?mode=runway", viewport=VIEWPORT_MIN_SUPPORTED,
+    with _no_js_page(new_context, base_url, _scoped(server, "/detection?mode=runway"), viewport=VIEWPORT_MIN_SUPPORTED,
                      cookies=_lang(base_url, lang)) as page:
         if not page.is_visible(".place-fallback") or page.is_visible("#place-map"):
             raise AssertionError("the no-script fallback is not what shows")
@@ -144,7 +152,7 @@ def test_no_js_typed_coordinates_save_in_area_mode(new_context, make_app_server)
     """Scripts blocked: latitude, longitude, label, radius and time zone typed into the fields
     and saved in the area mode store the same data the map would."""
     server = make_app_server(seed=_seed(), fake_providers=True)
-    with _no_js_page(new_context, server.base_url(), "/detection",
+    with _no_js_page(new_context, server.base_url(), _scoped(server, "/detection"),
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.click(MODE_AREA_LABEL)
         page.fill("#place-lat", "43.2965")
@@ -170,7 +178,7 @@ def test_native_validation_never_blocks_a_save_with_the_other_modes_fields_inval
     while no runway is checked: the form is novalidate and only the posted mode is checked."""
     server = make_app_server(seed=_seed(SAVED_RUNWAY), fake_providers=True)
     base_url = server.base_url()
-    with _no_js_page(new_context, base_url, "/detection", viewport=VIEWPORT_MIN_SUPPORTED) as page:
+    with _no_js_page(new_context, base_url, _scoped(server, "/detection"), viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.click(MODE_AREA_LABEL)
         page.fill("#place-radius", "99")
         page.click(MODE_RUNWAY_LABEL)
@@ -181,7 +189,7 @@ def test_native_validation_never_blocks_a_save_with_the_other_modes_fields_inval
     expected = {"mode": "runway", "airport": CDG, "runway": OTHER_CDG_RUNWAY}
     if _stored(server) != expected:
         raise AssertionError("disk holds %r, expected %r" % (_stored(server), expected))
-    with _no_js_page(new_context, base_url, "/detection", viewport=VIEWPORT_MIN_SUPPORTED) as page:
+    with _no_js_page(new_context, base_url, _scoped(server, "/detection"), viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.click(MODE_AREA_LABEL)
         page.fill("#place-lat", "43.3")
         page.fill("#place-lon", "5.4")
@@ -209,7 +217,7 @@ def test_missing_value_inline_error_per_mode(
     server = make_app_server(seed=_seed(seed_detection), fake_providers=True)
     base_url = server.base_url()
     before = _config_bytes(server)
-    with _no_js_page(new_context, base_url, route, viewport=VIEWPORT_MIN_SUPPORTED) as page:
+    with _no_js_page(new_context, base_url, _scoped(server, route), viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.click(mode_label)
         if name.startswith("latitude") or name.startswith("radius"):
             page.fill("#place-lat", "43.3")
@@ -237,7 +245,7 @@ def test_search_button_is_not_accent_and_44px(new_context, make_app_server, view
     carries, and is at least 44 px tall at both widths."""
     server = make_app_server(seed=_seed(), fake_providers=True)
     with _no_js_page(
-            new_context, server.base_url(), "/detection?mode=runway", viewport=viewport) as page:
+            new_context, server.base_url(), _scoped(server, "/detection?mode=runway"), viewport=viewport) as page:
         search = page.evaluate(_STYLE_PROBE, SEARCH_BUTTON)
         save = page.evaluate(_STYLE_PROBE, SAVE)
     if save["bg"] in ("rgba(0, 0, 0, 0)", "transparent"):
@@ -266,7 +274,7 @@ def test_accent_budget(new_context, make_app_server):
                "sidebar-link--active", "frame-row__icon", "tab-bar__pill", "tab-bar__slider",
                "theme-option--active", "link-card__icon")
     for route in ("/detection?q=lf", "/detection?airport=%s&mode=runway" % CDG):
-        with _no_js_page(new_context, server.base_url(), route,
+        with _no_js_page(new_context, server.base_url(), _scoped(server, route),
                          viewport=VIEWPORT_MIN_SUPPORTED) as page:
             accent = page.evaluate(_STYLE_PROBE, SAVE)["bg"]
             painted = page.evaluate(probe, accent)
@@ -293,7 +301,7 @@ def _open(new_context, server, route="/detection", lang=None, viewport=VIEWPORT_
         dialog.accept()
 
     page.on("dialog", on_dialog)
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     if route.startswith("/detection"):
         page.wait_for_function(
             "() => document.documentElement.classList.contains('map-ready')", timeout=15000)

@@ -7,7 +7,7 @@ import pytest
 
 from skypane_live_state import seed_live_like_state
 from companion import app, device_scope, prefs
-from companion_app_server import http_request
+from companion_app_server import InProcessAppServer, http_request
 from server import fleet_db, fleet_sessions, history_db
 
 
@@ -18,8 +18,9 @@ def _english():
 
 
 @pytest.fixture
-def served(app_server_in_process):
-    server = app_server_in_process
+def served(tmp_path):
+    # No default frame: the seeded frame is the only one in the fleet.
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
     seeded = seed_live_like_state(server.state_dir)
     conn = fleet_db.connect(server.state_dir)
     try:
@@ -29,7 +30,8 @@ def served(app_server_in_process):
             principal="user", now=app._now())
     finally:
         conn.close()
-    return server, seeded
+    yield server, seeded
+    server.stop()
 
 
 def _get(server, path):
@@ -46,7 +48,7 @@ def _dots(page):
 
 def test_the_default_device_is_the_migrated_frame(served):
     server, seeded = served
-    device = device_scope.live_device(server.state_dir)
+    device = device_scope.default_device(server.state_dir)
     assert device.id == seeded.device_id
     assert device.state_dir == seeded.frame_dir
 

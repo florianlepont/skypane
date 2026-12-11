@@ -59,6 +59,11 @@ def _read(path):
         return fh.read()
 
 
+def _read_or_none(path):
+    """The file's bytes, or None when it does not exist."""
+    return _read(path) if os.path.exists(path) else None
+
+
 def _seed(state_dir, with_pending):
     live = seed_live_like_state(state_dir)
     if with_pending:
@@ -136,14 +141,15 @@ def test_pending_and_retired_answers_have_the_live_keys(pending_world):
 
 def test_pending_enrol_and_display_write_no_legacy_or_root_image(pending_world):
     state_dir, live, server = pending_world
-    legacy_before = {n: _read(os.path.join(state_dir, n)) for n in LEGACY_FILES}
+    legacy_before = {n: _read_or_none(os.path.join(state_dir, n)) for n in LEGACY_FILES}
     img_before = os.path.exists(os.path.join(state_dir, "img"))
     status, doc = server.setup(PENDING_MAC, PENDING_SECRET_HEX)
     assert status == 200
     for _ in range(2):
         status, _ = server.display(doc["device_token"], POLL_HEADERS)
         assert status == 200
-    assert {n: _read(os.path.join(state_dir, n)) for n in LEGACY_FILES} == legacy_before
+    assert {
+        n: _read_or_none(os.path.join(state_dir, n)) for n in LEGACY_FILES} == legacy_before
     assert os.path.exists(os.path.join(state_dir, "img")) == img_before
     assert not img_before
     assert os.listdir(os.path.join(state_dir, "pairing"))

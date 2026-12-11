@@ -5,6 +5,7 @@ selected against unselected contrast in every segmented control, 44px tap target
 inside its track with distinct on and off colours, and no overlap between siblings."""
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 import fleet_console_support as fx
 from companion import auth
@@ -324,7 +325,7 @@ def _admin_page(new_context, server, path, lang="fr", width=390):
          "sameSite": "Strict"},
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(SETTLED, timeout=10000)
     return context, page
 
@@ -376,7 +377,9 @@ def test_the_wake_interval_field_is_wide_enough_for_its_widest_value(new_context
 def test_the_empty_flights_search_keeps_its_chips_and_a_standard_clear(
         new_context, module_app_server_factory):
     import companion.test_view_pages_helpers as vp
-    server = module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    server = module_app_server_factory(
+        seed=lambda state_dir: vp.seed_flight_card_variety(frame_dir(state_dir)),
+        fake_providers=True)
     context, page = _admin_page(new_context, server, "/flights?q=zzzzqq", lang="en")
     try:
         result = page.evaluate(

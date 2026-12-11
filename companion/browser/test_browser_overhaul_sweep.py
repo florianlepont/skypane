@@ -38,7 +38,8 @@ from companion.browser.test_browser_ux_helpers import (
 from provisioned_fleet import (
     ADMIN_EMAIL, USER_A_EMAIL, USER_B_EMAIL, device_dir, provision_fleet)
 from companion_app_server import session_cookie_for_state_dir
-from server import fleet_db, hardware, history_db
+from skypane_default_frame import frame_dir
+from server import device_dirs, fleet_db, hardware, history_db
 from server.plane import colour_rules, manual_resolutions
 
 pytestmark = pytest.mark.browser
@@ -190,7 +191,6 @@ def _slug(device_id):
 
 
 def _seed(state_dir):
-    seed_state_dir(state_dir)
     seed = fx.seed_fleet(state_dir)
     conn = fleet_db.connect(state_dir)
     try:
@@ -199,10 +199,16 @@ def _seed(state_dir):
         fleet_db.add_device(
             conn, "aa:bb:cc:00:00:09", fx.SECRET_HASH, hardware.LEGACY_KEY,
             seed.owner_id, name="Attic office", state_path="auto")
+        attic_id = conn.execute(
+            "SELECT id FROM devices WHERE name = 'Attic office'").fetchone()["id"]
     finally:
         conn.close()
-    assert colour_rules.add_rule(state_dir, *RULE, "white") == colour_rules.ADD_OK_NEW
-    manual_resolutions.add_entry(state_dir, "ZZZ", "Zed Air")
+    device_dirs.provision_device_dir(state_dir, attic_id, 2, 2)
+    # The frame a plain page path stands for (the first by name) holds the fixture data.
+    seed_state_dir(state_dir)
+    shown = frame_dir(state_dir)
+    assert colour_rules.add_rule(shown, *RULE, "white") == colour_rules.ADD_OK_NEW
+    manual_resolutions.add_entry(shown, "ZZZ", "Zed Air")
 
 
 @pytest.fixture(scope="module")
@@ -221,10 +227,12 @@ def _ids(server):
         owned = conn.execute("SELECT id FROM devices WHERE name = 'Kitchen'").fetchone()["id"]
         owner = fleet_db.get_user_by_email(conn, fx.OWNER_EMAIL)["id"]
         pending = fleet_db.get_pending_by_mac(conn, fx.MAC_PENDING)["id"]
+        admin_frame = conn.execute(
+            "SELECT id FROM devices WHERE mac = ?", (fx.MAC_LIVE,)).fetchone()["id"]
     finally:
         conn.close()
     return {
-        "pending": pending, "owned": owned, "slug": _slug(owned), "owner_user": owner,
+        "pending": pending, "owned": owned, "admin_frame": admin_frame, "slug": _slug(owned), "owner_user": owner,
         "rule_dialog": "remove-look-%s-%s" % (RULE[0], _digest(RULE[1]))}
 
 
@@ -242,7 +250,7 @@ CASES = (
     _case("admin", "/audit", None, "audit"),
     _case("admin", "/update", None, "releases"),
     _case("admin", "/account", None, "admin-account"),
-    _case("admin", "/", None, "admin-home"),
+    _case("admin", "/devices/{admin_frame}/", None, "admin-home"),
     _case("admin", "/display", None, "admin-display"),
     _case("admin", "/display/special-looks", None, "admin-display-special-looks"),
     _case("admin", "/display/calendar", None, "admin-display-calendar"),
@@ -251,12 +259,12 @@ CASES = (
     _case("admin", "/fleet?frame={owned}&view=battery", None, "admin-health"),
     _case("admin", "/flights", None, "admin-flight-history"),
     _case("owner", "/devices/{owned}/flights", None, "user-flight-history"),
-    _case("admin", "/detection", None, "admin-location"),
+    _case("admin", "/devices/{admin_frame}/detection", None, "admin-location"),
     _case("admin", "/airlines", None, "admin-collection"),
     _case("admin", "/airlines/manage", None, "admin-airline-editor"),
     _case("admin", "/display/special-looks", "{rule_dialog}", "remove-special-look-dialog"),
     _case("admin", "/users", "dlg-delete-user-{owner_user}", "users-delete-dialog"),
-    _case("admin", "/", "dlg-quiet-hours", "admin-quiet-hours-dialog"),
+    _case("admin", "/devices/{admin_frame}/", "dlg-quiet-hours", "admin-quiet-hours-dialog"),
     _case("owner", "/devices/{owned}/", None, "user-home"),
     _case("owner", "/devices/{owned}/", "dlg-quiet-hours", "quiet-hours-dialog"),
     _case("owner", "/devices/{owned}/display", None, "user-display"),
@@ -302,7 +310,7 @@ def _open(new_context, server, persona, path, dialog, viewport, lang, scheme, to
         {"name": auth.UI_THEME_COOKIE_NAME, "value": scheme, "url": server.base_url()}])
     Hosts(context)
     page = context.new_page()
-    url = server.base_url() + path.format(**ids)
+    url = server.url(path.format(**ids))
     if dialog:
         url += "#" + dialog.format(**ids)
     page.goto(url)
@@ -384,7 +392,7 @@ def test_the_fleet_page_keeps_its_name_in_the_navigation_and_the_tab_title(
 _SHARED = re.compile(
     r"^(SkyPane|Orly|Kitchen|Attic|Orly frame|Console|Audit|Distance|Station|Local|Total|"
     r"Version|Versions|Image|Illustration|Plus|Type|Description|Identification|Original|Information|Document|Action|"
-    r"Actions|Style|Airlines|Contact|Standard|Message|Notes?|Auto|Latitude|Longitude|XIAO ePaper|min|"
+    r"Actions|Style|Airlines|Contact|Standard|Message|Notes?|Auto|Latitude|Longitude|XIAO ePaper|min|\d+ min|"
     r"Air France|easyJet|Transavia|Ryanair|Confirmed|Rare|test|Emirates|FedEx Express|Finnair|"
     r"KLM Royal Dutch Airlines|Korean Air|Turkish Airlines)\b|^[A-Z0-9]{4} · |^(Paris-Orly Airport|Watching Runway)")
 
@@ -485,7 +493,7 @@ def test_the_desktop_sidebar_controls_have_44px_hit_areas(
 def test_the_overdue_home_card_has_no_health_pill_on_desktop(
         new_context, make_app_server, lang, scheme):
     def seed(state_dir):
-        fleet = provision_fleet(state_dir, legacy_live=True)
+        fleet = provision_fleet(state_dir)
         with history_db.open_db(device_dir(state_dir, fleet.a1)) as conn:
             history_db.record_device_health(
                 conn, "2026-01-01T00:00:00+00:00", battery_mv=4000, fw_version="1.0.0",
@@ -542,16 +550,14 @@ def _record_check_in(directory, minutes_ago, millivolts=4000):
 
 def _seed_notice_fleet(state_dir, state, administrator):
     """A provisioned fleet whose first frame is in `state` (not_seen, low_battery or
-    no_contact) or whose live frame is overdue, user B co-managing the first frame; with
+    no_contact), user B co-managing the first frame; with
     `administrator` false every administrator is disabled, so no contact address exists."""
-    fleet = provision_fleet(state_dir, legacy_live=True)
+    fleet = provision_fleet(state_dir)
     directory = device_dir(state_dir, fleet.a1)
     if state == "low_battery":
         _record_check_in(directory, 0, millivolts=3381)
     elif state == "no_contact":
         _record_check_in(directory, 320)
-    elif state == "overdue":
-        _record_check_in(state_dir, 50)
     conn = fleet_db.connect(state_dir)
     try:
         fleet_db.add_co_manager(conn, fleet.a1, fleet.b_id, fleet.a_id)
@@ -562,14 +568,13 @@ def _seed_notice_fleet(state_dir, state, administrator):
     return fleet
 
 
-# state, an administrator exists, the people who see it. An overdue frame is the live
-# frame (a frame without a live feed that is overdue already reads as no contact).
+# state, an administrator exists, the people who see it. An overdue frame needs a wake
+# interval shorter than its offline limit, so only the unit tests render that state.
 NOTICE_STATES = (
     ("not_seen", True, ("owner", "co", "admin")),
     ("low_battery", True, ("owner", "co", "admin")),
     ("no_contact", True, ("owner", "co", "admin")),
     ("no_contact", False, ("owner", "co")),
-    ("overdue", True, ("admin",)),
 )
 NOTICE_CASES = [
     pytest.param(state, with_admin, who, id="%s%s-%s" % (
@@ -580,7 +585,6 @@ NOTICE_FIGURES = {
     "not_seen": (),
     "low_battery": (r"Frame battery at \d+%",),
     "no_contact": (r"Last contact \d+h ago",),
-    "overdue": (r"Last check-in \d+",),
 }
 NOTICE_PEOPLE = {
     "owner": USER_A_EMAIL, "co": USER_B_EMAIL, "admin": ADMIN_EMAIL}
@@ -610,7 +614,7 @@ def _open_notice(new_context, notice_servers, state, with_admin, who, viewport, 
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base},
         {"name": auth.UI_THEME_COOKIE_NAME, "value": scheme, "url": base}])
     page = context.new_page()
-    page.goto(base + ("/" if state == "overdue" else "/devices/%s/" % held["fleet"].a1))
+    page.goto(base + "/devices/%s/" % held["fleet"].a1)
     page.locator(NOTICE).wait_for(state="visible")
     _set_ui_theme(page, scheme)
     page.wait_for_function(FINITE_ANIMATIONS_DONE, timeout=10000)

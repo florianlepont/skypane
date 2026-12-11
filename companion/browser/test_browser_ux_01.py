@@ -12,6 +12,7 @@ server, so no xdist worker sees another test's leftover on-disk state.
 import pytest
 
 from place_map_support import Hosts
+from skypane_default_frame import frame_dir, seed_default_frame
 
 import companion.test_view_pages_helpers as vp
 from companion import auth
@@ -26,11 +27,22 @@ from companion.browser.test_browser_ux_helpers import (
 pytestmark = pytest.mark.browser
 
 
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
+
+
+def _seed_flights(state_dir):
+    seed_default_frame(state_dir)
+    vp.seed_flight_card_variety(frame_dir(state_dir))
+
+
 @pytest.fixture(scope="module")
 def pictured(module_app_server_factory):
     """Five flights that each have an archived render of their own: the Flights picture
     action exists only for a flight with a render, so the checks of that action need one."""
-    return module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    return module_app_server_factory(seed=_seed_flights, fake_providers=True)
 
 
 @pytest.fixture(scope="module")
@@ -63,7 +75,7 @@ def test_flights_picture_action_opens_by_keyboard_and_pointer(new_context, pictu
     try:
         page = context.new_page()
         _login(page, pictured.base_url())
-        page.goto(pictured.base_url() + "/flights")
+        page.goto(pictured.url("/flights"))
         rows = page.locator("table.data-table--flights tr[data-flight-row]")
         links = page.locator("table.data-table--flights a[data-view-panel-src]")
         rows.first.wait_for(state="visible")
@@ -128,7 +140,7 @@ def test_flights_mobile_cards_each_carry_a_picture_action_at_390_and_360(new_con
                     "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": pictured.base_url()}])
                 page = context.new_page()
                 _login(page, pictured.base_url())
-                page.goto(pictured.base_url() + "/flights")
+                page.goto(pictured.url("/flights"))
                 cards = page.locator("li.history-card")
                 cards.first.wait_for(state="visible")
                 where = "%s at %dpx" % (lang, viewport["width"])
@@ -172,13 +184,13 @@ def test_flights_picture_link_works_without_scripts(new_context, server):
     """With scripts blocked the picture action is still a real link: following it serves the
     archived render, not a script-only path.
     """
-    with _no_js_page(new_context, server.base_url(), "/flights") as page:
+    with _no_js_page(new_context, server.base_url(), _page_path(server, "/flights")) as page:
         link = page.locator("table.data-table--flights a[data-view-panel-src]").first
         link.wait_for(state="visible")
         href = link.get_attribute("href")
-        if not href or not href.startswith("/gallery/"):
+        if not href or not href.startswith("/devices/%s/gallery/" % server.frame_id):
             raise AssertionError("expected a real /gallery/ href, got %r" % (href,))
-        response = page.goto(server.base_url() + href)
+        response = page.goto(server.url(href))
         if response is None or response.status != 200 or "image/png" not in response.headers.get("content-type", ""):
             raise AssertionError("expected the link to serve the archived PNG, got %r" % (response,))
 
@@ -192,7 +204,7 @@ def test_airlines_table_renders_one_full_width_card_per_airline_at_390px(new_con
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines/manage")
+        page.goto(server.url("/airlines/manage"))
         page.locator("tbody.airline-group .airlines-row").first.wait_for(state="visible")
         page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
         rows = page.eval_on_selector_all(
@@ -222,7 +234,7 @@ def test_airlines_filter_bar_is_a_16px_search_pill_with_a_visible_quiet_count_at
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines/manage")
+        page.goto(server.url("/airlines/manage"))
         field = page.locator("[data-filter-input]")
         count = page.locator("[data-filter-count]").first
         field.wait_for(state="visible")
@@ -254,7 +266,7 @@ def test_the_no_js_floor_holds_for_the_fleet_state_and_system_views(new_context,
     System view renders its cards and carries no unresolved-prefix table (those prefixes are
     named in the Airlines table).
     """
-    with _no_js_page(new_context, server.base_url(), "/fleet?frame=live&view=battery") as page:
+    with _no_js_page(new_context, server.base_url(), _page_path(server, "/fleet?frame=%s&view=battery" % server.frame_id)) as page:
         rows = page.eval_on_selector_all("div.health-row", "els => els.length")
         if rows != 1:
             raise AssertionError(
@@ -282,7 +294,7 @@ def test_the_no_js_floor_holds_for_the_fleet_state_and_system_views(new_context,
         if hidden:
             raise AssertionError(
                 "expected every row body to be visible with scripts blocked, %d stayed empty" % (hidden,))
-    with _no_js_page(new_context, server.base_url(), "/fleet?view=system") as page:
+    with _no_js_page(new_context, server.base_url(), _page_path(server, "/fleet?view=system")) as page:
         cards = page.eval_on_selector_all(".sys-card .sys-card__head", "els => els.length")
         if cards < 4:
             raise AssertionError(
@@ -312,11 +324,11 @@ def test_display_reveal_and_persist_across_all_field_kinds(page, make_app_server
     theme_ids = device_config.THEME_IDS
 
     def on_disk():
-        return device_config.load_device_config(server.tmpdir)
+        return device_config.load_device_config(server.frame_dir)
 
     # 1. Theme chip (Frame colours card, form=-attached, rendered as a
     # sibling of <form id="settings-form">).
-    page.goto(base_url + "/display")
+    page.goto(server.url("/display"))
     target_theme = theme_ids[1]
     theme_sel = 'input[name="theme"][value="%s"]' % target_theme
     _click_control(page, theme_sel)
@@ -348,7 +360,7 @@ def test_device_reveal_and_persist_stays_in_step_with_display(page, make_app_ser
     server = make_app_server(seed=seed_state_dir, fake_providers=True)
     base_url = server.base_url()
     _login(page, base_url)
-    page.goto(base_url + "/fleet?frame=live")
+    page.goto(server.url("/fleet?frame=%s" % server.frame_id))
     wake_sel = 'input[name="wake_interval_min"]'
     before = page.eval_on_selector(wake_sel, "el => el.value")
     target = "30" if before != "30" else "60"
@@ -356,7 +368,7 @@ def test_device_reveal_and_persist_stays_in_step_with_display(page, make_app_ser
     _commit_field(page, wake_sel)
     _wait_for_bar(page)
     _save_via_bar(page)
-    stored = device_config.load_device_config(server.tmpdir)["wake_interval_s"]
+    stored = device_config.load_device_config(server.frame_dir)["wake_interval_s"]
     if stored != int(target) * 60:
         raise AssertionError(
             "expected the edited wake interval to reach disk, got %r" % (stored,))
@@ -384,7 +396,7 @@ def test_the_bar_hides_once_script_proves_live_then_reveals_on_edit_and_saves(pa
     base_url = server.base_url()
     _login(page, base_url)
 
-    page.goto(base_url + "/display")
+    page.goto(server.url("/display"))
     bar = page.locator("[data-dirty-bar]")
     # Script has proven itself live: the bar hides at init, on a page with no edits at all.
     if bar.is_visible():
@@ -406,7 +418,7 @@ def test_the_bar_hides_once_script_proves_live_then_reveals_on_edit_and_saves(pa
 
     # Clicking the bar's own Save persists to disk through a real navigation.
     _save_via_bar(page)
-    stored = device_config.load_device_config(server.tmpdir)["theme"]
+    stored = device_config.load_device_config(server.frame_dir)["theme"]
     if stored != target:
         raise AssertionError(
             "expected the theme edit to reach disk once the bar's own Save "
@@ -426,7 +438,7 @@ def test_leave_guard_arms_on_uncommitted_edit_and_stays_armed_through_commit(pag
     # shares the module's read-only server.
     base_url = server.base_url()
     _login(page, base_url)
-    page.goto(base_url + "/fleet?frame=live")
+    page.goto(server.url("/fleet?frame=%s" % server.frame_id))
 
     # a. Fresh load: disarmed.
     if _guard_armed(page):
@@ -468,7 +480,7 @@ def test_leave_guard_arms_on_uncommitted_edit_and_stays_armed_through_commit(pag
             "commits the edit — a committed change is unsaved until "
             "Enregistrer, not the retired auto-save contract where a commit "
             "disarmed the guard because it was already persisted")
-    stored = device_config.load_device_config(server.tmpdir)["wake_interval_s"]
+    stored = device_config.load_device_config(server.frame_dir)["wake_interval_s"]
     if stored == int(target) * 60:
         raise AssertionError(
             "the committed value already reached disk with no Save click — "
@@ -493,7 +505,7 @@ def test_the_leave_guard_re_arms_after_a_new_edit_following_cancel(page, server)
     """
     base_url = server.base_url()
     _login(page, base_url)
-    page.goto(base_url + "/display")
+    page.goto(server.url("/display"))
 
     # 1. Fresh load: disarmed, bar hidden.
     if _guard_armed(page):
@@ -553,7 +565,7 @@ def test_three_runway_cards_share_equal_columns_in_the_sheet_at_390px(new_contex
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/detection?airport=LFPO&mode=runway")
+        page.goto(server.url("/detection?airport=LFPO&mode=runway"))
         page.wait_for_load_state("networkidle")
         # The selected card carries a `transform: scale(...)`. A transform is reflected in
         # getBoundingClientRect() (the visual box) but not in the layout box, and this check is
@@ -667,7 +679,7 @@ def test_selecting_a_theme_chip_answers_and_moves_no_layout_box(new_context, ser
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
 
         probe = (

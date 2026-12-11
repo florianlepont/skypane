@@ -46,7 +46,8 @@ def test_the_resolve_panel_buttons_are_shared_buttons_without_scripts(
     server = make_app_server(seed=_seed, fake_providers=True)
     cookies = [{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}]
     with _no_js_page(
-            new_context, server.base_url(), ROUTE, viewport=viewport, cookies=cookies) as page:
+            new_context, server.base_url(), server.url(ROUTE)[len(server.base_url()):],
+            viewport=viewport, cookies=cookies) as page:
         _assert_shared_buttons(
             page.evaluate(_MEASURE, "[data-resolve-fallback]"), 2, tap_floor(page, 43.5))
 
@@ -62,7 +63,7 @@ def test_the_resolve_dialog_buttons_are_shared_buttons(
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines/manage")
+        page.goto(server.url("/airlines/manage"))
         row = page.locator(".airlines-missing__airline", has_text="Totally Novel Airline")
         row.locator(".airlines-missing__add").click()
         page.locator("#panel-lookup-dialog[open]").wait_for(state="visible")

@@ -368,7 +368,7 @@ def test_the_artwork_uploads_through_the_real_routes_for_an_airline_and_a_type(
     page.on("request", lambda request: requested.append(request.url))
     try:
         _open_types(page, IBERIA)
-        form = page.locator('form[action^="/illustration/iberia-airlines.png"]')
+        form = page.locator('form[action*="/illustration/iberia-airlines.png"]')
         assert "csrf_token" not in form.get_attribute("action")
         assert form.get_attribute("action").endswith("?default_type=A320")
         assert form.locator('input[name="csrf_token"]').get_attribute("value")
@@ -381,7 +381,7 @@ def test_the_artwork_uploads_through_the_real_routes_for_an_airline_and_a_type(
         page.wait_for_function(_SETTLED, timeout=15000)
         _settle(page, TRANSAVIA + " .airlines-expand > summary")
         page.locator(TRANSAVIA + " .airlines-expand > summary").click()
-        slot = 'form[action^="/illustration/transavia-france-a320.png"] input[type=file]'
+        slot = 'form[action*="/illustration/transavia-france-a320.png"] input[type=file]'
         page.locator(slot).wait_for(state="attached")
         with page.expect_navigation():
             page.locator(slot).set_input_files(png)
@@ -401,7 +401,7 @@ def test_a_refused_picture_names_its_airline_and_the_page_opens_on_that_row(
     context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED)
     try:
         _open_types(page, IBERIA)
-        form = page.locator('form[action^="/illustration/iberia-airlines.png"]')
+        form = page.locator('form[action*="/illustration/iberia-airlines.png"]')
         with page.expect_navigation():
             form.locator("input[type=file]").set_input_files(str(bad))
         page.locator(".toast").first.wait_for(state="visible")
@@ -588,7 +588,7 @@ def test_without_scripts_the_chevron_the_rename_dialog_and_the_upload_button_wor
         _settle(page, chevron)
         page.locator(chevron).click()
         page.locator(TRANSAVIA + " .airlines-subrow").first.wait_for(state="visible")
-        upload = TRANSAVIA + ' form[action^="/illustration/transavia-france-a320.png"] .airlines-art__upload'
+        upload = TRANSAVIA + ' form[action*="/illustration/transavia-france-a320.png"] .airlines-art__upload'
         assert page.locator(upload).is_visible()
         page.locator(FRANCE_MENU).click()
         page.locator(FRANCE + " .airlines-row .row-menu__panel a.row-menu__item").click()

@@ -17,10 +17,10 @@ import skypane_frame_set as built
 from companion import oidc
 from companion.browser.test_browser_console_helpers import (
     CONTROL_PX, CONTROLS_JS, RADII_JS, SHADOWS_JS, SWEPT_CONSOLE_ROUTES, ConsoleRig, assert_hit_area,
-    assert_same_drawing, backdrop_offenders, console_page, drawn_rects, same_drawing_label,
-    seed_console)
+    assert_same_drawing, backdrop_offenders, console_page, drawn_rects, same_drawing_label)
+from companion.browser.test_browser_ux_helpers import seed_state_dir
 from companion.console import prepare as console_prepare
-from server import device_config, fleet_db, fleet_ops
+from server import device_config, device_dirs, fleet_db, fleet_ops
 
 pytestmark = pytest.mark.browser
 
@@ -44,11 +44,15 @@ def rig(module_app_server_factory, tmp_path_factory):
     seeds, prepared = [], []
 
     def seed(state_dir):
-        seeds.append(seed_console(state_dir))
+        fleet = fx.seed_fleet(state_dir)
+        seeds.append(fleet)
+        live_dir = device_dirs.resolve_state_dir(
+            state_dir, device_dirs.state_path_for(fleet.live_id))
+        seed_state_dir(state_dir, frame=live_dir)
         # The live frame sits on a debugging period, so its page also draws the Debug mode row
         # and the warning field that the sweep checks for size, flatness, touch and French fit.
         device_config.save_device_config(
-            state_dir, wake_interval_s=60, redraw_interval_s=120,
+            live_dir, wake_interval_s=60, redraw_interval_s=120,
             redraw_debug_until_s=time.time() + 24 * 3600)
         built.publish_with_frame_set(state_dir, fp.RELEASE_TAG, fp.LIVE_TYPE, scratch / "scratch")
         crs.seed_release_pages(state_dir)

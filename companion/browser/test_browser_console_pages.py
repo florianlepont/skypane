@@ -9,12 +9,14 @@ import pytest
 
 import fleet_console_support as fx
 import frame_prep_browser_support as fp
+from provisioned_fleet import device_dir
+from skypane_default_frame import frame_dir
 import skypane_frame_set as built
 from companion import oidc
 from companion.browser.test_browser_console_helpers import (
     CONTROL_PX, ROW_PX, SUBHEADING_PX, ConsoleRig, assert_same_drawing, assert_touch_target,
     capture_computed, console_page, drawn_rects, px, seed_console, set_console_sheets_enabled)
-from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, seed_state_dir
 from companion.console import prepare as console_prepare
 import metrics_seed
 from server import fleet_db, fleet_ops, history_db
@@ -38,14 +40,15 @@ def _ago(**delta):
             - datetime.timedelta(**delta)).isoformat(timespec="seconds")
 
 
-def _seed(state_dir):
-    """A live pipeline and a route directory that failed, so System has a block that needs
-    attention and blocks that do not."""
+def _seed(root, frame):
+    """A live pipeline in `frame`'s directory and, at the state root, a route directory that failed, so System
+    has a block that needs attention and blocks that do not."""
+    state_dir = root
     now = datetime.datetime.now(datetime.timezone.utc)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
-    metrics_seed.seed_heartbeat(state_dir, state_dir, run=now.isoformat())
+    metrics_seed.seed_heartbeat(root, frame, run=now.isoformat())
     metrics_seed.seed_lookups(state_dir, _ago(hours=3), [("vrs", "found")] * 5)
     metrics_seed.seed_lookups(state_dir, _ago(hours=2), [("adsbdb", "failed")])
     metrics_seed.seed_events(state_dir, [{"ts": _ago(hours=1), "route_directory": "vrs"}])
@@ -61,7 +64,11 @@ def rig(module_app_server_factory, tmp_path_factory):
 
     def seed(state_dir):
         seeds.append(seed_console(state_dir))
-        _seed(state_dir)
+        live_dir = device_dir(state_dir, seeds[0].live_id)
+        seed_state_dir(state_dir, frame=live_dir)
+        # The System view reads the first frame by name; seed it as well as the live one.
+        for directory in {live_dir, frame_dir(state_dir)}:
+            _seed(state_dir, directory)
         built.publish_with_frame_set(state_dir, fp.RELEASE_TAG, fp.LIVE_TYPE, scratch / "scratch")
         conn = fleet_db.connect(state_dir)
         try:

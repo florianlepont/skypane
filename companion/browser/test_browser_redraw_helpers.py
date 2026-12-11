@@ -5,7 +5,7 @@ import animation_settle
 
 import fleet_console_support as fx
 from companion import auth
-from server import device_config
+from server import device_config, device_dirs, fleet_db
 from companion.browser.test_browser_ux_helpers import _login
 
 __test__ = False
@@ -24,15 +24,21 @@ def _plain(text):
 
 def _open(new_context, server, viewport, lang, redraw_s=None, debug_until_s=None):
     seed = fx.seed_fleet(server.state_dir)
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        frame = fleet_db.get_device(conn, seed.live_id)
+    finally:
+        conn.close()
     device_config.save_device_config(
-        server.state_dir, wake_interval_s=WAKE_S, redraw_interval_s=redraw_s,
+        device_dirs.resolve_state_dir(server.state_dir, frame["state_path"]),
+        wake_interval_s=WAKE_S, redraw_interval_s=redraw_s,
         redraw_debug_until_s=debug_until_s)
     context = new_context(viewport=viewport)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/fleet?tab=settings&frame=" + seed.live_id)
+    page.goto(server.url("/fleet?tab=settings&frame=" + seed.live_id))
     page.wait_for_function(_SETTLED, timeout=15000)
     page.locator(VALUE).wait_for(state="visible")
     return context, page

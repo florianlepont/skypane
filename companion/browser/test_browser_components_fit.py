@@ -122,7 +122,7 @@ def _open(new_context, server, width, theme, lang, wait=wait_until_measurable, *
          "sameSite": "Strict"},
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    page.goto(server.base_url() + "/components")
+    page.goto(server.url("/components"))
     wait(page)
     page.evaluate(HELPERS)
     return context, page

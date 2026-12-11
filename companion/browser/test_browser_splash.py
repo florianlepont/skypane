@@ -47,14 +47,15 @@ RUNNING_SPLASH_ANIMATIONS = (
 @pytest.fixture
 def server(make_app_server):
     from companion.browser.test_browser_ux_helpers import seed_state_dir
-    return make_app_server(seed=seed_state_dir, fake_providers=True)
+    return make_app_server(
+        seed=lambda state_dir: seed_state_dir(state_dir), fake_providers=True)
 
 
 def _home(new_context, server, wait_until="commit", **context_args):
     context = new_context(splash=True, **context_args)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + layout.HOME_ROUTE, wait_until=wait_until)
+    page.goto(server.url(layout.HOME_ROUTE), wait_until=wait_until)
     return context, page
 
 
@@ -68,7 +69,7 @@ def test_the_splash_script_is_preloaded_and_fetched_once(new_context, server):
     try:
         _login(page, server.base_url())
         fetched.clear()
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function(SPLASH_DONE, timeout=SAFETY_CAP_MS + 4000)
         hint = page.locator('head link[rel="preload"][as="script"]')
         assert hint.count() == 1
@@ -151,7 +152,7 @@ def test_on_a_slow_link_the_splash_holds_until_every_preloaded_file_has_arrived(
         page = context.new_page()
         _login(page, server.base_url())
         _throttle(context, page)
-        page.goto(server.base_url() + layout.HOME_ROUTE, wait_until="commit")
+        page.goto(server.url(layout.HOME_ROUTE), wait_until="commit")
         page.wait_for_function(SPLASH_ON, timeout=15000)
         page.wait_for_timeout(FIXED_SEQUENCE_END_MS + 400)
         assert page.evaluate(SPLASH_ON) is True
@@ -177,7 +178,7 @@ def test_a_request_that_never_answers_cannot_hold_the_splash_past_the_safety_cap
         _login(page, server.base_url())
         held = []
         page.route("**/static/style-airlines.css*", lambda route: held.append(route))
-        page.goto(server.base_url() + layout.HOME_ROUTE, wait_until="commit")
+        page.goto(server.url(layout.HOME_ROUTE), wait_until="commit")
         page.wait_for_function(SPLASH_ON, timeout=5000)
         page.wait_for_timeout(SAFETY_CAP_MS - 2500)
         assert page.evaluate(SPLASH_ON) is True
@@ -194,7 +195,7 @@ def test_second_visit_in_the_session_skips_the_splash(new_context, server):
     context, page = _home(new_context, server, viewport=VIEWPORT_PHONE)
     try:
         page.wait_for_function(SPLASH_DONE, timeout=SAFETY_CAP_MS + 4000)
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function("() => document.readyState === 'complete'")
         assert page.evaluate(SPLASH_ON) is False
         assert page.evaluate("() => !window.skypaneSplash") is True
@@ -208,7 +209,7 @@ def test_without_scripts_there_is_no_splash(new_context, server):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         assert page.locator(".splash").count() == 1
         assert not page.locator(".splash").is_visible()
         assert page.locator(".dashboard-shell").is_visible()
@@ -339,7 +340,7 @@ def test_map_shows_its_loading_note_until_the_pictures_arrive(
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/detection", wait_until="domcontentloaded")
+        page.goto(server.url("/detection"), wait_until="domcontentloaded")
         page.wait_for_function("() => document.documentElement.classList.contains('map-ready')",
                                timeout=15000)
         page.wait_for_function(LOADING_VISIBLE, timeout=5000)
@@ -364,7 +365,7 @@ def test_map_loading_note_ends_when_the_pictures_cannot_load(new_context, make_a
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/detection")
+        page.goto(server.url("/detection"))
         page.wait_for_function(LOADING_HIDDEN, timeout=15000)
     finally:
         context.close()
@@ -398,7 +399,7 @@ def test_the_percentage_never_goes_below_zero_or_backwards(new_context, server, 
         page = context.new_page()
         _login(page, server.base_url())
         context.add_init_script(_EARLY_FIRST_FRAME)
-        page.goto(server.base_url() + layout.HOME_ROUTE, wait_until="commit")
+        page.goto(server.url(layout.HOME_ROUTE), wait_until="commit")
         page.wait_for_function(SPLASH_DONE, timeout=SAFETY_CAP_MS + 4000)
         shown = page.evaluate("() => window.__percents")
         values = [int("".join(ch for ch in text if ch.isdigit() or ch == "-")) for text in shown]

@@ -646,7 +646,7 @@ def _battery_row(state, battery_critical=False, device=None):
     if latest is None:
         # `battery_html` is the empty state when there is no history.
         empty_html = state["battery_html"]
-        if device is not None and not device.is_live:
+        if device is not None:
             empty_html = layout.empty_state(
                 i18n.t(DEVICE_BATTERY_EMPTY_HEADING),
                 i18n.t(DEVICE_BATTERY_EMPTY_BODY), compact=True)
@@ -690,10 +690,10 @@ def _epoch_of(iso):
 
 
 def _device_status(ctx, now):
-    """`device_scope`'s status for the selected device, or None for the live
-    frame and for a context with no device."""
+    """`device_scope`'s status for the selected device, or None for a
+    context with no device."""
     device = ctx.device
-    if device is None or device.is_live:
+    if device is None:
         return None
     return device_scope.device_status(device, _epoch_of(now) or device_scope.now_epoch())
 

@@ -8,6 +8,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion_app_server import InProcessAppServer
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_hit_target,
     _assert_no_page_overflow, _login, _no_js_page, _set_ui_theme)
@@ -35,6 +36,14 @@ _EN_WORDS = {
     "Waiting for pairing", "Retired"}
 
 
+@pytest.fixture
+def seeded_fleet_only_server(tmp_path):
+    """A server whose only frames are the seeded fleet's: the list's rows are counted."""
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
+    yield server
+    server.stop()
+
+
 def _open(new_context, server, viewport, lang="en", scheme="light", path="/fleet"):
     seed = fx.seed_fleet(server.state_dir)
     fx.issue_code(server.state_dir, seed.pending_id)
@@ -54,9 +63,9 @@ def _open(new_context, server, viewport, lang="en", scheme="light", path="/fleet
 @pytest.mark.parametrize(
     "viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_DESKTOP], ids=["360", "1280"])
 def test_the_list_rows_fit_with_one_dot_per_row_in_the_same_place_and_no_table(
-        new_context, app_server_in_process, viewport, lang, scheme):
+        new_context, seeded_fleet_only_server, viewport, lang, scheme):
     context, page, _seed = _open(
-        new_context, app_server_in_process, viewport, lang, scheme)
+        new_context, seeded_fleet_only_server, viewport, lang, scheme)
     where = "fleet/%d/%s/%s" % (viewport["width"], lang, scheme)
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])

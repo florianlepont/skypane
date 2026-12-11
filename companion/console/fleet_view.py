@@ -445,7 +445,7 @@ def page_html(h, query, view):
         scope_device, devices, getattr(principal, "user_id", None), root)
     notice = _unknown_frame_notice(query, selected or row)
     if is_system:
-        return system_html(h.page_context(device_scope.live_device(root)))
+        return system_html(h.page_context(device_scope.default_device(root)))
     if selected is not None:
         live = frames_list.find_row(view, selected.id)
         detail = detail_view(query)
@@ -499,14 +499,14 @@ def query_flash_html(h, query):
     """The toast of a `?flash=` result for the selected frame (the settings
     save and update install redirect here with one) or for the System view
     (a resolved airline prefix), or None. The text is resolved with the
-    selected frame's own context, the live frame's for the System view."""
+    selected frame's own context, the first frame's for the System view."""
     from companion import flash
     devices = device_scope.load_devices_for(h.args.state_dir, h._safe_principal())
     selected, is_system = selection(query, devices)
     if not query.get("flash"):
         return None
     if is_system:
-        selected = device_scope.live_device(h.args.state_dir)
+        selected = device_scope.default_device(h.args.state_dir)
     if selected is None:
         return None
     ctx = h.page_context(selected)

@@ -4,6 +4,7 @@ without a touch and wake on a touch, the splash script is fetched only when the 
 plays, scripts and the stylesheet are fetched from versioned long-lived URLs that a warm
 page load does not request again, and the pull-to-refresh drag is painted once per frame."""
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import layout
 from companion.browser.test_browser_ux_helpers import VIEWPORT_PHONE, _login, seed_state_dir
@@ -16,7 +17,7 @@ pytestmark = pytest.mark.browser
 def _seed(state_dir):
     seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, display_enabled=True, quiet_hours_enabled=False)
+        frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=False)
 
 
 RUNNING_LOOPS = """() => document.getAnimations().filter((a) => {
@@ -33,7 +34,7 @@ def test_the_ambient_loops_rest_after_a_minute_and_wake_on_a_touch(new_context, 
     page = context.new_page()
     page.clock.install()
     _login(page, server.base_url())
-    page.goto(server.base_url() + layout.HOME_ROUTE)
+    page.goto(server.url(layout.HOME_ROUTE))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function("() => document.readyState === 'complete'")
     try:
@@ -75,7 +76,7 @@ def test_home_pulses_stop_under_an_open_dialog_and_run_otherwise(new_context, ma
     context = new_context(viewport=VIEWPORT_PHONE)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + layout.HOME_ROUTE)
+    page.goto(server.url(layout.HOME_ROUTE))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function("() => document.readyState === 'complete'")
     try:
@@ -103,7 +104,7 @@ def test_the_page_names_versioned_assets_and_the_browser_gets_long_lived_ones(
     answers = {}
     page.on("response", lambda r: answers.update({r.url: r.headers.get("cache-control")})
             if "/static/" in r.url else None)
-    page.goto(server.base_url() + layout.HOME_ROUTE)
+    page.goto(server.url(layout.HOME_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'")
     page.wait_for_function(
         "() => performance.getEntriesByType('resource').filter("
@@ -123,11 +124,11 @@ def test_the_splash_script_is_fetched_only_when_the_splash_plays(new_context, ma
     _login(page, server.base_url())
     fetched = []
     page.on("request", lambda r: fetched.append(r.url) if "/static/splash.js" in r.url else None)
-    page.goto(server.base_url() + layout.HOME_ROUTE)
+    page.goto(server.url(layout.HOME_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'")
     page.evaluate("() => sessionStorage.setItem('skypane.splash', '1')")
     fetched.clear()
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'")
     assert fetched == []
     assert page.locator('script[src*="splash.js"]').count() == 0
@@ -139,7 +140,7 @@ def test_a_pull_drag_is_painted_at_most_once_per_frame(new_context, make_app_ser
     context = new_context(viewport=VIEWPORT_PHONE, has_touch=True)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'")
     if not page.locator(".history-cards").count():
         pytest.skip("no flights list to pull")

@@ -71,10 +71,14 @@ def seeded_stale_pipeline_run(app04b_server):
     this to "error", giving the two 404/health-dot checks below the same non-"ok" state to test
     the authenticated/unauthenticated split against.
     """
-    with history_db.open_db(app04b_server.state_dir) as conn:
+    with history_db.open_db(app04b_server.frame_dir) as conn:
         history_db.set_meta(
             conn, history_db.META_LAST_PIPELINE_RUN,
             _ago_iso(health_page.STALE_PIPELINE_ERROR_S + 60))
+        # The fleet dot only counts a frame that has checked in.
+        history_db.record_device_health(
+            conn, history_db.utc_now_iso(), battery_mv=4100, fw_version="1.0.0",
+            boot_reason="wake", rssi="-60")
     return None
 
 
@@ -92,7 +96,7 @@ def _ago_iso(seconds):
 def test_redirect_carries_four_hardening_headers(app04b_server):
     """a 303 redirect response (the unauthenticated bounce to /login) carries all four
     hardening headers, including the CSP — before this plan redirect() sent none of them"""
-    status, headers, _ = http_request(app04b_server.base_url() + "/display")
+    status, headers, _ = http_request(app04b_server.url("/display"))
     assert status == 303, "expected a 303 redirect, got %d" % status
     for header_name in (
             "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy",
@@ -102,7 +106,7 @@ def test_redirect_carries_four_hardening_headers(app04b_server):
 
 def test_static_css_response_carries_csp(app04b_server):
     """the static CSS response (the send_bytes() path) also carries the CSP header"""
-    status, headers, _ = http_request(app04b_server.base_url() + "/static/style.css")
+    status, headers, _ = http_request(app04b_server.url("/static/style.css"))
     assert status == 200, "expected 200, got %d" % status
     assert "Content-Security-Policy" in headers, (
         "expected the CSP header on the static CSS response too")
@@ -118,7 +122,7 @@ def test_ui_theme_post_without_session_redirects_to_login(app04b_server):
     """POST /ui-theme with no session cookie redirects to /login and does not set a ui_theme
     cookie"""
     status, headers, _ = http_request(
-        app04b_server.base_url() + "/ui-theme", method="POST", data=b"ui_theme=dark")
+        app04b_server.url("/ui-theme"), method="POST", data=b"ui_theme=dark")
     assert status == 303 and headers.get("Location") == "/login?expired=1", (
         "expected an unauthenticated POST /ui-theme to redirect to /login, got %d/%r"
         % (status, headers.get("Location")))
@@ -130,7 +134,7 @@ def test_ui_theme_post_without_session_redirects_to_login(app04b_server):
 
 def test_logout_post_without_session_redirects_to_login(app04b_server):
     """POST /logout with no session cookie redirects to /login"""
-    status, headers, _ = http_request(app04b_server.base_url() + "/logout", method="POST")
+    status, headers, _ = http_request(app04b_server.url("/logout"), method="POST")
     assert status == 303 and headers.get("Location") == "/login", (
         "expected an unauthenticated POST /logout to redirect to /login, got %d/%r"
         % (status, headers.get("Location")))
@@ -139,13 +143,12 @@ def test_logout_post_without_session_redirects_to_login(app04b_server):
 def test_ui_lang_post_round_trip(app04b_server, session_cookie):
     """POST /ui-lang with ui_lang=fr/en sets the sp_ui_lang cookie (HttpOnly, SameSite=Strict)
     and redirects to the referring tab; ui_lang=de sets no cookie"""
-    base = app04b_server.base_url()
     for submitted, expect_cookie in (("fr", True), ("en", True), ("de", False)):
         status, headers, _ = http_request(
-            base + "/ui-lang", method="POST", cookie=session_cookie,
+            app04b_server.url("/ui-lang"), method="POST", cookie=session_cookie,
             data=with_csrf(session_cookie, {"ui_lang": submitted}))
         assert status == 303, "expected 303 for ui_lang=%s, got %d" % (submitted, status)
-        assert headers.get("Location") == "/", (
+        assert headers.get("Location") == "/devices/%s/" % app04b_server.frame_id, (
             "expected a redirect to the referring tab (default /), got %r" % headers.get("Location"))
         set_cookie = headers.get("Set-Cookie", "")
         if expect_cookie:
@@ -164,7 +167,7 @@ def test_ui_lang_post_without_session_redirects_to_login(app04b_server):
     """POST /ui-lang with no session cookie redirects to /login and does not set a sp_ui_lang
     cookie"""
     status, headers, _ = http_request(
-        app04b_server.base_url() + "/ui-lang", method="POST", data=b"ui_lang=fr")
+        app04b_server.url("/ui-lang"), method="POST", data=b"ui_lang=fr")
     assert status == 303 and headers.get("Location") == "/login?expired=1", (
         "expected an unauthenticated POST /ui-lang to redirect to /login, got %d/%r"
         % (status, headers.get("Location")))
@@ -177,7 +180,7 @@ def test_ui_lang_post_without_session_redirects_to_login(app04b_server):
 def test_post_to_the_deleted_display_mode_route_with_session_now_404s(app04b_server, session_cookie):
     """POST /ui-mode with a valid session now takes the unknown-route 404 path"""
     status, headers, _ = http_request(
-        app04b_server.base_url() + "/ui-mode", method="POST", cookie=session_cookie,
+        app04b_server.url("/ui-mode"), method="POST", cookie=session_cookie,
         data=urllib.parse.urlencode({"value": "simple"}).encode())
     assert status == 404, (
         "expected a valid-session POST /ui-mode to take the unknown-route 404 path now that the "
@@ -197,13 +200,12 @@ def test_accept_language_resolves_html_lang_with_no_cookie(app04b_server, sessio
     """a cookie-free GET (session cookie only, no sp_ui_lang) with Accept-Language:
     fr-FR,fr;q=0.9 renders <html lang="fr"; with Accept-Language: en-GB renders
     <html lang="en" """
-    base = app04b_server.base_url()
     status, _headers, body = http_request(
-        base + "/", cookie=session_cookie, extra_headers={"Accept-Language": "fr-FR,fr;q=0.9"})
+        app04b_server.url("/"), cookie=session_cookie, extra_headers={"Accept-Language": "fr-FR,fr;q=0.9"})
     assert status == 200, "expected 200, got %d" % status
     assert b'<html lang="fr"' in body, "expected <html lang=\"fr\" with Accept-Language: fr-FR,fr;q=0.9"
     status, _headers, body = http_request(
-        base + "/", cookie=session_cookie, extra_headers={"Accept-Language": "en-GB"})
+        app04b_server.url("/"), cookie=session_cookie, extra_headers={"Accept-Language": "en-GB"})
     assert status == 200, "expected 200, got %d" % status
     assert b'<html lang="en"' in body, "expected <html lang=\"en\" with Accept-Language: en-GB"
 
@@ -211,16 +213,15 @@ def test_accept_language_resolves_html_lang_with_no_cookie(app04b_server, sessio
 def test_ui_lang_cookie_beats_accept_language(app04b_server, session_cookie):
     """the sp_ui_lang cookie beats Accept-Language when both are present"""
     from companion_app_server import cookie_value
-    base = app04b_server.base_url()
     status, headers, _ = http_request(
-        base + "/ui-lang", method="POST", cookie=session_cookie,
+        app04b_server.url("/ui-lang"), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"ui_lang": "en"}))
     lang_cookie = cookie_value(headers)
     assert status == 303 and lang_cookie, (
         "expected a 303 with a sp_ui_lang Set-Cookie, got %d/%r" % (status, headers.get("Set-Cookie")))
     combined_cookie = "%s; %s" % (session_cookie, lang_cookie)
     status, _headers, body = http_request(
-        base + "/", cookie=combined_cookie, extra_headers={"Accept-Language": "fr-FR,fr;q=0.9"})
+        app04b_server.url("/"), cookie=combined_cookie, extra_headers={"Accept-Language": "fr-FR,fr;q=0.9"})
     assert status == 200, "expected 200, got %d" % status
     assert b'<html lang="en"' in body, (
         "expected the sp_ui_lang=en cookie to beat a French Accept-Language header, got a body "
@@ -235,15 +236,14 @@ def test_ui_lang_cookie_beats_accept_language(app04b_server, session_cookie):
 def test_the_header_has_no_account_toggle_in_either_language(app04b_server, session_cookie):
     """the phone header carries no gear toggle or panel in English or French, and Sign out
     stays one POST form on the Account page"""
-    base = app04b_server.base_url()
     for language in ("en-GB", "fr-FR,fr;q=0.9"):
         status, _headers, body = http_request(
-            base + "/", cookie=session_cookie, extra_headers={"Accept-Language": language})
+            app04b_server.url("/"), cookie=session_cookie, extra_headers={"Accept-Language": language})
         assert status == 200
         header = body[body.index(b"<header"):body.index(b"</header>")]
         assert b"<button" not in header and b"<form" not in header
         assert b"site-nav-toggle" not in body and b"icon-gear" not in body
-    status, _headers, body = http_request(base + "/account", cookie=session_cookie)
+    status, _headers, body = http_request(app04b_server.url("/account"), cookie=session_cookie)
     assert status == 200
     assert b'<form method="post" action="/logout"' in body
 
@@ -253,21 +253,28 @@ def test_the_header_has_no_account_toggle_in_either_language(app04b_server, sess
 # ==========================================================================
 
 
+def _clear_stored_config(server):
+    """Leave the frame with no stored config, as a frame that never saved one."""
+    path = os.path.join(server.frame_dir, "device_config.json")
+    if os.path.exists(path):
+        os.remove(path)
+
+
 def test_wake_interval_env_prefill_and_on_disk_precedence(make_app_server):
     """authenticated GET /fleet pre-fills Wake interval with SKYPANE_SLEEP_S=900 when nothing
     is stored, and a stored wake_interval_s=120 always wins over that environment value"""
     server = make_app_server(fake_providers=True, env_overrides={app_module.SLEEP_ENV_VAR: "900"})
+    _clear_stored_config(server)
     cookie = login(server)
-    base = server.base_url()
 
-    status, _headers, body = http_request(base + "/fleet?frame=live", cookie=cookie)
+    status, _headers, body = http_request(server.url("/fleet?frame=%s" % server.frame_id), cookie=cookie)
     assert status == 200, "expected 200 for the env-only pre-fill case, got %d" % status
     assert re.search(rb'name="wake_interval_s"[^>]*value="900"', body), (
         "expected the Wake interval input to carry value=\"900\" pre-filled from "
         "SKYPANE_SLEEP_S=900 with nothing stored")
 
-    device_config.save_device_config(server.state_dir, wake_interval_s=120)
-    status, _headers, body = http_request(base + "/fleet?frame=live", cookie=cookie)
+    device_config.save_device_config(server.frame_dir, wake_interval_s=120)
+    status, _headers, body = http_request(server.url("/fleet?frame=%s" % server.frame_id), cookie=cookie)
     assert status == 200, "expected 200 after storing wake_interval_s=120, got %d" % status
     assert re.search(rb'name="wake_interval_s"[^>]*value="120"', body), (
         "expected the stored wake_interval_s=120 to win over the SKYPANE_SLEEP_S=900 "
@@ -281,8 +288,9 @@ def test_wake_interval_below_floor_env_degrades_to_placeholder(make_app_server):
     deploy/skypane.env.example value) to the placeholder empty state, never a value attribute
     the form could not submit"""
     server = make_app_server(fake_providers=True, env_overrides={app_module.SLEEP_ENV_VAR: "30"})
+    _clear_stored_config(server)
     cookie = login(server)
-    status, _headers, body = http_request(server.base_url() + "/fleet?frame=live", cookie=cookie)
+    status, _headers, body = http_request(server.url("/fleet?frame=%s" % server.frame_id), cookie=cookie)
     assert status == 200, "expected 200, got %d" % status
     assert b'name="wake_interval_min"' in body, "expected the Wake interval input to still be present"
     assert not re.search(rb'name="wake_interval_min"[^>]*\bvalue="', body), (
@@ -295,7 +303,7 @@ def test_wake_interval_below_floor_env_degrades_to_placeholder(make_app_server):
 def test_login_get_with_settings_next_carries_the_destination_on_the_link(app04b_server):
     """GET /login?next=/display (a real NAV_TABS member) carries /display on the sign-in
     link, surviving the round trip"""
-    status, _headers, body = http_request(app04b_server.base_url() + "/login?next=/display")
+    status, _headers, body = http_request(app04b_server.url("/login?next=/display"))
     assert status == 200, "expected 200, got %d" % status
     assert b'href="/login/auth0?next=/display"' in body, (
         "expected the recognised /display ?next= value to survive the round trip on the "
@@ -356,29 +364,31 @@ def test_logout_clears_cookie_and_a_replayed_or_absent_cookie_is_refused_afterwa
     /logout no longer accepts the request ; and
     a tab request after logout with no cookie presented is refused again"""
     server = make_app_server(fake_providers=True)
-    base = server.base_url()
     session_cookie = login(server)
 
     # A GET with this exact session_cookie succeeds before logout runs.
-    status, _headers, _body = http_request(base + "/display", cookie=session_cookie)
+    status, _headers, _body = http_request(server.url("/display"), cookie=session_cookie)
     assert status == 200, "expected the fresh session to reach /display before logout, got %d" % status
 
-    status, headers, _ = http_request(base + "/logout", method="POST", data=with_csrf(session_cookie), cookie=session_cookie)
+    status, headers, _ = http_request(server.url("/logout"), method="POST", data=with_csrf(session_cookie), cookie=session_cookie)
     assert status == 200, "expected the sign-out interstitial on logout, got %d" % status
     set_cookie = headers.get("Set-Cookie", "")
     assert "Max-Age=0" in set_cookie, (
         "expected the logout cookie header to carry Max-Age=0, got %r" % set_cookie)
 
-    status, headers, _ = http_request(base + "/display", cookie=session_cookie)
-    assert status == 303 and headers.get("Location") == "/login?next=%2Fdisplay&expired=1", (
+    status, headers, _ = http_request(server.url("/display"), cookie=session_cookie)
+    assert status == 303 and headers.get("Location") == (
+        "/login?next=" + urllib.parse.quote(server.url("/display")[len(server.base_url()):], safe="")
+        + "&expired=1"), (
         "expected the logged-out session cookie to be rejected with a redirect to "
         "/login?next=%%2Fdisplay&expired=1, got %d/%r" % (status, headers.get("Location")))
 
-    status, _headers, _body = http_request(base + "/logout", cookie=session_cookie)
+    status, _headers, _body = http_request(server.url("/logout"), cookie=session_cookie)
     assert status == 404, "expected GET /logout to 404 (D-11), got %d" % status
 
-    status, headers, _ = http_request(base + "/display")
-    assert status == 303 and headers.get("Location") == "/login?next=%2Fdisplay", (
+    status, headers, _ = http_request(server.url("/display"))
+    assert status == 303 and headers.get("Location") == (
+        "/login?next=" + urllib.parse.quote(server.url("/display")[len(server.base_url()):], safe="")), (
         "expected a redirect to /login?next=%%2Fdisplay for a post-logout request, got %d/%r"
         % (status, headers.get("Location")))
 
@@ -390,7 +400,7 @@ def test_logout_clears_cookie_and_a_replayed_or_absent_cookie_is_refused_afterwa
 
 def test_unknown_path_404(app04b_server):
     """an unknown path returns 404 with the exact 'Page not found.' copy"""
-    status, _headers, body = http_request(app04b_server.base_url() + "/this-route-does-not-exist")
+    status, _headers, body = http_request(app04b_server.url("/this-route-does-not-exist"))
     assert status == 404, "expected 404, got %d" % status
     assert b"Page not found." in body, "expected the exact 404 copy in the response body"
 
@@ -401,7 +411,7 @@ def test_authenticated_404_uses_page_header_and_the_console_shows_the_health_dot
     and keeps the Console navigation, with its Health dot, while a Console page shows the
     Health nav dot when state is seeded error"""
     status, _headers, body = http_request(
-        app04b_server.base_url() + "/this-route-does-not-exist-uir16", cookie=session_cookie)
+        app04b_server.url("/this-route-does-not-exist-uir16"), cookie=session_cookie)
     assert status == 404, "expected 404, got %d" % status
     assert b'<h1 class="page-title">' in body, (
         "expected the shared page_header() heading (<h1 class=\"page-title\">), the 30px serif "
@@ -411,7 +421,7 @@ def test_authenticated_404_uses_page_header_and_the_console_shows_the_health_dot
     assert b"dot--error" in body, (
         "expected the Console navigation an administrator keeps on a 404 to carry the Health dot")
     status, _headers, console = http_request(
-        app04b_server.base_url() + "/fleet", cookie=session_cookie)
+        app04b_server.url("/fleet"), cookie=session_cookie)
     assert status == 200, "expected 200 from /fleet, got %d" % status
     assert b"dot--error" in console, (
         "expected the Health nav dot (dot--error) to render in the Console under "
@@ -422,7 +432,7 @@ def test_unauthenticated_404_never_leaks_health_state(app04b_server, seeded_stal
     """an UNAUTHENTICATED 404 renders no health-dot markup under the same seeded error state —
     the leak guard for the two pre-auth call sites (_serve_stylesheet, _serve_script_file)"""
     status, _headers, body = http_request(
-        app04b_server.base_url() + "/this-route-does-not-exist-uir16-unauth")
+        app04b_server.url("/this-route-does-not-exist-uir16-unauth"))
     assert status == 404, "expected 404, got %d" % status
     assert b"dot--error" not in body and b"dot--warn" not in body, (
         "expected NO health-dot markup for an unauthenticated 404, even under the same seeded "
@@ -437,10 +447,10 @@ def test_unauthenticated_404_never_leaks_health_state(app04b_server, seeded_stal
 def test_preview_png_404_even_with_real_panel(app04b_server, session_cookie):
     """authenticated GET /preview.png returns an empty 404 even
     with a real 960,000-byte panel.bin present — the route is gone, not empty"""
-    with open(os.path.join(app04b_server.state_dir, "panel.bin"), "wb") as fh:
+    with open(os.path.join(app04b_server.frame_dir, "panel.bin"), "wb") as fh:
         fh.write(b"\x11" * IMAGE_BYTES)
     status, _headers, body = http_request(
-        app04b_server.base_url() + "/preview.png", cookie=session_cookie)
+        app04b_server.url("/preview.png"), cookie=session_cookie)
     assert status == 404, (
         "expected 404 for the retired route even with a real panel present, got %d" % status)
     assert body == b"", "expected an asset-like unknown path to get an empty 404"
@@ -454,14 +464,14 @@ def test_preview_png_404_even_with_real_panel(app04b_server, session_cookie):
 def test_gallery_response_is_never_shared_cacheable(app04b_server, session_cookie):
     """an authenticated gallery image is never advertised as storable by a shared/intermediary
     cache"""
-    gallery_dir = os.path.join(app04b_server.state_dir, "gallery")
+    gallery_dir = os.path.join(app04b_server.frame_dir, "gallery")
     os.makedirs(gallery_dir, exist_ok=True)
     gallery_filename = "260829-0rl-cache-control-fixture.png"
     gallery_path = os.path.join(gallery_dir, gallery_filename)
     with open(gallery_path, "wb") as fh:
         fh.write(PNG_SIGNATURE + b"not-a-real-panel-just-a-fixture")
     status, headers, _body = http_request(
-        app04b_server.base_url() + "/gallery/" + gallery_filename, cookie=session_cookie)
+        app04b_server.url("/gallery/" + gallery_filename), cookie=session_cookie)
     assert status == 200, (
         "expected 200 for a gallery fixture written to %r, got %d (a 404 here means the "
         "fixture landed in the wrong directory, not that the caching header is wrong)"
@@ -482,21 +492,20 @@ def test_gallery_traversal_and_canary_never_leaks(app04b_server, session_cookie)
     """a gallery request with parent-directory segments, an absolute path, or a null byte all
     return 404, and the canary file placed one level above the gallery directory never appears
     in any traversal response"""
-    gallery_dir = os.path.join(app04b_server.state_dir, "gallery")
+    gallery_dir = os.path.join(app04b_server.frame_dir, "gallery")
     os.makedirs(gallery_dir, exist_ok=True)
     canary_marker = "TOP-SECRET-CANARY-MARKER-DO-NOT-SERVE"
-    with open(os.path.join(app04b_server.state_dir, "canary.txt"), "w") as fh:
+    with open(os.path.join(app04b_server.frame_dir, "canary.txt"), "w") as fh:
         fh.write(canary_marker)
 
     traversal_payloads = (
         ("parent-directory segments", "../canary.txt"),
-        ("an absolute path", os.path.join(app04b_server.state_dir, "canary.txt")),
+        ("an absolute path", os.path.join(app04b_server.frame_dir, "canary.txt")),
         ("a null byte", "canary.txt\x00.png"),
     )
-    base = app04b_server.base_url()
     for label, payload in traversal_payloads:
         encoded = urllib.parse.quote(payload, safe="")
-        status, _headers, body = http_request(base + "/gallery/" + encoded, cookie=session_cookie)
+        status, _headers, body = http_request(app04b_server.url("/gallery/" + encoded), cookie=session_cookie)
         assert status == 404, "expected 404 for %s (%r), got %d" % (label, payload, status)
         assert canary_marker.encode() not in body, (
             "the canary file's content leaked into a traversal response body for %s" % label)
@@ -511,7 +520,7 @@ def test_illustration_real_key_returns_png(app04b_server, session_cookie):
     """an authenticated GET /illustration/air-france.png returns 200, image/png, and a
     non-empty body"""
     status, headers, body = http_request(
-        app04b_server.base_url() + "/illustration/air-france.png", cookie=session_cookie)
+        app04b_server.url("/illustration/air-france.png"), cookie=session_cookie)
     assert status == 200, "expected 200 for a real illustration key, got %d" % status
     assert headers.get("Content-Type") == "image/png", (
         "expected Content-Type image/png, got %r" % headers.get("Content-Type"))
@@ -521,7 +530,7 @@ def test_illustration_real_key_returns_png(app04b_server, session_cookie):
 def test_illustration_unknown_key_404(app04b_server, session_cookie):
     """an authenticated GET for an illustration key not in the membership set returns 404"""
     status, _headers, _body = http_request(
-        app04b_server.base_url() + "/illustration/not-a-real-airline.png", cookie=session_cookie)
+        app04b_server.url("/illustration/not-a-real-airline.png"), cookie=session_cookie)
     assert status == 404, "expected 404 for a key not in the membership set, got %d" % status
 
 
@@ -533,9 +542,8 @@ def test_illustration_traversal_key_404(app04b_server, session_cookie):
         "/illustration/../../../etc/passwd.png",
         "/illustration/style.png",
     ]
-    base = app04b_server.base_url()
     for adversarial_path in adversarial_paths:
-        status, _headers, body = http_request(base + adversarial_path, cookie=session_cookie)
+        status, _headers, body = http_request(app04b_server.url(adversarial_path), cookie=session_cookie)
         assert status == 404, "expected 404 for adversarial path %r, got %d" % (adversarial_path, status)
         assert not (body and b"root:" in body), (
             "adversarial path %r returned file content" % (adversarial_path,))
@@ -545,7 +553,7 @@ def test_illustration_unauthenticated_redirects_to_login(app04b_server):
     """an unauthenticated GET /illustration/air-france.png redirects to /login, never returns
     image bytes"""
     status, headers, body = http_request(
-        app04b_server.base_url() + "/illustration/air-france.png")
+        app04b_server.url("/illustration/air-france.png"))
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
     assert "/login" in location, "expected a redirect to /login, got %r" % location
@@ -564,21 +572,20 @@ def test_illustration_manual_key_read_path_states(make_app_server):
     """GET /illustration/{key}.png for a manual key: 404 with no registry entry, 404 with an
     entry but no override file, and 200/image/png once both exist"""
     server = make_app_server(fake_providers=True)
-    base = server.base_url()
     session = login(server)
     manual_prefix = "SWK"
     manual_name = "Skyward Air"
     manual_key = manual_resolutions.illustration_key_for_name(manual_name)
 
     status, _headers, _body = http_request(
-        base + "/illustration/%s.png" % manual_key, cookie=session)
+        server.url("/illustration/%s.png" % manual_key), cookie=session)
     assert status == 404, "expected 404 with no manual entry registered, got %d" % status
 
     add_result = manual_resolutions.add_entry(server.state_dir, manual_prefix, manual_name)
     assert add_result == manual_resolutions.ADD_OK, (
         "expected add_entry() to succeed for a fresh entry, got %r" % (add_result,))
     status, _headers, _body = http_request(
-        base + "/illustration/%s.png" % manual_key, cookie=session)
+        server.url("/illustration/%s.png" % manual_key), cookie=session)
     assert status == 404, (
         "expected 404 for a registered manual key with no override file yet — a member of the "
         "set with no bytes is a 404, indistinguishable from a non-member, got %d" % status)
@@ -590,7 +597,7 @@ def test_illustration_manual_key_read_path_states(make_app_server):
     with open(os.path.join(override_dir, manual_key + ".png"), "wb") as fh:
         fh.write(seed_bytes)
     status, headers, body = http_request(
-        base + "/illustration/%s.png" % manual_key, cookie=session)
+        server.url("/illustration/%s.png" % manual_key), cookie=session)
     assert status == 200, (
         "expected 200 once both the manual entry and the override file exist, got %d" % status)
     assert headers.get("Content-Type") == "image/png", (
@@ -603,7 +610,6 @@ def test_illustration_manual_key_post_unregistered_then_registered(make_app_serv
     that was never registered returns 404 and writes nothing to the override directory; once the
     key is registered via add_entry(), the identical POST succeeds"""
     server = make_app_server(fake_providers=True)
-    base = server.base_url()
     session = login(server)
     manual_prefix = "BWX"
     manual_name = "Boreal Wings"
@@ -617,7 +623,7 @@ def test_illustration_manual_key_post_unregistered_then_registered(make_app_serv
 
     body, content_type = with_csrf_part(session, body, content_type)
     status, _headers, _body = http_request(
-        base + "/illustration/%s.png" % manual_key, method="POST", data=body,
+        server.url("/illustration/%s.png" % manual_key), method="POST", data=body,
         cookie=session, content_type=content_type)
     assert status == 404, "expected 404 for a never-registered manual key, got %d" % status
     after_entries = sorted(os.listdir(override_dir)) if os.path.isdir(override_dir) else []
@@ -629,7 +635,7 @@ def test_illustration_manual_key_post_unregistered_then_registered(make_app_serv
     assert add_result == manual_resolutions.ADD_OK, (
         "expected add_entry() to succeed for a fresh entry, got %r" % (add_result,))
     status, headers, _body = http_request(
-        base + "/illustration/%s.png?default_type=A320" % manual_key, method="POST", data=body,
+        server.url("/illustration/%s.png?default_type=A320" % manual_key), method="POST", data=body,
         cookie=session, content_type=content_type)
     assert status == 303, "expected a 303 redirect once the key is registered, got %d" % status
     assert os.path.isfile(override_path), "expected the override file to now exist at %r" % (override_path,)
@@ -643,10 +649,9 @@ def test_illustration_manual_key_post_unregistered_then_registered(make_app_serv
 def test_theme_preview_real_key_returns_png_for_every_theme(app04b_server, session_cookie):
     """an authenticated GET /theme-preview/{id}.png returns 200, image/png, and a real PNG body
     for every id in device_config.THEME_IDS — no theme is unreachable"""
-    base = app04b_server.base_url()
     for theme_id in device_config.THEME_IDS:
         status, headers, body = http_request(
-            base + "/theme-preview/%s.png" % theme_id, cookie=session_cookie)
+            app04b_server.url("/theme-preview/%s.png" % theme_id), cookie=session_cookie)
         assert status == 200, "theme %r: expected 200, got %d" % (theme_id, status)
         assert headers.get("Content-Type") == "image/png", (
             "theme %r: expected Content-Type image/png, got %r" % (theme_id, headers.get("Content-Type")))
@@ -657,7 +662,7 @@ def test_theme_preview_unknown_key_404(app04b_server, session_cookie):
     """an authenticated GET for a theme id not in the membership set returns the same 404 page
     an unknown runway/illustration id produces"""
     status, _headers, body = http_request(
-        app04b_server.base_url() + "/theme-preview/not-a-theme.png", cookie=session_cookie)
+        app04b_server.url("/theme-preview/not-a-theme.png"), cookie=session_cookie)
     assert status == 404, "expected 404 for a theme id not in the membership set, got %d" % status
     assert b"Page not found." in body, "expected the exact 404 copy in the response body"
 
@@ -670,9 +675,8 @@ def test_theme_preview_traversal_key_404(app04b_server, session_cookie):
         "/theme-preview/../../../etc/passwd.png",
         "/theme-preview/style.png",
     ]
-    base = app04b_server.base_url()
     for adversarial_path in adversarial_paths:
-        status, _headers, body = http_request(base + adversarial_path, cookie=session_cookie)
+        status, _headers, body = http_request(app04b_server.url(adversarial_path), cookie=session_cookie)
         assert status == 404, "expected 404 for adversarial path %r, got %d" % (adversarial_path, status)
         assert not (body and b"root:" in body), (
             "adversarial path %r returned file content" % (adversarial_path,))
@@ -681,7 +685,7 @@ def test_theme_preview_traversal_key_404(app04b_server, session_cookie):
 def test_theme_preview_unauthenticated_redirects_to_login(app04b_server):
     """an unauthenticated GET /theme-preview/white.png redirects to /login, never returns image
     bytes"""
-    status, headers, body = http_request(app04b_server.base_url() + "/theme-preview/white.png")
+    status, headers, body = http_request(app04b_server.url("/theme-preview/white.png"))
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
     assert "/login" in location, "expected a redirect to /login, got %r" % location
@@ -712,34 +716,33 @@ def test_theme_preview_live_branch_cache_and_fallback_behaviour(make_app_server)
 
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
-    base = server.base_url()
 
     def theme_cache_dir(theme_id_glob="*"):
         return glob.glob(os.path.join(
-            server.state_dir, theme_preview.THEME_PREVIEW_CACHE_DIRNAME, "%s*.png" % theme_id_glob))
+            server.frame_dir, theme_preview.THEME_PREVIEW_CACHE_DIRNAME, "%s*.png" % theme_id_glob))
 
     # No runway_events row exists yet — the "fresh install" case 
     # must fall back to the sample scene for.
     status, headers, body = http_request(
-        base + "/theme-preview/white.png?live=1", cookie=session_cookie)
+        server.url("/theme-preview/white.png?live=1"), cookie=session_cookie)
     assert status == 200, "expected 200 with no runway_events row, got %d" % status
     assert headers.get("Content-Type") == "image/png", (
         "expected image/png, got %r" % headers.get("Content-Type"))
     assert body.startswith(PNG_SIGNATURE), "expected a real PNG body"
 
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.record_runway_event(
             conn, hex="3946a1", callsign="AFR1380", confirmed_state="departing",
             airline="Air France", origin="ORY", destination="TLS")
     status, headers, body = http_request(
-        base + "/theme-preview/white.png?live=1", cookie=session_cookie)
+        server.url("/theme-preview/white.png?live=1"), cookie=session_cookie)
     assert status == 200, "expected 200 with a seeded runway_events row, got %d" % status
     assert headers.get("Content-Type") == "image/png", (
         "expected image/png, got %r" % headers.get("Content-Type"))
     assert body.startswith(PNG_SIGNATURE), "expected a real PNG body"
     before = theme_cache_dir("white-")
     status2, _headers2, body2 = http_request(
-        base + "/theme-preview/white.png?live=1", cookie=session_cookie)
+        server.url("/theme-preview/white.png?live=1"), cookie=session_cookie)
     after = theme_cache_dir("white-")
     assert status2 == 200 and body2 == body, (
         "expected the second request to serve the identical cached bytes")
@@ -749,14 +752,14 @@ def test_theme_preview_live_branch_cache_and_fallback_behaviour(make_app_server)
 
     before = set(theme_cache_dir("white-"))
     status, _headers, first_body = http_request(
-        base + "/theme-preview/white.png?live=1", cookie=session_cookie)
+        server.url("/theme-preview/white.png?live=1"), cookie=session_cookie)
     assert status == 200, "expected 200 before seeding a newer event, got %d" % status
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.record_runway_event(
             conn, hex="3466ab", callsign="VLG9999", confirmed_state="arriving",
             airline="Vueling Airlines", origin="BCN", destination="ORY")
     status2, _headers2, second_body = http_request(
-        base + "/theme-preview/white.png?live=1", cookie=session_cookie)
+        server.url("/theme-preview/white.png?live=1"), cookie=session_cookie)
     assert status2 == 200, "expected 200 after seeding a newer event, got %d" % status2
     after = set(theme_cache_dir("white-"))
     assert len(after) > len(before), (
@@ -765,17 +768,17 @@ def test_theme_preview_live_branch_cache_and_fallback_behaviour(make_app_server)
         "expected a newer runway_events row to change the served bytes")
 
     status, _headers, body = http_request(
-        base + "/theme-preview/nope.png?live=1", cookie=session_cookie)
+        server.url("/theme-preview/nope.png?live=1"), cookie=session_cookie)
     assert status == 404, "expected 404 for an unknown theme id with ?live=1, got %d" % status
     assert b"Page not found." in body, "expected the exact 404 copy in the response body"
 
     status_zero, _headers_zero, body_zero = http_request(
-        base + "/theme-preview/blue.png?live=0", cookie=session_cookie)
+        server.url("/theme-preview/blue.png?live=0"), cookie=session_cookie)
     status_missing, _headers_missing, body_missing = http_request(
-        base + "/theme-preview/blue.png", cookie=session_cookie)
+        server.url("/theme-preview/blue.png"), cookie=session_cookie)
     assert status_zero == 200 and status_missing == 200, (
         "expected 200 for both ?live=0 and a missing query")
-    sample_only = theme_preview.cached_preview_bytes(server.state_dir, "blue")
+    sample_only = theme_preview.cached_preview_bytes(server.frame_dir, "blue")
     assert body_zero == sample_only and body_missing == sample_only, (
         "expected ?live=0 and a missing query to both serve the sample variant, not the live one")
 
@@ -793,13 +796,12 @@ def test_illustration_upload_round_trip_replaces_served_bytes(make_app_server):
     the part header"""
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
-    base = server.base_url()
 
     with open(os.path.join(_VENDORED_ILLUSTRATIONS_DIR, "vueling-airlines.png"), "rb") as fh:
         vueling_bytes = fh.read()
 
     pre_status, _pre_headers, pre_body = http_request(
-        base + "/illustration/air-france.png", cookie=session_cookie)
+        server.url("/illustration/air-france.png"), cookie=session_cookie)
     assert pre_status == 200, "expected 200 for the pre-upload GET, got %d" % pre_status
 
     # A traversal-shaped declared filename in the part header: the same
@@ -809,7 +811,7 @@ def test_illustration_upload_round_trip_replaces_served_bytes(make_app_server):
         vueling_bytes, filename="../../../etc/passwd", field_name="illustration")
     body, content_type = with_csrf_part(session_cookie, body, content_type)
     status, headers, _resp_body = http_request(
-        base + "/illustration/air-france.png", method="POST", data=body,
+        server.url("/illustration/air-france.png"), method="POST", data=body,
         cookie=session_cookie, content_type=content_type)
     assert status == 303, "expected a 303 redirect after a valid upload, got %d" % status
     location = headers.get("Location", "")
@@ -818,7 +820,7 @@ def test_illustration_upload_round_trip_replaces_served_bytes(make_app_server):
         "expected the success flash key in the redirect, got %r" % location)
 
     post_status, _post_headers, post_body = http_request(
-        base + "/illustration/air-france.png", cookie=session_cookie)
+        server.url("/illustration/air-france.png"), cookie=session_cookie)
     assert post_status == 200, "expected 200 for the post-upload GET, got %d" % post_status
     assert post_body.startswith(PNG_SIGNATURE), (
         "expected the post-upload body to start with the PNG signature")
@@ -839,7 +841,7 @@ def test_home_recent_flights_caption_names_a_direction_only_when_known(make_app_
     (no direction part and no leading separator) for any other stored state or none at all"""
     server = make_app_server(fake_providers=True)
     session_cookie = login(server)
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         for callsign, state, destination in (
                 ("AFR1001", "departing", "TLS"),
                 ("AFR1002", "arriving", "NCE"),
@@ -849,7 +851,7 @@ def test_home_recent_flights_caption_names_a_direction_only_when_known(make_app_
                 conn, hex=callsign.lower(), callsign=callsign, confirmed_state=state,
                 airline="Air France", origin="ORY", destination=destination)
 
-    status, _headers, body = http_request(server.base_url() + "/", cookie=session_cookie)
+    status, _headers, body = http_request(server.url("/"), cookie=session_cookie)
     assert status == 200, "expected 200 for GET /, got %d" % status
     details = {}
     for tile in parse_html(body.decode("utf-8")).select("figure.home-strip__tile"):

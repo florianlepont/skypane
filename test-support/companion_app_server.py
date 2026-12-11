@@ -20,6 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from skypane_default_frame import frame_dir, seed_default_frame
 from skypane_test_support import REPO_ROOT, FakeProviders, child_env
 
 TEST_ADMIN_EMAIL = "admin@example.test"
@@ -42,6 +43,31 @@ _AREA_STYLE_ROUTES = tuple(
     "/static/style-%s.css" % name
     for name in ("c-console", "c-lists",
                  "home", "flights", "airlines", "place", "display", "admin", "console", "console-lists"))
+
+
+def frame_path(frame_id, path):
+    """`path` under the frame's own /devices/<id> prefix when it names a
+    device-scoped page or action; every other path (and one that already
+    carries a prefix) is returned as it is. A test names a frame's page by
+    its plain path and the server is asked for it the way any frame's page is."""
+    from companion import routes
+    route = path.partition("?")[0]
+    if routes.DEVICE_PREFIX_RE.match(route):
+        return path
+    for method in ("GET", "POST"):
+        found = routes.match(method, route, "")
+        if found is not None and found[0].device_scoped:
+            return "/devices/%s%s" % (frame_id, path)
+    return path
+
+
+def first_frame_id(state_dir):
+    """The id of the first frame by name then id in `state_dir`'s fleet.db, or
+    None when it holds none: the frame an administrator's plain page paths
+    stand for."""
+    from companion import device_scope
+    devices = device_scope.load_devices(state_dir)
+    return devices[0].id if devices else None
 
 
 def pick_free_port():
@@ -322,7 +348,7 @@ def get(server, path, cookie=None):
     """GET `path` from `server` through http_request(), never following
     redirects.
     """
-    return http_request(server.base_url() + path, cookie=cookie)
+    return http_request(server.url(path), cookie=cookie)
 
 
 def _served_css(server, route):
@@ -373,8 +399,12 @@ class AppServer:
 
     def __init__(
             self, state_dir, *, extra_args=(), fake_providers=False,
-            env_overrides=None):
+            env_overrides=None, default_frame=True):
         self.state_dir = state_dir
+        # The frame the server starts with, unless the state root already
+        # holds one (or `default_frame` is off, for an install with none).
+        if default_frame:
+            seed_default_frame(state_dir)
         self.tmpdir = state_dir  # alias: some callers migrate from Harness.tmpdir
         self.extra_args = list(extra_args)
         self.fake_providers = fake_providers
@@ -386,7 +416,20 @@ class AppServer:
     def base_url(self):
         return "http://127.0.0.1:%d" % self.port
 
+    @property
+    def frame_id(self):
+        """The frame a plain page path stands for: the first frame by name."""
+        return first_frame_id(self.state_dir)
+
+    @property
+    def frame_dir(self):
+        """That frame's own directory, or None when the root holds no frame."""
+        return frame_dir(self.state_dir) if self.frame_id is not None else None
+
     def url(self, path):
+        current = self.frame_id
+        if current is not None:
+            path = frame_path(current, path)
         return self.base_url() + path
 
     @property
@@ -514,7 +557,7 @@ class InProcessAppServer:
     a ThreadingHTTPServer built the identical way.
     """
 
-    def __init__(self, state_dir, env_overrides=None):
+    def __init__(self, state_dir, env_overrides=None, default_frame=True):
         import argparse
         import threading
         import companion.app as app_module
@@ -523,6 +566,8 @@ class InProcessAppServer:
         sign_in.START_THROTTLE.reset()
         os.makedirs(state_dir, exist_ok=True)
         self.state_dir = state_dir
+        if default_frame:
+            seed_default_frame(state_dir)
         self._app_module = app_module
         self._saved_env = {}
         self.port = pick_free_port()
@@ -554,7 +599,20 @@ class InProcessAppServer:
     def base_url(self):
         return "http://127.0.0.1:%d" % self.port
 
+    @property
+    def frame_id(self):
+        """The frame a plain page path stands for: the first frame by name."""
+        return first_frame_id(self.state_dir)
+
+    @property
+    def frame_dir(self):
+        """That frame's own directory, or None when the root holds no frame."""
+        return frame_dir(self.state_dir) if self.frame_id is not None else None
+
     def url(self, path):
+        current = self.frame_id
+        if current is not None:
+            path = frame_path(current, path)
         return self.base_url() + path
 
     def stop(self):

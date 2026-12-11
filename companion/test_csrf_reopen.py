@@ -21,7 +21,9 @@ def test_an_expired_form_links_to_the_page_it_came_from(app_server_in_process, l
     status, _h, raw = _expired_page(app_server_in_process, "/frame/name", lang)
     body = raw.decode("utf-8")
     assert status == 403
-    assert 'href="/frame/name">%s</a>' % REOPEN_LABEL[lang] in body, (
+    server = app_server_in_process
+    page = server.url("/frame/name")[len(server.base_url()):]
+    assert 'href="%s">%s</a>' % (page, REOPEN_LABEL[lang]) in body, (
         "the page offers no way back to the form")
     assert "Reload and try again" not in body and "Rechargez-la" not in body
 

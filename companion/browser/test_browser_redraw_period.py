@@ -7,7 +7,8 @@ and on a desktop, drawn like the wake-interval stepper, and a plain list
 without script."""
 import pytest
 
-from server import device_config
+import fleet_console_support as fx
+from server import device_config, device_dirs, fleet_db
 from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_redraw_helpers import (
     BAR, IMAGE_TILE, SELECT, TILE, UNIT, VALUE, _SETTLED, _field, _hint, _open, _plain,
@@ -18,6 +19,17 @@ from companion.browser.test_browser_ux_helpers import (
 )
 
 pytestmark = pytest.mark.browser
+
+def _seeded_live_dir(server):
+    """The directory of the seeded fleet's own "Orly frame", the one `_open` shows."""
+    conn = fleet_db.connect_readonly(server.state_dir)
+    try:
+        row = fleet_db.get_device_by_mac(conn, fx.MAC_LIVE)
+    finally:
+        conn.close()
+    return device_dirs.resolve_state_dir(
+        server.state_dir, device_dirs.state_path_for(row["id"]))
+
 
 TEXTS = {
     "en": {
@@ -143,7 +155,7 @@ def test_a_chosen_period_is_saved_and_shown_again_with_the_honest_sentence(
         before = _wake_texts(page)
         _press(page, 1, 2)
         _save(page)
-        assert device_config.load_device_config(server.state_dir)["redraw_interval_s"] == 3600
+        assert device_config.load_device_config(_seeded_live_dir(server))["redraw_interval_s"] == 3600
         page.reload()
         page.wait_for_function(_SETTLED, timeout=15000)
         assert _plain(_shown(page)) == texts["one_hour"]
@@ -163,7 +175,7 @@ def test_choosing_the_default_again_removes_the_saved_period(new_context, app_se
         _press(page, -1, 3)
         assert _shown(page) == "15 min"
         _save(page)
-        assert device_config.load_device_config(server.state_dir)["redraw_interval_s"] is None
+        assert device_config.load_device_config(_seeded_live_dir(server))["redraw_interval_s"] is None
         assert _shown(page) == "15 min"
         assert _hint(page) == TEXTS["en"]["default_sentence"]
     finally:
@@ -273,12 +285,13 @@ def test_the_longest_name_fits_the_field(new_context, app_server_in_process, lan
 
 def test_without_script_the_plain_list_is_shown_and_posts_the_choice(
         new_context, make_app_server):
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(
+        seed=seed_state_dir, fake_providers=True)
     base_url = server.base_url()
-    route = "/fleet?frame=live&tab=settings"
+    route = "/fleet?frame=%s&tab=settings" % server.frame_id
 
     def read_back():
-        return device_config.load_device_config(server.tmpdir).get("redraw_interval_s")
+        return device_config.load_device_config(server.frame_dir).get("redraw_interval_s")
 
     with _no_js_page(new_context, base_url, route, viewport=VIEWPORT_MIN_SUPPORTED) as page:
         assert page.locator(SELECT).is_visible()

@@ -24,6 +24,7 @@ from companion.browser.test_browser_ux_helpers import (
     _set_ui_theme,
 )
 from server import history_db
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -34,14 +35,29 @@ VIEWPORTS = (
 )
 WORDS = {"en": "Probably charging", "fr": "Probablement en charge"}
 HEALTH_PILL = "#health-row-battery > .health-row__summary .charging-pill"
+def _charging_frame(state_dir):
+    """The charging battery readings, written into the default frame's own directory."""
+    _seed_charging(frame_dir(state_dir))
+
+
+def _discharging_frame(state_dir):
+    """The discharging battery readings, written into the default frame's own directory."""
+    _seed_discharging(frame_dir(state_dir))
+
+
 @pytest.fixture(scope="module")
 def charging_server(module_app_server_factory):
-    return module_app_server_factory(seed=_seed_charging, fake_providers=True)
+    return module_app_server_factory(seed=_charging_frame, fake_providers=True)
 
 
 @pytest.fixture(scope="module")
 def discharging_server(module_app_server_factory):
-    return module_app_server_factory(seed=_seed_discharging, fake_providers=True)
+    return module_app_server_factory(seed=_discharging_frame, fake_providers=True)
+
+
+def _health_route(server):
+    """The fleet console's Health view of the server's default frame."""
+    return "/fleet?frame=%s&view=battery" % server.frame_id
 
 
 def _open(new_context, server, route, lang, viewport):
@@ -50,7 +66,7 @@ def _open(new_context, server, route, lang, viewport):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.locator("main").wait_for(state="visible")
     return context, page
 
@@ -114,7 +130,7 @@ def test_health_pill_is_visible_and_fits_in_both_themes(
         new_context, charging_server, lang, viewport_name, viewport):
     """in Health's Battery row the pill is visible in the row head, whole inside it,
     on one line, with no page overflow, in light and dark"""
-    context, page = _open(new_context, charging_server, "/fleet?frame=live&view=battery", lang, viewport)
+    context, page = _open(new_context, charging_server, _health_route(charging_server), lang, viewport)
     try:
         for theme in UI_THEMES_EXPLICIT:
             _set_ui_theme(page, theme)
@@ -136,11 +152,11 @@ def test_the_pill_costs_the_controls_around_it_nothing(new_context, charging_ser
     try:
         page.locator(".home-state").wait_for(state="visible")
         assert page.locator(".home-battery-pill .charging-pill").count() == 1
-        for selector in ('form[action="/quick/display"] button[role="switch"]',
+        for selector in ('form[action$="/quick/display"] button[role="switch"]',
                          "a.home-pill--quiet", ".home-battery-pill"):
             box = page.locator(selector).bounding_box()
             assert box["height"] >= 44 and box["width"] >= 44, (selector, box)
-        page.goto(charging_server.base_url() + "/fleet?frame=live&view=battery")
+        page.goto(charging_server.url(_health_route(charging_server)))
         summary = page.locator("#health-row-battery > .health-row__summary")
         summary.wait_for(state="visible")
         assert summary.bounding_box()["height"] >= 44
@@ -153,7 +169,7 @@ def test_the_pill_costs_the_controls_around_it_nothing(new_context, charging_ser
 
 def test_a_discharging_battery_shows_no_pill(new_context, discharging_server):
     """with a falling battery neither page shows the pill"""
-    for route in (layout.HOME_ROUTE, "/fleet?frame=live&view=battery"):
+    for route in (layout.HOME_ROUTE, _health_route(discharging_server)):
         context, page = _open(new_context, discharging_server, route, "en", VIEWPORT_PHONE)
         try:
             assert page.locator(".charging-pill").count() == 0, route
@@ -166,7 +182,7 @@ def test_the_pill_is_inside_a_region_the_freshness_loop_swaps(new_context, charg
     """on Health the pill sits inside one of the regions the page's refresh loop replaces in
     place, so it appears and disappears with its data and needs no reload"""
     swap_selectors = layout.REFRESH_SWAP_SELECTORS_BY_PAGE[layout.REFRESH_PAGE_FLEET]
-    context, page = _open(new_context, charging_server, "/fleet?frame=live&view=battery", "en", VIEWPORT_PHONE)
+    context, page = _open(new_context, charging_server, _health_route(charging_server), "en", VIEWPORT_PHONE)
     try:
         page.locator(HEALTH_PILL).first.wait_for(state="visible")
         inside = page.evaluate(
@@ -183,11 +199,11 @@ def test_a_new_reading_removes_the_pill_on_the_next_load(new_context, make_app_s
     """with Health open, an on-battery reading (an 84 mV step down, the real unplug) arrives and
     the next load of the page no longer shows the pill (Health has no live refresh marker, so
     the personal Home that used to swap it in place is the only loop that ever did)"""
-    server = make_app_server(seed=_seed_charging, fake_providers=True)
-    context, page = _open(new_context, server, "/fleet?frame=live&view=battery", "en", VIEWPORT_PHONE)
+    server = make_app_server(seed=_charging_frame, fake_providers=True)
+    context, page = _open(new_context, server, _health_route(server), "en", VIEWPORT_PHONE)
     try:
         page.locator(HEALTH_PILL).wait_for(state="visible")
-        with history_db.open_db(server.state_dir) as conn:
+        with history_db.open_db(server.frame_dir) as conn:
             history_db.record_device_health(
                 conn, datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 battery_mv=3700 + 12 * 11 - 84, fw_version="1.0.0", boot_reason="wake",

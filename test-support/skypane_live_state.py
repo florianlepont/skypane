@@ -18,7 +18,7 @@ import os
 import shutil
 from types import SimpleNamespace
 
-from server import atomic_io, device_dirs, fleet_db, fleet_migrate, live_frame_migrate, state_store
+from server import atomic_io, device_config, device_dirs, fleet_db, hardware, fleet_migrate, live_frame_migrate, state_store
 
 COPY_ENV_VAR = "SKYPANE_LIVE_STATE_COPY"
 
@@ -87,8 +87,59 @@ def seed_live_like_state(
     if copy:
         seeded = _copy_identity(copy, state_dir)
         return _migrate_seeded(seeded, moved) if migrated else seeded
+    if migrated and moved:
+        return _provision_frame(state_dir, mac, secret_hex, token)
     seeded = _seed_legacy_files(state_dir, mac, secret_hex, token)
     return _migrate_seeded(seeded, moved) if migrated else seeded
+
+
+def _provision_frame(
+    state_dir: str, mac: str, secret_hex: str, token: str
+) -> SimpleNamespace:
+    """The frame as production keeps it, registered directly: a fleet.db row
+    (owned by an administrator) and its own `devices/<id>/` directory with the
+    config, poll state, battery reading, firmware report and panel a running
+    frame leaves behind."""
+    os.makedirs(state_dir, exist_ok=True)
+    conn = fleet_db.connect(state_dir)
+    try:
+        fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
+        owner = fleet_db.get_user_by_email(conn, OWNER_EMAIL)
+        owner_id = (
+            fleet_db.add_user(conn, OWNER_EMAIL, "admin") if owner is None
+            else int(owner["id"]))
+        device_id = fleet_db.add_device(
+            conn, mac, secret_hash(secret_hex), hardware.LEGACY_KEY, owner_id, token=token)
+    finally:
+        conn.close()
+    frame_dir = device_dirs.provision_device_dir(state_dir, device_id, 2, 2)
+    seeded = _namespace(state_dir, mac, secret_hex, token)
+    seeded.device_id = device_id
+    seeded.frame_dir = frame_dir
+    _write_frame_files(frame_dir, mac)
+    return seeded
+
+
+def _write_frame_files(frame_dir: str, mac: str) -> None:
+    device_config.save_device_config(frame_dir, wake_interval_s=1800)
+    state_store.save_poll_state(frame_dir, {"hold": None})
+    _write_json(
+        os.path.join(frame_dir, "battery_state.json"),
+        {"battery_mv": 3987, "received_at": 1790000000.0},
+    )
+    fw_dir = os.path.join(frame_dir, "firmware")
+    os.makedirs(fw_dir, exist_ok=True)
+    _write_json(
+        os.path.join(fw_dir, "device_report.json"),
+        {
+            "schema": 1,
+            "next_seq": 0,
+            "devices": {"default": {"events": []}, mac: {"events": []}},
+        },
+    )
+    pattern = bytes(range(1, 251))
+    panel = (pattern * (_PANEL_BYTES // len(pattern) + 1))[:_PANEL_BYTES]
+    atomic_io.atomic_write(os.path.join(frame_dir, "panel.bin"), panel)
 
 
 def _migrate_seeded(seeded: SimpleNamespace, moved: bool) -> SimpleNamespace:

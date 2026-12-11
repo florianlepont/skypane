@@ -18,6 +18,7 @@ import time
 import animation_settle
 import pytest
 from fake_anthropic import DUMMY_KEY, FakeAnthropic, Scripted, airline_body, error_body
+from skypane_default_frame import frame_dir
 
 import companion.test_status_pages_helpers as shp
 from companion import auth
@@ -44,8 +45,9 @@ CHECK = GAP + " .airlines-check"
 
 def _seed(prefixes=ORDER, cache=None):
     def seed(state_dir):
+        frame = frame_dir(state_dir)
         seed_state_dir(state_dir)
-        shp.seed_unresolved_prefixes(state_dir, {
+        shp.seed_unresolved_prefixes(frame, {
             prefix: {"count": 20 - index, "first_seen": STAMP, "last_seen": STAMP,
                      "example_callsign": prefix + "1"} for index, prefix in enumerate(prefixes)})
         if cache:
@@ -68,7 +70,7 @@ def _open(new_context, server, viewport, lang="en", **context_args):
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/airlines/manage")
+    page.goto(server.url("/airlines/manage"))
     page.wait_for_selector(GAP)
     return context, page
 
@@ -240,7 +242,7 @@ def test_with_scripts_blocked_cached_suggestions_and_name_it_still_work(
     server = make_app_server(
         seed=_seed(("OCN", "ITI", "CMA"), cache={"OCN": "Oceanair"}),
         fake_providers=True, env_overrides=fake.env())
-    with _no_js_page(new_context, server.base_url(), "/airlines/manage") as page:
+    with _no_js_page(new_context, server.base_url(), server.url("/airlines/manage")[len(server.base_url()):]) as page:
         page.wait_for_selector(GAP)
         assert page.locator(_row("OCN") + " .airlines-gap__name").inner_text() == "Oceanair"
         assert page.locator(GAP + " .airlines-tag--pending").first.is_hidden()

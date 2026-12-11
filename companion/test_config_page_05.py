@@ -40,6 +40,7 @@ from companion_app_server import get, http_request, login, served_stylesheet, wi
 from companion_markup import (
     css_rules, declarations_for, flash_toast, flash_toast_title_detail, parse_html)
 from server import device_config, history_db
+from skypane_default_frame import frame_dir
 from server.net import safe_fetch
 from server.plane import calendar_rules
 
@@ -215,7 +216,7 @@ def test_save_round_trip_shows_confirmation_and_new_selection(make_app_server):
     server = make_app_server()
     session_cookie = login(server)
     status, headers, _ = http_request(
-        server.base_url() + config_page.SETTINGS_ROUTE, method="POST", cookie=session_cookie,
+        server.url(config_page.SETTINGS_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"theme": "black", "tracked_runway": "06-24"}))
     assert status == 303, "expected a 303 redirect on save, got %d" % status
     location = headers.get("Location", "")
@@ -224,13 +225,13 @@ def test_save_round_trip_shows_confirmation_and_new_selection(make_app_server):
     assert redirect_status == 200, "expected 200 following the save redirect, got %d" % redirect_status
     confirmation = layout.split_toast_message(
         companion_app._resolve_flash_text(
-            companion_app.FLASH_KEY_SAVED, server.state_dir,
+            companion_app.FLASH_KEY_SAVED, server.frame_dir,
             last_checkin_ts=None, device_cfg={}))
     assert flash_toast_title_detail(body.decode("utf-8")) == confirmation, (
         "expected D-07's exact confirmation copy in the response's flash toast")
     _s, _h, body = get(server, companion_app.DISPLAY_ROUTE, cookie=session_cookie)
     assert b'name="tracked_runway"' not in body
-    stored = device_config.load_device_config(server.state_dir)
+    stored = device_config.load_device_config(server.frame_dir)
     assert stored["theme"] == "black" and stored["tracked_runway"] == "3"
 
 
@@ -241,11 +242,12 @@ def test_settings_save_redirect_carries_flash_banner_and_cleanup_script(make_app
     server = make_app_server()
     session_cookie = login(server)
     status, headers, _ = http_request(
-        server.base_url() + config_page.SETTINGS_ROUTE, method="POST", cookie=session_cookie,
+        server.url(config_page.SETTINGS_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {"theme": "black", "tracked_runway": "06-24"}))
     assert status == 303, "expected a 303 redirect on save, got %d" % status
     location = headers.get("Location", "")
-    expected_location = "%s?flash=saved" % companion_app.DISPLAY_ROUTE
+    expected_location = "/devices/%s%s?flash=saved" % (
+        server.frame_id, companion_app.DISPLAY_ROUTE)
     assert location == expected_location, (
         "expected the PRG redirect target to stay exactly %r, got %r"
         % (expected_location, location))
@@ -267,15 +269,15 @@ def test_settings_post_empty_body_leaves_led_unchanged_and_renders_unchecked(mak
     follow-up GET renders the control in that same off state"""
     server = make_app_server()
     session_cookie = login(server)
-    device_config.save_device_config(server.state_dir, led_enabled=False)
+    device_config.save_device_config(server.frame_dir, led_enabled=False)
     led_before = False
     status, headers, _ = http_request(
-        server.base_url() + config_page.SETTINGS_ROUTE, method="POST", cookie=session_cookie,
+        server.url(config_page.SETTINGS_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie))
     assert status == 303, "expected a 303 redirect on save, got %d" % status
     location = headers.get("Location", "")
     assert "flash=saved" in location, "expected the saved flash key in the redirect, got %r" % location
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk["led_enabled"] is led_before, (
         "expected an empty-body POST to LEAVE the stored led_enabled %r unchanged, got %r"
         % (led_before, on_disk["led_enabled"]))
@@ -291,20 +293,20 @@ def test_settings_form_raw_post_no_js_sets_and_clears_theme_arriving(make_app_se
     server = make_app_server()
     session_cookie = login(server)
     status, _headers, _body = http_request(
-        server.base_url() + config_page.SETTINGS_ROUTE, method="POST", cookie=session_cookie,
+        server.url(config_page.SETTINGS_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {
             "theme": "white", "tracked_runway": "3", "theme_arriving": "black"}))
     assert status == 303, "expected a 303 redirect on the set save, got %d" % status
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk["theme_arriving"] == "black", (
         "expected theme_arriving 'black' after the set raw POST, got %r" % (on_disk["theme_arriving"],))
 
     status, _headers, _body = http_request(
-        server.base_url() + config_page.SETTINGS_ROUTE, method="POST", cookie=session_cookie,
+        server.url(config_page.SETTINGS_ROUTE), method="POST", cookie=session_cookie,
         data=with_csrf(session_cookie, {
             "theme": "white", "tracked_runway": "3", "theme_arriving": ""}))
     assert status == 303, "expected a 303 redirect on the clearing save, got %d" % status
-    on_disk = device_config.load_device_config(server.state_dir)
+    on_disk = device_config.load_device_config(server.frame_dir)
     assert on_disk["theme_arriving"] is None, (
         "expected theme_arriving None after the theme_arriving='' raw POST, got %r"
         % (on_disk["theme_arriving"],))
@@ -313,11 +315,11 @@ def test_settings_form_raw_post_no_js_sets_and_clears_theme_arriving(make_app_se
 def test_settings_post_unauthenticated_redirects_to_login_and_writes_nothing(make_app_server):
     """an unauthenticated POST SETTINGS_ROUTE redirects to /login and writes nothing"""
     server = make_app_server()
-    config_path = Path(device_config.device_config_path(server.state_dir))
+    config_path = Path(device_config.device_config_path(server.frame_dir))
     existed_before = config_path.exists()
     before = config_path.read_bytes() if existed_before else None
     status, headers, _ = http_request(
-        server.base_url() + config_page.SETTINGS_ROUTE, method="POST", data=b"")
+        server.url(config_page.SETTINGS_ROUTE), method="POST", data=b"")
     assert status == 303, "expected a 303 redirect, got %d" % status
     location = headers.get("Location", "")
     assert "/login" in location, "expected a redirect to /login, got %r" % location
@@ -397,7 +399,8 @@ def test_calendar_secret_never_reaches_served_http_bytes(make_app_server):
     real authenticated HTTP GET of the Settings page serves the masked host + ellipsis fragment
     but never the token, the path segment, the query-parameter name, or the whole raw URL in the
     response body"""
-    server = make_app_server(seed=_seed_calendar)
+    server = make_app_server(
+        seed=lambda state_dir: _seed_calendar(frame_dir(state_dir)))
     session_cookie = login(server)
     status, _headers, body = get(server, "/display/calendar", cookie=session_cookie)
     assert status == 200, "expected 200 on the authenticated Calendar page, got %d" % status

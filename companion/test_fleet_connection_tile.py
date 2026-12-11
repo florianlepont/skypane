@@ -13,6 +13,7 @@ if REPO_ROOT not in sys.path:
 
 import companion_app_server  # noqa: E402
 import companion_markup  # noqa: E402
+from skypane_default_frame import frame_dir  # noqa: E402
 from companion import auth  # noqa: E402
 from server import device_config, history_db  # noqa: E402
 
@@ -21,7 +22,8 @@ _NEXT_WAKE = {"en": "Next wake", "fr": "Prochain réveil"}
 _CONNECTION = {"en": "Last contact", "fr": "Dernier contact"}
 
 
-def _seed_with_check_in(state_dir):
+def _seed_with_check_in(root):
+    state_dir = frame_dir(root)
     os.makedirs(state_dir, exist_ok=True)
     recent = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=2)
     with history_db.open_db(state_dir) as conn:
@@ -30,7 +32,8 @@ def _seed_with_check_in(state_dir):
     device_config.save_device_config(state_dir, wake_interval_s=600)
 
 
-def _seed_without_check_in(state_dir):
+def _seed_without_check_in(root):
+    state_dir = frame_dir(root)
     os.makedirs(state_dir, exist_ok=True)
     with history_db.open_db(state_dir):
         pass
@@ -62,7 +65,7 @@ def test_the_connection_tile_is_not_a_link_and_has_no_details_mark(make_app_serv
 def test_no_check_in_is_said_once_in_the_verdict(make_app_server):
     tile = _connection_tile(make_app_server, _seed_without_check_in, "en")
     assert tile.select_one(".fleet-tile__value").text().strip() == (
-        "Has not checked in for a while")
+        "No check-in yet")
     assert tile.select_one(".fleet-tile__meta").text().strip() == ""
     assert _LAST_CHECK_IN["en"] not in tile.text()
 

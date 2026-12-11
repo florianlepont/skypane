@@ -57,24 +57,26 @@ _MEASURE = """() => {
 
 
 def _seed(state_dir):
-    """The administrator owns the live frame (named, in France) and one location; the display
+    """The administrator owns one frame (named, in France) and one location; the display
     pages have a look, a special look to edit and a runway detection to change."""
-    seed_state_dir(state_dir)
     session_cookie_for_state_dir(state_dir)
     conn = fleet_db.connect(state_dir)
     try:
         owner = fleet_db.get_user_by_email(conn, TEST_ADMIN_EMAIL)["id"]
         fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
-        fleet_db.add_device(
+        device_id = fleet_db.add_device(
             conn, "aa:bb:cc:00:00:04", "d" * 64, hardware.LEGACY_KEY, owner,
-            name="Live frame", state_path=device_dirs.LIVE_STATE_PATH)
+            name="Test frame")
         fleet_db.add_location(conn, "Home", 48.8566, 2.3522, "Europe/Paris", owner_user_id=owner)
     finally:
         conn.close()
+    profile = hardware.REGISTRY[hardware.LEGACY_KEY]
+    frame = device_dirs.provision_device_dir(state_dir, device_id, profile.width, profile.height)
+    seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, theme="band_red_field",
+        frame, theme="band_red_field",
         detection={"mode": "runway", "airport": "LFPG", "runway": "08L/26R"})
-    colour_rules.add_rule(state_dir, "prefix", "TVF", "white")
+    colour_rules.add_rule(frame, "prefix", "TVF", "white")
 
 
 @pytest.fixture(scope="module")
@@ -110,6 +112,11 @@ def _change_wake(page):
     page.locator("#wake-interval-m").fill("15")
 
 
+def _scoped(server, route):
+    """`route` as the frame-scoped path the server serves it at (no origin)."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _fleet_route(server):
     conn = fleet_db.connect(server.state_dir)
     try:
@@ -140,7 +147,7 @@ def _open(new_context, server, viewport, lang, scheme, name, route, ready, edit)
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + (route(server) if callable(route) else route))
+    page.goto(server.base_url() + _scoped(server, route(server) if callable(route) else route))
     page.locator(ready).first.wait_for(state="attached", timeout=15000)
     page.wait_for_function(_SETTLED, timeout=20000)
     if name == "location":
@@ -254,7 +261,7 @@ def test_the_save_bar_is_out_of_the_page_until_something_changes(
         page = context.new_page()
         _login(page, server.base_url())
         context.add_init_script(_WATCH_BAR)
-        page.goto(server.base_url() + (route(server) if callable(route) else route))
+        page.goto(server.base_url() + _scoped(server, route(server) if callable(route) else route))
         page.locator(ready).first.wait_for(state="attached", timeout=15000)
         page.wait_for_function(_SETTLED, timeout=20000)
         page.wait_for_function("() => window.__bar.frames.length > 5", timeout=10000)
@@ -274,7 +281,7 @@ def test_without_scripts_the_save_bar_is_in_the_page(new_context, server):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.DISPLAY_ROUTE)
+        page.goto(server.url(layout.DISPLAY_ROUTE))
         page.locator(BAR).wait_for(state="visible", timeout=10000)
         box = page.locator(BAR + " .dirty-bar__save").bounding_box()
         assert box and box["height"] >= 44
@@ -304,7 +311,7 @@ def test_back_to_a_page_holding_an_unsaved_choice_shows_it_with_its_save_bar(
         page = context.new_page()
         page.on("dialog", lambda dialog: dialog.accept())
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.DISPLAY_ROUTE)
+        page.goto(server.url(layout.DISPLAY_ROUTE))
         page.wait_for_function(_SETTLED, timeout=20000)
         toggle = page.locator("[data-layout-toggle]:visible")
         if toggle.count():
@@ -313,7 +320,7 @@ def test_back_to_a_page_holding_an_unsaved_choice_shows_it_with_its_save_bar(
         page.locator(BAR).wait_for(state="visible", timeout=10000)
         picked = page.evaluate(_LAYOUT_STATE)
         assert picked["checked"] != picked["stored"]
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function(_SETTLED, timeout=20000)
         page.go_back()
         page.wait_for_url("**" + layout.DISPLAY_ROUTE)
@@ -351,7 +358,7 @@ def test_save_after_the_session_ended_goes_to_sign_in_and_names_the_page_to_retu
         page = context.new_page()
         page.on("dialog", lambda dialog: dialog.accept())
         _login(page, server.base_url())
-        page.goto(server.base_url() + layout.DISPLAY_ROUTE)
+        page.goto(server.url(layout.DISPLAY_ROUTE))
         page.wait_for_function(_SETTLED, timeout=20000)
         style_page = urlsplit(page.url).path
         toggle = page.locator("[data-layout-toggle]:visible")

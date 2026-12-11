@@ -16,9 +16,19 @@ from companion.browser.test_browser_ux_helpers import (
     _login, _no_js_page, _set_ui_theme,
 )
 from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
+from companion_app_server import InProcessAppServer
 from server import fleet_db
 
 pytestmark = pytest.mark.browser
+
+
+@pytest.fixture
+def app_server_in_process(tmp_path):
+    """The Users page counts and names every user, so the server starts with
+    no default frame (and none of its throwaway owner)."""
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
+    yield server
+    server.stop()
 
 INVITE = "#dlg-invite-user"
 LONG_EMAIL = "a" * 46 + "@example.test"
@@ -571,7 +581,8 @@ def _boom(*_args, **_kwargs):
 def test_an_unexpected_error_shows_the_app_s_own_page_with_a_way_back(
         new_context, app_server_in_process, monkeypatch, lang, scheme):
     """The browser shows the app's page, not its own "this page isn't working": at 360px, in
-    both languages and themes, with the navigation and a 44px link that leads back."""
+    both languages and themes, with the navigation and a 44px link that leads back (Home, which
+    sends an administrator who owns no frame on to the Account page)."""
     server = app_server_in_process
     context, page, _seed = _open(
         new_context, server, viewport=VIEWPORT_MIN_SUPPORTED, lang=lang, scheme=scheme)
@@ -592,7 +603,7 @@ def test_an_unexpected_error_shows_the_app_s_own_page_with_a_way_back(
         assert not _assert_no_page_overflow(page, "500 page", 360)
         monkeypatch.undo()
         page.locator(back).click()
-        page.wait_for_function("() => location.pathname === '/'")
+        page.wait_for_function("() => location.pathname === '/account'")
     finally:
         monkeypatch.undo()
         context.close()

@@ -38,15 +38,19 @@ def _settled(page):
         " return hit === e || e.contains(hit); }", timeout=15000)
 
 
+def _seed_frame(state_dir):
+    seed_state_dir(state_dir)
+
+
 def test_the_pill_glides_on_every_tab_change(new_context, make_app_server):
     # The Location tab is left out: its page loads map tiles from a host a test never reaches.
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     context.add_init_script(REVEAL_PROBE)
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         _settled(page)
         seen = []
         for _round in range(6):
@@ -86,14 +90,15 @@ def test_the_pill_never_overshoots_the_tapped_cell_while_the_page_is_late(
         new_context, make_app_server, target, travel):
     """A slow page leaves the old page frozen under the tapped tab: the pill glides straight to
     that tab and waits there, never swinging past it onto the next cell"""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
+    target = server.url(target)[len(server.base_url()):]
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     samples = []
     context.expose_function("skypaneTrack", lambda t, x: samples.append((t, x)))
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + ("/" if travel > 0 else "/display"))
+        page.goto(server.url("/" if travel > 0 else "/display"))
         _settled(page)
         held = []
         page.route(

@@ -17,7 +17,7 @@ import frame_prep_browser_support as fp
 import skypane_frame_set as built
 from companion import auth
 from companion.console import prepare as console_prepare
-from server import device_dirs, fleet_db, fleet_ops, hardware
+from server import fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 
 pytestmark = pytest.mark.browser
@@ -316,27 +316,19 @@ def test_already_registered_alert_offers_no_way_in_only_the_link_to_reset(
     assert _database(server.state_dir) == before
 
 
-_REFUSED = (
-    pytest.param(fx.MAC_LIVE, False, "live frame", id="live-device-row"),
-    pytest.param(fx.MAC_NEW, True, "live frame", id="live-mac-file"),
-    pytest.param(fx.MAC_RETIRED, False, "was retired", id="retired"),
-)
-
-
-@pytest.mark.parametrize("mac, in_live_file, wording", _REFUSED)
-def test_refusals_by_the_server_are_plain_text_with_no_control(
-        start, app_server_in_process, mac, in_live_file, wording):
+def test_a_retired_frame_is_refused_in_plain_text_with_no_control(
+        start, app_server_in_process):
+    """The refusal is words only. An address that is already registered is refused with a link
+    to reset it instead (see the already-registered test above)."""
     server = app_server_in_process
-    if in_live_file:
-        device_dirs.record_live_macs(server.state_dir, {mac})
-    rig = start(mac)
+    rig = start(fx.MAC_RETIRED)
     fp.open_page(rig)
     before = _database(server.state_dir)
 
     assert fp.choose_port(rig, "refused") == "refused"
 
     page = rig.page
-    assert wording in _text(page, "#prepare-alert")
+    assert "was retired" in _text(page, "#prepare-alert")
     assert page.locator("#prepare-go").is_hidden(), _go_button(page)
     assert page.locator("#prepare-alert").locator("a, button").count() == 0
     _assert_nothing_written(rig)

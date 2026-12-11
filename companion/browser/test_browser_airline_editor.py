@@ -56,7 +56,7 @@ def _open(new_context, server, viewport, lang="en", path="/airlines/manage",
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     _settle(page, ready, scripts=context_args.get("java_script_enabled", True))
     return context, page
 

@@ -171,7 +171,7 @@ OUTCOMES = {
         "anonymous": "login", "owner": "allow", "other": "not-found",
         "admin": "allow", "co-manager": "not-found"},
 }
-# The un-prefixed form of a device-scoped route acts on the live frame and is
+# The un-prefixed form of a device-scoped route acts on no frame and is
 # admin-only for every policy kind.
 UNPREFIXED_OUTCOMES = {
     "anonymous": "login", "owner": "not-found", "other": "not-found",
@@ -299,7 +299,7 @@ def test_a_prefixed_route_never_has_less_access_than_its_base_route():
             ADMIN_DEVICE: "device"}.get(
                 ROUTE_POLICY[key])
         assert prefixed.access.device_arg == expected_arg
-        # The un-prefixed form acts on the live frame: admin-only, no id.
+        # The un-prefixed form names no frame: admin-only, no id.
         base_route, base_match = routes.match(key[0], _sample_path(key), "")
         assert app._effective_access(base_route, base_match) == (routes.ADMIN_ONLY, None)
         effective, captured = app._effective_access(prefixed, match)
@@ -438,7 +438,7 @@ class MatrixRig:
 
     def request(self, method, path, cookie=None):
         if method == "GET":
-            return http_request(self.server.url(path), cookie=cookie)
+            return http_request(self.server.base_url() + path, cookie=cookie)
         body = b""
         content_type = None
         if cookie:
@@ -448,7 +448,7 @@ class MatrixRig:
             body, content_type = with_csrf_part(
                 cookie, *cah.encode_multipart(b"not an image"))
         return http_request(
-            self.server.url(path), method="POST", data=body, cookie=cookie,
+            self.server.base_url() + path, method="POST", data=body, cookie=cookie,
             content_type=content_type, extra_headers={"Origin": self.server.base_url()})
 
     def conn(self):
@@ -472,7 +472,7 @@ class MatrixRig:
 @pytest.fixture(scope="module")
 def rig(tmp_path_factory):
     state_dir = str(tmp_path_factory.mktemp("matrix") / "state")
-    server = InProcessAppServer(state_dir)
+    server = InProcessAppServer(state_dir, default_frame=False)
     fake = FakeAuth0(
         "test-client-id", "test-client-secret-placeholder",
         server.base_url() + "/callback",

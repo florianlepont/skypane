@@ -54,17 +54,16 @@ def _record(directory, minutes_ago, mv=4000):
 
 def _seed_for(state, administrator=True):
     """A provisioned fleet whose first frame is in `state`: not_seen, low_battery or
-    no_contact, with user B a co-manager of it; overdue is on the live frame (a non-live
-    frame past its overdue point is already without contact)."""
+    no_contact or overdue, with user B a co-manager of it."""
     def seed(state_dir):
-        fleet = provision_fleet(state_dir, legacy_live=True)
+        fleet = provision_fleet(state_dir)
         directory = device_dir(state_dir, fleet.a1)
         if state == "low_battery":
             _record(directory, 0, mv=3381)
         elif state == "no_contact":
             _record(directory, 320)
         elif state == "overdue":
-            _record(state_dir, 50)
+            _record(directory, 50)
         conn = fleet_db.connect(state_dir)
         try:
             fleet_db.add_co_manager(conn, fleet.a1, fleet.b_id, fleet.a_id)
@@ -136,17 +135,17 @@ def _assert_notice_fits(page, where):
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport_name,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
-@pytest.mark.parametrize("state,path_for,who", [
-    ("not_seen", "frame", "owner"),
-    ("low_battery", "frame", "co"),
-    ("no_contact", "frame", "admin"),
-    ("overdue", "live", "admin"),
+@pytest.mark.parametrize("state,who", [
+    ("not_seen", "owner"),
+    ("low_battery", "co"),
+    ("no_contact", "admin"),
+    ("overdue", "admin"),
 ])
 def test_notification_fits_and_the_link_is_a_44px_target_after_the_tip(
-        new_context, make_app_server, state, path_for, who, viewport_name, viewport, lang, scheme):
+        new_context, make_app_server, state, who, viewport_name, viewport, lang, scheme):
     seed = _seed_for(state)
     server = make_app_server(seed=seed)
-    path = "/devices/%s/" % seed.fleet.a1 if path_for == "frame" else "/"
+    path = "/devices/%s/" % seed.fleet.a1
     context, page = _open(new_context, server, who, path, lang, viewport, scheme)
     try:
         where = "%s/%s/%s/%s/%s" % (state, who, viewport_name, lang, scheme)

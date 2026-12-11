@@ -7,6 +7,7 @@ import re
 import pytest
 
 import fleet_console_support as fx
+from companion_app_server import InProcessAppServer
 from companion import prefs
 from companion.console import routes as console_routes
 from server import fleet_db
@@ -19,8 +20,16 @@ def _english():
 
 
 @pytest.fixture
-def fleet(app_server_in_process):
-    server = app_server_in_process
+def bare_server(tmp_path):
+    """A server whose state root holds no frame; a test seeds the fleet it needs."""
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
+    yield server
+    server.stop()
+
+
+@pytest.fixture
+def fleet(bare_server):
+    server = bare_server
     seed = fx.seed_fleet(server.state_dir)
     conn = fleet_db.connect(server.state_dir)
     try:
@@ -259,8 +268,8 @@ def test_the_markup_carries_no_secret_material(fleet):
         assert secret not in page, secret
 
 
-def test_the_empty_state_and_the_owner_choice_of_the_add_page(app_server_in_process):
-    server = app_server_in_process
+def test_the_empty_state_and_the_owner_choice_of_the_add_page(bare_server):
+    server = bare_server
     seed = fx.seed_users(server.state_dir)
     conn = fleet_db.connect(server.state_dir)
     try:

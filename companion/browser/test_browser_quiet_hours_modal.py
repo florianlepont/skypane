@@ -11,6 +11,7 @@ right after a navigation a cross-document view transition is still running and `
 answers the root element. Focus and DOM state is always waited for, never read straight after a key.
 """
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
@@ -75,19 +76,21 @@ _DIALOG_BOUNDS = """() => {
 
 def _seed(state_dir):
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     device_config.save_device_config(
         state_dir, display_enabled=True, quiet_hours_enabled=True,
         quiet_hours_start="23:00", quiet_hours_end="07:00", wake_interval_s=600)
 
 
-def _open_home(new_context, base_url, lang="en", viewport=VIEWPORT_DESKTOP, install_clock=False):
+def _open_home(new_context, server, lang="en", viewport=VIEWPORT_DESKTOP, install_clock=False):
+    base_url = server.base_url()
     context = new_context(viewport=viewport)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     page = context.new_page()
     if install_clock:
         page.clock.install()
     _login(page, base_url)
-    page.goto(base_url + "/")
+    page.goto(server.url("/"))
     page.locator(LINK).wait_for(state="visible")
     _wait_at_rest(page, LINK)
     return context, page
@@ -130,7 +133,7 @@ def _wait_value(page, selector, expected):
 
 
 def _config(server):
-    return device_config.load_device_config(server.state_dir)
+    return device_config.load_device_config(server.frame_dir)
 
 
 # --- opening, focus, closing ---------------------------------------------------
@@ -143,7 +146,7 @@ def test_link_opens_the_dialog_on_its_title_and_esc_returns_to_the_link(
     """The schedule link is a 44px target; a click opens the modal on its title, not on a field;
     Tab never leaves it; Esc closes it and focus returns to the schedule link."""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    context, page = _open_home(new_context, server, lang, viewport)
     try:
         assert not page.evaluate(_HIT_PROBE, {"selectors": [LINK], "min": MIN_PX})
         _open_dialog(page)
@@ -178,7 +181,7 @@ def test_link_opens_the_dialog_on_its_title_and_esc_returns_to_the_link(
 def test_dialog_and_row_fit_and_every_control_is_44px_in_both_themes(
         new_context, make_app_server, lang, viewport_name, viewport):
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    context, page = _open_home(new_context, server, lang, viewport)
     try:
         selectors = [
             DIALOG + " a.modal__close", START, END, DIALOG + " label.quiet-tile",
@@ -218,7 +221,7 @@ def _wait_pressed(page, expected_index):
 def test_preset_cards_fill_both_fields_and_there_is_no_always_active_card(
         new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url())
+    context, page = _open_home(new_context, server)
     try:
         _open_dialog(page)
         buttons = page.locator(CARDS)
@@ -255,7 +258,7 @@ def test_the_preset_cards_and_tiles_follow_the_sketch_in_both_themes(
     """The selected card has the accent border (no check mark on a phone); the tiles are filled blocks with a
     large time; the enable checkbox row is out of the layout with a script."""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "en", VIEWPORT_MIN_SUPPORTED)
+    context, page = _open_home(new_context, server, "en", VIEWPORT_MIN_SUPPORTED)
     try:
         for _theme in _in_both_themes(page):
             _open_dialog(page)
@@ -299,7 +302,7 @@ def test_saving_in_three_taps_changes_only_the_three_keys_and_home_follows(
     the window, the Home link shows it and no other stored setting moved."""
     server = make_app_server(seed=_seed, fake_providers=True)
     before = _config(server)
-    context, page = _open_home(new_context, server.base_url())
+    context, page = _open_home(new_context, server)
     try:
         _open_dialog(page)                                  # 1: tap the schedule
         page.fill(START, "21:15")                           # 2: choose the start time
@@ -325,12 +328,13 @@ def test_a_schedule_stored_off_with_custom_hours_opens_with_the_switch_off_and_n
         new_context, make_app_server):
     def seed_off(state_dir):
         seed_state_dir(state_dir)
+        state_dir = frame_dir(state_dir)
         device_config.save_device_config(
             state_dir, display_enabled=True, quiet_hours_enabled=False,
             quiet_hours_start="21:00", quiet_hours_end="05:30", wake_interval_s=600)
 
     server = make_app_server(seed=seed_off, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url())
+    context, page = _open_home(new_context, server)
     try:
         _open_dialog(page, rest=SWITCH)
         assert page.locator(CARDS).count() == 2
@@ -359,7 +363,7 @@ def test_switching_off_dims_and_locks_the_body_saves_off_with_the_times_and_on_r
     hours dim and leave the tab order, the times stay; Save posts quiet hours off with the same times
     and the pill reads Off; the dialog reopens with the switch off; switching on restores Night."""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url())
+    context, page = _open_home(new_context, server)
     try:
         _open_dialog(page)
         _wait_pressed(page, 0)
@@ -415,7 +419,7 @@ def test_switching_off_dims_and_locks_the_body_saves_off_with_the_times_and_on_r
 def test_the_switch_can_be_used_from_the_keyboard_and_the_body_leaves_the_tab_order_while_off(
         new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url())
+    context, page = _open_home(new_context, server)
     try:
         _open_dialog(page)
         page.focus(SWITCH)
@@ -443,7 +447,7 @@ def test_the_switch_can_be_used_from_the_keyboard_and_the_body_leaves_the_tab_or
 def test_the_switch_row_sits_on_top_with_its_switch_at_the_right_in_both_themes(
         new_context, make_app_server, lang, viewport_name, viewport):
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    context, page = _open_home(new_context, server, lang, viewport)
     try:
         for _theme in _in_both_themes(page):
             _open_dialog(page)
@@ -474,7 +478,7 @@ def test_a_refused_value_reopens_the_dialog_with_the_error_beside_the_field(
         new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
     before = _config(server)
-    context, page = _open_home(new_context, server.base_url(), "en", VIEWPORT_MIN_SUPPORTED)
+    context, page = _open_home(new_context, server, "en", VIEWPORT_MIN_SUPPORTED)
     try:
         _open_dialog(page)
         page.fill(START, "")
@@ -511,7 +515,7 @@ def test_a_background_refresh_leaves_the_open_dialog_and_a_half_typed_time(
     outside every swapped region: it stays open, the typed time stays, and Esc still returns focus
     to the schedule link, now the new one."""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), install_clock=True)
+    context, page = _open_home(new_context, server, install_clock=True)
     try:
         _open_dialog(page)
         page.fill(START, "20:05")
@@ -524,7 +528,7 @@ def test_a_background_refresh_leaves_the_open_dialog_and_a_half_typed_time(
         page.wait_for_function(
             "() => document.activeElement.matches('%s a.modal__dismiss')" % DIALOG, timeout=5000)
         # A stored change makes the next refresh carry a different page.
-        device_config.save_device_config(server.state_dir, display_enabled=False)
+        device_config.save_device_config(server.frame_dir, display_enabled=False)
         page.clock.run_for(46000)
         page.wait_for_function(
             "() => { const l = document.querySelector('%s'); return !!l && !l.__old; }" % LINK,
@@ -548,7 +552,8 @@ def test_a_background_refresh_leaves_the_open_dialog_and_a_half_typed_time(
 def test_with_scripts_blocked_the_hash_link_shows_the_form_and_the_submit_posts(
         new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
-    with _no_js_page(new_context, server.base_url(), "/", VIEWPORT_MIN_SUPPORTED,
+    with _no_js_page(new_context, server.base_url(), server.url("/")[len(server.base_url()):],
+                     VIEWPORT_MIN_SUPPORTED,
                      reduced_motion="reduce") as page:
         page.click(LINK)
         page.wait_for_selector(DIALOG + ":target", state="visible", timeout=10000)
@@ -572,7 +577,7 @@ def test_the_quiet_hours_sheet_fits_a_small_phone_without_scrolling(
     """Everything (the switch row, both presets, both times, Save and Close) is visible at once on
     a 390x844 and a 375x667 phone, the presets side by side and the times side by side."""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, viewport)
+    context, page = _open_home(new_context, server, lang, viewport)
     try:
         _open_dialog(page)
         probe = page.evaluate(
@@ -611,7 +616,7 @@ def test_a_twelve_hour_browser_shows_each_time_once_in_24_hour_form(
     24-hour time over the field's own text (the form the rest of the page uses), so the value
     is told once, and it follows an edit."""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), lang, VIEWPORT_MIN_SUPPORTED)
+    context, page = _open_home(new_context, server, lang, VIEWPORT_MIN_SUPPORTED)
     try:
         _open_dialog(page)
         page.wait_for_function(
@@ -647,7 +652,7 @@ def test_the_ring_hugs_the_link_for_the_keyboard_and_is_absent_after_a_pointer_c
     taller box around a larger tap area); focus handed back after Cancel by pointer shows no
     ring, after Escape it shows the ring."""
     server = make_app_server(seed=_seed, fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), "en", viewport)
+    context, page = _open_home(new_context, server, "en", viewport)
     try:
         page.locator(LINK).focus()
         page.keyboard.press("Shift+Tab")

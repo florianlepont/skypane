@@ -107,7 +107,9 @@ def test_the_500_page_still_answers_when_its_own_chrome_cannot_be_built(
     server, _seed, cookie = rig
     monkeypatch.setattr(fleet_db, "connect", _boom)
     monkeypatch.setattr(fleet_db, "connect_readonly", _boom)
-    status, _headers, body = fx.get(server, cookie, "/users")
+    # Built from the base address: resolving a frame address would read the broken store too.
+    status, _headers, raw = http_request(server.base_url() + "/users", cookie=cookie)
+    body = raw.decode("utf-8")
     assert status in (500, 503)
     assert "<html" in body and SECRET_DETAIL not in body
     capsys.readouterr()

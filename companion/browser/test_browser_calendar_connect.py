@@ -44,9 +44,9 @@ def _connect_old(server):
     body = cah.ics_body([("AF1234", "CDG", "ORY", 2), ("BA5678", "LHR", "CDG", 4)])
     with cah.stubbed_calendar_transport(cah.make_calendar_transport(body=body)), \
             cah.fake_public_hostname("old-calendar.example"):
-        assert calendar_rules.save_calendar_url(server.state_dir, OLD_URL)
+        assert calendar_rules.save_calendar_url(server.frame_dir, OLD_URL)
         code, _r = calendar_rules.refresh_calendar_registry(
-            server.state_dir, datetime.now().timestamp(), min_interval_s=0)
+            server.frame_dir, datetime.now().timestamp(), min_interval_s=0)
     assert code == calendar_rules.FETCH_OK
 
 
@@ -57,7 +57,7 @@ def _open_page(new_context, server, viewport, path, lang="en", scheme=None, wait
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator(wait_for).wait_for(state="visible")
     return context, page
 
@@ -89,7 +89,7 @@ def test_the_button_opens_the_page_and_cancel_returns_to_the_list(new_context, s
         page.locator(CANCEL).click()
         page.wait_for_url("**/display/calendar")
         assert _state(page) == "ok"
-        assert calendar_rules.configured_calendar_url(server.state_dir) == OLD_URL
+        assert calendar_rules.configured_calendar_url(server.frame_dir) == OLD_URL
         page.locator(OPENER).click()
         page.wait_for_url("**" + CONNECT_ROUTE)
         page.locator("a.form-back").click()
@@ -153,7 +153,7 @@ def test_replace_round_trips_and_the_page_shows_the_new_flights(new_context, ser
         assert _state(page) == "ok"
         assert "1 flight in the next 48 h" in page.locator(".calendar-status__detail").inner_text()
         assert page.locator(".calendar-status__title b").inner_text() == "new-calendar.example"
-        assert calendar_rules.configured_calendar_url(server.state_dir) == NEW_URL
+        assert calendar_rules.configured_calendar_url(server.frame_dir) == NEW_URL
     finally:
         context.close()
 
@@ -164,7 +164,7 @@ def test_a_refused_replace_returns_to_the_page_with_the_error_and_keeps_the_old_
     list still shows the old healthy connection and its two flights, and the old link is still the
     stored one"""
     _connect_old(server)
-    before = calendar_rules.load_calendar_registry(server.state_dir)
+    before = calendar_rules.load_calendar_registry(server.frame_dir)
     context, page = _open_page(new_context, server, VIEWPORT_PHONE, CONNECT_ROUTE)
     try:
         page.fill(URL_INPUT, NEW_URL)
@@ -176,8 +176,8 @@ def test_a_refused_replace_returns_to_the_page_with_the_error_and_keeps_the_old_
         assert "doesn’t answer" in page.locator("#calendar-connect-url-error").inner_text() \
             or "doesn't answer" in page.locator("#calendar-connect-url-error").inner_text()
         assert page.locator(URL_INPUT).input_value() == ""
-        assert calendar_rules.configured_calendar_url(server.state_dir) == OLD_URL
-        assert calendar_rules.load_calendar_registry(server.state_dir) == before
+        assert calendar_rules.configured_calendar_url(server.frame_dir) == OLD_URL
+        assert calendar_rules.load_calendar_registry(server.frame_dir) == before
         page.locator(CANCEL).click()
         page.wait_for_url("**/display/calendar")
         assert _state(page) == "ok"
@@ -221,14 +221,14 @@ def test_disconnect_confirms_in_a_dialog_and_dismiss_backs_out(new_context, serv
             "() => document.activeElement && document.activeElement.classList.contains('modal__dismiss')")
         page.click(DISCONNECT_DIALOG + " a.modal__dismiss")
         page.locator(DISCONNECT_DIALOG + "[open]").wait_for(state="detached")
-        assert calendar_rules.calendar_is_configured(server.state_dir)
+        assert calendar_rules.calendar_is_configured(server.frame_dir)
         page.locator(DISCONNECT_LINK).click()
         page.locator(DISCONNECT_DIALOG + "[open]").wait_for()
         page.click(DISCONNECT_DIALOG + " button[type=submit]")
         page.wait_for_url("**flash=calendar_disconnected")
         assert _state(page) == "none"
-        assert not calendar_rules.calendar_is_configured(server.state_dir)
-        assert calendar_rules.load_calendar_registry(server.state_dir)["entries"] == []
+        assert not calendar_rules.calendar_is_configured(server.frame_dir)
+        assert calendar_rules.load_calendar_registry(server.frame_dir)["entries"] == []
         assert dialogs == [], "no native confirm() dialog is used"
     finally:
         context.close()
@@ -246,7 +246,7 @@ def _dom_click(page, selector):
 def _no_js_login_and_goto(new_context, server, route):
     # Form flows, not motion: without the cross-document view transition, a click made right after
     # a navigation cannot land on the transition overlay (`<html>`) on a slow machine.
-    return _no_js_page(new_context, server.base_url(), route, viewport=VIEWPORT_PHONE,
+    return _no_js_page(new_context, server.base_url(), server.url(route)[len(server.base_url()):], viewport=VIEWPORT_PHONE,
                        reduced_motion="reduce")
 
 
@@ -262,18 +262,18 @@ def test_with_scripts_blocked_the_page_replaces_and_disconnects(new_context, ser
             _dom_click(page, SAVE)
             page.wait_for_url("**calendar_error=unreachable**")
         assert page.locator("#calendar-connect-url-error").is_visible()
-        assert calendar_rules.configured_calendar_url(server.state_dir) == OLD_URL
+        assert calendar_rules.configured_calendar_url(server.frame_dir) == OLD_URL
         page.fill(URL_INPUT, NEW_URL)
         good = cah.make_calendar_transport(body=cah.ics_body([("AF9999", "ORY", "NCE", 3)]))
         with cah.stubbed_calendar_transport(good), cah.fake_public_hostname("new-calendar.example"):
             _dom_click(page, SAVE)
             page.wait_for_url("**flash=calendar_connect_ok")
-        assert calendar_rules.configured_calendar_url(server.state_dir) == NEW_URL
-        page.goto(server.base_url() + CONNECT_ROUTE + "#disconnect-calendar")
+        assert calendar_rules.configured_calendar_url(server.frame_dir) == NEW_URL
+        page.goto(server.url(CONNECT_ROUTE) + "#disconnect-calendar")
         page.wait_for_load_state("load")
         _dom_click(page, DISCONNECT_DIALOG + " button[type=submit]")
         page.wait_for_url("**flash=calendar_disconnected")
-        assert not calendar_rules.calendar_is_configured(server.state_dir)
+        assert not calendar_rules.calendar_is_configured(server.frame_dir)
 
 
 def test_a_signed_out_post_never_reaches_the_connection(new_context, server):
@@ -282,10 +282,10 @@ def test_a_signed_out_post_never_reaches_the_connection(new_context, server):
     try:
         page = context.new_page()
         response = page.request.post(
-            server.base_url() + "/settings/calendar/connect", form={"calendar_url": NEW_URL},
+            server.url("/settings/calendar/connect"), form={"calendar_url": NEW_URL},
             max_redirects=0)
         assert response.status == 303
         assert response.headers["location"] == "/login?expired=1"
-        assert not calendar_rules.calendar_is_configured(server.state_dir)
+        assert not calendar_rules.calendar_is_configured(server.frame_dir)
     finally:
         context.close()

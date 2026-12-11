@@ -13,7 +13,8 @@ from companion.browser.test_browser_console_helpers import (
     COARSE_QUERIES, CONSOLE_SHEET_PREFIX, assert_touch_target, backdrop_offenders,
     CAPTION_PX, CONTROL_PX, SUBHEADING_PX, TEXT_PX, TITLE_PX, capture_computed, console_mismatches, console_page,
     console_rig, px, resolve_in_scope, set_console_sheets_enabled)
-from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+from companion import device_scope
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, seed_state_dir
 
 pytestmark = pytest.mark.browser
 
@@ -24,9 +25,16 @@ _FONT_SIZE = "e => getComputedStyle(e).fontSize"
 PAGE_COLOUR = {"light": "#FFFFFF", "dark": "#161A24"}
 
 
+def _seed_every_frame(state_dir):
+    """The shared fixture (flights, battery readings, unresolved prefixes) in each frame's own
+    directory, so a page of any frame has data to draw."""
+    for device in device_scope.load_devices(state_dir):
+        seed_state_dir(state_dir, frame=device.state_dir)
+
+
 @pytest.fixture(scope="module")
 def rig(module_app_server_factory):
-    return console_rig(module_app_server_factory)
+    return console_rig(module_app_server_factory, extra_seed=_seed_every_frame)
 
 
 def test_the_touch_context_matches_the_coarse_queries(new_context, rig):

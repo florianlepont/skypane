@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Co-managers do not change the live frame.
+"""Co-managers do not change a frame.
 
-A live-like state directory is migrated into fleet.db, the live frame is
-polled, co-managers are added to and removed from it, and the poll response,
-the state directory and the frame's `devices` row must come out identical.
+A production-shaped frame (a fleet.db row and its own `devices/<id>/`
+directory) is polled, co-managers are added to and removed from it, and the
+poll response, the state directory and the frame's `devices` row must come
+out identical.
 The byos server never reads membership, so only fleet.db itself may change.
 """
 import hashlib
@@ -22,23 +23,23 @@ for _p in (REPO_ROOT, os.path.join(REPO_ROOT, "test-support")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from server import fleet_db, fleet_migrate  # noqa: E402
+from server import fleet_db  # noqa: E402
 from skypane_frame_server import FrameServer  # noqa: E402
 from skypane_live_state import seed_live_like_state, snapshot_dir  # noqa: E402
 
-OWNER = "owner@example.com"
 POLL_HEADERS = {
     "X-Battery-Mv": "3900",
     "X-Fw-Version": "1.0.0",
     "X-Boot-Reason": "timer",
     "X-Rssi": "-60",
 }
-IMPORTED_FILES = ("devices.json", "byos_state.json")
+FRAME_FILES = ("device_config.json",)
 
 
 def _watched_files(live):
     """Paths under the state root a membership change must leave alone."""
-    return IMPORTED_FILES + (os.path.join("devices", live.device_id, "device_config.json"),)
+    return tuple(
+        os.path.join("devices", live.device_id, name) for name in FRAME_FILES)
 
 # The database and the server's own log are the only files a membership
 # change or a running server may touch.
@@ -136,8 +137,6 @@ def _remove_co_managers(state_dir, device_id, user_ids):
 
 def _live_frame(tmp_path, servers):
     live = seed_live_like_state(str(tmp_path))
-    assert fleet_migrate.main(
-        ["--state-dir", live.state_dir, "--owner-email", OWNER]) == 0
     server = servers(live.state_dir)
     return live, server
 
@@ -146,7 +145,7 @@ def _live_device_id(live):
     return _device_row(live.state_dir, live.mac)["id"]
 
 
-def test_co_managers_do_not_change_the_live_frame_poll_files_or_row(tmp_path, servers):
+def test_co_managers_do_not_change_the_frame_poll_files_or_row(tmp_path, servers):
     live, server = _live_frame(tmp_path, servers)
     device_id = _live_device_id(live)
     poll = _poll_via_url(server, live.token)
@@ -167,7 +166,7 @@ def test_co_managers_do_not_change_the_live_frame_poll_files_or_row(tmp_path, se
     assert _device_row(live.state_dir, live.mac) == row
 
 
-def test_removing_the_co_managers_leaves_the_live_frame_unchanged(tmp_path, servers):
+def test_removing_the_co_managers_leaves_the_frame_unchanged(tmp_path, servers):
     live, server = _live_frame(tmp_path, servers)
     device_id = _live_device_id(live)
     poll = _poll_via_url(server, live.token)

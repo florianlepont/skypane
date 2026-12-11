@@ -44,7 +44,7 @@ def _open(new_context, server, viewport, lang, scheme, path="/fleet", extra=0):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path.replace("{owned}", seed.owned_id))
+    page.goto(server.url(path.replace("{owned}", seed.owned_id)))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(_SETTLED, timeout=15000)
     _set_ui_theme(page, scheme)
@@ -208,8 +208,9 @@ def test_a_retired_and_a_pending_frame_open_their_own_page_from_the_list(
     "viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_DESKTOP], ids=["360", "1280"])
 def test_thirty_frames_stay_usable_and_the_search_filters_the_list(
         new_context, app_server_in_process, viewport, lang):
+    # The fixture's default frame joins the five seeded frames, so 25 more make thirty.
     context, page, _seed = _open(
-        new_context, app_server_in_process, viewport, lang, "light", extra=26)
+        new_context, app_server_in_process, viewport, lang, "light", extra=25)
     where = "thirty/%d/%s" % (viewport["width"], lang)
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
@@ -341,7 +342,7 @@ def test_the_selected_frame_is_scrolled_into_view_in_a_long_list(
     _login(page, server.base_url())
     try:
         for frame_id in (ids[0], ids[-1]):
-            page.goto(server.base_url() + "/fleet?frame=" + frame_id)
+            page.goto(server.url("/fleet?frame=" + frame_id))
             page.locator("main").wait_for(state="visible")
             page.wait_for_function(_SETTLED, timeout=15000)
             found = page.evaluate(_SELECTED_ROW)

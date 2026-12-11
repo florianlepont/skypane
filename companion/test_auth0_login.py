@@ -19,6 +19,7 @@ import urllib.parse
 import pytest
 
 from server import fleet_sessions
+from skypane_default_frame import OWNER_EMAIL as DEFAULT_OWNER
 
 from companion import oidc, sign_in
 from companion_app_server import (
@@ -63,7 +64,8 @@ def test_invited_admin_signs_in_and_lands_on_the_fleet_page(auth0_rig):
     token = result.session_cookie.split("=", 1)[1]
     assert rig.rows("SELECT id_hash, principal FROM sessions") == [
         (hashlib.sha256(token.encode()).hexdigest(), "user")]
-    assert rig.rows("SELECT sub FROM users") == [("auth0|admin",)]
+    assert rig.rows("SELECT sub FROM users WHERE email <> ?", (DEFAULT_OWNER,)) == [
+        ("auth0|admin",)]
 
 
 def test_invited_user_without_a_frame_lands_on_account(auth0_rig):
@@ -84,7 +86,8 @@ def test_second_login_matches_on_sub_not_email(auth0_rig):
         rig.server, rig.fake, sub="auth0|u1", email="renamed@example.test",
         email_verified=False)
     assert second.status == 200
-    assert rig.user_count() == 1
+    assert rig.rows(
+        "SELECT COUNT(*) FROM users WHERE email <> ?", (DEFAULT_OWNER,))[0][0] == 1
 
 
 def test_login_rotates_the_previous_session(auth0_rig):
@@ -438,5 +441,6 @@ def test_a_failure_storing_the_session_leaves_no_identity_link(auth0_rig, monkey
         rig.server, rig.fake, sub="auth0|admin", email="admin@example.test")
     assert result.status == 503
     assert result.session_cookie is None
-    assert rig.rows("SELECT iss, sub FROM users") == [(None, None)]
+    assert rig.rows(
+        "SELECT iss, sub FROM users WHERE email <> ?", (DEFAULT_OWNER,)) == [(None, None)]
     assert rig.rows("SELECT COUNT(*) FROM sessions") == [(0,)]

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Who sees which airlines. Two users each own a frame, the administrator owns
-the live frame; every frame has its own sightings and unidentified prefixes
+their own frame; every frame has its own sightings and unidentified prefixes
 (`airline_fleet_world`). The administrator's editor lists the whole fleet: every
 airline any frame saw, every unidentified prefix with the counts of all frames
 added up, the pictures of the fleet. A user's Airlines page covers the frame it is opened on
@@ -12,9 +12,9 @@ import re
 import pytest
 
 import fleet_console_support as fx
-from companion import fleet_unresolved
+from companion import device_scope, fleet_unresolved
 from companion.airline_fleet_world import (
-    GAPS_A, GAPS_B, GAPS_LIVE, World, _gap, artwork_png)
+    GAPS_A, GAPS_B, GAPS_LIVE, SIGHTINGS_LIVE, World, _gap, artwork_png)
 from companion_app_server import InProcessAppServer, http_request, with_csrf
 from server import state_store
 from server.plane import airline_suggest, manual_resolutions, render as panel_render
@@ -32,9 +32,12 @@ SUGGESTION_MARK = "Bravo Suggest Air"
 @pytest.fixture
 def world(tmp_path):
     root = str(tmp_path / "state")
-    server = InProcessAppServer(root)
+    server = InProcessAppServer(root, default_frame=False)
     rig = World(root)
     rig.server = server
+    # The administrator's frame is an ordinary frame with its own directory.
+    rig.live_dir = device_scope.find_device(root, str(rig.seed.live_id)).state_dir
+    rig._seed_frame(rig.live_dir, SIGHTINGS_LIVE, GAPS_LIVE)
     yield rig
     server.stop()
 
@@ -263,7 +266,7 @@ def test_cap_and_threshold_use_the_merged_counts(world):
     both = {"P%02d" % n: _gap(2, "2026-03-09T10:00:00+00:00", "P%02d1" % n) for n in range(15)}
     state_store.save_poll_state(world.a_dir, {"unresolved_prefixes": both})
     state_store.save_poll_state(world.b_dir, {"unresolved_prefixes": dict(both)})
-    state_store.save_poll_state(world.root, {"unresolved_prefixes": {}})
+    state_store.save_poll_state(world.live_dir, {"unresolved_prefixes": {}})
     _s, body = _get(world, world.admin, "/airlines/manage")
     assert _gap_prefixes(body) == ["P%02d" % n for n in range(12)]
     assert airlines_page.GAP_BLOCK_CAP == 12

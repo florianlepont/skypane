@@ -55,7 +55,7 @@ def server(module_app_server_factory):
     against — module-scoped because none of them persists a real setting (the two checks
     that edit a field discard it via Annuler or a server-side rejection rather than saving it).
     """
-    return module_app_server_factory(seed=seed_state_dir, fake_providers=True)
+    return module_app_server_factory(seed=_seed_frame, fake_providers=True)
 
 
 # The artwork drop zone fixture family.
@@ -80,11 +80,21 @@ DIALOG_ZONE = "#panel-lookup-dialog [%s='%s']" % (
 )
 
 
-def _open_artwork_step(page, base_url, pick_type=True):
+def _seed_frame(state_dir):
+    """The shared seed, written into the default frame's own directory."""
+    seed_state_dir(state_dir)
+
+
+def _scoped(server, route):
+    """`route` as the frame-scoped path the server serves it at (no origin)."""
+    return server.url(route)[len(server.base_url()):]
+
+
+def _open_artwork_step(page, server, pick_type=True):
     """Opens the add-artwork step of the hand-named airline from its row of the
     missing-illustrations section, and waits for its drop zone. The step asks the
     aircraft type of the first artwork (required); `pick_type` answers it."""
-    page.goto(base_url + "/airlines/manage")
+    page.goto(server.url("/airlines/manage"))
     page.locator(".airlines-missing__airline", has_text=ARTWORK_NAME).locator(
         ".airlines-missing__add").click()
     _await_upload_zone(page, DIALOG_ZONE)
@@ -93,7 +103,7 @@ def _open_artwork_step(page, base_url, pick_type=True):
 
 
 def _seed_with_needs_artwork_entry(state_dir):
-    seed_state_dir(state_dir)
+    _seed_frame(state_dir)
     if manual_resolutions.add_entry(
             state_dir, ARTWORK_PREFIX, ARTWORK_NAME) != manual_resolutions.ADD_OK:
         raise AssertionError("could not seed the Step-B manual entry")
@@ -167,26 +177,26 @@ def test_the_accordion_is_operable_and_saves_with_scripts_blocked(new_context, m
     selection made inside it reaches disk, read back via device_config.load_device_config(),
     with the restore leg putting the old value back.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
     n_themes = len(device_config.THEME_IDS)
 
     def read_back():
-        return device_config.load_device_config(server.tmpdir).get("calendar_theme_id")
+        return device_config.load_device_config(server.frame_dir).get("calendar_theme_id")
 
     for lang in ("en", "fr"):
-        with _no_js_page(new_context, base_url, "/display",
+        with _no_js_page(new_context, base_url, _scoped(server, "/display"),
                          viewport=VIEWPORT_MIN_SUPPORTED) as page:
             page.context.add_cookies([{
                 "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-            page.goto(base_url + "/display")
+            page.goto(server.url("/display"))
 
             # The looks live on three views: Look (departures cards, arrivals table), the new
             # special look page (the add form) and the calendar look page (its own table).
             disclosures = []
             counts = {}
             for route in ("/display", "/display/special-looks/new", "/display/calendar-look"):
-                page.goto(base_url + route)
+                page.goto(server.url(route))
                 for disclosure in page.query_selector_all("details.look-edit"):
                     if disclosure.query_selector("summary") is None:
                         raise AssertionError(
@@ -212,7 +222,7 @@ def test_the_accordion_is_operable_and_saves_with_scripts_blocked(new_context, m
                         "lang=%s: expected %d radios named %r in the DOM whether or not its "
                         "disclosure is open, found %d" % (lang, expected, field, counts[field]))
 
-            page.goto(base_url + "/display/calendar-look")
+            page.goto(server.url("/display/calendar-look"))
             calendar = page.query_selector('[data-look-usage="calendar"] details.look-edit')
             # Centred first: left to itself the scroll can park the summary under the
             # fixed bottom tab bar, which then swallows the click.
@@ -244,7 +254,7 @@ def test_the_accordion_is_operable_and_saves_with_scripts_blocked(new_context, m
                 "NOT reach disk - expected %r, got %r" % (lang, via, target, stored))
 
         device_config.save_device_config(
-            server.tmpdir, calendar_theme_id=before if before is not None else "")
+            server.frame_dir, calendar_theme_id=before if before is not None else "")
         restored = read_back()
         if restored != before:
             raise AssertionError(
@@ -278,7 +288,7 @@ def test_the_palette_meets_its_floors_at_360px_in_both_themes(new_context, serve
     Save clear 44px and the page never overflows sideways.
     """
     base_url = server.base_url()
-    with _no_js_page(new_context, base_url, "/display", viewport=VIEWPORT_MIN_SUPPORTED) as page:
+    with _no_js_page(new_context, base_url, _scoped(server, "/display"), viewport=VIEWPORT_MIN_SUPPORTED) as page:
         # Without a script the "Change" summaries open their table in place, closed by default;
         # opened here directly so the tables can be measured.
         page.eval_on_selector_all("details.look-edit", "ds => ds.forEach(d => { d.open = true; })")
@@ -313,14 +323,14 @@ def test_the_palette_meets_its_floors_at_360px_in_both_themes(new_context, serve
             if paint["width"] < 60 or paint["height"] < 80:
                 raise AssertionError(
                     "theme=%s: the 'black' card's preview collapsed to %r" % (theme, paint))
-        page.goto(base_url + "/display/arrivals")
+        page.goto(server.url("/display/arrivals"))
         page.eval_on_selector_all("details.look-edit", "ds => ds.forEach(d => { d.open = true; })")
         for theme in UI_THEMES_EXPLICIT:
             _set_ui_theme(page, theme)
             _assert_floor_without_scripts(
                 page, '[data-look-usage="arrivals"] label.look-option:has(input[value=""])',
                 "theme=%s: the arrivals \"Same as departures\" option" % theme)
-        page.goto(base_url + "/display/special-looks")
+        page.goto(server.url("/display/special-looks"))
         for theme in UI_THEMES_EXPLICIT:
             _set_ui_theme(page, theme)
             _assert_floor_without_scripts(
@@ -331,7 +341,7 @@ def test_the_palette_meets_its_floors_at_360px_in_both_themes(new_context, serve
     try:
         page = context.new_page()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         page.locator("[data-look-sheet][data-look-inline]").wait_for(state="visible")
         picker = "[data-look-sheet][data-look-inline] "
         for theme in UI_THEMES_EXPLICIT:
@@ -360,11 +370,11 @@ def test_the_floor_saves_to_disk_with_scripts_blocked_after_the_gate_simplifies(
     data-static-save-fallback submit is present and visible on that scripts-blocked page
     after the save, so a rendering can never stand in for it.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
 
     def read_back():
-        return device_config.load_device_config(server.tmpdir)["theme"]
+        return device_config.load_device_config(server.frame_dir)["theme"]
 
     before = read_back()
     target = next(r for r in device_config.THEME_IDS if r != before)
@@ -373,7 +383,7 @@ def test_the_floor_saves_to_disk_with_scripts_blocked_after_the_gate_simplifies(
     # rendered document already has to honour, and "it saves in English" is not the floor.
     for lang in ("en", "fr"):
         seen[lang] = _persist_without_js(
-            new_context, base_url, "/display", "theme", target, read_back,
+            new_context, base_url, _scoped(server, "/display"), "theme", target, read_back,
             viewport=VIEWPORT_MIN_SUPPORTED,
             cookies=[{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     after = read_back()
@@ -394,7 +404,7 @@ def test_the_floor_saves_to_disk_with_scripts_blocked_after_the_gate_simplifies(
 
     # The submit itself, asserted after the save above, never before and never in its place: a
     # rendering can never stand in for the save this check just proved.
-    with _no_js_page(new_context, base_url, "/display",
+    with _no_js_page(new_context, base_url, _scoped(server, "/display"),
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         submit = page.locator("[%s]" % config_page.STATIC_SAVE_FALLBACK_ATTR)
         if submit.count() != 1:
@@ -413,13 +423,12 @@ def test_the_bar_settles_the_field_disk_agree_and_the_bar_hides(new_context, mak
     unsaved); clicking Enregistrer causes a real navigation; and after it lands the field,
     the bar (now hidden) and disk all agree on the requested value.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context()
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        base_url = server.base_url()
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
 
         # Precondition: the bar starts hidden (script has proven itself live).
         bar = page.locator("[data-dirty-bar]")
@@ -427,7 +436,7 @@ def test_the_bar_settles_the_field_disk_agree_and_the_bar_hides(new_context, mak
             raise AssertionError("expected the bar to be hidden before any edit")
 
         before = str(
-            device_config.load_device_config(server.tmpdir)["theme"])
+            device_config.load_device_config(server.frame_dir)["theme"])
         target = next(r for r in device_config.THEME_IDS if r != before)
 
         # Change a field: the bar reveals, the count names the section, the field shows the
@@ -445,7 +454,7 @@ def test_the_bar_settles_the_field_disk_agree_and_the_bar_hides(new_context, mak
                 "expected the field's own DOM value to already read %r, got %r"
                 % (target, field_now))
         disk_before_save = str(
-            device_config.load_device_config(server.tmpdir)["theme"])
+            device_config.load_device_config(server.frame_dir)["theme"])
         if disk_before_save != before:
             raise AssertionError(
                 "expected disk to still read %r while the bar is visible and unsaved, "
@@ -461,7 +470,7 @@ def test_the_bar_settles_the_field_disk_agree_and_the_bar_hides(new_context, mak
                 "the field's own DOM value": lambda: str(page.eval_on_selector(
                     'input[name="theme"]:checked', "el => el.value")),
                 "the value on disk": lambda: str(device_config.load_device_config(
-                    server.tmpdir)["theme"]),
+                    server.frame_dir)["theme"]),
             },
             requested=target, before=before,
             where="Display's theme chips after the bar's own save settles")
@@ -488,9 +497,9 @@ def test_a_rejected_value_claims_nothing_the_field_echoes_it_and_disk_is_untouch
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/fleet?frame=live")
+        page.goto(server.url("/fleet?frame=%s" % server.frame_id))
 
-        before = str(device_config.load_device_config(server.tmpdir)["wake_interval_s"])
+        before = str(device_config.load_device_config(server.frame_dir)["wake_interval_s"])
         # Above the 60 minutes of server/device_config.py's WAKE_INTERVAL_MAX_S: a genuine
         # server-side rejection, exercising the 200-is-not-a-redirect branch. The value is set
         # without a change event (the field itself brings a typed value back into range once
@@ -528,7 +537,7 @@ def test_a_rejected_value_claims_nothing_the_field_echoes_it_and_disk_is_untouch
                 "%r" % (rejected, echoed))
 
         # 3. DISK IS UNTOUCHED.
-        stored = str(device_config.load_device_config(server.tmpdir)["wake_interval_s"])
+        stored = str(device_config.load_device_config(server.frame_dir)["wake_interval_s"])
         if stored == rejected:
             raise AssertionError(
                 "the rejected value %r reached disk - a validation failure must never be "
@@ -567,7 +576,7 @@ def test_section_naming_reflects_the_fields_actually_changed_in_document_order(
             _login(page, base_url)
             context.add_cookies([{
                 "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-            page.goto(base_url + "/display")
+            page.goto(server.url("/display"))
 
             theme_sel = 'input[name="theme"]'
             current_theme = page.eval_on_selector(
@@ -611,7 +620,7 @@ def test_cancel_restores_the_field_and_the_preview_from_the_resulting_dom(
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
 
         def preview_src():
             return page.eval_on_selector(
@@ -719,7 +728,6 @@ def test_a_settings_card_title_renders_identically_on_both_settings_pages(new_co
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        base_url = server.base_url()
 
         # Every (page, theme) combination this app can paint a settings-card title in, all
         # folded into one combined set below.
@@ -730,8 +738,9 @@ def test_a_settings_card_title_renders_identically_on_both_settings_pages(new_co
         for theme in UI_THEMES_EXPLICIT:
             # Personalisation's cards are on its Special looks and Calendar views.
             for route in ("/display/special-looks", "/display/calendar", "/device"):
-                page.goto(base_url + (
-                    "/fleet?frame=live&tab=settings" if route == "/device" else route))
+                page.goto(server.url(
+                    "/fleet?frame=%s&tab=settings" % server.frame_id if route == "/device"
+                    else route))
                 _set_ui_theme(page, theme)
                 key = "/device" if route == "/device" else "/display"
                 if key == "/device":
@@ -837,8 +846,8 @@ def test_exactly_one_submit_shaped_control_resolves_to_the_settings_form(new_con
                 _login(page, base_url)
                 context.add_cookies([{
                     "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-                page.goto(base_url + (
-                    "/fleet?frame=live&tab=settings" if scope_route == "/device"
+                page.goto(server.url(
+                    "/fleet?frame=%s&tab=settings" % server.frame_id if scope_route == "/device"
                     else scope_route))
 
                 # The Debug mode row's "Back to 15 min" is a named secondary submit of the
@@ -906,7 +915,7 @@ def test_a_form_associated_radio_path_reaches_the_bar_and_disk_end_to_end(
     navigation writes theme to disk, and a reload shows the radio reflecting the
     saved value — both site languages.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
     for lang in ("en", "fr"):
         context = new_context()
@@ -915,7 +924,7 @@ def test_a_form_associated_radio_path_reaches_the_bar_and_disk_end_to_end(
             _login(page, base_url)
             context.add_cookies([{
                 "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-            page.goto(base_url + "/display")
+            page.goto(server.url("/display"))
 
             # 1. Fresh load: script has run, nothing dirty.
             _wait_for_bar_hidden(page)
@@ -951,7 +960,7 @@ def test_a_form_associated_radio_path_reaches_the_bar_and_disk_end_to_end(
             _save_via_bar(page)
 
             # 5. Re-read theme OFF DISK.
-            saved = device_config.load_device_config(server.tmpdir)["theme"]
+            saved = device_config.load_device_config(server.frame_dir)["theme"]
             if saved != target_theme:
                 raise AssertionError(
                     "lang=%s: expected theme on disk to be %r after a real "
@@ -959,7 +968,7 @@ def test_a_form_associated_radio_path_reaches_the_bar_and_disk_end_to_end(
                     "path, got %r" % (lang, target_theme, saved))
 
             # Reload: the round trip, not just the write.
-            page.goto(base_url + "/display")
+            page.goto(server.url("/display"))
             checked = page.eval_on_selector(
                 "%s:checked" % theme_sel, "el => el.value")
             if checked != target_theme:
@@ -999,7 +1008,7 @@ def test_artwork_uploads_and_is_served_with_scripts_blocked(new_context, make_ap
             "if (f) f.hidden = false; }")
 
     gate = _assert_js_gate(
-        new_context, base_url, ARTWORK_ROUTE, FALLBACK_ZONE,
+        new_context, base_url, _scoped(server, ARTWORK_ROUTE), FALLBACK_ZONE,
         viewport=VIEWPORT_MIN_SUPPORTED, prepare=unhide_fallback)
     if gate["blocked"]["candidates"] != 0:
         raise AssertionError(
@@ -1013,7 +1022,7 @@ def test_artwork_uploads_and_is_served_with_scripts_blocked(new_context, make_ap
             "the fixture already has stored artwork for %r, so an upload could not be "
             "told from the state before it" % ARTWORK_KEY)
     seen = _upload_without_js(
-        new_context, base_url, ARTWORK_ROUTE,
+        new_context, base_url, _scoped(server, ARTWORK_ROUTE),
         "#%s" % airlines_page.MANUAL_UPLOAD_INPUT_ID,
         "#%s button[type=\"submit\"]" % airlines_page.MANUAL_UPLOAD_FORM_ID,
         fixtures["art_path"], lambda: _stored_artwork(server), ARTWORK_SERVE,
@@ -1058,7 +1067,7 @@ def test_dropped_and_picked_files_are_stored_identically(new_context, make_app_s
                 % (ARTWORK_KEY,))
         page = context.new_page()
         _login(page, base_url)
-        _open_artwork_step(page, base_url)
+        _open_artwork_step(page, server)
         submit = "#panel-lookup-dialog .lightbox__upload"
 
         def upload_current_selection():
@@ -1070,7 +1079,7 @@ def test_dropped_and_picked_files_are_stored_identically(new_context, make_app_s
                 page.click(submit)
             written = _stored_artwork(server)
             _clear_stored_artwork(server)
-            _open_artwork_step(page, base_url)
+            _open_artwork_step(page, server)
             return written
 
         # THE FIXTURES, PROVED NON-VACUOUS AGAINST THE APP'S OWN NUMBER
@@ -1147,7 +1156,7 @@ def test_dropped_and_picked_files_are_stored_identically(new_context, make_app_s
                 "(%r was holding %r, now %r) - declining to perform its own act is "
                 "the script doing nothing; removing somebody else's choice is the "
                 "script doing harm" % (shown["name"], shown["size"], after))
-        _open_artwork_step(page, base_url)
+        _open_artwork_step(page, server)
 
         # --- THE EQUIVALENCE, WHICH IS THE WHOLE POINT ---
         _clear_stored_artwork(server)
@@ -1252,7 +1261,7 @@ def test_the_add_illustration_dialog_title_is_one_line_with_the_airline_as_subti
     try:
         page = context.new_page()
         _login(page, base_url)
-        _open_artwork_step(page, base_url)
+        _open_artwork_step(page, artwork_server)
         heading = page.locator("#panel-lookup-dialog .lightbox__heading")
         caption = page.locator("#panel-lookup-dialog .lightbox__caption")
         assert heading.inner_text().strip() == title
@@ -1280,7 +1289,7 @@ def test_the_artwork_drop_zone_meets_its_floors_at_360px_in_both_themes(
     try:
         page = context.new_page()
         _login(page, base_url)
-        _open_artwork_step(page, base_url)
+        _open_artwork_step(page, artwork_server)
 
         hit = _assert_hit_target(
             page, DIALOG_ZONE, "the artwork drop zone on Airlines at 360px")
@@ -1428,7 +1437,7 @@ def test_the_artwork_drop_zone_is_operable_from_the_keyboard_alone(
 
         page = context.new_page()
         _login(page, base_url)
-        _open_artwork_step(page, base_url, pick_type=False)
+        _open_artwork_step(page, server, pick_type=False)
         _set_ui_theme(page, theme)
 
         input_sel = "#%s" % (airlines_page.MANUAL_UPLOAD_INPUT_ID + "-dialog")
@@ -1503,7 +1512,7 @@ def test_a_row_expands_to_its_types_and_each_type_has_its_own_replace(new_contex
                     "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
                 page = context.new_page()
                 _login(page, server.base_url())
-                page.goto(server.base_url() + "/airlines/manage")
+                page.goto(server.url("/airlines/manage"))
                 chevron = TYPES_GROUP + " .airlines-expand > summary"
                 page.locator(chevron).wait_for(state="visible")
                 page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
@@ -1516,7 +1525,8 @@ def test_a_row_expands_to_its_types_and_each_type_has_its_own_replace(new_contex
                 if subrow.all_inner_texts() == [] or not subrow.first.locator("th").inner_text().startswith("Airbus A320"):
                     raise AssertionError("unexpected types %r (%s)" % (subrow.all_inner_texts(), where))
                 action = subrow.first.locator("form.airlines-art").get_attribute("action")
-                if not action.startswith("/illustration/transavia-france-a320.png"):
+                if not action.startswith(
+                        "/devices/%s/illustration/transavia-france-a320.png" % server.frame_id):
                     raise AssertionError("the A320 row targets %r (%s)" % (action, where))
                 assert_hit_target(page, TYPES_GROUP + " .airlines-subrow .airlines-thumb",
                                   "sub-row artwork " + where)
@@ -1531,7 +1541,7 @@ def test_every_type_stays_listed_and_reachable_without_scripts(new_context, serv
     """With scripts blocked the chevron still expands a multi-type row to its types as text,
     a single-type airline expands to its one type (its legacy picture's airframe, editable, with its
     own artwork), all inside the narrowest supported viewport without overflow."""
-    with _no_js_page(new_context, server.base_url(), "/airlines/manage",
+    with _no_js_page(new_context, server.base_url(), _scoped(server, "/airlines/manage"),
                      viewport=VIEWPORT_MIN_SUPPORTED, reduced_motion="reduce") as page:
         with page.expect_navigation():
             page.get_by_role("link", name="Show the aircraft types of every airline").click()
@@ -1565,7 +1575,7 @@ def test_deleting_a_manual_name_states_its_outcome_and_removes_the_entry(
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines/manage")
+        page.goto(server.url("/airlines/manage"))
         row = page.locator(".airlines-missing__airline", has_text=ARTWORK_NAME)
         row.locator(".row-menu__toggle").click()
         delete_form = row.locator("form.airlines-menu__form")

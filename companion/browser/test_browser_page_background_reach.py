@@ -40,7 +40,7 @@ def test_the_background_colour_is_continuous_to_the_bottom_row(
     page = context.new_page()
     try:
         _login(page, app_server_in_process.base_url())
-        page.goto(app_server_in_process.base_url() + path)
+        page.goto(app_server_in_process.url(path))
         page.locator("main").wait_for(state="visible")
         page.wait_for_function(animation_settle.SETTLED, timeout=15000)
         _set_ui_theme(page, theme)

@@ -45,7 +45,7 @@ def _open(new_context, server, width, lang, redraw_s=None):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/fleet?tab=settings&frame=" + seed.live_id)
+    page.goto(server.url("/fleet?tab=settings&frame=" + seed.live_id))
     page.wait_for_function(_SETTLED, timeout=15000)
     page.locator(SELECT).wait_for(state="visible")
     return context, page

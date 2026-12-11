@@ -44,7 +44,7 @@ def _checkin(state_dir, minutes_ago, mv=4000):
 
 def _frame(state_dir, name="Orly window"):
     return device_scope.Device(
-        "d_00000001", name, "legacy", "auto", str(state_dir), False, 1)
+        "d_00000001", name, "legacy", "auto", str(state_dir), 1)
 
 
 def _render(state_dir, lang="en", last=None, device=None, cfg=None):
@@ -72,7 +72,7 @@ def _lines(notice):
 
 
 def _seed(state_dir, key):
-    """The check-in history that puts a non-live frame in the status `key`."""
+    """The check-in history that puts a frame in the status `key`."""
     if key == "overdue":
         return _checkin(state_dir, 50), None
     if key == "low_battery":

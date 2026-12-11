@@ -31,10 +31,11 @@ from companion.pages import update_page
 from companion.browser.test_browser_ux_helpers import (
     RELEASE_SEED_AVAILABLE_VERSION, RELEASE_SEED_NOW, RELEASE_SEED_RUNNING_VERSION,
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _assert_hit_target, _login, _no_js_page,
-    seed_two_releases as _seed_two_releases,
+    seed_two_releases as _seed_releases_for_registered_frames,
 )
 from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
-from server import atomic_io
+from server import atomic_io, fleet_db
+from skypane_default_frame import seed_default_frame
 from server.firmware import registry as fr
 from skypane_fw_image import build_image
 
@@ -53,6 +54,24 @@ _AVAILABLE_VERSION = RELEASE_SEED_AVAILABLE_VERSION
 
 
 _THIRD_VERSION = "fw-v1.2.0"
+
+
+def _reporting_devices(state_dir, entry):
+    """The device report's entries: the default frame (registered first, so its address is known)
+    and the bare "dev1", each reporting `entry`."""
+    seed_default_frame(state_dir)
+    conn = fleet_db.connect_readonly(str(state_dir))
+    try:
+        macs = [row["mac"] for row in fleet_db.list_devices(conn)]
+    finally:
+        conn.close()
+    return {"dev1": dict(entry), **{mac: dict(entry) for mac in macs}}
+
+
+def _seed_two_releases(state_dir):
+    """The two-release fixture, with the default frame registered before its report is written."""
+    seed_default_frame(state_dir)
+    _seed_releases_for_registered_frames(state_dir)
 
 
 def _seed_three_releases_with_realistic_notes(state_dir):
@@ -87,8 +106,8 @@ def _seed_three_releases_with_realistic_notes(state_dir):
         fr.publish_release(str(state_dir), manifest, image_path, now=_NOW)
     device_report = {
         "schema": 1, "next_seq": 1,
-        "devices": {
-            "dev1": {"fw_version": _RUNNING_VERSION, "reported_at": _NOW, "events": []}},
+        "devices": _reporting_devices(state_dir, {
+            "fw_version": _RUNNING_VERSION, "reported_at": _NOW, "events": []}),
     }
     atomic_io.atomic_write(fr.device_report_path(str(state_dir)), json.dumps(device_report))
 
@@ -131,8 +150,8 @@ def _seed_running_bench_and_newer(state_dir):
     fr._save_registry(str(state_dir), registry)
     device_report = {
         "schema": 1, "next_seq": 1,
-        "devices": {
-            "dev1": {"fw_version": _RUNNING_VERSION, "reported_at": _NOW, "events": []}},
+        "devices": _reporting_devices(state_dir, {
+            "fw_version": _RUNNING_VERSION, "reported_at": _NOW, "events": []}),
     }
     atomic_io.atomic_write(fr.device_report_path(str(state_dir)), json.dumps(device_report))
 
@@ -185,13 +204,14 @@ def _seed_many_releases(state_dir, scenario=None):
     fr._save_registry(str(state_dir), registry)
     device_report = {
         "schema": 1, "next_seq": 2,
-        "devices": {"dev1": {
-            "fw_version": _MANY_RUNNING, "reported_at": _NOW, "events": events}},
+        "devices": _reporting_devices(state_dir, {
+            "fw_version": _MANY_RUNNING, "reported_at": _NOW, "events": events}),
     }
     atomic_io.atomic_write(fr.device_report_path(str(state_dir)), json.dumps(device_report))
 
 
-FLEET_ROUTE = "/fleet?frame=live&view=versions"
+def _fleet_route(server):
+    return "/fleet?frame=%s&view=versions" % server.frame_id
 
 
 def _reveal(page, which):
@@ -204,7 +224,6 @@ def _reveal(page, which):
 
 def _dismiss(page):
     """Nothing to close: the card and the list are part of the page."""
-FLEET_FRAME_HREF = "/fleet?frame=live&view=versions"
 
 
 def _page_has_no_horizontal_overflow(page):
@@ -316,20 +335,20 @@ def test_install_asks_in_a_dialog_then_schedules(new_context, make_app_server):
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(server))
 
         _install_submit(page).click()
         question = page.locator(_QUESTION)
         question.wait_for(state="visible")
         assert "Install firmware %s?" % _AVAILABLE_VERSION in question.inner_text()
-        assert page.url.startswith(base_url + FLEET_ROUTE)
+        assert page.url.startswith(base_url + _fleet_route(server))
         question.locator("button.btn--secondary").click()
         question.wait_for(state="detached")
         assert fr.load_registry(server.state_dir)["schedule"] is None
 
         _install_submit(page).click()
         _confirm_in_dialog(page)
-        assert page.url == base_url + FLEET_ROUTE
+        assert page.url == base_url + _fleet_route(server)
         registry = fr.load_registry(server.state_dir)
         assert registry["schedule"]["state"] == "scheduled"
         assert registry["schedule"]["version"] == _AVAILABLE_VERSION
@@ -350,7 +369,7 @@ def test_no_js_install_goes_straight_to_confirm_page_and_completes(
         assert fr.load_registry(server.state_dir)["schedule"] is None
 
         _click_install_form_no_js(page)
-        assert page.url == base_url + FLEET_ROUTE
+        assert page.url == base_url + _fleet_route(server)
         registry = fr.load_registry(server.state_dir)
         assert registry["schedule"]["state"] == "scheduled"
         assert registry["schedule"]["version"] == _AVAILABLE_VERSION
@@ -364,7 +383,7 @@ def test_full_flow_install_then_scheduled_then_cancel_returns_to_available(
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(server))
 
         _install_submit(page).click()
         _confirm_in_dialog(page)
@@ -422,7 +441,7 @@ def test_more_sheet_fits_the_console_overflow_links_at_phone_widths(
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(server))
         if page.viewport_size["width"] != viewport["width"]:
             raise AssertionError("expected the measurement to be taken at %dpx" % (viewport["width"],))
 
@@ -503,7 +522,7 @@ def test_version_rows_fit_at_phone_widths_with_no_overflow(
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(server))
         where = "%dpx/%s" % (viewport["width"], lang)
         assert page.locator("details.update-all").count() == 0
         _reveal(page, "versions")
@@ -548,7 +567,7 @@ def test_running_row_and_its_notes_work_at_phone_and_desktop_widths(
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(server))
         _reveal(page, "versions")
         where = "%dpx/%s" % (viewport["width"], lang)
 
@@ -609,7 +628,7 @@ def test_card_and_eligible_releases_at_every_width(
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(server))
         _reveal(page, "device")
         where = "%dpx/%s" % (viewport["width"], lang)
 
@@ -676,7 +695,7 @@ def test_twelve_releases_fit_at_every_width_with_unbroken_versions_and_full_targ
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(many_server))
         _reveal(page, "versions")
         where = "%dpx/%s" % (width, lang)
 
@@ -720,7 +739,7 @@ def test_older_release_rollback_button_is_quiet_and_only_the_update_card_uses_th
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": "fr", "url": base_url}])
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(many_server))
         accent = page.evaluate(_ACCENT_PROBE)
 
         _reveal(page, "device")
@@ -755,7 +774,7 @@ def test_rows_open_and_the_install_flow_works_with_scripts_blocked(
     server = make_app_server(seed=_seed_many_releases)
     base_url = server.base_url()
     with _no_js_page(
-            new_context, base_url, FLEET_ROUTE, viewport=VIEWPORT_PHONE,
+            new_context, base_url, _fleet_route(server), viewport=VIEWPORT_PHONE,
             reduced_motion="reduce") as page:
         rows = page.locator("li.update-item")
         assert rows.count() == 12
@@ -790,7 +809,7 @@ def test_in_flight_states_fit_and_offer_only_what_the_server_would_accept(
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(server))
         _reveal(page, "device")
         where = "%s at %dpx" % (scenario, width)
         assert _page_has_no_horizontal_overflow(page), "overflow: " + where
@@ -821,7 +840,7 @@ def test_desktop_sidebar_frame_tools_group_fits_with_no_overlap(new_context, ser
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + FLEET_ROUTE)
+        page.goto(server.base_url() + _fleet_route(server))
         assert page.locator(".nav-group--frame-tools").count() == 0
         links = page.locator(".sidebar-nav a.sidebar-link")
         count = links.count()
@@ -902,7 +921,7 @@ def test_frame_fleet_page_is_pinned_to_its_type_even_with_two_types_released(
         page = context.new_page()
         base_url = two_type_server.base_url()
         _login(page, base_url)
-        page.goto(base_url + FLEET_ROUTE)
+        page.goto(base_url + _fleet_route(two_type_server))
         _reveal(page, "versions")
         assert page.locator(_CHOOSER).count() == 0
         assert page.locator('input[name="%s"]' % update_page.TYPE_FORM_FIELD).count() <= 1
@@ -940,7 +959,7 @@ def test_switching_type_shows_that_types_schedule_and_scheduling_is_independent(
         page.locator(_CHOOSER + " button", has_text=fr.hardware.get_profile(
             fr.hardware.LEGACY_KEY).label).click()
         page.wait_for_load_state("networkidle")
-        assert page.url.startswith(base_url + FLEET_ROUTE)
+        assert page.url.startswith(base_url + _fleet_route(server))
         assert page.locator(_CHOOSER).count() == 0
         assert page.locator('form[action="%s"]' % update_page.CANCEL_ROUTE).count() == 0
         assert page.locator("section.update-cta").inner_text().count(_AVAILABLE_VERSION) >= 1

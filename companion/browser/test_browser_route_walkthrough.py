@@ -7,6 +7,7 @@ also covers the keyboard focus of a display setting and of the data-review
 disclosures, and the seeded warning and intentional-sleep status states.
 """
 import pytest
+from skypane_default_frame import frame_dir, seed_default_frame
 
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
@@ -43,15 +44,16 @@ VIEWPORTS = (
 
 
 def _seed_walkthrough_state(state_dir):
+    seed_default_frame(state_dir)
     seed_state_dir(state_dir)
-    seed_two_releases(state_dir)
+    seed_two_releases(frame_dir(state_dir))
 
 
 def _seed_intentional_sleep_state(state_dir):
     _seed_walkthrough_state(state_dir)
-    state_store.save_poll_state(state_dir, {"unresolved_prefixes": {}})
+    state_store.save_poll_state(frame_dir(state_dir), {"unresolved_prefixes": {}})
     device_config.save_device_config(
-        state_dir,
+        frame_dir(state_dir),
         theme=device_config.THEME_IDS[0],
         tracked_runway=device_config.RUNWAY_IDS[0],
         wake_interval_s=300,
@@ -67,14 +69,14 @@ def server(module_app_server_factory):
     return module_app_server_factory(seed=_seed_walkthrough_state, fake_providers=True)
 
 
-def _open_authenticated_page(new_context, base_url, lang, viewport, route):
+def _open_authenticated_page(new_context, server, lang, viewport, route):
     context = new_context(viewport=viewport)
     context.add_cookies([{
-        "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url,
+        "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url(),
     }])
     page = context.new_page()
-    _login(page, base_url)
-    page.goto(base_url + route)
+    _login(page, server.base_url())
+    page.goto(server.url(route))
     page.locator("main").wait_for(state="visible")
     return context, page
 
@@ -86,11 +88,11 @@ def test_authenticated_route_matrix_has_primary_content_and_no_page_overflow(
         new_context, server, route_name, route, lang, viewport_name, viewport):
     """Every authenticated route remains usable in both languages and three viewports."""
     context, page = _open_authenticated_page(
-        new_context, server.base_url(), lang, viewport, route)
+        new_context, server, lang, viewport, route)
     try:
         if page.evaluate("() => document.documentElement.lang") != lang:
             raise AssertionError("%s/%s: served document language did not resolve" % (route_name, lang))
-        if page.url != server.base_url() + route:
+        if page.url != server.url(route):
             raise AssertionError("%s/%s: authenticated navigation landed on %s" % (
                 route_name, lang, page.url))
         if not page.locator("main h1").first.inner_text().strip():
@@ -99,7 +101,7 @@ def test_authenticated_route_matrix_has_primary_content_and_no_page_overflow(
             "els => els.map(el => el.getAttribute('href'))")
         # The Fleet view marks Fleet current and the System view marks System current; a
         # Console page has no space switch whose Console segment would also be current.
-        expected_active = route
+        expected_active = server.url(route)[len(server.base_url()):]
         if expected_active not in active_routes:
             raise AssertionError("%s/%s: navigation exposes no active route" % (route_name, lang))
         overflow = _assert_no_page_overflow(
@@ -115,10 +117,10 @@ def test_display_setting_saves_and_reports_a_keyboard_focusable_control(
         new_context, make_app_server, lang):
     """A real Display change confirms, persists, and leaves a focus witness."""
     server = make_app_server(seed=_seed_walkthrough_state, fake_providers=True)
-    before = device_config.load_device_config(server.tmpdir)
+    before = device_config.load_device_config(server.frame_dir)
     target = next(theme for theme in device_config.THEME_IDS if theme != before["theme"])
     context, page = _open_authenticated_page(
-        new_context, server.base_url(), lang, VIEWPORT_MIN_SUPPORTED, layout.DISPLAY_ROUTE)
+        new_context, server, lang, VIEWPORT_MIN_SUPPORTED, layout.DISPLAY_ROUTE)
     try:
         if page.locator('input[name="tracked_runway"]').count():
             raise AssertionError("%s: Display still renders the removed runway control" % lang)
@@ -133,7 +135,7 @@ def test_display_setting_saves_and_reports_a_keyboard_focusable_control(
             timeout=10000)
         _wait_for_bar(page)
         _save_via_bar(page)
-        after = device_config.load_device_config(server.tmpdir)
+        after = device_config.load_device_config(server.frame_dir)
         if after["theme"] != target:
             raise AssertionError("%s: served save feedback did not persist the theme" % lang)
         if page.locator('.toast-region--flash .toast[role="status"]').count() != 1:
@@ -146,7 +148,7 @@ def test_display_setting_saves_and_reports_a_keyboard_focusable_control(
 def test_data_review_disclosures_open_from_the_keyboard(new_context, server, route):
     """The existing native disclosure controls remain keyboard-operable."""
     context, page = _open_authenticated_page(
-        new_context, server.base_url(), "en", VIEWPORT_PHONE, route)
+        new_context, server, "en", VIEWPORT_PHONE, route)
     try:
         summary = page.locator("details summary").first
         summary.focus()
@@ -166,11 +168,11 @@ def test_health_warning_and_intentional_sleep_are_seeded_as_separate_review_stat
     try:
         for label, served in (("warning", warning_server), ("scheduled-sleep", sleep_server)):
             context, page = _open_authenticated_page(
-                new_context, served.base_url(), "en", VIEWPORT_DESKTOP, "/fleet")
+                new_context, served, "en", VIEWPORT_DESKTOP, "/fleet")
             contexts.append(context)
             if not page.locator("main").inner_text().strip():
                 raise AssertionError("%s fixture rendered no Fleet content" % label)
-        if device_config.load_device_config(sleep_server.tmpdir)["quiet_hours_start"] != "00:00":
+        if device_config.load_device_config(sleep_server.frame_dir)["quiet_hours_start"] != "00:00":
             raise AssertionError("scheduled-sleep fixture did not retain its all-day quiet window")
     finally:
         for context in contexts:

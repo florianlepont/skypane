@@ -23,6 +23,7 @@ from companion.browser.test_browser_ux_helpers import (
     _set_ui_theme,
     seed_state_dir,
 )
+from skypane_default_frame import frame_dir
 from server.plane import colour_rules
 
 pytestmark = pytest.mark.browser
@@ -43,23 +44,25 @@ _OWNS_CENTRE = (
 
 def _seed(state_dir):
     seed_state_dir(state_dir)
-    assert colour_rules.add_rule(state_dir, *RULE, "white") == colour_rules.ADD_OK_NEW
+    frame = frame_dir(state_dir)
+    assert colour_rules.add_rule(frame, *RULE, "white") == colour_rules.ADD_OK_NEW
 
 
 def _rules(server):
-    return colour_rules.load_colour_rules(server.state_dir)["prefix"]
+    return colour_rules.load_colour_rules(server.frame_dir)["prefix"]
 
 
 def _rule_count(server):
-    return sum(len(entries) for entries in colour_rules.load_colour_rules(server.state_dir).values())
+    return sum(len(entries) for entries in colour_rules.load_colour_rules(server.frame_dir).values())
 
 
-def _open(new_context, base_url, viewport, lang="en", theme="light"):
+def _open(new_context, server, viewport, lang="en", theme="light"):
+    base_url = server.base_url()
     context = new_context(viewport=viewport)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     page = context.new_page()
     _login(page, base_url)
-    page.goto(base_url + layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
+    page.goto(server.url(layout.DISPLAY_SPECIAL_LOOKS_ROUTE))
     page.wait_for_function(_SETTLED, timeout=15000)
     page.locator(REMOVE).wait_for(state="visible")
     _set_ui_theme(page, theme)
@@ -91,7 +94,7 @@ def _open_dialog(page):
 def test_the_cards_do_not_overflow_and_their_controls_are_44px(
         new_context, make_app_server, label, viewport, theme, lang):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport, lang=lang, theme=theme)
+    context, page = _open(new_context, server, viewport, lang=lang, theme=theme)
     try:
         assert not _assert_no_page_overflow(page, "cards", viewport["width"])
         for selector in (REMOVE, "#personalisation-special-looks a.special-add__summary", "#personalisation-special-looks a.special-row__edit"):
@@ -103,7 +106,7 @@ def test_the_cards_do_not_overflow_and_their_controls_are_44px(
         card = page.locator("#personalisation-special-looks").bounding_box()
         assert remove["x"] >= card["x"] - 0.5 and remove["x"] + remove["width"] <= (
             card["x"] + card["width"] + 0.5)
-        page.goto(server.base_url() + layout.DISPLAY_CALENDAR_ROUTE)
+        page.goto(server.url(layout.DISPLAY_CALENDAR_ROUTE))
         page.wait_for_function(_SETTLED, timeout=15000)
         assert not _assert_no_page_overflow(page, "calendar", viewport["width"])
         selector = "#personalisation-calendar a.calendar-manage"
@@ -123,7 +126,7 @@ def test_the_cards_do_not_overflow_and_their_controls_are_44px(
 def test_remove_opens_the_dialog_on_keep_and_escape_returns_to_remove(
         new_context, make_app_server, label, viewport):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), viewport)
+    context, page = _open(new_context, server, viewport)
     try:
         _open_dialog(page)
         assert page.locator(DIALOG + " h2").inner_text() == "Remove this special look?"
@@ -152,7 +155,7 @@ def test_remove_opens_the_dialog_on_keep_and_escape_returns_to_remove(
 
 def test_keep_special_look_changes_nothing(new_context, make_app_server):
     server = make_app_server(seed=_seed)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
         _open_dialog(page)
         page.locator(DISMISS).click()
@@ -169,7 +172,7 @@ def test_remove_special_look_deletes_the_rule_and_shows_the_notice(
         new_context, make_app_server, label, viewport):
     server = make_app_server(seed=_seed)
     before = _rule_count(server)
-    context, page = _open(new_context, server.base_url(), viewport)
+    context, page = _open(new_context, server, viewport)
     try:
         _open_dialog(page)
         with page.expect_navigation():
@@ -189,7 +192,8 @@ def test_without_scripts_the_hash_link_shows_the_dialog_and_its_post_removes_the
         new_context, make_app_server):
     server = make_app_server(seed=_seed)
     before = _rule_count(server)
-    with _no_js_page(new_context, server.base_url(), layout.DISPLAY_SPECIAL_LOOKS_ROUTE,
+    with _no_js_page(new_context, server.base_url(),
+                     "/devices/%s%s" % (server.frame_id, layout.DISPLAY_SPECIAL_LOOKS_ROUTE),
                      viewport=VIEWPORT_MIN_SUPPORTED, reduced_motion="reduce") as page:
         page.wait_for_load_state("load")
         page.locator(REMOVE).wait_for(state="visible")

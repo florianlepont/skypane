@@ -5,6 +5,7 @@ intrinsic size), whatever the airline name, the route or the language, so the br
 cards that are off screen without moving the scroll position."""
 import pytest
 
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion import test_view_pages_helpers as vp
 from companion.browser.test_browser_ux_helpers import _login
@@ -27,7 +28,7 @@ _FLIGHTS = (
 
 
 def _seed(state_dir):
-    vp.seed_runway_events(state_dir, [
+    vp.seed_runway_events(frame_dir(state_dir), [
         {"ts": "2026-09-03T%02d:%02d:00+00:00" % (20 - index // 4, 55 - index * 5), "hex": "4c%04x" % index,
          "callsign": callsign, "airline": airline, "origin": origin, "destination": destination,
          "confirmed_state": state, "aircraft_type": "A320" if index % 2 else "B788"}
@@ -62,7 +63,7 @@ def test_every_card_is_exactly_its_declared_intrinsic_height(new_context, server
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function("() => document.readyState === 'complete'")
         if width >= 960:
             # The desktop shows the table; show the cards to measure them at this width.

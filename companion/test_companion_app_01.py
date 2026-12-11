@@ -680,18 +680,20 @@ def test_resolve_post_redirects_manual_save_failed_when_state_dir_is_read_only(m
     # is actually reached end to end.
     server = make_app_server(fake_providers=True)
     cookie = login(server)
-    cah.seed_unresolved_prefixes(server.state_dir, {
+    cah.seed_unresolved_prefixes(server.frame_dir, {
         "FLD": {
             "count": 1, "first_seen": "2026-01-01T00:00:00+00:00",
             "last_seen": "2026-01-01T00:00:00+00:00", "example_callsign": "FLD100",
         },
     })
 
+    # Resolved before the directory is locked: the helper reads fleet.db.
+    resolve_url = server.url("/airlines/resolve")
     os.chmod(server.state_dir, 0o500)
     try:
         resolve_data = with_csrf(cookie, {"prefix": "FLD", "airline_name": "Unwritable Air"})
         status, headers, _ = http_request(
-            server.base_url() + "/airlines/resolve", method="POST", data=resolve_data,
+            resolve_url, method="POST", data=resolve_data,
             cookie=cookie)
     finally:
         os.chmod(server.state_dir, 0o700)
@@ -723,10 +725,12 @@ def test_delete_post_redirects_manual_delete_failed_when_state_dir_is_read_only(
     assert add_result == manual_resolutions.ADD_OK, (
         "test setup failure: add_entry() returned %r" % (add_result,))
 
+    # Resolved before the directory is locked: the helper reads fleet.db.
+    delete_url = server.url("/airlines/manual-resolutions/DLF/delete")
     os.chmod(server.state_dir, 0o500)
     try:
         status, headers, _ = http_request(
-            server.base_url() + "/airlines/manual-resolutions/DLF/delete", method="POST",
+            delete_url, method="POST",
             data=with_csrf(cookie), cookie=cookie)
     finally:
         os.chmod(server.state_dir, 0o700)

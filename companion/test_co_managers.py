@@ -10,7 +10,7 @@ import urllib.parse
 import pytest
 
 import fleet_console_support as fx
-from companion import audit, i18n_fr, prefs
+from companion import audit, device_scope, i18n_fr, prefs
 from companion.pages import co_managers_card as cards
 from companion_app_server import InProcessAppServer, http_request, with_csrf
 from server import fleet_db
@@ -28,7 +28,7 @@ def _english():
 @pytest.fixture
 def base(tmp_path):
     state_dir = str(tmp_path / "state")
-    server = InProcessAppServer(state_dir)
+    server = InProcessAppServer(state_dir, default_frame=False)
     seed = fx.seed_fleet(state_dir)
     yield server, seed
     server.stop()
@@ -205,8 +205,10 @@ class Rig:
         headers.update(extra or {})
         data = with_csrf(cookie, form) if token else urllib.parse.urlencode(form).encode()
         path = (self.prefix() if prefixed else "") + route
+        # An un-prefixed path is sent exactly as written, not moved to a frame.
+        url = self.server.url(path) if prefixed else self.server.base_url() + path
         status, response, body = http_request(
-            self.server.url(path), method="POST", cookie=cookie, data=data,
+            url, method="POST", cookie=cookie, data=data,
             extra_headers=headers)
         return status, response, body.decode("utf-8", "replace")
 
@@ -380,11 +382,13 @@ def test_the_unprefixed_add_is_admin_only(rig):
         assert status == 404
     status, headers, _b = rig.post(
         "admin", cards.ADD_ROUTE, {"email": INVITEE}, prefixed=False)
+    # The un-prefixed add acts on the administrator's default frame: the
+    # first frame by name.
+    first = device_scope.default_device(rig.server.state_dir).id
     assert status == 303 and headers["Location"] == "/devices/%s/?flash=%s" % (
-        rig.seed.live_id, cards.FLASH_ADDED)
-    live = rig.db(lambda c: [r["user_id"] for r in fleet_db.list_co_managers(
-        c, rig.seed.live_id)])
-    assert live == [rig.invitee_id]
+        first, cards.FLASH_ADDED)
+    added = rig.db(lambda c: [r["user_id"] for r in fleet_db.list_co_managers(c, first)])
+    assert rig.invitee_id in added
 
 
 # leave

@@ -13,7 +13,7 @@ from companion.browser.test_browser_console_helpers import tap_floor
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
     _assert_health_rows_flat, _login, _set_ui_theme, seed_two_releases)
-from server import device_config, history_db
+from server import device_config, device_dirs, history_db
 
 pytestmark = pytest.mark.browser
 
@@ -26,14 +26,16 @@ TITLES = {"en": {"battery": "Battery", "versions": "Versions"},
 
 def _seed(server):
     seed = fx.seed_fleet(server.state_dir)
+    live_dir = device_dirs.resolve_state_dir(
+        server.state_dir, device_dirs.state_path_for(seed.live_id))
     now = datetime.datetime.now(datetime.timezone.utc)
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(live_dir) as conn:
         for i in range(10):
             stamp = now - datetime.timedelta(hours=6 * (9 - i), seconds=20)
             history_db.record_device_health(
                 conn, stamp.isoformat(timespec="seconds"), battery_mv=4050 - 9 * i,
                 fw_version="1.0.0", boot_reason="wake", rssi="-60")
-    device_config.save_device_config(server.state_dir, wake_interval_s=600)
+    device_config.save_device_config(live_dir, wake_interval_s=600)
     seed_two_releases(server.state_dir)
     return seed
 

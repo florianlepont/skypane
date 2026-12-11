@@ -6,9 +6,10 @@ effects, and a request refused because the session ended shows a message and lea
 sign-in page keeping the page, while the sign-in refuses anything but a known same-site
 destination; the quiet-hours dialog shows the saved window when it opens again."""
 import time
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
@@ -24,11 +25,17 @@ pytestmark = pytest.mark.browser
 SPLASH_ON = (
     "() => !!document.documentElement && document.documentElement.classList.contains('splash-on')")
 SPLASH_DONE = "() => !!window.skypaneSplash && window.skypaneSplash.state === 'done'"
-SCREEN_BUTTON = 'form[action="/quick/display"] button[role="switch"]'
+SCREEN_BUTTON = 'form[action$="/quick/display"] button[role="switch"]'
+
+
+def _scoped(server, route):
+    """`route` as the frame-scoped path the server serves it at (no origin)."""
+    return server.url(route)[len(server.base_url()):]
 
 
 def _seed(state_dir):
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     device_config.save_device_config(
         state_dir, display_enabled=True, quiet_hours_enabled=False)
 
@@ -85,7 +92,7 @@ def _prime_server(new_context, server):
     test_browser_splash.py uses)."""
     context, page = _home(new_context, server, splash=True, viewport=VIEWPORT_PHONE)
     try:
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function(SPLASH_DONE, timeout=15000)
         page.wait_for_function(
             "() => window.skypaneSplash.warm.settled === window.skypaneSplash.warm.queued",
@@ -100,14 +107,14 @@ def test_the_splash_plays_at_each_opening_and_not_on_in_app_navigation(new_conte
     _prime_server(new_context, server)
     context, page = _home(new_context, server, splash=True, viewport=VIEWPORT_PHONE)
     try:
-        page.goto(server.base_url() + layout.HOME_ROUTE, wait_until="commit")
+        page.goto(server.url(layout.HOME_ROUTE), wait_until="commit")
         page.wait_for_function(SPLASH_ON, timeout=5000)
         page.wait_for_function(SPLASH_DONE, timeout=SPLASH_SAFETY_CAP_MS + 4000)
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function("() => document.readyState === 'complete'")
         assert page.evaluate(SPLASH_ON) is False
         second = context.new_page()
-        second.goto(server.base_url() + layout.HOME_ROUTE, wait_until="commit")
+        second.goto(server.url(layout.HOME_ROUTE), wait_until="commit")
         second.wait_for_function(SPLASH_ON, timeout=5000)
         second.wait_for_function(SPLASH_DONE, timeout=SPLASH_SAFETY_CAP_MS + 4000)
         # The splash leaves nothing inert; the quiet-hours dialog's own inert block (quiet hours
@@ -125,11 +132,12 @@ def test_idle_warms_only_the_two_likeliest_destinations(new_context, server):
     context, page = _home(new_context, server, viewport=VIEWPORT_PHONE)
     try:
         seen = _record_prefetches(page)
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         hrefs = page.evaluate(
             "() => Array.from(document.querySelectorAll('.tab-bar a[href]'))"
             ".map((a) => new URL(a.href).pathname)")
-        expected = {h for h in hrefs if h in (layout.FLIGHTS_ROUTE, layout.DISPLAY_ROUTE)}
+        expected = {h for h in hrefs if h in (
+            _scoped(server, layout.FLIGHTS_ROUTE), _scoped(server, layout.DISPLAY_ROUTE))}
         assert expected
         assert _wait_until(
             page, lambda: expected <= {path for _, path in seen["requests"]}), seen["requests"]
@@ -137,8 +145,10 @@ def test_idle_warms_only_the_two_likeliest_destinations(new_context, server):
         page.wait_for_timeout(1500)
         assert {path for _, path in seen["requests"]} == expected, seen["requests"]
         assert {method for method, _ in seen["requests"]} == {"GET"}
+        assert _scoped(server, layout.HOME_ROUTE) not in {path for _, path in seen["requests"]}
         assert layout.HOME_ROUTE not in {path for _, path in seen["requests"]}
-        assert not [p for _, p in seen["requests"] if p.startswith(("/logout", "/quick", "/login"))]
+        assert not [p for _, p in seen["requests"]
+                    if "/logout" in p or "/quick" in p or "/login" in p]
         assert seen["peak"] <= 2
     finally:
         context.close()
@@ -164,10 +174,10 @@ def test_idle_warming_runs_on_a_new_page_view_only_not_on_back_forward_or_reload
     context, page = _home(new_context, server, viewport=VIEWPORT_PHONE)
     try:
         seen = _record_prefetches(page)
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'")
         assert len(_idle_requests(page, seen, 2)) == 2
-        page.goto(server.base_url() + "/account")
+        page.goto(server.url("/account"))
         page.wait_for_function("() => document.readyState === 'complete'")
         assert len(_idle_requests(page, seen, 3)) >= 3, "a new page view warms its own"
         del seen["requests"][:]
@@ -194,24 +204,26 @@ def test_intent_warms_a_link_at_once_and_side_effect_routes_are_never_warmed(
     route or a quick switch is ignored whatever the gesture"""
     context, page = _home(new_context, server, viewport=VIEWPORT_DESKTOP)
     try:
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'")
         seen = _record_prefetches(page)
+        flights = _scoped(server, "/flights")
         page.evaluate(
-            "() => { const bar = document.querySelector('.tab-bar') || document.querySelector("
-            "'.sidebar-nav'); for (const href of ['/logout', '/quick/display', "
-            "'https://example.com/x', '/flights?sort=x']) { const a = document.createElement('a');"
-            " a.href = href; a.textContent = 'x'; a.dataset.injected = '1'; bar.appendChild(a); } }")
+            "(hrefs) => { const bar = document.querySelector('.tab-bar') || document.querySelector("
+            "'.sidebar-nav'); for (const href of hrefs) { const a = document.createElement('a');"
+            " a.href = href; a.textContent = 'x'; a.dataset.injected = '1'; bar.appendChild(a); } }",
+            ["/logout", _scoped(server, "/quick/display"), "https://example.com/x",
+             flights + "?sort=x"])
         for index in range(4):
             page.evaluate(
                 "(i) => document.querySelectorAll('[data-injected]')[i]"
                 ".dispatchEvent(new Event('touchstart', {bubbles: true}))", index)
         page.locator(".sidebar-nav a[href$='/flights'], .tab-bar a[href$='/flights']").first \
             .dispatch_event("touchstart")
-        assert _wait_until(page, lambda: ("GET", "/flights") in seen["requests"])
+        assert _wait_until(page, lambda: ("GET", flights) in seen["requests"])
         assert not [p for _, p in seen["requests"]
-                    if p in ("/logout", "/quick/display") or p.endswith("/x")]
-        assert all(p == "/flights" for _, p in seen["requests"])
+                    if p == "/logout" or p.endswith("/quick/display") or p.endswith("/x")]
+        assert all(p == flights for _, p in seen["requests"])
     finally:
         context.close()
 
@@ -225,7 +237,7 @@ def test_save_data_stops_the_warming(new_context, server):
     try:
         _login(page, server.base_url())
         seen = _record_prefetches(page)
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'")
         page.wait_for_timeout(4500)
         page.locator(".tab-bar a[href$='/flights']").first.dispatch_event("touchstart")
@@ -241,7 +253,7 @@ def test_prefetch_answers_are_privately_cacheable_and_other_answers_never(
     plain page load, the freshness tick and a response that sets a cookie stay no-store"""
     context, page = _home(new_context, server, viewport=VIEWPORT_PHONE)
     try:
-        url = server.base_url() + "/flights"
+        url = server.url("/flights")
         warmed = context.request.get(url, headers={"X-Requested-With": "prefetch"})
         assert warmed.status == 200
         assert warmed.headers["cache-control"] == "private, max-age=10"
@@ -261,7 +273,7 @@ def test_prefetch_answers_are_privately_cacheable_and_other_answers_never(
 def test_a_change_rewrites_the_marker_cookie_that_keys_the_warmed_pages(new_context, server):
     context, page = _home(new_context, server, viewport=VIEWPORT_DESKTOP)
     try:
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'")
         assert "sp_mut" not in page.evaluate("() => document.cookie")
         page.locator(SCREEN_BUTTON).click()
@@ -283,7 +295,7 @@ def test_an_expired_session_says_so_and_leads_to_sign_in_keeping_the_page(
     context, page = _home(new_context, server, viewport=VIEWPORT_PHONE)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     try:
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'")
         context.clear_cookies(name=auth.SESSION_COOKIE_NAME)
         page.locator(SCREEN_BUTTON).click()
@@ -292,7 +304,8 @@ def test_an_expired_session_says_so_and_leads_to_sign_in_keeping_the_page(
             ".textContent.indexOf(m) !== -1", arg=message, timeout=10000)
         page.wait_for_url("**/login?next=*", timeout=10000)
         assert urlsplit(page.url).path == "/login"
-        assert urlsplit(page.url).query == "next=%2F&expired=1"
+        assert urlsplit(page.url).query == "next=%s&expired=1" % quote(
+            _scoped(server, layout.HOME_ROUTE), safe="")
     finally:
         context.close()
 
@@ -322,7 +335,7 @@ def test_sign_in_keeps_a_known_page_with_its_query_and_refuses_everything_else(
 def test_quiet_hours_dialog_shows_the_saved_window_when_it_opens_again(new_context, server):
     context, page = _home(new_context, server, viewport=VIEWPORT_DESKTOP)
     try:
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'")
         opener = page.locator("a.home-pill--quiet")
         field = "#quiet-window-start"

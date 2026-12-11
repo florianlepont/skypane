@@ -211,7 +211,9 @@ def test_a_focused_sidebar_link_shows_a_ring_that_the_sidebar_does_not_clip(new_
 
 def _dirty(page):
     page.locator("#wake-interval-m").wait_for(state="visible")
-    page.locator("#wake-interval-m").fill("15")
+    # A value other than the stored one, so the form really changes.
+    current = page.locator("#wake-interval-m").input_value()
+    page.locator("#wake-interval-m").fill("30" if current == "15" else "15")
     page.locator("[data-dirty-bar]").wait_for(state="visible")
     page.wait_for_function(
         "() => document.querySelector('[data-dirty-bar]').getAnimations().every("

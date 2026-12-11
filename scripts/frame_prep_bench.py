@@ -9,7 +9,7 @@ so the Prepare and Reset pages can be driven in a real browser against a
 real board without touching production state.
 
 Usage:
-  SKYPANE_BENCH_LIVE_MAC=<mac of the frame in service> \\
+  SKYPANE_BENCH_FRAME_MAC=<mac of a registered frame> \\
       server/.venv/bin/python3 scripts/frame_prep_bench.py \\
       --release-dir DIR [--second-hardware] [--port N] [--state-dir DIR] \\
       [--device-base-url https://HOST]
@@ -23,9 +23,9 @@ Invariants:
 - The companion is bound to 127.0.0.1 only; there is no option to change it.
 - The state directory is created here, must not exist yet or must be empty,
   and no existing state is ever read or copied into it.
-- The MAC in SKYPANE_BENCH_LIVE_MAC is recorded as the live frame, so the
-  pages refuse it; it is never printed or logged and is not passed on to the
-  companion's environment.
+- The MAC in SKYPANE_BENCH_FRAME_MAC is registered as an ordinary frame, so
+  the pages treat it as already registered; it is never printed or logged and
+  is not passed on to the companion's environment.
 - The only secret printed is the one-time `sp_session=<token>` cookie pair
   the browser needs, and it is printed once.
 - Stopping the launcher (SIGINT or SIGTERM) stops the companion and deletes
@@ -33,7 +33,7 @@ Invariants:
 
 Exit codes: 0 stopped normally, 1 setup or the companion failed,
 2 refused (bad arguments, a state directory that is not fresh, a malformed
-live MAC).
+frame MAC).
 """
 from __future__ import annotations
 
@@ -55,9 +55,9 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from companion import auth  # noqa: E402
-from server import device_dirs, fleet_db, fleet_sessions, hardware  # noqa: E402
+from server import fleet_db, fleet_sessions, hardware  # noqa: E402
 
-LIVE_MAC_ENV = "SKYPANE_BENCH_LIVE_MAC"
+FRAME_MAC_ENV = "SKYPANE_BENCH_FRAME_MAC"
 LOOPBACK = "127.0.0.1"
 APP_PATH = os.path.join(REPO_ROOT, "companion", "app.py")
 LOG_NAME = "companion.log"
@@ -95,7 +95,7 @@ class Settings(NamedTuple):
     port: int
     device_base_url: str
     second_hardware: bool
-    live_mac: str | None
+    frame_mac: str | None
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -119,16 +119,16 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _checked_live_mac(environ: Mapping[str, str]) -> str | None:
-    """The live frame's MAC from the environment, normalised, or None when
+def _checked_frame_mac(environ: Mapping[str, str]) -> str | None:
+    """The registered frame's MAC from the environment, normalised, or None when
     the variable is unset or empty. A malformed value is refused without
     echoing it."""
-    raw = environ.get(LIVE_MAC_ENV, "").strip().lower()
+    raw = environ.get(FRAME_MAC_ENV, "").strip().lower()
     if not raw:
         return None
     if not fleet_db.is_mac(raw):
         raise BenchError(
-            "%s is not a MAC address of the form aa:bb:cc:dd:ee:ff" % LIVE_MAC_ENV,
+            "%s is not a MAC address of the form aa:bb:cc:dd:ee:ff" % FRAME_MAC_ENV,
             EXIT_REFUSED)
     return raw
 
@@ -149,13 +149,13 @@ def _settings(args: argparse.Namespace, environ: Mapping[str, str]) -> Settings:
         raise BenchError("the release directory does not exist", EXIT_REFUSED)
     if not 0 <= args.port <= 65535:
         raise BenchError("the port is out of range", EXIT_REFUSED)
-    live_mac = _checked_live_mac(environ)
+    frame_mac = _checked_frame_mac(environ)
     state_dir = None if args.state_dir is None else os.path.abspath(args.state_dir)
     _check_state_dir(state_dir)
     return Settings(
         release_dir=release_dir, state_dir=state_dir, port=args.port,
         device_base_url=args.device_base_url, second_hardware=args.second_hardware,
-        live_mac=live_mac)
+        frame_mac=frame_mac)
 
 
 def _create_state(path: str | None) -> str:
@@ -168,10 +168,10 @@ def _create_state(path: str | None) -> str:
 
 
 def _child_env(second_hardware: bool) -> dict[str, str]:
-    """The environment of a child process: the caller's own minus the live
+    """The environment of a child process: the caller's own minus the frame
     MAC, with the second-hardware gate set exactly as asked."""
     env = dict(os.environ)
-    env.pop(LIVE_MAC_ENV, None)
+    env.pop(FRAME_MAC_ENV, None)
     env.pop(hardware.SECOND_ENV_VAR, None)
     if second_hardware:
         env[hardware.SECOND_ENV_VAR] = "1"
@@ -195,9 +195,9 @@ def _import_releases(state_dir: str, settings: Settings) -> None:
         raise BenchError("no release was imported from the release directory", EXIT_REFUSED)
 
 
-def _seed_state(state_dir: str, live_mac: str | None) -> str:
-    """One administrator with one session, plus the live-frame record when a
-    MAC was given. Returns the `sp_session=<token>` cookie pair."""
+def _seed_state(state_dir: str, frame_mac: str | None) -> str:
+    """One administrator with one session, plus a registered frame with that
+    MAC when one was given. Returns the `sp_session=<token>` cookie pair."""
     conn = fleet_db.connect(state_dir)
     try:
         user_id = fleet_db.add_user(conn, ADMIN_EMAIL, "admin")
@@ -205,10 +205,12 @@ def _seed_state(state_dir: str, live_mac: str | None) -> str:
         fleet_sessions.create_session(
             conn, auth.hash_session_token(token), user_id=user_id,
             principal=fleet_sessions.PRINCIPAL_USER, now=int(time.time()))
+        if frame_mac is not None:
+            fleet_db.add_device(
+                conn, frame_mac, "0" * 64, hardware.LEGACY_KEY, user_id,
+                name="Bench frame")
     finally:
         conn.close()
-    if live_mac is not None:
-        device_dirs.record_live_macs(state_dir, {live_mac})
     return "%s=%s" % (auth.SESSION_COOKIE_NAME, token)
 
 
@@ -301,9 +303,9 @@ def _serve(
 
 def _announce(url: str, state_dir: str, cookie: str, settings: Settings) -> None:
     protected = (
-        "the live frame is protected (address from %s)" % LIVE_MAC_ENV
-        if settings.live_mac is not None
-        else "the live frame is NOT protected: %s is not set" % LIVE_MAC_ENV)
+        "a frame is registered (address from %s)" % FRAME_MAC_ENV
+        if settings.frame_mac is not None
+        else "no frame is registered: %s is not set" % FRAME_MAC_ENV)
     lines = [
         "console: " + url,
         "state: %s (deleted on exit)" % state_dir,
@@ -322,7 +324,7 @@ def _run(settings: Settings, stop: threading.Event) -> int:
     proc: subprocess.Popen[bytes] | None = None
     try:
         _import_releases(state_dir, settings)
-        cookie = _seed_state(state_dir, settings.live_mac)
+        cookie = _seed_state(state_dir, settings.frame_mac)
         proc, port, outcome = _serve(state_dir, settings, stop)
         if outcome == "ready":
             url = "http://%s:%d/fleet/prepare" % (LOOPBACK, port)

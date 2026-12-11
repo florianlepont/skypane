@@ -11,6 +11,7 @@ and a change of width asks for the list again.
 """
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 import companion.test_view_pages_helpers as vp
 from companion import auth
@@ -29,7 +30,9 @@ FIRST_ACTION = "li.history-card .history-card__thumb"
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
     """A read-only server seeded with every card variant and one archived render."""
-    return module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    def seed(state_dir):
+        vp.seed_flight_card_variety(frame_dir(state_dir))
+    return module_app_server_factory(seed=seed, fake_providers=True)
 
 
 def _open_flights(new_context, server, viewport, lang="en"):
@@ -38,7 +41,7 @@ def _open_flights(new_context, server, viewport, lang="en"):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/flights")
+    page.goto(server.url("/flights"))
     page.locator(CARD).first.wait_for(state="visible")
     return context, page
 
@@ -163,7 +166,9 @@ _ONLY_OBS = (
 @pytest.fixture(scope="module")
 def folded_server(module_app_server_factory):
     """Variety seed plus a stored-twice copy of its first flight, as the poll loop writes."""
-    return module_app_server_factory(seed=vp.seed_home_tile_variety, fake_providers=True)
+    return module_app_server_factory(
+        seed=lambda state_dir: vp.seed_home_tile_variety(frame_dir(state_dir)),
+        fake_providers=True)
 
 
 _COUNTS_VS_CARDS = (
@@ -200,7 +205,7 @@ def test_each_chip_lists_the_folded_cards_of_its_direction(new_context, folded_s
 def full_server(module_app_server_factory):
     """Fifty distinct flights, the most the Flights page ever lists."""
     def seed(state_dir):
-        vp.seed_runway_events(state_dir, [
+        vp.seed_runway_events(frame_dir(state_dir), [
             {"ts": "2026-09-%02dT%02d:%02d:00+00:00" % (1 + i // 24, (i % 24) // 6 + 6, (i % 6) * 10),
              "hex": "4b%04x" % i, "callsign": "TVF%02d" % i, "airline": "Transavia France",
              "origin": "ORY", "destination": "BRI",
@@ -284,7 +289,7 @@ def test_each_day_is_one_glass_group_and_the_segments_are_centred(
 def test_cards_render_and_link_without_scripts(new_context, server):
     """With scripts blocked the cards are server-rendered as they are with scripts, and the
     picture action is a real link that serves the archived render."""
-    with _no_js_page(new_context, server.base_url(), "/flights", viewport=VIEWPORT_PHONE) as page:
+    with _no_js_page(new_context, server, "/flights", viewport=VIEWPORT_PHONE) as page:
         cards = page.locator(CARD)
         cards.first.wait_for(state="visible")
         if cards.count() != len(vp.FLIGHT_CARD_FLIGHTS):
@@ -302,7 +307,7 @@ def test_desktop_keeps_the_table_and_hides_the_cards(new_context, server):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         table = page.locator("table.data-table--flights")
         table.wait_for(state="visible")
         if page.locator("ul.history-cards").is_visible():
@@ -474,7 +479,7 @@ def test_desktop_search_fills_the_first_row_under_the_title(new_context, server)
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.locator(".filter-bar__search").wait_for(state="visible")
         field = page.locator(".filter-bar__search").bounding_box()
         title = page.locator(".page-title").bounding_box()
@@ -493,7 +498,7 @@ def test_the_controls_work_as_a_plain_form_without_scripts(new_context, server):
     """Without a script the chips, the sort and an Apply button (a 44px target) are shown, the
     search is the plain full-width field, and sending the form filters the list by the
     server."""
-    with _no_js_page(new_context, server.base_url(), "/flights", viewport=VIEWPORT_PHONE) as page:
+    with _no_js_page(new_context, server, "/flights", viewport=VIEWPORT_PHONE) as page:
         for selector in (".filter-bar__chips", ".collection-sort > summary", ".filter-controls__apply"):
             if not page.locator(selector).is_visible():
                 raise AssertionError("expected %s shown with scripts blocked" % selector)
@@ -524,7 +529,7 @@ def test_airlines_search_pill_has_kind_chips_and_both_clears_work(new_context, s
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/airlines/manage")
+        page.goto(server.url("/airlines/manage"))
         page.locator("[data-filter-input]").wait_for(state="visible")
         if page.locator(".filter-chip").count() != 5:
             raise AssertionError("expected the five kind chips on the Airlines filter bar")
@@ -565,7 +570,7 @@ def test_a_flights_row_has_no_plane_icon_and_shows_the_call_sign_only_on_desktop
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.locator(selector).first.wait_for(state="visible")
         rows = page.evaluate(_VISIBLE_TEXT, selector)
         assert rows
@@ -593,7 +598,7 @@ def test_a_phone_row_is_two_lines_airline_then_direction(new_context, server):
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.locator("li.history-card").first.wait_for(state="visible")
         probe = page.evaluate(
             """() => [...document.querySelectorAll('li.history-card')].map(li => ({
@@ -647,7 +652,7 @@ def _visit(new_context, server, viewport, cookies=(), **kwargs):
         context.add_cookies(list(cookies))
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/flights")
+    page.goto(server.url("/flights"))
     page.wait_for_function(animation_settle.SETTLED, timeout=15000)
     return context, page
 
@@ -772,7 +777,7 @@ def test_a_preference_of_another_width_is_replaced_on_arrival(new_context, serve
         asked = []
         page.on("request", lambda r: asked.append(r.url) if "part=list" in r.url else None)
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         if stored == "table":
             _wait_for_lists(page, CARDS_LIST, TABLE_LIST)
         page.wait_for_function(animation_settle.SETTLED, timeout=15000)
@@ -787,7 +792,7 @@ def test_a_preference_of_another_width_is_replaced_on_arrival(new_context, serve
 def test_without_scripts_the_page_carries_both_lists_and_stores_nothing(new_context, server):
     """a browser that runs no script keeps getting both lists, the width showing one, and
     never gets a preference"""
-    with _no_js_page(new_context, server.base_url(), "/flights", viewport=VIEWPORT_PHONE) as page:
+    with _no_js_page(new_context, server, "/flights", viewport=VIEWPORT_PHONE) as page:
         assert _count_in(page, CARDS_LIST) == 1 and _count_in(page, TABLE_LIST) == 1
         assert page.locator(CARDS_LIST).is_visible() and not page.locator(TABLE_LIST).is_visible()
         assert not [c for c in page.context.cookies() if c["name"] == LAYOUT_COOKIE]

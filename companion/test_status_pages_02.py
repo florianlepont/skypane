@@ -18,6 +18,7 @@ import companion.wake as wake
 from companion_app_server import served_asset, served_stylesheet
 from companion_markup import parse_html
 from server import history_db
+from skypane_default_frame import frame_dir
 
 _DEFAULT_DEVICE_WARN_S, _DEFAULT_DEVICE_ERROR_S = wake.device_staleness_thresholds(None)
 
@@ -40,6 +41,14 @@ def battery_trend_js(_module_server):
 
 
 # --- shared helper for the row-anatomy sweep ----
+
+def _system_ctx(root, state_dir, now):
+    """A System view context: one frame's directory inside the fleet root the
+    platform rows are read from."""
+    ctx = shp.ctx(state_dir, now_value=shp.iso(now))
+    ctx["root_state_dir"] = root
+    return ctx
+
 
 def _system_tile(rendered, key):
     """The System tile's `(data-state, headline)` pair."""
@@ -262,11 +271,12 @@ def test_connection_tile_verdict_matches_state_at_each_severity(tmp_path, age_s,
 def test_flight_data_card_and_tile_verdict_match_state_at_each_severity(tmp_path, age_s, expected_state):
     """the System view's flight data tile and card carry the
     PIPELINE_STATE_TEXT verdict of the same state at each of the three severities"""
-    state_dir = str(tmp_path)
+    root = str(tmp_path)
+    state_dir = frame_dir(root)
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now - timedelta(seconds=age_s))})
-    ctx = shp.ctx(state_dir, now_value=shp.iso(now))
+    ctx = _system_ctx(root, state_dir, now)
     verdict = i18n.t(health_page.PIPELINE_STATE_TEXT[expected_state])
     assert _system_tile(health_page.system_html(ctx), "flight-data") == (expected_state, verdict)
     assert _card_verdict(health_page.system_html(ctx), "flight-data") == (expected_state, verdict)
@@ -491,10 +501,11 @@ def test_pipeline_never_ran_renders_neutral_no_warn_no_banner(tmp_path):
     META_LAST_DETECTION) renders the neutral verdict on the flight data card and tile,
     zero dot--warn, zero battery-fallback text, no dated facts, and no banner
     when the device is healthy"""
-    state_dir = str(tmp_path)
+    root = str(tmp_path)
+    state_dir = frame_dir(root)
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
-    ctx = shp.ctx(state_dir, now_value=shp.iso(now))
+    ctx = _system_ctx(root, state_dir, now)
     rendered = health_page.system_html(ctx)
     never = i18n.t(health_page.PIPELINE_STATE_TEXT["off"])
     assert _card_verdict(rendered, "flight-data") == ("off", never)
@@ -514,12 +525,13 @@ def test_pipeline_never_ran_renders_neutral_no_warn_no_banner(tmp_path):
 
 def test_pipeline_never_ran_renders_neutral_in_french(tmp_path):
     """the same never-ran flight data card reads in French — 'L’interrogation des sources n’a pas encore eu lieu.', zero dot--warn, zero French battery-fallback text"""
-    state_dir = str(tmp_path)
+    root = str(tmp_path)
+    state_dir = frame_dir(root)
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     try:
         prefs.set_request_prefs(lang="fr")
-        rendered = health_page.system_html(shp.ctx(state_dir, now_value=shp.iso(now)))
+        rendered = health_page.system_html(_system_ctx(root, state_dir, now))
     finally:
         prefs.set_request_prefs(lang="en")
     card = parse_html(rendered).select_one("#system-card-flight-data")
@@ -536,7 +548,8 @@ def test_compute_health_state_carries_pipeline_detail_html_never_ran(tmp_path):
     pipeline, is the bare PIPELINE_NEVER_RAN_DETAIL_TEXT sentence — no
     widget-verdict class, no PIPELINE_STATE_TEXT verdict text — and the same
     sentence is what the System view's flight data card shows"""
-    state_dir = str(tmp_path)
+    root = str(tmp_path)
+    state_dir = frame_dir(root)
     now = shp.now()
     state = health_page.compute_health_state(state_dir, now=shp.iso(now))
     assert "pipeline_detail_html" in state, "expected a pipeline_detail_html key on compute_health_state()'s dict"
@@ -548,6 +561,6 @@ def test_compute_health_state_carries_pipeline_detail_html_never_ran(tmp_path):
     expected = health_page.escape_html(i18n.t(health_page.PIPELINE_NEVER_RAN_DETAIL_TEXT))
     assert detail_only == expected, (
         "expected pipeline_detail_html to equal the never-ran detail sentence exactly, got %r" % (detail_only,))
-    rendered = health_page.system_html(shp.ctx(state_dir, now_value=shp.iso(now)))
+    rendered = health_page.system_html(_system_ctx(root, state_dir, now))
     assert detail_only in rendered, (
         "expected the flight data card to show the same verdict-free sentence Home reads")

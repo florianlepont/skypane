@@ -283,5 +283,5 @@ def access_view(conn, device, principal):
     # Removing a frame is the owner's own act; an administrator retires a
     # frame from Fleet, and the live frame is never offered.
     can_remove = (
-        viewer_id is not None and device.owner_user_id == viewer_id and not device.is_live)
+        viewer_id is not None and device.owner_user_id == viewer_id)
     return card.CardView(owner_email, members, candidates, viewer_id, is_admin, can_remove)

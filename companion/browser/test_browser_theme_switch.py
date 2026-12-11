@@ -150,7 +150,7 @@ def test_navigation_carries_no_language_or_theme_switch(new_context, server, wid
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         page.wait_for_function("document.readyState === 'complete'")
         outside_sheet = page.evaluate(
             """() => [...document.querySelectorAll(

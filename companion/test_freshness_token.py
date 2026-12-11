@@ -224,9 +224,9 @@ def test_identical_second_poll_cycle_leaves_display_and_flights_tokens_unchanged
     # The first cycle establishes state (panel.bin written, meta rows set);
     # only the SECOND, identical cycle is the "nothing changed" case the
     # must-have describes.
-    efficiency_probe.cycle_probe(server.state_dir, latency_s=0, records=None)
+    efficiency_probe.cycle_probe(server.frame_dir, latency_s=0, records=None)
     before = {route: _token(server, route, session) for route in stable_routes}
-    efficiency_probe.cycle_probe(server.state_dir, latency_s=0, records=None)
+    efficiency_probe.cycle_probe(server.frame_dir, latency_s=0, records=None)
     after = {route: _token(server, route, session) for route in stable_routes}
 
     for route in stable_routes:
@@ -245,9 +245,9 @@ def test_identical_second_poll_cycle_still_changes_the_home_token(app_server_in_
     server = app_server_in_process
     session = login(server)
 
-    efficiency_probe.cycle_probe(server.state_dir, latency_s=0, records=None)
+    efficiency_probe.cycle_probe(server.frame_dir, latency_s=0, records=None)
     before_home = _token(server, layout.HOME_ROUTE, session)
-    efficiency_probe.cycle_probe(server.state_dir, latency_s=0, records=None)
+    efficiency_probe.cycle_probe(server.frame_dir, latency_s=0, records=None)
     after_home = _token(server, layout.HOME_ROUTE, session)
 
     assert after_home != before_home, (
@@ -271,7 +271,7 @@ def test_a_database_fault_still_returns_200_with_a_token(app_server_in_process, 
     def _raising_connect(*args, **kwargs):
         # Only the history database is faulted; the session store (fleet.db)
         # keeps working so the request is still authenticated.
-        if str(args[0]).endswith("fleet.db"):
+        if "fleet.db" in str(args[0]):
             return real_connect(*args, **kwargs)
         raise sqlite3.OperationalError("database unavailable (fault injected for this test)")
 
@@ -310,7 +310,7 @@ def test_new_runway_event_changes_flights_and_home_tokens(app_server_in_process)
     before_flights = _token(server, layout.FLIGHTS_ROUTE, session)
     before_home = _token(server, layout.HOME_ROUTE, session)
 
-    _seed_history_row(server.state_dir)
+    _seed_history_row(server.frame_dir)
 
     after_flights = _token(server, layout.FLIGHTS_ROUTE, session)
     after_home = _token(server, layout.HOME_ROUTE, session)
@@ -323,7 +323,7 @@ def test_new_device_health_row_changes_the_home_token(app_server_in_process):
     session = login(server)
     before_home = _token(server, layout.HOME_ROUTE, session)
 
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.record_device_health(
             conn, ts=history_db.utc_now_iso(), battery_mv=4100, fw_version="1.0.0",
             boot_reason="timer", rssi="-55")
@@ -338,7 +338,7 @@ def test_device_config_save_changes_display_and_home_tokens(app_server_in_proces
     before_display = _token(server, layout.DISPLAY_ROUTE, session)
     before_home = _token(server, layout.HOME_ROUTE, session)
 
-    device_config.save_device_config(server.state_dir, quiet_hours_enabled=True)
+    device_config.save_device_config(server.frame_dir, quiet_hours_enabled=True)
 
     after_display = _token(server, layout.DISPLAY_ROUTE, session)
     after_home = _token(server, layout.HOME_ROUTE, session)
@@ -354,8 +354,8 @@ def test_calendar_secret_chmod_changes_display_token(app_server_in_process):
     for the forced full refresh"""
     server = app_server_in_process
     session = login(server)
-    assert calendar_rules.save_calendar_url(server.state_dir, _CALENDAR_URL) is True
-    secret_path = calendar_rules.calendar_secret_path(server.state_dir)
+    assert calendar_rules.save_calendar_url(server.frame_dir, _CALENDAR_URL) is True
+    secret_path = calendar_rules.calendar_secret_path(server.frame_dir)
 
     before = _token(server, layout.DISPLAY_ROUTE, session)
     os.chmod(secret_path, 0o644)  # group/other now readable - the drift condition
@@ -369,8 +369,8 @@ def test_calendar_secret_removed_changes_display_token(app_server_in_process):
     calendar registry beside it is untouched"""
     server = app_server_in_process
     session = login(server)
-    assert calendar_rules.save_calendar_url(server.state_dir, _CALENDAR_URL) is True
-    secret_path = calendar_rules.calendar_secret_path(server.state_dir)
+    assert calendar_rules.save_calendar_url(server.frame_dir, _CALENDAR_URL) is True
+    secret_path = calendar_rules.calendar_secret_path(server.frame_dir)
 
     before = _token(server, layout.DISPLAY_ROUTE, session)
     os.remove(secret_path)
@@ -384,7 +384,7 @@ def test_new_gallery_png_changes_flights_token(app_server_in_process):
     session = login(server)
     before = _token(server, layout.FLIGHTS_ROUTE, session)
 
-    gallery_dir = os.path.join(server.state_dir, app.GALLERY_DIRNAME)
+    gallery_dir = os.path.join(server.frame_dir, app.GALLERY_DIRNAME)
     os.makedirs(gallery_dir, exist_ok=True)
     with open(os.path.join(gallery_dir, "99999999T999999Z.png"), "wb") as fh:
         fh.write(b"not-a-real-png-but-thats-fine-for-this-test")
@@ -416,7 +416,7 @@ def test_staleness_threshold_crossed_changes_the_home_token(
     / (the shared signals snapshot, and the frame-strip's own resolved state)"""
     server = app_server_in_process
     session = login(server)
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.record_device_health(
             conn, ts=history_db.utc_now_iso(), battery_mv=4000, fw_version="1.0.0",
             boot_reason="timer", rssi="-60")
@@ -473,7 +473,7 @@ def test_the_charging_pill_going_stale_changes_the_home_token_and_leaves_the_fle
     it; Home shows the same pill inside its battery pill while the reading is fresh"""
     server = app_server_in_process
     session = login(server)
-    now = _seed_charging_ramp(server.state_dir)
+    now = _seed_charging_ramp(server.frame_dir)
     before = _token(server, layout.HOME_ROUTE, session)
 
     def health_page():
@@ -504,13 +504,13 @@ def test_pipeline_run_meta_advance_changes_the_home_token(app_server_in_process)
     first_run = (base - timedelta(seconds=20)).isoformat(timespec="seconds")
     second_run = (base - timedelta(seconds=10)).isoformat(timespec="seconds")
 
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, first_run)
 
     before_home = _token(server, layout.HOME_ROUTE, session)
     before_flights = _token(server, layout.FLIGHTS_ROUTE, session)
 
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, second_run)
 
     after_home = _token(server, layout.HOME_ROUTE, session)
@@ -647,7 +647,7 @@ def test_an_unchanged_tick_gets_a_304_with_no_swap_and_no_failure_badge(
     # running on the real clock, unaffected by run_for() below.
     _login(page, server.base_url())
     page.clock.install()
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
     # A returning visit: the first one stored the display preference, which is part of what
     # the page is (one list instead of two), so its own change token moved once.
@@ -687,7 +687,7 @@ def test_the_first_tick_after_a_first_visit_fetches_the_page_once_and_keeps_the_
 
     _login(page, server.base_url())
     page.clock.install()
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
     rows_before = page.locator("[data-flight-id]").count()
 
@@ -712,11 +712,11 @@ def test_a_changed_tick_swaps_in_the_new_row_and_updates_the_token(
 
     _login(page, server.base_url())
     page.clock.install()
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
     token_before = page.get_attribute("body", "data-refresh-token")
 
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.record_runway_event(
             conn, ts=history_db.utc_now_iso(), hex="39ffff", callsign="AFR999",
             aircraft_type="A320", confirmed_state="departure", corroborated=True,
@@ -747,7 +747,7 @@ def test_forced_full_refresh_lands_within_seven_ticks(app_server_in_process, mon
 
     _login(page, server.base_url())
     page.clock.install()
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
 
     recorded.clear()
@@ -794,7 +794,7 @@ def test_a_304_updates_loaded_at_from_the_response_date_header(
 
     _login(page, server.base_url())
     page.clock.install()
-    page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+    page.goto(server.url(layout.FLIGHTS_ROUTE))
     page.wait_for_load_state("networkidle")
     # A returning visit, as in the unchanged-tick check above.
     page.reload()

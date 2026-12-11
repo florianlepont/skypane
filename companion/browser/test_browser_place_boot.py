@@ -15,6 +15,7 @@ import pytest
 from companion import auth
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, _login, _no_js_page
 from place_map_support import PAGE_OVERFLOW, SETTLED, Hosts, seed as _seed
+from skypane_default_frame import frame_dir
 from server import airports, device_config
 
 pytestmark = pytest.mark.browser
@@ -42,7 +43,7 @@ MARK = "() => { window.__stays = 'same document'; }"
 def _seed_position(state_dir):
     """The shared one-frame seed, with a stored My-position setting of 7 km."""
     _seed(state_dir)
-    device_config.save_device_config(state_dir, detection={"mode": "position", "radius_km": 7})
+    device_config.save_device_config(frame_dir(state_dir), detection={"mode": "position", "radius_km": 7})
 
 
 def _context(new_context, server, viewport, lang="en", **options):

@@ -10,6 +10,7 @@ controls.
 State is always waited for (readiness, hit tests), never read right after an action."""
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
@@ -41,9 +42,10 @@ _OWNS_CENTRE = (
 
 
 def _seed(state_dir):
+    frame = frame_dir(state_dir)
     seed_state_dir(state_dir)
     for kind, key in LONG_RULES:
-        colour_rules.add_rule(state_dir, kind, key, "white")
+        colour_rules.add_rule(frame, kind, key, "white")
 
 
 @pytest.fixture(scope="module")
@@ -53,15 +55,27 @@ def read_only_server(module_app_server_factory):
     return module_app_server_factory(seed=_seed)
 
 
-def _open(new_context, base_url, viewport, route, lang="en", theme="light"):
+def _scoped(server, path):
+    """`path` as the frame-scoped route the server serves it at (no origin)."""
+    return server.url(path)[len(server.base_url()):]
+
+
+def _open(new_context, server, viewport, route, lang="en", theme="light"):
+    base_url = server.base_url()
     context = new_context(viewport=viewport)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     page = context.new_page()
     _login(page, base_url)
-    page.goto(base_url + route)
+    page.goto(server.url(route))
     page.wait_for_function(_READY, timeout=15000)
     _set_ui_theme(page, theme)
     return context, page
+
+
+def _centre(locator):
+    """Scroll `locator` to the middle of the viewport, clear of the sticky banner an
+    administrator sees on a frame they do not own."""
+    locator.evaluate("el => el.scrollIntoView({block: 'center'})")
 
 
 def _inside(inner, outer, slack=1.0):
@@ -96,7 +110,7 @@ def test_the_calendar_view_shows_its_own_content_and_leads_to_its_look_page(
     explains why its choices are off"""
     server = read_only_server
     context, page = _open(
-        new_context, server.base_url(), viewport, layout.DISPLAY_CALENDAR_ROUTE, lang, theme)
+        new_context, server, viewport, layout.DISPLAY_CALENDAR_ROUTE, lang, theme)
     try:
         change = page.locator(CALENDAR_ROW + " a.special-row__edit")
         change.wait_for(state="visible")
@@ -129,7 +143,7 @@ def test_the_calendar_view_shows_its_own_content_and_leads_to_its_look_page(
 def test_the_picture_has_no_caption_under_it(new_context, read_only_server, viewport, lang, route):
     """nothing but the picture sits in the stage: no read-back text under or beside it"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), viewport, route, lang)
+    context, page = _open(new_context, server, viewport, route, lang)
     try:
         page.locator(SHEET + "[data-look-inline]").wait_for(state="visible")
         assert page.locator(".look-frame__caption").count() == 0
@@ -145,7 +159,7 @@ def test_choosing_a_background_does_not_move_the_controls(new_context, read_only
     """the stripe row stays in place whatever background is chosen: the colour and background
     rows keep their height and every row keeps its top"""
     server = read_only_server
-    context, page = _open(new_context, server.base_url(), VIEWPORT_DESKTOP, layout.DISPLAY_ROUTE, lang)
+    context, page = _open(new_context, server, VIEWPORT_DESKTOP, layout.DISPLAY_ROUTE, lang)
     try:
         page.locator(SHEET + "[data-look-inline]").wait_for(state="visible")
         # The last row's own reason may come and go below everything else: only the rows
@@ -177,7 +191,7 @@ def test_a_special_look_row_gives_its_text_the_width(
     are 44px targets inside the row that own their centre"""
     server = read_only_server
     context, page = _open(
-        new_context, server.base_url(), viewport, layout.DISPLAY_SPECIAL_LOOKS_ROUTE, lang, theme)
+        new_context, server, viewport, layout.DISPLAY_SPECIAL_LOOKS_ROUTE, lang, theme)
     try:
         page.locator(".rule-row").first.wait_for(state="visible")
         rows = page.locator(".rule-row")
@@ -211,10 +225,10 @@ def test_a_special_look_row_gives_its_text_the_width(
                 assert button["height"] >= 44 - 0.5 and button["width"] >= 44, (action, button)
                 assert _inside(button, box), (action, button, box)
                 assert button["y"] >= text["y"] + text["height"] - 1, "actions are under the text"
-        page.locator(".rule-row a.special-row__edit").first.scroll_into_view_if_needed()
+        _centre(page.locator(".rule-row a.special-row__edit").first)
         page.wait_for_function(
             _OWNS_CENTRE, arg=".rule-row a.special-row__edit", timeout=10000)
-        page.locator(".rule-row a.special-row__remove").first.scroll_into_view_if_needed()
+        _centre(page.locator(".rule-row a.special-row__remove").first)
         page.wait_for_function(
             _OWNS_CENTRE, arg=".rule-row a.special-row__remove", timeout=10000)
     finally:
@@ -225,7 +239,7 @@ def test_the_long_airline_names_show_in_full_on_a_phone(new_context, read_only_s
     """'Gendarmerie Nationale' and 'French Air Force' read as whole words in the row"""
     server = read_only_server
     context, page = _open(
-        new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED, layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
+        new_context, server, VIEWPORT_MIN_SUPPORTED, layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
     try:
         page.locator(".rule-row").first.wait_for(state="visible")
         text = page.locator("#personalisation-special-looks").inner_text()
@@ -239,7 +253,7 @@ def test_without_scripts_no_dead_button_is_left_on_the_look_view(new_context, re
     """with scripts blocked every button the page shows is a real control: the script-only
     openers stay hidden and the native look cards are the way in"""
     server = read_only_server
-    with _no_js_page(new_context, server.base_url(), route, viewport=VIEWPORT_PHONE,
+    with _no_js_page(new_context, server.base_url(), _scoped(server, route), viewport=VIEWPORT_PHONE,
                      reduced_motion="reduce") as page:
         page.wait_for_load_state("load")
         page.locator("input[name='theme']").first.wait_for(state="attached")
@@ -254,7 +268,7 @@ def test_switching_the_kind_of_a_new_special_look_clears_the_key(new_context, re
     """a key typed for an airline does not stay in the Value field once the kind becomes Flight"""
     server = read_only_server
     context, page = _open(
-        new_context, server.base_url(), VIEWPORT_PHONE, layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, lang)
+        new_context, server, VIEWPORT_PHONE, layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, lang)
     try:
         page.locator(".form-page__card").wait_for(state="visible")
         page.click("label[for='rule-kind-prefix']")

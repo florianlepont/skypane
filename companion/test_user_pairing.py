@@ -353,7 +353,8 @@ def test_a_user_without_a_frame_sees_the_add_your_frame_prompt(rig):
         "The pairing code is shown on your frame's screen." in page)
     links = re.findall(r'<a class="pair-link pair-link--primary" href="([^"]*)">([^<]*)</a>', page)
     assert links == [("/pair-frame", "Add your frame")]
-    status, headers, _body = fx.get(server, cookie, "/")
+    # The plain address is raw: the user owns no frame to prefix it with.
+    status, headers, _body = http_request(server.base_url() + "/", cookie=cookie)
     assert (status, headers["Location"]) == (303, "/account")
 
 

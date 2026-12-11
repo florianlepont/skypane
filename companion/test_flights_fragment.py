@@ -9,6 +9,7 @@ import pytest
 import companion.test_view_pages_helpers as vp
 from companion.pages import history_page
 from companion_app_server import http_request, session_cookie_for_state_dir
+from skypane_default_frame import frame_dir
 
 LIMIT = history_page.HISTORY_ROW_LIMIT
 TOTAL = 2 * LIMIT + 20
@@ -30,7 +31,8 @@ def _seed(state_dir):
 
 @pytest.fixture(scope="module")
 def rig(module_app_server_factory):
-    server = module_app_server_factory(seed=_seed, fake_providers=True)
+    server = module_app_server_factory(
+        seed=lambda state_dir: _seed(frame_dir(state_dir)), fake_providers=True)
     return server, session_cookie_for_state_dir(server.state_dir)
 
 
@@ -44,10 +46,9 @@ def _get(rig, path):
 
 
 def _flights_path(rig):
-    """The frame's own Flights address (the bare route redirects to it)."""
-    server, cookie = rig
-    _status, headers, _body = http_request(server.base_url() + "/flights", cookie=cookie)
-    return headers.get("Location", "/flights").partition("?")[0]
+    """The frame's own Flights address."""
+    server, _cookie = rig
+    return "/devices/%s/flights" % server.frame_id
 
 
 def _ids(markup):

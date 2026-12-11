@@ -15,6 +15,12 @@ from companion.test_device_helpers import start_fleet_app
 pytestmark = pytest.mark.browser
 
 
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
+
+
 @pytest.fixture(scope="module")
 def rollout_app(module_app_server_factory):
     return start_fleet_app(module_app_server_factory, seed_extra=_seed_rollout)
@@ -85,7 +91,8 @@ def test_the_frames_in_error_row_names_the_frame_and_links_to_it(new_context, ro
 def test_pause_completes_with_scripts_blocked_and_lands_on_the_versions_page(
         new_context, writable_app):
     with _no_js_page(
-            new_context, writable_app.server.base_url(), ROUTE, VIEWPORT_MIN_SUPPORTED,
+            new_context, writable_app.server.base_url(),
+            _page_path(writable_app.server, ROUTE), VIEWPORT_MIN_SUPPORTED,
             reduced_motion="reduce") as page:
         with page.expect_navigation():
             page.get_by_role("button", name="Pause", exact=True).click()
@@ -98,7 +105,8 @@ def test_pause_completes_with_scripts_blocked_and_lands_on_the_versions_page(
 def test_retry_completes_with_scripts_blocked_and_the_frame_leaves_the_block(
         new_context, writable_app):
     with _no_js_page(
-            new_context, writable_app.server.base_url(), ROUTE, VIEWPORT_MIN_SUPPORTED,
+            new_context, writable_app.server.base_url(),
+            _page_path(writable_app.server, ROUTE), VIEWPORT_MIN_SUPPORTED,
             reduced_motion="reduce") as page:
         with page.expect_navigation():
             page.get_by_role("button", name="Retry sim-1").click()

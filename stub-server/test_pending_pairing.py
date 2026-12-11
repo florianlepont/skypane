@@ -127,14 +127,15 @@ def _fetch_image(world, doc):
 def test_pending_enrol_stores_token_in_fleet_db_only(world):
     legacy = (os.path.join(world.state_dir, "byos_state.json"),
               os.path.join(world.state_dir, "devices.json"))
-    before = [_bytes(p) for p in legacy]
+    assert not any(os.path.exists(p) for p in legacy)
     status, _ = world.server.setup(PENDING_MAC, "00" * 32)
     assert status == 401
     status, _ = world.server.setup("aa:bb:cc:99:99:99", PENDING_SECRET_HEX)
     assert status == 403
     token = world.enrol()
     assert world.row()["token"] == token
-    assert [_bytes(p) for p in legacy] == before
+    # Enrolling creates no registry or token file beside fleet.db.
+    assert not any(os.path.exists(p) for p in legacy)
 
 
 def test_pending_display_serves_pairing_image(world):

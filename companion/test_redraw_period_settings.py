@@ -14,11 +14,12 @@ import fleet_console_support as fx
 from companion_app_server import (
     get, http_request, login, session_cookie_for_state_dir, with_csrf)
 from companion_markup import parse_html
+from skypane_default_frame import frame_dir as default_frame_dir
 from server import device_config, device_dirs, fleet_db, hardware
 
 FIELD = "redraw_interval_s"
 SELECT = "redraw-period"
-DEVICE_PAGE = "/fleet?frame=live&tab=settings"
+DEVICE_PAGE = "/fleet?frame=%s&tab=settings"
 ENGLISH_CHOICES = ["15 min", "30 min", "1 h", "2 h", "3 h", "6 h", "12 h"]
 FRENCH_CHOICES = [
     "15 min", "30 min", "1 h", "2 h", "3 h",
@@ -57,7 +58,7 @@ def _selected_value(options):
 
 def _post(server, cookie, form, path="/settings"):
     return http_request(
-        server.base_url() + path, method="POST", cookie=cookie,
+        server.url(path), method="POST", cookie=cookie,
         data=with_csrf(cookie, form))
 
 
@@ -113,8 +114,8 @@ def test_choosing_a_period_saves_it_and_the_served_page_shows_it(make_app_server
     cookie = login(server)
     status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "7200"}))
     assert status == 303
-    assert device_config.load_device_config(server.state_dir)[FIELD] == 7200
-    status, _headers, body = get(server, DEVICE_PAGE, cookie=cookie)
+    assert device_config.load_device_config(server.frame_dir)[FIELD] == 7200
+    status, _headers, body = get(server, DEVICE_PAGE % server.frame_id, cookie=cookie)
     assert status == 200
     _doc, _select, options = _control(body.decode("utf-8"))
     assert _selected_value(options) == "7200"
@@ -122,58 +123,59 @@ def test_choosing_a_period_saves_it_and_the_served_page_shows_it(make_app_server
 
 def test_choosing_the_default_removes_the_saved_value(make_app_server):
     def seed(state_dir):
-        device_config.save_device_config(state_dir, redraw_interval_s=3600)
+        device_config.save_device_config(default_frame_dir(state_dir), redraw_interval_s=3600)
     server = make_app_server(seed=seed)
     cookie = login(server)
-    assert device_config.load_device_config(server.state_dir)[FIELD] == 3600
+    assert device_config.load_device_config(server.frame_dir)[FIELD] == 3600
     status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "900"}))
     assert status == 303
-    assert device_config.load_device_config(server.state_dir)[FIELD] is None
-    assert FIELD.encode() not in (_config_bytes(server.state_dir) or b"")
+    assert device_config.load_device_config(server.frame_dir)[FIELD] is None
+    assert FIELD.encode() not in (_config_bytes(server.frame_dir) or b"")
     _doc, _select, options = _control(
-        get(server, DEVICE_PAGE, cookie=cookie)[2].decode("utf-8"))
+        get(server, DEVICE_PAGE % server.frame_id, cookie=cookie)[2].decode("utf-8"))
     assert _selected_value(options) == "900"
 
 
 def test_a_frame_that_never_chose_a_period_keeps_its_config_bytes(make_app_server):
     def seed(state_dir):
-        device_config.save_device_config(state_dir, wake_interval_s=600)
+        device_config.save_device_config(default_frame_dir(state_dir), wake_interval_s=600)
     server = make_app_server(seed=seed)
     cookie = login(server)
-    before = _config_bytes(server.state_dir)
+    before = _config_bytes(server.frame_dir)
     for form in (_device_form(**{FIELD: "900"}), _device_form()):
         status, _headers, _ = _post(server, cookie, form)
         assert status == 303
-        assert _config_bytes(server.state_dir) == before
+        assert _config_bytes(server.frame_dir) == before
 
 
 @pytest.mark.parametrize("seconds", [3600, 43200])
 def test_the_form_no_longer_accepts_off(make_app_server, seconds):
     def seed(state_dir):
-        device_config.save_device_config(state_dir, redraw_interval_s=seconds)
+        device_config.save_device_config(default_frame_dir(state_dir), redraw_interval_s=seconds)
     server = make_app_server(seed=seed)
     cookie = login(server)
     status, _headers, _ = _post(server, cookie, _device_form(**{FIELD: "off"}))
     assert status == 200
-    assert device_config.load_device_config(server.state_dir)[FIELD] == seconds
+    assert device_config.load_device_config(server.frame_dir)[FIELD] == seconds
 
 
 @pytest.mark.parametrize("bad", ["99", "900.0", "-900", "0", "", "1e3", "<script>alert(1)</script>"])
 def test_an_unlisted_value_saves_nothing_and_names_the_field(make_app_server, bad):
     server = make_app_server()
     cookie = login(server)
-    before = _config_bytes(server.state_dir)
+    before = _config_bytes(server.frame_dir)
+    wake_before = device_config.load_device_config(server.frame_dir)["wake_interval_s"]
     status, _headers, body = _post(
-        server, cookie, _device_form(wake_interval_s="900", **{FIELD: bad}))
+        server, cookie, _device_form(wake_interval_s="1200", **{FIELD: bad}))
     assert status == 200
-    assert _config_bytes(server.state_dir) == before
+    assert _config_bytes(server.frame_dir) == before
     page = body.decode("utf-8")
     assert "<script>alert(1)</script>" not in page
     doc, select, options = _control(page)
     assert select.attrs.get("aria-invalid") == "true"
     assert doc.find("p", attrs={"id": SELECT + "-error"}).text() == (
         "That is not one of the available choices.")
-    assert device_config.load_device_config(server.state_dir)["wake_interval_s"] != 900
+    assert device_config.load_device_config(server.frame_dir)["wake_interval_s"] == wake_before
 
 
 def test_a_rejected_period_keeps_the_other_fields_unsaved_too(tmp_path):

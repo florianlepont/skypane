@@ -5,6 +5,8 @@ box that never overflows the row at 360 px in both themes, its illustration real
 and none of it is a picture link."""
 import pytest
 
+from skypane_default_frame import frame_dir
+
 import companion.test_view_pages_helpers as vp
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
@@ -19,7 +21,7 @@ CARD = "li.history-card"
 def server(module_app_server_factory):
     """Every card variant, no archived render at all."""
     return module_app_server_factory(
-        seed=lambda d: vp.seed_flight_card_variety(d, with_gallery=False),
+        seed=lambda d: vp.seed_flight_card_variety(frame_dir(d), with_gallery=False),
         fake_providers=True)
 
 
@@ -44,7 +46,7 @@ def test_the_stand_in_is_a_56_by_36_non_interactive_lead_in_both_themes(new_cont
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/flights")
+    page.goto(server.url("/flights"))
     page.locator(CARD).first.wait_for(state="visible")
     page.wait_for_function(
         "() => [...document.querySelectorAll('li.history-card img')].every(i => i.complete)")
@@ -77,7 +79,7 @@ def test_the_first_screen_of_stand_ins_downloads_small_pictures_only(new_context
     pictures = []
     page.on("response", lambda response: pictures.append(response)
             if response.request.resource_type == "image" else None)
-    page.goto(server.base_url() + "/flights")
+    page.goto(server.url("/flights"))
     page.locator(CARD).first.wait_for(state="visible")
     page.wait_for_function(
         "() => [...document.querySelectorAll('li.history-card img')].every(i => i.complete)")

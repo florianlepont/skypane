@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from place_map_support import Hosts
+from skypane_default_frame import frame_dir
 
 from companion import auth, layout
 from companion.pages import config_page
@@ -39,11 +40,16 @@ from companion.browser.test_browser_ux_helpers import (
 pytestmark = pytest.mark.browser
 
 
+def _seed_frame(state_dir):
+    """The shared seed, written into the default frame's own directory."""
+    seed_state_dir(state_dir)
+
+
 def _seed_coloured_look(state_dir):
     """The shared seed plus a coloured departures look: on plain white paper the picker's colour
     row is greyed, and these checks drive the colour row from the keyboard."""
-    seed_state_dir(state_dir)
-    device_config.save_device_config(state_dir, theme="red")
+    _seed_frame(state_dir)
+    device_config.save_device_config(frame_dir(state_dir), theme="red")
 
 
 @pytest.fixture(scope="module")
@@ -78,6 +84,11 @@ def _force_refresh(page):
         "    Date.now = real;"
         "  }"
         "}")
+
+
+def _scoped(server, path):
+    """`path` as the frame-scoped route the server serves it at (no origin)."""
+    return server.url(path)[len(server.base_url()):]
 
 
 def _count_document_requests(page, url):
@@ -138,9 +149,9 @@ def test_a_dirty_settings_form_stands_the_whole_cycle_down(new_context, server):
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
-        count = _count_document_requests(page, base_url + "/display")
+        count = _count_document_requests(page, server.url("/display"))
         _force_refresh(page)
         page.wait_for_timeout(REFRESH_SETTLE_MS)
         clean_requests = count()
@@ -149,7 +160,7 @@ def test_a_dirty_settings_form_stands_the_whole_cycle_down(new_context, server):
                 "control: a clean Display page issued no request at all (%d), so "
                 "the dirty-form assertion below would measure nothing"
                 % (clean_requests,))
-        current = device_config.load_device_config(server.tmpdir)["theme"]
+        current = device_config.load_device_config(server.frame_dir)["theme"]
         other = next(t for t in device_config.THEME_IDS if t != current)
         page.eval_on_selector(
             'input[name="theme"][value="%s"]' % other, "el => el.checked = true")
@@ -180,17 +191,17 @@ def test_display_still_saves_with_scripts_blocked_at_360px(new_context, make_app
     through the fallback Save and persists to disk, with the freshness line rendering
     beside it.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
     for lang in ("en", "fr"):
-        with _no_js_page(new_context, base_url, "/display",
+        with _no_js_page(new_context, base_url, _scoped(server, "/display"),
                          viewport=VIEWPORT_MIN_SUPPORTED) as page:
             page.context.add_cookies([{
                 "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-            page.goto(base_url + "/display")
+            page.goto(server.url("/display"))
             if page.viewport_size["width"] != VIEWPORT_MIN_SUPPORTED["width"]:
                 raise AssertionError("expected the measurement at the 360px contract floor")
-            current = device_config.load_device_config(server.tmpdir)["theme"]
+            current = device_config.load_device_config(server.frame_dir)["theme"]
             other = next(t for t in device_config.THEME_IDS if t != current)
             page.eval_on_selector(
                 'input[name="theme"][value="%s"]' % other, "el => el.checked = true")
@@ -205,7 +216,7 @@ def test_display_still_saves_with_scripts_blocked_at_360px(new_context, make_app
             page.wait_for_timeout(600)
             with page.expect_navigation():
                 save.click()
-            saved = device_config.load_device_config(server.tmpdir)["theme"]
+            saved = device_config.load_device_config(server.frame_dir)["theme"]
             if saved != other:
                 raise AssertionError(
                     "lang=%s: a Display save did not persist with scripts blocked "
@@ -225,14 +236,14 @@ def test_a_new_detection_is_highlighted_and_an_existing_row_is_not(new_context, 
     highlighted on first load, and a refresh that brings nothing new announces nothing; the
     class resolves to the stylesheet's own single-run arrival animation on --motion-slow.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context(viewport=VIEWPORT_DESKTOP)
     context.add_init_script(DROP_LAYOUT_COOKIE_SCRIPT)
     try:
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_load_state("networkidle")
 
         before_ids = _row_ids(page)
@@ -260,7 +271,7 @@ def test_a_new_detection_is_highlighted_and_an_existing_row_is_not(new_context, 
                 % _highlighted(page))
 
         _record_a_new_detection(
-            server.tmpdir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
+            server.frame_dir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
         _force_refresh(page)
         page.wait_for_timeout(REFRESH_SETTLE_MS)
 
@@ -330,12 +341,12 @@ def test_a_returning_visit_highlights_the_new_detection_in_the_one_list_it_carri
     """A visit after the display preference was stored carries one list: a detection recorded
     while the page is open arrives at the top of it on the next refresh and is the only row
     highlighted, with no row of the other representation anywhere"""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context(viewport=viewport)
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_load_state("networkidle")
         page.reload()
         page.wait_for_load_state("networkidle")
@@ -343,7 +354,7 @@ def test_a_returning_visit_highlights_the_new_detection_in_the_one_list_it_carri
         assert len(before_ids) >= 2
         assert page.evaluate("(s) => document.querySelectorAll(s).length", hidden) == 0
         assert _highlighted(page) == 0
-        _record_a_new_detection(server.tmpdir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
+        _record_a_new_detection(server.frame_dir, "NEWDET", "39ffff", "2026-08-01T23:30:00+00:00")
         _force_refresh(page)
         page.wait_for_timeout(REFRESH_SETTLE_MS)
         after_ids = _row_ids_of(page, shown)
@@ -367,14 +378,14 @@ def test_a_refresh_keeps_every_picture_action_working(new_context, make_app_serv
     opens the shared lightbox (the click handler is delegated, so it survives the swap). Both
     lists are served to a browser that keeps no display-preference cookie.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context(viewport=VIEWPORT_DESKTOP)
     context.add_init_script(DROP_LAYOUT_COOKIE_SCRIPT)
     try:
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_load_state("networkidle")
         counts = (
             "() => ({rows: document.querySelectorAll('tr[data-flight-row]').length,"
@@ -389,12 +400,12 @@ def test_a_refresh_keeps_every_picture_action_working(new_context, make_app_serv
         assert before["rowLinks"] == before["cardLinks"], before
 
         detected = "2026-08-02T00:15:00+00:00"
-        _record_a_new_detection(server.tmpdir, "OPENSRV", "39fffe", detected)
+        _record_a_new_detection(server.frame_dir, "OPENSRV", "39fffe", detected)
         # The poll cycle that records a detection archives the render showing it.
         from PIL import Image
         from server import poll_cycle
         render_ts = (datetime.fromisoformat(detected) - timedelta(seconds=5)).isoformat()
-        poll_cycle._save_to_gallery(server.tmpdir, Image.new("RGB", (60, 80), "white"), render_ts)
+        poll_cycle._save_to_gallery(server.frame_dir, Image.new("RGB", (60, 80), "white"), render_ts)
         _force_refresh(page)
         page.wait_for_timeout(REFRESH_SETTLE_MS)
 
@@ -439,9 +450,9 @@ def test_a_refresh_never_interrupts_or_undoes_the_filter(new_context, server):
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_load_state("networkidle")
-        requests = _count_document_requests(page, base_url + "/flights")
+        requests = _count_document_requests(page, server.url("/flights"))
 
         query = page.eval_on_selector(
             "tr[data-flight-row]", "el => el.getAttribute('data-filter-text')")
@@ -519,7 +530,7 @@ def test_the_dirty_count_arrives_and_moves_only_when_the_word_does(new_context, 
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         current_theme = page.eval_on_selector(
             'input[name="theme"]:checked', "el => el.value")
         theme_target, theme_target2 = [
@@ -588,7 +599,7 @@ def test_the_bars_save_persists_every_field_never_only_the_touched_one(new_conte
     form but only writes the touched key would still pass a request-body check and fail
     this one.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
     for lang in ("en", "fr"):
         context = new_context()
@@ -597,17 +608,17 @@ def test_the_bars_save_persists_every_field_never_only_the_touched_one(new_conte
             _login(page, base_url)
             context.add_cookies([{
                 "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-            before = device_config.load_device_config(server.tmpdir)
+            before = device_config.load_device_config(server.frame_dir)
             target = next(
                 r for r in device_config.THEME_IDS
                 if str(r) != str(before["theme"]))
 
-            page.goto(base_url + "/display")
+            page.goto(server.url("/display"))
             _click_control(page, 'input[name="theme"][value="%s"]' % target)
             _wait_for_bar(page)
             _save_via_bar(page)
 
-            after = device_config.load_device_config(server.tmpdir)
+            after = device_config.load_device_config(server.frame_dir)
             if str(after["theme"]) != str(target):
                 raise AssertionError(
                     "lang=%s: the save did not persist — expected "
@@ -628,17 +639,17 @@ def test_with_no_script_the_fallback_save_is_the_only_way(new_context, make_app_
     """With scripts blocked at 360px, in both languages, the fallback Save is visible with a
     real box and still saves to disk.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
     for lang in ("en", "fr"):
-        with _no_js_page(new_context, base_url, "/display",
+        with _no_js_page(new_context, base_url, _scoped(server, "/display"),
                          viewport=VIEWPORT_MIN_SUPPORTED) as page:
             page.context.add_cookies([{
                 "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
             # The Save button's entrance animation runs regardless of scripts, so reduced
             # motion is requested here to avoid clicking a button still translating into place.
             page.emulate_media(reduced_motion="reduce")
-            page.goto(base_url + "/display")
+            page.goto(server.url("/display"))
             if page.viewport_size["width"] != VIEWPORT_MIN_SUPPORTED["width"]:
                 raise AssertionError("expected the measurement at the 360px contract floor")
             fallback = page.locator("[%s]" % config_page.STATIC_SAVE_FALLBACK_ATTR)
@@ -658,14 +669,14 @@ def test_with_no_script_the_fallback_save_is_the_only_way(new_context, make_app_
                 raise AssertionError(
                     "lang=%s: the fallback Save has no box at 360px (%r)"
                     % (lang, box))
-            current = device_config.load_device_config(server.tmpdir)["theme"]
+            current = device_config.load_device_config(server.frame_dir)["theme"]
             target = next(t for t in device_config.THEME_IDS if t != current)
             page.eval_on_selector(
                 'input[name="theme"][value="%s"]' % target, "el => el.checked = true")
             fallback.wait_for(state="visible")
             with page.expect_navigation():
                 fallback.click()
-            saved = device_config.load_device_config(server.tmpdir)["theme"]
+            saved = device_config.load_device_config(server.frame_dir)["theme"]
             if saved != target:
                 raise AssertionError(
                     "lang=%s: a Display save did not persist through the "
@@ -689,7 +700,7 @@ def test_the_map_is_gone_and_the_detection_runway_cards_meet_their_floor(new_con
     try:
         page = context.new_page()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         # The look radio cards reuse the runway card's selection styling and carry
         # the look-pick__card class; no runway card is anything else.
         for selector in (".runway-map", ".runway-card:not(.look-pick__card)",
@@ -702,7 +713,7 @@ def test_the_map_is_gone_and_the_detection_runway_cards_meet_their_floor(new_con
         if not page.locator('a[href$="/detection"]').count():
             raise AssertionError("/display offers no link to the Detection page")
 
-        page.goto(base_url + "/detection?airport=%s&mode=runway" % airport)
+        page.goto(server.url("/detection?airport=%s&mode=runway" % airport))
         for selector in (".runway-map", ".runway-card__image"):
             if page.locator(selector).count():
                 raise AssertionError("%s resolves on /detection" % selector)
@@ -745,10 +756,9 @@ def test_displays_page_height_is_recorded_at_both_phone_widths(new_context, serv
     the number is the verdict, and no cross-width relationship either, because the obvious
     one (narrower cannot be shorter) was measured false on this page.
     """
-    base_url = server.base_url()
     heights = {}
     for viewport in (VIEWPORT_PHONE, VIEWPORT_MIN_SUPPORTED):
-        seen = _display_page_height(new_context, base_url, viewport)
+        seen = _display_page_height(new_context, server, viewport)
         heights[viewport["width"]] = seen["height"]
         print(
             "        [25-06 T1] Display document height at %dpx: "
@@ -767,18 +777,18 @@ def test_the_theme_still_saves_with_scripts_blocked(new_context, make_app_server
     operated natively by field name, submitted through the real form, re-read from disk
     after a fresh GET and restored the same way.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
 
     def read_back():
-        return device_config.load_device_config(server.tmpdir)["theme"]
+        return device_config.load_device_config(server.frame_dir)["theme"]
 
     before = read_back()
     target = next(t for t in device_config.THEME_IDS if t != before)
     seen = {}
     for lang in ("en", "fr"):
         seen[lang] = _persist_without_js(
-            new_context, base_url, "/display", "theme", target, read_back,
+            new_context, base_url, _scoped(server, "/display"), "theme", target, read_back,
             viewport=VIEWPORT_MIN_SUPPORTED,
             cookies=[{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
     after = read_back()
@@ -801,7 +811,7 @@ def test_the_theme_still_saves_with_scripts_blocked(new_context, make_app_server
     for route, field, usage, state, expected in (
             ("/display", "theme", "departures", "open", n_themes),
             ("/display/calendar-look", "calendar_theme_id", "calendar", "closed", n_themes + 1)):
-        with _no_js_page(new_context, base_url, route,
+        with _no_js_page(new_context, base_url, _scoped(server, route),
                          viewport=VIEWPORT_MIN_SUPPORTED) as page:
             count = page.eval_on_selector_all(
                 'input[name="%s"]' % field, "els => els.length")
@@ -820,16 +830,16 @@ def test_arrivals_still_saves_with_scripts_blocked(new_context, make_app_server)
     save_device_config() API rather than a raw file write, since theme_arriving's own None
     state would otherwise defeat the shared helper's stored-is-None save-floor guard.
     """
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     base_url = server.base_url()
 
     def read_back():
-        return device_config.load_device_config(server.tmpdir).get("theme_arriving")
+        return device_config.load_device_config(server.frame_dir).get("theme_arriving")
 
     original_arriving = read_back()
-    current_theme = device_config.load_device_config(server.tmpdir)["theme"]
+    current_theme = device_config.load_device_config(server.frame_dir)["theme"]
     seed = next(t for t in device_config.THEME_IDS if t != current_theme)
-    device_config.save_device_config(server.tmpdir, theme_arriving=seed)
+    device_config.save_device_config(server.frame_dir, theme_arriving=seed)
     before = read_back()
     if before != seed:
         raise AssertionError(
@@ -840,7 +850,7 @@ def test_arrivals_still_saves_with_scripts_blocked(new_context, make_app_server)
         seen = {}
         for lang in ("en", "fr"):
             seen[lang] = _persist_without_js(
-                new_context, base_url, "/display", "theme_arriving", target,
+                new_context, base_url, _scoped(server, "/display"), "theme_arriving", target,
                 read_back, viewport=VIEWPORT_MIN_SUPPORTED,
                 cookies=[{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
         after = read_back()
@@ -860,7 +870,7 @@ def test_arrivals_still_saves_with_scripts_blocked(new_context, make_app_server)
                     "reads %r" % (lang, before, result["restored"]))
 
         n_themes = len(device_config.THEME_IDS)
-        with _no_js_page(new_context, base_url, "/display",
+        with _no_js_page(new_context, base_url, _scoped(server, "/display"),
                          viewport=VIEWPORT_MIN_SUPPORTED) as page:
             for field, usage, state, expected in (
                     ("theme_arriving", "arrivals", "closed", n_themes + 1),
@@ -876,9 +886,9 @@ def test_arrivals_still_saves_with_scripts_blocked(new_context, make_app_server)
     finally:
         if original_arriving is None:
             device_config.save_device_config(
-                server.tmpdir, theme_arriving=device_config.CLEAR_THEME_ARRIVING)
+                server.frame_dir, theme_arriving=device_config.CLEAR_THEME_ARRIVING)
         else:
-            device_config.save_device_config(server.tmpdir, theme_arriving=original_arriving)
+            device_config.save_device_config(server.frame_dir, theme_arriving=original_arriving)
         final = read_back()
         if final != original_arriving:
             raise AssertionError(
@@ -900,7 +910,7 @@ def test_keying_the_palette_moves_the_preview(new_context, server):
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
         checked = 'input[name="theme"]:checked'
         checked_value = page.eval_on_selector(checked, "el => el.value")
@@ -947,12 +957,12 @@ def test_the_preview_follows_hover_and_focus_and_selects_nothing(new_context, se
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
 
         def state():
             return {
-                "disk": device_config.load_device_config(server.tmpdir)["theme"],
+                "disk": device_config.load_device_config(server.frame_dir)["theme"],
                 "checked": page.eval_on_selector('input[name="theme"]:checked', "el => el.value"),
                 "src": page.eval_on_selector(THEME_PREVIEW_SEL, "el => el.getAttribute('src')"),
             }
@@ -990,6 +1000,7 @@ _TICK_ADVANCE_MS = 65_000
 
 
 def _seed_flights_ticker(state_dir):
+    state_dir = frame_dir(state_dir)
     seen = datetime.now(timezone.utc) - timedelta(minutes=_TICK_MINUTES_AGO)
     with history_db.open_db(state_dir) as conn:
         history_db.record_runway_event(
@@ -1001,6 +1012,7 @@ def _seed_flights_ticker(state_dir):
 
 
 def _seed_calendar_ticker(state_dir):
+    state_dir = frame_dir(state_dir)
     now = datetime.now(timezone.utc)
     synced = now - timedelta(minutes=_TICK_MINUTES_AGO)
     calendar_rules.save_calendar_url(
@@ -1049,7 +1061,7 @@ def test_cfg34_live_age_ticks_at_each_converted_site(
         # from — no race between the two clocks.
         page.clock.install()
         _login(page, base_url)
-        page.goto(base_url + path)
+        page.goto(server.url(path))
         locator = page.locator(selector).first
         locator.wait_for(state="attached")
         before = locator.text_content()
@@ -1096,7 +1108,7 @@ def test_swatches_tell_solid_light_and_band_themes_apart(new_context, server):
         page = context.new_page()
         base_url = server.base_url()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
         painted = page.evaluate(
             "() => { var out = {};"
@@ -1152,7 +1164,7 @@ def test_the_live_preview_is_contained_keyed_focusable_and_saves(
         context.add_cookies(_lang_cookie(base_url, lang))
         page = context.new_page()
         _login(page, base_url)
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
         box = page.evaluate(
             "() => { var img = document.querySelector('%s');"
@@ -1194,7 +1206,7 @@ def test_the_live_preview_is_contained_keyed_focusable_and_saves(
         if ring.startswith("none|") or ring.endswith("|0px"):
             raise AssertionError("%s: the focused colour shows no focus ring: %r" % (label, ring))
         _save_via_bar(page, timeout=30000)
-        stored = device_config.load_device_config(server.tmpdir)["theme"]
+        stored = device_config.load_device_config(server.frame_dir)["theme"]
         if stored != moved:
             raise AssertionError("%s: saved %r but disk reads %r" % (label, moved, stored))
         if SAVED_WORD[lang].lower() not in page.inner_text("body").lower():

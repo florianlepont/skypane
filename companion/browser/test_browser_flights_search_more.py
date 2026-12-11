@@ -16,6 +16,7 @@ import animation_settle
 import pytest
 
 import companion.test_view_pages_helpers as vp
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion.pages import history_page
 from companion.browser.test_browser_ux_helpers import (
@@ -54,7 +55,7 @@ _ROW_ONE = (
 def _seed_flights(state_dir, count):
     """`count` Air France departures, five minutes apart on 3 Sep 2026 (newest last seeded);
     the oldest is AFR100."""
-    vp.seed_runway_events(state_dir, [
+    vp.seed_runway_events(frame_dir(state_dir), [
         {"ts": "2026-09-03T%02d:%02d:00+00:00" % (hour, minute),
          "hex": "4c%04x" % (hour * 60 + minute), "callsign": "AFR%d" % (100 + hour * 60 + minute),
          "airline": "Air France", "origin": "ORY", "destination": "NCE",
@@ -83,7 +84,7 @@ def _seed_two_days(state_dir):
         {"ts": "2026-09-03T10:%02d:00+00:00" % (n * 5), "hex": "4e%04x" % n,
          "callsign": "AFR%d" % (900 + n), "airline": "Air France", "origin": "ORY",
          "destination": "NCE", "confirmed_state": "departing"} for n in range(6)]
-    vp.seed_runway_events(state_dir, events)
+    vp.seed_runway_events(frame_dir(state_dir), events)
 
 
 @pytest.fixture(scope="module")
@@ -93,13 +94,13 @@ def two_days(module_app_server_factory):
 
 @pytest.fixture(scope="module")
 def few(module_app_server_factory):
-    return module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    return module_app_server_factory(seed=lambda d: vp.seed_flight_card_variety(frame_dir(d)), fake_providers=True)
 
 
 @pytest.fixture(scope="module")
 def bare(module_app_server_factory):
     return module_app_server_factory(
-        seed=lambda d: vp.seed_flight_card_variety(d, with_gallery=False), fake_providers=True)
+        seed=lambda d: vp.seed_flight_card_variety(frame_dir(d), with_gallery=False), fake_providers=True)
 
 
 def _open(new_context, server, viewport, lang="en", route="/flights", remember=True):
@@ -110,7 +111,7 @@ def _open(new_context, server, viewport, lang="en", route="/flights", remember=T
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_function(_SETTLED, timeout=15000)
     page.locator(ROW if viewport["width"] >= 960 else CARD).first.wait_for(state="visible")
     # The cross-document view transition has ended once the list owns its own centre.
@@ -351,7 +352,7 @@ def test_load_more_works_without_scripts_and_lands_on_the_first_new_row(
         new_context, many, viewport, anchor):
     """With scripts blocked the plain link loads the next page and the browser lands on the first
     new row of the list the viewport shows (on the desktop too: the anchor is on the table row)."""
-    with _no_js_page(new_context, many.base_url(), "/flights", viewport=viewport) as page:
+    with _no_js_page(new_context, many.base_url(), many.url("/flights")[len(many.base_url()):], viewport=viewport) as page:
         selector = ROW if viewport["width"] >= 960 else CARD
         assert _count(page, selector) == LIMIT
         page.click(MORE)
@@ -502,7 +503,7 @@ def test_arrow_keys_walk_the_airlines_sort_menu_without_closing_it(new_context, 
     context = new_context(viewport=VIEWPORT_DESKTOP)
     page = context.new_page()
     _login(page, few.base_url())
-    page.goto(few.base_url() + "/airlines")
+    page.goto(few.url("/airlines"))
     page.wait_for_function(_SETTLED, timeout=15000)
     try:
         page.locator(".collection-sort > summary").click()
@@ -535,7 +536,7 @@ def test_a_pointer_choice_still_closes_the_sort_menu(new_context, many):
 
 
 def test_the_sort_works_without_scripts(new_context, many):
-    with _no_js_page(new_context, many.base_url(), "/flights", viewport=VIEWPORT_PHONE) as page:
+    with _no_js_page(new_context, many.base_url(), many.url("/flights")[len(many.base_url()):], viewport=VIEWPORT_PHONE) as page:
         _choose_sort(page, "oldest")
         page.click(".filter-controls__apply")
         page.wait_for_url("**sort=oldest*")

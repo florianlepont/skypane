@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 import diag_seed
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, _assert_no_page_overflow, _login, _set_ui_theme, seed_state_dir)
@@ -35,7 +36,7 @@ def _minute_ago():
 def _seed_with(header):
     def seed(state_dir):
         seed_state_dir(state_dir)
-        diag_seed.seed_report(state_dir, _minute_ago(), header, battery_mv=3900)
+        diag_seed.seed_report(frame_dir(state_dir), _minute_ago(), header, battery_mv=3900)
     return seed
 
 
@@ -56,7 +57,7 @@ def _open(new_context, server, viewport, lang="en", theme="light"):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/")
+    page.goto(server.url("/"))
     page.locator(".home").wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page

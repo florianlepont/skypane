@@ -12,7 +12,7 @@ import fleet_console_support as fx
 from companion import prefs, routes, throttle
 from companion.console import pairing as console_pairing, routes as console_routes
 from companion.pages import pair_frame_page
-from companion_app_server import http_request
+from companion_app_server import InProcessAppServer, http_request
 from server import fleet_db, hardware
 from server.pairing import code as pairing_code
 
@@ -34,11 +34,18 @@ def _english_and_fresh_throttles(monkeypatch):
 
 
 @pytest.fixture
-def rig(app_server_in_process):
-    server = app_server_in_process
+def rig(tmp_path):
+    # No default frame: the fleet is the one the test seeds, so the owner
+    # picker lists exactly the seeded users.
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
+    yield from _seeded(server)
+    server.stop()
+
+
+def _seeded(server):
     seed = fx.seed_fleet(server.state_dir)
     fx.issue_code(server.state_dir, seed.pending_id)
-    return server, seed, fx.admin_cookie(server.state_dir)
+    yield server, seed, fx.admin_cookie(server.state_dir)
 
 
 def _pair(server, cookie, code, owner_id):

@@ -25,10 +25,10 @@ def _is_preview(url):
     return "/frame-preview/" in url or "/theme-preview/" in url
 
 
-def _visit(page, base_url, route, log):
+def _visit(page, server, route, log):
     log["urls"].clear()
     log["network"].clear()
-    page.goto(base_url + route)
+    page.goto(server.url(route))
     page.wait_for_load_state("networkidle")
     page.evaluate("async () => { for (const i of document.images) { try { await i.decode(); } catch (e) {} } }")
     page.wait_for_load_state("networkidle")
@@ -55,7 +55,7 @@ def _measure(new_context, server):
            e["encodedDataLength"] > 1000 and log["network"].append(ids[e["requestId"]]))
     results = {}
     for index, route in enumerate(TABS + (TABS[0],)):
-        results[route if index < len(TABS) else route + "#again"] = _visit(page, server.base_url(), route, log)
+        results[route if index < len(TABS) else route + "#again"] = _visit(page, server, route, log)
     context.close()
     return results, log["headers"]
 
@@ -102,7 +102,7 @@ def test_a_stale_or_missing_address_never_pins_an_image(new_context, server):
     context = new_context(viewport={"width": 1280, "height": 900})
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/display")
+    page.goto(server.url("/display"))
     page.wait_for_load_state("networkidle")
     src = page.evaluate("[...document.images].map(i => i.getAttribute('src')).find(s => /frame-preview/.test(s))")
     assert "&v=" in src
@@ -143,7 +143,7 @@ def test_a_preview_already_loaded_does_not_fade_in_again_on_a_tab_switch(new_con
     page.add_init_script(_RECORD_REVEALS)
     revealed = {}
     for route in TABS + (TABS[0],):
-        page.goto(server.base_url() + route)
+        page.goto(server.url(route))
         page.wait_for_load_state("networkidle")
         page.evaluate("async () => { for (const i of document.images) { try { await i.decode(); } catch (e) {} } }")
         page.wait_for_timeout(300)

@@ -16,10 +16,18 @@ from server.plane import colour_rules
 DELETE_PATH = "/settings/rules/%s/%s/delete"
 
 
+def _delete_path(server, kind, value):
+    return "/devices/%s" % server.frame_id + DELETE_PATH % (kind, value)
+
+
+def _scoped(server, route):
+    return "/devices/%s%s" % (server.frame_id, route)
+
+
 def _display(server, session, lang=None):
     headers = {"Accept-Language": lang} if lang else None
     status, _headers, body = http_request(
-        server.base_url() + "/display/special-looks", cookie=session, extra_headers=headers)
+        server.url("/display/special-looks"), cookie=session, extra_headers=headers)
     assert status == 200
     return body.decode("utf-8")
 
@@ -38,7 +46,7 @@ def test_a_rule_row_offers_a_remove_dialog_whose_dismiss_is_named_and_focused(se
     """Remove opens a per-rule dialog: destructive submit posting to the delete route with the
     page's token, and "Keep special look" as the dismiss control carrying the initial focus"""
     server, session = served
-    colour_rules.add_rule(server.state_dir, "prefix", "TVF", "white")
+    colour_rules.add_rule(server.frame_dir, "prefix", "TVF", "white")
     card = _card(_display(server, session))
     row = card.select_one("li.rule-row")
     trigger = row.select_one("a[data-modal-open]")
@@ -47,7 +55,7 @@ def test_a_rule_row_offers_a_remove_dialog_whose_dismiss_is_named_and_focused(se
     assert dialog.select_one("h2").text() == "Remove this special look?"
     form = dialog.select_one("form")
     assert form.attrs["method"] == "post"
-    assert form.attrs["action"] == DELETE_PATH % ("prefix", "TVF")
+    assert form.attrs["action"] == _delete_path(server, "prefix", "TVF")
     assert form.select_one('input[name="csrf_token"]') is not None
     submit = form.select_one('button[type="submit"]')
     assert submit.text() == "Remove special look"
@@ -61,7 +69,7 @@ def test_a_rule_row_offers_a_remove_dialog_whose_dismiss_is_named_and_focused(se
 
 def test_the_dialog_is_french_in_french(served):
     server, session = served
-    colour_rules.add_rule(server.state_dir, "callsign", "AFR1234", "white")
+    colour_rules.add_rule(server.frame_dir, "callsign", "AFR1234", "white")
     row = _card(_display(server, session, lang="fr")).select_one("li.rule-row")
     dialog = row.select_one("dialog.modal")
     assert dialog.select_one("h2").text() == "Supprimer cette allure spéciale ?"
@@ -72,27 +80,27 @@ def test_the_dialog_is_french_in_french(served):
 def test_every_rule_gets_its_own_dialog_with_a_slug_id(served):
     server, session = served
     for kind, value in (("prefix", "TVF"), ("callsign", "AFR1234"), ("hex", "3944F2")):
-        colour_rules.add_rule(server.state_dir, kind, value, "white")
+        colour_rules.add_rule(server.frame_dir, kind, value, "white")
     card = _card(_display(server, session))
     ids = [d.attrs["id"] for d in card.select("dialog.modal")]
     assert len(ids) == 3 and len(set(ids)) == 3
     assert all(re.fullmatch(r"remove-look-[a-z]+-[0-9a-f]{10}", i) for i in ids)
     actions = {d.select_one("form").attrs["action"] for d in card.select("dialog.modal")}
-    assert actions == {DELETE_PATH % pair for pair in (
+    assert actions == {_delete_path(server, *pair) for pair in (
         ("prefix", "TVF"), ("callsign", "AFR1234"), ("hex", "3944F2"))}
 
 
 def test_posting_the_dialog_removes_the_rule_and_a_post_without_a_token_does_not(served):
     server, session = served
-    colour_rules.add_rule(server.state_dir, "prefix", "TVF", "white")
-    url = server.base_url() + DELETE_PATH % ("prefix", "TVF")
+    colour_rules.add_rule(server.frame_dir, "prefix", "TVF", "white")
+    url = server.base_url() + _delete_path(server, "prefix", "TVF")
     status, _headers, _body = http_request(url, method="POST", data={}, cookie=session)
     assert status in (400, 403)
-    assert "TVF" in colour_rules.load_colour_rules(server.state_dir)["prefix"]
+    assert "TVF" in colour_rules.load_colour_rules(server.frame_dir)["prefix"]
     status, headers, _body = http_request(
         url, method="POST", data=with_csrf(session), cookie=session)
     assert status == 303 and "flash=rule_deleted" in headers.get("Location", "")
-    assert "TVF" not in colour_rules.load_colour_rules(server.state_dir)["prefix"]
+    assert "TVF" not in colour_rules.load_colour_rules(server.frame_dir)["prefix"]
     status, headers, _body = http_request(
         url, method="POST", data=with_csrf(session), cookie=session)
     assert status == 303 and "flash=" not in headers.get("Location", "")
@@ -100,8 +108,8 @@ def test_posting_the_dialog_removes_the_rule_and_a_post_without_a_token_does_not
 
 def test_the_card_counts_the_rules_and_leads_with_the_new_special_look_action(served):
     server, session = served
-    colour_rules.add_rule(server.state_dir, "prefix", "TVF", "white")
-    colour_rules.add_rule(server.state_dir, "hex", "3944F2", "white")
+    colour_rules.add_rule(server.frame_dir, "prefix", "TVF", "white")
+    colour_rules.add_rule(server.frame_dir, "hex", "3944F2", "white")
     card = _card(_display(server, session))
     assert card.select(".personalisation-card__current") == []
     add = card.select_one("a.special-add__summary")
@@ -148,7 +156,7 @@ def test_a_hostile_stored_rule_is_not_rendered_but_a_normalised_one_is_escaped()
 def _page(server, session, path, lang=None):
     headers = {"Accept-Language": lang} if lang else None
     status, _headers, body = http_request(
-        server.base_url() + path, cookie=session, extra_headers=headers)
+        server.url(path), cookie=session, extra_headers=headers)
     assert status == 200
     return parse_html(body.decode("utf-8"))
 
@@ -159,7 +167,7 @@ def test_the_new_special_look_is_a_page_with_the_unchanged_fields_and_a_docked_b
     server, session = served
     page = _page(server, session, "/display/special-looks/new")
     form = page.select_one("form#special-look-form")
-    assert form.attrs["action"] == "/settings/rules/add" and form.attrs["method"] == "post"
+    assert form.attrs["action"] == _scoped(server, "/settings/rules/add") and form.attrs["method"] == "post"
     assert [r.attrs["value"] for r in form.select('input[name="rule_kind"]')] == [
         "callsign", "hex", "prefix"]
     assert form.select_one('input[name="rule_key"]') is not None
@@ -169,11 +177,11 @@ def test_the_new_special_look_is_a_page_with_the_unchanged_fields_and_a_docked_b
         assert not form.select(gone), gone
     assert page.select("dialog[open]") == [] and page.select("details.special-add") == []
     bar = page.select_one(".dirty-bar")
-    assert bar.select_one("a.dirty-bar__cancel").attrs["href"] == "/display/special-looks"
+    assert bar.select_one("a.dirty-bar__cancel").attrs["href"] == _scoped(server, "/display/special-looks")
     assert bar.select_one("a.dirty-bar__cancel").text() == "Cancel"
     submit = bar.select_one('button[type="submit"]')
     assert submit.attrs["form"] == "special-look-form" and submit.text() == "Save"
-    assert page.select_one("a.form-back").attrs["href"] == "/display/special-looks"
+    assert page.select_one("a.form-back").attrs["href"] == _scoped(server, "/display/special-looks")
     current = page.select_one('nav.personalisation-nav a[aria-current="page"]')
     assert current.attrs["data-pers-view"] == "special-looks"
 
@@ -182,15 +190,15 @@ def test_editing_a_special_look_keeps_its_key_and_preselects_its_look(served):
     """the edit page names the rule's key as fixed fields, checks the rule's own look, and
     saves through the same add route (which replaces); an unknown rule shows the new look page"""
     server, session = served
-    device_config.save_device_config(server.state_dir, layout="classic")
-    colour_rules.add_rule(server.state_dir, "prefix", "TVF", "green_light")
+    device_config.save_device_config(server.frame_dir, layout="classic")
+    colour_rules.add_rule(server.frame_dir, "prefix", "TVF", "green_light")
     list_page = _page(server, session, "/display/special-looks")
     edit = list_page.select_one("li.rule-row a.special-row__edit")
     assert edit.attrs["href"].endswith(
         "/display/special-looks/edit?rule_kind=prefix&rule_key=TVF")
     page = _page(server, session, "/display/special-looks/edit?rule_kind=prefix&rule_key=TVF")
     form = page.select_one("form#special-look-form")
-    assert form.attrs["action"] == "/settings/rules/add"
+    assert form.attrs["action"] == _scoped(server, "/settings/rules/add")
     assert form.select_one('input[name="rule_kind"]').attrs["value"] == "prefix"
     assert form.select_one('input[name="rule_kind"]').attrs["type"] == "hidden"
     assert form.select_one('input[name="rule_key"]').attrs["value"] == "TVF"
@@ -207,7 +215,7 @@ def test_editing_a_special_look_keeps_its_key_and_preselects_its_look(served):
 
 def test_the_edit_and_new_pages_are_french_in_french(served):
     server, session = served
-    colour_rules.add_rule(server.state_dir, "prefix", "TVF", "green_light")
+    colour_rules.add_rule(server.frame_dir, "prefix", "TVF", "green_light")
     new = _page(server, session, "/display/special-looks/new", lang="fr")
     assert new.select_one(".dirty-bar__message").text() == "Nouvelle allure spéciale"
     assert new.select_one('.dirty-bar button[type="submit"]').text() == "Enregistrer"

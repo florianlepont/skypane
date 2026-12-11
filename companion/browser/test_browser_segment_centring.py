@@ -10,6 +10,8 @@ the Personalisation background and band controls; the Flights filter bar also sh
 44px height with its search button."""
 import pytest
 
+from skypane_default_frame import frame_dir
+
 import companion.test_view_pages_helpers as vp
 from companion import auth
 from companion.browser.test_browser_ux_helpers import VIEWPORT_MIN_SUPPORTED, _login
@@ -36,7 +38,7 @@ _OFF_CENTRE = (
 
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
-    return module_app_server_factory(seed=vp.seed_flight_card_variety, fake_providers=True)
+    return module_app_server_factory(seed=lambda d: vp.seed_flight_card_variety(frame_dir(d)), fake_providers=True)
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
@@ -50,7 +52,7 @@ def test_segment_and_chip_labels_are_centred(new_context, server, viewport, lang
     try:
         _login(page, server.base_url())
         for path in PATHS:
-            page.goto(server.base_url() + path)
+            page.goto(server.url(path))
             page.wait_for_function(
                 "() => document.readyState === 'complete' && document.getAnimations().every("
                 "(a) => a.playState !== 'running' || a.effect.getComputedTiming().iterations"
@@ -89,7 +91,7 @@ def test_the_flights_chips_and_the_search_row_are_both_44px(
     page = context.new_page()
     try:
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/flights")
+        page.goto(server.url("/flights"))
         page.wait_for_function(
             "() => document.readyState === 'complete' && document.getAnimations().every("
             "(a) => a.playState !== 'running' || a.effect.getComputedTiming().iterations"

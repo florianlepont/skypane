@@ -16,7 +16,7 @@ from companion.browser.test_browser_ux_helpers import (
     RELEASE_SEED_AVAILABLE_VERSION, RELEASE_SEED_RUNNING_VERSION, UI_THEMES_EXPLICIT,
     VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow, _login, _set_ui_theme,
     seed_two_releases)
-from server import device_config
+from server import device_config, device_dirs
 
 pytestmark = pytest.mark.browser
 
@@ -46,10 +46,16 @@ _SECTIONS = (
     "  x: b.left, y: b.top, w: b.width, right: b.right}; })")
 
 
+def _frame_dir(server, device_id):
+    """The directory of one frame of the seeded fleet."""
+    return device_dirs.resolve_state_dir(
+        server.state_dir, device_dirs.state_path_for(device_id))
+
+
 def _open(new_context, server, viewport=DESKTOP_1280, lang="en", theme="light",
           query="", releases=False, owns=COLUMN + " h2.section-label", **args):
     seed = fx.seed_fleet(server.state_dir)
-    device_config.save_device_config(server.state_dir, wake_interval_s=600)
+    device_config.save_device_config(_frame_dir(server, seed.live_id), wake_interval_s=600)
     if releases:
         seed_two_releases(server.state_dir)
     context = new_context(viewport=viewport, **args)
@@ -165,7 +171,7 @@ def test_the_version_history_and_summary_are_in_french(new_context, app_server_i
 def test_settings_are_edited_inline_and_saved_through_the_bar(
         new_context, app_server_in_process):
     server = app_server_in_process
-    context, page, _seed = _open(new_context, server)
+    context, page, seed = _open(new_context, server)
     try:
         field = page.locator("#wake-interval-m")
         field.fill("15")
@@ -179,7 +185,7 @@ def test_settings_are_edited_inline_and_saved_through_the_bar(
             "() => { const f = document.querySelector('#wake-interval-m');"
             " return document.readyState === 'complete' && !!f && f.value === '15'; }",
             timeout=15000)
-        assert device_config.load_device_config(server.state_dir)["wake_interval_s"] == 900
+        assert device_config.load_device_config(_frame_dir(server, seed.live_id))["wake_interval_s"] == 900
     finally:
         context.close()
 

@@ -49,12 +49,12 @@ _PROBE = """() => {
 }"""
 
 
-def _open(new_context, base_url, viewport, path, lang="en", theme="light"):
+def _open(new_context, server, viewport, path, lang="en", theme="light"):
     context = new_context(viewport=viewport)
-    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    _login(page, base_url)
-    page.goto(base_url + path)
+    _login(page, server.base_url())
+    page.goto(server.url(path))
     page.locator("form.filter-bar.filter-controls").wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page
@@ -68,7 +68,7 @@ def test_flights_and_airlines_draw_one_filter(
     server = make_app_server(seed=seed_state_dir)
     probes = {}
     for path in PAGES:
-        context, page = _open(new_context, server.base_url(), viewport, path, lang, theme)
+        context, page = _open(new_context, server, viewport, path, lang, theme)
         try:
             probes[path] = page.evaluate(_PROBE)
             assert not _assert_no_page_overflow(page, path, viewport["width"])
@@ -89,7 +89,7 @@ def test_flights_and_airlines_draw_one_filter(
 @pytest.mark.parametrize("path", PAGES)
 def test_the_count_follows_the_search_live(new_context, make_app_server, path):
     server = make_app_server(seed=seed_state_dir)
-    context, page = _open(new_context, server.base_url(), VIEWPORT_MIN_SUPPORTED, path)
+    context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED, path)
     try:
         count = page.locator("[data-filter-count]")
         before = count.inner_text()
@@ -106,17 +106,17 @@ def test_the_count_follows_the_search_live(new_context, make_app_server, path):
 
 def test_the_users_caption_keeps_its_own_class(new_context, make_app_server):
     server = make_app_server(seed=seed_state_dir)
-    context, page = _open_users(new_context, server.base_url())
+    context, page = _open_users(new_context, server)
     try:
         assert page.locator(".entity-count").count() >= 1
     finally:
         context.close()
 
 
-def _open_users(new_context, base_url):
+def _open_users(new_context, server):
     context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
     page = context.new_page()
-    _login(page, base_url)
-    page.goto(base_url + "/users")
+    _login(page, server.base_url())
+    page.goto(server.url("/users"))
     page.locator("main").wait_for(state="visible")
     return context, page

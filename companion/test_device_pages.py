@@ -60,10 +60,10 @@ def two_devices(make_app_server):
         _seed_flight(
             fleet.dev_b.state_dir, CALLSIGN_B, mv=3555,
             checked_in=_iso(timedelta(days=20)))
-        _seed_flight(fleet.live.state_dir, CALLSIGN_LIVE)
+        _seed_flight(fleet.live.frame_dir, CALLSIGN_LIVE)
         _seed_gallery(fleet.dev_a.state_dir, GALLERY_A)
         _seed_gallery(fleet.dev_b.state_dir, GALLERY_B)
-        _seed_gallery(fleet.live.state_dir, GALLERY_LIVE)
+        _seed_gallery(fleet.live.frame_dir, GALLERY_LIVE)
 
     return start_fleet_app(make_app_server, seed_extra=seed_extra)
 
@@ -164,9 +164,15 @@ def test_silent_device_says_so_in_its_connection_tile(two_devices):
     assert "Has not checked in for a while" in tile and "Last check-in" in tile
 
 
-def test_live_frame_battery_page_has_no_device_states(two_devices):
-    app = two_devices
-    page = get(app, "/fleet?frame=%s&view=battery" % app.fleet.live.id)[2]
+def test_first_frame_battery_page_follows_the_same_rules_as_any_frame(make_app_server):
+    def seed_extra(fleet):
+        _seed_flight(
+            fleet.live.frame_dir, CALLSIGN_LIVE, mv=3777,
+            checked_in=_iso(timedelta(minutes=5)))
+
+    app = start_fleet_app(make_app_server, seed_extra=seed_extra)
+    page = _fleet_view(app, app.fleet.live)
+    assert "3777" in page
     assert "No signal since" not in page
     assert "has not checked in yet" not in page
 
@@ -199,10 +205,10 @@ def test_flights_empty_state_in_french(bare_device):
     assert "Pas encore d’historique pour ce cadre" in page
 
 
-def test_live_frame_flights_keep_their_own_empty_wording(bare_device):
+def test_first_frame_without_history_gets_the_same_flights_empty_state(bare_device):
     app = bare_device
-    page = get(app, "/flights")[2]
-    assert "No history for this frame yet" not in page
+    page = _page(app, app.fleet.live, "flights")
+    assert "No history for this frame yet" in page
 
 
 def test_flights_links_stay_inside_the_device(two_devices):
@@ -275,9 +281,9 @@ def test_home_empty_state_in_french(bare_device):
     assert "La première image apparaîtra" in page
 
 
-def test_home_never_falls_back_to_the_live_picture(make_app_server):
+def test_home_never_falls_back_to_another_frames_picture(make_app_server):
     def seed_extra(fleet):
-        _seed_gallery(fleet.live.state_dir, GALLERY_LIVE)
+        _seed_gallery(fleet.live.frame_dir, GALLERY_LIVE)
 
     app = start_fleet_app(make_app_server, seed_extra=seed_extra)
     page = _page(app, app.fleet.dev_a, "")
@@ -299,7 +305,7 @@ def test_home_links_and_switches_stay_inside_the_device(two_devices):
     assert 'name="return_to" value="/"' in page
 
 
-def test_live_home_links_use_the_live_frames_own_prefix(two_devices):
+def test_first_frame_home_links_use_its_own_prefix(two_devices):
     app = two_devices
     page = _page(app, app.fleet.live, "")
     prefix = "/devices/%s/" % app.fleet.live.id

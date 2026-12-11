@@ -135,7 +135,7 @@ def test_files_allow_list_refuses_every_other_name_and_a_query_string(rig):
 
 @pytest.mark.parametrize("mac, verdict, reset_allowed", [
     (MAC, "new", False),
-    (fx.MAC_LIVE, "live", False),
+    (fx.MAC_LIVE, "registered", True),
     (fx.MAC_OWNED, "registered", True),
     (fx.MAC_PENDING, "pending", True),
     (fx.MAC_RETIRED, "retired", False),
@@ -295,16 +295,9 @@ def _stored_hashes(state_dir):
 # ---- outcome to status -----------------------------------------------------
 
 
-def test_status_mapping_a_live_frame_is_a_verdict_at_check_and_a_409_at_commit(rig):
-    server, cookie, _files = rig
-    status, _headers, answer = _check(server, cookie, mac=fx.MAC_LIVE)
-    assert (status, answer["verdict"]) == (200, "live")
-    status, _headers, answer = _commit(server, cookie, mac=fx.MAC_LIVE)
-    assert (status, answer) == (409, {"error": "refused", "reason": "live_frame"})
-
-
 @pytest.mark.parametrize("mac, reason", [
-    (fx.MAC_OWNED, "already_registered"), (fx.MAC_PENDING, "already_registered"),
+    (fx.MAC_LIVE, "already_registered"), (fx.MAC_OWNED, "already_registered"),
+    (fx.MAC_PENDING, "already_registered"),
     (fx.MAC_RETIRED, "retired"),
 ])
 def test_status_mapping_a_known_frame_is_a_409_with_its_reason_word(rig, mac, reason):
@@ -457,7 +450,7 @@ def test_throttle_locks_a_session_before_the_database_is_opened(rig, monkeypatch
     server, cookie, _files = rig
     _throttle(monkeypatch)
     for _ in range(3):
-        assert _check(server, cookie, mac=fx.MAC_LIVE)[2]["verdict"] == "live"
+        assert _check(server, cookie, mac=fx.MAC_LIVE)[2]["verdict"] == "registered"
     attempts = _database_down(monkeypatch)
     # Another session reaches the broken database, so it is the lockout that
     # answered the first one.

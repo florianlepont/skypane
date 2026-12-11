@@ -8,7 +8,7 @@ lazily inside `scoped()` to avoid a cycle). No HTTP code.
 Security invariant: a URL id is only a lookup key into fleet.db. The device
 directory always comes from the stored `state_path`, validated by
 `server.device_dirs.resolve_state_dir`; an unknown, malformed or
-unresolvable id yields None and never falls back to the live frame.
+unresolvable id yields None and never falls back to another frame.
 
 The per-request scope follows `companion/prefs.py`: one set path
 (`set_request_scope`, called once per request by the dispatcher), many read
@@ -29,11 +29,9 @@ from server import (
 
 # Never carries a MAC, token or secret: the type is safe to hand to templates.
 Device = collections.namedtuple(
-    "Device", "id name hardware_type state_path state_dir is_live owner_user_id",
+    "Device", "id name hardware_type state_path state_dir owner_user_id",
     defaults=(None,))
 
-LIVE_NAME = "Orly frame"
-LIVE_ID = "live"
 # Mirrors the byos `--sleep` default: the interval assumed for a device whose
 # own wake interval was never set.
 DEFAULT_WAKE_INTERVAL_S = 3600
@@ -54,23 +52,10 @@ def _owner_of(row):
     return None if value is None else int(value)
 
 
-def _live_from_row(root, row):
-    name = None if row is None else row["name"]
-    return Device(
-        id=LIVE_ID if row is None else str(row["id"]),
-        name=name or LIVE_NAME,
-        hardware_type=hardware.LEGACY_KEY if row is None else str(row["hardware_type"]),
-        state_path=device_dirs.LIVE_STATE_PATH,
-        state_dir=root,
-        is_live=True,
-        owner_user_id=None if row is None else _owner_of(row))
-
-
-def live_device(root):
-    """The default device: the legacy "." row when there is one, else the
-    first frame by name, else the synthetic root entry of a pre-fleet install.
-    Never a root-reading entry while a frame lives in devices/<id>/."""
-    return load_devices(root)[0]
+def default_device(root):
+    """The first frame by name then id, or None when the fleet has none."""
+    devices = load_devices(root)
+    return devices[0] if devices else None
 
 
 def _fleet_rows(root):
@@ -92,48 +77,37 @@ def _fleet_rows(root):
 def _device_from_row(root, row, real_devices=None):
     """A Device for the row, or None when its state_path is unusable."""
     state_path = str(row["state_path"])
-    if state_path == device_dirs.LIVE_STATE_PATH:
-        return _live_from_row(root, row)
+    device_id = str(row["id"])
+    if state_path != device_dirs.state_path_for(device_id):
+        return None
     try:
         state_dir = device_dirs.resolve_state_dir(root, state_path, real_devices)
     except ValueError:
         return None
-    device_id = str(row["id"])
     return Device(
         id=device_id,
         name=row["name"] or device_id,
         hardware_type=str(row["hardware_type"]),
         state_path=state_path,
         state_dir=state_dir,
-        is_live=False,
         owner_user_id=_owner_of(row))
 
 
 def load_devices(root):
-    """The live frame first, then the others by name then id. Never raises."""
-    return _devices_from_rows(root, _fleet_rows(root), True)
+    """Every frame by name then id. Never raises."""
+    return _devices_from_rows(root, _fleet_rows(root))
 
 
-def _devices_from_rows(root, rows, with_fallback):
-    """Devices for `rows`, live first then by name then id. The synthetic
-    live entry (no fleet row) is added only when `with_fallback` and no
-    other device exists, so a fleet whose frames all live in devices/<id>/
-    never gets a root-reading default."""
-    live = None
-    others = []
+def _devices_from_rows(root, rows):
+    """Devices for `rows`, by name then id; a row whose directory is unusable
+    is left out."""
     real_devices = device_dirs.real_devices_dir(root)
-    for row in rows:
-        device = _device_from_row(root, row, real_devices)
-        if device is None:
-            continue
-        if device.is_live:
-            live = device
-        else:
-            others.append(device)
-    others.sort(key=lambda d: (d.name, d.id))
-    if live is None and with_fallback and not others:
-        live = _live_from_row(root, None)
-    return ([live] if live is not None else []) + others
+    devices = [
+        device for device in (
+            _device_from_row(root, row, real_devices) for row in rows)
+        if device is not None]
+    devices.sort(key=lambda d: (d.name, d.id))
+    return devices
 
 
 def _is_user_view():
@@ -162,9 +136,8 @@ def _co_managed_ids(root, user_id):
 
 def load_devices_for(root, principal):
     """The devices `principal` may see: all of them for an admin or when no
-    principal is known, and for a user the frames they own or co-manage. A
-    user's list never holds the synthetic live fallback, so a user with no
-    frame sees none. Never raises."""
+    principal is known, and for a user the frames they own or co-manage; a
+    user with no frame sees none. Never raises."""
     if principal is None or principal.role != access.USER:
         return load_devices(root)
     shared = _co_managed_ids(root, principal.user_id)
@@ -172,25 +145,19 @@ def load_devices_for(root, principal):
         row for row in _fleet_rows(root)
         if principal.user_id is not None and (
             _owner_of(row) == principal.user_id or str(row["id"]) in shared)]
-    return _devices_from_rows(root, visible, False)
+    return _devices_from_rows(root, visible)
 
 
 def personal_frames_for(root, principal):
     """The frames `principal` owns or co-manages (any role), built from fleet
-    rows only: no synthetic live fallback, and an administrator's other frames
-    are not included. Empty for no principal or one without a user id."""
+    rows only; an administrator's other frames are not included. Empty for no principal or one without a user id."""
     if principal is None or principal.user_id is None:
         return []
     shared = _co_managed_ids(root, principal.user_id)
     mine = [
         row for row in _fleet_rows(root)
         if _owner_of(row) == principal.user_id or str(row["id"]) in shared]
-    return _devices_from_rows(root, mine, False)
-
-
-def has_fleet_rows(root):
-    """True when a migrated fleet.db holds at least one device row."""
-    return bool(_fleet_rows(root))
+    return _devices_from_rows(root, mine)
 
 
 def default_frame_for(root, principal):
@@ -291,12 +258,10 @@ def last_check_in_epoch(state_dir):
 
 
 def device_status(device, now_epoch):
-    """None for the live frame, else "never_seen", "offline" or "online".
+    """"never_seen", "offline" or "online".
 
     Offline means the last check-in is older than twice the device's own
     wake interval."""
-    if device.is_live:
-        return None
     last = last_check_in_epoch(device.state_dir)
     if last is None:
         return STATUS_NEVER_SEEN
@@ -418,23 +383,10 @@ def console_frame_entries():
         SwitcherEntry(d, False, emails.get(d.owner_user_id)) for d in devices)
 
 
-def _unprefixed(device):
-    """True when `device` is addressed without a /devices/<id> prefix: only
-    the synthetic live entry that has no fleet row. Every device with a fleet
-    row is addressed by its id, for every principal."""
-    return device.id == LIVE_ID
-
-
-def selector_value(device):
-    """The selector option value for `device`: the literal "live" for the
-    un-prefixed live frame, else the real id."""
-    return LIVE_ID if _unprefixed(device) else device.id
-
-
 def current_prefix():
-    """"" for the un-prefixed live frame or no scope, else "/devices/<id>"."""
+    """"" with no scope, else "/devices/<id>"."""
     device = current_device()
-    if device is None or _unprefixed(device):
+    if device is None:
         return ""
     return _DEVICE_URL_PREFIX + device.id
 
@@ -463,16 +415,14 @@ def strip_current_prefix(value):
 
 
 def target_path(path, device):
-    """The same page under `device`: un-prefixed for the live frame."""
+    """The same page under `device`."""
     base = strip_prefix(path)
-    if _unprefixed(device):
-        return base
     return _DEVICE_URL_PREFIX + device.id + base
 
 
 def scoped(path, method="GET"):
     """`path` under the current device's prefix when the matching route is
-    device-scoped; global routes, the live frame and no scope leave it as is.
+    device-scoped; global routes and no scope leave it as is.
     A query string or fragment is preserved after the path."""
     prefix = current_prefix()
     if not prefix:
@@ -505,11 +455,7 @@ def page_routes():
 
 
 def _switch_device(value, devices):
-    """The Device in `devices` that `value` ("live" or a device id) names."""
-    if value == LIVE_ID:
-        if _is_user_view():
-            return None
-        return next((d for d in devices if d.is_live), None)
+    """The Device in `devices` that the device id `value` names."""
     if not device_dirs.is_valid_device_id(value):
         return None
     return next((d for d in devices if d.id == value), None)

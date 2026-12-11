@@ -15,6 +15,7 @@ from companion.browser.test_browser_console_helpers import on_console_desktop
 from companion.browser.test_browser_ux_helpers import _assert_no_page_overflow, _login, _set_ui_theme
 from provisioned_fleet import device_dir, mark_checked_in, provision_fleet
 from server import device_config, history_db
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -27,9 +28,9 @@ FINITE_ANIMATIONS_DONE = animation_settle.SETTLED
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
     def seed(state_dir):
-        vp.seed_home_tile_variety(state_dir)
+        vp.seed_home_tile_variety(frame_dir(state_dir))
         # The look-seg audit needs the classic look picker, not the giant layouts' pairing picker.
-        device_config.save_device_config(state_dir, layout="classic")
+        device_config.save_device_config(frame_dir(state_dir), layout="classic")
 
     return module_app_server_factory(seed=seed, fake_providers=True)
 
@@ -42,7 +43,7 @@ def _open(new_context, server, path, viewport, lang, scheme):
         context.route(host, lambda route: route.fulfill(status=204, body=""))
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(FINITE_ANIMATIONS_DONE, timeout=10000)
     _set_ui_theme(page, scheme)
@@ -217,7 +218,7 @@ _STATE_ROWS = """() => [...document.querySelectorAll('.fleet-block .health-row__
 @pytest.fixture(scope="module")
 def fleet_server(module_app_server_factory):
     def seed(state_dir):
-        fleet = provision_fleet(state_dir, legacy_live=True)
+        fleet = provision_fleet(state_dir)
         mark_checked_in(state_dir, fleet.a1)
         stale = (datetime.now(timezone.utc) - timedelta(days=97)).isoformat()
         with history_db.open_db(device_dir(state_dir, fleet.a1)) as conn:
@@ -225,7 +226,7 @@ def fleet_server(module_app_server_factory):
                 conn, stale, battery_mv=4197, fw_version="1.0.0", boot_reason="wake", rssi="-60")
         seed.fleet = fleet
     server = module_app_server_factory(seed=seed, fake_providers=True)
-    server.frame_id = seed.fleet.a1
+    server.fleet_frame_id = seed.fleet.a1
     return server
 
 
@@ -234,7 +235,7 @@ def fleet_server(module_app_server_factory):
 @pytest.mark.parametrize("width", (360, 1000, 1280, 1440))
 def test_fleet_state_rows_never_overlap(new_context, fleet_server, width, lang, scheme):
     context, page = _open(
-        new_context, fleet_server, "/fleet?frame=%s&view=battery" % fleet_server.frame_id,
+        new_context, fleet_server, "/fleet?frame=%s&view=battery" % fleet_server.fleet_frame_id,
         {"width": width, "height": 900}, lang, scheme)
     try:
         # From 960px the Console draws the Battery page as one summary line and hides the row's

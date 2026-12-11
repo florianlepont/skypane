@@ -7,6 +7,7 @@ rows' state icons, and the fetch/swap loop's cross-file contracts.
 CSS/JS checks fetch served bytes from a running companion/app.py; everything
 else calls health_page/layout/i18n directly, in-process.
 """
+import os
 import re
 from datetime import timedelta
 
@@ -19,6 +20,7 @@ import companion.test_status_pages_helpers as shp
 from companion_app_server import served_asset, served_stylesheet
 from companion_markup import css_rules, declarations_for, parse_html, rules_with_selector
 from server import history_db
+from skypane_default_frame import frame_dir
 import companion.wake as wake
 
 
@@ -288,6 +290,14 @@ def test_readout_typographic_split_stylesheet_guard(css_text):
 # ==========================================================================
 
 
+def _system_ctx(root, state_dir, now):
+    """A System view context: one frame's directory inside the fleet root the
+    platform rows are read from. `now` is a datetime or an ISO string."""
+    ctx = shp.ctx(state_dir, now if isinstance(now, str) else shp.iso(now))
+    ctx["root_state_dir"] = root
+    return ctx
+
+
 def test_anomaly_active_agrees_with_the_banner_both_directions(tmp_path):
     """the nav-tab severity path and the System view banner's presence agree in both directions,
     across healthy and unhealthy fixtures"""
@@ -296,14 +306,14 @@ def test_anomaly_active_agrees_with_the_banner_both_directions(tmp_path):
 
     healthy = tmp_path / "healthy"
     healthy.mkdir()
-    healthy = str(healthy)
+    healthy = frame_dir(str(healthy))
     shp.seed_device_health(healthy, [(shp.iso(now), 4200)])
     shp.seed_meta(healthy, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
     fixtures.append((healthy, shp.iso(now)))
 
     stale_device = tmp_path / "stale-device"
     stale_device.mkdir()
-    stale_device = str(stale_device)
+    stale_device = frame_dir(str(stale_device))
     _, default_device_error_s = wake.device_staleness_thresholds(None)
     shp.seed_device_health(
         stale_device, [(shp.ago(default_device_error_s + 60), 4000)])
@@ -312,7 +322,7 @@ def test_anomaly_active_agrees_with_the_banner_both_directions(tmp_path):
 
     battery_drop = tmp_path / "battery-drop"
     battery_drop.mkdir()
-    battery_drop = str(battery_drop)
+    battery_drop = frame_dir(str(battery_drop))
     shp.seed_device_health(battery_drop, [
         (shp.iso(now - timedelta(minutes=1)), 4200),
         (shp.iso(now), 4200 - health_page.BATTERY_DROP_WARN_MV),
@@ -322,7 +332,7 @@ def test_anomaly_active_agrees_with_the_banner_both_directions(tmp_path):
 
     source_fault = tmp_path / "source-fault"
     source_fault.mkdir()
-    source_fault = str(source_fault)
+    source_fault = frame_dir(str(source_fault))
     shp.seed_device_health(source_fault, [(shp.iso(now), 4200)])
     shp.seed_meta(source_fault, **{
         history_db.META_LAST_PIPELINE_RUN: shp.iso(now), history_db.META_SOURCE_FAULT: "True"})
@@ -331,10 +341,11 @@ def test_anomaly_active_agrees_with_the_banner_both_directions(tmp_path):
     for state_dir, ts in fixtures:
         # The System view's banner follows the platform verdict alone: a frame's
         # own fault (stale check-in, battery drop) lives on that frame's page.
+        root = os.path.dirname(os.path.dirname(state_dir))
         state = health_page.safe_health_state(state_dir, ts)
-        platform = health_page.health_signals_module.platform_state(state, state_dir, ts)
+        platform = health_page.health_signals_module.platform_state(state, root, ts)
         verdict = platform["severity"] != "ok"
-        rendered = health_page.system_html(shp.ctx(state_dir, ts))
+        rendered = health_page.system_html(_system_ctx(root, state_dir, ts))
         banner_present = health_page.ANOMALY_BANNER_TEXT in rendered
         assert verdict == banner_present, (
             "the platform verdict (%r) disagreed with the banner's presence=%r for %r"
@@ -537,7 +548,8 @@ def test_flight_data_card_renders_last_detection_timestamp(tmp_path):
     """The System view's flight data card renders the last-aircraft fact from META_LAST_DETECTION
     as a label/value pair — never battery-readout__detail, whose class name would collide with
     the BATTERY_READOUT_ID absence guards"""
-    state_dir = str(tmp_path)
+    root = str(tmp_path)
+    state_dir = frame_dir(root)
     now = shp.now()
     now_iso = shp.iso(now)
     detection_iso = shp.iso(now - timedelta(minutes=5))
@@ -545,7 +557,7 @@ def test_flight_data_card_renders_last_detection_timestamp(tmp_path):
         history_db.META_LAST_PIPELINE_RUN: now_iso,
         history_db.META_LAST_DETECTION: detection_iso,
     })
-    rendered = health_page.system_html(shp.ctx(state_dir, now_iso))
+    rendered = health_page.system_html(_system_ctx(root, state_dir, now_iso))
     expected_detail = layout.relative_time_html(detection_iso, now_iso, fallback="never")
     # The Console-only list repeats each card after the topic groups; the topic groups are one copy.
     topic_groups = rendered.split('<div class="system-list ')[0]
@@ -563,10 +575,11 @@ def test_flight_data_card_renders_last_detection_timestamp(tmp_path):
 def test_flight_data_card_falls_back_honestly_when_no_detection(tmp_path):
     """The flight data card's last-detection fact renders an honest "never" when META_LAST_DETECTION
     is absent, never an empty element, a dangling label or the battery's own no-reading wording"""
-    state_dir = str(tmp_path)
+    root = str(tmp_path)
+    state_dir = frame_dir(root)
     now_iso = shp.iso(shp.now())
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: now_iso})
-    rendered = health_page.system_html(shp.ctx(state_dir, now_iso))
+    rendered = health_page.system_html(_system_ctx(root, state_dir, now_iso))
     # The pipeline has run but never produced a detection, so the card is
     # dated by its last run and the last-detection fact reads "never".
     card = parse_html(rendered).select_one("#system-card-flight-data")
@@ -650,10 +663,10 @@ def test_uir_03_07_12_13_one_line_fixes_hold_together(tmp_path, css_text):
     assert nowrap_decls.get("white-space") == "nowrap", (
         "expected the .data-table--prose :first-child rule to declare white-space: nowrap")
 
-    banner_dir = tmp_path / "banner"
-    banner_dir.mkdir()
-    shp.seed_meta(str(banner_dir), **{history_db.META_SOURCE_FAULT: "True"})
-    rendered = health_page.system_html(shp.ctx(str(banner_dir)))
+    banner_root = str(tmp_path / "banner")
+    shp.seed_meta(frame_dir(banner_root), **{history_db.META_SOURCE_FAULT: "True"})
+    rendered = health_page.system_html(
+        _system_ctx(banner_root, frame_dir(banner_root), shp.now()))
     banners = parse_html(rendered).select(".sys-banner." + health_page.HEALTH_ANOMALY_CLASS)
     assert len(banners) == 1, "expected a platform fault to render the System banner"
     label_text = banners[0].select_one(".sys-banner__title").text()

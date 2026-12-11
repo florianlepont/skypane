@@ -83,12 +83,13 @@ def test_a_known_linked_identity_with_an_unverified_email_still_signs_in(auth0_r
     rig.invite("user@example.test", "user")
     first = login_via_auth0(rig.server, rig.fake, sub="auth0|known")
     assert first.status == 200
+    users_before = rig.user_count()
     again = login_via_auth0(
         rig.server, rig.fake, sub="auth0|known", email_verified=False)
     assert again.status == 200
     assert again.session_cookie is not None
     assert _target(again.body) == "/account"
-    assert rig.user_count() == 1
+    assert rig.user_count() == users_before
 
 
 def test_a_disabled_linked_identity_is_still_refused_whatever_its_verification(auth0_rig):

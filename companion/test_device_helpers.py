@@ -68,7 +68,7 @@ def snapshot(path):
 def snapshot_all(server, fleet):
     """Snapshots of the live root, device A and device B, in that order."""
     return (
-        snapshot(server.state_dir), snapshot(fleet.dev_a.state_dir),
+        snapshot(fleet.live.frame_dir), snapshot(fleet.dev_a.state_dir),
         snapshot(fleet.dev_b.state_dir))
 
 
@@ -81,7 +81,7 @@ def start_fleet_app(make_app_server, seed_extra=None, fake_providers=False):
     holder = {}
 
     def seed(state_dir):
-        fleet = seed_two_device_fleet(state_dir, with_landscape=True, legacy_live=True)
+        fleet = seed_two_device_fleet(state_dir, with_landscape=True)
         if seed_extra is not None:
             seed_extra(fleet)
         holder["fleet"] = fleet

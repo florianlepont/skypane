@@ -12,7 +12,8 @@ import fleet_console_support as fx
 from companion import auth, prefs
 from companion.pages import update_page
 from companion.browser.test_browser_ux_helpers import seed_two_releases
-from server import device_config, fleet_db, history_db
+from companion_app_server import InProcessAppServer
+from server import device_config, device_dirs, fleet_db, history_db
 
 
 @pytest.fixture(autouse=True)
@@ -22,10 +23,14 @@ def _english():
 
 
 @pytest.fixture
-def fleet(app_server_in_process):
-    server = app_server_in_process
+def fleet(tmp_path):
+    """A server over a fleet of its own: no default frame next to the seeded ones."""
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
     seed = fx.seed_fleet(server.state_dir)
-    return server, seed, fx.admin_cookie(server.state_dir)
+    seed.live_dir = device_dirs.resolve_state_dir(
+        server.state_dir, device_dirs.state_path_for(seed.live_id))
+    yield server, seed, fx.admin_cookie(server.state_dir)
+    server.stop()
 
 
 def _seed_readings(state_dir, count=12):
@@ -69,7 +74,7 @@ DETAILS = {"en": "Details", "fr": "Détails"}
 @pytest.mark.parametrize("lang", ["en", "fr"])
 def test_the_state_section_is_four_tiles_two_with_a_details_link(fleet, lang):
     server, seed, cookie = fleet
-    _seed_readings(server.state_dir)
+    _seed_readings(seed.live_dir)
     seed_two_releases(server.state_dir)
     page = _page(server, cookie, "/fleet?frame=" + seed.live_id, lang)
     tiles = _tiles(page)
@@ -101,8 +106,11 @@ def test_a_frame_that_never_checked_in_still_has_its_four_tiles(fleet):
 
 def test_a_battery_tile_without_readings_says_so_and_draws_nothing(fleet):
     server, seed, cookie = fleet
-    with history_db.open_db(server.state_dir):
-        pass
+    # The frame checked in, but none of its check-ins carried a battery reading.
+    with history_db.open_db(seed.live_dir) as conn:
+        history_db.record_device_health(
+            conn, datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            battery_mv=None, fw_version="1.0.0", boot_reason="wake", rssi="-60")
     page = _page(server, cookie, "/fleet?frame=" + seed.live_id)
     battery = _tiles(page)[1]
     assert battery[1] == "No readings yet" and battery[4] == "off"
@@ -111,7 +119,7 @@ def test_a_battery_tile_without_readings_says_so_and_draws_nothing(fleet):
 
 def test_the_tile_state_is_spelled_out_not_only_coloured(fleet):
     server, seed, cookie = fleet
-    _seed_readings(server.state_dir)
+    _seed_readings(seed.live_dir)
     page = _page(server, cookie, "/fleet?frame=" + seed.live_id)
     for tile in re.findall(r'<(?:a|div) class="fleet-tile" data-state="(\w+)"', page):
         assert tile in ("ok", "warn", "error", "off")
@@ -136,7 +144,7 @@ def _rename(state_dir, device_id, name):
 
 def test_the_battery_page_holds_only_the_battery(fleet):
     server, seed, cookie = fleet
-    _seed_readings(server.state_dir)
+    _seed_readings(seed.live_dir)
     page = _page(server, cookie, "/fleet?frame=%s&view=battery" % seed.live_id)
     assert 'data-fleet-mode="detail"' in page
     assert len(re.findall(r"<h1[ >]", page)) == 1 and '<h1 class="fleet-head__title">Battery</h1>' in page
@@ -230,9 +238,9 @@ def _seed_low_readings(state_dir):
 
 def _normal_and_low_pages(fleet, lang="en"):
     server, seed, cookie = fleet
-    _seed_readings(server.state_dir)
+    _seed_readings(seed.live_dir)
     normal = _page(server, cookie, "/fleet?frame=" + seed.live_id, lang)
-    _seed_low_readings(server.state_dir)
+    _seed_low_readings(seed.live_dir)
     return normal, _page(server, cookie, "/fleet?frame=" + seed.live_id, lang), server, seed, cookie
 
 
@@ -261,7 +269,7 @@ def test_a_low_level_lights_the_frames_nav_dot_and_stays_off_the_system_view(fle
 
 def test_a_low_level_is_in_french_on_the_frame_page_and_not_on_system(fleet):
     server, seed, cookie = fleet
-    _seed_low_readings(server.state_dir)
+    _seed_low_readings(seed.live_dir)
     battery = _page(server, cookie, "/fleet?frame=%s&view=battery" % seed.live_id, "fr")
     assert "Le niveau est bas" in html.unescape(battery)
     health = _page(server, cookie, "/fleet?view=system", "fr")
@@ -275,14 +283,14 @@ def test_the_low_mark_is_the_cards_own_mark(fleet):
     server, seed, cookie = fleet
     now = datetime.datetime.now(datetime.timezone.utc)
     for offset, state in ((+1, "ok"), (-1, "warn")):
-        with history_db.open_db(server.state_dir) as conn:
+        with history_db.open_db(seed.live_dir) as conn:
             conn.execute("DELETE FROM device_health")
             for i in range(3):
                 history_db.record_device_health(
                     conn, (now - datetime.timedelta(minutes=3 - i)).isoformat(timespec="seconds"),
                     battery_mv=battery.low_display_mv() + offset, fw_version="1.0.0",
                     boot_reason="wake", rssi="-60")
-        device_config.save_device_config(server.state_dir, wake_interval_s=600)
+        device_config.save_device_config(seed.live_dir, wake_interval_s=600)
         page = _page(server, cookie, "/fleet?frame=" + seed.live_id)
         assert _tiles(page)[1][4] == state
         assert (_NAV_DOT.search(page) is not None) == (state == "warn")
@@ -312,7 +320,7 @@ def _seed_low_and_dropping_readings(state_dir):
 def test_the_battery_page_says_a_low_level_in_words_and_the_system_banner_leaves_it_out(
         fleet, lang, low, dropped, words):
     server, seed, cookie = fleet
-    _seed_low_and_dropping_readings(server.state_dir)
+    _seed_low_and_dropping_readings(seed.live_dir)
     battery = html.unescape(_page(server, cookie, "/fleet?frame=%s&view=battery" % seed.live_id, lang))
     assert words in battery and "health-anomaly" not in battery
     overview = html.unescape(_page(server, cookie, "/fleet?view=system", lang))
@@ -327,7 +335,7 @@ def _not_found(server, cookie):
 
 def test_the_error_page_nav_dot_reads_each_frames_own_battery_curve(fleet):
     server, seed, cookie = fleet
-    _seed_low_readings(server.state_dir)
+    _seed_low_readings(seed.live_dir)
     assert _NAV_DOT.search(_page(server, cookie, "/fleet?frame=" + seed.live_id)).group(1) == "dot--warn"
     assert _NAV_DOT.search(_not_found(server, cookie)).group(1) == "dot--warn"
 
@@ -335,9 +343,10 @@ def test_the_error_page_nav_dot_reads_each_frames_own_battery_curve(fleet):
 def test_the_error_page_nav_dot_keeps_the_other_signals(fleet):
     server, seed, cookie = fleet
     stale = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=4000)
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(seed.live_dir) as conn:
         history_db.record_device_health(
             conn, stale.isoformat(timespec="seconds"), battery_mv=4000,
             fw_version="1.0.0", boot_reason="wake", rssi="-60")
-    device_config.save_device_config(server.state_dir, wake_interval_s=600)
+    device_config.save_device_config(seed.live_dir, wake_interval_s=600)
     assert _NAV_DOT.search(_not_found(server, cookie)) is not None
+

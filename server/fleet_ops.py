@@ -90,10 +90,6 @@ class OwnerUnavailable(OpsError):
     """The chosen owner is missing or disabled."""
 
 
-class LiveFrameProtected(OpsError):
-    """The live frame cannot be retired or wiped."""
-
-
 class FrameBusy(OpsError):
     """A poll for this frame is running."""
 
@@ -226,15 +222,6 @@ def record_claim_failure(
     )
 
 
-def _live_macs(conn: sqlite3.Connection) -> set[str]:
-    return {
-        str(r["mac"])
-        for r in conn.execute(
-            "SELECT mac FROM devices WHERE state_path = ?", (device_dirs.LIVE_STATE_PATH,)
-        )
-    }
-
-
 def _claim_candidates(conn: sqlite3.Connection) -> list[dict[str, object]]:
     rows = conn.execute(
         "SELECT id, mac, secret_sha256, token, hardware_type, code_salt, code_hash, "
@@ -296,9 +283,6 @@ def _claim_row(
     device_id = _add_device_with_free_directory(
         conn, root, row, profile.key, owner_user_id, environ
     )
-    # Recorded before devices/ first appears, so a corrupt fleet.db
-    # can never leave per-device state without the live-frame record.
-    device_dirs.record_live_macs(root, _live_macs(conn))
     created_dir = device_dirs.provision_device_dir(
         root, device_id, profile.width, profile.height
     )
@@ -405,8 +389,6 @@ def _guarded(busy_guard: BusyGuard | None, directory: str | None) -> Iterator[No
 
 def _require_canonical_path(state_path: str, device_id: object) -> None:
     """Refuse a wipe unless the stored path is exactly `devices/<its own id>`."""
-    if state_path == device_dirs.LIVE_STATE_PATH:
-        return
     if not isinstance(device_id, str) or not device_dirs.is_valid_device_id(device_id):
         raise OpsError("state path does not belong to this frame")
     if state_path != device_dirs.state_path_for(device_id):
@@ -534,8 +516,8 @@ def archive_history_or_refuse(
 
 
 def _directory_for(state_path: str | None, root: str) -> str | None:
-    """The directory a wiping operation touches, None for none or the live frame."""
-    if state_path is None or state_path == device_dirs.LIVE_STATE_PATH:
+    """The directory a wiping operation touches, None for none."""
+    if state_path is None:
         return None
     return device_dirs.resolve_state_dir(root, state_path)
 
@@ -603,20 +585,13 @@ def retire_frame(
 ) -> str:
     """Park a frame as a retired pending row, keeping its data and token.
 
-    Returns the new pending id. The live frame is refused and the refusal is
-    audited. With `owner_user_id`, the frame must still belong to that user
+    Returns the new pending id. With `owner_user_id`, the frame must still belong to that user
     when the transaction holds the write lock, else NotFound: an owner retiring
     their own frame cannot retire one that was just reassigned.
     """
     dev = fleet_db.get_device(conn, device_id)
     if dev is None:
         raise NotFound("no such frame")
-    if dev["state_path"] == device_dirs.LIVE_STATE_PATH:
-        _audit_standalone(
-            conn, actor, ACTION_RETIRE, "device", device_id, "denied",
-            {"reason": "live_frame"},
-        )
-        raise LiveFrameProtected("the live frame cannot be retired")
     with fleet_db.transaction(conn):
         current = fleet_db.get_device(conn, device_id)
         if owner_user_id is not None and (
@@ -682,11 +657,9 @@ PREPARE_NEW = "new"
 PREPARE_PENDING = "pending"
 PREPARE_REGISTERED = "registered"
 PREPARE_RETIRED = "retired"
-PREPARE_LIVE = "live"
 PREPARE_UNKNOWN_TYPE = "unknown_type"
 
 # Refusal reason words carried by PrepareRefused and by the denied audit row.
-REASON_LIVE_FRAME = "live_frame"
 REASON_ALREADY_REGISTERED = "already_registered"
 REASON_RETIRED = "retired"
 REASON_UNKNOWN_TYPE = "unknown_type"
@@ -769,17 +742,11 @@ def _preparable_type(hardware_type: str, environ: Mapping[str, str] | None) -> b
     return not hardware.REGISTRY[hardware_type].simulated
 
 
-def _known_frame(conn: sqlite3.Connection, state_root: str, mac: str) -> _Known | None:
-    """What the fleet already holds for a MAC, else None. The live frame is
-    recognised by its state path and by the state-root record that survives
-    an unreadable fleet.db. A database error propagates: no verdict is ever
-    decided from a partial read."""
+def _known_frame(conn: sqlite3.Connection, mac: str) -> _Known | None:
+    """What the fleet already holds for a MAC, else None. A database error
+    propagates: no verdict is ever decided from a partial read."""
     device = fleet_db.get_device_by_mac(conn, mac)
-    recorded_live = device_dirs.read_live_macs(state_root) or frozenset()
     stored = None if device is None else str(device["hardware_type"])
-    if mac in recorded_live or (
-            device is not None and device["state_path"] == device_dirs.LIVE_STATE_PATH):
-        return _Known(PREPARE_LIVE, stored)
     if device is not None:
         return _Known(PREPARE_REGISTERED, stored)
     pending = fleet_db.get_pending_by_mac(conn, mac)
@@ -803,7 +770,7 @@ def prepare_verdict(
     replacement could apply (a pending frame, or a registered frame of the
     same hardware type). Never writes."""
     mac = _prepare_mac(mac)
-    known = _known_frame(conn, state_root, mac)
+    known = _known_frame(conn, mac)
     preparable = _preparable_type(hardware_type, environ)
     if known is None:
         return PrepareVerdict(PREPARE_NEW if preparable else PREPARE_UNKNOWN_TYPE,
@@ -993,8 +960,6 @@ def prepare_contact(
 
 def _decide_mode(verdict: PrepareVerdict, replace: bool, preparable: bool) -> str:
     """The mode a commit runs in, or PrepareRefused with the reason word."""
-    if verdict.verdict == PREPARE_LIVE:
-        raise PrepareRefused(REASON_LIVE_FRAME)
     if verdict.verdict == PREPARE_RETIRED:
         raise PrepareRefused(REASON_RETIRED)
     if not preparable:

@@ -9,6 +9,7 @@ sideways."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth, layout
 from companion.browser.test_browser_ux_helpers import (
@@ -30,8 +31,9 @@ BAR = RING + " .home-ring__bar"
 
 def _seed_checkin(minutes_ago):
     """A frame that checked in `minutes_ago` minutes ago on a 5 minute wake interval."""
-    def seed(state_dir):
-        seed_state_dir(state_dir)
+    def seed(root):
+        seed_state_dir(root)
+        state_dir = frame_dir(root)
         device_config.save_device_config(
             state_dir, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=WAKE_S)
         ts = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
@@ -42,12 +44,13 @@ def _seed_checkin(minutes_ago):
     return seed
 
 
-def _open_home(new_context, base_url, viewport, lang="en", scheme="light", **context_args):
+def _open_home(new_context, server, viewport, lang="en", scheme="light", **context_args):
     context = new_context(viewport=viewport, color_scheme=scheme, **context_args)
-    context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
+    context.add_cookies([{
+        "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    _login(page, base_url)
-    page.goto(base_url + layout.HOME_ROUTE)
+    _login(page, server.base_url())
+    page.goto(server.url(layout.HOME_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
     page.locator(".home-state__dot").wait_for(state="attached")
     return context, page
@@ -63,16 +66,16 @@ _ANIMATIONS = """() => {
 def test_dot_breathing_runs_on_home_and_stops_under_reduced_motion(new_context, make_app_server):
     """the status dot breathes on Home and not on another page; under reduced motion it is off"""
     server = make_app_server(seed=_seed_checkin(2), fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), VIEWPORT_PHONE)
+    context, page = _open_home(new_context, server, VIEWPORT_PHONE)
     try:
         assert page.evaluate(_ANIMATIONS) == {"dot": "skypane-dot-breathe"}
-        page.goto(server.base_url() + layout.FLIGHTS_ROUTE)
+        page.goto(server.url(layout.FLIGHTS_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
         assert page.locator(".home-state__dot, .home-ring").count() == 0
     finally:
         context.close()
     context, page = _open_home(
-        new_context, server.base_url(), VIEWPORT_PHONE, reduced_motion="reduce")
+        new_context, server, VIEWPORT_PHONE, reduced_motion="reduce")
     try:
         assert page.evaluate(_ANIMATIONS) == {"dot": "none"}
     finally:
@@ -92,7 +95,7 @@ def test_home_shifts_no_layout_and_adds_no_scroll(new_context, make_app_server, 
             "window.__shift = 0; new PerformanceObserver((list) => { for (const e of list.getEntries())"
             " if (!e.hadRecentInput) window.__shift += e.value; })"
             ".observe({type: 'layout-shift', buffered: true});")
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
         page.wait_for_function(
             "() => document.getAnimations().every((a) => a.playState !== 'running' || (a.effect"
@@ -125,7 +128,7 @@ def test_home_opens_without_a_shift_on_a_slow_processor(new_context, make_app_se
             ".observe({type: 'layout-shift', buffered: true});")
         context.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": 20})
         for _ in range(8):
-            page.goto(server.base_url() + layout.HOME_ROUTE)
+            page.goto(server.url(layout.HOME_ROUTE))
             page.wait_for_function("() => document.readyState === 'complete'", timeout=30000)
             page.wait_for_timeout(1200)
             assert page.evaluate("() => window.__shift") < 0.0005
@@ -144,7 +147,7 @@ def _open_home_on_a_fake_clock(new_context, server, **context_args):
     page = context.new_page()
     _login(page, server.base_url())
     page.clock.install(time=datetime.now(timezone.utc))
-    page.goto(server.base_url() + layout.HOME_ROUTE)
+    page.goto(server.url(layout.HOME_ROUTE))
     page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
     page.locator(RING).wait_for(state="attached")
     return context, page
@@ -154,7 +157,7 @@ def _open_home_on_a_fake_clock(new_context, server, **context_args):
 def test_ring_starts_at_the_elapsed_share_of_the_cycle(new_context, make_app_server, minutes_ago):
     """the ring's drawn progress is the elapsed share of the wake interval"""
     server = make_app_server(seed=_seed_checkin(minutes_ago), fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), VIEWPORT_DESKTOP)
+    context, page = _open_home(new_context, server, VIEWPORT_DESKTOP)
     try:
         assert abs(_progress(page) - minutes_ago * 60.0 / WAKE_S) < 0.06, _progress(page)
     finally:
@@ -209,7 +212,7 @@ def test_ring_flashes_green_at_one_hundred_percent_then_returns(
     try:
         _login(page, server.base_url())
         page.clock.install(time=datetime.now(timezone.utc))
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.locator(RING).wait_for(state="attached")
         normal = page.evaluate(_STROKE)
         ok = page.evaluate(_OK_COLOUR)
@@ -282,7 +285,7 @@ def test_ring_is_decorative_and_the_sentence_is_its_text(new_context, make_app_s
     sentence beside the title stays the text alternative, in both languages"""
     server = make_app_server(seed=_seed_checkin(2), fake_providers=True)
     for lang, words in (("en", "Next refresh in"), ("fr", "Prochain rafra\u00eechissement dans")):
-        context, page = _open_home(new_context, server.base_url(), VIEWPORT_PHONE, lang=lang)
+        context, page = _open_home(new_context, server, VIEWPORT_PHONE, lang=lang)
         try:
             ring = page.locator(RING)
             assert ring.get_attribute("aria-hidden") == "true"
@@ -297,7 +300,7 @@ def test_ring_sits_just_outside_the_picture_and_takes_no_room(new_context, make_
     """the ring is a frame of the picture's own box, 5px outside it, with a visible stroke in
     either theme, and adds no height to the card"""
     server = make_app_server(seed=_seed_checkin(2), fake_providers=True)
-    context, page = _open_home(new_context, server.base_url(), VIEWPORT_PHONE, scheme=scheme)
+    context, page = _open_home(new_context, server, VIEWPORT_PHONE, scheme=scheme)
     try:
         box = page.evaluate(
             "() => { const p = document.querySelector('.home-flight__picture').getBoundingClientRect();"
@@ -317,7 +320,7 @@ def test_a_refresh_that_starts_a_new_cycle_restarts_the_ring(new_context, make_a
     context, page = _open_home_on_a_fake_clock(new_context, server)
     try:
         assert _progress(page) > 0.7
-        with history_db.open_db(server.state_dir) as conn:
+        with history_db.open_db(server.frame_dir) as conn:
             history_db.record_device_health(
                 conn, datetime.now(timezone.utc).isoformat(), battery_mv=4100,
                 fw_version="1.0.0", boot_reason="wake", rssi="-60")
@@ -332,17 +335,17 @@ def test_a_refresh_that_starts_a_new_cycle_restarts_the_ring(new_context, make_a
 def test_no_ring_while_the_frame_rests_or_is_out_of_contact(new_context, make_app_server):
     """a frame in its quiet hours or with its screen off, and one that lost contact, has no
     cycle to count down: Home draws no ring"""
-    def resting(state_dir):
-        _seed_checkin(1)(state_dir)
+    def resting(root):
+        _seed_checkin(1)(root)
         device_config.save_device_config(
-            state_dir, display_enabled=False, quiet_hours_enabled=False, wake_interval_s=WAKE_S)
+            frame_dir(root), display_enabled=False, quiet_hours_enabled=False, wake_interval_s=WAKE_S)
 
     def silent(state_dir):
         _seed_checkin(3 * 60)(state_dir)
 
     for seed in (resting, silent):
         server = make_app_server(seed=seed, fake_providers=True)
-        context, page = _open_home(new_context, server.base_url(), VIEWPORT_PHONE)
+        context, page = _open_home(new_context, server, VIEWPORT_PHONE)
         try:
             assert page.locator(".home-flight").count() == 1
             assert page.locator(".home-ring").count() == 0

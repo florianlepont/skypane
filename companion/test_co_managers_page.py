@@ -616,14 +616,16 @@ def _home_word(rig, path):
     return parse_html(home).select_one(".home-state__dot").attrs["aria-label"]
 
 
-def test_a_late_served_frame_reads_overdue_on_both_home_and_fleet(rig):
-    # Late means three wake intervals without a check-in; the served frame is
-    # never "offline", so Overdue is the only word that tells it apart.
+def test_a_frame_late_by_its_own_wake_interval_reads_the_same_word_on_home_and_fleet(rig):
+    # Late means three wake intervals without a check-in, counted from the
+    # frame's own configured interval.
     from server import device_config
-    device_config.save_device_config(rig.server.state_dir, wake_interval_s=1800)
+    frame = device_scope.find_device(rig.server.state_dir, rig.seed.live_id)
+    device_config.save_device_config(frame.state_dir, wake_interval_s=1800)
     _check_in(rig, rig.seed.live_id, 3.5)
-    assert _home_word(rig, "/devices/%s/" % rig.seed.live_id) == "Overdue"
-    assert _fleet_word(rig, "Orly frame") == "Overdue"
+    word = _home_word(rig, "/devices/%s/" % rig.seed.live_id)
+    assert word == "No contact"
+    assert _fleet_word(rig, "Orly frame") == word
 
 
 def test_a_silent_paired_frame_reads_the_same_word_on_home_and_fleet(rig):

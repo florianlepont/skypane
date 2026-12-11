@@ -48,11 +48,11 @@ def _write_gallery_picture(directory, size):
 
 def _seeder(layout_id):
     def seed(fleet):
-        _write_gallery_picture(fleet.landscape.state_dir, (800, 480))
-        _write_gallery_picture(fleet.live.state_dir, (1200, 1600))
+        _write_gallery_picture(fleet.landscape.frame_dir, (800, 480))
+        _write_gallery_picture(fleet.live.frame_dir, (1200, 1600))
         for device in (fleet.landscape, fleet.live):
-            device_config.save_device_config(device.state_dir, layout=layout_id)
-            colour_rules.add_rule(device.state_dir, "prefix", "TVF", "white")
+            device_config.save_device_config(device.frame_dir, layout=layout_id)
+            colour_rules.add_rule(device.frame_dir, "prefix", "TVF", "white")
     return seed
 
 
@@ -159,7 +159,7 @@ def test_the_empty_home_picture_follows_the_frame_shape(
         new_context, app, frame, landscape, viewport):
     """a frame with no picture yet shows its empty state in the frame's own shape"""
     device = getattr(app.fleet, frame)
-    gallery = os.path.join(device.state_dir, "gallery", GALLERY_NAME)
+    gallery = os.path.join(device.frame_dir, "gallery", GALLERY_NAME)
     os.rename(gallery, gallery + ".hidden")
     try:
         context, page = _open(new_context, app, device, "/", viewport, "en", "light")

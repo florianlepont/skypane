@@ -153,6 +153,10 @@ def sha_of_file(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
+def _sha_or_none(path):
+    return sha_of_file(path) if os.path.exists(path) else None
+
+
 def fetch_bytes(url):
     with urllib.request.urlopen(url, timeout=10) as resp:
         return resp.read()
@@ -243,19 +247,21 @@ DIAG_PROBE_COLUMNS = ("diag_crash_stage", "diag_reset_reason", "diag_heap_min")
 def probe_effects(server, live, header, value):
     """Which stores and the log a single request header reaches."""
     battery_path = os.path.join(live.frame_dir, "battery_state.json")
+    # The firmware report is one file for the whole fleet, in the state root;
+    # it does not exist until the first report is written.
     report_path = os.path.join(live.state_dir, "firmware", "device_report.json")
-    before = (sha_of_file(battery_path), sha_of_file(report_path), len(server.stdout_text()))
+    before = (sha_of_file(battery_path), _sha_or_none(report_path), len(server.stdout_text()))
     assert server.display(live.token, {header: value})[0] == 200
     after_log = server.stdout_text()[before[2]:]
     return {
         "battery_state": sha_of_file(battery_path) != before[0],
-        "device_report": sha_of_file(report_path) != before[1],
+        "device_report": _sha_or_none(report_path) != before[1],
         "logged": ("%s=%s" % (header, value)) in after_log,
     }
 
 
 def history_effects(tmp_path, monkeypatch):
-    """Headers that store a wake or diagnostic column in a fleet (non-live)
+    """Headers that store a wake or diagnostic column in a fleet
     device's own history database; byos writes history only on that path."""
     monkeypatch.setenv("SKYPANE_SIM_HARDWARE", "1")
     fleet = seed_two_device_fleet(str(tmp_path), with_landscape=True)

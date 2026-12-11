@@ -16,6 +16,7 @@ from companion.test_device_helpers import SIM_ENV, start_fleet_app
 from companion import auth
 from server import fleet_db, fleet_migrate, history_db
 
+FIRST_NAME = "Orly frame"
 MARKUP_NAME = '<script>alert("x")</script> & Co'
 FRESH_TS_AGE_S = 60
 STALE_TS = "2026-01-01T00:00:00+00:00"
@@ -37,6 +38,8 @@ def _seed(fleet):
         with fleet_db.transaction(conn):
             conn.execute(
                 "UPDATE devices SET name = ? WHERE id = ?", (MARKUP_NAME, fleet.dev_b.id))
+            conn.execute(
+                "UPDATE devices SET name = ? WHERE id = ?", (FIRST_NAME, fleet.live.id))
     finally:
         conn.close()
 
@@ -149,16 +152,17 @@ def test_rows_order_and_status_words(fleet_app):
     _, _, page = _live_get(fleet_app, "/flights")
     _, rows = _rows(page)
     hrefs = [row.attrs["href"] for row in rows]
-    assert hrefs[0] == "/devices/%s/flights" % fleet.live.id
-    assert set(hrefs[1:]) == {
-        "/devices/%s/flights" % d.id for d in (fleet.dev_a, fleet.dev_b, fleet.landscape)}
+    assert set(hrefs) == {
+        "/devices/%s/flights" % d.id
+        for d in (fleet.live, fleet.dev_a, fleet.dev_b, fleet.landscape)}
     words = {
         row.attrs["href"]: row.select_one("span[role='img']").attrs["aria-label"]
         for row in rows}
     assert words["/devices/%s/flights" % fleet.dev_b.id] == "No contact"
     assert words["/devices/%s/flights" % fleet.landscape.id] == "Not seen yet"
     assert words["/devices/%s/flights" % fleet.dev_a.id] in ("Online", "Low battery")
-    names = [row.select_one(".frame-row__name").text().strip() for row in rows[1:]]
+    # Every frame, the first one included, is listed in name order.
+    names = [row.select_one(".frame-row__name").text().strip() for row in rows]
     assert names == sorted(names)
 
 
@@ -173,7 +177,7 @@ def test_row_links_keep_the_page_and_mark_the_current_frame(fleet_app):
     assert current == ["/devices/%s/flights" % fleet.dev_a.id]
 
 
-def test_live_frame_is_current_by_default_with_its_default_name(fleet_app):
+def test_the_addressed_frame_is_the_current_row_with_its_stored_name(fleet_app):
     _, _, page = _live_get(fleet_app, "/")
     _, rows = _rows(page)
     current = [row for row in rows if row.attrs.get("aria-current") == "true"]
@@ -258,10 +262,10 @@ def test_switch_redirects_to_the_same_page_under_the_device(fleet_app):
     assert (status, headers["Location"]) == (303, "/devices/%s/" % fleet.dev_b.id)
 
 
-def test_switch_to_live_redirects_to_the_live_frame_prefix(fleet_app):
+def test_switch_from_a_frame_page_redirects_to_the_chosen_frame_prefix(fleet_app):
     fleet = fleet_app.fleet
     status, headers, _ = _fleet_get(
-        fleet_app, "/devices/%s/flights?device=live" % fleet.dev_a.id)
+        fleet_app, "/devices/%s/flights?device=%s" % (fleet.dev_a.id, fleet.live.id))
     assert (status, headers["Location"]) == (
         303, "/devices/%s/flights" % fleet.live.id)
 
@@ -277,7 +281,7 @@ def test_switch_keeps_other_query_parameters(fleet_app):
 @pytest.mark.parametrize("value", [
     "d_00000000", "nope", "", "//evil.example", "https://evil.example/x",
     "%2F%2Fevil.example", "d_zzzzzzzz", "d_0123456789", "../x", "live%0d%0aX: y",
-    "LIVE"])
+    "live", "LIVE"])
 def test_switch_with_an_unknown_or_malformed_value_is_a_404(fleet_app, value):
     status, headers, page = _fleet_get(
         fleet_app, "/flights?device=" + urllib.parse.quote(value, safe="%"))

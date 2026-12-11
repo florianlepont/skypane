@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import animation_settle
 import pytest
 
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
 from companion.browser.test_browser_console_helpers import px, TEXT_PX
@@ -41,7 +42,7 @@ def _seed(state_dir):
     assert airline_default_types.set_default_type(
         state_dir, "transavia-france", "A320") == airline_default_types.SET_OK
     now = datetime.now(timezone.utc)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         for index, code in enumerate(("B38M",) + RARE):
             history_db.record_runway_event(
                 conn, ts=(now - timedelta(hours=index + 1)).isoformat(), hex="fm%04d" % index,
@@ -60,7 +61,7 @@ def _open(new_context, server, viewport, lang="fr", theme="light", path="/airlin
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(_SETTLED, timeout=15000)
     _expand(page)
     return context, page

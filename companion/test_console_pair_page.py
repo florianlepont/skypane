@@ -9,6 +9,7 @@ import pytest
 
 import fleet_console_support as fx
 import provisioned_fleet as pf
+from companion_app_server import InProcessAppServer
 from companion import prefs
 from server import fleet_db
 
@@ -23,10 +24,12 @@ def _english():
 
 
 @pytest.fixture
-def rig(app_server_in_process):
-    server = app_server_in_process
+def rig(tmp_path):
+    # The provisioned fleet is the whole user list: no default frame owner.
+    server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
     fleet = pf.provision_fleet(server.state_dir)
-    return server, fleet, fx.admin_cookie(server.state_dir)
+    yield server, fleet, fx.admin_cookie(server.state_dir)
+    server.stop()
 
 
 def _options(page):

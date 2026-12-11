@@ -27,9 +27,13 @@ GROUPS = {
 USER_EMAIL = "plain-user@example.test"
 
 
+def _seed_frame(state_dir):
+    seed_state_dir(state_dir)
+
+
 @pytest.fixture(scope="module")
 def server(module_app_server_factory):
-    return module_app_server_factory(seed=seed_state_dir, fake_providers=True)
+    return module_app_server_factory(seed=_seed_frame, fake_providers=True)
 
 
 def _open(new_context, server, viewport, lang, theme):
@@ -41,7 +45,7 @@ def _open(new_context, server, viewport, lang, theme):
          "sameSite": "Strict"},
         {"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
-    page.goto(server.base_url() + PAGE)
+    page.goto(server.url(PAGE))
     page.locator("h1").wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page

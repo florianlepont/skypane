@@ -37,7 +37,7 @@ def _attr(fragment, name):
 
 def _post(server, session, path, **fields):
     return http_request(
-        server.base_url() + path, method="POST", cookie=session,
+        server.url(path), method="POST", cookie=session,
         data=with_csrf(session, fields))
 
 
@@ -181,7 +181,8 @@ def test_rename_post_stores_every_prefix_and_carries_the_artwork(make_app_server
     session = login(server)
     status, headers, _ = _post(
         server, session, "/airlines/rename", airline="Transavia France", airline_name="  Transavia ")
-    assert status == 303 and urllib.parse.urlsplit(headers["Location"]).path == "/airlines/manage"
+    assert status == 303 and urllib.parse.urlsplit(headers["Location"]).path == (
+        "/devices/%s/airlines/manage" % server.frame_id)
     assert _flash(headers)["flash"] == [airline_sheet.FLASH_RENAMED]
     stored = name_overrides.load_name_overrides(server.state_dir)
     assert {p: e["airline_name"] for p, e in stored.items()} == {"TFV": "Transavia", "TVF": "Transavia"}
@@ -189,15 +190,15 @@ def test_rename_post_stores_every_prefix_and_carries_the_artwork(make_app_server
         copied = illustrations.override_path_for_key("transavia" + suffix, server.state_dir)
         assert os.path.isfile(copied)
         assert os.path.isfile(illustrations.illustration_path_for_key("transavia-france" + suffix))
-    status, _, body = http_request(server.base_url() + "/illustration/transavia.png", cookie=session)
+    status, _, body = http_request(server.url("/illustration/transavia.png"), cookie=session)
     assert status == 200 and body.startswith(b"\x89PNG")
     upload, upload_type = with_csrf_part(
         session, *cah.encode_multipart(b"x"))
     status, _, _ = http_request(
-        server.base_url() + "/illustration/transavia-a320.png", method="POST", cookie=session,
+        server.url("/illustration/transavia-a320.png"), method="POST", cookie=session,
         data=upload, content_type=upload_type)
     assert status != 404
-    page = http_request(server.base_url() + "/airlines/manage", cookie=session)[2].decode()
+    page = http_request(server.url("/airlines/manage"), cookie=session)[2].decode()
     assert "Reset to the original name" in _card(page, "Transavia")
 
 
@@ -276,10 +277,10 @@ def test_rename_to_the_builtin_name_and_reset_both_remove_the_override(make_app_
         status, headers, _ = _post(server, session, "/airlines/rename/reset", airline="Air France")
         assert status == 303 and _flash(headers)["flash"] == [airline_sheet.FLASH_RENAME_RESET]
     assert name_overrides.load_name_overrides(server.state_dir) == {}
-    page = http_request(server.base_url() + "/airlines/manage", cookie=session)[2].decode()
+    page = http_request(server.url("/airlines/manage"), cookie=session)[2].decode()
     assert 'name="airline_name" value="Air France"' in _card(page, "Air France")
     assert "Reset to the original name" not in _card(page, "Air France")
-    assert http_request(server.base_url() + "/illustration/air-france.png", cookie=session)[0] == 200
+    assert http_request(server.url("/illustration/air-france.png"), cookie=session)[0] == 200
     status, headers, _ = _post(server, session, "/airlines/rename/reset", airline="Nobody Air")
     assert _flash(headers)["flash"] == [airline_sheet.FLASH_RENAME_STALE]
 
@@ -309,7 +310,7 @@ def test_flights_and_home_show_stored_flights_under_the_new_name_and_reset_resto
 
     from server import history_db
     server = make_app_server(fake_providers=True)
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         history_db.record_runway_event(
             conn, ts="2026-01-01T10:00:00+00:00", hex="abc", callsign="AFR123", aircraft_type="A320",
             confirmed_state="departing", corroborated=True, route_source="fresh_hit",
@@ -318,14 +319,14 @@ def test_flights_and_home_show_stored_flights_under_the_new_name_and_reset_resto
     session = login(server)
 
     def pages():
-        return [http_request(server.base_url() + path, cookie=session)[2].decode()
+        return [http_request(server.url(path), cookie=session)[2].decode()
                 for path in ("/flights", "/")]
 
     _post(server, session, "/airlines/rename", airline="Air France", airline_name="Skyline Air")
     flights_page, home_page = pages()
     assert "Skyline Air" in flights_page
     assert "Skyline Air" in home_page
-    with history_db.open_db(server.state_dir) as conn:
+    with history_db.open_db(server.frame_dir) as conn:
         assert history_db.recent_runway_events(conn)[0]["airline"] == "Air France"
     _post(server, session, "/airlines/rename/reset", airline="Air France")
     for page in pages():

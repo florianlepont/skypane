@@ -199,8 +199,8 @@ def test_the_route_needs_an_administrator(server):
     assert plain_user == 404
 
 
-def _seeded_fleet(server, legacy_live=False):
-    fleet = provision_fleet(server.state_dir, legacy_live=legacy_live)
+def _seeded_fleet(server):
+    fleet = provision_fleet(server.state_dir)
     when = NOW - timedelta(days=3)
     _seed_at(device_dir(server.state_dir, fleet.a1), [when, when + timedelta(hours=1)])
     _seed_at(device_dir(server.state_dir, fleet.b1), [when])
@@ -221,7 +221,9 @@ def test_no_parameter_streams_the_whole_fleet_audited_as_fleet(server):
     data, end = _lines(body)
     assert status == 200
     assert {line["frame"] for line in data} == {fleet.a1, fleet.b1}
-    assert end == {"kind": "end", "rows": 3, "frames": 5, "errors": 0}
+    # The provisioned frames plus the server's default frame; only two of
+    # them hold readings.
+    assert end == {"kind": "end", "rows": 3, "frames": 6, "errors": 0}
     assert headers["Content-Disposition"] == (
         'attachment; filename="battery-history-fleet.ndjson"')
     rows = _audit_rows(server)

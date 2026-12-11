@@ -62,7 +62,7 @@ def test_empty_state_headings_use_the_emphasis_scale(new_context, server, viewpo
         page = context.new_page()
         _login(page, server.base_url())
         for path in PAGES:
-            page.goto(server.base_url() + path)
+            page.goto(server.url(path))
             _set_ui_theme(page, theme)
             measured = page.evaluate(_MEASURE)
             assert measured["blocks"], "%s shows no empty state" % path
@@ -84,7 +84,7 @@ def test_a_page_level_empty_state_does_not_touch_the_edge(new_context, server):
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/audit")
+        page.goto(server.url("/audit"))
         block = page.evaluate(_MEASURE)["blocks"][0]
         assert block["padLeft"] >= 12, block
     finally:

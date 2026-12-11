@@ -9,7 +9,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
-from server import device_config
+from server import device_config, device_dirs
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, _login
 from companion.browser.test_browser_console_helpers import tap_floor
 
@@ -33,9 +33,15 @@ _RECT = (
 BAR = "[data-dirty-bar]"
 
 
+def _frame_dir(server, device_id):
+    """The directory of one frame of the seeded fleet."""
+    return device_dirs.resolve_state_dir(
+        server.state_dir, device_dirs.state_path_for(device_id))
+
+
 def _open(new_context, server, viewport, lang):
     seed = fx.seed_fleet(server.state_dir)
-    device_config.save_device_config(server.state_dir, wake_interval_s=600)
+    device_config.save_device_config(_frame_dir(server, seed.live_id), wake_interval_s=600)
     context = new_context(viewport=viewport)
     context.add_cookies([{
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])

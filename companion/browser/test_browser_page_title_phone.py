@@ -15,11 +15,16 @@ from companion.browser.test_browser_console_helpers import on_console_desktop
 pytestmark = pytest.mark.browser
 
 ROUTES = (
-    "/", "/display", "/flights", "/airlines", "/fleet?frame=live&view=battery",
-    "/fleet?frame=live&tab=settings", "/update")
+    "/", "/display", "/flights", "/airlines", "/fleet?frame={frame}&view=battery",
+    "/fleet?frame={frame}&tab=settings", "/update")
 # Distance from the bottom of the app bar (or of the space strip under it) to the top of the title: 16px bar margin + 16px
 # content padding.
 PHONE_TITLE_GAP_MAX = 32
+
+
+def _seed_frame(state_dir):
+    """The shared seed, written into the default frame's own directory."""
+    seed_state_dir(state_dir)
 
 
 def _title_state(page):
@@ -56,7 +61,7 @@ def test_page_title_is_visible_on_every_page_and_close_to_the_app_bar(
     """every page has its single non-empty h1 and shows its title at full size at 390, 360 and
     1280 (on Home it is the frame name in the hero); on a phone a visible h1 starts within
     PHONE_TITLE_GAP_MAX of the app bar; no page overflows sideways"""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context(viewport=viewport, color_scheme=scheme)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang,
                           "url": server.base_url()}])
@@ -64,8 +69,9 @@ def test_page_title_is_visible_on_every_page_and_close_to_the_app_bar(
         page = context.new_page()
         _login(page, server.base_url())
         phone = viewport["width"] < 960
-        for route in ROUTES:
-            page.goto(server.base_url() + route)
+        for template in ROUTES:
+            route = template.format(frame=server.frame_id)
+            page.goto(server.url(route))
             page.locator("main").wait_for(state="visible")
             # The page header enters with a short rise: measure once it has landed.
             page.wait_for_function(

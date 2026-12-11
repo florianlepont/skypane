@@ -89,7 +89,7 @@ def page(new_context, server):
     context = new_context()
     page = context.new_page()
     # Any same-origin document will do: the modules are imported by URL.
-    page.goto(server.base_url() + "/static/style.css")
+    page.goto(server.url("/static/style.css"))
     return page
 
 

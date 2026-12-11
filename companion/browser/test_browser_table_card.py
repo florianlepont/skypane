@@ -32,7 +32,9 @@ USERS = {
     "head": "table.users-table thead th.users-col--user",
     "last_row": "table.users-table tbody tr.users-row:last-child",
     "last_cell": "table.users-table tbody tr.users-row:last-child .users-cell--user",
-    "first_row": "table.users-table tbody tr.users-row:nth-child(2)",
+    # The first row is the default frame's owner; the signed-in administrator's own row (the
+    # second) has no menu.
+    "first_row": "table.users-table tbody tr.users-row:nth-child(1)",
     "menu": "details.row-menu",
     "clips": True,
 }
@@ -137,7 +139,7 @@ def _open(new_context, server, table, viewport, lang="en", theme="light", **cont
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + table["route"])
+    page.goto(server.url(table["route"]))
     page.locator(table["card"]).wait_for(state="visible")
     if theme is not None:
         _set_ui_theme(page, theme)

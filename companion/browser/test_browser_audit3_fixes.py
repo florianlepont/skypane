@@ -4,6 +4,7 @@ the Flights picture dialog as one panel, the phone tab bar, a single-line entity
 the Users table's addresses and the quiet-hours times in a 12-hour browser."""
 import animation_settle
 import pytest
+
 import fleet_console_support as fx
 from companion_app_server import session_cookie_for_state_dir
 from skypane_two_device_fleet import OWNER_EMAIL
@@ -15,13 +16,20 @@ from server import fleet_db, fleet_ops, hardware
 
 pytestmark = pytest.mark.browser
 
+
 LONG_NAME = "Maison de campagne chez Tante Marguerite-Louise"
 _COMPLETE = "() => document.readyState === 'complete'"
 _ANIMATIONS_DONE = animation_settle.ANIMATIONS_DONE
 
 
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _seed(fleet):
-    seed_state_dir(fleet.live.state_dir)
+    seed_state_dir(fleet.live.state_dir, frame=fleet.live.frame_dir)
     conn = fleet_db.connect(fleet.live.state_dir)
     try:
         fleet_db.rename_device(conn, fleet.live.id, LONG_NAME)
@@ -271,7 +279,7 @@ def test_without_scripts_every_artwork_upload_form_has_a_visible_44px_submit_but
     from companion.browser.test_browser_ux_helpers import _no_js_page
     server = make_app_server(seed=seed_state_dir, fake_providers=True)
     with _no_js_page(
-            new_context, server.base_url(), "/airlines/manage?types=all",
+            new_context, server.base_url(), _page_path(server, "/airlines/manage?types=all"),
             viewport={"width": 1280, "height": 900}, reduced_motion="reduce") as page:
         page.locator("form.airlines-art").first.wait_for(state="attached")
         page.evaluate("() => document.querySelectorAll('details').forEach(d => { d.open = true; })")

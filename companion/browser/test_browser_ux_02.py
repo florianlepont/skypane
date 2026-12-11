@@ -16,6 +16,7 @@ parametrized rather than looped.
 """
 import pytest
 
+
 from companion import auth, layout
 from server import device_config
 from companion.browser.test_browser_ux_helpers import (
@@ -26,6 +27,12 @@ from companion.browser.test_browser_ux_helpers import (
 )
 
 pytestmark = pytest.mark.browser
+
+
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
 
 
 @pytest.fixture(scope="module")
@@ -54,7 +61,7 @@ def test_both_dialogs_fade_in_and_leave_nothing_behind(new_context, server, rout
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + route)
+        page.goto(server.url(route))
         page.wait_for_load_state("networkidle")
         if page.query_selector(trigger_sel) is None:
             raise AssertionError(
@@ -155,7 +162,7 @@ def test_the_live_preview_crossfade_settles_correct_through_its_own_listener(new
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
         target = page.evaluate(
             "() => { const row = document.querySelector("
@@ -226,7 +233,7 @@ def test_images_hold_their_place_before_they_arrive(new_context, server):
                 _login(page, server.base_url())
                 held = []
                 page.route(url_glob, lambda route: held.append(route))
-                page.goto(server.base_url() + route_path, wait_until="domcontentloaded")
+                page.goto(server.url(route_path), wait_until="domcontentloaded")
                 for opener in openers:
                     page.click(opener)
                 page.wait_for_selector(img_sel, state="attached")
@@ -298,7 +305,7 @@ def test_login_card_sign_in_link_is_a_full_width_44px_target(new_context, server
         context = new_context(viewport={"width": width, "height": 844})
         try:
             page = context.new_page()
-            page.goto(server.base_url() + "/login")
+            page.goto(server.url("/login"))
             link = page.locator("a.login-signin").bounding_box()
             heading = page.locator(".login-card h1").bounding_box()
             if not link or not heading:
@@ -327,7 +334,7 @@ def test_navigation_omits_redundant_state_and_preserves_current_route(
         _login(page, base_url)
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-        page.goto(base_url + "/fleet")
+        page.goto(server.url("/fleet"))
         page.wait_for_load_state("networkidle")
         assert page.locator(".dashboard-sidebar .nav-status").count() == 0
         assert page.locator('.sidebar-nav a[href="/fleet"][aria-current="page"]').count() == 1
@@ -340,7 +347,7 @@ def test_navigation_omits_redundant_state_and_preserves_current_route(
         _login(page, base_url)
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-        page.goto(base_url + "/fleet")
+        page.goto(server.url("/fleet"))
         page.wait_for_load_state("networkidle")
         assert page.locator("header.site-header .nav-status").count() == 0
         current = page.locator('.tab-bar a[href="/fleet"][aria-current="page"]')
@@ -362,7 +369,7 @@ def test_theme_choices_fit_and_submit_from_narrow_preferences(
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
         _login(page, base_url)
-        page.goto(base_url + "/account")
+        page.goto(server.url("/account"))
         page.wait_for_load_state("networkidle")
         form = page.locator('.pref-row form[action="/ui-theme"]')
         form.wait_for(state="visible")
@@ -426,7 +433,7 @@ def test_the_dirty_bar_never_overlaps_the_tab_bar_sidebar_or_the_pages_last_elem
         _login(page, base_url)
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-        page.goto(base_url + "/display")
+        page.goto(server.url("/display"))
         page.wait_for_load_state("networkidle")
         current = page.eval_on_selector('input[name="theme"]:checked', "el => el.value")
         other = next(t for t in device_config.THEME_IDS if t != current)
@@ -550,7 +557,7 @@ def test_home_paints_nothing_outside_the_viewport_or_its_cards(new_context, serv
         _login(page, base_url)
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-        page.goto(base_url + "/")
+        page.goto(server.url("/"))
         page.locator(".home-flight").first.wait_for(state="visible")
         seen = page.evaluate(probe)
         if page.viewport_size["width"] != width:
@@ -593,7 +600,7 @@ def test_home_prioritises_the_frame_signal_and_keeps_its_actions_usable(
         _login(page, base_url)
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-        page.goto(base_url + "/")
+        page.goto(server.url("/"))
         page.locator(".home-state").wait_for(state="visible")
         hierarchy = page.evaluate(
             "() => ({"
@@ -665,7 +672,7 @@ def test_recent_flight_callsigns_are_never_starved(new_context, server, width, l
         _login(page, base_url)
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-        page.goto(base_url + "/")
+        page.goto(server.url("/"))
         page.locator("figure.home-strip__tile").first.wait_for(state="visible")
         seen = page.evaluate(probe)
         if page.viewport_size["width"] != width:
@@ -732,7 +739,7 @@ def test_health_tables_fit_their_wraps_with_every_disclosure_open(new_context, s
         _login(page, base_url)
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-        page.goto(base_url + "/fleet?frame=live&view=battery")
+        page.goto(server.url("/fleet?frame=%s&view=battery" % server.frame_id))
         page.locator(".battery-readings table").first.wait_for(state="attached")
         seen = page.evaluate(probe)
         if page.viewport_size["width"] != width:
@@ -859,11 +866,12 @@ def test_every_disclosure_on_every_page_opens_without_overflow(new_context, serv
     # `<details class="tab-bar__more">` every authenticated page renders. /flights carries no
     # disclosure of its own: its rows expose a direct picture action instead.
     # Personalisation is four views: the Look view (the arrivals "Change" table), Special looks
-    # (the add disclosure) and Calendar (its look's "Change" table), each with the shared tab bar one.
-    pages = (("/", 1), ("/display", 2), ("/display/special-looks", 2),
-             ("/display/calendar", 2),
+    # (its add control is a link, so only the shared one) and Calendar (its look's "Change" table appears only for a connected calendar, which this
+    # fixture has none of), each with the shared tab bar one.
+    pages = (("/", 1), ("/display", 2), ("/display/special-looks", 1),
+             ("/display/calendar", 1),
              ("/flights", 1),
-             ("/airlines", 1), ("/fleet", 0), ("/fleet?frame=live&view=battery", 1), ("/fleet?view=system", 1))
+             ("/airlines", 1), ("/fleet", 0), ("/fleet?frame=%s&view=battery" % server.frame_id, 1), ("/fleet?view=system", 1))
     base_url = server.base_url()
     context = new_context(
         viewport={"width": width, "height": 844}, reduced_motion="reduce")
@@ -876,7 +884,7 @@ def test_every_disclosure_on_every_page_opens_without_overflow(new_context, serv
         # unauthenticated page — after _login() below, /login is a 303 to /. It renders no nav
         # and carries no <details> at all, so its own "this measured something" guard is the
         # password field, not a disclosure count.
-        page.goto(base_url + "/login")
+        page.goto(server.url("/login"))
         page.locator("a.login-signin").wait_for(state="visible")
         seen = page.evaluate(_DISCLOSURE_SWEEP_PROBE)
         if page.viewport_size["width"] != width:
@@ -886,7 +894,7 @@ def test_every_disclosure_on_every_page_opens_without_overflow(new_context, serv
 
         _login(page, base_url)
         for route, want in pages:
-            page.goto(base_url + route)
+            page.goto(server.url(route))
             page.locator("main").first.wait_for(state="visible")
             seen = page.evaluate(_DISCLOSURE_SWEEP_PROBE)
             where = "%s at %dpx/%s" % (route, width, lang)
@@ -960,7 +968,7 @@ def test_view_transition_names_are_unique_on_every_route(page, server):
     base_url = server.base_url()
     _login(page, base_url)
     for route in VIEW_TRANSITION_ROUTES:
-        page.goto(base_url + route)
+        page.goto(server.url(route))
         page.locator("main").first.wait_for(state="visible")
         seen = page.evaluate(probe)
         if seen["elements"] < 20:
@@ -1050,7 +1058,7 @@ def test_the_view_transition_is_off_under_reduced_motion(new_context, server, re
     try:
         page = context.new_page()
         _login(page, base_url)
-        page.goto(base_url + "/")
+        page.goto(server.url("/"))
         page.locator("main").first.wait_for(state="visible")
         found = page.evaluate(probe)
         where = ("a reduced_motion='reduce' context" if reduced
@@ -1107,7 +1115,7 @@ def _retired_relative_age_ticks_in_a_real_tab(page, server):
     """
     base_url = server.base_url()
     _login(page, base_url)
-    page.goto(base_url + "/fleet")
+    page.goto(server.url("/fleet"))
     page.locator(FRESHNESS_AGE).first.wait_for(state="attached")
     first = page.eval_on_selector(FRESHNESS_AGE, "el => el.textContent")
     # The server-rendered floor: the element already reads something
@@ -1173,7 +1181,7 @@ def _retired_hidden_tab_does_no_work_and_catches_up_on_return(page, server):
     # listener and its own document.hidden reads, unmodified.
     base_url = server.base_url()
     _login(page, base_url)
-    page.goto(base_url + "/fleet")
+    page.goto(server.url("/fleet"))
     page.locator(FRESHNESS_AGE).first.wait_for(state="attached")
     read = "() => document.querySelector(%r).textContent" % FRESHNESS_AGE
     # Control first: without this the check passes on a page whose element never changes for
@@ -1233,7 +1241,7 @@ def _retired_relative_age_is_server_rendered_and_static_without_scripts(new_cont
     # Needs the UI-language cookie set before the first navigation, which is what
     # _no_js_page()'s own `cookies` parameter is for.
     with _no_js_page(
-            new_context, base_url, "/fleet",
+            new_context, base_url, _page_path(server, "/fleet"),
             viewport=VIEWPORT_MIN_SUPPORTED,
             cookies=[{
                 "name": auth.UI_LANG_COOKIE_NAME,

@@ -45,15 +45,15 @@ _BANNER_TO_SEVERITY = {b"warn": "warn", b"error": "error"}
 
 
 def _seed_warn_scenario(state_dir):
-    """A device check-in 600s stale - past the default warn floor (300s,
-    `wake.STALE_WARN_FLOOR_S`) but well under the default error floor
-    (1200s) - with a fresh pipeline run, so the resulting severity comes
-    from the device state alone. Verified empirically (not asserted
+    """A device check-in an hour stale - past the warn limit of a frame on
+    the default 15-minute wake interval but well under its error limit -
+    with a fresh pipeline run, so the resulting severity comes from the
+    device state alone. Verified empirically (not asserted
     against wake.py's own thresholds a second time here) to resolve to
     "warn" via `health_page.health_signals()`.
     """
     now = datetime.now(timezone.utc)
-    stale_ts = (now - timedelta(seconds=600)).isoformat()
+    stale_ts = (now - timedelta(seconds=3600)).isoformat()
     with history_db.open_db(state_dir) as conn:
         history_db.record_device_health(
             conn, ts=stale_ts, battery_mv=4200, fw_version="1.0.0",
@@ -169,7 +169,7 @@ def test_health_markup_builds_only_on_the_fleet_page(app_server_in_process, monk
     builds exactly one; health_signals runs
     exactly once on every one of the six tab routes, whether or not the route reads markup"""
     server = app_server_in_process
-    efficiency_probe.seed_history(server.state_dir)
+    efficiency_probe.seed_history(server.frame_dir)
     session = login(server)
 
     real_health_signals = health_signals.health_signals
@@ -201,7 +201,7 @@ def test_health_markup_builds_only_on_the_fleet_page(app_server_in_process, monk
         signals_calls.clear()
         state_calls.clear()
         # A frame is chosen: the bare /fleet landing is the neutral pane and builds only the shell context.
-        url = "/fleet?frame=live" if route == "/fleet" else route
+        url = "/fleet?frame=%s" % server.frame_id if route == "/fleet" else route
         status, _headers, _body = http_request(server.url(url), cookie=session)
         assert status == 200, "expected 200 from GET %s, got %d" % (url, status)
         # The Fleet page builds two contexts: the shell's (nav dot) and the selected frame's.
@@ -220,7 +220,7 @@ def test_nav_dot_shows_warn_on_the_frame_and_the_system_view_carries_none(app_se
     while the personal /flights navigation carries none, and on
     the System view of /fleet neither the nav dot nor the banner reports the frame's fault"""
     server = app_server_in_process
-    _seed_warn_scenario(server.state_dir)
+    _seed_warn_scenario(server.frame_dir)
     session = login(server)
 
     status, _headers, body = http_request(server.url(layout.FLIGHTS_ROUTE), cookie=session)
@@ -255,7 +255,7 @@ def test_404_severity_is_authenticated_only_and_never_builds_markup(
     sourced from health_signals() alone (health_state_from_signals() never runs for an error page); unauthenticated -> 404,
     health_signals() never runs either, so Health's warn/error state never leaks pre-auth"""
     server = app_server_in_process
-    _seed_warn_scenario(server.state_dir)
+    _seed_warn_scenario(server.frame_dir)
     session = login(server)
 
     real_health_signals = health_signals.health_signals
@@ -318,7 +318,7 @@ def test_expensive_registries_load_lazily_at_most_once_per_request(
     all, while gallery_entries runs exactly once (history_page.py itself reads
     ctx.gallery_entries)"""
     server = app_server_in_process
-    efficiency_probe.seed_history(server.state_dir)
+    efficiency_probe.seed_history(server.frame_dir)
     session = login(server)
 
     real_gallery = page_context.gallery_entries
@@ -387,7 +387,8 @@ def test_a_database_fault_degrades_every_page_to_200_instead_of_500ing(
     def _raising_connect(*args, **kwargs):
         # Only the history database is faulted; the session store (fleet.db)
         # keeps working so the request is still authenticated.
-        if str(args[0]).endswith("fleet.db"):
+        # (the read-only connection names it as a URI with a query suffix)
+        if "fleet.db" in str(args[0]):
             return real_connect(*args, **kwargs)
         raise sqlite3.OperationalError("database unavailable (fault injected for this test)")
 

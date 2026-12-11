@@ -10,6 +10,7 @@ import re
 
 import animation_settle
 import pytest
+from skypane_default_frame import frame_dir
 
 from companion import auth
 from companion.browser.test_browser_airline_helpers import seed_airline_editor
@@ -38,7 +39,7 @@ def _seed(state_dir):
     manual_resolutions.add_entry(state_dir, "ZPH", "Zephyr Air")
     now = datetime.now(timezone.utc)
     number = 0
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         for airline, code, count in SIGHTINGS:
             for _ in range(count):
                 number += 1
@@ -53,7 +54,7 @@ def _open(new_context, server, size, lang="en", theme="light"):
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/airlines/manage")
+    page.goto(server.url("/airlines/manage"))
     page.wait_for_function(_SETTLED, timeout=15000)
     return context, page
 
@@ -193,7 +194,9 @@ def test_the_menu_of_a_hand_named_airline_opens_from_its_header(new_context, mak
 
 def test_without_a_script_every_row_has_a_plain_upload_form(new_context, make_app_server):
     server = make_app_server(seed=_seed, fake_providers=True)
-    with _no_js_page(new_context, server.base_url(), "/airlines/manage", viewport=VIEWPORT_DESKTOP) as page:
+    with _no_js_page(
+            new_context, server.base_url(), server.url("/airlines/manage")[len(server.base_url()):],
+            viewport=VIEWPORT_DESKTOP) as page:
         rows = page.locator(ITEM)
         assert rows.count() > 0
         for index in range(rows.count()):

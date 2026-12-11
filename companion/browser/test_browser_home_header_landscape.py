@@ -57,13 +57,13 @@ def _write_gallery_picture(directory, size):
 
 def _seed(fleet):
     _write_gallery_picture(fleet.landscape.state_dir, (800, 480))
-    _write_gallery_picture(fleet.live.state_dir, (1200, 1600))
+    _write_gallery_picture(fleet.live.frame_dir, (1200, 1600))
     stamp = datetime.now(timezone.utc) - timedelta(minutes=1)
-    for device in (fleet.landscape, fleet.live):
+    for directory in (fleet.landscape.state_dir, fleet.live.frame_dir):
         device_config.save_device_config(
-            device.state_dir, display_enabled=True, quiet_hours_enabled=False,
+            directory, display_enabled=True, quiet_hours_enabled=False,
             wake_interval_s=300)
-        with history_db.open_db(device.state_dir) as conn:
+        with history_db.open_db(directory) as conn:
             history_db.record_device_health(
                 conn, stamp.isoformat(), battery_mv=4100, fw_version="1.0.0",
                 boot_reason="wake", rssi="-60")

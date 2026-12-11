@@ -95,7 +95,7 @@ def test_the_text_of_every_chip_pill_and_button_is_centred_in_its_box(
     context = new_context(viewport=viewport)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
     if lopsided:
         page.add_style_tag(content=_LOPSIDED_FONT)

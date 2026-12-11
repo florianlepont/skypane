@@ -34,14 +34,18 @@ _READ_SKY = """() => {
 _SET_THEME = "theme => document.documentElement.setAttribute('data-ui-theme', theme)"
 
 
+def _seed_frame(state_dir):
+    seed_state_dir(state_dir)
+
+
 def _open(new_context, make_app_server, hour, viewport=VIEWPORT_DESKTOP, route="/", **context_args):
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context(viewport=viewport, **context_args)
     page = context.new_page()
     # The viewer's local hour is the only clock input the sky reads.
     page.add_init_script("Date.prototype.getHours = function () { return %d; };" % hour)
     _login(page, server.base_url())
-    page.goto(server.base_url() + route)
+    page.goto(server.url(route))
     page.wait_for_load_state("load")
     page.locator("main").wait_for(state="visible")
     return page
@@ -96,11 +100,11 @@ def test_dark_is_one_ink_gradient_at_any_hour(new_context, make_app_server, hour
 
 def test_the_background_is_identical_with_and_without_script(new_context, make_app_server):
     """no script is needed for the background and there is no first-paint colour swap"""
-    server = make_app_server(seed=seed_state_dir, fake_providers=True)
+    server = make_app_server(seed=_seed_frame, fake_providers=True)
     context = new_context(viewport=VIEWPORT_DESKTOP, color_scheme="light", java_script_enabled=False)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/")
+    page.goto(server.url("/"))
     page.evaluate(_SET_THEME, "light")
     assert [stop.upper() for stop in page.evaluate(_READ_SKY)["stops"]] == LIGHT_STOPS
 

@@ -29,6 +29,12 @@ _ACTIVE_IN = (
 _FIT = "d => ({sw: d.scrollWidth, cw: d.clientWidth})"
 
 
+def _page_path(server, route):
+    """`route` as the path the server answers for a frame's page, for helpers that join a base
+    address and a path themselves."""
+    return server.url(route)[len(server.base_url()):]
+
+
 def _slug(frame_id):
     return frame_id.lower().replace("_", "-")
 
@@ -48,7 +54,7 @@ def _open(new_context, server, viewport=VIEWPORT_DESKTOP, lang="en", scheme="lig
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + "/fleet?tab=access&frame=" + seed.owned_id)
+    page.goto(server.url("/fleet?tab=access&frame=" + seed.owned_id))
     page.locator("main").wait_for(state="visible")
     _set_ui_theme(page, scheme)
     return context, page, seed
@@ -88,7 +94,7 @@ def test_pair_a_frame_in_three_actions_from_the_pending_card(new_context, app_se
     server = app_server_in_process
     context, page, seed = _open(new_context, server)
     try:
-        page.goto(server.base_url() + "/fleet?frame=" + seed.pending_id)
+        page.goto(server.url("/fleet?frame=" + seed.pending_id))
         page.locator("a[href='/fleet/pair/%s']" % seed.pending_id).click()  # 1
         page.wait_for_url("**/fleet/pair/%s" % seed.pending_id)
         page.select_option("#pair-owner", label=fx.OWNER_EMAIL)  # 2
@@ -115,7 +121,7 @@ def test_a_wrong_code_shows_the_page_again_with_the_typed_value(
     _seed(server)
     context, page = _plain_user_page(new_context, server)
     try:
-        page.goto(server.base_url() + "/pair-frame")
+        page.goto(server.url("/pair-frame"))
         page.fill("#pair-code", "kkkk-2222")
         page.locator("form.pair-form button[type=submit]").click()
         page.wait_for_url("**/pair-frame?refused=1*")
@@ -356,7 +362,7 @@ def test_the_reactivation_question_sits_close_and_the_confirmation_explains_the_
     server = app_server_in_process
     context, page, seed = _open(new_context, server, viewport=viewport, lang=lang)
     try:
-        page.goto(server.base_url() + "/fleet?frame=" + seed.retired_id)
+        page.goto(server.url("/fleet?frame=" + seed.retired_id))
         page.locator("main").wait_for(state="visible")
         page.locator(".fleet-other a.fleet-action-button").click()
         dialog = page.locator("#dlg-reactivate-%s" % _slug(seed.retired_id))
@@ -387,11 +393,11 @@ def test_the_prepare_button_leads_to_prepare_a_frame_and_pairing_works_without_s
         new_context, app_server_in_process):
     server = app_server_in_process
     seed = _seed(server)
-    with _no_js_page(new_context, server.base_url(), "/fleet",
+    with _no_js_page(new_context, server.base_url(), _page_path(server, "/fleet"),
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.locator(_PREPARE_BUTTON).click()
         page.wait_for_url("**/fleet/prepare")
-        page.goto(server.base_url() + "/fleet/pair/" + seed.pending_id)
+        page.goto(server.url("/fleet/pair/" + seed.pending_id))
         page.select_option("#pair-owner", label=fx.OWNER_EMAIL)
         page.locator("form.pair-console button[type=submit]").click()
         page.wait_for_url("**/fleet?frame=*")
@@ -408,7 +414,7 @@ def test_the_no_script_dismiss_link_returns_to_the_page_and_delete_history_posts
     server = app_server_in_process
     seed = _seed(server)
     with _no_js_page(new_context, server.base_url(),
-                     "/fleet?tab=access&frame=" + seed.owned_id,
+                     _page_path(server, "/fleet?tab=access&frame=" + seed.owned_id),
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         dialog_id = "#dlg-delete-history-%s" % _slug(seed.owned_id)
         page.locator(_DELETE_LINK).click()
@@ -441,7 +447,7 @@ def test_dialogs_fit_and_every_control_is_44px(
                 ("dlg-factory-reset-%s" % slug, (
                     "a.btn--danger", "a.modal__dismiss", "a.modal__close"))):
             if not page.locator("a[href='#%s']" % dialog_id).is_visible():
-                page.goto(server.base_url() + "/fleet?tab=access&frame=" + seed.owned_id)
+                page.goto(server.url("/fleet?tab=access&frame=" + seed.owned_id))
             page.locator("a[href='#%s']" % dialog_id).click()
             dialog = page.locator("#" + dialog_id)
             assert dialog.evaluate("d => d.open"), where
@@ -454,7 +460,7 @@ def test_dialogs_fit_and_every_control_is_44px(
             assert "mono" not in title.lower()
             page.keyboard.press("Escape")
             assert not dialog.evaluate("d => d.open")
-        page.goto(server.base_url() + "/fleet")
+        page.goto(server.url("/fleet"))
         open_pair_page(page, seed.pending_id)
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         for control in (

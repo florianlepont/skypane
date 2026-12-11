@@ -14,7 +14,7 @@ from companion.ui import nav as ui_nav
 
 FRAME = device_scope.Device(
     id="abc123", name="Kitchen", hardware_type="x", state_path="devices/abc123",
-    state_dir="", is_live=False)
+    state_dir="")
 
 
 @pytest.fixture(autouse=True)

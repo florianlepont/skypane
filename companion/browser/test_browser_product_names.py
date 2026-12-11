@@ -46,7 +46,7 @@ def _open(new_context, server, path, viewport, lang, scheme):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function("() => document.readyState === 'complete'", timeout=15000)
     _set_ui_theme(page, scheme)

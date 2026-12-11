@@ -22,7 +22,9 @@ from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _set_ui_theme, seed_state_dir)
 from place_map_support import Hosts, seed as _place_seed
-from server import airports, device_config, history_db
+from skypane_default_frame import frame_dir
+from companion_app_server import TEST_ADMIN_EMAIL, session_cookie_for_state_dir
+from server import airports, device_config, device_dirs, fleet_db, hardware, history_db
 from server.plane import illustrations, manual_resolutions, name_overrides
 
 pytestmark = pytest.mark.browser
@@ -49,7 +51,7 @@ def _page(new_context, server, path, viewport, lang="en", theme="light", cookies
         *cookies])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(_COMPLETE, timeout=15000)
     _set_ui_theme(page, theme)
@@ -59,7 +61,7 @@ def _page(new_context, server, path, viewport, lang="en", theme="light", cookies
 def _airline_seed(state_dir):
     seed_state_dir(state_dir)
     now = datetime.now(timezone.utc)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         for index, code in enumerate(("A320", "A320", "B738")):
             history_db.record_runway_event(
                 conn, ts=(now - timedelta(days=index + 1)).isoformat(), hex="tv%04d" % index,
@@ -76,6 +78,29 @@ def _airline_seed(state_dir):
                 "last_seen": "2026-01-02T00:00:00+00:00", "example_callsign": "XYZ123"}})
 
 
+def _flight_seed(state_dir):
+    vp.seed_flight_card_variety(frame_dir(state_dir))
+
+
+def _two_frames_seed(state_dir):
+    """The signed-in administrator owns two frames (so the header offers the frame menu); the
+    first holds the flight variety."""
+    session_cookie_for_state_dir(state_dir)
+    conn = fleet_db.connect(state_dir)
+    try:
+        owner = fleet_db.get_user_by_email(conn, TEST_ADMIN_EMAIL)["id"]
+        fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
+        ids = [fleet_db.add_device(
+            conn, "aa:bb:cc:00:00:0%d" % number, "d" * 64, hardware.LEGACY_KEY, owner,
+            name=name) for number, name in ((4, "Alpha frame"), (5, "Beta frame"))]
+    finally:
+        conn.close()
+    profile = hardware.REGISTRY[hardware.LEGACY_KEY]
+    for device_id in ids:
+        device_dirs.provision_device_dir(state_dir, device_id, profile.width, profile.height)
+    vp.seed_flight_card_variety(frame_dir(state_dir))
+
+
 def _settle_on(page, selector):
     page.locator(selector).first.wait_for(state="visible")
     page.wait_for_function(_ANIMATIONS_DONE, timeout=15000)
@@ -89,7 +114,7 @@ def _settle_on(page, selector):
 def _quiet_seed(state_dir):
     seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, display_enabled=True, quiet_hours_enabled=True,
+        frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=True,
         quiet_hours_start="23:00", quiet_hours_end="07:00", wake_interval_s=600)
 
 
@@ -144,7 +169,7 @@ def test_the_quiet_hours_dialog_is_opaque_and_its_save_button_needs_no_scrolling
 @pytest.mark.parametrize("width", (960, 1100, 1280, 1440))
 def test_the_flights_controls_never_overlap_the_frame_button_or_the_title(
         new_context, make_app_server, width):
-    server = make_app_server(seed=vp.seed_flight_card_variety, fake_providers=True)
+    server = make_app_server(seed=_two_frames_seed, fake_providers=True)
     context, page = _page(new_context, server, "/flights", {"width": width, "height": 800})
     try:
         _settle_on(page, ".frame-menu__button")
@@ -175,7 +200,7 @@ def _open_place(new_context, server, viewport, lang, theme):
     page = context.new_page()
     _login(page, server.base_url())
     largest = max(airports.load_catalogue().values(), key=lambda a: len(a.runways))
-    page.goto(server.base_url() + "/detection?airport=" + largest.icao)
+    page.goto(server.url("/detection?airport=" + largest.icao))
     page.locator("main").wait_for(state="visible")
     page.wait_for_function(
         "() => document.documentElement.classList.contains('map-ready')", timeout=15000)
@@ -281,7 +306,7 @@ def test_the_fleet_anchors_fill_their_row_and_every_tab_bar_label_fits_its_pill(
 @pytest.mark.parametrize("viewport,name", PHONES)
 def test_the_picture_dialog_dims_the_whole_viewport_with_no_blurred_band(
         new_context, make_app_server, viewport, name):
-    server = make_app_server(seed=vp.seed_flight_card_variety, fake_providers=True)
+    server = make_app_server(seed=_flight_seed, fake_providers=True)
     context, page = _page(new_context, server, "/flights", viewport)
     try:
         thumb = ".history-card__thumb:visible, td [data-view-panel-src]:visible"
@@ -359,7 +384,7 @@ def test_personalisation_look_views_enter_like_the_other_views(
     _login(page, server.base_url())
     try:
         for route in ("/display", "/display/special-looks"):
-            page.goto(server.base_url() + route)
+            page.goto(server.url(route))
             page.wait_for_function(_COMPLETE, timeout=15000)
             page.wait_for_function("() => window.__entered.length > 0", timeout=10000)
             names = page.evaluate("() => window.__entered")
@@ -400,7 +425,7 @@ def test_the_invite_and_pairing_fields_are_not_autofilled(new_context, app_serve
         "sameSite": "Strict"}])
     page = context.new_page()
     try:
-        page.goto(server.base_url() + "/pair-frame")
+        page.goto(server.url("/pair-frame"))
         page.wait_for_function(_COMPLETE, timeout=15000)
         _assert_no_autofill(page, "#pair-code", "text")
     finally:

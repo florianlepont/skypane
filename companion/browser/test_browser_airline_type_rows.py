@@ -40,7 +40,7 @@ def _open(new_context, server, viewport, lang, path):
         "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.wait_for_function(_SETTLED, timeout=15000)
     return context, page
 
@@ -105,9 +105,11 @@ def test_the_airlines_page_shows_the_picture_of_the_default_type(
         card = page.locator(".collection-card", has_text="Transavia France")
         card.first.wait_for(state="visible")
         src = card.first.locator("img").first.get_attribute("src")
-        assert src.startswith("/illustration/transavia-france-a320.png"), src
+        prefix = "/devices/%s" % server.frame_id
+        assert src.startswith(prefix + "/illustration/transavia-france-a320.png"), src
         other = page.locator(".collection-card", has_text="Air France").first.locator("img").first
-        assert other.get_attribute("src").startswith("/illustration/air-france.png")
+        assert other.get_attribute("src").startswith(
+            prefix + "/illustration/air-france.png")
         assert not _assert_no_page_overflow(page, "airlines", viewport["width"])
     finally:
         context.close()

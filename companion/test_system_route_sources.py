@@ -23,6 +23,7 @@ import metrics_seed  # noqa: E402
 import companion_markup  # noqa: E402
 from companion import auth  # noqa: E402
 from server import history_db  # noqa: E402
+from skypane_default_frame import frame_dir  # noqa: E402
 
 TEXT = {
     "en": {
@@ -49,7 +50,8 @@ def _ago(**delta):
         timespec="seconds")
 
 
-def _check_in(state_dir):
+def _check_in(root):
+    state_dir = frame_dir(root)
     os.makedirs(state_dir, exist_ok=True)
     with history_db.open_db(state_dir) as conn:
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)

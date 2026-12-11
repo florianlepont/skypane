@@ -35,7 +35,7 @@ def _open(new_context, server, viewport, path):
     context = new_context(viewport=viewport)
     page = context.new_page()
     _login(page, server.base_url())
-    page.goto(server.base_url() + path)
+    page.goto(server.url(path))
     page.locator("main").wait_for(state="visible")
     return context, page
 

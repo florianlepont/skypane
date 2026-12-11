@@ -87,33 +87,27 @@ def test_an_unknown_or_simulated_type_has_no_verdict_but_unknown_type(conn, root
     assert fleet_ops.prepare_verdict(conn, root, MAC, SECOND, environ).verdict == "new"
 
 
-def test_a_registered_pending_retired_and_live_frame_each_get_their_own_verdict(conn, root):
+def test_a_registered_pending_and_retired_frame_each_get_their_own_verdict(conn, root):
     owner = fleet_db.add_user(conn, "owner@example.test", "admin")
-    live = fleet_db.add_device(conn, "aa:bb:cc:00:00:01", HASH, HW, owner, state_path=".")
+    first = fleet_db.add_device(conn, "aa:bb:cc:00:00:01", HASH, HW, owner, state_path="auto")
     owned = fleet_db.add_device(conn, "aa:bb:cc:00:00:02", HASH, HW, owner, state_path="auto")
     fleet_ops.register_frame(conn, "aa:bb:cc:00:00:03", HASH, HW, ACTOR)
     retired = fleet_db.add_device(conn, "aa:bb:cc:00:00:04", HASH, HW, owner, state_path="auto")
     assert fleet_db.park_retired(conn, retired, 1700000000) is not None
-    assert live and owned
+    assert first and owned
 
     def verdict(mac):
         return fleet_ops.prepare_verdict(conn, root, mac, HW).verdict
 
-    assert verdict("aa:bb:cc:00:00:01") == "live"
+    assert verdict("aa:bb:cc:00:00:01") == "registered"
     assert verdict("aa:bb:cc:00:00:02") == "registered"
     assert verdict("aa:bb:cc:00:00:03") == "pending"
     assert verdict("aa:bb:cc:00:00:04") == "retired"
     assert verdict("aa:bb:cc:00:00:05") == "new"
 
 
-def test_a_mac_recorded_as_live_in_the_state_root_file_is_live_without_a_database_row(conn, root):
-    device_dirs.record_live_macs(root, {MAC})
-    assert fleet_ops.prepare_verdict(conn, root, MAC, HW).verdict == "live"
 
 
-def test_the_live_verdict_wins_over_an_unknown_type(conn, root):
-    device_dirs.record_live_macs(root, {MAC})
-    assert fleet_ops.prepare_verdict(conn, root, MAC, "nope").verdict == "live"
 
 
 def test_the_verdict_never_writes(conn, root):
@@ -160,7 +154,6 @@ def test_the_label_id_is_random_not_derived_from_the_mac(conn, root):
     ("pending", "already_registered"),
     ("registered", "already_registered"),
     ("retired", "retired"),
-    ("live", "live_frame"),
 ])
 def test_commit_refuses_a_known_mac_and_changes_nothing(conn, root, make_known, reason):
     owner = fleet_db.add_user(conn, "owner@example.test", "admin")
@@ -171,8 +164,6 @@ def test_commit_refuses_a_known_mac_and_changes_nothing(conn, root, make_known, 
     elif make_known == "retired":
         device = fleet_db.add_device(conn, MAC, "cd" * 32, HW, owner, state_path="auto")
         fleet_db.park_retired(conn, device, 1700000000)
-    else:
-        fleet_db.add_device(conn, MAC, "cd" * 32, HW, owner, state_path=".")
     before = [line for line in fleet_db.dump_logical(conn) if "audit_log" not in line]
 
     with pytest.raises(fleet_ops.PrepareRefused) as excinfo:
@@ -187,12 +178,6 @@ def test_commit_refuses_a_known_mac_and_changes_nothing(conn, root, make_known, 
         ("denied", {"reason": reason})]
 
 
-def test_commit_refuses_the_live_mac_recorded_only_in_the_state_root_file(conn, root):
-    device_dirs.record_live_macs(root, {MAC})
-    with pytest.raises(fleet_ops.PrepareRefused) as excinfo:
-        _commit(conn, root)
-    assert excinfo.value.reason == "live_frame"
-    assert fleet_db.get_pending_by_mac(conn, MAC) is None
 
 
 def test_commit_refuses_an_unknown_type(conn, root):
@@ -269,8 +254,6 @@ def test_verdict_table_names_every_case_and_when_replacement_is_allowed(conn, ro
     fleet_db.add_device(
         conn, "aa:bb:cc:00:00:06", HASH, SECOND, seed.owner_id, state_path="auto",
         environ=SECOND_ON)
-    only_in_file = "aa:bb:cc:00:00:07"
-    device_dirs.record_live_macs(root, {only_in_file})
 
     def verdict(mac, hardware_type=HW, environ=None):
         result = fleet_ops.prepare_verdict(conn, root, mac, hardware_type, environ)
@@ -280,41 +263,14 @@ def test_verdict_table_names_every_case_and_when_replacement_is_allowed(conn, ro
     assert verdict(fx.MAC_PENDING) == ("pending", True)
     assert verdict(fx.MAC_OWNED) == ("registered", True)
     assert verdict(fx.MAC_RETIRED) == ("retired", False)
-    assert verdict(fx.MAC_LIVE) == ("live", False)
-    assert verdict(only_in_file) == ("live", False)
+    # The seeded default frame is an ordinary registered frame.
+    assert verdict(fx.MAC_LIVE) == ("registered", True)
     assert verdict(fx.MAC_NEW, "nope") == ("unknown_type", False)
     # A registered frame offered under another type may not be replaced.
     assert verdict("aa:bb:cc:00:00:06", HW, SECOND_ON) == ("registered", False)
     assert verdict("aa:bb:cc:00:00:06", SECOND, SECOND_ON) == ("registered", True)
 
 
-@pytest.mark.parametrize("replace", [False, True])
-@pytest.mark.parametrize("how", ["row", "file"])
-def test_live_never(conn, root, how, replace):
-    mac = MAC
-    if how == "row":
-        seed = fx.seed_fleet(root)
-        mac = fx.MAC_LIVE
-        fleet_db.set_device_token(conn, mac, "live-device-token")
-        assert seed.live_id
-    else:
-        device_dirs.record_live_macs(root, {mac})
-    live_row = fleet_db.get_device_by_mac(conn, mac)
-    before_row = dict(live_row) if live_row is not None else None
-    before = _frozen(conn)
-
-    with pytest.raises(fleet_ops.PrepareRefused) as excinfo:
-        _commit(conn, root, mac=mac, secret_sha256="cd" * 32, replace=replace)
-
-    assert excinfo.value.reason == "live_frame"
-    assert _frozen(conn) == before
-    after_row = fleet_db.get_device_by_mac(conn, mac)
-    assert (dict(after_row) if after_row is not None else None) == before_row
-    action = fleet_ops.ACTION_RESET if replace else fleet_ops.ACTION_PREPARE
-    denied = _audit(conn, action)
-    assert [(r["outcome"], json.loads(r["detail"])) for r in denied] == [
-        ("denied", {"reason": "live_frame"})]
-    assert "cd" * 32 not in denied[0]["detail"]
 
 
 def test_a_pending_or_registered_mac_needs_the_replace_mode(conn, root):
@@ -385,7 +341,7 @@ def test_replace_registered_takes_the_frame_off_its_owner_and_parks_it_pending(c
     seed = fx.seed_fleet(root)
     fleet_db.set_device_token(conn, fx.MAC_OWNED, "issued-device-token")
     device_dir = os.path.join(root, device_dirs.DEVICES_DIRNAME, seed.owned_id)
-    os.makedirs(device_dir)
+    os.makedirs(device_dir, exist_ok=True)
     with open(os.path.join(device_dir, "config.json"), "w", encoding="utf-8") as handle:
         handle.write("{}")
 
@@ -505,16 +461,10 @@ def test_fail_closed_an_unreadable_database_gives_no_verdict(tmp_path, damage):
         raw.close()
 
 
-def test_an_unreadable_live_record_alone_does_not_block_a_readable_database(conn, root):
-    with open(os.path.join(root, device_dirs.LIVE_MACS_FILENAME), "w", encoding="utf-8") as handle:
-        handle.write("{not json")
-    assert fleet_ops.prepare_verdict(conn, root, MAC, HW).verdict == "new"
-    assert _commit(conn, root).mode == "new"
 
 
 def test_verdict_is_read_only(conn, root):
     fx.seed_fleet(root)
-    device_dirs.record_live_macs(root, {"aa:bb:cc:00:00:07"})
     watcher = fleet_db.connect(root)
     tables = ("devices", "pending_devices", "audit_log", "meta")
 
@@ -524,7 +474,7 @@ def test_verdict_is_read_only(conn, root):
     try:
         before = (counts(), watcher.execute("PRAGMA data_version").fetchone()[0])
         for mac in (fx.MAC_NEW, fx.MAC_PENDING, fx.MAC_OWNED, fx.MAC_RETIRED,
-                    fx.MAC_LIVE, "aa:bb:cc:00:00:07"):
+                    fx.MAC_LIVE):
             fleet_ops.prepare_verdict(conn, root, mac, HW)
         assert fleet_ops.prepare_verdict(conn, root, fx.MAC_NEW, "nope").verdict == "unknown_type"
         after = (counts(), watcher.execute("PRAGMA data_version").fetchone()[0])
@@ -708,9 +658,9 @@ def test_the_audit_action_follows_the_intent(conn, root):
     assert len(_audit(conn, "frame.reset")) == 1 and len(_audit(conn, "frame.prepare")) == 1
 
     with pytest.raises(fleet_ops.PrepareRefused):
-        _commit(conn, root, mac=fx.MAC_LIVE)
+        _commit(conn, root, mac=fx.MAC_RETIRED)
     with pytest.raises(fleet_ops.PrepareRefused):
-        _commit(conn, root, mac=fx.MAC_LIVE, replace=True)
+        _commit(conn, root, mac=fx.MAC_RETIRED, replace=True)
     assert [r["outcome"] for r in _audit(conn, "frame.prepare")] == ["ok", "denied"]
     assert [r["outcome"] for r in _audit(conn, "frame.reset")] == ["ok", "denied"]
     ok_reset = json.loads(_audit(conn, "frame.reset")[0]["detail"])

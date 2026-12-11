@@ -11,6 +11,7 @@ import animation_settle
 import pytest
 
 import fleet_console_support as fx
+from skypane_default_frame import frame_dir
 from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _login, seed_state_dir)
@@ -43,7 +44,7 @@ def _context(new_context, server, viewport, lang="en"):
 def _seed_quiet(state_dir):
     seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, display_enabled=True, quiet_hours_enabled=True,
+        frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=True,
         quiet_hours_start="23:00", quiet_hours_end="07:00", wake_interval_s=600)
 
 
@@ -65,7 +66,7 @@ def test_a_users_result_is_a_floating_toast_that_does_not_move_the_list(
     seed = fx.seed_users(server.state_dir)
     context, page = _context(new_context, server, viewport)
     try:
-        page.goto(server.base_url() + "/users")
+        page.goto(server.url("/users"))
         page.locator("table.users-table").wait_for(state="attached")
         page.wait_for_function(_SETTLED, timeout=10000)
         before = _top(page, "table.users-table")
@@ -115,9 +116,9 @@ def test_a_users_result_stays_in_flow_with_scripts_blocked(new_context, app_serv
 def _open_calendar(new_context, server, viewport):
     """The calendar's disconnect confirmation, the one dialog of the calendar connection page."""
     assert calendar_rules.save_calendar_url(
-        server.state_dir, "https://calendar.example/feed.ics?token=TOASTTEST")
+        server.frame_dir, "https://calendar.example/feed.ics?token=TOASTTEST")
     context, page = _context(new_context, server, viewport)
-    page.goto(server.base_url() + "/display/calendar/connect")
+    page.goto(server.url("/display/calendar/connect"))
     page.locator(CALENDAR_OPENER).wait_for(state="visible")
     page.wait_for_function(_SETTLED, timeout=10000)
     page.locator(CALENDAR_OPENER).click()
@@ -162,7 +163,7 @@ def test_a_refused_pairing_code_is_shown_once(new_context, app_server_in_process
         "sameSite": "Strict"}])
     page = context.new_page()
     try:
-        page.goto(server.base_url() + "/pair-frame")
+        page.goto(server.url("/pair-frame"))
         page.locator("main").wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=10000)
         page.fill("#pair-code", "kkkk-2222")
@@ -183,7 +184,7 @@ def test_tab_loops_inside_an_open_dialog_and_escape_returns_to_the_trigger(
     fx.seed_users(server.state_dir)
     context, page = _context(new_context, server, VIEWPORT_DESKTOP)
     try:
-        page.goto(server.base_url() + "/users")
+        page.goto(server.url("/users"))
         page.locator("a.page-header__action").wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=10000)
         page.locator("a.page-header__action").click()
@@ -212,7 +213,7 @@ def test_quiet_hours_opens_on_its_title_and_the_times_are_not_clipped(
     server = make_app_server(seed=_seed_quiet, fake_providers=True)
     context, page = _context(new_context, server, viewport)
     try:
-        page.goto(server.base_url() + "/")
+        page.goto(server.url("/"))
         page.locator(QUIET_LINK).wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=10000)
         page.locator(QUIET_LINK).click()

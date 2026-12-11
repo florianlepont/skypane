@@ -27,6 +27,7 @@ from companion.browser.test_browser_ux_helpers import (
     _set_ui_theme, seed_state_dir,
 )
 from server import history_db
+from skypane_default_frame import frame_dir
 
 pytestmark = pytest.mark.browser
 
@@ -39,8 +40,13 @@ VISIBLE_VIEW = ".battery-chart__view:not([hidden])"
 RING_FIGURE = "#health-row-battery svg.drawing__figure"
 RING_VALUE = "#health-row-battery svg.drawing__figure .drawing-arc-value"
 RING_TRACK = "#health-row-battery svg.drawing__figure .drawing-arc-track"
-FRAME_ROUTE = "/fleet?frame=live&view=battery"
+FRAME_ROUTE = "/fleet?frame={frame}&view=battery"
 RING_PAGES = (("Fleet", FRAME_ROUTE),)
+
+
+def _route(app, route=FRAME_ROUTE):
+    """`route` (the battery page by default) for the frame `app` serves."""
+    return route.format(frame=app.frame_id)
 
 
 @pytest.fixture(scope="module")
@@ -56,7 +62,7 @@ def _seed_near_the_mark(state_dir):
     the low-battery mark."""
     seed_state_dir(state_dir)
     now = datetime.now(timezone.utc)
-    with history_db.open_db(state_dir) as conn:
+    with history_db.open_db(frame_dir(state_dir)) as conn:
         conn.execute("DELETE FROM device_health")
         for day in range(40, -1, -1):
             history_db.record_device_health(
@@ -85,7 +91,7 @@ def test_the_gauge_paints_a_theme_token_in_both_themes(new_context, server, labe
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + route)
+        page.goto(server.base_url() + _route(server, route))
         seen = {}
         for theme in UI_THEMES_EXPLICIT:
             _set_ui_theme(page, theme)
@@ -138,7 +144,7 @@ def test_the_gauges_viewbox_contains_its_own_stroked_geometry(new_context, serve
     try:
         page = context.new_page()
         _login(page, server.base_url())
-        page.goto(server.base_url() + route)
+        page.goto(server.base_url() + _route(server, route))
         box = page.evaluate(_RING_INK_PROBE, {"selector": RING_FIGURE})
         if box is None:
             raise AssertionError(
@@ -177,7 +183,7 @@ def test_the_gauge_costs_no_width_no_height_and_no_script(new_context, server):
         page = context.new_page()
         _login(page, server.base_url())
         for label, route in RING_PAGES:
-            page.goto(server.base_url() + route)
+            page.goto(server.base_url() + _route(server, route))
             if page.locator(RING_VALUE).count() != 1:
                 raise AssertionError(
                     "%s: expected exactly one ring value arc at 360px, got %d"
@@ -191,7 +197,7 @@ def test_the_gauge_costs_no_width_no_height_and_no_script(new_context, server):
         # scripts blocked; asking through _no_js_page() composes with the existing no-JS
         # floor instead of being a second, private way to turn scripts off.
         for label, route in RING_PAGES:
-            with _no_js_page(new_context, server.base_url(), route,
+            with _no_js_page(new_context, server.base_url(), _route(server, route),
                              viewport=VIEWPORT_MIN_SUPPORTED) as blocked:
                 if blocked.locator(RING_VALUE).count() != 1:
                     raise AssertionError(
@@ -262,7 +268,7 @@ def test_the_charts_area_mark_and_threshold_paint_real_tokens_in_both_themes(pag
     # resolve to something else, since a judgement painted in the data's own ink is a
     # judgement nobody can see; and every one of them must move when the theme does.
     _login(page, near.base_url())
-    page.goto(near.base_url() + FRAME_ROUTE)
+    page.goto(near.base_url() + _route(near))
     page.wait_for_selector(VISIBLE_VIEW + " " + CHART_THRESHOLD, state="attached")
     seen = {}
     for theme in UI_THEMES_EXPLICIT:
@@ -373,7 +379,7 @@ def test_the_chart_costs_no_width_at_360_in_either_language_and_needs_no_script(
             _login(page, base_url)
             context.add_cookies([{
                 "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-            page.goto(base_url + FRAME_ROUTE)
+            page.goto(base_url + _route(app))
             page.wait_for_selector(VISIBLE_VIEW + " " + CHART_MARK)
             message = _assert_no_page_overflow(
                 page, "/fleet in %s" % lang, VIEWPORT_MIN_SUPPORTED["width"])
@@ -420,7 +426,7 @@ def test_the_chart_costs_no_width_at_360_in_either_language_and_needs_no_script(
 
     # All of it is server-rendered SVG and owes nothing to a script. Measured in the
     # theme+no-JS combination most likely to be wrong.
-    with _no_js_page(new_context, app.base_url(), FRAME_ROUTE,
+    with _no_js_page(new_context, app.base_url(), _route(app),
                      viewport=VIEWPORT_MIN_SUPPORTED) as blocked:
         wanted = [("area", CHART_AREA, "fill"), ("mark", CHART_MARK, "fill")]
         wanted.append(("threshold", CHART_THRESHOLD, "stroke") if which == "near"
@@ -456,7 +462,7 @@ def test_the_battery_page_has_no_regularity_grid_and_never_scrolls_sideways(
         _login(page, server.base_url())
         context.add_cookies([{
             "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": server.base_url()}])
-        page.goto(server.base_url() + FRAME_ROUTE)
+        page.goto(server.base_url() + _route(server))
         for selector in (".check-in-grid", ".check-in-key", ".check-in-grid__scale",
                          "rect.drawing-cell"):
             assert page.locator(selector).count() == 0, (
@@ -480,11 +486,12 @@ UNIT_VIEWPORTS = (
 )
 
 
-def _open_status(context, base_url, lang):
+def _open_status(context, server, lang):
+    base_url = server.base_url()
     page = context.new_page()
     _login(page, base_url)
     context.add_cookies([{"name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": base_url}])
-    page.goto(base_url + FRAME_ROUTE)
+    page.goto(base_url + _route(server))
     page.wait_for_selector(".battery-unit:not([hidden])")
     return page
 
@@ -525,7 +532,7 @@ def test_the_battery_unit_switch_changes_chart_and_readout_by_keyboard_and_point
     """
     context = new_context(viewport=viewport)
     try:
-        page = _open_status(context, server.base_url(), lang)
+        page = _open_status(context, server, lang)
         assert page.get_attribute(".battery-unit", "role") == "radiogroup"
         assert _shown_unit(page) == "percent" and _pressed_units(page) == ["percent"]
         assert page.is_hidden('.battery-chart__view[data-unit="mv"]')
@@ -589,7 +596,7 @@ def test_the_battery_unit_switch_works_by_touch(new_context, server):
     """A tap on the Voltage button switches the chart view, and back."""
     context = new_context(viewport={"width": 390, "height": 844}, has_touch=True)
     try:
-        page = _open_status(context, server.base_url(), "en")
+        page = _open_status(context, server, "en")
         page.tap('.battery-unit__option[data-unit="mv"]')
         assert _shown_unit(page) == "mv" and _pressed_units(page) == ["mv"]
         page.tap('.battery-unit__option[data-unit="percent"]')
@@ -601,7 +608,7 @@ def test_the_battery_unit_switch_works_by_touch(new_context, server):
 def test_the_battery_chart_stays_on_percentage_without_script(new_context, server):
     """With scripts blocked the control and the hover readout are not offered and the
     percentage chart stays visible."""
-    with _no_js_page(new_context, server.base_url(), FRAME_ROUTE) as page:
+    with _no_js_page(new_context, server.base_url(), _route(server)) as page:
         assert page.is_hidden(".battery-unit") and page.is_hidden(".battery-readout")
         assert page.is_visible('.battery-chart__view[data-unit="percent"] .sparkline__canvas')
         assert page.is_hidden('.battery-chart__view[data-unit="mv"]')

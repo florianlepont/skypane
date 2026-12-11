@@ -81,7 +81,7 @@ def _crawl(page, server):
     todo = ["/"]
     while todo:
         href = todo.pop(0)
-        page.goto(server.base_url() + href)
+        page.goto(server.url(href))
         path = page.url.replace(server.base_url(), "")
         if path in pages:
             continue
@@ -131,7 +131,7 @@ def _lists(new_context, server, who, path):
     try:
         page = context.new_page()
         _sign_in(context, page, server, who)
-        page.goto(server.base_url() + path)
+        page.goto(server.url(path))
         return page.evaluate(PRELOAD)
     finally:
         context.close()
@@ -232,7 +232,7 @@ def test_after_the_splash_no_tab_asks_the_network_for_its_stylesheets_scripts_or
         page = context.new_page()
         _login(page, server.base_url())
         recorder = _AssetRecorder(context, page)
-        page.goto(server.base_url() + layout.HOME_ROUTE)
+        page.goto(server.url(layout.HOME_ROUTE))
         page.wait_for_function(SPLASH_DONE, timeout=15000)
         page.wait_for_function(WARM_SETTLED, timeout=15000)
         page.wait_for_timeout(500)
@@ -240,10 +240,11 @@ def test_after_the_splash_no_tab_asks_the_network_for_its_stylesheets_scripts_or
         todo = [h for h in page.evaluate(NAV_HREFS, ".dashboard-sidebar a[href]")]
         # The Console is not preloaded from a personal page (its files are listed by its own
         # pages, which play no splash): only the personal destinations are tapped.
+        home = "/devices/%s/" % server.frame_id
         todo = [h for h in todo if h not in ("/fleet",)]
         while todo:
             href = todo.pop(0)
-            if SKIPPED.match(href) or href in visited or href == "/":
+            if SKIPPED.match(href) or href in visited or href in ("/", home):
                 continue
             visited.append(href)
             recorder.phase = "tap " + href
@@ -251,7 +252,7 @@ def test_after_the_splash_no_tab_asks_the_network_for_its_stylesheets_scripts_or
             page.wait_for_load_state("load")
             _settle(page, recorder)
             late = recorder.from_network("tap " + href)
-            assert late == [], href
+            assert late == [], (href, late)
         assert len(visited) >= 5, visited
     finally:
         context.close()
