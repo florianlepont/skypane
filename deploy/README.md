@@ -476,55 +476,6 @@ identity from it; it falls back to the legacy files only while they are
 still in place, and not at all once quarantined. Do not rely on `activate.sh`'s automatic swap-back after the schema
 step has run, since it restores the code and not the data.
 
-## Moving the live frame's state into its own directory
-
-The first frame used to keep its files in the state root while every other
-frame has `devices/<id>/`. `activate.sh` moves them once, automatically, after
-the pre-deploy backup and the fleet migration and before the release swap:
-
-1. `python3 -m server.live_frame_migrate --check` reports whether a frame still
-   has the legacy state path `.` (exit 10) or not (exit 0, "nothing to move").
-2. When work is pending, the poll timer and service, the history maintenance
-   service, the device server and the companion are stopped, so nothing writes
-   the files being moved (frames keep their last image and retry).
-3. `python3 -m server.live_frame_migrate` copies `device_config.json`,
-   `poll_state.json`, `battery_state.json`, `calendar_rules.json`,
-   `calendar_url.secret`, `colour_rules.json`, `panel.bin`, `gallery/` and
-   `history.db` (through the SQLite backup API, then an integrity check and a
-   row count per table) into a staging directory, renames it to
-   `devices/<id>/`, moves the frame's `devices` row to `devices/<id>` in one
-   transaction, empties `live_frame_macs.json`, and renames the originals into
-   `retired-legacy/live-frame-<UTC>/`. Nothing is deleted. Fleet-shared files
-   (registries, `firmware/`, `fleet.db`, locks, previews) stay in the root.
-4. The services are restarted by the usual restart step and probed.
-
-It is safe to run twice: a second run prints `nothing to do` and writes
-nothing. A run killed at any step leaves either the old layout (row still `.`)
-or the new one (row moved), both served by the release that was running, and
-the next run finishes it (`live_frame_migration.json` is the journal; a
-`devices/<id>/` directory carrying the `.live-frame-migration` marker whose row
-still says `.` is scratch and is rebuilt). A directory that exists without the
-marker, a symbolic link, a failed integrity check or a running poll stops the
-move with exit 2 and changes nothing. When the move fails the deploy aborts
-before the swap and the services are started again.
-
-**Rollback.** The previous release serves the migrated frame as an ordinary
-frame, so a failed probe needs no data action (the deploy's rollback restores
-code only). To put the data layout back as well, with the services stopped:
-
-```bash
-cd /opt/skypane/current
-sudo -u skypane /opt/skypane/venv/bin/python3 -m server.live_frame_migrate \
-    --state-dir /opt/skypane/state --revert
-```
-
-This renames the originals back, sets the row back to `.`, restores
-`live_frame_macs.json` and sets the new `devices/<id>/` directory aside under
-`retired-legacy/live-frame-reverted-<UTC>/` (never deleted). Data written under
-`devices/<id>/` since the move is in that set-aside directory and is not merged
-back; if it matters, restore the pre-deploy archive instead (see Restore). A
-revert refuses when a moved file name exists again in the root.
-
 ## Pairing, retiring and re-activating a frame
 
 A frame can be added to a user from the companion console (the Fleet page,
@@ -559,7 +510,7 @@ administrators only) or with `fleet_cli.py`. Nothing here deploys anything.
    day.
 4. **Pair it in the console**: Fleet, "Pair a frame", type the code shown
    on the panel and choose the owner. The code is single-use and the guesses
-   are throttled. A claimed frame that is not the live frame stays white (or on
+   are throttled. A claimed frame stays white (or on
    its last image) until a poll writes its image; there is no poll-now for
    users.
 5. A frame an owner removes from their own account is parked as **retired**
@@ -612,8 +563,8 @@ this part).
   the USB port through Web Serial, which other browsers lack. A browser
   without it is told so and nothing else is attempted.
 - The board on a USB cable that carries data, not a charge-only cable.
-- The live frame **off the cable**. It must not be plugged into the
-  computer you prepare from.
+- Every frame already in service **off the cable**. None of them may be
+  plugged into the computer you prepare from.
 - A published release that carries the three shared boot files (see
   "Per-hardware-type releases" above) and has been imported by a deploy. A
   release without them is not offered, and with none the page says that no
@@ -669,11 +620,9 @@ frames.
 the page resets the chip and closes the port, and a board that was running
 runs again.
 
-- *The live frame*, recognised by the server from its registered address, and
-  also by the live-frame record under the state root that survives an
-  unreadable `fleet.db`. It is enforced again when the preparation is
-  committed.
-- *A frame that is registered or already pending.* It is shown as an alert
+- *A frame that is registered or already pending*, recognised by the server
+  from its registered address and checked again when the preparation is
+  committed. It is shown as an alert
   that points to "Reset this frame…", and preparation does not replace it.
   Replacing a frame is the job of Factory reset, below.
 - *A retired frame.* Re-activate it first (see "Pairing, retiring and
@@ -690,7 +639,7 @@ check by serial port (`SKYPANE_LIVE_FRAME_PORT`), because a browser is never
 told a stable port path, and no address typed back for a new frame. The live
 frame is protected by the server's verdict on the chip's address (also
 enforced in the commit transaction), by the hard reset after any refusal, by
-the board check and by the live frame not being on the cable. The last of
+the board check and by the frames in service not being on the cable. The last of
 these is yours: unplug it.
 
 **When a step fails.** Nothing is registered until the page has checked each
@@ -735,7 +684,7 @@ the type, the release and the chip's address filled in (carried in the part
 of the address after `#`, which the browser never sends to the server).
 
 The steps are the same three, and the connection step asks you to unplug the
-live frame first. The differences are in the last step:
+frames in service first. The differences are in the last step:
 
 - The page shows a warning, and the address read from the chip must be **typed
   back** (any case, with or without colons or hyphens) before the "Reset this
@@ -755,7 +704,7 @@ live frame first. The differences are in the last step:
   frame and the previous owner by id and counts the co-managers removed; it
   never holds a secret, a hash, a name or a location.
 
-The page refuses the live frame, a retired frame, a frame the server does not
+The page refuses a retired frame, a frame the server does not
 know (use Prepare), and a registered frame of another hardware type than the
 one chosen (choose its own type). Resetting several frames in a row never locks
 the page: an expected verdict is not counted against the throttle, and the
@@ -1099,12 +1048,12 @@ it for another type; bench images are exempt from the build check.
 #### Typed release assets and the production switch
 
 Only the type's own key appears in these names. The second hardware
-type's key is `seeed-ee04-7in3-spectra6`; the live frame's pair keeps
+type's key is `seeed-ee04-7in3-spectra6`; the first type's pair keeps
 its original names.
 
 | Type | Image | Manifest |
 |------|-------|----------|
-| live frame (legacy) | `skypane-<tag>.bin` | `release.json` |
+| first type (legacy names) | `skypane-<tag>.bin` | `release.json` |
 | every other type | `skypane-<key>-<tag>.bin` | `release-<key>.json` |
 
 The deploy job's download step asks `scripts/fw_release_assets.py` which
@@ -1184,7 +1133,7 @@ was.
 host is touched by merging it. The production deploy waits for the
 baseline-measurement gate that is still open, or for the owner's explicit
 release. When that deploy happens, the registry keeps working as it is: a
-fresh deploy recommends nothing, so no frame (the live frame included)
+fresh deploy recommends nothing, so no frame
 installs anything it was not offered by an administrator's schedule.
 
 #### Order for a new firmware release
@@ -1194,7 +1143,7 @@ installs anything it was not offered by an administrator's schedule.
    gives its frames no automatic offer at all, and that is the state on the
    day the policy first ships: nothing is recommended for any type.
 2. Install it explicitly on a frame of the second hardware type first, then
-   on the live frame, from the Releases page (an explicit install keeps
+   on the other frames, from the Releases page (an explicit install keeps
    ignoring quiet hours, as before, but a frame reporting a battery reading
    below 3700 mV on that request is not offered it until a later poll reads at
    least 3700 mV; an unknown reading does not hold it).
@@ -1380,10 +1329,8 @@ Deliberately outside the archive: `skypane.env`, the firmware signing key, the
 Caddy configuration and certificates, and the `caddy-access.log` files. The
 security review of these files is the security audit (`66-AUDIT.md`).
 
-**Per-device directories.** Devices beyond the live frame live in
-`<state_dir>/devices/<id>/` (id: `d_` plus 8 lowercase hex characters) with
-the same file set as the root; the live frame stays at the root and is never
-moved. The backup archives each `devices/<id>/` entry under the same path in
+**Per-device directories.** Every frame lives in
+`<state_dir>/devices/<id>/` (id: `d_` plus 8 lowercase hex characters). The backup archives each `devices/<id>/` entry under the same path in
 the archive: `device_config.json`, `poll_state.json`, `battery_state.json`,
 the calendar and colour files,
 `gallery/` and a WAL-safe snapshot of `history.db`. It does not archive
@@ -1711,7 +1658,7 @@ Health as a fleet fault. Restore as described above.
 The device co-management release adds schema 4: one table
 (`device_co_managers`), one index and two triggers that keep a frame owner
 from also being a co-manager of the same frame. No existing table or row
-changes, so the live frame's registry entry, files and image are untouched.
+changes, so no frame's registry entry, files or image are touched.
 The `activate.sh` dry-run prints `upgrade fleet.db schema 3 -> 4`; the
 migration runs after the backup and before the symlink swap, and is
 expand-only. The previous release at the time (schema 3) refused a schema 4 `fleet.db`

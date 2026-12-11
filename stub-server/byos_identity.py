@@ -8,8 +8,8 @@
 token-to-MAC match, hardware-type resolution from fleet.db, the hardware
 claim check, and the per-request device context.
 
-A failure at any step is an explicit refusal; nothing falls back to the
-live frame's image or root state. byos_server.py re-exports every name
+A failure at any step is an explicit refusal; nothing falls back to
+another frame's image or the root state. byos_server.py re-exports every name
 defined here.
 """
 import hmac
@@ -165,7 +165,7 @@ def resolve_hardware_type(state_dir, mac):
 # a MAC, the MAC to a fleet.db row, the row's state_path to a directory
 # through device_dirs (the only code that turns a stored path into a
 # filesystem path). A failure at any step is an explicit refusal; nothing
-# ever falls back to the live frame's image or root state.
+# ever falls back to another frame's image or the root state.
 DeviceContext = namedtuple(
     "DeviceContext",
     "device_id mac state_dir image_path width height expected_bytes "

@@ -15,7 +15,6 @@ Group=skypane
 EnvironmentFile=/opt/skypane/skypane.env
 WorkingDirectory=/opt/skypane
 ExecStart=/opt/skypane/venv/bin/python3 /opt/skypane/current/stub-server/byos_server.py \
-    --image ${SKYPANE_STATE_DIR}/panel.bin \
     --bind 127.0.0.1 \
     --port ${SKYPANE_BYOS_PORT} \
     --sleep ${SKYPANE_SLEEP_S} \

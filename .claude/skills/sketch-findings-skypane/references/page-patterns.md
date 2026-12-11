@@ -681,7 +681,7 @@ address and reset" holds the Chip / Type / Address rows (the address read from t
 gets a new secret, loses its settings including its network, is removed from its owner's account and has to be
 set up from a phone and paired again), the one text field (the chip's address typed back, empty, no autofill
 hints, off until a chip is read) and a `danger` "Reset this frame" button that stays disabled until the typed
-text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the live frame
+text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the frames in service
 first. The type, release and expected address travel in the link's URL fragment, are read once and removed
 from the address bar; a chip whose address differs is refused before the server is asked. A failure or refusal is titled "Not reset" and offers Try again only. The finished panel
 says "Frame reset" (it carries no sentence about the network: the warning above the button already says the frame leaves its owner's account); the pack row stays hidden. The finished panel of Prepare a frame carries no network sentence either, only the First contact line. The page

@@ -498,7 +498,7 @@ def _parse_rssi_header(raw):
 
 def _record_device_health(device_state_dir, headers, battery_mv):
     """Best-effort device_health row in the requesting frame's own history
-    database (`device_state_dir` is the state root for the live frame). A
+    database. A
     failure never changes the poll's response. An absent or malformed
     X-Wake-Stats header stores NULL wake columns; the header is stored,
     never logged. An absent or malformed X-Diag stores NULL diagnostic
@@ -780,9 +780,9 @@ _BAD_LENGTH = object()
 #
 # A registered frame nobody has claimed yet shows a pairing code; a retired
 # frame shows a retired screen. Their images live under
-# <state>/pairing/<pending id>/ (never the root img/, which is pruned to
-# a handful of files and belongs to the live frame), and nothing here writes
-# the live battery_state.json, poll_state.json or per-device directories.
+# <state>/pairing/<pending id>/ (never a frame's own img/, which is pruned to
+# a handful of files), and nothing here writes a frame's battery_state.json,
+# poll_state.json or its directory.
 _PENDING_IMG_PATH_RE = re.compile(r"\A/img/(p_[0-9a-f]{8})/([0-9a-f]{64})\.bin\Z")
 PAIRING_PANEL = "panel.bin"
 RETIRED_PANEL = "retired-r%d.bin" % pairing_image.RETIRED_SCREEN_REVISION
@@ -868,7 +868,7 @@ def _pending_panel(state_dir, row, profile, now, battery_mv, fw_version):
 
 def _pending_response(args, headers, row):
     """(http_status, payload) for a display poll by a pending or retired
-    frame: the same six keys as a live frame's answer.
+    frame: the same six keys as a registered frame's answer.
     """
     try:
         profile = hardware.get_profile(row["hardware_type"], os.environ)
