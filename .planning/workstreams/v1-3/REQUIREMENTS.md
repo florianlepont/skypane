@@ -22,10 +22,10 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 ### Remote diagnostics (SEED-017)
 
 - [x] **DIAG-01**: The server accepts a separate, bounded `X-Diag` header; an invalid header is dropped without affecting `X-Wake-Stats`.
-- [ ] **DIAG-02**: A frame reports its crash cause, free-heap high-water marks, Wi-Fi disconnect reason and channel, a ring of recent failed wakes, and panel fault codes — never an SSID, BSSID, password or location.
+- [x] **DIAG-02**: A frame reports its crash cause, free-heap high-water marks, Wi-Fi disconnect reason and channel, a ring of recent failed wakes, and panel fault codes — never an SSID, BSSID, password or location.
 - [x] **DIAG-03**: An administrator sees a per-frame diagnostics card; owners and co-managers see a plain-language state.
 - [x] **DIAG-04**: A page "what your frame reports and who sees it" (English and French) and a `COMPLIANCE.md` section exist before any frame leaves the owner's home.
-- [ ] **DIAG-05**: The energy cost of the new telemetry is measured before and after on the owner's frames and stays within an agreed bound.
+- [x] **DIAG-05**: The energy cost of the new telemetry is measured before and after on the owner's frames and stays within an agreed bound.
 
 ### Wi-Fi setup without a cable (SEED-013 item 6)
 
@@ -131,10 +131,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UPD-07 | Phase 73 | Complete |
 | UPD-08 | Phase 73 | Complete |
 | DIAG-01 | Phase 72 | Complete |
-| DIAG-02 | Phase 75 | Pending |
+| DIAG-02 | Phase 75 | Complete |
 | DIAG-03 | Phase 72 | Complete |
 | DIAG-04 | Phase 72 | Complete |
-| DIAG-05 | Phase 75 | Pending |
+| DIAG-05 | Phase 75 | Closed by owner decision (not measured) |
 | WIFI-01 | Phase 76 | Pending |
 | WIFI-02 | Phase 76 | Pending |
 | WIFI-03 | Phase 76 | Pending |
