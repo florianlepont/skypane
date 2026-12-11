@@ -25,6 +25,7 @@ import pytest
 import frame_prep_browser_support as fp
 from companion import auth
 from server import fleet_db, fleet_ops, hardware
+from skypane_contrast_check import WCAG_AA_NORMAL_TEXT, contrast_ratio
 
 pytestmark = pytest.mark.browser
 
@@ -526,3 +527,132 @@ def test_alert_a_digest_that_stays_wrong_keeps_the_short_region_name(start):
     assert "does not match the file that was written (secret)" in rig.page.locator(
         "#prepare-alert").inner_text()
     assert rig.page.locator("#prepare-stage").inner_text() == "Verifying: secret"
+
+
+# ---- the look of the failed state --------------------------------------------
+
+# The text colour of each element of the failed stage and the ground it is
+# drawn on, from the computed styles: the backgrounds from the element up to
+# the page are laid over each other from the outermost in.
+_GROUND_JS = """(selectors) => {
+  const parse = (css) => {
+    const numbers = css.match(/-?[0-9.]+(?:e-?[0-9]+)?/g).map(Number);
+    const scale = css.startsWith("color(") ? 255 : 1;
+    const alpha = numbers.length > 3 ? numbers[3] : 1;
+    return [numbers[0] * scale, numbers[1] * scale, numbers[2] * scale, alpha];
+  };
+  const over = (top, under) => top.slice(0, 3).map(
+    (channel, index) => channel * top[3] + under[index] * (1 - top[3]));
+  return selectors.map((selector) => {
+    const element = document.querySelector(selector);
+    let ground = null;
+    let image = false;
+    for (let node = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      image = image || style.backgroundImage !== "none";
+      const layer = parse(style.backgroundColor);
+      if (layer[3] === 0) continue;
+      ground = ground === null ? layer : over(ground, layer).concat([1]);
+      if (layer[3] === 1 || ground[3] === 1) break;
+    }
+    const opaque = ground === null ? [255, 255, 255] : ground.slice(0, 3);
+    const text = parse(getComputedStyle(element).color);
+    return { selector, image, ground: opaque, ink: over(text, opaque),
+             opacity: Number(getComputedStyle(element).opacity) };
+  });
+}"""
+
+FAILED_INK = (
+    "#prepare-percent",
+    '#prepare-stages [data-stage-state="failed"] .prepare-stages__name',
+    '#prepare-stages [data-stage-state="failed"] .prepare-stages__state span',
+)
+
+
+def _hex(rgb):
+    return "#%02X%02X%02X" % tuple(round(channel) for channel in rgb)
+
+
+@pytest.mark.parametrize("address", (APP_ADDRESS, 0x0), ids=("odd-row", "zebra-row"))
+@pytest.mark.parametrize("width", (1440, 800))
+@pytest.mark.parametrize("scheme", ("light", "dark"))
+def test_progress_contrast_the_failed_stage_text_reaches_4_5_to_1(
+        start, scheme, width, address):
+    rig = _rig(start, width=width, scheme=scheme)
+    fp.drop_link_during(rig.page, address, 0)
+    assert fp.click_prepare(rig) == "failed"
+
+    measured = rig.page.evaluate(_GROUND_JS, list(FAILED_INK))
+
+    assert len(measured) == len(FAILED_INK)
+    for item in measured:
+        assert item["opacity"] == 1, item
+        ratio = contrast_ratio(_hex(item["ink"]), _hex(item["ground"]))
+        assert ratio >= WCAG_AA_NORMAL_TEXT, (scheme, width, item["selector"], ratio, item)
+
+
+@pytest.mark.parametrize("scheme", ("light", "dark"))
+def test_progress_contrast_the_failed_text_differs_from_the_text_of_a_stage_that_is_done(
+        start, scheme):
+    rig = _rig(start, scheme=scheme)
+    _fail_in_the_application(rig)
+
+    failed, done = rig.page.evaluate(_GROUND_JS, [
+        '#prepare-stages [data-stage-state="failed"] .prepare-stages__state span',
+        '#prepare-stages [data-stage-state="done"] .prepare-stages__state span'])
+
+    assert failed["ink"] != done["ink"], "the failed word is coloured as a failure"
+
+
+_WIDTH_JS = """() => {
+  const root = document.documentElement;
+  const mount = document.getElementById("prepare");
+  const box = (selector) => {
+    const rect = document.querySelector(selector).getBoundingClientRect();
+    return { left: rect.left, right: rect.right, width: rect.width, height: rect.height };
+  };
+  const items = Array.from(document.querySelectorAll("#prepare-stages > li"));
+  return {
+    pageOverflow: root.scrollWidth - root.clientWidth,
+    mountOverflow: mount.scrollWidth - mount.clientWidth,
+    width: root.clientWidth,
+    bar: box("#prepare-progress"),
+    alert: box("#prepare-alert"),
+    line: box(".prepare-progress__line"),
+    rightmost: Math.max(...items.map((item) => item.getBoundingClientRect().right)),
+    leftmost: Math.min(...items.map((item) => item.getBoundingClientRect().left)),
+    alertLines: document.getElementById("prepare-alert").getClientRects().length,
+    failedRow: box('#prepare-stages [data-stage-state="failed"]'),
+    barVisible: getComputedStyle(document.getElementById("prepare-progress")).visibility,
+    barRadius: getComputedStyle(document.getElementById("prepare-progress")).borderTopLeftRadius,
+  };
+}"""
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+@pytest.mark.parametrize("width", (320, 959, 960, 1440))
+def test_width_the_failed_state_holds_without_horizontal_scroll(start, width, lang):
+    rig = _rig(start, lang=lang, width=width)
+
+    _fail_in_the_application(rig)
+    look = rig.page.evaluate(_WIDTH_JS)
+
+    assert look["pageOverflow"] <= 0 and look["mountOverflow"] <= 0, look
+    assert look["rightmost"] <= look["width"] and look["leftmost"] >= 0, look
+    assert look["alert"]["right"] <= look["width"] and look["alert"]["height"] > 0, look
+    assert look["line"]["right"] <= look["width"], look
+    assert look["bar"]["height"] >= 4 and look["bar"]["width"] > 0, look
+    assert look["failedRow"]["height"] > 0 and look["failedRow"]["right"] <= look["width"], look
+    assert rig.page.locator("#prepare-stage").is_visible()
+    assert rig.page.locator("#prepare-alert").is_visible()
+
+
+def test_width_the_console_look_starts_at_960_and_not_below(start):
+    below = _rig(start, width=959)
+    _fail_in_the_application(below)
+    at_floor = _rig(start, width=960)
+    _fail_in_the_application(at_floor)
+
+    assert below.page.evaluate(_WIDTH_JS)["barRadius"] != at_floor.page.evaluate(
+        _WIDTH_JS)["barRadius"]
+    assert at_floor.page.evaluate(_WIDTH_JS)["bar"]["height"] == 6
