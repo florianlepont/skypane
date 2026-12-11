@@ -1,0 +1,65 @@
+/* SPDX-FileCopyrightText: 2026 Florian Lepont
+ * SPDX-License-Identifier: Apache-2.0 */
+/* The Wi-Fi setup screen, drawn entirely on the device: the frame shows it
+ * exactly when it has no network to fetch anything with. The fixed text is
+ * a committed ink mask stamped on the shared dithered field (hold_screen.h);
+ * the parts that change each session are drawn on top: the join QR code
+ * (WIFI:T:WPA;S:<ssid>;P:<passphrase>;;), the QR code of the portal address,
+ * the access point name's four hex digits and the passphrase, from a
+ * committed glyph atlas. Masks, positions and glyphs are generated together
+ * by firmware/tools/gen_fault_screen.py from
+ * server/plane/render/giant/setup_screen.py, which also renders the same
+ * screen for the byte-for-byte agreement test
+ * (server/test_setup_screen_agreement.py). Pure C11, no ESP-IDF. */
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "hold_screen.h"
+
+/* Stored in FP_NVS_IMAGE_HASH after the setup screen is drawn. Shaped
+ * unlike any server hash, so the first healthy poll after setup always
+ * redraws the real picture instead of skipping it as unchanged. */
+#define FP_SETUP_SCREEN_HASH "setup:wifi"
+
+/* One run-time character of the atlas: its 1-bpp bitmap starts at
+ * fp_setup_glyph_bits[bits_at], row stride (w + 7) / 8, drawn at
+ * (pen x + off_x, line top + off_y); the pen then moves by advance. */
+typedef struct {
+    char ch;
+    int16_t off_x;
+    int16_t off_y;
+    uint8_t w;
+    uint8_t h;
+    uint8_t advance;
+    uint16_t bits_at;
+} fp_setup_glyph_t;
+
+/* Longest join payload, NUL included: "WIFI:T:WPA;S:" + "SkyPane-" + 4
+ * hex digits + ";P:" + 8 characters + ";;". */
+#define FP_SETUP_JOIN_PAYLOAD_CAP 48
+
+/* True iff suffix is exactly four characters of 0-9A-F. */
+bool fp_setup_ssid_suffix_valid(const char *suffix);
+
+/* True iff pass is exactly eight characters of the passphrase alphabet
+ * (no 0/O, 1/I/L). */
+bool fp_setup_pass_valid(const char *pass);
+
+/* Writes the access point name "SkyPane-<suffix>" into out. False, with
+ * out emptied when cap allows, on an invalid suffix or a short buffer. */
+bool fp_setup_ssid(char *out, size_t cap, const char *suffix);
+
+/* Writes the join payload the phone camera reads. False on an invalid
+ * suffix or passphrase or a short buffer. */
+bool fp_setup_join_payload(char *out, size_t cap, const char *suffix,
+                           const char *pass);
+
+/* Renders the whole setup screen into buf (FP_FAULT_SCREEN_BYTES, the
+ * packed panel format of hold_screen.h). False, with buf untouched, when
+ * the suffix or passphrase is invalid or a QR code does not come out at
+ * the size the layout reserves. tick may be NULL. */
+bool fp_setup_screen_render(uint8_t *buf, const char *suffix, const char *pass,
+                            fp_hold_screen_tick_fn tick);
