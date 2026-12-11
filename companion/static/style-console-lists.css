@@ -978,10 +978,10 @@
   }
 }
 
-/* The Battery page from 960px: one title, then one summary line (level, voltage, status tag and,
- * at the right edge, when it was read) with no frame around it, a chart half as tall as the
- * personal page's and no ring gauge. The download link moves to a secondary button at the end of
- * the page header. The markup is the shared one: the rules below only hide, flatten and reorder. */
+/* The Battery page from 960px: one title, one summary line (level, voltage, states and, at the
+ * right edge, the reading time), no box, flat parts 8px in, 36px reading rows (the age on the
+ * newest only), a light chart fill, a quiet unit switch, a half-height chart, no ring gauge. The
+ * download link is a header button. The markup is the shared one: rules hide, flatten, reorder. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console #health-row-battery.health-row {
     border: 0;
@@ -991,9 +991,27 @@
   }
 
   .dashboard-shell--console .health-rows:has(#health-row-battery) {
+    padding-inline: var(--space-sm);
     border-width: 0;
     background: transparent;
     box-shadow: none;
+  }
+
+  .dashboard-shell--console .fleet-blocks--detail .group {
+    border-width: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .dashboard-shell--console #health-row-battery {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-md) calc(var(--space-sm) * 4);
+  }
+
+  .dashboard-shell--console #health-row-battery :is(.health-row__body, .battery-trend-section, .battery-hero) {
+    display: contents;
   }
 
   /* The title above is the page's name: the row's own name line, icon and empty verdict go, and
@@ -1006,7 +1024,8 @@
   }
 
   .dashboard-shell--console #health-row-battery.health-row .health-row__summary {
-    padding: 0 0 var(--space-sm);
+    order: 3;
+    padding: 0;
     min-height: 0;
   }
 
@@ -1014,21 +1033,21 @@
     display: none;
   }
 
-  .dashboard-shell--console #health-row-battery .battery-hero {
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-sm) var(--space-12);
-    padding: 0 0 var(--space-md);
-  }
-
   .dashboard-shell--console #health-row-battery .battery-facts {
     display: contents;
   }
 
+  /* The figure is big with a thin level bar (a tick at the low-battery mark) under it; the
+   * facts are small captions over their values, pushed to the right edge. */
   .dashboard-shell--console #health-row-battery .battery-gauge {
     order: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
     width: auto;
+    min-width: 11rem;
     height: auto;
+    margin-inline-end: auto;
   }
 
   .dashboard-shell--console #health-row-battery .battery-gauge > svg {
@@ -1043,47 +1062,187 @@
   }
 
   .dashboard-shell--console #health-row-battery .battery-gauge__value b {
-    font-size: 20px;
+    font-size: 32px;
+    line-height: 1;
     letter-spacing: -0.01em;
   }
 
   .dashboard-shell--console #health-row-battery .battery-gauge__value span {
     margin-top: 0;
-    font-size: 20px;
-    color: var(--color-text);
+    font-size: 18px;
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
   }
 
-  .dashboard-shell--console #health-row-battery .battery-volt {
-    order: 1;
-    font-size: 20px;
+  .dashboard-shell--console #health-row-battery .battery-bar {
+    display: block;
+    position: relative;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--console-line);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--color-status-ok);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-bar::after {
+    content: "";
+    position: absolute;
+    inset-block: -3px;
+    inset-inline-start: 20%;
+    border-inline-start: 1.5px solid color-mix(in srgb, var(--color-text) 45%, transparent);
+  }
+
+  .dashboard-shell--console #health-row-battery :is(.battery-volt, .battery-status, .battery-last)::before {
+    content: attr(data-label);
+    grid-column: 1 / -1;
+    font-size: var(--font-caption-size);
     font-weight: var(--weight-regular);
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
   }
 
-  .dashboard-shell--console #health-row-battery .battery-volt::before {
-    content: "·";
-    margin-inline-end: var(--space-12);
+  .dashboard-shell--console #health-row-battery :is(.battery-volt, .battery-status, .battery-last) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 16px 22px;
+    align-items: center;
+    gap: 0 var(--space-sm);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: var(--font-body-size);
+    font-weight: var(--weight-title);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-status > svg {
+    margin: 0;
   }
 
   .dashboard-shell--console #health-row-battery .battery-volt small {
-    font-size: 20px;
+    font-size: inherit;
     color: inherit;
   }
 
-  .dashboard-shell--console #health-row-battery .battery-status {
-    order: 2;
-    align-self: center;
-    min-height: 24px;
-    padding-block: 0;
+  .dashboard-shell--console #health-row-battery .battery-volt { order: 1; }
+  .dashboard-shell--console #health-row-battery .battery-status { order: 2; }
+  .dashboard-shell--console #health-row-battery .battery-last { order: 4; margin-inline-start: auto; }
+
+  .dashboard-shell--console #health-row-battery .battery-last__lead {
+    display: none;
   }
 
-  .dashboard-shell--console #health-row-battery .battery-last {
-    order: 3;
-    margin-inline-start: auto;
+  .dashboard-shell--console #health-row-battery .health-row__charging {
+    align-self: flex-end;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-status-ok-text);
+  }
+
+  .dashboard-shell--console #health-row-battery :is(.battery-chart-wrap, .battery-readings) {
+    flex: 0 0 100%;
+    order: 5;
+    padding: 0;
+    border-top: 0;
   }
 
   .dashboard-shell--console #health-row-battery .battery-chart-wrap {
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console #health-row-battery :is(.battery-chart__caption, .battery-readings__title) {
+    margin: 0;
     padding: 0;
-    border-top: 0;
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-readings__title {
+    padding-block: var(--space-md) var(--space-xs);
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings :is(th, td) {
+    height: var(--console-row-h);
+    padding: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings :is(th, td):nth-child(2) {
+    text-align: end;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings :is(th, td):last-child {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings tbody tr:nth-child(n + 8) {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-readings:has(:checked) tbody tr:nth-child(n + 8) {
+    display: table-row;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-when-full {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-when-short {
+    display: inline;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more {
+    display: block;
+    padding-block: var(--space-sm);
+    border-top: 1px solid var(--console-line);
+    font-size: var(--font-caption-size);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more:has(:checked) {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more__input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more label {
+    color: var(--color-accent);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more:has(:focus-visible) label {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .dashboard-shell--console .sparkline__legend .sparkline-swatch {
+    display: none;
+  }
+
+  .dashboard-shell--console .sparkline__legend .sparkline-legend {
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  }
+
+  .dashboard-shell--console .battery-trend-section .sparkline-area {
+    fill-opacity: 0.12;
+  }
+
+  .dashboard-shell--console .battery-unit__option[aria-checked="true"] {
+    border-color: var(--console-line);
+    background: var(--console-page);
+    color: var(--color-text);
   }
 
   .dashboard-shell--console .battery-trend-section .battery-chart svg:not(.icon) {
@@ -1360,9 +1519,8 @@
   }
 }
 
-/* The frame page from 960px: one left text edge for every row (the 14px icon column and its gap,
- * empty where a row has no icon), the setting rows one height, the
- * Frame section's rows on one two-line template, and quieter marks. */
+/* The frame page from 960px: one text edge (the icon column stays empty without an icon), equal
+ * setting rows, one two-line template for the Frame section, quieter marks. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console .fleet-frame .group > .row.fleet-ids__row > .row__main {
     padding-inline-start: calc(var(--space-sm) * 2 + 14px);
@@ -1376,8 +1534,7 @@
     padding-inline-start: calc(var(--space-sm) * 2 + 14px);
   }
 
-  /* The unit after a stepper's field takes the same room whether it reads min or h, so the
-   * steppers of two rows line up. */
+  /* A fixed-width unit lines the steppers of two rows up. */
   .dashboard-shell--console .fleet-frame .fleet-unit {
     min-inline-size: 2.25em;
   }
@@ -1434,8 +1591,7 @@
   }
 }
 
-/* The Battery and Versions pages of a frame are pages of their own: they take the column every
- * other Console page has, the page column's width cap and its side padding, centred. */
+/* A frame's Battery and Versions pages take the column of every other Console page. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console .fleet-split[data-fleet-mode="detail"] > .fleet-split__main {
     box-sizing: border-box;

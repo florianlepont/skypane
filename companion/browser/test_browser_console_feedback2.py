@@ -316,14 +316,15 @@ def test_the_battery_page_is_one_title_and_one_summary_line_without_a_frame(
     with console_page(new_context, rig.server, _battery(rig), viewport, lang=lang) as page:
         found = page.evaluate(_BATTERY)
         assert found["title"] and found["name"] is None, found  # one title, not two
-        assert found["frame"] == 0 and found["wrapEdge"] == 0 and found["rowsShadow"] == "none", found
+        # No box; the chart is set off from the summary by one hairline.
+        assert found["frame"] == 0 and found["wrapEdge"] == 1 and found["rowsShadow"] == "none", found
         assert found["ring"] is None, found  # no big gauge
         parts = [found[k] for k in ("value", "volt", "status", "last")]
         assert all(parts), found
         # At 960px the page column is as narrow as every Console page's, so the reading time
         # drops under the level, the voltage and the status; at 1280px all four share one line.
         line = parts if viewport["width"] >= 1280 else parts[:3]
-        assert all(abs(p["mid"] - parts[0]["mid"]) <= 12 for p in line), found
+        assert all(abs(p["bottom"] - parts[1]["bottom"]) <= 1 for p in line[1:]), found
         assert all(a["right"] <= b["left"] + 0.5 for a, b in zip(line, line[1:])), found
         if viewport["width"] < 1280:
             assert found["last"]["top"] >= parts[0]["bottom"] - 0.5, found
@@ -747,3 +748,48 @@ def test_every_console_page_without_the_fleet_list_has_the_same_column(
         with console_page(new_context, rig.server, path, viewport) as page:
             columns[path] = page.evaluate(_COLUMN)
     assert len({tuple(column) for column in columns.values()}) == 1, columns
+
+
+_BATTERY_SHAPE = """() => {
+  const r = e => e.getBoundingClientRect();
+  const visible = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length > 0);
+  const box = getComputedStyle(document.querySelector('.fleet-blocks--detail .group'));
+  const facts = ['.battery-volt', '.battery-status', '.battery-last'].map(
+    s => Math.round(r(document.querySelector(s)).bottom));
+  const labels = ['.battery-status', '.battery-volt', '.battery-last'].map(
+    s => getComputedStyle(document.querySelector(s), '::before').content.replace(/"/g, ''));
+  const rows = visible('.data-table--readings tbody tr').map(e => Math.round(r(e).height));
+  const ages = visible('.data-table--readings tbody tr time').length;
+  const ticks = [...document.querySelectorAll('.battery-chart__view:not([hidden]) svg text')]
+    .map(t => t.textContent.trim()).filter(t => /\\d{2}:\\d{2}$/.test(t));
+  const heads = ['.battery-chart__caption', '.battery-readings__title'].map(
+    s => getComputedStyle(document.querySelector(s)).textTransform);
+  return {border: box.borderTopWidth, facts, labels, rows, ages, ticks, heads,
+          columns: visible('.data-table--readings thead th').length,
+          figure: parseFloat(getComputedStyle(document.querySelector('.battery-gauge__value b')).fontSize),
+          bar: visible('.battery-bar').length,
+          pill: getComputedStyle(document.querySelector('.battery-status')).backgroundColor,
+          edges: [r(document.querySelector('.battery-gauge')).left,
+                  r(document.querySelector('.data-table--readings td')).left]};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_battery_page_is_flat_with_a_big_level_a_short_table_and_dated_ticks(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, _battery(rig), WIDE, theme=theme, lang="fr") as page:
+        shape = page.evaluate(_BATTERY_SHAPE)
+        assert page.locator(".battery-more label").is_visible()
+        page.locator(".battery-more label").click()
+        opened = page.evaluate(_BATTERY_SHAPE)
+    assert shape["border"] == "0px", shape
+    assert len(set(shape["facts"])) == 1, shape
+    assert shape["labels"] == ["État", "Tension", "Dernier relevé"], shape
+    assert shape["figure"] == 32 and shape["bar"] == 1, shape
+    assert shape["columns"] == 2, shape
+    assert shape["rows"] == [36] * 7 and opened["rows"] == [36] * 20, (shape, opened)
+    assert shape["ages"] == 1, shape  # only the newest row keeps its age
+    assert len(shape["ticks"]) == 3 and all(" " in tick for tick in shape["ticks"]), shape
+    assert shape["heads"] == ["uppercase", "uppercase"], shape
+    assert shape["pill"] == "rgba(0, 0, 0, 0)", shape
+    assert shape["edges"][0] == shape["edges"][1], shape

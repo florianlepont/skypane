@@ -35,7 +35,7 @@ MESSAGES = {
         "Le cadre affichera son code à son prochain réveil (24\u00a0h au plus). "
         "Appuyez sur Reset pour le relancer tout de suite.",
     "admin_fleet.unnamed_frame": "Cadre sans nom",
-    "admin_fleet.battery_history_download": "Télécharger l’historique de batterie",
+    "admin_fleet.battery_history_download": "Télécharger l’historique",
     "admin_fleet.waiting_for_pairing": "En attente d’association",
     "admin_fleet.unassigned": "Non attribué",
     "admin_fleet.no_frames_yet": "Aucun cadre pour l’instant",

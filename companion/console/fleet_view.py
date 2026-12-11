@@ -78,7 +78,7 @@ _BACK_TO_FRAME = i18n.msg("admin_fleet.back_to_frame", "Back to %s")
 _BATTERY_HEADING = i18n.msg("health.row_battery", "Battery")
 _VERSIONS_HEADING = i18n.msg("update.version_history", "Versions")
 _BATTERY_DOWNLOAD = i18n.msg(
-    "admin_fleet.battery_history_download", "Download the battery history")
+    "admin_fleet.battery_history_download", "Download the history")
 SYSTEM_HEADING = _SYSTEM_HEADING
 SYSTEM_SUB = i18n.msg(
     "admin_fleet.system_sub",

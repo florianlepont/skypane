@@ -386,6 +386,27 @@ def _threshold_layers(threshold_y, label_text):
     return zone, rule, label
 
 
+def _tick_for(timestamps):
+    """The label function for a raw-reading chart: a bare clock when every tick falls on one
+    local day, "D Mon HH:MM" when the ticks span several days (a bare clock would then read the
+    same at both ends)."""
+    days = set()
+    for ts in timestamps:
+        parsed = ui_time.parse_iso(ts)
+        if parsed is not None:
+            days.add(_as_paris(parsed).date())
+    return _axis_dated_clock_label if len(days) > 1 else _axis_clock_label
+
+
+def _axis_dated_clock_label(ts):
+    """"D Mon HH:MM" in the frame's zone; the raw `ts` when it does not parse."""
+    parsed = ui_time.parse_iso(ts)
+    if parsed is None:
+        return ts or ""
+    local = _as_paris(parsed)
+    return "%d %s %s" % (local.day, ui_time.month_abbr(local.month), local.strftime("%H:%M"))
+
+
 def _end_and_date_labels(pairs, end_y, end_text, daily):
     """The latest value beside its marker, and the three date ticks."""
     # Above the marker, or below it when there is no room above.
@@ -393,11 +414,11 @@ def _end_and_date_labels(pairs, end_y, end_text, daily):
     end_label = draw.text(
         SPARKLINE_TEXT_STRONG_CLASS, "100%", draw.percent_attr(end_y), end_text,
         attrs={"dx": "-4", "dy": end_dy, "text-anchor": "end", "aria-hidden": "true"})
-    tick = _axis_day_label if daily else _axis_clock_label
     count = len(pairs)
     stops = [("0", 0, "start"), ("100%", count - 1, "end")]
     if count > 2:
         stops.insert(1, ("50%", count // 2, "middle"))
+    tick = _axis_day_label if daily else _tick_for([pairs[index][1] for _x, index, _a in stops])
     ticks = "".join(
         draw.text(
             SPARKLINE_TEXT_CLASS, x, "100%", tick(pairs[index][1]),

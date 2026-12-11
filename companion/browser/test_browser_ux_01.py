@@ -290,7 +290,8 @@ def test_the_no_js_floor_holds_for_the_fleet_state_and_system_views(new_context,
         _assert_health_rows_flat(page)
         hidden = page.eval_on_selector_all(
             ".health-row__body",
-            "els => els.filter(el => el.getBoundingClientRect().height === 0).length")
+            "els => els.filter(el => getComputedStyle(el).display !== 'contents'"
+            " && el.getBoundingClientRect().height === 0).length")
         if hidden:
             raise AssertionError(
                 "expected every row body to be visible with scripts blocked, %d stayed empty" % (hidden,))

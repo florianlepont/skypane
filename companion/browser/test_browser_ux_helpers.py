@@ -274,7 +274,9 @@ def _assert_health_rows_flat(page):
         "  return b.content === 'none' || b.content === 'normal'; })"), "a row head draws a chevron"
     assert page.evaluate(
         "() => [...document.querySelectorAll('.health-row__body')]"
-        ".every(b => b.getBoundingClientRect().height > 0)"), "a row body is collapsed"
+        # A body with `display: contents` (the Console's Battery page) has no box of its own.
+        ".every(b => getComputedStyle(b).display === 'contents' || b.getBoundingClientRect().height > 0)"
+    ), "a row body is collapsed"
 
 
 def _click_control(page, selector):

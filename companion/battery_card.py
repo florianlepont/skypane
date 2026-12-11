@@ -18,6 +18,7 @@ import companion.draw as draw
 import companion.i18n as i18n
 import companion.layout as layout
 from companion.layout import escape_html
+from companion.ui import console_only
 
 GAUGE_SIZE_PX = 112
 
@@ -34,6 +35,10 @@ _EMPTY_TITLE_TEXT = i18n.msg(
 _EMPTY_BODY_TEMPLATE = i18n.msg(
     "health.battery_chart_empty_body", "A curve appears from %d readings. %d so far.")
 _READINGS_HEADING_TEMPLATE = i18n.msg("health.battery_readings_heading", "Readings (%d)")
+_SHOW_ALL_TEMPLATE = i18n.msg("health.battery_show_all", "Show all %d readings")
+_STATE_LABEL = console_only.VERSIONS_STATE_HEADING
+# The Console shows this many reading rows until "Show all" is ticked.
+CONSOLE_READING_ROWS = 7
 
 _STATE_ICON = {"ok": "icon-check", "warn": "icon-warning", "error": "icon-toast-error"}
 
@@ -48,26 +53,41 @@ def _gauge_html(percent):
         tick_fraction=battery.LOW_BATTERY_DISPLAY_PERCENT / 100.0)
     return (
         '<div class="battery-gauge">%s<div class="battery-gauge__value tnum">'
-        "<b>%d</b><span>%%</span></div></div>") % (svg, percent)
+        "<b>%d</b><span>%%</span></div>%s</div>") % (svg, percent, _level_bar_html(percent))
+
+
+def _level_bar_html(percent):
+    """The Console's thin level bar under the big figure (the low-battery mark is drawn by CSS)."""
+    return console_only.wrap_html(
+        "span", "battery-bar",
+        '<span style="width:%d%%"></span>' % max(0, min(100, percent)))
+
+
+def _label_attr(message):
+    """The caption the Console draws above a summary fact (a `data-label` attribute: the fact's
+    own text stays exactly its value)."""
+    return ' data-label="%s"' % escape_html(i18n.t(message))
 
 
 def _status_pill_html(state, verdict):
     state = state if state in _STATE_ICON else "warn"
-    return '<span class="battery-status battery-status--%s">%s<span>%s</span></span>' % (
-        state, layout.icon_html(_STATE_ICON[state], size=18), escape_html(verdict))
+    return '<span class="battery-status battery-status--%s"%s>%s<span>%s</span></span>' % (
+        state, _label_attr(_STATE_LABEL), layout.icon_html(_STATE_ICON[state], size=18),
+        escape_html(verdict))
 
 
 def _hero_html(millivolts, ts, now, state, verdict, curve):
     percent = battery.percent(millivolts, curve)
-    last = '%s · %s · %s' % (
+    last = '<span class="battery-last__lead">%s · </span>%s · %s' % (
         escape_html(i18n.t(_LAST_READING_TEXT)),
         escape_html(battery_chart._full_local_timestamp_text(ts)),
         layout.relative_time_html(ts, now, fallback=""))
     facts = (
         '<div class="battery-facts">%s'
-        '<span class="battery-volt tnum">%d <small>mV</small></span>'
-        '<span class="battery-last time-value">%s</span></div>'
-    ) % (_status_pill_html(state, verdict), millivolts, last)
+        '<span class="battery-volt tnum"%s>%d <small>mV</small></span>'
+        '<span class="battery-last time-value"%s>%s</span></div>'
+    ) % (_status_pill_html(state, verdict), _label_attr(battery_chart.BATTERY_UNIT_MV_LABEL),
+         millivolts, _label_attr(_LAST_READING_TEXT), last)
     return '<div class="battery-hero" role="group" aria-label="%s">%s%s</div>' % (
         escape_html(i18n.t(_LEVEL_GROUP_LABEL)),
         _gauge_html(percent) if percent is not None else "", facts)
@@ -119,6 +139,8 @@ def _readings_html(trend_rows, now, curve):
         numeric = isinstance(millivolts, int) and not isinstance(millivolts, bool)
         percent = battery.percent(millivolts, curve) if numeric else None
         when = layout.concise_timestamp_html(row.get("ts"), now, fallback="")
+        if index:
+            when = _console_short_when(when, row.get("ts"), now)
         if index == 0:
             when += '<span class="battery-latest">%s</span>' % escape_html(i18n.t(_LATEST_TEXT))
         body_rows.append((
@@ -131,8 +153,32 @@ def _readings_html(trend_rows, now, curve):
         body_rows, mono_columns=(1, 2), raw_columns=(0,), modifier="readings")
     return (
         '<section class="battery-readings" aria-labelledby="battery-readings-title">'
-        '<h3 class="battery-readings__title" id="battery-readings-title">%s</h3>%s</section>'
-    ) % (escape_html(i18n.t(_READINGS_HEADING_TEMPLATE) % len(trend_rows)), table)
+        '<h3 class="battery-readings__title" id="battery-readings-title">%s</h3>%s%s</section>'
+    ) % (escape_html(i18n.t(_READINGS_HEADING_TEMPLATE) % len(trend_rows)), table,
+         _show_all_html(len(trend_rows)))
+
+
+def _console_short_when(when_html, ts, now):
+    """Past the newest row the Console shows the bare time, without the age in brackets: the full
+    text stays (wrapped, so a personal page and a phone keep it) beside a Console-only short one."""
+    parsed, now_parsed = battery_chart.ui_time.parse_iso(ts), battery_chart.ui_time.parse_iso(now)
+    if parsed is None or now_parsed is None:
+        return when_html
+    short = battery_chart.ui_time.local_clock_text(parsed, now_parsed)
+    return '<span class="battery-when-full">%s</span>%s' % (
+        when_html, console_only.wrap_html(
+            "span", "battery-when-short tnum", escape_html(short)))
+
+
+def _show_all_html(count):
+    """The Console's tick-box (no script) that opens the readings past the first few."""
+    if count <= CONSOLE_READING_ROWS:
+        return ""
+    return console_only.wrap_html(
+        "div", "battery-more",
+        '<input type="checkbox" id="battery-more-toggle" class="battery-more__input">'
+        '<label for="battery-more-toggle">%s</label>' % escape_html(
+            i18n.t(_SHOW_ALL_TEMPLATE) % count))
 
 
 def body_html(trend_rows, plot_rows, daily, caption, reading_count, latest, now,
