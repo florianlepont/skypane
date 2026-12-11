@@ -387,7 +387,9 @@ def test_filter_chips_and_the_search_field_are_control_height_with_the_strong_ed
         track = _styles(page, ".filter-bar__chips")
         assert len(track) == 1 and abs(track[0]["height"] - CONTROL_PX) <= 0.5, track
         chips = _styles(page, ".filter-bar__chips .filter-chip")
-        assert len(chips) == 7 and all(abs(c["height"] - CONTROL_PX) <= 0.5 for c in chips), chips
+        # A chip fills the track inside its 3px padding, so the selected one is centred.
+        assert len(chips) == 7 and all(
+            abs(c["height"] - (CONTROL_PX - 6)) <= 0.5 for c in chips), chips
         # The current chip keeps a non-colour cue besides its fill.
         current = page.locator(".filter-bar__chips .filter-chip--current")
         assert current.count() == 1 and current.get_attribute("aria-current") is not None
