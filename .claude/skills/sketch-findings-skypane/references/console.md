@@ -199,8 +199,10 @@ the title and the content start and end at the same edges on all of them.
 ### List row
 
 One 36px line: a status dot, the name, the state and owner, the last-seen word, with no rule between rows. The word
-"Online" is not drawn (the dot says it; the word stays in the accessibility tree, clipped like visually hidden text),
-and any other state keeps its visible word. The dot is 8px and the owner's address is not drawn (it is the Access
+"Online" is not drawn (the last-seen word says it; the word stays in the accessibility tree, clipped like visually
+hidden text), and any other state keeps its visible word. The dot is 8px and coloured only for a problem (no contact,
+a warning): a healthy, resting, waiting or retired frame keeps the dot's place empty so names share one edge. The State
+rows of a frame follow the same rule, and its Last contact row has the colour of the list's verdict. The owner's address is not drawn (it is the Access
 section's; the row still carries it). The selected row has the tint and a semi-bold name. Group labels use the
 sub-heading voice with a hairline above each group. The chevron is hidden from 1200px, where the list is a flat 360px
 column beside the frame. Users and Activity draw 36px rows of their own columns without a rule under each row.

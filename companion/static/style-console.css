@@ -749,10 +749,10 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     font-weight: var(--weight-regular);
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] > .fleet-tile__value::before,
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__value::before,
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] > .fleet-tile__meta:not(:empty, :has(.fleet-stats))::before,
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile[data-state] .fleet-tile__body > .fleet-tile__meta:not(:empty)::before {
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:is([data-state="warn"], [data-state="error"]) > .fleet-tile__value::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:is([data-state="warn"], [data-state="error"]) .fleet-tile__body > .fleet-tile__value::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:is([data-state="warn"], [data-state="error"]) > .fleet-tile__meta:not(:empty, :has(.fleet-stats))::before,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile:is([data-state="warn"], [data-state="error"]) .fleet-tile__body > .fleet-tile__meta:not(:empty)::before {
     content: "";
     display: inline-block;
     width: 6px;

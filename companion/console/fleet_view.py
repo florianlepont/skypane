@@ -230,6 +230,17 @@ def _ids_block(device, view):
         _IDENTITY_HEADING, fleet_frames_list.ids_rows_html(row), " fleet-block--ids", "ids")
 
 
+def _with_list_verdict(tiles, view, device):
+    """The connection tile in the colour the list gives the same frame: a frame the list
+    calls "No contact" is an error here too, never the milder late warning."""
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    if tiles is None or row is None or not getattr(row, "offline", False):
+        return tiles
+    if tiles.connection.state not in ("ok", "warn"):
+        return tiles
+    return tiles._replace(connection=tiles.connection._replace(state="error"))
+
+
 def frame_html(ctx, device, view, header_html="", focus=""):
     """The selected frame's header and sections. `ctx` is the page context
     built for `device`, whose state directory the History reads must be scoped
@@ -238,6 +249,7 @@ def frame_html(ctx, device, view, header_html="", focus=""):
     from companion.pages import config_page, health_page, update_page
     with history_db.connection_scope(device.state_dir):
         tiles = health_page.frame_tiles(ctx)
+        tiles = _with_list_verdict(tiles, view, device)
         firmware = update_page.firmware_summary(
             ctx, device.hardware_type, device=device)
         settings_html = config_page.render(

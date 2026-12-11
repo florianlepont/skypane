@@ -90,3 +90,26 @@ def test_the_connection_lines_are_in_french(make_app_server):
     # The tile's title says "Dernier contact": its first line is the age alone.
     assert lines[0].lower().startswith("il y a") and _LAST_CHECK_IN["fr"] not in lines[0]
     assert lines[1].startswith(_NEXT_WAKE["fr"])
+
+
+def _seed_check_in_hours_ago(root, hours):
+    state_dir = frame_dir(root)
+    os.makedirs(state_dir, exist_ok=True)
+    seen = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)
+    with history_db.open_db(state_dir) as conn:
+        history_db.record_device_health(
+            conn, seen.isoformat(timespec="seconds"), battery_mv=4000)
+    device_config.save_device_config(state_dir, wake_interval_s=600)
+
+
+def test_a_frame_the_list_calls_without_contact_is_an_error_here_too(make_app_server):
+    # The list says "No contact" in red once the last check-in is older than twice the wake
+    # interval; the Last contact row of the same frame must not show a milder colour.
+    tile = _connection_tile(
+        make_app_server, lambda root: _seed_check_in_hours_ago(root, 4), "en")
+    assert tile.attrs["data-state"] == "error"
+
+
+def test_a_frame_that_checked_in_recently_is_not_an_error_here(make_app_server):
+    tile = _connection_tile(make_app_server, _seed_with_check_in, "en")
+    assert tile.attrs["data-state"] != "error"
