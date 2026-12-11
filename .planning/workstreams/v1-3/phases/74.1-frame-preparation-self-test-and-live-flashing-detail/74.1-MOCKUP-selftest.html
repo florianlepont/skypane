@@ -1,71 +1,49 @@
 <!--
 Throwaway mockup for the owner, Phase 74.1. Not approved yet.
-Standalone: no external asset. Tokens follow companion/static/style.css (light and dark).
-Each mock sits in a [data-viewport] box (320, 390 or 1440 px); every translated block is a [data-lang] wrapper
-and the toggle at the top shows one language at a time. All names, addresses and numbers are invented.
+Every mock is an iframe that links the REAL stylesheets of companion/static/ (relative paths from this folder, so the file
+opens from a checkout, not on its own) and uses the real markup and class names of the Prepare a frame page inside the
+real Console shell (dashboard-shell--console). Only the new pieces carry a few mock-only rules (see MOCKCSS below),
+written in Console tokens. Frame preparation is desktop only (Web Serial does not exist on phones): the mocks are
+1440 and 1000 px wide, with the 960 px floor and one box below it. Every translated block is a [data-lang] wrapper;
+the theme switch sets html[data-ui-theme] as the real page does. All names, addresses and numbers are invented.
 -->
 <!doctype html>
-<html lang="en">
+<html lang="en" data-ui-theme="auto">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SkyPane mockup: Prepare a frame, step 4 self-test</title>
+<link rel="stylesheet" href="../../../../../companion/static/style.css">
 <style>
-:root{
-  --space-xs:4px;--space-sm:8px;--space-md:16px;--space-lg:24px;--space-xl:32px;
-  --space-6:6px;--space-10:10px;--space-12:12px;--space-14:14px;
-  --radius-control:14px;--radius-card:22px;--radius-pill:32px;--radius-8:8px;
-  --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
-  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --color-canvas:#F1F3F6;--color-dominant:#FFFFFF;--color-secondary:#E9EEF5;--color-border:#DAE1EB;
-  --color-accent:#1F2430;--color-accent-hover:#343B4D;--color-on-accent:#FFFFFF;--color-text:#17191F;
-  --color-status-ok:#16A34A;--color-status-ok-text:#15803D;--color-status-warn:#D97706;--color-status-error:#BE123C;
-  --glass-hairline:rgba(23,25,31,0.1);
-  --shadow-card:0 1px 3px rgba(18,21,27,0.06),0 1px 2px rgba(18,21,27,0.04);
-}
-@media (prefers-color-scheme:dark){:root:not([data-ui-theme="light"]){
-  --color-canvas:#161A24;--color-dominant:#151922;--color-secondary:#1C222D;--color-border:#2A3040;
-  --color-accent:#F2EFE9;--color-accent-hover:#E2DED5;--color-on-accent:#14171F;--color-text:#F1F3F6;
-  --color-status-ok:#4ADE80;--color-status-ok-text:#4ADE80;--color-status-warn:#FBBF24;--color-status-error:#FB7185;
-  --glass-hairline:rgba(255,255,255,0.1);
-  --shadow-card:0 1px 3px rgba(0,0,0,0.3),0 1px 2px rgba(0,0,0,0.2);
-  color-scheme:dark;
-}}
-:root[data-ui-theme="dark"]{
-  --color-canvas:#161A24;--color-dominant:#151922;--color-secondary:#1C222D;--color-border:#2A3040;
-  --color-accent:#F2EFE9;--color-accent-hover:#E2DED5;--color-on-accent:#14171F;--color-text:#F1F3F6;
-  --color-status-ok:#4ADE80;--color-status-ok-text:#4ADE80;--color-status-warn:#FBBF24;--color-status-error:#FB7185;
-  --glass-hairline:rgba(255,255,255,0.1);
-  --shadow-card:0 1px 3px rgba(0,0,0,0.3),0 1px 2px rgba(0,0,0,0.2);
-  color-scheme:dark;
-}
+
 *{box-sizing:border-box}
-body{margin:0;background:var(--color-secondary);color:var(--color-text);font:16px/1.4 var(--font-ui);padding:32px 16px 96px}
-button,input{font:inherit;color:inherit}
-a{color:inherit;text-decoration:none}
-:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-.num{font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--color-canvas);color:var(--color-text);font:15px/1.45 var(--font-ui);padding:32px 24px 96px}
+button{font:inherit;color:inherit}
+code{font:13px var(--font-mono)}
 .top{max-width:1500px;margin:0 auto 24px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
-.top h1{margin:0 0 8px;font-size:34px;letter-spacing:-.03em}
+.top h1{margin:0 0 8px;font-size:28px;letter-spacing:-.02em}
 .top p{margin:0;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:75ch}
 .toggles{display:flex;gap:16px;flex-wrap:wrap}
 .tg{display:flex;flex-direction:column;gap:4px}
-.tg>small{font-size:13px;font-weight:600;color:color-mix(in srgb,var(--color-text) 70%,transparent);margin-left:8px}
-.seg{display:inline-flex;background:var(--color-dominant);border:1px solid var(--color-border);border-radius:var(--radius-pill);padding:4px;gap:4px}
-.seg button{border:0;background:none;min-height:44px;padding:0 16px;border-radius:var(--radius-pill);cursor:pointer;font-size:15px}
+.tg>small{font-size:13px;font-weight:600;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
+.seg{display:inline-flex;background:var(--color-dominant);border:1px solid var(--color-border);border-radius:6px;padding:2px;gap:2px}
+.seg button{border:0;background:none;height:30px;padding:0 12px;border-radius:4px;cursor:pointer;font-size:14px}
 .seg button[aria-pressed="true"]{background:var(--color-accent);color:var(--color-on-accent)}
 .sec{max-width:1500px;margin:56px auto 0}
-.sec>h2{margin:0 0 4px;font-size:26px;letter-spacing:-.02em}
+.sec>h2{margin:0 0 4px;font-size:22px;letter-spacing:-.01em}
 .sec>p.lead{margin:0 0 24px;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:85ch}
 .row2{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-bottom:32px}
-.mock{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
-.mock>figcaption{font-size:15px;font-weight:600}
+.mock{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0;max-width:100%}
+.mock>figcaption{font-size:14px;font-weight:600}
 .mock>figcaption small{display:block;font-weight:400;color:color-mix(in srgb,var(--color-text) 70%,transparent);font-size:13px}
 .scroller{max-width:100%;overflow-x:auto;padding-bottom:8px}
-.state-h{margin:40px 0 4px;font-size:20px;letter-spacing:-.01em}
-.state-h code{font:600 14px var(--font-mono);background:var(--color-dominant);border:1px solid var(--color-border);border-radius:var(--radius-8);padding:2px 8px;margin-right:8px}
+iframe.mockframe{box-sizing:content-box;display:block;border:1px solid var(--color-border);max-width:none;background:var(--color-canvas)}
+.crop{overflow:hidden;width:604px;border:1px solid var(--color-border)}
+.crop iframe.mockframe{border:0;margin-left:-48px}
+.state-h{margin:40px 0 4px;font-size:18px}
+.state-h code{background:var(--color-dominant);border:1px solid var(--color-border);border-radius:4px;padding:2px 8px;margin-right:8px;font-weight:600}
 .state-p{margin:0 0 16px;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:85ch}
 [data-ui-lang="en"] [data-lang="fr"],[data-ui-lang="fr"] [data-lang="en"]{display:none!important}
-.note{margin:12px 0 0;padding:12px 16px;border:1px dashed var(--color-border);border-radius:14px;color:color-mix(in srgb,var(--color-text) 70%,transparent);font-size:14px;max-width:85ch}
+.note{margin:12px 0 0;padding:12px 16px;border:1px dashed var(--color-border);border-radius:6px;color:color-mix(in srgb,var(--color-text) 70%,transparent);font-size:14px;max-width:85ch}
 .note b{color:var(--color-text)}
 .note.wide{max-width:none}
 .note ul,.note ol{margin:8px 0 0;padding-left:20px}
@@ -74,161 +52,11 @@ a{color:inherit;text-decoration:none}
 .map{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;color:var(--color-text)}
 .map th{text-align:left;color:color-mix(in srgb,var(--color-text) 70%,transparent);font-size:13px;padding:6px 12px 6px 0}
 .map td{padding:6px 12px 6px 0;border-top:1px solid var(--color-border);vertical-align:top}
-.map code{font:13px var(--font-mono)}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:var(--radius-pill);border:1px solid var(--color-border);color:color-mix(in srgb,var(--color-text) 70%,transparent);margin-left:8px;vertical-align:middle}
-.tag.new{border-color:var(--color-accent);color:var(--color-text)}
-
-/* the boxes: one per width, content is the real page's shape */
-[data-viewport]{position:relative;overflow:hidden;border:1px solid var(--color-border);background:var(--color-canvas);box-shadow:var(--shadow-card);font-size:16px}
-[data-viewport="320"]{width:320px;border-radius:28px}
-[data-viewport="390"]{width:390px;border-radius:36px}
-[data-viewport="1440"]{width:1440px;border-radius:16px}
-[data-viewport="card"]{width:390px;border-radius:var(--radius-card);padding:16px}
-[data-viewport] [data-lang]{display:flow-root}
-
-.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ic.sm{width:16px;height:16px}
-.mono{font-family:var(--font-mono)}
-.text-label{margin:0;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.card{background:var(--color-dominant);border:1px solid var(--color-border);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:var(--space-md)}
-[data-viewport="320"] .card{padding:var(--space-12)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-sm);min-width:44px;min-height:44px;padding:0 var(--space-md);border:1px solid transparent;border-radius:var(--radius-control);font-size:15px;font-weight:600;line-height:1.2;text-align:center;cursor:pointer;font-family:var(--font-ui)}
-.btn--primary{background:var(--color-accent);color:var(--color-on-accent)}
-.btn--secondary{background:color-mix(in srgb,var(--color-text) 6%,transparent);border-color:color-mix(in srgb,var(--color-text) 20%,transparent);color:var(--color-text)}
-.btn--ghost{background:transparent;color:var(--color-text)}
-.btn[aria-disabled="true"]{opacity:.45;cursor:default}
-
-/* steps: the page's pattern */
-.steps{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-md)}
-.step{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:var(--space-12);align-items:flex-start}
-.step[data-step-state="later"]{display:none}
-.badge{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--color-text) 8%,transparent);color:var(--color-text);font-size:15px;font-weight:600;line-height:1}
-.badge .ic{width:16px;height:16px}
-.badge[data-tone="current"]{background:var(--color-accent);color:var(--color-on-accent)}
-.badge[data-tone="failed"]{background:color-mix(in srgb,var(--color-status-error) 16%,transparent);color:color-mix(in srgb,var(--color-status-error) 55%,var(--color-text))}
-.badge[data-tone="done"]{background:color-mix(in srgb,var(--color-status-ok) 16%,transparent);color:color-mix(in srgb,var(--color-status-ok) 55%,var(--color-text))}
-.badge[data-tone="neutral"]{background:color-mix(in srgb,var(--color-text) 10%,transparent);color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.step__content{display:grid;gap:var(--space-sm);min-width:0}
-.step__title{display:flex;align-items:center;min-height:28px;margin:0;font-size:17px;font-weight:600}
-.step__done{display:none;align-items:center;min-height:28px;margin:0;overflow-wrap:anywhere}
-.step[data-step-state="done"] .step__done{display:flex}
-.step[data-step-state="done"] .step__title,.step[data-step-state="done"] .step__body{display:none}
-.step__body{display:grid;gap:var(--space-sm);min-width:0}
-.actions{display:flex;flex-wrap:wrap;gap:var(--space-sm)}
-.actions .btn{flex:1 1 12rem}
-.actions .btn--primary{flex-basis:100%}
-.facts{display:grid;margin:0;border-top:1px solid var(--glass-hairline)}
-.facts__row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-md);padding:var(--space-10) 0;border-bottom:1px solid var(--glass-hairline)}
-.facts dt{flex:none;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.facts dd{min-width:0;margin:0;text-align:end;overflow-wrap:anywhere}
-.alert{display:flex;align-items:flex-start;gap:var(--space-12);margin:var(--space-10) 0;padding:var(--space-12) var(--space-md);border:1px solid color-mix(in srgb,var(--color-status-error) 35%,transparent);border-radius:var(--radius-control);background:color-mix(in srgb,var(--color-status-error) 10%,transparent)}
-.alert .ic{margin-top:2px;color:var(--color-status-error)}
-.alert__text{min-width:0}
-.alert__text p{margin:0}
-.alert__title{margin-bottom:var(--space-xs)!important;font-weight:600;color:var(--color-status-error)}
-.alert__text .text-label{font-size:14px}
-.neutral{display:flex;align-items:flex-start;gap:var(--space-12);padding:var(--space-12) var(--space-md);border:1px solid var(--color-border);border-radius:var(--radius-control);background:color-mix(in srgb,var(--color-text) 5%,transparent)}
-.neutral .ic{margin-top:2px;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.neutral p{margin:0;min-width:0}
-.neutral.warn{border-color:color-mix(in srgb,var(--color-status-warn) 45%,transparent)}
-.neutral.warn .ic{color:var(--color-status-warn)}
-
-/* panel that closes a flow */
-.done-panel{display:grid;gap:var(--space-sm);padding-top:var(--space-md);border-top:1px solid var(--color-border)}
-.done-panel__head{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:var(--space-12);align-items:center}
-.done-panel__head h2{margin:0;font-size:17px;font-weight:600}
-.done-panel p{margin:0}
-.inner{padding:var(--space-sm) 0 var(--space-xs);border-top:1px solid var(--glass-hairline);margin-top:var(--space-xs)}
-
-/* progress */
-.prog{display:grid;gap:var(--space-sm)}
-.prog__line{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12)}
-.prog__stage{display:flex;align-items:center;gap:var(--space-sm);min-width:0;font-weight:600}
-.prog__stage>span:last-child{min-width:0;overflow-wrap:anywhere}
-.prog__pct{flex:none;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.prog__sub{margin:0;font-size:14px;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.bar{height:10px;border-radius:var(--radius-pill);background:color-mix(in srgb,var(--color-text) 10%,transparent);overflow:hidden}
-.bar>i{display:block;height:100%;border-radius:inherit;background:var(--color-accent)}
-.bar--stripe>i{background:repeating-linear-gradient(135deg,var(--color-accent) 0 8px,color-mix(in srgb,var(--color-accent) 45%,transparent) 8px 16px);background-size:22.63px 22.63px;animation:stripe 1s linear infinite}
-.prog[data-failed] .prog__stage{color:var(--color-status-error)}
-.prog[data-failed] .bar>i{background:var(--color-status-error)}
-.stages{list-style:none;margin:var(--space-xs) 0 0;padding:0;display:grid}
-.stages li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:var(--space-10);align-items:center;min-height:36px;padding:var(--space-xs) 0;border-top:1px solid var(--glass-hairline);font-size:15px}
-.stages li[data-s="later"]{color:color-mix(in srgb,var(--color-text) 55%,transparent)}
-.stages li[data-s="cur"]{font-weight:600}
-.stages li[data-s="fail"]{font-weight:600;color:var(--color-status-error)}
-.stages .dt{font-size:13px;font-weight:400;color:color-mix(in srgb,var(--color-text) 70%,transparent);white-space:nowrap}
-.stages li[data-s="fail"] .dt{color:var(--color-status-error)}
-.stages .nm{min-width:0;overflow-wrap:anywhere}
-.mk{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;flex:none}
-.mk .ic{width:14px;height:14px;stroke-width:2.4}
-.mk--done{background:color-mix(in srgb,var(--color-status-ok) 16%,transparent);color:var(--color-status-ok-text)}
-.mk--fail{background:color-mix(in srgb,var(--color-status-error) 16%,transparent);color:var(--color-status-error)}
-.mk--later{border:2px solid color-mix(in srgb,var(--color-text) 25%,transparent)}
-.mk--neutral{background:color-mix(in srgb,var(--color-text) 10%,transparent);color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.mk--warn{background:color-mix(in srgb,var(--color-status-warn) 16%,transparent);color:var(--color-status-warn)}
-.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--color-text) 18%,transparent);border-top-color:var(--color-accent);animation:spin .9s linear infinite;flex:none}
-.opt-label{margin:0 0 6px;font-size:13px;font-weight:600;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-
-/* self-test */
-.checks{list-style:none;margin:0;padding:0;display:grid}
-.check{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px var(--space-10);padding:var(--space-10) 0;border-top:1px solid var(--glass-hairline)}
-.check:last-child{border-bottom:1px solid var(--glass-hairline)}
-.check .mk,.check .spin{margin-top:1px}
-.check__name{font-weight:600}
-.check__res{grid-column:2;color:color-mix(in srgb,var(--color-text) 70%,transparent);overflow-wrap:anywhere;font-size:15px}
-.check[data-c="fail"] .check__name,.check[data-c="fail"] .check__res{color:var(--color-status-error)}
-.check__confirm{grid-column:2;margin-top:var(--space-sm)}
-.confirm{display:flex;gap:var(--space-12);align-items:flex-start;min-height:44px;font-size:15px}
-.confirm input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--color-accent)}
-.confirmed{display:inline-flex;align-items:center;gap:var(--space-sm);min-height:44px;font-weight:600;color:var(--color-status-ok-text)}
-.listen{display:flex;align-items:center;gap:var(--space-sm);font-weight:600}
-
-/* phone shell */
-.ptop{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
-.brand{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700;letter-spacing:-.02em}
-.screen{padding:8px 16px 16px;display:flex;flex-direction:column;gap:16px}
-[data-viewport="320"] .screen{padding:8px 12px 16px}
-.pagehead{display:flex;flex-direction:column;gap:6px}
-.backl{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;font-weight:600}
-.backl .ic{transform:rotate(180deg)}
-.title{margin:0;font-size:34px;line-height:1.1;font-weight:700;letter-spacing:-.03em}
-.tabs{display:flex;justify-content:space-around;margin:0 12px 14px;padding:8px 6px;background:var(--color-dominant);border:1px solid var(--color-border);border-radius:34px;box-shadow:var(--shadow-card)}
-.tab{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:26px;font-size:11px}
-.tab.on{background:var(--color-accent);color:var(--color-on-accent);font-weight:600}
-
-/* desktop console shell */
-.dsk{display:grid;grid-template-columns:240px minmax(0,1fr)}
-.side{padding:24px 16px;border-right:1px solid var(--color-border);background:var(--color-dominant);display:flex;flex-direction:column;gap:8px;min-height:100%}
-.side .brand{padding:0 8px;margin-bottom:8px}
-.nlabel{margin:12px 8px 0;font-size:13px;font-weight:600;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-.nav{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:14px;font-size:15px}
-.nav.on{background:var(--color-accent);color:var(--color-on-accent);font-weight:600}
-.main{padding:32px 44px 48px;min-width:0}
-.main .title{font-size:40px;margin:0}
-.main .purpose{margin:8px 0 24px;max-width:70ch}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
-.cols--one{grid-template-columns:minmax(0,760px)}
-.colhead{margin:0 0 12px;font-size:13px;font-weight:600;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
-/* Console from 960px: plain steps, no card, a hairline above each step, 30px controls */
-.plain .steps{gap:0}
-.plain .step{padding:var(--space-md) 0;border-top:1px solid var(--glass-hairline)}
-.plain .step__title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.plain .btn{min-height:30px;font-size:14px;padding:0 var(--space-12)}
-.plain .actions .btn{flex:1 1 9rem}
-.plain .actions .btn--primary{flex-basis:auto}
-.plain .confirm,.plain .confirmed{min-height:30px}
-.plain .done-panel{border-top:1px solid var(--glass-hairline);padding-top:var(--space-md)}
-
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes stripe{to{background-position:22.63px 0}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.after{margin-top:var(--space-md);padding-top:var(--space-md);border-top:1px solid var(--color-border)}
 </style>
 <div class="top">
   <div>
     <h1>Prepare a frame: step 4, the self-test</h1>
-    <p>Mockup for the owner. Not approved yet. Phone 390 px and desktop 1440 px, light and dark, English and French.</p>
+    <p>Mockup for the owner. Not approved yet. The administrator Console at 1440 and 1000 px, drawn with the real stylesheets, light and dark, English and French.</p>
   </div>
   <div class="toggles">
     <div class="tg"><small>Theme</small><div class="seg" id="theme" role="group" aria-label="Theme">
@@ -242,10 +70,11 @@ a{color:inherit;text-decoration:none}
   </div>
 </div>
 <div class="toc"><div class="note wide">
-<b>What this shows.</b> Step 4, after the frame is registered, in every state, on a phone (390 px) and on a desktop Console (1440 px), light and dark, English and French. The text names no board: the page cannot know which board it is talking to. The one difference between boards, a display check that cannot be verified on one of them, has its own state and words.
+<b>What this shows.</b> Step 4, after the frame is registered, in every state, drawn by the real Console stylesheets of the page at 1440 and 1000 px, light and dark, English and French. Frame preparation is desktop only (Web Serial does not exist on phones), so there is no phone box. The text names no board: the page cannot know which board it is talking to. The one difference between boards, a display check that cannot be verified on one of them, has its own state and words.
 <ul>
-<li><b>Three checks</b>, always in the same order: Wi-Fi (the number of networks seen and the strongest signal, never a network name), battery (the voltage and the verdict word <i>voltage plausible</i>), display (answers, does not answer, or cannot be verified on this frame).</li>
+<li><b>Three checks</b>, always in the same order, as key-value rows with the result under the name and the state at the right in words with a dot: Wi-Fi (the number of networks seen and the strongest signal, never a network name), battery (the voltage and the verdict word <i>voltage plausible</i>), display (answers, does not answer, or cannot be verified on this frame).</li>
 <li><b>Step 4 is always shown</b> once the frame is registered, with Skip. A failed check blocks: Run the self-test again, or Continue anyway after confirming each failed check by name.</li>
+<li><b>New pieces.</b> Only the check rows, the state dots and the neutral and warning variants of the page's alert are new; they use Console tokens. Everything else is the real page.</li>
 </ul>
 <b>What you choose:</b>
 <ol>
@@ -254,81 +83,71 @@ a{color:inherit;text-decoration:none}
 <li>How a display that cannot be verified reads and whether it counts as passed (the two columns of <code>passed-display-unchecked</code>).</li>
 <li>The wording of the new strings in English and French (section 4).</li>
 </ol>
-Numbers are invented.
+Numbers are invented. These files link the stylesheets in <code>companion/static/</code> of the checkout, so open them from the repository.
 </div></div>
-<section class="sec" id="states"><h2>1. The states of step 4</h2><p class="lead">One block per state, with the placement chosen at the top (A at first). Where there are two ways to do something, the phone shows two boxes and the desktop two columns.</p>
+<section class="sec" id="states"><h2>1. The states of step 4</h2><p class="lead">One block per state, with the placement chosen at the top (A at first). Where there are two ways to do something, the Console page shows two columns.</p>
 <section id="s-waiting" data-mock-state="waiting"><h3 class="state-h"><code>waiting</code>Waiting for the frame</h3><p class="state-p">The page has reopened the port and listens while the frame restarts and prints its self-test. Skip is available at once so the next frame can be prepared without waiting.</p><div class="row2">
-<figure class="mock"><figcaption>390 px</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="waiting" data-variant="one"></div></figure>
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="waiting" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-running" data-mock-state="running"><h3 class="state-h"><code>running</code>Running</h3><p class="state-p">Wi-Fi and battery have reported; the display check is still pending.</p><div class="row2">
-<figure class="mock"><figcaption>390 px</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="running" data-variant="one"></div></figure>
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="running" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-passed" data-mock-state="passed"><h3 class="state-h"><code>passed</code>Passed</h3><p class="state-p">Three results, all good. Skip has become Done. The battery line says voltage plausible, the recorded wording; the word detected is not used.</p><div class="row2">
-<figure class="mock"><figcaption>390 px</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="passed" data-variant="one"></div></figure>
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="passed" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-passed-display-unchecked" data-mock-state="passed-display-unchecked"><h3 class="state-h"><code>passed-display-unchecked</code>Passed, display not verifiable on this frame</h3><p class="state-p">Wi-Fi and battery pass. The display line is neutral and says the display cannot be verified on this frame; no board is named. By default (variant A) the step still counts as passed and nothing is confirmed, because no check failed. Variant B treats it like a failed check that needs Continue anyway.</p><div class="row2">
-<figure class="mock"><figcaption>390 px, variant A, counts as passed</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="passed-display-unchecked" data-variant="pass"></div></figure>
-<figure class="mock"><figcaption>390 px, variant B, treated as failed</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="passed-display-unchecked" data-variant="block"></div></figure>
 <figure class="mock"><figcaption>1440 px, both variants</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="passed-display-unchecked" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-failed" data-mock-state="failed"><h3 class="state-h"><code>failed</code>Failed</h3><p class="state-p">One check failed (the battery here). The step is in the alert state and offers Run the self-test again and Continue anyway, with a quiet Skip. The frame is never un-registered or erased by a failed self-test.</p><div class="row2">
-<figure class="mock"><figcaption>390 px</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="failed" data-variant="one"></div></figure>
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="failed" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-failed-confirming" data-mock-state="failed-confirming"><h3 class="state-h"><code>failed-confirming</code>Failed, confirming each check</h3><p class="state-p">Continue anyway asks to confirm each failed check by name. Two checks failed here so that each is visible: the battery is confirmed, the display is not, so Continue is still off. Variant A confirms with a checkbox per check, variant B with a button per check.</p><div class="row2">
-<figure class="mock"><figcaption>390 px, variant A, checkbox</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="failed-confirming" data-variant="box"></div></figure>
-<figure class="mock"><figcaption>390 px, variant B, button</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="failed-confirming" data-variant="btn"></div></figure>
 <figure class="mock"><figcaption>1440 px, both variants</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="failed-confirming" data-variant="all"></div></div></figure>
 </div></section>
-<section id="s-not-reported" data-mock-state="not-reported"><h3 class="state-h"><code>not-reported</code>The release does not report a self-test</h3><p class="state-p">No marker after the wait: neutral grey, no verdict, the words say this release does not report a self-test and that preparation stays successful. Not a pass and not an alert.</p><div class="row2">
-<figure class="mock"><figcaption>390 px</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="not-reported" data-variant="one"></div></figure>
+<section id="s-not-reported" data-mock-state="not-reported"><h3 class="state-h"><code>not-reported</code>The release does not report a self-test</h3><p class="state-p">No marker after the wait: neutral, no verdict, the words say this release does not report a self-test and that preparation stays successful. Not a pass and not an alert.</p><div class="row2">
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="not-reported" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-skipped" data-mock-state="skipped"><h3 class="state-h"><code>skipped</code>Skipped</h3><p class="state-p">After Skip the step collapses to one neutral line. With placement A the finished panel appears now.</p><div class="row2">
-<figure class="mock"><figcaption>390 px</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="skipped" data-variant="one"></div></figure>
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="skipped" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-device-lost" data-mock-state="device-lost"><h3 class="state-h"><code>device-lost</code>The frame went to sleep before the block ended</h3><p class="state-p">Neutral with a warning mark, no verdict. Partial results stay visible. No audit line is written for a run with no result.</p><div class="row2">
-<figure class="mock"><figcaption>390 px</figcaption><div data-viewport="390" data-placement="A" data-render="selftest" data-state="device-lost" data-variant="one"></div></figure>
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="device-lost" data-variant="all"></div></div></figure>
 </div></section>
 </section>
-<section class="sec" id="placements"><h2>2. Where step 4 sits: placements A, B and C</h2><p class="lead">The same pass and the same failure in the three placements, on the phone and on the desktop.</p>
-<h3 class="state-h">A pass</h3>
-<div class="row2">
-<figure class="mock"><figcaption>390 px, placement A<small>Step 4 above the finished panel</small></figcaption><div data-viewport="390" data-placement="A" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></figure>
-<figure class="mock"><figcaption>390 px, placement B<small>Finished panel as today, step 4 as a fourth step below it</small></figcaption><div data-viewport="390" data-placement="B" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></figure>
-<figure class="mock"><figcaption>390 px, placement C<small>Step 4 inside the finished panel, under the first-contact line</small></figcaption><div data-viewport="390" data-placement="C" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></figure>
+<section class="sec" id="placements"><h2>2. Where step 4 sits: placements A, B and C</h2><p class="lead">The same pass and the same failure in the three placements, as close-ups of the step column of the Console page at 1000 px (the sidebar and the title are left out).</p>
+<h3 class="state-h">A pass</h3><div class="row2">
+<figure class="mock"><figcaption>1000 px, placement A<small>Step 4 above the finished panel</small></figcaption><div data-viewport="1000" data-crop data-placement="A" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></figure>
+<figure class="mock"><figcaption>1000 px, placement B<small>Finished panel as today, step 4 as a fourth step below it</small></figcaption><div data-viewport="1000" data-crop data-placement="B" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></figure>
+<figure class="mock"><figcaption>1000 px, placement C<small>Step 4 inside the finished panel, under the first-contact line</small></figcaption><div data-viewport="1000" data-crop data-placement="C" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></figure>
 </div>
-<div class="row2"><figure class="mock"><figcaption>1440 px, placement A<small>Step 4 above the finished panel</small></figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></div></figure></div>
-<div class="row2"><figure class="mock"><figcaption>1440 px, placement B<small>Finished panel as today, step 4 as a fourth step below it</small></figcaption><div class="scroller"><div data-viewport="1440" data-placement="B" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></div></figure></div>
-<div class="row2"><figure class="mock"><figcaption>1440 px, placement C<small>Step 4 inside the finished panel, under the first-contact line</small></figcaption><div class="scroller"><div data-viewport="1440" data-placement="C" data-fixed data-render="selftest" data-state="passed" data-variant="one"></div></div></figure></div>
-<h3 class="state-h">A failure</h3>
-<div class="row2">
-<figure class="mock"><figcaption>390 px, placement A<small>Step 4 above the finished panel</small></figcaption><div data-viewport="390" data-placement="A" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></figure>
-<figure class="mock"><figcaption>390 px, placement B<small>Finished panel as today, step 4 as a fourth step below it</small></figcaption><div data-viewport="390" data-placement="B" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></figure>
-<figure class="mock"><figcaption>390 px, placement C<small>Step 4 inside the finished panel, under the first-contact line</small></figcaption><div data-viewport="390" data-placement="C" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></figure>
+<h3 class="state-h">A failure</h3><div class="row2">
+<figure class="mock"><figcaption>1000 px, placement A<small>Step 4 above the finished panel</small></figcaption><div data-viewport="1000" data-crop data-placement="A" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></figure>
+<figure class="mock"><figcaption>1000 px, placement B<small>Finished panel as today, step 4 as a fourth step below it</small></figcaption><div data-viewport="1000" data-crop data-placement="B" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></figure>
+<figure class="mock"><figcaption>1000 px, placement C<small>Step 4 inside the finished panel, under the first-contact line</small></figcaption><div data-viewport="1000" data-crop data-placement="C" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></figure>
 </div>
-<div class="row2"><figure class="mock"><figcaption>1440 px, placement A<small>Step 4 above the finished panel</small></figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></div></figure></div>
-<div class="row2"><figure class="mock"><figcaption>1440 px, placement B<small>Finished panel as today, step 4 as a fourth step below it</small></figcaption><div class="scroller"><div data-viewport="1440" data-placement="B" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></div></figure></div>
-<div class="row2"><figure class="mock"><figcaption>1440 px, placement C<small>Step 4 inside the finished panel, under the first-contact line</small></figcaption><div class="scroller"><div data-viewport="1440" data-placement="C" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></div></figure></div>
 <div class="note wide"><ul>
 <li><b>A: Step 4 above the finished panel.</b> The result is read before the label is printed. The label link and the first-contact line appear when step 4 ends or is skipped.</li>
 <li><b>B: Finished panel as today, step 4 as a fourth step below it.</b> Nothing the administrator has today moves; Prepare the next frame is always active. A failed self-test sits below a panel that says the frame is ready.</li>
 <li><b>C: Step 4 inside the finished panel, under the first-contact line.</b> One card, one thing to read. The finished panel is then no longer the same component as on the Reset page unless both change together.</li>
 </ul></div></section>
-<section class="sec" id="recorded"><h2>3. Recorded answers, read back for confirmation</h2><p class="lead">These are not open questions. Confirm each one, or change it.</p><div class="note wide"><ol>
+<section class="sec" id="widths"><h2>3. The widths: 1000, 960 and below</h2><p class="lead">The failed self-test, placement A, at 1000 px, at the 960 px floor of the Console and at 959 px, where the Console look is not applied and the page is drawn as today, with its card. Frame preparation is desktop only, so the page below 960 px is not designed further.</p><div class="row2">
+<figure class="mock"><figcaption>1000 px, Console</figcaption><div class="scroller"><div data-viewport="1000" data-placement="A" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></div></figure>
+<figure class="mock"><figcaption>960 px, the floor of the Console</figcaption><div class="scroller"><div data-viewport="960" data-placement="A" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></div></figure>
+<figure class="mock"><figcaption>959 px, below the floor: today's page</figcaption><div class="scroller"><div data-viewport="959" data-placement="A" data-fixed data-render="selftest" data-state="failed" data-variant="one"></div></div></figure>
+</div></section>
+<section class="sec" id="recorded"><h2>4. Recorded answers, read back for confirmation</h2><p class="lead">These are not open questions. Confirm each one, or change it.</p><div class="note wide"><ol>
 <li><b>Battery wording.</b> The verdict reads <i>voltage plausible</i>. It reads <i>detected</i> only if the bench proves a cell can be told from a floating input on both boards.</li>
 <li><b>Audit line timing.</b> The line for a finished self-test is written when you leave step 4: Done after a pass, Continue anyway after confirming each failed check, or Skip from a failed result. It is not written at Run again, and no line is written for a run with no result (Skip before a result, a release that does not report, a lost board).</li>
 <li><b>Energy proof.</b> The structural guard, the host-tested gate, and the live frame's wake statistics read after the update.</li>
 </ol></div></section>
-<section class="sec" id="strings-sec"><h2>4. The new strings</h2><p class="lead">English and French as drawn above. Edit freely; the keys are the message ids the page plans will use.</p><div id="strings"></div></section>
+<section class="sec" id="strings-sec"><h2>5. The new strings</h2><p class="lead">English and French as drawn above. Edit freely; the keys are the message ids the page plans will use.</p><div id="strings"></div></section>
 <div id="app"></div>
 <script>
 (function(){
+var SPRITE = "<svg class=\"icon-defs\" aria-hidden=\"true\" focusable=\"false\"><defs><symbol id=\"icon-device\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"10\" height=\"16\" rx=\"2\"/><path d=\"M7.5 10l2 2 4-4.5\"/></symbol><symbol id=\"icon-corroboration\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8\" cy=\"10\" r=\"5\"/><circle cx=\"12\" cy=\"10\" r=\"5\"/></symbol><symbol id=\"icon-battery\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"6\" width=\"14\" height=\"8\" rx=\"1.5\"/><path d=\"M18 8.5v3\"/><path d=\"M5 9v2\"/></symbol><symbol id=\"icon-hamburger\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"4\" y1=\"7\" x2=\"20\" y2=\"7\"/><line x1=\"4\" y1=\"12\" x2=\"20\" y2=\"12\"/><line x1=\"4\" y1=\"17\" x2=\"20\" y2=\"17\"/></symbol><symbol id=\"icon-nav-config\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5h8M15 5h2\"/><circle cx=\"12\" cy=\"5\" r=\"2\"/><path d=\"M3 10h2M9 10h8\"/><circle cx=\"7\" cy=\"10\" r=\"2\"/><path d=\"M3 15h8M15 15h2\"/><circle cx=\"12\" cy=\"15\" r=\"2\"/></symbol><symbol id=\"icon-nav-health\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 10h4l2-5 3 10 2-5h5\"/></symbol><symbol id=\"icon-nav-airlines\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 3h7l7 7-7 7-7-7z\"/><circle cx=\"7\" cy=\"7\" r=\"1.5\"/></symbol><symbol id=\"icon-nav-history\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"M10 6v4l3 2\"/></symbol><symbol id=\"icon-nav-preview\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z\"/><circle cx=\"10\" cy=\"10\" r=\"2.5\"/></symbol><symbol id=\"icon-nav-home\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9.5L10 3.5l7 6\"/><path d=\"M5 8.5V16.5h4v-4h2v4h4V8.5\"/></symbol><symbol id=\"icon-nav-flights\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 12l4-1.5L14 3.5a1.6 1.6 0 0 1 2.3 2.3L9.5 13.5 8 17.5l-1.5-3.5z\"/><path d=\"M6.5 14l-2 2\"/></symbol><symbol id=\"icon-nav-device\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"5\" width=\"10\" height=\"10\" rx=\"2\"/><rect x=\"8\" y=\"8\" width=\"4\" height=\"4\"/><path d=\"M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3\"/></symbol><symbol id=\"icon-nav-display\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"15\" height=\"11\" rx=\"1.5\"/><path d=\"M7 17.5h6\"/><path d=\"M6 11l2.5-3 2 2.5 1.5-1.5 2 2\"/></symbol><symbol id=\"icon-power\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 3v7\"/><path d=\"M6 6a6 6 0 1 0 8 0\"/></symbol><symbol id=\"icon-moon\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 12.5A7 7 0 0 1 7.5 4a7 7 0 1 0 8.5 8.5z\"/></symbol><symbol id=\"icon-sun\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"3.2\"/><path d=\"M10 2.5v2M10 15.5v2M17.5 10h-2M4.5 10h-2M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4M15.3 15.3l-1.4-1.4M6.1 6.1L4.7 4.7\"/></symbol><symbol id=\"icon-infinity\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 10c-1.6-2.4-2.9-3-4.2-3a3 3 0 0 0 0 6c1.3 0 2.6-.6 4.2-3zm0 0c1.6 2.4 2.9 3 4.2 3a3 3 0 0 0 0-6c-1.3 0-2.6.6-4.2 3z\"/></symbol><symbol id=\"icon-bolt\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 2L4.5 11H10l-1 7L15.5 9H10z\"/></symbol><symbol id=\"icon-check\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10.5l4 4 8-9\"/></symbol><symbol id=\"icon-copy\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"1.5\"/><path d=\"M7 17h8a2 2 0 0 0 2-2V7\"/></symbol><symbol id=\"icon-refresh\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 10a6 6 0 1 1-2-4.5\"/><path d=\"M16 2.5v4h-4\"/></symbol><symbol id=\"icon-person\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"6.5\" r=\"3.2\"/><path d=\"M3.5 17.5c0-3.4 2.9-5.6 6.5-5.6s6.5 2.2 6.5 5.6\"/></symbol><symbol id=\"icon-search\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8.5\" cy=\"8.5\" r=\"5.5\"/><path d=\"M13.5 13.5L17.5 17.5\"/></symbol><symbol id=\"icon-upload\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 13V3\"/><path d=\"M6 7l4-4 4 4\"/><path d=\"M3.5 13v3a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-3\"/></symbol><symbol id=\"icon-nav-update\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9.5a7 7 0 0 1 11.5-4.5M17 10.5a7 7 0 0 1-11.5 4.5\"/><path d=\"M13 3.5v3h3M7 16.5v-3H4\"/></symbol><symbol id=\"icon-more\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 10h.01M10 10h.01M15.5 10h.01\"/></symbol><symbol id=\"icon-warning\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 3 2.5 16.5h15z\"/><path d=\"M10 8.5v3.5M10 14.3v.01\"/></symbol><symbol id=\"icon-chevron-right\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 5l5 5-5 5\"/></symbol><symbol id=\"icon-eye\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.7 10S4.7 4.2 10 4.2 18.3 10 18.3 10 15.3 15.8 10 15.8 1.7 10 1.7 10z\"/><circle cx=\"10\" cy=\"10\" r=\"2.5\"/></symbol><symbol id=\"icon-chevron-left\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5l-5 5 5 5\"/></symbol><symbol id=\"icon-server\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"15\" height=\"5\" rx=\"1.5\"/><rect x=\"2.5\" y=\"11.5\" width=\"15\" height=\"5\" rx=\"1.5\"/><path d=\"M5.8 6h.01M5.8 14h.01\"/></symbol><symbol id=\"icon-radio\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"1.7\"/><path d=\"M6.5 6.5a5 5 0 0 0 0 7M13.5 6.5a5 5 0 0 1 0 7M4.1 4.1a8.3 8.3 0 0 0 0 11.8M15.9 4.1a8.3 8.3 0 0 1 0 11.8\"/></symbol><symbol id=\"icon-cloud-upload\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5.8 15a3.75 3.75 0 0 1-.5-7.47A5 5 0 0 1 15 8.75 3.2 3.2 0 0 1 14.6 15z\"/><path d=\"M10 13.3V9M8.2 10.7L10 8.8l1.8 1.9\"/></symbol><symbol id=\"icon-pencil\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.5 3.5l3 3L7 16H4v-3z\"/><path d=\"M11.5 5.5l3 3\"/></symbol><symbol id=\"icon-palette\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2.5a7.5 7.5 0 1 0 0 15c1.1 0 1.7-.8 1.4-1.7-.3-.9.2-1.8 1.2-1.8H15a2.5 2.5 0 0 0 2.5-2.5C17.5 6.1 14.2 2.5 10 2.5z\"/><path d=\"M6.5 9.5h.01M9 6.5h.01M12.5 7h.01\"/></symbol><symbol id=\"icon-calendar\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4.5\" width=\"14\" height=\"12.5\" rx=\"2\"/><path d=\"M3 8.5h14M7 2.8v3.4M13 2.8v3.4\"/></symbol><symbol id=\"icon-more-vertical\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 4.5v.01M10 10v.01M10 15.5v.01\"/></symbol><symbol id=\"icon-plus\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 4v12M4 10h12\"/></symbol><symbol id=\"icon-sort\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 5.5h13M3.5 10h9M3.5 14.5h5\"/></symbol><symbol id=\"icon-info\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"7.5\"/><path d=\"M10 9v4.5M10 6.4v.01\"/></symbol><symbol id=\"icon-toast-success\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 10.4l3.2 3.2L15 6.6\"/></symbol><symbol id=\"icon-toast-info\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 9v5.2\"/><path d=\"M10 5.9v.01\"/></symbol><symbol id=\"icon-toast-warning\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 5.2v6\"/><path d=\"M10 14.6v.01\"/></symbol><symbol id=\"icon-toast-error\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8\"/></symbol><symbol id=\"icon-toast-pending\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 6.2V10l2.6 1.7\"/><path d=\"M15.4 8.2A5.6 5.6 0 1 0 15 12.6\"/><path d=\"M15.8 5.2v3.2h-3.2\"/></symbol><symbol id=\"icon-toast-trash\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 6h11M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6\"/></symbol><symbol id=\"icon-close\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"><path d=\"M5.5 5.5l9 9M14.5 5.5l-9 9\"/></symbol><symbol id=\"icon-picture\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"15\" height=\"13\" rx=\"2\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.5\"/><path d=\"M17.5 13.5l-4.5-4.5-8 7.5\"/></symbol><symbol id=\"icon-picture-add\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"13.5\" height=\"11.5\" rx=\"2\"/><circle cx=\"7\" cy=\"8\" r=\"1.4\"/><path d=\"M16 11l-3.5-3.5L5 14.5\"/><circle cx=\"15\" cy=\"15\" r=\"4.7\" class=\"icon-ko\"/><path d=\"M15 12.4v5.2M12.4 15h5.2\"/></symbol><symbol id=\"icon-picture-edit\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"13.5\" height=\"11.5\" rx=\"2\"/><circle cx=\"7\" cy=\"8\" r=\"1.4\"/><path d=\"M16 11l-3.5-3.5L5 14.5\"/><circle cx=\"14.8\" cy=\"14.8\" r=\"5.2\" class=\"icon-ko\"/><g transform=\"translate(8.45 8.6) scale(.62)\" stroke-width=\"2.6\"><path d=\"M13.5 3.5l3 3L7 16H4v-3z\"/><path d=\"M11.5 5.5l3 3\"/></g></symbol><symbol id=\"icon-plane\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0\"><path fill=\"currentColor\" d=\"M18.5 10c0-.7-.6-1.2-1.3-1.2h-4.4L8.6 2.5H6.9l2 6.3H4.6L3 6.8H1.6l1 3.2-1 3.2H3l1.6-2h4.3l-2 6.3h1.7l4.2-6.3h4.4c.7 0 1.3-.5 1.3-1.2z\"/></symbol><symbol id=\"icon-departure\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h16M6 15l12-8M11 7h7v7\"/></symbol><symbol id=\"icon-arrival\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h16M6 5l12 8M18 6v7h-7\"/></symbol><symbol id=\"icon-spark\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z\"/></symbol><symbol id=\"icon-undo\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7.5 5L4 8.5 7.5 12\"/><path d=\"M4 8.5h7.5a4 4 0 0 1 0 8H9\"/></symbol><symbol id=\"icon-shield\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2.5l6 2.2v4.6c0 3.9-2.5 6.7-6 8.2-3.5-1.5-6-4.3-6-8.2V4.7z\"/></symbol><symbol id=\"icon-locate\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"4.5\"/><circle cx=\"10\" cy=\"10\" r=\"1.2\"/><path d=\"M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3\"/></symbol><symbol id=\"icon-star\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2.8l2.1 4.5 4.9.6-3.6 3.4.9 4.9L10 13.7 5.7 16.2l.9-4.9L3 7.9l4.9-.6z\"/></symbol><symbol id=\"icon-chevron-down\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8l5 5 5-5\"/></symbol><symbol id=\"icon-pin\" viewBox=\"0 0 20 20\" fill=\"currentColor\" stroke=\"none\"><path fill-rule=\"evenodd\" d=\"M10 1.2a6.3 6.3 0 0 0-6.3 6.3c0 4.3 5.1 9.6 5.8 10.3a.7.7 0 0 0 1 0c.7-.7 5.8-6 5.8-10.3A6.3 6.3 0 0 0 10 1.2zm0 3.6a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z\"/></symbol><symbol id=\"icon-globe\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"7.5\"/><path d=\"M2.5 10h15M10 2.5c2.6 2.8 2.6 12.2 0 15M10 2.5c-2.6 2.8-2.6 12.2 0 15\"/></symbol><symbol id=\"icon-fit\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4\"/></symbol><symbol id=\"icon-sign-out\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3.5H4.5v13H8M13 6.5l3.5 3.5-3.5 3.5M16.5 10H8\"/></symbol><symbol id=\"icon-key\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6.5\" cy=\"13\" r=\"3.3\"/><path d=\"M9 10.5l7.5-7.5M13.5 6.5l2.5 2.5M11.5 8.5l1.8 1.8\"/></symbol><symbol id=\"icon-settings\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8.2 4.3 L8.6 1.9 L11.4 1.9 L11.8 4.3 L12.8 4.7 L14.7 3.3 L16.7 5.3 L15.3 7.2 L15.7 8.2 L18.1 8.6 L18.1 11.4 L15.7 11.8 L15.3 12.8 L16.7 14.7 L14.7 16.7 L12.8 15.3 L11.8 15.7 L11.4 18.1 L8.6 18.1 L8.2 15.7 L7.2 15.3 L5.3 16.7 L3.3 14.7 L4.7 12.8 L4.3 11.8 L1.9 11.4 L1.9 8.6 L4.3 8.2 L4.7 7.2 L3.3 5.3 L5.3 3.3 L7.2 4.7Z\"/><circle cx=\"10\" cy=\"10\" r=\"2.6\"/></symbol><symbol id=\"icon-logo\" viewBox=\"0 0 32 32\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 2H10A4 4 0 0 0 6 6V26A4 4 0 0 0 10 30H22A4 4 0 0 0 26 26V15\"/><path d=\"M20.6 14.2C20.6 12.2 18.7 11 16 11C13.2 11 11.4 12.3 11.4 14.4C11.4 16.6 13.6 17.4 16 18.2C18.8 19.1 20.8 20 20.8 22.3C20.8 24.4 18.8 25.6 16 25.6C13.3 25.6 11.4 24.6 11.1 22.4\"/><path class=\"logo-accent\" d=\"M20.8 9.2L28.2 1.8\"/></g></symbol></defs></svg>";
+var MOCKCSS = "/* Mock-only rules: the three new pieces (stage line and bar, stage and check rows, neutral and warning alerts), drawn in Console tokens only.\n * Everything else in these frames is the real stylesheets of companion/static/. */\n[data-ui-lang=\"en\"] [data-lang=\"fr\"], [data-ui-lang=\"fr\"] [data-lang=\"en\"] { display: none !important; }\n.prep-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start; }\n.prep-cols .pair-form { max-width: none; }\n.prep-col > .section-label { margin: 0 0 12px; padding-inline: 0; }\n.prep-prog { display: grid; gap: 8px; }\n.prep-line { display: flex; align-items: center; gap: 8px; margin: 0; min-height: var(--console-control-h); font-size: var(--console-text-size); }\n.prep-line__stage { flex: 1; min-width: 0; font-weight: 600; }\n.prep-line__pct { flex: none; color: color-mix(in srgb, var(--color-text) 70%, transparent); font-size: var(--console-caption-size); }\n.prep-line__pct b { color: var(--color-status-error); font-weight: 600; }\n.num { font-variant-numeric: tabular-nums; }\n.prep-line .dot, .prep-state .dot { width: 8px; height: 8px; margin: 0; flex: none; }\n.dot--run { background: var(--color-accent); }\n.dot--error { background: var(--color-status-error); }\n.prep-bar { height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--color-text) 12%, transparent); }\n.prep-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--color-accent); }\n.prep-prog[data-failed] .prep-bar > i { background: var(--color-status-error); }\n.prep-bar--stripe > i { background: repeating-linear-gradient(135deg, var(--color-accent) 0 8px, color-mix(in srgb, var(--color-accent) 35%, transparent) 8px 16px); background-size: 22.63px 22.63px; animation: prep-stripe 1s linear infinite; }\n@keyframes prep-stripe { to { background-position: 22.63px 0; } }\n@media (prefers-reduced-motion: reduce) { .prep-bar--stripe > i { animation: none; } }\n.prepare-facts--rows { border-top: 0; }\n.prepare-facts--rows .prepare-facts__row { flex-wrap: wrap; align-items: center; min-height: var(--console-row-h); padding: 4px 10px; border-bottom: 0; }\n.prepare-facts--rows .prepare-facts__row:nth-child(even) { background: var(--console-zebra); }\n.prepare-facts--rows dd { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }\n.prep-state { display: inline-flex; align-items: center; gap: 8px; min-width: 9.5rem; }\n.prep-size { color: color-mix(in srgb, var(--color-text) 70%, transparent); font-size: var(--console-caption-size); }\n.prep-check dt { flex: 1; min-width: 0; color: var(--color-text); }\n.prep-res { display: block; color: color-mix(in srgb, var(--color-text) 70%, transparent); font-size: var(--console-caption-size); }\n.prep-check dd .prep-state { min-width: 8.5rem; }\n.prep-check__confirm { flex: 1 0 100%; padding: 2px 0 8px; }\n.prep-confirm { display: flex; align-items: flex-start; gap: 8px; font-size: var(--console-text-size); }\n.dashboard-shell--console .prep-confirm input[type=\"checkbox\"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; accent-color: var(--color-accent); }\n.prep-confirmed { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--color-status-ok-text); }\n.pair-alert--neutral { border-color: var(--console-line-strong); background: var(--console-zebra); }\n.pair-alert--neutral .pair-alert__icon { color: color-mix(in srgb, var(--color-text) 70%, transparent); }\n.pair-alert--warn { border-color: color-mix(in srgb, var(--color-status-warn) 45%, transparent); background: color-mix(in srgb, var(--color-status-warn) 12%, transparent); }\n.pair-alert--warn .pair-alert__icon { color: var(--color-status-warn); }\n.prepare-step[data-step-state=\"done\"][data-tone=\"neutral\"] .prepare-step__badge { background: var(--console-tint); color: var(--color-text); }\n.prepare-step[data-step-state=\"done\"][data-tone=\"neutral\"] .prepare-step__number { display: inline; }\n.prepare-step[data-step-state=\"done\"][data-tone=\"neutral\"] .prepare-step__badge .icon { display: none; }\n.prep-after { margin-top: 18px; }\n.prep-inner { margin: 8px 0; }\n";
+var CROPCSS = ".dashboard-sidebar, .site-header, .page-header { display: none !important; }\n:root, .dashboard-shell--console { --console-sidebar-w: 0px; }\n.page-content { padding-top: 16px !important; }\n";
+
 var NB = ' ';
 var CUR = 'en';
 var S = {
@@ -441,6 +260,35 @@ var S = {
     var_box: 'Variante A : une case à cocher par contrôle échoué', var_btn: 'Variante B : un bouton de confirmation par contrôle échoué'
   }
 };
+/* Strings added or changed for the Console drawing. */
+Object.assign(S.en, {
+  step1_title: 'Hardware type and release', step2_title: 'Plug in the frame',
+  step1_help: 'Choose the hardware type of the frame and the release to write to it.',
+  type_label: 'Hardware type', release_label: 'Release', continue_btn: 'Continue',
+  type_option: 'Large frame – 10,000 mAh battery pack',
+  unsupported_title: 'This browser cannot reach a USB port.',
+  unsupported_text: 'This browser cannot flash a frame: it has no Web Serial, which is how the page talks to the USB port. Use desktop Chrome or Edge. Other browsers have not been tested.',
+  nav_admin: 'Admin', nav_fleet: 'Fleet', nav_users: 'Users', nav_editor: 'Editor', nav_activity: 'Activity',
+  nav_policy: 'Release policy', nav_system: 'System', nav_mine: 'My frames', nav_account: 'Account', nav_signout: 'Sign out',
+  d_erasing: 'Erasing', d_again: 'Writing again', d_failed: 'Failed', d_waiting: 'Waiting',
+  d_done: 'Done', d_writing: 'Writing', d_progress: 'In progress',
+  ck_ok: 'Passed', ck_fail: 'Failed', ck_wait: 'Waiting', ck_run: 'Checking', ck_neutral: 'Not verifiable', ck_none: 'No result',
+  col_a: 'Variant A: stage line and bar', col_b: 'Variant B: stage line, bar and stage list'
+});
+Object.assign(S.fr, {
+  step1_title: 'Type de matériel et version', step2_title: 'Branchez le cadre',
+  step1_help: 'Choisissez le type de matériel du cadre et la version à y écrire.',
+  type_label: 'Type de matériel', release_label: 'Version', continue_btn: 'Continuer',
+  type_option: 'Grand cadre – batterie de 10 000 mAh',
+  unsupported_title: 'Ce navigateur ne peut pas atteindre un port USB.',
+  unsupported_text: 'Ce navigateur ne peut pas installer un cadre : il n’a pas Web Serial, qui permet à la page de parler au port USB. Utilisez Chrome ou Edge sur ordinateur. Les autres navigateurs n’ont pas été testés.',
+  nav_admin: 'Admin', nav_fleet: 'Flotte', nav_users: 'Utilisateurs', nav_editor: 'Éditeur', nav_activity: 'Activité',
+  nav_policy: 'Politique de version', nav_system: 'Système', nav_mine: 'Mes cadres', nav_account: 'Compte', nav_signout: 'Se déconnecter',
+  d_erasing: 'Effacement', d_again: 'Nouvelle écriture', d_failed: 'Échec', d_waiting: 'En attente',
+  d_done: 'Terminé', d_writing: 'Écriture', d_progress: 'En cours',
+  ck_ok: 'Réussi', ck_fail: 'Échec', ck_wait: 'En attente', ck_run: 'Vérification', ck_neutral: 'Non vérifiable', ck_none: 'Pas de résultat',
+  col_a: 'Variante A : ligne d’étape et barre', col_b: 'Variante B : ligne d’étape, barre et liste des étapes'
+});
 function frfix(s) { return s.replace(/ ([:;?!»%])/g, NB + '$1').replace(/« /g, '«' + NB); }
 Object.keys(S.fr).forEach(function (k) { S.fr[k] = frfix(S.fr[k]); });
 function T(k, v) {
@@ -457,61 +305,116 @@ function kbText(n) {
   return s + NB + (CUR === 'fr' ? 'ko' : 'kB');
 }
 
-var ICONS = {
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', minus: '<path d="M6 12h12"/>',
-  alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>',
-  logo: '<rect x="4" y="3" width="14" height="18" rx="3"/><path d="M9 10l2 2 4-4"/>',
-  fleet: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 11l2 2 4-4"/>',
-  team: '<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="8" cy="8" r="1.4"/>',
-  pulse: '<path d="M2 12h5l3-7 4 14 3-7h5"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', chev: '<path d="M9 6l6 6-6 6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'
-};
-function ic(n, c) { return '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
+/* ---------- the real page, in a frame of its own ----------
+ * Every mock is an iframe whose document links the real stylesheets of companion/static/ in the order the page
+ * does, so the viewport width (and the 960px floor of the Console) is the frame's own width. */
+var STATIC = '../../../../../companion/static/';
+var SHEETS = ['style.css', 'style-c-console.css', 'style-c-lists.css', 'style-home.css', 'style-flights.css', 'style-airlines.css',
+  'style-place.css', 'style-display.css', 'style-admin.css', 'style-console.css', 'style-console-lists.css'];
+var UI = { theme: 'auto', lang: 'en' };
+var FRAMES = [];
+
+function ico(id, size, cls) {
+  return '<svg class="icon' + (cls ? ' ' + cls : '') + '" width="' + size + '" height="' + size + '" aria-hidden="true" focusable="false"><use href="#icon-' + id + '"></use></svg>';
+}
 function btn(label, kind, extra) { return '<button type="button" class="btn btn--' + kind + '"' + (extra || '') + '>' + label + '</button>'; }
-function badge(tone, n) {
-  var inner = tone === 'done' ? ic('check') : tone === 'neutral' ? ic('minus') : '<span>' + n + '</span>';
-  return '<span class="badge" data-tone="' + tone + '" aria-hidden="true">' + inner + '</span>';
-}
+function link(label, kind, href) { return '<a class="btn btn--' + kind + '" href="' + (href || '#') + '">' + label + '</a>'; }
+function badge(n) { return '<span class="prepare-step__badge" aria-hidden="true"><span class="prepare-step__number">' + n + '</span>' + ico('check', 16) + '</span>'; }
 function stepLi(o) {
-  return '<li class="step" data-step-state="' + o.state + '"' + (o.state === 'current' ? ' aria-current="step"' : '') + '>' + badge(o.tone, o.n) +
-    '<div class="step__content"><h2 class="step__title">' + o.title + '</h2><p class="step__done">' + (o.done || '') + '</p><div class="step__body">' + (o.body || '') + '</div></div></li>';
+  var cur = o.state === 'current';
+  return '<li class="pair-step prepare-step" data-prepare-step="' + o.name + '"' + (cur ? ' aria-current="step"' : '') + ' data-reached="true" data-step-state="' + o.state + '"' +
+    (o.tone ? ' data-tone="' + o.tone + '"' : '') + '>' + badge(o.n) +
+    '<div class="prepare-step__content"><h2 class="pair-step__title">' + o.title + '</h2><p class="prepare-step__done">' + (o.done || '') + '</p><div class="prepare-step__body">' + (o.body || '') + '</div></div></li>';
 }
-function alertBox(title, text) {
-  return '<div class="alert" role="alert">' + ic('alert') + '<div class="alert__text"><p class="alert__title">' + title + '</p><p class="text-label">' + text + '</p></div></div>';
+function stepsOl(items) { return '<ol class="pair-steps">' + items.join('') + '</ol>'; }
+/* The Console alert pattern is the page's pair-alert; the neutral and warning kinds only change its colours. */
+function alertBox(title, text, kind) {
+  var icon = kind === 'neutral' ? 'info' : kind === 'warn' ? 'warning' : 'toast-error';
+  return '<div class="pair-alert' + (kind ? ' pair-alert--' + kind : '') + '" role="alert">' + ico(icon, 20, 'pair-alert__icon') +
+    '<div class="pair-alert__text">' + (title ? '<p class="field-error pair-alert__title">' + title + '</p>' : '') + '<p class="text-label">' + text + '</p></div></div>';
 }
-function mk(kind) {
-  if (kind === 'cur') return '<span class="spin"></span>';
-  var icn = kind === 'done' ? 'check' : kind === 'fail' ? 'x' : kind === 'neutral' ? 'minus' : kind === 'warn' ? 'alert' : null;
-  return '<span class="mk mk--' + kind + '">' + (icn ? ic(icn) : '') + '</span>';
+/* A state is words plus a dot: kind is ok, run, error, warn or off. */
+function dotWord(kind, word) { return '<span class="prep-state"><i class="dot dot--' + kind + '"></i><span>' + word + '</span></span>'; }
+function factRow(name, valueHtml, extra) {
+  return '<div class="prepare-facts__row"><dt>' + name + '</dt><dd>' + valueHtml + '</dd>' + (extra || '') + '</div>';
 }
-function stepsOl(items, plain) { return '<ol class="steps">' + items.join('') + '</ol>'; }
+function facts(rows, flat) { return '<dl class="prepare-facts' + (flat ? ' prepare-facts--rows' : '') + '">' + rows.join('') + '</dl>'; }
 
 function frameDone(o) {
   o = o || {};
-  var head = '<div class="done-panel__head">' + badge('done') + '<h2>' + T('done_title') + '</h2></div>';
-  var lines = '<p class="text-label"><span>' + T('done_pack') + '</span> <span>' + T('pack_value') + '</span></p>' +
-    '<p><span>' + T('contact_label') + '</span> <span>' + T('contact_not_yet') + '</span></p>';
-  var acts = '<div class="actions">' + btn(T('label_link'), 'primary') + btn(T('another'), 'secondary') + btn(T('to_fleet'), 'secondary') + '</div>';
-  return '<section class="done-panel">' + head + lines + (o.middle || '') + acts + '</section>';
+  return '<section class="prepare-done" aria-labelledby="done-t"><div class="prepare-done__head">' + badge('') + '<h2 class="pair-step__title" id="done-t">' + T('done_title') + '</h2></div>' +
+    '<p class="text-label"><span>' + T('done_pack') + '</span> <span>' + T('pack_value') + '</span></p>' +
+    '<p class="prepare-contact"><span>' + T('contact_label') + '</span> <span>' + T('contact_not_yet') + '</span></p>' + (o.middle || '') +
+    '<div class="prepare-actions">' + link(T('label_link'), 'primary') + btn(T('another'), 'secondary') + link(T('to_fleet'), 'secondary', '/fleet') + '</div></section>';
+}
+function card(inner, failed) {
+  return '<div class="pair-form pair-card" id="prepare"' + (failed ? ' data-state="failed"' : '') + '><div class="pair-card__main">' + inner + '</div></div>';
 }
 
-/* ---------- shells ---------- */
-function phoneShell(inner) {
-  var tabs = [['Fleet', 'Flotte', 'fleet'], ['Users', 'Utilisateurs', 'team'], ['Editor', 'Éditeur', 'tag'], ['System', 'Système', 'pulse'], ['More', 'Plus', 'more']];
-  return '<div class="ptop"><span class="brand">' + ic('logo') + 'SkyPane</span></div><div class="screen"><div class="pagehead"><a class="backl" href="#">' + ic('chev') + T('back_fleet') + '</a><h3 class="title">' + T('page_title') + '</h3></div>' +
-    '<div class="card">' + inner + '</div></div><div class="tabs">' + tabs.map(function (x, i) { return '<div class="tab' + (i === 0 ? ' on' : '') + '">' + ic(x[2]) + (CUR === 'fr' ? x[1] : x[0]) + '</div>'; }).join('') + '</div>';
+/* ---------- the shell of a Console page ---------- */
+function sidebar() {
+  var item = function (icon, label, cur, extra) {
+    return '<a class="sidebar-link' + (cur ? ' sidebar-link--active' : '') + (extra || '') + '" href="#"' + (cur ? ' aria-current="page"' : '') + '>' + ico(icon, 20, 'sidebar-link__icon') + label + '</a>';
+  };
+  return '<aside class="dashboard-sidebar"><span class="brand">' + ico('logo', 28, 'logo-mark') + '<span class="site-title sidebar-title">SkyPane</span></span>' +
+    '<nav class="sidebar-nav" aria-label="Primary navigation"><div class="nav-group nav-group--console"><span class="nav-group__label text-label">' + T('nav_admin') + '</span>' +
+    item('device', T('nav_fleet'), true) + item('corroboration', T('nav_users')) + '</div><div class="nav-group">' +
+    item('nav-airlines', T('nav_editor')) + item('nav-history', T('nav_activity')) + item('nav-update', T('nav_policy')) + item('nav-health', T('nav_system')) +
+    '</div><div class="nav-group">' + item('chevron-left', T('nav_mine'), false, ' sidebar-link--to-personal') + item('person', T('nav_account')) + '</div></nav>' +
+    '<div class="sidebar-footer"><form class="logout-form"><button type="button">' + T('nav_signout') + '</button></form></div></aside>';
 }
-function desktopShell(inner, cols) {
-  var nav = CUR === 'fr' ? ['Flotte', 'Utilisateurs', 'Éditeur', 'Journal d’audit', 'Système'] : ['Fleet', 'Users', 'Editor', 'Audit log', 'System'];
-  var icons = ['fleet', 'team', 'tag', 'clock', 'pulse'];
-  var side = '<div class="side"><span class="brand">' + ic('logo') + 'SkyPane</span><div class="nlabel">' + (CUR === 'fr' ? 'Administration' : 'Administration') + '</div>' +
-    nav.map(function (x, i) { return '<div class="nav' + (i === 0 ? ' on' : '') + '">' + ic(icons[i]) + x + '</div>'; }).join('') + '</div>';
-  return '<div class="dsk">' + side + '<div class="main plain"><h3 class="title">' + T('page_title') + '</h3><p class="purpose text-label">' + T('page_purpose') + '</p>' +
-    '<div class="cols' + (cols === 1 ? ' cols--one' : '') + '">' + inner + '</div></div></div>';
+function consoleShell(inner) {
+  return '<div class="dashboard-shell dashboard-shell--console">' + sidebar() +
+    '<header class="site-header"><span class="brand">' + ico('logo', 28, 'logo-mark') + '<span class="site-title">SkyPane</span></span></header>' +
+    '<main class="page-content dashboard-main" id="main-content"><div class="page-header"><h1 class="page-title">' + T('page_title') + '</h1><p class="page-header__purpose text-body">' + T('page_purpose') + '</p></div>' +
+    inner + '<span id="mock-end"></span></main></div>';
 }
-function colWrap(head, inner) { return '<div>' + (head ? '<p class="colhead">' + head + '</p>' : '') + inner + '</div>'; }
+function cols(items) {
+  return '<div class="prep-cols">' + items.map(function (x) { return '<div class="prep-col">' + (x[0] ? '<p class="section-label">' + x[0] + '</p>' : '') + x[1] + '</div>'; }).join('') + '</div>';
+}
+function langs(fn) { return ['en', 'fr'].map(function (l) { CUR = l; return '<div data-lang="' + l + '">' + fn() + '</div>'; }).join(''); }
 
-/* ---------- toggles ---------- */
+/* ---------- mounting ---------- */
+function frameDoc(body, o) {
+  var links = SHEETS.map(function (s) { return '<link rel="stylesheet" href="' + STATIC + s + '">'; }).join('');
+  return '<!doctype html><html lang="' + UI.lang + '" data-ui-theme="' + UI.theme + '" data-ui-lang="' + UI.lang + '"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' + links + '<style>' + MOCKCSS + (o.crop ? CROPCSS : '') + '</style></head>' +
+    '<body>' + SPRITE + body + '</body></html>';
+}
+function fit(ifr) {
+  try {
+    var d = ifr.contentDocument, ends = d.querySelectorAll('[id="mock-end"]'), h = 0;
+    ends.forEach(function (e) { var b = e.getBoundingClientRect().bottom; if (b > h) h = b; });
+    if (!ends.length) return;
+    h = Math.ceil(h + d.defaultView.scrollY) + 40;
+    ifr.style.height = Math.max(h, ifr.dataset.crop ? 120 : 640) + 'px';
+  } catch (e) { /* a frame that is not readable keeps its height */ }
+}
+function mount(el, bodyHtml, o) {
+  o = o || {};
+  var vp = +el.dataset.viewport, ifr = document.createElement('iframe');
+  ifr.className = 'mockframe';
+  ifr.title = (el.dataset.state || 'mock') + ' ' + vp + ' px';
+  ifr.style.width = vp + 'px';
+  ifr.style.height = '640px';
+  ifr.dataset.vp = vp;
+  if (o.crop) ifr.dataset.crop = '1';
+  ifr.srcdoc = frameDoc(bodyHtml, o);
+  ifr.addEventListener('load', function () { fit(ifr); });
+  var holder = el;
+  if (o.crop) {
+    holder = document.createElement('div');
+    holder.className = 'crop';
+    el.replaceChildren(holder);
+  } else el.replaceChildren();
+  holder.appendChild(ifr);
+  FRAMES.push(ifr);
+}
+function eachFrame(fn) {
+  FRAMES.forEach(function (f) { try { fn(f.contentDocument.documentElement, f); } catch (e) { /* not loaded yet */ } });
+}
+
+/* ---------- the switches at the top of the page ---------- */
 var OPT = {};
 function wireToggles(renderAll) {
   var r = document.documentElement;
@@ -524,8 +427,17 @@ function wireToggles(renderAll) {
       });
     });
   }
-  group('#theme', function (b) { if (b.dataset.t === 'auto') r.removeAttribute('data-ui-theme'); else r.setAttribute('data-ui-theme', b.dataset.t); });
-  group('#lang', function (b) { r.setAttribute('data-ui-lang', b.dataset.l); r.lang = b.dataset.l; });
+  group('#theme', function (b) {
+    UI.theme = b.dataset.t;
+    r.setAttribute('data-ui-theme', UI.theme);
+    eachFrame(function (root) { root.setAttribute('data-ui-theme', UI.theme); });
+  });
+  group('#lang', function (b) {
+    UI.lang = b.dataset.l;
+    r.setAttribute('data-ui-lang', UI.lang);
+    r.lang = UI.lang;
+    eachFrame(function (root, f) { root.setAttribute('data-ui-lang', UI.lang); root.lang = UI.lang; fit(f); });
+  });
   document.querySelectorAll('.opt').forEach(function (g) {
     var key = g.dataset.opt;
     OPT[key] = g.querySelector('button[aria-pressed="true"]').dataset.v;
@@ -538,25 +450,26 @@ function wireToggles(renderAll) {
     });
   });
 }
-function langs(fn) { return ['en', 'fr'].map(function (l) { CUR = l; return '<div data-lang="' + l + '">' + fn() + '</div>'; }).join(''); }
-
-
 function stringsTable(keys) {
   var rows = keys.map(function (k) {
     return '<tr><td><code>' + k + '</code></td><td>' + S.en[k] + '</td><td>' + S.fr[k] + '</td></tr>';
   }).join('');
-  return '<table class="map"><thead><tr><th>Message id</th><th>English</th><th>Fran\u00e7ais</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  return '<table class="map"><thead><tr><th>Message id</th><th>English</th><th>Français</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
+
 /* ---------- self-test mockup: step 4 ---------- */
 var VARS = { 'passed-display-unchecked': ['pass', 'block'], 'failed-confirming': ['box', 'btn'] };
 var CAP = { pass: 'var_pass', block: 'var_block', box: 'var_box', btn: 'var_btn' };
+var CK = { ok: ['ok', 'ck_ok'], fail: ['error', 'ck_fail'], wait: ['off', 'ck_wait'], run: ['run', 'ck_run'], neutral: ['off', 'ck_neutral'], warn: ['warn', 'ck_neutral'], none: ['off', 'ck_none'] };
 
-function checkRow(id, tone, res, extra) {
-  var m = tone === 'ok' ? mk('done') : tone === 'fail' ? mk('fail') : tone === 'neutral' ? mk('neutral') : tone === 'warn' ? mk('warn') : tone === 'run' ? mk('cur') : mk('later');
-  return '<li class="check" data-c="' + tone + '" data-check="' + id + '">' + m + '<span class="check__name">' + T('check_' + id) + '</span><span class="check__res">' + res + '</span>' + (extra || '') + '</li>';
+/* A check is a key-value row: its name, its result and its state (a dot and a word). A confirmation sits under it. */
+function checkRow(id, tone, res, confirm) {
+  var c = CK[tone];
+  return '<div class="prepare-facts__row prep-check" data-check="' + id + '" data-c="' + tone + '"><dt>' + T('check_' + id) + '<span class="prep-res">' + res + '</span></dt><dd>' +
+    dotWord(c[0], T(c[1])) + '</dd>' + (confirm ? '<div class="prep-check__confirm">' + confirm + '</div>' : '') + '</div>';
 }
 function resBattery(ok) { return ok ? T('res_battery_ok', T('verdict_voltage_plausible')) : T('res_battery_fail'); }
-function checkList(st, v, o) {
+function checkList(st, v) {
   var W = T('res_waiting'), rows;
   if (st === 'waiting') rows = [checkRow('wifi', 'wait', W), checkRow('battery', 'wait', W), checkRow('display', 'wait', W)];
   else if (st === 'running') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'ok', resBattery(true)), checkRow('display', 'run', T('res_pending'))];
@@ -565,74 +478,72 @@ function checkList(st, v, o) {
   else if (st === 'failed') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'fail', resBattery(false)), checkRow('display', 'ok', T('res_display_ok'))];
   else if (st === 'failed-confirming') {
     var bn = T('check_battery').toLowerCase(), dn = T('check_display').toLowerCase(), c1, c2;
-    if (v === 'btn') { c1 = '<span class="check__confirm"><span class="confirmed">' + ic('check') + T('selftest_confirmed') + '</span></span>'; c2 = '<span class="check__confirm">' + btn(T('selftest_confirm_btn', dn), 'secondary') + '</span>'; }
-    else { c1 = '<span class="check__confirm"><label class="confirm"><input type="checkbox" checked> <span>' + T('selftest_confirm_check', bn) + '</span></label></span>'; c2 = '<span class="check__confirm"><label class="confirm"><input type="checkbox"> <span>' + T('selftest_confirm_check', dn) + '</span></label></span>'; }
+    if (v === 'btn') {
+      c1 = '<span class="prep-confirmed">' + ico('check', 16) + T('selftest_confirmed') + '</span>';
+      c2 = btn(T('selftest_confirm_btn', dn), 'secondary');
+    } else {
+      c1 = '<label class="prep-confirm"><input type="checkbox" checked> <span>' + T('selftest_confirm_check', bn) + '</span></label>';
+      c2 = '<label class="prep-confirm"><input type="checkbox"> <span>' + T('selftest_confirm_check', dn) + '</span></label>';
+    }
     rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'fail', resBattery(false), c1), checkRow('display', 'fail', T('res_display_fail'), c2)];
-  } else if (st === 'device-lost') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'wait', T('res_none')), checkRow('display', 'wait', T('res_none'))];
+  } else if (st === 'device-lost') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'none', T('res_none')), checkRow('display', 'none', T('res_none'))];
   else rows = [];
-  return rows.length ? '<ul class="checks">' + rows.join('') + '</ul>' : '';
+  return rows.length ? facts(rows, true) : '';
 }
-function statusLine(kind, key) { return '<p class="listen">' + (kind === 'cur' ? '<span class="spin"></span>' : mk(kind)) + '<span>' + T(key) + '</span></p>'; }
-function neutralNote(key, warn) { return '<div class="neutral' + (warn ? ' warn' : '') + '">' + ic(warn ? 'alert' : 'info') + '<p>' + T(key) + '</p></div>'; }
+/* The line above the checks: a dot and the state of the whole self-test in words. */
+function statusLine(kind, key) { return '<p class="prep-line"><i class="dot dot--' + kind + '"></i><span class="prep-line__stage">' + T(key) + '</span></p>'; }
 
-function step4(st, v, o) {
-  var title = T('selftest_title'), checks = checkList(st, v, o), r = { state: 'current', tone: 'current', title: title, done: '', body: '' };
-  if (st === 'waiting') { r.body = statusLine('cur', 'selftest_waiting') + '<p class="prog__sub">' + T('selftest_waiting_sub') + '</p>' + checks + '<div class="actions">' + btn(T('selftest_skip'), 'secondary') + '</div>'; }
-  else if (st === 'running') { r.body = statusLine('cur', 'selftest_running') + checks + '<div class="actions">' + btn(T('selftest_skip'), 'secondary') + '</div>'; }
-  else if (st === 'passed') { r.tone = 'done'; r.body = statusLine('done', 'selftest_passed') + checks + '<div class="actions">' + btn(T('selftest_done'), 'primary') + '</div>'; }
-  else if (st === 'passed-display-unchecked' && v !== 'block') { r.tone = 'done'; r.body = statusLine('done', 'selftest_passed') + checks + '<div class="actions">' + btn(T('selftest_done'), 'primary') + '</div>'; }
-  else if (st === 'passed-display-unchecked') {
-    r.tone = 'failed';
-    r.body = statusLine('warn', 'selftest_failed') + checks + neutralNote('selftest_unchecked_blocks', true) +
-      '<div class="actions">' + btn(T('selftest_run_again'), 'primary') + btn(T('selftest_continue_anyway'), 'secondary') + btn(T('selftest_skip'), 'ghost') + '</div>';
-  } else if (st === 'failed') {
-    r.tone = 'failed';
-    r.body = statusLine('fail', 'selftest_failed') + checks + alertBox(T('selftest_failed'), T('selftest_failed_text')) +
-      '<div class="actions">' + btn(T('selftest_run_again'), 'primary') + btn(T('selftest_continue_anyway'), 'secondary') + btn(T('selftest_skip'), 'ghost') + '</div>';
-  } else if (st === 'failed-confirming') {
-    r.tone = 'failed';
-    r.body = '<p class="text-label">' + T('selftest_confirm_help') + '</p>' + checks +
-      '<div class="actions">' + btn(T('selftest_continue'), 'primary', ' aria-disabled="true"') + btn(T('back'), 'ghost') + '</div>';
-  } else if (st === 'not-reported') {
-    r.tone = 'neutral';
-    r.body = neutralNote('selftest_not_reported', false) + '<div class="actions">' + btn(T('selftest_done'), 'primary') + '</div>';
-  } else if (st === 'skipped') { r.state = 'done'; r.tone = 'neutral'; r.done = T('selftest_skipped'); }
-  else if (st === 'device-lost') {
-    r.tone = 'neutral';
-    r.body = neutralNote('selftest_device_lost', true) + checks + '<div class="actions">' + btn(T('selftest_run_again'), 'primary') + btn(T('selftest_skip'), 'ghost') + '</div>';
-  }
+function step4(st, v) {
+  var checks = checkList(st, v), r = { state: 'current', tone: '', title: T('selftest_title'), done: '', body: '' };
+  var again = '<div class="prepare-actions">' + btn(T('selftest_run_again'), 'primary') + btn(T('selftest_continue_anyway'), 'secondary') + btn(T('selftest_skip'), 'ghost') + '</div>';
+  if (st === 'waiting') r.body = statusLine('run', 'selftest_waiting') + '<p class="text-label">' + T('selftest_waiting_sub') + '</p>' + checks + '<div class="prepare-actions">' + btn(T('selftest_skip'), 'secondary') + '</div>';
+  else if (st === 'running') r.body = statusLine('run', 'selftest_running') + checks + '<div class="prepare-actions">' + btn(T('selftest_skip'), 'secondary') + '</div>';
+  else if (st === 'passed' || (st === 'passed-display-unchecked' && v !== 'block')) r.body = statusLine('ok', 'selftest_passed') + checks + '<div class="prepare-actions">' + btn(T('selftest_done'), 'primary') + '</div>';
+  else if (st === 'passed-display-unchecked') r.body = statusLine('error', 'selftest_failed') + checks + alertBox('', T('selftest_unchecked_blocks'), 'warn') + again;
+  else if (st === 'failed') r.body = statusLine('error', 'selftest_failed') + checks + alertBox(T('selftest_failed'), T('selftest_failed_text')) + again;
+  else if (st === 'failed-confirming') r.body = '<p class="text-label">' + T('selftest_confirm_help') + '</p>' + checks +
+    '<div class="prepare-actions">' + btn(T('selftest_continue'), 'primary', ' disabled') + btn(T('back'), 'ghost') + '</div>';
+  else if (st === 'not-reported') r.body = alertBox('', T('selftest_not_reported'), 'neutral') + '<div class="prepare-actions">' + btn(T('selftest_done'), 'primary') + '</div>';
+  else if (st === 'skipped') { r.state = 'done'; r.tone = 'neutral'; r.done = T('selftest_skipped'); }
+  else if (st === 'device-lost') r.body = alertBox('', T('selftest_device_lost'), 'warn') + checks +
+    '<div class="prepare-actions">' + btn(T('selftest_run_again'), 'primary') + btn(T('selftest_skip'), 'ghost') + '</div>';
+  r.failed = st === 'failed' || st === 'failed-confirming' || (st === 'passed-display-unchecked' && v === 'block');
   return r;
 }
-function flow(st, pl, v, o) {
-  var s = step4(st, v, o);
-  var li4 = stepLi({ n: 4, state: s.state, tone: s.tone, title: s.title, done: s.done, body: s.body });
+function flow(st, pl, v) {
+  var s = step4(st, v);
+  var li4 = stepLi({ name: 'selftest', n: 4, state: s.state, tone: s.tone, title: s.title, done: s.done, body: s.body });
   var s123 = [
-    stepLi({ n: 1, state: 'done', tone: 'done', title: '', done: T('step1_done') }),
-    stepLi({ n: 2, state: 'done', tone: 'done', title: '', done: T('step2_done') }),
-    stepLi({ n: 3, state: 'done', tone: 'done', title: '', done: T('step3_done') })
+    stepLi({ name: 'type', n: 1, state: 'done', title: T('step1_title'), done: T('step1_done') }),
+    stepLi({ name: 'port', n: 2, state: 'done', title: T('step2_title'), done: T('step2_done') }),
+    stepLi({ name: 'check', n: 3, state: 'done', title: T('step3_title'), done: T('step3_done') })
   ];
-  if (pl === 'B') return stepsOl(s123) + frameDone() + '<div class="after">' + stepsOl([li4]) + '</div>';
-  if (pl === 'C') return stepsOl(s123) + frameDone({ middle: '<div class="inner">' + stepsOl([li4]) + '</div>' });
-  return stepsOl(s123.concat([li4])) + (st === 'skipped' ? frameDone() : '');
+  var inner;
+  if (pl === 'B') inner = stepsOl(s123) + frameDone() + '<div class="prep-after">' + stepsOl([li4]) + '</div>';
+  else if (pl === 'C') inner = stepsOl(s123) + frameDone({ middle: '<div class="prep-inner">' + stepsOl([li4]) + '</div>' });
+  else inner = stepsOl(s123.concat([li4])) + (st === 'skipped' ? frameDone() : '');
+  return card(inner, s.failed);
 }
 function renderSelftest(el, o) {
-  var st = el.dataset.state, vp = el.dataset.viewport, v = el.dataset.variant || 'one';
+  var st = el.dataset.state, v = el.dataset.variant || 'one', crop = el.hasAttribute('data-crop');
   var pl = el.hasAttribute('data-fixed') ? el.dataset.placement : o.place;
   el.dataset.placement = pl;
-  el.innerHTML = langs(function () {
-    if (vp === '1440') {
+  CUR = 'en';
+  var body = langs(function () {
+    if (v === 'all') {
       var list = VARS[st] || ['one'];
-      var cols = list.map(function (x) { return colWrap(CAP[x] ? T(CAP[x]) : '', flow(st, pl, x, o)); }).join('');
-      return desktopShell(cols, list.length);
+      return consoleShell(cols(list.map(function (x) { return [CAP[x] ? T(CAP[x]) : '', flow(st, pl, x)]; })));
     }
-    return phoneShell(flow(st, pl, v, o));
+    return consoleShell(flow(st, pl, v));
   });
+  mount(el, body, { crop: crop });
 }
 function renderAll() {
+  FRAMES.length = 0;
   document.querySelectorAll('[data-render="selftest"]').forEach(function (el) { renderSelftest(el, OPT); });
 }
 
-document.getElementById('strings').innerHTML = stringsTable(['selftest_title', 'selftest_waiting', 'selftest_waiting_sub', 'selftest_running', 'selftest_passed', 'selftest_failed', 'selftest_failed_text', 'selftest_not_reported', 'selftest_device_lost', 'selftest_skipped', 'check_wifi', 'check_battery', 'check_display', 'res_wifi_ok', 'res_wifi_fail', 'res_battery_ok', 'verdict_voltage_plausible', 'res_battery_fail', 'res_display_ok', 'res_display_fail', 'verdict_display_unchecked', 'res_pending', 'res_waiting', 'res_none', 'selftest_run_again', 'selftest_continue_anyway', 'selftest_skip', 'selftest_done', 'selftest_continue', 'selftest_confirm_help', 'selftest_confirm_check', 'selftest_confirm_btn', 'selftest_confirmed', 'selftest_unchecked_blocks', 'step3_done']);
+document.getElementById('strings').innerHTML = stringsTable(['selftest_title', 'selftest_waiting', 'selftest_waiting_sub', 'selftest_running', 'selftest_passed', 'selftest_failed', 'selftest_failed_text', 'selftest_not_reported', 'selftest_device_lost', 'selftest_skipped', 'check_wifi', 'check_battery', 'check_display', 'res_wifi_ok', 'res_wifi_fail', 'res_battery_ok', 'verdict_voltage_plausible', 'res_battery_fail', 'res_display_ok', 'res_display_fail', 'verdict_display_unchecked', 'res_pending', 'res_waiting', 'res_none', 'ck_ok', 'ck_fail', 'ck_wait', 'ck_run', 'ck_neutral', 'ck_none', 'selftest_run_again', 'selftest_continue_anyway', 'selftest_skip', 'selftest_done', 'selftest_continue', 'selftest_confirm_help', 'selftest_confirm_check', 'selftest_confirm_btn', 'selftest_confirmed', 'selftest_unchecked_blocks', 'step3_done']);
 wireToggles(renderAll);
 renderAll();
 
