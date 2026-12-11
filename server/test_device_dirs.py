@@ -13,6 +13,7 @@ DEV = "d_1a2b3c4d"
 
 BAD_PATHS = [
     "",
+    ".",
     "..",
     "/etc",
     "devices",
@@ -24,10 +25,6 @@ BAD_PATHS = [
     "devices/d_1a2b3c4d\n",
     "./devices/d_1a2b3c4d",
 ]
-
-
-def test_live_path_resolves_to_root(tmp_path):
-    assert device_dirs.resolve_state_dir(str(tmp_path), ".") == str(tmp_path)
 
 
 def test_device_path_resolves_under_devices(tmp_path):
@@ -42,8 +39,8 @@ def test_bad_shapes_are_rejected(tmp_path, bad):
         device_dirs.resolve_state_dir(str(tmp_path), bad)
 
 
-def test_valid_state_path_accepts_only_the_two_shapes():
-    assert device_dirs.valid_state_path(".")
+def test_valid_state_path_accepts_only_the_device_shape():
+    assert not device_dirs.valid_state_path(".")
     assert device_dirs.valid_state_path("devices/" + DEV)
 
 
@@ -99,7 +96,7 @@ def test_a_new_frame_wakes_every_fifteen_minutes_and_an_existing_one_keeps_its_v
     assert device_config.load_device_config(str(legacy))["wake_interval_s"] is None
 
 
-def test_provision_never_touches_live_root_files(tmp_path):
+def test_provision_never_touches_root_files(tmp_path):
     (tmp_path / "panel.bin").write_bytes(b"live")
     device_dirs.provision_device_dir(str(tmp_path), DEV, 8, 4)
     assert (tmp_path / "panel.bin").read_bytes() == b"live"
@@ -149,14 +146,14 @@ def test_wipe_removes_the_whole_tree_and_allows_reprovision(tmp_path):
     ]
 
 
-def test_wipe_refuses_the_live_path_and_keeps_root_files(tmp_path):
+def test_wipe_refuses_the_state_root_and_keeps_root_files(tmp_path):
     (tmp_path / "panel.bin").write_bytes(b"live")
     with pytest.raises(ValueError):
         device_dirs.wipe_device_dir(str(tmp_path), ".")
     assert (tmp_path / "panel.bin").read_bytes() == b"live"
 
 
-@pytest.mark.parametrize("bad", ["..", "devices/..", "../x", "/etc", "devices/d_1a2b3c4d/x"])
+@pytest.mark.parametrize("bad", [".", "..", "devices/..", "../x", "/etc", "devices/d_1a2b3c4d/x"])
 def test_wipe_refuses_bad_shapes(tmp_path, bad):
     with pytest.raises(ValueError):
         device_dirs.wipe_device_dir(str(tmp_path), bad)
@@ -215,13 +212,12 @@ def _history(directory):
     return path
 
 
-def test_history_state_dirs_lists_the_root_first_then_frames_in_id_order(tmp_path):
+def test_history_state_dirs_lists_the_frames_in_id_order_and_ignores_a_root_file(tmp_path):
     root = str(tmp_path)
     _history(root)
     _history(os.path.join(root, "devices", "d_bbbbbbbb"))
     _history(os.path.join(root, "devices", "d_aaaaaaaa"))
     assert device_dirs.history_state_dirs(root) == [
-        ("history.db", root),
         ("devices/d_aaaaaaaa/history.db", os.path.join(root, "devices", "d_aaaaaaaa")),
         ("devices/d_bbbbbbbb/history.db", os.path.join(root, "devices", "d_bbbbbbbb")),
     ]
@@ -253,33 +249,5 @@ def test_history_state_dirs_never_follows_a_symlinked_devices_dir(tmp_path):
     assert device_dirs.history_state_dirs(str(root)) == []
 
 
-def test_history_state_dirs_skips_a_symlinked_root_history(tmp_path):
-    root = tmp_path / "root"
-    root.mkdir()
-    target = _history(str(tmp_path / "other"))
-    os.symlink(target, str(root / "history.db"))
-    assert device_dirs.history_state_dirs(str(root)) == []
-
-
 def test_history_state_dirs_of_an_empty_root(tmp_path):
     assert device_dirs.history_state_dirs(str(tmp_path)) == []
-
-
-def test_recording_a_new_live_set_drops_a_mac_that_is_no_longer_live(tmp_path):
-    root = str(tmp_path)
-    device_dirs.record_live_macs(root, {"aa:bb:cc:00:00:01"})
-    device_dirs.record_live_macs(root, {"aa:bb:cc:00:00:02"})
-    assert device_dirs.read_live_macs(root) == frozenset({"aa:bb:cc:00:00:02"})
-    device_dirs.record_live_macs(root, set())
-    assert device_dirs.read_live_macs(root) == frozenset()
-
-
-def test_recording_an_unchanged_live_set_leaves_the_file_untouched(tmp_path):
-    root = str(tmp_path)
-    macs = {"aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"}
-    device_dirs.record_live_macs(root, macs)
-    path = os.path.join(root, device_dirs.LIVE_MACS_FILENAME)
-    before = os.stat(path)
-    device_dirs.record_live_macs(root, set(macs))
-    after = os.stat(path)
-    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)

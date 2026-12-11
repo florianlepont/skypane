@@ -58,7 +58,7 @@ def _validate(state_path: str, device_id: str, reason: str) -> None:
         raise ArchiveError("invalid device id")
     if reason not in REASONS:
         raise ArchiveError("invalid archive reason")
-    if state_path != device_dirs.LIVE_STATE_PATH and state_path != device_dirs.state_path_for(device_id):
+    if state_path != device_dirs.state_path_for(device_id):
         raise ArchiveError("state path does not belong to this frame")
 
 
@@ -157,8 +157,7 @@ def archive_history(
 ) -> ArchiveResult | None:
     """Archive the frame's `history.db`; None when the frame has none.
 
-    `state_path` is "." for the live frame (the root's own `history.db`) or
-    `devices/<device_id>`. Raises ArchiveError, leaving no file, on any
+    `state_path` is `devices/<device_id>`. Raises ArchiveError, leaving no file, on any
     refusal or failure.
     """
     _validate(state_path, device_id, reason)

@@ -275,9 +275,10 @@ def test_an_old_dot_row_is_not_a_frame_of_the_read_out(tmp_path):
     try:
         fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
         owner = fleet_db.add_user(conn, "admin@example.test", "admin")
-        fleet_db.add_device(
+        device_id = fleet_db.add_device(
             conn, "aa:bb:cc:00:00:09", _SECRET, hardware.LEGACY_KEY, owner,
-            name="Old", state_path=".", environ={hardware.SECOND_ENV_VAR: "1"})
+            name="Old", environ={hardware.SECOND_ENV_VAR: "1"})
+        conn.execute("UPDATE devices SET state_path = '.' WHERE id = ?", (device_id,))
     finally:
         conn.close()
 

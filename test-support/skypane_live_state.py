@@ -18,7 +18,7 @@ import os
 import shutil
 from types import SimpleNamespace
 
-from server import atomic_io, device_config, device_dirs, fleet_db, hardware, fleet_migrate, live_frame_migrate, state_store
+from server import atomic_io, device_config, device_dirs, fleet_db, hardware, fleet_migrate, state_store
 
 COPY_ENV_VAR = "SKYPANE_LIVE_STATE_COPY"
 
@@ -70,27 +70,27 @@ def seed_live_like_state(
     secret_hex: str = DEFAULT_SECRET_HEX,
     token: str = DEFAULT_TOKEN,
     migrated: bool = True,
-    moved: bool = True,
+    legacy_files: bool = False,
 ) -> SimpleNamespace:
-    """Populate `state_dir` like a live frame's state directory.
+    """Populate `state_dir` like a frame's fleet root.
 
     The device server reads identity from fleet.db only, so by default the
-    legacy files are imported into a migrated fleet.db through the same
-    one-time import the deployment runs (the legacy files stay in place).
-    The frame ends up where production keeps it: in `devices/<id>/` under
-    `state_dir` (the fleet root), with `frame_dir` and `device_id` on the
-    result. Pass `migrated=False` for the pre-import legacy layout, or
-    `moved=False` for the imported-but-not-yet-moved one; a migration test
-    needs those, and there `frame_dir` is `state_dir` itself.
+    frame is registered directly: a migrated fleet.db row and its own
+    `devices/<id>/` directory under `state_dir` (the fleet root), with
+    `frame_dir` and `device_id` on the result. Pass `migrated=False` for the
+    pre-import legacy layout (registry and token files in `state_dir`, where
+    `frame_dir` is `state_dir` itself), or `legacy_files=True` to also leave
+    those legacy files in place next to the imported frame; a legacy-import
+    test needs those.
     """
     copy = os.environ.get(COPY_ENV_VAR)
     if copy:
         seeded = _copy_identity(copy, state_dir)
-        return _migrate_seeded(seeded, moved) if migrated else seeded
-    if migrated and moved:
+        return _migrate_seeded(seeded) if migrated else seeded
+    if migrated and not legacy_files:
         return _provision_frame(state_dir, mac, secret_hex, token)
     seeded = _seed_legacy_files(state_dir, mac, secret_hex, token)
-    return _migrate_seeded(seeded, moved) if migrated else seeded
+    return _migrate_seeded(seeded) if migrated else seeded
 
 
 def _provision_frame(
@@ -142,14 +142,13 @@ def _write_frame_files(frame_dir: str, mac: str) -> None:
     atomic_io.atomic_write(os.path.join(frame_dir, "panel.bin"), panel)
 
 
-def _migrate_seeded(seeded: SimpleNamespace, moved: bool) -> SimpleNamespace:
+def _migrate_seeded(seeded: SimpleNamespace) -> SimpleNamespace:
+    """Import the legacy files through the deployment's import; the frame it
+    registers gets its own `devices/<id>/` row, and `frame_dir` follows."""
     root = seeded.state_dir
     with contextlib.redirect_stdout(io.StringIO()):
         fleet_migrate.migrate(root, OWNER_EMAIL, dry_run=False)
-    if not moved:
-        return seeded
-    with contextlib.redirect_stdout(io.StringIO()):
-        live_frame_migrate.migrate(root)
+    adopt_legacy_files(root)
     conn = fleet_db.connect(root)
     try:
         row = fleet_db.get_device_by_mac(conn, seeded.mac)
@@ -158,17 +157,32 @@ def _migrate_seeded(seeded: SimpleNamespace, moved: bool) -> SimpleNamespace:
     assert row is not None
     seeded.device_id = str(row["id"])
     seeded.frame_dir = os.path.join(root, device_dirs.DEVICES_DIRNAME, seeded.device_id)
-    _drop_retired_originals(root)
     return seeded
 
 
-def _drop_retired_originals(root: str) -> None:
-    """Remove what the move set aside, so the root holds only fleet-wide
-    files, as a fleet that never had a root frame does."""
-    shutil.rmtree(os.path.join(root, live_frame_migrate.RETIRED_DIRNAME), ignore_errors=True)
-    journal = os.path.join(root, live_frame_migrate.JOURNAL_FILENAME)
-    if os.path.exists(journal):
-        os.remove(journal)
+_FRAME_FILES = (
+    "device_config.json", state_store.POLL_STATE_FILENAME,
+    state_store.BATTERY_STATE_FILENAME, device_dirs.PANEL_FILENAME,
+)
+
+
+def adopt_legacy_files(root: str) -> None:
+    """After `fleet_migrate` registered the legacy frames, give each its own
+    `devices/<id>/` directory holding the per-frame files the legacy layout
+    kept at the root (the import registers rows; it creates no directory)."""
+    conn = fleet_db.connect_readonly(root)
+    try:
+        ids = [str(r["id"]) for r in conn.execute("SELECT id FROM devices")]
+    finally:
+        conn.close()
+    for device_id in ids:
+        frame_dir = device_dirs.provision_device_dir(root, device_id, 2, 2)
+        for name in _FRAME_FILES:
+            if os.path.isfile(os.path.join(root, name)):
+                shutil.copy2(os.path.join(root, name), os.path.join(frame_dir, name))
+        if os.path.isdir(os.path.join(root, "firmware")):
+            shutil.copytree(os.path.join(root, "firmware"), os.path.join(frame_dir, "firmware"),
+                            dirs_exist_ok=True)
 
 
 def _seed_legacy_files(

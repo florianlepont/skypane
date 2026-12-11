@@ -17,7 +17,7 @@ Security invariants:
   transaction, and delete it only after COMMIT. A failure before COMMIT rolls
   the database back and moves the directory back, so nothing is lost or
   half-wiped; the new owner always starts from a fresh provisioned directory.
-- The live frame (state path ".") is never wiped, retired or re-provisioned.
+- A state path that is not exactly `devices/<id>` (the state root "." included) is never wiped, retired or re-provisioned.
 - A frame's `history.db` is archived and audited before anything wipes it; when
   the archive cannot be written the operation is refused with nothing changed.
 """
@@ -342,7 +342,7 @@ def claim_pending(
     """Turn a pending frame into a device of the owner without a pairing code.
 
     For an administrator acting from the console: the effects are those of
-    `claim_pairing_code` (same transaction, device directory, live-MAC record
+    `claim_pairing_code` (same transaction, device directory
     and audit row, which also says the claim came from the console), but the
     row is chosen by its pending id and needs no code, so no physical
     possession is proven. A frame still holding a retired state, or no row at
@@ -399,10 +399,9 @@ def _move_aside(root: str, state_path: str) -> tuple[str, str] | None:
     """Rename the device directory next to itself; returns (directory, aside).
 
     Same filesystem, so the rename is atomic. None when there is no directory.
-    The live path "." is refused before anything is touched.
+    A bad shape (the state root "." included) is refused before anything
+    is touched.
     """
-    if state_path == device_dirs.LIVE_STATE_PATH:
-        raise ValueError("refusing to wipe the live state directory")
     directory = device_dirs.resolve_state_dir(root, state_path)
     if not os.path.lexists(directory):
         return None
@@ -1189,7 +1188,7 @@ def prepare_commit(
     The verdict is recomputed inside the transaction; a MAC the mode does not
     allow raises PrepareRefused (a denied audit row, reason word only). Only
     the Reset routes pass `replace=True`, and only over a pending frame or a
-    registered frame of the same type; the live frame is never touched. A
+    registered frame of the same type. A
     registered frame is taken off its owner's account (co-managers, name and
     location go with the device row) and becomes a pending frame again, with
     the same label id, and the audit row names the device and owner it left. The

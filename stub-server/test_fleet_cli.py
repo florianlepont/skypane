@@ -375,7 +375,6 @@ def test_devices_add_without_flag_gives_every_frame_its_own_directory(sd, capsys
     for row in rows:
         assert os.path.isdir(os.path.join(sd, "devices", row["id"]))
     assert not os.path.exists(os.path.join(sd, "panel.bin"))
-    assert fleet_cli.device_dirs.read_live_macs(sd) is None
 
 
 def test_devices_add_refuses_the_retired_root_state_path(sd):
