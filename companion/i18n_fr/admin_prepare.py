@@ -118,6 +118,9 @@ MESSAGES = {
     "admin_prepare.failed_write":
         "L’écriture sur le cadre a échoué. Rien n’a été enregistré. "
         "Débranchez le cadre, rebranchez-le et réessayez.",
+    "admin_prepare.failed_write_region":
+        "L’écriture sur le cadre a échoué (%s). Rien n’a été enregistré. "
+        "Débranchez le cadre, rebranchez-le et réessayez.",
     "admin_prepare.failed_verify":
         "La mémoire du cadre ne correspond pas au fichier écrit (%s). Rien "
         "n’a été enregistré. Réessayez.",

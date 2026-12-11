@@ -639,7 +639,8 @@ function start() {
     if (error.step === "check" && error.status === 429) {
       return error.wait ? fill(texts.failed_throttled, error.wait) : texts.failed_throttled_soon;
     }
-    return fill(texts["failed_" + error.step] || texts.failed_write, error.region || "?");
+    if (error.step === "write" && error.region) return fill(texts.failed_write_region, error.region);
+    return fill(texts["failed_" + error.step] || texts.failed_write, error.region || texts.region_other);
   }
 
   function fail(error) {

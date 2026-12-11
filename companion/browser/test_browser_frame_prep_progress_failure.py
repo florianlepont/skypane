@@ -14,13 +14,17 @@ of the failed state keeps a contrast of at least 4.5:1 in both themes and the
 page does not scroll sideways, at the Console widths, just below the Console
 floor and at a 320 px sanity width.
 """
+import hashlib
 import json
+import os
 import re
+import urllib.parse
 
 import pytest
 
 import frame_prep_browser_support as fp
 from companion import auth
+from server import fleet_db, fleet_ops, hardware
 
 pytestmark = pytest.mark.browser
 
@@ -425,3 +429,100 @@ def test_failed_states_carry_no_secret_and_no_long_token(start, how):
         assert secret not in json.dumps(rig.watch.console)
     assert not LONG_TOKEN.search(visible), LONG_TOKEN.search(visible)
     assert rig.watch.page_errors == []
+
+
+# ---- the alert names the region ----------------------------------------------
+
+WRITE_ALERTS = {
+    ("prepare", "en"): (
+        "Writing to the frame failed (app). Nothing was registered. Unplug the frame, "
+        "plug it in again and try again."),
+    ("prepare", "fr"): (
+        "L\u2019\u00e9criture sur le cadre a \u00e9chou\u00e9 (app). Rien n\u2019a \u00e9t\u00e9 "
+        "enregistr\u00e9. D\u00e9branchez le cadre, rebranchez-le et r\u00e9essayez."),
+    ("reset", "en"): (
+        "Writing to the frame failed (app). The frame's record on the server was not "
+        "changed. Unplug the frame, plug it in again and try again."),
+    ("reset", "fr"): (
+        "L\u2019\u00e9criture sur le cadre a \u00e9chou\u00e9 (app). L\u2019enregistrement du "
+        "cadre sur le serveur n\u2019a pas \u00e9t\u00e9 modifi\u00e9. D\u00e9branchez le cadre, "
+        "rebranchez-le et r\u00e9essayez."),
+}
+
+
+def _prepared_pending(state_dir):
+    """A frame the console prepared and nobody has paired, with the pairing
+    directory the Reset page expects."""
+    conn = fleet_db.connect(state_dir)
+    try:
+        done = fleet_ops.prepare_commit(
+            conn, state_dir, fp.CHIP_MAC, hardware.LEGACY_KEY, fp.RELEASE_TAG,
+            hashlib.sha256(b"fake-enrolment-secret-before").hexdigest(),
+            fleet_db.AuditActor(None, "test", "127.0.0.1"))
+    finally:
+        conn.close()
+    directory = fleet_ops.pairing_dir(state_dir, done.pending_id)
+    os.makedirs(directory)
+    with open(os.path.join(directory, "state.json"), "w", encoding="utf-8") as handle:
+        handle.write("{}")
+
+
+def _reset_rig(start, lang):
+    """The Reset page at step 3 with the chip read and its address typed back."""
+    rig = start()
+    rig.page.add_init_script(script=_RECORD_JS)
+    rig.context.add_cookies([{
+        "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": rig.server.base_url()}])
+    _prepared_pending(rig.server.state_dir)
+    fragment = urllib.parse.urlencode({
+        "type": hardware.LEGACY_KEY, "release": fp.RELEASE_TAG, "address": fp.CHIP_MAC})
+    rig.page.goto(rig.server.url("/fleet/reset#" + fragment))
+    fp.wait_state(rig.page, "idle")
+    fp.press_continue(rig.page)
+    assert fp.choose_port(rig, "ready") == "ready"
+    rig.page.fill("#prepare-confirm", fp.CHIP_MAC)
+    return rig
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+@pytest.mark.parametrize("flow", ("prepare", "reset"))
+def test_alert_a_failed_write_names_the_region_in_both_languages_on_both_pages(start, flow, lang):
+    rig = _rig(start, lang=lang) if flow == "prepare" else _reset_rig(start, lang)
+
+    _fail_in_the_application(rig)
+
+    assert rig.page.locator("#prepare-alert").inner_text().endswith(WRITE_ALERTS[flow, lang])
+    assert dict(_states(rig.page))["app"] == "failed"
+
+
+def test_alert_a_link_lost_before_the_first_byte_names_the_first_region(start):
+    rig = _rig(start)
+    fp.drop_link_after(rig.page, 0)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    alert = rig.page.locator("#prepare-alert").inner_text()
+    assert "Writing to the frame failed (bootloader)." in alert
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_alert_never_shows_a_placeholder_where_a_region_belongs(start, lang):
+    rig = _rig(start, lang=lang)
+    fp.drop_link_at_verify(rig.page, 1)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    alert = rig.page.locator("#prepare-alert").inner_text()
+    assert "(bootloader)" in alert and "(?)" not in alert
+    assert dict(_states(rig.page))["verify"] == "failed"
+
+
+def test_alert_a_digest_that_stays_wrong_keeps_the_short_region_name(start):
+    rig = _rig(start)
+    fp.flip_digest(rig.page, fp.SECRET_ADDRESS, 3)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    assert "does not match the file that was written (secret)" in rig.page.locator(
+        "#prepare-alert").inner_text()
+    assert rig.page.locator("#prepare-stage").inner_text() == "Verifying: secret"

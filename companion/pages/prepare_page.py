@@ -128,7 +128,8 @@ _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
 _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
 
 # The wording the script shows, by key. The failure texts name the step that
-# failed; the verify text takes the name of the region that did not read back;
+# failed; the verify text takes the name of the region that did not read back
+# and the write text the name of the region that was being written;
 # the stage texts take the name of the region in progress, from the region_*
 # table (an unknown region gets region_other).
 _SCRIPT_TEXTS = {
@@ -208,6 +209,10 @@ _SCRIPT_TEXTS = {
         "admin_prepare.failed_write",
         "Writing to the frame failed. Nothing was registered. Unplug the frame, "
         "plug it in again and try again."),
+    "failed_write_region": i18n.msg(
+        "admin_prepare.failed_write_region",
+        "Writing to the frame failed (%s). Nothing was registered. Unplug the "
+        "frame, plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_prepare.failed_verify",
         "The frame's memory does not match the file that was written (%s). "
