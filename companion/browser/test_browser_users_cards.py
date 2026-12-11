@@ -182,7 +182,8 @@ def test_the_desktop_table_has_no_invitation_column_and_keeps_the_pill_in_its_ce
         row = _row(page, LONG_EMAIL)
         assert page.locator(".users-cell--invite, .users-col--invite, button.users-copy").count() == 0
         assert page.locator("th.users-col").count() == 5
-        assert row.locator(".users-status .users-pill:visible").inner_text() == "Invited, not signed in yet"
+        # From 960px the Console draws the short word; the sentence stays the title and the name.
+        assert row.locator(".users-status .users-pill:visible").inner_text() == "Invited"
         _assert_no_page_overflow(page, "users")
     finally:
         context.close()

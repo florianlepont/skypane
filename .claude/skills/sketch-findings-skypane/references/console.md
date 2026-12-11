@@ -287,6 +287,11 @@ The page does not sample these; each is shown by the page that uses it, describe
   critical release, a pill; the label is not drawn because the title says it, and a quiet "Installed software" line
   under it states the running version. The releases are columns (version, state chips, release day, notes) under their
   own heads, the day only, in 10px/6rem/8rem/3.5rem tracks below 1200px and roomier from 1200px.
+- **Users table.** Quiet rows: a hairline under each row (none under the last), a faint tint under the pointer and no
+  zebra; the Active word is not drawn (the switch says it), "Invited, not signed in yet" is drawn as "Invited" (the
+  sentence stays the title and the accessible name), a person who never signed in is a dash, and the header "Last
+  sign-in" stays on one line. The role is text: its select shows an edge and its chevron under the pointer or the
+  keyboard. Reset sign-in is not red; only Delete is.
 - **Question dialog.** The install confirmation the script builds is a compact dialog like the others (400px, 16px title,
   30px buttons at the right, Cancel then the action); the script attaches it inside the page shell so the Console
   styles reach it.
