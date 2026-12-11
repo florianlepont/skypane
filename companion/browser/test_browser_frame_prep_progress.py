@@ -10,15 +10,18 @@ event, the page or the log. A held write (the fake chip withholds one reply
 until it is released) lets a test read the page at one exact moment instead of
 guessing a delay.
 """
+import hashlib
 import io
 import json
+import os
+import urllib.parse
 
 import pytest
 from PIL import Image
 
 import frame_prep_browser_support as fp
 from companion import auth
-from companion.browser import test_browser_frame_reset as reset_flow
+from server import fleet_db, fleet_ops, hardware
 
 pytestmark = pytest.mark.browser
 
@@ -582,13 +585,34 @@ def test_connect_the_connecting_text_is_kept_for_the_connect_stage(start):
         "Checking this frame with the server\u2026")
 
 
+def _prepared_pending(state_dir):
+    """A frame the console prepared and nobody has paired, with the pairing
+    directory the Reset page expects."""
+    conn = fleet_db.connect(state_dir)
+    try:
+        done = fleet_ops.prepare_commit(
+            conn, state_dir, fp.CHIP_MAC, hardware.LEGACY_KEY, fp.RELEASE_TAG,
+            hashlib.sha256(b"fake-enrolment-secret-before").hexdigest(),
+            fleet_db.AuditActor(None, "test", "127.0.0.1"))
+    finally:
+        conn.close()
+    directory = fleet_ops.pairing_dir(state_dir, done.pending_id)
+    os.makedirs(directory)
+    with open(os.path.join(directory, "state.json"), "w", encoding="utf-8") as handle:
+        handle.write("{}")
+
+
 def _reset_rig(start, lang):
     rig = start()
     _observe(rig, lang)
-    reset_flow._prepared_pending(rig.server.state_dir)
-    reset_flow._open_reset(rig, fp.CHIP_MAC)
+    _prepared_pending(rig.server.state_dir)
+    fragment = urllib.parse.urlencode({
+        "type": hardware.LEGACY_KEY, "release": fp.RELEASE_TAG, "address": fp.CHIP_MAC})
+    rig.page.goto(rig.server.url("/fleet/reset#" + fragment))
+    fp.wait_state(rig.page, "idle")
+    fp.press_continue(rig.page)
     assert fp.choose_port(rig, "ready") == "ready"
-    reset_flow._type_back(rig, fp.CHIP_MAC)
+    rig.page.fill("#prepare-confirm", fp.CHIP_MAC)
     return rig
 
 
