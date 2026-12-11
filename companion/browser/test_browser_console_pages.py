@@ -285,7 +285,7 @@ def test_battery_is_flat_with_a_compact_back_link(new_context, rig, viewport, th
             " s.borderTopLeftRadius]; }")
         assert edges == ["0px", "0px", "0px"], edges
         assert page.locator(".battery-chart svg:not(.icon)").first.is_visible()
-        assert page.get_by_role("link", name="Download the battery history").is_visible()
+        assert page.get_by_role("link", name="Download the history").is_visible()
         _assert_flat(page)
         _assert_compact_controls(page)
         # The Percentage and Voltage switch is one control-height track of choices.

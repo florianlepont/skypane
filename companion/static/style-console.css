@@ -1050,6 +1050,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     min-height: 0;
     min-width: 0;
     padding: 0 var(--space-12);
+    border: 1px solid transparent;
     border-radius: var(--radius-chip);
   }
 

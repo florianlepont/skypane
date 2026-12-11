@@ -57,8 +57,8 @@ def test_a_frames_battery_page_has_a_working_download_link(
         assert link.locator("xpath=ancestor-or-self::*[contains(@class,'fleet-head__action')]").count() == (
             1 if wide else 0), where
         assert link.inner_text().strip() == {
-            "en": "Download the battery history",
-            "fr": "Télécharger l’historique de batterie"}[lang], where
+            "en": "Download the history",
+            "fr": "Télécharger l’historique"}[lang], where
         assert link.get_attribute("href") == "%s?frame=%s" % (ROUTE, seed.owned_id), where
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         response = context.request.get(app_server_in_process.base_url() + link.get_attribute("href"))

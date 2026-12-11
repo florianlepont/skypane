@@ -26,8 +26,8 @@ def _page(server, cookie, query, lang="en"):
 
 
 @pytest.mark.parametrize("lang, text", [
-    ("en", "Download the battery history"),
-    ("fr", "Télécharger l’historique de batterie")])
+    ("en", "Download the history"),
+    ("fr", "Télécharger l’historique")])
 def test_a_frames_battery_page_links_to_that_frames_download(app_server_in_process, lang, text):
     server = app_server_in_process
     seed = fx.seed_fleet(server.state_dir)

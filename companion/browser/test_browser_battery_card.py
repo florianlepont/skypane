@@ -102,6 +102,10 @@ def test_the_card_overflows_nowhere_and_keeps_its_targets_at_44px(
         for selector in (".battery-hero", ".battery-chart-wrap", ".battery-readings table",
                          ".battery-status", ".sparkline__canvas:visible"):
             box = page.locator(ROW + " " + selector).first.bounding_box()
+            if box is None:
+                # The Console lays the hero's children out in the card's own line.
+                assert selector == ".battery-hero" and viewport["width"] >= 960, (where, selector)
+                continue
             assert box["x"] >= card["x"] - 0.5 and box["x"] + box["width"] <= card["x"] + card["width"] + 0.5, (
                 where, selector, box, card)
         for unit in ("percent", "mv"):
@@ -230,7 +234,7 @@ def test_the_wide_page_uses_the_width_with_a_half_height_chart_and_the_readings_
         new_context, normal, lang):
     context, page = _open(new_context, normal, {"width": 1440, "height": 900}, lang)
     try:
-        hero = page.locator(ROW + " .battery-hero").bounding_box()
+        hero = page.locator(ROW).bounding_box()  # the hero lays its parts out in the row itself
         last = page.locator(ROW + " .battery-last").bounding_box()
         level = page.locator(ROW + " .battery-gauge__value").bounding_box()
         # The Console draws one summary line: the reading time sits at the far end of the row.

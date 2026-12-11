@@ -271,7 +271,14 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Battery summary.** The Battery page has one title and no frame: one line of the level, the voltage, a status tag and,
   at the right edge, when it was read; a 180px chart with the low-battery line dashed and no tinted band; the history
   download is a 30px secondary button with a download icon at the end of the page header (Console-only markup; the link
-  under the card is not drawn). No ring gauge.
+  under the card is not drawn; its label is "Download the history"). No ring gauge.
+  The page is flat: no box, every part 8px in from the column. The summary is a 32px level with a thin level bar
+  under it (a tick at the 20% low-battery mark), then Status, Voltage and Last reading as small captions over their
+  values, one hairline under them. "Probably charging" is plain green text. "Last readings" and "Readings" are small
+  uppercase headings. The readings table has two columns (Time, Voltage: the level is derived from the voltage, so
+  it is not repeated), 36px rows, the age in brackets on the newest row only and seven rows until the "Show all"
+  tick-box (no script) opens the rest. The chart's time ticks carry the day when they span several days; its fill
+  is 8%, the low-battery note under it is a grey caption, and the selected unit is a white segment with a hairline.
 - **State row of Versions.** One row under the "State" heading: "Software", what the frame runs (or the update on
   offer, with its Install button at the right) and when it was installed. The frame's facts and the link to the fleet
   policy are not drawn; a release is a line with 20px pills and a 30px secondary button (76px at least, text centred) at

@@ -157,6 +157,7 @@ MESSAGES = {
     "health.low_battery_off_range_pct":
         "Batterie faible\u00a0: %d\u00a0%%, sous la plage affichée",
     "health.battery_readings_heading": "Relevés (%d)",
+    "health.battery_show_all": "Afficher les %d relevés",
 
     # --- Health rows (companion/health_rows.py, health_page.py) ----------
     # The four state words are spoken, never shown: each row's icon shape
