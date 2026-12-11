@@ -24,16 +24,18 @@ MESSAGES = {
     "admin_reset.check_help":
         "L’adresse est lue sur la puce. Saisissez-la ci-dessous pour confirmer "
         "que c’est bien le cadre à réinitialiser. Rien n’est écrit avant.",
-    "admin_reset.expected_label": "Adresse d’où vous venez",
-    "admin_reset.warning_title": "Cela efface les réglages du cadre",
-    "admin_reset.warning":
-        "Le cadre reçoit un nouveau secret et perd ses réglages, y compris "
-        "son réseau. Il est aussi retiré du compte de son propriétaire : "
-        "celui-ci devra le configurer depuis un téléphone et l’associer à "
-        "nouveau.",
-    "admin_reset.confirm_label": "Saisissez l’adresse lue sur la puce",
+    "admin_reset.expected_label": "Cadre à réinitialiser",
+    "admin_reset.notice_title": "Il repart de zéro",
+    "admin_reset.notice_secret": "Un nouveau secret lui est donné.",
+    "admin_reset.notice_settings": "Ses réglages sont oubliés, réseau compris.",
+    "admin_reset.notice_owner":
+        "Il quitte le compte de son propriétaire, qui devra le réassocier "
+        "depuis son téléphone.",
+    "admin_reset.confirm_label":
+        "Tapez l’adresse lue sur la puce pour confirmer",
     "admin_reset.confirm_help":
         "Majuscules ou minuscules, avec ou sans deux-points ni tirets.",
+    "admin_reset.confirm_match": "Cette adresse correspond bien au cadre.",
     "admin_reset.reset": "Réinitialiser ce cadre",
     "admin_reset.noscript":
         "La réinitialisation d’un cadre demande JavaScript et un navigateur "

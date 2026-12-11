@@ -676,15 +676,16 @@ confirmation stays) and from the "Reset this frame..." link in the
 Prepare page's refusal alert (shown only for a waiting frame, or a registered frame of the chosen type). It
 reuses the Prepare page's card, steps, picker, alert, status line, technical details and finished panel (the
 same ids, the same script, `data-intent="reset"` on the mount); it also shows one step at a time, with the same badges and the same Continue and Connect the frame buttons; only step 3 differs: "Check, type the
-address and reset" holds the Chip / Type / Address rows (the address read from the chip), the address the person came from
-(when the link carried one, a read-only `output`), a `pair-alert` warning box without an alert role (the frame
-gets a new secret, loses its settings including its network, is removed from its owner's account and has to be
-set up from a phone and paired again), the one text field (the chip's address typed back, empty, no autofill
-hints, off until a chip is read) and a `danger` "Reset this frame" button that stays disabled until the typed
-text equals the chip's address (case, spaces, colons and hyphens ignored). Step 2 says to unplug the frames in service
+address and reset" holds the Chip / Type / Address rows (the address read from the chip), the frame to reset (when the link
+carried an address, a read-only `output`), a quiet grey `reset-notice` card, not a red alarm (title "It starts over from
+scratch", three dotted lines: a new secret, settings forgotten with the network, leaves its owner's account and is paired
+again from a phone), the one text field (the chip's address typed back to confirm, empty, no autofill hints, off until a
+chip is read; its help line gives way to a green "This address matches the frame." check line when it matches) and
+one primary "Reset this frame" button that stays disabled until the typed text equals the chip's address (case, spaces,
+colons and hyphens ignored). The red tone stays for the refusal ("Not reset"). Step 2 says to unplug the frames in service
 first. The type, release and expected address travel in the link's URL fragment, are read once and removed
 from the address bar; a chip whose address differs is refused before the server is asked. A failure or refusal is titled "Not reset" and offers Try again only. The finished panel
-says "Frame reset" (it carries no sentence about the network: the warning above the button already says the frame leaves its owner's account); the pack row stays hidden. The finished panel of Prepare a frame carries no network sentence either, only the First contact line. The page
+says "Frame reset" (it carries no sentence about the network: the notice above the button already says the frame leaves its owner's account); the pack row stays hidden. The finished panel of Prepare a frame carries no network sentence either, only the First contact line. The page
 is sent with the same `Permissions-Policy: geolocation=(), serial=(self)` as Prepare a frame.
 
 ## Frame label (`pages/prepare_label_page.py`, route `/fleet/prepare/label/<label id>`, `style-c-console.css`)
