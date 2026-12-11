@@ -282,14 +282,15 @@ Plans:
 
 **Goal**: Someone with only a phone can put a frame on their home network, and a frame that loses its network neither drains its battery nor forgets the network that worked, in a release that carries only this change.
 **Depends on**: Phase 75 (observability is in the field first, so a Wi-Fi fault in this release is visible, and the update path N to N+1 to N+2 is tested), Phase 73. On the live frame: the Phase 47.1 gate.
-**Requirements**: WIFI-01, WIFI-02, WIFI-03, WIFI-04, WIFI-05, WIFI-06, WIFI-07
+**Requirements**: WIFI-01, WIFI-02, WIFI-03, WIFI-04, WIFI-05, WIFI-06, WIFI-07, WIFI-08
 **Success Criteria** (what must be TRUE):
 
   1. A frame with no usable network shows instructions, a QR code and a temporary passphrase on its panel and opens a temporary access point; from a phone the user joins it, enters the home network, and the frame then reaches the server; the Wi-Fi password never reaches the server (checked on captured traffic and server logs). This works from an iPhone and two Android phones, recorded as a test matrix.
   2. A new network replaces the working one only after one successful check-in; a wrong password or an unreachable network leaves the frame on its last known-good network.
   3. Setup mode opens only for an unprovisioned frame or after Wi-Fi association failures (never after server or TLS errors), within a bounded total budget of windows, so a router outage simulated on the bench does not drain the battery; a moved frame can be put into setup mode deliberately with the gesture chosen and bench-tested in the phase.
   4. After setup, the setup screen is replaced by the normal image, on both the 13.3-inch and the 7.3-inch panel.
-  5. Frames updated to this release keep working on their provisioned network with no action from anyone, and the application never writes the `secret` partition; the release runs first on the EE04, then on the live frame, and is promoted to recommended only after both owner frames have run it.
+  5. A "Change Wi-Fi" button on the frame's settings page (companion) and on its console page (admin) makes the frame open its setup mode at its next check-in, with no network or password typed on the site.
+  6. Frames updated to this release keep working on their provisioned network with no action from anyone, and the application never writes the `secret` partition; the release runs first on the EE04, then on the live frame, and is promoted to recommended only after both owner frames have run it.
 
 **Open decisions** (settled at discuss-phase, some from bench measurement): the entry thresholds and the total budget of setup windows (research summary 14); the window length; the deliberate entry gesture (WIFI-04); the access-point current, measured with the Phase 47.1 method; QR version and digit font; image-size headroom.
 **Not in this phase**: Bluetooth provisioning (BLE-01, v2), memory of several networks beyond the last known-good one (NET-01, v2), a permanently available setup access point, credentials typed into the companion or the server.
