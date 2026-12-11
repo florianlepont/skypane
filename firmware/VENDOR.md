@@ -214,6 +214,13 @@ Files in `firmware/` that are not vendored from upstream at all:
   network a check-in proved): stage, commit after a 200, drop after a
   failure. The `secret` partition stays read-only
   (`tests/check_secret_read_only.sh`).
+- `main/setup_portal.h` / `main/setup_portal.c` / `main/setup_page.h` — new
+  files of this project: the setup page the frame serves on its own access
+  point (routing, query and form decoding, the checks of what was typed,
+  and the HTML of the three steps in French or English, in the companion's
+  look with icon paths copied from `companion/ui/base.py`), pure and
+  tested on the host (`tests/test_setup_portal.c`). Every network name is
+  escaped; the password never appears in a page.
 - `main/net_blob.h` / `main/net_blob.c` — new files of this project: the
   stored form of one such network, SSID and password in a single blob so a
   power cut can never pair a new SSID with an old password, tested on the
