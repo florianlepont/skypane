@@ -56,6 +56,10 @@ MESSAGES = {
         "L’écriture sur le cadre a échoué. L’enregistrement du cadre sur le "
         "serveur n’a pas été modifié. Débranchez le cadre, rebranchez-le et "
         "réessayez.",
+    "admin_reset.failed_write_region":
+        "L’écriture sur le cadre a échoué (%s). L’enregistrement du cadre sur "
+        "le serveur n’a pas été modifié. Débranchez le cadre, rebranchez-le et "
+        "réessayez.",
     "admin_reset.failed_verify":
         "La mémoire du cadre ne correspond pas au fichier écrit (%s). "
         "L’enregistrement du cadre sur le serveur n’a pas été modifié. "

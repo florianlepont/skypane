@@ -667,10 +667,24 @@ line (a dot, the stage in words such as "Writing: application", the share writte
 `progress` bar, a sentence under it (keep the tab in front and the cable plugged in; why a region is written again;
 what verifying, registering and restarting do) and the stage list, an `ol` with one `li` per stage (the connection, the
 six written regions with their sizes, the verification, the registration, the restart) carrying `data-stage` and
-`data-stage-state` (`done`, `current`, `later`) with a dot and a word. The bar rises with the bytes written over every
+`data-stage-state` (`done`, `current`, `failed`, `later`) with a dot and a word. The bar rises with the bytes written over every
 region (the application image is nearly all of them), never moves back, and stays full through the verification, the
 registration and the restart. The stage line is for the eye; the status line (`aria-live`, then visually hidden) says
-each stage once and names the bar. A failure keeps today's alert and hides the block.
+each stage once and names the bar, on a stage change only, never once per block written. The block shows these states
+in order: idle (hidden), erase, write, write again (a region whose digest differed; the bar does not move back),
+verify, register, restart, and failed.
+
+The failed state keeps the block on screen: the bar stops where it was (not reset, not completed) and turns to the
+error colour, the progress block carries `data-failed`, and the stage that failed is marked on the stage line and in the
+list (`data-stage-state="failed"`) with the error icon and the word "Failed" in place of its dot, so the failure never
+rests on colour alone; the stages before it stay done and the ones after it stay waiting. A write that fails names the
+region that was being written, a digest that stays wrong marks the verification (bar full) and a frame written but
+refused at registration marks the registration (bar full). The alert under the list names the region by its short
+technical name (`app`, `bootloader`, `partition_table`) and keeps its Not prepared / Not reset title. The error text
+keeps at least 4.5:1 against the card or the Console row in both themes. The block stays until a new run starts (Try
+again, Back, a new type or release), which hides it and clears the bar, the stage line, the list and the marks. Below
+960px the list is plain rows and the stage line wraps; frame preparation is desktop only, so widths under 960px are only
+kept free of horizontal overflow.
 
 **Console from 960px:** Prepare a frame is plain steps without the card: no border, fill, shadow or radius, a hairline above
 each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (13px

@@ -128,7 +128,8 @@ _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
 _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
 
 # The wording the script shows, by key. The failure texts name the step that
-# failed; the verify text takes the name of the region that did not read back;
+# failed; the verify text takes the name of the region that did not read back
+# and the write text the name of the region that was being written;
 # the stage texts take the name of the region in progress, from the region_*
 # table (an unknown region gets region_other).
 _SCRIPT_TEXTS = {
@@ -164,6 +165,7 @@ _SCRIPT_TEXTS = {
     "d_erasing": i18n.msg("admin_prepare.d_erasing", "Erasing"),
     "d_again": i18n.msg("admin_prepare.d_again", "Writing again"),
     "d_waiting": i18n.msg("admin_prepare.d_waiting", "Waiting"),
+    "d_failed": i18n.msg("admin_prepare.d_failed", "Failed"),
     "size_kb": i18n.msg("admin_prepare.size_kb", "%s kB"),
     "sub_write": i18n.msg(
         "admin_prepare.sub_write", "Keep this tab in front and the cable plugged in."),
@@ -180,6 +182,9 @@ _SCRIPT_TEXTS = {
     "sub_restart": i18n.msg(
         "admin_prepare.sub_restart",
         "The frame restarts to start the release that was written."),
+    "sub_failed_bar": i18n.msg(
+        "admin_prepare.sub_failed_bar",
+        "The bar stopped where it was. Nothing was hidden or reset."),
     "done": i18n.msg(
         "admin_prepare.done", "Frame prepared. It is waiting for its first contact."),
     "failed_download": i18n.msg(
@@ -204,6 +209,10 @@ _SCRIPT_TEXTS = {
         "admin_prepare.failed_write",
         "Writing to the frame failed. Nothing was registered. Unplug the frame, "
         "plug it in again and try again."),
+    "failed_write_region": i18n.msg(
+        "admin_prepare.failed_write_region",
+        "Writing to the frame failed (%s). Nothing was registered. Unplug the "
+        "frame, plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_prepare.failed_verify",
         "The frame's memory does not match the file that was written (%s). "
