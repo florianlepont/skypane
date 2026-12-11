@@ -59,7 +59,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
 - [ ] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 13px text), while the personal pages and the phone layout stay exactly as they are.
-- [ ] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
+- [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 
 ## Phase Details
@@ -379,12 +379,12 @@ Plans:
   5. No code, constant, string, test or document describes a live-frame exception any more.
 **Not in this phase**: the Console stylesheet and templates (Phase 79), Phase 74 files, any production deploy (the owner deploys).
 **Incident of 2026-12-09**: the deploy that shipped the poll and device-server changes of 80-03 (PR 886 and 888) reached production while the live frame's files were still at the state root. The poll then served one frame instead of two (`fleet ok=2` before, `ok=1` after, in the journal), so the owner's large frame stopped receiving new images and the Console raised "Frame not responding" and "Flight data is stale". The owner reported the problem fixed by Phase 80 the next day (owner-reported, not re-checked here). Rule for the remaining plans: a plan that deletes a code path for a state must first check that state on production, and 80-03 merges and deploys only after the data move of 80-01 has run there and its result is seen.
-**Plans:** 0/3 plans executed
+**Plans:** 3/3 plans executed
 
 Plans:
-- [ ] 80-01-PLAN.md — the data move: `server/live_frame_migrate.py`, deploy integration with a service quiet window, backup coverage, fixtures with rollback and half-done cases, documented rollback (PR 1, merge and deploy first)
-- [ ] 80-02-PLAN.md — reassign keeps data for every frame: server operation, single Console dialog variant, strings, docs (PR 2, independent of 80-01)
-- [ ] 80-03-PLAN.md — contract: delete the `.` state path, the live context, `is_live` everywhere, the live-macs record, the legacy poll path and their tests, docs and skill references (PR 3, merge only after 80-01 has been deployed and reported "done")
+- [x] 80-01-PLAN.md — the data move: `server/live_frame_migrate.py`, deploy integration with a service quiet window, backup coverage, fixtures with rollback and half-done cases, documented rollback (PR 1, merge and deploy first)
+- [x] 80-02-PLAN.md — reassign keeps data for every frame: server operation, single Console dialog variant, strings, docs (PR 2, independent of 80-01)
+- [x] 80-03-PLAN.md — contract: delete the `.` state path, the live context, `is_live` everywhere, the live-macs record, the legacy poll path and their tests, docs and skill references (PR 3, merge only after 80-01 has been deployed and reported "done")
 
 ### Phase 81: Server-Level Metrics Store (System View Describes the Server)
 **Goal**: The Console System view (`/fleet?view=system`) describes the server, not one frame. The blocks that are not about a frame (sources agreement, identification, route directories, unresolved prefixes) read one server-level store at the state root, written by the poll; they show the same numbers whichever frame is selected, and a frame that is offline or has never checked in no longer empties them.
@@ -430,5 +430,5 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
 | 79. Flat Console (Sidebar Layout) | v1.3 | 8/8 | In Progress | - |
-| 80. One Kind of Frame (Live Frame Unification) | v1.3 | 0/3 | Planned | - |
+| 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |

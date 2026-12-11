@@ -81,9 +81,9 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### One kind of frame (owner decision of 2026-12-09)
 
-- [ ] **UNI-01**: The live frame's state moves from the state root into `devices/<id>/` through an explicit, idempotent, atomic, backed-up deploy step with a documented rollback, and the service stays consistent while code and data are on different versions.
-- [ ] **UNI-02**: Reassigning any frame keeps its settings, history and gallery and removes its co-managers; the Console Reassign dialog has a single variant.
-- [ ] **UNI-03**: The former live frame is polled, rendered, retired, removed and reassigned like every other frame, and no live-frame special case remains in code, strings, tests or documents.
+- [x] **UNI-01**: The live frame's state moves from the state root into `devices/<id>/` through an explicit, idempotent, atomic, backed-up deploy step with a documented rollback, and the service stays consistent while code and data are on different versions.
+- [x] **UNI-02**: Reassigning any frame keeps its settings, history and gallery and removes its co-managers; the Console Reassign dialog has a single variant.
+- [x] **UNI-03**: The former live frame is polled, rendered, retired, removed and reassigned like every other frame, and no live-frame special case remains in code, strings, tests or documents.
 
 ### Server-level metrics (owner decision of 2026-12-10)
 
@@ -167,9 +167,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-03 | Phase 79 | Complete |
 | CON-04 | Phase 79 | Complete |
 | CAL-01 | Phase 74.2 | Pending |
-| UNI-01 | Phase 80 | Pending |
-| UNI-02 | Phase 80 | Pending |
-| UNI-03 | Phase 80 | Pending |
+| UNI-01 | Phase 80 | Complete |
+| UNI-02 | Phase 80 | Complete |
+| UNI-03 | Phase 80 | Complete |
 | MET-01 | Phase 81 | Complete |
 | MET-02 | Phase 81 | Complete |
 | MET-03 | Phase 81 | Complete |
