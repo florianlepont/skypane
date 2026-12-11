@@ -5,8 +5,7 @@ Leaf module: stdlib plus `server.atomic_io` and `server.panel_format`.
 It is the only code that decides which directory a device may use.
 
 Security invariant: a device directory comes from a validated `state_path`
-(either "." for the live frame or "devices/<id>") and never from request
-text. The shape check runs first and no string that failed it is ever
+("devices/<id>") and never from request text. The shape check runs first and no string that failed it is ever
 joined onto a path; the resolved directory must additionally stay inside
 `<root>/devices` once symlinks are followed, and a symlinked device
 directory is refused outright (the backup refuses symlinks too, so one is
@@ -21,7 +20,6 @@ import shutil
 
 from server import atomic_io, panel_format
 
-LIVE_STATE_PATH = "."
 DEVICES_DIRNAME = "devices"
 PANEL_FILENAME = "panel.bin"
 CONFIG_FILENAME = "device_config.json"
@@ -30,12 +28,6 @@ CONFIG_FILENAME = "device_config.json"
 # the new frame's own config only; a frame that already exists keeps whatever
 # it has stored, or the deployed default when it stores nothing.
 NEW_FRAME_WAKE_INTERVAL_S = 900
-# Root file naming the MACs that share the live frame's state directory.
-# It is the only record of which frame is the live one that survives an
-# unreadable fleet.db, so BYOS can refuse every other MAC instead of
-# serving it the live image. Absent on an install that never had a
-# per-device directory; the previous release ignores it.
-LIVE_MACS_FILENAME = "live_frame_macs.json"
 # `\Z` (not `$`) so a trailing newline cannot slip through.
 DEVICE_ID_RE = re.compile(r"\Ad_[0-9a-f]{8}\Z")
 
@@ -54,9 +46,7 @@ def state_path_for(device_id: str) -> str:
 
 
 def valid_state_path(state_path: str) -> bool:
-    """Pure shape check: "." or "devices/<id>". Touches no filesystem."""
-    if state_path == LIVE_STATE_PATH:
-        return True
+    """Pure shape check: "devices/<id>". Touches no filesystem."""
     if not state_path.startswith(_DEVICE_PATH_PREFIX):
         return False
     return is_valid_device_id(state_path[len(_DEVICE_PATH_PREFIX):])
@@ -66,7 +56,7 @@ def fleet_root_for(state_dir: str) -> str:
     """The fleet root a frame's state directory belongs to.
 
     A per-frame directory (`<root>/devices/<id>`) maps to `<root>`; any other
-    directory, the live frame's included, is its own root. Pure shape check:
+    directory is its own root. Pure shape check:
     the result is `state_dir` itself or `state_dir` with its two trailing
     segments removed, and nothing is read from the filesystem.
     """
@@ -99,8 +89,6 @@ def resolve_state_dir(root: str, state_path: str, real_devices: str | None = Non
     """
     if not valid_state_path(state_path):
         raise ValueError(f"invalid state_path: {state_path!r}")
-    if state_path == LIVE_STATE_PATH:
-        return root
     device_id = state_path[len(_DEVICE_PATH_PREFIX):]
     candidate = os.path.join(root, DEVICES_DIRNAME, device_id)
     if real_devices is None:
@@ -158,14 +146,11 @@ def provision_device_dir(
 def wipe_device_dir(root: str, state_path: str) -> None:
     """Remove a device's whole directory tree; a missing directory is fine.
 
-    The live path "." is refused (it is the state root). The path goes
-    through `resolve_state_dir`, so a bad shape, a symlinked directory or
-    an escape raises ValueError before anything is deleted. The tree is
+    The path goes through `resolve_state_dir`, so a bad shape (the state
+    root "." included), a symlinked directory or an escape raises ValueError before anything is deleted. The tree is
     removed wholesale, never file by file, so a file a later release adds
     is wiped too.
     """
-    if state_path == LIVE_STATE_PATH:
-        raise ValueError("refusing to wipe the live state directory")
     directory = resolve_state_dir(root, state_path)
     if os.path.lexists(directory):
         shutil.rmtree(directory)
@@ -187,7 +172,6 @@ def _is_real_file(path: str) -> bool:
 
 def history_state_dirs(root: str) -> list[tuple[str, str]]:
     """(label, state directory) of every real battery history under `root`:
-    the root's own `history.db` first (the live frame), then
     `devices/<id>/history.db` in id order.
 
     Driven by the filesystem, not by fleet.db, so a frame whose row is gone
@@ -196,8 +180,6 @@ def history_state_dirs(root: str) -> list[tuple[str, str]]:
     directory without a history file are skipped; no link is ever followed.
     """
     found: list[tuple[str, str]] = []
-    if _is_real_file(os.path.join(root, HISTORY_FILENAME)):
-        found.append((HISTORY_FILENAME, root))
     devices = os.path.join(root, DEVICES_DIRNAME)
     if os.path.islink(devices) or not os.path.isdir(devices):
         return found
@@ -208,31 +190,3 @@ def history_state_dirs(root: str) -> list[tuple[str, str]]:
                 and _is_real_file(os.path.join(directory, HISTORY_FILENAME))):
             found.append((f"{DEVICES_DIRNAME}/{name}/{HISTORY_FILENAME}", directory))
     return found
-
-
-def read_live_macs(root: str) -> frozenset[str] | None:
-    """The recorded live-frame MACs, or None when the record is absent or
-    unusable. Never raises.
-    """
-    try:
-        with open(os.path.join(root, LIVE_MACS_FILENAME), encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    macs = doc.get("macs") if isinstance(doc, dict) else None
-    if not isinstance(macs, list) or not all(isinstance(m, str) for m in macs):
-        return None
-    return frozenset(macs)
-
-
-def record_live_macs(root: str, macs: frozenset[str] | set[str]) -> None:
-    """Replace the live-frame record with `macs`, the live set as it is now:
-    a MAC that is no longer live leaves the record at this write. The file
-    is rewritten only when its content changes; an unreadable existing
-    record is replaced. Raises OSError when the write fails.
-    """
-    wanted = frozenset(macs)
-    if read_live_macs(root) == wanted:
-        return
-    data = json.dumps({"macs": sorted(wanted)}, indent=2) + "\n"
-    atomic_io.atomic_write(os.path.join(root, LIVE_MACS_FILENAME), data.encode("utf-8"))

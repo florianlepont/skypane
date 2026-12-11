@@ -90,12 +90,11 @@ def test_round_trip_preserves_raw_and_hourly_rows(tmp_path):
     assert result.rows == len(_dump(source, "device_health"))
 
 
-def test_live_layout_archives_the_root_history(tmp_path):
+def test_the_state_root_path_is_refused(tmp_path):
     root = str(tmp_path)
     _seed(tmp_path, rows=5, roll_up=False)
-    result = history_archive.archive_history(root, ".", DEVICE, "remove", now=STAMP)
-    assert result is not None and result.rows == 5
-    assert "-remove-" in result.file_name
+    with pytest.raises(history_archive.ArchiveError):
+        history_archive.archive_history(root, ".", DEVICE, "remove", now=STAMP)
 
 
 def test_a_frame_without_history_returns_none_and_writes_nothing(tmp_path):

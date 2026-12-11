@@ -8,7 +8,7 @@ injected as `busy_guard` for the frame's directory and writes one audit row.
 Security invariants:
 - A frame's directory comes from its stored state path through
   `device_dirs.resolve_state_dir`, and only for a path that is exactly
-  `devices/<its own id>` (or the live frame's "."): a bad shape or a link
+  `devices/<its own id>`: a bad shape or a link
   raises before anything is touched.
 - Neither operation is attempted while a poll for the frame can write: a busy
   guard that is not free refuses with `FrameBusy` and changes nothing.
@@ -53,9 +53,7 @@ def _guarded(
 
 
 def _require_own_path(state_path: str, device_id: str) -> None:
-    """The stored path is the live frame's or exactly `devices/<its own id>`."""
-    if state_path == device_dirs.LIVE_STATE_PATH:
-        return
+    """The stored path is exactly `devices/<its own id>`."""
     if (not device_dirs.is_valid_device_id(device_id)
             or state_path != device_dirs.state_path_for(device_id)):
         raise fleet_ops.OpsError("state path does not belong to this frame")

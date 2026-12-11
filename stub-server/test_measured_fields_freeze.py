@@ -412,7 +412,7 @@ def poll_normalised(server, token, headers=POLL_HEADERS):
 
 
 def replay_across_migration(live, servers, headers=POLL_HEADERS):
-    """Poll with process A, migrate, poll the same token with a new process B."""
+    """Poll with process A, re-run the import, poll the same token with a new process B."""
     server_a = servers(live.state_dir)
     before = poll_normalised(server_a, live.token, headers)
     server_a.stop()
@@ -424,7 +424,7 @@ def replay_across_migration(live, servers, headers=POLL_HEADERS):
 
 
 def test_replay_response_is_identical_after_migration(tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path), moved=False)
+    live = seed_live_like_state(str(tmp_path), legacy_files=True)
     before, after, legacy, server_b = replay_across_migration(live, servers)
     assert after[0] == before[0]
     assert after[0]["image_hash"] == before[0]["image_hash"]
@@ -436,7 +436,7 @@ def test_replay_response_is_identical_after_migration(tmp_path, servers):
 
 
 def test_replay_keeps_the_frame_credentials(tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path), moved=False)
+    live = seed_live_like_state(str(tmp_path), legacy_files=True)
     registry = read_json(live.devices_path)["devices"]
     secret_hash = registry[live.mac]["secret_sha256"]
     replay_across_migration(live, servers)
@@ -445,18 +445,18 @@ def test_replay_keeps_the_frame_credentials(tmp_path, servers):
         row = fleet_db.get_device_by_mac(conn, live.mac)
         assert row["secret_sha256"] == secret_hash
         assert row["token"] == live.token
-        assert row["state_path"] == "."
+        assert row["state_path"] == "devices/" + live.device_id
     finally:
         conn.close()
 
 
 @pytest.mark.parametrize("variant", ["saved_interval", "battery_parked"])
 def test_replay_sleep_s_survives_migration(variant, tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path), moved=False)
+    live = seed_live_like_state(str(tmp_path), legacy_files=True)
     if variant == "saved_interval":
-        write_json(os.path.join(live.state_dir, "device_config.json"), {"wake_interval_s": 900})
+        write_json(os.path.join(live.frame_dir, "device_config.json"), {"wake_interval_s": 900})
     else:
-        state_store.save_poll_state(live.state_dir, {"battery_critical_active": True})
+        state_store.save_poll_state(live.frame_dir, {"battery_critical_active": True})
     headers = dict(POLL_HEADERS, **{"X-Battery-Mv": "3200"}) if variant == "battery_parked" else POLL_HEADERS
     before, after, _legacy, _server = replay_across_migration(live, servers, headers)
     assert after[0] == before[0]
@@ -470,7 +470,7 @@ def fleet_db_main_file(state_dir):
 
 
 def test_migration_reruns_change_nothing(tmp_path, servers):
-    live = seed_live_like_state(str(tmp_path), moved=False)
+    live = seed_live_like_state(str(tmp_path), legacy_files=True)
     legacy = snapshot_dir(live.state_dir)
     migrate(live.state_dir)
     server_b = servers(live.state_dir)
@@ -486,7 +486,7 @@ def test_migration_reruns_change_nothing(tmp_path, servers):
 
 
 def test_fleet_db_row_matches_the_legacy_files(tmp_path):
-    live = seed_live_like_state(str(tmp_path), moved=False)
+    live = seed_live_like_state(str(tmp_path), legacy_files=True)
     legacy_hash = read_json(live.devices_path)["devices"][live.mac]["secret_sha256"]
     legacy_token = read_json(live.state_path)["tokens"][live.mac]
     migrate(live.state_dir)
@@ -497,4 +497,4 @@ def test_fleet_db_row_matches_the_legacy_files(tmp_path):
             (live.mac,)).fetchone()
     finally:
         conn.close()
-    assert row == (legacy_hash, legacy_token, ".")
+    assert row == (legacy_hash, legacy_token, "devices/" + live.device_id)

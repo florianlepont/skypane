@@ -13,7 +13,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from scripts import multi_site_setup as setup  # noqa: E402
-from server import detection, device_config, device_dirs, fleet_db, hardware, state_store  # noqa: E402
+from server import detection, device_config, fleet_db, hardware, state_store  # noqa: E402
 from server.polling import fleet_cycle  # noqa: E402
 
 GEOFENCE = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
@@ -63,7 +63,7 @@ def test_refuses_real_looking_roots_and_bad_input(tmp_path, monkeypatch):
         _create(default, ["a=LFPO:06/24"])
     assert os.listdir(default) == []
 
-    for name in (device_dirs.LIVE_MACS_FILENAME, "panel.bin", fleet_db.FLEET_DB_FILENAME):
+    for name in ("panel.bin", fleet_db.FLEET_DB_FILENAME):
         real = tmp_path / ("real-" + name)
         real.mkdir()
         (real / name).write_bytes(b"x")
@@ -104,15 +104,14 @@ def test_refuses_owner_less_and_non_simulated_hardware(tmp_path):
     assert not (tmp_path / "r3").exists()
 
 
-def test_the_root_frame_is_held_and_zones_follow_airports(tmp_path):
+def test_no_frame_is_held_and_zones_follow_airports(tmp_path):
     root = tmp_path / "scratch"
     made = _create(root, [
         "orly-b=LFPO:06/24", "orly-c=LFPO:02/20", "cdg=LFPG:08L/26R", "be=LFBE:09/27"])
     devices = fleet_cycle.load_fleet(str(root))
-    root_frames = [d for d in devices if d.state_dir == str(root)]
-    assert len(root_frames) == 1
+    assert all(d.state_dir != str(root) for d in devices)
     plan = fleet_cycle.plan_zones(devices, fleet_cycle.detection_resolver(GEOFENCE))
-    assert root_frames[0] in plan.held
+    assert plan.held == []
     assert plan.unzoned == []
     zoned = {
         key: sorted(d.id for d in group.devices) for key, group in plan.zones.items()}

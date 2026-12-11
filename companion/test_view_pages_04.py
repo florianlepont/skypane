@@ -179,7 +179,7 @@ def test_home_attention_row_is_reserved_for_actionable_state(tmp_path):
     assert "toast--error" in parse_html(errored).select_one(".home-action").attrs["class"].split()
 
 
-def test_home_flight_times_are_plain_text_and_the_detected_age_is_live(tmp_path):
+def test_home_flight_times_are_plain_text_and_the_detected_age_updates_in_place(tmp_path):
     """the flight card carries the detection age as a live relative time and the strip tile's
     caption is plain text, with no monospace class on either (B18)"""
     with history_db.open_db(tmp_path) as conn:

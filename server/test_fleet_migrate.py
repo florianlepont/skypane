@@ -91,7 +91,7 @@ def test_first_run_imports_live_frame_identity(seeded, capsys):
         assert dev["secret_sha256"] == live.secret_hash(seeded.secret_hex)
         assert dev["token"] == seeded.token
         assert dev["hardware_type"] == hardware.LEGACY_KEY
-        assert dev["state_path"] == "."
+        assert dev["state_path"] == "devices/" + dev["id"]
         assert dev["owner_user_id"] == users[0]["id"]
         assert dev["location_id"] == locs[0]["id"]
         assert fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is not None
