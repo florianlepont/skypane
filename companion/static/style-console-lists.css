@@ -1234,6 +1234,16 @@
     margin-top: var(--console-dialog-gap);
     padding-top: 0;
   }
+
+  /* The sentences of those dialogs sit 8px apart under a title 16px above them: the browser's own
+   * paragraph margins would add 14px on each side of the grid gap. */
+  .dashboard-shell--console dialog.modal:not(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body {
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console dialog.modal:not(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body > p {
+    margin: 0;
+  }
 }
 
 /* The short dialogs from 960px (rename, invite, reassign and the other compact ones): a 16px

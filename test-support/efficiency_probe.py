@@ -92,10 +92,11 @@ def count_db():
 
     def counting_connect(*args, **kwargs):
         conn = real_connect(*args, **kwargs)
-        if str(args[0]).split("?", 1)[0].endswith("fleet.db"):
+        if str(args[0]).split("?", 1)[0].endswith(("fleet.db", "metrics.db")):
             # The fleet store (sessions, devices; also opened through a
-            # read-only "...fleet.db?mode=ro" URI) is a separate database;
-            # these counts are about history.db only.
+            # read-only "...fleet.db?mode=ro" URI) and the server-level
+            # metrics store are separate databases; these counts are about
+            # history.db only.
             return conn
         with lock:
             counts.connections += 1

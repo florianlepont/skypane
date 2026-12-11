@@ -292,7 +292,7 @@ def test_sources_card_verdict_matches_disagreement_state(tmp_path, corroborated,
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_runway_events(state_dir, [{"ts": shp.iso(now), "hex": "abc123", "corroborated": corroborated}])
+    shp.seed_server_events(state_dir, [{"ts": shp.iso(now), "hex": "abc123", "corroborated": corroborated}])
     rendered = health_page.system_html(shp.ctx(state_dir, now_value=shp.iso(now)))
     assert _card_verdict(rendered, "sources") == (
         expected_state, i18n.t(health_page.CORROBORATION_STATE_TEXT[expected_state]))
@@ -306,7 +306,7 @@ def test_identification_card_carries_no_judgement(tmp_path):
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc%03d" % index,
          "route_source": "miss" if index == 0 else "fresh_hit"}
         for index in range(4)])
@@ -362,7 +362,7 @@ def test_only_one_saw_it_is_neutral_and_still_distinct(tmp_path, lang, agree_lab
     now = shp.now()
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc001", "corroborated": True},
         {"ts": shp.iso(now), "hex": "abc002", "corroborated": None},
     ])
@@ -460,7 +460,7 @@ def test_resolution_window_line_has_a_singular_form(tmp_path, total, lang, expec
     '1 vols', in both languages"""
     state_dir = str(tmp_path)
     now = shp.now()
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc%03d" % index, "route_source": "fresh_hit"}
         for index in range(total)])
     try:
@@ -518,12 +518,13 @@ def test_pipeline_never_ran_renders_neutral_no_warn_no_banner(tmp_path):
         "expected no 'Last aircraft detected' fact in a never-ran pipeline card — last_detection is "
         "falsy by definition here, so the sentence below says so instead of a dated fact")
     assert i18n.t(health_page.PIPELINE_NEVER_RAN_DETAIL_TEXT) in card.text()
+    assert never == "The poll has not run yet"
+    assert i18n.t(health_page.PIPELINE_NEVER_RAN_DETAIL_TEXT) == "The server has not looked for flights yet."
     assert "sys-banner" not in rendered, "expected no banner for a never-ran pipeline with a healthy device"
 
 
 def test_pipeline_never_ran_renders_neutral_in_french(tmp_path):
-    """the same never-ran flight data card reads in French — 'Aucune détection
-    pour l’instant.', zero dot--warn, zero French battery-fallback text"""
+    """the same never-ran flight data card reads in French — 'L’interrogation des sources n’a pas encore eu lieu.', zero dot--warn, zero French battery-fallback text"""
     root = str(tmp_path)
     state_dir = frame_dir(root)
     now = shp.now()
@@ -535,7 +536,8 @@ def test_pipeline_never_ran_renders_neutral_in_french(tmp_path):
         prefs.set_request_prefs(lang="en")
     card = parse_html(rendered).select_one("#system-card-flight-data")
     assert card.select_one(".sys-card__label").text() == "Données de vol"
-    assert "Aucune détection pour l’instant" in card.text(), "expected the French never-ran verdict text in the flight data card"
+    assert "L’interrogation des sources n’a pas encore eu lieu" in card.text(), "expected the French never-ran verdict text in the flight data card"
+    assert "Le serveur n’a pas encore cherché d’avion" in card.text()
     card_html = rendered[rendered.index('id="system-card-flight-data"'):rendered.index('id="system-card-sources"')]
     assert "dot--warn" not in card_html, "expected zero dot--warn occurrences in a never-ran pipeline card under French"
     assert "aucune mesure pour l’instant" not in card_html, "expected zero French battery-fallback occurrences in a never-ran pipeline card"

@@ -307,7 +307,7 @@ def test_health_keeps_status_primary_and_explains_details_on_request(tmp_path, l
     shp.seed_device_health(state_dir, [(shp.iso(now), 4200)])
     from server import history_db
     shp.seed_meta(state_dir, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         {"ts": shp.iso(now), "hex": "abc123", "corroborated": True},
     ])
     try:
@@ -346,14 +346,14 @@ def test_health_registry_and_stats_prose_has_no_adsbdb_or_requirement_id(tmp_pat
     from server import history_db
     shp.seed_device_health(tmp, [(shp.iso(now), 4200)])
     shp.seed_meta(tmp, **{history_db.META_LAST_PIPELINE_RUN: shp.iso(now)})
-    shp.seed_unresolved_prefixes(tmp, {
+    shp.seed_server_unresolved(tmp, {
         "ABC": {"count": 3, "first_seen": shp.iso(now), "last_seen": shp.iso(now),
                 "example_callsign": "ABC123"},
     })
     events = []
     for source in ("fresh_hit", "cache_hit", "airline_only", "miss", "manual"):
         events.append({"ts": shp.iso(now), "hex": "abc123", "route_source": source})
-    shp.seed_runway_events(tmp, events)
+    shp.seed_server_events(tmp, events)
     rendered = health_page.system_html(shp.ctx(tmp, shp.iso(now)))
 
     card = parse_html(rendered).select_one("#system-card-identification")

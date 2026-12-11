@@ -189,3 +189,42 @@ def test_a_user_who_is_not_an_administrator_cannot_associate_a_frame(rig):
         assert fleet_db.get_pending(conn, fleet.pending) is not None
     finally:
         conn.close()
+
+
+def _frame_page(server, cookie, device_id):
+    status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % device_id)
+    assert status == 200
+    return page
+
+
+def _mac_of(server, device_id):
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        return str(fleet_db.get_device(conn, device_id)["mac"])
+    finally:
+        conn.close()
+
+
+def test_the_frame_page_shows_its_three_numbers_each_one_copies_on_click(rig):
+    server, fleet, cookie = rig
+    _status, headers, _body = _label_post(server, cookie, fleet.a1)
+    label_id = _label_id_of(headers)
+    page = _frame_page(server, cookie, fleet.a1)
+
+    for value in (fleet.a1, _mac_of(server, fleet.a1), label_id):
+        assert 'data-copy-value="%s"' % value in page
+    assert page.count('class="fleet-ids__value"') == 3
+    assert "Frame ID" in page and "MAC address" in page and "Label ID" in page
+    assert "/static/copy-button.js" in page
+
+
+def test_a_frame_with_no_label_yet_says_so_and_the_page_never_mints_one(rig):
+    server, fleet, cookie = rig
+    page = _frame_page(server, cookie, fleet.a1)
+
+    assert "Not printed yet" in page
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        assert fleet_ops.existing_label_id(conn, _mac_of(server, fleet.a1)) is None
+    finally:
+        conn.close()

@@ -137,8 +137,8 @@ LAST_DETECTION_LABEL = i18n.msg("health.last_aircraft_detected", "Last aircraft 
 # safe to publish verdict-free as compute_health_state()'s
 # "pipeline_detail_html" key.
 PIPELINE_NEVER_RAN_DETAIL_TEXT = i18n.msg(
-    "health.the_frame_has_not_reported_a_flight_since_it",
-    "The frame has not reported a flight since it started.")
+    "health.poll_has_not_run_detail",
+    "The server has not looked for flights yet.")
 
 # A short plain-sentence verdict for each row whose state would otherwise
 # live only in an icon and its colour (WCAG 1.4.1: colour must never be
@@ -164,7 +164,7 @@ PIPELINE_STATE_TEXT = {
     "ok": i18n.msg("health.running_on_schedule", "Running on schedule"),
     "warn": i18n.msg("health.a_little_behind", "A little behind"),
     "error": i18n.msg("health.has_not_run_for_a_long_time", "Has not run for a long time"),
-    "off": i18n.msg("health.no_detection_yet", "No detection yet"),
+    "off": i18n.msg("health.poll_has_not_run", "The poll has not run yet"),
 }
 CORROBORATION_STATE_TEXT = {
     "ok": i18n.msg("health.sources_agree", "Sources agree"),
@@ -824,20 +824,19 @@ def _platform_parts(ctx, state, now):
     if not user_view.platform_visible():
         return {"system_tiles": (), "system_cards": [], "source_fault_html": ""}
     from companion.pages import route_sources_card, system_cards
-    state_dir = ctx.state_dir
-    # Registry (filesystem/JSON) and stats (SQLite) stay independent
-    # reads. Reuses state["registry_rows"] when already computed.
-    registry_rows = state.get("registry_rows")
-    if registry_rows is None:
-        registry_rows = unresolved_rows(state_dir)
-    stats = _safe_query(
-        state_dir, lambda conn: resolution_stats(conn, RESOLUTION_WINDOW_DAYS))
+    root = ctx.root_state_dir or ctx.state_dir
+    # Every block reads the server-level store at the state root, never the
+    # selected frame's own database. The prefix registry came with the state
+    # (`health_signals.platform_state`).
+    registry_rows = state.get("registry_rows") or []
+    stats = health_signals_module.safe_metrics_query(
+        root, lambda conn: resolution_stats(conn, RESOLUTION_WINDOW_DAYS))
     # A prefix the owner has just named leaves the table at once, rather
     # than lingering until the next poll prunes the registry.
-    named_prefixes = manual_resolutions.load_manual_resolutions(state_dir) if state_dir else {}
+    named_prefixes = manual_resolutions.load_manual_resolutions(root) if root else {}
     registry_rows = [row for row in registry_rows if row[0] not in named_prefixes]
-    route_data = _safe_query(
-        state_dir, lambda conn: route_sources_card.read(conn, now))
+    route_data = health_signals_module.safe_metrics_query(
+        root, lambda conn: route_sources_card.read(conn, now))
     return {
         "system_tiles": _system_tiles(
             state, stats, registry_rows, now, route_sources_card.tiles(route_data)),

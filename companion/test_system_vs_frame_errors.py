@@ -11,6 +11,7 @@ from companion import device_scope, prefs
 from companion_app_server import (
     InProcessAppServer, http_request, session_cookie_for_state_dir)
 from provisioned_fleet import ADMIN_EMAIL, device_dir, mark_checked_in, provision_fleet
+import companion.test_status_pages_helpers as shp
 from server import history_db
 
 FRAME_SILENT = "Has not checked in for a while"
@@ -33,6 +34,9 @@ def _beat(rig, device_id, check_in_age_s, run_age_s):
         history_db.record_device_health(conn, _iso(check_in_age_s), battery_mv=3900)
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, _iso(run_age_s))
         history_db.set_meta(conn, history_db.META_LAST_DETECTION, _iso(run_age_s))
+    shp.seed_heartbeat(
+        device_dir(rig.state_dir, device_id),
+        {history_db.META_LAST_PIPELINE_RUN: _iso(run_age_s), history_db.META_LAST_DETECTION: _iso(run_age_s)})
 
 
 @pytest.fixture(autouse=True)
@@ -105,6 +109,9 @@ def test_a_global_fault_shows_on_system_and_not_as_a_frame_error(rig):
     _healthy_fleet(rig)
     with history_db.open_db(device_dir(rig.state_dir, rig.fleet.a2)) as conn:
         history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
+    shp.seed_heartbeat(
+        device_dir(rig.state_dir, rig.fleet.a2),
+        {history_db.META_LAST_PIPELINE_RUN: _iso(10), history_db.META_SOURCE_FAULT: "True"})
     system = rig.page("/fleet?view=system")
     assert SOURCES_FAILED in system
     assert FRAME_SILENT not in _frame_page(rig, rig.fleet.a1)

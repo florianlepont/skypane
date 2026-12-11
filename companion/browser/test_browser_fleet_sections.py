@@ -24,10 +24,10 @@ DESKTOP_1280 = {"width": 1280, "height": 900}
 DESKTOP_1440 = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 HEADINGS = {
-    "en": ["State", "Settings", "Access", "Frame", "Diagnostics"],
-    "fr": ["État", "Réglages", "Accès", "Cadre", "Diagnostic"]}
-# The anchors of a phone name every section but the Frame one.
-ANCHORS = {lang: [h for h in names if h not in ("Frame", "Cadre")]
+    "en": ["Identity", "State", "Settings", "Access", "Frame", "Diagnostics"],
+    "fr": ["Identité", "État", "Réglages", "Accès", "Cadre", "Diagnostic"]}
+# The anchors of a phone name every section but the Identity and Frame ones.
+ANCHORS = {lang: [h for h in names if h not in ("Identity", "Identité", "Frame", "Cadre")]
            for lang, names in HEADINGS.items()}
 MODEL = "XIAO ePaper EE02 13.3in Spectra 6"
 COLUMN = ".fleet-frame"

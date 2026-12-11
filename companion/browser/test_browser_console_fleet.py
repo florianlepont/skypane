@@ -234,7 +234,7 @@ def test_the_frame_sections_are_flat_rows_with_no_rule_between_them(new_context,
 
 _ROW_ICONS = """() => {
   const rows = {
-    state: '.fleet-block:first-of-type .fleet-tile',
+    state: '.fleet-block--ids ~ .fleet-block .fleet-tile',
     settings: '.fleet-block--settings .fleet-tile',
     access: '.fleet-block--access .access-person',
     diagnostics: '.fleet-block--diag .group > li'};

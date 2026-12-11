@@ -61,7 +61,7 @@ def page_scripts(system=False):
     if not system:
         return (
             ui_base.UPDATE_QUESTION_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
-            ui_base.FLEET_ANCHORS_SCRIPT_SRC) + base
+            ui_base.FLEET_ANCHORS_SCRIPT_SRC, ui_base.COPY_BUTTON_SCRIPT_SRC) + base
     return (
         ui_base.COPY_BUTTON_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
         ui_base.PANEL_LOOKUP_SCRIPT_SRC) + base
@@ -70,6 +70,7 @@ def page_scripts(system=False):
 _SYSTEM_HEADING = i18n.msg("admin_fleet.system_heading", "System")
 _STATE_HEADING = i18n.msg("admin_fleet.block_state", "State")
 _DIAG_HEADING = i18n.msg("diag_admin.heading", "Diagnostics")
+_IDENTITY_HEADING = i18n.msg("admin_fleet.block_identity", "Identity")
 _SETTINGS_HEADING = i18n.msg("admin_fleet.block_settings", "Settings")
 _ACCESS_HEADING = i18n.msg("admin_fleet.block_access", "Access")
 _SECTIONS_LABEL = i18n.msg("admin_fleet.tabs_label", "Frame sections")
@@ -218,6 +219,17 @@ def _options_block(device, view):
     ) + fleet_options.dialogs_html(row, ui_components.csrf_field())
 
 
+def _ids_block(device, view):
+    """The Frame section that opens the page: the three numbers that name the
+    frame, each copied by a click on its value."""
+    from companion.pages import fleet_frames_list
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    if row is None:
+        return ""
+    return _block(
+        _IDENTITY_HEADING, fleet_frames_list.ids_rows_html(row), " fleet-block--ids", "ids")
+
+
 def frame_html(ctx, device, view, header_html="", focus=""):
     """The selected frame's header and sections. `ctx` is the page context
     built for `device`, whose state directory the History reads must be scoped
@@ -231,7 +243,8 @@ def frame_html(ctx, device, view, header_html="", focus=""):
         settings_html = config_page.render(
             ctx, scope=config_page.SCOPE_DEVICE, embedded=True)
         blocks = (
-            fleet_tiles.tiles_section_html(device.id, tiles, firmware)
+            _ids_block(device, view)
+            + fleet_tiles.tiles_section_html(device.id, tiles, firmware)
             + _tiles_block(
                 _SETTINGS_HEADING, settings_html, " fleet-block--settings", "settings")
             + _access_block(device, view.access, view)

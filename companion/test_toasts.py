@@ -18,6 +18,7 @@ import companion.app as app_module
 from companion import flash, i18n, layout, prefs
 from companion_app_server import get, http_request, login, served_asset, with_csrf
 from companion_markup import flash_toast, parse_html, toast_title_detail
+import companion.test_status_pages_helpers as shp
 from server import device_config, history_db
 
 _SUCCESS = layout.TOAST_TONE_SUCCESS
@@ -291,6 +292,7 @@ def test_toast_hooks_render_only_on_the_flash_toast_not_on_persistent_states(ser
     dismiss control nor a timer, so it can never be hidden by script"""
     with history_db.open_db(server.frame_dir) as conn:
         history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
+    shp.seed_heartbeat(server.frame_dir, {history_db.META_SOURCE_FAULT: "True"})
     body = _page(server, session, "/fleet?view=system")
     doc = parse_html(body)
     docked = doc.select(".toast--docked") + doc.select(".sys-banner")

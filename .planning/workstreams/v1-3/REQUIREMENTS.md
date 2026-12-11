@@ -53,6 +53,11 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **TOOL-06**: An administrator can prepare several frames in a row, confirming each by its MAC address.
 - [ ] **TOOL-07**: The battery pack identity is recorded per frame during preparation.
 - [ ] **TOOL-08**: Tests exercise the real commands and the real browser-to-server contract, not stubs.
+- [ ] **TOOL-09**: While a frame is being prepared, the page shows one progress bar over the bytes written and the name of the stage in progress (connect, erase, write per region, verify, register, restart); a failure stops the bar and names the failing stage and region.
+- [ ] **TOOL-10**: After a frame is registered, a fourth step reads a self-test the freshly written frame prints over USB (Wi-Fi networks seen, battery voltage plausible, display answering), shows each result, blocks on a failed check until it is run again or confirmed, and says plainly when the release does not report a self-test.
+  - *Amendment (owner, 2026-12-10): on a board whose display check cannot verify the panel the display result is "unchecked" (neither ok nor failed); the battery word is "voltage plausible" unless the bench proves otherwise.*
+- [ ] **TOOL-11**: The self-test result is traced as one `frame.selftest` audit line per test (ok, failed or failed-and-confirmed per check) with no network name, count, signal, voltage, secret or pairing code, and the self-test never runs on a normal wake.
+  - *Amendment (owner, 2026-12-10): the display word of the audit line may also be unchecked.* *Planned, for the owner's confirmation at plan 13 task 1: a run with no complete result writes no line.*
 
 ### Battery validation (SEED-019)
 
@@ -82,10 +87,10 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Server-level metrics (owner decision of 2026-12-10)
 
-- [ ] **MET-01**: The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, once per frame cycle, without losing updates between overlapping cycles; a fault of that store never fails a poll cycle; its size is bounded.
-- [ ] **MET-02**: The Console System view's server blocks (sources agreement, identification, route directories, unresolved prefixes) read only that store and show the same values for any selected frame, for a frame that never checked in and for a frame whose own database is unreadable.
-- [ ] **MET-03**: The store is part of the nightly backup, the restore steps and the architecture and deploy documents, and the existing frame data is handled by the owner's chosen rule (back-fill or start from zero).
-- [ ] **MET-04**: The Flight data "off" state tells the owner the poll has not run yet, in English and French.
+- [x] **MET-01**: The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, once per frame cycle, without losing updates between overlapping cycles; a fault of that store never fails a poll cycle; its size is bounded.
+- [x] **MET-02**: The Console System view's server blocks (sources agreement, identification, route directories, unresolved prefixes) read only that store and show the same values for any selected frame, for a frame that never checked in and for a frame whose own database is unreadable.
+- [x] **MET-03**: The store is part of the nightly backup, the restore steps and the architecture and deploy documents, and the existing frame data is handled by the owner's chosen rule (back-fill or start from zero).
+- [x] **MET-04**: The Flight data "off" state tells the owner the poll has not run yet, in English and French.
 
 ## v2 Requirements
 
@@ -148,6 +153,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-06 | Phase 74 | Pending |
 | TOOL-07 | Phase 74 | Pending |
 | TOOL-08 | Phase 74 | Pending |
+| TOOL-09 | Phase 74.1 | Pending |
+| TOOL-10 | Phase 74.1 | Pending |
+| TOOL-11 | Phase 74.1 | Pending |
 | BAT-01 | Phase 71 | Complete |
 | BAT-02 | Phase 71 | Complete |
 | BAT-03 | Phase 71 | Complete |
@@ -162,16 +170,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UNI-01 | Phase 80 | Pending |
 | UNI-02 | Phase 80 | Pending |
 | UNI-03 | Phase 80 | Pending |
-| MET-01 | Phase 81 | Pending |
-| MET-02 | Phase 81 | Pending |
-| MET-03 | Phase 81 | Pending |
-| MET-04 | Phase 81 | Pending |
+| MET-01 | Phase 81 | Complete |
+| MET-02 | Phase 81 | Complete |
+| MET-03 | Phase 81 | Complete |
+| MET-04 | Phase 81 | Complete |
 
 **Coverage:**
-- v1.3 requirements: 49 total
-- Mapped to phases: 49
+- v1.3 requirements: 52 total
+- Mapped to phases: 52
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-11-29*
-*Last updated: 2026-12-10 after adding Phase 74.2 (Per-frame calibration, CAL-01 moved from v2)*
+*Last updated: 2026-12-10 after planning Phase 74.1 (TOOL-09, TOOL-10 and TOOL-11 registered)*

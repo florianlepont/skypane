@@ -365,7 +365,7 @@ def test_section_builder_markup_survives_the_row_reframe(tmp_path):
         (shp.iso(base), 4180),
     ]
     shp.seed_device_health(state_dir, readings)
-    shp.seed_runway_events(state_dir, [
+    shp.seed_server_events(state_dir, [
         dict(ts=shp.iso(base), hex="abc123", confirmed_state="DEPARTING", corroborated="True")])
     rendered = health_page_composition.render(shp.ctx(state_dir, shp.iso(base)))
     system = health_page.system_html(shp.ctx(state_dir, shp.iso(base)))

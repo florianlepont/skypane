@@ -18,6 +18,7 @@ from companion.browser.test_browser_console_helpers import (
     capture_computed, console_page, drawn_rects, px, seed_console, set_console_sheets_enabled)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, seed_state_dir
 from companion.console import prepare as console_prepare
+import metrics_seed
 from server import fleet_db, fleet_ops, history_db
 
 pytestmark = pytest.mark.browser
@@ -46,10 +47,10 @@ def _seed(state_dir):
     with history_db.open_db(state_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
-        history_db.record_route_lookups(conn, _ago(hours=3), [("vrs", "found")] * 5)
-        history_db.record_route_lookups(conn, _ago(hours=2), [("adsbdb", "failed")])
-        history_db.record_runway_event(
-            conn, ts=_ago(hours=1), callsign="AFR1000", route_directory="vrs")
+    metrics_seed.seed_heartbeat(state_dir, state_dir, run=now.isoformat())
+    metrics_seed.seed_lookups(state_dir, _ago(hours=3), [("vrs", "found")] * 5)
+    metrics_seed.seed_lookups(state_dir, _ago(hours=2), [("adsbdb", "failed")])
+    metrics_seed.seed_events(state_dir, [{"ts": _ago(hours=1), "route_directory": "vrs"}])
 
 
 @pytest.fixture(scope="module")

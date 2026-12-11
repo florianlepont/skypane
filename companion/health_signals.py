@@ -24,6 +24,7 @@ import companion.wake as wake
 from server import device_config
 from server import fleet_db
 from server import history_db
+from server import metrics_store
 import server.state_store as state_store
 
 # ADS-B pipeline freshness thresholds: server/poll_cycle.py's
@@ -121,6 +122,22 @@ def _safe_query(state_dir, fn):
     try:
         with history_db.open_db(state_dir) as conn:
             return fn(conn)
+    except (sqlite3.Error, OSError):
+        return _DB_UNAVAILABLE
+
+
+def safe_metrics_query(root, fn):
+    """Run `fn(conn)` against the server-level store at `root` (`conn` is None
+    while no poll has written yet), returning `_DB_UNAVAILABLE` instead of
+    raising when the file cannot be opened or read, so one block's data access
+    can never fault the whole page render."""
+    try:
+        conn = metrics_store.open_read(root)
+        try:
+            return fn(conn)
+        finally:
+            if conn is not None:
+                conn.close()
     except (sqlite3.Error, OSError):
         return _DB_UNAVAILABLE
 
@@ -679,25 +696,19 @@ def health_signals(state_dir, now=None, fleet_root=None, curve=None, curve_known
 
 def fleet_heartbeat(fleet_root):
     """What the poll as a whole last did: the freshest pipeline run, the
-    freshest detection and whether any frame saw every source fail, read from
-    each frame's own history.db. The pipeline values are `_DB_UNAVAILABLE`
-    only when no frame database could be read; a frame whose database cannot
-    be read is skipped, never an error of the others."""
-    from companion import device_scope
-    runs, detections, faults = [], [], []
-    for device in device_scope.load_devices(fleet_root):
-        for key, found in (
-                (history_db.META_LAST_PIPELINE_RUN, runs),
-                (history_db.META_LAST_DETECTION, detections),
-                (history_db.META_SOURCE_FAULT, faults)):
-            value = _safe_query(
-                device.state_dir, lambda conn, key=key: history_db.get_meta(conn, key))
-            if value is not _DB_UNAVAILABLE:
-                found.append(value)
+    freshest detection and whether any recently running frame saw every
+    source fail, read from the server-level store. Before the first poll write
+    the timestamps are None; the pipeline values are `_DB_UNAVAILABLE` when
+    the store cannot be read."""
+    beat = safe_metrics_query(fleet_root, metrics_store.heartbeat)
+    if beat is _DB_UNAVAILABLE:
+        return {
+            "pipeline_ts": _DB_UNAVAILABLE, "last_detection": _DB_UNAVAILABLE,
+            "source_fault_raw": None}
     return {
-        "pipeline_ts": max((v for v in runs if v), default=None) if runs else _DB_UNAVAILABLE,
-        "last_detection": max((v for v in detections if v), default=None) if detections else _DB_UNAVAILABLE,
-        "source_fault_raw": "True" if any(_meta_flag_true(v) for v in faults) else None,
+        "pipeline_ts": beat["pipeline_ts"],
+        "last_detection": beat["last_detection"],
+        "source_fault_raw": "True" if beat["source_fault"] else None,
     }
 
 
@@ -705,19 +716,28 @@ def platform_state(state, fleet_root, now):
     """`state` (a Health state dict) re-read for the System view: what
     concerns the server as a whole and nothing of one frame. The pipeline
     verdict comes from the freshest run of any frame, the source fault is set
-    when any frame saw it, and the severity and anomalies leave out the frame
-    check-in and the battery."""
+    when any frame saw it, the source agreement and the unresolved prefixes
+    come from the server-level store, and the severity and anomalies leave out
+    the frame check-in and the battery."""
     beat = fleet_heartbeat(fleet_root)
-    inputs = dict(state["inputs"], **beat)
+    moment = history_db.instant_or_none(now) or datetime.now(timezone.utc)
+    corroboration = safe_metrics_query(
+        fleet_root, lambda conn: metrics_store.corroboration_counts(
+            conn, moment - timedelta(days=_CORROBORATION_WINDOW_DAYS)))
+    registry = safe_metrics_query(fleet_root, metrics_store.unresolved_rows)
+    registry_rows = [] if registry is _DB_UNAVAILABLE else registry
+    inputs = dict(
+        state["inputs"], **beat, corroboration_counts=corroboration, registry_rows=registry_rows)
     pipeline_state = _pipeline_state(beat["pipeline_ts"], beat["last_detection"], now)
     source_fault = _meta_flag_true(beat["source_fault_raw"])
     offbox = state.get("offbox")
     offbox_state = offbox["state"] if offbox is not None else "ok"
     fleet_status = inputs.get("fleet_status")
     fleet_fault = bool(fleet_status and fleet_status.get("state") == fleet_db.STATUS_FAULT)
-    disagreement = state["disagreement_warn"]
+    disagreement = _disagreement_warn(corroboration)
     return dict(
-        state, inputs=inputs, pipeline_state=pipeline_state,
+        state, inputs=inputs, pipeline_state=pipeline_state, registry_rows=registry_rows,
+        disagreement_warn=disagreement,
         source_fault_raw=beat["source_fault_raw"],
         severity=overall_severity(
             "ok", pipeline_state, "ok", disagreement, source_fault=source_fault,

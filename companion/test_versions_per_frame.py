@@ -208,7 +208,11 @@ def test_no_address_reaches_the_frames_pages(rig):
     for frame in (frame_a, frame_b):
         for view in (None, "versions"):
             body = _frame_page(server, admin, frame, view)
-            assert frame_a.mac not in body and frame_b.mac not in body
+            other = frame_b if frame is frame_a else frame_a
+            assert other.mac not in body
+            # A frame's own address shows on its page's head (with a copy button), and
+            # nowhere on its Versions view.
+            assert (frame.mac in body) == (view is None)
 
 
 def test_the_view_speaks_french(rig):

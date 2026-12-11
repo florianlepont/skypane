@@ -79,9 +79,6 @@ def _write_unshown(conn: sqlite3.Connection, rows: Sequence[_Record]) -> None:
         history_db.record_unshown_event(conn, **row)
 
 
-def _write_route_lookups(conn: sqlite3.Connection, now_iso: str, lookups: Sequence[Any]) -> None:
-    history_db.record_route_lookups(conn, now_iso, lookups)
-    history_db.prune_route_lookups(conn, now_iso)
 
 
 def _write_trace(conn: sqlite3.Connection, now_iso: str, trace: _Record) -> None:
@@ -104,7 +101,6 @@ def _record_history(
     gallery_name: str | None = None,
     trace: _Record | None = None,
     unshown_rows: Sequence[_Record] = (),
-    route_lookups: Sequence[Any] = (),
     route_directory: str | None = None,
 ) -> None:
     """Write this cycle's durable signals into `history.db` in one
@@ -116,8 +112,8 @@ def _record_history(
     caught and logged, never allowed to fail the poll cycle - history is
     an accessory to the panel, not a dependency of it.
 
-    Writes that are accessory rather than core (the poll trace, the unshown
-    events, the route lookups) each run in their own SAVEPOINT via
+    Writes that are accessory rather than core (the poll trace and the unshown
+    events) each run in their own SAVEPOINT via
     `_run_isolated_write()`, so a fault in one can never roll back the
     pipeline heartbeat or the runway-event insert staged in the same outer
     batch (a malformed row, `SQLITE_FULL`, or a corrupt page reached only
@@ -147,9 +143,7 @@ def _record_history(
     `_cycle_trace()`), and `unshown_rows` the aircraft dropped from the
     display queue this cycle (see `_unshown_event_rows()`); each is written
     in its own SAVEPOINT, so a fault in it never rolls back the heartbeat or
-    the event. `route_lookups`, the requests the cycle
-    made to the route directories, are written the same way as counters, and
-    `route_directory` is stored with the runway event.
+    the event. `route_directory` is stored with the runway event.
     """
     route = route if isinstance(route, dict) else {}
     try:
@@ -182,9 +176,6 @@ def _record_history(
                     _run_isolated_write(conn, "poll_cycle_trace", lambda: _write_trace(conn, now_iso, trace))
                 if unshown_rows:
                     _run_isolated_write(conn, "unshown_events", lambda: _write_unshown(conn, unshown_rows))
-                if route_lookups:
-                    _run_isolated_write(
-                        conn, "route_lookups", lambda: _write_route_lookups(conn, now_iso, route_lookups))
     except (sqlite3.Error, OSError) as exc:
         print("poll_loop: history write failed: %s: %s" % (type(exc).__name__, exc))
 

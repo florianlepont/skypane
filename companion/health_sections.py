@@ -23,7 +23,7 @@ from companion.layout import escape_html
 import companion.battery_chart as battery_chart
 import companion.health_signals as health_signals_module
 import companion.i18n as i18n
-from server import history_db
+from server import metrics_store
 
 # Re-read under their own bare names purely for this module's own
 # internal use (never re-exported back to health_page.py under these
@@ -116,7 +116,8 @@ def _unavailable_block():
 
 
 def resolution_stats(conn, window_days=RESOLUTION_WINDOW_DAYS, now=None):
-    """Windowed resolution-rate breakdown, mapped onto `_SOURCE_ROWS`'s
+    """Windowed resolution-rate breakdown of the server-level store (`conn`
+    from `health_signals.safe_metrics_query`), mapped onto `_SOURCE_ROWS`'s
     categories. Resolved percentage is the share that produced any
     usable route (everything except `"miss"`); real traffic measured
     around 52.6%, so that region is expected, not a defect. Returns
@@ -126,8 +127,7 @@ def resolution_stats(conn, window_days=RESOLUTION_WINDOW_DAYS, now=None):
     `_OTHER_SOURCE_LABEL` rather than dropping it.
     """
     now_dt = now or datetime.now(timezone.utc)
-    since = (now_dt - timedelta(days=window_days)).isoformat(timespec="seconds")
-    counts = history_db.route_source_counts(conn, since=since)
+    counts = metrics_store.route_source_counts(conn, now_dt - timedelta(days=window_days))
 
     total = sum(counts.values())
     if total == 0:

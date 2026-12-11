@@ -10,6 +10,7 @@ import json
 import os
 import time
 
+import metrics_seed
 from server import device_config, device_dirs, fleet_db, hardware, history_db
 
 ADMIN_EMAIL = "admin@example.test"
@@ -118,3 +119,5 @@ def mark_checked_in(state_dir, device_id, source_fault=False):
     if source_fault:
         with history_db.open_db(directory) as conn:
             history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
+        metrics_seed.seed_heartbeat(
+            state_dir, directory, run=history_db.utc_now_iso(), source_fault=True)

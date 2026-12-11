@@ -1005,18 +1005,6 @@ def test_record_and_recent_runway_events(tmp_path):
         pytest.fail("expected newest-first ['cccccc', 'bbbbbb'], got %r" % (hexes,))
 
 
-def test_route_source_counts_buckets_correctly(tmp_path):
-    """route_source_counts(since=...) returns fresh_hit/cache_hit/miss with counts 1/2/1"""
-    tmpdir = tmp_path
-    with history_db.open_db(tmpdir) as conn:
-        for i, source in enumerate(["fresh_hit", "cache_hit", "cache_hit", "miss"]):
-            history_db.record_runway_event(conn, ts="2026-08-27T10:0%d:00+00:00" % i, hex="h%d" % i, route_source=source)
-        counts = history_db.route_source_counts(conn, since="2026-08-27T10:00:00+00:00")
-    expected = {"fresh_hit": 1, "cache_hit": 2, "miss": 1}
-    if counts != expected:
-        pytest.fail("expected %r, got %r" % (expected, counts))
-
-
 def test_corroboration_counts_keeps_none_distinct_from_false(tmp_path):
     """corroboration_counts(since=...) buckets True/None/False separately, never collapsing None into False"""
     tmpdir = tmp_path
@@ -1367,8 +1355,8 @@ def test_the_verdict_vocabulary_is_observed_never_honoured():
                 pytest.fail("%s uses the word %r, which this data cannot support" % (rel, banned))
 
 
-def test_every_create_table_is_guarded_and_there_are_exactly_seven():
-    """every CREATE TABLE in history_db.py is guarded by IF NOT EXISTS and there are exactly seven - wake_epochs is the whole migration story for its phase, poll_cycles is the bounded per-cycle trace, device_health_hourly holds the rolled-up readings"""
+def test_every_create_table_is_guarded_and_there_are_exactly_six():
+    """every CREATE TABLE in history_db.py is guarded by IF NOT EXISTS and there are exactly six - wake_epochs is the whole migration story for its phase, poll_cycles is the bounded per-cycle trace, device_health_hourly holds the rolled-up readings"""
     src_path = os.path.join(REPO_ROOT, "server", "history_db.py")
     with open(src_path) as fh:
         src = fh.read()
@@ -1377,9 +1365,9 @@ def test_every_create_table_is_guarded_and_there_are_exactly_seven():
     if guarded != total:
         pytest.fail("%d of history_db.py's %d CREATE TABLE statements are not guarded by IF NOT EXISTS - "
             "an unguarded one raises on the second connection" % (total - guarded, total))
-    if total != 7:
-        pytest.fail("expected exactly seven CREATE TABLE IF NOT EXISTS statements (runway_events, "
-            "device_health, meta, wake_epochs, poll_cycles, route_lookups, device_health_hourly), "
+    if total != 6:
+        pytest.fail("expected exactly six CREATE TABLE IF NOT EXISTS statements (runway_events, "
+            "device_health, meta, wake_epochs, poll_cycles, device_health_hourly), "
             "found %d" % (total,))
 
 

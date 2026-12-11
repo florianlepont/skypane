@@ -873,6 +873,18 @@ def label_target(conn: sqlite3.Connection, label_id: str) -> LabelTarget | None:
     return None if kind is None else LabelTarget(label_id, kind)
 
 
+def existing_label_id(conn: sqlite3.Connection, mac: str) -> str | None:
+    """The label id a frame already has (its preparation record's, else the one
+    minted for it), or None. Reads only: nothing is created."""
+    record = _load_record(conn, mac)
+    if record is not None:
+        return str(record["label_id"])
+    existing = fleet_db.meta_get(conn, LABEL_OF_META_PREFIX + mac)
+    if existing is not None and _UUID4_RE.fullmatch(existing):
+        return existing
+    return None
+
+
 def label_for_device(conn: sqlite3.Connection, device_id: str) -> str:
     """The label id of a registered frame, minted and stored when it has none.
 

@@ -54,12 +54,13 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 import companion_app_server
+import metrics_seed
 import skypane_default_frame as default_frame
 import companion.app as companion_app
 from companion import auth, routes
 import companion.health_sections as health_sections
 from companion.pages import airlines_page
-from server import device_config, history_db
+from server import device_config, history_db, metrics_store
 from server.plane import calendar_rules, colour_rules, manual_resolutions
 import server.state_store as state_store
 from skypane_test_support import REPO_ROOT
@@ -329,6 +330,11 @@ def seed_snapshot_state(state_dir, now_iso, frame_dir=None):
                 destination="LFPG",
                 tracked_runway=runway_ids[i % len(runway_ids)],
             )
+            # The System view reads the same flights from the server-level
+            # store, which the poll fills alongside the frame's history.
+            metrics_store.record_cycle(state_dir, ts.isoformat(), identification={
+                "route_source": "adsb" if i % 2 == 0 else "schedule",
+                "route_directory": None, "corroborated": (i % 3 != 0)})
 
         # 41 daily battery readings, the newest at now_iso itself.
         for day in range(40, -1, -1):
@@ -346,12 +352,14 @@ def seed_snapshot_state(state_dir, now_iso, frame_dir=None):
 
     # One unresolved prefix, so Health's registry renders its First/Last
     # seen cells.
-    state_store.save_poll_state(frame_dir, {"unresolved_prefixes": {
+    registry = {
         "TVF": {
             "count": 5, "first_seen": now_iso, "last_seen": now_iso,
             "example_callsign": "TVF123",
         },
-    }})
+    }
+    state_store.save_poll_state(frame_dir, {"unresolved_prefixes": registry})
+    metrics_seed.seed_unresolved(state_dir, registry)
 
     # One manual resolution.
     manual_resolutions.add_entry(state_dir, "RYR", "Ryanair", now=now_iso)

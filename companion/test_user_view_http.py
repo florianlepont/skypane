@@ -23,6 +23,7 @@ from provisioned_fleet import (
     ADMIN_EMAIL, FRAMELESS_EMAIL, GALLERY_FILENAME, NAME_A1, NAME_A2, NAME_B1,
     SEEDED_ADMIN_ONLY, USER_A_EMAIL, USER_B_EMAIL, device_dir, mark_checked_in,
     provision_fleet)
+import companion.test_status_pages_helpers as shp
 from server import history_db, device_config, device_dirs
 from server.plane import calendar_rules
 from server.plane.calendar_rules import registry as calendar_registry
@@ -399,6 +400,7 @@ def test_the_system_view_is_the_administrators_alone_and_keeps_its_platform_rows
     mark_checked_in(rig.state_dir, default.id)
     with history_db.open_db(default.state_dir) as conn:
         history_db.set_meta(conn, history_db.META_SOURCE_FAULT, "True")
+    shp.seed_heartbeat(default.state_dir, {history_db.META_SOURCE_FAULT: "True"})
     platform_texts = (
         health_page.ROW_FLIGHT_DATA_NAME, health_page.ROW_SOURCES_NAME, health_page.SOURCE_FAULT_HEADING)
     admin_health = rig.page("/fleet?view=system", "admin")

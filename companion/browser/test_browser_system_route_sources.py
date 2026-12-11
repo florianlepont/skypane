@@ -12,6 +12,7 @@ from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
     _login, _set_ui_theme)
+import metrics_seed
 from server import history_db
 
 pytestmark = pytest.mark.browser
@@ -34,15 +35,16 @@ def _seed(server, with_counters):
     # The System view reads the route counters of the frame it is opened for.
     with history_db.open_db(server.frame_dir) as conn:
         history_db.record_device_health(conn, _ago(minutes=2), battery_mv=4000)
-        if with_counters:
-            history_db.record_route_lookups(
-                conn, _ago(hours=3), [("vrs", "found")] * 60 + [("vrs", "none")] * 2 + [("vrs", "failed")])
-            history_db.record_route_lookups(conn, _ago(minutes=4), [("vrs", "found")])
-            history_db.record_route_lookups(
-                conn, _ago(hours=5), [("adsbdb", "found")] * 5 + [("adsbdb", "none")] * 2)
-            history_db.record_route_lookups(conn, _ago(hours=3), [("adsbdb", "failed")] * 4)
-            for directory in ["vrs"] * 118 + ["adsbdb"] * 30:
-                history_db.record_runway_event(conn, ts=_ago(hours=1), route_directory=directory)
+    if with_counters:
+        metrics_seed.seed_lookups(
+            server.state_dir, _ago(hours=3), [("vrs", "found")] * 60 + [("vrs", "none")] * 2 + [("vrs", "failed")])
+        metrics_seed.seed_lookups(server.state_dir, _ago(minutes=4), [("vrs", "found")])
+        metrics_seed.seed_lookups(
+            server.state_dir, _ago(hours=5), [("adsbdb", "found")] * 5 + [("adsbdb", "none")] * 2)
+        metrics_seed.seed_lookups(server.state_dir, _ago(hours=3), [("adsbdb", "failed")] * 4)
+        metrics_seed.seed_events(server.state_dir, [
+            {"ts": _ago(hours=1), "route_directory": directory}
+            for directory in ["vrs"] * 118 + ["adsbdb"] * 30])
 
 
 def _route_cards(page, viewport):

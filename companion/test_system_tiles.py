@@ -9,6 +9,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth, device_scope, health_signals, prefs
+import metrics_seed
 from companion.test_view_pages_helpers import seed_runway_events
 from server import device_dirs, history_db
 
@@ -48,6 +49,12 @@ def _seed(server, tmp_path, monkeypatch, disagree=True, backup=True):
     # the fleet gets the same history, so which one is first does not matter.
     for frame_dir in _frame_dirs(server.state_dir):
         _seed_history(frame_dir, now, disagree)
+        metrics_seed.seed_heartbeat(
+            server.state_dir, frame_dir, run=(now - datetime.timedelta(seconds=40)).isoformat())
+    metrics_seed.seed_events(server.state_dir, [dict(
+        ts=(now - datetime.timedelta(minutes=10 + 20 * i)).isoformat(),
+        route_source="adsb",
+        corroborated=False if (disagree and i % 5 == 0) else True) for i in range(20)])
     if backup:
         stamp = (now - datetime.timedelta(hours=2)).strftime("%Y%m%dT%H%M%SZ")
         marker = tmp_path / "marker"

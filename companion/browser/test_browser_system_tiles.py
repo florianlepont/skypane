@@ -10,6 +10,7 @@ import fleet_console_support as fx
 from companion import auth, health_signals
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, _assert_no_page_overflow, _login, _set_ui_theme)
+import metrics_seed
 from companion.test_view_pages_helpers import seed_runway_events
 from server import history_db
 
@@ -21,13 +22,16 @@ VIEWPORTS = [{"width": 320, "height": 700}, {"width": 390, "height": 844}, VIEWP
 def _open(new_context, server, tmp_path, monkeypatch, viewport, lang, theme):
     fx.seed_fleet(server.state_dir)
     now = datetime.datetime.now(datetime.timezone.utc)
-    seed_runway_events(server.frame_dir, [dict(
+    events = [dict(
         ts=(now - datetime.timedelta(minutes=10 + 20 * i)).isoformat(), hex="39%04x" % i,
         callsign="AFR%03d" % i, aircraft_type="A320", confirmed_state="confirmed",
         corroborated=i % 4 != 0, route_source="adsb", airline="Air France",
-        origin="LFPO", destination="LFPG") for i in range(20)])
+        origin="LFPO", destination="LFPG") for i in range(20)]
+    seed_runway_events(server.frame_dir, events)
+    metrics_seed.seed_events(server.state_dir, events)
     with history_db.open_db(server.frame_dir) as conn:
         history_db.set_meta(conn, history_db.META_LAST_PIPELINE_RUN, now.isoformat())
+    metrics_seed.seed_heartbeat(server.state_dir, server.frame_dir, run=now.isoformat())
     stamp = (now - datetime.timedelta(hours=2)).strftime("%Y%m%dT%H%M%SZ")
     marker = tmp_path / "marker"
     marker.write_text("skypane-state-%s.tar.gz" % stamp)

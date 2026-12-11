@@ -9,6 +9,7 @@ import json
 import os
 import sqlite3
 import sys
+from datetime import datetime, timezone
 
 import pytest
 
@@ -17,6 +18,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 import server.history_db as history_db  # noqa: E402
+import server.metrics_store as metrics_store  # noqa: E402
 import server.plane.enrich as enrich  # noqa: E402
 import server.poll_cycle as poll_cycle  # noqa: E402
 
@@ -111,17 +113,28 @@ def test_reporting_does_not_change_what_resolve_route_returns():
     assert plain == with_report
 
 
-# --- the history database -------------------------------------------------
+# --- the metrics store ------------------------------------------------------
+
+SINCE = datetime(2026, 11, 17, 10, 0, tzinfo=timezone.utc)
+
+
+def _stats(root, since=SINCE):
+    conn = metrics_store.open_read(root)
+    try:
+        return metrics_store.route_directory_stats(conn, since)
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def test_counters_per_directory_and_the_last_answer_are_read_back(tmp_path):
-    with history_db.open_db(str(tmp_path)) as conn:
-        history_db.record_route_lookups(conn, "2026-11-18T08:00:00+00:00", [
-            ("vrs", "found"), ("vrs", "none"), ("adsbdb", "found")])
-        history_db.record_route_lookups(conn, "2026-11-18T09:00:00+00:00", [
-            ("vrs", "failed"), ("adsbdb", "failed")])
-        history_db.record_route_lookups(conn, "2026-11-18T09:30:00+00:00", [("bogus", "found"), ("vrs", "weird")])
-        stats = history_db.route_directory_stats(conn, "2026-11-17T10:00:00+00:00")
+    root = str(tmp_path)
+    metrics_store.record_cycle(root, "2026-11-18T08:00:00+00:00", [
+        ("vrs", "found"), ("vrs", "none"), ("adsbdb", "found")])
+    metrics_store.record_cycle(root, "2026-11-18T09:00:00+00:00", [
+        ("vrs", "failed"), ("adsbdb", "failed")])
+    metrics_store.record_cycle(root, "2026-11-18T09:30:00+00:00", [("bogus", "found"), ("vrs", "weird")])
+    stats = _stats(root)
     assert stats["vrs"] == {
         "lookups": 3, "found": 1, "failed": 1,
         "last_answer_ts": "2026-11-18T08:00:00+00:00", "reachable": False}
@@ -130,38 +143,40 @@ def test_counters_per_directory_and_the_last_answer_are_read_back(tmp_path):
 
 
 def test_a_directory_never_asked_reads_as_unknown(tmp_path):
-    with history_db.open_db(str(tmp_path)) as conn:
-        stats = history_db.route_directory_stats(conn, "2026-11-17T10:00:00+00:00")
-    assert stats["vrs"] == {
-        "lookups": 0, "found": 0, "failed": 0, "last_answer_ts": None, "reachable": None}
+    expected = {"lookups": 0, "found": 0, "failed": 0, "last_answer_ts": None, "reachable": None}
+    assert _stats(str(tmp_path))["vrs"] == expected
+    metrics_store.record_cycle(str(tmp_path), "2026-11-18T08:00:00+00:00", [("adsbdb", "found")])
+    assert _stats(str(tmp_path))["vrs"] == expected
 
 
 def test_a_directory_whose_newest_request_was_answered_is_reachable(tmp_path):
-    with history_db.open_db(str(tmp_path)) as conn:
-        history_db.record_route_lookups(conn, "2026-11-18T08:00:00+00:00", [("vrs", "failed")])
-        history_db.record_route_lookups(conn, "2026-11-18T08:05:00+00:00", [("vrs", "none")])
-        stats = history_db.route_directory_stats(conn, "2026-11-17T10:00:00+00:00")
+    root = str(tmp_path)
+    metrics_store.record_cycle(root, "2026-11-18T08:00:00+00:00", [("vrs", "failed")])
+    metrics_store.record_cycle(root, "2026-11-18T08:05:00+00:00", [("vrs", "none")])
+    stats = _stats(root)
     assert stats["vrs"]["reachable"] is True
     assert stats["vrs"]["last_answer_ts"] == "2026-11-18T08:05:00+00:00"
 
 
-def test_requests_older_than_the_window_are_not_counted_and_old_rows_are_pruned(tmp_path):
-    with history_db.open_db(str(tmp_path)) as conn:
-        history_db.record_route_lookups(conn, "2026-10-01T08:00:00+00:00", [("vrs", "found")])
-        history_db.record_route_lookups(conn, "2026-11-18T08:00:00+00:00", [("vrs", "found")])
-        stats = history_db.route_directory_stats(conn, "2026-11-17T10:00:00+00:00")
-        deleted = history_db.prune_route_lookups(conn, NOW_ISO)
-        left = conn.execute("SELECT COUNT(*) FROM route_lookups").fetchone()[0]
-    assert stats["vrs"]["lookups"] == 1
-    assert (deleted, left) == (1, 1)
+def test_requests_older_than_the_window_are_not_counted(tmp_path):
+    root = str(tmp_path)
+    metrics_store.record_cycle(root, "2026-10-01T08:00:00+00:00", [("vrs", "found")])
+    metrics_store.record_cycle(root, "2026-11-18T08:00:00+00:00", [("vrs", "found")])
+    assert _stats(root)["vrs"]["lookups"] == 1
 
 
 def test_flights_are_counted_by_the_directory_that_answered(tmp_path):
-    with history_db.open_db(str(tmp_path)) as conn:
-        for directory in ("vrs", "vrs", "adsbdb", None):
-            history_db.record_runway_event(conn, ts="2026-11-18T08:00:00+00:00", route_directory=directory)
-        history_db.record_runway_event(conn, ts="2026-10-01T08:00:00+00:00", route_directory="vrs")
-        counts = history_db.route_directory_counts(conn, "2026-11-11T10:00:00+00:00")
+    root = str(tmp_path)
+    for directory in ("vrs", "vrs", "adsbdb", None):
+        metrics_store.record_cycle(root, "2026-11-18T08:00:00+00:00", identification={
+            "route_source": "fresh_hit", "route_directory": directory, "corroborated": True})
+    metrics_store.record_cycle(root, "2026-10-01T08:00:00+00:00", identification={
+        "route_source": "fresh_hit", "route_directory": "vrs", "corroborated": True})
+    conn = metrics_store.open_read(root)
+    try:
+        counts = metrics_store.route_directory_counts(conn, datetime(2026, 11, 11, 10, tzinfo=timezone.utc))
+    finally:
+        conn.close()
     assert counts == {"vrs": 2, "adsbdb": 1}
 
 
@@ -180,7 +195,7 @@ _OLD_SCHEMA = (
 
 def _previous_schema_database(state_dir):
     """A history.db as the previous release left it: user_version 0, no
-    `route_lookups` table, no `runway_events.route_directory`, with rows."""
+    `route_directory` column, with rows."""
     os.makedirs(state_dir, exist_ok=True)
     path = history_db.history_db_path(state_dir)
     conn = sqlite3.connect(path)
@@ -215,7 +230,7 @@ def test_a_database_of_the_previous_schema_is_migrated_without_losing_a_row(tmp_
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert tuple(row) == ("AFR1000", "LFMN", "g.png", None)
     assert (health[0], meta[0]) == (3900, "v")
-    assert "route_lookups" in tables
+    assert "route_lookups" not in tables
     assert _user_version(path) == history_db.HISTORY_SCHEMA_VERSION
 
 
@@ -241,15 +256,32 @@ def test_migration_runs_while_another_connection_reads_and_writes(tmp_path):
     reader.execute("BEGIN")
     reader.execute("SELECT COUNT(*) FROM runway_events").fetchone()
     try:
-        with history_db.open_db(str(tmp_path)) as conn:
-            history_db.record_route_lookups(conn, NOW_ISO, [("vrs", "found")])
+        with history_db.open_db(str(tmp_path)):
+            pass
     finally:
         reader.close()
     other = sqlite3.connect(path)
     history_db.init_schema(other)
-    count = other.execute("SELECT COUNT(*) FROM route_lookups").fetchone()[0]
+    count = other.execute("SELECT COUNT(*) FROM runway_events").fetchone()[0]
     other.close()
     assert count == 1
+
+
+def test_a_database_that_still_has_the_request_table_loses_it_and_keeps_its_rows(tmp_path):
+    path = _previous_schema_database(str(tmp_path))
+    raw = sqlite3.connect(path)
+    raw.execute(
+        "CREATE TABLE route_lookups (id INTEGER PRIMARY KEY, ts TEXT NOT NULL, "
+        "directory TEXT NOT NULL, outcome TEXT NOT NULL)")
+    raw.execute("CREATE INDEX idx_route_lookups_ts ON route_lookups(ts)")
+    raw.execute("INSERT INTO route_lookups (ts, directory, outcome) VALUES ('2026-11-01T08:00:00+00:00', 'vrs', 'found')")
+    raw.commit()
+    raw.close()
+    with history_db.open_db(str(tmp_path)) as conn:
+        names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}
+        events = conn.execute("SELECT COUNT(*) FROM runway_events").fetchone()[0]
+    assert "route_lookups" not in names and "idx_route_lookups_ts" not in names
+    assert events == 1
 
 
 def test_a_snapshot_taken_before_the_migration_opens_and_migrates(tmp_path):
@@ -324,10 +356,18 @@ def _run(clock, state_dir, snapshot):
     return poll_cycle.run_once(snapshot=snapshot, state_dir=state_dir, geofence=GEOFENCE_PATH)
 
 
-def _lookups(state_dir):
-    with history_db.open_db(state_dir) as conn:
-        return [tuple(r) for r in conn.execute(
-            "SELECT directory, outcome FROM route_lookups ORDER BY id")]
+def _lookups(root):
+    """The requests the server-level store counted, one `(directory,
+    outcome)` per request, sorted."""
+    conn = metrics_store.open_read(root)
+    if conn is None:
+        return []
+    try:
+        return sorted(
+            (r["directory"], r["outcome"]) for r in conn.execute("SELECT * FROM route_requests")
+            for _ in range(r["n"]))
+    finally:
+        conn.close()
 
 
 def _events(state_dir):
@@ -351,11 +391,11 @@ def test_a_cycle_counts_each_request_and_marks_the_flight_with_its_directory(tmp
 def test_a_flight_answered_by_the_fallback_is_marked_adsbdb(tmp_path, clock, directories):
     directories["adsbdb"] = (200, _adsbdb_body("EJU1LIN", "LIN", "ORY"))
     _run(clock, str(tmp_path), _snapshot("aaaaaa", "EJU1LIN", -700))
-    assert _lookups(str(tmp_path)) == [("vrs", "none"), ("adsbdb", "found")]
+    assert _lookups(str(tmp_path)) == [("adsbdb", "found"), ("vrs", "none")]
     assert _events(str(tmp_path))[0]["route_directory"] == "adsbdb"
 
 
-def test_a_cached_route_makes_no_new_counter_row_but_keeps_its_mark(tmp_path, clock, directories):
+def test_a_cached_route_makes_no_new_request_but_keeps_its_mark(tmp_path, clock, directories):
     directories["vrs"] = (200, _vrs_body(["LIN", "ORY"]))
     _run(clock, str(tmp_path), _snapshot("aaaaaa", "EJU1LIN", -700))
     clock["t"] += 400
@@ -369,7 +409,7 @@ def test_with_both_directories_failing_the_cycle_completes_and_nothing_is_cached
     directories["adsbdb"] = 503
     result = _run(clock, str(tmp_path), _snapshot("aaaaaa", "EJU1LIN", -700))
     assert result["flight"] is not None
-    assert _lookups(str(tmp_path)) == [("vrs", "failed"), ("adsbdb", "failed")]
+    assert _lookups(str(tmp_path)) == [("adsbdb", "failed"), ("vrs", "failed")]
     assert _cache(str(tmp_path)) == {}
     (event,) = _events(str(tmp_path))
     assert event["route_directory"] is None
@@ -379,15 +419,13 @@ def test_with_both_directories_failing_the_cycle_completes_and_nothing_is_cached
 
 
 def test_the_cycle_output_does_not_depend_on_the_counters(tmp_path, clock, directories):
-    """Same inputs, one run with a counter table that cannot be written: the
+    """Same inputs, one run with a counter store that cannot be written: the
     cycle returns the same result."""
     directories["vrs"] = (200, _vrs_body(["LIN", "ORY"]))
     first = _run(clock, str(tmp_path / "a"), _snapshot("aaaaaa", "EJU1LIN", -700))
     os.makedirs(str(tmp_path / "b"))
-    with history_db.open_db(str(tmp_path / "b")) as db:
-        db.execute("DROP TABLE route_lookups")
-        db.execute("CREATE VIEW route_lookups AS SELECT 1 AS ts, 1 AS directory, 1 AS outcome")
-    history_db._SCHEMA_READY.clear()
+    with open(metrics_store.metrics_db_path(str(tmp_path / "b")), "wb") as fh:
+        fh.write(b"not a database" * 50)
     clock["t"] = CLOCK_BASE
     second = _run(clock, str(tmp_path / "b"), _snapshot("aaaaaa", "EJU1LIN", -700))
     assert first == second

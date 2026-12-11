@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from server import fleet_db, history_db
+from server import fleet_db, history_db, metrics_store
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _MODULE_PATH = _REPO_ROOT / "deploy" / "backup" / "skypane_backup.py"
@@ -113,6 +113,41 @@ class TestConsistentSnapshot:
         restored_conn.close()
         assert count >= start_rows
         assert restored_db.exists()
+
+
+class TestMetricsStoreSnapshot:
+    def test_the_metrics_store_is_archived_as_a_consistent_copy_without_drift(self, tmp_path, capsys):
+        state_dir = tmp_path / "state"
+        archive_dir = tmp_path / "archives"
+        _seed_minimal_state(state_dir)
+        for index in range(5):
+            metrics_store.record_cycle(
+                str(state_dir), "2026-11-18T10:0%d:00+00:00" % index, [("vrs", "found")])
+
+        rc = skypane_backup.main(["--state-dir", str(state_dir), "--archive-dir", str(archive_dir)])
+
+        assert rc == 0
+        assert "not in include list" not in capsys.readouterr().out
+        archive_path = archive_dir / _archive_names(archive_dir)[0]
+        members = _members(archive_path)
+        assert "metrics.db" in members
+        assert "metrics.db-wal" not in members and "metrics.db-shm" not in members
+        with tarfile.open(archive_path, "r:gz") as tar:
+            tar.extractall(tmp_path / "restored", filter="data")
+        restored = metrics_store.connect(str(tmp_path / "restored"))
+        try:
+            assert restored.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert restored.execute("SELECT SUM(n) FROM route_requests").fetchone()[0] == 5
+        finally:
+            restored.close()
+
+    def test_wal_and_shm_files_of_the_store_are_known_exclusions(self, tmp_path, capsys):
+        state_dir = tmp_path / "state"
+        _seed_minimal_state(state_dir)
+        (state_dir / "metrics.db-wal").write_bytes(b"wal")
+        (state_dir / "metrics.db-shm").write_bytes(b"shm")
+        skypane_backup.main(["--state-dir", str(state_dir), "--archive-dir", str(tmp_path / "a")])
+        assert "not in include list" not in capsys.readouterr().out
 
 
 class TestArchiveMembers:
