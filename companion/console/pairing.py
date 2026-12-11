@@ -176,8 +176,8 @@ def _pending_rows(pending_rows, emails, labels):
             offline=False,
             retired_at=_epoch(row["retired_at"]) if retired else None,
             code_issued_at=None if retired else _code_issued_at(row),
-            label_id="" if retired else labels.get(str(row["mac"]), ""),
-            mac="" if retired else str(row["mac"])))
+            label_id=labels.get(str(row["mac"]), ""),
+            mac=str(row["mac"])))
     return rows
 
 

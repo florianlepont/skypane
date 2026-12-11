@@ -341,9 +341,12 @@ def other_page_html(row, view):
 
 def _other_facts_html(row, view):
     """The Console's key-value section above the one action of a pending or retired
-    frame: what the frame is (its pairing ID, MAC address and label ID; or its former owner and retirement day)."""
+    frame: what the frame is. The identifiers come first, in the order of a live frame's (the
+    ID, the MAC address, the label ID: a pending frame's pairing ID, a retired frame's former
+    frame ID), then, for a retired frame, its former owner and retirement day."""
     if row.kind == fleet_page.KIND_RETIRED:
-        rows = ""
+        rows = (_id_row_html(_IDS_LABEL, row.mono_id) + _id_row_html(_IDS_ADDRESS, row.mac)
+                + _id_row_html(_IDS_LABEL_ID, row.label_id))
         if row.owner_email:
             rows += ui_groups.row(
                 i18n.t(_FORMER_OWNER), extra_class="fleet-ids__row",

@@ -127,7 +127,7 @@ def test_a_retired_frame_opens_its_own_page_with_only_its_action(fleet):
         server, cookie, "/fleet?frame=%s" % seed.retired_id)
     main = _main(page)
     assert 'data-fleet-mode="other"' in page
-    assert '<h1 class="fleet-head__title">Attic</h1>' in main
+    assert '<h1 class="fleet-head__title">%s</h1>' % fx.MAC_RETIRED in main
     assert 'href="#dlg-reactivate-%s"' % seed.retired_id.lower().replace("_", "-") in main
     assert "Press Reset to restart it now." in main
     assert "Settings" not in main and "fleet-block" not in main
