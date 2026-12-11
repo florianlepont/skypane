@@ -199,6 +199,7 @@ files = [
     "server/plane/render/giant/compose_c.py",
     "server/plane/render/giant/geometry_landscape.py",
     "server/plane/render/giant/compose_landscape.py",
+    "server/plane/render/giant/setup_screen.py",
     "server/plane/render/giant/icons.py",
     "server/plane/render/giant/status.py",
     "server/plane/render/giant/__init__.py",
