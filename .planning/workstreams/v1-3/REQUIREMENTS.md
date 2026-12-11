@@ -36,6 +36,7 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **WIFI-05**: The setup screen is replaced after use, on both panel sizes.
 - [ ] **WIFI-06**: Setup works from an iPhone and two Android phones, recorded as a test matrix.
 - [ ] **WIFI-07**: Existing frames keep working on their provisioned network, and the application never writes the `secret` partition.
+- [ ] **WIFI-08**: A "Change Wi-Fi" button, on the frame's settings page in the companion and on the frame's page in the admin console, asks the frame to open its setup mode at its next check-in; the network and password are still entered on the frame's own page, never on the site.
 
 ### Getting-started wizard (SEED-013 item 4)
 
@@ -142,6 +143,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | WIFI-05 | Phase 76 | Pending |
 | WIFI-06 | Phase 76 | Pending |
 | WIFI-07 | Phase 76 | Pending |
+| WIFI-08 | Phase 76 | Pending |
 | WIZ-01 | Phase 77 | Pending |
 | WIZ-02 | Phase 77 | Pending |
 | WIZ-03 | Phase 77 | Pending |
