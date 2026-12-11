@@ -1,7 +1,7 @@
 ---
 phase: 74-frame-preparation-from-the-admin-console
-status: human_needed
-updated: 2026-12-07
+status: passed
+updated: 2026-12-11
 requirements: [TOOL-01, TOOL-02, TOOL-03, TOOL-04, TOOL-05, TOOL-06, TOOL-07, TOOL-08]
 ---
 
@@ -9,7 +9,7 @@ requirements: [TOOL-01, TOOL-02, TOOL-03, TOOL-04, TOOL-05, TOOL-06, TOOL-07, TO
 
 State on 2026-12-07, read at `main` commit `b5531a84` (the gates below ran on that commit; the commit after it only corrects a test name in the roadmap). This is a goal-backward record: what the five success criteria and TOOL-01 to TOOL-08 ask, what proves each, and what is not proven.
 
-**Status: `human_needed`.** The code of the phase is merged and green in CI. Success criterion 5 is **met with limits**: one owner-attended session on an EE04 is recorded in `hardware/BRINGUP-LOG.md` (a full write, the MD5 check of each region and the registration all worked). A refusal on real hardware and one Reset run were not exercised, so the owner has to accept those limits in writing before the phase is closed. There is no `74-14-SUMMARY.md`, `scripts/frame_prep_bench.py` does not exist in the tree, and `hardware/BRINGUP-LOG.md` has no frame-preparation session. Because of that, no result below that depends on real hardware is reported as met. The phase is therefore **not** marked complete: the roadmap, requirements and state files of the workstream were left as they were (see "Tracking files").
+**Status: `passed`.** Closed on 2026-12-11. The code of the phase is merged and green in CI. On 2026-12-07 this record was `human_needed`: a refusal on real hardware, one Reset run and a printed label had not been seen. The owner then ran them on real boards (the second session in `hardware/BRINGUP-LOG.md`): the refusal of a registered board, the refusal of the live frame, a Reset a frame with its address check, several frames in a row, the first-contact panel and a printed label whose QR scanned from paper. Criterion 5 is met. The limits that remain are listed under "Open points" and are accepted by the owner; they do not block the phase.
 
 Nothing was deployed by this plan or by any plan of the phase.
 
@@ -157,20 +157,20 @@ Whether and when to deploy, and whether any part may go before the Phase 47.1 ga
 
 ## Tracking files
 
-Not touched, on purpose. The roadmap still shows Phase 74 unchecked with "16 plans (9 waves)" and a list that omits plan 74-17; `REQUIREMENTS.md` shows TOOL-01 to TOOL-08 pending; `STATE.md` is unchanged. Plan 74-16's third task (mark the phase complete through the GSD tools) was deliberately not run: its precondition (this record `passed`, or the owner accepting the limits in writing) is not met. The roadmap's stale test name was corrected on its own.
+(Written on 2026-12-07; the phase was closed on 2026-12-11 through the GSD tools.) Not touched at the time, on purpose. The roadmap still shows Phase 74 unchecked with "16 plans (9 waves)" and a list that omits plan 74-17; `REQUIREMENTS.md` shows TOOL-01 to TOOL-08 pending; `STATE.md` is unchanged. Plan 74-16's third task (mark the phase complete through the GSD tools) was deliberately not run: its precondition (this record `passed`, or the owner accepting the limits in writing) is not met. The roadmap's stale test name was corrected on its own.
 
 ## Open points
 
 Not met or still needing a person or a later phase:
 
-1. **Hardware session (74-14), criterion 5 second half: done in part.** The flow ran once on an EE04 and is recorded in `hardware/BRINGUP-LOG.md`. Still not exercised on a real board: a refusal on a registered or live board and one Reset a frame. The original plan needs the owner at the bench with the EE04 or a spare board and the live frame away from the cable: the flow run once in his browser, a refusal exercised on a board the server calls registered or live, one Reset a frame, the session recorded in `hardware/BRINGUP-LOG.md`. The status stays `human_needed` until the owner accepts these limits.
+1. **Hardware session (74-14), criterion 5: done.** Two owner-attended sessions on EE04 boards are in `hardware/BRINGUP-LOG.md` (2026-12-09 and 2026-12-11): the flow, the refusals of a registered board and of the live frame, a Reset a frame, several frames in a row and the first-contact panel.
 2. **First contact of a prepared or reset frame.** No network is written, so a frame stops at its configuration step until it is set up from a phone (Phase 76) and the hand-over is proven end to end in Phase 77. In this phase only the reading of the states is proven, against the real device server.
 3. **A hardware type chosen that does not match the board.** Both boards are ESP32-S3 and cannot be told apart at flash time; the page names the type beside the address. Detecting the mismatch at first contact would need the device's type claim to be stored, which belongs to the display path another phase owns.
 4. **A valid but unintended device address.** The page never shows it (owner decision), so a wrongly configured `SKYPANE_DEVICE_BASE_URL` that is syntactically valid would be written to frames.
 5. **Reset leaves the old data directory on disk** after detaching a registered frame (the detach itself is resolved above). Cleaning it is not done by Reset.
 6. **Browsers other than the one tested**: browser tests ran in Chromium against a simulated chip; no real Web Serial permission prompt, no Edge, no real cable.
 7. **The 13.3-inch board over Web Serial** was never on the bench.
-8. **Label legibility**: 62 mm by 29 mm was not printed, and the QR was not scanned from paper.
+8. **Label legibility: done.** A 62 mm by 29 mm label was printed on 2026-12-11 and its QR scanned from paper.
 9. **Credit and licence reading of Apache-2.0 code inside the service**: `COMPLIANCE.md` records the check of 2026-12-02 and the credits page names the library; an owner confirmation of that reading is not recorded in the Phase 74 artifacts.
 10. **Plan 74-11's mockup comparison** was not done by the executor (the mockup could not be opened); the owner's later review led to the one-step page of #803, but no side-by-side record exists.
 11. **Missing summaries.** Plans 74-03, 74-04 and 74-09 were merged (#764, #762, #766) with green CI but have no `SUMMARY.md`, and 74-14 has none because it was not run. The record above rests on the merged code, its tests and CI, not on those summaries.
