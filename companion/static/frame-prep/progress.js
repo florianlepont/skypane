@@ -19,7 +19,10 @@ function count(value) {
  * The progress model of a write of `regions` ([{name, data}], the write plan's
  * region objects). onWrite(name, written, total) takes one library callback
  * and returns the overall fraction in 0..1; complete() is for the stages after
- * the write and returns 1; fraction() is the current value.
+ * the write and returns 1; fraction() is the current value; fail(stage, region)
+ * marks where the run failed and returns {stage, region, fraction}, with the
+ * fraction as it stood (a failure never moves the bar); failure() is that mark
+ * or null.
  */
 export function createProgress(regions) {
   const weights = new Map();
@@ -27,6 +30,7 @@ export function createProgress(regions) {
   const weightSum = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
   const done = new Map([...weights.keys()].map((name) => [name, 0]));
   let best = 0;
+  let failure = null;
 
   function overall() {
     if (weightSum === 0) return 1;
@@ -50,6 +54,13 @@ export function createProgress(regions) {
     },
     fraction() {
       return best;
+    },
+    fail(stage, region) {
+      failure = { stage: String(stage), region: String(region || ""), fraction: best };
+      return failure;
+    },
+    failure() {
+      return failure;
     },
     regionFraction(name) {
       return done.has(name) ? done.get(name) : 0;

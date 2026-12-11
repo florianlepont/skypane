@@ -2209,13 +2209,14 @@ a.pair-link--primary:hover {
 
 .prepare-progress__line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
   margin: 0;
 }
 
 .prepare-progress__stage {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
@@ -2278,6 +2279,7 @@ a.pair-link--primary:hover {
 
 .prepare-stages__item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
@@ -2312,6 +2314,43 @@ a.pair-link--primary:hover {
   align-items: center;
   gap: var(--space-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* A write that failed: the bar stops where it was and, with the stage that
+ * failed, takes the error colour. An icon and the word "Failed" stand where the
+ * dot was, so the failure never rests on colour alone. */
+.prepare-progress__icon,
+.prepare-stages__icon {
+  flex: none;
+  color: var(--color-status-error);
+}
+
+.prepare-progress[data-failed] .prepare-progress__line > .dot,
+.prepare-stages__item[data-stage-state="failed"] .dot {
+  display: none;
+}
+
+.prepare-progress[data-failed] .prepare-progress__pct {
+  color: var(--color-status-error);
+  font-weight: var(--weight-semibold);
+}
+
+.prepare-progress[data-failed] progress {
+  color: var(--color-status-error);
+}
+
+.prepare-progress[data-failed] progress::-webkit-progress-value {
+  background: var(--color-status-error);
+}
+
+.prepare-progress[data-failed] progress::-moz-progress-bar {
+  background: var(--color-status-error);
+}
+
+.prepare-stages__item[data-stage-state="failed"] .prepare-stages__name,
+.prepare-stages__item[data-stage-state="failed"] .prepare-stages__state {
+  color: var(--color-status-error);
+  font-weight: var(--weight-semibold);
 }
 
 .prepare-noscript {

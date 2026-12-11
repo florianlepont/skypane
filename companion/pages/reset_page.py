@@ -89,6 +89,10 @@ _SCRIPT_OVERRIDES = {
         "admin_reset.failed_write",
         "Writing to the frame failed. The frame's record on the server was not "
         "changed. Unplug the frame, plug it in again and try again."),
+    "failed_write_region": i18n.msg(
+        "admin_reset.failed_write_region",
+        "Writing to the frame failed (%s). The frame's record on the server was "
+        "not changed. Unplug the frame, plug it in again and try again."),
     "failed_verify": i18n.msg(
         "admin_reset.failed_verify",
         "The frame's memory does not match the file that was written (%s). The "
