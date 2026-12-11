@@ -30,6 +30,7 @@
 #include "updating_screen.h"
 #include "wake_guard.h"
 #include "wifi.h"
+#include "wifi_overlay.h"
 
 static const char *TAG = "skypane";
 
@@ -57,6 +58,25 @@ static const char *step_for(esp_err_t err)
         return "json";
     default:
         return "http";
+    }
+}
+
+/* Settles a network entered on the setup page on the wake that tested it:
+ * kept as the known-good network only after the server answered 200, and
+ * erased after any failure past the join, so the next wake goes back to
+ * the network that worked before. A wake on any other network does
+ * nothing here. */
+static void settle_candidate(bool checkin_ok)
+{
+    if (!fp_wifi_joined_candidate()) {
+        return;
+    }
+    if (checkin_ok) {
+        if (fp_wifi_overlay_commit() == ESP_OK) {
+            fp_wifi_network_changed();
+        }
+    } else {
+        fp_wifi_overlay_drop();
     }
 }
 
@@ -147,13 +167,17 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
         timing_out->wifi_attempts = fp_wifi_attempts();
     }
     if (wifi_err != ESP_OK) {
-        /* fp_wifi_connect() returns FP_ERR_CONFIG, with no radio activity
-         * at all, when the provisioned credentials are missing or
-         * invalid (wifi.h). That is a provisioning defect, not a radio
-         * or AP problem, and the Log Line Contract's "wifi" token points
-         * an operator at the wrong fix (radio/AP) instead of the right
-         * one (provision.sh) if the two are conflated here. */
-        *fail_step_out = wifi_err == FP_ERR_CONFIG ? "config" : "wifi";
+        /* fp_wifi_connect() returns, with no radio activity at all,
+         * FP_ERR_NEEDS_SETUP when the frame has no network to join yet
+         * and FP_ERR_CONFIG when the provisioned keys are invalid
+         * (wifi.h). Neither is a radio or access-point problem, and the
+         * Log Line Contract's "wifi" token would point an operator at the
+         * wrong fix if they were conflated here. */
+        if (wifi_err == FP_ERR_NEEDS_SETUP) {
+            *fail_step_out = "setup";
+        } else {
+            *fail_step_out = wifi_err == FP_ERR_CONFIG ? "config" : "wifi";
+        }
         return FP_POLL_FAILED;
     }
     fp_wake_checkpoint();
@@ -172,6 +196,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
             timing_out->setup_ms = elapsed_ms_since(t_setup);
         }
         if (setup_err != ESP_OK) {
+            settle_candidate(false);
             *fail_step_out = step_for(setup_err);
             return FP_POLL_FAILED;
         }
@@ -194,6 +219,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
     if (timing_out) {
         timing_out->display_ms = elapsed_ms_since(t_display);
     }
+    settle_candidate(err == ESP_OK);
     if (err != ESP_OK) {
         *fail_step_out = step_for(err);
         return FP_POLL_FAILED;

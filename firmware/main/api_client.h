@@ -54,6 +54,7 @@ _Static_assert(FP_PANEL_W * FP_PANEL_H / 2 == FP_IMAGE_BYTES,
 #define FP_ERR_ENROL_REJECTED  ((esp_err_t)0x00600006) /* setup refused with 401/403: secret wrong or device not registered */
 #define FP_ERR_NO_SECRET       ((esp_err_t)0x00600007) /* no valid enrolment secret in the secret partition */
 #define FP_ERR_CONFIG          ((esp_err_t)0x00600008) /* API base URL rejected by this build */
+#define FP_ERR_NEEDS_SETUP     ((esp_err_t)0x00600009) /* no network to join and none provisioned: Wi-Fi setup needed */
 
 /* One firmware release offer, parsed from the display response's
  * optional "firmware" object. `present` is the only field a caller may

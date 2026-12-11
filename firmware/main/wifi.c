@@ -14,21 +14,37 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 
 #include "api_client.h"
+#include "creds.h"
 #include "enrol_secret.h"
 #include "lever_arm.h"
 #include "wifi_hint.h"
+#include "wifi_overlay.h"
 
 static const char *TAG = "fp_wifi";
 static EventGroupHandle_t s_events;
 #define CONNECTED_BIT BIT0
 #define FAILED_BIT    BIT1
+/* Reconnects after a failed association attempt, per network tried. */
+#define FP_WIFI_MAX_RETRIES 3
 static int s_retries;
+/* Association attempts of the last fp_wifi_connect(), over every network
+ * it tried: each first attempt and each retry. */
+static uint32_t s_attempts;
 static bool s_join_started;
+/* Which network this boot's last fp_wifi_connect() joined, and whether it
+ * failed for want of an association (rather than for a missing network
+ * or a driver error). Never the network itself. */
+static bool s_joined;
+static fp_net_source_t s_joined_source;
+static bool s_assoc_failed;
+/* The secret network's static-IP set is on the netif. */
+static bool s_static_applied;
 static bool s_platform_ready;
 static bool s_wifi_started;
 static esp_netif_t *s_sta_netif;
@@ -45,6 +61,10 @@ static esp_netif_t *s_sta_netif;
  * only (never flash) and lost on power-on. See wifi_hint.h for what it may
  * hold. */
 RTC_DATA_ATTR static fp_wifi_hint_t s_hint;
+/* Which of the frame's networks (fp_net_source_t) the hint was learned on;
+ * the hint is used only when the first try is that same network. 0xFF
+ * after power-on so a blank record never matches. */
+RTC_DATA_ATTR static uint8_t s_hint_source = 0xFF;
 
 /* For the X-Diag report, kept across deep sleep only: the reason code of
  * the last disconnect before an IP was obtained (0 for none since the last
@@ -101,7 +121,7 @@ static void hint_learn(void)
  * fp_wifi_connect()'s existing wait on that event needs no change. A
  * malformed literal here is a defect in fp_static_ip_set_valid, not
  * something this runtime path repairs — creds are already validated by
- * fp_device_creds_load() before this function ever runs. */
+ * fp_secret_net_load() before this function ever runs. */
 static esp_err_t apply_static_ip(esp_netif_t *netif,
                                  const fp_device_creds_t *creds)
 {
@@ -146,15 +166,19 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         /* Only a disconnect before the IP is obtained distrusts the hint;
          * the one raised by stopping a joined radio at the end of a wake
          * must not wipe a good channel. The retries below keep the
-         * configuration they have and rely on the driver's fallback scan. */
-        if (!(xEventGroupGetBits(s_events) & CONNECTED_BIT)) {
+         * configuration they have and rely on the driver's fallback scan.
+         * The disconnect abandon_join() causes keeps the reason of the
+         * real failure before it. */
+        bool abandoning = s_retries > FP_WIFI_MAX_RETRIES;
+        if (!abandoning && !(xEventGroupGetBits(s_events) & CONNECTED_BIT)) {
             const wifi_event_sta_disconnected_t *ev = data;
             if (ev) {
                 s_last_reason = ev->reason; /* uint8_t in ESP-IDF 5.3.1 */
             }
             hint_forget();
         }
-        if (s_retries++ < 3) {
+        if (s_retries++ < FP_WIFI_MAX_RETRIES) {
+            s_attempts++;
             esp_wifi_connect();
         } else {
             xEventGroupSetBits(s_events, FAILED_BIT);
@@ -234,37 +258,58 @@ static esp_err_t sync_time(void)
     return ESP_OK;
 }
 
-esp_err_t fp_wifi_connect(int timeout_ms)
+/* Turns the static-IP set on for a try that carries it, and back to DHCP
+ * for a later try that does not. A wake that never applied the set leaves
+ * the netif exactly as fp_wifi_platform_init() made it, as before. */
+static esp_err_t apply_addressing(const fp_net_try_t *t,
+                                  const fp_device_creds_t *secret)
 {
-    /* Missing or invalid provisioned credentials fail the wake here,
-     * before any radio activity, with the same FP_ERR_CONFIG the caller
-     * already maps to the "config" step and the normal backoff — never
-     * a crash and never a join attempt on garbage. */
-    fp_device_creds_t creds;
-    esp_err_t err = fp_device_creds_load(&creds);
+    if (t->use_static) {
+        s_static_applied = true;
+        return apply_static_ip(s_sta_netif, secret);
+    }
+    if (!s_static_applied) {
+        return ESP_OK;
+    }
+    s_static_applied = false;
+    esp_err_t err = esp_netif_dhcpc_start(s_sta_netif);
+    if (err == ESP_ERR_ESP_NETIF_DHCP_ALREADY_STARTED) {
+        return ESP_OK;
+    }
+    return err;
+}
+
+/* Ends a join still in progress before the next try. With the retries
+ * marked as spent, the handler answers the disconnect this causes with
+ * FAILED_BIT instead of another attempt; waiting for it keeps that late
+ * event from ending the next network's wait. A join that already gave up
+ * has nothing to end. */
+static void abandon_join(void)
+{
+    if (xEventGroupGetBits(s_events) & FAILED_BIT) {
+        return;
+    }
+    s_retries = FP_WIFI_MAX_RETRIES + 1;
+    if (esp_wifi_disconnect() == ESP_OK) {
+        xEventGroupWaitBits(s_events, FAILED_BIT, pdFALSE, pdFALSE,
+                            pdMS_TO_TICKS(1000));
+    }
+}
+
+/* One association attempt on one network, with the handler's retries,
+ * waiting at most wait_ms. True once an IP address is up. */
+static bool join_one(const fp_net_try_t *t, const fp_device_creds_t *secret,
+                     uint8_t start_channel, int wait_ms, esp_err_t *err_out)
+{
+    esp_err_t err = apply_addressing(t, secret);
     if (err != ESP_OK) {
-        return err;
+        *err_out = err;
+        return false;
     }
-
-    err = fp_wifi_platform_init();
-    if (err != ESP_OK) {
-        memset(&creds, 0, sizeof(creds));
-        return err;
-    }
-
-    if (creds.has_static) {
-        err = apply_static_ip(s_sta_netif, &creds);
-        if (err != ESP_OK) {
-            memset(&creds, 0, sizeof(creds));
-            return err;
-        }
-    }
-
     wifi_config_t cfg = {0};
-    strlcpy((char *)cfg.sta.ssid, creds.ssid, sizeof(cfg.sta.ssid));
-    strlcpy((char *)cfg.sta.password, creds.pass, sizeof(cfg.sta.password));
-    memset(&creds, 0, sizeof(creds)); /* SSID/password copied into cfg above */
-    cfg.sta.channel = hint_start_channel(); /* 0 scans every channel */
+    strlcpy((char *)cfg.sta.ssid, t->ssid, sizeof(cfg.sta.ssid));
+    strlcpy((char *)cfg.sta.password, t->pass, sizeof(cfg.sta.password));
+    cfg.sta.channel = start_channel; /* 0 scans every channel */
 
     s_retries = 0;
     xEventGroupClearBits(s_events, CONNECTED_BIT | FAILED_BIT);
@@ -281,22 +326,111 @@ esp_err_t fp_wifi_connect(int timeout_ms)
     }
     if (err == ESP_OK) {
         s_join_started = true;
+        s_attempts++;
         err = esp_wifi_connect();
     }
     if (err != ESP_OK) {
-        hint_forget();
-        return err;
+        *err_out = err;
+        return false;
     }
-
     EventBits_t bits = xEventGroupWaitBits(
         s_events, CONNECTED_BIT | FAILED_BIT, pdFALSE, pdFALSE,
-        pdMS_TO_TICKS(timeout_ms));
-    if (!(bits & CONNECTED_BIT)) {
+        pdMS_TO_TICKS(wait_ms));
+    *err_out = (bits & CONNECTED_BIT) ? ESP_OK : ESP_FAIL;
+    return (bits & CONNECTED_BIT) != 0;
+}
+
+/* Builds this wake's join order from the setup-page networks and the
+ * secret partition (creds.h fp_net_plan). The candidate is tried alone on
+ * the wake that tests it, with the whole budget: a new network must not
+ * be judged on a slice of it, and a failure falls back on the next wake. */
+static esp_err_t plan_tries(fp_wifi_overlay_t *ov, fp_device_creds_t *secret,
+                            fp_net_try_t tries[FP_NET_MAX_TRIES], size_t *n)
+{
+    fp_secret_net_t secret_state = FP_SECRET_NET_ABSENT;
+    esp_err_t err = fp_secret_net_load(secret, &secret_state);
+    if (err != ESP_OK) {
+        return FP_ERR_CONFIG;
+    }
+    fp_wifi_overlay_load(ov);
+    fp_net_ref_t cand = {ov->has_try ? ov->try_ssid : NULL, ov->try_pass};
+    fp_net_ref_t good = {ov->has_ok ? ov->ok_ssid : NULL, ov->ok_pass};
+    fp_net_ref_t sec = {secret->ssid, secret->pass};
+    fp_net_state_t st = fp_net_plan(&cand, &good, secret_state, &sec,
+                                    secret->has_static, tries, n);
+    if (st == FP_NET_NEEDS_SETUP) {
+        return FP_ERR_NEEDS_SETUP;
+    }
+    if (st != FP_NET_READY) {
+        return FP_ERR_CONFIG;
+    }
+    if (tries[0].source == FP_NET_SRC_CANDIDATE) {
+        *n = 1;
+    }
+    return ESP_OK;
+}
+
+esp_err_t fp_wifi_connect(int timeout_ms)
+{
+    /* Nothing to join fails the wake here, before any radio activity:
+     * FP_ERR_NEEDS_SETUP when the frame was prepared without a network and
+     * none was entered on the setup page yet, FP_ERR_CONFIG when the
+     * provisioned keys are present but invalid. Never a crash and never a
+     * join attempt on garbage. */
+    s_joined = false;
+    s_assoc_failed = false;
+    s_attempts = 0;
+    fp_wifi_overlay_t ov;
+    fp_device_creds_t secret;
+    fp_net_try_t tries[FP_NET_MAX_TRIES];
+    size_t n = 0;
+    esp_err_t err = plan_tries(&ov, &secret, tries, &n);
+    if (err == ESP_OK) {
+        err = fp_wifi_platform_init();
+    }
+
+    int64_t deadline_us = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
+    bool joined = false;
+    for (size_t i = 0; err == ESP_OK && i < n && !joined; i++) {
+        int64_t left_ms = (deadline_us - esp_timer_get_time()) / 1000;
+        if (left_ms <= 0) {
+            break;
+        }
+        int wait_ms = (int)(left_ms / (int64_t)(n - i));
+        /* The channel hint belongs to the network it was learned on. */
+        uint8_t channel = (uint8_t)tries[i].source == s_hint_source
+                              ? hint_start_channel() : 0;
+        esp_err_t join_err = ESP_OK;
+        joined = join_one(&tries[i], &secret, channel, wait_ms, &join_err);
+        if (joined) {
+            s_joined = true;
+            s_joined_source = tries[i].source;
+        } else if (join_err != ESP_FAIL) {
+            err = join_err; /* a driver error, not a failed association */
+        } else {
+            abandon_join();
+            if (tries[i].source == FP_NET_SRC_CANDIDATE) {
+                fp_wifi_overlay_drop();
+            }
+        }
+    }
+    fp_wifi_overlay_wipe(&ov);
+    memset(&secret, 0, sizeof(secret));
+    memset(tries, 0, sizeof(tries));
+    if (err != ESP_OK) {
+        if (err != FP_ERR_NEEDS_SETUP && err != FP_ERR_CONFIG) {
+            hint_forget();
+        }
+        return err;
+    }
+    if (!joined) {
         ESP_LOGW(TAG, "join failed/timeout");
+        s_assoc_failed = true;
         hint_forget();
         return ESP_FAIL;
     }
     hint_learn();
+    s_hint_source = (uint8_t)s_joined_source;
 
     if (sync_time() != ESP_OK) {
         return ESP_FAIL;
@@ -304,15 +438,30 @@ esp_err_t fp_wifi_connect(int timeout_ms)
     return ESP_OK;
 }
 
+bool fp_wifi_joined_candidate(void)
+{
+    return s_joined && s_joined_source == FP_NET_SRC_CANDIDATE;
+}
+
+bool fp_wifi_assoc_failed(void)
+{
+    return s_assoc_failed;
+}
+
+void fp_wifi_network_changed(void)
+{
+    if (s_joined && s_joined_source == FP_NET_SRC_CANDIDATE) {
+        s_joined_source = FP_NET_SRC_KNOWN_GOOD;
+        s_hint_source = FP_NET_SRC_KNOWN_GOOD;
+    }
+}
+
 uint32_t fp_wifi_attempts(void)
 {
     if (!s_join_started) {
         return 0;
     }
-    /* s_retries counts disconnects: one attempt, plus one per retry. It
-     * stops at 4 when the retries run out. */
-    int attempts = s_retries + 1;
-    return (uint32_t)(attempts > 4 ? 4 : attempts);
+    return s_attempts;
 }
 
 int fp_wifi_rssi(void)
@@ -346,6 +495,7 @@ void fp_wifi_stop(void)
             esp_netif_destroy_default_wifi(s_sta_netif);
             s_sta_netif = NULL;
         }
+        s_static_applied = false;
         if (s_events) {
             vEventGroupDelete(s_events);
             s_events = NULL;

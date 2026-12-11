@@ -64,6 +64,9 @@ jobs:
       - name: Check Log Line Contract
         run: sh firmware/tests/check_log_contract.sh
 
+      - name: Check the secret partition stays read-only
+        run: sh firmware/tests/check_secret_read_only.sh
+
       - name: Check hardware key matches the server
         run: bash firmware/tests/check_hw_type_key.sh
 
