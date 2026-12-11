@@ -392,6 +392,7 @@
 
   /* Activity: a flat list of hairline rows, the secondary words at the caption size. */
   .dashboard-shell--console .audit-cards {
+    --audit-columns: 10rem minmax(0, 1fr) minmax(0, 2fr) auto 20px;
     padding: 0;
     background: none;
     border: 0;
@@ -406,12 +407,8 @@
     row-gap: 0;
   }
 
-  .dashboard-shell--console .audit-cards {
-    --audit-columns: 10rem minmax(0, 1fr) minmax(0, 2fr) auto 20px;
-  }
-
   .dashboard-shell--console .audit-event {
-    border-bottom: 1px solid var(--console-line);
+    box-shadow: inset 0 -1px 0 var(--console-line);
   }
 
   .dashboard-shell--console .audit-event + .audit-event {
@@ -427,7 +424,7 @@
     display: block;
     list-style: none;
     padding: var(--space-md) var(--space-sm) var(--space-xs);
-    border-bottom: 1px solid var(--console-line-strong);
+    box-shadow: inset 0 -1px 0 var(--console-line-strong);
     font-size: var(--font-caption-size);
     font-weight: var(--weight-semibold);
     letter-spacing: 0.06em;

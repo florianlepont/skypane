@@ -81,9 +81,12 @@ def test_rows_are_compact_expand_and_never_overflow(
         # The Console draws a chip as a 28px label and a pager link as a 28px control; their
         # 44px hit area is under a coarse pointer only.
         chip = ".filter-chip" if on_console_desktop(page) else ".filter-chip__box"
+        # A chip is the 24px left inside its 30px track, so the selected one is centred.
         floor = 28 if on_console_desktop(page) else MIN_TAP_PX
-        for selector in (".filter-bar__chips--links " + chip, ".audit-pager .text-link"):
-            assert page.locator(selector).first.bounding_box()["height"] >= floor
+        chip_floor = 24 if on_console_desktop(page) else MIN_TAP_PX
+        for selector, minimum in ((".filter-bar__chips--links " + chip, chip_floor),
+                                  (".audit-pager .text-link", floor)):
+            assert page.locator(selector).first.bounding_box()["height"] >= minimum
     finally:
         context.close()
 

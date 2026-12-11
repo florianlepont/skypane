@@ -350,8 +350,13 @@ def test_a_closed_group_hides_its_type_rows_and_a_filtered_group_is_hidden(new_c
 def test_activity_is_flat_rows_without_rules_with_a_caption_size_secondary_line(
         new_context, rig, theme, viewport):
     with console_page(new_context, rig.server, "/audit", viewport, theme=theme) as page:
-        for selector in (".audit-cards", ".audit-event"):
-            _assert_flat(page, selector)
+        _assert_flat(page, ".audit-cards")
+        # A row is told apart by a hairline under it (drawn as an inset line, not a border), and a tint
+        # under the pointer: no zebra.
+        rules = page.evaluate(
+            "() => [...document.querySelectorAll('.audit-event')].map("
+            "e => [getComputedStyle(e).boxShadow, getComputedStyle(e).backgroundColor])")
+        assert rules and all("inset" in shadow and bg == "rgba(0, 0, 0, 0)" for shadow, bg in rules), rules[:2]
         heights = _heights(page, ".audit-event__row")
         assert len(heights) == 50 and all(ROW_PX <= h <= ROW_PX + 6 for h in heights), heights[:3]
         ages = _styles(page, ".audit-event__when .time-value__age")
