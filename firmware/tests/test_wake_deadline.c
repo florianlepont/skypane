@@ -106,19 +106,20 @@ static void second_profile_worst_cases_fit_its_budget(void)
 #endif
 
 /* The setup session's budget counts the guard wait, its own blit, the
- * access point up and down and the whole window, on either panel. */
+ * access point up and down, the whole window and the hint screen's blit,
+ * on either panel. */
 static void setup_session_budget_covers_the_window_and_its_blit(void)
 {
     const unsigned guard = 90, window = FP_SETUP_WINDOW_S;
     unsigned worst = FP_WAKE_SETUP_WORST_CASE_S(guard, window);
     assert(worst == guard + FP_WAKE_STAGE_BLIT_S + FP_WAKE_STAGE_AP_UP_S +
-                        window + FP_WAKE_STAGE_AP_DOWN_S);
+                        window + FP_WAKE_STAGE_AP_DOWN_S + FP_WAKE_STAGE_BLIT_S);
     assert(worst > window + FP_WAKE_STAGE_BLIT_S);
     assert(FP_WAKE_SETUP_BUDGET_S(guard, window) > worst);
 #ifdef CONFIG_FP_PANEL_7IN3E
-    assert(worst == 90 + 190 + 15 + 600 + 10);
+    assert(worst == 90 + 190 + 15 + 600 + 10 + 190);
 #else
-    assert(worst == 90 + 70 + 15 + 600 + 10);
+    assert(worst == 90 + 70 + 15 + 600 + 10 + 70);
 #endif
 }
 

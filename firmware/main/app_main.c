@@ -46,6 +46,7 @@
 #include "panel.h"
 #include "reset_reason.h"
 #include "setup_flow.h"
+#include "setup_hint.h"
 #include "setup_gate.h"
 #include "setup_key.h"
 #include "sleep_decision.h"
@@ -202,9 +203,12 @@ static void log_wake_timing(void)
 static void maybe_draw_fault_screen(const char *step, uint8_t next_backoff_n)
 {
     char last_hash[80] = "";
+    /* The setup hint (setup_hint.h) is left in place too: it says how to
+     * fix the very outage this screen would report. */
     bool already_shown =
         fp_nvs_get_str(FP_NVS_IMAGE_HASH, last_hash, sizeof(last_hash)) == ESP_OK &&
-        strcmp(last_hash, FP_FAULT_SCREEN_HASH) == 0;
+        (strcmp(last_hash, FP_FAULT_SCREEN_HASH) == 0 ||
+         strcmp(last_hash, FP_SETUP_HINT_HASH) == 0);
 
     if (!fp_fault_screen_should_draw(step, next_backoff_n, already_shown)) {
         return;

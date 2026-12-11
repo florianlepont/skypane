@@ -8,7 +8,9 @@
  * candidate (wifi_overlay.h); the session then lets the done page load
  * and stops. The candidate is tested by the next wake, a normal one. The
  * passphrase lives in this session's memory only and is zeroed at the
- * end; no SSID or password is logged or sent anywhere. */
+ * end; no SSID or password is logged or sent anywhere. A window that
+ * closes with nothing saved leaves the hint to hold a key on the panel
+ * (setup_hint.h) instead of a QR code that no longer works. */
 #pragma once
 
 #include <stdint.h>

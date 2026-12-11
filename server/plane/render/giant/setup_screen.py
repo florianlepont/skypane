@@ -162,6 +162,54 @@ def build_setup(size: Size, *, flat: bool = False, ssid_suffix: Optional[str] = 
     return canvas
 
 
+# The screen left after a setup window closed with no network saved: the
+# QR code it replaces no longer works (each window has a new passphrase),
+# so it only says how to open a new window. Any of the three keys under
+# the enclosure's letters A, B and C does it (firmware/main/setup_key.c).
+HINT_LINES = ("Maintenez A, B ou C", "pendant 5 secondes.")
+HINT_EN = "Hold A, B or C for 5 seconds."
+
+
+@dataclass(frozen=True)
+class HintLayout:
+    y: int
+    px: int
+    step: int
+    en_gap: int
+
+
+def hint_layout(size: Size) -> HintLayout:
+    """Where the hint's sentence sits, under the setup screen's icon and
+    label, at `size`."""
+    if size[0] < size[1]:
+        return HintLayout(y=420, px=96, step=124, en_gap=40)
+    return HintLayout(y=150, px=40, step=52, en_gap=16)
+
+
+def build_setup_hint(size: Size, *, flat: bool = False) -> Image.Image:
+    """"P"-mode canvas of the hint screen at `size`: the setup screen's
+    icon and label, the French sentence in large type, the English one
+    small under it. `flat` gives the two-colour canvas the firmware mask
+    is cut from."""
+    size = (int(size[0]), int(size[1]))
+    lay = setup_layout(size)
+    hint = hint_layout(size)
+    ink = style.DIMMED_INK
+    if flat:
+        canvas = pf.new_canvas(style.DIMMED_FIELD_IDX, size)
+    else:
+        canvas = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
+    canvas.paste(ink, (lay.margin, lay.icon_y), icons.icon_mask("pairing", lay.icon_h))
+    draw = ImageDraw.Draw(canvas)
+    _text(draw, lay.margin, lay.label_y, LABEL, fonts.inter_bold(lay.label_px), ink)
+    big = fonts.inter_bold(hint.px)
+    for i, line in enumerate(HINT_LINES):
+        _text(draw, lay.margin, hint.y + i * hint.step, line, big, ink)
+    en_y = hint.y + len(HINT_LINES) * hint.step + hint.en_gap
+    _text(draw, lay.margin, en_y, HINT_EN, fonts.inter_bold(lay.text_px), ink)
+    return canvas
+
+
 def _text(draw: ImageDraw.ImageDraw, x: int, y: int, line: str,
           font: ImageFont.FreeTypeFont, ink: int) -> None:
     if line:

@@ -76,14 +76,16 @@
  * here: the panel-guard spacing wait and the setup-screen blit, bringing
  * the access point up (driver start and one scan), the window itself
  * (setup_gate.h FP_SETUP_WINDOW_S, passed in as window_s), then the
- * linger that lets the done page load and the stop. The network typed on
+ * linger that lets the done page load and the stop, and, when nothing
+ * was saved, the blit of the hint screen that replaces the QR code (the
+ * refresh spacing has long passed by then). The network typed on
  * the page is tested on the next wake, a normal one under the normal
  * budget, so no join stage belongs here. */
 #define FP_WAKE_STAGE_AP_UP_S   15u
 #define FP_WAKE_STAGE_AP_DOWN_S 10u
 #define FP_WAKE_SETUP_WORST_CASE_S(guard_wait_s, window_s) \
     ((guard_wait_s) + FP_WAKE_STAGE_BLIT_S + FP_WAKE_STAGE_AP_UP_S + \
-     (window_s) + FP_WAKE_STAGE_AP_DOWN_S)
+     (window_s) + FP_WAKE_STAGE_AP_DOWN_S + FP_WAKE_STAGE_BLIT_S)
 /* The budget a setup session re-arms: its worst case plus a margin. */
 #define FP_WAKE_SETUP_MARGIN_S 30u
 #define FP_WAKE_SETUP_BUDGET_S(guard_wait_s, window_s) \

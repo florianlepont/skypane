@@ -30,6 +30,7 @@
 #include "nvs_schema.h"
 #include "nvs_util.h"
 #include "panel.h"
+#include "setup_hint.h"
 #include "setup_portal.h"
 #include "setup_screen.h"
 #include "wake_deadline.h"
@@ -124,6 +125,27 @@ static bool draw_screen(const char *suffix, const char *pass)
     }
     fp_nvs_set_str(FP_NVS_IMAGE_HASH, FP_SETUP_SCREEN_HASH);
     return true;
+}
+
+/* After a window closed with nothing saved: the QR code on the panel no
+ * longer works, so it gives way to the hint to hold a key. The radio is
+ * already stopped here. */
+static void draw_hint(void)
+{
+    uint8_t *buf = heap_caps_malloc(FP_FAULT_SCREEN_BYTES,
+                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) {
+        ESP_LOGW(TAG, "setup hint skipped: no PSRAM");
+        return;
+    }
+    fp_setup_hint_render(buf, fp_wake_feed);
+    esp_err_t err = fp_panel_draw(buf);
+    heap_caps_free(buf);
+    if (err == ESP_OK) {
+        fp_nvs_set_str(FP_NVS_IMAGE_HASH, FP_SETUP_HINT_HASH);
+    } else {
+        ESP_LOGW(TAG, "setup hint not drawn err=%s", esp_err_to_name(err));
+    }
 }
 
 static void sort_by_rssi(wifi_ap_record_t *r, uint16_t n)
@@ -450,6 +472,9 @@ fp_setup_result_t fp_wifi_setup_run(uint32_t window_s)
             res = run_ap(ses, suffix, pass, window_s);
             wipe(ses, sizeof(*ses));
             heap_caps_free(ses);
+        }
+        if (res != FP_SETUP_SAVED && !fp_wake_expired()) {
+            draw_hint();
         }
     }
     wipe(pass, sizeof(pass));
