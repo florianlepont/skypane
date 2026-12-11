@@ -581,7 +581,7 @@
 
   .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip__box {
     min-height: var(--console-control-h);
-    padding: 0 var(--space-xs);
+    padding: 2px var(--space-xs) 0;
     border: 0;
     border-bottom: 2px solid transparent;
     border-radius: 0;

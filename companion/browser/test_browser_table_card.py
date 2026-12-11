@@ -37,6 +37,7 @@ USERS = {
     "first_row": "table.users-table tbody tr.users-row:nth-child(1)",
     "menu": "details.row-menu",
     "clips": True,
+    "row_rule": "0px",
 }
 EDITOR = {
     "route": "/airlines/manage",
@@ -50,6 +51,8 @@ EDITOR = {
                  " > tr.airlines-row:first-child",
     "menu": "details.row-menu",
     "clips": False,
+    # The Editor tells its companies apart by a hairline under each; the Users rows carry none.
+    "row_rule": "1px",
 }
 TABLES = (("users", USERS), ("editor", EDITOR))
 
@@ -183,15 +186,15 @@ def test_the_card_takes_the_table_corners_tints_its_header_and_ends_without_a_ru
 
 def _assert_flat_console_table(page, table, facts, where):
     """From 960px the Console draws the table flat: no card corners or fill, a plain header on
-    the page, one hairline under the header, no rule under a row and rows of the Console table row height."""
+    the page, one hairline under the header, the table's own rule under a row and rows of the Console table row height."""
     radius = page.locator(table["card"]).evaluate(
         "el => getComputedStyle(el).borderTopLeftRadius")
     assert radius == "0px", (where, radius)
     assert facts["headFill"]["alpha"] == 0, (where, facts)
     row_rule = page.locator(table["last_row"]).evaluate(
         "el => getComputedStyle(el).borderBottomWidth")
-    # A row carries no rule: not under the cell (Users) and not under the grid row (Editor).
-    assert facts["lastRule"] == "0px" and row_rule == "0px", (where, facts, row_rule)
+    # No rule under the cell; the grid row has the table's own: none (Users) or a hairline (Editor).
+    assert facts["lastRule"] == "0px" and row_rule == table["row_rule"], (where, facts, row_rule)
     assert facts["rowHeight"] >= TABLE_ROW_PX, (where, facts)
 
 
