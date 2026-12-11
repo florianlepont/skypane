@@ -41,11 +41,11 @@ LABEL = "CONFIGURATION WI-FI"
 FALLBACK_LABEL = "Si le code ne marche pas · If the code does not work"
 NETWORK_LABEL = "Réseau · Network"
 PASS_LABEL = "Mot de passe · Password"
+PAGE_LABEL = "Page"
 PORTRAIT_LINES = (
     "Scannez ce code avec l'appareil",
     "photo de votre téléphone.",
     "Une page s'ouvre : choisissez votre box.",
-    "Sinon, allez sur " + PORTAL_ADDRESS + ".",
     "",
     "Scan this code with your phone camera,",
     "then choose your home network.",
@@ -54,7 +54,7 @@ LANDSCAPE_LINES = (
     "Scannez ce code avec",
     "l'appareil photo du téléphone.",
     "Une page s'ouvre : choisissez",
-    "votre box. Sinon : " + PORTAL_ADDRESS,
+    "votre box.",
     "",
     "Scan with your phone camera,",
     "then choose your home network.",
@@ -90,6 +90,7 @@ class SetupLayout:
     fallback_y: int
     network_x: int
     pass_x: int
+    page_x: int
     value_label_y: int
     value_y: int
     small_px: int
@@ -111,14 +112,14 @@ def setup_layout(size: Size) -> SetupLayout:
             margin=m, icon_y=120, icon_h=120, label_y=262, label_px=52,
             join_qr=QrBox(m, 380, 12, JOIN_QR_MODULES),
             text_x=m, text_y=880, text_px=40, text_step=58,
-            fallback_y=1400, network_x=m, pass_x=480,
+            fallback_y=1400, network_x=m, pass_x=450, page_x=830,
             value_label_y=1440, value_y=1472, small_px=24, value_px=28)
     m = 33
     join = QrBox(w - m - (JOIN_QR_MODULES + 8) * 7, m, 7, JOIN_QR_MODULES)
     return SetupLayout(
         margin=m, icon_y=m, icon_h=50, label_y=93, label_px=20,
         join_qr=join, text_x=m, text_y=136, text_px=18, text_step=24,
-        fallback_y=372, network_x=m, pass_x=m + 160,
+        fallback_y=372, network_x=m, pass_x=m + 180, page_x=m + 360,
         value_label_y=394, value_y=411, small_px=13, value_px=18)
 
 
@@ -157,7 +158,10 @@ def build_setup(size: Size, *, flat: bool = False, ssid_suffix: Optional[str] = 
     _text(draw, lay.margin, lay.fallback_y, FALLBACK_LABEL, small, ink)
     _text(draw, lay.network_x, lay.value_label_y, NETWORK_LABEL, small, ink)
     _text(draw, lay.pass_x, lay.value_label_y, PASS_LABEL, small, ink)
-    _text(draw, lay.network_x, lay.value_y, SSID_PREFIX, fonts.inter_bold(lay.value_px), ink)
+    _text(draw, lay.page_x, lay.value_label_y, PAGE_LABEL, small, ink)
+    value_font = fonts.inter_bold(lay.value_px)
+    _text(draw, lay.network_x, lay.value_y, SSID_PREFIX, value_font, ink)
+    _text(draw, lay.page_x, lay.value_y, PORTAL_ADDRESS, value_font, ink)
     if ssid_suffix is not None and passphrase is not None:
         _draw_runtime(canvas, size, ssid_suffix, passphrase)
     return canvas
