@@ -411,7 +411,7 @@ def apply_runway_selection(state_dir: str, icao: Any, designator: Any) -> None:
     """Store a runway choice for the device whose state lives in `state_dir`.
 
     The three Orly runways keep the legacy `tracked_runway` id and drop any
-    detection object: the live frame's config bytes stay what they were and
+    detection object: a frame's config bytes stay what they were and
     the previous release keeps reading the id it understands. Every other
     runway stores one detection object and leaves `tracked_runway` alone,
     so the previous release still runs on its last Orly runway. Nothing is

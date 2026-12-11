@@ -543,8 +543,7 @@ is relaxed.
   process; a paused provider is not queried at all.
 - **Capacity:** no new zone starts more than 25 seconds into a cycle, so
   roughly a dozen zones fit in a 30-second cycle; zones left over are
-  served first on the next cycle (oldest-served first, the live frame's
-  zone always first).
+  served first on the next cycle (oldest-served first).
 - **Position-mode zones are rounded:** zones for position-mode devices are
   queried with the device position rounded to two decimals (about 1 km),
   so neighbouring devices share one zone and the providers never receive
@@ -609,8 +608,7 @@ is relaxed.
   plain words; this section is the record behind that page. A test ties the page to the stored
   columns and to the retention constants (`companion/test_frame_data_page.py`), so a field added
   later without a disclosure fails the build.
-- **Where it is stored:** in each frame's own `history.db` (`devices/<id>/`, or the state root for
-  the live frame), written by `server/history_db.py` and `server/history_diag.py`; the update
+- **Where it is stored:** in each frame's own `history.db` (`devices/<id>/`), written by `server/history_db.py` and `server/history_diag.py`; the update
   result in the firmware registry's device report. Everything is on one rented virtual server (see
   "Where it is hosted").
 

@@ -177,7 +177,7 @@ own directory:
 SKYPANE_BOARD=second firmware/build.sh
 ```
 
-`SKYPANE_BOARD` defaults to `ee02`, the live frame. CI builds the second
+`SKYPANE_BOARD` defaults to `ee02`, the first hardware type. CI builds the second
 board in a separate job and checks the result against the board. In
 production the type is closed by default: the server only offers it when
 the owner sets `SKYPANE_ENABLE_SECOND_HARDWARE=1` in the production env
