@@ -93,14 +93,14 @@ def _split_before_last_word(text_html):
     return text_html[:cut], text_html[cut:]
 
 
-def _line_html(icon_id, text_html, base_interval_s, modifier=""):
+def _line_html(icon_id, text_html, base_interval_s):
     """The next-update line. The "i" is held on one line with the sentence's
     last word, so it never drops under the text."""
     head, tail = _split_before_last_word(text_html)
     return (
-        '<p class="home-state__next%s">%s<span class="home-state__sentence">%s'
+        '<p class="home-state__next">%s<span class="home-state__sentence">%s'
         '<span class="home-state__tail">%s%s</span></span></p>'
-    ) % (modifier, layout.icon_html(icon_id, 18, "home-state__next-icon"),
+    ) % (layout.icon_html(icon_id, 18, "home-state__next-icon"),
          head, tail, cadence_info_html(base_interval_s))
 
 
@@ -109,7 +109,7 @@ def next_update_html(next_iso, interval_s, hold_reason, now, base_interval_s):
     comes from frame_state, the single due/held/late decision shared with
     every other consumer. On time it reads "Next refresh in 5 min" (a live
     countdown); a held frame names the wake clock and a countdown; an overdue
-    frame reads "Update overdue · expected at HH:MM" behind a warning sign.
+    frame reads "Update overdue · expected at HH:MM".
     The cadence info button ends the line."""
     parsed = layout.parse_iso(next_iso) if next_iso else None
     if parsed is None:
@@ -117,19 +117,17 @@ def next_update_html(next_iso, interval_s, hold_reason, now, base_interval_s):
     state = frame_state.resolve_state(next_iso, interval_s, hold_reason, now)
     before, after = i18n.t(frame_state.headline_template(state)).split("%s", 1)
     countdown = layout.relative_time_html(next_iso, now, countdown=True)
-    modifier, icon_id, tail = "", "icon-nav-history", ""
+    tail = ""
     if state == frame_state.STATE_DUE or state == frame_state.STATE_UNKNOWN:
         value = countdown
     else:
         value = '<span class="time-value">%s</span>' % escape_html(
             layout.local_clock_text(parsed, now_parsed=layout.parse_iso(now)))
-        if state == frame_state.STATE_LATE:
-            modifier, icon_id = " home-state__next--overdue", "icon-warning"
-        else:
-            tail = '<span class="home-state__countdown"> · %s</span>' % countdown
+        tail = '<span class="home-state__countdown"> · %s</span>' % countdown
     return _line_html(
-        icon_id, "%s%s%s%s" % (escape_html(before), value, escape_html(after), tail),
-        base_interval_s, modifier)
+        "icon-nav-history",
+        "%s%s%s%s" % (escape_html(before), value, escape_html(after), tail),
+        base_interval_s)
 
 
 def last_contact_html(last_seen, now, base_interval_s):
@@ -176,14 +174,11 @@ def status_dot_html(status):
          else " home-state__dot--pulse", word, word)
 
 
-def section_html(ctx, next_triple, base_interval_s, status, say_once=False):
-    """The title block. `say_once` drops the line when the notification above
-    already says the frame is overdue and since when."""
+def section_html(ctx, next_triple, base_interval_s, status):
+    """The title block."""
     next_iso, interval_s, hold_reason = next_triple
     if status.key == frame_status.KEY_NO_CONTACT:
         line = last_contact_html(ctx.last_checkin_ts, ctx.now, base_interval_s)
-    elif say_once:
-        line = ""
     else:
         line = next_update_html(next_iso, interval_s, hold_reason, ctx.now, base_interval_s)
     return (

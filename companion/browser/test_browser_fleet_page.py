@@ -32,7 +32,7 @@ _ROW_FACTS = (
     "  clipped: kids.some(k => k.getBoundingClientRect().right > b.right + 0.5)}; })")
 
 _EN_WORDS = {
-    "Not seen yet", "No contact", "Overdue", "Low battery", "Resting", "Online",
+    "Not seen yet", "No contact", "Low battery", "Resting", "Online",
     "Waiting for pairing", "Retired"}
 
 

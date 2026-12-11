@@ -117,13 +117,6 @@
   white-space: normal;
 }
 
-/* An overdue line reads in the warning treatment through its weight and
- * the warning sign; the amber tint appears only once the delay is long
- * enough to act on. */
-.home-state__next--overdue {
-  font-weight: var(--weight-semibold);
-}
-
 .home-state__next .time-value {
   font-weight: var(--weight-semibold);
   white-space: nowrap;
@@ -788,9 +781,5 @@ html:has(dialog[open]) .home-state__dot--pulse::after {
 .home-state--error .home-state__dot {
   --dot-halo-scale: 2.2;
   --dot-halo-alpha: 0.35;
-}
-
-.home-state--warn .home-state__next--overdue .icon {
-  color: var(--color-status-warn);
 }
 

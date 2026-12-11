@@ -110,19 +110,14 @@ MESSAGES = {
 
     "home.notice_explain_not_seen":
         "Votre cadre n’a pas encore contacté SkyPane.",
-    "home.notice_explain_overdue":
-        "Votre cadre ne s’est pas manifesté à l’heure.",
     "home.notice_explain_low_battery":
         "La batterie de votre cadre est faible.",
     "home.notice_explain_no_contact":
         "Votre cadre n’est plus en contact avec le serveur.",
     "home.notice_line_battery": "Batterie du cadre à %d %%",
     "home.notice_line_charging": "Le cadre est peut-être en charge.",
-    "home.notice_line_last_check_in": "Dernière connexion du cadre : %s",
     "home.notice_line_last_contact": "Dernier contact : %s",
     "home.notice_tip_low_battery": "Rechargez-le ou branchez-le.",
-    "home.notice_tip_overdue":
-        "Attendez un cycle, s’il reste muet, contactez un administrateur.",
     "home.notice_tip_not_seen":
         "Vérifiez qu’il est alimenté, s’il reste muet, contactez un "
         "administrateur.",

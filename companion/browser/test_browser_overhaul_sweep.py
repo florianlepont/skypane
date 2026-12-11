@@ -490,7 +490,7 @@ def test_the_desktop_sidebar_controls_have_44px_hit_areas(
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_overdue_home_card_has_no_health_pill_on_desktop(
+def test_the_silent_frame_home_card_has_no_health_pill_on_desktop(
         new_context, make_app_server, lang, scheme):
     def seed(state_dir):
         fleet = provision_fleet(state_dir)

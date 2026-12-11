@@ -174,7 +174,7 @@ def test_one_voice_a_silent_frame_shows_only_its_own_notification(rig):
     assert page.select(".home-diag") == []
 
 
-def test_one_voice_an_overdue_frame_shows_only_its_own_notification(rig):
+def test_one_voice_a_frame_silent_past_two_intervals_shows_only_its_own_notification(rig):
     _checkin(rig.directory, ago={"minutes": 50}, header=WIFI)
     page = rig.home("owner")
     assert len(page.select(".home-notice")) == 1

@@ -73,8 +73,6 @@ def _lines(notice):
 
 def _seed(state_dir, key):
     """The check-in history that puts a frame in the status `key`."""
-    if key == "overdue":
-        return _checkin(state_dir, 50), None
     if key == "low_battery":
         return _checkin(state_dir, 1, mv=3381), None
     if key == "no_contact":
@@ -89,7 +87,7 @@ def _render_key(state_dir, key, lang="en", name="Orly window"):
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-@pytest.mark.parametrize("key", ["not_seen", "overdue", "low_battery", "no_contact"])
+@pytest.mark.parametrize("key", ["not_seen", "low_battery", "no_contact"])
 def test_notification_sits_between_the_title_block_and_the_flight_card(tmp_path, key, lang):
     _users(tmp_path, (ADMIN_EMAIL, "admin", False))
     last, _ = _seed(tmp_path, key)
@@ -104,9 +102,9 @@ def test_notification_sits_between_the_title_block_and_the_flight_card(tmp_path,
 
 
 @pytest.mark.parametrize("lang,words", [
-    ("en", {"not_seen": "Not seen yet", "overdue": "Overdue", "low_battery": "Low battery",
+    ("en", {"not_seen": "Not seen yet", "low_battery": "Low battery",
             "no_contact": "No contact"}),
-    ("fr", {"not_seen": "Pas encore vu", "overdue": "En retard", "low_battery": "Batterie faible",
+    ("fr", {"not_seen": "Pas encore vu", "low_battery": "Batterie faible",
             "no_contact": "Sans contact"})])
 def test_card_title_dot_and_notification_agree(tmp_path, lang, words):
     for key, word in words.items():
@@ -122,7 +120,7 @@ def test_card_title_dot_and_notification_agree(tmp_path, lang, words):
 
 
 @pytest.mark.parametrize("key,tone", [
-    ("not_seen", "warning"), ("overdue", "warning"), ("low_battery", "warning"),
+    ("not_seen", "warning"), ("low_battery", "warning"),
     ("no_contact", "error")])
 def test_amber_and_red_statuses_show_one_notification(tmp_path, key, tone):
     _users(tmp_path, (ADMIN_EMAIL, "admin", False))
@@ -139,6 +137,16 @@ def test_amber_and_red_statuses_show_one_notification(tmp_path, key, tone):
     assert len(parse_html(rendered).select(".home-action")) == 0
 
 
+def test_a_frame_silent_past_twice_its_interval_is_no_contact_and_never_overdue(tmp_path):
+    """five hours without a check-in: one status, "No contact", with the no-contact
+    notification and no second "overdue" wording"""
+    _users(tmp_path, (ADMIN_EMAIL, "admin", False))
+    rendered = _render(tmp_path, last=_checkin(tmp_path, 300), device=_frame(tmp_path))
+    assert '<span class="home-state__title">No contact</span>' in rendered
+    assert "Update overdue" not in rendered and "Overdue" not in rendered
+    assert len(parse_html(rendered).select(".home-notice")) == 1
+
+
 def test_other_statuses_show_no_notification(tmp_path):
     _users(tmp_path, (ADMIN_EMAIL, "admin", False))
     assert _notice(_render(tmp_path, last=_checkin(tmp_path, 2))) is None
@@ -152,9 +160,6 @@ def test_english_lines_and_tips_per_status_key(tmp_path):
         "not_seen": (
             "Your frame has not contacted SkyPane yet.", [],
             "Check it is powered, if it stays silent, contact an administrator."),
-        "overdue": (
-            "Your frame has not checked in on time.", ["Last check-in 50m ago"],
-            "Wait one cycle, if it stays silent, contact an administrator."),
         "low_battery": (
             "Your frame's battery is low.",
             ["Frame battery at 8%"], "Charge it or plug it in."),
