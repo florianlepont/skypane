@@ -103,6 +103,12 @@
     border-radius: 0;
   }
 
+  /* The Editor tells its companies apart by a hairline under each one (under its last type row
+   * when it is open), not by a tint. */
+  .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) > tbody.airline-group > :last-child {
+    border-bottom: 1px solid var(--console-line);
+  }
+
   .dashboard-shell--console .airlines-table .airlines-subrow {
     grid-template-columns: 44px minmax(0, 1fr) auto;
     column-gap: var(--space-sm);
@@ -1104,12 +1110,6 @@
     .console-sample .group > .row:nth-child(even),
     .system-list > .system-list__row:nth-child(even),
     .airlines-missing__list > .airlines-missing__airline:nth-child(even)) {
-    background: var(--console-zebra);
-  }
-
-  /* The Users and Editor rows set their own plain background, so their tint is a plain rule (an
-   * Editor row is the only row of its own `tbody`, so it is the `tbody` that alternates). */
-  .dashboard-shell--console .airlines-table > tbody.airline-group:nth-of-type(even) > tr.airlines-row {
     background: var(--console-zebra);
   }
 }

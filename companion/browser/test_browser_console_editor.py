@@ -58,3 +58,19 @@ def test_the_selected_tab_is_readable_and_sits_on_the_search_baseline(new_contex
     # the old filled chip drawn on a transparent box.
     assert found["ink"][0] == found["ink"][1], found
     assert abs(found["chips"]["bottom"] - found["search"]["bottom"]) <= 2, found
+
+
+_ROWS = """() => [...document.querySelectorAll('.airlines-table:not(.airlines-table--gaps) > tbody.airline-group')]
+  .filter(g => g.getClientRects().length > 0).map(g => {
+    const last = g.lastElementChild, row = g.querySelector('.airlines-row');
+    return {bg: getComputedStyle(row).backgroundColor, rule: getComputedStyle(last).borderBottomWidth};
+  })"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_airline_rows_are_told_apart_by_a_hairline_and_not_by_a_tint(new_context, rig, theme):
+    with console_page(new_context, rig.server, EDITOR, WIDE, theme=theme) as page:
+        rows = page.evaluate(_ROWS)
+    assert len(rows) >= 4, rows
+    assert {row["bg"] for row in rows} == {"rgba(0, 0, 0, 0)"}, rows
+    assert {row["rule"] for row in rows} == {"1px"}, rows
