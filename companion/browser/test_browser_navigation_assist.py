@@ -34,8 +34,8 @@ def _scoped(server, route):
 
 
 def _seed(state_dir):
-    state_dir = frame_dir(state_dir)
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     device_config.save_device_config(
         state_dir, display_enabled=True, quiet_hours_enabled=False)
 
