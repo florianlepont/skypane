@@ -425,7 +425,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 74. Frame Preparation from the Admin Console | v1.3 | 14/17 | In progress | - |
 | 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 0/15 | Planned | - |
 | 74.2. Per-Frame Screen Calibration | v1.3 | 0/TBD | Not started | - |
-| 75. Firmware Release 1 (Frame Observability) | v1.3 | 0/TBD | Not started | - |
+| 75. Firmware Release 1 (Frame Observability) | v1.3 | 4/6 | In progress | - |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
