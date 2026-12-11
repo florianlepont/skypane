@@ -451,6 +451,14 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
     if minutes is None and echoed is None and fallback_interval_s:
         shown = _fallback_text(fallback_interval_s)
         is_default = True
+    # The greyed text in an empty field: the default in minutes, or the deployed
+    # cadence in seconds when it is shorter than the field's one-minute floor.
+    if default_minutes is not None:
+        field_hint = str(default_minutes)
+    elif fallback_interval_s:
+        field_hint = _fallback_text(fallback_interval_s)
+    else:
+        field_hint = ""
     default_hint = (
         " " + i18n.t(WAKE_INTERVAL_HINT_DEFAULT).replace(
             ui_base.VALUE_CONTROL_TEXT_TOKEN, str(default_minutes))
@@ -478,9 +486,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         escape_html(WAKE_INTERVAL_SECTION_CAPTION_ID),
         escape_html(i18n.t(WAKE_INTERVAL_SECTION_CAPTION)),
         console_only.brief_html(console_only.BRIEF_WAKE_INTERVAL),
-        _wake_stepper_html(
-            minutes_value, str(default_minutes) if default_minutes is not None else "",
-            error_attrs),
+        _wake_stepper_html(minutes_value, field_hint, error_attrs),
         escape_html(WAKE_INTERVAL_FIELD_NAME), escape_html(seconds_value),
         _wake_presets_html(minutes),
         escape_html(i18n.t(WAKE_INTERVAL_HINT)), escape_html(default_hint), error_html,
