@@ -540,12 +540,15 @@
     min-height: calc(var(--console-control-h) - 6px);
   }
 
+  /* The track is the control height with a 1px edge and 3px padding, so a link chip is the
+   * 22px left inside it: the selected chip sits centred in the track. */
   .dashboard-shell--console .filter-bar__chips--links .filter-chip {
-    padding: 3px;
+    min-height: calc(var(--console-control-h) - 8px);
+    padding: 0;
   }
 
   .dashboard-shell--console .filter-bar__chips--links .filter-chip__box {
-    min-height: calc(var(--console-control-h) - 6px);
+    min-height: calc(var(--console-control-h) - 8px);
   }
 
   .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll {

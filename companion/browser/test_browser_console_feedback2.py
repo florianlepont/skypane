@@ -924,3 +924,12 @@ def test_below_the_console_width_the_search_and_headings_stay_hidden(new_context
     with console_page(new_context, rig.server, "/audit", {"width": 700, "height": 900}, lang="en") as page:
         assert page.locator("#audit-search").is_hidden()
         assert page.locator(".audit-day").first.is_hidden()
+
+
+def test_the_selected_activity_chip_is_centred_in_its_track(new_context, rig):
+    with console_page(new_context, rig.server, "/audit", WIDE, lang="en") as page:
+        track = page.locator(".filter-bar__chips").bounding_box()
+        chip = page.locator(".filter-chip--current").bounding_box()
+        above = chip["y"] - track["y"]
+        below = track["y"] + track["height"] - (chip["y"] + chip["height"])
+        assert abs(above - below) <= 1, (above, below)
