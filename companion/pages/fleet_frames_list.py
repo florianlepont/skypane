@@ -341,7 +341,7 @@ def other_page_html(row, view):
 
 def _other_facts_html(row, view):
     """The Console's key-value section above the one action of a pending or retired
-    frame: what the frame is (its pairing ID; or its former owner and retirement day)."""
+    frame: what the frame is (its pairing ID and label ID; or its former owner and retirement day)."""
     if row.kind == fleet_page.KIND_RETIRED:
         rows = ""
         if row.owner_email:
@@ -354,7 +354,7 @@ def _other_facts_html(row, view):
                 i18n.t(_RETIRED_DAY), extra_class="fleet-ids__row",
                 trailing_html='<span class="fleet-ids__none">%s</span>' % _esc(day))
     else:
-        rows = _id_row_html(_IDS_PAIRING, row.frame_id)
+        rows = _id_row_html(_IDS_PAIRING, row.frame_id) + _id_row_html(_IDS_LABEL_ID, row.label_id)
     if not rows:
         return ""
     return console_only.wrap_html("div", "fleet-other__facts", ui_groups.group(
