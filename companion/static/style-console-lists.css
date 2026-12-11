@@ -1450,6 +1450,10 @@
     margin-bottom: var(--console-section-gap);
   }
 
+  .dashboard-shell--console .fleet-head__seen--owner {
+    display: none;
+  }
+
   .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__label {
     display: none;
   }
