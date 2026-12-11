@@ -66,24 +66,26 @@
       form.submit();
     });
     dialog.addEventListener("close", function () {
-      document.body.removeChild(dialog);
+      host.removeChild(dialog);
     });
     return dialog;
   }
 
   function attach(form) {
     form.addEventListener("submit", function (evt) {
-      var dialog;
+      var dialog, host;
       if (!window.SkyPaneModal) {
         return;
       }
       dialog = buildDialog(form);
-      document.body.appendChild(dialog);
+      // Inside the page shell, so the Console's dialog styles (scoped to it) apply.
+      host = document.querySelector(".dashboard-shell") || document.body;
+      host.appendChild(dialog);
       if (window.SkyPaneModal.open(dialog, document.activeElement)) {
         evt.preventDefault();
         return;
       }
-      document.body.removeChild(dialog);
+      host.removeChild(dialog);
     });
   }
 

@@ -286,6 +286,9 @@ The page does not sample these; each is shown by the page that uses it, describe
   critical release, a pill; the label is not drawn because the title says it, and a quiet "Installed software" line
   under it states the running version. The releases are columns (version, state chips, release day, notes) under their
   own heads, the day only, in 10px/6rem/8rem/3.5rem tracks below 1200px and roomier from 1200px.
+- **Question dialog.** The install confirmation the script builds is a compact dialog like the others (400px, 16px title,
+  30px buttons at the right, Cancel then the action); the script attaches it inside the page shell so the Console
+  styles reach it.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice
