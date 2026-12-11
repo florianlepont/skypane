@@ -10,6 +10,8 @@ event, the page or the log. A held write (the fake chip withholds one reply
 until it is released) lets a test read the page at one exact moment instead of
 guessing a delay.
 """
+import json
+
 import pytest
 
 import frame_prep_browser_support as fp
@@ -17,6 +19,33 @@ import frame_prep_browser_support as fp
 pytestmark = pytest.mark.browser
 
 BAR = "#prepare-progress"
+PROGRESS_MODULE = "/static/frame-prep/progress.js"
+EVENT_KEYS = {"stage", "region", "written", "total", "attempt", "index", "count"}
+APP_ADDRESS = 0x20000
+
+# The regions of a write plan in the order they are written, with addresses
+# that do not overlap; the data is generated here, never taken from the page.
+PLAN = (
+    ("bootloader", 0x0, 4096),
+    ("partition_table", 0x8000, 3072),
+    ("ota_data", 0xF000, 8192),
+    ("app", APP_ADDRESS, 40000),
+    ("nvs", 0x9000, 24576),
+    ("secret", 0x13000, 12288),
+)
+
+_COLLECT_JS = """async (verified) => {
+  const events = [];
+  const onEvent = (event) => events.push(event);
+  if (verified) await window.__flasher.writeVerified(window.__regions, { onEvent });
+  else await window.__flasher.writeRegions(window.__regions, { onEvent });
+  return events;
+}"""
+
+_PURE_JS = """async (arg) => {
+  const model = await import(%(module)s);
+  %(body)s
+}"""
 
 # Records every change of the bar's value with the page state at that moment.
 _RECORD_BAR_JS = """
@@ -83,3 +112,315 @@ def test_bar_is_hidden_before_the_write_and_when_the_next_frame_starts(start):
     assert page.locator(BAR).is_hidden()
     page.click("#prepare-another")
     assert page.locator(BAR).is_hidden()
+
+
+# ---- the bar at one held moment ---------------------------------------------
+
+
+def _bar(page):
+    return int(page.locator(BAR).get_attribute("value")), int(page.locator(BAR).get_attribute("max"))
+
+
+def test_pause_the_bar_stands_between_empty_and_full_while_the_application_is_held(start):
+    rig = _ready_rig(start)
+    page = rig.page
+    fp.pause_write(page, fp.APP_ADDRESS, 0)
+
+    page.click("#prepare-go")
+    fp.wait_for_chip_event(page, "paused")
+
+    assert page.locator("#prepare").get_attribute("data-state") == "writing"
+    assert page.locator(BAR).is_visible()
+    value, top = _bar(page)
+    assert 0 < value < top
+    fp.resume_write(page)
+    assert fp.wait_state(page, "done", "failed") == "done"
+    assert _bar(page)[0] == top
+
+
+def test_erase_hold_the_bar_equals_the_share_of_the_regions_already_written(start):
+    rig = _ready_rig(start)
+    page = rig.page
+    fp.hold_erase(page, fp.APP_ADDRESS)
+
+    page.click("#prepare-go")
+    fp.wait_for_chip_event(page, "erase-held")
+
+    sizes = {name: len(data) for name, data in rig.files.items()}
+    sizes.update(nvs=fp.NVS_SIZE, secret=fp.SECRET_SIZE)
+    written = sizes["bootloader"] + sizes["partition_table"] + sizes["ota_data"]
+    value, top = _bar(page)
+    assert value == written * top // sum(sizes.values())
+    assert page.locator("#prepare").get_attribute("data-state") == "writing"
+    fp.release_erase(page)
+    assert fp.wait_state(page, "done", "failed") == "done"
+
+
+# ---- the pure model ---------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def module_server(module_app_server_factory):
+    return module_app_server_factory()
+
+
+@pytest.fixture
+def modules(new_context, module_server):
+    """A page on which the served modules can be imported by URL."""
+    page = new_context().new_page()
+    page.goto(module_server.url("/static/style.css"))
+    return page
+
+
+def _pure(page, body, arg=None):
+    """Run `body` (a function body) with the served progress module as `model`
+    and `arg`, in the page, and return what it returns."""
+    script = _PURE_JS % {"module": json.dumps(PROGRESS_MODULE), "body": body}
+    return page.evaluate(script, arg)
+
+
+_MAKE = """
+  const regions = arg.lengths.map(([name, length]) => ({ name, data: new Uint8Array(length) }));
+  const progress = model.createProgress(regions);
+"""
+
+
+def test_pure_model_weighs_each_region_by_its_raw_length(modules):
+    result = _pure(modules, _MAKE + """
+      const out = [];
+      out.push(progress.onWrite("a", 50, 100));
+      out.push(progress.onWrite("c", 300, 600));
+      out.push(progress.onWrite("b", 300, 300));
+      out.push(progress.onWrite("c", 600, 600));
+      out.push(progress.onWrite("a", 100, 100));
+      return out;
+    """, {"lengths": [["a", 100], ["b", 300], ["c", 600]]})
+    assert result == pytest.approx([0.05, 0.35, 0.65, 0.95, 1.0])
+
+
+def test_pure_model_never_moves_back_clamps_and_ignores_what_it_does_not_know(modules):
+    result = _pure(modules, _MAKE + """
+      progress.onWrite("b", 300, 300);
+      const full = progress.fraction();
+      const again = progress.onWrite("b", 0, 300);
+      const clamped = progress.onWrite("a", 5000, 100);
+      const unknown = progress.onWrite("nope", 1, 2);
+      const garbage = progress.onWrite("c", NaN, -5);
+      return { full, again, clamped, unknown, garbage, fraction: progress.fraction() };
+    """, {"lengths": [["a", 100], ["b", 300], ["c", 600]]})
+    assert result["again"] == pytest.approx(result["full"])
+    assert result["clamped"] == pytest.approx(0.4)
+    assert result["unknown"] == pytest.approx(0.4)
+    assert result["garbage"] >= 0.4
+    assert result["fraction"] <= 1.0
+
+
+def test_pure_model_counts_an_empty_region_as_written_and_ends_at_one(modules):
+    result = _pure(modules, _MAKE + """
+      const before = progress.regionFraction("x");
+      progress.onWrite("x", 0, 0);
+      const empty = progress.regionFraction("x");
+      const half = progress.onWrite("y", 5, 10);
+      const end = progress.complete();
+      const nothing = model.createProgress([]).fraction();
+      const onlyEmpty = model.createProgress([{ name: "z", data: new Uint8Array(0) }]);
+      return { before, empty, half, end, after: progress.fraction(), nothing,
+               onlyEmpty: onlyEmpty.onWrite("z", 0, 0) };
+    """, {"lengths": [["x", 0], ["y", 10]]})
+    assert result["before"] == 0 and result["empty"] == 1
+    assert result["half"] == pytest.approx(0.5)
+    assert result["end"] == 1 and result["after"] == 1
+    assert result["nothing"] == 0
+    assert result["onlyEmpty"] == 1
+
+
+def test_pure_model_does_not_depend_on_the_order_of_the_calls(modules):
+    result = _pure(modules, """
+      const calls = [["a", 40, 100], ["b", 300, 300], ["c", 100, 600], ["a", 100, 100], ["c", 600, 600]];
+      const run = (order) => {
+        const regions = [["a", 100], ["b", 300], ["c", 600]].map(
+          ([name, length]) => ({ name, data: new Uint8Array(length) }));
+        const progress = model.createProgress(regions);
+        for (const index of order) progress.onWrite(...calls[index]);
+        return progress.fraction();
+      };
+      return [run([0, 1, 2, 3, 4]), run([4, 2, 1, 3, 0]), run([1, 4, 0, 2, 3])];
+    """)
+    assert result == pytest.approx([1.0, 1.0, 1.0])
+
+
+def test_pure_stage_helpers_name_the_row_and_the_state_of_every_row(modules):
+    result = _pure(modules, """
+      const regions = [{ name: "app", data: new Uint8Array(1) }, { name: "nvs", data: new Uint8Array(1) }];
+      const rows = model.stageRows(regions);
+      const again = model.describeEvent({ stage: "write", region: "app", attempt: 1 });
+      const first = model.describeEvent({ stage: "write", region: "app", attempt: 0 });
+      return {
+        rows,
+        again, first,
+        rowOfErase: model.rowOf(model.describeEvent({ stage: "erase", region: "nvs", attempt: 0 })),
+        rowOfVerify: model.rowOf(model.describeEvent({ stage: "verify", region: "app", attempt: 0 })),
+        rowOfRegister: model.rowOf(model.describeEvent({ stage: "register" })),
+        states: model.rowStates(rows, "nvs"),
+        statesVerify: model.rowStates(rows, "verify"),
+        statesAgain: model.rowStates(rows, "app", (row) => row === "nvs"),
+        statesUnknown: model.rowStates(rows, "nowhere"),
+        sameKey: model.stageKey(first) === model.stageKey(again),
+        sameKeyTwice: model.stageKey(first) === model.stageKey({ ...first }),
+      };
+    """)
+    assert result["rows"] == ["connect", "app", "nvs", "verify", "register", "restart"]
+    assert result["again"] == {"stage": "write", "region": "app", "again": True}
+    assert result["first"]["again"] is False
+    assert (result["rowOfErase"], result["rowOfVerify"], result["rowOfRegister"]) == (
+        "nvs", "verify", "register")
+    assert result["states"] == ["done", "done", "current", "later", "later", "later"]
+    assert result["statesVerify"] == ["done", "done", "done", "current", "later", "later"]
+    assert result["statesAgain"] == ["done", "current", "done", "later", "later", "later"]
+    assert result["statesUnknown"] == ["later"] * 6
+    assert result["sameKey"] is False and result["sameKeyTwice"] is True
+
+
+# ---- the events of the flasher ----------------------------------------------
+
+
+@pytest.fixture
+def chip(new_context, app_server_in_process):
+    """A page with the real flasher connected to the simulated chip and the
+    regions of PLAN loaded as `window.__regions`."""
+    context = new_context()
+    fp.install(context)
+    page = context.new_page()
+    fp.open_login_page(page, app_server_in_process)
+    fp.connect(page)
+    data = {
+        "secret": fp.plant_canary(fp.deterministic_bytes("secret", 12288)),
+        "nvs": b"\xff" * 24576,
+        "ota_data": b"\xff" * 8192,
+    }
+    fp.load_regions(page, [
+        {"name": name, "address": address,
+         "data": data.get(name) or fp.deterministic_bytes(name, length)}
+        for name, address, length in PLAN])
+    yield page
+    context.close()
+
+
+def _collect(page, verified=True):
+    return page.evaluate(_COLLECT_JS, verified)
+
+
+def _runs(events):
+    """The events with consecutive repeats of one (stage, region, attempt) folded."""
+    folded = []
+    for event in events:
+        key = (event["stage"], event["region"], event["attempt"])
+        if not folded or folded[-1] != key:
+            folded.append(key)
+    return folded
+
+
+def test_event_erase_is_named_before_the_first_byte_of_every_region_in_plan_order(chip):
+    events = _collect(chip)
+
+    names = [name for name, _address, _length in PLAN]
+    expected = []
+    for name in names:
+        expected += [("erase", name, 0), ("write", name, 0)]
+    expected += [("verify", name, 0) for name in names]
+    assert _runs(events) == expected
+    assert events[0]["stage"] == "erase" and events[0]["region"] == "bootloader"
+    for name in names:
+        writes = [e for e in events if e["stage"] == "write" and e["region"] == name]
+        assert writes[0]["written"] == 0
+        assert writes[-1]["written"] == writes[-1]["total"] > 0
+        assert [e["written"] for e in writes] == sorted(e["written"] for e in writes)
+
+
+def test_event_verify_names_each_region_with_its_index_and_the_count(chip):
+    events = _collect(chip)
+
+    verifies = [e for e in events if e["stage"] == "verify"]
+    assert [(e["region"], e["index"], e["count"]) for e in verifies] == [
+        (name, index, len(PLAN)) for index, (name, _a, _l) in enumerate(PLAN)]
+    assert all(e["written"] is None and e["total"] is None for e in verifies)
+    snapshot = fp.chip_snapshot(chip)
+    assert snapshot["md5Commands"] == len(PLAN)
+
+
+def test_event_holds_only_counts_and_names_never_a_byte_of_the_data(chip):
+    events = _collect(chip)
+
+    assert events
+    for event in events:
+        assert set(event) == EVENT_KEYS
+        assert isinstance(event["region"], str)
+        for key in ("written", "total", "attempt", "index", "count"):
+            assert event[key] is None or isinstance(event[key], int)
+    text = json.dumps(events)
+    assert "CANARY" not in text
+    assert all(len(str(value)) < 40 for event in events for value in event.values())
+
+
+def test_event_retry_names_only_the_region_that_is_written_again(chip):
+    fp.flip_digest(chip, APP_ADDRESS, 1)
+
+    events = _collect(chip)
+
+    first = [e for e in events if e["attempt"] == 0]
+    retry = [e for e in events if e["attempt"] == 1]
+    assert {e["region"] for e in first} == {name for name, _a, _l in PLAN}
+    assert {e["region"] for e in retry} == {"app"}
+    assert _runs(retry) == [("erase", "app", 1), ("write", "app", 1), ("verify", "app", 1)]
+    assert all(e["count"] == 1 and e["index"] == 0 for e in retry)
+    assert not [e for e in events if e["attempt"] == 2]
+
+
+def test_event_a_handler_that_throws_does_not_fail_the_write(chip):
+    result = chip.evaluate("""async () => {
+      let seen = 0;
+      await window.__flasher.writeRegions(window.__regions, {
+        onEvent: () => { seen += 1; throw new Error("display bug"); } });
+      return seen;
+    }""")
+    assert result > len(PLAN)
+    assert len(fp.chip_snapshot(chip)["writes"]) == len(PLAN)
+
+
+def test_pause_hook_holds_the_write_inside_a_region_and_releases_it_on_request(chip):
+    fp.pause_write(chip, APP_ADDRESS, 16384)
+    chip.evaluate("""() => {
+      window.__events = [];
+      window.__done = window.__flasher.writeRegions(window.__regions, {
+        onEvent: (event) => window.__events.push(event) }).then(() => true);
+    }""")
+
+    fp.wait_for_chip_event(chip, "paused")
+
+    held = chip.evaluate("() => window.__events.filter((e) => e.stage === 'write' && e.region === 'app')")
+    assert held and 0 < held[-1]["written"] < held[-1]["total"]
+    assert any(e["type"] == "paused" for e in fp.chip_snapshot(chip)["events"])
+    assert chip.evaluate("() => window.__events.at(-1).region") == "app"
+    fp.resume_write(chip)
+    assert chip.evaluate("() => window.__done") is True
+    assert any(e["type"] == "resumed" for e in fp.chip_snapshot(chip)["events"])
+    written = fp.chip_snapshot(chip)["writes"]
+    assert [APP_ADDRESS, 40000] in written
+
+
+def test_erase_hold_keeps_the_begin_reply_of_a_region_until_it_is_released(chip):
+    fp.hold_erase(chip, APP_ADDRESS)
+    chip.evaluate("""() => {
+      window.__events = [];
+      window.__done = window.__flasher.writeRegions(window.__regions, {
+        onEvent: (event) => window.__events.push(event) }).then(() => true);
+    }""")
+
+    fp.wait_for_chip_event(chip, "erase-held")
+
+    seen = chip.evaluate("() => window.__events.map((e) => e.stage + ':' + e.region)")
+    assert seen[-1] == "erase:app"
+    assert "write:app" not in seen
+    fp.release_erase(chip)
+    assert chip.evaluate("() => window.__done") is True
+    assert any(e["type"] == "erase-released" for e in fp.chip_snapshot(chip)["events"])

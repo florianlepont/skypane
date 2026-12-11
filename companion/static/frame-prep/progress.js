@@ -51,5 +51,59 @@ export function createProgress(regions) {
     fraction() {
       return best;
     },
+    regionFraction(name) {
+      return done.has(name) ? done.get(name) : 0;
+    },
   };
+}
+
+/**
+ * What an event says is happening, as plain data with no wording:
+ * {stage, region, again}. `stage` is "connect", "erase", "write", "verify",
+ * "register" or "restart"; `region` is "" for a stage that has none; `again`
+ * is true for a region written once more after a check found a difference.
+ */
+export function describeEvent(event) {
+  return {
+    stage: event.stage,
+    region: event.region || "",
+    again: event.stage === "write" && Number(event.attempt) > 0,
+  };
+}
+
+/** A string that differs when, and only when, the stage or its region does. */
+export function stageKey(described) {
+  return [described.stage, described.region, described.again].join("|");
+}
+
+/**
+ * The rows of the stage list for a write of `regions`, in order: the
+ * connection, one row per region, then the verification, the registration
+ * and the restart. A row is named by its region, or by the stage for the
+ * others (no region carries one of those four names).
+ */
+export function stageRows(regions) {
+  return ["connect", ...regions.map((region) => region.name), "verify", "register", "restart"];
+}
+
+/** The row a described stage belongs to: its region for an erase or a write, else the stage. */
+export function rowOf(described) {
+  return described.stage === "erase" || described.stage === "write"
+    ? described.region
+    : described.stage;
+}
+
+/**
+ * The state of each of `rows` when `current` is the row in progress: "current"
+ * for it, "done" for a row before it or one `isDone(row)` says is finished (a
+ * region already written when another is written again), "later" for the
+ * rest. A current row that is not in the list leaves every row later.
+ */
+export function rowStates(rows, current, isDone = () => false) {
+  const at = rows.indexOf(current);
+  return rows.map((row, index) => {
+    if (at < 0) return "later";
+    if (index === at) return "current";
+    return index < at || isDone(row) ? "done" : "later";
+  });
 }
