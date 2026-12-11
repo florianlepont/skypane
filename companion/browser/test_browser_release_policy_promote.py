@@ -80,7 +80,11 @@ def test_the_card_leads_with_the_newest_release_and_fits(new_context, promote_ap
         sizes = page.evaluate(
             "() => [getComputedStyle(document.querySelector('.promote-hero__version')).fontSize,"
             " getComputedStyle(document.querySelector('.promote-hero__facts')).fontSize]")
-        assert float(sizes[0][:-2]) >= 24 and float(sizes[0][:-2]) > 2 * float(sizes[1][:-2]), sizes
+        if width >= 960:
+            # The Console draws the newest release on one line with its mark, larger than its facts.
+            assert float(sizes[0][:-2]) >= 16 and float(sizes[0][:-2]) > float(sizes[1][:-2]), sizes
+        else:
+            assert float(sizes[0][:-2]) >= 24 and float(sizes[0][:-2]) > 2 * float(sizes[1][:-2]), sizes
         button = page.locator(".promote-actions button")
         assert button.inner_text() == (TITLES[lang][0] % NEW)
         box = button.bounding_box()

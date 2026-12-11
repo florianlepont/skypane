@@ -23,7 +23,7 @@ Security invariants:
 """
 from urllib.parse import parse_qs
 
-from companion import audit, device_scope, firmware_frames, i18n, route_types
+from companion import audit, device_scope, firmware_frames, i18n, release_history, route_types
 from companion.console import flash as console_flash
 from companion.pages import release_policy_card as card, update_page
 from server import hardware, history_db
@@ -52,7 +52,7 @@ _RESULTS = (
      i18n.msg("release_policy.flash_recommended", "Release promoted"),
      i18n.msg("release_policy.flash_recommended_detail", "{version} is now promoted.")),
     ("cleared", "success",
-     i18n.msg("release_policy.flash_cleared", "Promotion cancelled"),
+     i18n.msg("release_policy.flash_cleared", "Promotion stopped"),
      i18n.msg(
          "release_policy.flash_cleared_detail",
          "No release is promoted. Frames are not updated automatically.")),
@@ -398,7 +398,8 @@ def sections_for(state_dir):
         view = firmware_registry.update_view(registry, report, now)
         sections.append(card.build_section(
             hardware_type, hardware.get_profile(hardware_type).label,
-            registry, view, _frame_rows(state_dir, hardware_type), now))
+            registry, view, _frame_rows(state_dir, hardware_type), now,
+            release_history.history_for(state_dir, hardware_type)))
     return sections
 
 

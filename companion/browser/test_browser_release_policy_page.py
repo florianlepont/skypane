@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Real-browser checks of the release policy page's flatter layout from 960px: the way back is in
+the sidebar, every section is a section gap from the last, rows have hairlines, a sentence says
+what promoting does, and the promotion history lists what the audit log recorded."""
+import pytest
+
+from datetime import datetime, timezone
+
+import console_release_support as crs
+import fleet_console_support as fx
+
+from companion import release_history
+from companion.browser.test_browser_console_helpers import ConsoleRig, console_page
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, seed_state_dir
+from server import device_dirs, fleet_db
+
+pytestmark = pytest.mark.browser
+
+WIDE = VIEWPORT_DESKTOP
+XIAO = "xiao-ee02-13in3-spectra6"
+POLICY = "/console/versions?type=" + XIAO
+NO_PROMOTION = "/console/versions?type=" + crs.FRAMELESS_TYPE
+
+
+def _frame_dir(state_dir, device_id):
+    return device_dirs.resolve_state_dir(state_dir, device_dirs.state_path_for(device_id))
+
+
+def _promotions(state_dir):
+    conn = fleet_db.connect(state_dir)
+    try:
+        actor = fleet_db.AuditActor(None, "owner@example.test", "203.0.113.9")
+        with fleet_db.transaction(conn):
+            for now, action, detail in (
+                    (1_700_000_000, release_history.ACTION_PROMOTE, {"version": "fw-v1.2.0"}),
+                    (1_700_100_000, release_history.ACTION_STOP, {}),
+                    (1_700_200_000, release_history.ACTION_PROMOTE,
+                     {"version": crs.NEW, "critical": True})):
+                fleet_db.audit_append(conn, actor, action, "release", XIAO, "ok", detail, now=now)
+    finally:
+        conn.close()
+
+
+@pytest.fixture(scope="module")
+def rig(module_app_server_factory):
+    seeds = []
+
+    def seed(state_dir):
+        fleet = fx.seed_fleet(state_dir)
+        seeds.append(fleet)
+        seed_state_dir(state_dir, frame=_frame_dir(state_dir, fleet.live_id))
+        crs.seed_release_pages(state_dir)
+        fx.make_live_online(
+            state_dir, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            device_id=fleet.live_id)
+        _promotions(state_dir)
+
+    server = module_app_server_factory(
+        seed=seed, fake_providers=True, env_overrides=crs.SECOND_HARDWARE_ENV)
+    return ConsoleRig(server, seeds[0])
+
+
+_LAYOUT = """() => {
+  const top = e => e.getBoundingClientRect().top, bottom = e => e.getBoundingClientRect().bottom;
+  const shown = e => e && e.getClientRects().length > 0;
+  const rp = document.querySelector('.release-policy');
+  const sections = [...rp.children].filter(shown);
+  const gaps = sections.slice(1).map((e, i) => Math.round(top(e) - bottom(sections[i])));
+  const gap = getComputedStyle(document.querySelector('.dashboard-shell--console'))
+    .getPropertyValue('--console-section-gap');
+  const rows = [...rp.querySelectorAll('.release-policy-rows .group > .row')].filter(shown);
+  return {back: shown(document.querySelector('.fleet-back')), sectionGap: parseFloat(gap),
+          gaps, kinds: sections.map(e => e.className.split(' ')[0]),
+          lines: rows.slice(0, -1).map(r => getComputedStyle(r).borderBottomWidth),
+          last: rows.length ? getComputedStyle(rows[rows.length - 1]).borderBottomWidth : null,
+          history: shown(rp.querySelector('.release-history')) &&
+            [...rp.querySelectorAll('.release-history .row')].map(r => r.innerText.replace(/\\s+/g, ' ')),
+          historyLabel: rp.querySelector('.release-history .section-label')?.textContent};
+}"""
+
+
+@pytest.mark.parametrize("theme", ("light", "dark"))
+def test_the_policy_page_drops_the_back_link_and_spaces_its_sections_evenly(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, POLICY, WIDE, theme=theme) as page:
+        found = page.evaluate(_LAYOUT)
+    assert found["back"] is False, found
+    assert found["lines"] and set(found["lines"]) == {"1px"} and found["last"] == "0px", found
+    # Every section after the rollout, and the actions' end, is a section gap from the last.
+    sections = [(kind, gap) for kind, gap in zip(found["kinds"][1:], found["gaps"])
+                if kind in ("group-block", "release-history-wrap")]
+    assert sections, found
+    for kind, gap in sections:
+        assert abs(gap - found["sectionGap"]) <= 1, (kind, gap, found)
+
+
+def test_the_history_lists_each_promotion_with_its_author_and_how_it_ended(new_context, rig):
+    with console_page(new_context, rig.server, POLICY, WIDE) as page:
+        found = page.evaluate(_LAYOUT)
+    assert found["historyLabel"] == "Promotion history", found
+    newest, older = found["history"]
+    assert "fw-v1.4.0" in newest and "Critical" in newest and "current" in newest, newest
+    assert "owner@example.test" in newest, newest
+    assert "fw-v1.2.0" in older and "stopped" in older, older
+
+
+def test_the_history_is_not_drawn_below_960px(new_context, rig):
+    with console_page(new_context, rig.server, POLICY, {"width": 700, "height": 900}) as page:
+        assert page.locator(".release-history").count() == 1
+        assert not page.locator(".release-history").is_visible()
+
+
+def test_a_type_without_a_promotion_says_what_promoting_would_do(new_context, rig):
+    with console_page(new_context, rig.server, NO_PROMOTION, WIDE) as page:
+        effect = page.locator(".promote-effect")
+        assert effect.is_visible()
+        assert "Frames behind the newest release" in effect.inner_text() or (
+            "No frame of this type is behind the newest release." in effect.inner_text())
+        assert page.locator(".release-history").count() == 0

@@ -1864,3 +1864,165 @@
     padding-inline: var(--space-3xl);
   }
 }
+
+/* The release policy page: the way back lives in the sidebar, the hardware types are a compact
+ * strip, a rollout is a flat block under its caption rather than an outlined card, rows have
+ * hairlines, the actions sit at the right and every section is a section gap from the last. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-back.fleet-back--policy {
+    display: none;
+  }
+
+  .dashboard-shell--console .release-policy-page > .release-type-nav {
+    display: inline-flex;
+    width: fit-content;
+    margin-bottom: 40px;
+  }
+
+  .dashboard-shell--console .release-policy-page > .release-type-nav .personalisation-nav__link {
+    flex: none;
+    width: auto;
+  }
+
+  .dashboard-shell--console .release-policy-page > .release-type-nav .personalisation-nav__link > span {
+    padding-inline: var(--space-12);
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .dashboard-shell--console .release-policy .update-cta.update-cta--rollout {
+    padding: 0 var(--space-sm);
+    border-width: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__row {
+    padding: 0;
+  }
+
+  .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__title {
+    font-size: var(--font-label-size);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__title > svg {
+    display: none;
+  }
+
+  .dashboard-shell--console .release-policy .rollout-bar {
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .dashboard-shell--console .release-policy .group > .row:not(:last-child) {
+    border-bottom: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .release-policy {
+    gap: 0;
+  }
+
+  .dashboard-shell--console .release-policy > :is(.update-cta--rollout, .group-block, .release-history-wrap) {
+    margin-bottom: 0;
+  }
+
+  .dashboard-shell--console .release-policy > .update-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-sm);
+    margin: var(--space-md) 0 0;
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .release-policy > :is(.update-cta--rollout, .update-actions, .group-block, .release-history-wrap) ~ :is(.group-block, .release-history-wrap) {
+    margin-top: var(--console-section-gap);
+  }
+
+  .dashboard-shell--console .release-policy > .update-cta--rollout + .group-block {
+    margin-top: var(--console-section-gap);
+  }
+
+  /* Nothing promoted: the docked note is a plain state line, and the promote card is a flat
+   * block with the newest release on one line: its mark and its version, then its facts. */
+  .dashboard-shell--console .release-policy > .toast--docked {
+    margin: 0 0 var(--space-xl, 32px);
+    padding: 0 var(--space-sm);
+    border-width: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .promote-hero {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-12);
+    row-gap: var(--space-xs);
+    padding: var(--space-sm);
+  }
+
+  .dashboard-shell--console .promote-hero::before {
+    content: "";
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .dashboard-shell--console .promote-hero__facts {
+    order: 2;
+  }
+
+  .dashboard-shell--console .promote-hero__facts + .promote-hero__facts::before {
+    content: "\00b7";
+    margin-right: var(--space-12);
+  }
+
+  .dashboard-shell--console .promote-hero__note {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .dashboard-shell--console .promote-hero__version {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+
+  .dashboard-shell--console .promote-hero .release-note {
+    padding: 0;
+    border-left-width: 0;
+    background: none;
+  }
+
+  .dashboard-shell--console .release-policy > .toast--docked .toast__icon {
+    background: none;
+    color: var(--color-status-warn-text, currentColor);
+  }
+
+  .dashboard-shell--console .promote-critical {
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .promote-critical__badge {
+    display: none;
+  }
+
+  .dashboard-shell--console .promote-effect {
+    display: block;
+    margin: var(--space-md) 0 0;
+    padding-inline: var(--space-sm);
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .promote-form .promote-actions {
+    justify-content: flex-end;
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .release-history-wrap {
+    display: block;
+  }
+}
