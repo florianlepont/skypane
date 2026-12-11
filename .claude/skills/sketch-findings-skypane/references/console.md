@@ -305,6 +305,7 @@ The page does not sample these; each is shown by the page that uses it, describe
   are behind it, and the critical row has no tile. The promotion history (Console only, last five promotions from the
   audit log: version, critical mark, who, replaced, stopped or current, when) closes the page. The action that clears
   the promotion is "Stop promotion": it undoes no install.
+- **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice
