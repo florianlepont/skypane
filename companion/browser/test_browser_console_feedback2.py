@@ -867,3 +867,17 @@ def test_a_retired_or_pending_frame_states_what_it_is_above_its_one_action(new_c
         assert all(word in row for word, row in zip(words, found["rows"])), found
         assert max(found["lefts"]) - min(found["lefts"]) <= 1, found  # one left edge
         assert not found["label"] and abs(found["button"] - 30) <= 1, found
+
+
+def test_the_frame_title_is_as_far_from_its_first_section_as_the_sections_are_from_each_other(
+        new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        gaps = page.evaluate("""() => {
+          const top = e => e.getBoundingClientRect().top;
+          const bottom = e => e.getBoundingClientRect().bottom;
+          const blocks = [...document.querySelectorAll('.fleet-frame .fleet-blocks > .group-block')];
+          const head = document.querySelector('.fleet-head');
+          return {first: top(blocks[0]) - bottom(head),
+                  between: top(blocks[1]) - bottom(blocks[0])};
+        }""")
+        assert abs(gaps["first"] - gaps["between"]) <= 1, gaps

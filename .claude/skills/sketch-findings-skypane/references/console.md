@@ -298,6 +298,7 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Pending and retired frames.** An "Identity" key-value section (Pairing ID, copyable; or Former owner and Retired on)
   sits above the one action, drawn as an explanation and a 30px button at the right on the same left edge; the action
   row's own title is not drawn because the heading and the button already say it.
+- **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice
