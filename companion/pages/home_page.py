@@ -227,9 +227,7 @@ def render(ctx, quiet_errors=None, quiet_submitted=None, place=None):
     return (
         header + '<div class="home%s">' % (
             " home--offline" if status.key == frame_status.KEY_NO_CONTACT else "")
-        + home_state.section_html(
-            ctx, next_triple, base_interval_s, status,
-            say_once=bool(notice) and status.key == frame_status.KEY_OVERDUE)
+        + home_state.section_html(ctx, next_triple, base_interval_s, status)
         + '<div class="home-facts">'
         + (notice or ("" if user_view.is_personal_view() else _action_needed_html(ctx))
            or home_diag_note.note_html(ctx))

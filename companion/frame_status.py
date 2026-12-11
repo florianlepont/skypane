@@ -25,7 +25,6 @@ KEY_RETIRED = "retired"
 KEY_WAITING = "waiting"
 KEY_NO_CONTACT = "no_contact"
 KEY_NOT_SEEN = "not_seen"
-KEY_OVERDUE = "overdue"
 KEY_LOW_BATTERY = "low_battery"
 KEY_RESTING = "resting"
 KEY_UP_TO_DATE = "up_to_date"
@@ -42,7 +41,6 @@ WORD_RETIRED = i18n.msg("frame_state.status_retired", "Retired")
 WORD_WAITING = i18n.msg("frame_state.status_waiting", "Waiting for pairing")
 WORD_NO_CONTACT = i18n.msg("frame_state.status_no_contact", "No contact")
 WORD_NOT_SEEN = i18n.msg("frame_state.status_not_seen", "Not seen yet")
-WORD_OVERDUE = i18n.msg("frame_state.status_overdue", "Overdue")
 WORD_LOW_BATTERY = i18n.msg("frame_state.status_low_battery", "Low battery")
 WORD_RESTING = i18n.msg("frame_state.status_resting", "Resting")
 WORD_UP_TO_DATE = i18n.msg("frame_state.status_up_to_date", "Online")
@@ -60,7 +58,6 @@ _RETIRED = FrameStatus(STATUS_HOLLOW, WORD_RETIRED, KEY_RETIRED)
 _WAITING = FrameStatus(STATUS_HOLLOW, WORD_WAITING, KEY_WAITING)
 _NO_CONTACT = FrameStatus(STATUS_ERROR, WORD_NO_CONTACT, KEY_NO_CONTACT)
 _NOT_SEEN = FrameStatus(STATUS_WARN, WORD_NOT_SEEN, KEY_NOT_SEEN)
-_OVERDUE = FrameStatus(STATUS_WARN, WORD_OVERDUE, KEY_OVERDUE)
 _LOW_BATTERY = FrameStatus(STATUS_WARN, WORD_LOW_BATTERY, KEY_LOW_BATTERY)
 _RESTING = FrameStatus(STATUS_OFF, WORD_RESTING, KEY_RESTING)
 _UP_TO_DATE = FrameStatus(STATUS_OK, WORD_UP_TO_DATE, KEY_UP_TO_DATE)
@@ -77,7 +74,7 @@ def _is_low_battery(percent, threshold):
 
 def frame_status(row, low_battery_percent=None):
     """The FrameStatus of `row`, by the first matching rule: retired,
-    waiting for pairing, no contact, not seen yet, overdue or low battery,
+    waiting for pairing, no contact, not seen yet, low battery,
     resting (quiet hours or screen off), up to date."""
     kind = getattr(row, "kind", KIND_LIVE)
     if kind == KIND_RETIRED:
@@ -89,8 +86,6 @@ def frame_status(row, low_battery_percent=None):
     if getattr(row, "never_seen", False) or (
             hasattr(row, "last_seen") and row.last_seen is None):
         return _NOT_SEEN
-    if getattr(row, "state", None) == frame_state.STATE_LATE:
-        return _OVERDUE
     threshold = (
         _low_battery_percent() if low_battery_percent is None
         else low_battery_percent)

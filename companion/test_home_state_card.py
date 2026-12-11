@@ -283,37 +283,6 @@ def _next_row(next_iso, hold_reason=None):
     return home_state.next_update_html(next_iso, 900, hold_reason, NOW, 900)
 
 
-@pytest.mark.parametrize("lang,notice,line,word", [
-    ("en", "Your frame has not checked in on time.", "Update overdue", "Overdue"),
-    ("fr", "Votre cadre ne s\u2019est pas manifesté à l\u2019heure.", "Mise à jour en retard", "En retard"),
-])
-def test_overdue_frame_says_so_once_with_the_overdue_dot_and_no_countdown(
-        tmp_path, lang, notice, line, word):
-    """past the grace window the notification explains the delay and the title block keeps only
-    the amber Overdue word: no second "Update overdue" line, no countdown, no Health link"""
-    page = _render(
-        tmp_path, lang=lang,
-        last_checkin_ts=(datetime.fromisoformat(NOW) - timedelta(minutes=50)).isoformat())
-    tree = parse_html(page)
-    assert page.count(notice) == 1 and line not in page
-    assert not tree.select(".home-state__next")
-    assert tree.select_one(".home-state__dot.dot--warn") and not tree.select(".dot--ok")
-    assert tree.select_one(".home-state__dot").attrs["aria-label"] == word
-    assert not tree.select('a[href="/health"]')
-
-
-@pytest.mark.parametrize("lang,link", [("en", "See Health"), ("fr", "Voir la santé")])
-def test_long_overdue_turns_the_dot_amber_and_links_nowhere(tmp_path, lang, link):
-    """well past the expected wake: amber dot, and no link to Health (Health is the
-    administrator's Console page)"""
-    page = _render(
-        tmp_path, lang=lang,
-        last_checkin_ts=(datetime.fromisoformat(NOW) - timedelta(minutes=90)).isoformat())
-    tree = parse_html(page)
-    assert tree.select_one(".home-state--warn .dot--warn") and not tree.select(".dot--ok")
-    assert "/health" not in page and link not in page
-
-
 def test_overdue_date_appears_only_when_not_today():
     """an expected time on an earlier day carries its date, one on the same day does not"""
     now = datetime.fromisoformat(NOW)
@@ -426,12 +395,12 @@ def test_held_states_read_the_dots_word_and_tint_the_block(tmp_path, lang, title
 
 def test_the_block_label_is_a_hidden_heading_and_the_next_line_has_an_icon(tmp_path):
     """the "Frame state" label is the block's visually hidden h2, and the next-update line leads
-    with a decorative clock (a warning sign once overdue)"""
+    with a decorative clock, whatever the delay"""
     tree = _tree(tmp_path)
     assert tree.select_one("h2.visually-hidden#home-frame-state").text().strip() == "Frame state"
     assert tree.select_one(".home-state__next svg use").attrs["href"] == "#icon-nav-history"
-    assert "#icon-warning" in _next_row(
-        (datetime.fromisoformat(NOW) - timedelta(minutes=40)).isoformat())
+    late = _next_row((datetime.fromisoformat(NOW) - timedelta(minutes=40)).isoformat())
+    assert "#icon-nav-history" in late and "#icon-warning" not in late
 
 
 def test_served_home_page_carries_no_inline_style(make_app_server):

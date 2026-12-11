@@ -26,7 +26,6 @@ MESSAGES = {
     "frame_state.status_waiting": "En attente d’appairage",
     "frame_state.status_no_contact": "Sans contact",
     "frame_state.status_not_seen": "Pas encore vu",
-    "frame_state.status_overdue": "En retard",
     "frame_state.status_low_battery": "Batterie faible",
     "frame_state.status_resting": "Au repos",
     "frame_state.status_up_to_date": "En ligne",

@@ -22,7 +22,6 @@ CASES = [
      "Waiting for pairing"),
     ("offline", _row(offline=True), "dot--error", "No contact"),
     ("never seen", _row(last_seen=None), "dot--warn", "Not seen yet"),
-    ("late", _row(state=frame_state.STATE_LATE), "dot--warn", "Overdue"),
     ("low battery", _row(battery_percent=5), "dot--warn", "Low battery"),
     ("held", _row(state=frame_state.STATE_HELD), "dot--off", "Resting"),
     ("screen off", _row(screen_off=True), "dot--off", "Resting"),
@@ -56,9 +55,13 @@ def test_retired_beats_offline():
     assert frame_status.frame_status(row).key == frame_status.KEY_RETIRED
 
 
-def test_late_beats_resting():
-    row = _row(state=frame_state.STATE_LATE, screen_off=True)
-    assert frame_status.frame_status(row).key == frame_status.KEY_OVERDUE
+def test_a_late_wake_alone_never_changes_the_status():
+    """Contact decides the status: a frame that is late on its schedule but not offline reads
+    like any other (resting when the screen is off, online otherwise)."""
+    assert frame_status.frame_status(
+        _row(state=frame_state.STATE_LATE, screen_off=True)).key == frame_status.KEY_RESTING
+    assert frame_status.frame_status(
+        _row(state=frame_state.STATE_LATE)).key == frame_status.KEY_UP_TO_DATE
 
 
 def test_threshold_override_and_missing_battery():
@@ -75,7 +78,6 @@ def test_french_words():
         frame_status.WORD_WAITING: "En attente d’appairage",
         frame_status.WORD_NO_CONTACT: "Sans contact",
         frame_status.WORD_NOT_SEEN: "Pas encore vu",
-        frame_status.WORD_OVERDUE: "En retard",
         frame_status.WORD_LOW_BATTERY: "Batterie faible",
         frame_status.WORD_RESTING: "Au repos",
         frame_status.WORD_UP_TO_DATE: "En ligne",

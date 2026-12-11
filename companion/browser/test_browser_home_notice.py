@@ -54,7 +54,7 @@ def _record(directory, minutes_ago, mv=4000):
 
 def _seed_for(state, administrator=True):
     """A provisioned fleet whose first frame is in `state`: not_seen, low_battery or
-    no_contact or overdue, with user B a co-manager of it."""
+    no_contact, with user B a co-manager of it."""
     def seed(state_dir):
         fleet = provision_fleet(state_dir)
         directory = device_dir(state_dir, fleet.a1)
@@ -62,8 +62,6 @@ def _seed_for(state, administrator=True):
             _record(directory, 0, mv=3381)
         elif state == "no_contact":
             _record(directory, 320)
-        elif state == "overdue":
-            _record(directory, 50)
         conn = fleet_db.connect(state_dir)
         try:
             fleet_db.add_co_manager(conn, fleet.a1, fleet.b_id, fleet.a_id)
@@ -139,7 +137,6 @@ def _assert_notice_fits(page, where):
     ("not_seen", "owner"),
     ("low_battery", "co"),
     ("no_contact", "admin"),
-    ("overdue", "admin"),
 ])
 def test_notification_fits_and_the_link_is_a_44px_target_after_the_tip(
         new_context, make_app_server, state, who, viewport_name, viewport, lang, scheme):

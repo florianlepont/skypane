@@ -25,8 +25,6 @@ from server import fleet_db
 
 EXPLAIN_NOT_SEEN = i18n.msg(
     "home.notice_explain_not_seen", "Your frame has not contacted SkyPane yet.")
-EXPLAIN_OVERDUE = i18n.msg(
-    "home.notice_explain_overdue", "Your frame has not checked in on time.")
 EXPLAIN_LOW_BATTERY = i18n.msg(
     "home.notice_explain_low_battery", "Your frame's battery is low.")
 EXPLAIN_NO_CONTACT = i18n.msg(
@@ -35,14 +33,10 @@ EXPLAIN_NO_CONTACT = i18n.msg(
 LINE_BATTERY = i18n.msg("home.notice_line_battery", "Frame battery at %d%%")
 LINE_CHARGING = i18n.msg(
     "home.notice_line_charging", "The frame may be charging.")
-LINE_LAST_CHECK_IN = i18n.msg("home.notice_line_last_check_in", "Last check-in %s")
 LINE_LAST_CONTACT = i18n.msg("home.notice_line_last_contact", "Last contact %s")
 
 TIP_LOW_BATTERY = i18n.msg(
     "home.notice_tip_low_battery", "Charge it or plug it in.")
-TIP_OVERDUE = i18n.msg(
-    "home.notice_tip_overdue",
-    "Wait one cycle, if it stays silent, contact an administrator.")
 TIP_NOT_SEEN = i18n.msg(
     "home.notice_tip_not_seen",
     "Check it is powered, if it stays silent, contact an administrator.")
@@ -60,13 +54,11 @@ MAIL_BODY = i18n.msg(
 
 _EXPLANATIONS = {
     frame_status.KEY_NOT_SEEN: EXPLAIN_NOT_SEEN,
-    frame_status.KEY_OVERDUE: EXPLAIN_OVERDUE,
     frame_status.KEY_LOW_BATTERY: EXPLAIN_LOW_BATTERY,
     frame_status.KEY_NO_CONTACT: EXPLAIN_NO_CONTACT,
 }
 _TIPS = {
     frame_status.KEY_NOT_SEEN: TIP_NOT_SEEN,
-    frame_status.KEY_OVERDUE: TIP_OVERDUE,
     frame_status.KEY_LOW_BATTERY: TIP_LOW_BATTERY,
     frame_status.KEY_NO_CONTACT: TIP_NO_CONTACT,
 }
@@ -130,11 +122,6 @@ def _battery_lines(facts):
     return lines
 
 
-def _check_in_lines(facts):
-    age = _age_text(facts)
-    return [] if age is None else [i18n.t(LINE_LAST_CHECK_IN) % age]
-
-
 def _contact_lines(facts):
     age = _age_text(facts)
     lines = [] if age is None else [i18n.t(LINE_LAST_CONTACT) % age]
@@ -143,7 +130,6 @@ def _contact_lines(facts):
 
 _LINES = {
     frame_status.KEY_NOT_SEEN: lambda facts: [],
-    frame_status.KEY_OVERDUE: _check_in_lines,
     frame_status.KEY_LOW_BATTERY: _battery_lines,
     frame_status.KEY_NO_CONTACT: _contact_lines,
 }
