@@ -868,6 +868,22 @@ def test_a_retired_or_pending_frame_states_what_it_is_above_its_one_action(new_c
         assert not found["label"] and abs(found["button"] - 30) <= 1, found
 
 
+@pytest.mark.parametrize("kind", ("live_id", "owned_id", "pending_id", "retired_id"))
+@pytest.mark.parametrize("view", ("", "&view=battery", "&view=versions"))
+def test_every_frame_page_keeps_the_section_gap_under_its_title(new_context, rig, kind, view):
+    path = "/fleet?frame=%s%s" % (getattr(rig.seed, kind), view)
+    with console_page(new_context, rig.server, path, WIDE) as page:
+        gap = page.evaluate("""() => {
+          const head = document.querySelector('.fleet-head');
+          const first = [...head.parentElement.children].find(
+            e => e !== head && e.getBoundingClientRect().top >= head.getBoundingClientRect().bottom - 1
+              && e.getBoundingClientRect().height > 0);
+          return first.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
+        }""")
+        section = page.evaluate("getComputedStyle(document.querySelector('.dashboard-shell--console')).getPropertyValue('--console-section-gap')")
+        assert abs(gap - float(section.replace("px", ""))) <= 1, (gap, section)
+
+
 def test_a_retired_frames_head_does_not_repeat_the_former_owner_the_identity_group_gives(
         new_context, rig):
     with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id, WIDE) as page:
