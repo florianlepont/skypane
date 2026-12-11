@@ -130,7 +130,7 @@ ACTION_LABELS = {
     "release.recommend": i18n.msg(
         "release_policy.action_recommend", "Release promoted"),
     "release.recommend_clear": i18n.msg(
-        "release_policy.action_recommend_clear", "Promotion cancelled"),
+        "release_policy.action_recommend_clear", "Promotion stopped"),
     "release.pause": i18n.msg("release_policy.action_pause", "Release paused"),
     "release.resume": i18n.msg("release_policy.action_resume", "Release resumed"),
     "release.critical": i18n.msg(

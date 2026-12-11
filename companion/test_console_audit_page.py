@@ -275,7 +275,7 @@ def test_history_actions_are_named_in_french(rig, action, _label, french):
 
 _POLICY_ACTIONS = (
     ("release.recommend", "Release promoted", "Version promue"),
-    ("release.recommend_clear", "Promotion cancelled", "Promotion annulée"),
+    ("release.recommend_clear", "Promotion stopped", "Promotion arrêtée"),
     ("release.pause", "Release paused", "Version mise en pause"),
     ("release.resume", "Release resumed", "Version reprise"),
     ("release.critical", "Release marked critical", "Version marquée critique"),

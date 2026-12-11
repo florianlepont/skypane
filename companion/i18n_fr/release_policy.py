@@ -77,7 +77,7 @@ MESSAGES = {
     "release_policy.row_breaker": "Disjoncteur",
     "release_policy.breaker_value": "%d\u00a0h · %d/%d propriétaires en échec",
     "release_policy.pause": "Mettre en pause",
-    "release_policy.clear": "Annuler la promotion",
+    "release_policy.clear": "Arrêter la promotion",
     "release_policy.resume_clear": "Reprendre et effacer les échecs",
     "release_policy.paused_title": "%s est en pause",
     "release_policy.paused_detail":
@@ -92,7 +92,7 @@ MESSAGES = {
         "Mise en pause automatique après des échecs chez %d propriétaires",
 
     "release_policy.action_recommend": "Version promue",
-    "release_policy.action_recommend_clear": "Promotion annulée",
+    "release_policy.action_recommend_clear": "Promotion arrêtée",
     "release_policy.action_pause": "Version mise en pause",
     "release_policy.action_resume": "Version reprise",
     "release_policy.action_critical": "Version marquée critique",
@@ -100,7 +100,16 @@ MESSAGES = {
 
     "release_policy.flash_recommended": "Version promue",
     "release_policy.flash_recommended_detail": "{version} est maintenant promue.",
-    "release_policy.flash_cleared": "Promotion annulée",
+    "release_policy.effect":
+        "Cadres en retard sur la dernière version\u00a0: %d l’installent d’eux-mêmes, %d sont d’abord sollicités.",
+    "release_policy.effect_none": "Aucun cadre de ce type n’est en retard sur la dernière version.",
+    "release_policy.history_label": "Historique des promotions",
+    "release_policy.history_by": "Promue par %s",
+    "release_policy.history_current": "en cours",
+    "release_policy.history_replaced": "remplacée par %s",
+    "release_policy.history_stopped": "arrêtée",
+    "release_policy.history_critical": "Critique",
+    "release_policy.flash_cleared": "Promotion arrêtée",
     "release_policy.flash_cleared_detail":
         "Aucune version n’est promue. Les cadres ne se mettent pas à jour automatiquement.",
     "release_policy.flash_paused": "Version mise en pause",

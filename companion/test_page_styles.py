@@ -33,7 +33,7 @@ def _sheets(server, route):
     ("/users", ["c-console", "c-lists", "admin", "console", "console-lists"]),
     ("/fleet", ["c-console", "c-lists", "display", "admin", "console", "console-lists"]),
     ("/audit", ["c-console", "c-lists", "admin", "console", "console-lists"]),
-    ("/console/versions", ["c-console", "c-lists", "admin", "console"]),
+    ("/console/versions", ["c-console", "c-lists", "admin", "console", "console-lists"]),
 ])
 def test_a_page_links_the_core_sheet_its_component_sheets_and_its_own_area(server, route, sheets):
     assert _sheets(server, route) == ["/static/style.css"] + [

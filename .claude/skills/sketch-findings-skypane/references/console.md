@@ -298,6 +298,13 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Pending and retired frames.** An "Identity" key-value section (Pairing ID, copyable; or Former owner and Retired on)
   sits above the one action, drawn as an explanation and a 30px button at the right on the same left edge; the action
   row's own title is not drawn because the heading and the button already say it.
+- **Release policy page.** The way back is the sidebar (the back link is hidden), the hardware-type strip is compact, a
+  rollout is a flat block under a caption (no outline; its state is the bar and its counts), rows carry hairlines,
+  the actions sit at the right and every section is a section gap from the last (the page's flex gap is zero). With
+  nothing promoted the newest release is one line (its mark, its version, its facts), a sentence says how many frames
+  are behind it, and the critical row has no tile. The promotion history (Console only, last five promotions from the
+  audit log: version, critical mark, who, replaced, stopped or current, when) closes the page. The action that clears
+  the promotion is "Stop promotion": it undoes no install.
 - **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
