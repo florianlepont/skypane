@@ -1980,3 +1980,51 @@ stay out of the repository.
   registration command printed by `firmware/provision.sh` now names the type.
   Re-registering a paired frame with remove then register-pending drops its
   owner; `replace-secret` is the right command.
+
+## Frame observability bench (2026-12-11)
+
+Owner-attended, on the EE04 evaluation unit against a bench server on the
+owner's Mac (throwaway state directory and bench key, `--sleep 120`). Builds:
+dev profile, second board, commit `d2ccdfcb`, one build per fault-inject
+choice (`none`, `panic`, `task_wdt`, `int_wdt`, `brownout_sim`), each signed
+with the bench key. For each fault: cable flash of the fault build, one crash
+and `poll fail step=reset` on serial, then cable flash of `none`. The header
+values below are the serial `fp_diag: x-diag` lines; the stored rows are from
+the unit's `history.db` (`device_health`, `device_events`), which the admin
+diagnostics card reads. All header values are in
+`logs/xdiag-bench-ee04-2026-12-11.txt`.
+
+| Check | Provoked | First check-in after `none` | Stored | Result |
+|-------|----------|-----------------------------|--------|--------|
+| Panic | `SKYPANE-FAULT-INJECT panic`, `reset reason=panic`, `poll fail step=reset` | `cs=wifi;rr=4;rc=2;...;fw=reset:1,reset:2` | `crash / wifi / 4` | Pass |
+| Task watchdog | watchdog fired 60 s after injection, `reset reason=task_wdt` | `cs=wifi;rr=6;rc=3;...;fw=reset:1` | `crash / wifi / 6` | Pass |
+| Interrupt watchdog | `Interrupt wdt timeout on CPU0`, `reset reason=int_wdt` | `cs=wifi;rr=5;rc=4;...;fw=reset:1` | `crash / wifi / 5` | Pass |
+| Brownout (simulated) | `brownout_sim reset reason 3 read as brownout`, `reset reason=brownout` | `cs=wifi;rr=9;rc=5;...;fw=reset:1` | `crash / wifi / 9` | Pass |
+| Report cleared | healthy build kept running | RESET wake `cs=none;rr=1`, no `fw=`; next deep-sleep wake `cs=none;rr=8;hi=154771;hp=8385616` | no new event | Pass |
+| Wi-Fi failure | access point off about 3 min: one wake `poll fail step=wifi backoff_n=0 sleep_s=300` | `wr=201;ch=11;...;fw=wifi:1`, next one `wr=0`, no `fw=` | `failed_wake / wifi / 1` | Pass |
+| Header capture | eight header values from the checks above | keys `v cs rr rc hi hp wr ch pb pd fw` only, numbers and step tokens only; each value parses with the server parser; no network name, access-point address, password, IP or location | `diag_dropped` absent | Pass (EE04) |
+
+### Deviations and notes
+
+- Panic: `rc=2`, not 1. The unit woke a second time under the panic build
+  after a RESET before the healthy build was flashed, so two crashes were
+  counted and the ring held both. Consistent.
+- Brownout: simulated in a bench build (owner's choice, no lab supply). Whether
+  the RTC breadcrumb survives a real supply sag is not proven; without it a
+  real brownout reports `cs=none;rr=9`.
+- Wi-Fi failure: one failed wake instead of two or three. After the first
+  failure the back-off slept 300 s, and the access point was back before the
+  next wake. Enough to see `wr`, `ch` and the ring entry and their clearing.
+- Event de-duplication: the server keeps one `device_events` row per day for
+  an identical event, so the `failed_wake / reset / 1` of the task and
+  interrupt watchdog checks did not add rows after the panic check. The
+  `crash` rows were all stored.
+- Heap minima are empty after a cable flash or a RESET (RTC memory starts
+  fresh) and present from the first deep-sleep wake on, as designed.
+- The bench server's `--sleep` is overridden by the frame's own
+  `wake_interval_s` (900 s by default) in `devices/<id>/device_config.json`;
+  it was set to 120 s for the session.
+- The firmware version label is cut to 31 characters (`-dev-pani`,
+  `-dev-int_`, `-dev-brow`); the five names stay distinct.
+- The EE02 hardware type was not captured on the bench; the live frame's first
+  check-ins after the release are its capture.

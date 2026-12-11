@@ -107,7 +107,10 @@ this one. Then run the bench server:
 SKYPANE_SIM_HARDWARE=1 ~/skypane-bench/venv/bin/python3 stub-server/byos_server.py --image ~/skypane-bench/live-placeholder.bin --port 8642 --sleep 120 --state-dir ~/skypane-bench/server-state
 ```
 
-`--sleep 120` makes the unit wake every two minutes. Plain http works only because
+`--sleep 120` is only the default: the unit's own `wake_interval_s` in
+`~/skypane-bench/server-state/devices/<id>/device_config.json` (900 s when the
+unit is registered) wins. Set it to 120 there to make the unit wake every two
+minutes; it takes effect at the next check-in. Plain http works only because
 the dev profile allows it; a production image requires https.
 
 The unit's serial port disappears while it deep-sleeps. Provisioning therefore has
