@@ -59,21 +59,24 @@ export function createProgress(regions) {
 
 /**
  * What an event says is happening, as plain data with no wording:
- * {stage, region, again}. `stage` is "connect", "erase", "write", "verify",
- * "register" or "restart"; `region` is "" for a stage that has none; `again`
- * is true for a region written once more after a check found a difference.
+ * {stage, region, again, attempt}. `stage` is "connect", "erase", "write",
+ * "verify", "register" or "restart"; `region` is "" for a stage that has
+ * none; `again` is true for a region written once more after a check found a
+ * difference, and `attempt` is then the number of that pass (1 or 2), else 0.
  */
 export function describeEvent(event) {
+  const again = event.stage === "write" && Number(event.attempt) > 0;
   return {
     stage: event.stage,
     region: event.region || "",
-    again: event.stage === "write" && Number(event.attempt) > 0,
+    again,
+    attempt: again ? Number(event.attempt) : 0,
   };
 }
 
-/** A string that differs when, and only when, the stage or its region does. */
+/** A string that differs when, and only when, what is said about the stage does. */
 export function stageKey(described) {
-  return [described.stage, described.region, described.again].join("|");
+  return [described.stage, described.region, described.attempt].join("|");
 }
 
 /**

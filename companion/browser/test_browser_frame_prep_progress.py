@@ -10,11 +10,15 @@ event, the page or the log. A held write (the fake chip withholds one reply
 until it is released) lets a test read the page at one exact moment instead of
 guessing a delay.
 """
+import io
 import json
 
 import pytest
+from PIL import Image
 
 import frame_prep_browser_support as fp
+from companion import auth
+from companion.browser import test_browser_frame_reset as reset_flow
 
 pytestmark = pytest.mark.browser
 
@@ -63,18 +67,82 @@ _RECORD_BAR_JS = """
 """
 
 
+# Records every text the status line (the live region) is given.
+_RECORD_STATUS_JS = """
+(() => {
+  window.__status = [];
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.target.id !== "prepare-status") continue;
+      window.__status.push(Array.from(record.addedNodes, (node) => node.textContent).join(""));
+    }
+  }).observe(document, { subtree: true, childList: true });
+})();
+"""
+
+# The six regions of a write plan in the order they are written, and the words
+# the page uses for them in each language.
+REGIONS = ("bootloader", "partition_table", "ota_data", "app", "nvs", "secret")
+WORDS = {
+    "en": {
+        "erase": "Erasing: %s", "write": "Writing: %s", "verify": "Verifying: %s",
+        "register": "Registering the frame on the server", "restart": "Restarting the frame",
+        "regions": ("bootloader", "partition table", "boot data", "application",
+                    "settings area", "secret"),
+    },
+    "fr": {
+        "erase": "Effacement\u00a0: %s", "write": "\u00c9criture\u00a0: %s",
+        "verify": "V\u00e9rification\u00a0: %s",
+        "register": "Enregistrement du cadre sur le serveur",
+        "restart": "Red\u00e9marrage du cadre",
+        "regions": ("programme de d\u00e9marrage", "table des partitions",
+                    "donn\u00e9es de d\u00e9marrage", "application",
+                    "zone des r\u00e9glages", "secret"),
+    },
+}
+
+
+def _stage_texts(lang, register=None):
+    """The status texts of a whole write, in order, in `lang`."""
+    words = WORDS[lang]
+    names = words["regions"]
+    texts = []
+    for name in names:
+        texts += [words["erase"] % name, words["write"] % name]
+    texts += [words["verify"] % name for name in names]
+    return texts + [register or words["register"], words["restart"]]
+
+
 @pytest.fixture
 def start(new_context, app_server_in_process, tmp_path):
     return fp.new_rig_factory(new_context, app_server_in_process, tmp_path)
 
 
-def _ready_rig(start):
+def _observe(rig, lang="en"):
+    """Observe the bar and the status line from the first load, in `lang`."""
+    rig.page.add_init_script(script=_RECORD_BAR_JS)
+    rig.page.add_init_script(script=_RECORD_STATUS_JS)
+    rig.context.add_cookies([{
+        "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": rig.server.base_url()}])
+
+
+def _ready_rig(start, lang="en"):
     """A page at step 3 with the chip read and the bar observed."""
     rig = start()
-    rig.page.add_init_script(script=_RECORD_BAR_JS)
+    _observe(rig, lang)
     fp.open_page(rig)
     assert fp.choose_port(rig, "ready") == "ready"
     return rig
+
+
+def _status_log(page):
+    return page.evaluate("() => window.__status")
+
+
+def _window(log, texts):
+    """The part of `log` that goes from the first of `texts` to the last."""
+    start = log.index(texts[0])
+    return log[start:log.index(texts[-1], start) + 1]
 
 
 def _recorded(page):
@@ -114,11 +182,23 @@ def test_bar_is_hidden_before_the_write_and_when_the_next_frame_starts(start):
     assert page.locator(BAR).is_hidden()
 
 
-# ---- the bar at one held moment ---------------------------------------------
+# ---- the page at one held moment --------------------------------------------
 
 
 def _bar(page):
     return int(page.locator(BAR).get_attribute("value")), int(page.locator(BAR).get_attribute("max"))
+
+
+def _rows(page):
+    """The stage list as (stage, state, word) in order."""
+    return page.locator("#prepare-stages > li").evaluate_all(
+        "items => items.map((item) => [item.dataset.stage, item.dataset.stageState,"
+        " item.querySelector('.prepare-stages__state span').textContent])")
+
+
+def _hold_write(rig, address=fp.APP_ADDRESS):
+    rig.page.click("#prepare-go")
+    fp.wait_for_chip_event(rig.page, "paused")
 
 
 def test_pause_the_bar_stands_between_empty_and_full_while_the_application_is_held(start):
@@ -126,8 +206,7 @@ def test_pause_the_bar_stands_between_empty_and_full_while_the_application_is_he
     page = rig.page
     fp.pause_write(page, fp.APP_ADDRESS, 0)
 
-    page.click("#prepare-go")
-    fp.wait_for_chip_event(page, "paused")
+    _hold_write(rig)
 
     assert page.locator("#prepare").get_attribute("data-state") == "writing"
     assert page.locator(BAR).is_visible()
@@ -138,7 +217,36 @@ def test_pause_the_bar_stands_between_empty_and_full_while_the_application_is_he
     assert _bar(page)[0] == top
 
 
-def test_erase_hold_the_bar_equals_the_share_of_the_regions_already_written(start):
+def test_pause_the_stage_line_the_status_and_the_list_name_the_application(start):
+    rig = _ready_rig(start)
+    page = rig.page
+    fp.pause_write(page, fp.APP_ADDRESS, 0)
+
+    _hold_write(rig)
+
+    assert page.locator("#prepare-stage").inner_text() == "Writing: application"
+    assert page.locator("#prepare-status").text_content() == "Writing: application"
+    assert page.locator("#prepare-sub").inner_text() == (
+        "Keep this tab in front and the cable plugged in.")
+    assert page.locator("#prepare-percent").inner_text().endswith("%")
+    rows = _rows(page)
+    assert [(stage, state) for stage, state, _word in rows] == [
+        ("connect", "done"), ("bootloader", "done"), ("partition_table", "done"),
+        ("ota_data", "done"), ("app", "current"), ("nvs", "later"), ("secret", "later"),
+        ("verify", "later"), ("register", "later"), ("restart", "later")]
+    assert dict((stage, word) for stage, _state, word in rows)["app"].startswith("Writing")
+    assert page.locator('#prepare-stages [data-stage="app"]').get_attribute("aria-current") == "step"
+    assert page.locator('#prepare-stages [aria-current="step"]').count() == 1
+    # The live status was given one text for each stage reached so far, once each.
+    log = _status_log(page)
+    stages = log[log.index("Erasing: bootloader"):]
+    assert stages[-1] == "Writing: application"
+    assert len(stages) == len(set(stages))
+    fp.resume_write(page)
+    assert fp.wait_state(page, "done", "failed") == "done"
+
+
+def test_erase_hold_names_the_erase_and_the_bar_equals_the_share_already_written(start):
     rig = _ready_rig(start)
     page = rig.page
     fp.hold_erase(page, fp.APP_ADDRESS)
@@ -146,6 +254,11 @@ def test_erase_hold_the_bar_equals_the_share_of_the_regions_already_written(star
     page.click("#prepare-go")
     fp.wait_for_chip_event(page, "erase-held")
 
+    assert page.locator("#prepare-stage").inner_text() == "Erasing: application"
+    assert page.locator("#prepare-status").text_content() == "Erasing: application"
+    rows = {stage: (state, word) for stage, state, word in _rows(page)}
+    assert rows["app"] == ("current", "Erasing")
+    assert rows["bootloader"][0] == "done" and rows["nvs"][0] == "later"
     sizes = {name: len(data) for name, data in rig.files.items()}
     sizes.update(nvs=fp.NVS_SIZE, secret=fp.SECRET_SIZE)
     written = sizes["bootloader"] + sizes["partition_table"] + sizes["ota_data"]
@@ -270,7 +383,7 @@ def test_pure_stage_helpers_name_the_row_and_the_state_of_every_row(modules):
       };
     """)
     assert result["rows"] == ["connect", "app", "nvs", "verify", "register", "restart"]
-    assert result["again"] == {"stage": "write", "region": "app", "again": True}
+    assert result["again"] == {"stage": "write", "region": "app", "again": True, "attempt": 1}
     assert result["first"]["again"] is False
     assert (result["rowOfErase"], result["rowOfVerify"], result["rowOfRegister"]) == (
         "nvs", "verify", "register")
@@ -424,3 +537,154 @@ def test_erase_hold_keeps_the_begin_reply_of_a_region_until_it_is_released(chip)
     fp.release_erase(chip)
     assert chip.evaluate("() => window.__done") is True
     assert any(e["type"] == "erase-released" for e in fp.chip_snapshot(chip)["events"])
+
+
+# ---- the stages in two languages, on both pages -----------------------------
+
+
+@pytest.mark.parametrize("lang", ("en", "fr"))
+def test_stage_order_the_status_line_names_every_stage_once_in_plan_order(start, lang):
+    rig = start()
+    _observe(rig, lang)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert fp.click_prepare(rig) == "done"
+
+    expected = _stage_texts(lang)
+    log = _status_log(rig.page)
+    assert _window(log, expected) == expected, "one text for each stage, in order, once"
+
+
+def test_live_region_quiet_one_change_per_stage_and_none_for_the_blocks(start):
+    rig = _ready_rig(start)
+    page = rig.page
+    assert page.locator("#prepare-status").get_attribute("aria-live") == "polite"
+    bar_writes = []
+
+    assert fp.click_prepare(rig) == "done"
+
+    stages = _window(_status_log(page), _stage_texts("en"))
+    assert len(stages) == len(_stage_texts("en")) == 20
+    assert all(a != b for a, b in zip(stages, stages[1:]))
+    # The bar itself moves for every block; the status line did not move with it.
+    bar_writes = _recorded(page)
+    assert len(bar_writes) >= 2
+
+
+def test_connect_the_connecting_text_is_kept_for_the_connect_stage(start):
+    rig = start()
+    _observe(rig)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+
+    log = _status_log(rig.page)
+    assert log.index("Connecting to the frame\u2026") < log.index(
+        "Checking this frame with the server\u2026")
+
+
+def _reset_rig(start, lang):
+    rig = start()
+    _observe(rig, lang)
+    reset_flow._prepared_pending(rig.server.state_dir)
+    reset_flow._open_reset(rig, fp.CHIP_MAC)
+    assert fp.choose_port(rig, "ready") == "ready"
+    reset_flow._type_back(rig, fp.CHIP_MAC)
+    return rig
+
+
+@pytest.mark.parametrize("lang, held, register", (
+    ("en", "Writing: application", "Replacing the frame's secret on the server\u2026"),
+    ("fr", "\u00c9criture\u00a0: application",
+     "Remplacement du secret du cadre sur le serveur\u2026"),
+))
+def test_both_pages_the_reset_page_shows_the_same_bar_and_stage_line(start, lang, held, register):
+    rig = _reset_rig(start, lang)
+    page = rig.page
+    fp.pause_write(page, fp.APP_ADDRESS, 0)
+
+    _hold_write(rig)
+
+    assert page.locator("#prepare-stage").inner_text() == held
+    assert page.locator(BAR).is_visible()
+    value, top = _bar(page)
+    assert 0 < value < top
+    states = dict((stage, state) for stage, state, _word in _rows(page))
+    assert states["app"] == "current" and states["ota_data"] == "done"
+    fp.resume_write(page)
+    assert fp.wait_state(page, "done", "failed") == "done"
+    log = _status_log(page)
+    assert register in log
+    assert _bar(page)[0] == top
+    assert page.locator(BAR).is_hidden()
+
+
+# ---- the look ---------------------------------------------------------------
+
+_LOOK_JS = """() => {
+  const bar = document.getElementById("prepare-progress");
+  const items = Array.from(document.querySelectorAll("#prepare-stages > li"));
+  const style = getComputedStyle(bar);
+  const root = document.documentElement;
+  return {
+    barHeight: bar.getBoundingClientRect().height,
+    barRadius: style.borderTopLeftRadius,
+    box: (() => { const r = bar.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })(),
+    first: getComputedStyle(items[0]).backgroundColor,
+    second: getComputedStyle(items[1]).backgroundColor,
+    rowHeight: items[1].getBoundingClientRect().height,
+    pageOverflow: root.scrollWidth - root.clientWidth,
+    mountOverflow: document.getElementById("prepare").scrollWidth
+      - document.getElementById("prepare").clientWidth,
+    rightmost: Math.max(...items.map((item) => item.getBoundingClientRect().right)),
+    width: root.clientWidth,
+  };
+}"""
+
+
+def _bar_pixels(page, box):
+    """The colour of the filled end and of the empty end of the bar, as drawn."""
+    x, y, width, height = box
+    image = Image.open(io.BytesIO(page.screenshot(
+        clip={"x": x, "y": y, "width": width, "height": height}))).convert("RGB")
+    middle = image.height // 2
+    return image.getpixel((1, middle)), image.getpixel((image.width - 2, middle))
+
+
+def _look(start, width, scheme):
+    rig = start()
+    _observe(rig)
+    rig.page.set_viewport_size({"width": width, "height": 900})
+    rig.page.emulate_media(color_scheme=scheme)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    fp.pause_write(rig.page, fp.APP_ADDRESS, 0)
+    _hold_write(rig)
+    look = rig.page.evaluate(_LOOK_JS)
+    look["fill"], look["track"] = _bar_pixels(rig.page, look["box"])
+    fp.resume_write(rig.page)
+    assert fp.wait_state(rig.page, "done", "failed") == "done"
+    return look
+
+
+@pytest.mark.parametrize("scheme", ("light", "dark"))
+@pytest.mark.parametrize("width", (320, 390))
+def test_layout_the_bar_and_the_list_hold_without_horizontal_scroll_on_a_phone(
+        start, width, scheme):
+    look = _look(start, width, scheme)
+
+    assert look["pageOverflow"] <= 0 and look["mountOverflow"] <= 0
+    assert look["rightmost"] <= look["width"]
+    assert look["barHeight"] >= 4
+    assert look["fill"] != look["track"]
+    assert look["second"] == "rgba(0, 0, 0, 0)", "the zebra tint belongs to the Console"
+
+
+@pytest.mark.parametrize("scheme", ("light", "dark"))
+def test_layout_the_console_draws_a_flat_six_pixel_bar_and_zebra_rows(start, scheme):
+    look = _look(start, 1280, scheme)
+
+    assert look["barHeight"] == 6 and look["barRadius"] == "3px"
+    assert look["fill"] != look["track"]
+    assert look["first"] == "rgba(0, 0, 0, 0)" and look["second"] != "rgba(0, 0, 0, 0)"
+    assert look["rowHeight"] >= 36
+    assert look["pageOverflow"] <= 0

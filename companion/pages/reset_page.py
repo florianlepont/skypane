@@ -77,8 +77,11 @@ _SCRIPT_OVERRIDES = {
     "ready": i18n.msg(
         "admin_reset.ready",
         "Check the address, type it back, then reset the frame."),
-    "registering": i18n.msg(
+    "stage_register": i18n.msg(
         "admin_reset.registering", "Replacing the frame's secret on the server…"),
+    "sub_register": i18n.msg(
+        "admin_reset.sub_register",
+        "Everything written matches. The server is replacing the frame's secret."),
     "done": i18n.msg(
         "admin_reset.done",
         "Frame reset. It is waiting to be set up and paired again."),

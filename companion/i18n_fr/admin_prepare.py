@@ -59,11 +59,42 @@ MESSAGES = {
         "port USB.",
     "admin_prepare.connecting": "Connexion au cadre…",
     "admin_prepare.checking": "Vérification de ce cadre auprès du serveur…",
-    "admin_prepare.writing":
-        "Écriture sur le cadre. Gardez cet onglet au premier plan et le câble "
-        "branché.",
-    "admin_prepare.verifying": "Relecture de tout pour vérification…",
-    "admin_prepare.registering": "Enregistrement du cadre…",
+    "admin_prepare.stage_erase": "Effacement\u00a0: %s",
+    "admin_prepare.stage_write": "Écriture\u00a0: %s",
+    "admin_prepare.stage_write_again": "Nouvelle écriture\u00a0: %s",
+    "admin_prepare.stage_verify": "Vérification\u00a0: %s",
+    "admin_prepare.stage_register": "Enregistrement du cadre sur le serveur",
+    "admin_prepare.stage_restart": "Redémarrage du cadre",
+    "admin_prepare.region_bootloader": "programme de démarrage",
+    "admin_prepare.region_partition_table": "table des partitions",
+    "admin_prepare.region_ota_data": "données de démarrage",
+    "admin_prepare.region_app": "application",
+    "admin_prepare.region_nvs": "zone des réglages",
+    "admin_prepare.region_secret": "secret",
+    "admin_prepare.region_other": "zone",
+    "admin_prepare.row_connect": "Connexion",
+    "admin_prepare.row_verify": "Vérification",
+    "admin_prepare.row_register": "Enregistrement",
+    "admin_prepare.row_restart": "Redémarrage",
+    "admin_prepare.d_done": "Terminé",
+    "admin_prepare.d_progress": "En cours",
+    "admin_prepare.d_writing": "Écriture",
+    "admin_prepare.d_erasing": "Effacement",
+    "admin_prepare.d_again": "Nouvelle écriture",
+    "admin_prepare.d_waiting": "En attente",
+    "admin_prepare.size_kb": "%s\u00a0ko",
+    "admin_prepare.sub_write":
+        "Gardez cet onglet au premier plan et le câble branché.",
+    "admin_prepare.sub_retry":
+        "Un contrôle a trouvé une différence dans cette zone. Elle est "
+        "écrite une fois de plus (essai %s sur 2). La barre ne recule pas.",
+    "admin_prepare.sub_verify":
+        "La puce calcule sa propre empreinte de chaque zone et la page la "
+        "compare.",
+    "admin_prepare.sub_register":
+        "Tout ce qui a été écrit correspond. Le serveur enregistre le cadre.",
+    "admin_prepare.sub_restart":
+        "Le cadre redémarre pour lancer la version écrite.",
     "admin_prepare.done":
         "Cadre préparé. Il attend son premier contact.",
     "admin_prepare.failed_download":

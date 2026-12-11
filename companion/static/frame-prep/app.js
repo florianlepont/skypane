@@ -33,7 +33,9 @@
  */
 import * as flasher from "/static/frame-prep/flasher.js";
 import * as plan from "/static/frame-prep/plan.js";
-import { createProgress } from "/static/frame-prep/progress.js";
+import {
+  createProgress, describeEvent, rowOf, rowStates, stageKey, stageRows,
+} from "/static/frame-prep/progress.js";
 import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
 
 const MAX_LOG_LINES = 200;
@@ -50,6 +52,22 @@ const ADDRESS = /^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i;
 const RESETTABLE = new Set(["pending", "registered"]);
 // The page states in which the bar is drawn: from the first byte written to the registration.
 const PROGRESS_STATES = new Set(["writing", "verifying", "registering"]);
+// The regions of a write plan the page has a name for; any other gets a generic word.
+const KNOWN_REGIONS = new Set(["bootloader", "partition_table", "ota_data", "app", "nvs", "secret"]);
+const STAGE_TEXT = new Map([
+  ["erase", "stage_erase"], ["write", "stage_write"], ["verify", "stage_verify"],
+  ["register", "stage_register"], ["restart", "stage_restart"],
+]);
+const SUB_TEXT = new Map([
+  ["erase", "sub_write"], ["write", "sub_write"], ["verify", "sub_verify"],
+  ["register", "sub_register"], ["restart", "sub_restart"],
+]);
+const ROW_TEXT = new Map([
+  ["connect", "row_connect"], ["verify", "row_verify"], ["register", "row_register"],
+  ["restart", "row_restart"],
+]);
+const DOT_OF_STATE = { done: "dot--ok", current: "dot--run", later: "dot--off" };
+const BYTES_PER_KB = 1024;
 
 /** An address without its case, spaces, colons and hyphens, so that what is
  * typed and what the chip reports compare the same. */
@@ -79,6 +97,147 @@ class HttpError extends Error {
 /** `text` with its %s replaced by `value`, taken literally. */
 function fill(text, value) {
   return text.replace("%s", () => value);
+}
+
+/** A whole number with the group separator of the page's language: the
+ * separator is whatever sits between the digits of the sample number. */
+function groupDigits(texts, value) {
+  const separator = texts.number_sample.replace(/\d/g, "");
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, separator);
+}
+
+/**
+ * What step 3 draws while a frame is written: the bar, the share written, the
+ * stage in progress with its sentence and the list of stages. Every text is set
+ * with textContent from the page's own wording, and a region's name is looked
+ * up in a fixed table, so nothing an event carries is ever placed as markup.
+ * Each write is written only when it changes, and `stage(described)` says
+ * whether the stage did, so the caller speaks it to the status line once.
+ */
+function createProgressView(ui, texts) {
+  const lang = document.documentElement.lang || undefined;
+  const percentFormat = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 });
+  let model = null;
+  let current = null;
+  let lastKey = "";
+  let items = new Map();
+
+  const put = (element, text) => {
+    if (element.textContent !== text) element.textContent = text;
+  };
+  const percent = (fraction) => percentFormat.format(Math.floor(fraction * 100) / 100);
+  const regionText = (name) => (KNOWN_REGIONS.has(name) ? texts["region_" + name] : texts.region_other);
+  const capital = (text) => text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
+  const rowLabel = (id) => (ROW_TEXT.has(id) ? texts[ROW_TEXT.get(id)] : capital(regionText(id)));
+
+  function stageText(described) {
+    const key = STAGE_TEXT.get(described.stage);
+    if (!key) return "";
+    return fill(described.again ? texts.stage_write_again : texts[key], regionText(described.region));
+  }
+
+  function subText(described) {
+    if (described.again) return fill(texts.sub_retry, String(described.attempt));
+    const key = SUB_TEXT.get(described.stage);
+    return key ? texts[key] : "";
+  }
+
+  function wordFor(id, state) {
+    if (state === "done") return texts.d_done;
+    if (state === "later") return texts.d_waiting;
+    if (current.stage === "erase") return texts.d_erasing;
+    if (current.stage === "write") {
+      return current.again ? texts.d_again : texts.d_writing + " " + percent(model.regionFraction(id));
+    }
+    return texts.d_progress;
+  }
+
+  function makeItem(id, size) {
+    const item = document.createElement("li");
+    item.className = "prepare-stages__item";
+    item.dataset.stage = id;
+    const name = document.createElement("span");
+    name.className = "prepare-stages__name";
+    name.textContent = rowLabel(id);
+    const meta = document.createElement("span");
+    meta.className = "prepare-stages__meta";
+    if (size !== null) {
+      const kilobytes = document.createElement("span");
+      kilobytes.className = "prepare-stages__size";
+      kilobytes.textContent = fill(texts.size_kb, groupDigits(texts, Math.max(1, Math.ceil(size / BYTES_PER_KB))));
+      meta.append(kilobytes);
+    }
+    const state = document.createElement("span");
+    state.className = "prepare-stages__state";
+    const dot = document.createElement("i");
+    const word = document.createElement("span");
+    state.append(dot, word);
+    meta.append(state);
+    item.append(name, meta);
+    return { item, dot, word };
+  }
+
+  function paintRows() {
+    const ids = [...items.keys()];
+    const states = rowStates(ids, rowOf(current), (id) => model.regionFraction(id) >= 1);
+    ids.forEach((id, index) => {
+      const entry = items.get(id);
+      // The connection is over before anything is written.
+      const state = id === "connect" ? "done" : states[index];
+      entry.item.dataset.stageState = state;
+      if (state === "current") entry.item.setAttribute("aria-current", "step");
+      else entry.item.removeAttribute("aria-current");
+      entry.dot.className = "dot " + DOT_OF_STATE[state];
+      put(entry.word, wordFor(id, state));
+    });
+  }
+
+  function scale(fraction) {
+    const top = Number(ui.bar.max);
+    return fraction >= 1 ? top : Math.min(top - 1, Math.floor(fraction * top));
+  }
+
+  return {
+    /** A new write: the bar empty, the list one row per stage, nothing yet in progress. */
+    begin(regions, progress) {
+      model = progress;
+      current = null;
+      lastKey = "";
+      ui.bar.value = 0;
+      put(ui.stage, "");
+      put(ui.sub, "");
+      put(ui.percent, percent(0));
+      const sizes = new Map(regions.map((region) => [region.name, region.data.length]));
+      items = new Map(stageRows(regions).map((id) => [id, makeItem(id, sizes.has(id) ? sizes.get(id) : null)]));
+      ui.stages.replaceChildren(...[...items.values()].map((entry) => entry.item));
+    },
+    /** The stage in progress; its wording, or null when it is the one already shown. */
+    stage(described) {
+      const key = stageKey(described);
+      if (model === null || key === lastKey) return null;
+      lastKey = key;
+      current = described;
+      const text = stageText(described);
+      put(ui.stage, text);
+      put(ui.sub, subText(described));
+      paintRows();
+      return text;
+    },
+    /** The share written, 0..1, on the bar, in words and in the row being written. */
+    paint(fraction) {
+      ui.bar.value = scale(fraction);
+      put(ui.percent, percent(fraction));
+      if (current !== null && current.stage === "write") paintRows();
+    },
+    /** The write is over: nothing of it is kept. */
+    end() {
+      model = null;
+      current = null;
+      lastKey = "";
+      items = new Map();
+      ui.stages.replaceChildren();
+    },
+  };
 }
 
 function elements() {
@@ -118,6 +277,10 @@ function elements() {
     alert: byId("prepare-alert"),
     progressBlock: byId("prepare-progress-block"),
     bar: byId("prepare-progress"),
+    stage: byId("prepare-stage"),
+    percent: byId("prepare-percent"),
+    sub: byId("prepare-sub"),
+    stages: byId("prepare-stages"),
     status: byId("prepare-status"),
     log: byId("prepare-log"),
     done: byId("prepare-done"),
@@ -184,6 +347,7 @@ function start() {
     state: "loading", started: false, failStep: "", alert: "", alertTitle: "", alertLink: "",
     status: "", address: "", chipName: "", busy: false,
   };
+  const view = createProgressView(ui, texts);
   const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
   const contact = {
     generation: 0, timer: null, started: 0, active: false, inFlight: false,
@@ -229,8 +393,10 @@ function start() {
     ui.progressBlock.hidden = !PROGRESS_STATES.has(model.state);
     // Assigning the same text again would make a live region read it again.
     if (ui.status.textContent !== model.status) ui.status.textContent = model.status;
-    // The finished panel says what the status line says: keep it for assistive technology only.
-    ui.status.classList.toggle("visually-hidden", model.state === "done");
+    // The finished panel and the progress block say what the status line says:
+    // keep it for assistive technology only.
+    ui.status.classList.toggle(
+      "visually-hidden", model.state === "done" || PROGRESS_STATES.has(model.state));
     ui.summary.textContent = summaryText();
     ui.recommended.hidden = !(ui.release.selectedOptions[0]
       && ui.release.selectedOptions[0].hasAttribute("data-recommended"));
@@ -549,23 +715,24 @@ function start() {
     });
   }
 
-  /** Scale a fraction of 0..1 onto the bar, below its end until the write is complete. */
-  function paintBar(fraction) {
-    const top = Number(ui.bar.max);
-    ui.bar.value = fraction >= 1 ? top : Math.min(top - 1, Math.floor(fraction * top));
+  /** Name the stage in progress: the status line, a live region, is written
+   * once per stage, never once per block. */
+  function enterStage(described, patch = {}) {
+    const text = view.stage(described);
+    show(text === null ? patch : { ...patch, status: text });
   }
 
   async function writeAndVerify(regions) {
-    const wording = { writing: texts.writing, verifying: texts.verifying };
     const progress = createProgress(regions);
-    paintBar(0);
+    view.begin(regions, progress);
     const onStage = (stage) => {
-      show({ state: stage, status: wording[stage] });
-      if (stage === "verifying") paintBar(progress.complete());
+      show({ state: stage });
+      if (stage === "verifying") view.paint(progress.complete());
     };
     const onEvent = (event) => {
+      enterStage(describeEvent(event));
       if (event.stage === "write") {
-        paintBar(progress.onWrite(event.region, event.written, event.total));
+        view.paint(progress.onWrite(event.region, event.written, event.total));
       }
     };
     try {
@@ -594,7 +761,7 @@ function start() {
       if (!built.ok) throw new StepError("plan");
       regions = built.regions;
       await writeAndVerify(regions);
-      show({ state: "registering", status: texts.registering });
+      enterStage(describeEvent({ stage: "register" }), { state: "registering" });
       const fields = {
         mac: target.mac,
         hardware_type: ui.type.value,
@@ -602,6 +769,7 @@ function start() {
         secret_sha256: secretHash,
       };
       committed = await step("commit", () => post(config.commitUrl, fields));
+      enterStage(describeEvent({ stage: "restart" }));
     } catch (error) {
       failure = error instanceof StepError ? error : new StepError("write");
     } finally {
@@ -610,6 +778,7 @@ function start() {
       regions = null;
       dropRun();
       await flasher.finish();
+      view.end();
     }
     if (failure) {
       fail(failure);
@@ -620,12 +789,6 @@ function start() {
   }
 
   // ---- the frame is registered: label link, first contact -----------------
-
-  function formatMah(value) {
-    // The group separator is whatever sits between the digits of a sample number.
-    const separator = texts.number_sample.replace(/\d/g, "");
-    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, separator);
-  }
 
   /** The words for a first-contact state, or null for one this page does not know. */
   function contactText(state, firmware) {
@@ -700,7 +863,7 @@ function start() {
   function showDone(answer) {
     const labelId = LABEL_ID.test((answer && answer.label_id) || "") ? answer.label_id : "";
     const pack = !reset && answer && answer.pack_mah ? answer.pack_mah : null;
-    ui.donePack.textContent = pack === null ? "" : fill(texts.pack_value, formatMah(pack));
+    ui.donePack.textContent = pack === null ? "" : fill(texts.pack_value, groupDigits(texts, pack));
     ui.donePack.parentElement.hidden = pack === null;
     if (labelId) {
       ui.labelLink.href = config.labelPrefix + labelId;

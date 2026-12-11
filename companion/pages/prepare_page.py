@@ -57,6 +57,10 @@ CONTACT_ID = "prepare-contact"
 ADDRESS_ERROR_ID = "prepare-address-error"
 PROGRESS_ID = "prepare-progress"
 PROGRESS_BLOCK_ID = "prepare-progress-block"
+STAGE_ID = "prepare-stage"
+PERCENT_ID = "prepare-percent"
+SUB_ID = "prepare-sub"
+STAGES_ID = "prepare-stages"
 # The bar counts to this; the script scales the written share onto it.
 PROGRESS_MAX = 1000
 
@@ -124,7 +128,9 @@ _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
 _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
 
 # The wording the script shows, by key. The failure texts name the step that
-# failed; the verify text takes the name of the region that did not read back.
+# failed; the verify text takes the name of the region that did not read back;
+# the stage texts take the name of the region in progress, from the region_*
+# table (an unknown region gets region_other).
 _SCRIPT_TEXTS = {
     "loading": i18n.msg("admin_prepare.loading", "Loading the release files…"),
     "ready_to_connect": i18n.msg(
@@ -133,12 +139,47 @@ _SCRIPT_TEXTS = {
     "connecting": i18n.msg("admin_prepare.connecting", "Connecting to the frame…"),
     "checking": i18n.msg(
         "admin_prepare.checking", "Checking this frame with the server…"),
-    "writing": i18n.msg(
-        "admin_prepare.writing",
-        "Writing to the frame. Keep this tab in front and the cable plugged in."),
-    "verifying": i18n.msg(
-        "admin_prepare.verifying", "Reading everything back to check it…"),
-    "registering": i18n.msg("admin_prepare.registering", "Registering the frame…"),
+    "stage_erase": i18n.msg("admin_prepare.stage_erase", "Erasing: %s"),
+    "stage_write": i18n.msg("admin_prepare.stage_write", "Writing: %s"),
+    "stage_write_again": i18n.msg("admin_prepare.stage_write_again", "Writing again: %s"),
+    "stage_verify": i18n.msg("admin_prepare.stage_verify", "Verifying: %s"),
+    "stage_register": i18n.msg(
+        "admin_prepare.stage_register", "Registering the frame on the server"),
+    "stage_restart": i18n.msg("admin_prepare.stage_restart", "Restarting the frame"),
+    "region_bootloader": i18n.msg("admin_prepare.region_bootloader", "bootloader"),
+    "region_partition_table": i18n.msg(
+        "admin_prepare.region_partition_table", "partition table"),
+    "region_ota_data": i18n.msg("admin_prepare.region_ota_data", "boot data"),
+    "region_app": i18n.msg("admin_prepare.region_app", "application"),
+    "region_nvs": i18n.msg("admin_prepare.region_nvs", "settings area"),
+    "region_secret": i18n.msg("admin_prepare.region_secret", "secret"),
+    "region_other": i18n.msg("admin_prepare.region_other", "region"),
+    "row_connect": i18n.msg("admin_prepare.row_connect", "Connection"),
+    "row_verify": i18n.msg("admin_prepare.row_verify", "Verification"),
+    "row_register": i18n.msg("admin_prepare.row_register", "Registration"),
+    "row_restart": i18n.msg("admin_prepare.row_restart", "Restart"),
+    "d_done": i18n.msg("admin_prepare.d_done", "Done"),
+    "d_progress": i18n.msg("admin_prepare.d_progress", "In progress"),
+    "d_writing": i18n.msg("admin_prepare.d_writing", "Writing"),
+    "d_erasing": i18n.msg("admin_prepare.d_erasing", "Erasing"),
+    "d_again": i18n.msg("admin_prepare.d_again", "Writing again"),
+    "d_waiting": i18n.msg("admin_prepare.d_waiting", "Waiting"),
+    "size_kb": i18n.msg("admin_prepare.size_kb", "%s kB"),
+    "sub_write": i18n.msg(
+        "admin_prepare.sub_write", "Keep this tab in front and the cable plugged in."),
+    "sub_retry": i18n.msg(
+        "admin_prepare.sub_retry",
+        "A check found a difference in this region. It is written once more "
+        "(try %s of 2). The bar does not go back."),
+    "sub_verify": i18n.msg(
+        "admin_prepare.sub_verify",
+        "The chip computes its own digest of each region and the page compares it."),
+    "sub_register": i18n.msg(
+        "admin_prepare.sub_register",
+        "Everything written matches. The server is registering the frame."),
+    "sub_restart": i18n.msg(
+        "admin_prepare.sub_restart",
+        "The frame restarts to start the release that was written."),
     "done": i18n.msg(
         "admin_prepare.done", "Frame prepared. It is waiting for its first contact."),
     "failed_download": i18n.msg(
@@ -422,12 +463,22 @@ def facts_html(view):
 
 def progress_html():
     """The progress of a write, drawn in step 3 and revealed by the script
-    while the frame is written, checked and registered. The bar is named by the
-    status line, which the script keeps to one sentence per stage."""
+    from the first byte written to the registration: the stage in progress
+    with the share written, one bar, the sentence that goes with the stage and
+    the list of stages. The script fills the text and the list; the stage line
+    is for the eye only (the status line, which the bar is named by, says the
+    same once per stage to assistive technology)."""
     return (
         '<div class="prepare-progress" id="%s" hidden>'
-        '<progress id="%s" max="%d" value="0" aria-labelledby="%s"></progress></div>'
-    ) % (PROGRESS_BLOCK_ID, PROGRESS_ID, PROGRESS_MAX, STATUS_ID)
+        '<p class="prepare-progress__line" aria-hidden="true">'
+        '<i class="dot dot--run"></i>'
+        '<span class="prepare-progress__stage" id="%s"></span>'
+        '<span class="prepare-progress__pct" id="%s"></span></p>'
+        '<progress id="%s" max="%d" value="0" aria-labelledby="%s"></progress>'
+        '<p class="text-label" id="%s"></p>'
+        '<ol class="prepare-stages" id="%s"></ol></div>'
+    ) % (PROGRESS_BLOCK_ID, STAGE_ID, PERCENT_ID, PROGRESS_ID, PROGRESS_MAX, STATUS_ID,
+         SUB_ID, STAGES_ID)
 
 
 def check_actions_html(go_html):
