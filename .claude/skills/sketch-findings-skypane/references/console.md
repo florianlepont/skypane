@@ -39,7 +39,7 @@ is the one place its rules are written; the page that shows every variant in the
 
 - No shadow and no blur anywhere in the scope, a dialog backdrop included, and one flat page colour.
 - A radius is at most 6px (4px for a chip); circles, switches and status dots keep their round shape.
-- No card, tile or glass: a block is a run of rows on the page colour. A row carries no rule of its own, and neither does a section: the room above a heading (`--console-section-gap`, 56px, never above the first) and below it (`--console-heading-gap`, 18px) separates sections. A table header is plain over one hairline. Every second row of a list, table or section has the light `--console-zebra` tint; a selected, hovered or warning row keeps its own.
+- No card, tile or glass: a block is a run of rows on the page colour. A row carries no rule of its own, and neither does a section: the room above a heading (`--console-section-gap`, 56px, never above the first) and below it (`--console-heading-gap`, 18px) separates sections. A table header is plain over one hairline. Every second row of a list, table or section has the light `--console-zebra` tint; a selected, hovered or warning row keeps its own. The Editor and Activity are the exceptions: their rows are told apart by a hairline under each, with no tint.
 - A control is drawn 30px high for every pointer; a coarse pointer adds only an invisible 44px hit area, never a bigger
   control and never more space (see [Touch](#touch)).
 - A hairline is never the only edge of a control: a field, select, search field and chip use the strong edge.

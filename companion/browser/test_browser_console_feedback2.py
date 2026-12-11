@@ -261,7 +261,6 @@ ZEBRA = (
     ("frame-settings", None, "#fleet-section-settings .fleet-tiles--rows > li"),
     ("frame-access", None, "#fleet-section-access .group > li"),
     ("system", "/fleet?view=system", ".system-list > .system-list__row"),
-    ("editor", "/airlines/manage", ".airlines-table:not(.airlines-table--gaps) tbody tr.airlines-row"),
 )
 
 
@@ -284,7 +283,7 @@ def test_every_second_row_has_the_light_tint_and_no_row_has_a_border(
         new_context, rig, name, path, selector, viewport, theme):
     path = path or _frame(rig)
     with console_page(new_context, rig.server, path, viewport, theme=theme) as page:
-        if name in ("activity", "editor"):
+        if name == "activity":
             _more_rows(page, selector)
         rows = page.evaluate(_BACKGROUNDS, selector)
         assert len(rows) >= 2, (name, rows)
