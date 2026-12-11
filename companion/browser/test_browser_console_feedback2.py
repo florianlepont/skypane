@@ -228,7 +228,6 @@ ZEBRA = (
     ("frame-settings", None, "#fleet-section-settings .fleet-tiles--rows > li"),
     ("frame-access", None, "#fleet-section-access .group > li"),
     ("system", "/fleet?view=system", ".system-list > .system-list__row"),
-    ("activity", "/audit", ".audit-cards > .audit-event"),
     ("editor", "/airlines/manage", ".airlines-table:not(.airlines-table--gaps) tbody tr.airlines-row"),
 )
 
@@ -894,3 +893,43 @@ def test_a_retired_frames_head_does_not_repeat_the_former_owner_the_identity_gro
     with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id,
                       {"width": 700, "height": 900}) as page:
         assert "Belonged to" in page.locator(".fleet-head__state").inner_text()
+
+
+# ---- Activity: search, day headings, flat rows ----
+
+def test_the_console_activity_page_has_a_search_and_flat_rows(new_context, rig):
+    with console_page(new_context, rig.server, "/audit", WIDE, lang="en") as page:
+        search = page.locator("#audit-search")
+        assert search.is_visible()
+        chips = page.locator(".audit-toolbar .filter-bar__chips").bounding_box()
+        box = search.bounding_box()
+        assert box["x"] > chips["x"] + chips["width"] - 1 or box["y"] > chips["y"]
+        assert page.locator(".audit-day").first.is_visible()
+        assert page.locator(".audit-outcome--ok").first.is_hidden()
+        assert page.locator(".audit-head__cell--outcome").is_hidden()
+        row = page.locator(".audit-event").first
+        assert row.evaluate("e => getComputedStyle(e.firstElementChild).borderBottomWidth") == "1px"
+
+
+def test_searching_filters_the_rows_from_the_form(new_context, rig):
+    with console_page(new_context, rig.server, "/audit", WIDE, lang="en") as page:
+        page.fill("#audit-search", "zzz-nothing")
+        page.press("#audit-search", "Enter")
+        page.wait_for_url("**/audit?q=zzz-nothing")
+        assert page.locator(".audit-event").count() == 0
+        assert "No event matches" in page.locator("main").inner_text()
+
+
+def test_below_the_console_width_the_search_and_headings_stay_hidden(new_context, rig):
+    with console_page(new_context, rig.server, "/audit", {"width": 700, "height": 900}, lang="en") as page:
+        assert page.locator("#audit-search").is_hidden()
+        assert page.locator(".audit-day").first.is_hidden()
+
+
+def test_the_selected_activity_chip_is_centred_in_its_track(new_context, rig):
+    with console_page(new_context, rig.server, "/audit", WIDE, lang="en") as page:
+        track = page.locator(".filter-bar__chips").bounding_box()
+        chip = page.locator(".filter-chip--current").bounding_box()
+        above = chip["y"] - track["y"]
+        below = track["y"] + track["height"] - (chip["y"] + chip["height"])
+        assert abs(above - below) <= 1, (above, below)

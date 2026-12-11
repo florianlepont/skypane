@@ -350,8 +350,13 @@ def test_a_closed_group_hides_its_type_rows_and_a_filtered_group_is_hidden(new_c
 def test_activity_is_flat_rows_without_rules_with_a_caption_size_secondary_line(
         new_context, rig, theme, viewport):
     with console_page(new_context, rig.server, "/audit", viewport, theme=theme) as page:
-        for selector in (".audit-cards", ".audit-event"):
-            _assert_flat(page, selector)
+        _assert_flat(page, ".audit-cards")
+        # A row is told apart by a hairline under it and a tint under the pointer: no zebra.
+        rules = page.evaluate(
+            "() => [...document.querySelectorAll('.audit-event')].map("
+            "e => [getComputedStyle(e.firstElementChild).borderBottomWidth,"
+            " getComputedStyle(e).backgroundColor])")
+        assert rules and all(w == "1px" and bg == "rgba(0, 0, 0, 0)" for w, bg in rules), rules[:2]
         heights = _heights(page, ".audit-event__row")
         assert len(heights) == 50 and all(ROW_PX <= h <= ROW_PX + 6 for h in heights), heights[:3]
         ages = _styles(page, ".audit-event__when .time-value__age")
@@ -387,7 +392,9 @@ def test_filter_chips_and_the_search_field_are_control_height_with_the_strong_ed
         track = _styles(page, ".filter-bar__chips")
         assert len(track) == 1 and abs(track[0]["height"] - CONTROL_PX) <= 0.5, track
         chips = _styles(page, ".filter-bar__chips .filter-chip")
-        assert len(chips) == 7 and all(abs(c["height"] - CONTROL_PX) <= 0.5 for c in chips), chips
+        # A chip fills the track inside its 3px padding, so the selected one is centred.
+        assert len(chips) == 7 and all(
+            abs(c["height"] - (CONTROL_PX - 6)) <= 0.5 for c in chips), chips
         # The current chip keeps a non-colour cue besides its fill.
         current = page.locator(".filter-bar__chips .filter-chip--current")
         assert current.count() == 1 and current.get_attribute("aria-current") is not None

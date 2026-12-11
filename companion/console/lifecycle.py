@@ -18,6 +18,7 @@ Security invariants:
 import contextlib
 import datetime
 import json
+import re
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
@@ -377,6 +378,17 @@ def _page_number(raw):
     return max(1, int(text))
 
 
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+# A search reads the newest events of its chip up to this many, so a page stays quick.
+SEARCH_SCAN = 2000
+
+
+def _search_text(raw):
+    """The requested search: control characters dropped, white space collapsed and
+    the text cut to what the field allows."""
+    return " ".join(_CONTROL_CHARS.sub(" ", raw).split())[:audit_page.MAX_SEARCH_CHARS]
+
+
 _CO_MANAGER_ACTIONS = (fleet_db.ACTION_CO_MANAGER_ADD, fleet_db.ACTION_CO_MANAGER_REMOVE)
 
 
@@ -410,31 +422,50 @@ def _event(conn, row):
         note=_co_manager_note(conn, row))
 
 
-def build_audit_view(state_dir, category, requested_page):
-    """The `AuditView` for a category chip and page; a page past the end
-    falls back to the last page."""
+def _searched(conn, category, query, requested_page):
+    """(events of the page, matches, page) of a search over the newest events of
+    `category`; a page past the end falls back to the last page."""
+    needle = query.casefold()
+    matched = [
+        event for event in (
+            _event(conn, row) for row in fleet_db.list_audit(conn, category, SEARCH_SCAN, 0))
+        if audit_page.matches(event, needle)]
+    last_page = max(1, -(-len(matched) // audit_page.PAGE_SIZE))
+    page = min(requested_page, last_page)
+    start = (page - 1) * audit_page.PAGE_SIZE
+    return tuple(matched[start:start + audit_page.PAGE_SIZE]), len(matched), page
+
+
+def build_audit_view(state_dir, category, requested_page, query=""):
+    """The `AuditView` for a category chip, a search text and a page; a page past
+    the end falls back to the last page."""
     conn = fleet_db.connect(state_dir)
     try:
-        total = fleet_db.count_audit(conn, category)
-        last_page = max(1, -(-total // audit_page.PAGE_SIZE))
-        page = min(requested_page, last_page)
-        rows = fleet_db.list_audit(
-            conn, category, audit_page.PAGE_SIZE, (page - 1) * audit_page.PAGE_SIZE)
-        events = tuple(_event(conn, row) for row in rows)
+        overall = fleet_db.count_audit(conn, category)
+        if query:
+            events, total, page = _searched(conn, category, query, requested_page)
+        else:
+            total = overall
+            last_page = max(1, -(-total // audit_page.PAGE_SIZE))
+            page = min(requested_page, last_page)
+            rows = fleet_db.list_audit(
+                conn, category, audit_page.PAGE_SIZE, (page - 1) * audit_page.PAGE_SIZE)
+            events = tuple(_event(conn, row) for row in rows)
     finally:
         conn.close()
     return audit_page.AuditView(
         events=events, category=category, total=total, page=page,
-        now=datetime.datetime.now(datetime.timezone.utc))
+        now=datetime.datetime.now(datetime.timezone.utc), query=query, overall=overall)
 
 
 def handle_audit_get(h, m):
     from companion.console import routes as console_routes
     category = _category(_query_value(h, audit_page.CATEGORY_QUERY))
     page = _page_number(_query_value(h, audit_page.PAGE_QUERY))
+    query = _search_text(_query_value(h, audit_page.SEARCH_QUERY))
     return h._console_page(
         console_routes.AUDIT_ROUTE, None,
-        lambda: audit_page.render(build_audit_view(h.args.state_dir, category, page)))
+        lambda: audit_page.render(build_audit_view(h.args.state_dir, category, page, query)))
 
 
 ROUTES = (

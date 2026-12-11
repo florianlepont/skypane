@@ -77,6 +77,7 @@ OPENING_HEADER_SELECTORS = (".dashboard-main[data-page-open] > .page-header",)
 OPENING_BLOCK_SELECTORS = (
     ".dashboard-main[data-page-open] > .filter-bar",
     ".dashboard-main[data-page-open] > .filter-bar__chips",
+    ".dashboard-main[data-page-open] > .audit-toolbar",
     ".dashboard-main[data-page-open] > .home-facts",
     ".dashboard-main[data-page-open] > .users-section",
     ".dashboard-main[data-page-open] > .components-index",

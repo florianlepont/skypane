@@ -69,8 +69,10 @@ def test_rows_are_compact_expand_and_never_overflow(
             "() => document.querySelector('.audit-event details').open")
         detail = first.locator(".audit-event__detail")
         assert detail.is_visible()
+        # The Console leaves out what the row already shows (the date and the author).
+        repeated = ("Exact date", "Author") if on_console_desktop(page) else ()
         for label in ("Target", "From", "Exact date", "Author"):
-            assert first.locator("dt", has_text=label).is_visible()
+            assert first.locator("dt", has_text=label).is_visible() == (label not in repeated)
         box = detail.bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= viewport["width"]
         assert _no_sideways_scroll(page)
@@ -79,9 +81,12 @@ def test_rows_are_compact_expand_and_never_overflow(
         # The Console draws a chip as a 28px label and a pager link as a 28px control; their
         # 44px hit area is under a coarse pointer only.
         chip = ".filter-chip" if on_console_desktop(page) else ".filter-chip__box"
+        # A chip is the 24px left inside its 30px track, so the selected one is centred.
         floor = 28 if on_console_desktop(page) else MIN_TAP_PX
-        for selector in (".filter-bar__chips--links " + chip, ".audit-pager .text-link"):
-            assert page.locator(selector).first.bounding_box()["height"] >= floor
+        chip_floor = 24 if on_console_desktop(page) else MIN_TAP_PX
+        for selector, minimum in ((".filter-bar__chips--links " + chip, chip_floor),
+                                  (".audit-pager .text-link", floor)):
+            assert page.locator(selector).first.bounding_box()["height"] >= minimum
     finally:
         context.close()
 
