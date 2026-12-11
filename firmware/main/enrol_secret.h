@@ -33,3 +33,19 @@ esp_err_t fp_enrol_secret_load(char *out, size_t cap);
  * Never logs a credential value — only which key was missing or
  * invalid. */
 esp_err_t fp_device_creds_load(fp_device_creds_t *out);
+
+/* Reads only the Wi-Fi part of the secret partition, so a frame prepared
+ * with no network (enrol_secret and api_base only) can still be told
+ * apart from a broken one. *state is FP_SECRET_NET_ABSENT when the
+ * wifi_ssid key does not exist (out zeroed), FP_SECRET_NET_VALID when the
+ * SSID, password and static-IP set all pass their creds.h validators
+ * (out->ssid, pass and the static-IP fields filled, api_base left empty),
+ * and FP_SECRET_NET_INVALID otherwise (out zeroed). Returns an error only
+ * when the partition itself cannot be opened. Never writes the partition
+ * and never logs a value, only which key failed. */
+esp_err_t fp_secret_net_load(fp_device_creds_t *out, fp_secret_net_t *state);
+
+/* Reads the API base alone from the secret partition into out (cap at
+ * least 128): ESP_OK when present and non-empty, FP_ERR_CONFIG otherwise.
+ * The scheme policy stays with api_client.c. */
+esp_err_t fp_api_base_load(char *out, size_t cap);

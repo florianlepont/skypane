@@ -143,3 +143,95 @@ esp_err_t fp_device_creds_load(fp_device_creds_t *out)
     memset(api_base, 0, sizeof(api_base));
     return ESP_OK;
 }
+
+static fp_secret_net_t read_secret_net(fp_device_creds_t *out,
+                                       const char **bad_key)
+{
+    char ip[16] = {0}, mask[16] = {0}, gw[16] = {0}, dns[16] = {0};
+    esp_err_t rerr = fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION,
+                                         FP_NVS_WIFI_SSID, out->ssid,
+                                         sizeof(out->ssid));
+    if (rerr == ESP_ERR_NVS_NOT_FOUND) {
+        return FP_SECRET_NET_ABSENT;
+    }
+    if (rerr != ESP_OK || !fp_wifi_ssid_valid(out->ssid)) {
+        *bad_key = FP_NVS_WIFI_SSID;
+        return FP_SECRET_NET_INVALID;
+    }
+    /* Same rule as fp_device_creds_load(): an open network is provisioned
+     * as "", so a missing password key is a defect, never an open network. */
+    rerr = fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_WIFI_PASS,
+                               out->pass, sizeof(out->pass));
+    if (rerr != ESP_OK || !fp_wifi_pass_valid(out->pass)) {
+        *bad_key = FP_NVS_WIFI_PASS;
+        return FP_SECRET_NET_INVALID;
+    }
+    (void)fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_STATIC_IP, ip,
+                              sizeof(ip));
+    (void)fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_STATIC_MASK,
+                              mask, sizeof(mask));
+    (void)fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_STATIC_GW, gw,
+                              sizeof(gw));
+    (void)fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_STATIC_DNS,
+                              dns, sizeof(dns));
+    if (!fp_static_ip_set_valid(ip, mask, gw, dns)) {
+        *bad_key = "static_ip_set";
+        return FP_SECRET_NET_INVALID;
+    }
+    out->has_static = ip[0] != 0;
+    if (out->has_static) {
+        strlcpy(out->ip, ip, sizeof(out->ip));
+        strlcpy(out->mask, mask, sizeof(out->mask));
+        strlcpy(out->gw, gw, sizeof(out->gw));
+        strlcpy(out->dns, dns, sizeof(out->dns));
+    }
+    return FP_SECRET_NET_VALID;
+}
+
+esp_err_t fp_secret_net_load(fp_device_creds_t *out, fp_secret_net_t *state)
+{
+    if (!out || !state) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    memset(out, 0, sizeof(*out));
+    *state = FP_SECRET_NET_INVALID;
+    esp_err_t err = nvs_flash_init_partition(FP_NVS_SECRET_PARTITION);
+    if (err != ESP_OK) {
+        return err;
+    }
+    const char *bad_key = NULL;
+    *state = read_secret_net(out, &bad_key);
+    nvs_flash_deinit_partition(FP_NVS_SECRET_PARTITION);
+    if (*state != FP_SECRET_NET_VALID) {
+        memset(out, 0, sizeof(*out));
+    }
+    if (*state == FP_SECRET_NET_INVALID) {
+        ESP_LOGE(TAG, "provisioned network invalid (%s); re-provision with "
+                      "firmware/provision.sh",
+                 bad_key ? bad_key : FP_NVS_WIFI_SSID);
+    }
+    return ESP_OK;
+}
+
+esp_err_t fp_api_base_load(char *out, size_t cap)
+{
+    if (!out || cap < 128) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    out[0] = 0;
+    esp_err_t err = nvs_flash_init_partition(FP_NVS_SECRET_PARTITION);
+    if (err != ESP_OK) {
+        return FP_ERR_CONFIG;
+    }
+    err = fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_API_BASE, out,
+                              cap);
+    nvs_flash_deinit_partition(FP_NVS_SECRET_PARTITION);
+    if (err != ESP_OK || out[0] == 0) {
+        out[0] = 0;
+        ESP_LOGE(TAG, "provisioned credential missing or invalid (%s); "
+                      "re-provision with firmware/provision.sh",
+                 FP_NVS_API_BASE);
+        return FP_ERR_CONFIG;
+    }
+    return ESP_OK;
+}

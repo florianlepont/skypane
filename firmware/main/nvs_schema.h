@@ -53,6 +53,14 @@
  * loss or a brownout. */
 #define FP_NVS_DIAG_RING "diag_ring"
 
+/* The setup-mode entry state (setup_gate.h): automatic windows used since
+ * the last check-in, the association-failure streak, when the last window
+ * opened and the timer sleep since. A versioned, CRC-checked blob in NVS so
+ * a battery swap cannot reset the budget; a bad blob reads as a spent
+ * budget, so only the setup key opens the access point until the next
+ * check-in. */
+#define FP_NVS_SETUP_AUTO "setup_auto"
+
 /* The version an in-progress or just-completed OTA trial is attempting,
  * set by ota.c before the download begins and read back after a restart
  * (fp_ota_boot_check) to classify what happened across it: trial,

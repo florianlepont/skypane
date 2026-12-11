@@ -8,10 +8,13 @@
  * does not re-derive the rules itself. The API base's scheme policy
  * (https-only in production, unless CONFIG_SKYPANE_ALLOW_HTTP) is
  * validated separately, by api_client.c's api_base_get() through
- * fp_url_valid() — not repeated here. */
+ * fp_url_valid() — not repeated here. fp_net_plan() below orders the
+ * networks a wake tries, from the secret partition and from the networks
+ * entered on the setup page, with the same validators. */
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 
 /* Every credential fp_device_creds_load (enrol_secret.h) reads from the
  * secret NVS partition. has_static is false whenever no static-IP set is
@@ -47,3 +50,62 @@ bool fp_ipv4_valid(const char *s);
  * on safely. */
 bool fp_static_ip_set_valid(const char *ip, const char *mask, const char *gw,
                             const char *dns);
+
+/* One network the frame may join: ssid NULL means "no such network".
+ * Neither pointer is copied by fp_net_plan(); the entries it returns
+ * point at the caller's buffers. */
+typedef struct {
+    const char *ssid;
+    const char *pass;
+} fp_net_ref_t;
+
+/* Where a network came from. The candidate is the network last entered
+ * on the setup page and not yet proven by a check-in; the known-good one
+ * is the last phone-entered network that was; the secret one is what
+ * firmware/provision.sh wrote, read only, never changed by the
+ * application. */
+typedef enum {
+    FP_NET_SRC_CANDIDATE = 0,
+    FP_NET_SRC_KNOWN_GOOD,
+    FP_NET_SRC_SECRET,
+} fp_net_source_t;
+
+/* What the secret partition holds for the Wi-Fi keys: no wifi_ssid key at
+ * all (a frame prepared from the console), a valid SSID and password, or
+ * keys present but failing the validators above (a provisioning defect). */
+typedef enum {
+    FP_SECRET_NET_ABSENT = 0,
+    FP_SECRET_NET_VALID,
+    FP_SECRET_NET_INVALID,
+} fp_secret_net_t;
+
+typedef struct {
+    fp_net_source_t source;
+    const char *ssid;
+    const char *pass;
+    bool use_static; /* apply the secret partition's static-IP set */
+} fp_net_try_t;
+
+#define FP_NET_MAX_TRIES 3
+
+typedef enum {
+    FP_NET_READY = 0,       /* at least one network to try */
+    FP_NET_NEEDS_SETUP,     /* nothing to try and nothing provisioned */
+    FP_NET_CONFIG_ERROR,    /* nothing to try, provisioned keys invalid */
+} fp_net_state_t;
+
+/* Orders the networks one wake tries: the candidate (pass it only on the
+ * wake that tests it), then the known-good network, then the secret
+ * network. An entry whose SSID or password fails the validators is
+ * skipped as if absent. An entry with the same SSID and password as an
+ * earlier one is not tried twice; when that duplicate is the secret
+ * network, the earlier entry takes its static-IP set, since the set
+ * belongs to that network. Writes up to FP_NET_MAX_TRIES entries to out
+ * and their count to *n_out. A secret network that is present but invalid
+ * does not stop a valid overlay network from being tried. NULL out or
+ * n_out gives FP_NET_CONFIG_ERROR with nothing written. */
+fp_net_state_t fp_net_plan(const fp_net_ref_t *candidate,
+                           const fp_net_ref_t *known_good,
+                           fp_secret_net_t secret_state,
+                           const fp_net_ref_t *secret, bool secret_static,
+                           fp_net_try_t out[FP_NET_MAX_TRIES], size_t *n_out);
