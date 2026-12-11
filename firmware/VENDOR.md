@@ -121,7 +121,8 @@ Files in `firmware/` that are not vendored from upstream at all:
   image automatically on a CMake reconfigure.
 - `main/creds.h` / `main/creds.c` — pure (no ESP-IDF, no I/O,
   host-compilable) validators for the Wi-Fi SSID/password, a dotted-quad
-  IPv4 address, and the all-or-nothing static-IP set; `main/enrol_secret.c`
+  IPv4 address, and the all-or-nothing static-IP set, plus the order in
+  which a wake tries its networks (`fp_net_plan`); `main/enrol_secret.c`
   calls these, it does not re-derive the rules itself.
 - `main/battery_math.h` / `main/battery_math.c` — a pure, saturating
   divider-ratio conversion and sample-averaging helper (no I/O, no
@@ -201,6 +202,12 @@ Files in `firmware/` that are not vendored from upstream at all:
   (`diag_ring`) in the default NVS namespace, and the snapshot each display
   request's `X-Diag` is built from; flash is written only after an abnormal
   reset, a failed wake, or once to clear what a delivered report carried.
+- `main/setup_gate.h` / `main/setup_gate.c` — new files of this project:
+  the pure rule for when the frame may open its Wi-Fi setup access point
+  on its own (no network at all, or association failures in a row, within
+  a spacing and a total budget reset by a check-in) and the versioned,
+  CRC-checked blob (`setup_auto`) it is kept in, tested on the host
+  (`tests/test_setup_gate.c`).
 - `main/wake_record.h` / `main/wake_record.c` — new files of this
   project: the RTC-memory holder of the previous-wake record (survives
   deep sleep, never touches flash).
