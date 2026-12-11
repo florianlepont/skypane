@@ -799,6 +799,23 @@ def test_the_battery_page_is_flat_with_a_big_level_a_short_table_and_dated_ticks
     assert shape["edges"][0] == shape["edges"][1], shape
 
 
+def test_the_install_question_dialog_is_compact_and_lives_in_the_console_shell(new_context, rig):
+    with console_page(new_context, rig.server, _versions(rig), WIDE) as page:
+        page.locator(".update-cta button[type=submit]").first.click()
+        dialog = page.locator("dialog.question-dialog[open]")
+        dialog.wait_for(state="visible")
+        found = dialog.evaluate("""d => { const s = getComputedStyle(d);
+            const names = [...d.querySelectorAll('.modal__actions button')].map(b => b.textContent.trim());
+            return {inShell: !!d.closest('.dashboard-shell--console'), width: parseFloat(s.width),
+                    radius: parseFloat(s.borderTopLeftRadius), shadow: s.boxShadow,
+                    title: parseFloat(getComputedStyle(d.querySelector('.modal__title')).fontSize),
+                    height: d.querySelector('.modal__actions button').getBoundingClientRect().height,
+                    names}; }""")
+        assert found["inShell"] and abs(found["width"] - 400) <= 1, found
+        assert found["title"] == 16 and abs(found["height"] - 30) <= 1, found
+        assert found["names"] == ["Cancel", "Install"], found
+
+
 _OTHER_FACTS = """() => {
   const vis = e => e.getClientRects().length > 0;
   const facts = [...document.querySelectorAll('.fleet-other__facts .row')].filter(vis);
