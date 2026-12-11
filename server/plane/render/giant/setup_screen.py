@@ -45,19 +45,14 @@ PAGE_LABEL = "Page"
 PORTRAIT_LINES = (
     "Scannez ce code avec l'appareil",
     "photo de votre téléphone.",
-    "Une page s'ouvre : choisissez votre box.",
     "",
-    "Scan this code with your phone camera,",
-    "then choose your home network.",
+    "Scan this code with your phone camera.",
 )
 LANDSCAPE_LINES = (
     "Scannez ce code avec",
     "l'appareil photo du téléphone.",
-    "Une page s'ouvre : choisissez",
-    "votre box.",
     "",
-    "Scan with your phone camera,",
-    "then choose your home network.",
+    "Scan with your phone camera.",
 )
 
 
