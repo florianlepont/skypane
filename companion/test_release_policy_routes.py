@@ -263,7 +263,7 @@ def test_cancelling_the_promotion_clears_it_in_one_click_and_is_audited(rig):
     assert rps.policy_of(server.state_dir)["recommended"] is None
     rows = _rows(server, "release.recommend_clear")
     assert [row["outcome"] for row in rows] == ["ok"]
-    assert "Promotion cancelled" in _flash_page(server, admin, headers)
+    assert "Promotion stopped" in _flash_page(server, admin, headers)
 
 
 def test_cancelling_when_nothing_is_promoted_is_not_an_error(rig):
@@ -271,7 +271,7 @@ def test_cancelling_when_nothing_is_promoted_is_not_an_error(rig):
     status, headers, _body = fx.post(server, admin, card.CLEAR_ROUTE, {})
     assert status == 303
     assert [row["outcome"] for row in _rows(server, "release.recommend_clear")] == ["ok"]
-    assert "Promotion cancelled" in _flash_page(server, admin, headers)
+    assert "Promotion stopped" in _flash_page(server, admin, headers)
 
 
 # --- pause ----------------------------------------------------------------------------

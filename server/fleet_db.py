@@ -1302,6 +1302,20 @@ def list_audit(
     ))
 
 
+def list_release_events(
+    conn: sqlite3.Connection, hardware_type: str, actions: tuple[str, ...], limit: int
+) -> list[sqlite3.Row]:
+    """The successful release-policy events of `actions` on one hardware type,
+    newest first: when, who and the event's detail."""
+    marks = ", ".join("?" for _ in actions)
+    return list(conn.execute(
+        "SELECT ts, actor_label, action, detail FROM audit_log WHERE target_type = 'release' "
+        "AND target_id = ? AND outcome = 'ok' AND action IN (" + marks + ") "
+        "ORDER BY ts DESC, id DESC LIMIT ?",
+        (hardware_type, *actions, int(limit)),
+    ))
+
+
 def count_audit(conn: sqlite3.Connection, category: str) -> int:
     where, params = _audit_where(category)
     row = conn.execute("SELECT count(*) FROM audit_log" + where, params).fetchone()

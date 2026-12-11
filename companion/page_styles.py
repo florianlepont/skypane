@@ -26,7 +26,7 @@ _EXACT = {
     "/account": ("admin",),
     "/users": ("admin", "console", "console-lists"),
     "/audit": ("admin", "console", "console-lists"),
-    "/console/versions": ("admin", "console"),
+    "/console/versions": ("admin", "console", "console-lists"),
     "/update": ("admin", "console"),
     "/update-settings": ("admin",),
     "/frame-settings": ("admin",),

@@ -284,7 +284,7 @@ def test_pause_and_cancel_promotion_are_one_click_forms_with_the_token(rig):
     root = _root(_page(server, admin))
     pause = _forms(root, card.PAUSE_ROUTE)[0]
     clear = _forms(root, card.CLEAR_ROUTE)[0]
-    assert _button_texts(pause) == ["Pause"] and _button_texts(clear) == ["Cancel promotion"]
+    assert _button_texts(pause) == ["Pause"] and _button_texts(clear) == ["Stop promotion"]
     for form in (pause, clear):
         assert form.find("input", attrs={"name": "csrf_token"})
         assert form.find("input", attrs={"name": "hardware_type", "value": SIM})
@@ -510,10 +510,10 @@ def test_the_french_page_has_no_english_leftover_in_the_card(rig):
     text = root.select_one(".release-policy").text()
     for french in ("Déploiement en cours", "cadres à jour", "à jour", "en attente",
                    "en erreur", "Politique de version", "Promue", "Note pour les propriétaires",
-                   "Version critique", "Disjoncteur", "Mettre en pause", "Annuler la promotion"):
+                   "Version critique", "Disjoncteur", "Mettre en pause", "Arrêter la promotion"):
         assert french in text, french
     for english in ("Rollout", "frames up to date", "Release policy", "Owner note",
-                    "Critical release", "Breaker", "Cancel promotion", "waiting", "in error"):
+                    "Critical release", "Breaker", "Stop promotion", "waiting", "in error"):
         assert english not in text, english
     assert re.search(r"72\sh\s·\s0/2\spropriétaires\sen échec", text)
     assert " :" not in text.replace(" :", "")
