@@ -113,6 +113,16 @@ MESSAGES = {
     "admin_lifecycle.filter_events": "Filtrer les événements",
     "admin_lifecycle.n_events": "%d événements",
     "admin_lifecycle.one_event": "1 événement",
+    "admin_lifecycle.n_events_of": "%d événements sur %d",
+    "admin_lifecycle.one_event_of": "1 événement sur %d",
+    "admin_lifecycle.search_events": "Rechercher dans l’activité",
+    "admin_lifecycle.search_events_placeholder": "Utilisateur, cadre, action…",
+    "admin_lifecycle.day_today": "Aujourd’hui",
+    "admin_lifecycle.day_yesterday": "Hier",
+    "admin_lifecycle.no_event_matches_search": "Aucun événement pour «\u00a0%s\u00a0»",
+    "admin_lifecycle.no_event_matches_search_body":
+        "Essayez un autre nom, une autre adresse ou un autre mot, ou effacez la recherche.",
+    "admin_lifecycle.clear_search": "Effacer la recherche",
     "admin_lifecycle.nothing_recorded_yet": "Rien d’enregistré pour l’instant",
     "admin_lifecycle.actions_such_as_pairing_role_changes_and_releases":
         "Les actions comme l’association, les changements de rôle et les versions "

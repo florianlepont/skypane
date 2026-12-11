@@ -4,20 +4,24 @@ events with filter chips and pagination.
 
 Pure markup: it takes an `AuditView` and reads nothing else. Each event is a
 compact row (when, who, action, outcome) whose native <details> chevron
-reveals target, source address, exact date, author and reason. Rows carry
+reveals target, source address, exact date, author and reason. From 960px
+the Console adds a search field (a GET form, so the address carries the
+text), a heading for each day, the target beside the action, and shows an
+outcome only when it is not a success. Rows carry
 display text only (actor, plain-language action label, target, outcome,
 source address); the stored `detail` JSON is never rendered, and the audit
 store cannot hold a code, guess or secret. A co-manager row also carries the
 person's e-mail and a reason key picked from a fixed whitelist by the caller;
 a reason outside the whitelist shows a generic label. Every value is
 HTML-escaped.
-There is no form and no button on this page.
+The only form is the Console's search; nothing on the page changes anything.
 """
 import datetime
+import urllib.parse
 from typing import NamedTuple
 
 from companion import i18n
-from companion.ui import filter as ui_filter, time as ui_time
+from companion.ui import console_only, filter as ui_filter, time as ui_time
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -26,6 +30,8 @@ from companion.ui.base import lazy_ui_components as _ui
 PAGE_SIZE = 50
 CATEGORY_QUERY = "category"
 PAGE_QUERY = "page"
+SEARCH_QUERY = "q"
+MAX_SEARCH_CHARS = 60
 
 _COL_WHEN = i18n.msg("admin_lifecycle.when", "When")
 _COL_WHO = i18n.msg("admin_lifecycle.who", "Who")
@@ -153,6 +159,18 @@ _CHIPS_LABEL = i18n.msg("admin_lifecycle.filter_events", "Filter events")
 _COUNT_MANY = i18n.msg("admin_lifecycle.n_events", "%d events")
 _COUNT_ONE = i18n.msg("admin_lifecycle.one_event", "1 event")
 _NO_TARGET = "-"
+_COUNT_OF = i18n.msg("admin_lifecycle.n_events_of", "%d of %d events")
+_COUNT_OF_ONE = i18n.msg("admin_lifecycle.one_event_of", "1 of %d events")
+_SEARCH_LABEL = i18n.msg("admin_lifecycle.search_events", "Search events")
+_SEARCH_PLACEHOLDER = i18n.msg(
+    "admin_lifecycle.search_events_placeholder", "User, frame, action…")
+_TODAY = i18n.msg("admin_lifecycle.day_today", "Today")
+_YESTERDAY = i18n.msg("admin_lifecycle.day_yesterday", "Yesterday")
+_NO_MATCH_HEADING = i18n.msg("admin_lifecycle.no_event_matches_search", "No event matches “%s”")
+_NO_MATCH_BODY = i18n.msg(
+    "admin_lifecycle.no_event_matches_search_body",
+    "Try another name, address or word, or clear the search.")
+_CLEAR_SEARCH = i18n.msg("admin_lifecycle.clear_search", "Clear the search")
 
 _EMPTY_HEADING = i18n.msg("admin_lifecycle.nothing_recorded_yet", "Nothing recorded yet")
 _EMPTY_BODY = i18n.msg(
@@ -193,11 +211,16 @@ class AuditEvent(NamedTuple):
 
 
 class AuditView(NamedTuple):
+    """`total` counts the events the page lists across (those matching `query`
+    when there is one); `overall` counts the category's events whether or not
+    they match."""
     events: tuple
     category: str
     total: int
     page: int
     now: datetime.datetime
+    query: str = ""
+    overall: int = 0
 
 
 def actor_text(event):
@@ -218,6 +241,30 @@ def action_text(action):
     return i18n.t(ACTION_LABELS.get(action, _ACTION_OTHER))
 
 
+def target_text(event):
+    """The target as one short text: its name or address, else its stored id,
+    followed by the person of a co-manager row; "" when there is none."""
+    parts = []
+    if event.target_id is not None:
+        parts.append(event.target_primary or event.target_id)
+    texts = note_texts(event)
+    if texts is not None and texts[0]:
+        parts.append(texts[0])
+    return " · ".join(parts)
+
+
+def matches(event, needle):
+    """Whether `needle` (already case-folded) is in what the row shows: who, the
+    action, the target, its stored id, the person of a co-manager row, the source
+    address or the outcome word."""
+    texts = note_texts(event)
+    haystack = " ".join(filter(None, (
+        actor_text(event), action_text(event.action), event.target_primary,
+        event.target_id, texts[0] if texts else "", event.source_ip or "",
+        i18n.t(_OUTCOMES.get(event.outcome, _OUTCOME_FAILED)))))
+    return needle in haystack.casefold()
+
+
 def note_texts(event):
     """(person, reason) display texts of a co-manager row, or None."""
     if event.note is None:
@@ -229,11 +276,16 @@ def note_texts(event):
 
 def _when_html(event, now):
     seen = datetime.datetime.fromtimestamp(event.ts, datetime.timezone.utc)
+    full = ui_time.local_clock_text(seen, now_parsed=now)
+    clock = ui_time.local_clock_text(seen)
+    # An older event reads "D Mon HH:MM"; the Console shows the day as a heading
+    # and keeps the clock alone.
+    date = full[:-len(clock)] if full != clock and full.endswith(clock) else ""
     return (
-        '<span class="time-value">%s</span>'
+        '<span class="time-value">%s%s</span>'
         '<span class="time-value__age">%s</span>' % (
-            _esc(ui_time.local_clock_text(seen, now_parsed=now)),
-            ui_time.relative_time_html(seen.isoformat(), now.isoformat())))
+            '<span class="time-value__date">%s</span>' % _esc(date) if date else "",
+            _esc(clock), ui_time.relative_time_html(seen.isoformat(), now.isoformat())))
 
 
 def _exact_date_text(event):
@@ -266,7 +318,9 @@ def _outcome_html(event):
     label = _OUTCOMES.get(event.outcome, _OUTCOME_FAILED)
     # Imported on use: this page loads while the navigation is still importing.
     from companion.ui import components as ui_components
-    return ui_components.pill_html(i18n.t(label))
+    if event.outcome == "ok":
+        return ui_components.pill_html(i18n.t(label), extra_class="audit-outcome--ok")
+    return ui_components.pill_html(i18n.t(label), tone="warn", extra_class="audit-outcome--failed")
 
 
 def _detail_item(label, value_html, extra_class=""):
@@ -282,8 +336,8 @@ def _detail_html(event):
         *_target_id_item(event),
         _detail_item(_COL_FROM, '<span class="mono">%s</span>' % _esc(event.source_ip)
                      if event.source_ip else _esc(_NO_TARGET)),
-        _detail_item(_COL_EXACT, _esc(_exact_date_text(event))),
-        _detail_item(_COL_AUTHOR, _esc(actor_text(event))),
+        _detail_item(_COL_EXACT, _esc(_exact_date_text(event)), " audit-event__item--repeated"),
+        _detail_item(_COL_AUTHOR, _esc(actor_text(event)), " audit-event__item--repeated"),
     ]
     texts = note_texts(event)
     if texts is not None:
@@ -299,12 +353,56 @@ def _event_html(event, now):
         '<summary class="audit-event__row">'
         '<span class="audit-event__when">%s</span>'
         '<span class="audit-event__who">%s</span>'
-        '<span class="audit-event__action">%s</span>'
+        '<span class="audit-event__action">%s%s</span>'
         '<span class="audit-event__outcome">%s</span>%s</summary>%s</details></li>' % (
             _when_html(event, now), _esc(actor_text(event)),
-            _esc(action_text(event.action)), _outcome_html(event),
+            _esc(action_text(event.action)), _target_beside_html(event), _outcome_html(event),
             icon_html("icon-chevron-right", size=16, extra_class="audit-event__chevron"),
             _detail_html(event)))
+
+
+def _target_beside_html(event):
+    """The target after the action, in the Console only: what the row is about is
+    readable without opening it."""
+    text = target_text(event)
+    if not text:
+        return ""
+    return console_only.wrap_html("span", "audit-event__target", " · " + _esc(text))
+
+
+def _local_day(ts):
+    return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).astimezone(
+        ui_time.display_zone()).date()
+
+
+def _day_label(day, today):
+    """"Today · 11 Dec", "Yesterday · 10 Dec", then "9 Dec" (with the year when it
+    is not this year)."""
+    date = "%d %s" % (day.day, ui_time.month_abbr(day.month))
+    if day == today:
+        return "%s · %s" % (i18n.t(_TODAY), date)
+    if day == today - datetime.timedelta(days=1):
+        return "%s · %s" % (i18n.t(_YESTERDAY), date)
+    return date if day.year == today.year else "%s %d" % (date, day.year)
+
+
+def _day_heading_html(day, today):
+    return '<li class="audit-day" %s>%s</li>' % (
+        console_only.CONSOLE_ONLY_ATTRS, _esc(_day_label(day, today)))
+
+
+def _events_html(view):
+    """The rows, with a heading before the first row of each local day (the
+    Console shows the headings; the phone does not)."""
+    today = view.now.astimezone(ui_time.display_zone()).date()
+    parts, day = [], None
+    for event in view.events:
+        event_day = _local_day(event.ts)
+        if event_day != day:
+            day = event_day
+            parts.append(_day_heading_html(day, today))
+        parts.append(_event_html(event, view.now))
+    return "".join(parts)
 
 
 def _table_html(view):
@@ -313,18 +411,20 @@ def _table_html(view):
         for name, label in (
             ("when", _COL_WHEN), ("who", _COL_WHO), ("action", _COL_ACTION),
             ("outcome", _COL_OUTCOME)))
-    events = "".join(_event_html(event, view.now) for event in view.events)
+    events = _events_html(view)
     return (
         '<ul class="audit-cards"><li class="audit-head" aria-hidden="true">%s</li>%s</ul>' % (
             heads, events))
 
 
-def audit_href(category, page):
+def audit_href(category, page, query=""):
     """`/audit` with the non-default query values only."""
     from companion.console import routes as console_routes
     params = []
     if category != "all":
         params.append("%s=%s" % (CATEGORY_QUERY, category))
+    if query:
+        params.append("%s=%s" % (SEARCH_QUERY, urllib.parse.quote(query, safe="")))
     if page > 1:
         params.append("%s=%d" % (PAGE_QUERY, page))
     return console_routes.AUDIT_ROUTE + ("?" + "&".join(params) if params else "")
@@ -332,13 +432,32 @@ def audit_href(category, page):
 
 def _chips_html(view):
     return ui_filter.chip_links_html(
-        [(_esc(audit_href(key, 1)), i18n.t(label), key == view.category)
+        [(_esc(audit_href(key, 1, view.query)), i18n.t(label), key == view.category)
          for key, label in CATEGORY_CHIPS],
         i18n.t(_CHIPS_LABEL), tabs="audit")
 
 
-def _count_html(total):
-    text = i18n.t(_COUNT_ONE) if total == 1 else i18n.t(_COUNT_MANY) % total
+def _search_html(view):
+    """The Console's search: a GET form of its own, carrying the chip in force, so
+    the address holds both."""
+    from companion.console import routes as console_routes
+    carried = (
+        '<input type="hidden" name="%s" value="%s">' % (CATEGORY_QUERY, _esc(view.category))
+        if view.category != "all" else "")
+    field = ui_filter.server_search_html(
+        "audit-search", i18n.t(_SEARCH_LABEL), i18n.t(_SEARCH_PLACEHOLDER), SEARCH_QUERY,
+        view.query, audit_href(view.category, 1))
+    form = '<form class="audit-search" method="get" action="%s" role="search">%s%s</form>' % (
+        _esc(console_routes.AUDIT_ROUTE), carried, field)
+    return console_only.wrap_html("div", "audit-search-wrap", form)
+
+
+def _count_html(view):
+    if view.query:
+        text = (i18n.t(_COUNT_OF_ONE) % view.overall if view.total == 1
+                else i18n.t(_COUNT_OF) % (view.total, view.overall))
+    else:
+        text = i18n.t(_COUNT_ONE) if view.total == 1 else i18n.t(_COUNT_MANY) % view.total
     return '<p class="filter-bar__count" role="status">%s</p>' % _esc(text)
 
 
@@ -346,21 +465,32 @@ def _pager_html(view):
     links = []
     if view.page * PAGE_SIZE < view.total:
         links.append('<a class="text-link" rel="next" href="%s">%s</a>' % (
-            _esc(audit_href(view.category, view.page + 1)), _t(_OLDER)))
+            _esc(audit_href(view.category, view.page + 1, view.query)), _t(_OLDER)))
     if view.page > 1:
         links.append('<a class="text-link" rel="prev" href="%s">%s</a>' % (
-            _esc(audit_href(view.category, view.page - 1)), _t(_NEWER)))
+            _esc(audit_href(view.category, view.page - 1, view.query)), _t(_NEWER)))
     if not links:
         return ""
     return '<nav class="audit-pager" aria-label="%s">%s</nav>' % (
         _t(_PAGER_LABEL), "".join(links))
 
 
+def _empty_search_html(view):
+    heading = i18n.t(_NO_MATCH_HEADING) % view.query
+    body = i18n.t(_NO_MATCH_BODY)
+    clear = '<a class="text-link" href="%s">%s</a>' % (
+        _esc(audit_href(view.category, 1)), _t(_CLEAR_SEARCH))
+    return ui_filter.filter_empty_html(heading, body, clear, "")
+
+
 def render(view):
     """The Audit log page body (the shell supplies header and sub-nav)."""
-    parts = [_chips_html(view), _count_html(view.total)]
+    parts = ['<div class="audit-toolbar">%s%s</div>' % (_chips_html(view), _search_html(view)),
+             _count_html(view)]
     if not view.events:
-        if view.category == "all":
+        if view.query:
+            parts.append(_empty_search_html(view))
+        elif view.category == "all":
             parts.append(_ui().empty_state(
                 i18n.t(_EMPTY_HEADING), i18n.t(_EMPTY_BODY), compact=True))
         else:

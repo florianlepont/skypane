@@ -385,3 +385,4 @@ field keeps a visible boundary:
 - **A change.** A token changes in the sheet, the manifest, the two token tables here and the "as of" line of the skill
   together. A new component gets a sample on the Console components page in English and French and a row in the
   Components table.
+- **Activity page** (`/audit`, 960px and up): a search (GET `q`, over who, action, target, id, address, outcome; the newest 2000 events of the chip) sits right of the chips; rows are hairlines with a hover tint (no zebra), the target is grey beside the action, the outcome shows only for a failure, headings per local day ("Today · 11 Dec"), and the expanded detail is a flat line (Target, From, internal id; no repeated date or author).

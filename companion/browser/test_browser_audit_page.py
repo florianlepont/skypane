@@ -69,8 +69,10 @@ def test_rows_are_compact_expand_and_never_overflow(
             "() => document.querySelector('.audit-event details').open")
         detail = first.locator(".audit-event__detail")
         assert detail.is_visible()
+        # The Console leaves out what the row already shows (the date and the author).
+        repeated = ("Exact date", "Author") if on_console_desktop(page) else ()
         for label in ("Target", "From", "Exact date", "Author"):
-            assert first.locator("dt", has_text=label).is_visible()
+            assert first.locator("dt", has_text=label).is_visible() == (label not in repeated)
         box = detail.bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= viewport["width"]
         assert _no_sideways_scroll(page)

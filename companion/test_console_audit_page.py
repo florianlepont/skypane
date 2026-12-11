@@ -215,7 +215,9 @@ def test_the_page_is_read_only(rig):
     _append(server.state_dir, 3)
     html = _page(server, cookie)[2]
     body = html[html.index('<main'):html.index('</main>')]
-    assert "<form" not in body
+    # The only form is the search: a GET that changes nothing, with no button of its own.
+    forms = re.findall(r"<form[^>]*>", body)
+    assert len(forms) == 1 and 'method="get"' in forms[0] and 'role="search"' in forms[0], forms
     assert "<button" not in body
     audit_routes = [
         route for route in routes.ROUTES
@@ -475,3 +477,41 @@ def test_the_confirm_step_writes_no_audit_row(release_server):
         server, update_page.INSTALL_ROUTE, cookie, {"version": _OLDER})
     assert status == 200
     assert fx.audit_rows(server.state_dir, "release.install") == []
+
+
+def test_a_search_narrows_the_list_and_keeps_the_chip_and_the_text(rig):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 3, action="frame.register", target_id="d_aaaa1111")
+    _append(server.state_dir, 2, action="device.rename", target_id="d_bbbb2222")
+    html = _page(server, cookie, "?q=renamed")[2]
+    assert len(_rows(html)) == 2
+    assert re.search(r"2 of \d+ events", html)
+    assert 'name="q" value="renamed"' in html
+    # The pager and the chips carry the text.
+    assert "q=renamed" in html[html.index('data-tabs="audit"'):]
+
+
+def test_a_search_with_no_match_says_so_and_offers_to_clear(rig):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 2)
+    html = _page(server, cookie, "?q=zzz%3Cb%3E")[2]
+    assert not _rows(html)
+    assert "No event matches" in html and "zzz&lt;b&gt;" in html
+    assert 'href="/audit"' in html
+
+
+def test_a_search_text_is_cleaned_and_bounded(rig):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 1)
+    html = _page(server, cookie, "?q=" + "a%00%0a" * 100)[2]
+    value = re.search(r'name="q" value="([^"]*)"', html).group(1)
+    assert len(value) <= audit_page.MAX_SEARCH_CHARS and "\x00" not in value
+
+
+def test_events_are_grouped_under_a_heading_for_each_day(rig):
+    server, _seed, cookie = rig
+    _append(server.state_dir, 2, start=_FUTURE)
+    _append(server.state_dir, 2, start=_FUTURE - 3 * 86400)
+    html = _page(server, cookie)[2]
+    # The rig's own sign-in event may add a third day; the two seeded days are always there.
+    assert html.count('class="audit-day"') >= 2

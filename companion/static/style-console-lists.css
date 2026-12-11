@@ -406,8 +406,63 @@
     row-gap: 0;
   }
 
+  .dashboard-shell--console .audit-cards {
+    --audit-columns: 10rem minmax(0, 1fr) minmax(0, 2fr) auto 20px;
+  }
+
+  .dashboard-shell--console .audit-event {
+    border-bottom: 1px solid var(--console-line);
+  }
+
   .dashboard-shell--console .audit-event + .audit-event {
     border-top-width: 0;
+  }
+
+  .dashboard-shell--console .audit-event__row:hover {
+    background: var(--console-tint);
+  }
+
+  /* The day heading, the target beside the action and the outcome only when it failed. */
+  .dashboard-shell--console .audit-day {
+    display: block;
+    list-style: none;
+    padding: var(--space-md) var(--space-sm) var(--space-xs);
+    border-bottom: 1px solid var(--console-line-strong);
+    font-size: var(--font-caption-size);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .dashboard-shell--console .audit-event__target {
+    display: inline;
+    font-weight: 400;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .time-value__date,
+  .dashboard-shell--console .audit-head__cell--outcome,
+  .dashboard-shell--console .audit-outcome--ok {
+    display: none;
+  }
+
+  .dashboard-shell--console .audit-event__item--repeated {
+    display: none;
+  }
+
+  /* Search beside the filter chips. */
+  .dashboard-shell--console .audit-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm) var(--space-md);
+  }
+
+  .dashboard-shell--console .audit-search-wrap {
+    display: block;
+    flex: 0 1 20rem;
+    min-width: 12rem;
   }
 
   .dashboard-shell--console .audit-event__when {
@@ -434,10 +489,13 @@
   }
 
   .dashboard-shell--console .audit-event__detail {
-    margin: 0 0 var(--space-sm);
-    padding: var(--space-sm) var(--space-md);
-    background: var(--console-tint);
-    border-radius: var(--radius-control);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-lg);
+    margin: 0;
+    padding: 0 var(--space-sm) var(--space-sm) calc(10rem + var(--space-md) + var(--space-sm));
+    background: none;
+    border-radius: 0;
   }
 
   .dashboard-shell--console .audit-pager {
@@ -1022,7 +1080,6 @@
     .fleet-versions .update-hist__list > li:nth-child(even),
     .console-sample .group > .row:nth-child(even),
     .system-list > .system-list__row:nth-child(even),
-    .audit-cards > .audit-event:nth-child(odd),
     .airlines-missing__list > .airlines-missing__airline:nth-child(even)) {
     background: var(--console-zebra);
   }
