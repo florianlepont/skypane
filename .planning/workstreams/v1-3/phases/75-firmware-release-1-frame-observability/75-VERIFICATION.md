@@ -4,6 +4,36 @@ verified: 2026-12-11T21:00:00Z
 status: passed
 score: 2/4 success criteria met as written, 2/4 met with owner-accepted deviations
 requirements: [DIAG-02, DIAG-05]
+overrides_applied: 2
+overrides:
+  - criterion: 3
+    decision: "Energy bound closed by the owner without measurement (2026-12-11): the release also carries the energy bundle"
+  - criterion: 4
+    decision: "Release carries the energy bundle besides observability; soak shortened to a few hours (owner, 2026-12-11)"
+behavior_unverified: 1
+behavior_unverified_items:
+  - truth: "A frame whose update fails keeps its previous firmware, and a frame takes a promoted release through the recommended pointer on its own"
+    why_human: "Both frames installed fw-v1.2.3 by an administrator schedule before the promotion and no update failed; the first frame that is behind when a release is recommended will show it"
+covered_files:
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-01-PLAN.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-01-SUMMARY.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-02-PLAN.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-02-SUMMARY.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-03-PLAN.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-03-SUMMARY.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-04-PLAN.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-04-SUMMARY.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-05-PLAN.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-05-SUMMARY.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-06-PLAN.md
+  - .planning/workstreams/v1-3/phases/75-firmware-release-1-frame-observability/75-06-SUMMARY.md
+  - hardware/BRINGUP-LOG.md
+  - hardware/logs/xdiag-bench-ee04-2026-12-11.txt
+  - firmware/main/diag_format.c
+  - firmware/main/diag_ring.c
+  - firmware/main/diag_state.c
+  - server/diag_report.py
+  - hardware/wakeclaim.py
 ---
 
 # Phase 75 verification
