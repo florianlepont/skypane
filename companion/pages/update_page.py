@@ -18,7 +18,8 @@ import companion.firmware_frames as firmware_frames
 import companion.frame_state as frame_state
 import companion.i18n as i18n
 import companion.layout as layout
-from companion.ui import components as ui_components, console_only, segmented as ui_segmented
+from companion.ui import (
+    components as ui_components, console_only, segmented as ui_segmented, time as ui_time)
 from companion.layout import csrf_field, escape_html
 import companion.page_context as page_context
 import companion.wake as wake
@@ -52,6 +53,12 @@ HISTORY_HEADING_TEXT = i18n.msg("update.version_history", "Versions")
 # carries RUNNING_BADGE_TEXT.
 STATE_NEWEST_TEXT = i18n.msg("update.state_newest", "Newest")
 NOTES_TEXT = i18n.msg("update.notes_n", "Notes (%d)")
+# The Console's column heads over the list of versions and the label of its running-version row.
+COL_VERSION_TEXT = i18n.msg("update.col_version", "Version")
+COL_STATE_TEXT = i18n.msg("update.col_state", "State")
+COL_RELEASED_TEXT = i18n.msg("update.col_released", "Released")
+COL_NOTES_TEXT = i18n.msg("update.col_notes", "Notes")
+INSTALLED_SOFTWARE_LABEL = i18n.msg("update.installed_software", "Installed software")
 NO_VERSION_REPORTED_TEXT = i18n.msg(
     "update.no_version_reported_yet", "No version reported yet")
 
@@ -502,9 +509,14 @@ def _cta_up_to_date(view, now):
 
 
 def _cta_available(release, now, type_html="", wake=("", False)):
+    critical_html = (console_only.wrap_html(
+        "span", "update-cta__chip",
+        ui_components.pill_html(i18n.t(CRITICAL_CHIP_TEXT), tone="warn"))
+        if release.get("critical") else "")
     details = [
         _mono_html(release["version"]) + " · "
-        + _fill_html(RELEASED_AGO_TEMPLATE, _ago_html(release.get("released_at"), now))]
+        + _fill_html(RELEASED_AGO_TEMPLATE, _ago_html(release.get("released_at"), now))
+        + critical_html]
     note = _release_title(release)
     if note:
         details.append('<span class="update-cta__note">%s</span>' % escape_html(note))
@@ -568,13 +580,34 @@ def _cta_card_html(ctx, view, releases, next_wake_text, wake_held=False, console
         label_html = console_only.wrap_html(
             "span", "update-cta__label",
             escape_html(i18n.t(console_only.VERSIONS_SOFTWARE_LABEL)))
+    running_html = (_console_running_row_html(view, ctx.now)
+                    if console_state and tone != _CTA_TONE_OK else "")
     return (
         '<section class="update-cta update-cta--%s" aria-labelledby="update-cta-title">%s'
         '<div class="update-cta__row">%s<div class="update-cta__text">'
         '<h2 class="update-cta__title" id="update-cta-title">%s<span>%s</span></h2>%s</div>%s'
-        "</div></section>"
+        "</div>%s</section>"
     ) % (tone, heading_html, label_html, layout.icon_html(icon_id, size=22),
-         escape_html(i18n.t(headline)), details_html, action_block)
+         escape_html(i18n.t(headline)), details_html, action_block, running_html)
+
+
+def _console_running_row_html(view, now):
+    """The Console's line under an offer, a failure or a wait: what the frame runs now, and since
+    when (the offer itself is the band above)."""
+    running_version = view.get("running_version")
+    if not running_version:
+        return ""
+    running = next((release for release in view.get("releases") or []
+                    if release.get("running")), {})
+    installed_at = running.get("installed_now_at")
+    since = (" · " + _fill_html(INSTALLED_AGO_TEMPLATE, _ago_html(installed_at, now))
+             if installed_at else "")
+    return console_only.wrap_html(
+        "div", "update-cta__running",
+        '<span class="update-cta__running-key">%s</span><span>%s%s</span>'
+        '<span class="update-cta__running-state">%s</span>' % (
+            escape_html(i18n.t(INSTALLED_SOFTWARE_LABEL)), _running_line_html(view), since,
+            escape_html(i18n.t(RUNNING_BADGE_TEXT))))
 
 
 _DRAFT_SUFFIX = re.compile(r"\s*\((?:draft|wip)\b[^)]*\)\s*$", re.IGNORECASE)
@@ -639,11 +672,14 @@ def _versions_card_html(ctx, view, releases):
                     compact=True))
     offered = _newer_release_to_offer(view, releases)
     offered_version = offered["version"] if offered else None
+    columns = console_only.wrap_html("div", "update-hist__cols", "".join(
+        "<span>%s</span>" % escape_html(i18n.t(text)) for text in (
+            COL_VERSION_TEXT, COL_STATE_TEXT, COL_RELEASED_TEXT, COL_NOTES_TEXT)))
     return (
         '<section class="update-versions" aria-labelledby="update-versions-title">'
-        '<h2 class="update-hist__title" id="update-versions-title">%s</h2>'
+        '<h2 class="update-hist__title" id="update-versions-title">%s</h2>%s'
         '<ul class="update-hist__list">%s</ul></section>'
-    ) % (heading, "".join(
+    ) % (heading, columns, "".join(
         _history_row_html(release, view, ctx.now, offered_version, index == 0)
         for index, release in enumerate(releases)))
 
@@ -681,6 +717,16 @@ def _history_facts(release, now):
     return facts
 
 
+def _day_text(ts):
+    """"D Mon" in the frame's zone, "" when `ts` is missing or does not parse."""
+    parsed = ui_time.parse_iso(ts) if ts else None
+    if parsed is None:
+        return ""
+    local = (parsed if parsed.tzinfo else parsed.replace(tzinfo=ui_time.ZoneInfo("UTC"))
+             ).astimezone(ui_time.display_zone())
+    return "%d %s" % (local.day, ui_time.month_abbr(local.month))
+
+
 def _history_row_html(release, view, now, offered_version, newest):
     """One release as a flat list row: a status dot, the version with its
     chip over a line of facts and, for a rollback, the quiet action. Notes sit
@@ -704,10 +750,14 @@ def _history_row_html(release, view, now, offered_version, newest):
     head_html = (
         '<span class="update-item__dot"></span>'
         '<span class="update-item__text"><span class="update-item__head">'
-        '<span class="update-item__version mono">%s</span>%s</span>'
-        '<span class="update-item__meta">%s%s</span></span>'
+        '<span class="update-item__version mono">%s</span>'
+        '<span class="update-item__chips">%s</span></span>'
+        '<span class="update-item__meta"><span class="update-item__when">%s</span>%s%s</span></span>'
     ) % (escape_html(release.get("version")), _status_chip_html(release, newest),
-         " · ".join(_history_facts(release, now)), notes_count_html)
+         " · ".join(_history_facts(release, now)),
+         console_only.wrap_html(
+             "span", "update-item__day", escape_html(_day_text(release.get("released_at")))),
+         notes_count_html)
     if notes:
         row_html = (
             '<details class="update-item__details"><summary class="update-item__summary">'
