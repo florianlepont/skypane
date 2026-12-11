@@ -104,6 +104,26 @@ replace theirs.
 
 `server/test_setup_screen_agreement.py` checks both hashes.
 
+### `main/dns_server.c` / `main/dns_server.h`
+
+- **Upstream:** ESP-IDF v5.3.1,
+  `examples/protocols/http_server/captive_portal/components/dns_server/`
+  (`dns_server.c`, `include/dns_server.h`): the wildcard DNS of the
+  captive-portal example, which answers every A query with the access
+  point's address so a phone's connectivity check reaches the setup page.
+- **Licence:** Unlicense OR CC0-1.0, Copyright Espressif Systems; no notice
+  is required.
+- **Upstream hashes:** `dns_server.c` `3518fb31750735e0b1e74fd423b96eeed53fa98c9757e38af43328445919a001`,
+  `dns_server.h` `8d5ce968858b3331feec73fd088eebb9734c06f5013847886ba5c16e7301a9a3`
+  (the header is kept byte for byte).
+- **Local modifications (`dns_server.c` only):** the question name is parsed
+  within the received request (a label past its end, a label over 63 bytes
+  or a compression pointer is refused, where upstream read past the
+  buffer); at most four questions; each question and answer advances its
+  own pointer (upstream answered every question at the first one's
+  offset); the tag is `fp_dns` and the per-packet lines are debug level.
+- **Use:** `main/wifi_setup.c`, during a setup window only.
+
 ## Original To This Repository
 
 Files in `firmware/` that are not vendored from upstream at all:
