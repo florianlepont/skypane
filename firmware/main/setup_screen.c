@@ -16,7 +16,7 @@
 #include "setup_screen_mask.h"
 #endif
 
-/* Both QR codes stay at or below version 4, so their buffers are small
+/* The join QR code stays at or below version 4, so its buffers are small
  * enough for the stack. */
 #define SETUP_QR_MAX_VERSION 4
 
@@ -27,9 +27,9 @@ _Static_assert(FP_SETUP_MASK_Y + FP_SETUP_MASK_H <= FP_FAULT_SCREEN_HEIGHT,
 _Static_assert(FP_SETUP_JOIN_QR_X + (FP_SETUP_JOIN_QR_MODULES + 8) *
                        FP_SETUP_JOIN_QR_MODULE_PX <= FP_FAULT_SCREEN_WIDTH,
                "join QR exceeds screen width");
-_Static_assert(FP_SETUP_ADDR_QR_Y + (FP_SETUP_ADDR_QR_MODULES + 8) *
-                       FP_SETUP_ADDR_QR_MODULE_PX <= FP_FAULT_SCREEN_HEIGHT,
-               "address QR exceeds screen height");
+_Static_assert(FP_SETUP_JOIN_QR_Y + (FP_SETUP_JOIN_QR_MODULES + 8) *
+                       FP_SETUP_JOIN_QR_MODULE_PX <= FP_FAULT_SCREEN_HEIGHT,
+               "join QR exceeds screen height");
 
 static const fp_hold_mask_t kSetupMask = {
     .x = FP_SETUP_MASK_X,
@@ -197,10 +197,8 @@ bool fp_setup_screen_render(uint8_t *buf, const char *suffix, const char *pass,
 {
     char payload[FP_SETUP_JOIN_PAYLOAD_CAP];
     uint8_t join[qrcodegen_BUFFER_LEN_FOR_VERSION(SETUP_QR_MAX_VERSION)];
-    uint8_t addr[qrcodegen_BUFFER_LEN_FOR_VERSION(SETUP_QR_MAX_VERSION)];
     bool ok = buf && fp_setup_join_payload(payload, sizeof payload, suffix, pass) &&
-              encode_qr(payload, join, FP_SETUP_JOIN_QR_MODULES) &&
-              encode_qr(FP_SETUP_PORTAL_URL, addr, FP_SETUP_ADDR_QR_MODULES);
+              encode_qr(payload, join, FP_SETUP_JOIN_QR_MODULES);
     memset(payload, 0, sizeof payload); /* it held the passphrase */
     if (!ok) {
         memset(join, 0, sizeof join);
@@ -209,8 +207,6 @@ bool fp_setup_screen_render(uint8_t *buf, const char *suffix, const char *pass,
     fp_hold_screen_render(buf, &kSetupMask, tick);
     draw_qr(buf, join, FP_SETUP_JOIN_QR_X, FP_SETUP_JOIN_QR_Y,
             FP_SETUP_JOIN_QR_MODULE_PX);
-    draw_qr(buf, addr, FP_SETUP_ADDR_QR_X, FP_SETUP_ADDR_QR_Y,
-            FP_SETUP_ADDR_QR_MODULE_PX);
     memset(join, 0, sizeof join);
     draw_text(buf, FP_SETUP_SUFFIX_X, FP_SETUP_SUFFIX_Y, suffix);
     draw_text(buf, FP_SETUP_PASS_X, FP_SETUP_PASS_Y, pass);

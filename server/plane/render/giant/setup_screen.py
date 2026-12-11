@@ -4,8 +4,10 @@
 The firmware cannot ask the server for this screen (it has no network), so
 the server only provides its fixed part: `build_setup(size, flat=True)` is
 the two-colour canvas the firmware's ink mask is cut from, and
-`setup_layout(size)` the boxes the firmware fills at run time (the two QR
-codes, the four hex digits of the access point name and the passphrase).
+`setup_layout(size)` the places the firmware fills at run time (the join QR
+code, the four hex digits of the access point name and the passphrase).
+The name and passphrase are the fallback for a phone that does not read
+the QR code, so they are printed small, under the code.
 `glyph_atlas(size)` is the font those run-time characters are drawn with.
 
 French first, English second: the screen is read by the person setting the
@@ -36,19 +38,26 @@ SSID_SUFFIX_LEN = 4
 PASS_LEN = 8
 
 LABEL = "CONFIGURATION WI-FI"
-LEAD = "WI-FI"
+FALLBACK_LABEL = "Si le code ne marche pas · If the code does not work"
 NETWORK_LABEL = "Réseau · Network"
 PASS_LABEL = "Mot de passe · Password"
-SCAN_LINES = (
-    "1. Scannez ce code avec",
-    "l'appareil photo.",
-    "Scan this code with",
-    "your phone camera.",
+PORTRAIT_LINES = (
+    "Scannez ce code avec l'appareil",
+    "photo de votre téléphone.",
+    "Une page s'ouvre : choisissez votre box.",
+    "Sinon, allez sur " + PORTAL_ADDRESS + ".",
+    "",
+    "Scan this code with your phone camera,",
+    "then choose your home network.",
 )
-BODY_LINES = (
-    "2. Une page s'ouvre, sinon allez sur " + PORTAL_ADDRESS,
-    "3. Choisissez votre box et son mot de passe.",
-    "A page opens (or go to " + PORTAL_ADDRESS + "): choose your network.",
+LANDSCAPE_LINES = (
+    "Scannez ce code avec",
+    "l'appareil photo du téléphone.",
+    "Une page s'ouvre : choisissez",
+    "votre box. Sinon : " + PORTAL_ADDRESS,
+    "",
+    "Scan with your phone camera,",
+    "then choose your home network.",
 )
 
 
@@ -69,32 +78,27 @@ class QrBox:
 @dataclass(frozen=True)
 class SetupLayout:
     margin: int
+    icon_y: int
     icon_h: int
     label_y: int
     label_px: int
-    lead_y: int
-    lead_px: int
     join_qr: QrBox
-    addr_qr: QrBox
-    scan_x: int
-    scan_y: int
-    scan_px: int
-    scan_step: int
-    network_label_y: int
-    network_y: int
-    pass_label_y: int
-    pass_y: int
+    text_x: int
+    text_y: int
+    text_px: int
+    text_step: int
+    fallback_y: int
+    network_x: int
+    pass_x: int
+    value_label_y: int
+    value_y: int
     small_px: int
     value_px: int
-    body_y: int
-    body_px: int
-    body_step: int
 
 
 # Join payload "WIFI:T:WPA;S:SkyPane-XXXX;P:XXXXXXXX;;" is 38 bytes: version
-# 3 (29 modules) at medium error correction; the address URL is version 2.
+# 3 (29 modules) at medium error correction.
 JOIN_QR_MODULES = 29
-ADDR_QR_MODULES = 25
 
 
 def setup_layout(size: Size) -> SetupLayout:
@@ -103,52 +107,30 @@ def setup_layout(size: Size) -> SetupLayout:
     w, h = size
     if w < h:
         m = 110
-        join = QrBox(m, 680, 10, JOIN_QR_MODULES)
-        addr_side = (ADDR_QR_MODULES + 8) * 8
         return SetupLayout(
-            margin=m, icon_h=120, label_y=262, label_px=52,
-            lead_y=360, lead_px=230,
-            join_qr=join, addr_qr=QrBox(w - m - addr_side, 1110, 8, ADDR_QR_MODULES),
-            scan_x=m + join.side + 50, scan_y=730, scan_px=40, scan_step=58,
-            network_label_y=1110, network_y=1160, pass_label_y=1260, pass_y=1310,
-            small_px=34, value_px=72,
-            body_y=1440, body_px=32, body_step=46)
+            margin=m, icon_y=120, icon_h=120, label_y=262, label_px=52,
+            join_qr=QrBox(m, 380, 12, JOIN_QR_MODULES),
+            text_x=m, text_y=880, text_px=40, text_step=58,
+            fallback_y=1340, network_x=m, pass_x=620,
+            value_label_y=1395, value_y=1440, small_px=32, value_px=56)
     m = 33
-    join = QrBox(w - m - (JOIN_QR_MODULES + 8) * 6, m, 6, JOIN_QR_MODULES)
-    addr_side = (ADDR_QR_MODULES + 8) * 4
+    join = QrBox(w - m - (JOIN_QR_MODULES + 8) * 7, m, 7, JOIN_QR_MODULES)
     return SetupLayout(
-        margin=m, icon_h=50, label_y=93, label_px=20,
-        lead_y=118, lead_px=62,
-        join_qr=join, addr_qr=QrBox(w - m - addr_side, m + join.side + 14, 4,
-                                    ADDR_QR_MODULES),
-        scan_x=m, scan_y=196, scan_px=17, scan_step=22,
-        network_label_y=232, network_y=250, pass_label_y=300, pass_y=318,
-        small_px=15, value_px=36,
-        body_y=h - m - 2 * 21 - 18, body_px=16, body_step=21)
+        margin=m, icon_y=m, icon_h=50, label_y=93, label_px=20,
+        join_qr=join, text_x=m, text_y=136, text_px=18, text_step=24,
+        fallback_y=330, network_x=m, pass_x=m + 250,
+        value_label_y=362, value_y=382, small_px=15, value_px=30)
 
 
-def _scan_lines(size: Size) -> Tuple[str, ...]:
-    # Landscape has no room beside the code: the two languages share a line.
-    if size[0] < size[1]:
-        return SCAN_LINES
-    return ("1. Scannez le code / Scan the code",)
-
-
-def _body_lines(size: Size) -> Tuple[str, ...]:
-    if size[0] < size[1]:
-        return BODY_LINES
-    return (
-        "2. Une page s'ouvre, sinon " + PORTAL_ADDRESS,
-        "3. Choisissez votre box et son mot de passe.",
-        "A page opens, or go to " + PORTAL_ADDRESS + ".",
-    )
+def _lines(size: Size) -> Tuple[str, ...]:
+    return PORTRAIT_LINES if size[0] < size[1] else LANDSCAPE_LINES
 
 
 def suffix_x(size: Size) -> int:
     """Left edge of the four run-time hex digits, right after the fixed
     "SkyPane-" prefix at the value size."""
     lay = setup_layout(size)
-    return lay.margin + round(fonts.inter_bold(lay.value_px).getlength(SSID_PREFIX))
+    return lay.network_x + round(fonts.inter_bold(lay.value_px).getlength(SSID_PREFIX))
 
 
 def build_setup(size: Size, *, flat: bool = False, ssid_suffix: Optional[str] = None,
@@ -156,7 +138,7 @@ def build_setup(size: Size, *, flat: bool = False, ssid_suffix: Optional[str] = 
     """"P"-mode setup canvas of `size`. With `flat` and no run-time values
     it is the fixed part only, two colours, the canvas the firmware mask is
     cut from. With `ssid_suffix` and `passphrase` it is a preview of what a
-    frame shows: the QR boxes and the run-time characters drawn as the
+    frame shows: the QR box and the run-time characters drawn as the
     firmware draws them."""
     size = (int(size[0]), int(size[1]))
     lay = setup_layout(size)
@@ -165,21 +147,17 @@ def build_setup(size: Size, *, flat: bool = False, ssid_suffix: Optional[str] = 
         canvas = pf.new_canvas(style.DIMMED_FIELD_IDX, size)
     else:
         canvas = dither.dithered_state_background(style.DIMMED_FIELD_IDX, size=size)
-    canvas.paste(ink, (lay.margin, lay.margin if size[0] > size[1] else 120),
-                 icons.icon_mask("pairing", lay.icon_h))
+    canvas.paste(ink, (lay.margin, lay.icon_y), icons.icon_mask("pairing", lay.icon_h))
     draw = ImageDraw.Draw(canvas)
     _text(draw, lay.margin, lay.label_y, LABEL, fonts.inter_bold(lay.label_px), ink)
-    _text(draw, lay.margin, lay.lead_y, LEAD, fonts.anton(lay.lead_px), ink)
-    scan_font = fonts.inter_bold(lay.scan_px)
-    for i, line in enumerate(_scan_lines(size)):
-        _text(draw, lay.scan_x, lay.scan_y + i * lay.scan_step, line, scan_font, ink)
+    text_font = fonts.inter_bold(lay.text_px)
+    for i, line in enumerate(_lines(size)):
+        _text(draw, lay.text_x, lay.text_y + i * lay.text_step, line, text_font, ink)
     small = fonts.inter_bold(lay.small_px)
-    _text(draw, lay.margin, lay.network_label_y, NETWORK_LABEL, small, ink)
-    _text(draw, lay.margin, lay.pass_label_y, PASS_LABEL, small, ink)
-    _text(draw, lay.margin, lay.network_y, SSID_PREFIX, fonts.inter_bold(lay.value_px), ink)
-    body = fonts.inter_bold(lay.body_px)
-    for i, line in enumerate(_body_lines(size)):
-        _text(draw, lay.margin, lay.body_y + i * lay.body_step, line, body, ink)
+    _text(draw, lay.margin, lay.fallback_y, FALLBACK_LABEL, small, ink)
+    _text(draw, lay.network_x, lay.value_label_y, NETWORK_LABEL, small, ink)
+    _text(draw, lay.pass_x, lay.value_label_y, PASS_LABEL, small, ink)
+    _text(draw, lay.network_x, lay.value_y, SSID_PREFIX, fonts.inter_bold(lay.value_px), ink)
     if ssid_suffix is not None and passphrase is not None:
         _draw_runtime(canvas, size, ssid_suffix, passphrase)
     return canvas
@@ -187,7 +165,8 @@ def build_setup(size: Size, *, flat: bool = False, ssid_suffix: Optional[str] = 
 
 def _text(draw: ImageDraw.ImageDraw, x: int, y: int, line: str,
           font: ImageFont.FreeTypeFont, ink: int) -> None:
-    draw.text((x, y), line, font=font, fill=ink)
+    if line:
+        draw.text((x, y), line, font=font, fill=ink)
 
 
 @dataclass(frozen=True)
@@ -260,6 +239,5 @@ def _draw_runtime(canvas: Image.Image, size: Size, ssid_suffix: str,
     lay = setup_layout(size)
     atlas = glyph_atlas(size)
     _draw_qr(canvas, lay.join_qr, join_payload(ssid_suffix, passphrase))
-    _draw_qr(canvas, lay.addr_qr, PORTAL_URL)
-    _stamp_text(canvas, suffix_x(size), lay.network_y, ssid_suffix, atlas)
-    _stamp_text(canvas, lay.margin, lay.pass_y, passphrase, atlas)
+    _stamp_text(canvas, suffix_x(size), lay.value_y, ssid_suffix, atlas)
+    _stamp_text(canvas, lay.pass_x, lay.value_y, passphrase, atlas)

@@ -284,7 +284,7 @@ def _c_string(text):
 
 
 def render_setup_layout_header_text(panel=DEFAULT_PANEL):
-    """The setup screen's run-time part at `panel`: where the two QR codes,
+    """The setup screen's run-time part at `panel`: where the join QR code,
     the four hex digits of the access point name and the passphrase go,
     the fixed strings they are built from, and the glyphs they are drawn
     with (one bit per pixel, MSB first). Deterministic, like the masks."""
@@ -306,24 +306,21 @@ def render_setup_layout_header_text(panel=DEFAULT_PANEL):
         "#include <stdint.h>",
         "",
         "#define FP_SETUP_SSID_PREFIX %s" % (_c_string(setup_screen.SSID_PREFIX),),
-        "#define FP_SETUP_PORTAL_URL %s" % (_c_string(setup_screen.PORTAL_URL),),
         "#define FP_SETUP_PASS_CHARS %s" % (_c_string(setup_screen.PASS_CHARS),),
         "#define FP_SETUP_SSID_SUFFIX_LEN %d" % (setup_screen.SSID_SUFFIX_LEN,),
         "#define FP_SETUP_PASS_LEN %d" % (setup_screen.PASS_LEN,),
         "",
     ]
-    for name, box in (("JOIN", lay.join_qr), ("ADDR", lay.addr_qr)):
-        out += [
-            "#define FP_SETUP_%s_QR_X %d" % (name, box.x),
-            "#define FP_SETUP_%s_QR_Y %d" % (name, box.y),
-            "#define FP_SETUP_%s_QR_MODULE_PX %d" % (name, box.module_px),
-            "#define FP_SETUP_%s_QR_MODULES %d" % (name, box.modules),
-        ]
+    box = lay.join_qr
     out += [
+        "#define FP_SETUP_JOIN_QR_X %d" % (box.x,),
+        "#define FP_SETUP_JOIN_QR_Y %d" % (box.y,),
+        "#define FP_SETUP_JOIN_QR_MODULE_PX %d" % (box.module_px,),
+        "#define FP_SETUP_JOIN_QR_MODULES %d" % (box.modules,),
         "#define FP_SETUP_SUFFIX_X %d" % (setup_screen.suffix_x(size),),
-        "#define FP_SETUP_SUFFIX_Y %d" % (lay.network_y,),
-        "#define FP_SETUP_PASS_X %d" % (lay.margin,),
-        "#define FP_SETUP_PASS_Y %d" % (lay.pass_y,),
+        "#define FP_SETUP_SUFFIX_Y %d" % (lay.value_y,),
+        "#define FP_SETUP_PASS_X %d" % (lay.pass_x,),
+        "#define FP_SETUP_PASS_Y %d" % (lay.value_y,),
         "",
         "#define FP_SETUP_GLYPH_COUNT %d" % (len(atlas),),
         "",

@@ -9,9 +9,9 @@ Three checks, for both panel sizes:
   container (python:3.14 with libraqm), never by hand.
 - The firmware renderer (`setup_screen.c`, compiled on the host) differs
   from its own plain hold screen exactly by the run-time parts the server
-  draws with `setup_screen._draw_runtime`: the two QR codes (same module
-  matrices as the vendored Python encoder) and the run-time characters.
-- The layout leaves the QR boxes and the run-time text free of fixed ink and
+  draws with `setup_screen._draw_runtime`: the join QR code (same module
+  matrix as the vendored Python encoder) and the run-time characters.
+- The layout leaves the QR box and the run-time text free of fixed ink and
   inside the canvas.
 """
 import importlib.util
@@ -108,27 +108,30 @@ def _overlap(a, b):
 
 @pytest.mark.parametrize("panel", sorted(PANELS))
 def test_layout_keeps_runtime_parts_clear(panel):
-    """QR boxes hold no fixed ink, stay on the canvas and never cover the
-    run-time characters."""
+    """The QR box holds no fixed ink, stays on the canvas and never covers
+    the run-time characters; the two values do not touch each other."""
     size = PANELS[panel]
     lay = setup_screen.setup_layout(size)
     flat = setup_screen.build_setup(size, flat=True)
-    qr_boxes = [_box(b.x, b.y, b.side, b.side) for b in (lay.join_qr, lay.addr_qr)]
-    for box in qr_boxes:
-        assert box[2] <= size[0] and box[3] <= size[1]
-        assert flat.crop(box).getextrema() == (pf.IDX_BLACK, pf.IDX_BLACK)
-    assert not _overlap(*qr_boxes)
+    b = lay.join_qr
+    qr = _box(b.x, b.y, b.side, b.side)
+    assert qr[2] <= size[0] and qr[3] <= size[1]
+    assert flat.crop(qr).getextrema() == (pf.IDX_BLACK, pf.IDX_BLACK)
     atlas = setup_screen.glyph_atlas(size)
-    widest = max(g.advance for g in atlas.values())
     tallest = max(g.off_y + g.h for g in atlas.values())
-    text_boxes = [
-        _box(setup_screen.suffix_x(size), lay.network_y,
-             widest * setup_screen.SSID_SUFFIX_LEN, tallest),
-        _box(lay.margin, lay.pass_y, widest * setup_screen.PASS_LEN, tallest),
-    ]
-    for text in text_boxes:
+
+    def widest(chars):
+        return max(atlas[c].advance for c in chars)
+
+    suffix = _box(setup_screen.suffix_x(size), lay.value_y,
+                  widest(setup_screen.SSID_SUFFIX_CHARS) * setup_screen.SSID_SUFFIX_LEN,
+                  tallest)
+    password = _box(lay.pass_x, lay.value_y,
+                    widest(setup_screen.PASS_CHARS) * setup_screen.PASS_LEN, tallest)
+    assert not _overlap(suffix, password)
+    for text in (suffix, password):
         assert text[2] <= size[0] and text[3] <= size[1]
-        assert not any(_overlap(text, qr) for qr in qr_boxes)
+        assert not _overlap(text, qr)
         assert flat.crop(text).getextrema() == (pf.IDX_BLACK, pf.IDX_BLACK)
 
 
@@ -138,7 +141,6 @@ def test_join_payload_fits_the_reserved_symbol():
     from server.label_qr import qr_matrix
     payload = setup_screen.join_payload("FFFF", "ZZZZZZZZ")
     assert len(qr_matrix(payload)) == setup_screen.JOIN_QR_MODULES
-    assert len(qr_matrix(setup_screen.PORTAL_URL)) == setup_screen.ADDR_QR_MODULES
 
 
 def test_vendored_qrcodegen_is_byte_for_byte_upstream():

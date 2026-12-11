@@ -89,12 +89,12 @@ replace theirs.
 - **Upstream:** QR Code generator library (C), version 1.8.0, Project
   Nayuki, https://github.com/nayuki/QR-Code-generator, tag `v1.8.0`, files
   `c/qrcodegen.c` and `c/qrcodegen.h`. The same version as the Python
-  encoder in `server/vendor/qrcodegen.py`, so the setup screen's QR codes
+  encoder in `server/vendor/qrcodegen.py`, so the setup screen's QR code
   can be compared module for module with the server's.
 - **Licence:** MIT, Copyright (c) Project Nayuki. The permission notice is
   the header of each file; it is repeated in `NOTICE`.
 - **Local modification:** none.
-- **Use:** the setup screen's join and address QR codes
+- **Use:** the setup screen's join QR code
   (`main/setup_screen.c`), versions 1 to 4 only.
 
 | File | Bytes | SHA-256 |
@@ -230,7 +230,7 @@ Files in `firmware/` that are not vendored from upstream at all:
   reset, a failed wake, or once to clear what a delivered report carried.
 - `main/setup_screen.h` / `main/setup_screen.c` — new files of this
   project: the Wi-Fi setup screen drawn on the device (the fixed text as an
-  ink mask on the shared dithered field, then the join and address QR codes
+  ink mask on the shared dithered field, then the join QR code
   and the run-time characters), tested on the host
   (`tests/test_setup_screen.c`) and against the server's renderer
   (`server/test_setup_screen_agreement.py`).

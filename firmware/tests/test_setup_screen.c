@@ -94,16 +94,14 @@ static void render_cases(uint8_t *hold, uint8_t *setup)
     fp_hold_screen_render(hold, &mask, NULL);
     assert(fp_setup_screen_render(setup, "A1B2", "KXR7M2QP", NULL));
 
-    /* Outside the two QR boxes the screen only ever gains white ink (the
+    /* Outside the QR box the screen only ever gains white ink (the
      * run-time characters); every other pixel is the plain hold screen. */
     long changed = 0;
     for (int y = 0; y < FP_FAULT_SCREEN_HEIGHT; y++) {
         for (int x = 0; x < FP_FAULT_SCREEN_WIDTH; x++) {
             uint8_t a = px(hold, x, y), b = px(setup, x, y);
             bool qr = in_box(x, y, FP_SETUP_JOIN_QR_X, FP_SETUP_JOIN_QR_Y,
-                             FP_SETUP_JOIN_QR_MODULES, FP_SETUP_JOIN_QR_MODULE_PX) ||
-                      in_box(x, y, FP_SETUP_ADDR_QR_X, FP_SETUP_ADDR_QR_Y,
-                             FP_SETUP_ADDR_QR_MODULES, FP_SETUP_ADDR_QR_MODULE_PX);
+                             FP_SETUP_JOIN_QR_MODULES, FP_SETUP_JOIN_QR_MODULE_PX);
             if (!qr && a != b) {
                 assert(b == 0x1);
                 changed++;
