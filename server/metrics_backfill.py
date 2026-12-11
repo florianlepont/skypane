@@ -30,7 +30,6 @@ import server.plane.enrich as enrich
 import server.state_store as state_store
 
 _MARKER_PREFIX = "backfilled:"
-_LIVE_LAYOUT_ID = "."
 
 
 def _marker(frame_id: str) -> str:
@@ -39,10 +38,8 @@ def _marker(frame_id: str) -> str:
 
 def _frames(root: str) -> list[tuple[str, str]]:
     """`(id, state directory)` of every frame with a state directory under
-    `root`: the ones in `devices/` and, while it exists, the root's own."""
+    `root`'s `devices/`."""
     found = []
-    if os.path.exists(history_db.history_db_path(root)):
-        found.append((_LIVE_LAYOUT_ID, root))
     devices = os.path.join(root, device_dirs.DEVICES_DIRNAME)
     try:
         names = sorted(os.listdir(devices))
