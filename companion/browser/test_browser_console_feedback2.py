@@ -869,15 +869,17 @@ def test_a_retired_or_pending_frame_states_what_it_is_above_its_one_action(new_c
         assert not found["label"] and abs(found["button"] - 30) <= 1, found
 
 
-def test_the_frame_title_is_as_far_from_its_first_section_as_the_sections_are_from_each_other(
-        new_context, rig):
-    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
-        gaps = page.evaluate("""() => {
-          const top = e => e.getBoundingClientRect().top;
-          const bottom = e => e.getBoundingClientRect().bottom;
-          const blocks = [...document.querySelectorAll('.fleet-frame .fleet-blocks > .group-block')];
+@pytest.mark.parametrize("kind", ("live_id", "owned_id", "pending_id", "retired_id"))
+@pytest.mark.parametrize("view", ("", "&view=battery", "&view=versions"))
+def test_every_frame_page_keeps_the_section_gap_under_its_title(new_context, rig, kind, view):
+    path = "/fleet?frame=%s%s" % (getattr(rig.seed, kind), view)
+    with console_page(new_context, rig.server, path, WIDE) as page:
+        gap = page.evaluate("""() => {
           const head = document.querySelector('.fleet-head');
-          return {first: top(blocks[0]) - bottom(head),
-                  between: top(blocks[1]) - bottom(blocks[0])};
+          const first = [...head.parentElement.children].find(
+            e => e !== head && e.getBoundingClientRect().top >= head.getBoundingClientRect().bottom - 1
+              && e.getBoundingClientRect().height > 0);
+          return first.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
         }""")
-        assert abs(gaps["first"] - gaps["between"]) <= 1, gaps
+        section = page.evaluate("getComputedStyle(document.querySelector('.dashboard-shell--console')).getPropertyValue('--console-section-gap')")
+        assert abs(gap - float(section.replace("px", ""))) <= 1, (gap, section)
