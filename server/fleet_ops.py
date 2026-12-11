@@ -764,7 +764,7 @@ def prepare_verdict(
     hardware_type: str,
     environ: Mapping[str, str] | None = None,
 ) -> PrepareVerdict:
-    """Read-only: `new`, `pending`, `registered`, `retired`, `live` or
+    """Read-only: `new`, `pending`, `registered`, `retired` or
     `unknown_type` for the MAC a chip reported, and whether an explicit
     replacement could apply (a pending frame, or a registered frame of the
     same hardware type). Never writes."""
