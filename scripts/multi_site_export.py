@@ -50,7 +50,7 @@ class ScratchDevice:
 
 
 def scratch_devices(root):
-    """The non-live devices of the fleet at `root`, in creation order."""
+    """The devices of the fleet at `root`, in creation order."""
     try:
         conn = fleet_db.connect_readonly(root)
     except (fleet_db.FleetDbError, sqlite3.Error, OSError) as exc:
@@ -61,8 +61,6 @@ def scratch_devices(root):
         conn.close()
     devices = []
     for row in rows:
-        if row["state_path"] == device_dirs.LIVE_STATE_PATH:
-            continue
         try:
             state_dir = device_dirs.resolve_state_dir(root, row["state_path"])
         except ValueError:

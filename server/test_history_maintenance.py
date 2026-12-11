@@ -293,10 +293,11 @@ def test_horizon_cap_lowers_the_horizon(tmp_path):
 DEV_A = "d_aaaaaaaa"
 DEV_B = "d_bbbbbbbb"
 DEV_C = "d_cccccccc"
+DEV_D = "d_dddddddd"
 
 
-def _frame_dir(root, device_id=None):
-    directory = root if device_id is None else root / "devices" / device_id
+def _frame_dir(root, device_id):
+    directory = root / "devices" / device_id
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
@@ -317,7 +318,7 @@ def _seed_fleet_db(root):
 
 def _seed_fleet(root):
     _seed_fleet_db(root)
-    for directory in (_frame_dir(root), _frame_dir(root, DEV_A), _frame_dir(root, DEV_B)):
+    for directory in (_frame_dir(root, DEV_A), _frame_dir(root, DEV_B), _frame_dir(root, DEV_C)):
         _seed_frame(directory)
 
 
@@ -342,7 +343,8 @@ def test_every_file_rolls_the_same_way_from_the_first_night(tmp_path):
 
     assert code == 0
     assert "done files=3 failed=0" in text
-    for directory in (tmp_path, tmp_path / "devices" / DEV_A, tmp_path / "devices" / DEV_B):
+    for directory in (tmp_path / "devices" / DEV_A, tmp_path / "devices" / DEV_B,
+                      tmp_path / "devices" / DEV_C):
         assert _hourly_hours(directory) == [
             "2026-01-10T10:00:00+00:00", "2026-02-05T10:00:00+00:00"]
         assert _raw_stamps(directory) == ["2026-06-01T00:00:00+00:00"]
@@ -359,12 +361,13 @@ def test_a_missing_or_unreadable_fleet_db_stops_no_file(tmp_path):
 
     assert absent_code == 0 and broken_code == 0
     assert "done files=3 failed=0" in absent_text
-    for directory in (tmp_path, tmp_path / "devices" / DEV_A):
+    for directory in (tmp_path / "devices" / DEV_C, tmp_path / "devices" / DEV_A):
         assert _raw_stamps(directory) == ["2026-06-01T00:00:00+00:00"]
 
 
 def test_a_frame_with_readings_of_one_hour_keeps_them_together(tmp_path):
-    conn = history_db.connect(str(tmp_path))
+    frame = _frame_dir(tmp_path, DEV_A)
+    conn = history_db.connect(str(frame))
     _insert(conn, "2026-02-05T10:00:00+00:00", 3100)
     _insert(conn, "2026-02-05T10:45:00+00:00", 3200)
     _insert(conn, "2026-06-01T00:00:00+00:00", 3700)
@@ -374,8 +377,8 @@ def test_a_frame_with_readings_of_one_hour_keeps_them_together(tmp_path):
     code, _text_out = _run(tmp_path)
 
     assert code == 0
-    assert _raw_stamps(tmp_path) == ["2026-06-01T00:00:00+00:00"]
-    hour = _hourly_row(tmp_path, "2026-02-05T10:00:00+00:00")
+    assert _raw_stamps(frame) == ["2026-06-01T00:00:00+00:00"]
+    hour = _hourly_row(frame, "2026-02-05T10:00:00+00:00")
     assert (hour["row_count"], hour["battery_sum_mv"]) == (2, 6300)
 
 
@@ -412,16 +415,16 @@ def test_a_future_dated_row_cannot_advance_the_horizon(tmp_path):
 
 def test_one_failing_file_does_not_stop_the_others(tmp_path):
     _seed_fleet(tmp_path)
-    _frame_dir(tmp_path, DEV_C)
-    (tmp_path / "devices" / DEV_C / "history.db").write_bytes(b"not a database" * 50)
+    _frame_dir(tmp_path, DEV_D)
+    (tmp_path / "devices" / DEV_D / "history.db").write_bytes(b"not a database" * 50)
 
     code, text = _run(tmp_path)
 
     assert code == 1
-    assert f"devices/{DEV_C}/history.db failed: DatabaseError" in text
+    assert f"devices/{DEV_D}/history.db failed: DatabaseError" in text
     assert "done files=3 failed=1" in text
     assert _raw_stamps(tmp_path / "devices" / DEV_B) == ["2026-06-01T00:00:00+00:00"]
-    assert _raw_stamps(tmp_path) == ["2026-06-01T00:00:00+00:00"]
+    assert _raw_stamps(tmp_path / "devices" / DEV_C) == ["2026-06-01T00:00:00+00:00"]
 
 
 def test_time_limit_names_the_files_left_for_the_next_run(tmp_path):
@@ -430,8 +433,9 @@ def test_time_limit_names_the_files_left_for_the_next_run(tmp_path):
     code, text = _run(tmp_path, max_seconds=0)
 
     assert code == 0
-    assert "left for the next run: history.db, devices/%s/history.db" % DEV_A in text
-    assert _hourly_hours(tmp_path) == []
+    assert "left for the next run: devices/%s/history.db, devices/%s/history.db" % (
+        DEV_A, DEV_B) in text
+    assert _hourly_hours(tmp_path / "devices" / DEV_A) == []
 
 
 def _cli(*args, cwd=REPO_ROOT):
@@ -497,40 +501,39 @@ def _snapshot(directory):
 
 def test_dry_run_reports_each_file_and_changes_none(tmp_path):
     _seed_fleet(tmp_path)
-    _legacy_file(_frame_dir(tmp_path, DEV_C))
+    _legacy_file(_frame_dir(tmp_path, DEV_D))
     before = {d: _snapshot(d) for d in (
-        tmp_path, tmp_path / "devices" / DEV_A, tmp_path / "devices" / DEV_C)}
+        tmp_path / "devices" / DEV_C, tmp_path / "devices" / DEV_A, tmp_path / "devices" / DEV_D)}
 
     code, text = _run(tmp_path, dry_run=True)
 
     assert code == 0
     after = {d: _snapshot(d) for d in before}
     assert after == before
-    assert "device_health_hourly" not in after[tmp_path / "devices" / DEV_C][0]
+    assert "device_health_hourly" not in after[tmp_path / "devices" / DEV_D][0]
     assert f"sqlite={sqlite3.sqlite_version}" in text and "free_bytes=" in text
     assert "dry run: no file is changed" in text
     lines = {line.split(" ")[0]: line for line in text.splitlines()
              if " diagnostics " not in line}
-    root_line = lines["history.db"]
-    assert "auto_vacuum=2" in root_line and "freelist=0" in root_line
-    assert "to_roll_hours=2 to_delete_rows=2" in root_line
-    legacy = lines[f"devices/{DEV_C}/history.db"]
+    current = lines[f"devices/{DEV_C}/history.db"]
+    assert "auto_vacuum=2" in current and "freelist=0" in current
+    assert "to_roll_hours=2 to_delete_rows=2" in current
+    legacy = lines[f"devices/{DEV_D}/history.db"]
     assert "hourly_table=would-be-created" in legacy
     assert "to_roll_hours=1 to_delete_rows=2" in legacy
     assert "bytes=" in legacy
 
 
-def test_dry_run_counts_the_root_file_like_any_other(tmp_path):
+def test_dry_run_counts_every_frame_file_alike(tmp_path):
     _seed_fleet(tmp_path)
 
     code, text = _run(tmp_path, dry_run=True)
 
     assert code == 0
     assert "live gate" not in text
-    root_line = next(line for line in text.splitlines() if line.startswith("history.db "))
-    device_line = next(
-        line for line in text.splitlines() if line.startswith(f"devices/{DEV_A}/history.db "))
-    assert root_line.split("to_roll_hours=")[1] == device_line.split("to_roll_hours=")[1]
+    lines = [line for line in text.splitlines() if "to_roll_hours=" in line]
+    assert len(lines) == 3
+    assert len({line.split("to_roll_hours=")[1] for line in lines}) == 1
 
 
 def _names(directory):
@@ -550,7 +553,7 @@ def test_cli_dry_run_creates_no_file(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert _names(tmp_path) == names
-    assert _hourly_hours(tmp_path) == []
+    assert _hourly_hours(tmp_path / "devices" / DEV_A) == []
 
 
 # ---- conversion, reclaim, checkpoint, concurrent writer ----
@@ -596,8 +599,7 @@ def _bulk(directory, start, count, step=timedelta(hours=1), battery=3600):
 
 
 def test_auto_vacuum_conversion_keeps_every_row_and_the_wal_mode(tmp_path):
-    original = tmp_path / "plain"
-    original.mkdir()
+    original = _frame_dir(tmp_path, DEV_A)
     _bulk(original, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
     _make_plain(original)
     copy = tmp_path / "copy"
@@ -608,7 +610,7 @@ def test_auto_vacuum_conversion_keeps_every_row_and_the_wal_mode(tmp_path):
     version = _pragma(original, "user_version")
     assert _pragma(original, "auto_vacuum") == 0
 
-    code, text = _run(original)
+    code, text = _run(tmp_path)
 
     assert code == 0
     assert _pragma(original, "auto_vacuum") == 2
@@ -616,16 +618,17 @@ def test_auto_vacuum_conversion_keeps_every_row_and_the_wal_mode(tmp_path):
     assert _pragma(original, "integrity_check") == "ok"
     assert _pragma(original, "user_version") == version
     assert _pragma(original, "journal_mode") == "wal"
-    line = next(row for row in text.splitlines() if row.startswith("history.db "))
+    line = next(row for row in text.splitlines() if row.startswith(f"devices/{DEV_A}/history.db "))
     assert "auto_vacuum=2 converted=yes" in line and "convert_seconds=" in line
-    code, text = _run(original)
+    code, text = _run(tmp_path)
     assert "auto_vacuum=2 converted=no" in text
 
 
 def test_a_conversion_without_room_is_skipped_and_not_a_failure(tmp_path, monkeypatch):
-    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
-    _make_plain(tmp_path)
-    footprint = history_maintenance._file_footprint(str(tmp_path))
+    frame = _frame_dir(tmp_path, DEV_A)
+    _bulk(frame, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
+    _make_plain(frame)
+    footprint = history_maintenance._file_footprint(str(frame))
     usage = collections.namedtuple("usage", "total used free")
     monkeypatch.setattr(
         shutil, "disk_usage", lambda _path: usage(10**12, 0, int(2.5 * footprint) - 1))
@@ -634,35 +637,37 @@ def test_a_conversion_without_room_is_skipped_and_not_a_failure(tmp_path, monkey
 
     assert code == 0
     assert "auto_vacuum=0 converted=skipped-space" in text
-    assert _pragma(tmp_path, "auto_vacuum") == 0
-    assert len(_tables(tmp_path)[1]) > 0  # the roll-up itself still ran
+    assert _pragma(frame, "auto_vacuum") == 0
+    assert len(_tables(frame)[1]) > 0  # the roll-up itself still ran
 
 
 def test_a_conversion_with_exactly_enough_room_goes_ahead(tmp_path, monkeypatch):
-    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
-    _make_plain(tmp_path)
+    frame = _frame_dir(tmp_path, DEV_A)
+    _bulk(frame, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
+    _make_plain(frame)
     usage = collections.namedtuple("usage", "total used free")
     monkeypatch.setattr(shutil, "disk_usage", lambda _path: usage(10**12, 0, 10**12))
 
     code, text = _run(tmp_path)
 
     assert code == 0 and "converted=yes" in text
-    assert _pragma(tmp_path, "auto_vacuum") == 2
+    assert _pragma(frame, "auto_vacuum") == 2
 
 
 def test_reclaim_returns_the_pruned_pages_and_shrinks_the_file(tmp_path):
-    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 40000, step=timedelta(minutes=5))
-    before = os.path.getsize(tmp_path / "history.db")
-    assert _pragma(tmp_path, "auto_vacuum") == 2
+    frame = _frame_dir(tmp_path, DEV_A)
+    _bulk(frame, datetime(2026, 1, 1, tzinfo=timezone.utc), 40000, step=timedelta(minutes=5))
+    before = os.path.getsize(frame / "history.db")
+    assert _pragma(frame, "auto_vacuum") == 2
 
     code, text = _run(tmp_path)
 
     assert code == 0
-    assert _pragma(tmp_path, "freelist_count") == 0
-    after = os.path.getsize(tmp_path / "history.db")
+    assert _pragma(frame, "freelist_count") == 0
+    after = os.path.getsize(frame / "history.db")
     assert after < before * 0.8
-    assert not os.path.exists(str(tmp_path / "history.db") + "-wal") or \
-        os.path.getsize(str(tmp_path / "history.db") + "-wal") == 0
+    assert not os.path.exists(str(frame / "history.db") + "-wal") or \
+        os.path.getsize(str(frame / "history.db") + "-wal") == 0
     freed = int(next(part for part in text.split() if part.startswith("freed_pages=")).split("=")[1])
     assert freed > 0 and "checkpoint=ok" in text
 
@@ -704,9 +709,10 @@ def test_reclaim_steps_free_about_the_step_size(tmp_path):
 
 
 def test_a_busy_checkpoint_is_reported_as_deferred_not_failed(tmp_path, monkeypatch):
+    frame = _frame_dir(tmp_path, DEV_A)
     monkeypatch.setattr(sqlite_migrations_module(), "BUSY_TIMEOUT_MS", 50)
-    _bulk(tmp_path, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
-    reader = sqlite3.connect(str(tmp_path / "history.db"), isolation_level=None)
+    _bulk(frame, datetime(2026, 1, 1, tzinfo=timezone.utc), 3000)
+    reader = sqlite3.connect(str(frame / "history.db"), isolation_level=None)
     reader.execute("BEGIN")
     reader.execute("SELECT count(*) FROM device_health").fetchone()
     try:

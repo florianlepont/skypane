@@ -4,15 +4,15 @@
 devices, each on a chosen airport and runway.
 
 The root is an isolated copy of the fleet layout: its own fleet.db, one
-scratch owner, one simulated device per --device NAME=ICAO:DESIGNATOR, and
-a held live row so the root's own frame never joins a zone. Nothing here
+scratch owner and one simulated device per --device NAME=ICAO:DESIGNATOR,
+each in its own `devices/<id>/` directory. Nothing here
 reads or writes a production path or an env file. The simulation flag is
 passed to the fleet database call as an argument and never set in the
 shell, the environment or a file.
 
 The root carries a marker file written before anything else. A directory
 that is the server's default state directory, or that looks like a real
-state root (live_frame_macs.json, panel.bin, fleet.db) without the marker,
+state root (panel.bin, fleet.db) without the marker,
 or that is not empty without the marker, is refused.
 
 Example:
@@ -32,7 +32,6 @@ if REPO_ROOT not in sys.path:
 
 from server import (  # noqa: E402
     detection,
-    device_config,
     device_dirs,
     fleet_db,
     fleet_migrate,
@@ -44,12 +43,10 @@ MARKER_FILENAME = ".multisite-scratch"
 OWNER_EMAIL = "scratch-owner@example.invalid"
 DEFAULT_HARDWARE = hardware.SIM_CLONE_KEY
 _SIM_ENVIRON = {hardware.SIM_ENV_VAR: "1"}
-_REAL_ROOT_MARKERS = (device_dirs.LIVE_MACS_FILENAME, device_dirs.PANEL_FILENAME,
-                      fleet_db.FLEET_DB_FILENAME)
+_REAL_ROOT_MARKERS = (device_dirs.PANEL_FILENAME, fleet_db.FLEET_DB_FILENAME)
 # 00:00:5e:00:53:xx is the address block reserved for documentation (RFC 7042),
 # so a generated MAC can never belong to a real frame.
 _MAC_PREFIX = "00:00:5e:00:53:"
-_LIVE_MAC = _MAC_PREFIX + "00"
 
 
 class ScratchRootError(Exception):
@@ -132,22 +129,10 @@ def _new_secret_hash():
 _owner_id = fleet_migrate._ensure_owner
 
 
-def _ensure_live_row(conn, owner_id):
-    """The scratch root's own live frame row, so the root mirrors a fleet."""
-    if conn.execute(
-        "SELECT 1 FROM devices WHERE state_path = ?", (device_dirs.LIVE_STATE_PATH,)
-    ).fetchone() is None:
-        fleet_db.add_device(
-            conn, _LIVE_MAC, _new_secret_hash(), hardware.LEGACY_KEY, owner_id,
-            name="scratch-live", state_path=device_dirs.LIVE_STATE_PATH)
-
-
 def create_scratch_fleet(root, specs, owner_email=OWNER_EMAIL, hardware_type=DEFAULT_HARDWARE):
     """Create the scratch fleet under `root` and return its ScratchDevices.
 
-    Everything is validated before the first write. The live row's display
-    is switched off in the root's own device config, so it joins no zone
-    and costs no provider request.
+    Everything is validated before the first write.
     """
     specs = list(specs)
     if not specs:
@@ -168,7 +153,6 @@ def create_scratch_fleet(root, specs, owner_email=OWNER_EMAIL, hardware_type=DEF
     try:
         fleet_db.meta_set(conn, fleet_db.META_MIGRATED, "1")
         owner_id = _owner_id(conn, owner_email)
-        _ensure_live_row(conn, owner_id)
         for spec in specs:
             device_id = fleet_db.add_device(
                 conn, _new_mac(conn), _new_secret_hash(), hardware_type, owner_id,
@@ -179,7 +163,6 @@ def create_scratch_fleet(root, specs, owner_email=OWNER_EMAIL, hardware_type=DEF
             made.append(ScratchDevice(spec.name, device_id, state_dir, spec.icao, spec.designator))
     finally:
         conn.close()
-    device_config.save_device_config(root, display_enabled=False)
     return made
 
 

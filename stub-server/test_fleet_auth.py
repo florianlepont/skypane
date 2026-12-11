@@ -22,7 +22,7 @@ for _p in (REPO_ROOT, os.path.join(REPO_ROOT, "test-support")):
 
 from server import fleet_db, fleet_migrate  # noqa: E402
 from skypane_frame_server import FrameServer  # noqa: E402
-from skypane_live_state import seed_live_like_state  # noqa: E402
+from skypane_live_state import adopt_legacy_files, seed_live_like_state  # noqa: E402
 
 
 def _load(name, path):
@@ -71,6 +71,7 @@ def _sha(path):
 
 def _migrate(state_dir):
     assert fleet_migrate.main(["--state-dir", state_dir, "--owner-email", OWNER]) == 0
+    adopt_legacy_files(state_dir)
 
 
 def _read_json(path):

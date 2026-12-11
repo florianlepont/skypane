@@ -1361,30 +1361,23 @@ class TestRestoreThenMigrate:
         assert self._tree(restored) == settled
 
 
-class TestAfterTheLiveFrameMove:
-    def test_the_moved_frame_the_journal_and_the_kept_originals_are_archived(
-            self, tmp_path, capsys):
+class TestAFrameDirectory:
+    def test_the_frames_own_files_are_archived(self, tmp_path):
         import skypane_live_state
-        from server import live_frame_migrate
 
         state_dir = tmp_path / "state"
-        skypane_live_state.seed_live_like_state(str(state_dir), moved=False)
-        (state_dir / "gallery").mkdir()
-        (state_dir / "gallery" / "x.png").write_bytes(b"png")
-        conn = history_db.connect(str(state_dir))
+        seeded = skypane_live_state.seed_live_like_state(str(state_dir))
+        os.mkdir(os.path.join(seeded.frame_dir, "gallery"))
+        with open(os.path.join(seeded.frame_dir, "gallery", "x.png"), "wb") as fh:
+            fh.write(b"png")
+        conn = history_db.connect(seeded.frame_dir)
         history_db.record_device_health(conn, "2026-09-24T00:00:00Z", battery_mv=3700)
         conn.close()
-        assert live_frame_migrate.migrate(str(state_dir)).pending is True
-        capsys.readouterr()
 
         rc, archive_dir = _run_backup(tmp_path)
         assert rc == 0
         members = _members(archive_dir / _archive_names(archive_dir)[0])
-        (frame,) = [n for n in os.listdir(state_dir / "devices")]
-        base = "devices/" + frame + "/"
+        base = "devices/" + seeded.device_id + "/"
         for kept in ("device_config.json", "poll_state.json", "battery_state.json",
                      "history.db", "gallery/x.png"):
             assert base + kept in members
-        assert "live_frame_migration.json" in members
-        assert any(m.startswith("retired-legacy/live-frame-") for m in members)
-        assert "not in include list" not in capsys.readouterr().out

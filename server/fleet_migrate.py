@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Import the live frame's legacy identity files into fleet.db.
+"""Import the legacy identity files into fleet.db as ordinary frames.
 
 Run as `python3 -m server.fleet_migrate --state-dir DIR --owner-email E
 [--dry-run]` from a release directory. It is an explicit deploy step and is
@@ -63,7 +63,6 @@ ORLY_LATITUDE = 48.7233
 ORLY_LONGITUDE = 2.3794
 ORLY_TIMEZONE = "Europe/Paris"
 LIVE_DEVICE_NAME = "Orly frame"
-LIVE_STATE_PATH = "."
 
 _SHA256_RE =re.compile(r"^[0-9a-f]{64}$")
 
@@ -318,8 +317,7 @@ def _apply_device(
             location_id=location_id,
             name=LIVE_DEVICE_NAME,
             token=legacy.tokens.get(mac),
-            state_path=LIVE_STATE_PATH,
-            allow_shared_live=True,
+            state_path="auto",
         )
     elif kind == "sync_secret":
         fleet_db.set_device_secret(conn, mac, legacy.devices[mac])

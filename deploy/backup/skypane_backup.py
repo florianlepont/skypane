@@ -53,11 +53,6 @@ INCLUDE_FILES = (
     "airline_default_types_set.json",
     "poll_state.json",
     "battery_state.json",
-    "live_frame_macs.json",
-    # Journal of the one-time move of the live frame's state into its own
-    # directory (server/live_frame_migrate.py); the moved originals sit in
-    # retired-legacy/, already archived below.
-    "live_frame_migration.json",
 )
 INCLUDE_DIRS = (
     "illustration_overrides",

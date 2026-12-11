@@ -294,11 +294,12 @@ def test_a_failing_batch_rolls_back_and_raises(tmp_path, monkeypatch):
 
 DEV_A = "d_aaaaaaaa"
 DEV_B = "d_bbbbbbbb"
+DEV_C = "d_cccccccc"
 TYPICAL_HEADER = "v=1;cs=none;rr=8;rc=0;hi=61440;hp=7340032;wr=0;ch=6;pb=0;pd=0"
 
 
-def _frame_dir(root, device_id=None):
-    directory = root if device_id is None else root / "devices" / device_id
+def _frame_dir(root, device_id):
+    directory = root / "devices" / device_id
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
@@ -320,7 +321,7 @@ def _seed_frame(directory):
     conn.close()
 
 
-def _seed_root(root, frames=(None, DEV_A, DEV_B)):
+def _seed_root(root, frames=(DEV_A, DEV_B, DEV_C)):
     _seed_fleet_db(root)
     for device in frames:
         _seed_frame(_frame_dir(root, device))
@@ -349,7 +350,7 @@ def test_the_diagnostics_line_follows_each_files_rollup_line(tmp_path):
 
     assert code == 0
     lines = text.splitlines()
-    for label in ("history.db", f"devices/{DEV_A}/history.db", f"devices/{DEV_B}/history.db"):
+    for label in tuple(f"devices/{dev}/history.db" for dev in (DEV_A, DEV_B, DEV_C)):
         rolled = next(i for i, line in enumerate(lines) if line.startswith(label + " rolled="))
         assert lines[rolled + 1].startswith(label + " diagnostics cleared_rows=")
     assert "done files=3 failed=0" in text
@@ -383,10 +384,10 @@ def test_the_line_counts_what_the_prune_changed(tmp_path):
     assert f"devices/{DEV_A}/history.db diagnostics cleared_rows=0 events_deleted=1" in text
 
 
-def test_the_prune_runs_the_same_way_on_a_file_at_the_root(tmp_path):
-    root_dir = _frame_dir(tmp_path)
+def test_the_prune_runs_the_same_way_on_every_frame_file(tmp_path):
+    first_dir = _frame_dir(tmp_path, DEV_C)
     device_dir = _frame_dir(tmp_path, DEV_A)
-    for directory in (root_dir, device_dir):
+    for directory in (first_dir, device_dir):
         conn = history_db.connect(str(directory))
         _insert_health(conn, _aged(120), 3900)
         _insert_health(conn, _aged(1), 3700)
@@ -399,7 +400,7 @@ def test_the_prune_runs_the_same_way_on_a_file_at_the_root(tmp_path):
     assert code == 0
     assert "skipped" not in text
     root_line = next(line for line in text.splitlines()
-                     if line.startswith("history.db diagnostics "))
+                     if line.startswith(f"devices/{DEV_C}/history.db diagnostics "))
     device_line = next(line for line in text.splitlines()
                        if line.startswith(f"devices/{DEV_A}/history.db diagnostics "))
     assert root_line.split("diagnostics ")[1] == device_line.split("diagnostics ")[1]
@@ -426,7 +427,8 @@ def test_the_time_limit_message_is_unchanged_and_no_diagnostics_run_after_it(tmp
     code, text = _run(tmp_path, max_seconds=0)
 
     assert code == 0
-    assert "left for the next run: history.db, devices/%s/history.db" % DEV_A in text
+    assert "left for the next run: devices/%s/history.db, devices/%s/history.db" % (
+        DEV_A, DEV_B) in text
     assert " diagnostics " not in text
     assert sum(1 for row in _rows_in(tmp_path / "devices" / DEV_A) if not _is_cleared(row)) == 2
 
@@ -440,28 +442,18 @@ def _stamp(directory):
 
 def test_dry_run_reports_would_counts_and_changes_no_file(tmp_path):
     _seed_root(tmp_path)
-    directories = [tmp_path, tmp_path / "devices" / DEV_A, tmp_path / "devices" / DEV_B]
+    directories = [tmp_path / "devices" / dev for dev in (DEV_A, DEV_B, DEV_C)]
     before = [_stamp(directory) for directory in directories]
 
     code, text = _run(tmp_path, dry_run=True)
 
     assert code == 0
     assert [_stamp(directory) for directory in directories] == before
-    for label in ("history.db", f"devices/{DEV_A}/history.db"):
+    for label in (f"devices/{DEV_C}/history.db", f"devices/{DEV_A}/history.db"):
         assert f"{label} diagnostics would_clear_rows=1 would_delete_events=1" in text
     lines = text.splitlines()
-    rolled = next(i for i, line in enumerate(lines) if line.startswith("history.db auto_vacuum="))
-    assert lines[rolled + 1].startswith("history.db diagnostics would_clear_rows=")
-
-
-def test_dry_run_reports_the_diagnostics_of_a_file_at_the_root(tmp_path):
-    _seed_root(tmp_path, frames=(None,))
-
-    code, text = _run(tmp_path, dry_run=True)
-
-    assert code == 0
-    assert "live gate" not in text
-    assert "history.db diagnostics would_clear_rows=1 would_delete_events=1" in text
+    rolled = next(i for i, line in enumerate(lines) if line.startswith(f"devices/{DEV_A}/history.db auto_vacuum="))
+    assert lines[rolled + 1].startswith(f"devices/{DEV_A}/history.db diagnostics would_clear_rows=")
 
 
 def test_dry_run_reads_zero_for_a_file_without_the_diagnostic_schema(tmp_path):
