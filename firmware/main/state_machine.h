@@ -14,6 +14,7 @@
  * them), hash-skip or download+verify+blit, persist the new hash only
  * after a successful blit. */
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "esp_err.h"
@@ -57,6 +58,10 @@ typedef struct {
  * left untouched. `timing_out`, if non-NULL, is written to as each
  * stage completes, so a checkpoint expiring mid-stage still leaves the
  * fields completed so far intact. */
+/* True when this wake's display response asked for a setup session (the
+ * site's "Change Wi-Fi" button, api_client.h fp_display_t.wifi_setup). */
+bool fp_poll_wifi_setup_requested(void);
+
 fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
                               const char **fail_step_out,
                               fp_poll_timing_t *timing_out);

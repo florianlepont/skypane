@@ -71,6 +71,37 @@ bool fp_setup_pass_valid(const char *pass)
     return true;
 }
 
+bool fp_setup_pass_make(char *out, fp_setup_rand32_fn rand32)
+{
+    if (!out) {
+        return false;
+    }
+    out[0] = 0;
+    if (!rand32) {
+        return false;
+    }
+    const size_t n = sizeof(FP_SETUP_PASS_CHARS) - 1;
+    const unsigned limit = 256u - (256u % n);
+    size_t got = 0;
+    /* 64 words are 256 bytes, for 8 characters that each keep a byte with
+     * probability above 0.96: running out means a broken source. */
+    for (int word = 0; word < 64 && got < FP_SETUP_PASS_LEN; word++) {
+        uint32_t r = rand32();
+        for (int k = 0; k < 4 && got < FP_SETUP_PASS_LEN; k++, r >>= 8) {
+            unsigned byte = r & 0xFFu;
+            if (byte < limit) {
+                out[got++] = FP_SETUP_PASS_CHARS[byte % n];
+            }
+        }
+    }
+    if (got < FP_SETUP_PASS_LEN) {
+        out[0] = 0;
+        return false;
+    }
+    out[got] = 0;
+    return true;
+}
+
 bool fp_setup_ssid(char *out, size_t cap, const char *suffix)
 {
     if (!out || cap == 0) {

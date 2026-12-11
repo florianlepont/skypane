@@ -48,6 +48,16 @@ bool fp_setup_ssid_suffix_valid(const char *suffix);
  * (no 0/O, 1/I/L). */
 bool fp_setup_pass_valid(const char *pass);
 
+/* A random source returning 32 uniform bits per call. */
+typedef uint32_t (*fp_setup_rand32_fn)(void);
+
+/* Fills out (at least 9 bytes) with a fresh passphrase of the alphabet
+ * above, drawing bytes from rand32 and rejecting those past the largest
+ * multiple of the alphabet size, so every character is equally likely
+ * (about 39.6 bits for eight). False, with out emptied, when out or
+ * rand32 is NULL or the source keeps returning rejected bytes. */
+bool fp_setup_pass_make(char *out, fp_setup_rand32_fn rand32);
+
 /* Writes the access point name "SkyPane-<suffix>" into out. False, with
  * out emptied when cap allows, on an invalid suffix or a short buffer. */
 bool fp_setup_ssid(char *out, size_t cap, const char *suffix);

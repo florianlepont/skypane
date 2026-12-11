@@ -66,6 +66,14 @@ static const char *step_for(esp_err_t err)
  * erased after any failure past the join, so the next wake goes back to
  * the network that worked before. A wake on any other network does
  * nothing here. */
+/* The site's "Change Wi-Fi" request carried by this wake's 200. */
+static bool s_wifi_setup_requested;
+
+bool fp_poll_wifi_setup_requested(void)
+{
+    return s_wifi_setup_requested;
+}
+
 static void settle_candidate(bool checkin_ok)
 {
     if (!fp_wifi_joined_candidate()) {
@@ -225,6 +233,7 @@ fp_poll_result_t fp_poll_once(const char *boot_reason, uint32_t *sleep_s_out,
         return FP_POLL_FAILED;
     }
     *sleep_s_out = disp.sleep_s;
+    s_wifi_setup_requested = disp.wifi_setup;
     fp_wake_checkpoint();
 
     /* The bring-up LED toggle sits here because this is the first point

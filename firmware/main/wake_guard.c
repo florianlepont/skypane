@@ -15,6 +15,10 @@
 static const char *TAG = "fp_wake";
 
 static int64_t s_start_us;
+/* The running budget: CONFIG_SKYPANE_WAKE_BUDGET_S from s_start_us until
+ * a setup session re-arms it (fp_wake_guard_rearm). */
+static int64_t s_budget_start_us;
+static uint32_t s_budget_s = CONFIG_SKYPANE_WAKE_BUDGET_S;
 static volatile bool s_expired;
 static bool s_task_subscribed;
 static bool s_warned_once;
@@ -59,6 +63,8 @@ static void wake_budget_timer_cb(void *arg)
 void fp_wake_guard_start(fp_wake_expired_fn on_expired)
 {
     s_start_us = esp_timer_get_time();
+    s_budget_start_us = s_start_us;
+    s_budget_s = CONFIG_SKYPANE_WAKE_BUDGET_S;
     s_on_expired = on_expired;
     s_expired = false;
     s_warned_once = false;
@@ -103,8 +109,25 @@ bool fp_wake_expired(void)
 {
     return s_expired ||
            fp_wake_deadline_expired((uint64_t)esp_timer_get_time(),
-                                     (uint64_t)s_start_us,
-                                     CONFIG_SKYPANE_WAKE_BUDGET_S);
+                                     (uint64_t)s_budget_start_us,
+                                     s_budget_s);
+}
+
+void fp_wake_guard_rearm(uint32_t budget_s)
+{
+    s_budget_start_us = esp_timer_get_time();
+    s_budget_s = budget_s;
+    s_expired = false;
+    if (!s_timer) {
+        return; /* fp_wake_expired() still compares elapsed time */
+    }
+    esp_timer_stop(s_timer); /* ESP_ERR_INVALID_STATE when not running */
+    esp_err_t err =
+        esp_timer_start_once(s_timer, (uint64_t)budget_s * 1000000ULL);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "wake budget timer failed to re-arm: %s",
+                 esp_err_to_name(err));
+    }
 }
 
 void fp_wake_checkpoint(void)
@@ -114,8 +137,7 @@ void fp_wake_checkpoint(void)
         return;
     }
     if (!s_warned_once) {
-        ESP_LOGW(TAG, "wake budget of %us exceeded",
-                 (unsigned)CONFIG_SKYPANE_WAKE_BUDGET_S);
+        ESP_LOGW(TAG, "wake budget of %us exceeded", (unsigned)s_budget_s);
         s_warned_once = true;
     }
     if (s_on_expired) {

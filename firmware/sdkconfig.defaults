@@ -97,3 +97,9 @@ CONFIG_FP_FACTORY_RESET_HOLD_MS=10000
 # no benefit here.
 CONFIG_BT_ENABLED=n
 CONFIG_BT_NIMBLE_ENABLED=n
+
+# The Wi-Fi setup page (wifi_setup.c): a phone's first request to a
+# captive portal carries long headers (user agent, cookies of the probe
+# domain), past the 512-byte default, which would answer 431 instead of
+# the redirect that opens the page.
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024

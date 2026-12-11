@@ -84,6 +84,10 @@ typedef struct {
      * and every other field of fw is unspecified. Never rejects the
      * response. */
     fp_fw_offer_t fw;
+    /* The site's "Change Wi-Fi" request: true only for an explicit JSON
+     * true, then the frame opens a setup session after this wake. Never
+     * rejects the response. */
+    bool wifi_setup;
 } fp_display_t;
 
 /* True once POST /device/v1/setup has stored a bearer token in NVS. */

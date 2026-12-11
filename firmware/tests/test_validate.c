@@ -193,6 +193,14 @@ static void led_enabled_resolve_cases(void)
     assert(fp_led_enabled_resolve(true, false) == false); /* only explicit false disables */
 }
 
+static void wifi_setup_resolve_cases(void)
+{
+    assert(fp_wifi_setup_resolve(false, false) == false); /* absent */
+    assert(fp_wifi_setup_resolve(false, true) == false);  /* wrong type */
+    assert(fp_wifi_setup_resolve(true, false) == false);
+    assert(fp_wifi_setup_resolve(true, true) == true); /* only explicit true */
+}
+
 static void download_verdict_cases(void)
 {
     assert(fp_download_verdict(200, 100, 100, false, "h", "h") == FP_DOWNLOAD_OK);
@@ -376,6 +384,7 @@ int main(void)
     fw_version_valid_cases();
     fw_size_parse_cases();
     led_enabled_resolve_cases();
+    wifi_setup_resolve_cases();
     download_verdict_cases();
     sha256_to_image_hash_cases();
     http_status_classify_cases();
