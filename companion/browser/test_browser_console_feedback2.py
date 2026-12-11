@@ -320,8 +320,13 @@ def test_the_battery_page_is_one_title_and_one_summary_line_without_a_frame(
         assert found["ring"] is None, found  # no big gauge
         parts = [found[k] for k in ("value", "volt", "status", "last")]
         assert all(parts), found
-        assert all(abs(p["mid"] - parts[0]["mid"]) <= 12 for p in parts), found
-        assert all(a["right"] <= b["left"] + 0.5 for a, b in zip(parts, parts[1:])), found
+        # At 960px the page column is as narrow as every Console page's, so the reading time
+        # drops under the level, the voltage and the status; at 1280px all four share one line.
+        line = parts if viewport["width"] >= 1280 else parts[:3]
+        assert all(abs(p["mid"] - parts[0]["mid"]) <= 12 for p in line), found
+        assert all(a["right"] <= b["left"] + 0.5 for a, b in zip(line, line[1:])), found
+        if viewport["width"] < 1280:
+            assert found["last"]["top"] >= parts[0]["bottom"] - 0.5, found
         assert "%" in found["value"]["text"] and "mV" in found["volt"]["text"], found
         # The reading time sits at the right edge of the page column.
         assert found["main"]["right"] - found["last"]["right"] <= 40, found
@@ -719,3 +724,26 @@ def test_a_copyable_identifier_shows_its_copy_icon_on_hover_only(new_context, ri
             "() => getComputedStyle(document.querySelector('.fleet-ids__copy')).opacity === '1'",
             timeout=3000)
         assert icon.is_visible()
+
+
+# --- every page without the fleet list has the same column ---------------------------------
+
+_COLUMN = """() => {
+  const head = document.querySelector('main .page-header, main .fleet-head');
+  const box = head.getBoundingClientRect();
+  return [Math.round(box.left), Math.round(box.right)];
+}"""
+
+COLUMN_VIEWPORTS = ({"width": 1280, "height": 900}, {"width": 1920, "height": 900})
+
+
+@pytest.mark.parametrize("viewport", COLUMN_VIEWPORTS, ids=("1280", "1920"))
+def test_every_console_page_without_the_fleet_list_has_the_same_column(
+        new_context, rig, viewport):
+    paths = ("/users", "/airlines/manage", "/audit", "/console/versions", "/fleet?view=system",
+             _frame(rig) + "&view=battery", _frame(rig) + "&view=versions")
+    columns = {}
+    for path in paths:
+        with console_page(new_context, rig.server, path, viewport) as page:
+            columns[path] = page.evaluate(_COLUMN)
+    assert len({tuple(column) for column in columns.values()}) == 1, columns
