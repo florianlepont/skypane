@@ -31,6 +31,13 @@ typedef void (*fp_wake_expired_fn)(void);
  * fp_wake_feed() has nothing to reset. */
 void fp_wake_guard_start(fp_wake_expired_fn on_expired);
 
+/* Restarts the whole-wake budget from now with budget_s seconds, for a
+ * wake that changes class part-way (a setup session, wake_deadline.h
+ * FP_WAKE_SETUP_BUDGET_S). The elapsed time logged at the end still
+ * counts from fp_wake_guard_start(). Call only from the task that
+ * started the guard, at a point where the budget has not expired. */
+void fp_wake_guard_rearm(uint32_t budget_s);
+
 /* Resets the task watchdog if fp_wake_guard_start() subscribed the
  * calling task. Safe to call before fp_wake_guard_start() has run (unit
  * bring-up, early boot) and safe to call from inside a blit - it never

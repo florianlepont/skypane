@@ -45,11 +45,15 @@
 #include "ota.h"
 #include "panel.h"
 #include "reset_reason.h"
+#include "setup_flow.h"
+#include "setup_gate.h"
+#include "setup_key.h"
 #include "sleep_decision.h"
 #include "state_machine.h"
 #include "wake_guard.h"
 #include "wake_record.h"
 #include "wifi.h"
+#include "wifi_setup.h"
 
 /* fp_fault_screen_render()'s buffer contract must match the panel's own
  * byte count exactly - if either side's dimensions ever drift, this
@@ -101,9 +105,8 @@ static fp_wake_cause_t wake_cause_of(esp_sleep_wakeup_cause_t cause)
     case ESP_SLEEP_WAKEUP_EXT0:
     case ESP_SLEEP_WAKEUP_EXT1:
     case ESP_SLEEP_WAKEUP_GPIO:
-        /* No button is wired up yet; this case exists so the log
-         * contract's "button" token is exercised by the switch
-         * statement from day one. */
+        /* The setup key (setup_key.h): held, a setup session; a short
+         * press, an early poll. */
         return FP_WAKE_CAUSE_BUTTON;
     case ESP_SLEEP_WAKEUP_UNDEFINED:
         return FP_WAKE_CAUSE_NONE;
@@ -146,8 +149,11 @@ static void __attribute__((noreturn)) enter_deep_sleep(uint32_t seconds)
     fp_wake_record_store(&rec);
     fp_diag_before_sleep();
 
+    fp_setup_flow_before_sleep(seconds);
+
     fp_wifi_stop();
     fp_panel_before_sleep(seconds);
+    fp_setup_key_arm();
     esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
     ESP_LOGI(TAG, "sleep enter sleep_s=%" PRIu32, seconds);
     /* This function is the single, noreturn exit from app_main() - every
@@ -288,6 +294,39 @@ static void __attribute__((noreturn)) on_wake_deadline(void)
     fail_and_sleep("deadline");
 }
 
+/* The sleep after a session that staged a network: the next wake, a
+ * normal one, tests it at once. */
+#define SETUP_RETEST_SLEEP_S 2u
+
+/* What a wake's failed poll tells the setup gate. */
+static fp_setup_event_t setup_event_of(const char *fail_step)
+{
+    if (strcmp(fail_step, "setup") == 0) {
+        return FP_SETUP_EV_UNPROVISIONED;
+    }
+    return fp_wifi_assoc_failed() ? FP_SETUP_EV_ASSOC_FAILED
+                                  : FP_SETUP_EV_OTHER_FAILURE;
+}
+
+/* Runs one setup session, then sleeps. A staged network is tested by the
+ * next wake within seconds. Without one, an automatic session after a
+ * failed poll keeps that failure's backoff (fail_step), and a session the
+ * user asked for (key or site) wakes again at once so the picture comes
+ * back. */
+static void __attribute__((noreturn)) setup_and_sleep(const char *fail_step)
+{
+    fp_api_release();
+    fp_setup_result_t r = fp_wifi_setup_run(FP_SETUP_WINDOW_S);
+    ESP_LOGI("fp_diag", "setup session result=%s",
+             fp_setup_result_token(r));
+    if (r != FP_SETUP_SAVED && fail_step) {
+        fail_and_sleep(fail_step);
+    }
+    s_outcome = "setup";
+    log_wake_timing();
+    enter_deep_sleep(SETUP_RETEST_SLEEP_S);
+}
+
 void app_main(void)
 {
     /* First statement of the wake cycle, above NVS init: the recovery
@@ -352,6 +391,7 @@ void app_main(void)
     nvs_close(nvs);
 
     esp_sleep_wakeup_cause_t wake_cause = esp_sleep_get_wakeup_cause();
+    fp_setup_flow_boot(wake_cause == ESP_SLEEP_WAKEUP_TIMER);
     const char *reason = fp_wake_reason_token(wake_cause_of(wake_cause), (int)rr);
     ESP_LOGI(TAG, "wake reason=%s boot_count=%" PRIu32, reason, boot_count);
 
@@ -368,14 +408,24 @@ void app_main(void)
 
     fp_wake_checkpoint();
 
+    if (fp_setup_key_held() &&
+        fp_setup_flow_decide(FP_SETUP_EV_KEY_HELD) == FP_SETUP_OPEN_USER) {
+        setup_and_sleep(NULL);
+    }
+
     uint32_t sleep_s = 0;
     const char *fail_step = "wifi";
     fp_poll_result_t result =
         fp_poll_once(reason, &sleep_s, &fail_step, &s_timing);
 
     if (result == FP_POLL_FAILED) {
+        if (fp_setup_flow_decide(setup_event_of(fail_step)) !=
+            FP_SETUP_STAY) {
+            setup_and_sleep(fail_step);
+        }
         fail_and_sleep(fail_step);
     }
+    fp_setup_flow_decide(FP_SETUP_EV_CHECKIN_OK);
 
     /* FP_POLL_OK_REFRESHED, FP_POLL_OK_UNCHANGED or FP_POLL_OK_DEFERRED:
      * all three are healthy wakes (PROTOCOL.md §3's "deferred != failed"
@@ -430,5 +480,10 @@ void app_main(void)
      * wakes. Every failure exit above (fail_and_sleep, the deadline/
      * reset/json exits) never reaches this line. */
     fp_ota_confirm_if_pending();
+    if (fp_poll_wifi_setup_requested()) {
+        /* The site's "Change Wi-Fi": this wake is already a healthy one,
+         * so the session follows it (wifi_setup.h). */
+        setup_and_sleep(NULL);
+    }
     enter_deep_sleep(plan.sleep_s);
 }

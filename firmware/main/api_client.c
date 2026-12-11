@@ -728,6 +728,9 @@ esp_err_t fp_api_get_display(const char *boot_reason, fp_display_t *out)
 
     parse_fw_offer(json, &parsed.fw);
 
+    const cJSON *ws = cJSON_GetObjectItem(json, "wifi_setup");
+    parsed.wifi_setup = fp_wifi_setup_resolve(cJSON_IsBool(ws), cJSON_IsTrue(ws));
+
     *out = parsed;
     cJSON_Delete(json);
     memset(resp, 0, sizeof(resp));

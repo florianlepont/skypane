@@ -83,6 +83,11 @@ bool fp_fw_size_parse(double value, uint32_t *out);
  * disables it. A debug LED's preference must never cost a rejected poll. */
 bool fp_led_enabled_resolve(bool is_bool, bool value);
 
+/* Resolves the optional wifi_setup field, the site's "Change Wi-Fi"
+ * request: only an explicit JSON `true` opens a setup session; absent,
+ * null or any other type is no request, never a rejected poll. */
+bool fp_wifi_setup_resolve(bool is_bool, bool value);
+
 typedef enum {
     FP_DOWNLOAD_OK,            /* transfer and hash both check out       */
     FP_DOWNLOAD_BAD_TRANSFER,  /* wrong status, wrong length, or oversize */

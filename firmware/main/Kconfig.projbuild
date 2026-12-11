@@ -127,6 +127,25 @@ menu "SkyPane"
             release notes in hardware/WAKE-ENERGY.md record when a board
             turns it on.
 
+    config SKYPANE_SETUP_KEY_GPIO
+        int "Key that opens Wi-Fi setup when held"
+        range 0 21
+        default FP_PIN_KEY2
+        help
+            The GPIO of the key that opens the Wi-Fi setup access point when
+            held for SKYPANE_SETUP_KEY_HOLD_MS. It wakes the frame from deep
+            sleep (EXT1, active low, RTC pull-up held during sleep), so it
+            must be an RTC GPIO (0 to 21 on the ESP32-S3). A shorter press is
+            an ordinary early poll.
+
+    config SKYPANE_SETUP_KEY_HOLD_MS
+        int "How long the setup key is held (milliseconds)"
+        range 2000 10000
+        default 5000
+        help
+            Counted from the start of the wake the key caused, so the boot
+            time is part of it.
+
     choice SKYPANE_PANEL_WAIT
         prompt "How the processor waits while the panel draws"
         default SKYPANE_PANEL_WAIT_POLL

@@ -5,4 +5,5 @@ idf_component_register(
               "esp_wifi" "esp_netif" "esp_event" "esp_http_client" "esp-tls"
               "mbedtls" "json" "esp_app_format" "esp_hw_support" "esp_adc"
               "tcp_transport" "esp_https_ota" "app_update" "esp_partition" "esp_pm"
+              "esp_http_server" "bootloader_support"
 )
