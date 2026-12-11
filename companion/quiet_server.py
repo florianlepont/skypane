@@ -15,6 +15,10 @@ CLIENT_ABORTS = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
 
 
 class QuietHTTPServer(ThreadingHTTPServer):
+    # A page of previews opens a dozen connections at once. The standard backlog
+    # of five makes some systems reset the surplus ones instead of queueing them.
+    request_queue_size = 128
+
     def handle_error(self, request, client_address):
         if isinstance(sys.exc_info()[1], CLIENT_ABORTS):
             return
