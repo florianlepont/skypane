@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks that the Editor's "Missing illustrations" list says the shared "no sighting
-yet, pick the type in the dialog" sentence once, above the list, and not once per row: each row that
-asks for the type shows one short action label, keeps an accessible name that carries its airline,
-stays a 44px target and keeps readable text. English and French, light and dark, at 360 px, and
+"""Real-browser checks that an airline to illustrate says its need once, on its own row of the
+Editor list: one short badge (no sentence repeated per row), a button whose accessible name carries
+its airline, a 44px target and readable text. English and French, light and dark, at 360 px, and
 under reduced motion no animation runs."""
 import animation_settle
 import pytest
@@ -15,11 +14,9 @@ from server.plane import manual_resolutions
 
 pytestmark = pytest.mark.browser
 
-SECTION = "#airlines-missing"
-ASK_ROW = SECTION + " .airlines-missing__item:has([data-view-panel-ask-type])"
+ASK_ROW = "table:not(.airlines-table--gaps) tbody.airline-group:has(.airlines-ask)"
 SENTENCE = {"en": "No sighting yet", "fr": "Aucun passage observé"}
-OLD_LABEL = {"en": "Type to choose", "fr": "Type à choisir"}
-ACTION = {"en": "Choose type", "fr": "Choisir le type"}
+BADGE = {"en": "1 to illustrate", "fr": "1 à illustrer"}
 WIDTH = 360
 SIGHTINGS = (("Emirates", "A388", 4), ("Emirates", "B77W", 2), ("Korean Air", "AN24", 1))
 
@@ -43,9 +40,8 @@ sel => {
       Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   const rows = [...document.querySelectorAll(sel)];
-  const texts = [document.querySelector('#airlines-missing > .section-caption'),
-    ...rows.map(r => r.querySelector('.airlines-missing__family'))];
-  return {heights: rows.map(r => r.getBoundingClientRect().height),
+  const texts = rows.map(r => r.querySelector('.airlines-todo'));
+  return {heights: rows.map(r => r.querySelector('.airlines-ask .airlines-act').getBoundingClientRect().height),
     ratios: texts.map(t => { const bg = background(t);
       return ratio(over(rgba(getComputedStyle(t).color), bg), bg); })};
 }
@@ -81,33 +77,23 @@ def _open(new_context, server, lang, theme):
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("theme", ("light", "dark"))
-def test_the_sentence_is_said_once_above_the_list_and_rows_keep_their_names(
+def test_an_airline_to_illustrate_says_its_need_once_on_its_row_and_keeps_its_name(
         new_context, make_app_server, lang, theme):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, lang, theme)
     try:
         rows = page.locator(ASK_ROW)
         assert rows.count() >= 2
-        text = page.locator(SECTION).inner_text()
-        assert text.count(SENTENCE[lang]) == 1
-        caption = page.locator(SECTION + " > .section-caption")
-        assert caption.count() == 1 and SENTENCE[lang] in caption.inner_text()
-        assert page.evaluate(
-            "sel => document.querySelector(sel + ' > .section-caption').compareDocumentPosition("
-            "document.querySelector(sel + ' .airlines-missing__list')) & Node.DOCUMENT_POSITION_FOLLOWING",
-            SECTION)
+        assert page.locator("body").inner_text().count(SENTENCE[lang]) == 0
+        assert page.locator("#airlines-missing").count() == 0
         for index in range(rows.count()):
             row = rows.nth(index)
-            assert SENTENCE[lang] not in row.inner_text()
-            assert OLD_LABEL[lang] not in row.inner_text()
-            assert row.inner_text().strip() == ACTION[lang]
-            name = row.evaluate(
-                "li => { let e = li.previousElementSibling; while (!e.classList.contains("
-                "'airlines-missing__head')) e = e.previousElementSibling;"
-                " return e.querySelector('.airlines-missing__name').textContent; }")
-            aria = row.locator("button[aria-label]").first.get_attribute("aria-label")
+            assert row.locator(".airlines-todo").count() == 1
+            assert row.locator(".airlines-todo").inner_text().strip() == BADGE[lang]
+            name = row.locator(".airlines-name").inner_text().strip()
+            aria = row.locator(".airlines-ask button[aria-label]").first.get_attribute("aria-label")
             assert name in aria
-        assert not _assert_no_page_overflow(page, "missing illustrations", WIDTH)
+        assert not _assert_no_page_overflow(page, "airlines to illustrate", WIDTH)
         assert page.evaluate("() => document.getAnimations().filter(a => a.playState === 'running').length") == 0
     finally:
         context.close()
@@ -115,7 +101,7 @@ def test_the_sentence_is_said_once_above_the_list_and_rows_keep_their_names(
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("theme", ("light", "dark"))
-def test_the_rows_stay_forty_four_pixels_and_the_text_stays_readable(
+def test_the_button_stays_forty_four_pixels_and_the_badge_stays_readable(
         new_context, make_app_server, lang, theme):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, lang, theme)
