@@ -1084,6 +1084,47 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     color: var(--color-text);
   }
 
+  /* The progress of a write: a stage line over one flat 6px bar, and the stages as
+   * key-value rows on the zebra tint, a dot and a word for each state. */
+  .dashboard-shell--console .prepare-progress__line {
+    min-height: var(--console-control-h);
+    font-size: var(--console-text-size);
+  }
+
+  .dashboard-shell--console .prepare-progress__pct {
+    font-size: var(--console-caption-size);
+  }
+
+  .dashboard-shell--console .prepare-progress progress {
+    height: 6px;
+    border-radius: 3px;
+  }
+
+  .dashboard-shell--console .prepare-stages {
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .prepare-stages__item {
+    min-height: var(--console-row-h);
+    box-sizing: border-box;
+    padding: 4px 10px;
+    border-bottom: 0;
+    font-size: var(--console-text-size);
+  }
+
+  .dashboard-shell--console .prepare-stages__item:nth-child(even) {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .prepare-stages__size {
+    font-size: var(--console-caption-size);
+  }
+
+  .dashboard-shell--console .prepare-stages__state {
+    min-width: 9.5rem;
+    font-size: var(--console-caption-size);
+  }
+
   .dashboard-shell--console .prepare-done {
     border-top-color: var(--console-line);
   }

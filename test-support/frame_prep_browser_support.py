@@ -249,6 +249,34 @@ def fail_verify_command(page, times=1):
     page.evaluate("(n) => window.__fakeChip.failVerifyCommand(n)", times)
 
 
+def pause_write(page, address, after_bytes=0):
+    """Withhold the reply to the first write block at `address` once more than
+    `after_bytes` of its payload have arrived; resume_write sends it."""
+    page.evaluate("([a, n]) => window.__fakeChip.pauseWrite(a, n)", [address, after_bytes])
+
+
+def resume_write(page):
+    page.evaluate("() => window.__fakeChip.resumeWrite()")
+
+
+def hold_erase(page, address):
+    """Withhold the reply to the begin command of the region at `address`,
+    the interval in which the library erases it; release_erase sends it."""
+    page.evaluate("(a) => window.__fakeChip.holdErase(a)", address)
+
+
+def release_erase(page):
+    page.evaluate("() => window.__fakeChip.releaseErase()")
+
+
+def wait_for_chip_event(page, event_type, timeout=10000):
+    """Wait until the chip's recorded events include `event_type` (for example
+    "paused" or "erase-held"), so a test reads the page at a state it named."""
+    page.wait_for_function(
+        "(type) => window.__fakeChip.snapshot().events.some((e) => e.type === type)",
+        arg=event_type, timeout=timeout)
+
+
 def reconnect_cable(page):
     """The cable is plugged in again: the link works, the flash is unchanged."""
     page.evaluate("() => window.__fakeChip.reconnect()")

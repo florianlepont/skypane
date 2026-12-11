@@ -47,6 +47,9 @@ MESSAGES = {
         "Vérifiez l’adresse, saisissez-la, puis réinitialisez le cadre.",
     "admin_reset.registering":
         "Remplacement du secret du cadre sur le serveur…",
+    "admin_reset.sub_register":
+        "Tout ce qui a été écrit correspond. Le serveur remplace le secret du "
+        "cadre.",
     "admin_reset.done":
         "Cadre réinitialisé. Il attend d’être configuré et associé à nouveau.",
     "admin_reset.failed_write":
