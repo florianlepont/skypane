@@ -45,14 +45,14 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Frame preparation from the console (SEED-014)
 
-- [ ] **TOOL-01**: An administrator prepares a new frame from the admin console: picks the hardware type and a firmware release, and one guided flow flashes the frame over USB, provisions it and registers it.
-- [ ] **TOOL-02**: The enrolment secret is generated and written to the frame without ever being stored in clear on the server, in the repository or in logs; the server keeps only its hash.
-- [ ] **TOOL-03**: The flow refuses the live frame and a MAC that is already registered unless replacement is explicit, and is transactional: a failed flash leaves no half-registered device.
-- [ ] **TOOL-04**: The console shows whether the frame has reached the server for the first time.
-- [ ] **TOOL-05**: The console produces an identity label (stable id, hardware type, QR to the pairing page) that never carries a secret or a pairing code.
-- [ ] **TOOL-06**: An administrator can prepare several frames in a row, confirming each by its MAC address.
-- [ ] **TOOL-07**: The battery pack identity is recorded per frame during preparation.
-- [ ] **TOOL-08**: Tests exercise the real commands and the real browser-to-server contract, not stubs.
+- [x] **TOOL-01**: An administrator prepares a new frame from the admin console: picks the hardware type and a firmware release, and one guided flow flashes the frame over USB, provisions it and registers it.
+- [x] **TOOL-02**: The enrolment secret is generated and written to the frame without ever being stored in clear on the server, in the repository or in logs; the server keeps only its hash.
+- [x] **TOOL-03**: The flow refuses the live frame and a MAC that is already registered unless replacement is explicit, and is transactional: a failed flash leaves no half-registered device.
+- [x] **TOOL-04**: The console shows whether the frame has reached the server for the first time.
+- [x] **TOOL-05**: The console produces an identity label (stable id, hardware type, QR to the pairing page) that never carries a secret or a pairing code.
+- [x] **TOOL-06**: An administrator can prepare several frames in a row, confirming each by its MAC address.
+- [x] **TOOL-07**: The battery pack identity is recorded per frame during preparation.
+- [x] **TOOL-08**: Tests exercise the real commands and the real browser-to-server contract, not stubs.
 - [ ] **TOOL-09**: While a frame is being prepared, the page shows one progress bar over the bytes written and the name of the stage in progress (connect, erase, write per region, verify, register, restart); a failure stops the bar and names the failing stage and region.
 - [ ] **TOOL-10**: After a frame is registered, a fourth step reads a self-test the freshly written frame prints over USB (Wi-Fi networks seen, battery voltage plausible, display answering), shows each result, blocks on a failed check until it is run again or confirmed, and says plainly when the release does not report a self-test.
   - *Amendment (owner, 2026-12-11): the display result is ok or failed on both boards; the 13.3-inch board behaves exactly like the 7.3-inch one, so no third display outcome exists (the third outcome added on 2026-12-10 is withdrawn). Amendment (owner, 2026-12-10): the battery word is "voltage plausible" unless the bench proves otherwise.*
@@ -145,14 +145,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | WIZ-01 | Phase 77 | Pending |
 | WIZ-02 | Phase 77 | Pending |
 | WIZ-03 | Phase 77 | Pending |
-| TOOL-01 | Phase 74 | Pending |
-| TOOL-02 | Phase 74 | Pending |
-| TOOL-03 | Phase 74 | Pending |
-| TOOL-04 | Phase 74 | Pending |
-| TOOL-05 | Phase 74 | Pending |
-| TOOL-06 | Phase 74 | Pending |
-| TOOL-07 | Phase 74 | Pending |
-| TOOL-08 | Phase 74 | Pending |
+| TOOL-01 | Phase 74 | Complete |
+| TOOL-02 | Phase 74 | Complete |
+| TOOL-03 | Phase 74 | Complete |
+| TOOL-04 | Phase 74 | Complete |
+| TOOL-05 | Phase 74 | Complete |
+| TOOL-06 | Phase 74 | Complete |
+| TOOL-07 | Phase 74 | Complete |
+| TOOL-08 | Phase 74 | Complete |
 | TOOL-09 | Phase 74.1 | Pending |
 | TOOL-10 | Phase 74.1 | Pending |
 | TOOL-11 | Phase 74.1 | Pending |
