@@ -15,6 +15,7 @@ MESSAGES = {
     "admin_users.role_administrator": "Administrateur",
     "admin_users.status_disabled": "Désactivé",
     "admin_users.status_invited": "Invité, pas encore connecté",
+    "admin_users.status_invited_short": "Invité",
     "admin_users.status_invited_help":
         "Cette personne a été ajoutée mais ne s’est pas encore connectée. La mention "
         "disparaît à sa première connexion.",

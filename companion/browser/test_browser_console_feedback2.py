@@ -227,7 +227,6 @@ ZEBRA = (
     ("frame-state", None, "#fleet-section-state .fleet-tiles--rows > li"),
     ("frame-settings", None, "#fleet-section-settings .fleet-tiles--rows > li"),
     ("frame-access", None, "#fleet-section-access .group > li"),
-    ("users", "/users", ".users-table tbody .users-row"),
     ("system", "/fleet?view=system", ".system-list > .system-list__row"),
     ("activity", "/audit", ".audit-cards > .audit-event"),
     ("editor", "/airlines/manage", ".airlines-table:not(.airlines-table--gaps) tbody tr.airlines-row"),
@@ -797,3 +796,33 @@ def test_the_battery_page_is_flat_with_a_big_level_a_short_table_and_dated_ticks
     assert shape["heads"] == ["uppercase", "uppercase"], shape
     assert shape["pill"] == "rgba(0, 0, 0, 0)", shape
     assert shape["edges"][0] == shape["edges"][1], shape
+
+
+_USERS_TABLE = """() => {
+  const vis = e => e.getClientRects().length > 0;
+  const rows = [...document.querySelectorAll('.users-table tbody .users-row')];
+  const bg = rows.map(r => getComputedStyle(r.querySelector('.users-cell--seen')).backgroundColor);
+  const edge = rows.map(r => getComputedStyle(r.querySelector('.users-cell--seen')).borderBottomWidth);
+  const select = document.querySelector('.users-role-chip select');
+  return {bg, edge,
+    active: [...document.querySelectorAll('.users-pill--active')].filter(vis).length,
+    invited: [...document.querySelectorAll('.users-pill--invited')].filter(vis).map(e => e.innerText.trim()),
+    never: [...document.querySelectorAll('.users-never')].map(e => getComputedStyle(e, '::after').content),
+    selectEdge: getComputedStyle(select).borderTopColor,
+    head: vis(document.querySelector('.users-col--seen')) &&
+      document.querySelector('.users-col--seen').getBoundingClientRect().height <= 40};
+}"""
+
+
+def test_the_users_table_is_quiet_rows_with_hairlines_short_words_and_a_text_role(new_context, rig):
+    with console_page(new_context, rig.server, "/users", WIDE) as page:
+        found = page.evaluate(_USERS_TABLE)
+        assert len(set(found["bg"])) == 1, found  # no zebra
+        assert found["edge"][:-1] == ["1px"] * (len(found["edge"]) - 1), found
+        assert found["active"] == 0 and found["invited"] and set(found["invited"]) == {"Invited"}, found
+        assert found["never"] and set(found["never"]) == {'"—"'}, found
+        assert found["selectEdge"] == "rgba(0, 0, 0, 0)" and found["head"], found
+        page.locator(".users-role-chip select").first.hover()
+        page.wait_for_timeout(400)
+        assert page.locator(".users-role-chip select").first.evaluate(
+            "e => getComputedStyle(e).borderTopColor") != "rgba(0, 0, 0, 0)"

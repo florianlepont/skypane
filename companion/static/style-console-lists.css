@@ -602,11 +602,12 @@
     box-sizing: border-box;
     height: var(--console-table-row-h);
     padding: 0 var(--space-sm);
-    border-bottom-width: 0;
+    border-bottom: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .users-table tbody .users-row:last-child .users-cell {
     padding-bottom: 0;
+    border-bottom-width: 0;
   }
 
   .dashboard-shell--console .users-cell--user {
@@ -653,6 +654,62 @@
   /* The frame count and the co-manager mark stay one under the other within the row. */
   .dashboard-shell--console .users-table .users-frames__part {
     line-height: 16px;
+  }
+
+  /* A row is told apart by its hairline and a tint under the pointer. The Active word is the
+   * switch's job, the Invited word is the short one, and a person who never signed in is a
+   * dash (the words stay for a screen reader). */
+  .dashboard-shell--console .users-table tbody > .users-row:hover .users-cell {
+    background: color-mix(in srgb, var(--color-text) 4%, transparent);
+  }
+
+  .dashboard-shell--console .users-table .users-pill--active,
+  .dashboard-shell--console .users-table .users-pill__full {
+    display: none;
+  }
+
+  .dashboard-shell--console .users-table .users-pill__short {
+    display: inline;
+  }
+
+  .dashboard-shell--console .users-table .users-never {
+    font-size: 0;
+  }
+
+  .dashboard-shell--console .users-table .users-never::after {
+    content: "\2014";
+    font-size: var(--font-body-size);
+    color: color-mix(in srgb, var(--color-text) 55%, transparent);
+  }
+
+  .dashboard-shell--console .users-table .users-col--seen {
+    white-space: nowrap;
+  }
+
+  /* The role is text; its select shows itself under the pointer or the keyboard. */
+  .dashboard-shell--console .users-table .users-role-chip select {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+
+  .dashboard-shell--console .users-table .users-role-chip .icon {
+    opacity: 0;
+  }
+
+  .dashboard-shell--console .users-table .users-role-chip:is(:hover, :focus-within) select {
+    border-color: var(--console-line-strong);
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .users-table .users-role-chip:is(:hover, :focus-within) .icon {
+    opacity: 0.7;
+  }
+
+  /* Reset sign-in is not destructive: only Delete is red. */
+  .dashboard-shell--console .users-table .users-menu__form .row-menu__item--destructive {
+    color: var(--color-text);
   }
 }
 
@@ -972,7 +1029,6 @@
 
   /* The Users and Editor rows set their own plain background, so their tint is a plain rule (an
    * Editor row is the only row of its own `tbody`, so it is the `tbody` that alternates). */
-  .dashboard-shell--console .users-table tbody > .users-row:nth-child(even),
   .dashboard-shell--console .airlines-table > tbody.airline-group:nth-of-type(even) > tr.airlines-row {
     background: var(--console-zebra);
   }

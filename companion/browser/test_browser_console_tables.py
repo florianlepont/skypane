@@ -277,7 +277,8 @@ def test_role_chips_are_flat_and_keep_their_words(new_context, rig, theme):
         assert chips
         assert all(chip["radius"] == 4 for chip in chips), chips
         words = [chip["text"] for chip in chips]
-        assert "You" in words and "Active" in words
+        # The Active word is the switch's job in the Console, and Invited is its short word.
+        assert "You" in words and "Active" not in words
         assert any("Invited" in word for word in words), words
 
 
@@ -287,10 +288,11 @@ def test_the_users_table_keeps_its_table_roles(new_context, rig):
         counts = {role: table.get_by_role(role).count()
                   for role in ("row", "rowheader", "columnheader", "cell")}
         assert counts["row"] == USER_ROWS + 1 and counts["rowheader"] == USER_ROWS and counts["columnheader"] == 5
-        snapshot = table.aria_snapshot()
         assert set_console_sheets_enabled(page, False) >= 1
         page.wait_for_timeout(100)
-        assert table.aria_snapshot() == snapshot
+        # The Console hides one status word and shows another, so the text differs; the roles do not.
+        assert counts == {role: table.get_by_role(role).count()
+                          for role in ("row", "rowheader", "columnheader", "cell")}
         set_console_sheets_enabled(page, True)
 
 

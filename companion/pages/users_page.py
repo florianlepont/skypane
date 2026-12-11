@@ -58,6 +58,8 @@ _ROLE_NAME_USER = i18n.msg("admin_users.role_user", "User")
 _ROLE_NAME_ADMIN = i18n.msg("admin_users.role_administrator", "Administrator")
 _STATUS_DISABLED = i18n.msg("admin_users.status_disabled", "Disabled")
 _STATUS_INVITED = i18n.msg("admin_users.status_invited", "Invited, not signed in yet")
+# The Console's short word for the same status (its help stays the full sentence).
+_STATUS_INVITED_SHORT = i18n.msg("admin_users.status_invited_short", "Invited")
 _STATUS_INVITED_HELP = i18n.msg(
     "admin_users.status_invited_help",
     "This person was added but has not signed in yet. The mark goes away at their first "
@@ -280,9 +282,19 @@ def _status_pill(row):
     if enabled == STATUS_INVITED:
         spoken = "%s. %s" % (i18n.t(_STATUS_INVITED), i18n.t(_STATUS_INVITED_HELP))
         help_attrs = ' title="%s" aria-label="%s"' % (_esc(spoken), _esc(spoken))
+    on_pill = _pill(i18n.t(_STATUS_LABELS[enabled]), enabled,
+                    (" hidden" if off else "") + " data-quick-state-on" + help_attrs)
+    if enabled == STATUS_INVITED:
+        # The Console draws the short word and not the sentence; the sentence stays the
+        # accessible name (aria-label above) and the title.
+        full = i18n.t(_STATUS_INVITED)
+        on_pill = on_pill.replace(
+            ">%s<" % _esc(full),
+            '><span class="users-pill__full">%s</span>%s<' % (
+                _esc(full), console_only.wrap_html(
+                    "span", "users-pill__short", _esc(i18n.t(_STATUS_INVITED_SHORT)))), 1)
     return (
-        _pill(i18n.t(_STATUS_LABELS[enabled]), enabled,
-              (" hidden" if off else "") + " data-quick-state-on" + help_attrs)
+        on_pill
         + _pill(i18n.t(_STATUS_DISABLED), STATUS_DISABLED,
                 ("" if off else " hidden") + " data-quick-state-off"))
 
@@ -313,7 +325,7 @@ def _initial(email):
 
 def _last_sign_in_html(row, now):
     if row.last_seen is None:
-        return _t(_NEVER_SIGNED_IN)
+        return '<span class="users-never">%s</span>' % _t(_NEVER_SIGNED_IN)
     seen = datetime.datetime.fromtimestamp(row.last_seen, datetime.timezone.utc)
     return ui_time.relative_time_html(
         seen.isoformat(), now.isoformat(), fallback=i18n.t(_NEVER_SIGNED_IN))

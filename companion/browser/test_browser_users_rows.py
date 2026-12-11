@@ -186,7 +186,9 @@ _INK = """() => [...document.querySelectorAll('.users-table .users-row')].map((r
   const ink = (el) => { const range = document.createRange(); range.selectNodeContents(el);
     return flat(range.getBoundingClientRect()); };
   const box = (el) => flat(el.getBoundingClientRect());
-  const pill = row.querySelector('.users-status .users-pill:not([hidden])');
+  // The Console draws no Active word (the switch says it), so a row may have no visible status.
+  const pill = [...row.querySelectorAll('.users-status .users-pill:not([hidden])')]
+    .find(p => p.getClientRects().length > 0) || null;
   const card = row.getBoundingClientRect();
   const table = getComputedStyle(row.closest('.users-table')).display === 'table';
   // A card has no role, frames or last sign-in cell: its one detail line says role and frames.
@@ -196,11 +198,11 @@ _INK = """() => [...document.querySelectorAll('.users-table .users-row')].map((r
     ['seen', ink(row.querySelector('.users-cell--seen'))]
   ] : [['meta', ink(row.querySelector('.users-meta'))]];
   const boxes = [
-    ['address', box(row.querySelector('.users-email'))], ['status', box(pill)],
+    ['address', box(row.querySelector('.users-email'))], ...(pill ? [['status', box(pill)]] : []),
     ...detail, ['switch', box(row.querySelector('button[role=switch]'))]];
   return {boxes: boxes.map(([name, at]) => Object.assign({name: name}, at)),
-          left: card.left, right: card.right, pill: pill.textContent,
-          pillCut: pill.scrollWidth > pill.clientWidth};
+          left: card.left, right: card.right, pill: pill ? pill.textContent : '',
+          pillCut: pill ? pill.scrollWidth > pill.clientWidth : false};
 })"""
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
