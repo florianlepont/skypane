@@ -212,14 +212,14 @@ Plans:
 **Depends on:** Phase 74 (the flow), Phase 75 (a release carrying changes to the boot path)
 **Plans:** 15 plans (15 waves)
 
-Two deliveries. Delivery 1 (plans 01 to 03) is companion only and can ship alone: the mockup sign-off, then the progress bar and stage line, then the failure and retry display. Delivery 2 (plans 04 to 15) starts after Phase 75 is released and promoted, because it edits the boot path that Phase 75 also edits. The waves are serial on purpose: executors share one working tree.
+Two deliveries. Delivery 1 (plans 01 to 03) is companion only and can ship alone: the mockup sign-off, then the progress bar and stage line, then the failure and retry display. Delivery 2 (plans 04 to 15) starts after Phase 75 is released and promoted, because it edits the boot path that Phase 75 also edits (the probe in plan 05 touches no file Phase 75's remaining plans touch; the order keeps Phase 75's energy measurement clean). The waves are serial on purpose: executors share one working tree.
 
 Plans:
 - [ ] 74.1-01-PLAN.md — Mockup of the progress bar, the stage line and step 4 in every state, shown to the owner before any page code (wave 0, checkpoint)
 - [ ] 74.1-02-PLAN.md — Tracer: the bar rises for one write end to end; stage events, pause hook, stage line in English and French (wave 1)
 - [ ] 74.1-03-PLAN.md — A failed write names its region and stops the bar; retry keeps it; error colour, contrast and 320 px (wave 2)
-- [ ] 74.1-04-PLAN.md — Bench spike on both boards, the owner's EE04 and his spare EE02: console read on the same port, battery, display and BUSY behaviour, Wi-Fi scan and print timing, with constants per board; the owner confirms the battery wording (voltage plausible unless the bench proves otherwise) (wave 3, checkpoint)
-- [ ] 74.1-05-PLAN.md — Firmware pure logic: first-start gate, fixed lines, verdicts and the golden fixture, host-tested with each board's constants (wave 4)
+- [ ] 74.1-04-PLAN.md — Bench spike on both boards, the owner's EE04 and his spare EE02: console read on the same port, battery, the display contact (the 7.3-inch init, and the 13.3-inch probe tried in a scratch copy of its driver) with and without the panel flex, Wi-Fi scan and print timing, with constants per board; a display that cannot be told present from absent is a blocking finding for the owner; the owner confirms the battery wording (voltage plausible unless the bench proves otherwise) (wave 3, checkpoint)
+- [ ] 74.1-05-PLAN.md — Firmware pure logic: first-start gate, fixed lines, verdicts and the golden fixture, host-tested with each board's constants; the one additive probe in the 13.3-inch driver, with the panel guard extended to pin it (wave 4)
 - [ ] 74.1-06-PLAN.md — Firmware glue for both boards: request key read, scan summary, the gated call with per-board constants, the structural proof that a normal wake pays one compare, both builds checked; merges after Phase 75 (wave 5)
 - [ ] 74.1-07-PLAN.md — The page writes the request key into the secret image; golden vectors against the real generator; page and firmware key parity (wave 6)
 - [ ] 74.1-08-PLAN.md — Console reader: reopen the port after the restart, forward text, survive loss and flood (wave 7)

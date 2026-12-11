@@ -12,7 +12,7 @@ pytestmark = pytest.mark.browser
 
 VIEWPORTS = {"phone": {"width": 390, "height": 844}, "desktop": {"width": 1440, "height": 900}}
 _GAPS = (
-    "() => { const row = document.querySelector('.fleet-other .group > .row');"
+    "() => { const row = document.querySelector('.fleet-other .group > .row:has(.fleet-action-button)');"
     " const btn = row.querySelector('.fleet-action-button');"
     " const main = row.querySelector('.row__main');"
     " const r = row.getBoundingClientRect(), b = btn.getBoundingClientRect();"

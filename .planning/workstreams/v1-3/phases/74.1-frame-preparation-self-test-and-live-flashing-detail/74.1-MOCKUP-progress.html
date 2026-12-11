@@ -194,15 +194,12 @@ var S = {
     res_battery_ok: '3840 mV · {v}', verdict_voltage_plausible: 'voltage plausible',
     res_battery_fail: 'No battery or invalid reading',
     res_display_ok: 'Answers', res_display_fail: 'Does not answer',
-    verdict_display_unchecked: 'The display cannot be verified on this frame',
     res_pending: 'Checking…', res_waiting: 'Waiting…', res_none: 'No result',
     selftest_run_again: 'Run the self-test again', selftest_continue_anyway: 'Continue anyway',
     selftest_skip: 'Skip', selftest_done: 'Done', selftest_continue: 'Continue',
     selftest_confirm_help: 'Confirm each failed check to continue.',
     selftest_confirm_check: 'I know the {c} check failed and this is expected for this frame.',
     selftest_confirm_btn: 'Confirm: {c}', selftest_confirmed: 'Confirmed',
-    selftest_unchecked_blocks: 'The display could not be verified. The self-test does not count as passed until you run it again or continue anyway.',
-    var_pass: 'Variant A: counts as passed, nothing to confirm (default)', var_block: 'Variant B: treated like a failed check',
     var_box: 'Variant A: a checkbox per failed check', var_btn: 'Variant B: a confirm button per failed check'
   },
   fr: {
@@ -248,15 +245,12 @@ var S = {
     res_battery_ok: '3840 mV · {v}', verdict_voltage_plausible: 'tension plausible',
     res_battery_fail: 'Pas de batterie ou lecture invalide',
     res_display_ok: 'Répond', res_display_fail: 'Ne répond pas',
-    verdict_display_unchecked: 'L’écran ne peut pas être vérifié sur ce cadre',
     res_pending: 'Vérification…', res_waiting: 'En attente…', res_none: 'Pas de résultat',
     selftest_run_again: 'Relancer l’autotest', selftest_continue_anyway: 'Continuer quand même',
     selftest_skip: 'Passer', selftest_done: 'Terminé', selftest_continue: 'Continuer',
     selftest_confirm_help: 'Confirmez chaque contrôle échoué pour continuer.',
     selftest_confirm_check: 'Je sais que le contrôle « {c} » a échoué et que c’est normal pour ce cadre.',
     selftest_confirm_btn: 'Confirmer : {c}', selftest_confirmed: 'Confirmé',
-    selftest_unchecked_blocks: 'L’écran n’a pas pu être vérifié. L’autotest ne compte pas comme réussi tant que vous ne le relancez pas ou ne continuez pas quand même.',
-    var_pass: 'Variante A : compte comme réussi, rien à confirmer (par défaut)', var_block: 'Variante B : traité comme un contrôle échoué',
     var_box: 'Variante A : une case à cocher par contrôle échoué', var_btn: 'Variante B : un bouton de confirmation par contrôle échoué'
   }
 };
@@ -272,7 +266,7 @@ Object.assign(S.en, {
   nav_policy: 'Release policy', nav_system: 'System', nav_mine: 'My frames', nav_account: 'Account', nav_signout: 'Sign out',
   d_erasing: 'Erasing', d_again: 'Writing again', d_failed: 'Failed', d_waiting: 'Waiting',
   d_done: 'Done', d_writing: 'Writing', d_progress: 'In progress',
-  ck_ok: 'Passed', ck_fail: 'Failed', ck_wait: 'Waiting', ck_run: 'Checking', ck_neutral: 'Not verifiable', ck_none: 'No result',
+  ck_ok: 'Passed', ck_fail: 'Failed', ck_wait: 'Waiting', ck_run: 'Checking', ck_none: 'No result',
   col_a: 'Variant A: stage line and bar', col_b: 'Variant B: stage line, bar and stage list'
 });
 Object.assign(S.fr, {
@@ -286,7 +280,7 @@ Object.assign(S.fr, {
   nav_policy: 'Politique de version', nav_system: 'Système', nav_mine: 'Mes cadres', nav_account: 'Compte', nav_signout: 'Se déconnecter',
   d_erasing: 'Effacement', d_again: 'Nouvelle écriture', d_failed: 'Échec', d_waiting: 'En attente',
   d_done: 'Terminé', d_writing: 'Écriture', d_progress: 'En cours',
-  ck_ok: 'Réussi', ck_fail: 'Échec', ck_wait: 'En attente', ck_run: 'Vérification', ck_neutral: 'Non vérifiable', ck_none: 'Pas de résultat',
+  ck_ok: 'Réussi', ck_fail: 'Échec', ck_wait: 'En attente', ck_run: 'Vérification', ck_none: 'Pas de résultat',
   col_a: 'Variante A : ligne d’étape et barre', col_b: 'Variante B : ligne d’étape, barre et liste des étapes'
 });
 function frfix(s) { return s.replace(/ ([:;?!»%])/g, NB + '$1').replace(/« /g, '«' + NB); }
