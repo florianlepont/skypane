@@ -1555,6 +1555,7 @@ def test_a_frame_with_no_stored_interval_reads_out_the_deployed_cadence(fallback
     markup = config_page.wake_interval_group(None, fallback_interval_s=fallback)
     shown = re.search(r"<span data-minutes-readout>([^<]*)</span>", markup).group(1)
     assert shown == readout
+    assert 'placeholder="%s"' % readout in markup
     assert "banner__pill fleet-default" in markup and "fleet-default\" hidden" not in markup
     assert "—" not in shown
 

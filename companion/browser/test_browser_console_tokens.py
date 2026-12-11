@@ -130,8 +130,9 @@ _CONTROLS = """() => {
             height: height, font: s.fontSize,
             edge: s.borderTopColor, shadow: s.boxShadow};
   };
+  // A role select is text until it is pointed at (see the Users table), so it has no edge at rest.
   const field = 'main input:not([type=checkbox]):not([type=radio]):not([type=hidden])'
-    + ':not([type=range]), main select';
+    + ':not([type=range]), main select:not(.users-role-chip select)';
   return {btn: [...document.querySelectorAll('main .btn')].filter(visible).map(facts),
           field: [...document.querySelectorAll(field)].filter(visible).map(facts)};
 }""" % _VISIBLE
@@ -270,7 +271,6 @@ TOUCH_CASES = (
     pytest.param("/airlines/manage", "main a.btn", px(TEXT_PX), id="button"),
     pytest.param("/airlines/manage", "main .airlines-missing__add", px(TEXT_PX), id="icon-button"),
     pytest.param("frame", "main input.fleet-minutes", px(TEXT_PX), id="input"),
-    pytest.param("/users", "main select", px(TEXT_PX), id="select"),
     pytest.param(
         "battery", 'main .battery-unit__option[aria-checked="false"]', px(TEXT_PX), id="segment"),
 )
@@ -416,3 +416,9 @@ def test_a_drifted_manifest_value_is_reported_by_the_same_comparison(new_context
         "--console-tint", "--console-row-h", "--console-not-a-token", "--console-page"))
     assert intact == []
     assert {r["token"] for r in found if r["problem"]} == {"--console-page"}
+
+
+def test_a_touch_pointer_keeps_a_44px_hit_area_on_a_role_select(new_context, rig):
+    # A role select is text until it is pointed at, so only its hit area is checked under touch.
+    with console_page(new_context, rig.server, "/users", VIEWPORT_DESKTOP, coarse=True) as page:
+        assert_touch_target(page, page.locator("main select").last)
