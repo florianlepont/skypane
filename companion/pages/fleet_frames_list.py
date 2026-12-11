@@ -218,6 +218,10 @@ _IDS_LABEL_ID = i18n.msg("admin_fleet.ids_label", "Label ID")
 _IDS_NO_LABEL = i18n.msg("admin_fleet.ids_label_none", "Not printed yet")
 _IDS_COPY_ARIA = i18n.msg("admin_fleet.ids_copy_aria", "Copy: %s")
 _IDS_COPIED = i18n.msg("admin_fleet.ids_copied", "Copied")
+_IDS_PAIRING = i18n.msg("admin_fleet.ids_pairing", "Pairing ID")
+_FORMER_OWNER = i18n.msg("admin_fleet.former_owner", "Former owner")
+_RETIRED_DAY = i18n.msg("admin_fleet.retired_day", "Retired on")
+_OTHER_FACTS = i18n.msg("admin_fleet.other_facts", "Identity")
 
 
 def _id_row_html(label_msg, value):
@@ -331,4 +335,27 @@ def other_page_html(row, view):
         item = ui_groups.row(label, detail=i18n.t(_READY_TO_PAIR),
                              trailing_html=action)
         block = ui_groups.group(item, label=label, label_id="fleet-other-action")
-    return head_html(row, view) + '<div class="fleet-other">%s</div>' % block
+    return head_html(row, view) + '<div class="fleet-other">%s%s</div>' % (
+        _other_facts_html(row, view), block)
+
+
+def _other_facts_html(row, view):
+    """The Console's key-value section above the one action of a pending or retired
+    frame: what the frame is (its pairing ID; or its former owner and retirement day)."""
+    if row.kind == fleet_page.KIND_RETIRED:
+        rows = ""
+        if row.owner_email:
+            rows += ui_groups.row(
+                i18n.t(_FORMER_OWNER), extra_class="fleet-ids__row",
+                trailing_html='<span class="fleet-ids__none">%s</span>' % _esc(row.owner_email))
+        day = _retired_day(row, view.now)
+        if day:
+            rows += ui_groups.row(
+                i18n.t(_RETIRED_DAY), extra_class="fleet-ids__row",
+                trailing_html='<span class="fleet-ids__none">%s</span>' % _esc(day))
+    else:
+        rows = _id_row_html(_IDS_PAIRING, row.frame_id)
+    if not rows:
+        return ""
+    return console_only.wrap_html("div", "fleet-other__facts", ui_groups.group(
+        rows, label=i18n.t(_OTHER_FACTS), label_id="fleet-other-facts"))

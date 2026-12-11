@@ -95,7 +95,7 @@ def test_the_pending_screen_says_the_frame_is_ready_to_pair_with_no_step_bar(fle
 
 def test_the_pending_screen_has_only_the_pair_action_in_its_step_panel(fleet):
     page = _page(fleet, "?frame=" + fleet[1].pending_id)
-    panel = page[page.index('class="fleet-other"'):]
+    panel = page[page.index('aria-labelledby="fleet-other-action"'):]
     panel = panel[:panel.index("</section>")]
     assert len(re.findall(r"<(?:a|button)\b", panel)) == 1
     assert "Pair frame" in panel

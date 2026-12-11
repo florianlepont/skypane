@@ -288,7 +288,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   /* Compact controls: every button, input and select is drawn at the control height, whatever the
    * pointer. The base rules force 44px on both axes, so both minimums are overridden. */
   /* The copy button keeps its 44px target inside its own row. */
-  .dashboard-shell--console .fleet-frame .group > .row.fleet-ids__row {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row.fleet-ids__row {
     min-height: 44px;
   }
 
@@ -592,7 +592,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-top: 0;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-blocks .section-label {
+  .dashboard-shell--console :is(.fleet-frame .fleet-blocks, .fleet-other) .section-label {
     margin: 0 0 var(--console-heading-gap);
     padding: 0 var(--space-sm);
   }
@@ -971,9 +971,24 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: none;
   }
 
-  /* The pending and retired screens: the one action panel is a flat row under the title. */
+  /* The pending and retired screens: a key-value section of what the frame is, then the one
+   * action as a row with its explanation and its button. The row's title would only repeat the
+   * section heading and the button, so the explanation stands alone. */
   .dashboard-shell--console .fleet-other {
     margin-top: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-other__facts {
+    display: block;
+    margin-bottom: var(--console-section-gap);
+  }
+
+  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__label {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__detail {
+    max-width: 44rem;
   }
 }
 
@@ -1388,7 +1403,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-blocks .switch,
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main,
-  .dashboard-shell--console .fleet-frame .fleet-ids__value,
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-ids__value,
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
@@ -1407,7 +1422,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-frame .fleet-blocks .switch::after,
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows a.fleet-tile::after,
   .dashboard-shell--console .fleet-frame .fleet-blocks a.row__main::after,
-  .dashboard-shell--console .fleet-frame .fleet-ids__value::after,
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-ids__value::after,
   .dashboard-shell--console .fleet-prepare-button::after,
   .dashboard-shell--console .fleet-other a.fleet-action-button::after,
   .dashboard-shell--console .fleet-frame a.row-action::after,
