@@ -192,6 +192,10 @@ rows that do. The three setting rows are 60px each whatever the wrapping of thei
 keeps a fixed width, so the steppers line up. The Frame section's rows are a label over its sentence with one
 10rem-wide button at the right; a copyable identifier shows a 14px copy icon on hover and focus.
 
+The frame's Battery and Versions pages leave the fleet list and take the column of every other Console page without it
+(Users, Editor, Activity, Version policy, System): the page width cap of 1440px less the 64px side padding, centred, so
+the title and the content start and end at the same edges on all of them.
+
 ### List row
 
 One 36px line: a status dot, the name, the state and owner, the last-seen word, with no rule between rows. The word
