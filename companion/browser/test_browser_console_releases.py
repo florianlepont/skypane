@@ -3,7 +3,7 @@
 release policy page with its rollout bar, a frame's Versions page and the Releases page. At 1280
 and 1000px in Light and Dark they are flat (no shadow, no surface radius above 6px, hairline
 borders) with compact controls, and their text and their emphasis (segment, chip and button colours,
-Pause, Cancel promotion, the critical chip, the rollout counts in words) are exactly what the page
+Pause, Stop promotion, the critical chip, the rollout counts in words) are exactly what the page
 shows without the Console stylesheets. Under a touch pointer every control is drawn as it is for a
 mouse and keeps a 44px hit area that never covers a neighbour."""
 import re
@@ -235,7 +235,7 @@ def test_the_rollout_bar_shows_every_segment_and_its_count_in_words(
 
 def test_pause_cancel_and_the_critical_chip_keep_their_words(new_context, rig):
     with _open(new_context, rig, "policy") as page:
-        for name in ("Pause", "Cancel promotion"):
+        for name in ("Pause", "Stop promotion"):
             button = page.get_by_role("button", name=name, exact=True)
             assert button.is_visible(), name
         assert page.get_by_text("Critical release", exact=True).is_visible()

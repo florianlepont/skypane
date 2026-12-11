@@ -77,7 +77,7 @@ MESSAGES = {
     "release_policy.row_breaker": "Disjoncteur",
     "release_policy.breaker_value": "%d\u00a0h · %d/%d propriétaires en échec",
     "release_policy.pause": "Mettre en pause",
-    "release_policy.clear": "Annuler la promotion",
+    "release_policy.clear": "Arrêter la promotion",
     "release_policy.resume_clear": "Reprendre et effacer les échecs",
     "release_policy.paused_title": "%s est en pause",
     "release_policy.paused_detail":
@@ -92,7 +92,7 @@ MESSAGES = {
         "Mise en pause automatique après des échecs chez %d propriétaires",
 
     "release_policy.action_recommend": "Version promue",
-    "release_policy.action_recommend_clear": "Promotion annulée",
+    "release_policy.action_recommend_clear": "Promotion arrêtée",
     "release_policy.action_pause": "Version mise en pause",
     "release_policy.action_resume": "Version reprise",
     "release_policy.action_critical": "Version marquée critique",
@@ -100,7 +100,7 @@ MESSAGES = {
 
     "release_policy.flash_recommended": "Version promue",
     "release_policy.flash_recommended_detail": "{version} est maintenant promue.",
-    "release_policy.flash_cleared": "Promotion annulée",
+    "release_policy.flash_cleared": "Promotion arrêtée",
     "release_policy.flash_cleared_detail":
         "Aucune version n’est promue. Les cadres ne se mettent pas à jour automatiquement.",
     "release_policy.flash_paused": "Version mise en pause",

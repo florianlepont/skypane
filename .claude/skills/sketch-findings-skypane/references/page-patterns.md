@@ -318,7 +318,7 @@ and its rows are 34px. Row menus, chips and the search field use the compact 28p
     reduced motion shows it still. The bar carries a text alternative with the three counts.
   - **Chips:** the frame's Versions page and the page header show Promoted (info), Paused (warn) and
     Critical (warn) next to the release, never a colour alone.
-  - **One click, no dialog:** Pause and Cancel promotion post straight away (the wording says they can be
+  - **One click, no dialog:** Pause and Stop promotion post straight away (the wording says they can be
     undone); the result is a toast in the console flash cookie. **One confirmation card** (the question,
     one sentence of what happens, the count of frames that install on their own against those that ask
     first, Cancel beside the action) for Promote, Resume and Mark as critical. The critical switch lives in
@@ -358,7 +358,7 @@ colour of its state. The "This frame", "Updates" and "For all frames" groups and
 key-value rows of 34px, the section headings use the 11px bold uppercase voice, and the sections are spaced by one
 gap. A version is one 34px line (status dot, mono version, its chips, date and age, the notes toggle, the quiet
 Install or Revert at the right). Every button is 28px and the Releases type chooser and the policy page's type strip are 28px tracks (the promote version keeps its 28px mono size); the rollout bar keeps every segment colour and the three counts in words, with
-Pause, Cancel promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Touch: see [console.md](console.md#touch).
+Pause, Stop promotion, the Critical and Paused chips and every button colour exactly as the pages draw them. Touch: see [console.md](console.md#touch).
 - **Settings and Access:** Settings are edited inline and saved through the Save bar. Access is one
   compact section: the owner with Reassign, the co-managers and one Add control (no helper
   sentences; the long wording lives in the confirmation dialogs). The personal side's access list

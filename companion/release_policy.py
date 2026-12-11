@@ -52,7 +52,7 @@ _RESULTS = (
      i18n.msg("release_policy.flash_recommended", "Release promoted"),
      i18n.msg("release_policy.flash_recommended_detail", "{version} is now promoted.")),
     ("cleared", "success",
-     i18n.msg("release_policy.flash_cleared", "Promotion cancelled"),
+     i18n.msg("release_policy.flash_cleared", "Promotion stopped"),
      i18n.msg(
          "release_policy.flash_cleared_detail",
          "No release is promoted. Frames are not updated automatically.")),
