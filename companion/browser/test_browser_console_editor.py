@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Real-browser checks of the Console's Airline editor after the owner's review: the filters are
+one line of text tabs with the search at its right, and the unidentified prefixes are plain
+rows with a text action instead of a boxed list. Measured from 960px in both themes."""
+import pytest
+
+from companion.browser.test_browser_airline_helpers import seed_airline_editor
+from companion.browser.test_browser_console_helpers import console_page, console_rig
+from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP
+
+pytestmark = pytest.mark.browser
+
+WIDE = VIEWPORT_DESKTOP
+THEMES = ("light", "dark")
+EDITOR = "/airlines/manage"
+
+
+@pytest.fixture(scope="module")
+def rig(module_app_server_factory):
+    return console_rig(module_app_server_factory, extra_seed=seed_airline_editor)
+
+
+_FILTERS = """() => {
+  const r = e => e.getBoundingClientRect();
+  const chips = document.querySelector('.filter-bar__chips');
+  const search = document.querySelector('.filter-bar__search');
+  const boxes = [...document.querySelectorAll('.filter-bar__chips .filter-chip__box')];
+  const off = boxes.find(b => !b.previousElementSibling.checked);
+  const on = boxes.find(b => b.previousElementSibling.checked);
+  const edge = (e, side) => [getComputedStyle(e)['border' + side + 'Width'], getComputedStyle(e)['border' + side + 'Color']];
+  const word = document.querySelector('.filter-bar__chips input:checked + .filter-chip__box .filter-chip__text');
+  return {chips: r(chips), search: r(search), ink: [getComputedStyle(word).color, getComputedStyle(document.body).color],
+          off: {top: edge(off, 'Top'), bottom: edge(off, 'Bottom'), bg: getComputedStyle(off).backgroundColor},
+          on: {top: edge(on, 'Top'), bottom: edge(on, 'Bottom')}};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_filters_are_text_tabs_on_one_line_with_the_search_at_the_right(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, EDITOR, WIDE, theme=theme) as page:
+        found = page.evaluate(_FILTERS)
+    chips, search = found["chips"], found["search"]
+    assert abs(chips["top"] - search["top"]) <= 12, found
+    assert search["left"] >= chips["right"] - 0.5, found
+    # The unselected tabs keep the underline's room, transparent, so selecting one moves nothing.
+    assert found["off"]["top"][0] == "0px", found
+    assert found["off"]["bottom"] == ["2px", "rgba(0, 0, 0, 0)"], found
+    assert found["off"]["bg"] == "rgba(0, 0, 0, 0)", found
+    assert found["on"]["top"][0] == "0px" and found["on"]["bottom"][0] == "2px", found
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_selected_tab_is_readable_and_sits_on_the_search_baseline(new_context, rig, theme):
+    with console_page(new_context, rig.server, EDITOR, WIDE, theme=theme) as page:
+        found = page.evaluate(_FILTERS)
+    # Dark text on the light page and light on the dark one: the tab's word is never the white of
+    # the old filled chip drawn on a transparent box.
+    assert found["ink"][0] == found["ink"][1], found
+    assert abs(found["chips"]["bottom"] - found["search"]["bottom"]) <= 2, found

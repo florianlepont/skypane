@@ -816,7 +816,7 @@ def test_naming_a_prefix_is_audited(new_context, make_app_server):
 def test_the_filter_chips_scroll_sideways_on_one_line_on_a_phone(new_context, server):
     """the chips never wrap on a phone: one line that scrolls sideways with no scrollbar drawn,
     still a labelled radio group the arrow keys move through (the focused chip is scrolled into
-    view); a wide screen wraps them under the full-width search instead"""
+    view); a wide screen sets them as text tabs on the search field's line, the search at the right"""
     context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED)
     try:
         group = "fieldset.filter-bar__chips--scroll"
@@ -845,8 +845,9 @@ def test_the_filter_chips_scroll_sideways_on_one_line_on_a_phone(new_context, se
             "els => els.map(e => Math.round(e.getBoundingClientRect().top))")
         search = page.locator(".filter-bar__search").bounding_box()
         chips = page.locator("fieldset.filter-bar__chips--scroll").bounding_box()
-        assert search["width"] >= 600 and chips["y"] > search["y"] + search["height"], (search, chips)
-        assert len(set(tops)) <= 2, tops
+        assert search["x"] >= chips["x"] + chips["width"] - 1, (search, chips)
+        assert abs(chips["y"] - search["y"]) <= 12, (search, chips)
+        assert len(set(tops)) == 1, tops
     finally:
         context.close()
 

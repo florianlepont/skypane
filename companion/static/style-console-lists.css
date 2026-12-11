@@ -549,9 +549,23 @@
     min-height: calc(var(--console-control-h) - 8px);
   }
 
+  /* The Editor's filters are text tabs on one line: the selected tab has a 2px underline, the others
+   * are plain words, and the search field sits at the right. */
+  .dashboard-shell--console .filter-bar--scroll-chips {
+    align-items: flex-end;
+    flex-wrap: nowrap;
+    gap: var(--space-lg);
+  }
+
   .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll {
+    order: -1;
+    flex: 1 1 auto;
     box-shadow: none;
     height: auto;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__search {
+    flex: 0 0 240px;
   }
 
   .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip {
@@ -561,13 +575,21 @@
 
   .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip__box {
     min-height: var(--console-control-h);
-    padding: 0 var(--space-12);
-    border-color: var(--console-line-strong);
-    border-radius: var(--radius-control);
+    padding: 0 var(--space-xs);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
   }
 
   .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box {
-    border-color: var(--seg-selected-bg);
+    border-bottom-color: var(--color-text);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box :is(.filter-chip__text, .filter-chip__count) {
+    color: var(--color-text);
   }
 
   /* A row menu: a compact icon button, a flat panel on a hairline, and compact items. The
