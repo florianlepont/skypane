@@ -115,18 +115,6 @@ def test_an_unreadable_frame_is_logged_and_retried_while_the_others_are_done(tmp
     assert len(_rows(root, "SELECT key FROM meta WHERE key LIKE 'backfilled:%'")) == 1
 
 
-def test_the_root_layout_frame_is_carried_over_too(tmp_path):
-    root = str(tmp_path)
-    with history_db.open_db(root) as conn:
-        conn.execute(
-            "CREATE TABLE IF NOT EXISTS route_lookups (id INTEGER PRIMARY KEY, "
-            "ts TEXT NOT NULL, directory TEXT NOT NULL, outcome TEXT NOT NULL)")
-        with history_db.write_batch(conn):
-            conn.execute("INSERT INTO route_lookups (ts, directory, outcome) VALUES (?, 'vrs', 'found')", (OLD,))
-    metrics_backfill.backfill_missing(root)
-    assert _rows(root, "SELECT SUM(n) FROM route_requests") == [(1,)]
-
-
 def test_no_frame_creates_no_file_and_a_store_fault_is_not_raised(tmp_path, capsys):
     root = str(tmp_path)
     metrics_backfill.backfill_missing(root)
@@ -146,3 +134,19 @@ def test_a_frame_database_without_the_request_table_still_gives_its_flights(tmp_
     metrics_backfill.backfill_missing(root)
     assert _rows(root, "SELECT SUM(n) FROM identifications") == [(1,)]
     assert _rows(root, "SELECT COUNT(*) FROM route_requests") == [(0,)]
+
+
+def test_history_left_at_the_state_root_is_not_a_frame(tmp_path):
+    """Only `devices/<id>/` directories are frames: a history database at the root is not
+    carried over."""
+    root = str(tmp_path)
+    with history_db.open_db(root) as conn:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS route_lookups (id INTEGER PRIMARY KEY, "
+            "ts TEXT NOT NULL, directory TEXT NOT NULL, outcome TEXT NOT NULL)")
+        conn.execute(
+            "INSERT INTO route_lookups (ts, directory, outcome) VALUES (?, ?, ?)",
+            (OLD, "vrs", "found"))
+    _frame(root, FRAME_A, [(OLD, "vrs", "found")])
+    metrics_backfill.backfill_missing(root)
+    assert _rows(root, "SELECT SUM(n) FROM route_requests") == [(1,)]
