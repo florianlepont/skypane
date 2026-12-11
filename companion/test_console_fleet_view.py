@@ -131,6 +131,7 @@ def test_a_retired_frame_opens_its_own_page_with_only_its_action(fleet):
     assert 'href="#dlg-reactivate-%s"' % seed.retired_id.lower().replace("_", "-") in main
     assert "Press Reset to restart it now." in main
     assert "Settings" not in main and "fleet-block" not in main
+    assert "Former owner" in main and "Retired on" in main
 
 
 def test_a_pending_frame_opens_its_own_page_with_the_pairing_action(fleet):
