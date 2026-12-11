@@ -659,8 +659,11 @@ def test_card_and_eligible_releases_at_every_width(
         question = page.locator(_QUESTION)
         question.wait_for(state="visible")
         assert _AVAILABLE_VERSION in question.inner_text()
+        # From 960px the Console draws its dialog buttons at the 30px control height (the 44px
+        # touch target is an invisible extension), as every other Console dialog does.
+        floor = 30 if page.viewport_size["width"] >= 960 else 44
         for button in question.locator("button").all():
-            assert button.bounding_box()["height"] >= 44 - 0.5, where
+            assert button.bounding_box()["height"] >= floor - 0.5, where
         question.locator("button.btn--secondary").click()
         question.wait_for(state="detached")
         assert page.locator('form[action="%s"]' % update_page.CANCEL_ROUTE).count() == 0, (

@@ -1573,18 +1573,18 @@
  * dialogs below set it on their actions row; the others (confirmations of the Frame section, the
  * question and choice dialogs) take it here and drop the bar's own top padding. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console dialog.modal:not(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions {
+  .dashboard-shell--console dialog.modal:not(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions {
     margin-top: var(--console-dialog-gap);
     padding-top: 0;
   }
 
   /* The sentences of those dialogs sit 8px apart under a title 16px above them: the browser's own
    * paragraph margins would add 14px on each side of the grid gap. */
-  .dashboard-shell--console dialog.modal:not(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body {
+  .dashboard-shell--console dialog.modal:not(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body {
     gap: var(--space-sm);
   }
 
-  .dashboard-shell--console dialog.modal:not(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body > p {
+  .dashboard-shell--console dialog.modal:not(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body > p {
     margin: 0;
   }
 }
@@ -1595,39 +1595,39 @@
  * first. The Reassign dialog has no sentence and no disclosure: what the change does is a box
  * of lines in view. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) {
     width: min(400px, 88%);
     padding: var(--space-md) var(--space-md) 0;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"])[open],
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) form {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"])[open],
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) form {
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__body {
     display: flex;
     flex-direction: column;
     gap: calc(var(--space-md) + var(--space-xs));
     margin: 0;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__title {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__title {
     font-size: 16px;
     font-weight: var(--weight-semibold);
     line-height: 1.3;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__field {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__field {
     margin-top: var(--space-xs);
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__field > label {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__field > label {
     font-size: var(--console-caption-size);
     font-weight: var(--weight-regular);
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
@@ -1639,7 +1639,7 @@
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions {
     flex-direction: row-reverse;
     justify-content: flex-start;
     align-items: center;
@@ -1648,15 +1648,21 @@
     padding: 0 0 calc(var(--space-md) + var(--space-xs));
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > button,
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > form > button {
+  /* The question dialog's script builds Cancel first and the action second: they keep that order. */
+  .dashboard-shell--console dialog.modal.question-dialog .modal__actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > button,
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > form > button {
     flex: 0 0 auto;
     min-width: 76px;
     padding-inline: var(--space-12);
     text-align: center;
   }
 
-  .dashboard-shell--console dialog.modal:is(.modal--compact, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > a.modal__dismiss {
+  .dashboard-shell--console dialog.modal:is(.modal--compact, .question-dialog, [id^="dlg-reassign"], [id^="dlg-add-co-manager"]) .modal__actions > a.modal__dismiss {
     flex: 0 0 auto;
     min-width: 76px;
     padding-inline: var(--space-12);

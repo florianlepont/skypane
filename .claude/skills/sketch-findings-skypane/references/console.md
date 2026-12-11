@@ -292,6 +292,9 @@ The page does not sample these; each is shown by the page that uses it, describe
   sentence stays the title and the accessible name), a person who never signed in is a dash, and the header "Last
   sign-in" stays on one line. The role is text: its select shows an edge and its chevron under the pointer or the
   keyboard. Reset sign-in is not red; only Delete is.
+- **Question dialog.** The install confirmation the script builds is a compact dialog like the others (400px, 16px title,
+  30px buttons at the right, Cancel then the action); the script attaches it inside the page shell so the Console
+  styles reach it.
 - **Pending and retired frames.** An "Identity" key-value section (Pairing ID, copyable; or Former owner and Retired on)
   sits above the one action, drawn as an explanation and a 30px button at the right on the same left edge; the action
   row's own title is not drawn because the heading and the button already say it.
