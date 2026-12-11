@@ -114,7 +114,9 @@ def test_the_user_status_follows_the_last_sign_in(new_context, app_server_in_pro
     try:
         row = page.locator("#user-%d" % seed.admin_id)
         assert row.locator(".users-pill--invited:visible").count() == 0
-        assert row.locator(".users-pill--active:visible").count() == 1
+        # The Console draws no Active word (the switch says it), so the status is the pill that
+        # is not hidden in the markup.
+        assert row.locator(".users-pill--active:not([hidden])").count() == 1
         assert page.locator("#user-%d .users-pill--invited:visible" % seed.owner_id).count() == 1
     finally:
         context.close()
