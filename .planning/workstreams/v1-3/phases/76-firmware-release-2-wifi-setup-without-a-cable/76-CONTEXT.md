@@ -1,7 +1,7 @@
 # Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable) - Context
 
 **Gathered:** 2026-12-11
-**Status:** D-01 and D-02 settled by the owner; the rest from research and earlier owner decisions
+**Status:** D-00, D-01 and D-02 settled by the owner; the rest from research and earlier owner decisions
 
 <domain>
 ## Phase Boundary
@@ -18,6 +18,7 @@ Not in this phase: Bluetooth provisioning (BLE-01, v2), memory of several networ
 
 ### Owner decisions
 
+- **D-00 Technical approach (owner, 2026-12-11): a temporary access point and a web page.** The frame opens its own WPA2 network, the phone joins it by scanning the QR code on the panel, and a captive page served by the frame takes the home network. Chosen over Bluetooth with Espressif's app (an app to install, a larger image, BLE-01 is v2) and over USB from a computer's browser (needs a computer, not only a phone). Typing the network into the companion is excluded by WIFI-01 (the password would pass through the server).
 - **D-01 Deliberate entry gesture (owner, 2026-12-11), WIFI-04: a long press on one key.** Holding one of the three user keys for about 5 s at any time puts the frame into setup mode, without a second hand on RESET. Both boards have the same three keys on GPIO5, GPIO3 and GPIO2, active low with the internal pull-up (`hardware/SECOND-HARDWARE-MEASUREMENTS.md` rows 9a to 9c), all RTC-capable on the ESP32-S3, so the key wakes the frame from deep sleep (EXT1). The firmware checks that the key is still held for the whole hold time before it opens setup mode, so a brush or a knock is ignored. Which key, the exact hold time and the sleep-current cost of the armed wake source are fixed on the bench (spare board) and recorded in `hardware/BRINGUP-LOG.md`; an armed EXT1 source must not raise the measured deep-sleep current beyond the noise of `hardware/SLEEP-CURRENT.md`. A key-triggered session is a user session: it does not count against the automatic budget of D-02.
 - **D-02 Entry rule and automatic budget (owner, 2026-12-11, the careful option), WIFI-03.** Setup mode opens automatically only for a frame with no network at all (no overlay network and no `wifi_ssid` in `secret`) or after 3 consecutive wakes whose Wi-Fi association failed (never after a DNS, TLS, HTTP or server error, which reach the access point and say nothing about the network); one window lasts 10 min; at most one automatic window per 24 h and 3 automatic windows in total since the last successful check-in, after which only the gesture of D-01 opens it; between windows the frame keeps its normal failure backoff. The numbers are adjusted after the access-point current is measured on the bench (Phase 47.1 method).
 
