@@ -14,9 +14,9 @@ import urllib.parse
 from typing import NamedTuple
 
 from companion import i18n
-from companion.pages import update_page
+from companion.pages import release_history_card, update_page
 from companion.ui import (
-    components as ui_components, groups as ui_groups, modal as ui_modal,
+    components as ui_components, console_only, groups as ui_groups, modal as ui_modal,
     segmented as ui_segmented, time as ui_time)
 from companion.ui.base import PROMOTE_LABEL_SCRIPT_SRC, escape_html, escaped_message, icon_html
 from server.firmware import offer as firmware_offer, versions
@@ -115,6 +115,11 @@ _NEWEST = i18n.msg("release_policy.newest", "Newest")
 _FRAMES_RUNNING = i18n.msg("release_policy.frames_running", "Frames running it: %d of %d")
 _NO_CANDIDATES = i18n.msg(
     "release_policy.no_candidates", "No release can be promoted yet.")
+_EFFECT = i18n.msg(
+    "release_policy.effect",
+    "Frames behind the newest release: %d install it on their own, %d are asked first.")
+_EFFECT_NONE = i18n.msg(
+    "release_policy.effect_none", "No frame of this type is behind the newest release.")
 _CRITICAL_LABEL = i18n.msg("release_policy.critical_label", "Critical release")
 _CRITICAL_DETAIL = i18n.msg(
     "release_policy.critical_detail",
@@ -300,12 +305,13 @@ class Section(NamedTuple):
     candidates: list
     rows: list
     now: str = ""
+    history: tuple = ()
 
 
-def build_section(hardware_type, label, registry, view, rows, now=""):
+def build_section(hardware_type, label, registry, view, rows, now="", history=()):
     """The `Section` of one type from its registry document, its update view,
-    the per-frame rows of `firmware_frames.type_rows_for` and the current
-    instant."""
+    the per-frame rows of `firmware_frames.type_rows_for`, the current instant
+    and its promotion history (`release_history.Promotion` values)."""
     policy = view.get("policy") or {}
     recommended = policy.get("recommended")
     paused = list(policy.get("paused") or [])
@@ -321,7 +327,7 @@ def build_section(hardware_type, label, registry, view, rows, now=""):
     evidence = (registry.get("policy") or {}).get("breaker") or {}
     seen = firmware_offer.breaker_owner_count(evidence.get(recommended["version"])) if recommended else 0
     return Section(
-        hardware_type, label, recommended, paused, seen, candidates, list(rows), now)
+        hardware_type, label, recommended, paused, seen, candidates, list(rows), now, tuple(history))
 
 
 class Progress(NamedTuple):
@@ -623,6 +629,14 @@ def _critical_row_html(field_id):
         "hint": escaped_message(_CRITICAL_DETAIL)}
 
 
+def _effect_html(section, newest):
+    """What promoting the newest release does to the type's frames, in a sentence
+    (Console only)."""
+    auto, ask = install_counts(section.rows, newest.version)
+    text = i18n.t(_EFFECT) % (auto, ask) if auto or ask else i18n.t(_EFFECT_NONE)
+    return console_only.wrap_html("div", "promote-effect", escape_html(text))
+
+
 def _promote_form_html(section):
     """The promote card's form: the newest release with its facts, the other
     releases behind a disclosure of radio rows, the critical switch and the one
@@ -634,6 +648,7 @@ def _promote_form_html(section):
         _hero_html(section, newest)
         + (_choices_html(section) if many else _hidden(VERSION_FIELD, newest.version))
         + _critical_row_html("promote-%s-critical" % section.hardware_type)
+        + _effect_html(section, newest)
         + '<div class="update-actions promote-actions">%s</div>' % _promote_button_html(
             section.candidates))
     return _post_form(
@@ -735,6 +750,7 @@ def section_html(section):
         parts.append(policy_html(section))
     parts.append(paused_group_html(section))
     parts.append(errors_html(section))
+    parts.append(release_history_card.history_html(section.hardware_type, section.history))
     return '<div class="release-policy" data-type="%s">%s</div>' % (
         escape_html(section.hardware_type), "".join(parts))
 
@@ -798,7 +814,7 @@ def page_html(sections, requested=None):
     Fleet page, then the block of one hardware type with, above it, the
     switch between types when there are several. `requested` is the raw `type`
     of the address."""
-    back = '<a class="fleet-back" href="%s">%s<span>%s</span></a>' % (
+    back = '<a class="fleet-back fleet-back--policy" href="%s">%s<span>%s</span></a>' % (
         FLEET_ROUTE, icon_html("icon-chevron-left", 20), escaped_message(_FLEET_LABEL))
     if not sections:
         return back + ui_components.empty_state(

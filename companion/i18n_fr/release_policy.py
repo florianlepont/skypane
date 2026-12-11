@@ -100,6 +100,15 @@ MESSAGES = {
 
     "release_policy.flash_recommended": "Version promue",
     "release_policy.flash_recommended_detail": "{version} est maintenant promue.",
+    "release_policy.effect":
+        "Cadres en retard sur la dernière version\u00a0: %d l’installent d’eux-mêmes, %d sont d’abord sollicités.",
+    "release_policy.effect_none": "Aucun cadre de ce type n’est en retard sur la dernière version.",
+    "release_policy.history_label": "Historique des promotions",
+    "release_policy.history_by": "Promue par %s",
+    "release_policy.history_current": "en cours",
+    "release_policy.history_replaced": "remplacée par %s",
+    "release_policy.history_stopped": "arrêtée",
+    "release_policy.history_critical": "Critique",
     "release_policy.flash_cleared": "Promotion arrêtée",
     "release_policy.flash_cleared_detail":
         "Aucune version n’est promue. Les cadres ne se mettent pas à jour automatiquement.",

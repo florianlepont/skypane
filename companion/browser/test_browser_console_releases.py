@@ -183,7 +183,9 @@ _EMPHASIS = """() => {
   return [...document.querySelectorAll(
     '.dashboard-shell--console main :is(.rollout-bar__seg, .rollout-pills > *, .rollout-pills .dot, '
     + '.row__chip, .banner__pill, .update-item__dot, .dot, .btn, button, .switch)')]
-  .filter(e => e.getClientRects().length > 0 && !e.closest('.update-cta__chip'))
+  // The critical switch's tile is not drawn in the Console, so it has no colour to keep.
+  .filter(e => e.getClientRects().length > 0 && !e.closest('.update-cta__chip')
+    && !e.matches('.promote-critical__badge'))
   .map(e => {
     const s = getComputedStyle(e);
     return [e.tagName.toLowerCase() + '.' + String(e.className).trim(),
@@ -200,7 +202,7 @@ def test_segments_chips_and_buttons_keep_their_colours(new_context, rig, name, t
         with_sheets = page.evaluate(_EMPHASIS)
         assert set_console_sheets_enabled(page, False) > 0
         assert page.evaluate(_EMPHASIS) == with_sheets
-    assert len(with_sheets) >= 4, name
+    assert len(with_sheets) >= 3, name
 
 
 _ROLLOUT = """() => {
@@ -303,34 +305,23 @@ def test_a_card_is_a_section_without_a_box_or_a_rule_below_it(new_context, rig, 
         assert card["radius"] == 0 and card["fill"] == "rgba(0, 0, 0, 0)", card
 
 
-# The rollout card keeps the heavier outline in the colour of its state: 2px on all four sides,
-# the colour it has without the Console sheets, a corner of at most 6px and no shadow.
+# A rollout is a flat block under its caption: no outline, no fill, no shadow. Its state is told
+# by the segments of its bar and its counts, which keep their colours.
 _ROLLOUT_EDGE = """() => {
   const e = document.querySelector('.dashboard-shell--console main .update-cta--rollout');
   const s = getComputedStyle(e);
-  const probe = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
-  const painted = colour => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = colour;
-    probe.fillRect(0, 0, 1, 1); return Array.from(probe.getImageData(0, 0, 1, 1).data); };
   return {widths: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]
             .map(parseFloat),
-          styles: [s.borderTopStyle, s.borderRightStyle, s.borderBottomStyle, s.borderLeftStyle],
-          colours: [s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftColor]
-            .map(painted),
-          radius: parseFloat(s.borderTopLeftRadius), shadow: s.boxShadow};
+          fill: s.backgroundColor, shadow: s.boxShadow,
+          icon: getComputedStyle(e.querySelector('.update-cta__title > svg')).display};
 }"""
 
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_rollout_card_keeps_a_2px_outline_in_the_colour_of_its_state(
-        new_context, rig, viewport, theme):
+def test_the_rollout_is_a_flat_block_under_its_caption(new_context, rig, viewport, theme):
     with _open(new_context, rig, "policy", viewport, theme) as page:
         drawn = page.evaluate(_ROLLOUT_EDGE)
-        assert set_console_sheets_enabled(page, False) > 0
-        bare = page.evaluate(_ROLLOUT_EDGE)
-    assert drawn["widths"] == [2, 2, 2, 2], drawn
-    assert drawn["styles"] == ["solid"] * 4, drawn
-    assert drawn["colours"] == bare["colours"], (drawn, bare)
-    assert len({tuple(c) for c in drawn["colours"]}) == 1, drawn
-    assert drawn["colours"][0][3] == 255, drawn
-    assert drawn["radius"] <= 6 and drawn["shadow"] == "none", drawn
+    assert drawn["widths"] == [0, 0, 0, 0], drawn
+    assert drawn["fill"] == "rgba(0, 0, 0, 0)" and drawn["shadow"] == "none", drawn
+    assert drawn["icon"] == "none", drawn
