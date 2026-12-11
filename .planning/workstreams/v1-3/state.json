@@ -21,12 +21,22 @@
     {
       "number": "74",
       "name": "Frame Preparation from the Admin Console",
+      "status": "complete"
+    },
+    {
+      "number": "74.1",
+      "name": "Frame Preparation Self-Test and Live Flashing Detail",
+      "status": "in_progress"
+    },
+    {
+      "number": "74.2",
+      "name": "Per-Frame Screen Calibration",
       "status": "pending"
     },
     {
       "number": "75",
       "name": "Firmware Release 1 (Frame Observability)",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "76",
@@ -46,13 +56,23 @@
     {
       "number": "79",
       "name": "Flat Console (Sidebar Layout)",
-      "status": "pending"
+      "status": "in_progress"
+    },
+    {
+      "number": "80",
+      "name": "One Kind of Frame (Live Frame Unification)",
+      "status": "complete"
+    },
+    {
+      "number": "81",
+      "name": "Server-Level Metrics Store (System View Describes the Server)",
+      "status": "complete"
     }
   ],
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 4 of 9 · 33% · executing"
+    "reason": "Phase 5 of 13 · 46% · executing"
   },
-  "updated_at": "2026-12-08T06:08:40.684Z"
+  "updated_at": "2026-12-11T14:49:54.467Z"
 }
