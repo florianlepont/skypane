@@ -80,7 +80,6 @@ iframe.mockframe{box-sizing:content-box;display:block;border:1px solid var(--col
 <ol>
 <li>Where step 4 sits next to the finished panel (label link, first contact, Prepare the next frame): placement A, B or C. The switch at the top applies it to every state; section 2 shows all three side by side for a pass and a failure.</li>
 <li>How each failed check is confirmed under Continue anyway: checkbox or button (the two columns of <code>failed-confirming</code>).</li>
-<li>How a display that cannot be verified reads and whether it counts as passed (the two columns of <code>passed-display-unchecked</code>).</li>
 <li>The wording of the new strings in English and French (section 4).</li>
 </ol>
 Numbers are invented. These files link the stylesheets in <code>companion/static/</code> of the checkout, so open them from the repository.
@@ -94,9 +93,6 @@ Numbers are invented. These files link the stylesheets in <code>companion/static
 </div></section>
 <section id="s-passed" data-mock-state="passed"><h3 class="state-h"><code>passed</code>Passed</h3><p class="state-p">Three results, all good. Skip has become Done. The battery line says voltage plausible, the recorded wording; the word detected is not used.</p><div class="row2">
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="passed" data-variant="all"></div></div></figure>
-</div></section>
-<section id="s-passed-display-unchecked" data-mock-state="passed-display-unchecked"><h3 class="state-h"><code>passed-display-unchecked</code>Passed, display not verifiable on this frame</h3><p class="state-p">Wi-Fi and battery pass. The display line is neutral and says the display cannot be verified on this frame; no board is named. By default (variant A) the step still counts as passed and nothing is confirmed, because no check failed. Variant B treats it like a failed check that needs Continue anyway.</p><div class="row2">
-<figure class="mock"><figcaption>1440 px, both variants</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="passed-display-unchecked" data-variant="all"></div></div></figure>
 </div></section>
 <section id="s-failed" data-mock-state="failed"><h3 class="state-h"><code>failed</code>Failed</h3><p class="state-p">One check failed (the battery here). The step is in the alert state and offers Run the self-test again and Continue anyway, with a quiet Skip. The frame is never un-registered or erased by a failed self-test.</p><div class="row2">
 <figure class="mock"><figcaption>1440 px</figcaption><div class="scroller"><div data-viewport="1440" data-placement="A" data-render="selftest" data-state="failed" data-variant="all"></div></div></figure>
@@ -194,15 +190,12 @@ var S = {
     res_battery_ok: '3840 mV · {v}', verdict_voltage_plausible: 'voltage plausible',
     res_battery_fail: 'No battery or invalid reading',
     res_display_ok: 'Answers', res_display_fail: 'Does not answer',
-    verdict_display_unchecked: 'The display cannot be verified on this frame',
     res_pending: 'Checking…', res_waiting: 'Waiting…', res_none: 'No result',
     selftest_run_again: 'Run the self-test again', selftest_continue_anyway: 'Continue anyway',
     selftest_skip: 'Skip', selftest_done: 'Done', selftest_continue: 'Continue',
     selftest_confirm_help: 'Confirm each failed check to continue.',
     selftest_confirm_check: 'I know the {c} check failed and this is expected for this frame.',
     selftest_confirm_btn: 'Confirm: {c}', selftest_confirmed: 'Confirmed',
-    selftest_unchecked_blocks: 'The display could not be verified. The self-test does not count as passed until you run it again or continue anyway.',
-    var_pass: 'Variant A: counts as passed, nothing to confirm (default)', var_block: 'Variant B: treated like a failed check',
     var_box: 'Variant A: a checkbox per failed check', var_btn: 'Variant B: a confirm button per failed check'
   },
   fr: {
@@ -248,15 +241,12 @@ var S = {
     res_battery_ok: '3840 mV · {v}', verdict_voltage_plausible: 'tension plausible',
     res_battery_fail: 'Pas de batterie ou lecture invalide',
     res_display_ok: 'Répond', res_display_fail: 'Ne répond pas',
-    verdict_display_unchecked: 'L’écran ne peut pas être vérifié sur ce cadre',
     res_pending: 'Vérification…', res_waiting: 'En attente…', res_none: 'Pas de résultat',
     selftest_run_again: 'Relancer l’autotest', selftest_continue_anyway: 'Continuer quand même',
     selftest_skip: 'Passer', selftest_done: 'Terminé', selftest_continue: 'Continuer',
     selftest_confirm_help: 'Confirmez chaque contrôle échoué pour continuer.',
     selftest_confirm_check: 'Je sais que le contrôle « {c} » a échoué et que c’est normal pour ce cadre.',
     selftest_confirm_btn: 'Confirmer : {c}', selftest_confirmed: 'Confirmé',
-    selftest_unchecked_blocks: 'L’écran n’a pas pu être vérifié. L’autotest ne compte pas comme réussi tant que vous ne le relancez pas ou ne continuez pas quand même.',
-    var_pass: 'Variante A : compte comme réussi, rien à confirmer (par défaut)', var_block: 'Variante B : traité comme un contrôle échoué',
     var_box: 'Variante A : une case à cocher par contrôle échoué', var_btn: 'Variante B : un bouton de confirmation par contrôle échoué'
   }
 };
@@ -272,7 +262,7 @@ Object.assign(S.en, {
   nav_policy: 'Release policy', nav_system: 'System', nav_mine: 'My frames', nav_account: 'Account', nav_signout: 'Sign out',
   d_erasing: 'Erasing', d_again: 'Writing again', d_failed: 'Failed', d_waiting: 'Waiting',
   d_done: 'Done', d_writing: 'Writing', d_progress: 'In progress',
-  ck_ok: 'Passed', ck_fail: 'Failed', ck_wait: 'Waiting', ck_run: 'Checking', ck_neutral: 'Not verifiable', ck_none: 'No result',
+  ck_ok: 'Passed', ck_fail: 'Failed', ck_wait: 'Waiting', ck_run: 'Checking', ck_none: 'No result',
   col_a: 'Variant A: stage line and bar', col_b: 'Variant B: stage line, bar and stage list'
 });
 Object.assign(S.fr, {
@@ -286,7 +276,7 @@ Object.assign(S.fr, {
   nav_policy: 'Politique de version', nav_system: 'Système', nav_mine: 'Mes cadres', nav_account: 'Compte', nav_signout: 'Se déconnecter',
   d_erasing: 'Effacement', d_again: 'Nouvelle écriture', d_failed: 'Échec', d_waiting: 'En attente',
   d_done: 'Terminé', d_writing: 'Écriture', d_progress: 'En cours',
-  ck_ok: 'Réussi', ck_fail: 'Échec', ck_wait: 'En attente', ck_run: 'Vérification', ck_neutral: 'Non vérifiable', ck_none: 'Pas de résultat',
+  ck_ok: 'Réussi', ck_fail: 'Échec', ck_wait: 'En attente', ck_run: 'Vérification', ck_none: 'Pas de résultat',
   col_a: 'Variante A : ligne d’étape et barre', col_b: 'Variante B : ligne d’étape, barre et liste des étapes'
 });
 function frfix(s) { return s.replace(/ ([:;?!»%])/g, NB + '$1').replace(/« /g, '«' + NB); }
@@ -458,9 +448,9 @@ function stringsTable(keys) {
 }
 
 /* ---------- self-test mockup: step 4 ---------- */
-var VARS = { 'passed-display-unchecked': ['pass', 'block'], 'failed-confirming': ['box', 'btn'] };
-var CAP = { pass: 'var_pass', block: 'var_block', box: 'var_box', btn: 'var_btn' };
-var CK = { ok: ['ok', 'ck_ok'], fail: ['error', 'ck_fail'], wait: ['off', 'ck_wait'], run: ['run', 'ck_run'], neutral: ['off', 'ck_neutral'], warn: ['warn', 'ck_neutral'], none: ['off', 'ck_none'] };
+var VARS = { 'failed-confirming': ['box', 'btn'] };
+var CAP = { box: 'var_box', btn: 'var_btn' };
+var CK = { ok: ['ok', 'ck_ok'], fail: ['error', 'ck_fail'], wait: ['off', 'ck_wait'], run: ['run', 'ck_run'], none: ['off', 'ck_none'] };
 
 /* A check is a key-value row: its name, its result and its state (a dot and a word). A confirmation sits under it. */
 function checkRow(id, tone, res, confirm) {
@@ -474,7 +464,6 @@ function checkList(st, v) {
   if (st === 'waiting') rows = [checkRow('wifi', 'wait', W), checkRow('battery', 'wait', W), checkRow('display', 'wait', W)];
   else if (st === 'running') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'ok', resBattery(true)), checkRow('display', 'run', T('res_pending'))];
   else if (st === 'passed') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'ok', resBattery(true)), checkRow('display', 'ok', T('res_display_ok'))];
-  else if (st === 'passed-display-unchecked') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'ok', resBattery(true)), checkRow('display', v === 'block' ? 'warn' : 'neutral', T('verdict_display_unchecked'))];
   else if (st === 'failed') rows = [checkRow('wifi', 'ok', T('res_wifi_ok')), checkRow('battery', 'fail', resBattery(false)), checkRow('display', 'ok', T('res_display_ok'))];
   else if (st === 'failed-confirming') {
     var bn = T('check_battery').toLowerCase(), dn = T('check_display').toLowerCase(), c1, c2;
@@ -498,8 +487,7 @@ function step4(st, v) {
   var again = '<div class="prepare-actions">' + btn(T('selftest_run_again'), 'primary') + btn(T('selftest_continue_anyway'), 'secondary') + btn(T('selftest_skip'), 'ghost') + '</div>';
   if (st === 'waiting') r.body = statusLine('run', 'selftest_waiting') + '<p class="text-label">' + T('selftest_waiting_sub') + '</p>' + checks + '<div class="prepare-actions">' + btn(T('selftest_skip'), 'secondary') + '</div>';
   else if (st === 'running') r.body = statusLine('run', 'selftest_running') + checks + '<div class="prepare-actions">' + btn(T('selftest_skip'), 'secondary') + '</div>';
-  else if (st === 'passed' || (st === 'passed-display-unchecked' && v !== 'block')) r.body = statusLine('ok', 'selftest_passed') + checks + '<div class="prepare-actions">' + btn(T('selftest_done'), 'primary') + '</div>';
-  else if (st === 'passed-display-unchecked') r.body = statusLine('error', 'selftest_failed') + checks + alertBox('', T('selftest_unchecked_blocks'), 'warn') + again;
+  else if (st === 'passed') r.body = statusLine('ok', 'selftest_passed') + checks + '<div class="prepare-actions">' + btn(T('selftest_done'), 'primary') + '</div>';
   else if (st === 'failed') r.body = statusLine('error', 'selftest_failed') + checks + alertBox(T('selftest_failed'), T('selftest_failed_text')) + again;
   else if (st === 'failed-confirming') r.body = '<p class="text-label">' + T('selftest_confirm_help') + '</p>' + checks +
     '<div class="prepare-actions">' + btn(T('selftest_continue'), 'primary', ' disabled') + btn(T('back'), 'ghost') + '</div>';
@@ -507,7 +495,7 @@ function step4(st, v) {
   else if (st === 'skipped') { r.state = 'done'; r.tone = 'neutral'; r.done = T('selftest_skipped'); }
   else if (st === 'device-lost') r.body = alertBox('', T('selftest_device_lost'), 'warn') + checks +
     '<div class="prepare-actions">' + btn(T('selftest_run_again'), 'primary') + btn(T('selftest_skip'), 'ghost') + '</div>';
-  r.failed = st === 'failed' || st === 'failed-confirming' || (st === 'passed-display-unchecked' && v === 'block');
+  r.failed = st === 'failed' || st === 'failed-confirming';
   return r;
 }
 function flow(st, pl, v) {
@@ -543,7 +531,7 @@ function renderAll() {
   document.querySelectorAll('[data-render="selftest"]').forEach(function (el) { renderSelftest(el, OPT); });
 }
 
-document.getElementById('strings').innerHTML = stringsTable(['selftest_title', 'selftest_waiting', 'selftest_waiting_sub', 'selftest_running', 'selftest_passed', 'selftest_failed', 'selftest_failed_text', 'selftest_not_reported', 'selftest_device_lost', 'selftest_skipped', 'check_wifi', 'check_battery', 'check_display', 'res_wifi_ok', 'res_wifi_fail', 'res_battery_ok', 'verdict_voltage_plausible', 'res_battery_fail', 'res_display_ok', 'res_display_fail', 'verdict_display_unchecked', 'res_pending', 'res_waiting', 'res_none', 'ck_ok', 'ck_fail', 'ck_wait', 'ck_run', 'ck_neutral', 'ck_none', 'selftest_run_again', 'selftest_continue_anyway', 'selftest_skip', 'selftest_done', 'selftest_continue', 'selftest_confirm_help', 'selftest_confirm_check', 'selftest_confirm_btn', 'selftest_confirmed', 'selftest_unchecked_blocks', 'step3_done']);
+document.getElementById('strings').innerHTML = stringsTable(['selftest_title', 'selftest_waiting', 'selftest_waiting_sub', 'selftest_running', 'selftest_passed', 'selftest_failed', 'selftest_failed_text', 'selftest_not_reported', 'selftest_device_lost', 'selftest_skipped', 'check_wifi', 'check_battery', 'check_display', 'res_wifi_ok', 'res_wifi_fail', 'res_battery_ok', 'verdict_voltage_plausible', 'res_battery_fail', 'res_display_ok', 'res_display_fail', 'res_pending', 'res_waiting', 'res_none', 'ck_ok', 'ck_fail', 'ck_wait', 'ck_run', 'ck_none', 'selftest_run_again', 'selftest_continue_anyway', 'selftest_skip', 'selftest_done', 'selftest_continue', 'selftest_confirm_help', 'selftest_confirm_check', 'selftest_confirm_btn', 'selftest_confirmed', 'step3_done']);
 wireToggles(renderAll);
 renderAll();
 

@@ -55,9 +55,9 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **TOOL-08**: Tests exercise the real commands and the real browser-to-server contract, not stubs.
 - [ ] **TOOL-09**: While a frame is being prepared, the page shows one progress bar over the bytes written and the name of the stage in progress (connect, erase, write per region, verify, register, restart); a failure stops the bar and names the failing stage and region.
 - [ ] **TOOL-10**: After a frame is registered, a fourth step reads a self-test the freshly written frame prints over USB (Wi-Fi networks seen, battery voltage plausible, display answering), shows each result, blocks on a failed check until it is run again or confirmed, and says plainly when the release does not report a self-test.
-  - *Amendment (owner, 2026-12-10): on a board whose display check cannot verify the panel the display result is "unchecked" (neither ok nor failed); the battery word is "voltage plausible" unless the bench proves otherwise.*
+  - *Amendment (owner, 2026-12-11): the display result is ok or failed on both boards; the 13.3-inch board behaves exactly like the 7.3-inch one, so no third display outcome exists (the third outcome added on 2026-12-10 is withdrawn). Amendment (owner, 2026-12-10): the battery word is "voltage plausible" unless the bench proves otherwise.*
 - [ ] **TOOL-11**: The self-test result is traced as one `frame.selftest` audit line per test (ok, failed or failed-and-confirmed per check) with no network name, count, signal, voltage, secret or pairing code, and the self-test never runs on a normal wake.
-  - *Amendment (owner, 2026-12-10): the display word of the audit line may also be unchecked.* *Planned, for the owner's confirmation at plan 13 task 1: a run with no complete result writes no line.*
+  - *Amendment (owner, 2026-12-11): the audit line carries ok, failed or failed-and-confirmed for all three checks, the display included; no third display word exists.* *Planned, for the owner's confirmation at plan 13 task 1: a run with no complete result writes no line.*
 
 ### Battery validation (SEED-019)
 
