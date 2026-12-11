@@ -47,7 +47,7 @@ def _page(server, cookie, path=PAGE, lang="en"):
 
 def _steps(page):
     return re.findall(
-        r'<li class="pair-step prepare-step" data-prepare-step="(\w+)"([^>]*)>(.*?)</li>',
+        r'<li class="pair-step prepare-step" data-prepare-step="(\w+)"([^>]*)>(.*?)</li>(?=<li class="pair-step|</ol>)',
         page, re.S)
 
 
@@ -146,17 +146,17 @@ def test_reset_page_states_the_script_is_pointed_at_the_reset_routes_and_wording
 
 
 @pytest.mark.parametrize("lang, words", [
-    ("en", ("new secret", "loses its settings", "including its network", "owner's account",
-            "set it up from a phone", "pair it again")),
-    ("fr", ("nouveau secret", "perd ses réglages", "y compris son réseau",
-            "compte de son propriétaire", "depuis un téléphone", "l’associer à nouveau")),
+    ("en", ("new secret", "settings are forgotten", "network included", "owner's account",
+            "from a phone", "pair it again")),
+    ("fr", ("nouveau secret", "réglages sont oubliés", "réseau compris",
+            "compte de son propriétaire", "depuis son téléphone", "réassocier")),
 ])
 def test_warning_text_names_what_a_reset_costs_in_both_languages(rig, lang, words):
     server, cookie = rig
     page = _page(server, cookie, lang=lang)[2]
     step = _steps(page)[2][2]
     warning = html.unescape(re.sub(r"\s+", " ", re.search(
-        r'id="reset-warning">(.*?)</div></div>', step, re.S).group(1)))
+        r'id="reset-warning">(.*?)</ul></div>', step, re.S).group(1)))
     for word in words:
         assert word in warning.replace(" ", " "), word
 
@@ -178,15 +178,25 @@ def test_warning_text_the_typed_address_control_starts_empty_and_is_the_only_inp
     step = _steps(page)[2][2]
     assert "prepare-confirm" in step and "reset-warning" in step
     assert step.index("reset-warning") < step.index("prepare-confirm") < step.index("prepare-go")
-    assert 'id="prepare-expected"' in step and "Address you came from" in step
+    assert 'id="prepare-expected"' in step and "Frame to reset" in step
     assert re.search(r'id="prepare-expected-row"[^>]*hidden', step)
 
 
-def test_warning_text_the_reset_control_is_a_danger_button_in_the_last_step(rig):
+def test_warning_text_the_reset_control_is_the_one_primary_button_in_the_last_step(rig):
     server, cookie = rig
     step = _steps(_page(server, cookie)[2])[2][2]
-    assert re.search(r'<button type="button" class="btn btn--danger" id="prepare-go" disabled>'
+    assert re.search(r'<button type="button" class="btn btn--primary" id="prepare-go" disabled>'
                      r'Reset this frame</button>', step)
+    assert "btn--danger" not in step
+
+
+def test_warning_text_the_matching_address_line_starts_hidden_beside_the_help(rig):
+    server, cookie = rig
+    step = _steps(_page(server, cookie)[2])[2][2]
+    assert re.search(r'<p class="text-label" id="prepare-confirm-help">Letters in any case', step)
+    assert re.search(
+        r'<p class="text-label reset-match" id="prepare-confirm-match" hidden>.*?'
+        r'This address matches the frame\.</p>', step, re.S)
 
 
 # ---- the entry from the Fleet page ------------------------------------------

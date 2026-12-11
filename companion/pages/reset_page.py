@@ -48,19 +48,21 @@ _CHECK_HELP = i18n.msg(
     "admin_reset.check_help",
     "The address is read from the chip. Type it back below to confirm that "
     "this is the frame you mean to reset. Nothing is written before you do.")
-_EXPECTED_LABEL = i18n.msg("admin_reset.expected_label", "Address you came from")
-_WARNING_TITLE = i18n.msg(
-    "admin_reset.warning_title", "This erases the frame's settings")
-_WARNING = i18n.msg(
-    "admin_reset.warning",
-    "The frame gets a new secret and loses its settings, including its "
-    "network. It is also removed from its owner's account, so its owner has "
-    "to set it up from a phone and pair it again.")
+_EXPECTED_LABEL = i18n.msg("admin_reset.expected_label", "Frame to reset")
+_NOTICE_TITLE = i18n.msg("admin_reset.notice_title", "It starts over from scratch")
+_NOTICE_ITEMS = (
+    i18n.msg("admin_reset.notice_secret", "A new secret is given to it."),
+    i18n.msg("admin_reset.notice_settings", "Its settings are forgotten, network included."),
+    i18n.msg(
+        "admin_reset.notice_owner",
+        "It leaves its owner's account, and the owner has to pair it again from a phone."),
+)
 _CONFIRM_LABEL = i18n.msg(
-    "admin_reset.confirm_label", "Type the address read from the chip")
+    "admin_reset.confirm_label", "Type the address read from the chip to confirm")
 _CONFIRM_HELP = i18n.msg(
     "admin_reset.confirm_help",
     "Letters in any case, with or without colons or hyphens.")
+_CONFIRM_MATCH = i18n.msg("admin_reset.confirm_match", "This address matches the frame.")
 _RESET = i18n.msg("admin_reset.reset", "Reset this frame")
 _NOSCRIPT = i18n.msg(
     "admin_reset.noscript",
@@ -114,13 +116,14 @@ def script_messages():
     return {**prepare_page.SCRIPT_TEXTS, **_SCRIPT_OVERRIDES}
 
 
-def _warning_html():
+def _notice_html():
+    items = "".join(
+        '<li><span class="reset-notice__dot" aria-hidden="true"></span>%s</li>' % _t(item)
+        for item in _NOTICE_ITEMS)
     return (
-        '<div class="pair-alert" id="%s">%s<div class="pair-alert__text">'
-        '<p class="field-error pair-alert__title">%s</p><p class="text-label">%s</p>'
-        "</div></div>"
-    ) % (WARNING_ID, icon_html("icon-toast-error", 20, "pair-alert__icon"),
-         _t(_WARNING_TITLE), _t(_WARNING))
+        '<div class="reset-notice" id="%s"><p class="reset-notice__title">%s</p>'
+        '<ul class="reset-notice__list">%s</ul></div>'
+    ) % (WARNING_ID, _t(_NOTICE_TITLE), items)
 
 
 def _expected_row_html():
@@ -132,22 +135,26 @@ def _expected_row_html():
 
 
 def _confirm_field_html():
-    control = (
+    return (
+        '<div class="modal__field"><label for="%s">%s</label>'
         '<input type="text" id="%s" name="confirm" value="" disabled autocomplete="off" '
         'autocapitalize="off" spellcheck="false" maxlength="40" data-1p-ignore '
-        'data-lpignore="true">' % CONFIRM_ID)
-    return prepare_page.field_html(CONFIRM_ID, _CONFIRM_LABEL, control, _CONFIRM_HELP)
+        'data-lpignore="true">'
+        '<p class="text-label" id="%s-help">%s</p>'
+        '<p class="text-label reset-match" id="%s-match" hidden>%s%s</p></div>'
+    ) % (CONFIRM_ID, _t(_CONFIRM_LABEL), CONFIRM_ID, CONFIRM_ID, _t(_CONFIRM_HELP),
+         CONFIRM_ID, icon_html("icon-check", 16), _t(_CONFIRM_MATCH))
 
 
 def _check_step(view):
     reset = ui_components.button_html(
-        i18n.t(_RESET), "danger", attrs=' id="%s" disabled' % prepare_page.GO_ID)
+        i18n.t(_RESET), "primary", attrs=' id="%s" disabled' % prepare_page.GO_ID)
     return (
         '<p class="text-label">%s</p>%s%s%s%s'
         '<div class="pair-alert" id="%s" role="alert" hidden></div>%s'
     ) % (
         _t(_CHECK_HELP), prepare_page.facts_html(view), _expected_row_html(),
-        _warning_html(), _confirm_field_html(), prepare_page.ALERT_ID,
+        _notice_html(), _confirm_field_html(), prepare_page.ALERT_ID,
         prepare_page.check_actions_html(reset))
 
 

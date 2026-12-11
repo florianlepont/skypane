@@ -110,6 +110,8 @@ function elements() {
     expectedRow: byId("prepare-expected-row"),
     expected: byId("prepare-expected"),
     confirm: byId("prepare-confirm"),
+    confirmHelp: byId("prepare-confirm-help"),
+    confirmMatch: byId("prepare-confirm-match"),
     alert: byId("prepare-alert"),
     status: byId("prepare-status"),
     log: byId("prepare-log"),
@@ -236,6 +238,10 @@ function start() {
     ui.connect.disabled = locked || !session.files;
     ui.go.disabled = locked || !run.ready || (reset && !confirmed());
     if (ui.confirm) ui.confirm.disabled = locked || !run.ready;
+    if (ui.confirmMatch) {
+      ui.confirmMatch.hidden = !confirmed();
+      ui.confirmHelp.hidden = confirmed();
+    }
     if (ui.expectedRow) ui.expectedRow.hidden = !prefill.address;
     const failed = failedAtCheck(model);
     ui.go.hidden = model.state === "done" || failed;

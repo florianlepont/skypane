@@ -1945,6 +1945,56 @@ a.pair-link--primary:hover {
   font-weight: var(--weight-semibold);
 }
 
+/* What a factory reset does: a quiet card, not an alarm. */
+.reset-notice {
+  margin: var(--space-10) 0;
+  padding: var(--space-12) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 3%, transparent);
+}
+
+.reset-notice__title {
+  margin: 0 0 var(--space-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.reset-notice__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.reset-notice__list li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.reset-notice__dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text) 45%, transparent);
+  transform: translateY(-2px);
+}
+
+/* The address typed matches the chip's. */
+.reset-match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-status-ok);
+}
+
+.reset-match[hidden] {
+  display: none;
+}
+
 /* An [hidden] alert box: the author display above beats the UA [hidden] rule. */
 .pair-alert[hidden] {
   display: none;
