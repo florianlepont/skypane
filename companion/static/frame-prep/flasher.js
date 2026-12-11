@@ -43,7 +43,9 @@ let session = null;
 
 /**
  * A failure of the write or verify stage: `step` is "write" or "verify".
- * `detail` is the underlying error's message, shortened, or "" when there is none.
+ * `region` names the region being written or that did not read back, or is ""
+ * when none is known; `detail` is the underlying error's message, shortened, or
+ * "" when there is none.
  */
 export class FlashStepError extends Error {
   constructor(step, region, detail) {
@@ -142,6 +144,9 @@ function emitter(options, attempt) {
 /**
  * Write regions [{name, address, data}] to flash with compression, leaving
  * the image's own flash parameters untouched.
+ * A failure rejects with a FlashStepError of step "write" naming the region
+ * whose erase or write was under way (the first region when nothing was
+ * announced yet), with the library's message shortened as its detail.
  * Options: onProgress(regionIndex, written, total) with the library's own
  * index; onEvent(event) with an "erase" event naming a region before its
  * first byte is reported and a "write" event for each library callback (the
@@ -155,22 +160,30 @@ export async function writeRegions(regions, options = {}) {
   const onProgress = options.onProgress || (() => {});
   const emit = emitter(options, options.attempt || 0);
   const count = regions.length;
-  if (count > 0) emit("erase", regions[0].name, 0, count);
-  await loader.writeFlash({
-    fileArray: regions.map((region) => ({ address: region.address, data: region.data })),
-    flashSize: "keep",
-    flashMode: "keep",
-    flashFreq: "keep",
-    eraseAll: false,
-    compress: true,
-    reportProgress: (index, written, total) => {
-      onProgress(index, written, total);
-      emit("write", regions[index].name, index, count, written, total);
-      if (written >= total && index + 1 < count) {
-        emit("erase", regions[index + 1].name, index + 1, count);
-      }
-    },
-  });
+  // The region of the last event is the one whose erase or write was under way.
+  let current = "";
+  const announce = (stage, index, written = null, total = null) => {
+    current = regions[index].name;
+    emit(stage, current, index, count, written, total);
+  };
+  if (count > 0) announce("erase", 0);
+  try {
+    await loader.writeFlash({
+      fileArray: regions.map((region) => ({ address: region.address, data: region.data })),
+      flashSize: "keep",
+      flashMode: "keep",
+      flashFreq: "keep",
+      eraseAll: false,
+      compress: true,
+      reportProgress: (index, written, total) => {
+        onProgress(index, written, total);
+        announce("write", index, written, total);
+        if (written >= total && index + 1 < count) announce("erase", index + 1);
+      },
+    });
+  } catch (error) {
+    throw new FlashStepError("write", current, detailOf(error));
+  }
 }
 
 /**
@@ -178,7 +191,8 @@ export async function writeRegions(regions, options = {}) {
  * the MD5 of the bytes that were sent. Returns [{name, address, length,
  * expected, actual, match}] in region order, both digests as lower-case hex.
  * Options: onEvent, attempt; a "verify" event names each region before the
- * chip is asked for its digest.
+ * chip is asked for its digest. A digest that cannot be had rejects with a
+ * FlashStepError of step "verify" naming that region.
  */
 export async function verifyRegions(regions, options = {}) {
   const { loader } = requireSession();
@@ -187,8 +201,12 @@ export async function verifyRegions(regions, options = {}) {
   for (const [index, region] of regions.entries()) {
     emit("verify", region.name, index, regions.length);
     const expected = md5Hex(region.data);
-    const actual = String(await loader.flashMd5sum(region.address, region.data.length))
-      .toLowerCase();
+    let actual;
+    try {
+      actual = String(await loader.flashMd5sum(region.address, region.data.length)).toLowerCase();
+    } catch (error) {
+      throw new FlashStepError("verify", region.name, detailOf(error));
+    }
     verdicts.push({
       name: region.name,
       address: region.address,
@@ -205,27 +223,23 @@ export async function verifyRegions(regions, options = {}) {
  * Write the regions and check each with the chip's MD5, writing again the
  * regions whose digest differs, at most MAX_RETRIES times each. Resolves with
  * {retries} when every region's digest matched. Rejects with a FlashStepError:
- * step "write" when the library failed to write, "verify" when the chip's
- * digest could not be had or when a region still differed after its last
- * retry (its name in `region`). A library failure carries its message as
- * `detail`. Options: onStage("writing" | "verifying"), onProgress, onEvent.
+ * step "write" when the library failed to write (the region being written in
+ * `region`), "verify" when the chip's digest could not be had or when a region
+ * still differed after its last retry (its name in `region`). A library
+ * failure carries its message as `detail`. Options: onStage("writing" | "verifying"), onProgress, onEvent.
  */
 export async function writeVerified(regions, options = {}) {
   const stage = options.onStage || (() => {});
   let pending = regions;
   for (let retries = 0; ; retries += 1) {
     stage("writing");
-    try {
-      await writeRegions(pending, { ...options, attempt: retries });
-    } catch (error) {
-      throw new FlashStepError("write", "", detailOf(error));
-    }
+    await writeRegions(pending, { ...options, attempt: retries });
     stage("verifying");
     let verdicts;
     try {
       verdicts = await verifyRegions(pending, { ...options, attempt: retries });
     } catch (error) {
-      throw new FlashStepError("verify", "", detailOf(error));
+      throw error instanceof FlashStepError ? error : new FlashStepError("verify", "", detailOf(error));
     }
     const differing = new Set(verdicts.filter((verdict) => !verdict.match).map((v) => v.name));
     if (differing.size === 0) return { retries };

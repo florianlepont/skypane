@@ -82,6 +82,7 @@ MESSAGES = {
     "admin_prepare.d_erasing": "Effacement",
     "admin_prepare.d_again": "Nouvelle écriture",
     "admin_prepare.d_waiting": "En attente",
+    "admin_prepare.d_failed": "Échec",
     "admin_prepare.size_kb": "%s\u00a0ko",
     "admin_prepare.sub_write":
         "Gardez cet onglet au premier plan et le câble branché.",
@@ -95,6 +96,8 @@ MESSAGES = {
         "Tout ce qui a été écrit correspond. Le serveur enregistre le cadre.",
     "admin_prepare.sub_restart":
         "Le cadre redémarre pour lancer la version écrite.",
+    "admin_prepare.sub_failed_bar":
+        "La barre s’est arrêtée là où elle était. Rien n’est caché ni remis à zéro.",
     "admin_prepare.done":
         "Cadre préparé. Il attend son premier contact.",
     "admin_prepare.failed_download":

@@ -164,6 +164,7 @@ _SCRIPT_TEXTS = {
     "d_erasing": i18n.msg("admin_prepare.d_erasing", "Erasing"),
     "d_again": i18n.msg("admin_prepare.d_again", "Writing again"),
     "d_waiting": i18n.msg("admin_prepare.d_waiting", "Waiting"),
+    "d_failed": i18n.msg("admin_prepare.d_failed", "Failed"),
     "size_kb": i18n.msg("admin_prepare.size_kb", "%s kB"),
     "sub_write": i18n.msg(
         "admin_prepare.sub_write", "Keep this tab in front and the cable plugged in."),
@@ -180,6 +181,9 @@ _SCRIPT_TEXTS = {
     "sub_restart": i18n.msg(
         "admin_prepare.sub_restart",
         "The frame restarts to start the release that was written."),
+    "sub_failed_bar": i18n.msg(
+        "admin_prepare.sub_failed_bar",
+        "The bar stopped where it was. Nothing was hidden or reset."),
     "done": i18n.msg(
         "admin_prepare.done", "Frame prepared. It is waiting for its first contact."),
     "failed_download": i18n.msg(

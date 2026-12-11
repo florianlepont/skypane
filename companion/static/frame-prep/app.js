@@ -66,7 +66,10 @@ const ROW_TEXT = new Map([
   ["connect", "row_connect"], ["verify", "row_verify"], ["register", "row_register"],
   ["restart", "row_restart"],
 ]);
-const DOT_OF_STATE = { done: "dot--ok", current: "dot--run", later: "dot--off" };
+const DOT_OF_STATE = { done: "dot--ok", current: "dot--run", later: "dot--off", failed: "dot--error" };
+const SVG_NS = "http://www.w3.org/2000/svg";
+const ERROR_ICON = "#icon-toast-error";
+const ICON_SIZE = 16;
 const BYTES_PER_KB = 1024;
 
 /** An address without its case, spaces, colons and hyphens, so that what is
@@ -106,6 +109,21 @@ function groupDigits(texts, value) {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, separator);
 }
 
+/** The error icon, drawn from the symbol the page already carries; it is
+ * beside words and so hidden from assistive technology. */
+function errorIcon(className) {
+  const icon = document.createElementNS(SVG_NS, "svg");
+  icon.setAttribute("class", "icon " + className);
+  icon.setAttribute("width", String(ICON_SIZE));
+  icon.setAttribute("height", String(ICON_SIZE));
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", ERROR_ICON);
+  icon.append(use);
+  return icon;
+}
+
 /**
  * What step 3 draws while a frame is written: the bar, the share written, the
  * stage in progress with its sentence and the list of stages. Every text is set
@@ -113,6 +131,8 @@ function groupDigits(texts, value) {
  * up in a fixed table, so nothing an event carries is ever placed as markup.
  * Each write is written only when it changes, and `stage(described)` says
  * whether the stage did, so the caller speaks it to the status line once.
+ * When the write fails, `fail(step, region)` keeps the block as it was and marks
+ * the stage that failed with an icon and a word; `clear()` removes all of it.
  */
 function createProgressView(ui, texts) {
   const lang = document.documentElement.lang || undefined;
@@ -121,6 +141,9 @@ function createProgressView(ui, texts) {
   let current = null;
   let lastKey = "";
   let items = new Map();
+  let failure = null;
+  const labelledBy = ui.bar.getAttribute("aria-labelledby");
+  const lineIcon = { element: null };
 
   const put = (element, text) => {
     if (element.textContent !== text) element.textContent = text;
@@ -145,6 +168,7 @@ function createProgressView(ui, texts) {
   function wordFor(id, state) {
     if (state === "done") return texts.d_done;
     if (state === "later") return texts.d_waiting;
+    if (state === "failed") return texts.d_failed;
     if (current.stage === "erase") return texts.d_erasing;
     if (current.stage === "write") {
       return current.again ? texts.d_again : texts.d_writing + " " + percent(model.regionFraction(id));
@@ -174,7 +198,18 @@ function createProgressView(ui, texts) {
     state.append(dot, word);
     meta.append(state);
     item.append(name, meta);
-    return { item, dot, word };
+    return { item, state, dot, word, icon: null };
+  }
+
+  /** The icon of a failed row stands where its dot does; no other row has one. */
+  function markRow(entry, failed) {
+    if (failed && entry.icon === null) {
+      entry.icon = errorIcon("prepare-stages__icon");
+      entry.state.insertBefore(entry.icon, entry.dot);
+    } else if (!failed && entry.icon !== null) {
+      entry.icon.remove();
+      entry.icon = null;
+    }
   }
 
   function paintRows() {
@@ -183,13 +218,36 @@ function createProgressView(ui, texts) {
     ids.forEach((id, index) => {
       const entry = items.get(id);
       // The connection is over before anything is written.
-      const state = id === "connect" ? "done" : states[index];
+      let state = id === "connect" ? "done" : states[index];
+      if (state === "current" && failure !== null) state = "failed";
       entry.item.dataset.stageState = state;
       if (state === "current") entry.item.setAttribute("aria-current", "step");
       else entry.item.removeAttribute("aria-current");
       entry.dot.className = "dot " + DOT_OF_STATE[state];
+      markRow(entry, state === "failed");
       put(entry.word, wordFor(id, state));
     });
+  }
+
+  /** The stage a failure of `step` is shown at: the one in progress for a
+   * write, the verification of the region that differed, the registration. */
+  function failedStage(step, region) {
+    if (step === "verify") {
+      return { stage: "verify", region: region || (current ? current.region : ""), again: false, attempt: 0 };
+    }
+    if (step === "commit") return { stage: "register", region: "", again: false, attempt: 0 };
+    if (current !== null && (current.stage === "erase" || current.stage === "write")) return current;
+    return { stage: "write", region: region || "", again: false, attempt: 0 };
+  }
+
+  /** Back to the look of a write in progress: no failed mark, icon or name on the bar. */
+  function unmarkFailure() {
+    failure = null;
+    delete ui.progressBlock.dataset.failed;
+    if (lineIcon.element !== null) lineIcon.element.remove();
+    lineIcon.element = null;
+    ui.bar.removeAttribute("aria-label");
+    if (labelledBy !== null) ui.bar.setAttribute("aria-labelledby", labelledBy);
   }
 
   function scale(fraction) {
@@ -200,6 +258,7 @@ function createProgressView(ui, texts) {
   return {
     /** A new write: the bar empty, the list one row per stage, nothing yet in progress. */
     begin(regions, progress) {
+      unmarkFailure();
       model = progress;
       current = null;
       lastKey = "";
@@ -236,6 +295,42 @@ function createProgressView(ui, texts) {
       lastKey = "";
       items = new Map();
       ui.stages.replaceChildren();
+    },
+    /** True while the block shows a write that failed. */
+    failed() {
+      return failure !== null;
+    },
+    /** The write failed at `step` ("write", "verify" or "commit"): the bar stays
+     * where it was, the failed stage and region are marked, everything before
+     * it stays done. False when no write was begun, so there is nothing to mark. */
+    fail(step, region) {
+      if (model === null) return false;
+      failure = failedStage(step, region);
+      current = failure;
+      lastKey = stageKey(failure);
+      const marker = model.fail(failure.stage, failure.region);
+      const text = stageText(failure);
+      put(ui.stage, text);
+      put(ui.sub, texts.sub_failed_bar);
+      put(ui.percent, texts.d_failed + " \u00b7 " + percent(marker.fraction));
+      ui.progressBlock.dataset.failed = "";
+      if (lineIcon.element === null) {
+        lineIcon.element = errorIcon("prepare-progress__icon");
+        ui.stage.parentNode.insertBefore(lineIcon.element, ui.stage);
+      }
+      ui.bar.removeAttribute("aria-labelledby");
+      ui.bar.setAttribute("aria-label", text + " \u00b7 " + texts.d_failed);
+      paintRows();
+      return true;
+    },
+    /** A new run starts: the bar empty and hidden by the page, nothing of the last run kept. */
+    clear() {
+      unmarkFailure();
+      this.end();
+      ui.bar.value = 0;
+      put(ui.stage, "");
+      put(ui.sub, "");
+      put(ui.percent, "");
     },
   };
 }
@@ -390,7 +485,7 @@ function start() {
     placeAlert(activeStep(model));
     paintAlert();
     ui.alert.hidden = !model.alert;
-    ui.progressBlock.hidden = !PROGRESS_STATES.has(model.state);
+    ui.progressBlock.hidden = !(PROGRESS_STATES.has(model.state) || view.failed());
     // Assigning the same text again would make a live region read it again.
     if (ui.status.textContent !== model.status) ui.status.textContent = model.status;
     // The finished panel and the progress block say what the status line says:
@@ -522,6 +617,7 @@ function start() {
     session.manifest = null;
     session.files = null;
     dropRun();
+    view.clear();
     show({
       state: "loading", started: false, failStep: "", alert: "", address: "", chipName: "",
       busy: false, status: texts.loading,
@@ -576,6 +672,7 @@ function start() {
    * and the release (and the files loaded for them) stay. */
   function beginRun() {
     dropRun();
+    view.clear();
     // The address the page was opened for belonged to the frame just done.
     prefill.address = "";
     hideDone();
@@ -590,6 +687,7 @@ function start() {
    * dropped, and the type and the release can be changed. */
   function backToType() {
     dropRun();
+    view.clear();
     prefill.address = "";
     clearLog();
     show({
@@ -611,6 +709,7 @@ function start() {
    * attempt, so the next write makes a new one. */
   async function chooseFrame() {
     dropRun();
+    view.clear();
     clearLog();
     show({ alert: "", address: "", chipName: "", failStep: "", busy: true });
     let port;
@@ -739,7 +838,7 @@ function start() {
       await flasher.writeVerified(regions, { onStage, onEvent });
     } catch (error) {
       const verify = error && error.step === "verify";
-      throw new StepError(verify ? "verify" : "write", verify ? error.region : "", error);
+      throw new StepError(verify ? "verify" : "write", error.region, error);
     }
   }
 
@@ -778,9 +877,10 @@ function start() {
       regions = null;
       dropRun();
       await flasher.finish();
-      view.end();
+      if (!failure) view.end();
     }
     if (failure) {
+      view.fail(failure.step, failure.region);
       fail(failure);
       return;
     }

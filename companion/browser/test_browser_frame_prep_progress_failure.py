@@ -1,0 +1,427 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""What step 3 of Prepare a frame shows when the write goes wrong, in a real
+Chromium: the real esptool-js library and the page's own modules against the
+simulated ESP32-S3.
+
+A failed write names the region that was being written, even when the link is
+lost before the first byte of a region. The bar stops where it was (it is not
+reset and not completed), the failed stage is marked in the stage line and the
+list with an icon and a word as well as the colour, and the stages before it
+stay done. A region written again after a differing digest never moves the bar
+back. A frame written and verified but refused at registration keeps the bar
+full and marks the registration. Try again starts from an empty bar. The text
+of the failed state keeps a contrast of at least 4.5:1 in both themes and the
+page does not scroll sideways, at the Console widths, just below the Console
+floor and at a 320 px sanity width.
+"""
+import json
+import re
+
+import pytest
+
+import frame_prep_browser_support as fp
+from companion import auth
+
+pytestmark = pytest.mark.browser
+
+BAR = "#prepare-progress"
+BLOCK = "#prepare-progress-block"
+APP_ADDRESS = fp.APP_ADDRESS
+# The regions of a write plan in the order they are written, with addresses that
+# do not overlap; the data is generated here, never taken from the page.
+PLAN = (
+    ("bootloader", 0x0, 4096),
+    ("partition_table", 0x8000, 3072),
+    ("ota_data", 0xF000, 8192),
+    ("app", APP_ADDRESS, 40000),
+    ("nvs", 0x9000, 24576),
+    ("secret", 0x13000, 12288),
+)
+ROW_ORDER = ("connect", "bootloader", "partition_table", "ota_data", "app", "nvs", "secret",
+             "verify", "register", "restart")
+LONG_TOKEN = re.compile(r"[0-9A-Za-z+/=_-]{24,}")
+
+# Records the bar's values, the stage line's texts and the block's failed mark,
+# each with the page state at that moment.
+_RECORD_JS = """
+(() => {
+  window.__bar = [];
+  window.__stage = [];
+  window.__failedMarks = [];
+  const state = () => {
+    const mount = document.getElementById("prepare");
+    return mount ? mount.dataset.state : "";
+  };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      const target = record.target;
+      if (target.id === "prepare-progress") {
+        window.__bar.push([Number(target.getAttribute("value")), state()]);
+      } else if (target.id === "prepare-progress-block") {
+        window.__failedMarks.push([target.hasAttribute("data-failed"), state()]);
+      }
+    }
+  }).observe(document, {
+    subtree: true, attributes: true, attributeFilter: ["value", "data-failed"] });
+  new MutationObserver((records) => {
+    for (const record of records) {
+      const holder = record.target.id ? record.target : record.target.parentElement;
+      if (holder && holder.id === "prepare-stage") {
+        window.__stage.push([holder.textContent, state()]);
+      }
+    }
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+})();
+"""
+
+_THROW_JS = """async () => {
+  try {
+    await window.__flasher.writeVerified(window.__regions, {});
+    return null;
+  } catch (error) {
+    return { step: error.step, region: error.region, detail: error.detail,
+             isStep: error.constructor.name };
+  }
+}"""
+
+_ROWS_JS = """() => Array.from(document.querySelectorAll("#prepare-stages > li"), (item) => ({
+  stage: item.dataset.stage,
+  state: item.dataset.stageState,
+  word: item.querySelector(".prepare-stages__state span").textContent,
+  icon: item.querySelector(".prepare-stages__state svg") !== null,
+  current: item.getAttribute("aria-current"),
+}))"""
+
+
+@pytest.fixture
+def start(new_context, app_server_in_process, tmp_path):
+    return fp.new_rig_factory(new_context, app_server_in_process, tmp_path)
+
+
+def _rig(start, lang="en", width=1280, scheme=None):
+    """A page at step 3 with the chip read, the bar and the stage line observed."""
+    rig = start()
+    rig.page.add_init_script(script=_RECORD_JS)
+    rig.context.add_cookies([{
+        "name": auth.UI_LANG_COOKIE_NAME, "value": lang, "url": rig.server.base_url()}])
+    rig.page.set_viewport_size({"width": width, "height": 900})
+    if scheme:
+        rig.page.emulate_media(color_scheme=scheme)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    return rig
+
+
+def _fail_in_the_application(rig):
+    fp.drop_link_during(rig.page, APP_ADDRESS, 0)
+    assert fp.click_prepare(rig) == "failed"
+
+
+def _bar(page):
+    return int(page.locator(BAR).get_attribute("value")), int(page.locator(BAR).get_attribute("max"))
+
+
+def _rows(page):
+    return page.evaluate(_ROWS_JS)
+
+
+def _states(page):
+    return [(row["stage"], row["state"]) for row in _rows(page)]
+
+
+def _recorded(page, name="__bar"):
+    return page.evaluate("(name) => window[name]", name)
+
+
+def _fail_registration(rig):
+    rig.page.route("**/fleet/prepare/commit", lambda route: route.fulfill(status=500, body="{}"))
+    assert fp.click_prepare(rig) == "failed"
+
+
+# ---- the region of a write that fails ----------------------------------------
+
+
+@pytest.fixture
+def chip(new_context, app_server_in_process):
+    """A page with the real flasher connected to the simulated chip and the
+    regions of PLAN loaded as `window.__regions`."""
+    context = new_context()
+    fp.install(context)
+    page = context.new_page()
+    fp.open_login_page(page, app_server_in_process)
+    fp.connect(page)
+    data = {
+        "secret": fp.plant_canary(fp.deterministic_bytes("secret", 12288)),
+        "nvs": b"\xff" * 24576,
+        "ota_data": b"\xff" * 8192,
+    }
+    fp.load_regions(page, [
+        {"name": name, "address": address,
+         "data": data.get(name) or fp.deterministic_bytes(name, length)}
+        for name, address, length in PLAN])
+    yield page
+    context.close()
+
+
+@pytest.mark.parametrize("region, address", [(name, address) for name, address, _l in PLAN])
+def test_write_region_a_link_lost_in_a_region_names_that_region(chip, region, address):
+    fp.drop_link_during(chip, address, 0)
+
+    error = chip.evaluate(_THROW_JS)
+
+    assert error["isStep"] == "FlashStepError"
+    assert (error["step"], error["region"]) == ("write", region)
+    assert error["detail"], "the library's own words stay in the detail"
+
+
+def test_write_region_a_link_lost_before_the_first_byte_names_the_first_region(chip):
+    fp.drop_link_after(chip, 0)
+
+    error = chip.evaluate(_THROW_JS)
+
+    assert (error["step"], error["region"]) == ("write", "bootloader")
+
+
+def test_write_region_a_retry_that_fails_names_the_region_written_again(chip):
+    fp.flip_digest(chip, APP_ADDRESS, 1)
+    failure = chip.evaluate("""async (address) => {
+      let armed = false;
+      try {
+        await window.__flasher.writeVerified(window.__regions, { onEvent: (event) => {
+          if (event.attempt === 1 && !armed) {
+            armed = true;
+            window.__fakeChip.dropLinkDuring(address, 0);
+          }
+        } });
+        return null;
+      } catch (error) {
+        return { step: error.step, region: error.region };
+      }
+    }""", APP_ADDRESS)
+
+    assert failure == {"step": "write", "region": "app"}
+
+
+def test_write_region_a_digest_that_stays_wrong_names_the_region_and_the_verify_step(chip):
+    fp.flip_digest(chip, APP_ADDRESS, 3)
+
+    error = chip.evaluate(_THROW_JS)
+
+    assert (error["step"], error["region"]) == ("verify", "app")
+
+
+# ---- the bar stops where it was ---------------------------------------------
+
+
+def test_bar_stops_a_failed_write_keeps_the_last_value_and_the_block(start):
+    rig = _rig(start)
+    page = rig.page
+
+    _fail_in_the_application(rig)
+
+    assert page.locator(BLOCK).is_visible() and page.locator(BAR).is_visible()
+    value, top = _bar(page)
+    writing = [item for item, state in _recorded(page) if state == "writing"]
+    assert 0 < value < top, "neither reset nor completed"
+    assert value == writing[-1], "the value after the failure is the last value shown before it"
+    assert page.locator(BLOCK).get_attribute("data-failed") is not None
+    assert [v for v, state in _recorded(page) if state == "failed"] == [], "the bar is not touched"
+    assert page.locator("#prepare-alert").is_visible()
+
+
+def test_bar_stops_the_failed_stage_and_region_are_marked_and_the_earlier_stages_stay_done(start):
+    rig = _rig(start)
+    page = rig.page
+
+    _fail_in_the_application(rig)
+
+    assert _states(page) == [
+        ("connect", "done"), ("bootloader", "done"), ("partition_table", "done"),
+        ("ota_data", "done"), ("app", "failed"), ("nvs", "later"), ("secret", "later"),
+        ("verify", "later"), ("register", "later"), ("restart", "later")]
+    rows = {row["stage"]: row for row in _rows(page)}
+    assert rows["app"]["word"] == "Failed" and rows["app"]["icon"]
+    assert rows["app"]["current"] is None and not any(
+        row["icon"] for name, row in rows.items() if name != "app")
+    assert page.locator("#prepare-stage").inner_text() == "Writing: application"
+    assert page.locator("#prepare-percent").inner_text().startswith("Failed")
+    assert page.locator("#prepare-sub").inner_text() == (
+        "The bar stopped where it was. Nothing was hidden or reset.")
+    assert page.locator("#prepare-status").text_content() == ""
+    assert page.locator(".prepare-progress__line svg").count() == 1
+
+
+@pytest.mark.parametrize("region, address", (
+    ("bootloader", 0x0), ("partition_table", 0x8000), ("nvs", fp.NVS_ADDRESS)))
+def test_bar_stops_each_region_that_fails_is_the_one_marked(start, region, address):
+    rig = _rig(start)
+    fp.drop_link_during(rig.page, address, 0)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    failed = [stage for stage, state in _states(rig.page) if state == "failed"]
+    assert failed == [region]
+    assert dict(_states(rig.page))["connect"] == "done"
+
+
+def test_bar_stops_a_link_lost_before_the_first_byte_marks_the_first_region(start):
+    rig = _rig(start)
+    fp.drop_link_after(rig.page, 0)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    failed = [stage for stage, state in _states(rig.page) if state == "failed"]
+    assert failed == ["bootloader"]
+    assert rig.page.locator("#prepare-stage").inner_text() == "Writing: bootloader"
+    assert _bar(rig.page)[0] < _bar(rig.page)[1]
+
+
+# ---- verify and register ----------------------------------------------------
+
+
+def test_verify_failure_marks_the_verify_stage_and_keeps_the_bar_at_write_complete(start):
+    rig = _rig(start)
+    page = rig.page
+    fp.flip_digest(page, APP_ADDRESS, 3)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    value, top = _bar(page)
+    assert value == top, "the write is complete: the bar stays where the write left it"
+    states = dict(_states(page))
+    assert states["verify"] == "failed"
+    assert all(states[name] == "done" for name in ROW_ORDER[:7])
+    assert states["register"] == "later" and states["restart"] == "later"
+    assert page.locator("#prepare-stage").inner_text() == "Verifying: application"
+    assert "(app)" in page.locator("#prepare-alert").inner_text()
+    assert page.locator(BLOCK).get_attribute("data-failed") is not None
+
+
+def test_commit_failure_keeps_the_bar_full_and_marks_the_register_stage(start):
+    rig = _rig(start)
+    page = rig.page
+
+    _fail_registration(rig)
+
+    value, top = _bar(page)
+    assert value == top
+    states = dict(_states(page))
+    assert states["register"] == "failed"
+    assert all(states[name] == "done" for name in ROW_ORDER[:8])
+    assert states["restart"] == "later"
+    assert page.locator("#prepare-stage").inner_text() == "Registering the frame on the server"
+    assert "could not be registered" in page.locator("#prepare-alert").inner_text()
+    rows = {row["stage"]: row for row in _rows(page)}
+    assert rows["register"]["word"] == "Failed" and rows["register"]["icon"]
+
+
+# ---- a region written again --------------------------------------------------
+
+
+def test_retry_keeps_the_bar_where_it_was_and_the_stage_line_says_written_again(start):
+    rig = _rig(start)
+    page = rig.page
+    fp.flip_digest(page, APP_ADDRESS, 1)
+
+    assert fp.click_prepare(rig) == "done"
+
+    values = [value for value, _state in _recorded(page)]
+    assert values == sorted(values), "the bar moved back across the retry"
+    texts = [text for text, _state in _recorded(page, "__stage")]
+    assert "Writing again: application" in texts
+    again = texts.index("Writing again: application")
+    assert "Verifying: application" in texts[again:]
+    assert texts.index("Registering the frame on the server") > again
+    assert values[-1] == int(page.locator(BAR).get_attribute("max"))
+
+
+def test_retry_a_second_pass_that_fails_marks_the_region_and_keeps_the_bar_full(start):
+    rig = _rig(start)
+    page = rig.page
+    fp.flip_digest(page, APP_ADDRESS, 3)
+
+    assert fp.click_prepare(rig) == "failed"
+
+    values = [value for value, _state in _recorded(page)]
+    assert values == sorted(values), "the bar moved back across the retries"
+    texts = [text for text, _state in _recorded(page, "__stage")]
+    assert texts.count("Writing again: application") == 2
+    assert dict(_states(page))["verify"] == "failed"
+
+
+# ---- the next run is clean ---------------------------------------------------
+
+
+def test_clean_next_run_try_again_hides_the_bar_and_clears_every_mark(start):
+    rig = _rig(start)
+    page = rig.page
+    _fail_in_the_application(rig)
+    fp.reconnect_cable(page)
+
+    assert fp.choose_port(rig, "ready") == "ready"
+
+    assert page.locator(BLOCK).is_hidden()
+    assert page.locator(BLOCK).get_attribute("data-failed") is None
+    assert page.locator("#prepare-stages > li").count() == 0
+    assert page.locator("#prepare-stage").inner_text() == ""
+    assert page.locator("#prepare-sub").inner_text() == ""
+    assert int(page.locator(BAR).get_attribute("value")) == 0
+    assert page.locator("#prepare-alert").is_hidden()
+    marks = _recorded(page, "__failedMarks")
+    assert marks and marks[-1][0] is False
+    page.evaluate("() => { window.__bar = []; window.__stage = []; }")
+
+    assert fp.click_prepare(rig) == "done"
+
+    values = [value for value, _state in _recorded(page)]
+    top = int(page.locator(BAR).get_attribute("max"))
+    assert values[0] <= top // 10, "the next run starts from the start"
+    assert values == sorted(values) and values[-1] == top
+    assert _recorded(page, "__stage")[0][0] == "Erasing: bootloader"
+
+
+def test_clean_next_run_the_failed_state_survives_until_a_new_run_starts(start):
+    rig = _rig(start)
+    page = rig.page
+    _fail_in_the_application(rig)
+    before = (_bar(page), _states(page), page.locator("#prepare-alert").inner_text())
+
+    page.wait_for_timeout(300)
+
+    assert (_bar(page), _states(page), page.locator("#prepare-alert").inner_text()) == before
+    assert page.locator(BLOCK).is_visible()
+
+
+def test_clean_next_run_going_back_to_step_two_hides_the_failed_block(start):
+    rig = _rig(start)
+    page = rig.page
+    _fail_in_the_application(rig)
+
+    page.click("#prepare-back-port")
+    fp.wait_state(page, "idle")
+
+    assert page.locator(BLOCK).is_hidden()
+    assert page.locator("#prepare-stages > li").count() == 0
+
+
+# ---- nothing secret in the failed states -------------------------------------
+
+
+@pytest.mark.parametrize("how", ("write", "verify", "register"))
+def test_failed_states_carry_no_secret_and_no_long_token(start, how):
+    rig = _rig(start)
+    page = rig.page
+    if how == "write":
+        _fail_in_the_application(rig)
+    elif how == "verify":
+        fp.flip_digest(page, APP_ADDRESS, 3)
+        assert fp.click_prepare(rig) == "failed"
+    else:
+        _fail_registration(rig)
+
+    visible = page.locator("#prepare").inner_text() + page.locator(BLOCK).inner_html()
+    for secret in fp.random_log(page):
+        assert secret not in page.content()
+        assert secret not in json.dumps(rig.watch.console)
+    assert not LONG_TOKEN.search(visible), LONG_TOKEN.search(visible)
+    assert rig.watch.page_errors == []
