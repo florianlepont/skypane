@@ -15,12 +15,15 @@ from companion.pages import health_page
 from companion_markup import parse_html
 from server import history_db, metrics_store
 
+# One instant for the seeds and every render, so two renders never differ by an age of a second.
+NOW = shp.now()
+
 CARDS = (
     "identification", "sources", "route-directory-vrs", "route-directory-adsbdb", "route-answers")
 
 
 def _seed_store(root):
-    now = shp.now()
+    now = NOW
     metrics_seed.seed_events(root, [
         {"ts": shp.iso(now), "route_source": "fresh_hit", "route_directory": "vrs", "corroborated": True},
         {"ts": shp.iso(now), "route_source": "miss", "route_directory": None, "corroborated": False},
@@ -35,12 +38,12 @@ def _frame(root, name, device_health=True):
     frame = os.path.join(root, "devices", name)
     os.makedirs(frame)
     if device_health:
-        shp.seed_device_health(frame, [(shp.iso(shp.now()), 4000)])
+        shp.seed_device_health(frame, [(shp.iso(NOW), 4000)])
     return frame
 
 
 def _system(root, frame):
-    ctx = {"state_dir": frame, "root_state_dir": root, "now": shp.iso(shp.now())}
+    ctx = {"state_dir": frame, "root_state_dir": root, "now": shp.iso(NOW)}
     return health_page.system_html(ctx)
 
 
@@ -60,7 +63,7 @@ def test_two_frames_show_the_same_server_blocks(tmp_path):
     root = str(tmp_path)
     _seed_store(root)
     first, second = _frame(root, "d_0000000a"), _frame(root, "d_0000000b")
-    shp.seed_runway_events(first, [{"ts": shp.iso(shp.now()), "hex": "abc123", "route_source": "miss"}])
+    shp.seed_runway_events(first, [{"ts": shp.iso(NOW), "hex": "abc123", "route_source": "miss"}])
     assert _cards(_system(root, first)) == _cards(_system(root, second))
     assert _cards(_system(root, second))["identification"][1].count("Nothing to resolve") == 0
 
@@ -131,7 +134,7 @@ def test_a_prefix_the_owner_named_leaves_the_table_at_once(tmp_path, named):
 def test_the_poll_heartbeat_comes_from_the_store_for_any_selected_frame(tmp_path):
     root = str(tmp_path)
     first, second = _frame(root, "d_0000000a"), _frame(root, "d_0000000b")
-    metrics_seed.seed_heartbeat(root, second, run=shp.iso(shp.now()), detection=shp.iso(shp.now()))
+    metrics_seed.seed_heartbeat(root, second, run=shp.iso(NOW), detection=shp.iso(NOW))
     assert _cards(_system(root, first)) == _cards(_system(root, second))
     assert "Has not run for a long time" not in _system(root, first)
 
@@ -139,7 +142,7 @@ def test_the_poll_heartbeat_comes_from_the_store_for_any_selected_frame(tmp_path
 def test_a_stale_heartbeat_is_a_server_error_whichever_frame_is_selected(tmp_path):
     root = str(tmp_path)
     first = _frame(root, "d_0000000a")
-    long_ago = shp.iso(shp.now() - timedelta(days=3))
+    long_ago = shp.iso(NOW - timedelta(days=3))
     metrics_seed.seed_heartbeat(root, first, run=long_ago, detection=long_ago)
     assert "Has not run for a long time" in _system(root, first)
 
