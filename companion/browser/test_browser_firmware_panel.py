@@ -185,7 +185,8 @@ def test_one_update_card_with_one_install_button_when_an_update_is_offered(
         assert card.count() == 1 and card.is_visible(), where
         title = card.locator(".update-cta__detail").first
         assert "fw-v1.0.4" in title.inner_text() and released in title.inner_text(), where
-        assert card.locator("time").count() == 1, where
+        # The Console adds a line for the running version (with its own age) under the offer.
+        assert card.locator("time:visible").count() == (2 if width >= 960 else 1), where
         note = card.locator(".update-cta__note").inner_text()
         assert note == "Plane screen design exploration", (where, note)
         assert "DRAFT" not in card.inner_text(), where

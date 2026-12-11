@@ -202,7 +202,7 @@ def test_the_versions_page_shows_the_installed_version_the_update_and_every_rele
     assert '<h1 class="fleet-head__title">Versions</h1>' in page
     assert 'data-fleet-mode="detail"' in page
     assert "Update available" in page and "fw-v1.1.0" in page
-    assert re.search(r"fw-v1\.0\.0</span>\s*<span class=\"[^\"]*pill[^\"]*\"[^>]*>Running", page)
+    assert re.search(r"fw-v1\.0\.0</span>\s*<span class=\"update-item__chips\"><span class=\"[^\"]*pill[^\"]*\"[^>]*>Running", page)
     # Every release has its own row.
     assert page.count('class="update-item') >= 2
     assert 'action="/devices/' in page or 'action="/update/install"' in page

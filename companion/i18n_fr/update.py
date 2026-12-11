@@ -20,6 +20,11 @@ MESSAGES = {
     "update.version_history": "Versions",
     "update.state_newest": "Plus récente",
     "update.notes_n": "Notes (%d)",
+    "update.col_version": "Version",
+    "update.col_state": "État",
+    "update.col_released": "Sortie",
+    "update.col_notes": "Remarques",
+    "update.installed_software": "Logiciel installé",
     "update.no_version_reported_yet": "Aucune version signalée pour le moment",
 
     "update.scheduled": "Planifiée",

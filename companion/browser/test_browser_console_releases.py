@@ -183,7 +183,7 @@ _EMPHASIS = """() => {
   return [...document.querySelectorAll(
     '.dashboard-shell--console main :is(.rollout-bar__seg, .rollout-pills > *, .rollout-pills .dot, '
     + '.row__chip, .banner__pill, .update-item__dot, .dot, .btn, button, .switch)')]
-  .filter(e => e.getClientRects().length > 0)
+  .filter(e => e.getClientRects().length > 0 && !e.closest('.update-cta__chip'))
   .map(e => {
     const s = getComputedStyle(e);
     return [e.tagName.toLowerCase() + '.' + String(e.className).trim(),
@@ -241,7 +241,7 @@ def test_pause_cancel_and_the_critical_chip_keep_their_words(new_context, rig):
         assert page.get_by_text("Critical release", exact=True).is_visible()
     with _open(new_context, rig, "versions") as page:
         for word in ("Running", "Promoted", "Critical", "Paused"):
-            assert page.locator(".banner__pill", has_text=re.compile("^%s$" % word)).is_visible()
+            assert page.locator(".banner__pill", has_text=re.compile("^%s$" % word)).first.is_visible()
 
 
 _SUBMIT_INSTALL_FORM = (
