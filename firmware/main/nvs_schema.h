@@ -5,7 +5,7 @@
  * Modified from FlightPortrait (github.com/flightportrait/frame) for
  * SkyPane; the changes are listed in firmware/VENDOR.md. */
 /* SkyPane NVS schema — trimmed from upstream's nvs_schema.h down to
- * everything a device remembers: six keys in the `skypane` namespace
+ * everything a device remembers: the keys in the `skypane` namespace
  * on the default `nvs` partition, plus eight more in that namespace on
  * its own dedicated `secret` partition (see firmware/VENDOR.md for what
  * was removed and why). A later phase reintroducing provisioning must
@@ -60,6 +60,14 @@
  * budget, so only the setup key opens the access point until the next
  * check-in. */
 #define FP_NVS_SETUP_AUTO "setup_auto"
+
+/* The networks entered on the setup page (wifi_overlay.h), one blob each
+ * holding the SSID and the password together (net_blob.h): the candidate
+ * not yet proven by a check-in, and the last network a check-in proved.
+ * Written only by wifi_overlay.c, never logged and never sent. The
+ * provisioned network in the `secret` partition below stays read-only. */
+#define FP_NVS_WIFI_TRY "wifi_try"
+#define FP_NVS_WIFI_OK "wifi_ok"
 
 /* The version an in-progress or just-completed OTA trial is attempting,
  * set by ota.c before the download begins and read back after a restart

@@ -6,9 +6,10 @@
  * SkyPane; the changes are listed in firmware/VENDOR.md. */
 /* Trimmed from flightportrait/frame's `main/wifi.h` (@ ce3335fc). Upstream
  * loads STA credentials from NVS because a BLE provisioning flow put them
- * there; this project loads them from NVS too, but from its own "secret"
- * partition, written by firmware/provision.sh rather than a BLE flow —
- * see enrol_secret.h's fp_device_creds_load().
+ * there; this project loads them from NVS too: the network provisioned in its
+ * own read-only "secret" partition by firmware/provision.sh or the console
+ * (enrol_secret.h fp_secret_net_load), and the networks entered on the
+ * setup page, in the default partition (wifi_overlay.h).
  *
  * Upstream's fast-connect hints (a remembered access point and channel kept
  * in NVS) are dropped along with the NVS keys they depended on — see
@@ -21,6 +22,7 @@
  * See wifi_hint.h. */
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "esp_err.h"
@@ -29,18 +31,36 @@
  * call more than once during one boot. */
 esp_err_t fp_wifi_platform_init(void);
 
-/* Loads the provisioned Wi-Fi SSID/password (and, if set, the static-IP
- * set) from the secret NVS partition, joins that network, and syncs the
- * clock over SNTP (a TLS prerequisite after any power loss, since the
- * device has no RTC battery). Blocks up to timeout_ms. Returns
- * FP_ERR_CONFIG (api_client.h) without any radio activity if the
- * provisioned credentials are missing or invalid. */
+/* Joins one of the frame's networks, in the order of creds.h
+ * fp_net_plan(): a candidate entered on the setup page alone, on the wake
+ * that tests it (and erased here if it does not associate); otherwise the
+ * last known-good phone-entered network, then the network provisioned in
+ * the secret partition, with its static-IP set if it has one. Then syncs
+ * the clock over SNTP (a TLS prerequisite after any power loss, since the
+ * device has no RTC battery). Blocks up to timeout_ms in all. Without any
+ * radio activity, returns FP_ERR_NEEDS_SETUP (api_client.h) when there is
+ * no network at all, or FP_ERR_CONFIG when the provisioned keys are
+ * present but invalid. Never logs an SSID or a password. */
 esp_err_t fp_wifi_connect(int timeout_ms);
 
-/* Association attempts made by the most recent fp_wifi_connect(): the first
- * attempt plus each retry, at most 4. 0 when no join has been started this
- * boot. Read-only; it changes nothing about the retry behaviour. */
+/* Association attempts made by the most recent fp_wifi_connect(): each
+ * network's first attempt plus its retries, at most 4 per network. 0 when
+ * no join has been started this boot. Read-only. */
 uint32_t fp_wifi_attempts(void);
+
+/* True when the most recent fp_wifi_connect() joined the candidate, so
+ * the caller commits it after a 200 or drops it after a failure. */
+bool fp_wifi_joined_candidate(void);
+
+/* True when the most recent fp_wifi_connect() failed because no network
+ * associated (a wrong password, a network out of range or switched off),
+ * and not for a missing network, an SNTP failure or a driver error. Only
+ * this kind of failure counts towards opening the setup window. */
+bool fp_wifi_assoc_failed(void);
+
+/* Tells the join code the candidate it joined was committed, so the
+ * channel hint stays bound to that network under its new name. */
+void fp_wifi_network_changed(void);
 
 /* 0 if unknown (not connected, or no AP info available). */
 int fp_wifi_rssi(void);

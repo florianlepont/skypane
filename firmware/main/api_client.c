@@ -209,29 +209,29 @@ bool fp_api_has_token(void)
     return fp_nvs_get_str(FP_NVS_DEVICE_TOKEN, token, sizeof(token)) == ESP_OK;
 }
 
-/* Resolves and validates the server base URL: read from the same
- * provisioned secret partition fp_wifi_connect() reads its Wi-Fi
- * credentials from (fp_device_creds_load, enrol_secret.h) — a dev board
- * is provisioned with its own http:// base and only a dev build
- * (CONFIG_SKYPANE_ALLOW_HTTP) accepts it; normalized (fp_api_base_normalize
- * collapses a trailing slash so callers never build "//device...") and
- * checked against this build's scheme policy. Every caller propagates
- * FP_ERR_CONFIG unchanged rather than attempting a request with a
- * rejected or unprovisioned base. */
+/* Resolves and validates the server base URL: read alone from the
+ * provisioned secret partition (fp_api_base_load, enrol_secret.h), so a
+ * frame whose network was entered on the setup page needs no Wi-Fi keys
+ * there. A dev board is provisioned with its own http:// base and only a
+ * dev build (CONFIG_SKYPANE_ALLOW_HTTP) accepts it; normalized
+ * (fp_api_base_normalize collapses a trailing slash so callers never build
+ * "//device...") and checked against this build's scheme policy. Every
+ * caller propagates FP_ERR_CONFIG unchanged rather than attempting a
+ * request with a rejected or unprovisioned base. */
 static esp_err_t api_base_get(char *out, size_t cap)
 {
-    fp_device_creds_t creds;
-    esp_err_t err = fp_device_creds_load(&creds);
+    char base[128];
+    esp_err_t err = fp_api_base_load(base, sizeof base);
     if (err != ESP_OK) {
-        return err; /* FP_ERR_CONFIG; enrol_secret.c already logged which key */
+        return err; /* FP_ERR_CONFIG; enrol_secret.c already logged why */
     }
-    if (fp_api_base_normalize(creds.api_base, out, cap) != 0 || out[0] == 0 ||
+    if (fp_api_base_normalize(base, out, cap) != 0 || out[0] == 0 ||
         !fp_url_valid(out, cap, s_allow_http)) {
         ESP_LOGE(TAG, "API base URL rejected (this build requires https)");
-        memset(&creds, 0, sizeof(creds));
+        memset(base, 0, sizeof base);
         return FP_ERR_CONFIG;
     }
-    memset(&creds, 0, sizeof(creds));
+    memset(base, 0, sizeof base);
     return ESP_OK;
 }
 
