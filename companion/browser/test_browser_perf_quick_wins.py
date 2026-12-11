@@ -15,10 +15,9 @@ pytestmark = pytest.mark.browser
 
 
 def _seed(state_dir):
-    state_dir = frame_dir(state_dir)
     seed_state_dir(state_dir)
     device_config.save_device_config(
-        state_dir, display_enabled=True, quiet_hours_enabled=False)
+        frame_dir(state_dir), display_enabled=True, quiet_hours_enabled=False)
 
 
 RUNNING_LOOPS = """() => document.getAnimations().filter((a) => {

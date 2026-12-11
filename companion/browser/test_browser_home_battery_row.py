@@ -63,8 +63,8 @@ def _write_scene(state_dir, scene):
 
 def _seed_scene(scene):
     def seed(state_dir):
+        seed_state_dir(state_dir)
         frame = frame_dir(state_dir)
-        seed_state_dir(frame)
         device_config.save_device_config(
             frame, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=300)
         _write_scene(frame, scene)

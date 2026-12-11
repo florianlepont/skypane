@@ -32,8 +32,8 @@ BAR = RING + " .home-ring__bar"
 def _seed_checkin(minutes_ago):
     """A frame that checked in `minutes_ago` minutes ago on a 5 minute wake interval."""
     def seed(root):
+        seed_state_dir(root)
         state_dir = frame_dir(root)
-        seed_state_dir(state_dir)
         device_config.save_device_config(
             state_dir, display_enabled=True, quiet_hours_enabled=False, wake_interval_s=WAKE_S)
         ts = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)

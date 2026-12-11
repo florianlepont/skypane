@@ -46,8 +46,8 @@ _PROBE = """() => {
 
 
 def _seed(state_dir):
-    state_dir = frame_dir(state_dir)
     seed_state_dir(state_dir)
+    state_dir = frame_dir(state_dir)
     assert colour_rules.add_rule(state_dir, "prefix", "TVF", "white") == colour_rules.ADD_OK_NEW
 
 
