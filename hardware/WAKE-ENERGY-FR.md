@@ -466,6 +466,14 @@ Quelques mots :
 - le cadre cherche le Wi-Fi d'abord sur le canal de sa dernière connexion réussie (il ne retient que le numéro du canal, rien qui identifie votre réseau) ;
 - le processeur tourne moins vite pendant que l'écran se dessine.
 
+**Ce que la version contient en plus.** Elle part de la branche principale : elle emporte donc aussi le travail de diagnostic déjà fusionné depuis la version précédente :
+
+- un journal de diagnostic, envoyé au serveur à **chaque** réveil, tous les jours (il ne dépend pas des jours « avec » et « sans ») ;
+- un enregistrement des réveils ratés, que le cadre garde en mémoire ;
+- une simulation de batterie faible, qui sert aux tests et ne sert à rien en usage normal.
+
+Ce choix a été fait le 11 décembre 2026 : une seule mise à jour pour les trois changements et pour ce diagnostic. **Ce que ça coûte compte dans le résultat** : le coût du journal de diagnostic fait partie de ce que la mesure juge, et il n'y a pas de verdict à part pour lui. Comme il agit tous les jours, il pèse autant les jours « avec » que les jours « sans » ; je ne pourrai donc pas dire ce qu'il coûte tout seul.
+
 **Ce qui ne change pas.** L'image affichée, l'intervalle entre deux réveils, le fait de ne pas redessiner une image qui n'a pas changé, les heures calmes, l'écran éteint et la protection quand la batterie est presque vide.
 
 **Ce que ça coûte.**
