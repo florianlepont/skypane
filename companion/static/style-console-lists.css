@@ -1385,6 +1385,24 @@
   }
 }
 
+/* The pending and retired screens: a key-value section of what the frame is, then the one
+ * action as a row with its explanation and its button. The row's title would only repeat the
+ * section heading and the button, so the explanation stands alone. */
+@media screen and (min-width: 960px) {
+  .dashboard-shell--console .fleet-other__facts {
+    display: block;
+    margin-bottom: var(--console-section-gap);
+  }
+
+  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__label {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__detail {
+    max-width: 44rem;
+  }
+}
+
 /* Every dialog from 960px puts the same space between its last part and its buttons. The compact
  * dialogs below set it on their actions row; the others (confirmations of the Frame section, the
  * question and choice dialogs) take it here and drop the bar's own top padding. */

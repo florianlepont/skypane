@@ -971,24 +971,9 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     box-shadow: none;
   }
 
-  /* The pending and retired screens: a key-value section of what the frame is, then the one
-   * action as a row with its explanation and its button. The row's title would only repeat the
-   * section heading and the button, so the explanation stands alone. */
+  /* The pending and retired screens: the one action panel is a flat row under the title. */
   .dashboard-shell--console .fleet-other {
     margin-top: var(--space-sm);
-  }
-
-  .dashboard-shell--console .fleet-other__facts {
-    display: block;
-    margin-bottom: var(--console-section-gap);
-  }
-
-  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__label {
-    display: none;
-  }
-
-  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__detail {
-    max-width: 44rem;
   }
 }
 
