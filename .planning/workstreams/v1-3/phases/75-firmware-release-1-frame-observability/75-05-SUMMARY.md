@@ -16,4 +16,4 @@ Run on 2026-12-11 with the owner at the bench, EE04 against a bench server on th
 
 Deviations: one failed Wi-Fi wake instead of two or three (back-off), brownout simulated rather than a real supply sag (owner's choice), EE02 header capture left to the live frame's first check-ins after the release (75-06). Side findings: the server de-duplicates identical events per day; the bench server's `--sleep` is overridden by the frame's `wake_interval_s` (runbook corrected); the version label is cut to 31 characters.
 
-Checklist boxes: results recorded by the assistant from the session evidence, boxes left for the owner to tick.
+Checklist boxes: ticked by the assistant at the owner's request, from the session evidence.
