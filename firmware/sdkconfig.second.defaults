@@ -83,3 +83,13 @@ CONFIG_FP_LED_ACTIVE_LOW=y
 # 700 s clears both (wake_guard.c asserts it at compile time) and stays
 # inside the 900 s Kconfig cap.
 CONFIG_SKYPANE_WAKE_BUDGET_S=700
+
+# --- Energy bundle ---
+# Turns on the three energy changes together (compressed image, cached Wi-Fi
+# channel, reduced-clock panel wait), acting on odd UTC days only so the
+# bundle is measured against its own off days. The release notes in
+# hardware/WAKE-ENERGY.md record what each one does and how it is judged.
+CONFIG_SKYPANE_IMAGE_V2=y
+CONFIG_SKYPANE_WIFI_CHANNEL_HINT=y
+CONFIG_SKYPANE_PANEL_WAIT_REDUCED_CLOCK=y
+CONFIG_SKYPANE_LEVER_ARM_INTERLEAVED=y

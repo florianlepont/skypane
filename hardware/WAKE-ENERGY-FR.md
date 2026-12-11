@@ -442,3 +442,180 @@ Le cadre ne reste jamais sur l'image de test. Les anciennes versions publiées r
 | Confirmer dans l'export que la version publiée est revenue | moi |
 
 Dans tous les cas : aucun mot de passe, aucune clé et aucun jeton ne passe par le chat, et l'adresse matérielle de la puce reste sur votre écran.
+
+---
+
+## Partie D : la mise à jour avec les trois changements
+
+Cette partie vous guide pour la vraie mise à jour : les trois changements ensemble, sur le petit cadre d'abord, puis sur le grand. Je vous la donne **une étape à la fois** dans le chat, et j'attends votre réponse avant la suivante. Ici, tout est réuni pour que vous puissiez la relire d'avance.
+
+Les mêmes règles que plus haut valent ici : **c'est vous qui décidez et qui cliquez**. Je ne fusionne rien, je ne crée aucune étiquette de version, je ne signe rien, je ne mets rien en ligne, je n'installe rien. Je regarde seulement les résultats, en lecture. Vous pouvez vous arrêter après n'importe quelle étape. Ne tapez aucun mot de passe ni aucune clé dans le chat.
+
+Quelques mots :
+
+- **Les trois changements** : l'image compressée (le cadre télécharge moins), le canal Wi-Fi retenu (le cadre retrouve plus vite le Wi-Fi) et l'attente de l'écran moins coûteuse (le processeur ralenti pendant que l'écran se dessine).
+- **Jour « avec »** : un jour où les trois changements agissent. C'est un jour sur deux : le jour change à minuit UTC (1 h du matin à Paris l'hiver, 2 h l'été) et les jours impairs du calendrier du serveur sont « avec ». Les jours « sans », les trois changements dorment : le cadre fait comme avant. Je vous dis toujours les dates exactes.
+- **Fenêtre de mesure** : la période pendant laquelle on compare les jours « avec » et les jours « sans » sur un cadre. Elle commence 3 heures après l'installation et dure de 4 jours au minimum à 14 jours au maximum.
+- **Tag** et **pull request** : comme dans la Partie A.
+
+### 1. Ce qui change, ce qui ne change pas, ce que ça coûte
+
+**Ce qui change.** Sur chaque cadre, les jours « avec » :
+
+- le cadre demande l'image sous forme compressée, puis la décompresse avant de la dessiner ;
+- le cadre cherche le Wi-Fi d'abord sur le canal de sa dernière connexion réussie (il ne retient que le numéro du canal, rien qui identifie votre réseau) ;
+- le processeur tourne moins vite pendant que l'écran se dessine.
+
+**Ce que la version contient en plus.** Elle part de la branche principale : elle emporte donc aussi le travail de diagnostic déjà fusionné depuis la version précédente :
+
+- un journal de diagnostic, envoyé au serveur à **chaque** réveil, tous les jours (il ne dépend pas des jours « avec » et « sans ») ;
+- un enregistrement des réveils ratés, que le cadre garde en mémoire ;
+- une simulation de batterie faible, qui sert aux tests et ne sert à rien en usage normal.
+
+Ce choix a été fait le 11 décembre 2026 : une seule mise à jour pour les trois changements et pour ce diagnostic. **Ce que ça coûte compte dans le résultat** : le coût du journal de diagnostic fait partie de ce que la mesure juge, et il n'y a pas de verdict à part pour lui. Comme il agit tous les jours, il pèse autant les jours « avec » que les jours « sans » ; je ne pourrai donc pas dire ce qu'il coûte tout seul.
+
+**Ce qui ne change pas.** L'image affichée, l'intervalle entre deux réveils, le fait de ne pas redessiner une image qui n'a pas changé, les heures calmes, l'écran éteint et la protection quand la batterie est presque vide.
+
+**Ce que ça coûte.**
+
+- Une seule fois par cadre : le réveil de l'installation.
+- Tant que les jours alternent : **un redessin de plus par cadre à chaque minuit UTC**, parce que l'image envoyée change de format et qu'une image qui change est redessinée.
+- Pendant la mesure, jusqu'à 14 jours par cadre : **rien ne doit changer sur les cadres** (étape 12).
+- Une dernière petite mise à jour suivra **dans tous les cas**, à la fin de la mesure : elle garde les trois changements tous les jours si la mesure les confirme, ou les retire sinon. Elle ne mesure rien. Je vous la proposerai à ce moment-là.
+
+**Ce que je ne sais pas encore.** Le test du petit cadre a montré que l'écran se dessine bien et que le cadre se réveille normalement avec le processeur ralenti. Il n'a **pas** montré d'économie d'énergie : c'est le but de la mesure. Le grand cadre n'a jamais été testé de cette façon : c'est pour cela qu'il passe après le petit, et que vous regardez son écran aussi (étape 11).
+
+### 2. Avant de commencer
+
+Rien ne commence avant que vous ayez répondu à **une** question, que je vous pose dans le chat avec tous les faits : « go », « attendre » ou « stop ». Les faits que je vous donne :
+
+- la batterie de chaque cadre, et si elle suffit pour 14 jours de mesure ;
+- si un cadre doit être rechargé **juste avant** son installation (jamais pendant la mesure : une charge casse la mesure) ;
+- qu'aucune fenêtre de mesure n'est ouverte et qu'aucune autre mise à jour n'est en cours ;
+- le numéro de la nouvelle version (il doit être plus grand que le dernier publié : le serveur refuse un numéro plus petit ou égal) ;
+- le changement d'attente de l'écran retenu, la forme de la mesure (jours « avec » et « sans » en alternance) et le résultat du contrôle GitHub des deux cartes ;
+- tout ce que contient d'autre la version, si elle contient autre chose que les trois changements.
+
+Ce qu'il vous faut pour les étapes suivantes : le Mac avec Docker lancé, l'outil `gh` connecté à GitHub, une copie complète du projet avec les étiquettes, et le fichier de votre clé de signature.
+
+### 3. Fusionner la pull request
+
+1. *Vous* : ouvrez la pull request sur GitHub et lisez-la. Elle ne change que les réglages des deux cartes, les notes et le fichier de mesures du test du petit cadre. Si une phrase vous inquiète, demandez-moi.
+2. *Vous* : si vous êtes d'accord, cliquez sur le bouton vert « Merge pull request », puis confirmez. Moi, je ne le fais pas.
+3. *Moi* : je vérifie que la fusion est faite et je vous donne les sept premiers caractères de la dernière version de la branche principale.
+
+### 4. Créer le tag
+
+Je vous écris les lignes exactes, avec le bon numéro et le bon commit. Je ne les lance jamais. Elles ne contiennent aucun secret. Dans le Terminal, depuis votre copie du projet, une ligne à la fois :
+
+```bash
+git fetch origin
+git tag fw-vX.Y.Z COMMIT
+git push origin fw-vX.Y.Z
+```
+
+`fw-vX.Y.Z` et `COMMIT` sont remplacés par le numéro et par les sept caractères que je vous donne dans le chat. Ne remplacez rien d'autre. Ne fusionnez rien d'autre avant la fin de l'étape 5.
+
+### 5. Attendre la fabrication sur GitHub
+
+1. *Vous* : dans GitHub, onglet **Actions**, ouvrez la ligne du flux **Firmware release** pour votre tag. Elle fabrique les deux cartes. **Elle ne signe rien et ne met rien en ligne**, et elle n'attend pas d'accord de votre part.
+2. *Moi* : je regarde le résultat en lecture et je vous dis « fabrication réussie » ou ce qui ne va pas. S'il y a une erreur, rien n'est publié.
+3. Les fichiers fabriqués restent **14 jours** sur GitHub : il faut signer avant.
+
+### 6. Signer sur le Mac
+
+La clé reste sur votre Mac. Ne la collez jamais dans le chat. Dans le Terminal, depuis votre copie complète du projet, remplacez `CHEMIN_DE_LA_CLE` par le chemin de votre fichier de clé (lisible par vous seul : `chmod 600`).
+
+**D'abord l'essai à blanc.** Il fait tout sauf publier :
+
+```bash
+scripts/fw_publish_signed.py fw-vX.Y.Z --key-file CHEMIN_DE_LA_CLE --dry-run
+```
+
+Ce qu'il faut lire : les lignes de contrôle (le tag est sur la branche principale, la fabrication de GitHub correspond, les fichiers sont tous là, les signatures sont valides) et le texte des notes de version. Je ne connais pas les mots exacts qu'il affiche : si une ligne vous paraît un problème, ou si la commande s'arrête sur une erreur, copiez-moi les dernières lignes dans le chat (elles ne contiennent aucun secret) et **ne passez pas à la suite**.
+
+**Ensuite, seulement si l'essai s'est bien passé, la signature réelle :**
+
+```bash
+scripts/fw_publish_signed.py fw-vX.Y.Z --key-file CHEMIN_DE_LA_CLE
+```
+
+Elle affiche les notes, puis publie la version sur GitHub (sept fichiers). Elle vous demande ensuite si elle doit lancer la mise en ligne du serveur. Répondez `y` si vous êtes prêt à faire l'étape 7 tout de suite, sinon `n` : l'étape 7 le fait alors à la main. Si vous avez déchiffré la clé pour cette étape, **supprimez la copie déchiffrée tout de suite** (`rm -P` suivi de son chemin).
+
+### 7. Approuver la mise en ligne
+
+1. *Vous* : si le script a proposé la mise en ligne et que vous avez répondu `y`, elle est lancée. Sinon, dans GitHub, onglet **Actions**, flux **Deploy to production**, bouton **Run workflow** : il demande les sept premiers caractères de la dernière version de la branche principale (je vous les donne).
+2. *Vous* : quand la ligne attend votre accord, cliquez sur **Review deployments**, cochez **production**, validez. Cette mise en ligne apporte aussi tout ce qui est déjà fusionné pour le serveur : aucun de ces changements ne modifie les mesures.
+3. Résultat : la version est **disponible** sur la page **Versions** du site de réglage. **Rien n'est installé.** **Ne cliquez surtout pas sur « Promouvoir »** : cela l'offrirait tout seul aux cadres.
+4. *Moi* : je regarde, en lecture, que la mise en ligne est finie et que la version est listée, puis je vous dis « prêt pour le petit cadre ».
+
+### 8. Installer sur le petit cadre d'abord
+
+1. *Vous* : ouvrez le site de réglage, puis la page **Versions**, choisissez le petit cadre, cliquez sur **Installer** à côté de la nouvelle version, puis confirmez. Un bouton **Annuler** reste disponible tant que le cadre ne s'est pas réveillé. Les noms des pages et des boutons viennent du site : s'ils sont un peu différents, dites-moi ce que vous voyez.
+2. **Règle de la batterie.** Le site ne propose l'installation que si le cadre a annoncé **au moins 3700 mV** à son dernier réveil. À **3500 mV ou moins**, le cadre **refuse** la mise à jour pour ne pas risquer de s'éteindre. Si l'une de ces règles vous bloque, je vous dis s'il faut recharger **avant** et combien de temps ; ne rechargez jamais sans que je vous l'aie dit.
+3. *Le cadre* installe la version à son prochain réveil, donc au plus tard après un intervalle, puis redémarre. Il garde la nouvelle version seulement après un premier contact réussi avec le serveur.
+4. *Moi* : je lis l'export (sans que vous ayez rien à coller), je confirme la nouvelle version, **je note l'heure d'installation** et je vous donne l'heure où la fenêtre de mesure du petit cadre commence (3 heures plus tard).
+
+### 9. Regarder trois rafraîchissements, un jour « avec »
+
+1. *Moi* : je vous dis quel est le prochain jour « avec » (la date) et à partir de quelle heure de Paris le regarder.
+2. *Vous* : ce jour-là, regardez le petit cadre au moment où il redessine l'écran. Un dessin dure environ une demi-minute, et l'écran change plusieurs fois de couleur : c'est normal.
+3. À chaque rafraîchissement, vérifiez : **l'image est entière**, **les couleurs sont justes**, **pas de rayures**, **pas d'image à moitié dessinée**, **ce n'est pas l'ancienne image qui reste**.
+4. Il vous faut **trois** rafraîchissements corrects. Si l'image n'a pas changé d'elle-même assez vite, dites-le-moi : je vous dirai si on la force en changeant l'allure des départs dans **Style** (comme dans la Partie C), et je le note.
+5. *Vous* : écrivez-moi « petit cadre : correct » ou « pas correct » en disant ce que vous avez vu.
+6. *Moi* : je lis l'export : la durée du dessin ne doit pas dépasser de plus de 0,3 seconde la durée habituelle du petit cadre (31,171 secondes), aucun redémarrage anormal, les réveils réguliers.
+
+### 10. Seulement ensuite, installer sur le grand cadre
+
+Je vous dis « go pour le grand cadre » **seulement si** les trois rafraîchissements du petit cadre sont corrects, la durée de dessin est dans la limite et il n'y a aucun redémarrage anormal. Sinon, **le grand cadre n'est pas installé** : voir l'étape 13.
+
+1. *Vous* : même geste qu'à l'étape 8, sur le grand cadre : page **Versions**, choisir le grand cadre, **Installer**, confirmer.
+2. La même règle de batterie vaut (3700 mV pour la proposition, refus à 3500 mV ou moins). Le grand cadre a des heures calmes (de 23 h 30 à 6 h, heure de Paris) : si la page de confirmation dit « à la fin des heures calmes », l'installation se fait le matin, c'est normal.
+3. *Moi* : je confirme la nouvelle version dans l'export, je note l'heure d'installation et l'heure du début de la fenêtre de mesure du grand cadre (3 heures plus tard).
+
+### 11. Regarder trois rafraîchissements sur le grand cadre, un jour « avec »
+
+Comme à l'étape 9, sur le grand cadre : je vous donne le jour « avec », vous regardez trois rafraîchissements (image entière, couleurs justes, pas de rayures, pas d'image à moitié dessinée, pas d'ancienne image) et vous m'écrivez « grand cadre : correct » ou « pas correct ». Un dessin du grand cadre dure aussi un moment, avec plusieurs changements de couleur : c'est normal. Je lis l'export comme à l'étape 9. Je ne connais pas encore la durée habituelle exacte du grand cadre : je compare avec sa durée d'avant la mise à jour.
+
+### 12. Pendant la mesure : ne rien changer
+
+La mesure dure de 4 jours au minimum à **14 jours au maximum** par cadre. Pendant ce temps :
+
+- **ne changez rien sur les cadres** : ni l'intervalle de vérification, ni la période de redessin, ni les heures calmes, ni l'allure des départs sans me le dire ;
+- **ne rechargez pas** la batterie, sauf si je vous le demande : une charge casse la mesure ;
+- ne lancez aucune autre mise à jour.
+
+Si l'écran vous paraît anormal, ou si le cadre ne se réveille plus : arrêtez-vous et écrivez-moi tout de suite, puis voyez l'étape 13. Quand la mesure d'un cadre sera possible à juger, je vous le dis ; ensuite, la dernière petite mise à jour (étape 1) suit dans tous les cas.
+
+### 13. Le chemin du retour
+
+Revenir à la version d'avant est permis et sans danger : les anciennes versions restent disponibles. À n'importe quelle étape, si l'écran paraît anormal, ou si le cadre redémarre de façon inhabituelle :
+
+1. arrêtez-vous, ne faites rien de plus et **n'installez pas le grand cadre** s'il ne l'est pas encore ;
+2. *Vous* : sur la page **Versions**, ouvrez la ligne de la version d'avant (celle que je vous aurai donnée à l'étape 2, par exemple `fw-v1.2.2`), cliquez sur **« Revenir à fw-v… »**, puis confirmez. Le cadre fait le retour à son prochain réveil, avec les mêmes règles de batterie (refus à 3500 mV ou moins) ;
+3. *Vous* : dites-moi ce que vous avez vu et depuis quand ; la suite à donner (corriger ou abandonner) est **votre** décision, que je vous demanderai ensuite ;
+4. si la nouvelle version démarre mal toute seule, le cadre revient de lui-même à l'ancienne ; la page Versions montre alors « Firmware rétabli » ou « Échec de l'installation » ;
+5. si le cadre ne se réveille plus ou affiche un écran d'erreur : ne le débranchez pas et n'essayez rien d'autre ; écrivez-moi. La remise de la version par le câble USB existe (Partie C, étape 11), et je ne vous la fais suivre que si vous me le demandez.
+
+### Récapitulatif : qui fait quoi
+
+| Étape | Qui |
+|-------|-----|
+| Ce qui change et ce que ça coûte | moi (j'explique), vous (vous lisez) |
+| Poser la question « go, attendre ou stop » avec les faits | moi |
+| Répondre « go », « attendre » ou « stop » | vous |
+| Fusionner la pull request | vous |
+| Écrire les lignes du tag | moi |
+| Créer le tag et le pousser | vous |
+| Regarder la fabrication sur GitHub | moi (en lecture) |
+| Signer sur le Mac, essai à blanc puis signature réelle | vous |
+| Approuver la mise en ligne (« production ») | vous |
+| Installer sur le petit cadre | vous |
+| Lire l'export, noter l'heure d'installation | moi |
+| Regarder trois rafraîchissements, un jour « avec » | vous |
+| Dire « go pour le grand cadre » | moi |
+| Installer sur le grand cadre | vous |
+| Ne rien changer pendant la mesure | vous |
+| Revenir à la version précédente si besoin | vous |
+
+Dans tous les cas : aucun mot de passe, aucune clé et aucun jeton ne passe par le chat.
