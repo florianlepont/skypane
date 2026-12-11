@@ -27,7 +27,7 @@ def test_a_pending_frame_carries_the_label_id_printed_for_it(tmp_path):
     state_dir = str(tmp_path)
     fx.seed_users(state_dir)
     row = _pending_row(state_dir, with_label=True)
-    assert row.label_id == LABEL
+    assert row.label_id == LABEL and row.mac == MAC
 
 
 def test_a_pending_frame_without_a_label_has_an_empty_label_id(tmp_path):
