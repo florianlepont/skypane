@@ -407,8 +407,9 @@
     row-gap: 0;
   }
 
-  .dashboard-shell--console .audit-event {
-    box-shadow: inset 0 -1px 0 var(--console-line);
+  /* The hairline sits on the row's own <details>, so each row is the only edge in its parent. */
+  .dashboard-shell--console .audit-event > details {
+    border-bottom: 1px solid var(--console-line);
   }
 
   .dashboard-shell--console .audit-event + .audit-event {
@@ -424,7 +425,7 @@
     display: block;
     list-style: none;
     padding: var(--space-md) var(--space-sm) var(--space-xs);
-    box-shadow: inset 0 -1px 0 var(--console-line-strong);
+    border-bottom: 1px solid var(--console-line-strong);
     font-size: var(--font-caption-size);
     font-weight: var(--weight-semibold);
     letter-spacing: 0.06em;

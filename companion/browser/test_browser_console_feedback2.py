@@ -908,7 +908,7 @@ def test_the_console_activity_page_has_a_search_and_flat_rows(new_context, rig):
         assert page.locator(".audit-outcome--ok").first.is_hidden()
         assert page.locator(".audit-head__cell--outcome").is_hidden()
         row = page.locator(".audit-event").first
-        assert "inset" in row.evaluate("e => getComputedStyle(e).boxShadow")
+        assert row.evaluate("e => getComputedStyle(e.firstElementChild).borderBottomWidth") == "1px"
 
 
 def test_searching_filters_the_rows_from_the_form(new_context, rig):
