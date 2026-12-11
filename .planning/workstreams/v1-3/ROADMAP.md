@@ -54,7 +54,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused. (completed 2026-12-11)
 - [ ] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
 - [ ] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat.
-- [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
+- [x] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
 - [ ] **Phase 78: Battery Reference and Validation per Hardware Type** - The percentage each owner sees rests on measured references per type and on a full discharge of the live frame's new pack, with no curve change without the owner's sign-off.
@@ -268,7 +268,7 @@ Plans:
 **Not in this phase**: Wi-Fi setup (Phase 76), on-request log upload (LOG-01, v2), full core dumps, any partition-table change.
 **Must not break**: NVS key names, the `secret` partition, `X-Wake-Stats` v=1, golden hashes and `stub-server/test_measured_fields_freeze.py`, the OTA slot size gate (90 percent of 0x250000).
 **Research**: deeper research needed (crash-cause capture in IDF 5.3.1, RTC_NOINIT survival across panic, watchdog and brownout on the ESP32-S3, header energy).
-**Plans:** 5/6 plans complete (4 waves)
+**Plans:** 6/6 plans complete (4 waves)
 
 Plans:
 - [x] 75-01-PLAN.md — firmware X-Diag formatter, compiled by the server agreement test
@@ -276,7 +276,7 @@ Plans:
 - [x] 75-03-PLAN.md — wire X-Diag into the wake (heap, Wi-Fi, panel, ring) and add it to the freeze file
 - [x] 75-04-PLAN.md — `wakeclaim.py bound`: the DIAG-05 energy check
 - [x] 75-05-PLAN.md — owner bench session: panic, watchdogs, brownout, header capture
-- [ ] 75-06-PLAN.md — release through the policy (EE04, live frame, promotion) and energy verdict
+- [x] 75-06-PLAN.md — release through the policy (EE04, live frame, promotion) and energy verdict
 
 ### Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)
 
@@ -425,7 +425,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 74. Frame Preparation from the Admin Console | v1.3 | 17/17 | Complete    | 2026-12-11 |
 | 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 0/15 | Planned | - |
 | 74.2. Per-Frame Screen Calibration | v1.3 | 0/TBD | Not started | - |
-| 75. Firmware Release 1 (Frame Observability) | v1.3 | 5/6 | In progress | - |
+| 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |

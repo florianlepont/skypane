@@ -146,15 +146,48 @@ def test_battery_and_software_rows_put_the_status_first_and_the_value_before_det
         assert flight["value"] and flight["meta"] and flight["tile"]["height"] <= 40, flight
 
 
-def test_the_state_dot_stays_with_the_status_words(new_context, rig):
+def test_only_a_row_with_a_problem_carries_a_dot(new_context, rig):
     with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
-        found = page.evaluate("""() => [...document.querySelectorAll(
-            '#fleet-section-state .fleet-tile__value, #fleet-section-state .fleet-tile__meta')]
-          .filter(e => getComputedStyle(e, '::before').content !== 'none'
-                       && e.getClientRects().length > 0)
-          .map(e => e.textContent.trim())""")
-        assert len(found) == 4, found
-        assert not any("mV" in text or text.startswith("fw-") for text in found), found
+        dots = page.evaluate("""() => {
+          const rows = [...document.querySelectorAll('#fleet-section-state .fleet-tile[data-state]')];
+          const has = t => [...t.querySelectorAll('.fleet-tile__value, .fleet-tile__meta')].some(
+            e => getComputedStyle(e, '::before').content !== 'none' && e.getClientRects().length > 0);
+          const before = rows.map(t => [t.dataset.state, has(t)]);
+          rows[0].dataset.state = 'error';
+          rows[1].dataset.state = 'warn';
+          return {before, after: [has(rows[0]), has(rows[1])]};
+        }""")
+        # A healthy or neutral row says its state in words and carries no dot.
+        assert not any(shown for _, shown in dots["before"]), dots
+        # A warning and an error keep theirs, so the only coloured points are the problems.
+        assert dots["after"] == [True, True], dots
+
+
+def test_the_frame_list_shows_a_coloured_dot_only_for_a_problem(new_context, rig):
+    with console_page(new_context, rig.server, "/fleet", WIDE) as page:
+        dots = page.evaluate("""() => [...document.querySelectorAll('.fleet-split__list .dot')].map(e => {
+          const s = getComputedStyle(e);
+          return [e.className.replace('dot ', ''), s.backgroundColor, s.boxShadow, Math.round(e.getBoundingClientRect().width)];
+        })""")
+        assert dots, "no dot in the list"
+        for name, background, shadow, width in dots:
+            assert width == 8, dots
+            if name in ("dot--ok", "dot--off", "dot--hollow"):
+                assert background == "rgba(0, 0, 0, 0)" and shadow == "none", dots
+            else:
+                assert background != "rgba(0, 0, 0, 0)", dots
+
+
+def test_the_menu_dot_is_as_small_as_the_other_dots(new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        width = page.evaluate("""() => {
+          const link = document.querySelector('.sidebar-link');
+          const dot = document.createElement('span');
+          dot.className = 'dot dot--warn nav-notification';
+          link.append(dot);
+          return Math.round(dot.getBoundingClientRect().width);
+        }""")
+        assert width == 8, width
 
 
 # --- 14 and 17. settings: key | description | control -----------------------------------------
