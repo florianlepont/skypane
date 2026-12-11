@@ -867,3 +867,14 @@ def test_a_retired_or_pending_frame_states_what_it_is_above_its_one_action(new_c
         assert all(word in row for word, row in zip(words, found["rows"])), found
         assert max(found["lefts"]) - min(found["lefts"]) <= 1, found  # one left edge
         assert not found["label"] and abs(found["button"] - 30) <= 1, found
+
+
+def test_a_retired_frames_head_does_not_repeat_the_former_owner_the_identity_group_gives(
+        new_context, rig):
+    with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id, WIDE) as page:
+        head = page.locator(".fleet-head__state")
+        assert "Belonged to" not in head.inner_text()
+        assert page.locator(".fleet-other__facts").inner_text().count("Former owner") == 1
+    with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id,
+                      {"width": 700, "height": 900}) as page:
+        assert "Belonged to" in page.locator(".fleet-head__state").inner_text()

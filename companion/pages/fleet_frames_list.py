@@ -251,11 +251,11 @@ def ids_rows_html(row):
         + _id_row_html(_IDS_LABEL_ID, row.label_id))
 
 
-def _seen_html(text):
+def _seen_html(text, extra=""):
     """The detail after the status word; its dot separator is hidden where the
-    detail takes its own line."""
-    return (' <span class="fleet-head__seen"><span class="fleet-head__dot" '
-            'aria-hidden="true">·</span> %s</span>' % _esc(text))
+    detail takes its own line. `extra` is a modifier class."""
+    return (' <span class="fleet-head__seen%s"><span class="fleet-head__dot" '
+            'aria-hidden="true">·</span> %s</span>' % (extra, _esc(text)))
 
 
 def _state_line(row, view):
@@ -266,9 +266,9 @@ def _state_line(row, view):
     quiet = frame_status.frame_status(row).key == frame_status.KEY_UP_TO_DATE
     tail = "" if quiet or not seen else _seen_html(seen)
     if row.kind == fleet_page.KIND_RETIRED:
-        who = (i18n.t(_BELONGED_TO) % row.owner_email if row.owner_email
-               else fleet_page.owner_line(row))
-        tail = _seen_html(who)
+        # The Console states the former owner in the Identity group, so it drops it here.
+        tail = (_seen_html(i18n.t(_BELONGED_TO) % row.owner_email, " fleet-head__seen--owner")
+                if row.owner_email else _seen_html(fleet_page.owner_line(row)))
     return '<p class="fleet-head__state">%s<span>%s</span>%s</p>' % (
         frame_status.status_dot_html(row), _esc(word), tail)
 
