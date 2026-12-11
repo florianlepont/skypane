@@ -111,15 +111,15 @@ def setup_layout(size: Size) -> SetupLayout:
             margin=m, icon_y=120, icon_h=120, label_y=262, label_px=52,
             join_qr=QrBox(m, 380, 12, JOIN_QR_MODULES),
             text_x=m, text_y=880, text_px=40, text_step=58,
-            fallback_y=1340, network_x=m, pass_x=620,
-            value_label_y=1395, value_y=1440, small_px=32, value_px=56)
+            fallback_y=1400, network_x=m, pass_x=480,
+            value_label_y=1440, value_y=1472, small_px=24, value_px=28)
     m = 33
     join = QrBox(w - m - (JOIN_QR_MODULES + 8) * 7, m, 7, JOIN_QR_MODULES)
     return SetupLayout(
         margin=m, icon_y=m, icon_h=50, label_y=93, label_px=20,
         join_qr=join, text_x=m, text_y=136, text_px=18, text_step=24,
-        fallback_y=330, network_x=m, pass_x=m + 250,
-        value_label_y=362, value_y=382, small_px=15, value_px=30)
+        fallback_y=372, network_x=m, pass_x=m + 160,
+        value_label_y=394, value_y=411, small_px=13, value_px=18)
 
 
 def _lines(size: Size) -> Tuple[str, ...]:

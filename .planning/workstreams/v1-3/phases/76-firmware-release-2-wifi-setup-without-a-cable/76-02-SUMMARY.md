@@ -19,4 +19,4 @@ Checks: host tests (32 suites), the three mask suites, ruff, mypy, function-size
 
 ## Simplified after the owner's review (2026-12-11)
 
-The owner found the first screen too busy and asked whether the network name and password are needed when the QR code is there. They stay as the fallback for a phone that does not read the code, printed small under "Si le code ne marche pas · If the code does not work". Removed: the giant "WI-FI" line and the second QR code (the portal address stays as text: "Sinon, allez sur 192.168.4.1"). The join QR code is larger (12 px per module on 1200x1600, 7 on 800x480).
+The owner found the first screen too busy and asked whether the network name and password are needed when the QR code is there. They stay as the fallback for a phone that does not read the code, printed small at the bottom (24 and 28 px on 1200x1600, 13 and 18 px on 800x480, at the owner's request) under "Si le code ne marche pas · If the code does not work". Removed: the giant "WI-FI" line and the second QR code (the portal address stays as text: "Sinon, allez sur 192.168.4.1"). The join QR code is larger (12 px per module on 1200x1600, 7 on 800x480).
