@@ -826,3 +826,27 @@ def test_the_users_table_is_quiet_rows_with_hairlines_short_words_and_a_text_rol
         page.wait_for_timeout(400)
         assert page.locator(".users-role-chip select").first.evaluate(
             "e => getComputedStyle(e).borderTopColor") != "rgba(0, 0, 0, 0)"
+
+
+_OTHER_FACTS = """() => {
+  const vis = e => e.getClientRects().length > 0;
+  const facts = [...document.querySelectorAll('.fleet-other__facts .row')].filter(vis);
+  const action = document.querySelector('.fleet-other [aria-labelledby="fleet-other-action"] .row');
+  const left = e => e.querySelector('.row__main, .row__text').getBoundingClientRect().left;
+  return {rows: facts.map(e => e.textContent.trim().replace(/\\s+/g, ' ')),
+          lefts: [...facts, action].map(left),
+          label: [...action.querySelectorAll('.row__label')].some(vis),
+          button: action.querySelector('.fleet-action-button').getBoundingClientRect().height};
+}"""
+
+
+@pytest.mark.parametrize("which", ("retired_id", "pending_id"))
+def test_a_retired_or_pending_frame_states_what_it_is_above_its_one_action(new_context, rig, which):
+    path = "/fleet?frame=%s" % getattr(rig.seed, which)
+    with console_page(new_context, rig.server, path, WIDE) as page:
+        found = page.evaluate(_OTHER_FACTS)
+        words = ("Former owner", "Retired on") if which == "retired_id" else ("Pairing ID",)
+        assert len(found["rows"]) == len(words), found
+        assert all(word in row for word, row in zip(words, found["rows"])), found
+        assert max(found["lefts"]) - min(found["lefts"]) <= 1, found  # one left edge
+        assert not found["label"] and abs(found["button"] - 30) <= 1, found

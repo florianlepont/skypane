@@ -282,6 +282,7 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **State row of Versions.** One row under the "State" heading: "Software", what the frame runs (or the update on
   offer, with its Install button at the right) and when it was installed. The frame's facts and the link to the fleet
   policy are not drawn; a release is a line with 20px pills and a 30px secondary button (76px at least, text centred) at
+  the right edge.
   the right edge. An update on offer (or a failure, or a wait) is a tinted band with its one dark button and, for a
   critical release, a pill; the label is not drawn because the title says it, and a quiet "Installed software" line
   under it states the running version. The releases are columns (version, state chips, release day, notes) under their
@@ -291,6 +292,9 @@ The page does not sample these; each is shown by the page that uses it, describe
   sentence stays the title and the accessible name), a person who never signed in is a dash, and the header "Last
   sign-in" stays on one line. The role is text: its select shows an edge and its chevron under the pointer or the
   keyboard. Reset sign-in is not red; only Delete is.
+- **Pending and retired frames.** An "Identity" key-value section (Pairing ID, copyable; or Former owner and Retired on)
+  sits above the one action, drawn as an explanation and a 30px button at the right on the same left edge; the action
+  row's own title is not drawn because the heading and the button already say it.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice

@@ -379,7 +379,7 @@ def test_a_pending_frames_page_offers_pairing_with_an_evenly_padded_centred_butt
         page.goto(app_server_in_process.base_url() + "/fleet?frame=" + seed.pending_id)
         page.wait_for_function(_SETTLED, timeout=15000)
         gaps = page.evaluate(
-            "() => { const s = document.querySelector('.fleet-other .group');"
+            "() => { const s = document.querySelector('.fleet-other [aria-labelledby=\"fleet-other-action\"] .group');"
             " const a = s.getBoundingClientRect();"
             " const b = s.querySelector('a.fleet-action-button').getBoundingClientRect();"
             " return [b.top - a.top, a.bottom - b.bottom]; }")

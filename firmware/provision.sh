@@ -566,15 +566,22 @@ echo "Registry line: ${MAC} ${HASH}"
 echo ""
 echo "The device server reads frame identity from fleet.db only."
 echo ""
-echo "Register on the VPS (a new frame; it then shows a pairing code - pair it in the companion console):"
-echo "  ssh <ssh-target> \"sudo -u skypane /opt/skypane/venv/bin/python3 /opt/skypane/current/stub-server/fleet_cli.py --state-dir /opt/skypane/state devices register-pending --mac ${MAC} --secret-sha256 ${HASH}\""
+echo "Register on the VPS. Pick the hardware type of THIS board: a wrong or missing type"
+echo "makes the server send an image of the wrong size, which the frame refuses."
+echo "  xiao-ee02-13in3-spectra6 (default, 1200x1600) or seeed-ee04-7in3-spectra6 (800x480)"
+echo ""
+echo "A new frame (it then shows a pairing code - pair it in the companion console):"
+echo "  ssh <ssh-target> \"sudo -u skypane env SKYPANE_ENABLE_SECOND_HARDWARE=1 /opt/skypane/venv/bin/python3 /opt/skypane/current/stub-server/fleet_cli.py --state-dir /opt/skypane/state devices register-pending --mac ${MAC} --secret-sha256 ${HASH} --hardware <hardware-type>\""
+echo ""
+echo "A frame already registered or paired (keeps its owner, name and history):"
+echo "  ssh <ssh-target> \"sudo -u skypane /opt/skypane/venv/bin/python3 /opt/skypane/current/stub-server/fleet_cli.py --state-dir /opt/skypane/state devices replace-secret --mac ${MAC} --secret-sha256 ${HASH}\""
 echo ""
 echo "Register on the local stub server (first, once per state directory:"
 echo "python3 -m server.fleet_migrate --state-dir <state-dir> --owner-email <email>):"
-echo "  python3 stub-server/fleet_cli.py --state-dir <state-dir> devices add --mac ${MAC} --secret-sha256 ${HASH} --owner-email <email>"
+echo "  python3 stub-server/fleet_cli.py --state-dir <state-dir> devices add --mac ${MAC} --secret-sha256 ${HASH} --owner-email <email> --hardware-type <hardware-type>"
 echo ""
 echo "Note: re-running this script generates a NEW secret for ${MAC}, so the" \
-     "stored hash must be replaced. A frame already registered or paired:" \
-     "run the same command with 'devices replace-secret --mac ${MAC}" \
-     "--secret-sha256 ${HASH}' instead. A frame still pending: run" \
-     "'devices remove --mac ${MAC}' and then register-pending again."
+     "stored hash must be replaced: use replace-secret for a frame already" \
+     "registered or paired. Do NOT remove it and register it again: that drops" \
+     "its owner and history. A frame still pending: 'devices remove --mac ${MAC}'" \
+     "and then register-pending again."

@@ -358,13 +358,13 @@ def test_the_pending_screen_is_a_ready_to_pair_row_with_no_step_bar(
 
 
 _RETIRED = """() => {
-  const row = document.querySelector('.fleet-other .group > li');
+  const row = document.querySelector('.fleet-other [aria-labelledby="fleet-other-action"] .group > li');
   const button = document.querySelector('.fleet-other a.fleet-action-button');
   const title = document.querySelector('.fleet-head__title');
   return {title: getComputedStyle(title).fontSize, row: row.getBoundingClientRect().height,
           button: button.getBoundingClientRect().height, name: button.textContent.trim(),
           icons: document.querySelectorAll('.fleet-other .console-row-icon').length,
-          rows: document.querySelectorAll('.fleet-other .group > li').length};
+          rows: document.querySelectorAll('.fleet-other [aria-labelledby="fleet-other-action"] .group > li').length};
 }"""
 
 
