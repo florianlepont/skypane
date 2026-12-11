@@ -433,6 +433,7 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
                      r'target="_blank" rel="noopener" hidden>Print the label</a>', done)
     assert re.search(r'<button type="button" class="btn btn--secondary" id="prepare-another">'
                      r'Prepare the next frame</button>', done)
+    assert re.search(r'<a class="btn btn--secondary" href="/fleet">Back to the fleet</a>', done)
     assert re.search(r'<h2 class="pair-step__title" id="prepare-done-title">Frame ready</h2>', done)
     assert re.search(r'<details class="prepare-details" id="prepare-details" hidden><summary>'
                      r'Details for support</summary>', page)

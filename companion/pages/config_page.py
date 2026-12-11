@@ -535,7 +535,8 @@ def _group_builders(ctx, values, errors, submitted, next_wake_clock):
         screens.GROUP_WAKE_INTERVAL: lambda: wake_interval_group(
             values["wake_interval_s"], errors=errors, submitted=submitted,
             next_wake_clock=next_wake_clock,
-            default_interval_s=ctx.wake_interval_env_default),
+            default_interval_s=ctx.wake_interval_env_default,
+            fallback_interval_s=wake.env_sleep_s()),
         IMAGE_REFRESH_BUILDER: lambda: image_refresh_group(
             values["redraw_interval_s"], values["wake_interval_s"],
             errors=errors, submitted=submitted, view=values["redraw_view"]),

@@ -99,6 +99,7 @@ _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
 _BACK = i18n.msg("admin_prepare.back", "Back")
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare the next frame")
+_TO_FLEET = i18n.msg("admin_prepare.to_fleet", "Back to the fleet")
 _DETAILS = i18n.msg("admin_prepare.details", "Details for support")
 _NOSCRIPT = i18n.msg(
     "admin_prepare.noscript",
@@ -470,18 +471,19 @@ def done_html(title=_DONE_TITLE):
         attrs=' id="%s" target="_blank" rel="noopener" hidden' % LABEL_LINK_ID)
     another = ui_components.button_html(
         i18n.t(_ANOTHER), "secondary", attrs=' id="%s"' % ANOTHER_ID)
+    to_fleet = ui_components.button_html(i18n.t(_TO_FLEET), "secondary", href="/fleet")
     return (
         '<section class="prepare-done" id="%s" aria-labelledby="%s-title" hidden>'
         '<div class="prepare-done__head">%s<h2 class="pair-step__title" id="%s-title">%s</h2></div>'
         '<p class="text-label"><span>%s</span> <span id="%s-pack"></span></p>'
         '<p class="prepare-contact"><span>%s</span> '
         '<span id="%s" data-contact="waiting">%s</span></p>'
-        '<div class="prepare-actions">%s%s</div></section>'
+        '<div class="prepare-actions">%s%s%s</div></section>'
     ) % (
         DONE_ID, DONE_ID, _badge_html() % ("", icon_html("icon-check", 16)),
         DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID,
         _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET),
-        label, another)
+        label, another, to_fleet)
 
 
 def shell_html(view, steps, done, config, intent="", noscript=_NOSCRIPT, noscript_steps=()):

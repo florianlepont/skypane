@@ -125,6 +125,7 @@ MESSAGES = {
     "display.wake_interval_minutes_input": "Fréquence de connexion au serveur (minutes)",
     "display.wake_interval_unit_min": "min",
     "display.wake_minutes_value": "# min",
+    "display.wake_seconds_value": "# s",
     "display.wake_interval_default_tag": "Par défaut",
     "display.wake_interval_range_hint": "De 1 à 60 min, par pas d’1 min.",
     "display.wake_interval_default_hint": "Par défaut\u00a0: # min.",
