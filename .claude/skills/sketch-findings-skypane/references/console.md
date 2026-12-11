@@ -183,16 +183,21 @@ must. A label may lead with `.console-row-icon`, a 14px decorative icon (`aria-h
 accessible name) built by `row_icon_html` in `companion/ui/console_only.py` from an existing symbol: person rows
 `icon-person`, Diagnostics rows `icon-nav-history` (Last report), `icon-refresh` (Last restart), `icon-server`
 (Memory), `icon-radio` (Wi-Fi), `icon-warning` (Failed wakes) and `icon-device` (Screen). An action row (Add a
-co-manager, Reassign, the Frame section buttons, Pair frame, Re-activate) never has an icon, and the plus chip of Add a co-manager is
-hidden because the row is the control. On a frame, the State and Settings tiles are drawn as these rows: icon and
+co-manager, Reassign, the Frame section buttons, Pair frame, Re-activate) never has an icon, and the plus of Add a co-manager is a plain
+14px icon in the icon column because the row is the control. On a frame, the State and Settings tiles are drawn as these rows: icon and
 label in the `--console-key-w` column, the value (its state in words with a 6px dot), an optional Details link, and the
-controls of a Settings row under the value.
+controls of a Settings row under the value. Every section of the frame page shares one left text edge: the 14px icon
+column and its gap (22px) are left empty where a row has no icon, so Identity, Frame and the add row line up with the
+rows that do. The three setting rows are 60px each whatever the wrapping of their name; the unit after a stepper's field
+keeps a fixed width, so the steppers line up. The Frame section's rows are a label over its sentence with one
+10rem-wide button at the right; a copyable identifier shows a 14px copy icon on hover and focus.
 
 ### List row
 
 One 36px line: a status dot, the name, the state and owner, the last-seen word, with no rule between rows. The word
 "Online" is not drawn (the dot says it; the word stays in the accessibility tree, clipped like visually hidden text),
-and any other state keeps its visible word. The selected row has the tint and a semi-bold name. Group labels use the
+and any other state keeps its visible word. The dot is 8px and the owner's address is not drawn (it is the Access
+section's; the row still carries it). The selected row has the tint and a semi-bold name. Group labels use the
 sub-heading voice with a hairline above each group. The chevron is hidden from 1200px, where the list is a flat 360px
 column beside the frame. Users and Activity draw 36px rows of their own columns without a rule under each row.
 

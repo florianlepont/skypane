@@ -296,6 +296,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     height: var(--console-control-h);
     min-height: var(--console-control-h);
     min-width: 0;
+    text-decoration: none;
   }
 
   .dashboard-shell--console .btn {
@@ -552,12 +553,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding: 0 var(--space-12);
   }
 
-  /* The buttons of the Frame section are the secondary button: 30px tall, 76px wide at least,
-   * the text centred. */
+  /* The buttons of the Frame section are the secondary button: 30px tall, one common width
+   * wide enough for the longest label, the text centred. */
   .dashboard-shell--console .fleet-frame .fleet-option__button {
     height: var(--console-control-h);
     min-height: var(--console-control-h);
-    min-width: 76px;
+    min-width: 10rem;
     padding: 0 var(--space-12);
   }
 
