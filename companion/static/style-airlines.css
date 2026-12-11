@@ -378,6 +378,22 @@ table.airlines-table {
 /* Below 70rem each table is a solid card; from 70rem it is the glass table of
  * the shared stylesheet. */
 @media (max-width: 69.99rem) {
+  /* The "choose the type" button of an airline with no sighting stays on the card, on its own line. */
+  .airlines-row:has(.airlines-ask) {
+    grid-template-areas: "name menu" "art art";
+  }
+
+  .airlines-row > .airlines-cell--art:has(.airlines-ask) {
+    display: block;
+    padding: 0 var(--space-md) var(--space-sm);
+  }
+
+  /* An open row menu stays above the next row's button. */
+  tbody.airline-group:has(.row-menu[open]) {
+    position: relative;
+    z-index: 2;
+  }
+
   table.airlines-table {
     background: var(--glass-solid);
     border: 1px solid var(--color-border);
@@ -485,7 +501,6 @@ table.airlines-table {
   background: var(--color-secondary);
 }
 
-
 .airline-group:has(details.airlines-expand[open]) .airlines-subrow {
   display: grid;
 }
@@ -572,6 +587,19 @@ table.airlines-table {
   display: none;
 }
 
+/* How many pictures an airline still needs, said next to its name. */
+.airlines-todo {
+  margin-inline-start: var(--space-sm);
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* An airline with no sighting has no default type to show: its cell holds the one button. */
+.airlines-cell--art:has(.airlines-ask) .airlines-deftype-cell {
+  display: none;
+}
+
 /* A type row's picture and its state word sit in the card's grid. */
 .airlines-subrow .airlines-cell--art {
   display: contents;
@@ -588,7 +616,6 @@ table.airlines-table {
   font-size: var(--font-caption-size);
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
-
 
 .airlines-cell--views {
   grid-area: views;
@@ -1103,115 +1130,6 @@ dialog.modal .airlines-remove {
   }
 }
 
-/* The section of missing illustrations: a sibling of the tables above and
- * below it, with the same small label lifted above one list on a solid
- * surface, a small header per airline (name, prefix, state, the "..." menu of
- * an airline with no row in the table) and one row per aircraft family to
- * illustrate. The list does not clip its children: the menu panel opens over
- * the rows below. */
-.airlines-missing {
-  position: relative;
-  margin: 0 0 var(--space-lg);
-  padding-top: calc(var(--font-caption-size) * 1.4 + var(--space-6));
-}
-
-.airlines-missing > .airlines-label {
-  top: 0;
-  bottom: auto;
-}
-
-.airlines-missing > .section-caption {
-  margin: 0 0 var(--space-md);
-}
-
-.airlines-missing__list {
-  background: var(--glass-solid);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-.airlines-missing__head[hidden],
-.airlines-missing__item[hidden] {
-  display: none;
-}
-
-.airlines-missing__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm) var(--space-md);
-  min-width: 0;
-  flex-wrap: wrap;
-  min-height: 44px;
-  padding: var(--space-xs) var(--space-md);
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-  border-top: 1px solid var(--color-border);
-}
-
-.airlines-missing__airline {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.airlines-missing__head:has(.row-menu) {
-  padding-block: 0;
-}
-
-.airlines-missing__airline:first-child > .airlines-missing__head {
-  border-top: 0;
-  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
-}
-
-.airlines-missing__who {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: baseline;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-.airlines-missing__name {
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-.airlines-missing__prefix {
-  font-size: var(--font-caption-size);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-.airlines-missing__state {
-  margin-left: auto;
-  font-size: var(--font-caption-size);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  text-align: right;
-}
-
-.airlines-missing__head > .row-menu {
-  flex: none;
-  width: 44px;
-}
-
-.airlines-missing__item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm) var(--space-md);
-  min-width: 0;
-  min-height: 60px;
-  padding: var(--space-sm) var(--space-md);
-  border-top: 1px solid var(--glass-hairline);
-}
-
-.airlines-missing__head + .airlines-missing__item {
-  border-top: 0;
-}
-
-.airlines-missing__airline:last-child > .airlines-missing__item:last-child {
-  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
-}
-
 .airlines-missing__slot {
   display: grid;
   flex: none;
@@ -1224,130 +1142,17 @@ dialog.modal .airlines-remove {
   color: color-mix(in srgb, var(--color-text) 55%, transparent);
 }
 
-.airlines-missing__what {
-  display: flex;
-  flex: 1 1 7rem;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.airlines-missing__family {
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-.airlines-missing__seen {
-  font-size: var(--font-caption-size);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  overflow-wrap: anywhere;
-}
-
-.airlines-missing__item .airlines-act-gate {
-  flex: none;
-}
-
-.airlines-missing__item .airlines-act-nojs {
-  flex: 1 1 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  max-width: 100%;
-}
-
-.airlines-missing__item .airlines-art {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.airlines-missing__item select {
-  max-width: 100%;
-  min-height: 44px;
-}
-
-.airlines-missing__add {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-  min-height: 44px;
-  min-width: 44px;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.airlines-missing__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-lg);
-  text-align: center;
-  background: var(--glass-solid);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-.airlines-missing__empty p {
-  margin: 0;
-}
-
-.airlines-missing__empty-title {
-  font-weight: var(--weight-semibold);
-}
-
-.airlines-missing__ok {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-status-ok) 16%, transparent);
-  color: var(--color-status-ok);
-}
-
-/* A filter that hid every row hides the section with its title; the empty
- * state goes when a chip other than All or the section's own is chosen. */
-.airlines-missing:not(.airlines-missing--done):not(:has(.airlines-missing__item:not([hidden]))) {
-  display: none;
-}
-
-body:has([data-filter-chip]:checked:not([value=""]):not([value="missing"])) .airlines-missing--done {
-  display: none;
-}
+/* A filter that hid every row hides the section with its title;
 
 /* A header with a menu keeps it beside the name; the state goes under both. */
 @media (max-width: 40rem) {
-  .airlines-missing__head:has(.row-menu) > .row-menu {
-    order: 2;
-  }
-
-  .airlines-missing__head:has(.row-menu) > .airlines-missing__state {
-    order: 3;
-    flex-basis: 100%;
-    margin-left: 0;
-    text-align: left;
-  }
 }
 
 @media (max-width: 29rem) {
-  .airlines-missing__head,
-  .airlines-missing__item {
-    padding-inline: var(--space-sm);
-    gap: var(--space-sm);
-  }
 
   .airlines-missing__slot {
     width: 40px;
     height: 40px;
-  }
-
-  .airlines-missing__add {
-    padding-inline: var(--space-sm);
-    gap: var(--space-xs);
   }
 }
 
@@ -1383,16 +1188,14 @@ body:has([data-filter-chip]:checked:not([value=""]):not([value="missing"])) .air
 
 /* The "..." menu: even padding, every item a 44px line, no margin from the
  * forms the items sit in. */
-.airlines-table .row-menu__panel,
-.airlines-missing .row-menu__panel {
+.airlines-table .row-menu__panel {
   display: grid;
   gap: 0;
   min-width: 15.5rem;
   padding: var(--space-xs);
 }
 
-.airlines-table .row-menu__item,
-.airlines-missing .row-menu__item {
+.airlines-table .row-menu__item {
   border-radius: var(--radius-control);
 }
 
@@ -1696,7 +1499,6 @@ body:has([data-filter-chip]:checked:not([value=""]):not([value="missing"])) .air
   .airlines-col--views { width: 10%; }
   .airlines-col--seen { width: 23%; }
   .airlines-col--menu { width: 72px; }
-
 }
 
 /* Airline card unlock: a card the script plays once gets a glint layer and
@@ -1842,11 +1644,6 @@ body:has([data-filter-chip]:checked:not([value=""]):not([value="missing"])) .air
 .airlines-act--icon:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-}
-
-.airlines-missing__add.airlines-act--icon {
-  padding: 0;
-  gap: 0;
 }
 
 /* The cut-out disc of the picture glyphs' badge (see the sprite): the colour

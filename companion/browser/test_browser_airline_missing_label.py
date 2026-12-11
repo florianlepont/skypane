@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks that the "Missing illustrations" label is a sibling of the other two labels of
-the Editor: the same size, weight and colour as the "Airlines" label at 390 and 1280 px in light and
-dark, and the section sits between the unidentified table and the airlines table, in the markup and
-on the screen."""
+"""Real-browser checks of the labels of the Editor's two tables: the unidentified table's caption and
+the airlines table's caption share the same size, weight and colour at 390 and 1280 px in light and
+dark, with the unidentified table above the airlines one, and no separate "Missing illustrations"
+section exists between them."""
 from datetime import datetime, timedelta, timezone
 
 import animation_settle
@@ -16,7 +16,6 @@ from server import history_db
 
 pytestmark = pytest.mark.browser
 
-SECTION = "#airlines-missing"
 SIGHTINGS = (("Emirates", "A388", 4), ("Emirates", "B77W", 2), ("Korean Air", "AN24", 1))
 
 
@@ -51,38 +50,27 @@ LABEL = "caption.airlines-label"
 
 @pytest.mark.parametrize("theme", ("light", "dark"))
 @pytest.mark.parametrize("size", ((390, 844), (1280, 900)))
-def test_the_label_matches_the_airlines_label_and_sits_between_the_tables(
+def test_the_table_labels_match_and_no_section_sits_between_the_tables(
         new_context, make_app_server, size, theme):
     server = make_app_server(seed=_seed, fake_providers=True)
     context, page = _open(new_context, server, size, "fr", theme)
     try:
-        label = page.locator("#airlines-missing-title")
-        # The Console sub-heading voice sets this label in capitals.
-        assert label.inner_text().lower().startswith("illustrations manquantes · ")
-        assert label.evaluate("e => e.tagName") == "P"
-        assert page.locator(SECTION + " > h2").count() == 0
-        assert page.locator(SECTION + " > .section-caption").count() == 1
+        assert page.locator("#airlines-missing, #airlines-missing-title").count() == 0
+        gaps = page.locator("table.airlines-table--gaps " + LABEL)
         airlines = page.locator(TABLES + ":not(.airlines-table--gaps) " + LABEL)
-        assert label.evaluate(STYLE) == airlines.evaluate(STYLE)
-        # From 960px the Console draws this label in its sub-heading voice (sub-heading size, bold).
+        assert airlines.inner_text().lower().startswith("airlines · ")
+        assert gaps.evaluate(STYLE) == airlines.evaluate(STYLE)
+        # From 960px the Console draws these labels in its sub-heading voice (sub-heading size, bold).
         size_px, weight = (px(SUBHEADING_PX), "700") if on_console_desktop(page) else ("13px", "600")
-        assert label.evaluate(STYLE)[:2] == [size_px, weight]
-        labelled = page.locator(SECTION).get_attribute("aria-labelledby")
-        assert labelled == "airlines-missing-title"
+        assert airlines.evaluate(STYLE)[:2] == [size_px, weight]
         order = page.evaluate(
-            """() => [...document.querySelectorAll('table.airlines-table--gaps, #airlines-missing, '
-              + 'table.airlines-table:not(.airlines-table--gaps)')].map(e => e.id || e.className)""")
-        assert order[0].endswith("airlines-table--gaps") and order[1] == "airlines-missing"
+            """() => [...document.querySelectorAll('table.airlines-table--gaps, '
+              + 'table.airlines-table:not(.airlines-table--gaps)')].map(e => e.className)""")
+        assert order[0].endswith("airlines-table--gaps") and len(order) == 2, order
         tops = page.evaluate(
-            """() => ['table.airlines-table--gaps', '#airlines-missing',
+            """() => ['table.airlines-table--gaps',
               'table.airlines-table:not(.airlines-table--gaps)'].map(
                 s => document.querySelector(s).getBoundingClientRect().top)""")
-        assert tops[0] < tops[1] < tops[2], tops
-        label_box = label.bounding_box()
-        list_box = page.locator(SECTION + " .airlines-missing__list").bounding_box()
-        caption_box = page.locator(SECTION + " > .section-caption").bounding_box()
-        assert label_box["y"] + label_box["height"] <= caption_box["y"]
-        assert caption_box["y"] + caption_box["height"] <= list_box["y"]
-        assert caption_box["y"] - (label_box["y"] + label_box["height"]) < 16
+        assert tops[0] < tops[1], tops
     finally:
         context.close()

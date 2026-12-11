@@ -231,10 +231,10 @@ def test_a_hand_named_airline_keeps_its_row_one_line_tall(new_context, app_serve
                     left(mine), left(other)]; }""")
         assert abs(sizes[0] - sizes[1]) <= 2 and abs(sizes[2] - sizes[3]) <= 1, sizes
         known = page.evaluate("""() => { const rows = [...document.querySelectorAll(
-                '.airlines-missing__head')];
+                'tbody.airline-group:has(.airlines-todo) > tr.airlines-row')];
             const zephyr = rows.find(r => r.textContent.includes('Zephyr Air'));
             const other = rows.find(r => !r.textContent.includes('Zephyr Air'));
-            const left = el => el.querySelector('.airlines-missing__name').getBoundingClientRect().left;
+            const left = el => el.querySelector('.airlines-name').getBoundingClientRect().left;
             return [zephyr.getBoundingClientRect().height, other.getBoundingClientRect().height,
                     left(zephyr), left(other)]; }""")
         assert abs(known[0] - known[1]) <= 2 and abs(known[2] - known[3]) <= 1, known

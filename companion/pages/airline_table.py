@@ -10,11 +10,9 @@ its own: the pictures belong to its aircraft types
 of its airframe type). A type row says whether it has a picture or follows the
 default type's, offers one upload entry, and its menu makes the type the
 airline's default picture or deletes the uploaded picture. Unidentified prefixes sit above as compact rows (`airline_rows`)
-named in a dialog. The table lists only airlines with artwork: one without
-(the application's own name for a prefix, or a name the owner typed or
-accepted) has no row here: it is listed in the section of missing
-illustrations below (`airline_missing`), whose header carries the "..." menu,
-and moves here once it has artwork. Below 70rem every row is a card.
+named in a dialog. An airline still to illustrate (no artwork, or an aircraft family seen without
+a picture) is a row of the table too: its badge says how many pictures it needs, and an airline
+with no sighting has one "choose the type" button. Below 70rem every row is a card.
 
 Every control posts to a route of the editor: the rename and reset routes,
 the illustration upload route, the manual-name delete route, the resolve
@@ -51,6 +49,7 @@ _OTHER_CODE = "OTHER"
 KNOWN_NAMES_LIST_ID = airline_rows.KNOWN_NAMES_LIST_ID
 
 CAPTION_TEXT = i18n.msg("airlines.table_caption", "Airlines")
+TODO_BADGE_TEXT = i18n.msg("airlines.todo_badge", "%d to illustrate")
 COL_AIRLINE = i18n.msg("airlines.col_airline", "Airline")
 COL_PREFIXES = i18n.msg("airlines.col_prefixes", "Prefixes")
 COL_DEFAULT_TYPE = airline_rows.COL_DEFAULT_TYPE
@@ -315,9 +314,28 @@ def _lead_thumb_html(page, row):
         _thumb_html(page, row["default_key"] or row["key"], row["state_dir"], "airlines-lead__image"))
 
 
+def _todo_badge_html(row):
+    """"2 to illustrate" next to an airline's name: how many pictures it still
+    needs (one per seen aircraft family, or the one asked type of an airline with none)."""
+    count = row.get("todo", 0)
+    if not count:
+        return ""
+    return '<span class="airlines-todo">%s</span>' % escape_html(i18n.t(TODO_BADGE_TEXT) % count)
+
+
+def _ask_cell_html(page, row):
+    """The "choose the type" button of an airline that has no sighting and no picture:
+    the dialog asks for the aircraft type first."""
+    if not row.get("ask"):
+        return ""
+    return '<div class="airlines-ask">%s</div>' % airline_missing.ask_button(
+        page, row["state_dir"], row)
+
+
 def _row_prefixes(row):
     return " ".join(row["sheet"]["prefixes"]) if row["sheet"] else (
-        row["manual_info"][0] if row["manual_info"] else row["promoted_prefix"])
+        row["manual_info"][0] if row["manual_info"] else (
+            row["promoted_prefix"] or row.get("known_prefix", "")))
 
 
 def _main_row_html(page, row):
@@ -325,16 +343,17 @@ def _main_row_html(page, row):
     return (
         '<tr class="airlines-row">'
         '<th scope="row" class="airlines-cell airlines-cell--name">'
-        '<div class="airlines-namebox">%s%s%s%s</div></th>'
+        '<div class="airlines-namebox">%s%s%s%s%s</div></th>'
         '<td class="airlines-cell airlines-cell--prefixes mono">%s%s</td>'
-        '<td class="airlines-cell airlines-cell--art">%s</td>'
+        '<td class="airlines-cell airlines-cell--art">%s%s</td>'
         '<td class="airlines-cell airlines-cell--views">%s</td>'
         '<td class="airlines-cell airlines-cell--seen">%s%s</td>'
         '<td class="airlines-cell airlines-cell--menu">%s</td></tr>'
     ) % (
-        _expand_cell(row), _lead_thumb_html(page, row), _name_cell(row), _meta_html(row, prefixes),
+        _expand_cell(row), _lead_thumb_html(page, row), _name_cell(row), _todo_badge_html(row),
+        _meta_html(row, prefixes),
         _hidden_label(i18n.t(COL_PREFIXES)), escape_html(prefixes or NO_VALUE),
-        _artwork_cell(row), escape_html(views_text(row["views"])),
+        _artwork_cell(row), _ask_cell_html(page, row), escape_html(views_text(row["views"])),
         _hidden_label(i18n.t(COL_LAST_SEEN)), row["last_seen_html"],
         _menu_cell(page, row))
 
@@ -603,6 +622,10 @@ def _row_facts(page, data, index, builtin_name, shapes):
     }
     facts["sub_rows"] = _sub_rows(entry, facts, builtin_name, shapes)
     facts["kinds"] = airline_rows.row_kinds(facts["views"])
+    items = airline_missing.todo_items(facts)
+    facts["todo"] = len(items)
+    facts["ask"] = airline_missing.ASK_KIND in items
+    facts["filter_kinds"] = facts["kinds"] + (" " + airline_rows.KIND_MISSING if items else "")
     return facts
 
 
@@ -657,7 +680,7 @@ def _airline_group_html(page, row, types_open=False):
     return (
         '<tbody class="airline-group" id="airline-%s" data-filter-text="%s" data-filter-group="%d" '
         'data-filter-kind="%s"%s>%s%s</tbody>'
-    ) % (escape_html(row["key"]), escape_html(_filter_text(row)), row["index"], row["kinds"], source,
+    ) % (escape_html(row["key"]), escape_html(_filter_text(row)), row["index"], row["filter_kinds"], source,
          _main_row_html(page, row), subs)
 
 
@@ -728,25 +751,12 @@ def show_types_link_html(data):
          escape_html(i18n.t(SHOW_TYPES_TEXT)))
 
 
-def _missing_entry(row, prefix, with_menu, page=None):
-    """The section's entry for one airline (`airline_missing.group_html`), or
-    `None` when it has nothing to do. An airline with no row in the table
-    carries its "..." menu and its dialog in its header, and the anchor of its
-    key."""
-    items = airline_missing.todo_items(row)
-    if not items:
-        return None
-    menu, dialog = _menu_parts(page, row) if with_menu else ("", "")
-    return {"row": row, "prefix": prefix, "items": items, "anchor": with_menu,
-            "menu": menu, "dialog": dialog}
-
-
 def table_and_chips(data):
-    """`(markup, filter chips)` for `data`: unidentified rows first, then the
-    section of missing illustrations, then one group per airline with artwork.
-    The chips carry the count of each kind of row: the section's is its number
-    of rows (one airline x aircraft family each), and "All" counts the
-    unidentified prefixes, the airlines of the table and those rows."""
+    """`(markup, filter chips)` for `data`: unidentified rows first, then one
+    group per airline: every airline with artwork, and every airline still to
+    illustrate, whose row says how many pictures it needs. The chips carry the
+    count of each kind of row, and "All" counts the unidentified prefixes and
+    the airlines of the table."""
     page = _page()
     budget = [None] * MAX_PENDING_ROWS
     gaps = "".join(
@@ -754,23 +764,23 @@ def table_and_chips(data):
                         suggestion_for(page, data.root_state_dir, gap_row[0], budget))
         for index, gap_row in enumerate(data.gap_rows))
     groups = []
-    missing = []
     counts = {airline_rows.KIND_UNIDENTIFIED: len(data.gap_rows)}
+
+    def add(row, types_open):
+        groups.append(_airline_group_html(page, row, types_open))
+        counts[row["kinds"]] = counts.get(row["kinds"], 0) + 1
+        if row["todo"]:
+            counts[airline_rows.KIND_MISSING] = counts.get(airline_rows.KIND_MISSING, 0) + 1
+
     for index, (builtin_name, shapes) in enumerate(data.pairs):
         row = _row_facts(page, data, index, builtin_name, shapes)
-        if row is None:
-            continue
-        if row["has_art"]:
-            groups.append(_airline_group_html(page, row, data.types_open))
-            counts[row["kinds"]] = counts.get(row["kinds"], 0) + 1
-        missing.append((_missing_entry(row, _row_prefixes(row), not row["has_art"], page)))
+        if row is not None and (row["has_art"] or row["todo"]):
+            add(row, data.types_open)
     for offset, (prefix, name) in enumerate(data.known_rows):
         row = _row_facts(page, data, len(data.pairs) + offset, name, [])
-        if row is not None:
-            missing.append(_missing_entry(row, prefix, False, page))
-    missing = sorted(
-        (entry for entry in missing if entry is not None),
-        key=lambda entry: (entry["row"]["name"].casefold(), entry["prefix"]))
+        if row is not None and row["todo"]:
+            row["known_prefix"] = prefix
+            add(row, False)
     gap_table = (
         '<table class="airlines-table airlines-table--gaps"><caption class="airlines-label">%s</caption>%s</table>%s'
     ) % (escape_html("%s · %d" % (i18n.t(airline_rows.CHIP_UNIDENTIFIED), len(data.gap_rows))),
@@ -778,10 +788,7 @@ def table_and_chips(data):
     table = (
         '<table class="airlines-table"><caption class="airlines-label">%s</caption>%s%s</table>'
     ) % (escape_html("%s · %d" % (i18n.t(CAPTION_TEXT), len(groups))), _head_html(), "".join(groups))
-    section, rows = airline_missing.section_html(page, data.state_dir, missing)
-    counts[airline_rows.KIND_MISSING] = rows
-    return gap_table + section + table, airline_rows.chips(
-        counts, len(data.gap_rows) + len(groups) + rows)
+    return gap_table + table, airline_rows.chips(counts, len(data.gap_rows) + len(groups))
 
 
 def table_html(data):

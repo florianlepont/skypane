@@ -237,7 +237,7 @@ airline with no picture shows a dashed empty frame.
 ### Dashed slot
 
 Where a type can take a picture, a dashed 44 by 26px slot on the tint holds the add-picture button
-(`.airlines-missing__slot` in the missing-pictures section). The dashed edge is `--console-line-strong`.
+(`.airlines-missing__slot` on the Components sample). The dashed edge is `--console-line-strong`.
 
 ### Toast
 

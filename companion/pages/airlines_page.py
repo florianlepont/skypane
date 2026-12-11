@@ -849,13 +849,17 @@ def _table_data(ctx):
 
 def types_fragment(ctx, index):
     """The aircraft-type rows of the airline group at position `index` of
-    the editor table, as the markup the group holds once opened; empty when
+    the editor table (the airlines of the built-in tables, then the names the
+    application knows), as the markup the group holds once opened; empty when
     there is no such group or it has no rows."""
     ctx = page_context.coerce(ctx)
     data, _overflow = _table_data(ctx)
-    if not 0 <= index < len(data.pairs):
+    if 0 <= index < len(data.pairs):
+        builtin_name, shapes = data.pairs[index]
+    elif 0 <= index - len(data.pairs) < len(data.known_rows):
+        builtin_name, shapes = data.known_rows[index - len(data.pairs)][1], []
+    else:
         return ""
-    builtin_name, shapes = data.pairs[index]
     row = airline_table.row_facts(data, index, builtin_name, shapes)
     return airline_table.sub_rows_html(row) if row else ""
 

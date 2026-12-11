@@ -55,7 +55,7 @@ _OWNS_CENTRE = (
 
 
 _seed = seed_airline_editor
-KNOWN_ROW = '.airlines-missing__airline:has(.airlines-missing__name:text-is("%s"))'
+KNOWN_ROW = 'tbody.airline-group:has(.airlines-name:text-is("%s"))'
 
 
 @pytest.fixture(scope="module")
@@ -185,7 +185,7 @@ def test_the_unidentified_prefix_is_a_compact_row_on_top_named_in_a_dialog(
         assert page.locator(DIALOG + "[open]").count() == 0
         row = KNOWN_ROW % "Xyz Wings"
         assert page.locator(row).count() == 1
-        assert page.locator(row + " .airlines-missing__prefix").inner_text() == "XYZ"
+        assert page.locator(row + " .airlines-cell--prefixes").inner_text().strip().endswith("XYZ")
         assert page.locator(row + " .airlines-star").count() == 0
         assert "Named by hand" not in page.locator(row).inner_text()
         saved = manual_resolutions.load_manual_resolutions(server.state_dir)
@@ -486,7 +486,7 @@ _NAMES = VISIBLE_GROUPS + " .airlines-row .airlines-name--fixed"
 def _visible_group_count_is(page, count):
     page.wait_for_function(
         "n => document.querySelectorAll("
-        "'tbody.airline-group:not([hidden]), .airlines-missing__item:not([hidden])').length === n",
+        "'tbody.airline-group:not([hidden])').length === n",
         arg=count, timeout=5000)
 
 
@@ -494,10 +494,8 @@ def test_the_filter_finds_an_airline_by_name_type_or_prefix(new_context, server)
     context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
         field = page.locator("[data-filter-input]")
-        tables = page.locator("tbody.airline-group").count()
-        total = tables + page.locator(".airlines-missing__item").count()
-        # "tfv" also finds Transavia's A330 row of the missing-illustrations section.
-        for text, expected, groups in (("tfv", ["Transavia France"], 2), ("b738", ["Transavia France"], 1),
+        total = page.locator("tbody.airline-group").count()
+        for text, expected, groups in (("tfv", ["Transavia France"], 1), ("b738", ["Transavia France"], 1),
                                        ("tap portugal", ["TAP Air Portugal"], 1)):
             field.fill(text)
             _visible_group_count_is(page, groups)
@@ -519,13 +517,13 @@ def _chip(page, label):
 @pytest.mark.parametrize("name,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
 def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
         new_context, server, name, viewport):
-    """the chips carry their counts: Unidentified shows the prefix rows, Missing illustrations
-    every airline x family row of the section below the table, Seen and Not seen yet split the
-    airlines of the table by sightings; All counts the three units and brings everything back"""
+    """the chips carry their counts: Unidentified shows the prefix rows, To illustrate the airlines
+    of the list that still need a picture, Seen and Not seen yet split the airlines of the list by
+    sightings; All counts the prefix rows and the airlines and brings everything back"""
     context, page = _open(new_context, server, viewport)
     try:
         tables = page.locator("tbody.airline-group").count()
-        total = tables + page.locator(".airlines-missing__item").count()
+        total = tables
         labels = page.locator(".filter-chip__text").all_inner_texts()
         counts = [int(count) for count in page.locator(".filter-chip__count").all_inner_texts()]
         assert labels[:2] == ["All", "Unidentified"], labels
@@ -534,8 +532,8 @@ def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
         seen, unseen = counts[3], counts[4]
         assert len(counts) == 5 and known >= 1 and seen >= 1, counts
         assert seen + unseen == tables - 1, counts
-        assert known == page.locator(".airlines-missing__item").count(), counts
-        assert labels[2] == "Missing illustrations", labels
+        assert known == page.locator("tbody.airline-group:has(.airlines-todo)").count(), counts
+        assert labels[2] == "To illustrate", labels
         _chip(page, "Unidentified").click()
         _visible_group_count_is(page, 1)
         assert page.locator(GAP).is_visible()
@@ -545,11 +543,11 @@ def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
         _chip(page, "Not seen yet").click()
         _visible_group_count_is(page, unseen)
         assert page.locator(TRANSAVIA).is_hidden()
-        _chip(page, "Missing illustrations").click()
+        _chip(page, "To illustrate").click()
         _visible_group_count_is(page, known)
-        assert page.locator(".airlines-missing__item:not([hidden])").count() == known
+        assert page.locator("tbody.airline-group:not([hidden]):has(.airlines-todo)").count() == known
         assert "Lufthansa" in page.locator(
-            ".airlines-missing__head:not([hidden]) .airlines-missing__name").all_inner_texts()
+            "tbody.airline-group:not([hidden]) .airlines-name").all_inner_texts()
         _chip(page, "All").click()
         _visible_group_count_is(page, total)
     finally:
@@ -559,16 +557,14 @@ def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
 def test_a_needs_artwork_airline_opens_the_add_artwork_step(new_context, server):
     context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED)
     try:
-        button = '.airlines-missing__item[data-filter-text^="lufthansa "] .airlines-missing__add'
+        button = '#airline-lufthansa .airlines-ask .airlines-act'
         _settle(page, button)
         page.locator(button).click()
         dialog = page.locator(DIALOG)
         dialog.wait_for(state="visible")
         assert "Lufthansa" in dialog.inner_text()
         assert dialog.locator(".resolve-upload-zone").is_visible()
-        assert page.locator("#airline-lufthansa").count() == 1
-        assert page.locator("tbody.airline-group .airlines-name").filter(
-            has_text="Lufthansa").count() == 0
+        assert page.locator("#airline-lufthansa .airlines-todo").count() == 1
     finally:
         context.close()
 
@@ -600,10 +596,20 @@ def test_without_scripts_the_chevron_the_rename_dialog_and_the_upload_button_wor
         assert page.locator("#airline-skyline-air .airlines-name").inner_text() == "Skyline Air"
 
 
+# A name is never cut, except next to its "to illustrate" badge: there a long name is cut with an
+# ellipsis so the badge keeps the name's line (its full text stays in the row).
 _CLIPPED_NAMES = (
     "() => [...document.querySelectorAll('tbody.airline-group:not([hidden]) .airlines-row"
     " .airlines-name--fixed')]"
-    ".filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)")
+    ".filter(n => !n.parentElement.querySelector('.airlines-todo')"
+    " && n.scrollWidth > n.clientWidth + 1).map(n => n.textContent)")
+_BADGES_OFF_THE_NAME_LINE = (
+    "() => [...document.querySelectorAll('tbody.airline-group:not([hidden]) .airlines-row"
+    " .airlines-todo')].filter(b => {"
+    " const name = b.parentElement.querySelector('.airlines-name--fixed').getBoundingClientRect();"
+    " const badge = b.getBoundingClientRect(); const box = b.parentElement.getBoundingClientRect();"
+    " return b.scrollWidth > b.clientWidth + 1 || Math.abs(badge.top - name.top) > 4"
+    " || badge.right > box.right + 1; }).map(b => b.parentElement.textContent)")
 _WRAPPED_CELLS = (
     "() => [...document.querySelectorAll('.airlines-row .airlines-cell--views,"
     " .airlines-row .airlines-cell--seen')].filter(td => {"
@@ -624,6 +630,7 @@ def test_on_a_desktop_no_airline_name_is_clipped_and_counts_stay_on_one_line(
         page.wait_for_function(_SETTLED, timeout=15000)
         assert page.locator(VISIBLE_GROUPS).count() >= 30
         assert page.evaluate(_CLIPPED_NAMES) == []
+        assert page.evaluate(_BADGES_OFF_THE_NAME_LINE) == []
         wrapped = page.evaluate(_WRAPPED_CELLS)
         assert wrapped == [], wrapped
     finally:

@@ -43,9 +43,9 @@ EDITOR = {
     "route": "/airlines/manage",
     "card": "table.airlines-table:not(.airlines-table--gaps)",
     "head": "table.airlines-table:not(.airlines-table--gaps) thead th.airlines-col--name",
-    "last_row": "table.airlines-table:not(.airlines-table--gaps) tbody.airline-group:last-of-type"
+    "last_row": "table.airlines-table:not(.airlines-table--gaps) tbody.airline-group:has(details.row-menu):not(:has(~ .airline-group details.row-menu))"
                 " > tr.airlines-row:first-child",
-    "last_cell": "table.airlines-table:not(.airlines-table--gaps) tbody.airline-group:last-of-type"
+    "last_cell": "table.airlines-table:not(.airlines-table--gaps) tbody.airline-group:has(details.row-menu):not(:has(~ .airline-group details.row-menu))"
                  " > tr.airlines-row:first-child > .airlines-cell--name",
     "first_row": "table.airlines-table:not(.airlines-table--gaps) tbody.airline-group:first-of-type"
                  " > tr.airlines-row:first-child",

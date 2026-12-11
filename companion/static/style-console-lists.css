@@ -248,6 +248,18 @@
     gap: var(--space-sm);
   }
 
+  /* A long name is cut before it pushes its badge to a second line. */
+  .dashboard-shell--console .airlines-namebox .airlines-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .airlines-namebox .airlines-todo {
+    margin-inline-start: 0;
+  }
+
   .dashboard-shell--console .airlines-namebox .airlines-lead,
   .dashboard-shell--console .airlines-namebox .airlines-expand {
     margin: 0;
@@ -613,8 +625,7 @@
     padding: 0 var(--space-12);
   }
 
-  .dashboard-shell--console .airlines-table .row-menu__panel,
-  .dashboard-shell--console .airlines-missing .row-menu__panel {
+  .dashboard-shell--console .airlines-table .row-menu__panel {
     padding: var(--space-xs) 0;
   }
 
@@ -625,43 +636,12 @@
     height: var(--console-control-h);
     min-height: var(--console-control-h);
     border-color: var(--console-line-strong);
+    font-size: var(--console-text-size);
   }
 
   .dashboard-shell--console .airlines-act--icon > svg {
     width: 16px;
     height: 16px;
-  }
-
-  .dashboard-shell--console .airlines-missing__add {
-    min-height: var(--console-control-h);
-    min-width: var(--console-control-h);
-  }
-
-  /* The unidentified rows and the section of missing illustrations: flat hairline rows. */
-  .dashboard-shell--console .airlines-missing__list,
-  .dashboard-shell--console .airlines-missing__empty {
-    background: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .dashboard-shell--console .airlines-missing__head {
-    box-sizing: border-box;
-    min-height: var(--console-row-h);
-    padding: 0 var(--space-sm);
-    background: var(--console-tint);
-  }
-
-  .dashboard-shell--console .airlines-missing__item {
-    box-sizing: border-box;
-    min-height: var(--console-row-h);
-    padding: var(--space-xs) var(--space-sm);
-    border-top-width: 0;
-  }
-
-  .dashboard-shell--console .airlines-missing__head > .row-menu {
-    width: var(--console-control-h);
   }
 
   .dashboard-shell--console .airlines-missing__slot {
@@ -681,7 +661,6 @@
     border-radius: var(--radius-chip);
   }
 }
-
 
 /* The Users table form (from 79.5rem): table-row-height rows under a plain header, one line per person. */
 @media screen and (min-width: 79.5rem) {
@@ -808,7 +787,6 @@
 @media screen and (min-width: 960px) and (any-pointer: coarse), screen and (min-width: 960px) and (pointer: coarse) {
   .dashboard-shell--console .users-table,
   .dashboard-shell--console .airlines-table,
-  .dashboard-shell--console .airlines-missing,
   .dashboard-shell--console .audit-cards,
   .dashboard-shell--console .audit-pager,
   .dashboard-shell--console .filter-bar,
@@ -818,15 +796,13 @@
 
   /* An open menu stays above what follows its table. */
   .dashboard-shell--console .users-table:has(.row-menu[open]),
-  .dashboard-shell--console .airlines-table:has(.row-menu[open]),
-  .dashboard-shell--console .airlines-missing:has(.row-menu[open]) {
+  .dashboard-shell--console .airlines-table:has(.row-menu[open]) {
     position: relative;
     z-index: 3;
   }
 
   .dashboard-shell--console .users-table *,
   .dashboard-shell--console .airlines-table *,
-  .dashboard-shell--console .airlines-missing *,
   .dashboard-shell--console .audit-cards *,
   .dashboard-shell--console .audit-pager *,
   .dashboard-shell--console .filter-bar *,
@@ -836,7 +812,6 @@
 
   .dashboard-shell--console .users-table :is(a[href], button, input, select, textarea, summary, label, dialog, dialog *, .row-menu__panel, .row-menu__panel *),
   .dashboard-shell--console .airlines-table :is(a[href], button, input, select, textarea, summary, label, [tabindex], dialog, dialog *, .row-menu__panel, .row-menu__panel *),
-  .dashboard-shell--console .airlines-missing :is(a[href], button, input, select, textarea, summary, label, dialog, dialog *, .row-menu__panel, .row-menu__panel *),
   .dashboard-shell--console .audit-cards :is(a[href], button, input, select, textarea, summary, label, dialog, dialog *),
   .dashboard-shell--console .audit-pager :is(a[href], button, input, select, textarea, summary, label),
   .dashboard-shell--console .filter-bar :is(a[href], button, input, select, textarea, summary, label, .row-menu__panel, .row-menu__panel *),
@@ -872,10 +847,9 @@
   }
 
   /* The picture buttons own their ::after for the hover label, so the target is the ::before.
-   * In the missing-pictures section the rows are as close as in the table, so it sits under the
-   * drawn controls there too. */
+   * The ask button of a row sits under its drawn control the same way. */
   .dashboard-shell--console .airlines-subrow .airlines-act--icon::before,
-  .dashboard-shell--console .airlines-missing .btn.airlines-act--icon::before {
+  .dashboard-shell--console .airlines-ask .airlines-act--icon::before {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
@@ -1108,8 +1082,7 @@
     .fleet-frame .fleet-blocks .group > li:nth-child(even),
     .fleet-versions .update-hist__list > li:nth-child(even),
     .console-sample .group > .row:nth-child(even),
-    .system-list > .system-list__row:nth-child(even),
-    .airlines-missing__list > .airlines-missing__airline:nth-child(even)) {
+    .system-list > .system-list__row:nth-child(even)) {
     background: var(--console-zebra);
   }
 }

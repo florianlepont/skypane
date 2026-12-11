@@ -269,7 +269,7 @@ _DRAWN = """el => {
 
 TOUCH_CASES = (
     pytest.param("/airlines/manage", "main a.btn", px(TEXT_PX), id="button"),
-    pytest.param("/airlines/manage", "main .airlines-missing__add", px(TEXT_PX), id="icon-button"),
+    pytest.param("/airlines/manage", "main .airlines-ask .airlines-act", px(TEXT_PX), id="icon-button"),
     pytest.param("frame", "main input.fleet-minutes", px(TEXT_PX), id="input"),
     pytest.param(
         "battery", 'main .battery-unit__option[aria-checked="false"]', px(TEXT_PX), id="segment"),
