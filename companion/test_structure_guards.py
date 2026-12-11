@@ -52,6 +52,10 @@ TRACKED_FILE_EXCEPTIONS = {
         "an area stylesheet cut from the one cascade by selector family; a page "
         "links its own area only, so a further split would add a request per page"
     ),
+    "companion/static/style-console.css": (
+        "the Console's core stylesheet, cut from the one cascade by selector family; a "
+        "Console page links it, so a further split would add a request to every Console page"
+    ),
     "companion/static/style-console-lists.css": (
         "the Console's list-page stylesheet, cut from the one cascade by selector family; a "
         "Console page links it last, so a further split would add a request to every Console page"

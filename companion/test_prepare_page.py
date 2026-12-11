@@ -496,6 +496,9 @@ def test_label_and_status_prefixes_match_the_routes():
 
 # ---- strings and caching -----------------------------------------------------
 
+# Words of a frame write that are spelled the same in French.
+_SAME_IN_FRENCH = frozenset({"admin_prepare.region_app", "admin_prepare.region_secret"})
+
 
 def test_strings_every_string_of_the_page_has_a_french_value(rig):
     server, cookie = rig
@@ -505,7 +508,8 @@ def test_strings_every_string_of_the_page_has_a_french_value(rig):
     assert own
     for key in own:
         assert french.MESSAGES.get(key), key
-        assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
+        if key not in _SAME_IN_FRENCH:
+            assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
     assert "Plug in the frame" in english and "Branchez le cadre" in french_page
     for text in ("First contact", "Print the label",
                  "Details for support", "Prepare the next frame"):

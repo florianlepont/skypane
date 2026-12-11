@@ -883,3 +883,14 @@ def test_every_frame_page_keeps_the_section_gap_under_its_title(new_context, rig
         }""")
         section = page.evaluate("getComputedStyle(document.querySelector('.dashboard-shell--console')).getPropertyValue('--console-section-gap')")
         assert abs(gap - float(section.replace("px", ""))) <= 1, (gap, section)
+
+
+def test_a_retired_frames_head_does_not_repeat_the_former_owner_the_identity_group_gives(
+        new_context, rig):
+    with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id, WIDE) as page:
+        head = page.locator(".fleet-head__state")
+        assert "Belonged to" not in head.inner_text()
+        assert page.locator(".fleet-other__facts").inner_text().count("Former owner") == 1
+    with console_page(new_context, rig.server, "/fleet?frame=%s" % rig.seed.retired_id,
+                      {"width": 700, "height": 900}) as page:
+        assert "Belonged to" in page.locator(".fleet-head__state").inner_text()

@@ -51,7 +51,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 71: Battery History Retention and Fleet Read-Out** - Every frame's battery history, the live one included, is bounded, archived before a wipe and readable for the whole fleet from a recorded clean date. (completed 2026-12-08)
 - [x] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
 - [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
-- [ ] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused.
+- [x] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused. (completed 2026-12-11)
 - [ ] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
 - [ ] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat.
 - [ ] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
@@ -174,18 +174,18 @@ Plans:
 **Not in this phase**: per-frame visible-window calibration (CAL-01, Phase 74.2); a flashing tool for customers; the enclosure of the 13.3-inch frame (SEED-022).
 **Must not break**: the live-frame guards of `firmware/provision.sh` and `firmware/flash-second.sh` (moved into the flow, never weakened), the pairing-code rules (hashed server-side, 1800 s lifetime), the route x role x owner matrix.
 **Research**: deeper research needed (browser flashing feasibility, which bytes are flashed, secret handling in the browser).
-**Plans:** 16 plans (9 waves)
+**Plans:** 17/17 plans complete (9 waves)
 
 Plans:
 - [x] 74-01-PLAN.md — Real flasher library and a simulated chip: vendored esptool-js with its credit, the fake ESP32-S3 and the seam test (wave 1)
 - [x] 74-02-PLAN.md — Frame-set core: storage, manifest, file lookup and the releases-with-frame-set listing, with the real partition table as fixture (wave 1)
-- [ ] 74-03-PLAN.md — Tracer: one new frame flashed on the fake chip and registered after the verified write, plus the three failure paths (wave 2)
-- [ ] 74-04-PLAN.md — Frame-set import complete: deploy download list, validation, import-dir hook, shared-boot-files CI check (wave 2)
+- [x] 74-03-PLAN.md — Tracer: one new frame flashed on the fake chip and registered after the verified write, plus the three failure paths (wave 2)
+- [x] 74-04-PLAN.md — Frame-set import complete: deploy download list, validation, import-dir hook, shared-boot-files CI check (wave 2)
 - [x] 74-05-PLAN.md — Prepare operation complete: pack identity per type, verdict table, replace modes, live refusal, label identity, audit, idempotency (wave 3)
 - [x] 74-06-PLAN.md — NVS golden vectors and credential validators judged by the real generator and the real provision.sh, CI drift jobs (wave 3)
 - [x] 74-07-PLAN.md — Routes complete and first contact: status route, route contract pins, throttles, field allow-lists, Activity label, access-matrix rows (wave 4)
 - [x] 74-08-PLAN.md — Flasher complete: download hashes, signing-key modulus, board guard, retries, fault injection (wave 4)
-- [ ] 74-09-PLAN.md — Vendored qrcodegen and the QR renderer: legitimacy checkpoint, byte pin, coverage and lint exclusions, credit (wave 2, checkpoint)
+- [x] 74-09-PLAN.md — Vendored qrcodegen and the QR renderer: legitimacy checkpoint, byte pin, coverage and lint exclusions, credit (wave 2, checkpoint)
 - [x] 74-10-PLAN.md — Identity label: public origin, label page and route, print layout (wave 4)
 - [x] 74-11-PLAN.md — Guided page, server-rendered: states, address confirmation, pack identity, Fleet entry, prepare-page policy pair, English and French (wave 5)
 - [x] 74-12-PLAN.md — Guided page, browser flow: verdicts, replacement, refusals, first-contact panel (wave 6)
@@ -422,7 +422,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 71. Battery History Retention and Fleet Read-Out | v1.3 | 10/10 | Complete    | 2026-12-08 |
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
-| 74. Frame Preparation from the Admin Console | v1.3 | 14/17 | In progress | - |
+| 74. Frame Preparation from the Admin Console | v1.3 | 17/17 | Complete    | 2026-12-11 |
 | 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 0/15 | Planned | - |
 | 74.2. Per-Frame Screen Calibration | v1.3 | 0/TBD | Not started | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 4/6 | In progress | - |

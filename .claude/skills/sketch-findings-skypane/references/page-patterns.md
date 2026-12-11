@@ -661,6 +661,17 @@ and an actions row: a primary "Print the label" link (opens the label page in a 
 hardware type and release stay chosen; the address, alert, status, terminal and finished panel are
 cleared). A secondary "Back to the fleet" link follows them (also on the Reset a frame page) so the page is never a dead end. A frame with no stored wake interval reads out the deployed cadence with the Default tag ("30 s" when it is under a minute) instead of a dash.
 
+**Progress of a write.** From the first byte written to the registration, step 3 shows only the progress block
+(`#prepare-progress-block`, in the Prepare and Reset steps alike) and the rest of the step gives way to it: a stage
+line (a dot, the stage in words such as "Writing: application", the share written on the right), one native
+`progress` bar, a sentence under it (keep the tab in front and the cable plugged in; why a region is written again;
+what verifying, registering and restarting do) and the stage list, an `ol` with one `li` per stage (the connection, the
+six written regions with their sizes, the verification, the registration, the restart) carrying `data-stage` and
+`data-stage-state` (`done`, `current`, `later`) with a dot and a word. The bar rises with the bytes written over every
+region (the application image is nearly all of them), never moves back, and stays full through the verification, the
+registration and the restart. The stage line is for the eye; the status line (`aria-live`, then visually hidden) says
+each stage once and names the bar. A failure keeps today's alert and hides the block.
+
 **Console from 960px:** Prepare a frame is plain steps without the card: no border, fill, shadow or radius, a hairline above
 each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (13px
 bold uppercase in the text colour); the numbered badge keeps its 28px circle. Buttons, the technical-details summary and the pickers are 30px; the read-only address line is
