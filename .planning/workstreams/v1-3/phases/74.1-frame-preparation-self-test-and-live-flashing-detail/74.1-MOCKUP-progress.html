@@ -1,0 +1,602 @@
+<!--
+Throwaway mockup for the owner, Phase 74.1. Not approved yet.
+Every mock is an iframe that links the REAL stylesheets of companion/static/ (relative paths from this folder, so the file
+opens from a checkout, not on its own) and uses the real markup and class names of the Prepare a frame page inside the
+real Console shell (dashboard-shell--console). Only the new pieces carry a few mock-only rules (see MOCKCSS below),
+written in Console tokens. Frame preparation is desktop only (Web Serial does not exist on phones): the mocks are
+1440 and 1000 px wide, with the 960 px floor and one box below it. Every translated block is a [data-lang] wrapper;
+the theme switch sets html[data-ui-theme] as the real page does. All names, addresses and numbers are invented.
+-->
+<!doctype html>
+<html lang="en" data-ui-theme="auto">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyPane mockup: Prepare a frame, step 3 progress</title>
+<link rel="stylesheet" href="../../../../../companion/static/style.css">
+<style>
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--color-canvas);color:var(--color-text);font:15px/1.45 var(--font-ui);padding:32px 24px 96px}
+button{font:inherit;color:inherit}
+code{font:13px var(--font-mono)}
+.top{max-width:1500px;margin:0 auto 24px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+.top h1{margin:0 0 8px;font-size:28px;letter-spacing:-.02em}
+.top p{margin:0;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:75ch}
+.toggles{display:flex;gap:16px;flex-wrap:wrap}
+.tg{display:flex;flex-direction:column;gap:4px}
+.tg>small{font-size:13px;font-weight:600;color:color-mix(in srgb,var(--color-text) 70%,transparent)}
+.seg{display:inline-flex;background:var(--color-dominant);border:1px solid var(--color-border);border-radius:6px;padding:2px;gap:2px}
+.seg button{border:0;background:none;height:30px;padding:0 12px;border-radius:4px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--color-accent);color:var(--color-on-accent)}
+.sec{max-width:1500px;margin:56px auto 0}
+.sec>h2{margin:0 0 4px;font-size:22px;letter-spacing:-.01em}
+.sec>p.lead{margin:0 0 24px;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:85ch}
+.row2{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-bottom:32px}
+.mock{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0;max-width:100%}
+.mock>figcaption{font-size:14px;font-weight:600}
+.mock>figcaption small{display:block;font-weight:400;color:color-mix(in srgb,var(--color-text) 70%,transparent);font-size:13px}
+.scroller{max-width:100%;overflow-x:auto;padding-bottom:8px}
+iframe.mockframe{box-sizing:content-box;display:block;border:1px solid var(--color-border);max-width:none;background:var(--color-canvas)}
+.crop{overflow:hidden;width:604px;border:1px solid var(--color-border)}
+.crop iframe.mockframe{border:0;margin-left:-48px}
+.state-h{margin:40px 0 4px;font-size:18px}
+.state-h code{background:var(--color-dominant);border:1px solid var(--color-border);border-radius:4px;padding:2px 8px;margin-right:8px;font-weight:600}
+.state-p{margin:0 0 16px;color:color-mix(in srgb,var(--color-text) 70%,transparent);max-width:85ch}
+[data-ui-lang="en"] [data-lang="fr"],[data-ui-lang="fr"] [data-lang="en"]{display:none!important}
+.note{margin:12px 0 0;padding:12px 16px;border:1px dashed var(--color-border);border-radius:6px;color:color-mix(in srgb,var(--color-text) 70%,transparent);font-size:14px;max-width:85ch}
+.note b{color:var(--color-text)}
+.note.wide{max-width:none}
+.note ul,.note ol{margin:8px 0 0;padding-left:20px}
+.note li{margin:4px 0}
+.toc{max-width:1500px;margin:0 auto}
+.map{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;color:var(--color-text)}
+.map th{text-align:left;color:color-mix(in srgb,var(--color-text) 70%,transparent);font-size:13px;padding:6px 12px 6px 0}
+.map td{padding:6px 12px 6px 0;border-top:1px solid var(--color-border);vertical-align:top}
+</style>
+<div class="top">
+  <div>
+    <h1>Prepare a frame: the progress of step 3</h1>
+    <p>Mockup for the owner. Not approved yet. The administrator Console at 1440 and 1000 px, drawn with the real stylesheets, light and dark, English and French.</p>
+  </div>
+  <div class="toggles">
+    <div class="tg"><small>Theme</small><div class="seg" id="theme" role="group" aria-label="Theme">
+      <button type="button" data-t="auto" aria-pressed="true">Auto</button>
+      <button type="button" data-t="light" aria-pressed="false">Light</button>
+      <button type="button" data-t="dark" aria-pressed="false">Dark</button></div></div>
+    <div class="tg"><small>Language</small><div class="seg" id="lang" role="group" aria-label="Language">
+      <button type="button" data-l="en" aria-pressed="true">English</button>
+      <button type="button" data-l="fr" aria-pressed="false">Fran&ccedil;ais</button></div></div>
+<div class="tg"><small>Sixth region</small><div class="seg opt" data-opt="sixth" role="group" aria-label="Sixth region"><button type="button" data-v="own" aria-pressed="true">Own line</button><button type="button" data-v="fold" aria-pressed="false">Folded</button><button type="button" data-v="bar" aria-pressed="false">Bar only</button></div></div><div class="tg"><small>Closing stages</small><div class="seg opt" data-opt="closing" role="group" aria-label="Closing stages"><button type="button" data-v="full" aria-pressed="true">Bar full</button><button type="button" data-v="stripe" aria-pressed="false">Stripe</button></div></div><div class="tg"><small>Region names in alerts</small><div class="seg opt" data-opt="names" role="group" aria-label="Region names in alerts"><button type="button" data-v="short" aria-pressed="true">Short</button><button type="button" data-v="plain" aria-pressed="false">Plain</button></div></div>
+  </div>
+</div>
+<div class="toc"><div class="note wide">
+<b>What this shows.</b> Step 3 of Prepare a frame while the frame is written, in every state of the plan, drawn by the real Console stylesheets of the page (the administrator shell, the 196 px sidebar, flat rows, 30 px controls), at 1440 and 1000 px, light and dark, English and French. Frame preparation is desktop only (Web Serial does not exist on phones), so there is no phone box. Steps 1 and 2 are already the collapsed lines of today's page. During the write the help sentence and the facts give way to the progress block; a failure keeps today's alert and buttons.
+<ul>
+<li><b>Variant A</b>: one stage line (a dot, the stage in words, the share on the right) above one flat bar. <b>Variant B</b>: the same plus the ordered stage list, one key-value row per region with its size and its state in words and a dot (done, in progress, failed, waiting), on the Console zebra tint.</li>
+<li><b>The bar</b> advances by bytes written over all regions; the application image is about 97 % of them. It is flat, 6 px high, with a radius under 6 px. On a failure it stops, and turns to the error colour.</li>
+<li><b>Region names</b> are plain words here (bootloader, partition table, boot data, application, settings area, secret). The page cannot know which board it is writing, so nothing on this page names one.</li>
+<li><b>New pieces.</b> Only the stage line, the bar, the stage rows and the state dots are new; they are drawn with Console tokens (the zebra tint, the error colour, the accent) and a handful of mock-only rules. Everything else is the real page.</li>
+</ul>
+<b>What you choose (the switches at the top are live):</b>
+<ol>
+<li>Stage line alone (variant A) or with the stage list (variant B).</li>
+<li>The sixth written region, the erased settings area: own line, folded into the boot-data line, or counted in the bar only (see section 2).</li>
+<li>Verify, register and restart: bar kept full with the stage name, or an indeterminate stripe (see section 2).</li>
+<li>In an alert, a region by its short technical name (today's behaviour, pinned by two existing tests) or by its plain name.</li>
+</ol>
+Sample sizes, numbers and the address are invented. These files link the stylesheets in <code>companion/static/</code> of the checkout, so open them from the repository.
+</div></div>
+<section class="sec" id="states"><h2>1. The states of step 3</h2><p class="lead">One block per state: the Console page at 1440 px with variant A on the left and variant B on the right.</p>
+<section id="s-idle" data-mock-state="idle"><h3 class="state-h"><code>idle</code>Idle, before Prepare this frame</h3><p class="state-p">Step 3 as it is today: the facts read from the chip and the Prepare button. Variant B previews the stage list that will follow, all stages still to come.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="idle" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-erase-app" data-mock-state="erase-app"><h3 class="state-h"><code>erase-app</code>Erasing the application</h3><p class="state-p">The application region is being erased. The bar is at the share already written (bootloader, partition table, boot data), so it has barely moved.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="erase-app" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-write-app-mid" data-mock-state="write-app-mid"><h3 class="state-h"><code>write-app-mid</code>Writing the application, part way</h3><p class="state-p">The application image is nearly all of the bytes, so the bar spends most of its time here.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="write-app-mid" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-retry-app" data-mock-state="retry-app"><h3 class="state-h"><code>retry-app</code>The application is written again</h3><p class="state-p">A digest differed once after the write; the region is written again. The bar never moves back, the wording says again, and the sentence under the bar says why.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="retry-app" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-verify-app" data-mock-state="verify-app"><h3 class="state-h"><code>verify-app</code>Verifying what was written</h3><p class="state-p">The chip's own MD5 of each region is compared with the file. Bar full. The global switch Closing stages turns the full bar into an indeterminate stripe.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="verify-app" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-register" data-mock-state="register"><h3 class="state-h"><code>register</code>Registering on the server</h3><p class="state-p">Bar full, the stage named. Same closing-stages switch.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="register" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-restart" data-mock-state="restart"><h3 class="state-h"><code>restart</code>Restarting the frame</h3><p class="state-p">Bar full, the stage named. Same closing-stages switch.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="restart" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-failed-write-app" data-mock-state="failed-write-app"><h3 class="state-h"><code>failed-write-app</code>Failed: link lost while writing the application</h3><p class="state-p">The bar stops where it was and turns to the error colour. The failed stage says Failed with a red dot; the alert below keeps the wording of today's message and today's page hides the facts. Nothing is hidden or reset.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="failed-write-app" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-failed-verify-app" data-mock-state="failed-verify-app"><h3 class="state-h"><code>failed-verify-app</code>Failed: the digest still differs after the retries</h3><p class="state-p">Bar full and stopped, the verify stage failed. The alert names the region by its short technical name as today; the global switch Region names in alerts shows the plain name instead.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="failed-verify-app" data-variant="AB"></div></div></figure>
+</div></section>
+<section id="s-failed-commit" data-mock-state="failed-commit"><h3 class="state-h"><code>failed-commit</code>Failed: written and verified but not registered</h3><p class="state-p">Bar full, the register stage failed. The message is the current one: try again, a new secret is made.</p><div class="row2">
+<figure class="mock"><figcaption>1440 px, variants A and B</figcaption><div class="scroller"><div data-viewport="1440" data-render="progress" data-state="failed-commit" data-variant="AB"></div></div></figure>
+</div></section>
+</section>
+<section class="sec" id="closeups"><h2>2. The two layout choices, side by side</h2><p class="lead">Close-ups of the step column of the same Console page at 1000 px (the sidebar and the title are left out so the choice is readable without touching a switch), variant B for the sixth region and variant A for the closing stages.</p>
+<section id="s-write-settings" data-mock-state="write-settings"><h3 class="state-h"><code>write-settings</code>The sixth region: the erased settings area</h3><p class="state-p">The moment the settings area is written, bar at 99 %. Own line: a sixth row of the list and its own stage line. Folded: the boot-data row also carries the settings area, so it comes back to the current mark after the application (the order of the list is then not the order of the writes). Bar only: no line and no stage name, the stage line keeps naming the application while the last bytes move the bar.</p><div class="row2">
+<figure class="mock"><figcaption>Own line</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="write-settings" data-variant="B" data-sixth="own"></div></figure>
+<figure class="mock"><figcaption>Folded into the boot-data line</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="write-settings" data-variant="B" data-sixth="fold"></div></figure>
+<figure class="mock"><figcaption>Counted in the bar only</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="write-settings" data-variant="B" data-sixth="bar"></div></figure>
+</div></section>
+<h3 class="state-h">Verify, register and restart: bar kept full or indeterminate stripe</h3><p class="state-p">Variant A. Left column: the bar stays full with the stage name. Right column: the bar becomes a moving stripe (a still stripe with reduced motion) and the percentage goes away.</p><div class="row2">
+<figure class="mock"><figcaption>verify-app, bar full</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="verify-app" data-variant="A" data-closing="full"></div></figure>
+<figure class="mock"><figcaption>verify-app, bar stripe</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="verify-app" data-variant="A" data-closing="stripe"></div></figure>
+<figure class="mock"><figcaption>register, bar full</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="register" data-variant="A" data-closing="full"></div></figure>
+<figure class="mock"><figcaption>register, bar stripe</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="register" data-variant="A" data-closing="stripe"></div></figure>
+<figure class="mock"><figcaption>restart, bar full</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="restart" data-variant="A" data-closing="full"></div></figure>
+<figure class="mock"><figcaption>restart, bar stripe</figcaption><div data-viewport="1000" data-crop data-render="progress" data-state="restart" data-variant="A" data-closing="stripe"></div></figure>
+</div></section>
+<section class="sec" id="widths"><h2>3. The widths: 1000, 960 and below</h2><p class="lead">The failed write, variant B, at 1000 px, at the 960 px floor of the Console and at 959 px, where the Console look is not applied and the page is drawn as today, with its card. Frame preparation is desktop only, so the page below 960 px is not designed further. One more box shows the page in a browser that cannot reach a USB port.</p><div class="row2">
+<figure class="mock"><figcaption>1000 px, Console</figcaption><div class="scroller"><div data-viewport="1000" data-render="progress" data-state="failed-write-app" data-variant="B"></div></div></figure>
+<figure class="mock"><figcaption>960 px, the floor of the Console</figcaption><div class="scroller"><div data-viewport="960" data-render="progress" data-state="failed-write-app" data-variant="B"></div></div></figure>
+<figure class="mock"><figcaption>959 px, below the floor: today's page</figcaption><div class="scroller"><div data-viewport="959" data-render="progress" data-state="failed-write-app" data-variant="B"></div></div></figure>
+</div>
+<section id="s-unsupported" data-mock-state="unsupported"><h3 class="state-h"><code>unsupported</code>The browser cannot reach a USB port</h3><p class="state-p">Step 1 with its two pickers off and the alert with the existing wording. Nothing else is shown and the flow cannot start.</p><div class="row2">
+<figure class="mock"><figcaption>1000 px</figcaption><div class="scroller"><div data-viewport="1000" data-render="progress" data-state="unsupported" data-variant="A"></div></div></figure>
+</div></section></section>
+<section class="sec" id="strings-sec"><h2>4. The new strings</h2><p class="lead">English and French as drawn above. Edit freely; the keys are the message ids the page plans will use.</p><div id="strings"></div></section>
+<div id="app"></div>
+<script>
+(function(){
+var SPRITE = "<svg class=\"icon-defs\" aria-hidden=\"true\" focusable=\"false\"><defs><symbol id=\"icon-device\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"2\" width=\"10\" height=\"16\" rx=\"2\"/><path d=\"M7.5 10l2 2 4-4.5\"/></symbol><symbol id=\"icon-corroboration\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8\" cy=\"10\" r=\"5\"/><circle cx=\"12\" cy=\"10\" r=\"5\"/></symbol><symbol id=\"icon-battery\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"6\" width=\"14\" height=\"8\" rx=\"1.5\"/><path d=\"M18 8.5v3\"/><path d=\"M5 9v2\"/></symbol><symbol id=\"icon-hamburger\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"4\" y1=\"7\" x2=\"20\" y2=\"7\"/><line x1=\"4\" y1=\"12\" x2=\"20\" y2=\"12\"/><line x1=\"4\" y1=\"17\" x2=\"20\" y2=\"17\"/></symbol><symbol id=\"icon-nav-config\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5h8M15 5h2\"/><circle cx=\"12\" cy=\"5\" r=\"2\"/><path d=\"M3 10h2M9 10h8\"/><circle cx=\"7\" cy=\"10\" r=\"2\"/><path d=\"M3 15h8M15 15h2\"/><circle cx=\"12\" cy=\"15\" r=\"2\"/></symbol><symbol id=\"icon-nav-health\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 10h4l2-5 3 10 2-5h5\"/></symbol><symbol id=\"icon-nav-airlines\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 3h7l7 7-7 7-7-7z\"/><circle cx=\"7\" cy=\"7\" r=\"1.5\"/></symbol><symbol id=\"icon-nav-history\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"M10 6v4l3 2\"/></symbol><symbol id=\"icon-nav-preview\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z\"/><circle cx=\"10\" cy=\"10\" r=\"2.5\"/></symbol><symbol id=\"icon-nav-home\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9.5L10 3.5l7 6\"/><path d=\"M5 8.5V16.5h4v-4h2v4h4V8.5\"/></symbol><symbol id=\"icon-nav-flights\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 12l4-1.5L14 3.5a1.6 1.6 0 0 1 2.3 2.3L9.5 13.5 8 17.5l-1.5-3.5z\"/><path d=\"M6.5 14l-2 2\"/></symbol><symbol id=\"icon-nav-device\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"5\" width=\"10\" height=\"10\" rx=\"2\"/><rect x=\"8\" y=\"8\" width=\"4\" height=\"4\"/><path d=\"M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3\"/></symbol><symbol id=\"icon-nav-display\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"15\" height=\"11\" rx=\"1.5\"/><path d=\"M7 17.5h6\"/><path d=\"M6 11l2.5-3 2 2.5 1.5-1.5 2 2\"/></symbol><symbol id=\"icon-power\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 3v7\"/><path d=\"M6 6a6 6 0 1 0 8 0\"/></symbol><symbol id=\"icon-moon\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 12.5A7 7 0 0 1 7.5 4a7 7 0 1 0 8.5 8.5z\"/></symbol><symbol id=\"icon-sun\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"3.2\"/><path d=\"M10 2.5v2M10 15.5v2M17.5 10h-2M4.5 10h-2M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4M15.3 15.3l-1.4-1.4M6.1 6.1L4.7 4.7\"/></symbol><symbol id=\"icon-infinity\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 10c-1.6-2.4-2.9-3-4.2-3a3 3 0 0 0 0 6c1.3 0 2.6-.6 4.2-3zm0 0c1.6 2.4 2.9 3 4.2 3a3 3 0 0 0 0-6c-1.3 0-2.6.6-4.2 3z\"/></symbol><symbol id=\"icon-bolt\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11 2L4.5 11H10l-1 7L15.5 9H10z\"/></symbol><symbol id=\"icon-check\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 10.5l4 4 8-9\"/></symbol><symbol id=\"icon-copy\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"1.5\"/><path d=\"M7 17h8a2 2 0 0 0 2-2V7\"/></symbol><symbol id=\"icon-refresh\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 10a6 6 0 1 1-2-4.5\"/><path d=\"M16 2.5v4h-4\"/></symbol><symbol id=\"icon-person\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"6.5\" r=\"3.2\"/><path d=\"M3.5 17.5c0-3.4 2.9-5.6 6.5-5.6s6.5 2.2 6.5 5.6\"/></symbol><symbol id=\"icon-search\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8.5\" cy=\"8.5\" r=\"5.5\"/><path d=\"M13.5 13.5L17.5 17.5\"/></symbol><symbol id=\"icon-upload\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 13V3\"/><path d=\"M6 7l4-4 4 4\"/><path d=\"M3.5 13v3a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-3\"/></symbol><symbol id=\"icon-nav-update\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9.5a7 7 0 0 1 11.5-4.5M17 10.5a7 7 0 0 1-11.5 4.5\"/><path d=\"M13 3.5v3h3M7 16.5v-3H4\"/></symbol><symbol id=\"icon-more\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 10h.01M10 10h.01M15.5 10h.01\"/></symbol><symbol id=\"icon-warning\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 3 2.5 16.5h15z\"/><path d=\"M10 8.5v3.5M10 14.3v.01\"/></symbol><symbol id=\"icon-chevron-right\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 5l5 5-5 5\"/></symbol><symbol id=\"icon-eye\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.7 10S4.7 4.2 10 4.2 18.3 10 18.3 10 15.3 15.8 10 15.8 1.7 10 1.7 10z\"/><circle cx=\"10\" cy=\"10\" r=\"2.5\"/></symbol><symbol id=\"icon-chevron-left\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5l-5 5 5 5\"/></symbol><symbol id=\"icon-server\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"15\" height=\"5\" rx=\"1.5\"/><rect x=\"2.5\" y=\"11.5\" width=\"15\" height=\"5\" rx=\"1.5\"/><path d=\"M5.8 6h.01M5.8 14h.01\"/></symbol><symbol id=\"icon-radio\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"1.7\"/><path d=\"M6.5 6.5a5 5 0 0 0 0 7M13.5 6.5a5 5 0 0 1 0 7M4.1 4.1a8.3 8.3 0 0 0 0 11.8M15.9 4.1a8.3 8.3 0 0 1 0 11.8\"/></symbol><symbol id=\"icon-cloud-upload\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5.8 15a3.75 3.75 0 0 1-.5-7.47A5 5 0 0 1 15 8.75 3.2 3.2 0 0 1 14.6 15z\"/><path d=\"M10 13.3V9M8.2 10.7L10 8.8l1.8 1.9\"/></symbol><symbol id=\"icon-pencil\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.5 3.5l3 3L7 16H4v-3z\"/><path d=\"M11.5 5.5l3 3\"/></symbol><symbol id=\"icon-palette\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2.5a7.5 7.5 0 1 0 0 15c1.1 0 1.7-.8 1.4-1.7-.3-.9.2-1.8 1.2-1.8H15a2.5 2.5 0 0 0 2.5-2.5C17.5 6.1 14.2 2.5 10 2.5z\"/><path d=\"M6.5 9.5h.01M9 6.5h.01M12.5 7h.01\"/></symbol><symbol id=\"icon-calendar\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4.5\" width=\"14\" height=\"12.5\" rx=\"2\"/><path d=\"M3 8.5h14M7 2.8v3.4M13 2.8v3.4\"/></symbol><symbol id=\"icon-more-vertical\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 4.5v.01M10 10v.01M10 15.5v.01\"/></symbol><symbol id=\"icon-plus\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 4v12M4 10h12\"/></symbol><symbol id=\"icon-sort\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 5.5h13M3.5 10h9M3.5 14.5h5\"/></symbol><symbol id=\"icon-info\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"7.5\"/><path d=\"M10 9v4.5M10 6.4v.01\"/></symbol><symbol id=\"icon-toast-success\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 10.4l3.2 3.2L15 6.6\"/></symbol><symbol id=\"icon-toast-info\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 9v5.2\"/><path d=\"M10 5.9v.01\"/></symbol><symbol id=\"icon-toast-warning\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 5.2v6\"/><path d=\"M10 14.6v.01\"/></symbol><symbol id=\"icon-toast-error\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8\"/></symbol><symbol id=\"icon-toast-pending\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 6.2V10l2.6 1.7\"/><path d=\"M15.4 8.2A5.6 5.6 0 1 0 15 12.6\"/><path d=\"M15.8 5.2v3.2h-3.2\"/></symbol><symbol id=\"icon-toast-trash\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 6h11M8 6V4.5h4V6M6 6l.7 9.5h6.6L14 6\"/></symbol><symbol id=\"icon-close\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"><path d=\"M5.5 5.5l9 9M14.5 5.5l-9 9\"/></symbol><symbol id=\"icon-picture\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"15\" height=\"13\" rx=\"2\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.5\"/><path d=\"M17.5 13.5l-4.5-4.5-8 7.5\"/></symbol><symbol id=\"icon-picture-add\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"13.5\" height=\"11.5\" rx=\"2\"/><circle cx=\"7\" cy=\"8\" r=\"1.4\"/><path d=\"M16 11l-3.5-3.5L5 14.5\"/><circle cx=\"15\" cy=\"15\" r=\"4.7\" class=\"icon-ko\"/><path d=\"M15 12.4v5.2M12.4 15h5.2\"/></symbol><symbol id=\"icon-picture-edit\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.5\" y=\"3.5\" width=\"13.5\" height=\"11.5\" rx=\"2\"/><circle cx=\"7\" cy=\"8\" r=\"1.4\"/><path d=\"M16 11l-3.5-3.5L5 14.5\"/><circle cx=\"14.8\" cy=\"14.8\" r=\"5.2\" class=\"icon-ko\"/><g transform=\"translate(8.45 8.6) scale(.62)\" stroke-width=\"2.6\"><path d=\"M13.5 3.5l3 3L7 16H4v-3z\"/><path d=\"M11.5 5.5l3 3\"/></g></symbol><symbol id=\"icon-plane\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"0\"><path fill=\"currentColor\" d=\"M18.5 10c0-.7-.6-1.2-1.3-1.2h-4.4L8.6 2.5H6.9l2 6.3H4.6L3 6.8H1.6l1 3.2-1 3.2H3l1.6-2h4.3l-2 6.3h1.7l4.2-6.3h4.4c.7 0 1.3-.5 1.3-1.2z\"/></symbol><symbol id=\"icon-departure\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h16M6 15l12-8M11 7h7v7\"/></symbol><symbol id=\"icon-arrival\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h16M6 5l12 8M18 6v7h-7\"/></symbol><symbol id=\"icon-spark\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z\"/></symbol><symbol id=\"icon-undo\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7.5 5L4 8.5 7.5 12\"/><path d=\"M4 8.5h7.5a4 4 0 0 1 0 8H9\"/></symbol><symbol id=\"icon-shield\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2.5l6 2.2v4.6c0 3.9-2.5 6.7-6 8.2-3.5-1.5-6-4.3-6-8.2V4.7z\"/></symbol><symbol id=\"icon-locate\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"4.5\"/><circle cx=\"10\" cy=\"10\" r=\"1.2\"/><path d=\"M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3\"/></symbol><symbol id=\"icon-star\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2.8l2.1 4.5 4.9.6-3.6 3.4.9 4.9L10 13.7 5.7 16.2l.9-4.9L3 7.9l4.9-.6z\"/></symbol><symbol id=\"icon-chevron-down\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8l5 5 5-5\"/></symbol><symbol id=\"icon-pin\" viewBox=\"0 0 20 20\" fill=\"currentColor\" stroke=\"none\"><path fill-rule=\"evenodd\" d=\"M10 1.2a6.3 6.3 0 0 0-6.3 6.3c0 4.3 5.1 9.6 5.8 10.3a.7.7 0 0 0 1 0c.7-.7 5.8-6 5.8-10.3A6.3 6.3 0 0 0 10 1.2zm0 3.6a2.7 2.7 0 1 1 0 5.4 2.7 2.7 0 0 1 0-5.4z\"/></symbol><symbol id=\"icon-globe\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"7.5\"/><path d=\"M2.5 10h15M10 2.5c2.6 2.8 2.6 12.2 0 15M10 2.5c-2.6 2.8-2.6 12.2 0 15\"/></symbol><symbol id=\"icon-fit\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4\"/></symbol><symbol id=\"icon-sign-out\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3.5H4.5v13H8M13 6.5l3.5 3.5-3.5 3.5M16.5 10H8\"/></symbol><symbol id=\"icon-key\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"6.5\" cy=\"13\" r=\"3.3\"/><path d=\"M9 10.5l7.5-7.5M13.5 6.5l2.5 2.5M11.5 8.5l1.8 1.8\"/></symbol><symbol id=\"icon-settings\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8.2 4.3 L8.6 1.9 L11.4 1.9 L11.8 4.3 L12.8 4.7 L14.7 3.3 L16.7 5.3 L15.3 7.2 L15.7 8.2 L18.1 8.6 L18.1 11.4 L15.7 11.8 L15.3 12.8 L16.7 14.7 L14.7 16.7 L12.8 15.3 L11.8 15.7 L11.4 18.1 L8.6 18.1 L8.2 15.7 L7.2 15.3 L5.3 16.7 L3.3 14.7 L4.7 12.8 L4.3 11.8 L1.9 11.4 L1.9 8.6 L4.3 8.2 L4.7 7.2 L3.3 5.3 L5.3 3.3 L7.2 4.7Z\"/><circle cx=\"10\" cy=\"10\" r=\"2.6\"/></symbol><symbol id=\"icon-logo\" viewBox=\"0 0 32 32\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17 2H10A4 4 0 0 0 6 6V26A4 4 0 0 0 10 30H22A4 4 0 0 0 26 26V15\"/><path d=\"M20.6 14.2C20.6 12.2 18.7 11 16 11C13.2 11 11.4 12.3 11.4 14.4C11.4 16.6 13.6 17.4 16 18.2C18.8 19.1 20.8 20 20.8 22.3C20.8 24.4 18.8 25.6 16 25.6C13.3 25.6 11.4 24.6 11.1 22.4\"/><path class=\"logo-accent\" d=\"M20.8 9.2L28.2 1.8\"/></g></symbol></defs></svg>";
+var MOCKCSS = "/* Mock-only rules: the three new pieces (stage line and bar, stage and check rows, neutral and warning alerts), drawn in Console tokens only.\n * Everything else in these frames is the real stylesheets of companion/static/. */\n[data-ui-lang=\"en\"] [data-lang=\"fr\"], [data-ui-lang=\"fr\"] [data-lang=\"en\"] { display: none !important; }\n.prep-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start; }\n.prep-cols .pair-form { max-width: none; }\n.prep-col > .section-label { margin: 0 0 12px; padding-inline: 0; }\n.prep-prog { display: grid; gap: 8px; }\n.prep-line { display: flex; align-items: center; gap: 8px; margin: 0; min-height: var(--console-control-h); font-size: var(--console-text-size); }\n.prep-line__stage { flex: 1; min-width: 0; font-weight: 600; }\n.prep-line__pct { flex: none; color: color-mix(in srgb, var(--color-text) 70%, transparent); font-size: var(--console-caption-size); }\n.prep-line__pct b { color: var(--color-status-error); font-weight: 600; }\n.num { font-variant-numeric: tabular-nums; }\n.prep-line .dot, .prep-state .dot { width: 8px; height: 8px; margin: 0; flex: none; }\n.dot--run { background: var(--color-accent); }\n.dot--error { background: var(--color-status-error); }\n.prep-bar { height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--color-text) 12%, transparent); }\n.prep-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--color-accent); }\n.prep-prog[data-failed] .prep-bar > i { background: var(--color-status-error); }\n.prep-bar--stripe > i { background: repeating-linear-gradient(135deg, var(--color-accent) 0 8px, color-mix(in srgb, var(--color-accent) 35%, transparent) 8px 16px); background-size: 22.63px 22.63px; animation: prep-stripe 1s linear infinite; }\n@keyframes prep-stripe { to { background-position: 22.63px 0; } }\n@media (prefers-reduced-motion: reduce) { .prep-bar--stripe > i { animation: none; } }\n.prepare-facts--rows { border-top: 0; }\n.prepare-facts--rows .prepare-facts__row { flex-wrap: wrap; align-items: center; min-height: var(--console-row-h); padding: 4px 10px; border-bottom: 0; }\n.prepare-facts--rows .prepare-facts__row:nth-child(even) { background: var(--console-zebra); }\n.prepare-facts--rows dd { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }\n.prep-state { display: inline-flex; align-items: center; gap: 8px; min-width: 9.5rem; }\n.prep-size { color: color-mix(in srgb, var(--color-text) 70%, transparent); font-size: var(--console-caption-size); }\n.prep-check dt { flex: 1; min-width: 0; color: var(--color-text); }\n.prep-res { display: block; color: color-mix(in srgb, var(--color-text) 70%, transparent); font-size: var(--console-caption-size); }\n.prep-check dd .prep-state { min-width: 8.5rem; }\n.prep-check__confirm { flex: 1 0 100%; padding: 2px 0 8px; }\n.prep-confirm { display: flex; align-items: flex-start; gap: 8px; font-size: var(--console-text-size); }\n.dashboard-shell--console .prep-confirm input[type=\"checkbox\"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; accent-color: var(--color-accent); }\n.prep-confirmed { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--color-status-ok-text); }\n.pair-alert--neutral { border-color: var(--console-line-strong); background: var(--console-zebra); }\n.pair-alert--neutral .pair-alert__icon { color: color-mix(in srgb, var(--color-text) 70%, transparent); }\n.pair-alert--warn { border-color: color-mix(in srgb, var(--color-status-warn) 45%, transparent); background: color-mix(in srgb, var(--color-status-warn) 12%, transparent); }\n.pair-alert--warn .pair-alert__icon { color: var(--color-status-warn); }\n.prepare-step[data-step-state=\"done\"][data-tone=\"neutral\"] .prepare-step__badge { background: var(--console-tint); color: var(--color-text); }\n.prepare-step[data-step-state=\"done\"][data-tone=\"neutral\"] .prepare-step__number { display: inline; }\n.prepare-step[data-step-state=\"done\"][data-tone=\"neutral\"] .prepare-step__badge .icon { display: none; }\n.prep-after { margin-top: 18px; }\n.prep-inner { margin: 8px 0; }\n";
+var CROPCSS = ".dashboard-sidebar, .site-header, .page-header { display: none !important; }\n:root, .dashboard-shell--console { --console-sidebar-w: 0px; }\n.page-content { padding-top: 16px !important; }\n";
+
+var NB = ' ';
+var CUR = 'en';
+var S = {
+  en: {
+    page_title: 'Prepare a frame', page_purpose: 'Write a published release to a new frame over USB, then register it.',
+    back_fleet: 'Back to the fleet',
+    step1_done: 'Large frame · fw-v1.4.0', step2_done: 'Frame connected', step3_done: 'Frame prepared and registered',
+    step3_title: 'Check and prepare', check_help: 'The address is read from the chip. Preparing writes the release to the frame and registers it.',
+    fact_chip: 'Chip', fact_type: 'Type', fact_address: 'Address', fact_type_value: 'Large frame',
+    prepare: 'Prepare this frame', retry: 'Try again', back: 'Back',
+    failed_title: 'Not prepared',
+    failed_write: 'Writing to the frame failed. Nothing was registered. Unplug the frame, plug it in again and try again.',
+    failed_verify: 'The frame’s memory does not match the file that was written ({r}). Nothing was registered. Try again.',
+    failed_commit: 'The frame was written but could not be registered. Try again: it will get a new secret.',
+    done_title: 'Frame ready', done_pack: 'Battery pack recorded', pack_value: '10,000 mAh',
+    label_link: 'Print the label', contact_label: 'First contact', contact_not_yet: 'Not yet',
+    another: 'Prepare the next frame', to_fleet: 'Back to the fleet',
+    stage_connect: 'Connecting to the frame', stage_erase: 'Erasing: {r}', stage_write: 'Writing: {r}',
+    stage_write_again: 'Writing again: {r}', stage_verify: 'Verifying: {r}',
+    stage_register: 'Registering the frame on the server', stage_restart: 'Restarting the frame',
+    region_bootloader: 'bootloader', region_partition_table: 'partition table', region_ota_data: 'boot data',
+    region_app: 'application', region_nvs: 'settings area', region_secret: 'secret',
+    region_boot_and_nvs: 'boot data and settings area',
+    short_app: 'app', short_bootloader: 'bootloader', short_partition_table: 'partition_table',
+    row_connect: 'Connection', row_verify: 'Verification', row_register: 'Registration', row_restart: 'Restart',
+    d_erasing: 'erasing', d_again: 'again', d_failed: 'failed', d_waiting: 'waiting',
+    sub_write: 'Keep this tab in front and the cable plugged in.',
+    sub_retry: 'A check found a difference in this region. It is written once more (try 1 of 2). The bar does not go back.',
+    sub_verify: 'The chip computes its own digest of each region and the page compares it.',
+    sub_register: 'Everything written matches. The server is registering the frame.',
+    sub_restart: 'The frame restarts to start the release that was written.',
+    sub_failed_bar: 'The bar stopped where it was. Nothing was hidden or reset.',
+    variant_a: 'Variant A: stage line and bar', variant_b: 'Variant B: stage line, bar and stage list',
+    selftest_title: 'Self-test',
+    selftest_waiting: 'Waiting for the frame to restart and print its self-test…',
+    selftest_waiting_sub: 'Keep the cable plugged in. This takes a few seconds.',
+    selftest_running: 'Self-test running…',
+    selftest_passed: 'Self-test passed', selftest_failed: 'Self-test failed', selftest_skipped: 'Self-test skipped',
+    selftest_failed_text: 'A check did not pass. The frame stays registered; nothing was undone. Run the self-test again, or continue anyway if this is expected (for example no battery on purpose).',
+    selftest_not_reported: 'This release does not report a self-test, so there is nothing to show. The frame was prepared and registered all the same.',
+    selftest_device_lost: 'The frame went quiet before the self-test ended. Press its Reset button to run it again, or skip it.',
+    check_wifi: 'Wi-Fi', check_battery: 'Battery', check_display: 'Display',
+    res_wifi_ok: '12 networks, best -48 dBm', res_wifi_fail: 'No network seen',
+    res_battery_ok: '3840 mV · {v}', verdict_voltage_plausible: 'voltage plausible',
+    res_battery_fail: 'No battery or invalid reading',
+    res_display_ok: 'Answers', res_display_fail: 'Does not answer',
+    verdict_display_unchecked: 'The display cannot be verified on this frame',
+    res_pending: 'Checking…', res_waiting: 'Waiting…', res_none: 'No result',
+    selftest_run_again: 'Run the self-test again', selftest_continue_anyway: 'Continue anyway',
+    selftest_skip: 'Skip', selftest_done: 'Done', selftest_continue: 'Continue',
+    selftest_confirm_help: 'Confirm each failed check to continue.',
+    selftest_confirm_check: 'I know the {c} check failed and this is expected for this frame.',
+    selftest_confirm_btn: 'Confirm: {c}', selftest_confirmed: 'Confirmed',
+    selftest_unchecked_blocks: 'The display could not be verified. The self-test does not count as passed until you run it again or continue anyway.',
+    var_pass: 'Variant A: counts as passed, nothing to confirm (default)', var_block: 'Variant B: treated like a failed check',
+    var_box: 'Variant A: a checkbox per failed check', var_btn: 'Variant B: a confirm button per failed check'
+  },
+  fr: {
+    page_title: 'Préparer un cadre', page_purpose: 'Écrivez une version publiée sur un nouveau cadre par USB, puis enregistrez-le.',
+    back_fleet: 'Retour à la flotte',
+    step1_done: 'Grand cadre · fw-v1.4.0', step2_done: 'Cadre connecté', step3_done: 'Cadre préparé et enregistré',
+    step3_title: 'Vérifiez et préparez', check_help: 'L’adresse est lue sur la puce. La préparation écrit la version sur le cadre et l’enregistre.',
+    fact_chip: 'Puce', fact_type: 'Type de matériel', fact_address: 'Adresse', fact_type_value: 'Grand cadre',
+    prepare: 'Préparer ce cadre', retry: 'Réessayer', back: 'Retour',
+    failed_title: 'Non préparé',
+    failed_write: 'L’écriture sur le cadre a échoué. Rien n’a été enregistré. Débranchez le cadre, rebranchez-le et réessayez.',
+    failed_verify: 'La mémoire du cadre ne correspond pas au fichier écrit ({r}). Rien n’a été enregistré. Réessayez.',
+    failed_commit: 'Le cadre a été écrit mais n’a pas pu être enregistré. Réessayez : il recevra un nouveau secret.',
+    done_title: 'Cadre prêt', done_pack: 'Batterie enregistrée', pack_value: '10 000 mAh',
+    label_link: 'Imprimer l’étiquette', contact_label: 'Premier contact', contact_not_yet: 'Pas encore',
+    another: 'Préparer le cadre suivant', to_fleet: 'Retour à la flotte',
+    stage_connect: 'Connexion au cadre', stage_erase: 'Effacement : {r}', stage_write: 'Écriture : {r}',
+    stage_write_again: 'Nouvelle écriture : {r}', stage_verify: 'Vérification : {r}',
+    stage_register: 'Enregistrement du cadre sur le serveur', stage_restart: 'Redémarrage du cadre',
+    region_bootloader: 'programme de démarrage', region_partition_table: 'table des partitions', region_ota_data: 'données de démarrage',
+    region_app: 'application', region_nvs: 'zone des réglages', region_secret: 'secret',
+    region_boot_and_nvs: 'données de démarrage et zone des réglages',
+    short_app: 'app', short_bootloader: 'bootloader', short_partition_table: 'partition_table',
+    row_connect: 'Connexion', row_verify: 'Vérification', row_register: 'Enregistrement', row_restart: 'Redémarrage',
+    d_erasing: 'effacement', d_again: 'à nouveau', d_failed: 'échec', d_waiting: 'en attente',
+    sub_write: 'Gardez cet onglet au premier plan et le câble branché.',
+    sub_retry: 'Un contrôle a trouvé une différence dans cette zone. Elle est écrite une fois de plus (essai 1 sur 2). La barre ne recule pas.',
+    sub_verify: 'La puce calcule sa propre empreinte de chaque zone et la page la compare.',
+    sub_register: 'Tout ce qui a été écrit correspond. Le serveur enregistre le cadre.',
+    sub_restart: 'Le cadre redémarre pour lancer la version écrite.',
+    sub_failed_bar: 'La barre s’est arrêtée là où elle était. Rien n’est caché ni remis à zéro.',
+    variant_a: 'Variante A : ligne d’étape et barre', variant_b: 'Variante B : ligne d’étape, barre et liste des étapes',
+    selftest_title: 'Autotest',
+    selftest_waiting: 'Attente du redémarrage du cadre et de son autotest…',
+    selftest_waiting_sub: 'Gardez le câble branché. Cela prend quelques secondes.',
+    selftest_running: 'Autotest en cours…',
+    selftest_passed: 'Autotest réussi', selftest_failed: 'Autotest échoué', selftest_skipped: 'Autotest passé',
+    selftest_failed_text: 'Un contrôle n’a pas réussi. Le cadre reste enregistré ; rien n’a été annulé. Relancez l’autotest, ou continuez quand même si c’est voulu (par exemple pas de batterie volontairement).',
+    selftest_not_reported: 'Cette version ne rapporte pas d’autotest, il n’y a donc rien à afficher. Le cadre a quand même été préparé et enregistré.',
+    selftest_device_lost: 'Le cadre s’est tu avant la fin de l’autotest. Appuyez sur son bouton Reset pour le relancer, ou passez cette étape.',
+    check_wifi: 'Wi-Fi', check_battery: 'Batterie', check_display: 'Écran',
+    res_wifi_ok: '12 réseaux, meilleur signal -48 dBm', res_wifi_fail: 'Aucun réseau détecté',
+    res_battery_ok: '3840 mV · {v}', verdict_voltage_plausible: 'tension plausible',
+    res_battery_fail: 'Pas de batterie ou lecture invalide',
+    res_display_ok: 'Répond', res_display_fail: 'Ne répond pas',
+    verdict_display_unchecked: 'L’écran ne peut pas être vérifié sur ce cadre',
+    res_pending: 'Vérification…', res_waiting: 'En attente…', res_none: 'Pas de résultat',
+    selftest_run_again: 'Relancer l’autotest', selftest_continue_anyway: 'Continuer quand même',
+    selftest_skip: 'Passer', selftest_done: 'Terminé', selftest_continue: 'Continuer',
+    selftest_confirm_help: 'Confirmez chaque contrôle échoué pour continuer.',
+    selftest_confirm_check: 'Je sais que le contrôle « {c} » a échoué et que c’est normal pour ce cadre.',
+    selftest_confirm_btn: 'Confirmer : {c}', selftest_confirmed: 'Confirmé',
+    selftest_unchecked_blocks: 'L’écran n’a pas pu être vérifié. L’autotest ne compte pas comme réussi tant que vous ne le relancez pas ou ne continuez pas quand même.',
+    var_pass: 'Variante A : compte comme réussi, rien à confirmer (par défaut)', var_block: 'Variante B : traité comme un contrôle échoué',
+    var_box: 'Variante A : une case à cocher par contrôle échoué', var_btn: 'Variante B : un bouton de confirmation par contrôle échoué'
+  }
+};
+/* Strings added or changed for the Console drawing. */
+Object.assign(S.en, {
+  step1_title: 'Hardware type and release', step2_title: 'Plug in the frame',
+  step1_help: 'Choose the hardware type of the frame and the release to write to it.',
+  type_label: 'Hardware type', release_label: 'Release', continue_btn: 'Continue',
+  type_option: 'Large frame – 10,000 mAh battery pack',
+  unsupported_title: 'This browser cannot reach a USB port.',
+  unsupported_text: 'This browser cannot flash a frame: it has no Web Serial, which is how the page talks to the USB port. Use desktop Chrome or Edge. Other browsers have not been tested.',
+  nav_admin: 'Admin', nav_fleet: 'Fleet', nav_users: 'Users', nav_editor: 'Editor', nav_activity: 'Activity',
+  nav_policy: 'Release policy', nav_system: 'System', nav_mine: 'My frames', nav_account: 'Account', nav_signout: 'Sign out',
+  d_erasing: 'Erasing', d_again: 'Writing again', d_failed: 'Failed', d_waiting: 'Waiting',
+  d_done: 'Done', d_writing: 'Writing', d_progress: 'In progress',
+  ck_ok: 'Passed', ck_fail: 'Failed', ck_wait: 'Waiting', ck_run: 'Checking', ck_neutral: 'Not verifiable', ck_none: 'No result',
+  col_a: 'Variant A: stage line and bar', col_b: 'Variant B: stage line, bar and stage list'
+});
+Object.assign(S.fr, {
+  step1_title: 'Type de matériel et version', step2_title: 'Branchez le cadre',
+  step1_help: 'Choisissez le type de matériel du cadre et la version à y écrire.',
+  type_label: 'Type de matériel', release_label: 'Version', continue_btn: 'Continuer',
+  type_option: 'Grand cadre – batterie de 10 000 mAh',
+  unsupported_title: 'Ce navigateur ne peut pas atteindre un port USB.',
+  unsupported_text: 'Ce navigateur ne peut pas installer un cadre : il n’a pas Web Serial, qui permet à la page de parler au port USB. Utilisez Chrome ou Edge sur ordinateur. Les autres navigateurs n’ont pas été testés.',
+  nav_admin: 'Admin', nav_fleet: 'Flotte', nav_users: 'Utilisateurs', nav_editor: 'Éditeur', nav_activity: 'Activité',
+  nav_policy: 'Politique de version', nav_system: 'Système', nav_mine: 'Mes cadres', nav_account: 'Compte', nav_signout: 'Se déconnecter',
+  d_erasing: 'Effacement', d_again: 'Nouvelle écriture', d_failed: 'Échec', d_waiting: 'En attente',
+  d_done: 'Terminé', d_writing: 'Écriture', d_progress: 'En cours',
+  ck_ok: 'Réussi', ck_fail: 'Échec', ck_wait: 'En attente', ck_run: 'Vérification', ck_neutral: 'Non vérifiable', ck_none: 'Pas de résultat',
+  col_a: 'Variante A : ligne d’étape et barre', col_b: 'Variante B : ligne d’étape, barre et liste des étapes'
+});
+function frfix(s) { return s.replace(/ ([:;?!»%])/g, NB + '$1').replace(/« /g, '«' + NB); }
+Object.keys(S.fr).forEach(function (k) { S.fr[k] = frfix(S.fr[k]); });
+function T(k, v) {
+  var s = S[CUR][k];
+  if (s === undefined) s = S.en[k];
+  if (v !== undefined) s = s.replace('{r}', v).replace('{c}', v).replace('{v}', v);
+  return s;
+}
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function pctText(n) { return n + (CUR === 'fr' ? NB + '%' : '%'); }
+function kbText(n) {
+  var s = String(n);
+  if (n >= 1000) s = s.replace(/(\d)(\d{3})$/, CUR === 'fr' ? '$1 $2' : '$1,$2');
+  return s + NB + (CUR === 'fr' ? 'ko' : 'kB');
+}
+
+/* ---------- the real page, in a frame of its own ----------
+ * Every mock is an iframe whose document links the real stylesheets of companion/static/ in the order the page
+ * does, so the viewport width (and the 960px floor of the Console) is the frame's own width. */
+var STATIC = '../../../../../companion/static/';
+var SHEETS = ['style.css', 'style-c-console.css', 'style-c-lists.css', 'style-home.css', 'style-flights.css', 'style-airlines.css',
+  'style-place.css', 'style-display.css', 'style-admin.css', 'style-console.css', 'style-console-lists.css'];
+var UI = { theme: 'auto', lang: 'en' };
+var FRAMES = [];
+
+function ico(id, size, cls) {
+  return '<svg class="icon' + (cls ? ' ' + cls : '') + '" width="' + size + '" height="' + size + '" aria-hidden="true" focusable="false"><use href="#icon-' + id + '"></use></svg>';
+}
+function btn(label, kind, extra) { return '<button type="button" class="btn btn--' + kind + '"' + (extra || '') + '>' + label + '</button>'; }
+function link(label, kind, href) { return '<a class="btn btn--' + kind + '" href="' + (href || '#') + '">' + label + '</a>'; }
+function badge(n) { return '<span class="prepare-step__badge" aria-hidden="true"><span class="prepare-step__number">' + n + '</span>' + ico('check', 16) + '</span>'; }
+function stepLi(o) {
+  var cur = o.state === 'current';
+  return '<li class="pair-step prepare-step" data-prepare-step="' + o.name + '"' + (cur ? ' aria-current="step"' : '') + ' data-reached="true" data-step-state="' + o.state + '"' +
+    (o.tone ? ' data-tone="' + o.tone + '"' : '') + '>' + badge(o.n) +
+    '<div class="prepare-step__content"><h2 class="pair-step__title">' + o.title + '</h2><p class="prepare-step__done">' + (o.done || '') + '</p><div class="prepare-step__body">' + (o.body || '') + '</div></div></li>';
+}
+function stepsOl(items) { return '<ol class="pair-steps">' + items.join('') + '</ol>'; }
+/* The Console alert pattern is the page's pair-alert; the neutral and warning kinds only change its colours. */
+function alertBox(title, text, kind) {
+  var icon = kind === 'neutral' ? 'info' : kind === 'warn' ? 'warning' : 'toast-error';
+  return '<div class="pair-alert' + (kind ? ' pair-alert--' + kind : '') + '" role="alert">' + ico(icon, 20, 'pair-alert__icon') +
+    '<div class="pair-alert__text">' + (title ? '<p class="field-error pair-alert__title">' + title + '</p>' : '') + '<p class="text-label">' + text + '</p></div></div>';
+}
+/* A state is words plus a dot: kind is ok, run, error, warn or off. */
+function dotWord(kind, word) { return '<span class="prep-state"><i class="dot dot--' + kind + '"></i><span>' + word + '</span></span>'; }
+function factRow(name, valueHtml, extra) {
+  return '<div class="prepare-facts__row"><dt>' + name + '</dt><dd>' + valueHtml + '</dd>' + (extra || '') + '</div>';
+}
+function facts(rows, flat) { return '<dl class="prepare-facts' + (flat ? ' prepare-facts--rows' : '') + '">' + rows.join('') + '</dl>'; }
+
+function frameDone(o) {
+  o = o || {};
+  return '<section class="prepare-done" aria-labelledby="done-t"><div class="prepare-done__head">' + badge('') + '<h2 class="pair-step__title" id="done-t">' + T('done_title') + '</h2></div>' +
+    '<p class="text-label"><span>' + T('done_pack') + '</span> <span>' + T('pack_value') + '</span></p>' +
+    '<p class="prepare-contact"><span>' + T('contact_label') + '</span> <span>' + T('contact_not_yet') + '</span></p>' + (o.middle || '') +
+    '<div class="prepare-actions">' + link(T('label_link'), 'primary') + btn(T('another'), 'secondary') + link(T('to_fleet'), 'secondary', '/fleet') + '</div></section>';
+}
+function card(inner, failed) {
+  return '<div class="pair-form pair-card" id="prepare"' + (failed ? ' data-state="failed"' : '') + '><div class="pair-card__main">' + inner + '</div></div>';
+}
+
+/* ---------- the shell of a Console page ---------- */
+function sidebar() {
+  var item = function (icon, label, cur, extra) {
+    return '<a class="sidebar-link' + (cur ? ' sidebar-link--active' : '') + (extra || '') + '" href="#"' + (cur ? ' aria-current="page"' : '') + '>' + ico(icon, 20, 'sidebar-link__icon') + label + '</a>';
+  };
+  return '<aside class="dashboard-sidebar"><span class="brand">' + ico('logo', 28, 'logo-mark') + '<span class="site-title sidebar-title">SkyPane</span></span>' +
+    '<nav class="sidebar-nav" aria-label="Primary navigation"><div class="nav-group nav-group--console"><span class="nav-group__label text-label">' + T('nav_admin') + '</span>' +
+    item('device', T('nav_fleet'), true) + item('corroboration', T('nav_users')) + '</div><div class="nav-group">' +
+    item('nav-airlines', T('nav_editor')) + item('nav-history', T('nav_activity')) + item('nav-update', T('nav_policy')) + item('nav-health', T('nav_system')) +
+    '</div><div class="nav-group">' + item('chevron-left', T('nav_mine'), false, ' sidebar-link--to-personal') + item('person', T('nav_account')) + '</div></nav>' +
+    '<div class="sidebar-footer"><form class="logout-form"><button type="button">' + T('nav_signout') + '</button></form></div></aside>';
+}
+function consoleShell(inner) {
+  return '<div class="dashboard-shell dashboard-shell--console">' + sidebar() +
+    '<header class="site-header"><span class="brand">' + ico('logo', 28, 'logo-mark') + '<span class="site-title">SkyPane</span></span></header>' +
+    '<main class="page-content dashboard-main" id="main-content"><div class="page-header"><h1 class="page-title">' + T('page_title') + '</h1><p class="page-header__purpose text-body">' + T('page_purpose') + '</p></div>' +
+    inner + '<span id="mock-end"></span></main></div>';
+}
+function cols(items) {
+  return '<div class="prep-cols">' + items.map(function (x) { return '<div class="prep-col">' + (x[0] ? '<p class="section-label">' + x[0] + '</p>' : '') + x[1] + '</div>'; }).join('') + '</div>';
+}
+function langs(fn) { return ['en', 'fr'].map(function (l) { CUR = l; return '<div data-lang="' + l + '">' + fn() + '</div>'; }).join(''); }
+
+/* ---------- mounting ---------- */
+function frameDoc(body, o) {
+  var links = SHEETS.map(function (s) { return '<link rel="stylesheet" href="' + STATIC + s + '">'; }).join('');
+  return '<!doctype html><html lang="' + UI.lang + '" data-ui-theme="' + UI.theme + '" data-ui-lang="' + UI.lang + '"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' + links + '<style>' + MOCKCSS + (o.crop ? CROPCSS : '') + '</style></head>' +
+    '<body>' + SPRITE + body + '</body></html>';
+}
+function fit(ifr) {
+  try {
+    var d = ifr.contentDocument, ends = d.querySelectorAll('[id="mock-end"]'), h = 0;
+    ends.forEach(function (e) { var b = e.getBoundingClientRect().bottom; if (b > h) h = b; });
+    if (!ends.length) return;
+    h = Math.ceil(h + d.defaultView.scrollY) + 40;
+    ifr.style.height = Math.max(h, ifr.dataset.crop ? 120 : 640) + 'px';
+  } catch (e) { /* a frame that is not readable keeps its height */ }
+}
+function mount(el, bodyHtml, o) {
+  o = o || {};
+  var vp = +el.dataset.viewport, ifr = document.createElement('iframe');
+  ifr.className = 'mockframe';
+  ifr.title = (el.dataset.state || 'mock') + ' ' + vp + ' px';
+  ifr.style.width = vp + 'px';
+  ifr.style.height = '640px';
+  ifr.dataset.vp = vp;
+  if (o.crop) ifr.dataset.crop = '1';
+  ifr.srcdoc = frameDoc(bodyHtml, o);
+  ifr.addEventListener('load', function () { fit(ifr); });
+  var holder = el;
+  if (o.crop) {
+    holder = document.createElement('div');
+    holder.className = 'crop';
+    el.replaceChildren(holder);
+  } else el.replaceChildren();
+  holder.appendChild(ifr);
+  FRAMES.push(ifr);
+}
+function eachFrame(fn) {
+  FRAMES.forEach(function (f) { try { fn(f.contentDocument.documentElement, f); } catch (e) { /* not loaded yet */ } });
+}
+
+/* ---------- the switches at the top of the page ---------- */
+var OPT = {};
+function wireToggles(renderAll) {
+  var r = document.documentElement;
+  r.setAttribute('data-ui-lang', 'en');
+  function group(sel, fn) {
+    document.querySelectorAll(sel + ' button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        fn(b);
+        document.querySelectorAll(sel + ' button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    });
+  }
+  group('#theme', function (b) {
+    UI.theme = b.dataset.t;
+    r.setAttribute('data-ui-theme', UI.theme);
+    eachFrame(function (root) { root.setAttribute('data-ui-theme', UI.theme); });
+  });
+  group('#lang', function (b) {
+    UI.lang = b.dataset.l;
+    r.setAttribute('data-ui-lang', UI.lang);
+    r.lang = UI.lang;
+    eachFrame(function (root, f) { root.setAttribute('data-ui-lang', UI.lang); root.lang = UI.lang; fit(f); });
+  });
+  document.querySelectorAll('.opt').forEach(function (g) {
+    var key = g.dataset.opt;
+    OPT[key] = g.querySelector('button[aria-pressed="true"]').dataset.v;
+    g.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        OPT[key] = b.dataset.v;
+        g.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        renderAll();
+      });
+    });
+  });
+}
+function stringsTable(keys) {
+  var rows = keys.map(function (k) {
+    return '<tr><td><code>' + k + '</code></td><td>' + S.en[k] + '</td><td>' + S.fr[k] + '</td></tr>';
+  }).join('');
+  return '<table class="map"><thead><tr><th>Message id</th><th>English</th><th>Français</th></tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
+/* ---------- progress mockup: step 3 ---------- */
+var ROWS = [
+  { id: 'connect', lk: 'row_connect' },
+  { id: 'bootloader', r: 'bootloader', kb: 18 },
+  { id: 'partition_table', r: 'partition_table', kb: 3 },
+  { id: 'ota_data', r: 'ota_data', kb: 8 },
+  { id: 'app', r: 'app', kb: 1950 },
+  { id: 'nvs', r: 'nvs', kb: 24 },
+  { id: 'secret', r: 'secret', kb: 4 },
+  { id: 'verify', lk: 'row_verify' },
+  { id: 'register', lk: 'row_register' },
+  { id: 'restart', lk: 'row_restart' }
+];
+/* cur: the row in progress; fail: the row that failed; pct: the bar; stage: stage line key and region; d: detail on the current row */
+var ST = {
+  'idle': { cur: -1 },
+  'erase-app': { cur: 4, pct: 1, stage: ['stage_erase', 'app'], d: 'd_erasing', sub: 'sub_write' },
+  'write-app-mid': { cur: 4, pct: 57, stage: ['stage_write', 'app'], d: '57', sub: 'sub_write' },
+  'retry-app': { cur: 4, pct: 100, stage: ['stage_write_again', 'app'], d: 'd_again', sub: 'sub_retry' },
+  'verify-app': { cur: 7, pct: 100, stage: ['stage_verify', 'app'], sub: 'sub_verify', closing: true },
+  'register': { cur: 8, pct: 100, stage: ['stage_register'], sub: 'sub_register', closing: true },
+  'restart': { cur: 9, pct: 100, stage: ['stage_restart'], sub: 'sub_restart', closing: true },
+  'failed-write-app': { fail: 4, pct: 38, stage: ['stage_write', 'app'], alert: 'failed_write' },
+  'failed-verify-app': { fail: 7, pct: 100, stage: ['stage_verify', 'app'], alert: 'failed_verify', region: 'app' },
+  'failed-commit': { fail: 8, pct: 100, stage: ['stage_register'], alert: 'failed_commit' },
+  'write-settings': { cur: 5, pct: 99, stage: ['stage_write', 'nvs'], d: 'd_waiting', sub: 'sub_write' }
+};
+
+function rowLabel(row, o) {
+  if (row.lk) return T(row.lk);
+  if (row.id === 'ota_data' && o.sixth === 'fold') return cap(T('region_boot_and_nvs'));
+  return cap(T('region_' + row.r));
+}
+function rowStatus(i, d, o, st) {
+  if (st === 'retry-app' && (i === 5 || i === 6)) return 'done';
+  if (st === 'write-settings' && o.sixth === 'fold') return i === 3 ? 'cur' : i < 3 || i === 4 ? 'done' : 'later';
+  if (st === 'write-settings' && o.sixth === 'bar') return i < 4 ? 'done' : i === 4 ? 'cur' : 'later';
+  if (d.fail !== undefined) return i < d.fail ? 'done' : i === d.fail ? 'fail' : 'later';
+  if (d.cur === undefined || d.cur < 0) return i === 0 ? 'done' : 'later';
+  return i < d.cur ? 'done' : i === d.cur ? 'cur' : 'later';
+}
+/* The stage list is a run of key-value rows: the region on the left, its size and its state (a dot and a word) on the right. */
+function stageList(st, o) {
+  var d = ST[st], out = [];
+  ROWS.forEach(function (row, i) {
+    if (row.id === 'nvs' && o.sixth !== 'own') return;
+    var s = rowStatus(i, d, o, st), word, kind;
+    if (s === 'done') { kind = 'ok'; word = T('d_done'); }
+    else if (s === 'fail') { kind = 'error'; word = T('d_failed'); }
+    else if (s === 'cur') {
+      kind = 'run';
+      if (st === 'write-settings' && o.sixth === 'bar') word = T('d_writing') + ' ' + pctText(100);
+      else if (/^\d+$/.test(d.d || '')) word = T('d_writing') + ' ' + pctText(+d.d);
+      else word = d.d ? T(d.d) : T('d_progress');
+    } else { kind = 'off'; word = T('d_waiting'); }
+    var size = row.kb ? '<span class="prep-size num">' + kbText(row.kb) + '</span>' : '';
+    out.push('<div class="prepare-facts__row"' + (s === 'cur' ? ' aria-current="step"' : '') + '><dt>' + rowLabel(row, o) + '</dt><dd>' + size + dotWord(kind, word) + '</dd></div>');
+  });
+  return '<dl class="prepare-facts prepare-facts--rows prep-stages">' + out.join('') + '</dl>';
+}
+function stageLine(st, o) {
+  var d = ST[st], key = d.stage[0], reg = d.stage[1], r = '';
+  if (st === 'write-settings') {
+    if (o.sixth === 'fold') r = T('region_boot_and_nvs');
+    else if (o.sixth === 'bar') r = T('region_app');
+    else r = T('region_nvs');
+  } else if (reg) r = T('region_' + reg);
+  return T(key, r);
+}
+/* The stage line (a dot, the stage in words, the share), one flat bar and the sentence under it. */
+function progressBlock(st, variant, o) {
+  var d = ST[st], failed = d.fail !== undefined, stripe = d.closing && o.closing === 'stripe';
+  var right = stripe ? '' : (failed ? '<b>' + T('d_failed') + '</b> · ' : '') + pctText(d.pct);
+  var aria = stripe ? '' : ' aria-valuenow="' + d.pct + '"';
+  var bar = '<div class="prep-bar' + (stripe ? ' prep-bar--stripe' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + aria + '><i style="width:' + (stripe ? 100 : d.pct) + '%"></i></div>';
+  var sub = failed ? T('sub_failed_bar') : T(d.sub);
+  return '<div class="prep-prog"' + (failed ? ' data-failed' : '') + '><p class="prep-line"><i class="dot dot--' + (failed ? 'error' : 'run') + '"></i><span class="prep-line__stage">' + stageLine(st, o) +
+    '</span><span class="prep-line__pct num">' + right + '</span></p>' + bar + '<p class="text-label">' + sub + '</p>' + (variant === 'B' ? stageList(st, o) : '') + '</div>';
+}
+function idleBody(variant, o) {
+  var rows = facts([
+    factRow(T('fact_chip'), '<span>ESP32-S3</span>'),
+    factRow(T('fact_type'), '<span>' + T('fact_type_value') + '</span>'),
+    factRow(T('fact_address'), '<output class="prepare-address mono">&lt;board address&gt;</output>')]);
+  var prev = variant === 'B' ? stageList('idle', o) : '';
+  return '<div class="prepare-review"><p class="text-label">' + T('check_help') + '</p>' + rows + '</div>' + prev +
+    '<div class="prepare-actions">' + btn(T('prepare'), 'primary') + btn(T('back'), 'ghost') + '</div>';
+}
+function alertText(d, o) {
+  var key = d.alert, r = '';
+  if (d.region) r = o.names === 'plain' ? T('region_' + d.region) : T('short_' + d.region);
+  return alertBox(T('failed_title'), T(key, r));
+}
+function step3(st, variant, o) {
+  var d = ST[st], failed = d.fail !== undefined, body;
+  if (st === 'idle') body = idleBody(variant, o);
+  else body = progressBlock(st, variant, o) + (failed ? alertText(d, o) + '<div class="prepare-actions">' + btn(T('retry'), 'secondary') + btn(T('back'), 'ghost') + '</div>' : '');
+  return stepLi({ name: 'check', n: 3, state: 'current', title: T('step3_title'), body: body });
+}
+function prepareCard(st, variant, o) {
+  var failed = ST[st] && ST[st].fail !== undefined;
+  return card(stepsOl([
+    stepLi({ name: 'type', n: 1, state: 'done', title: T('step1_title'), done: T('step1_done') }),
+    stepLi({ name: 'port', n: 2, state: 'done', title: T('step2_title'), done: T('step2_done') }),
+    step3(st, variant, o)
+  ]), failed);
+}
+/* The page as it is when the browser has no Web Serial: step 1 with its controls off and the alert. */
+function unsupportedCard() {
+  var pick = '<div class="modal__field"><label>' + T('type_label') + '</label><select disabled><option>' + T('type_option') + '</option></select></div>' +
+    '<div class="modal__field"><label>' + T('release_label') + '</label><select disabled><option>fw-v1.4.0</option></select></div>';
+  var body = '<p class="text-label">' + T('step1_help') + '</p>' + pick + alertBox(T('unsupported_title'), T('unsupported_text')) +
+    '<div class="prepare-actions">' + btn(T('continue_btn'), 'primary', ' disabled') + '</div>';
+  return card(stepsOl([stepLi({ name: 'type', n: 1, state: 'current', title: T('step1_title'), body: body })]), true);
+}
+function renderProgress(el, o) {
+  var st = el.dataset.state, vp = el.dataset.viewport, variant = el.dataset.variant || 'A', crop = !!el.hasAttribute('data-crop');
+  CUR = 'en';
+  var body = langs(function () {
+    if (st === 'unsupported') return consoleShell(unsupportedCard());
+    if (variant === 'AB') return consoleShell(cols([[T('col_a'), prepareCard(st, 'A', o)], [T('col_b'), prepareCard(st, 'B', o)]]));
+    return consoleShell(prepareCard(st, variant, o));
+  });
+  mount(el, body, { crop: crop });
+}
+function boxOptions(el, o) {
+  var c = {};
+  for (var k in o) c[k] = o[k];
+  if (el.dataset.sixth) c.sixth = el.dataset.sixth;
+  if (el.dataset.closing) c.closing = el.dataset.closing;
+  return c;
+}
+function renderAll() {
+  FRAMES.length = 0;
+  document.querySelectorAll('[data-render="progress"]').forEach(function (el) { renderProgress(el, boxOptions(el, OPT)); });
+}
+
+document.getElementById('strings').innerHTML = stringsTable(['stage_connect', 'stage_erase', 'stage_write', 'stage_write_again', 'stage_verify', 'stage_register', 'stage_restart', 'region_bootloader', 'region_partition_table', 'region_ota_data', 'region_app', 'region_nvs', 'region_secret', 'region_boot_and_nvs', 'row_connect', 'row_verify', 'row_register', 'row_restart', 'd_erasing', 'd_again', 'd_writing', 'd_progress', 'd_done', 'd_failed', 'd_waiting', 'sub_write', 'sub_retry', 'sub_verify', 'sub_register', 'sub_restart', 'sub_failed_bar']);
+wireToggles(renderAll);
+renderAll();
+
+})();
+</script>
