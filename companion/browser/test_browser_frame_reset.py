@@ -285,12 +285,16 @@ def test_typed_address_gate_the_control_stays_off_until_the_address_is_typed_bac
                   "aa:bb:cc:00:00:04", fx.MAC_OWNED, "garbage"):
         _type_back(rig, wrong)
         assert page.locator("#prepare-go").is_disabled(), wrong
+        assert page.locator("#prepare-confirm-match").is_hidden(), wrong
+        assert page.locator("#prepare-confirm-help").is_visible(), wrong
         assert fp.chip_snapshot(page)["writes"] == [], "nothing is written before it matches"
     for right in (fx.MAC_PENDING, fx.MAC_PENDING.upper(), fx.MAC_PENDING.replace(":", ""),
                   fx.MAC_PENDING.replace(":", "-"), "  %s  " % fx.MAC_PENDING.upper(),
                   fx.MAC_PENDING.replace(":", " ")):
         _type_back(rig, right)
         assert page.locator("#prepare-go").is_enabled(), right
+        assert page.locator("#prepare-confirm-match").is_visible(), right
+        assert page.locator("#prepare-confirm-help").is_hidden(), right
     _type_back(rig, fx.MAC_PENDING + "0")
     assert page.locator("#prepare-go").is_disabled(), "a wrong character disables it again"
     assert fp.chip_snapshot(page)["writes"] == []
