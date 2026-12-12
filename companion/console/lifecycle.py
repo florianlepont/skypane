@@ -419,7 +419,8 @@ def _event(conn, row):
             conn, row["target_type"], row["target_id"]),
         target_id=None if row["target_id"] is None else str(row["target_id"]),
         outcome=str(row["outcome"]), source_ip=row["source_ip"],
-        note=_co_manager_note(conn, row))
+        note=_co_manager_note(conn, row),
+        checks=audit_page.checks_from_detail(str(row["action"]), row["detail"]))
 
 
 def _searched(conn, category, query, requested_page):
