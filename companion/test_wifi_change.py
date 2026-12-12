@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""A frame's "Change Wi-Fi" request over real HTTP: the row on Frame
+settings and in the Console in English and French, who may make and cancel
+a request, where each person is sent back, that a frame whose firmware cannot
+open its setup page refuses the request, and the audit rows.
+"""
+import json
+import os
+
+import pytest
+
+import fleet_console_support as fx
+import update_settings_support as uss
+
+from server import fleet_db, wifi_setup_request
+
+PAGE = "/frame-settings"
+ASK = "/wifi-change"
+CANCEL = "/wifi-change/cancel"
+CAPABLE = "fw-v1.3.0"
+
+
+@pytest.fixture
+def rig(tmp_path):
+    built = uss.build(tmp_path)
+    built.write_report({uss.OWNED_MAC: (CAPABLE, [])})
+    yield built
+    built.server.stop()
+
+
+def _pending(rig):
+    return wifi_setup_request.read(rig.frame_dir)
+
+
+def _audit_rows(rig):
+    conn = fleet_db.connect(rig.state_dir)
+    try:
+        rows = conn.execute(
+            "SELECT action, target_id, outcome, actor_label FROM audit_log "
+            "WHERE action LIKE 'device.wifi_change%' ORDER BY id").fetchall()
+    finally:
+        conn.close()
+    return [tuple(r) for r in rows]
+
+
+def test_frame_settings_shows_one_change_row_in_a_wifi_group(rig):
+    _status, _headers, body = rig.get("owner", rig.path(PAGE))
+    assert 'class="group-block wifi-change"' in body
+    assert "Change Wi-Fi" in body
+    assert 'action="%s"' % rig.path(ASK) in body
+    assert "Pending" not in body
+
+
+def test_frame_settings_speaks_french(rig):
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert "Changer de Wi-Fi" in body
+    rig.post("owner", rig.path(ASK), {})
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert "Changement demandé" in body
+    assert "En attente" in body
+    assert "Annuler la demande" in body
+    assert "Suivez alors les instructions sur le cadre." in body
+
+
+@pytest.mark.parametrize("who", ["owner", "co", "admin"])
+def test_everyone_who_can_reach_the_frame_can_ask_and_cancel(rig, who):
+    status, headers, _body = rig.post(who, rig.path(ASK), {})
+    assert (status, headers["Location"]) == (303, rig.path(PAGE))
+    assert _pending(rig) is not None
+    _status, _headers, body = rig.get(who, rig.path(PAGE))
+    assert "Change requested" in body
+    assert 'action="%s"' % rig.path(CANCEL) in body
+    status, headers, _body = rig.post(who, rig.path(CANCEL), {})
+    assert (status, headers["Location"]) == (303, rig.path(PAGE))
+    assert _pending(rig) is None
+
+
+def test_the_request_records_who_asked_and_is_audited(rig):
+    rig.post("co", rig.path(ASK), {})
+    assert _pending(rig).requested_by == uss.CO_EMAIL
+    rig.post("co", rig.path(CANCEL), {})
+    rig.post("co", rig.path(CANCEL), {})
+    assert _audit_rows(rig) == [
+        ("device.wifi_change_request", rig.device_id, "ok", uss.CO_EMAIL),
+        ("device.wifi_change_cancel", rig.device_id, "ok", uss.CO_EMAIL),
+    ]
+
+
+def test_a_stranger_changes_nothing(rig):
+    unknown = rig.get("stranger", "/no-such-page-anywhere")
+    status, _headers, body = rig.post("stranger", rig.path(ASK), {})
+    assert (status, body) == (unknown[0], unknown[2])
+    assert _pending(rig) is None
+
+
+def test_a_post_without_the_anti_forgery_token_is_refused(rig):
+    from urllib.parse import urlencode
+    import companion_app_server as cas
+    status, _headers, _body = cas.http_request(
+        rig.server.url(rig.path(ASK)), "POST", data=urlencode({}).encode(),
+        cookie=rig.cookies["owner"])
+    assert status == 403
+    assert _pending(rig) is None
+
+
+def test_an_older_firmware_cannot_be_asked(rig):
+    rig.write_report({uss.OWNED_MAC: (uss.OLD, [])})
+    _status, _headers, body = rig.get("owner", rig.path(PAGE))
+    assert "This frame needs a firmware update first." in body
+    assert 'action="%s"' % rig.path(ASK) not in body
+    rig.post("owner", rig.path(ASK), {})
+    assert _pending(rig) is None
+    assert _audit_rows(rig)[-1][2] == "denied"
+
+
+def test_the_console_row_leads_the_frame_section_and_returns_there(rig):
+    fleet = "/fleet?frame=%s" % rig.device_id
+    _status, _headers, body = rig.get("admin", fleet)
+    section = body[body.index("fleet-block--options"):]
+    assert section.index("wifi-change-option") < section.index("Reset settings")
+    status, headers, _body = rig.post("admin", rig.path(ASK), {"from": "console"})
+    assert (status, headers["Location"]) == (303, fleet)
+    _status, _headers, body = rig.get("admin", fleet, lang="fr")
+    assert "Demandé par %s" % fx.ADMIN_EMAIL in body
+    assert "Annuler la demande" in body
+    status, headers, _body = rig.post("admin", rig.path(CANCEL), {"from": "console"})
+    assert (status, headers["Location"]) == (303, fleet)
+    assert _pending(rig) is None
+
+
+def test_only_an_administrator_is_sent_back_to_the_console(rig):
+    status, headers, _body = rig.post("owner", rig.path(ASK), {"from": "console"})
+    assert (status, headers["Location"]) == (303, rig.path(PAGE))
+
+
+def test_the_request_file_holds_no_network_detail(rig):
+    rig.post("owner", rig.path(ASK), {"ssid": "Home", "password": "hunter22"})
+    with open(os.path.join(rig.frame_dir, wifi_setup_request.FILE_NAME)) as fh:
+        stored = json.load(fh)
+    assert set(stored) == {"requested_at", "requested_by"}

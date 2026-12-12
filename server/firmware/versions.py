@@ -59,6 +59,24 @@ def parse_version(text: object) -> tuple[int, int, int] | None:
     return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
 
 
+# What a firmware can do, by the first release that does it. The server
+# sends a device field or shows a hint only to a firmware at or above the
+# version named here (bench builds of the same number included).
+# wifi_setup: the frame opens its own access point and setup page, and
+# answers the display response's `wifi_setup` request.
+CAPABILITIES = {
+    "wifi_setup": "fw-v1.3.0",
+}
+
+
+def has_capability(fw_version: object, name: str) -> bool:
+    """True when `fw_version` is at or above the first release with
+    capability `name`. False for an unknown capability or an unparsable
+    version -- never raises."""
+    since = CAPABILITIES.get(name)
+    return since is not None and at_or_above_floor(fw_version, since)
+
+
 def at_or_above_floor(version: object, floor: object) -> bool:
     """False for anything unparsable on either side -- never raises."""
     parsed_version = parse_version(version)

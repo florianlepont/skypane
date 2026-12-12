@@ -352,6 +352,11 @@ Pause, Stop promotion, the Critical and Paused chips and every button colour exa
   compact section: the owner with Reassign, the co-managers and one Add control (no helper
   sentences; the long wording lives in the confirmation dialogs). The personal side's access list
   (the Access group on Frame settings) is a separate surface.
+- **Change Wi-Fi** (`pages/wifi_change_card.py`): on Frame settings a "Wi-Fi" group after the Frame
+  group with one icon row (`icon-radio`, chevron) that posts; once asked, a status row ("Change
+  requested", the next check-in time, a "Pending" pill) and a centred "Cancel the request" row. A
+  firmware that cannot open its setup page shows the row with its reason and no action. In the
+  Console it is the first row of the Frame section, a secondary button with no dialog.
 - **Frame section** (`pages/fleet_options.py`, after Access, one group of rows, every frame): key,
   one short description and a secondary button per row (30px in the Console, 76px wide at least,
   text centred; the danger variant is outlined red): Reset settings ("Reset…", puts the wake
