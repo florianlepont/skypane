@@ -5,6 +5,7 @@ allow-lists, the throttles that are consulted before the database is opened,
 and the guarantee that no secret reaches storage or output."""
 import hashlib
 import json
+import pathlib
 import sqlite3
 import urllib.parse
 
@@ -31,8 +32,10 @@ CANARY = "".join(["CANARY", "-", "zq", "7x", "-", "no", "where"])
 def _english_and_fresh_throttle():
     prefs.set_request_prefs(lang="en")
     console_prepare.THROTTLE.reset()
+    console_prepare.SELFTEST_THROTTLE.reset()
     yield
     console_prepare.THROTTLE.reset()
+    console_prepare.SELFTEST_THROTTLE.reset()
 
 
 @pytest.fixture
@@ -632,3 +635,419 @@ def test_no_secret_in_output_nothing_canary_shaped_is_stored_or_printed(
     assert CANARY.encode() not in stored
     assert CANARY not in server.read_stdout()
     assert SECRET_HASH not in server.read_stdout()
+
+
+# ---- the self-test audit line ----------------------------------------------
+
+OK_WORDS = {"wifi": "ok", "battery": "ok", "display": "ok"}
+CHECKS = ("wifi", "battery", "display")
+UNKNOWN_LABEL = "00000000-0000-4000-8000-000000000000"
+MIXED_LABEL = "abcdefab-abcd-4abc-8abc-abcdefabcdef"
+
+
+def _selftest(server, cookie, label_id, **fields):
+    form = {"label_id": label_id, **OK_WORDS}
+    form.update(fields)
+    status, headers, body = fx.post(server, cookie, console_prepare.SELFTEST_PATH, form)
+    return status, headers, json.loads(body)
+
+
+def _selftest_rows(server):
+    return fx.audit_rows(server.state_dir, fleet_ops.ACTION_SELFTEST)
+
+
+def _prepared_label(server, cookie, mac=MAC):
+    status, _headers, answer = _commit(server, cookie, mac=mac)
+    assert status == 200
+    return answer["label_id"]
+
+
+def _everything_but_audit(state_dir):
+    """Every row of every table except the audit log, and every file under the
+    state root except the database files themselves, as one comparable value."""
+    conn = fleet_db.connect_readonly(state_dir)
+    try:
+        tables = [row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'audit_log' "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        rows = {name: [tuple(r) for r in conn.execute("SELECT * FROM %s" % name)]
+                for name in tables}
+    finally:
+        conn.close()
+    files = {}
+    for path in sorted(pathlib.Path(state_dir).rglob("*")):
+        if path.is_file() and not path.name.startswith("fleet.db"):
+            files[str(path)] = path.read_bytes()
+    return rows, files
+
+
+def test_selftest_records_one_line_with_three_words_for_the_frame(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    status, headers, answer = _selftest(server, cookie, label)
+    assert (status, answer) == (200, {"recorded": True})
+    assert headers["Cache-Control"] == "no-store"
+    rows = _selftest_rows(server)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["action"] == "frame.selftest" and row["outcome"] == "ok"
+    conn = fleet_db.connect_readonly(server.state_dir)
+    try:
+        pending = fleet_db.get_pending_by_mac(conn, MAC)
+    finally:
+        conn.close()
+    assert (row["target_type"], row["target_id"]) == ("pending", str(pending["id"]))
+    assert json.loads(row["detail"]) == OK_WORDS
+    assert set(json.loads(row["detail"])) == {"wifi", "battery", "display"}
+
+
+def test_selftest_the_line_names_a_paired_frame_by_its_device_id(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        pending = fleet_db.get_pending_by_mac(conn, MAC)
+        owner = conn.execute("SELECT id FROM users ORDER BY id LIMIT 1").fetchone()[0]
+        claimed = fleet_ops.claim_pending(
+            conn, server.state_dir, str(pending["id"]), owner,
+            fleet_db.AuditActor(None, "test", None))
+    finally:
+        conn.close()
+    assert _selftest(server, cookie, label)[0] == 200
+    (row,) = _selftest_rows(server)
+    assert (row["target_type"], row["target_id"]) == ("device", claimed.device_id)
+
+
+def test_selftest_a_label_minted_for_a_frame_that_was_not_prepared_here_is_a_404(rig):
+    server, cookie, _files = rig
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        device = fleet_db.get_device_by_mac(conn, fx.MAC_LIVE)
+        label_id = fleet_ops.label_for_device(conn, str(device["id"]))
+    finally:
+        conn.close()
+    status, _headers, answer = _selftest(server, cookie, label_id)
+    assert (status, answer) == (404, {"error": "unavailable"})
+    assert _selftest_rows(server) == []
+
+
+@pytest.mark.parametrize("words, outcome", [
+    (dict(wifi="ok", battery="ok", display="ok"), "ok"),
+    (dict(wifi="failed", battery="ok", display="ok"), "failed"),
+    (dict(wifi="ok", battery="failed", display="ok"), "failed"),
+    (dict(wifi="ok", battery="ok", display="failed"), "failed"),
+    (dict(wifi="ok", battery="confirmed", display="ok"), "failed"),
+    (dict(wifi="confirmed", battery="ok", display="confirmed"), "failed"),
+    (dict(wifi="confirmed", battery="confirmed", display="confirmed"), "failed"),
+    (dict(wifi="failed", battery="confirmed", display="ok"), "failed"),
+])
+def test_selftest_the_outcome_is_ok_only_when_every_word_is_ok(rig, words, outcome):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    assert _selftest(server, cookie, label, **words)[0] == 200
+    (row,) = _selftest_rows(server)
+    assert row["outcome"] == outcome
+    assert json.loads(row["detail"]) == words
+
+
+def test_selftest_continue_anyway_stores_the_ok_words_as_ok(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    _selftest(server, cookie, label, wifi="ok", battery="confirmed", display="ok")
+    (row,) = _selftest_rows(server)
+    assert row["outcome"] == "failed"
+    assert json.loads(row["detail"]) == {"wifi": "ok", "battery": "confirmed", "display": "ok"}
+
+
+@pytest.mark.parametrize("field", CHECKS)
+@pytest.mark.parametrize("word", [
+    "unknown", "skipped", "lost", "not_reported", "passed", "OK", "ok ", " ok", "ok\n",
+    "", "okok", "denied", "1", CANARY, "ok&battery=failed"])
+def test_selftest_a_word_outside_the_closed_set_is_a_400_and_writes_nothing(rig, field, word):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    before = _everything_but_audit(server.state_dir)
+    status, _headers, answer = _selftest(server, cookie, label, **{field: word})
+    assert (status, answer) == (400, {"error": "invalid_request"})
+    assert _selftest_rows(server) == []
+    assert _everything_but_audit(server.state_dir) == before
+
+
+@pytest.mark.parametrize("name", ["label_id", "wifi", "battery", "display"])
+def test_selftest_a_missing_field_is_a_400_and_writes_nothing(rig, name):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    form = {"label_id": label, **OK_WORDS}
+    del form[name]
+    status, _headers, answer = fx.post(server, cookie, console_prepare.SELFTEST_PATH, form)
+    assert (status, json.loads(answer)) == (400, {"error": "invalid_request"})
+    assert _selftest_rows(server) == []
+
+
+@pytest.mark.parametrize("name", [
+    "network", "ssid", "wifi_ssid", "count", "networks", "rssi", "signal", "voltage",
+    "battery_mv", "mv", "secret", "secret_sha256", "pairing_code", "code", "console",
+    "text", "mac", "outcome", "detail", "note", "unknown", "Wifi", "WIFI", "Label_id", ""])
+def test_selftest_a_field_beyond_the_five_is_a_400_and_writes_nothing(rig, name):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    before = _everything_but_audit(server.state_dir)
+    status, _headers, answer = _selftest(server, cookie, label, **{name: CANARY})
+    assert (status, answer) == (400, {"error": "invalid_request"})
+    assert CANARY not in json.dumps(answer)
+    assert _selftest_rows(server) == []
+    assert _everything_but_audit(server.state_dir) == before
+    assert CANARY.encode() not in pathlib.Path(
+        fleet_db.fleet_db_path(server.state_dir)).read_bytes()
+
+
+@pytest.mark.parametrize("name", ["label_id", "wifi", "battery", "display"])
+def test_selftest_a_repeated_field_is_a_400_and_writes_nothing(rig, name):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    form = {"label_id": label, **OK_WORDS}
+    pairs = list(form.items()) + [(name, form[name])]
+    data = with_csrf(cookie, dict(pairs))
+    data = data + b"&" + urllib.parse.urlencode({name: form[name]}).encode()
+    status, _headers, body = http_request(
+        server.url(console_prepare.SELFTEST_PATH), "POST", data=data, cookie=cookie)
+    assert (status, json.loads(body)) == (400, {"error": "invalid_request"})
+    assert _selftest_rows(server) == []
+
+
+@pytest.mark.parametrize("label_id", [
+    "", "x", "not-a-label", MIXED_LABEL.upper(), MIXED_LABEL.replace("-", ""),
+    "{" + UNKNOWN_LABEL + "}", "urn:uuid:" + UNKNOWN_LABEL, " " + UNKNOWN_LABEL,
+    UNKNOWN_LABEL + "\n", UNKNOWN_LABEL + "0", CANARY])
+def test_selftest_a_label_that_is_not_a_canonical_uuid_is_a_400(rig, label_id):
+    server, cookie, _files = rig
+    before = _everything_but_audit(server.state_dir)
+    status, _headers, answer = _selftest(server, cookie, label_id)
+    assert (status, answer) == (400, {"error": "invalid_request"})
+    assert _selftest_rows(server) == []
+    assert _everything_but_audit(server.state_dir) == before
+
+
+def test_selftest_a_well_formed_label_that_points_to_no_frame_is_a_404(rig):
+    server, cookie, _files = rig
+    _prepared_label(server, cookie)
+    status, _headers, answer = _selftest(server, cookie, UNKNOWN_LABEL)
+    assert (status, answer) == (404, {"error": "unavailable"})
+    assert _selftest_rows(server) == []
+
+
+def test_selftest_a_label_whose_frame_is_gone_is_a_404(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        with fleet_db.transaction(conn):
+            conn.execute("DELETE FROM pending_devices WHERE mac = ?", (MAC,))
+    finally:
+        conn.close()
+    assert _selftest(server, cookie, label)[0] == 404
+    assert _selftest_rows(server) == []
+
+
+def test_selftest_changes_nothing_but_the_audit_table(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    before = _everything_but_audit(server.state_dir)
+    audited = _count(server.state_dir, "audit_log")
+    for words in (OK_WORDS, dict(wifi="ok", battery="confirmed", display="failed")):
+        assert _selftest(server, cookie, label, **words)[0] == 200
+    assert _everything_but_audit(server.state_dir) == before
+    assert _count(server.state_dir, "audit_log") == audited + 2
+
+
+def test_selftest_the_line_holds_no_secret_hash_code_network_or_number(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    status, _headers, answer = _selftest(server, cookie, label, battery="confirmed")
+    assert status == 200
+    (row,) = _selftest_rows(server)
+    stored = json.dumps(row, sort_keys=True)
+    assert SECRET_HASH not in stored and SECRET_HASH not in json.dumps(answer)
+    assert not any(ch.isdigit() for ch in row["detail"])
+    assert row["detail"] == json.dumps(
+        {"battery": "confirmed", "display": "ok", "wifi": "ok"}, sort_keys=True)
+
+
+def test_selftest_nothing_canary_shaped_is_stored_or_printed(make_app_server, tmp_path):
+    def seed(state_dir):
+        fx.seed_fleet(state_dir)
+        built.publish_with_frame_set(state_dir, TAG, LIVE, tmp_path / "scratch")
+
+    server = make_app_server(
+        seed=seed, env_overrides={console_prepare.DEVICE_BASE_URL_ENV: API_BASE})
+    cookie = fx.admin_cookie(server.state_dir)
+    label = _prepared_label(server, cookie)
+    refused = 0
+    for name in ("voltage", "ssid", "count", "signal", "secret", "code", "wifi"):
+        if refused % 6 == 0:
+            cookie = fx.admin_cookie(server.state_dir)
+        assert _selftest(server, cookie, label, **{name: CANARY})[0] == 400
+        refused += 1
+    assert _selftest(server, cookie, CANARY)[0] == 400
+    assert _selftest(server, cookie, label, battery="failed")[0] == 200
+
+    stored = b""
+    for suffix in ("", "-wal", "-shm"):
+        try:
+            stored += pathlib.Path(fleet_db.fleet_db_path(server.state_dir) + suffix).read_bytes()
+        except FileNotFoundError:
+            continue
+    assert CANARY.encode() not in stored
+    assert CANARY not in server.read_stdout()
+    assert SECRET_HASH not in server.read_stdout()
+
+
+def test_selftest_an_unreadable_database_is_a_fixed_503_and_not_a_refusal(rig, monkeypatch):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    attempts = _database_down(monkeypatch)
+    monkeypatch.setattr(console_prepare, "SELFTEST_THROTTLE", console_prepare.RefusalThrottle(
+        session_limit=2, session_lockout_s=300, global_limit=100, global_lockout_s=900))
+    for _ in range(4):
+        status, headers, answer = _selftest(server, cookie, label)
+        assert (status, answer) == (503, {"error": "unavailable"})
+        assert headers["Cache-Control"] == "no-store"
+    assert len(attempts) == 4
+
+
+def _selftest_throttle(monkeypatch, session=3, overall=1000, clock=None):
+    kwargs = {} if clock is None else {"clock": clock}
+    monkeypatch.setattr(console_prepare, "SELFTEST_THROTTLE", console_prepare.RefusalThrottle(
+        session_limit=session, session_lockout_s=300, global_limit=overall,
+        global_lockout_s=900, **kwargs))
+
+
+def test_selftest_a_flood_of_refused_posts_is_limited_with_a_wait(rig, monkeypatch):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    _selftest_throttle(monkeypatch)
+    for _ in range(3):
+        assert _selftest(server, cookie, label, wifi="nope")[0] == 400
+    status, headers, answer = _selftest(server, cookie, label)
+    assert (status, answer) == (429, {"error": "throttled"})
+    assert 1 <= int(headers["Retry-After"]) <= 300
+    assert _selftest_rows(server) == []
+    # Another session is not locked by the first.
+    other = _second_admin(server)
+    assert _selftest(server, other, label)[0] == 200
+
+
+def test_selftest_the_global_lockout_covers_every_session(rig, monkeypatch):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    _selftest_throttle(monkeypatch, session=100, overall=3)
+    other = _second_admin(server)
+    for who in (cookie, other, cookie):
+        assert _selftest(server, who, label, wifi="nope")[0] == 400
+    assert _selftest(server, cookie, label)[0] == 429
+    assert _selftest(server, other, label)[0] == 429
+
+
+def test_selftest_the_lockout_lifts_after_its_duration(rig, monkeypatch):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    now = [1000.0]
+    _selftest_throttle(monkeypatch, session=2, clock=lambda: now[0])
+    for _ in range(2):
+        _selftest(server, cookie, label, wifi="nope")
+    assert _selftest(server, cookie, label)[0] == 429
+    now[0] += 301
+    assert _selftest(server, cookie, label)[0] == 200
+
+
+def test_selftest_its_flood_is_counted_apart_from_the_preparation_throttle(rig, monkeypatch):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    _selftest_throttle(monkeypatch, session=2)
+    for _ in range(2):
+        _selftest(server, cookie, label, wifi="nope")
+    assert _selftest(server, cookie, label)[0] == 429
+    assert _check(server, cookie)[0] == 200
+    assert _commit(server, cookie, mac="02:00:00:00:00:02")[0] == 200
+    console_prepare.SELFTEST_THROTTLE.reset()
+    _throttle(monkeypatch, session=2)
+    for _ in range(2):
+        _check(server, cookie, mac=fx.MAC_LIVE)
+    assert _check(server, cookie)[0] == 429
+    assert _selftest(server, cookie, label)[0] == 200
+
+
+def test_selftest_probing_cannot_grow_the_audit_table(rig, monkeypatch):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    _selftest_throttle(monkeypatch, session=3)
+    for _ in range(3):
+        assert _selftest(server, cookie, UNKNOWN_LABEL)[0] == 404
+    audited = _count(server.state_dir, "audit_log")
+    for _ in range(25):
+        assert _selftest(server, cookie, label)[0] == 429
+    assert _count(server.state_dir, "audit_log") == audited
+
+
+def test_selftest_a_post_without_a_valid_token_or_with_a_foreign_origin_does_nothing(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    form = {"label_id": label, **OK_WORDS}
+    plain = urllib.parse.urlencode(form).encode()
+    wrong = urllib.parse.urlencode({**form, "csrf_token": "0" * 64}).encode()
+    for body in (plain, wrong):
+        status, _headers, answer = http_request(
+            server.url(console_prepare.SELFTEST_PATH), "POST", data=body, cookie=cookie)
+        assert status == 403
+        assert b"recorded" not in answer
+    status, _headers, _answer = http_request(
+        server.url(console_prepare.SELFTEST_PATH), "POST", data=with_csrf(cookie, form),
+        cookie=cookie, extra_headers={"Origin": "https://evil.example.test"})
+    assert status == 403
+    assert _selftest_rows(server) == []
+
+
+def test_selftest_a_plain_user_gets_the_unknown_path_page(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    user = fx.user_cookie(server.state_dir)
+    unknown = fx.get(server, user, "/no-such-page-anywhere")
+    status, _headers, body = fx.post(
+        server, user, console_prepare.SELFTEST_PATH, {"label_id": label, **OK_WORDS})
+    assert status == 404 and body == unknown[2]
+    assert _selftest_rows(server) == []
+
+
+def test_selftest_without_a_session_is_sent_to_sign_in_and_writes_nothing(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    status, headers, _body = http_request(
+        server.url(console_prepare.SELFTEST_PATH), "POST",
+        data=urllib.parse.urlencode({"label_id": label, **OK_WORDS}).encode())
+    assert status in (302, 303) and "/login" in headers["Location"]
+    assert _selftest_rows(server) == []
+
+
+def test_selftest_the_field_sets_are_the_public_constants():
+    assert console_prepare.SELFTEST_REQUIRED == {"label_id", "wifi", "battery", "display"}
+    assert console_prepare.SELFTEST_FIELDS == console_prepare.SELFTEST_REQUIRED | {"csrf_token"}
+
+
+def test_selftest_the_operation_refuses_a_word_outside_the_set_for_every_field(rig):
+    server, cookie, _files = rig
+    label = _prepared_label(server, cookie)
+    actor = fleet_db.AuditActor(None, "test", None)
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        for field in CHECKS:
+            for word in ("unknown", "skipped", "", "OK", None, 1):
+                words = dict(OK_WORDS, **{field: word})
+                with pytest.raises(ValueError):
+                    fleet_ops.record_selftest(conn, actor, label, **words)
+        with pytest.raises(ValueError):
+            fleet_ops.record_selftest(conn, actor, "not-a-label", **OK_WORDS)
+        assert fleet_ops.record_selftest(conn, actor, UNKNOWN_LABEL, **OK_WORDS) is False
+        assert fleet_ops.record_selftest(conn, actor, label, **OK_WORDS) is True
+    finally:
+        conn.close()
+    assert len(_selftest_rows(server)) == 1

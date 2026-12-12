@@ -626,6 +626,10 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /fleet/prepare/selftest": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /fleet/register": {
    "location": "/login?expired=1",
    "status": 303

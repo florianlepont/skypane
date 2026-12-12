@@ -14,6 +14,7 @@ ROWS = {
     ("POST", "/fleet/prepare/check"): "admin-only",
     ("POST", "/fleet/prepare/commit"): "admin-only",
     ("GET", "/fleet/prepare/status/{}"): "admin-only",
+    ("POST", "/fleet/prepare/selftest"): "admin-only",
     ("GET", "/fleet/reset"): "admin-only",
     ("POST", "/fleet/reset/check"): "admin-only",
     ("POST", "/fleet/reset/commit"): "admin-only",

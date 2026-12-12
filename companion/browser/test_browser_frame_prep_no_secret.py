@@ -192,3 +192,52 @@ def test_failure_flows_leave_the_secret_nowhere(prepared_server, how):
         _failed_then_good(run, _registration_fails, _registration_repaired)
 
     run.finish()
+
+
+# ---- what a frame prints is no secret, and it goes nowhere either ---------------------------
+
+PRINT_PREFIX = "SKYPANE-SELFTEST v1 "
+CONSOLE_CANARY = "CONSOLE-CANARY-7f3a9c1e5b2d4086"
+
+
+def _noisy_block(battery):
+    """A block that reads cleanly and carries the canary three ways: alone on a
+    line, behind a valid-looking verdict, and as a lookalike marker."""
+    lines = (
+        "start", "wifi ok n=3 best=-70", "battery %s mv=3840 %s" % (battery, CONSOLE_CANARY),
+        "battery %s mv=3840" % battery, "display ok", "end")
+    noise = CONSOLE_CANARY + "\n" + "SKYPANE-SELFTEST v9 start " + CONSOLE_CANARY + "\n"
+    return noise + "".join(PRINT_PREFIX + line + "\n" for line in lines)
+
+
+def test_console_text_reaches_no_request_storage_log_or_page_text_including_a_re_run(
+        prepared_server):
+    start, server = prepared_server
+    run = Run(start(), server)
+    page = run.page
+    run.scanner.add_canary("console", CONSOLE_CANARY)
+    fp.open_page(run.rig)
+    repeat = {"fromMs": 150, "everyMs": 400}
+    fp.play_console(page, repeat={**repeat, "text": _noisy_block("fail")})
+    fp.queue_console(page, repeat={**repeat, "text": _noisy_block("ok")})
+
+    assert fp.choose_port(run.rig, "ready") == "ready"
+    assert fp.click_prepare_registered(run.rig) == "done"
+    step = '[data-prepare-step="selftest"]'
+    page.wait_for_function(
+        "() => document.querySelector('%s').dataset.selftestState === 'failed'" % step)
+    run.canary(run.written_secret())
+    assert fp.console_snapshot(page)["delivered"] > 0, "the frame did print the canary"
+    written = len(fp.chip_snapshot(page)["writes"])
+
+    page.click("#prepare-selftest-again")
+    page.wait_for_function(
+        "(count) => window.__fakeChip.snapshot().writes.length > count", arg=written)
+    page.wait_for_function(
+        "() => document.querySelector('%s').dataset.selftestState === 'passed'" % step)
+    run.scanner.scan_page(page)
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    run.canary(run.written_secret())
+
+    run.finish()

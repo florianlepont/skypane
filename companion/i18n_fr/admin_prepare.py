@@ -246,4 +246,5 @@ MESSAGES = {
     "admin_prepare.selftest_confirmed": "Confirmé",
     "admin_prepare.reset_link": "Réinitialiser ce cadre…",
     "admin_prepare.action_frame_reset": "Cadre réinitialisé",
+    "admin_prepare.action_frame_selftest": "Autotest du cadre",
 }
