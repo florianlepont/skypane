@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "selftest_format.h"
 
+#include <limits.h>
 #include <stdio.h>
 
 #if defined(__has_include)
@@ -152,4 +153,105 @@ size_t fp_selftest_block(char *out, size_t cap, const fp_selftest_result_t *r)
         used += n;
     }
     return used;
+}
+
+bool fp_selftest_wifi_verdict(int network_count, int best_dbm)
+{
+    (void)best_dbm;
+    return network_count >= 1;
+}
+
+bool fp_selftest_battery_ok(const fp_selftest_board_t *board, int mean_mv,
+                            int spread_mv)
+{
+    if (board == NULL || mean_mv <= 0) {
+        return false;
+    }
+    if (mean_mv < board->battery_min_mv || mean_mv > board->battery_max_mv) {
+        return false;
+    }
+    if (board->battery_spread_limit_mv > 0 &&
+        (spread_mv < 0 || spread_mv > board->battery_spread_limit_mv)) {
+        return false;
+    }
+    return true;
+}
+
+bool fp_selftest_battery_verdict(const fp_selftest_board_t *board,
+                                 const int *samples_mv, size_t count,
+                                 int *mean_mv, int *spread_mv)
+{
+    int mean = 0;
+    int spread = 0;
+    bool ok = false;
+    if (board != NULL && samples_mv != NULL && count > 0 &&
+        count >= (size_t)board->battery_min_samples) {
+        long long sum = 0;
+        int lo = INT_MAX;
+        int hi = INT_MIN;
+        size_t i;
+        for (i = 0; i < count; i++) {
+            int v = samples_mv[i];
+            if (v <= 0) {
+                break;
+            }
+            sum += v;
+            lo = v < lo ? v : lo;
+            hi = v > hi ? v : hi;
+        }
+        if (i == count) {
+            mean = (int)((sum + (long long)(count / 2)) / (long long)count);
+            spread = hi - lo;
+            ok = fp_selftest_battery_ok(board, mean, spread);
+        }
+    }
+    if (mean_mv != NULL) {
+        *mean_mv = mean;
+    }
+    if (spread_mv != NULL) {
+        *spread_mv = spread;
+    }
+    return ok;
+}
+
+fp_selftest_display_t fp_selftest_display_verdict(
+    const fp_selftest_board_t *board, int contact_err, int busy_idle,
+    int elapsed_ms)
+{
+    if (contact_err != 0) {
+        return FP_SELFTEST_DISPLAY_FAIL_INIT;
+    }
+    if (board == NULL || elapsed_ms < 0 ||
+        elapsed_ms >= board->display_timeout_ms) {
+        return FP_SELFTEST_DISPLAY_FAIL_TIMEOUT;
+    }
+    if (!busy_idle) {
+        return FP_SELFTEST_DISPLAY_FAIL_BUSY;
+    }
+    return FP_SELFTEST_DISPLAY_OK;
+}
+
+fp_selftest_result_t fp_selftest_evaluate(const fp_selftest_board_t *board,
+                                          const fp_selftest_input_t *in)
+{
+    fp_selftest_result_t r;
+    r.wifi_ok = 0;
+    r.wifi_n = 0;
+    r.wifi_best_dbm = 0;
+    r.battery_ok = 0;
+    r.battery_mv = 0;
+    r.display = FP_SELFTEST_DISPLAY_FAIL_INIT;
+    if (board == NULL || in == NULL) {
+        return r;
+    }
+    r.wifi_ok = fp_selftest_wifi_verdict(in->wifi_n, in->wifi_best_dbm);
+    r.wifi_n = in->wifi_n;
+    r.wifi_best_dbm = in->wifi_best_dbm;
+    r.battery_ok = fp_selftest_battery_ok(board, in->battery_mean_mv,
+                                          in->battery_spread_mv);
+    r.battery_mv = in->battery_mean_mv;
+    r.display = fp_selftest_display_verdict(board, in->display_err,
+                                            in->display_busy_idle,
+                                            in->display_ms);
+    return r;
 }

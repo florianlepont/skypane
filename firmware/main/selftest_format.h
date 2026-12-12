@@ -84,19 +84,31 @@
  * busy). */
 #define FP_SELFTEST_BUSY_IDLE_LEVEL 1
 
+/* Shared by both boards. How the console is kept readable: the block is
+ * printed again every FP_SELFTEST_REPEAT_INTERVAL_MS for
+ * FP_SELFTEST_LINGER_MS, so a reader that opens the port late (the USB
+ * console is lost for about the first half second of every boot and again
+ * at every re-enumeration) still catches a whole block. Design values, not
+ * measurements: a block is about 160 bytes, a repeat every two seconds costs
+ * a few hundred microseconds of printing (the longest print call measured
+ * was 550 us), and twelve seconds covers the 4.3 s the first complete block
+ * took to arrive on the second board plus a reader that opens late. */
+#define FP_SELFTEST_REPEAT_INTERVAL_MS 2000
+#define FP_SELFTEST_LINGER_MS 12000
+
 /* Second board. Measured basis in the block above. */
 #define FP_SELFTEST_SECOND_BATTERY_MIN_MV 3300      /* mV, mean at or above */
 #define FP_SELFTEST_SECOND_BATTERY_MAX_MV 4350      /* mV, mean at or below */
 #define FP_SELFTEST_SECOND_SPREAD_LIMIT_MV 400      /* mV, max minus min */
 #define FP_SELFTEST_SECOND_MIN_SAMPLES 20           /* readings per check */
-#define FP_SELFTEST_SECOND_DISPLAY_TIMEOUT_MS 3000  /* ms, whole contact */
+#define FP_SELFTEST_SECOND_DISPLAY_TIMEOUT_MS 3000  /* ms: the init, which waits on the busy line */
 
 /* EE02. Unmeasured defaults, host-tested only: see the block above. */
 #define FP_SELFTEST_EE02_BATTERY_MIN_MV 3300        /* mV, unmeasured default */
 #define FP_SELFTEST_EE02_BATTERY_MAX_MV 4350        /* mV, unmeasured default */
 #define FP_SELFTEST_EE02_SPREAD_LIMIT_MV 0          /* 0: range only, unmeasured default */
 #define FP_SELFTEST_EE02_MIN_SAMPLES 20             /* readings, unmeasured default */
-#define FP_SELFTEST_EE02_DISPLAY_TIMEOUT_MS 3000    /* ms, unmeasured default */
+#define FP_SELFTEST_EE02_DISPLAY_TIMEOUT_MS 3000    /* ms: init plus contact probe, unmeasured default */
 
 typedef struct {
     int battery_min_mv;          /* mean at or above this passes */
@@ -151,6 +163,57 @@ typedef struct {
     int battery_mv;      /* mean voltage, 0 = unknown */
     int display;         /* an fp_selftest_display_t value */
 } fp_selftest_result_t;
+
+/* ------------------------------------------------------------- verdicts
+ *
+ * Every verdict takes integers only; the code that reads the hardware lives
+ * elsewhere and feeds these. */
+
+/* Wi-Fi: ok when at least one network was seen. The strongest signal does
+ * not change the verdict. */
+bool fp_selftest_wifi_verdict(int network_count, int best_dbm);
+
+/* Battery: the mean is in the board's range and, when the board has a spread
+ * limit above zero, the spread is within it. A mean of zero or less is
+ * unknown and never passes. */
+bool fp_selftest_battery_ok(const fp_selftest_board_t *board, int mean_mv,
+                            int spread_mv);
+
+/* Battery from raw readings in millivolts: the mean (rounded to nearest) and
+ * the spread (largest minus smallest) go to mean_mv and spread_mv (either may
+ * be NULL). Fewer readings than the board's minimum, no readings, or any
+ * reading of zero or less is unknown: both outputs are 0 and the result is
+ * false. */
+bool fp_selftest_battery_verdict(const fp_selftest_board_t *board,
+                                 const int *samples_mv, size_t count,
+                                 int *mean_mv, int *spread_mv);
+
+/* Display: the same function and the same outcomes on both boards. In this
+ * fixed order: a contact error is fail why=init; an elapsed time of the
+ * board's timeout or more (or an elapsed time below zero, which cannot have
+ * happened) is fail why=timeout; a busy line that does not read idle is fail
+ * why=busy; otherwise ok. contact_err is 0 when the panel contact succeeded;
+ * busy_idle is nonzero when the busy line reads its idle level; elapsed_ms
+ * is the whole panel contact. */
+fp_selftest_display_t fp_selftest_display_verdict(
+    const fp_selftest_board_t *board, int contact_err, int busy_idle,
+    int elapsed_ms);
+
+/* The raw readings of one run. */
+typedef struct {
+    int wifi_n;
+    int wifi_best_dbm;
+    int battery_mean_mv;
+    int battery_spread_mv;
+    int display_err;
+    int display_busy_idle;
+    int display_ms;
+} fp_selftest_input_t;
+
+/* All three verdicts for one board's set, ready for fp_selftest_block. With
+ * no board or no input every check fails (display: why=init). */
+fp_selftest_result_t fp_selftest_evaluate(const fp_selftest_board_t *board,
+                                          const fp_selftest_input_t *in);
 
 /* Writes one line (newline included) for one check into out (cap bytes
  * including the terminator) and returns its length. Returns 0 and leaves an

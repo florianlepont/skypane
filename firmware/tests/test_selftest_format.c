@@ -265,6 +265,211 @@ static void the_selector_follows_the_build_profile(void)
 #endif
 }
 
+/* ------------------------------------------------------- the verdicts */
+
+static void the_wifi_verdict_needs_one_network(void)
+{
+    assert(fp_selftest_wifi_verdict(1, -80));
+    assert(fp_selftest_wifi_verdict(999, -40));
+    assert(!fp_selftest_wifi_verdict(0, 0));
+    assert(!fp_selftest_wifi_verdict(-1, -40));
+    assert(!fp_selftest_wifi_verdict(INT_MIN, INT_MIN));
+    assert(fp_selftest_wifi_verdict(INT_MAX, INT_MAX));
+}
+
+static void samples_give_a_mean_and_a_spread(void)
+{
+    int s[20];
+    int mean = -1, spread = -1;
+    int i;
+    for (i = 0; i < 20; i++) {
+        s[i] = 4100;
+    }
+    s[3] = 4000;
+    s[7] = 4140;
+    assert(fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_SECOND, s, 20, &mean,
+                                       &spread));
+    assert(mean == 4097);   /* (18 * 4100 + 4000 + 4140) / 20 */
+    assert(spread == 140);
+
+    /* Fewer readings than the board's minimum is unknown. */
+    mean = spread = -1;
+    assert(!fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_SECOND, s, 19, &mean,
+                                        &spread));
+    assert(mean == 0 && spread == 0);
+    assert(!fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_EE02, s, 19, &mean,
+                                        &spread));
+    /* No samples, no buffer, a zero or a negative reading are unknown. */
+    assert(!fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_EE02, s, 0, &mean,
+                                        &spread));
+    assert(!fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_EE02, NULL, 20, &mean,
+                                        &spread));
+    s[5] = 0;
+    assert(!fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_EE02, s, 20, &mean,
+                                        &spread));
+    assert(mean == 0 && spread == 0);
+    s[5] = -1;
+    assert(!fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_EE02, s, 20, &mean,
+                                        &spread));
+    /* The outputs are optional. */
+    s[5] = 4100;
+    assert(fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_EE02, s, 20, NULL,
+                                       NULL));
+}
+
+static void a_floating_input_fails_on_the_second_board(void)
+{
+    int s[20];
+    int i, mean, spread;
+    for (i = 0; i < 20; i++) {
+        s[i] = 3300 + (i % 2) * 1200;   /* 3300 and 4500: a wide swing */
+    }
+    assert(!fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_SECOND, s, 20, &mean,
+                                        &spread));
+    assert(spread == 1200);
+    assert(mean == 3900);
+    /* The range alone, which is all the EE02 set looks at, accepts it. */
+    assert(fp_selftest_battery_verdict(&FP_SELFTEST_BOARD_EE02, s, 20, &mean,
+                                       &spread));
+}
+
+static void the_second_boards_battery_edges(void)
+{
+    const fp_selftest_board_t *b = &FP_SELFTEST_BOARD_SECOND;
+    assert(!fp_selftest_battery_ok(b, 3299, 0));
+    assert(fp_selftest_battery_ok(b, 3300, 0));
+    assert(fp_selftest_battery_ok(b, 4350, 0));
+    assert(!fp_selftest_battery_ok(b, 4351, 0));
+    assert(fp_selftest_battery_ok(b, 4100, 400));
+    assert(!fp_selftest_battery_ok(b, 4100, 401));
+    assert(!fp_selftest_battery_ok(b, 4100, -1));
+    assert(!fp_selftest_battery_ok(b, 0, 0));
+    assert(!fp_selftest_battery_ok(b, -4100, 0));
+    assert(!fp_selftest_battery_ok(b, INT_MAX, INT_MAX));
+    assert(!fp_selftest_battery_ok(b, INT_MIN, INT_MIN));
+}
+
+static void the_ee02_battery_edges(void)
+{
+    const fp_selftest_board_t *b = &FP_SELFTEST_BOARD_EE02;
+    assert(!fp_selftest_battery_ok(b, 3299, 0));
+    assert(fp_selftest_battery_ok(b, 3300, 0));
+    assert(fp_selftest_battery_ok(b, 4350, 0));
+    assert(!fp_selftest_battery_ok(b, 4351, 0));
+    /* A limit of zero ignores the spread entirely. */
+    assert(fp_selftest_battery_ok(b, 4100, 0));
+    assert(fp_selftest_battery_ok(b, 4100, 401));
+    assert(fp_selftest_battery_ok(b, 4100, INT_MAX));
+    assert(!fp_selftest_battery_ok(b, 0, 0));
+    assert(!fp_selftest_battery_ok(b, INT_MAX, 0));
+    assert(!fp_selftest_battery_ok(b, INT_MIN, 0));
+}
+
+static void display_edges(const fp_selftest_board_t *b, int timeout_ms)
+{
+    assert(fp_selftest_display_verdict(b, 0, 1, 244) == FP_SELFTEST_DISPLAY_OK);
+    assert(fp_selftest_display_verdict(b, 0, 1, timeout_ms - 1) ==
+           FP_SELFTEST_DISPLAY_OK);
+    assert(fp_selftest_display_verdict(b, 0, 1, timeout_ms) ==
+           FP_SELFTEST_DISPLAY_FAIL_TIMEOUT);
+    assert(fp_selftest_display_verdict(b, 0, 1, timeout_ms + 1) ==
+           FP_SELFTEST_DISPLAY_FAIL_TIMEOUT);
+    assert(fp_selftest_display_verdict(b, 0, 0, 244) ==
+           FP_SELFTEST_DISPLAY_FAIL_BUSY);
+    assert(fp_selftest_display_verdict(b, 7, 1, 244) ==
+           FP_SELFTEST_DISPLAY_FAIL_INIT);
+    /* The order is fixed: a contact error, then the timeout, then busy. */
+    assert(fp_selftest_display_verdict(b, 7, 0, timeout_ms + 5000) ==
+           FP_SELFTEST_DISPLAY_FAIL_INIT);
+    assert(fp_selftest_display_verdict(b, 7, 1, timeout_ms + 5000) ==
+           FP_SELFTEST_DISPLAY_FAIL_INIT);
+    assert(fp_selftest_display_verdict(b, 0, 0, timeout_ms + 5000) ==
+           FP_SELFTEST_DISPLAY_FAIL_TIMEOUT);
+    /* An elapsed time that cannot be established never passes. */
+    assert(fp_selftest_display_verdict(b, 0, 1, -1) ==
+           FP_SELFTEST_DISPLAY_FAIL_TIMEOUT);
+    assert(fp_selftest_display_verdict(b, 0, 1, INT_MIN) ==
+           FP_SELFTEST_DISPLAY_FAIL_TIMEOUT);
+    assert(fp_selftest_display_verdict(b, INT_MIN, 0, INT_MAX) ==
+           FP_SELFTEST_DISPLAY_FAIL_INIT);
+    assert(fp_selftest_display_verdict(b, 0, 1, INT_MAX) ==
+           FP_SELFTEST_DISPLAY_FAIL_TIMEOUT);
+}
+
+static void the_display_verdict_of_each_board(void)
+{
+    display_edges(&FP_SELFTEST_BOARD_EE02, 3000);
+    display_edges(&FP_SELFTEST_BOARD_SECOND, 3000);
+}
+
+static void the_repeat_constants_are_shared(void)
+{
+    assert(FP_SELFTEST_REPEAT_INTERVAL_MS == 2000);
+    assert(FP_SELFTEST_LINGER_MS == 12000);
+}
+
+static void evaluate_turns_readings_into_a_result(void)
+{
+    fp_selftest_input_t in;
+    fp_selftest_result_t r;
+    memset(&in, 0, sizeof in);
+    in.wifi_n = 12;
+    in.wifi_best_dbm = -48;
+    in.battery_mean_mv = 4098;
+    in.battery_spread_mv = 20;
+    in.display_busy_idle = 1;
+    in.display_ms = 244;
+    r = fp_selftest_evaluate(&FP_SELFTEST_BOARD_SECOND, &in);
+    assert(r.wifi_ok && r.wifi_n == 12 && r.wifi_best_dbm == -48);
+    assert(r.battery_ok && r.battery_mv == 4098);
+    assert(r.display == FP_SELFTEST_DISPLAY_OK);
+
+    in.battery_spread_mv = 1200;
+    r = fp_selftest_evaluate(&FP_SELFTEST_BOARD_SECOND, &in);
+    assert(!r.battery_ok && r.battery_mv == 4098);
+    r = fp_selftest_evaluate(&FP_SELFTEST_BOARD_EE02, &in);
+    assert(r.battery_ok);
+
+    /* No board, no input: every check fails and the block prints nothing
+     * that could pass. */
+    r = fp_selftest_evaluate(NULL, NULL);
+    assert(!r.wifi_ok && !r.battery_ok);
+    assert(r.display == FP_SELFTEST_DISPLAY_FAIL_INIT);
+    assert(r.battery_mv == 0 && r.wifi_n == 0);
+}
+
+static void extreme_inputs_never_overflow_or_print_free_text(void)
+{
+    const int ex[] = {INT_MIN, INT_MIN + 1, -1, 0, 1, INT_MAX - 1, INT_MAX};
+    size_t a, b, c;
+    for (a = 0; a < sizeof ex / sizeof ex[0]; a++) {
+        for (b = 0; b < sizeof ex / sizeof ex[0]; b++) {
+            for (c = 0; c < sizeof ex / sizeof ex[0]; c++) {
+                char out[FP_SELFTEST_BLOCK_MAX];
+                fp_selftest_input_t in;
+                fp_selftest_result_t r;
+                int board;
+                in.wifi_n = ex[a];
+                in.wifi_best_dbm = ex[b];
+                in.battery_mean_mv = ex[c];
+                in.battery_spread_mv = ex[a];
+                in.display_err = ex[b];
+                in.display_busy_idle = ex[c];
+                in.display_ms = ex[a];
+                for (board = 0; board < 2; board++) {
+                    size_t n;
+                    r = fp_selftest_evaluate(board ? &FP_SELFTEST_BOARD_SECOND
+                                                   : &FP_SELFTEST_BOARD_EE02,
+                                             &in);
+                    n = fp_selftest_block(out, sizeof out, &r);
+                    assert(n > 0 && n == strlen(out));
+                    assert(in_closed_alphabet(out));
+                }
+            }
+        }
+    }
+}
+
 /* -------------------------------------------------------- the fixture */
 
 typedef struct {
@@ -367,17 +572,76 @@ static fp_selftest_result_t result_from_case(const fixture_case_t *c)
     return r;
 }
 
-static void check_case(const fixture_case_t *c)
+static void expect_words(const fp_selftest_result_t *r, char *out, size_t cap)
+{
+    const char *display = "ok";
+    switch (r->display) {
+    case FP_SELFTEST_DISPLAY_FAIL_INIT: display = "fail:init"; break;
+    case FP_SELFTEST_DISPLAY_FAIL_TIMEOUT: display = "fail:timeout"; break;
+    case FP_SELFTEST_DISPLAY_FAIL_BUSY: display = "fail:busy"; break;
+    default: break;
+    }
+    assert((size_t)snprintf(out, cap, "wifi=%s battery=%s display=%s",
+                            r->wifi_ok ? "ok" : "fail",
+                            r->battery_ok ? "ok" : "fail", display) < cap);
+}
+
+static void same_lines(const fixture_case_t *c, const fp_selftest_result_t *r)
 {
     char out[FP_SELFTEST_BLOCK_MAX];
-    fp_selftest_result_t r = result_from_case(c);
-    size_t n = fp_selftest_block(out, sizeof out, &r);
+    size_t n = fp_selftest_block(out, sizeof out, r);
     if (strcmp(out, c->lines) != 0) {
         fprintf(stderr, "fixture case %s differs\nwant:\n%sgot:\n%s", c->name,
                 c->lines, out);
         abort();
     }
     assert(n == strlen(c->lines));
+}
+
+/* The inputs of a case, evaluated with the board set its header names. */
+static fp_selftest_result_t evaluated(const fixture_case_t *c)
+{
+    char b1[64];
+    fp_selftest_input_t in;
+    const fp_selftest_board_t *board;
+    const char *v;
+    memset(&in, 0, sizeof in);
+    v = field(c->in, "board", b1, sizeof b1);
+    assert(v != NULL);
+    if (strcmp(v, "ee02") == 0) {
+        board = &FP_SELFTEST_BOARD_EE02;
+    } else {
+        assert(strcmp(v, "second") == 0);
+        board = &FP_SELFTEST_BOARD_SECOND;
+    }
+    v = field(c->in, "wifi", b1, sizeof b1);
+    assert(v != NULL);
+    assert(sscanf(v, "%d,%d", &in.wifi_n, &in.wifi_best_dbm) == 2);
+    v = field(c->in, "battery", b1, sizeof b1);
+    assert(v != NULL);
+    assert(sscanf(v, "%d,%d", &in.battery_mean_mv, &in.battery_spread_mv) == 2);
+    v = field(c->in, "display", b1, sizeof b1);
+    assert(v != NULL);
+    assert(sscanf(v, "%d,%d,%d", &in.display_err, &in.display_busy_idle,
+                  &in.display_ms) == 3);
+    return fp_selftest_evaluate(board, &in);
+}
+
+static void check_case(const fixture_case_t *c)
+{
+    char words[128];
+    fp_selftest_result_t hand = result_from_case(c);
+    fp_selftest_result_t computed = evaluated(c);
+    /* The lines follow from the verdict words the case lists, and the
+     * verdicts the module computes from the readings are those words. */
+    same_lines(c, &hand);
+    same_lines(c, &computed);
+    expect_words(&computed, words, sizeof words);
+    if (strcmp(words, c->expect) != 0) {
+        fprintf(stderr, "fixture case %s: expected \"%s\", computed \"%s\"\n",
+                c->name, c->expect, words);
+        abort();
+    }
     assert(in_closed_alphabet(c->lines));
 }
 
@@ -420,7 +684,7 @@ static int for_each_case(void (*visit)(const fixture_case_t *))
 static void the_golden_lines_are_what_the_firmware_prints(void)
 {
     int cases = for_each_case(check_case);
-    assert(cases >= 9);
+    assert(cases >= 20);
     printf("selftest_format: %d golden cases\n", cases);
 }
 
@@ -436,6 +700,15 @@ int main(void)
     the_display_has_two_outcomes_and_no_other_word();
     the_output_stays_in_the_closed_alphabet();
     each_board_has_its_own_numbers();
+    the_wifi_verdict_needs_one_network();
+    samples_give_a_mean_and_a_spread();
+    a_floating_input_fails_on_the_second_board();
+    the_second_boards_battery_edges();
+    the_ee02_battery_edges();
+    the_display_verdict_of_each_board();
+    the_repeat_constants_are_shared();
+    evaluate_turns_readings_into_a_result();
+    extreme_inputs_never_overflow_or_print_free_text();
     the_selector_follows_the_build_profile();
     the_golden_lines_are_what_the_firmware_prints();
     printf("test_selftest_format: all passed\n");
