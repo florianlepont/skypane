@@ -20,12 +20,19 @@ Claims proven here:
   another board; a re-run that hangs ends in words;
 - Continue anyway asks for each failed check by name, and the outcome the page holds
   keeps the words of the checks that did not fail;
+- one audit line per self-test is posted, as three result words, when the administrator
+  leaves step 4 after a result (Done after a pass, Continue anyway after confirming each
+  failed check, Skip from a failed result) and not at Run again; a run with no result, a
+  closed tab or a flow that failed before its registration posts nothing, and a refused
+  post is invisible;
 - nothing a frame prints reaches a request, a storage, a log line or the page's text.
 
 What stays unproven without hardware is a real board's console, its USB
 re-enumeration and a real Chrome Web Serial prompt."""
 import json
 import pathlib
+import re
+import time
 import urllib.parse
 
 import pytest
@@ -823,3 +830,274 @@ def test_a_run_with_no_result_holds_an_outcome_with_all_three_words_unknown(star
 
     page.locator("#prepare-done").wait_for(state="visible")
     assert _result(page) == {"outcome": wanted, "checks": UNKNOWN}
+
+
+# ---- the audit line of a self-test --------------------------------------------------------------
+
+SELFTEST_ROUTE = "/fleet/prepare/selftest"
+WORDS = {"ok", "failed", "confirmed"}
+LABEL_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+SELFTEST_FIELDS = {"label_id", "wifi", "battery", "display", "csrf_token"}
+
+
+def _posts(rig):
+    return [request for request in rig.requests
+            if request.method == "POST" and request.url.endswith(SELFTEST_ROUTE)]
+
+
+def _body(request):
+    return dict(urllib.parse.parse_qsl(request.post_data, keep_blank_values=True))
+
+
+def _lines(rig):
+    return fx.audit_rows(rig.server.state_dir, "frame.selftest")
+
+
+def _wait_lines(rig, count, seconds=15):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if len(_lines(rig)) >= count:
+            return _lines(rig)
+        rig.page.wait_for_timeout(100)
+    raise AssertionError("expected %d audit lines, found %d" % (count, len(_lines(rig))))
+
+
+def _label(page):
+    return page.locator("#prepare-label-link").get_attribute("href").rstrip("/").rsplit("/", 1)[-1]
+
+
+def _words(body):
+    return {name: body[name] for name in ("wifi", "battery", "display")}
+
+
+def _nothing_posted_for_a_while(rig, milliseconds=1500):
+    rig.page.wait_for_timeout(milliseconds)
+    assert _posts(rig) == [], "no self-test request was made"
+    assert _lines(rig) == [], "no audit line was written"
+
+
+@FLOWS
+def test_a_pass_is_posted_once_when_done_is_pressed_as_three_ok_words(start, flow):
+    rig = _rig(start, flow)
+    flow(rig, PASS)
+    page = rig.page
+    _wait_selftest(page, "passed")
+    _nothing_posted_for_a_while(rig, 800)
+
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    (line,) = _wait_lines(rig, 1)
+
+    (request,) = _posts(rig)
+    body = _body(request)
+    assert set(body) == SELFTEST_FIELDS
+    assert body["label_id"] == _label(page) and LABEL_RE.fullmatch(body["label_id"])
+    assert _words(body) == {"wifi": "ok", "battery": "ok", "display": "ok"}
+    assert _words(body) == _result(page)["checks"], "the held result and the post agree"
+    assert (line["outcome"], json.loads(line["detail"])) == ("ok", _words(body))
+    page.wait_for_timeout(800)
+    assert len(_posts(rig)) == 1 and len(_lines(rig)) == 1
+
+
+@pytest.mark.parametrize("first, confirm, expected", (
+    (BATTERY_FAIL, ("battery",), {"wifi": "ok", "battery": "confirmed", "display": "ok"}),
+    (TWO_FAIL, ("battery", "display"),
+     {"wifi": "ok", "battery": "confirmed", "display": "confirmed"}),
+    (block("wifi ok n=9 best=-55", "battery ok mv=4098", "display fail why=busy"), ("display",),
+     {"wifi": "ok", "battery": "ok", "display": "confirmed"}),
+    (block("wifi fail n=0", "battery ok mv=4098", "display ok"), ("wifi",),
+     {"wifi": "confirmed", "battery": "ok", "display": "ok"}),
+), ids=("battery", "battery-and-display", "display-only", "wifi"))
+@FLOWS
+def test_continue_anyway_posts_confirmed_only_on_a_check_that_was_confirmed(
+        start, flow, first, confirm, expected):
+    rig = _failed_frame(start, flow, first=first)
+    page = rig.page
+    _confirm(page, *confirm)
+    _nothing_posted_for_a_while(rig, 500)
+
+    page.click("#prepare-selftest-continue")
+    page.locator("#prepare-done").wait_for(state="visible")
+    (line,) = _wait_lines(rig, 1)
+
+    (request,) = _posts(rig)
+    body = _body(request)
+    assert set(body) == SELFTEST_FIELDS
+    assert _words(body) == expected == _result(page)["checks"]
+    assert (line["outcome"], json.loads(line["detail"])) == ("failed", expected)
+
+
+@FLOWS
+def test_a_failed_run_left_with_skip_is_posted_as_failed(start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+    _nothing_posted_for_a_while(rig, 500)
+
+    page.click("#prepare-selftest-skip")
+    page.locator("#prepare-done").wait_for(state="visible")
+    (line,) = _wait_lines(rig, 1)
+
+    (request,) = _posts(rig)
+    assert _words(_body(request)) == {"wifi": "ok", "battery": "failed", "display": "ok"}
+    assert (line["outcome"], json.loads(line["detail"])) == (
+        "failed", {"wifi": "ok", "battery": "failed", "display": "ok"})
+
+
+@FLOWS
+def test_run_again_posts_nothing_by_itself_and_the_last_result_is_posted_when_the_step_ends(
+        start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+    fp.queue_console(page, repeat=_repeat(PASS))
+
+    page.click("#prepare-selftest-again")
+    _wait_selftest(page, "passed")
+    _nothing_posted_for_a_while(rig, 800)
+
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    (line,) = _wait_lines(rig, 1)
+    assert len(_posts(rig)) == 1
+    assert (line["outcome"], json.loads(line["detail"])) == (
+        "ok", {"wifi": "ok", "battery": "ok", "display": "ok"})
+
+
+@pytest.mark.parametrize("how", ("skip-before-a-result", "no-report-then-done", "lost-then-skip"))
+@FLOWS
+def test_a_run_with_no_result_posts_nothing_whatever_happens_afterwards(start, flow, how):
+    rig = _rig(start, flow)
+    if how == "no-report-then-done":
+        flow(rig, "", clock=True)
+        page = rig.page
+        page.wait_for_function(
+            "() => window.__fakeChip.snapshot().console.events.some((e) => e.type === 'open')")
+        page.clock.run_for(16000)
+        _wait_selftest(page, "not_reported")
+        page.click("#prepare-selftest-done")
+    elif how == "lost-then-skip":
+        flow(rig, START_ONLY, lost_at_ms=900)
+        page = rig.page
+        _wait_selftest(page, "lost")
+        page.click("#prepare-selftest-skip")
+    else:
+        flow(rig, START_ONLY)
+        page = rig.page
+        _wait_selftest(page, "running")
+        page.click("#prepare-selftest-skip")
+    page.locator("#prepare-done").wait_for(state="visible")
+
+    page.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
+    page.click("#prepare-another")
+    fp.wait_registered(page, "idle")
+
+    _nothing_posted_for_a_while(rig)
+
+
+@FLOWS
+def test_a_failed_run_whose_page_goes_away_before_the_step_is_left_leaves_no_line(start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+
+    page.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
+
+    _nothing_posted_for_a_while(rig)
+
+
+@pytest.mark.parametrize("breaks", (_write_fails, _verify_fails, _commit_fails),
+                         ids=("write", "verify", "commit"))
+def test_a_flow_that_failed_before_its_registration_posts_nothing(start, breaks):
+    rig = start()
+    page = rig.page
+    fp.open_page(rig)
+    _play(page, PASS)
+    assert fp.choose_port(rig, "ready") == "ready"
+    breaks(rig)
+    assert fp.click_prepare_registered(rig) == "failed"
+
+    page.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
+
+    _nothing_posted_for_a_while(rig)
+
+
+@FLOWS
+def test_the_post_holds_only_the_five_fields_and_nothing_the_frame_printed(start, flow):
+    rig = _rig(start, flow)
+    canary = "CONSOLE-CANARY-7731-" + "q" * 20
+    flow(rig, canary + "\n" + PREFIX + "note " + canary + "\n" + PASS)
+    page = rig.page
+    _wait_selftest(page, "passed")
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    _wait_lines(rig, 1)
+
+    for request in _posts(rig):
+        body = _body(request)
+        assert set(body) == SELFTEST_FIELDS
+        assert set(_words(body).values()) <= WORDS
+        assert LABEL_RE.fullmatch(body["label_id"])
+        assert canary not in request.post_data
+        # The label id and the token are random; only the rest is read for numbers.
+        rest = "&".join("%s=%s" % pair for pair in body.items()
+                        if pair[0] not in ("label_id", "csrf_token"))
+        for needle in ("3840", "48", "12", "mv", "dBm", "net"):
+            assert needle not in rest
+    stored = json.dumps(_lines(rig))
+    for needle in (canary, "3840", "-48", "mv=", "dBm"):
+        assert needle not in stored
+
+
+@pytest.mark.parametrize("answer", ("403", "429", "503", "abort"))
+@FLOWS
+def test_a_refused_or_failed_post_changes_nothing_the_administrator_sees(start, flow, answer):
+    rig = _rig(start, flow)
+    seen = []
+
+    def refuse(route):
+        seen.append(route.request.url)
+        if answer == "abort":
+            route.abort()
+        else:
+            route.fulfill(status=int(answer), body="{}", headers={"Retry-After": "30"})
+
+    rig.page.route("**" + SELFTEST_ROUTE, refuse)
+    errors = []
+    rig.page.on("pageerror", lambda error: errors.append(str(error)))
+    flow(rig, PASS)
+    page = rig.page
+    _wait_selftest(page, "passed")
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    page.wait_for_timeout(1000)
+
+    assert len(seen) == 1, "one attempt, no retry"
+    assert errors == [], "no error is raised in the page"
+    assert page.locator("#prepare-alert").is_hidden()
+    assert page.locator("#prepare-details").is_hidden()
+    assert page.locator("#prepare-status").inner_text() == _text(page, "done")
+    assert page.locator("#prepare-label-link").is_visible()
+    assert _lines(rig) == []
+    page.click("#prepare-another")
+    fp.wait_registered(page, "idle")
+    assert page.locator("#prepare-connect").is_visible()
+
+
+def test_a_refused_post_does_not_block_preparing_the_next_frame(start):
+    rig = start(_prepare_mac(1))
+    page = rig.page
+    page.route("**" + SELFTEST_ROUTE, lambda route: route.fulfill(status=403, body="{}"))
+    _prepare(rig, PASS)
+    _wait_selftest(page, "passed")
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    page.click("#prepare-another")
+    fp.wait_registered(page, "idle")
+
+    page.evaluate("(mac) => window.__fakeChip.configure({mac})", _prepare_mac(2))
+    _play(page, PASS)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert fp.click_prepare_registered(rig) == "done"
+    _wait_selftest(page, "passed")
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert len(_posts(rig)) == 2
+    assert fp.pending_rows(rig.server.state_dir, _prepare_mac(2))
