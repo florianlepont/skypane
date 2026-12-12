@@ -827,6 +827,12 @@ def _prepared_for_mac(conn: sqlite3.Connection, mac: str) -> PreparedRecord | No
     return _to_prepared(mac, record)
 
 
+def prepared_for_mac(conn: sqlite3.Connection, mac: str) -> PreparedRecord | None:
+    """The preparation record of the frame with address `mac`, or None when it
+    was not prepared from the console or its frame row is gone."""
+    return _prepared_for_mac(conn, mac)
+
+
 def prepared_record(conn: sqlite3.Connection, label_id: str) -> PreparedRecord | None:
     """The record a printed label id points to, or None for a malformed or
     unknown id and for a record whose frame row is gone."""

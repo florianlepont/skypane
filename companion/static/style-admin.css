@@ -2101,6 +2101,15 @@ a.pair-link--primary:hover {
   display: flex;
 }
 
+/* A finished step's line: its name, then what was done in secondary ink. */
+.prepare-step__name {
+  font-weight: var(--weight-semibold);
+}
+
+.prepare-step__detail {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
 .prepare-step[data-step-state="done"] .pair-step__title,
 .prepare-step[data-step-state="done"] .prepare-step__body {
   display: none;
@@ -2403,8 +2412,18 @@ a.pair-link--primary:hover {
   align-items: center;
 }
 
-.prepare-contact {
+.prepare-done .text-hint {
   margin: 0;
+}
+
+.prepare-done__facts .dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* The buttons stand apart from the hint above them. */
+.prepare-done__actions {
+  margin-top: var(--space-sm);
 }
 
 .prepare-details > summary {
@@ -3986,6 +4005,30 @@ a.fleet-action-button {
   position: static;
   transform: none;
   margin-left: 0;
+}
+
+/* A pending frame's label row ends with a quiet Print button after its id. */
+.fleet-label-print {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 30px;
+  margin-left: var(--space-12);
+  padding: 0 var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.fleet-label-print:hover {
+  background: var(--color-control-wash);
+}
+
+.fleet-contact__dot {
+  width: 8px;
+  height: 8px;
 }
 
 .fleet-head__buttons {
