@@ -234,7 +234,11 @@ tree. The Battery and Versions pages have their own 30px back link to the frame 
 A decorative 44 by 26px picture on the tint before an airline's name (`.airlines-lead`, Console-only markup). The sheet
 sets `object-fit: cover`: the picture fills its frame and is cropped, while a personal Editor page shows the whole
 picture. A type row keeps its own picture in the same box, or, without one, the dimmed picture it inherits; an
-airline with no picture shows a dashed empty frame. Once eight or more airlines have no sighting and nothing to illustrate, the Console folds them
+airline with no picture shows a dashed empty frame. The unidentified prefixes are flat hairline rows (no frame, the prefix as plain mono text, "Name it" as a bold
+text link underlined on hover).
+airline with no picture shows a dashed empty frame. A type row that has its own picture offers one action at the right, drawn as an underlined text link (the
+control's name, which stays its tooltip on a phone) rather than an icon button; a type without one keeps the dashed add slot.
+Once eight or more airlines have no sighting and nothing to illustrate, the Console folds them
 behind a "Show the N others" text link under the table (rows marked `data-fold`); a search or a chip shows them
 like any row, and the phone and personal pages list every airline.
 
