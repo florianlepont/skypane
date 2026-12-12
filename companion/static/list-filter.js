@@ -184,6 +184,36 @@
     chipInputs[ci].addEventListener("change", applyFilter);
   }
 
+  // The Console's "More filters" menu: its buttons choose the radio of a chip that left the row,
+  // and its toggle names the chip in force when that chip is one of them.
+  var moreMenu = document.querySelector(".filter-more__menu");
+  function showMoreChoice() {
+    if (!moreMenu) { return; }
+    var toggle = moreMenu.querySelector(".filter-more__toggle");
+    var inMenu = null;
+    for (var mi = 0; mi < chipInputs.length; mi++) {
+      var box = chipInputs[mi].closest(".filter-chip--more");
+      if (box && chipInputs[mi].checked) { inMenu = box; }
+    }
+    toggle.textContent = inMenu
+      ? inMenu.querySelector(".filter-chip__text").textContent : toggle.getAttribute("data-label");
+    moreMenu.classList.toggle("is-chosen", !!inMenu);
+  }
+  if (moreMenu) {
+    moreMenu.addEventListener("click", function (evt) {
+      var pick = evt.target.closest && evt.target.closest("[data-chip-pick]");
+      if (!pick) { return; }
+      for (var pi = 0; pi < chipInputs.length; pi++) {
+        if (chipInputs[pi].value === pick.getAttribute("data-chip-pick")) { chipInputs[pi].click(); }
+      }
+      moreMenu.removeAttribute("open");
+    });
+    for (var ki = 0; ki < chipInputs.length; ki++) {
+      chipInputs[ki].addEventListener("change", showMoreChoice);
+    }
+    showMoreChoice();
+  }
+
   // A chip row that scrolls sideways (a phone) brings the chip that just took
   // the focus or the choice fully into view, not only its left edge.
   function showChip(evt) {
@@ -205,6 +235,7 @@
     for (var rc = 0; rc < chipInputs.length; rc++) {
       chipInputs[rc].checked = (chipInputs[rc].value === "");
     }
+    showMoreChoice();
   }
   // Heard on the document so a Clear button the list swap renders again works too.
   document.addEventListener("click", function (event) {

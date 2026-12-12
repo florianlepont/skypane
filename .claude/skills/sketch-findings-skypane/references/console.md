@@ -240,6 +240,9 @@ airline with no picture shows a dashed empty frame. A type row that has its own 
 control's name, which stays its tooltip on a phone) rather than an icon button; a type without one keeps the dashed add slot.
 The table caption carries an "Expand all" text link at its right (Console only) that opens every airline
 in view, then reads "Collapse all" and folds them back.
+The Editor's filter tabs stop at three (All, Unidentified, To illustrate); the other two (Seen, Not seen yet)
+are in a "More filters" menu whose toggle is a tab that takes the name of the chip in force, while a phone and a
+personal page keep all five chips.
 
 ### Dashed slot
 

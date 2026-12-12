@@ -65,6 +65,9 @@ KIND_MISSING = "missing"
 KIND_SEEN = "seen"
 KIND_NOT_SEEN = "unseen"
 
+# The chips from this position on ("All" is 0) leave the row for the Console's menu.
+CHIPS_IN_MENU_FROM = 3
+
 # The chip order and labels; the first chip (every row) carries the empty kind.
 _CHIPS = (
     (KIND_UNIDENTIFIED, CHIP_UNIDENTIFIED), (KIND_MISSING, CHIP_MISSING),

@@ -16,6 +16,7 @@ sibling modules.
 MESSAGES = {
     # --- The shared filter bar (companion/ui/filter.py) -------------------
     "common.clear_search": "Effacer la recherche",
+    "common.filter_more": "Plus de filtres",
 
     # --- Login page ------------------------------------------------
     "common.sign_in": "Se connecter",
