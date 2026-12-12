@@ -22,7 +22,7 @@ pytestmark = pytest.mark.browser
 
 LIVE = hardware.LEGACY_KEY
 SECOND = hardware.EVALUATION_KEY
-STEP_NAMES = ["type", "port", "check"]
+STEP_NAMES = ["type", "port", "check", "selftest"]
 
 
 @pytest.fixture
@@ -59,11 +59,11 @@ def test_works_without_scripts_and_fits_a_phone(new_context, start, lang):
     assert "JavaScript" in page.locator("main").inner_text()
     steps = page.locator(".prepare-step")
     assert steps.evaluate_all("nodes => nodes.map(n => n.dataset.prepareStep)") == STEP_NAMES
-    # Only the first step is drawn; the notice lists all three with what each asks.
+    # Only the first step is drawn; the notice lists all four with what each asks.
     assert steps.nth(0).locator("h2").is_visible()
-    assert not steps.nth(1).is_visible() and not steps.nth(2).is_visible()
+    assert not any(steps.nth(index).is_visible() for index in (1, 2, 3))
     listed = page.locator(".prepare-noscript-steps li")
-    assert listed.count() == 3 and all(item.is_visible() for item in listed.all())
+    assert listed.count() == 4 and all(item.is_visible() for item in listed.all())
     assert page.locator("#prepare-continue").is_disabled()
     assert page.locator("#prepare-connect").is_disabled()
     assert page.locator("#prepare-go").is_disabled()

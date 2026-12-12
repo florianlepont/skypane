@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The server-rendered half of the Prepare a frame page: the three steps, the
+"""The server-rendered half of the Prepare a frame page: the four steps (the
+fourth is the self-test, inert until a script drives it), the
 states a person meets without JavaScript, the missing-device-address error,
 the battery pack each hardware type records, the regions the page script
 fills, the absence of any list of prepared frames, the entry from the Fleet page and the
 page's own response policy. Everything is asserted on the served page over
 HTTP; the browser flow itself is in companion/browser."""
 import html
+import json
 import re
 
 import pytest
@@ -69,6 +71,26 @@ def _inputs(page):
     return [tag for tag in re.findall(r"<input[^>]*>", main) if 'type="hidden"' not in tag]
 
 
+def _without_selftest_words(page):
+    """The page with the word Wi-Fi taken out of the three places the self-test
+    uses it: its step, its line in the no-script listing and the script's wording."""
+    def clean(match):
+        return match.group(0).replace("Wi-Fi", "")
+    page = re.sub(r'<li class="pair-step prepare-step" data-prepare-step="selftest".*?</li>',
+                  clean, page, flags=re.S)
+    page = re.sub(r"<li><strong>Self-test</strong>.*?</li>", clean, page, flags=re.S)
+    return re.sub(r'data-prepare="[^"]*"', clean, page)
+
+
+def _selftest(page):
+    """The markup inside the self-test step, and the attributes of the step."""
+    return next((attrs, inner) for name, attrs, inner in _steps(page) if name == "selftest")
+
+
+def _texts(page):
+    return json.loads(html.unescape(re.search(r'data-prepare="([^"]*)"', page).group(1)))["texts"]
+
+
 def _prepare_frame(state_dir, mac, hardware_type=LIVE, now=1_700_000_000):
     conn = fleet_db.connect(state_dir)
     try:
@@ -82,7 +104,7 @@ def _mac(index):
     return "02:00:00:00:%02x:%02x" % (index // 256, index % 256)
 
 
-# ---- the three steps ---------------------------------------------------------
+# ---- the steps ---------------------------------------------------------------
 
 
 def test_steps_present_in_order_and_the_first_is_the_active_one(rig):
@@ -90,37 +112,41 @@ def test_steps_present_in_order_and_the_first_is_the_active_one(rig):
     _status, _headers, page = _page(server, cookie)
 
     steps = _steps(page)
-    assert [name for name, _a, _i in steps] == ["type", "port", "check"]
-    assert _headings(page) == ["Hardware type and release", "Plug in the frame", "Check and prepare"]
+    assert [name for name, _a, _i in steps] == ["type", "port", "check", "selftest"]
+    assert _headings(page) == [
+        "Hardware type and release", "Plug in the frame", "Check and prepare", "Self-test"]
     assert '<ol class="pair-steps">' in page
     # Each step has a numbered badge; one attribute marks the step in progress and
     # the others are not yet reached and not shown.
     assert [re.search(r'prepare-step__number">(\d)<', inner).group(1)
-            for _n, _a, inner in steps] == ["1", "2", "3"]
+            for _n, _a, inner in steps] == ["1", "2", "3", "4"]
     assert page.count('aria-current="step"') == 1
     reached = {name: ('aria-current="step"' in attrs, 'data-reached="true"' in attrs)
                for name, attrs, _inner in steps}
-    assert reached == {"type": (True, True), "port": (False, False), "check": (False, False)}
+    assert reached == {
+        "type": (True, True), "port": (False, False), "check": (False, False),
+        "selftest": (False, False)}
     assert [re.search(r'data-step-state="(\w+)"', attrs).group(1)
-            for _n, attrs, _i in steps] == ["current", "later", "later"]
+            for _n, attrs, _i in steps] == ["current", "later", "later", "later"]
     assert 'data-reached="false"' in steps[1][1] and 'data-reached="false"' in steps[2][1]
 
 
 def test_steps_present_a_finished_step_has_a_line_to_collapse_to(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    first, second, third = (inner for _n, _a, inner in _steps(page))
+    first, second, third, fourth = (inner for _n, _a, inner in _steps(page))
 
     assert re.search(r'<p class="prepare-step__done"><span id="prepare-summary-type"></span></p>',
                      first)
     assert '<p class="prepare-step__done">Frame connected</p>' in second
     assert '<p class="prepare-step__done"></p>' in third
+    assert '<p class="prepare-step__done"><span id="prepare-selftest-summary"></span></p>' in fourth
 
 
 def test_steps_present_step_one_ends_with_a_primary_continue_button(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    first, second, third = (inner for _n, _a, inner in _steps(page))
+    first, second, third, _fourth = (inner for _n, _a, inner in _steps(page))
 
     assert re.search(r'<button type="button" class="btn btn--primary" id="prepare-continue" '
                      r'disabled>Continue</button>', first)
@@ -148,7 +174,7 @@ def test_steps_present_the_release_pill_is_only_marked_for_a_recommended_release
 def test_steps_present_each_step_holds_its_own_controls(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    first, second, third = (inner for _n, _a, inner in _steps(page))
+    first, second, third, _fourth = (inner for _n, _a, inner in _steps(page))
 
     assert 'id="prepare-type"' in first and 'id="prepare-release"' in first
     assert 'id="prepare-connect"' in second and 'id="prepare-go"' not in second
@@ -172,7 +198,8 @@ def test_steps_present_headings_and_help_are_in_french_on_request(rig):
     _status, _headers, page = _page(server, cookie, lang="fr")
 
     assert _headings(page) == [
-        "Type de mat\u00e9riel et version", "Branchez le cadre", "V\u00e9rifiez et pr\u00e9parez"]
+        "Type de mat\u00e9riel et version", "Branchez le cadre", "V\u00e9rifiez et pr\u00e9parez",
+        "Autotest"]
     assert "Pr\u00e9parer ce cadre" in page and "Connecter le cadre" in page
     assert "Continuer" in page and "R\u00e9essayer" in page and "Puce" in page
     assert "Hardware type and release" not in page and "Prepare this frame" not in page
@@ -196,12 +223,12 @@ def test_noscript_state_explains_the_need_and_keeps_the_steps_as_text(rig):
     notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
     assert "needs JavaScript" in notice and "Web Serial" in notice
     assert "Chrome or Edge" in notice
-    # The picker and the three steps are in the markup, the controls are off.
-    assert len(_steps(page)) == 3
+    # The picker and the four steps are in the markup, the controls are off.
+    assert len(_steps(page)) == 4
     # The steps are also listed as text inside the notice, with what each asks.
     listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
     assert [title for title, _text in listing] == [
-        "Hardware type and release", "Plug in the frame", "Check and prepare"]
+        "Hardware type and release", "Plug in the frame", "Check and prepare", "Self-test"]
     assert "press its Reset button" in listing[1][1] and "address is read" in listing[2][1]
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     assert re.search(r'id="prepare-connect"[^>]*disabled', page)
@@ -217,6 +244,214 @@ def test_noscript_state_is_in_french_on_request(rig):
     assert "needs JavaScript" not in notice
     assert "<strong>Branchez le cadre</strong>" in notice
 
+
+
+# ---- the self-test step ------------------------------------------------------
+
+_CHECK_ORDER = ["network", "battery", "display"]
+_SELFTEST_TEXT_KEYS = (
+    "selftest_waiting", "selftest_waiting_sub", "selftest_running", "selftest_passed",
+    "selftest_failed", "selftest_skipped", "selftest_failed_text", "selftest_not_reported",
+    "selftest_device_lost", "selftest_wrong_frame", "selftest_no_port",
+    "selftest_rewrite_failed", "check_network", "check_battery", "check_display",
+    "res_network_ok", "res_network_one", "res_network_fail", "res_battery_ok",
+    "verdict_voltage_plausible", "res_battery_fail", "res_display_ok", "res_display_fail",
+    "res_display_init", "res_display_timeout", "res_display_busy", "res_pending",
+    "res_waiting", "res_none", "ck_ok", "ck_fail", "ck_wait", "ck_run", "ck_none",
+    "selftest_confirm_btn", "selftest_confirmed")
+
+
+def test_selftest_step_is_the_fourth_step_above_the_finished_panel_and_not_yet_reached(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+
+    attrs, inner = _selftest(page)
+    assert page.count('data-prepare-step="selftest"') == 1
+    assert attrs.strip() == 'data-reached="false" data-step-state="later"'
+    assert "aria-current" not in attrs
+    assert re.search(r'prepare-step__number">4<', inner)
+    assert re.search(r'<h2 class="pair-step__title">Self-test</h2>', inner)
+    # The step is the last of the list and the finished panel follows the list, so the panel
+    # is below the self-test result.
+    assert page.index('data-prepare-step="selftest"') < page.index('id="prepare-done"')
+    last_step = page.rindex('<li class="pair-step prepare-step"')
+    assert page.index('data-prepare-step="selftest"') == last_step + len(
+        '<li class="pair-step prepare-step" ')
+
+
+def test_selftest_step_has_no_state_before_a_script_gives_it_one(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+
+    attrs, inner = _selftest(page)
+    assert "data-selftest-state" not in attrs and "data-selftest-state" not in inner
+    for word in ("passed", "failed"):
+        assert 'data-verdict="%s"' % word not in inner
+    assert inner.count('data-verdict="pending"') == 3
+    # Nothing a script writes is there before it: the words are empty.
+    assert re.search(r'<span class="prepare-selftest__headline" id="prepare-selftest-headline">'
+                     r'</span>', inner)
+    assert inner.count('<span class="prepare-check__word"></span>') == 3
+
+
+def test_selftest_step_has_three_check_rows_in_a_fixed_order_each_with_a_detail(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+    _attrs, inner = _selftest(page)
+
+    rows = re.findall(r'<div class="prepare-check" id="(prepare-selftest-\w+)" '
+                      r'data-check="(\w+)" data-verdict="(\w+)">(.*?)</div>', inner, re.S)
+    assert [check for _id, check, _v, _body in rows] == _CHECK_ORDER
+    assert [verdict for _id, _c, verdict, _body in rows] == ["pending"] * 3
+    for row_id, check, _verdict, body in rows:
+        assert row_id == "prepare-selftest-" + check
+        assert 'class="prepare-check__name"' in body and 'class="prepare-check__detail"' in body
+        assert 'class="prepare-check__word"' in body
+        assert body.count("<svg") == 4, "one icon for each of pending, ok, failed and unknown"
+    names = re.findall(r'<span class="prepare-check__name">(.*?)</span>', inner)
+    assert names == ["Wi-Fi", "Battery", "Display"]
+
+
+def test_selftest_step_has_a_status_line_an_alert_a_note_and_a_place_for_confirmations(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+    _attrs, inner = _selftest(page)
+
+    assert re.search(r'<p class="prepare-selftest__status" id="prepare-selftest-status" '
+                     r'role="status">', inner)
+    assert re.search(r'<div class="pair-alert prepare-selftest__alert" id="prepare-selftest-alert" '
+                     r'role="alert" hidden>', inner)
+    # The grey state has a box of its own, a status and never an alert.
+    note = re.search(r'<div class="prepare-selftest__note" id="prepare-selftest-note"([^>]*)>', inner)
+    assert note and "hidden" in note.group(1) and 'role="status"' in note.group(1)
+    assert 'role="alert"' not in note.group(0)
+    assert inner.count('role="alert"') == 1
+    assert re.search(r'<p class="text-label" id="prepare-selftest-confirm" hidden>'
+                     r'Confirm each failed check to continue\.</p>', inner)
+    # One empty, hidden place under each check row for its own confirmation.
+    assert inner.count('<dd class="prepare-check__confirm" data-confirm-slot hidden></dd>') == 3
+
+
+def test_selftest_step_has_its_buttons_and_only_skip_is_shown_at_first(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+    _attrs, inner = _selftest(page)
+
+    buttons = re.findall(r'<button type="button" class="btn btn--(\w+)" id="(prepare-selftest-\w+)"'
+                         r'([^>]*)>(.*?)</button>', inner)
+    by_id = {ident: (variant, extra, label) for variant, ident, extra, label in buttons}
+    assert by_id["prepare-selftest-again"] == ("primary", " hidden", "Run the self-test again")
+    assert by_id["prepare-selftest-anyway"] == ("secondary", " hidden", "Continue anyway")
+    assert by_id["prepare-selftest-skip"] == ("secondary", "", "Skip")
+    assert by_id["prepare-selftest-done"] == ("primary", " hidden", "Done")
+    assert by_id["prepare-selftest-continue"] == ("primary", " hidden disabled", "Continue")
+    assert by_id["prepare-selftest-back"] == ("ghost", " hidden", "Back")
+    assert len(buttons) == 6
+    assert inner.count("<input") == 0 and inner.count("<textarea") == 0
+
+
+def test_selftest_step_collapses_to_a_line_a_script_writes(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+
+    _attrs, inner = _selftest(page)
+    assert '<p class="prepare-step__done"><span id="prepare-selftest-summary"></span></p>' in inner
+
+
+def test_selftest_step_wording_is_board_neutral_and_makes_no_hardware_claim(rig):
+    server, cookie = rig
+    for lang in ("en", "fr"):
+        _status, _headers, page = _page(server, cookie, lang=lang)
+        _attrs, inner = _selftest(page)
+        texts = _texts(page)
+        said = " ".join([inner] + [texts[key] for key in _SELFTEST_TEXT_KEYS]).lower()
+        # The network line may say what was seen; only the battery must not claim a cell.
+        for word in ("ee02", "ee04", "13.3", "7.3", "esp32", "xiao", "seeed", "measured",
+                     "mesuré", "unchecked", "non vérifié", "battery detected",
+                     "battery connected", "connected battery", "batterie détectée",
+                     "batterie connectée", "batterie branchée"):
+            assert word not in said, (lang, word)
+        assert "detected" not in said
+    english = _texts(_page(server, cookie)[2])
+    assert english["res_display_ok"] == "Answers"
+    assert english["res_display_fail"] == "Does not answer"
+    assert english["verdict_voltage_plausible"] == "voltage plausible"
+    french = _texts(_page(server, cookie, lang="fr")[2])
+    assert french["verdict_voltage_plausible"] == "tension plausible"
+    assert french["res_display_ok"] == "R\u00e9pond" and french["res_display_fail"] == "Ne r\u00e9pond pas"
+
+
+def test_selftest_step_the_display_has_only_two_outcomes_and_three_reasons(rig):
+    server, cookie = rig
+    texts = _texts(_page(server, cookie)[2])
+
+    assert {key for key in texts if key.startswith("res_display_")} == {
+        "res_display_ok", "res_display_fail", "res_display_init", "res_display_timeout",
+        "res_display_busy"}
+    for key in ("res_display_init", "res_display_timeout", "res_display_busy"):
+        assert texts[key].startswith(texts["res_display_fail"]), key
+
+
+def test_selftest_step_the_script_gets_every_word_it_shows_in_both_languages(rig):
+    server, cookie = rig
+    english = _texts(_page(server, cookie)[2])
+    french = _texts(_page(server, cookie, lang="fr")[2])
+
+    for key in _SELFTEST_TEXT_KEYS:
+        assert english[key].strip() and french[key].strip(), key
+    assert english["ck_ok"] == "Passed" and english["ck_fail"] == "Failed"
+    assert english["ck_none"] == "No result"
+    assert french["ck_ok"] == "R\u00e9ussi" and french["ck_none"] == "Pas de r\u00e9sultat"
+    # Words that are the same in both languages: names of the checks that are the same word.
+    differing = [key for key in _SELFTEST_TEXT_KEYS
+                 if english[key] == french[key] and key not in {"check_network"}]
+    assert differing == []
+    assert english["selftest_confirm_btn"] % "Battery" == "Confirm: Battery"
+
+
+def test_selftest_step_the_no_result_wording_is_true_for_every_cause(rig):
+    server, cookie = rig
+    for lang in ("en", "fr"):
+        text = _texts(_page(server, cookie, lang=lang)[2])["selftest_not_reported"].lower()
+        # A restart, a board that is not fully connected and a release that does not report
+        # are all said; no single cause is stated as the fact.
+        if lang == "en":
+            for part in ("no self-test result", "restarted", "fully connected", "may"):
+                assert part in text, part
+        else:
+            for part in ("aucun r\u00e9sultat", "red\u00e9marr\u00e9", "peut-\u00eatre"):
+                assert part in text, part
+        assert "does not report a self-test, so there is nothing" not in text
+
+
+def test_selftest_step_is_listed_in_the_no_script_notice_in_both_languages(rig):
+    server, cookie = rig
+    for lang, title in (("en", "Self-test"), ("fr", "Autotest")):
+        page = _page(server, cookie, lang=lang)[2]
+        notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
+        listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
+        assert len(listing) == 4 and listing[3][0] == title
+        assert listing[3][1].strip()
+
+
+def test_selftest_step_every_new_string_has_a_french_value_that_is_not_the_english(rig):
+    own = [key for key in prepare_page.i18n.REGISTRY if key.startswith("admin_prepare.")]
+    new = [key for key in own if "selftest" in key or ".res_" in key or ".ck_" in key
+           or ".verdict_" in key or ".check_" in key]
+    assert len(new) >= 30
+    for key in new:
+        assert french.MESSAGES.get(key), key
+        assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
+
+
+def test_selftest_step_the_markup_is_static_nothing_from_the_frame_is_in_it(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+    _attrs, inner = _selftest(page)
+
+    assert "SKYPANE-SELFTEST" not in page
+    assert not re.search(r"\d+ ?mV|dBm", inner), "no number is in the markup"
+    assert "<script" not in inner and not re.search(r"\son\w+=", inner)
 
 # ---- the device address ------------------------------------------------------
 
@@ -372,7 +607,7 @@ def test_no_list_the_page_shows_no_prepared_frames_in_either_language(rig):
             assert text not in page, (lang, text)
         assert label_id not in page
         assert 'href="%s' % prepare_label.LABEL_PREFIX not in page
-        assert len(_steps(page)) == 3
+        assert len(_steps(page)) == 4
 
 
 def test_no_list_the_empty_fleet_page_has_no_empty_state_either(rig):
@@ -447,10 +682,13 @@ def test_regions_present_the_page_has_no_address_network_or_confirmation_input(r
     _status, _headers, page = _page(server, cookie)
 
     assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == []
-    lowered = page.lower()
+    # The self-test names the Wi-Fi it checks, as a word in its step, its listing in the
+    # no-script notice and the script's wording; the rest of the page never does.
+    lowered = _without_selftest_words(page).lower()
     for word in ("ssid", "password", "passphrase", "wifi", "wi-fi", "type the address",
                  "type it back", "confirm the address"):
         assert word not in lowered
+    lowered = page.lower()
     flow = lowered[lowered.index('id="prepare"'):lowered.index("</main>")]
     assert "<textarea" not in flow and "<form" not in flow
 
