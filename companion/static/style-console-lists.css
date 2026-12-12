@@ -1866,7 +1866,7 @@
 }
 
 /* The release policy page: the way back lives in the sidebar, the hardware types are a compact
- * strip, a rollout is a flat block under its caption rather than an outlined card, rows have
+ * strip, the rollout is a tinted lead block, rows have
  * hairlines, the actions sit at the right and every section is a section gap from the last. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console .fleet-back.fleet-back--policy {
@@ -1891,21 +1891,24 @@
     text-overflow: clip;
   }
 
+  /* The rollout is the page's lead block: a tinted panel with its own edge, the title at the
+   * body-large size and Pause and Stop at its right. */
   .dashboard-shell--console .release-policy .update-cta.update-cta--rollout {
-    padding: 0 var(--space-sm);
-    border-width: 0;
-    background: none;
+    padding: var(--space-md);
+    border: 1px solid var(--console-line-strong);
+    border-radius: var(--radius-control);
+    background: var(--console-zebra);
     box-shadow: none;
   }
 
   .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__row {
+    align-items: flex-start;
     padding: 0;
   }
 
   .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__title {
-    font-size: var(--font-label-size);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--font-body-size);
+    font-weight: var(--weight-semibold);
   }
 
   .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__title > svg {

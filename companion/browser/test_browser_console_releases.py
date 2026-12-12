@@ -305,8 +305,9 @@ def test_a_card_is_a_section_without_a_box_or_a_rule_below_it(new_context, rig, 
         assert card["radius"] == 0 and card["fill"] == "rgba(0, 0, 0, 0)", card
 
 
-# A rollout is a flat block under its caption: no outline, no fill, no shadow. Its state is told
-# by the segments of its bar and its counts, which keep their colours.
+# The rollout is the page's lead block: a one pixel edge and the light tint of a second row, no
+# shadow and no icon. Its state is told by the segments of its bar and its counts, which keep
+# their colours.
 _ROLLOUT_EDGE = """() => {
   const e = document.querySelector('.dashboard-shell--console main .update-cta--rollout');
   const s = getComputedStyle(e);
@@ -319,9 +320,9 @@ _ROLLOUT_EDGE = """() => {
 
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_rollout_is_a_flat_block_under_its_caption(new_context, rig, viewport, theme):
+def test_the_rollout_is_a_tinted_lead_block_with_a_hairline_edge(new_context, rig, viewport, theme):
     with _open(new_context, rig, "policy", viewport, theme) as page:
         drawn = page.evaluate(_ROLLOUT_EDGE)
-    assert drawn["widths"] == [0, 0, 0, 0], drawn
-    assert drawn["fill"] == "rgba(0, 0, 0, 0)" and drawn["shadow"] == "none", drawn
+    assert drawn["widths"] == [1, 1, 1, 1], drawn
+    assert drawn["fill"] != "rgba(0, 0, 0, 0)" and drawn["shadow"] == "none", drawn
     assert drawn["icon"] == "none", drawn

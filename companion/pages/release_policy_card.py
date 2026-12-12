@@ -425,10 +425,11 @@ def rollout_card_html(section):
         '<div class="update-cta__row"><div class="update-cta__text">'
         '<h2 class="update-cta__title" id="%s">%s<span>%s</span></h2>'
         '<p class="update-cta__detail"><span class="mono">%s</span></p>%s'
-        "</div></div></section>"
+        "</div>%s</div></section>"
     ) % (
         tone, " rollout--live" if live else "", card_id, card_id, icon_html(icon, 22),
-        escaped_message(headline), escape_html(version), detail)
+        escaped_message(headline), escape_html(version), detail,
+        _rollout_actions_html(section) if state == _LIVE else "")
 
 
 def _post_form(action, hardware_type, version, button_html, extra_hidden="", css=""):
@@ -477,13 +478,23 @@ def _policy_rows(section):
     return rows
 
 
-def _actions_html(section):
+def _rollout_actions_html(section):
+    """Pause and Stop, at the level of the rollout they act on; shown only while it is in progress."""
+    return '<div class="update-actions update-actions--rollout">%s%s</div>' % (
+        _post_form(PAUSE_ROUTE, section.hardware_type, section.recommended["version"],
+                   _button(_PAUSE)),
+        _post_form(CLEAR_ROUTE, section.hardware_type, "", _button(_CLEAR)))
+
+
+def _actions_html(section, state):
+    """Below the policy rows: Resume while paused, Stop once the rollout is complete; while it
+    is in progress Pause and Stop sit on the rollout block instead."""
     rec = section.recommended
     pause = _pause_of(section, rec["version"])
     if pause is None:
-        buttons = _post_form(
-            PAUSE_ROUTE, section.hardware_type, rec["version"], _button(_PAUSE)
-        ) + _post_form(CLEAR_ROUTE, section.hardware_type, "", _button(_CLEAR))
+        if state == _LIVE:
+            return ""
+        buttons = _post_form(CLEAR_ROUTE, section.hardware_type, "", _button(_CLEAR))
     else:
         label = _RESUME_CLEAR if pause.get("by") == "breaker" else _RESUME_BUTTON
         buttons = _post_form(
@@ -513,7 +524,8 @@ def policy_html(section):
     group = ui_groups.group(
         _policy_rows(section), i18n.t(_POLICY_LABEL),
         "release-policy-label-%s" % section.hardware_type, "release-policy-rows")
-    return _pause_notice_html(section) + group + _actions_html(section)
+    state = rollout_state(section, progress(section.rows, section.recommended["version"]))
+    return _pause_notice_html(section) + group + _actions_html(section, state)
 
 
 def _when_html(candidate, now, released_template=None):
