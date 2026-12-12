@@ -115,3 +115,47 @@ def test_the_phone_lists_the_same_rows_without_a_separate_section(new_context, r
         assert page.locator("#airlines-missing").count() == 0
     asking = [group for group in found["groups"] if group["ask"]]
     assert asking and all(group["badge"] for group in asking), found
+
+
+_EXPAND = """() => {
+  const groups = [...document.querySelectorAll('tbody.airline-group:not([hidden])')];
+  const withTypes = groups.map(g => g.querySelector('details.airlines-expand')).filter(Boolean);
+  const button = document.querySelector('[data-expand-all]');
+  return {open: withTypes.filter(d => d.open).length, total: withTypes.length,
+          label: button.textContent.trim(), shown: button.getClientRects().length > 0};
+}"""
+
+
+def test_expand_all_opens_every_airline_in_view_and_then_folds_them_back(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        start = page.evaluate(_EXPAND)
+        assert start["shown"] and start["label"] == "Expand all" and start["open"] == 0, start
+        page.locator("[data-expand-all]").click()
+        page.wait_for_function(
+            "() => document.querySelector('[data-expand-all]').textContent.trim() === 'Collapse all'")
+        opened = page.evaluate(_EXPAND)
+        assert opened["open"] == opened["total"] > 1, opened
+        page.locator("[data-expand-all]").click()
+        page.wait_for_function(
+            "() => document.querySelector('[data-expand-all]').textContent.trim() === 'Expand all'")
+        assert page.evaluate(_EXPAND)["open"] == 0
+
+
+def test_expand_all_leaves_out_the_airlines_a_filter_hides(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        page.locator(".filter-chip", has_text="To illustrate").click()
+        page.wait_for_function(
+            "() => ![...document.querySelectorAll('tbody.airline-group')].some("
+            "g => !g.hidden && !g.querySelector('.airlines-todo'))", timeout=10000)
+        page.locator("[data-expand-all]").click()
+        page.wait_for_function(
+            "() => document.querySelector('[data-expand-all]').textContent.trim() === 'Collapse all'")
+        hidden_open = page.evaluate(
+            "() => [...document.querySelectorAll('tbody.airline-group[hidden] details.airlines-expand[open]')].length")
+    assert hidden_open == 0
+
+
+def test_the_phone_has_no_expand_all_link(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
+        assert page.evaluate(
+            "() => [...document.querySelectorAll('[data-expand-all]')].every(b => b.getClientRects().length === 0)")

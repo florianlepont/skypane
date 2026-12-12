@@ -49,6 +49,8 @@ _OTHER_CODE = "OTHER"
 KNOWN_NAMES_LIST_ID = airline_rows.KNOWN_NAMES_LIST_ID
 
 CAPTION_TEXT = i18n.msg("airlines.table_caption", "Airlines")
+EXPAND_ALL = i18n.msg("airlines.expand_all", "Expand all")
+COLLAPSE_ALL = i18n.msg("airlines.collapse_all", "Collapse all")
 TODO_BADGE_TEXT = i18n.msg("airlines.todo_badge", "%d to illustrate")
 COL_AIRLINE = i18n.msg("airlines.col_airline", "Airline")
 COL_PREFIXES = i18n.msg("airlines.col_prefixes", "Prefixes")
@@ -751,6 +753,17 @@ def show_types_link_html(data):
          escape_html(i18n.t(SHOW_TYPES_TEXT)))
 
 
+def _expand_all_html():
+    """The Console's "Expand all" link, just before the table and drawn at the right of its
+    caption: it opens every airline in view and then folds them back (`airline-types.js`)."""
+    return console_only.wrap_html(
+        "span", "airlines-expand-all",
+        '<button type="button" class="airlines-expand-all__button" data-expand-all '
+        'data-label-expand="%s" data-label-collapse="%s">%s</button>' % (
+            escape_html(i18n.t(EXPAND_ALL)), escape_html(i18n.t(COLLAPSE_ALL)),
+            escape_html(i18n.t(EXPAND_ALL))))
+
+
 def table_and_chips(data):
     """`(markup, filter chips)` for `data`: unidentified rows first, then one
     group per airline: every airline with artwork, and every airline still to
@@ -786,8 +799,9 @@ def table_and_chips(data):
     ) % (escape_html("%s · %d" % (i18n.t(airline_rows.CHIP_UNIDENTIFIED), len(data.gap_rows))),
          gaps, _known_names_html()) if gaps else ""
     table = (
-        '<table class="airlines-table"><caption class="airlines-label">%s</caption>%s%s</table>'
-    ) % (escape_html("%s · %d" % (i18n.t(CAPTION_TEXT), len(groups))), _head_html(), "".join(groups))
+        '%s<table class="airlines-table"><caption class="airlines-label">%s</caption>%s%s</table>'
+    ) % (_expand_all_html(), escape_html("%s · %d" % (i18n.t(CAPTION_TEXT), len(groups))),
+         _head_html(), "".join(groups))
     return gap_table + table, airline_rows.chips(counts, len(data.gap_rows) + len(groups))
 
 
