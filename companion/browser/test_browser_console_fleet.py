@@ -416,7 +416,7 @@ def test_touch_keeps_a_44px_hit_area_on_the_fleet_controls(new_context, rig):
         assert_touch_target(page, page.locator(".fleet-step").first, stacked=True)
         assert_touch_target(page, page.locator(".fleet-prepare-button"), stacked=True)
         assert_touch_target(page, page.locator("a.row-action").first, stacked=True)
-        for index in range(4):
+        for index in range(5):
             assert_touch_target(
                 page, page.locator(".fleet-option__button").nth(index), stacked=True)
         assert_touch_target(page, page.locator(".fleet-tiles--rows a.fleet-tile").first, stacked=True)
@@ -425,8 +425,8 @@ def test_touch_keeps_a_44px_hit_area_on_the_fleet_controls(new_context, rig):
 def test_every_frame_option_button_is_a_secondary_outline_button(new_context, rig):
     with console_page(new_context, rig.server, _frame_path(rig, "owned_id"), WIDE) as page:
         buttons = page.locator(".fleet-option__button")
-        assert buttons.count() == 4
-        for index in range(4):
+        assert buttons.count() == 5
+        for index in range(5):
             fill = buttons.nth(index).evaluate("el => getComputedStyle(el).backgroundColor")
             assert fill == "rgba(0, 0, 0, 0)", index
 
