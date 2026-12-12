@@ -195,6 +195,9 @@ def test_stop_cancels_the_read_closes_the_port_and_twice_is_harmless(chip):
 
     assert _states(chip) == ["opening", "open", "closed"]
     assert len(_kinds(chip, "close")) == 1 and fp.port_is_closed(chip)
+    ended = [event["type"] for event in fp.console_events(chip)
+             if event["type"] in ("cancel", "close") and event["at"] >= START]
+    assert ended == ["cancel", "close"], "the stream was cancelled before the port was closed"
     fp.advance(chip, 5000)
     assert _texts(chip) == delivered, "nothing is forwarded after stop"
     assert _states(chip) == ["opening", "open", "closed"]
@@ -213,3 +216,226 @@ def test_stop_while_the_port_is_still_being_retried_ends_the_retries(chip):
     assert len(_kinds(chip, "reject")) == attempts
 
 
+def test_a_port_that_opens_after_the_window_ended_is_closed_again(chip):
+    _restart(chip, open_delay_ms=5000)
+    _listen(chip, windowMs=3000)
+
+    fp.advance(chip, 3000)
+    assert _states(chip) == ["opening", "gone"] and _kinds(chip, "open") == []
+    fp.advance(chip, 3000)
+
+    ordered = [event["type"] for event in fp.console_events(chip)
+               if event["type"] in ("open", "close") and event["at"] >= START]
+    assert ordered == ["open", "close"]
+    assert _states(chip) == ["opening", "gone"] and fp.port_is_closed(chip)
+
+
+def test_leaving_the_page_closes_the_port(chip):
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 500, "text": "tick\n"})
+    _listen(chip)
+    fp.advance(chip, 1000)
+
+    chip.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
+    fp.advance(chip, 10)
+
+    assert _states(chip)[-1] == "closed" and fp.port_is_closed(chip)
+    assert len(_kinds(chip, "close")) == 1
+
+
+# ---- loss -------------------------------------------------------------------
+
+
+def test_a_device_lost_after_the_block_is_reported_at_once_and_text_is_kept(chip):
+    _restart(chip, lost_at_ms=3000, entries=[{"atMs": 1500, "text": "block\n"}])
+    _listen(chip)
+
+    fp.advance(chip, 1999)
+    assert _states(chip) == ["opening", "open"]
+    fp.advance(chip, 1)
+
+    assert _states(chip) == ["opening", "open", "lost"]
+    assert _state_time(chip, "lost") == 2000
+    assert _texts(chip) == "block\n"
+    assert len(_kinds(chip, "close")) == 1 and fp.port_is_closed(chip)
+    opens = len(_kinds(chip, "open"))
+    fp.advance(chip, 60000)
+    assert len(_kinds(chip, "open")) == opens, "a lost device is not reopened"
+    assert _states(chip) == ["opening", "open", "lost"]
+
+
+def test_a_board_that_left_before_the_reader_started_is_gone_not_lost(chip):
+    _restart(chip, lost_at_ms=500)
+
+    fp.start_listening(chip)
+    fp.advance(chip, 25000)
+
+    assert _states(chip) == ["opening", "gone"] and _state_time(chip, "gone") == 25000
+    assert fp.port_is_closed(chip)
+
+
+def test_a_flood_is_cut_at_the_byte_budget_and_the_port_closed(chip):
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 10, "text": "x" * 1000})
+    budget = chip.evaluate("() => window.__flasher.CONSOLE_BYTE_BUDGET")
+    _listen(chip)
+
+    fp.advance(chip, 3000)
+
+    assert _states(chip) == ["opening", "open", "lost"]
+    assert len(_texts(chip).encode("utf-8")) == budget
+    assert fp.console_snapshot(chip)["delivered"] > budget
+    assert len(_kinds(chip, "close")) == 1 and fp.port_is_closed(chip)
+    delivered = fp.console_snapshot(chip)["delivered"]
+    fp.advance(chip, 3000)
+    assert fp.console_snapshot(chip)["delivered"] == delivered
+    assert len(_texts(chip).encode("utf-8")) == budget
+
+
+# ---- finding the port again -------------------------------------------------
+
+
+def test_after_a_loss_the_reader_takes_the_granted_port_with_the_same_ids(chip):
+    _restart(chip, lost_at_ms=500, back_at_ms=3000, replace_port=True,
+             entries=[{"atMs": 4000, "text": "block\n"}])
+
+    _listen(chip)
+    fp.advance(chip, 3500)
+
+    assert _states(chip) == ["opening", "open"]
+    assert [event["port"] for event in _kinds(chip, "open")] == [1]
+    assert _texts(chip) == "block\n"
+
+
+def test_a_lookalike_is_never_opened_while_the_known_port_is_listed(chip):
+    _restart(chip, gap_ms=3000, entries=[{"atMs": 4000, "text": "block\n"}])
+    fp.add_lookalike_port(chip)
+
+    _listen(chip)
+    fp.advance(chip, 3500)
+
+    assert [event["port"] for event in _kinds(chip, "open")] == [0]
+    assert _texts(chip) == "block\n"
+
+
+def test_two_matching_ports_are_not_guessed_between(chip):
+    _restart(chip, lost_at_ms=500, back_at_ms=2000, replace_port=True,
+             entries=[{"atMs": 4000, "text": "block\n"}])
+    fp.add_lookalike_port(chip)
+
+    _listen(chip, windowMs=6000)
+    fp.advance(chip, 6000)
+
+    assert _states(chip) == ["opening", "gone"]
+    assert _kinds(chip, "open") == []
+
+
+def test_a_stale_port_and_no_granted_port_ends_in_gone(chip):
+    _restart(chip, lost_at_ms=500, replace_port=True)
+
+    _listen(chip, windowMs=4000)
+    fp.advance(chip, 4000)
+
+    assert _states(chip) == ["opening", "gone"]
+    assert _kinds(chip, "open") == []
+
+
+# ---- the next connection ----------------------------------------------------
+
+
+def test_a_new_connection_stops_the_reader_before_the_library_takes_the_port(chip):
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 500, "text": "tick\n"})
+    _listen(chip)
+    fp.advance(chip, 1000)
+
+    chip.clock.resume()
+
+    assert fp.connect(chip)["mac"]
+
+    assert _states(chip) == ["opening", "open", "closed"]
+    order = [event["type"] for event in fp.console_events(chip)
+             if event["type"] in ("open", "close") and event["at"] >= START]
+    assert order == ["open", "close", "open"], "the reader's port was closed before the library's open"
+
+
+def test_finish_stops_the_reader_and_is_safe_twice(chip):
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 500, "text": "tick\n"})
+    _listen(chip)
+    fp.advance(chip, 1000)
+
+    assert fp.finish(chip)["value"] is True
+    assert fp.finish(chip)["value"] is True
+
+    assert _states(chip) == ["opening", "open", "closed"]
+    assert len(_kinds(chip, "close")) == 1 and fp.port_is_closed(chip)
+
+
+def test_listening_again_after_stopping_reads_again(chip):
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 500, "text": "tick\n"})
+    _listen(chip)
+    fp.advance(chip, 1000)
+    fp.stop_listening(chip)
+
+    _listen(chip)
+    fp.advance(chip, 1500)
+
+    assert _states(chip) == ["opening", "open"]
+    assert "tick" in _texts(chip)
+
+
+def test_a_second_reader_replaces_the_first(chip):
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 500, "text": "tick\n"})
+    _listen(chip)
+    fp.advance(chip, 1000)
+
+    _listen(chip)
+    fp.advance(chip, 1000)
+
+    order = [event["type"] for event in fp.console_events(chip)
+             if event["type"] in ("open", "close") and event["at"] >= START]
+    assert order == ["open", "close", "open"], "the first reader's port was closed first"
+    assert _states(chip) == ["opening", "open"]
+
+
+# ---- what may leave the reader ---------------------------------------------
+
+
+def test_no_console_text_reaches_the_log_the_page_or_the_network(chip):
+    marker = "MARKER-CONSOLE-7731"
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 500, "text": marker + "\n"})
+    lines_before = fp.terminal_lines(chip)
+    requests_before = len(chip.requests)
+    _listen(chip)
+
+    fp.advance(chip, 3000)
+
+    assert marker in _texts(chip)
+    assert fp.terminal_lines(chip) == lines_before
+    assert marker not in chip.watch.console_text()
+    assert marker not in chip.evaluate("() => document.documentElement.outerHTML")
+    stored = chip.evaluate("() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie])")
+    assert marker not in stored
+    assert chip.requests[requests_before:] == []
+    assert chip.watch.page_errors == []
+
+
+def test_odd_bytes_arrive_without_an_error(chip):
+    _restart(chip, chunk_bytes=1, entries=[
+        {"atMs": 1500, "text": "tick ✓\r\n"},
+        {"atMs": 2000, "bytes": [0xff, 0xfe, 0xe2, 0x9c]},
+        {"atMs": 2500, "text": "end\r\n"}])
+
+    _listen(chip)
+    fp.advance(chip, 2000)
+
+    text = _texts(chip)
+    assert "tick ✓\r\n" in text and "�" in text and text.endswith("end\r\n")
+    assert chip.watch.page_errors == []
+
+
+def test_a_failing_text_handler_does_not_stop_the_reader(chip):
+    _restart(chip, repeat={"fromMs": 0, "everyMs": 500, "text": "tick\n"})
+
+    _listen(chip, throwingText=True)
+    fp.advance(chip, 2500)
+
+    assert len(fp.console_view(chip)["texts"]) >= 3 and _states(chip) == ["opening", "open"]
+    assert chip.watch.page_errors == []

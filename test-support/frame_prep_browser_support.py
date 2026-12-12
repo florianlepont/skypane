@@ -329,18 +329,19 @@ _SETTLE_JS = """async () => {
 
 
 def play_console(page, gap_ms=0, entries=(), lost_at_ms=None, back_at_ms=None,
-                 chunk_bytes=0, replace_port=False, repeat=None):
+                 chunk_bytes=0, replace_port=False, repeat=None, open_delay_ms=0):
     """Arm the fake chip's console for its next restart into the application.
     `entries` are {"atMs", "text"} or {"atMs", "bytes": [...]} in milliseconds
     after that restart; during `gap_ms` the port cannot be opened; between
     `lost_at_ms` and `back_at_ms` (None: never) the device is absent; with
     `replace_port` the port object held before the loss never opens again and
     a new object is listed once the device is back; `repeat` is {"fromMs",
-    "everyMs", "text"} for a line that repeats without end."""
+    "everyMs", "text"} for a line that repeats without end; an open takes
+    `open_delay_ms` to settle."""
     page.evaluate("(script) => window.__fakeChip.playConsole(script)", {
         "gapMs": gap_ms, "entries": list(entries), "lostAtMs": lost_at_ms,
         "backAtMs": back_at_ms, "chunkBytes": chunk_bytes,
-        "replacePort": replace_port, "repeat": repeat})
+        "replacePort": replace_port, "repeat": repeat, "openDelayMs": open_delay_ms})
 
 
 def add_lookalike_port(page):

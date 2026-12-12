@@ -430,7 +430,8 @@
     // into its application, and times are milliseconds after that restart on the
     // page's clock. Nothing is scheduled until a port is opened, so lines that
     // were due before the open are lost, as on the real device. Within the
-    // script the port cannot be opened for gapMs (the chip re-enumerating) and,
+    // script an open takes openDelayMs to settle, the port cannot be opened
+    // for gapMs (the chip re-enumerating) and,
     // between lostAtMs and backAtMs, the device is absent. With replacePort the
     // port object held before the loss never opens again and a new object is
     // listed once the device is back.
@@ -446,6 +447,7 @@
       this.clearConsole();
       this.script = {
         gapMs: script.gapMs || 0,
+        openDelayMs: script.openDelayMs || 0,
         chunkBytes: script.chunkBytes || 0,
         lostAtMs: script.lostAtMs ?? null,
         backAtMs: script.backAtMs ?? null,
@@ -654,6 +656,8 @@
     async open() {
       const chip = this.chip;
       const failure = chip.openFailure(this);
+      const delay = chip.run && !this.lookalike ? chip.script.openDelayMs : 0;
+      if (delay) await new Promise((settle) => setTimeout(settle, delay));
       if (failure) {
         chip.logConsole("reject", this, failure);
         throw new DOMException("Failed to open serial port: " + failure + ".", "NetworkError");
@@ -663,10 +667,14 @@
       this.rtsLow = false;
       let controller = null;
       const own = !this.lookalike;
+      const port = this;
       this.readable = new ReadableStream({
         start(started) {
           controller = started;
           if (own) chip.out = started;
+        },
+        cancel() {
+          chip.logConsole("cancel", port);
         },
       });
       this.writable = new WritableStream({

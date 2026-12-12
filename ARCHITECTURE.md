@@ -1046,7 +1046,16 @@ the files. The console reads it only.
 Tests stand in for hardware with `test-support/fake_esp32s3.js`, a model of
 the chip's loader behind a Web Serial port that the real esptool-js runs
 against unmodified. Only the wire is simulated; timing, USB re-enumeration and
-silicon behaviour are not.
+silicon behaviour are not, except that a test can arm one console script
+(`playConsole`) which, after the chip's next restart into its application,
+plays timed text, a re-enumeration gap during which the port cannot be opened,
+a device that leaves and returns (as a new port object when asked) and a board
+that prints without end. `flasher.js` has a console reader (`listen`) for what
+a restarted frame prints: it reopens the port the session used, retrying while
+the board comes back, releases DTR and RTS, and hands decoded text to one
+callback with a fixed byte budget; it never writes that text to the log, the
+page, storage or a request, and `stop()`, a new connection, `finish()` and
+leaving the page each close the port.
 
 Nothing in the repository deploys this. The flows, the routes and the
 setting reach the VPS only through the manual production deploy, and when that
