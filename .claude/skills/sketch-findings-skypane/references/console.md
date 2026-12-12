@@ -238,6 +238,9 @@ airline with no picture shows a dashed empty frame. The unidentified prefixes ar
 text link underlined on hover).
 airline with no picture shows a dashed empty frame. A type row that has its own picture offers one action at the right, drawn as an underlined text link (the
 control's name, which stays its tooltip on a phone) rather than an icon button; a type without one keeps the dashed add slot.
+Once eight or more airlines have no sighting and nothing to illustrate, the Console folds them
+behind a "Show the N others" text link under the table (rows marked `data-fold`); a search or a chip shows them
+like any row, and the phone and personal pages list every airline.
 The table caption carries an "Expand all" text link at its right (Console only) that opens every airline
 in view, then reads "Collapse all" and folds them back.
 The Editor's filter tabs stop at three (All, Unidentified, To illustrate); the other two (Seen, Not seen yet)
