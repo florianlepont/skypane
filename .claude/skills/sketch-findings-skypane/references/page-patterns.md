@@ -612,8 +612,8 @@ An administrator-only console page, reached from the primary "Prepare a frame" b
 header (`.fleet-prepare-button`, the filled accent button the Add a frame button used to be; an administrator's
 list header no longer carries "Add a frame", which stays on Account and in the frame menu, and a person who
 is not an administrator never sees the Fleet list). One card (the `pair-card` of Add a frame) holds three
-numbered steps in an `ol.pair-steps`, and ONE step is shown at a time. Each step is a `li.prepare-step` with a
-`data-prepare-step` name (type, port, check) and a `data-step-state`:
+numbered steps and a fourth, the self-test (see "Self-test step" below), in an `ol.pair-steps`, and ONE step is shown at a time. Each step is a `li.prepare-step` with a
+`data-prepare-step` name (type, port, check, selftest) and a `data-step-state`:
 - `current`: open, carries `aria-current="step"`, its round 28px badge is filled with the accent and shows
   the step number, and its title and body are shown;
 - `done`: collapsed to one line (`p.prepare-step__done`) next to a green check badge: step 1 reads
@@ -679,6 +679,40 @@ keeps at least 4.5:1 against the card or the Console row in both themes. The blo
 again, Back, a new type or release), which hides it and clears the bar, the stage line, the list and the marks. Below
 960px the list is plain rows and the stage line wraps; frame preparation is desktop only, so widths under 960px are only
 kept free of horizontal overflow.
+
+**Self-test step** (`prepare_page.selftest_step_html()`, the fourth `li.prepare-step`, `data-prepare-step="selftest"`, built once for the
+Prepare and the Factory reset pages). After the frame is written and registered, the frame prints a self-test when it restarts and
+this step shows it. It sits in the step list above the finished panel, so a failed result is never under a "Frame ready" panel; the
+panel appears when the step ends, is skipped or is confirmed. The markup is inert: the step starts `later` with no state
+attribute, and a script shows it (`data-step-state`, `aria-current`) and sets `data-selftest-state` on it:
+`waiting`, `running`, `passed`, `failed`, `not_reported`, `lost` or `skipped`. Each of the three check rows (Wi-Fi, Battery, Display,
+`div.prepare-check[data-check]` in a `dl.prepare-checks`) carries `data-verdict` (`pending`, `ok`, `failed` or `unknown`), a name with a
+line of detail under it (the network count and strongest signal, never a name; the voltage; the display's word and, when it failed,
+its reason) and, at the right, an icon and a word. Colour is never the only carrier: pending is a clock, ok a check, failed a cross,
+unknown an info circle, and every one has its word. The battery verdict reads "voltage plausible", never "detected" or "connected";
+the display has two outcomes, "Answers" and "Does not answer" (plus a reason), the same for every board, and no string names a board.
+What each state shows (the script unhides these; the style chooses every look from the two attributes):
+- `waiting` / `running`: status line with a clock in the accent colour, a sentence under it (waiting only), the rows (pending or
+  already reported), Skip.
+- `passed`: status line with a green check, three ok rows, Done (primary).
+- `failed`: status line and rows with the failed ones in the error colour and a cross, the alert (`role="alert"`, the error
+  tint), Run the self-test again (primary), Continue anyway and Skip (Skip is drawn quiet). A failed self-test is blocking; the frame
+  stays registered. Continue anyway asks for each failed check by name: the sentence "Confirm each failed check to continue.", a
+  "Confirm: Battery" button in the place under each failed row (`dd[data-confirm-slot]`; once pressed it reads "Confirmed" with a
+  check), and Continue (disabled until every failed check is confirmed) with Back. A check that passed asks for nothing.
+- `not_reported` (nothing came back): a grey note with an info icon, no rows, no verdict, never an alert and never the error colour.
+  It is a status, not an alert: the sentence is true whatever the cause (the frame may have restarted, may not be fully connected,
+  or its release may not report a self-test) and says the frame was prepared (or reset) all the same. Run the self-test again
+  (primary) and Done (drawn as a secondary button). It is different from a failed check, which names a check that did not pass.
+- `lost` (the frame went quiet): the same note with an amber edge and a warning icon, the rows reported so far and the others
+  "No result" (unknown: a muted info icon and word, never the success colour), Run the self-test again and Skip.
+- `skipped`: the step collapses to one line ("Self-test skipped"). A collapsed step that is not a pass (skipped, no result, lost, or
+  a failure that was confirmed) keeps its number in a neutral badge and shows no check; only `passed` collapses to the green check.
+The ink of every word reads at 4.5:1 or better and every icon at 3:1 in both themes (the warning icon is mixed toward the text colour
+so it holds 3:1 on its amber tint). The Console look from 960px draws the rows as 36px key-value rows on the zebra tint; below it the
+rows are plain with hairlines and every button is 44px high. Frame preparation is desktop only, so the widths 320, 390 and 1440px
+were checked only to keep the step free of horizontal scroll with long French words wrapping. The Reset page carries the same step; only
+the two sentences that say what was just done (no result received, the wrong frame on the cable) say "reset" instead of "prepared".
 
 **Console from 960px:** Prepare a frame is plain steps without the card: no border, fill, shadow or radius, a hairline above
 each step, and its markup, ids, order and script are untouched. The step titles use the sub-heading voice (13px
