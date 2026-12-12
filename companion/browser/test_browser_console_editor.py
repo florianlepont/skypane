@@ -148,7 +148,8 @@ def test_a_filter_chosen_from_the_menu_filters_the_list_and_names_the_toggle(new
             "() => document.querySelector('.filter-more__toggle').textContent.trim() === 'Not seen yet'",
             timeout=10000)
         chosen = page.evaluate(_TABS)
-        assert chosen["chosen"] and chosen["visibleGroups"] < before, (before, chosen)
+        # The folded airlines show with the chip: the list is no longer the short folded one.
+        assert chosen["chosen"] and chosen["visibleGroups"] != before, (before, chosen)
         assert page.locator(".filter-more__menu[open]").count() == 0
         page.locator(".filter-chip", has_text="All").first.click()
         page.wait_for_function(
@@ -201,7 +202,8 @@ def test_a_search_and_a_chip_show_the_folded_airlines_like_any_row(new_context, 
         page.wait_for_function(
             "() => document.querySelector('[data-show-others]').getClientRects().length > 0")
         assert page.evaluate(_FOLD)["foldedVisible"] == 0
-        page.locator(".filter-chip", has_text="Not seen yet").click()
+        page.locator(".filter-more__toggle").click()
+        page.locator("[data-chip-pick='unseen']").click()
         page.wait_for_function(
             "() => document.querySelectorAll('tbody.airline-group[data-fold]:not([hidden])').length > 0")
         assert page.evaluate(_FOLD)["button"] is None
