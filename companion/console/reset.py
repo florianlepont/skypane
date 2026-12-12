@@ -74,11 +74,13 @@ def _commit_answer(h):
         done = fleet_ops.prepare_commit(
             conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
             secret, actor, replace=True)
-        return done, fleet_ops.prepared_record(conn, done.label_id)
+        return (done, fleet_ops.prepared_record(conn, done.label_id),
+                console_prepare.frame_id_for(conn, parsed.mac))
 
-    done, record = console_prepare.in_fleet(h, commit)
+    done, record, frame_id = console_prepare.in_fleet(h, commit)
     return Answer(200, {
         "label_id": done.label_id, "state": fleet_ops.CONTACT_WAITING, "mode": done.mode,
+        "frame_id": frame_id,
         "pack_mah": None if record is None else record.pack_nominal_mah})
 
 

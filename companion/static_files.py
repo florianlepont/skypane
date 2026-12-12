@@ -82,6 +82,7 @@ FRAME_PREP_PLAN_ROUTE = "/static/frame-prep/plan.js"
 FRAME_PREP_SIGNING_KEY_ROUTE = "/static/frame-prep/signing-key.js"
 FRAME_PREP_MD5_ROUTE = "/static/frame-prep/md5.js"
 FRAME_PREP_PROGRESS_ROUTE = "/static/frame-prep/progress.js"
+FRAME_PREP_SELFTEST_ROUTE = "/static/frame-prep/selftest.js"
 PLACE_MAP_SCRIPT_ROUTE = "/static/place-map.js"
 PLACE_MAP_SEARCH_SCRIPT_ROUTE = "/static/place-map-search.js"
 PLACE_CARD_SCRIPT_ROUTE = "/static/place-card.js"
@@ -142,6 +143,7 @@ _FRAME_PREP_PLAN_PATH = os.path.join(_FRAME_PREP_DIR, "plan.js")
 _FRAME_PREP_SIGNING_KEY_PATH = os.path.join(_FRAME_PREP_DIR, "signing-key.js")
 _FRAME_PREP_MD5_PATH = os.path.join(_FRAME_PREP_DIR, "md5.js")
 _FRAME_PREP_PROGRESS_PATH = os.path.join(_FRAME_PREP_DIR, "progress.js")
+_FRAME_PREP_SELFTEST_PATH = os.path.join(_FRAME_PREP_DIR, "selftest.js")
 _PLACE_MAP_JS_PATH = os.path.join(STATIC_DIR, "place-map.js")
 _PLACE_MAP_SEARCH_JS_PATH = os.path.join(STATIC_DIR, "place-map-search.js")
 _PLACE_CARD_JS_PATH = os.path.join(STATIC_DIR, "place-card.js")
@@ -234,6 +236,8 @@ STATIC_ROUTES = {
         _FRAME_PREP_MD5_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     FRAME_PREP_PROGRESS_ROUTE: StaticAsset(
         _FRAME_PREP_PROGRESS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
+    FRAME_PREP_SELFTEST_ROUTE: StaticAsset(
+        _FRAME_PREP_SELFTEST_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     PLACE_MAP_SCRIPT_ROUTE: StaticAsset(_PLACE_MAP_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     PLACE_MAP_SEARCH_SCRIPT_ROUTE: StaticAsset(
         _PLACE_MAP_SEARCH_JS_PATH, "text/javascript", _PUBLIC_NO_CACHE),
