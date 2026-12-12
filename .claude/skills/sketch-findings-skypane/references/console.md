@@ -234,7 +234,8 @@ tree. The Battery and Versions pages have their own 30px back link to the frame 
 A decorative 44 by 26px picture on the tint before an airline's name (`.airlines-lead`, Console-only markup). The sheet
 sets `object-fit: cover`: the picture fills its frame and is cropped, while a personal Editor page shows the whole
 picture. A type row keeps its own picture in the same box, or, without one, the dimmed picture it inherits; an
-airline with no picture shows a dashed empty frame.
+airline with no picture shows a dashed empty frame. A type row that has its own picture offers one action at the right, drawn as an underlined text link (the
+control's name, which stays its tooltip on a phone) rather than an icon button; a type without one keeps the dashed add slot.
 
 ### Dashed slot
 
