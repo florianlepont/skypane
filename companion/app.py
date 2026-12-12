@@ -373,6 +373,7 @@ class Handler(
     _fleet = None
     _principal_cache = _UNRESOLVED
     _form_cache = None
+    _form_repeats = False
 
     # --- auth ----------------------------------------------------------
 
@@ -497,6 +498,12 @@ class Handler(
             self._form_cache = self._read_form_body()
         return self._form_cache
 
+    def form_has_repeated_names(self):
+        """True when the request form named a field more than once (the form
+        dict keeps only the first value of such a field)."""
+        self.read_form()
+        return self._form_repeats
+
     def _read_form_body(self):
         """Read the request body as `application/x-www-form-urlencoded`,
         capped at MAX_FORM_BYTES. An oversized/undecodable/stalled
@@ -517,6 +524,7 @@ class Handler(
         except UnicodeDecodeError:
             return {}
         parsed = parse_qs(text, keep_blank_values=True)
+        self._form_repeats = any(len(values) > 1 for values in parsed.values())
         return {key: values[0] for key, values in parsed.items() if values}
 
     def _read_upload_body(self):
@@ -822,6 +830,7 @@ class Handler(
         """
         self._principal_cache = _UNRESOLVED
         self._form_cache = None
+        self._form_repeats = False
         prefs.set_request_principal(None)
         prefs.set_request_csrf("")
         # Before any handler runs: a message a POST builds is in the reader's language.
