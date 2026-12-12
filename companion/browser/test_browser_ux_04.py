@@ -30,6 +30,7 @@ from companion.pages import airlines_page, config_page
 from companion.settings import redraw_period
 from server import device_config
 from server.plane import illustrations, manual_resolutions
+from companion.browser.test_browser_airline_helpers import show_every_airline
 from companion.browser.test_browser_console_helpers import assert_hit_target
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE,
@@ -1513,6 +1514,7 @@ def test_a_row_expands_to_its_types_and_each_type_has_its_own_replace(new_contex
                 page = context.new_page()
                 _login(page, server.base_url())
                 page.goto(server.url("/airlines/manage"))
+                show_every_airline(page)
                 chevron = TYPES_GROUP + " .airlines-expand > summary"
                 page.locator(chevron).wait_for(state="visible")
                 page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
