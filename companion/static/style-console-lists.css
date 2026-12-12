@@ -620,6 +620,51 @@
     color: var(--color-text);
   }
 
+  /* The chips after the third leave the row for a "More filters" menu: its toggle is a tab like the
+   * others (underlined while the chip in force is one of the menu's), its panel is the row menu's. */
+  .dashboard-shell--console .filter-bar__chips .filter-chip--more {
+    display: none;
+  }
+
+  .dashboard-shell--console .filter-more {
+    display: block;
+    position: relative;
+  }
+
+  .dashboard-shell--console .filter-more__toggle {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--console-control-h);
+    padding: 2px var(--space-xs) 0;
+    border-bottom: 2px solid transparent;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    font-size: var(--font-label-size);
+    font-weight: var(--weight-semibold);
+    list-style: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .filter-more__toggle::-webkit-details-marker {
+    display: none;
+  }
+
+  .dashboard-shell--console .filter-more__menu.is-chosen .filter-more__toggle {
+    border-bottom-color: var(--color-text);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .filter-more__panel .filter-more__count {
+    margin-inline-start: var(--space-sm);
+  }
+
+  .dashboard-shell--console .filter-more__panel {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    min-width: 12rem;
+  }
+
   /* A row menu: a compact icon button, a flat panel on a hairline, and compact items. The
    * danger item keeps its colour and its word. */
   .dashboard-shell--console .row-menu__toggle {
@@ -837,6 +882,7 @@
   .dashboard-shell--console .audit-event__row,
   .dashboard-shell--console .filter-bar__chips .filter-chip,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip,
+  .dashboard-shell--console .filter-more__toggle,
   .dashboard-shell--console .filter-bar .filter-bar__clear,
   .dashboard-shell--console .audit-search .filter-bar__clear {
     position: relative;
@@ -850,6 +896,7 @@
   .dashboard-shell--console .audit-event__row::after,
   .dashboard-shell--console .filter-bar__chips .filter-chip::after,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip::after,
+  .dashboard-shell--console .filter-more__toggle::after,
   .dashboard-shell--console .filter-bar .filter-bar__clear::after,
   .dashboard-shell--console .audit-search .filter-bar__clear::after {
     content: "";

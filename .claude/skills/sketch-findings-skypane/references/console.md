@@ -234,7 +234,9 @@ tree. The Battery and Versions pages have their own 30px back link to the frame 
 A decorative 44 by 26px picture on the tint before an airline's name (`.airlines-lead`, Console-only markup). The sheet
 sets `object-fit: cover`: the picture fills its frame and is cropped, while a personal Editor page shows the whole
 picture. A type row keeps its own picture in the same box, or, without one, the dimmed picture it inherits; an
-airline with no picture shows a dashed empty frame.
+airline with no picture shows a dashed empty frame. The Editor's filter tabs stop at three (All, Unidentified, To illustrate); the other two (Seen, Not seen yet)
+are in a "More filters" menu whose toggle is a tab that takes the name of the chip in force, while a phone and a
+personal page keep all five chips.
 
 ### Dashed slot
 
