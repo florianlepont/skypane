@@ -14,6 +14,7 @@ from companion.browser.test_browser_ux_helpers import (
 )
 from companion.browser.test_browser_console_helpers import tap_floor
 from server.plane import illustrations, manual_resolutions
+from companion.browser.test_browser_airline_helpers import show_every_airline
 
 pytestmark = pytest.mark.browser
 
@@ -50,6 +51,7 @@ def _open(new_context, server, size, lang, theme):
     _login(page, server.base_url())
     page.goto(server.url("/airlines/manage"))
     page.wait_for_function(_SETTLED, timeout=15000)
+    show_every_airline(page)
     page.wait_for_timeout(500)
     return context, page
 

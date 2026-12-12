@@ -36,3 +36,13 @@ def seed_airline_editor(state_dir):
     shp.seed_unresolved_prefixes(frame, {
         "XYZ": {"count": 5, "first_seen": "2026-01-01T00:00:00+00:00",
                 "last_seen": "2026-01-02T00:00:00+00:00", "example_callsign": "XYZ123"}})
+
+
+def show_every_airline(page):
+    """Press the Console's "Show the N others" button when the page offers one, so every airline
+    of the seeded editor is in view."""
+    page.wait_for_load_state("load")
+    button = page.locator("[data-show-others]")
+    if button.count() and button.first.is_visible():
+        button.first.click()
+        page.wait_for_function("() => !document.querySelector('[data-show-others]').getClientRects().length")

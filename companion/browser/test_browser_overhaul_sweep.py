@@ -41,6 +41,7 @@ from companion_app_server import session_cookie_for_state_dir
 from skypane_default_frame import frame_dir
 from server import device_dirs, fleet_db, hardware, history_db
 from server.plane import colour_rules, manual_resolutions
+from companion.browser.test_browser_airline_helpers import show_every_airline
 
 pytestmark = pytest.mark.browser
 
@@ -320,6 +321,7 @@ def _open(new_context, server, persona, path, dialog, viewport, lang, scheme, to
     _set_ui_theme(page, scheme)
     # The sections enter with a finite animation: hit-test only once it has ended.
     page.wait_for_function(FINITE_ANIMATIONS_DONE, timeout=10000)
+    show_every_airline(page)
     return context, page
 
 
