@@ -375,6 +375,32 @@
  * a wide table) under a plain header, and compact filter chips, search fields, menus and pager
  * buttons with the strong control edge. */
 @media screen and (min-width: 960px) {
+  .dashboard-shell--console .airlines-expand-all {
+    display: block;
+    position: relative;
+    z-index: 1;
+    height: 0;
+  }
+
+  .dashboard-shell--console .airlines-expand-all__button {
+    position: absolute;
+    inset-block-start: calc(var(--space-md) * -1);
+    inset-inline-end: 0;
+    min-height: var(--console-control-h);
+    padding: 0 var(--space-xs);
+    background: none;
+    border: 0;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: var(--console-text-size);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console .airlines-expand-all__button:hover {
+    text-decoration: underline;
+  }
+
   .dashboard-shell--console .airlines-label {
     left: 0;
     font-size: var(--console-subheading-size);
@@ -943,6 +969,7 @@
   .dashboard-shell--console .audit-pager,
   .dashboard-shell--console .filter-bar,
   .dashboard-shell--console .filter-bar__chips,
+  .dashboard-shell--console .airlines-expand-all,
   .dashboard-shell--console .airlines-show-others {
     isolation: isolate;
   }
@@ -998,6 +1025,7 @@
   .dashboard-shell--console .filter-more__toggle::after,
   .dashboard-shell--console .filter-bar .filter-bar__clear::after,
   .dashboard-shell--console .audit-search .filter-bar__clear::after,
+  .dashboard-shell--console .airlines-expand-all__button::after,
   .dashboard-shell--console .airlines-show-others__button::after {
     content: "";
     position: absolute;

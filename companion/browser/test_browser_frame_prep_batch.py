@@ -291,7 +291,7 @@ def test_no_network_inputs_the_page_has_only_the_two_selects(start):
         assert word not in html, word
 
 
-def test_no_network_inputs_the_secret_partition_holds_two_items_for_every_chip(start):
+def test_no_network_inputs_the_secret_partition_holds_three_items_for_every_chip(start):
     rig = start()
     page = rig.page
     fp.open_page(rig)
@@ -300,6 +300,8 @@ def test_no_network_inputs_the_secret_partition_holds_two_items_for_every_chip(s
         _prepare_one(rig)
         items = fp.chip_secret_items(page)
         assert [(item.namespace, item.key) for item in items] == [
-            ("skypane", "enrol_secret"), ("skypane", "api_base")], mac
+            ("skypane", "enrol_secret"), ("skypane", "api_base"),
+            ("skypane", "selftest_req")], mac
         assert items[1].value == fp.API_BASE
+        assert items[2].value == "1", mac
         _another(rig)

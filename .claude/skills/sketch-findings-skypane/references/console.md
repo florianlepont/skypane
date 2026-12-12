@@ -241,6 +241,8 @@ control's name, which stays its tooltip on a phone) rather than an icon button; 
 Once eight or more airlines have no sighting and nothing to illustrate, the Console folds them
 behind a "Show the N others" text link under the table (rows marked `data-fold`); a search or a chip shows them
 like any row, and the phone and personal pages list every airline.
+The table caption carries an "Expand all" text link at its right (Console only) that opens every airline
+in view, then reads "Collapse all" and folds them back.
 The Editor's filter tabs stop at three (All, Unidentified, To illustrate); the other two (Seen, Not seen yet)
 are in a "More filters" menu whose toggle is a tab that takes the name of the chip in force, while a phone and a
 personal page keep all five chips.
