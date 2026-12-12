@@ -445,8 +445,10 @@ def test_the_editor_buttons_and_menus_are_control_size(new_context, rig):
             assert found, selector
         menus = _styles(page, GROUP + " .row-menu__toggle")
         assert all(item["width"] == CONTROL_PX and item["height"] == CONTROL_PX for item in menus), menus
+        # The change control is a text link: control height, as wide as its words.
         changes = _styles(page, SUBROWS + " label.airlines-act--icon")
-        assert changes and all(item["width"] == CONTROL_PX and item["height"] == CONTROL_PX for item in changes)
+        assert changes and all(
+            item["height"] == CONTROL_PX and item["width"] > CONTROL_PX for item in changes), changes
 
 
 @pytest.mark.parametrize("path", ("/airlines", "/flights"))
