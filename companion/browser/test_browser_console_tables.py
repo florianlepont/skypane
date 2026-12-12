@@ -387,8 +387,9 @@ def test_filter_chips_and_the_search_field_are_control_height_with_the_strong_ed
         search = _styles(page, ".filter-bar__search input")
         assert len(search) == 1 and search[0]["height"] == CONTROL_PX, search
         assert search[0]["borderColor"] == edge, search
-        chips = _styles(page, ".filter-bar--scroll-chips .filter-chip__box")
-        assert len(chips) >= 4 and all(abs(c["height"] - CONTROL_PX) <= 0.5 for c in chips), chips
+        # Three tabs and the "More filters" toggle (the other two chips live in its menu).
+        chips = _styles(page, ".filter-bar--scroll-chips .filter-chip__box, .filter-more__toggle")
+        assert len(chips) == 4 and all(abs(c["height"] - CONTROL_PX) <= 0.5 for c in chips), chips
     with console_page(new_context, rig.server, "/audit", WIDE, theme=theme) as page:
         track = _styles(page, ".filter-bar__chips")
         assert len(track) == 1 and abs(track[0]["height"] - CONTROL_PX) <= 0.5, track
