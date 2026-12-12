@@ -114,3 +114,28 @@ def test_retry_completes_with_scripts_blocked_and_the_frame_leaves_the_block(
         assert page.locator("h1").first.inner_text() == "Release policy"
         assert "Attempts reset" in page.locator(".toast").first.inner_text()
         assert page.locator(".release-policy-errors").count() == 0
+
+
+_ACTIONS = """() => {
+  const box = e => { const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom}; };
+  const card = document.querySelector('.update-cta--rollout');
+  const names = [...document.querySelectorAll('.update-actions form')].map(f => ({
+    action: f.getAttribute('action'), inCard: card.contains(f), box: box(f)}));
+  return {card: box(card), forms: names, edge: getComputedStyle(card).borderTopWidth};
+}"""
+
+
+def test_pause_and_stop_sit_on_the_rollout_block_at_its_right(new_context, rollout_app):
+    context, page = _open(new_context, rollout_app, {"width": 1280, "height": 900}, "en")
+    try:
+        found = page.evaluate(_ACTIONS)
+    finally:
+        context.close()
+    in_card = [f for f in found["forms"] if f["inCard"]]
+    assert [f["action"] for f in in_card] == ["/update/pause", "/update/recommend/clear"], found
+    assert all(f["box"]["right"] <= found["card"]["right"] for f in in_card), found
+    assert all(f["box"]["left"] > (found["card"]["left"] + found["card"]["right"]) / 2
+               for f in in_card), found
+    assert found["edge"] == "1px", found
+    outside = [f for f in found["forms"] if not f["inCard"]]
+    assert not any(f["action"] in ("/update/pause", "/update/recommend/clear") for f in outside), found
