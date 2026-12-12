@@ -235,3 +235,30 @@ esp_err_t fp_api_base_load(char *out, size_t cap)
     }
     return ESP_OK;
 }
+
+esp_err_t fp_selftest_request_load(bool *requested)
+{
+    if (!requested) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    *requested = false;
+
+    esp_err_t err = nvs_flash_init_partition(FP_NVS_SECRET_PARTITION);
+    if (err != ESP_OK) {
+        return err;
+    }
+    /* Room for the value and one byte more: any other stored string,
+     * longer or not, reads as not asked. */
+    char value[sizeof(FP_NVS_SELFTEST_REQUEST_VALUE) + 1] = {0};
+    err = fp_nvs_get_str_from(FP_NVS_SECRET_PARTITION, FP_NVS_SELFTEST_REQUEST,
+                              value, sizeof(value));
+    nvs_flash_deinit_partition(FP_NVS_SECRET_PARTITION);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        return ESP_OK; /* no key: a frame prepared before the self-test existed */
+    }
+    if (err != ESP_OK) {
+        return err;
+    }
+    *requested = strcmp(value, FP_NVS_SELFTEST_REQUEST_VALUE) == 0;
+    return ESP_OK;
+}

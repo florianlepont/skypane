@@ -12,7 +12,9 @@
  * Tracing and debug logging stay off on purpose. With either on, the library
  * hex-dumps every transferred byte to the console, and the written image
  * carries the frame's enrolment secret. The terminal sink receives progress
- * lines for the page to show; no written byte ever reaches it.
+ * lines for the page to show; no written byte ever reaches it, and neither does
+ * any text the frame prints afterwards: the console reader below hands decoded
+ * text to one callback and to nothing else.
  *
  * One session at a time: connect() replaces any earlier session. Every error
  * leaving this module is a step name and, for a failed check, a region name.
@@ -39,7 +41,31 @@ const MAX_RETRIES = 2;
 const MAX_DETAIL_LENGTH = 160;
 const LONG_RUN = /[0-9A-Za-z+/=_-]{24,}/g;
 
+// The frame's USB port is lost and found again at every restart, so the console
+// is read on a port opened again, not on the handle the flash went over. These
+// values come from a bench run on the 7.3-inch frame's board, the only board
+// measured; the 13.3-inch board was not, and the reader does not know which
+// board it listens to, so each value is the safer of what was seen:
+//  - the same port object reopened 3 to 4 ms after the restart, and after a
+//    deep sleep the board was gone for about 20 s (lost 16.4 s after the open,
+//    back 20.4 s later); the window allows 25 s, the interval is short enough
+//    to catch the first complete block (about 4.3 s after the restart);
+//  - the port opened with DTR and RTS left as they were yields no byte at all
+//    (six runs of six), and with both released it yields data (six of six);
+//  - after a loss the earlier port object failed on every attempt and the
+//    entry of the granted-ports list with the same vendor and product opened.
+const CONSOLE_REOPEN_WINDOW_MS = 25000;
+const CONSOLE_REOPEN_INTERVAL_MS = 250;
+// A frame prints a few hundred bytes of console per block, a few blocks per
+// awake window; this is generous for that and small for a board that never
+// stops printing, whose text the page would otherwise buffer without end.
+export const CONSOLE_BYTE_BUDGET = 65536;
+
 let session = null;
+// The port of the last session, kept after finish() releases it: the console
+// is read on the object the page was given, never on one the page fetched.
+let lastPort = null;
+let activeReader = null;
 
 /**
  * A failure of the write or verify stage: `step` is "write" or "verify".
@@ -253,12 +279,15 @@ export async function writeVerified(regions, options = {}) {
  * call twice and after a failed write; a port that is already gone is not an
  * error, and a lost device cannot keep it waiting beyond a few seconds. When
  * the library cannot close the port (it gives up when its stream has failed),
- * the port is closed here.
+ * the port is closed here. An active console reader is stopped first, so the
+ * port it holds is closed too.
  */
 export async function finish() {
+  await stopListening();
   const current = session;
   session = null;
   if (!current) return;
+  lastPort = current.port;
   try {
     await withTimeout(current.loader.after("hard_reset"), FINISH_STEP_TIMEOUT_MS);
   } catch (_ignored) {
@@ -279,4 +308,236 @@ export async function finish() {
   } catch (_ignored) {
     // A lost device has no port left to close.
   }
+}
+
+async function stopListening() {
+  const current = activeReader;
+  activeReader = null;
+  if (current) await current.stop();
+}
+
+async function closeQuietly(port) {
+  try {
+    await withTimeout(port.close(), FINISH_STEP_TIMEOUT_MS);
+  } catch (_ignored) {
+    // A lost device has no port left to close.
+  }
+}
+
+// After a loss the browser lists the board as a new port object. The granted
+// port to use instead is the one entry with the same vendor and product, and
+// only when the known object is no longer listed and exactly one entry fits:
+// with two, the page cannot tell which board is on the cable and does not guess.
+async function replacementFor(port) {
+  let granted;
+  try {
+    granted = await navigator.serial.getPorts();
+  } catch (_ignored) {
+    return null;
+  }
+  if (granted.includes(port)) return null;
+  const { usbVendorId, usbProductId } = port.getInfo();
+  if (usbVendorId === undefined || usbProductId === undefined) return null;
+  const same = granted.filter((candidate) => {
+    const info = candidate.getInfo();
+    return info.usbVendorId === usbVendorId && info.usbProductId === usbProductId;
+  });
+  return same.length === 1 ? same[0] : null;
+}
+
+/**
+ * One read of the console after the restart. States, each reported once and in
+ * this order: "opening" (retrying the open), then "open" (read under way) or
+ * "gone" (the window ended without an open); after "open", "lost" (the stream
+ * ended or errored, or the byte budget was reached) or "closed" (stop). "lost",
+ * "gone" and "closed" are final, and the port is closed by the time stop() has
+ * resolved. A failing callback never ends the read.
+ */
+class ConsoleReader {
+  constructor(port, options) {
+    this.port = port;
+    this.onText = options.onText || (() => {});
+    this.onState = options.onState || (() => {});
+    this.windowMs = options.windowMs ?? CONSOLE_REOPEN_WINDOW_MS;
+    this.intervalMs = options.intervalMs ?? CONSOLE_REOPEN_INTERVAL_MS;
+    this.state = null;
+    this.over = false;
+    this.opened = null;
+    this.streamReader = null;
+    this.windowTimer = null;
+    this.sleeper = null;
+    this.closing = null;
+    this.bytes = 0;
+    this.onHide = () => { this.stop(); };
+    this.run().catch(() => this.end("lost"));
+  }
+
+  report(state) {
+    this.state = state;
+    try {
+      this.onState(state);
+    } catch (_ignored) {
+      // The read goes on whatever the page does with a state.
+    }
+  }
+
+  emit(text) {
+    if (!text || this.over) return;
+    try {
+      this.onText(text);
+    } catch (_ignored) {
+      // The read goes on whatever the page does with the text.
+    }
+  }
+
+  async run() {
+    this.report("opening");
+    window.addEventListener("pagehide", this.onHide);
+    this.windowTimer = setTimeout(() => {
+      if (!this.opened) this.end("gone");
+    }, this.windowMs);
+    while (!this.over) {
+      if (await this.attempt()) {
+        this.report("open");
+        await this.read();
+        return;
+      }
+      if (!this.over) await this.sleep(this.intervalMs);
+    }
+  }
+
+  sleep(ms) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.sleeper = null; resolve(); }, ms);
+      this.sleeper = { timer, resolve };
+    });
+  }
+
+  // Opens the known port object, or else the one granted port that replaced it.
+  async attempt() {
+    if (await this.tryOpen(this.port)) return true;
+    if (this.over) return false;
+    const other = await replacementFor(this.port);
+    if (!other || this.over || !(await this.tryOpen(other))) return false;
+    this.port = other;
+    lastPort = other;
+    return true;
+  }
+
+  async tryOpen(port) {
+    try {
+      await port.open({ baudRate: BAUD_RATE });
+    } catch (_ignored) {
+      return false;
+    }
+    if (this.over) {
+      await closeQuietly(port);
+      return false;
+    }
+    this.opened = port;
+    try {
+      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    } catch (_ignored) {
+      await this.closeOpened();
+      return false;
+    }
+    return !this.over;
+  }
+
+  async closeOpened() {
+    const port = this.opened;
+    this.opened = null;
+    if (port) await closeQuietly(port);
+  }
+
+  async read() {
+    const decoder = new TextDecoder("utf-8");
+    let cut = false;
+    try {
+      this.streamReader = this.opened.readable.getReader();
+      while (!this.over) {
+        const { value, done } = await this.streamReader.read();
+        if (done) break;
+        cut = !this.forward(decoder, value);
+        if (cut) break;
+      }
+    } catch (_ignored) {
+      // The device was lost under the read.
+    }
+    if (!cut) this.emit(decoder.decode());
+    await this.end("lost");
+  }
+
+  // Forwards the decoded text of one chunk and says whether the budget still
+  // has room; the chunk that crosses the budget is forwarded only up to it.
+  forward(decoder, value) {
+    const room = CONSOLE_BYTE_BUDGET - this.bytes;
+    const taken = value.length > room ? value.subarray(0, room) : value;
+    this.bytes += taken.length;
+    this.emit(decoder.decode(taken, { stream: true }));
+    return value.length <= room;
+  }
+
+  // Reaches the final state `state`, once: the port is released and what was
+  // buffered is dropped. "closed" is reported after the port is closed, the
+  // others as soon as the loss or the end of the window is known.
+  end(state) {
+    if (this.over) return this.closing;
+    this.over = true;
+    clearTimeout(this.windowTimer);
+    window.removeEventListener("pagehide", this.onHide);
+    if (this.sleeper) {
+      clearTimeout(this.sleeper.timer);
+      this.sleeper.resolve();
+      this.sleeper = null;
+    }
+    if (state !== "closed") this.report(state);
+    this.closing = this.release().then(() => {
+      if (state === "closed") this.report(state);
+    });
+    return this.closing;
+  }
+
+  async release() {
+    const streamReader = this.streamReader;
+    this.streamReader = null;
+    if (streamReader) {
+      try {
+        await withTimeout(streamReader.cancel(), FINISH_STEP_TIMEOUT_MS);
+      } catch (_ignored) {
+        // A stream that already failed cannot be cancelled.
+      }
+      try {
+        streamReader.releaseLock();
+      } catch (_ignored) {
+        // Nothing is waiting on the lock any more.
+      }
+    }
+    await this.closeOpened();
+  }
+
+  stop() {
+    return this.end("closed");
+  }
+}
+
+/**
+ * Read what the frame prints after its restart, on the port of the last
+ * session (finish() keeps it). The port is opened again, retrying every
+ * `intervalMs` for `windowMs` while the board comes back; DTR and RTS are
+ * released right after each open; the stream is decoded as UTF-8 and every
+ * decoded chunk goes to onText(text) and nowhere else: not to the library's
+ * terminal sink, the page, storage or a request. At most CONSOLE_BYTE_BUDGET
+ * bytes are forwarded. onState(state) receives "opening", "open", "lost",
+ * "gone" and "closed" (see ConsoleReader). A reader that opens late misses the
+ * lines already printed and gets the repeats. Resolves with {stop(), state}:
+ * stop() cancels the read, closes the port and may be called any number of
+ * times; so do connect(), finish() and leaving the page.
+ */
+export async function listen(options = {}) {
+  await stopListening();
+  if (!lastPort) throw new Error("no port to listen on");
+  const reader = new ConsoleReader(lastPort, options);
+  activeReader = reader;
+  return { stop: () => reader.stop(), get state() { return reader.state; } };
 }

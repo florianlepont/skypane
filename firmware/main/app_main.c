@@ -45,6 +45,7 @@
 #include "ota.h"
 #include "panel.h"
 #include "reset_reason.h"
+#include "selftest.h"
 #include "setup_flow.h"
 #include "setup_hint.h"
 #include "setup_gate.h"
@@ -409,6 +410,13 @@ void app_main(void)
     /* Before Wi-Fi: the radio's own current draw sags the pack and
      * couples noise into the ADC (battery.h). */
     fp_battery_mv();
+
+    /* The first-start self-test of a freshly prepared frame. It returns
+     * after one integer compare on the boot counter unless this is boot 1,
+     * so a normal wake pays nothing for it; on boot 1 with the page's
+     * request present it checks battery, Wi-Fi and display once and prints
+     * the result (selftest.c). The wake then continues as before. */
+    fp_selftest_run_if_first_start(boot_count);
 
     fp_wake_checkpoint();
 

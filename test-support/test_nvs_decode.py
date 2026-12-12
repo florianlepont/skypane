@@ -42,7 +42,7 @@ def test_every_vector_has_a_case_and_every_case_a_vector():
         if name.endswith(".bin")
     }
     assert vectors == cases
-    assert len(cases) >= 7
+    assert len(cases) >= 12
 
 
 def test_vectors_are_the_size_of_the_secret_partition():
@@ -51,10 +51,26 @@ def test_vectors_are_the_size_of_the_secret_partition():
         assert len(_vector(case["name"])) == size
 
 
+TWO_ITEMS = ["enrol_secret", "api_base"]
+THREE_ITEMS = ["enrol_secret", "api_base", "selftest_req"]
+
+
 def test_a_vector_holds_the_secret_and_the_address_and_no_network_key():
     for case in _cases()["cases"]:
+        expected = [key for key, _value in case["items"]]
+        assert expected in (TWO_ITEMS, THREE_ITEMS), case["name"]
         keys = [item.key for item in nvs_decode.decode(_vector(case["name"]))]
-        assert keys == ["enrol_secret", "api_base"]
+        assert keys == expected, case["name"]
+
+
+def test_the_three_item_vectors_carry_the_constant_request_value():
+    asked = [case for case in _cases()["cases"] if len(case["items"]) == 3]
+    assert [case["name"] for case in asked] == [
+        "typical_selftest", "shortest_selftest", "len127_selftest"]
+    for case in asked:
+        items = nvs_decode.decode(_vector(case["name"]))
+        assert (items[2].namespace, items[2].key, items[2].value) == (
+            NAMESPACE, "selftest_req", "1")
 
 
 def test_the_reader_refuses_a_vector_with_a_flipped_byte():

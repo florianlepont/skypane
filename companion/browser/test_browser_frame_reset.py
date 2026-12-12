@@ -126,8 +126,8 @@ def _paired(state_dir, mac=fp.CHIP_MAC):
 
 def _assert_flashed(rig):
     """The published files are on the chip, the main nvs is erased and the
-    secret partition holds the new secret and the address only; returns the
-    secret."""
+    secret partition holds the new secret, the address and the self-test
+    request, and nothing else; returns the secret."""
     page = rig.page
     manifest = frame_set.manifest(rig.server.state_dir, LIVE, fp.RELEASE_TAG)
     for name, data in rig.files.items():
@@ -136,8 +136,9 @@ def _assert_flashed(rig):
     assert fp.read_flash(page, fp.NVS_ADDRESS, fp.NVS_SIZE) == b"\xff" * fp.NVS_SIZE
     items = fp.chip_secret_items(page)
     assert [(i.namespace, i.key) for i in items] == [
-        ("skypane", "enrol_secret"), ("skypane", "api_base")]
+        ("skypane", "enrol_secret"), ("skypane", "api_base"), ("skypane", "selftest_req")]
     assert fp.HEX64.match(items[0].value) and items[1].value == fp.API_BASE
+    assert items[2].value == "1"
     return items[0].value
 
 

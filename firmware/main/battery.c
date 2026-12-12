@@ -148,3 +148,53 @@ uint32_t fp_battery_mv(void)
     ESP_LOGI(TAG, "battery mv=%u pin_mv=%d", (unsigned)pack_mv, (int)pin_mv);
     return pack_mv;
 }
+
+/* One reading with the same pins, attenuation, calibration and divider as
+ * fp_battery_mv(), but its own set-up and tear-down per call and no cache:
+ * the self-test calls it repeatedly to see how much the readings move.
+ * Every failure collapses to the unknown value, zero. */
+uint32_t fp_battery_sample_mv(void)
+{
+    gpio_config_t en_cfg = {
+        .pin_bit_mask = 1ULL << PIN_BATT_EN,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    if (gpio_config(&en_cfg) != ESP_OK) {
+        return 0;
+    }
+    gpio_set_level(PIN_BATT_EN, 1);
+    vTaskDelay(pdMS_TO_TICKS(FP_BATTERY_SETTLE_MS));
+
+    uint32_t pack_mv = 0;
+    adc_unit_t unit;
+    adc_channel_t channel;
+    adc_oneshot_unit_handle_t adc1 = NULL;
+    adc_cali_handle_t cali = NULL;
+    adc_oneshot_unit_init_cfg_t init_cfg = { .unit_id = ADC_UNIT_1 };
+    adc_oneshot_chan_cfg_t chan_cfg = {
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    adc_cali_curve_fitting_config_t cali_cfg = {
+        .unit_id = ADC_UNIT_1,
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT,
+    };
+    int sample_mv = 0;
+    if (adc_oneshot_io_to_channel(PIN_BATT_ADC, &unit, &channel) == ESP_OK &&
+        unit == ADC_UNIT_1 &&
+        adc_oneshot_new_unit(&init_cfg, &adc1) == ESP_OK) {
+        if (adc_oneshot_config_channel(adc1, channel, &chan_cfg) == ESP_OK &&
+            adc_cali_create_scheme_curve_fitting(&cali_cfg, &cali) == ESP_OK) {
+            if (adc_oneshot_get_calibrated_result(adc1, cali, channel,
+                                                  &sample_mv) == ESP_OK &&
+                sample_mv > 0) {
+                pack_mv = battery_math_apply_divider((uint32_t)sample_mv);
+            }
+            adc_cali_delete_scheme_curve_fitting(cali);
+        }
+        adc_oneshot_del_unit(adc1);
+    }
+    gpio_set_level(PIN_BATT_EN, 0);
+    return pack_mv;
+}

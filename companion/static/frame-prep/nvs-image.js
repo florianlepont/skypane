@@ -4,9 +4,11 @@
  * Builds the image of the frame's `secret` partition: two pages of the
  * ESP-IDF non-volatile storage format (version 2), laid out as the ESP-IDF
  * generator lays them out: a first page that holds the namespace
- * `skypane` and exactly two string items, in this order: `enrol_secret` and
- * `api_base`. The frame reads them at boot. Nothing about a network is
- * accepted here, so none can be written.
+ * `skypane` and two string items, in this order: `enrol_secret` and
+ * `api_base`; when the first-start self-test is requested, a third string
+ * item `selftest_req` with the constant value `1` follows them. The frame
+ * reads them at boot, and a release that does not know the third key ignores
+ * it. Nothing about a network is accepted here, so none can be written.
  *
  * The enrolment secret is made here and only here: 32 random bytes shown as
  * 64 lowercase hex characters. The server learns the SHA-256 of that hex
@@ -28,11 +30,13 @@ const KEY_BYTES = 16;
 const SECRET_PATTERN = /^[0-9a-f]{64}$/;
 // The only inputs the builder takes. There is no place for a network name, a
 // password or a static address: anything else is refused rather than ignored.
-const ALLOWED_INPUTS = ["secret", "apiBase"];
+const ALLOWED_INPUTS = ["secret", "apiBase", "selfTest"];
 
 export const NAMESPACE = "skypane";
 export const KEY_SECRET = "enrol_secret";
 export const KEY_API_BASE = "api_base";
+export const KEY_SELF_TEST_REQUEST = "selftest_req";
+export const VALUE_SELF_TEST_REQUEST = "1";
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -139,9 +143,11 @@ function checkedApiBase(apiBase) {
 
 /**
  * The secret partition image of `size` bytes holding the secret and the
- * address the frame calls, and nothing else. `inputs` has exactly the
- * properties `secret` (64 lowercase hex characters) and `apiBase`; any other
- * property throws `unknown_key`. Every error message is a code, never a value.
+ * address the frame calls and, when `selfTest` is true, the self-test request;
+ * nothing else. `inputs` has the properties `secret` (64 lowercase hex
+ * characters) and `apiBase`, and optionally the boolean `selfTest`; any other
+ * property throws `unknown_key`, a `selfTest` that is not a boolean throws
+ * `bad_self_test`. Every error message is a code, never a value.
  */
 export function buildSecretImage(inputs, size) {
   if (Object.keys(inputs).some((name) => !ALLOWED_INPUTS.includes(name))) {
@@ -150,11 +156,12 @@ export function buildSecretImage(inputs, size) {
   if (typeof inputs.secret !== "string" || !SECRET_PATTERN.test(inputs.secret)) {
     throw new Error("bad_secret");
   }
-  return buildNvs(
-    NAMESPACE,
-    [[KEY_SECRET, inputs.secret], [KEY_API_BASE, checkedApiBase(inputs.apiBase)]],
-    size,
-  );
+  if ("selfTest" in inputs && typeof inputs.selfTest !== "boolean") {
+    throw new Error("bad_self_test");
+  }
+  const items = [[KEY_SECRET, inputs.secret], [KEY_API_BASE, checkedApiBase(inputs.apiBase)]];
+  if (inputs.selfTest === true) items.push([KEY_SELF_TEST_REQUEST, VALUE_SELF_TEST_REQUEST]);
+  return buildNvs(NAMESPACE, items, size);
 }
 
 function toHex(bytes) {
