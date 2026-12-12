@@ -893,7 +893,9 @@ def test_a_retired_or_pending_frame_states_what_it_is_above_its_one_action(new_c
     path = "/fleet?frame=%s" % getattr(rig.seed, which)
     with console_page(new_context, rig.server, path, WIDE) as page:
         found = page.evaluate(_OTHER_FACTS)
-        words = ("Former owner", "Retired on") if which == "retired_id" else ("Pairing ID",)
+        words = (("Frame ID", "MAC address", "Label ID", "Former owner", "Retired on")
+                 if which == "retired_id"
+                 else ("Pairing ID", "MAC address", "Label ID"))
         assert len(found["rows"]) == len(words), found
         assert all(word in row for word, row in zip(words, found["rows"])), found
         assert max(found["lefts"]) - min(found["lefts"]) <= 1, found  # one left edge

@@ -76,10 +76,11 @@ def _read_all(state_dir):
     conn = fleet_db.connect(state_dir)
     try:
         devices = fleet_db.list_devices(conn)
+        pending = fleet_db.list_pending(conn)
         labels = {
             str(row["mac"]): fleet_ops.existing_label_id(conn, str(row["mac"])) or ""
-            for row in devices}
-        return fleet_db.list_users(conn), devices, fleet_db.list_pending(conn), labels
+            for row in (*devices, *pending)}
+        return fleet_db.list_users(conn), devices, pending, labels
     finally:
         conn.close()
 
@@ -153,7 +154,7 @@ def _code_issued_at(row):
     return None if expires is None else expires - pairing_code.CODE_TTL_S
 
 
-def _pending_rows(pending_rows, emails):
+def _pending_rows(pending_rows, emails, labels):
     rows = []
     for row in pending_rows:
         retired = row["status"] == fleet_db.PENDING_STATUS_RETIRED
@@ -174,7 +175,9 @@ def _pending_rows(pending_rows, emails):
                 row["battery_mv"], _stored_type_curve(str(row["hardware_type"]))),
             offline=False,
             retired_at=_epoch(row["retired_at"]) if retired else None,
-            code_issued_at=None if retired else _code_issued_at(row)))
+            code_issued_at=None if retired else _code_issued_at(row),
+            label_id=labels.get(str(row["mac"]), ""),
+            mac=str(row["mac"])))
     return rows
 
 
@@ -224,7 +227,7 @@ def build_view(state_dir, principal=None, **state):
     now = datetime.datetime.now(datetime.timezone.utc)
     emails = {row["id"]: row["email"] for row in users}
     rows = _device_rows(state_dir, device_rows, now, labels)
-    rows += _pending_rows(pending_rows, emails)
+    rows += _pending_rows(pending_rows, emails, labels)
     owners = owner_options(users)
     return fleet_page.FleetView(
         rows=tuple(fleet_page.sort_rows(rows)), owners=owners,

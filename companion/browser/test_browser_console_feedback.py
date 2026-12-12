@@ -214,7 +214,7 @@ def test_a_row_that_is_not_online_keeps_its_status_words(new_context, rig, lang)
         found = page.evaluate(_ROW_STATE, rig.seed.owned_id)
         assert found["present"] and found["text"].startswith(NOT_SEEN_WORD[lang]), found
         assert found["width"] > 20 and found["height"] > 8, found
-        for label in ("New frame", "Nouveau cadre", "Attic"):
+        for label in (fx.MAC_PENDING, fx.MAC_RETIRED):
             row = page.locator(".fleet-frame-row", has_text=label)
             if row.count():
                 assert row.locator(".row__detail").evaluate(
