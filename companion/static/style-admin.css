@@ -2101,6 +2101,15 @@ a.pair-link--primary:hover {
   display: flex;
 }
 
+/* A finished step's line: its name, then what was done in secondary ink. */
+.prepare-step__name {
+  font-weight: var(--weight-semibold);
+}
+
+.prepare-step__detail {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
 .prepare-step[data-step-state="done"] .pair-step__title,
 .prepare-step[data-step-state="done"] .prepare-step__body {
   display: none;
@@ -2403,8 +2412,18 @@ a.pair-link--primary:hover {
   align-items: center;
 }
 
-.prepare-contact {
+.prepare-done .text-hint {
   margin: 0;
+}
+
+.prepare-done__facts .dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* The buttons stand apart from the hint above them. */
+.prepare-done__actions {
+  margin-top: var(--space-sm);
 }
 
 .prepare-details > summary {

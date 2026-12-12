@@ -351,6 +351,7 @@ function elements() {
     release: byId("prepare-release"),
     recommended: byId("prepare-recommended"),
     summary: byId("prepare-summary-type"),
+    summaryCheck: byId("prepare-summary-check"),
     typeName: byId("prepare-type-name"),
     chip: byId("prepare-chip"),
     facts: byId("prepare-facts"),
@@ -380,8 +381,10 @@ function elements() {
     log: byId("prepare-log"),
     done: byId("prepare-done"),
     donePack: byId("prepare-done-pack"),
+    donePackRow: byId("prepare-done-pack-row"),
     labelLink: byId("prepare-label-link"),
     contact: byId("prepare-contact"),
+    contactDot: byId("prepare-contact-dot"),
     csrf: document.querySelector('input[name="csrf_token"]'),
   };
 }
@@ -410,10 +413,9 @@ function activeStep(model) {
 }
 
 /** How each step is shown: "current" (open), "done" (one line) or "later" (not
- * shown). A finished frame collapses the first two and leaves the rest to the
- * finished panel. */
+ * shown). A finished frame collapses all three above the finished panel. */
 function stepStates(model) {
-  if (model.state === "done") return { type: "done", port: "done", check: "later" };
+  if (model.state === "done") return { type: "done", port: "done", check: "done" };
   const index = STEP_ORDER.indexOf(activeStep(model));
   const states = {};
   STEP_ORDER.forEach((name, position) => {
@@ -463,10 +465,16 @@ function start() {
     }
   }
 
+  /** The release's version as people read it: the tag without its prefix. */
+  function versionText() {
+    return ui.release.value.replace(/^fw-v/, "");
+  }
+
   /** The line a finished first step collapses to: the type and the release. */
   function summaryText() {
     const chosen = ui.type.selectedOptions[0];
-    return (chosen ? chosen.dataset.name : "") + " \u00b7 " + ui.release.value;
+    const name = chosen ? chosen.dataset.short || chosen.dataset.name : "";
+    return fill(fill(texts.summary_type, name), versionText());
   }
 
   /** Everything visible, as a function of the model and the session. */
@@ -493,6 +501,7 @@ function start() {
     ui.status.classList.toggle(
       "visually-hidden", model.state === "done" || PROGRESS_STATES.has(model.state));
     ui.summary.textContent = summaryText();
+    ui.summaryCheck.textContent = fill(texts.summary_check, versionText());
     ui.recommended.hidden = !(ui.release.selectedOptions[0]
       && ui.release.selectedOptions[0].hasAttribute("data-recommended"));
     ui.address.textContent = model.address;
@@ -902,12 +911,20 @@ function start() {
     return null;
   }
 
+  /** Green once the frame has been seen or paired, amber before. */
+  function paintContactDot(state) {
+    const reached = state === "seen" || state === "paired";
+    ui.contactDot.classList.toggle("dot--ok", reached);
+    ui.contactDot.classList.toggle("dot--warn", !reached);
+  }
+
   function applyContact(answer) {
     const state = answer && answer.state;
     const words = contactText(state, answer && answer.fw_version);
     if (words === null) return;
     ui.contact.textContent = words;
     ui.contact.dataset.contact = state;
+    paintContactDot(state);
     if (state === "seen" || state === "paired") stopPolling();
   }
 
@@ -965,7 +982,7 @@ function start() {
     const labelId = LABEL_ID.test((answer && answer.label_id) || "") ? answer.label_id : "";
     const pack = !reset && answer && answer.pack_mah ? answer.pack_mah : null;
     ui.donePack.textContent = pack === null ? "" : fill(texts.pack_value, groupDigits(texts, pack));
-    ui.donePack.parentElement.hidden = pack === null;
+    ui.donePackRow.hidden = pack === null;
     if (labelId) {
       ui.labelLink.href = config.labelPrefix + labelId;
       ui.labelLink.hidden = false;
@@ -974,6 +991,7 @@ function start() {
     }
     ui.contact.textContent = contact.notYet;
     ui.contact.dataset.contact = "waiting";
+    paintContactDot("waiting");
     ui.done.hidden = false;
     if (labelId) startPolling(labelId);
   }

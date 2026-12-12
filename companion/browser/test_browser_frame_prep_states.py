@@ -6,9 +6,9 @@ frame will call once it has a network) stands in for that network: the secret
 read from the simulated chip enrols the frame and a display poll makes it
 seen, so the line moves exactly as the status route reports.
 
-The claims pinned here: right after the commit the line reads "Not yet" and says
-why in plain words; it polls about every five seconds and stops at seen or
-paired; it gives up after about ten minutes and still reads "Not yet"; the
+The claims pinned here: right after the commit the line reads "Waiting" with an
+amber dot that turns green once the frame is seen; it polls about every five seconds and stops at seen or
+paired; it gives up after about ten minutes and still reads "Waiting"; the
 label link comes from the commit answer; and no status or
 label request carries the frame's address, a pending id or the secret's hash.
 What stays unproven without hardware is a real frame reaching a real network."""
@@ -118,10 +118,12 @@ def _enrol(device_server, page):
 def test_panel_walk_waiting_enrolled_seen_with_the_reported_firmware(start, device_server):
     rig = start()
     page = _prepared(rig)
-    assert _text(page, "#prepare-contact") == "Not yet" and _contact(page) == "waiting"
+    assert _text(page, "#prepare-contact") == "Waiting" and _contact(page) == "waiting"
+    dot = page.locator("#prepare-contact-dot")
+    assert "dot--warn" in dot.get_attribute("class")
 
     _poll(page)
-    assert _contact(page) == "waiting" and _text(page, "#prepare-contact") == "Not yet"
+    assert _contact(page) == "waiting" and _text(page, "#prepare-contact") == "Waiting"
     assert len(_status_requests(page)) == 1
 
     token = _enrol(device_server, page)
@@ -136,6 +138,8 @@ def test_panel_walk_waiting_enrolled_seen_with_the_reported_firmware(start, devi
     _poll(page)
     assert _contact(page) == "seen"
     assert _text(page, "#prepare-contact") == "Seen, firmware " + FIRMWARE
+    assert "dot--ok" in dot.get_attribute("class")
+    assert "dot--warn" not in dot.get_attribute("class")
     asked = len(_status_requests(page))
     assert asked == 3
 
@@ -179,7 +183,7 @@ def test_panel_walk_does_not_poll_before_the_first_interval(start):
 # ---- right after the commit --------------------------------------------------------
 
 
-@pytest.mark.parametrize("lang, line", (("en", "Not yet"), ("fr", "Pas encore")))
+@pytest.mark.parametrize("lang, line", (("en", "Waiting"), ("fr", "En attente")))
 def test_first_contact_line_says_not_yet_and_the_done_panel_has_no_network_sentence(
         start, lang, line):
     rig = start()
@@ -213,7 +217,7 @@ def test_give_up_after_about_ten_minutes_keeps_the_line(start):
     page.clock.run_for(10 * 60 * 1000)
     assert len(_status_requests(page)) == asked + 2
 
-    assert _text(page, "#prepare-contact") == "Not yet" and _contact(page) == "waiting"
+    assert _text(page, "#prepare-contact") == "Waiting" and _contact(page) == "waiting"
     assert "Reset" not in page.locator("#prepare-done").inner_text()
 
 
@@ -258,7 +262,7 @@ def test_label_a_second_frame_replaces_the_panel_and_its_link(start):
     assert page.locator("#prepare-label-link").get_attribute("href") == LABEL + second
     assert set(_recorded_label(rig.server.state_dir)) == {first, second}
     assert page.locator('a[href^="%s"]' % LABEL).count() == 1
-    assert _text(page, "#prepare-contact") == "Not yet"
+    assert _text(page, "#prepare-contact") == "Waiting"
 
 
 # ---- what a request may carry ---------------------------------------------------------
