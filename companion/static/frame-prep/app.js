@@ -77,6 +77,11 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ERROR_ICON = "#icon-toast-error";
 const ICON_SIZE = 16;
 const BYTES_PER_KB = 1024;
+// Run the self-test again: the whole rewrite (finding a port, connecting, writing, restarting)
+// must end within this time, and so must each attempt to connect to one candidate port. All
+// the buttons of the step wait while it runs, so a hung port must never hold them for good.
+const REWRITE_LIMIT_MS = 120000;
+const CONNECT_LIMIT_MS = 15000;
 
 /** An address without its case, spaces, colons and hyphens, so that what is
  * typed and what the chip reports compare the same. */
@@ -100,6 +105,41 @@ class HttpError extends Error {
     super("request failed");
     this.status = status;
     this.wait = WAIT_SECONDS.test(retryAfter || "") ? String(parseInt(retryAfter, 10)) : "";
+  }
+}
+
+/** What `promise` gives, or `fallback` when `ms` pass first. */
+function within(promise, ms, fallback) {
+  let timer = null;
+  const limit = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+/** The granted port that replaced `kept` (same vendor and product ids), when
+ * exactly one other port could be it; with none or several the page does not
+ * guess and the administrator is asked. */
+async function grantedLike(kept) {
+  if (!kept) return null;
+  const { usbVendorId, usbProductId } = kept.getInfo();
+  if (usbVendorId === undefined || usbProductId === undefined) return null;
+  const granted = await navigator.serial.getPorts();
+  const same = granted.filter((port) => {
+    if (port === kept) return false;
+    const info = port.getInfo();
+    return info.usbVendorId === usbVendorId && info.usbProductId === usbProductId;
+  });
+  return same.length === 1 ? same[0] : null;
+}
+
+/** The port the administrator picks, or null when the chooser is cancelled or
+ * cannot be shown (it needs a click, so only a click can reach it). */
+async function chosenPort() {
+  try {
+    return await navigator.serial.requestPort();
+  } catch (_error) {
+    return null;
   }
 }
 
@@ -462,7 +502,7 @@ function start() {
       setTimer: (callback, ms) => setTimeout(callback, ms),
       clearTimer: (handle) => clearTimeout(handle),
       listen: (options) => flasher.listen(options),
-      rewriteNvs: () => Promise.resolve("write_failed"),
+      rewriteNvs: (address, accept) => rewriteNvs(accept),
       result: (report) => settleSelfTest(report),
     },
   });
@@ -696,6 +736,66 @@ function start() {
   function clearLog() {
     lines.length = 0;
     ui.log.textContent = "";
+  }
+
+  /** Connect to the chip on `port`; null when it cannot be reached in time. The
+   * chip's own words never go to the details for support: nothing is shown of it. */
+  async function connectWithin(port) {
+    const chip = await within(flasher.connect(port).catch(() => null), CONNECT_LIMIT_MS, null);
+    if (chip === null) await flasher.finish();
+    return chip;
+  }
+
+  /** The port of the last session, then a granted port with the same ids,
+   * then the chooser: each tried only when the one before gave no chip. */
+  async function reachFrame(over) {
+    const kept = flasher.lastPort();
+    const candidates = [() => kept, () => grantedLike(kept), chosenPort];
+    for (const candidate of candidates) {
+      const port = await Promise.resolve().then(candidate).catch(() => null);
+      if (over.done) return null;
+      const chip = port ? await connectWithin(port) : null;
+      if (chip !== null) return over.done ? null : chip;
+    }
+    return null;
+  }
+
+  /** The re-run proper. The chip's address is checked with `accept` before the
+   * first byte is written, and only the settings area is written. */
+  async function rewriteWork(accept, over) {
+    const chip = await reachFrame(over);
+    if (chip === null) return "no_port";
+    if (!accept(chip.mac)) {
+      await flasher.finish();
+      return "wrong_frame";
+    }
+    const built = selfTestHold.manifest ? plan.nvsClearRegion(selfTestHold.manifest) : { ok: false };
+    if (!built.ok || over.done) {
+      await flasher.finish();
+      return "write_failed";
+    }
+    try {
+      await flasher.writeVerified([built.region], {});
+    } catch (_error) {
+      await flasher.finish();
+      return "write_failed";
+    }
+    await flasher.finish();
+    return "done";
+  }
+
+  /** Run the self-test again: clear the frame's settings area and restart it so
+   * its first start repeats. One of "done", "wrong_frame", "no_port" or
+   * "write_failed"; never throws, and never takes longer than REWRITE_LIMIT_MS. */
+  async function rewriteNvs(accept) {
+    const over = { done: false };
+    const answer = await within(rewriteWork(accept, over).catch(() => "write_failed"),
+      REWRITE_LIMIT_MS, "write_failed");
+    if (answer !== "done") {
+      over.done = true;
+      await flasher.finish();
+    }
+    return answer;
   }
 
   /** Step 4 over for good: its reader stopped, its port released, nothing of

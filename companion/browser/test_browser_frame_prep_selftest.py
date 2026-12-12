@@ -459,3 +459,367 @@ def test_the_flasher_keeps_the_port_of_the_last_session_and_forgets_it_when_aske
       return { before, during, kept, after: flasher.lastPort() };
     }""")
     assert result == {"before": None, "during": None, "kept": True, "after": None}
+
+
+# ---- Run the self-test again ---------------------------------------------------------------
+
+OTHER_BOARD = "02:aa:bb:cc:dd:99"
+UNKNOWN = {"wifi": "unknown", "battery": "unknown", "display": "unknown"}
+CLEARED_NVS = [fp.NVS_ADDRESS, fp.NVS_SIZE]
+
+
+def _repeat(text):
+    return {"fromMs": 150, "everyMs": 400, "text": text}
+
+
+def _text(page, key):
+    """A sentence of the page, in the page's language."""
+    return page.evaluate(
+        "(key) => JSON.parse(document.getElementById('prepare').dataset.prepare).texts[key]", key)
+
+
+def _writes(page):
+    return fp.chip_snapshot(page)["writes"]
+
+
+def _alert(page):
+    return page.locator("#prepare-selftest-alert-text").inner_text()
+
+
+def _regions(page):
+    """What Run again must leave alone: the app and the secret partition."""
+    return (fp.read_flash(page, fp.APP_ADDRESS, 4096),
+            fp.read_flash(page, fp.SECRET_ADDRESS, fp.SECRET_SIZE))
+
+
+def _failed_frame(start, flow, first=BATTERY_FAIL, number=1, **script):
+    """A registered frame whose first self-test failed, and that frame's page."""
+    rig = _rig(start, flow, number)
+    flow(rig, first, **script)
+    _wait_selftest(rig.page, "failed")
+    return rig
+
+
+@FLOWS
+def test_run_again_rewrites_only_the_settings_area_and_the_second_run_passes(start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+    fp.prefill(page, fp.NVS_ADDRESS, b"\x5a" * 64)
+    fp.queue_console(page, repeat=_repeat(PASS))
+    before = _writes(page)
+    kept = _regions(page)
+    resets = fp.run_resets(page)
+
+    page.click("#prepare-selftest-again")
+    _wait_selftest(page, "passed")
+
+    assert _writes(page)[len(before):] == [CLEARED_NVS], "one write, at the settings area, in full"
+    assert fp.read_flash(page, fp.NVS_ADDRESS, fp.NVS_SIZE) == b"\xff" * fp.NVS_SIZE
+    assert _regions(page) == kept, "the app and the secret partition were not touched"
+    assert fp.run_resets(page) == resets + 1, "the board was restarted once"
+    assert _verdicts(page) == ["ok", "ok", "ok"]
+    assert page.locator("#prepare-done").is_hidden()
+    page.click("#prepare-selftest-done")
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert _result(page)["outcome"] == "passed"
+
+
+@FLOWS
+def test_run_again_never_writes_another_region_and_creates_no_secret_or_image(start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+    fp.queue_console(page, repeat=_repeat(PASS))
+    generated = len(fp.random_log(page))
+    posts = fp.count_in_trace(page, "fetch POST /fleet/prepare/commit")
+    requests = len([entry for entry in fp.trace(page) if entry.startswith("fetch")])
+    before = _writes(page)
+
+    page.click("#prepare-selftest-again")
+    _wait_selftest(page, "passed")
+
+    assert {tuple(entry) for entry in _writes(page)[len(before):]} == {tuple(CLEARED_NVS)}
+    assert len(fp.random_log(page)) == generated, "no new secret was made for a re-run"
+    assert fp.count_in_trace(page, "fetch POST /fleet/prepare/commit") == posts
+    assert len([entry for entry in fp.trace(page) if entry.startswith("fetch")]) == requests, (
+        "a re-run asks the server for nothing")
+
+
+@FLOWS
+def test_run_again_on_another_board_refuses_with_words_and_writes_nothing(start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+    fp.prefill(page, fp.NVS_ADDRESS, b"\x5a" * 64)
+    before = _writes(page)
+    fp.swap_address(page, OTHER_BOARD)
+
+    page.click("#prepare-selftest-again")
+    page.locator("#prepare-selftest-alert-text").filter(
+        has_text=_text(page, "selftest_wrong_frame")).wait_for()
+
+    assert _writes(page) == before, "not one byte was written"
+    assert fp.read_flash(page, fp.NVS_ADDRESS, 64) == b"\x5a" * 64
+    assert _state(page) == "failed"
+    assert page.locator("#prepare-selftest-again").is_enabled()
+    assert page.locator("#prepare-selftest-skip").is_enabled()
+    assert fp.port_is_closed(page)
+
+    # The right board again: the same button works.
+    fp.swap_address(page, _mac(flow))
+    fp.queue_console(page, repeat=_repeat(PASS))
+    page.click("#prepare-selftest-again")
+    _wait_selftest(page, "passed")
+    assert _writes(page)[len(before):] == [CLEARED_NVS]
+
+
+def _lost_script():
+    """The frame's port object is replaced and the board is back a second later."""
+    return {"replace_port": True, "lost_at_ms": 700, "back_at_ms": 800}
+
+
+@FLOWS
+def test_run_again_when_the_kept_port_is_gone_uses_the_granted_port_with_the_same_ids(start, flow):
+    rig = _failed_frame(start, flow, **_lost_script())
+    page = rig.page
+    page.wait_for_timeout(1000)
+    fp.queue_console(page, repeat=_repeat(PASS))
+    before = _writes(page)
+    requests = fp.count_in_trace(page, "requestPort")
+
+    page.click("#prepare-selftest-again")
+    _wait_selftest(page, "passed")
+
+    assert _writes(page)[len(before):] == [CLEARED_NVS]
+    assert fp.count_in_trace(page, "requestPort") == requests, "the chooser was not needed"
+
+
+@FLOWS
+def test_run_again_asks_the_chooser_when_two_granted_ports_could_be_the_frame(start, flow):
+    rig = _failed_frame(start, flow, **_lost_script())
+    page = rig.page
+    page.wait_for_timeout(1000)
+    fp.add_lookalike_port(page)
+    fp.choose_from(page, "listed")
+    fp.queue_console(page, repeat=_repeat(PASS))
+    before = _writes(page)
+    requests = fp.count_in_trace(page, "requestPort")
+
+    page.click("#prepare-selftest-again")
+    _wait_selftest(page, "passed")
+
+    assert fp.count_in_trace(page, "requestPort") == requests + 1, "the chooser was asked once"
+    assert _writes(page)[len(before):] == [CLEARED_NVS]
+
+
+@FLOWS
+def test_run_again_with_no_port_to_be_had_ends_in_words_with_a_way_out(start, flow):
+    rig = _failed_frame(start, flow, lost_at_ms=700)
+    page = rig.page
+    page.wait_for_timeout(1000)
+    fp.choose_from(page, "listed")
+    before = _writes(page)
+
+    page.click("#prepare-selftest-again")
+    page.locator("#prepare-selftest-alert-text").filter(
+        has_text=_text(page, "selftest_no_port")).wait_for()
+
+    assert _writes(page) == before
+    assert _state(page) == "failed"
+    assert page.locator("#prepare-selftest-again").is_enabled()
+    assert page.locator("#prepare-selftest-skip").is_enabled()
+    page.click("#prepare-selftest-skip")
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert _result(page)["outcome"] == "failed"
+
+
+@FLOWS
+def test_run_again_waiting_on_a_chooser_nobody_answers_ends_in_words(start, flow):
+    rig = _rig(start, flow)
+    flow(rig, BATTERY_FAIL, clock=True, lost_at_ms=700)
+    page = rig.page
+    _wait_selftest(page, "failed")
+    page.wait_for_timeout(1000)
+    fp.choose_from(page, "never")
+    before = _writes(page)
+
+    page.click("#prepare-selftest-again")
+    assert page.locator("#prepare-selftest-again").is_disabled(), "every button waits"
+    sentence = _text(page, "selftest_rewrite_failed")
+    for _turn in range(12):
+        page.clock.run_for(20000)
+        page.wait_for_timeout(50)
+        if page.locator("#prepare-selftest-alert-text").filter(has_text=sentence).count():
+            break
+
+    page.locator("#prepare-selftest-alert-text").filter(has_text=sentence).wait_for(timeout=5000)
+    assert _writes(page) == before
+    assert page.locator("#prepare-selftest-again").is_enabled()
+    assert page.locator("#prepare-selftest-skip").is_enabled()
+
+
+@FLOWS
+def test_run_again_gives_up_on_a_kept_port_that_never_opens_and_takes_the_granted_one(start, flow):
+    rig = _rig(start, flow)
+    flow(rig, BATTERY_FAIL, clock=True, **_lost_script())
+    page = rig.page
+    _wait_selftest(page, "failed")
+    page.wait_for_timeout(1000)
+    fp.stall_open(page)
+    fp.queue_console(page, repeat=_repeat(PASS))
+    before = _writes(page)
+
+    page.click("#prepare-selftest-again")
+    page.clock.run_for(16000)
+    _wait_selftest(page, "passed")
+
+    assert _writes(page)[len(before):] == [CLEARED_NVS]
+
+
+@FLOWS
+def test_run_again_that_hangs_ends_in_words_instead_of_leaving_the_step_stuck(start, flow):
+    rig = _rig(start, flow)
+    flow(rig, BATTERY_FAIL, clock=True)
+    page = rig.page
+    _wait_selftest(page, "failed")
+    fp.pause_write(page, fp.NVS_ADDRESS)
+    before = _writes(page)
+
+    page.click("#prepare-selftest-again")
+    fp.wait_for_chip_event(page, "paused")
+    assert page.locator("#prepare-selftest-again").is_disabled(), "every button waits"
+    page.clock.run_for(130000)
+    for _turn in range(10):
+        if page.locator("#prepare-selftest-alert-text").filter(
+                has_text=_text(page, "selftest_rewrite_failed")).count():
+            break
+        page.clock.run_for(4000)
+        page.wait_for_timeout(100)
+
+    page.locator("#prepare-selftest-alert-text").filter(
+        has_text=_text(page, "selftest_rewrite_failed")).wait_for(timeout=5000)
+    assert _writes(page) == before, "the held write never completed"
+    assert page.locator("#prepare-selftest-again").is_enabled()
+    assert page.locator("#prepare-selftest-skip").is_enabled()
+    assert fp.port_is_closed(page)
+
+
+@FLOWS
+def test_run_again_can_be_used_repeatedly_and_each_run_starts_with_nothing_confirmed(start, flow):
+    rig = _failed_frame(start, flow, first=TWO_FAIL)
+    page = rig.page
+    fp.queue_console(page, repeat=_repeat(TWO_FAIL))
+    fp.queue_console(page, repeat=_repeat(PASS))
+    before = _writes(page)
+    page.click("#prepare-selftest-anyway")
+    page.click('button[data-confirm="battery"]')
+    page.click("#prepare-selftest-back")
+
+    page.click("#prepare-selftest-again")
+    page.wait_for_function(
+        "(count) => window.__fakeChip.snapshot().writes.length > count", arg=len(before))
+    page.wait_for_function(
+        "() => !document.getElementById('prepare-selftest-again').disabled && "
+        "document.getElementById('prepare-selftest-again').offsetParent !== null")
+    _wait_selftest(page, "failed")
+    page.click("#prepare-selftest-anyway")
+
+    assert page.locator('button[data-confirm="battery"]').is_visible(), "nothing is confirmed any more"
+    assert page.locator("#prepare-selftest-continue").is_disabled()
+    page.click("#prepare-selftest-back")
+    page.click("#prepare-selftest-again")
+    _wait_selftest(page, "passed")
+
+    assert _writes(page)[len(before):] == [CLEARED_NVS, CLEARED_NVS]
+    assert _verdicts(page) == ["ok", "ok", "ok"]
+
+
+# ---- Continue anyway ------------------------------------------------------------------------------
+
+
+def _confirm(page, *checks):
+    page.click("#prepare-selftest-anyway")
+    for check in checks:
+        assert page.locator("#prepare-selftest-continue").is_disabled()
+        page.click('button[data-confirm="%s"]' % check)
+
+
+@FLOWS
+def test_continue_anyway_asks_each_failed_check_by_name_and_keeps_the_frame_registered(start, flow):
+    rig = _failed_frame(start, flow, first=TWO_FAIL)
+    page = rig.page
+    page.click("#prepare-selftest-anyway")
+    names = page.locator("#prepare-selftest-checks button[data-confirm]").all_inner_texts()
+    assert names == ["Confirm: Battery", "Confirm: Display"]
+    assert page.locator("#prepare-selftest-continue").is_disabled()
+
+    page.click('button[data-confirm="battery"]')
+    assert page.locator("#prepare-selftest-continue").is_disabled(), "one check is still open"
+    page.click('button[data-confirm="display"]')
+    assert page.locator("#prepare-selftest-continue").is_enabled()
+    assert page.locator("#prepare-done").is_hidden()
+    page.click("#prepare-selftest-continue")
+
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert _result(page) == {
+        "outcome": "confirmed",
+        "checks": {"wifi": "ok", "battery": "confirmed", "display": "confirmed"}}
+    assert page.locator("#prepare-label-link").is_visible()
+    assert page.locator("#prepare-contact").get_attribute("data-contact") == "waiting"
+    assert fp.pending_rows(rig.server.state_dir, _mac(flow)), "the frame stays registered"
+
+
+@FLOWS
+def test_continue_anyway_confirms_only_what_failed_and_keeps_the_other_words(start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+    _confirm(page, "battery")
+    assert page.locator("button[data-confirm]").evaluate_all(
+        "nodes => nodes.map((node) => node.dataset.confirm)") == [], (
+        "the battery is confirmed and the display never failed: nothing is left to ask")
+
+    page.click("#prepare-selftest-continue")
+
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert _result(page) == {
+        "outcome": "confirmed",
+        "checks": {"wifi": "ok", "battery": "confirmed", "display": "ok"}}
+
+
+@FLOWS
+def test_leaving_a_failed_step_with_skip_reports_failed_not_passed(start, flow):
+    rig = _failed_frame(start, flow)
+    page = rig.page
+
+    page.click("#prepare-selftest-skip")
+
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert _result(page) == {
+        "outcome": "failed", "checks": {"wifi": "ok", "battery": "failed", "display": "ok"}}
+
+
+@pytest.mark.parametrize("how", ("skip-before-a-result", "no-report-then-done", "lost-then-skip"))
+def test_a_run_with_no_result_holds_an_outcome_with_all_three_words_unknown(start, how):
+    rig = start()
+    if how == "no-report-then-done":
+        _prepare(rig, "", clock=True)
+        page = rig.page
+        page.wait_for_function(
+            "() => window.__fakeChip.snapshot().console.events.some((e) => e.type === 'open')")
+        page.clock.run_for(16000)
+        _wait_selftest(page, "not_reported")
+        page.click("#prepare-selftest-done")
+        wanted = "not_reported"
+    elif how == "lost-then-skip":
+        _prepare(rig, START_ONLY, lost_at_ms=900)
+        page = rig.page
+        _wait_selftest(page, "lost")
+        page.click("#prepare-selftest-skip")
+        wanted = "lost"
+    else:
+        _prepare(rig, START_ONLY)
+        page = rig.page
+        _wait_selftest(page, "running")
+        page.click("#prepare-selftest-skip")
+        wanted = "skipped"
+
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert _result(page) == {"outcome": wanted, "checks": UNKNOWN}

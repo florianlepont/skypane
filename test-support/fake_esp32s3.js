@@ -678,6 +678,8 @@
 
     async open() {
       const chip = this.chip;
+      // A first port object whose open never settles (the browser neither opens nor refuses it).
+      if (chip.stalled && this.id === 0) await new Promise(() => {});
       const failure = chip.openFailure(this);
       const delay = chip.run && !this.lookalike ? chip.script.openDelayMs : 0;
       if (delay) await new Promise((settle) => setTimeout(settle, delay));
@@ -749,6 +751,7 @@
     queueConsole: (script) => chip.queueConsole(script),
     swapAddress: (mac) => chip.swapAddress(mac),
     chooseFrom: (mode) => { chip.chooser = mode; },
+    stallOpen: (on) => { chip.stalled = on; },
     addLookalike: () => chip.addLookalike(),
     flipDigest: (address, times = 1) => { chip.flips.set(address, times); },
     pauseWrite: (address, afterBytes = 0) => {
@@ -765,7 +768,9 @@
     configurable: true,
     value: {
       requestPort: async () => {
-        // "listed": the chooser offers what is plugged in now, or is cancelled.
+        // "listed": the chooser offers what is plugged in now, or is cancelled;
+        // "never": the dialog stays open and never answers.
+        if (chip.chooser === "never") return new Promise(() => {});
         if (chip.chooser !== "listed") return port;
         const listed = chip.listedPorts();
         if (!listed.length) throw new DOMException("No port selected by the user.", "NotFoundError");

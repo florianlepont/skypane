@@ -366,9 +366,15 @@ def swap_address(page, mac):
 
 def choose_from(page, mode):
     """What the port chooser offers: "primary" (always the one port, the
-    default) or "listed" (what is plugged in now; a cancelled chooser when
-    nothing is)."""
+    default), "listed" (what is plugged in now; a cancelled chooser when
+    nothing is) or "never" (the dialog stays open and never answers)."""
     page.evaluate("(mode) => window.__fakeChip.chooseFrom(mode)", mode)
+
+
+def stall_open(page, on=True):
+    """The first port object's open() never settles, as a port that vanished
+    with the board's sleep can behave."""
+    page.evaluate("(on) => window.__fakeChip.stallOpen(on)", on)
 
 
 def add_lookalike_port(page):
