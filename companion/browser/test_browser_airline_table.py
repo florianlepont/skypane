@@ -20,7 +20,7 @@ import animation_settle
 import pytest
 
 from companion import auth
-from companion.browser.test_browser_airline_helpers import seed_airline_editor
+from companion.browser.test_browser_airline_helpers import seed_airline_editor, show_every_airline
 from companion.browser.test_browser_console_helpers import assert_hit_target, tap_floor
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_no_page_overflow,
@@ -78,6 +78,7 @@ def _open(new_context, server, viewport, lang="en", **context_args):
     _login(page, server.base_url())
     page.goto(server.base_url() + "/airlines/manage")
     _settle(page, FRANCE_NAME)
+    show_every_airline(page)
     return context, page
 
 

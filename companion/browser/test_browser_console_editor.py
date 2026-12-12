@@ -115,3 +115,52 @@ def test_the_phone_lists_the_same_rows_without_a_separate_section(new_context, r
         assert page.locator("#airlines-missing").count() == 0
     asking = [group for group in found["groups"] if group["ask"]]
     assert asking and all(group["badge"] for group in asking), found
+
+
+_FOLD = """() => {
+  const groups = [...document.querySelectorAll('tbody.airline-group')];
+  const button = document.querySelector('[data-show-others]');
+  const shown = e => e && e.getClientRects().length > 0;
+  return {total: groups.length, visible: groups.filter(g => !g.hidden).length,
+          folded: groups.filter(g => g.hasAttribute('data-fold')).length,
+          foldedVisible: groups.filter(g => g.hasAttribute('data-fold') && !g.hidden).length,
+          button: shown(button) ? button.textContent.trim() : null};
+}"""
+
+
+def test_the_airlines_nobody_has_seen_are_folded_behind_a_show_the_others_button(
+        new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        page.wait_for_function("() => document.querySelector('[data-show-others]')")
+        start = page.evaluate(_FOLD)
+        assert start["folded"] >= 8 and start["foldedVisible"] == 0, start
+        assert start["visible"] == start["total"] - start["folded"], start
+        assert start["button"] == "Show the %d others" % start["folded"], start
+        page.locator("[data-show-others]").click()
+        page.wait_for_function("() => !document.querySelector('[data-show-others]').getClientRects().length")
+        done = page.evaluate(_FOLD)
+    assert done["visible"] == done["total"] and done["button"] is None, done
+
+
+def test_a_search_and_a_chip_show_the_folded_airlines_like_any_row(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        before = page.evaluate(_FOLD)
+        assert before["foldedVisible"] == 0, before
+        page.locator(".filter-bar__search input").fill("iberia")
+        page.wait_for_function("() => document.querySelectorAll('tbody.airline-group:not([hidden])').length === 1")
+        found = page.evaluate(_FOLD)
+        assert found["foldedVisible"] == 1 and found["button"] is None, found
+        page.locator(".filter-bar__search input").fill("")
+        page.wait_for_function(
+            "() => document.querySelector('[data-show-others]').getClientRects().length > 0")
+        assert page.evaluate(_FOLD)["foldedVisible"] == 0
+        page.locator(".filter-chip", has_text="Not seen yet").click()
+        page.wait_for_function(
+            "() => document.querySelectorAll('tbody.airline-group[data-fold]:not([hidden])').length > 0")
+        assert page.evaluate(_FOLD)["button"] is None
+
+
+def test_the_phone_lists_every_airline_and_has_no_show_the_others_button(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
+        found = page.evaluate(_FOLD)
+    assert found["visible"] == found["total"] and found["button"] is None, found

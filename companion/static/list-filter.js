@@ -60,6 +60,17 @@
   // separated by spaces and matches a chip of any one of them. Absent on a plain search bar.
   var chipInputs = document.querySelectorAll("[data-filter-chip]");
 
+  // The Console folds the airlines nobody has seen and that need no picture (rows marked
+  // data-fold) behind a "Show the N others" button; a search or a chip shows them as any row.
+  var foldButton = document.querySelector("[data-show-others]");
+  var foldOpen = false;
+  var consoleWidth = window.matchMedia ? window.matchMedia("(min-width: 960px)") : null;
+
+  function foldAvailable() {
+    return !!foldButton && !!consoleWidth && consoleWidth.matches
+      && !!foldButton.closest(".dashboard-shell--console");
+  }
+
   function selectedKind() {
     for (var k = 0; k < chipInputs.length; k++) {
       if (chipInputs[k].checked) {
@@ -103,6 +114,7 @@
     var query = input.value.toLowerCase();
     var kind = selectedKind();
     var rowKind;
+    var folding = foldAvailable() && !foldOpen && query === "" && kind === "";
     var total = rows.length;
     var i;
     var row;
@@ -126,7 +138,8 @@
       group = "g" + (rawGroup === null ? "i" + i : rawGroup);
       rowKind = row.getAttribute("data-filter-kind") || "";
       matched = (query === "" || text.indexOf(query) !== -1)
-        && (kind === "" || (" " + rowKind + " ").indexOf(" " + kind + " ") !== -1);
+        && (kind === "" || (" " + rowKind + " ").indexOf(" " + kind + " ") !== -1)
+        && !(folding && row.hasAttribute("data-fold"));
       row.hidden = !matched;
       // A Flights summary row's sibling .flight-detail-row is a
       // separate element sharing the same group value via
@@ -170,6 +183,9 @@
         }
       }
     }
+    if (foldButton) {
+      foldButton.parentNode.classList.toggle("is-spent", !folding);
+    }
     syncDayHeaders();
     // Looked up fresh: an in-place swap of the list renders the card again.
     var emptyEl = document.querySelector("[data-filter-empty]");
@@ -195,6 +211,16 @@
   for (var si = 0; si < chipInputs.length; si++) {
     chipInputs[si].addEventListener("change", showChip);
     chipInputs[si].addEventListener("focus", showChip);
+  }
+
+  if (foldButton) {
+    foldButton.addEventListener("click", function () {
+      foldOpen = true;
+      applyFilter();
+    });
+    if (consoleWidth && consoleWidth.addEventListener) {
+      consoleWidth.addEventListener("change", applyFilter);
+    }
   }
 
   // The inline clear and the empty state's own Clear
@@ -227,6 +253,10 @@
 
   // Re-apply the filter after the refresh loop has swapped the list in.
   document.addEventListener(SWAPPED_EVENT, applyFilter);
+  // The folded airlines are hidden from the first paint, not only after a first keystroke.
+  if (foldButton) {
+    applyFilter();
+  }
 
   // No DOMContentLoaded wrapper needed: the <script> tag carries defer,
   // so this file only ever runs after parsing.

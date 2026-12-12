@@ -49,6 +49,10 @@ _OTHER_CODE = "OTHER"
 KNOWN_NAMES_LIST_ID = airline_rows.KNOWN_NAMES_LIST_ID
 
 CAPTION_TEXT = i18n.msg("airlines.table_caption", "Airlines")
+SHOW_OTHERS = i18n.msg("airlines.show_others", "Show the %d others")
+# The Console folds the airlines with no sighting and nothing to illustrate behind a button once
+# there are at least this many of them.
+FOLD_MIN = 8
 TODO_BADGE_TEXT = i18n.msg("airlines.todo_badge", "%d to illustrate")
 COL_AIRLINE = i18n.msg("airlines.col_airline", "Airline")
 COL_PREFIXES = i18n.msg("airlines.col_prefixes", "Prefixes")
@@ -670,7 +674,7 @@ def _types_source(row):
     return "%s?%s=%d" % (device_scope.scoped(_page().MANAGE_ROUTE), TYPES_PARAM, row["index"])
 
 
-def _airline_group_html(page, row, types_open=False):
+def _airline_group_html(page, row, types_open=False, fold=False):
     subs = sub_rows_html(row) if row["sub_rows"] else ""
     source = ""
     if subs and not types_open:
@@ -679,9 +683,9 @@ def _airline_group_html(page, row, types_open=False):
         source = ' data-types-src="%s"' % escape_html(_types_source(row))
     return (
         '<tbody class="airline-group" id="airline-%s" data-filter-text="%s" data-filter-group="%d" '
-        'data-filter-kind="%s"%s>%s%s</tbody>'
+        'data-filter-kind="%s"%s%s>%s%s</tbody>'
     ) % (escape_html(row["key"]), escape_html(_filter_text(row)), row["index"], row["filter_kinds"], source,
-         _main_row_html(page, row), subs)
+         " data-fold" if fold else "", _main_row_html(page, row), subs)
 
 
 def suggestion_for(page, root_state_dir, prefix, pending_budget=None):
@@ -751,6 +755,15 @@ def show_types_link_html(data):
          escape_html(i18n.t(SHOW_TYPES_TEXT)))
 
 
+def _show_others_html(count):
+    """The Console's "Show the N others" button under the table: the airlines folded away
+    (`data-fold`) come back when it is pressed (`list-filter.js`)."""
+    return console_only.wrap_html(
+        "div", "airlines-show-others",
+        '<button type="button" class="airlines-show-others__button" data-show-others>%s</button>'
+        % escape_html(i18n.t(SHOW_OTHERS) % count))
+
+
 def table_and_chips(data):
     """`(markup, filter chips)` for `data`: unidentified rows first, then one
     group per airline: every airline with artwork, and every airline still to
@@ -763,11 +776,11 @@ def table_and_chips(data):
         _gap_group_html(page, index, gap_row, data.now,
                         suggestion_for(page, data.root_state_dir, gap_row[0], budget))
         for index, gap_row in enumerate(data.gap_rows))
-    groups = []
+    rows = []
     counts = {airline_rows.KIND_UNIDENTIFIED: len(data.gap_rows)}
 
     def add(row, types_open):
-        groups.append(_airline_group_html(page, row, types_open))
+        rows.append((row, types_open))
         counts[row["kinds"]] = counts.get(row["kinds"], 0) + 1
         if row["todo"]:
             counts[airline_rows.KIND_MISSING] = counts.get(airline_rows.KIND_MISSING, 0) + 1
@@ -781,13 +794,19 @@ def table_and_chips(data):
         if row is not None and row["todo"]:
             row["known_prefix"] = prefix
             add(row, False)
+    folded = sum(1 for row, _open in rows if not row["views"] and not row["todo"])
+    fold = folded >= FOLD_MIN
+    groups = [
+        _airline_group_html(page, row, types_open, fold=fold and not row["views"] and not row["todo"])
+        for row, types_open in rows]
     gap_table = (
         '<table class="airlines-table airlines-table--gaps"><caption class="airlines-label">%s</caption>%s</table>%s'
     ) % (escape_html("%s · %d" % (i18n.t(airline_rows.CHIP_UNIDENTIFIED), len(data.gap_rows))),
          gaps, _known_names_html()) if gaps else ""
     table = (
-        '<table class="airlines-table"><caption class="airlines-label">%s</caption>%s%s</table>'
-    ) % (escape_html("%s · %d" % (i18n.t(CAPTION_TEXT), len(groups))), _head_html(), "".join(groups))
+        '<table class="airlines-table"><caption class="airlines-label">%s</caption>%s%s</table>%s'
+    ) % (escape_html("%s · %d" % (i18n.t(CAPTION_TEXT), len(groups))), _head_html(), "".join(groups),
+         _show_others_html(folded) if fold else "")
     return gap_table + table, airline_rows.chips(counts, len(data.gap_rows) + len(groups))
 
 

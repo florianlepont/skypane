@@ -347,6 +347,31 @@
     color: var(--color-text);
   }
 
+  .dashboard-shell--console .airlines-show-others {
+    display: block;
+    padding: var(--space-sm) var(--space-sm) 0;
+  }
+
+  .dashboard-shell--console .airlines-show-others.is-spent {
+    display: none;
+  }
+
+  .dashboard-shell--console .airlines-show-others__button {
+    min-height: var(--console-control-h);
+    padding: 0 var(--space-xs);
+    background: none;
+    border: 0;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: var(--console-text-size);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console .airlines-show-others__button:hover {
+    text-decoration: underline;
+  }
+
   /* Users: the list form (below 79.5rem) is flat single-line rows. */
   .dashboard-shell--console .users-section .users-table {
     background: none;
@@ -800,7 +825,8 @@
   .dashboard-shell--console .audit-cards,
   .dashboard-shell--console .audit-pager,
   .dashboard-shell--console .filter-bar,
-  .dashboard-shell--console .filter-bar__chips {
+  .dashboard-shell--console .filter-bar__chips,
+  .dashboard-shell--console .airlines-show-others {
     isolation: isolate;
   }
 
@@ -838,7 +864,8 @@
   .dashboard-shell--console .filter-bar__chips .filter-chip,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip,
   .dashboard-shell--console .filter-bar .filter-bar__clear,
-  .dashboard-shell--console .audit-search .filter-bar__clear {
+  .dashboard-shell--console .audit-search .filter-bar__clear,
+  .dashboard-shell--console .airlines-show-others__button {
     position: relative;
   }
 
@@ -851,7 +878,8 @@
   .dashboard-shell--console .filter-bar__chips .filter-chip::after,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip::after,
   .dashboard-shell--console .filter-bar .filter-bar__clear::after,
-  .dashboard-shell--console .audit-search .filter-bar__clear::after {
+  .dashboard-shell--console .audit-search .filter-bar__clear::after,
+  .dashboard-shell--console .airlines-show-others__button::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
