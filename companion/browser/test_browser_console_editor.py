@@ -115,3 +115,50 @@ def test_the_phone_lists_the_same_rows_without_a_separate_section(new_context, r
         assert page.locator("#airlines-missing").count() == 0
     asking = [group for group in found["groups"] if group["ask"]]
     assert asking and all(group["badge"] for group in asking), found
+
+
+_TABS = """() => {
+  const shown = e => e.getClientRects().length > 0;
+  const chips = [...document.querySelectorAll('.filter-bar__chips > .filter-chip')];
+  const toggle = document.querySelector('.filter-more__toggle');
+  return {tabs: chips.filter(shown).map(c => c.querySelector('.filter-chip__text').textContent.trim()),
+          menu: !!toggle && shown(toggle), toggle: toggle && toggle.textContent.trim(),
+          chosen: !!document.querySelector('.filter-more__menu.is-chosen'),
+          items: [...document.querySelectorAll('[data-chip-pick]')].map(b => b.getAttribute('data-chip-pick')),
+          visibleGroups: [...document.querySelectorAll('tbody.airline-group')].filter(g => !g.hidden).length};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_filters_keep_three_tabs_and_a_more_filters_menu_for_the_rest(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en", theme=theme) as page:
+        found = page.evaluate(_TABS)
+    assert found["tabs"] == ["All", "Unidentified", "To illustrate"], found
+    assert found["menu"] and found["toggle"] == "More filters", found
+    assert found["items"] == ["seen", "unseen"], found
+
+
+def test_a_filter_chosen_from_the_menu_filters_the_list_and_names_the_toggle(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        before = page.evaluate(_TABS)["visibleGroups"]
+        page.locator(".filter-more__toggle").click()
+        page.locator("[data-chip-pick='unseen']").click()
+        page.wait_for_function(
+            "() => document.querySelector('.filter-more__toggle').textContent.trim() === 'Not seen yet'",
+            timeout=10000)
+        chosen = page.evaluate(_TABS)
+        assert chosen["chosen"] and chosen["visibleGroups"] < before, (before, chosen)
+        assert page.locator(".filter-more__menu[open]").count() == 0
+        page.locator(".filter-chip", has_text="All").first.click()
+        page.wait_for_function(
+            "() => document.querySelector('.filter-more__toggle').textContent.trim() === 'More filters'",
+            timeout=10000)
+        after = page.evaluate(_TABS)
+    assert not after["chosen"] and after["visibleGroups"] == before, (before, after)
+
+
+def test_the_phone_keeps_all_five_chips_and_no_menu(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
+        found = page.evaluate(_TABS)
+    assert len(found["tabs"]) == 5 and not found["menu"], found
