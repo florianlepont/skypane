@@ -210,6 +210,7 @@ _UNAUTH_POST_REQUESTS = (
     "/fleet/register",
     "/fleet/prepare/check",
     "/fleet/prepare/commit",
+    "/fleet/prepare/selftest",
     "/fleet/reset/check",
     "/fleet/reset/commit",
     "/pair-frame",

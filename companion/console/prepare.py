@@ -51,6 +51,7 @@ FILES_SUFFIX = ".bin"
 CHECK_PATH = PREPARE_PATH + "/check"
 COMMIT_PATH = PREPARE_PATH + "/commit"
 STATUS_PREFIX = PREPARE_PATH + "/status/"
+SELFTEST_PATH = PREPARE_PATH + "/selftest"
 
 DEVICE_BASE_URL_ENV = "SKYPANE_DEVICE_BASE_URL"
 # Mirrors firmware/main/api_base.h (128 bytes including the NUL).
@@ -68,6 +69,11 @@ COMMIT_REQUIRED = FRAME_FIELDS | {"secret_sha256"}
 COMMIT_FIELDS = COMMIT_REQUIRED | {CSRF_FIELD}
 _HASH_RE = re.compile(r"[0-9a-f]{64}")
 HASH_RE = _HASH_RE
+# The self-test line: the label of the frame just registered and one word per
+# check. Any other name (a count, a voltage, a network, a secret) refuses the
+# whole request before a value is read.
+SELFTEST_REQUIRED = frozenset({"label_id"} | set(fleet_ops.SELFTEST_CHECKS))
+SELFTEST_FIELDS = SELFTEST_REQUIRED | {CSRF_FIELD}
 
 # Refused attempts (a refusing verdict, 400, 404 and 409 answers) are counted
 # per session and overall. Accepted attempts and storage errors are not.
@@ -112,6 +118,9 @@ class RefusalThrottle:
 
 
 THROTTLE = RefusalThrottle(SESSION_LIMIT, SESSION_LOCKOUT_S, GLOBAL_LIMIT, GLOBAL_LOCKOUT_S)
+# The self-test route counts its refusals apart from the preparation route's.
+SELFTEST_THROTTLE = RefusalThrottle(
+    SESSION_LIMIT, SESSION_LOCKOUT_S, GLOBAL_LIMIT, GLOBAL_LOCKOUT_S)
 
 
 class Answer(NamedTuple):
@@ -208,7 +217,7 @@ def flow_view(h, check_url, commit_url):
             "filesSuffix": FILES_SUFFIX, "checkUrl": check_url,
             "commitUrl": commit_url, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
             "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX,
-            "resetUrl": reset_page.RESET_ROUTE},
+            "resetUrl": reset_page.RESET_ROUTE, "selftestUrl": SELFTEST_PATH},
         address_set=device_api_base() is not None,
         recommended=_recommended(h.args.state_dir, releases))
 
@@ -370,12 +379,30 @@ def _commit_answer(h):
         "pack_mah": None if record is None else record.pack_nominal_mah})
 
 
+def _selftest_answer(h):
+    form = None if h.form_has_repeated_names() else read_fields(
+        h, SELFTEST_REQUIRED, SELFTEST_FIELDS)
+    label = None if form is None else _label_id(form["label_id"])
+    if label is None:
+        return Answer(400, _INVALID, True)
+    actor = audit.actor_for(h)
+    recorded = in_fleet(h, lambda conn: fleet_ops.record_selftest(
+        conn, actor, label, *(form[name] for name in fleet_ops.SELFTEST_CHECKS)))
+    if not recorded:
+        return Answer(404, _UNAVAILABLE, True)
+    return Answer(200, {"recorded": True})
+
+
 def handle_check(h, m):
     return serve(h, lambda: _check_answer(h))
 
 
 def handle_commit(h, m):
     return serve(h, lambda: _commit_answer(h))
+
+
+def handle_selftest(h, m):
+    return serve(h, lambda: _selftest_answer(h), SELFTEST_THROTTLE)
 
 
 def _label_id(text):
@@ -434,4 +461,7 @@ ROUTES = (
     route_types.Route(
         "GET", route_types.PrefixSuffix(STATUS_PREFIX, ""), handle_status,
         route_types.ADMIN_ONLY),
+    route_types.Route(
+        "POST", route_types.Exact(SELFTEST_PATH), handle_selftest, route_types.ADMIN_ONLY,
+        csrf=True),
 )

@@ -17,6 +17,7 @@ HTML-escaped.
 The only form is the Console's search; nothing on the page changes anything.
 """
 import datetime
+import json
 import urllib.parse
 from typing import NamedTuple
 
@@ -86,10 +87,12 @@ _OUTCOME_FAILED = i18n.msg("admin_lifecycle.outcome_failed", "Failed")
 _OUTCOMES = {"ok": _OUTCOME_OK, "denied": _OUTCOME_DENIED, "failed": _OUTCOME_FAILED}
 
 _ACTION_OTHER = i18n.msg("admin_lifecycle.action_other", "Other action")
+SELFTEST_ACTION = "frame.selftest"
 ACTION_LABELS = {
     "frame.register": i18n.msg("admin_lifecycle.action_frame_register", "Frame registered"),
     "frame.prepare": i18n.msg("admin_prepare.action_frame_prepare", "Frame prepared"),
     "frame.reset": i18n.msg("admin_prepare.action_frame_reset", "Frame reset"),
+    SELFTEST_ACTION: i18n.msg("admin_prepare.action_frame_selftest", "Frame self-test"),
     "pairing.issue": i18n.msg("admin_lifecycle.action_pairing_issue", "Pairing code issued"),
     "pairing.claim": i18n.msg("admin_lifecycle.action_pairing_claim", "Pairing code claimed"),
     "device.reassign": i18n.msg("admin_lifecycle.action_device_reassign", "Frame reassigned"),
@@ -146,6 +149,19 @@ ACTION_LABELS = {
     "release.critical": i18n.msg(
         "release_policy.action_critical", "Release marked critical"),
     "release.retry": i18n.msg("release_policy.action_retry", "Frame retried"),
+}
+
+# What a self-test row shows behind its chevron: each check by name and the word it
+# ended with. Both lists are closed; a stored value outside them is not shown.
+_CHECK_NAMES = (
+    ("wifi", i18n.msg("wifi_change.group", "Wi-Fi")),
+    ("battery", i18n.msg("admin_prepare.check_battery", "Battery")),
+    ("display", i18n.msg("admin_prepare.check_display", "Display")),
+)
+_CHECK_WORDS = {
+    "ok": i18n.msg("admin_prepare.ck_ok", "Passed"),
+    "failed": i18n.msg("admin_prepare.ck_fail", "Failed"),
+    "confirmed": i18n.msg("admin_prepare.selftest_confirmed", "Confirmed"),
 }
 
 # (category key, label) in display order; keys are `fleet_db.AUDIT_CATEGORIES`.
@@ -212,6 +228,7 @@ class AuditEvent(NamedTuple):
     outcome: str
     source_ip: str | None
     note: CoManagerNote | None = None
+    checks: tuple | None = None
 
 
 class AuditView(NamedTuple):
@@ -237,6 +254,25 @@ def actor_text(event):
     if event.actor_label.startswith("frame:"):
         return i18n.t(_ACTOR_FRAME)
     return event.actor_label
+
+
+def checks_from_detail(action, detail):
+    """The (check, word) pairs of a self-test row's stored detail, in display
+    order, or None for any other row and for a detail that is not exactly the
+    three checks with one word each from the closed set. Nothing else stored
+    in a detail is ever read."""
+    if action != SELFTEST_ACTION:
+        return None
+    try:
+        stored = json.loads(detail or "")
+    except ValueError:
+        return None
+    names = tuple(name for name, _message in _CHECK_NAMES)
+    if not isinstance(stored, dict) or set(stored) != set(names):
+        return None
+    if not all(isinstance(word, str) and word in _CHECK_WORDS for word in stored.values()):
+        return None
+    return tuple((name, stored[name]) for name in names)
 
 
 def action_text(action):
@@ -332,6 +368,16 @@ def _detail_item(label, value_html, extra_class=""):
         extra_class, _t(label), value_html)
 
 
+def _check_items(event):
+    """One item for each check of a self-test row: its name and its word."""
+    if event.checks is None:
+        return []
+    names = dict(_CHECK_NAMES)
+    return [
+        _detail_item(names[check], _esc(i18n.t(_CHECK_WORDS[word])), " audit-event__item--check")
+        for check, word in event.checks]
+
+
 def _detail_html(event):
     """The fields behind the chevron: target, source address, exact date,
     author and, for a co-manager row, the person and the reason."""
@@ -348,6 +394,7 @@ def _detail_html(event):
         items.append(_detail_item(
             _COL_PERSON, '<span class="co-manager__email">%s</span>' % _esc(texts[0])))
         items.append(_detail_item(_COL_REASON, _esc(texts[1])))
+    items.extend(_check_items(event))
     return '<dl class="audit-event__detail">%s</dl>' % "".join(items)
 
 

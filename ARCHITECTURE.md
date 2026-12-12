@@ -969,6 +969,7 @@ The routes, all administrator-only in the default-deny table
 | `POST /fleet/prepare/check` | `prepare.py` | The verdict on the chip's address, whether a reset applies, and the device address. Writes nothing. |
 | `POST /fleet/prepare/commit` | `prepare.py` | Registers the frame as pending from the chip's address, the type, the release and `secret_sha256`; answers the label id and the type's standard battery capacity. |
 | `GET /fleet/prepare/status/<label-id>` | `prepare.py` | A prepared frame's first-contact state. |
+| `POST /fleet/prepare/selftest` | `prepare.py` | Records one `frame.selftest` audit line when the administrator leaves the self-test step after a result: the label id and one word per check (`ok`, `failed` or `confirmed`) and nothing from the frame (no network name, count, signal, voltage, secret or pairing code). A run with no result records nothing. Both flow pages post to it; it has a refusal throttle of its own. |
 | `GET /fleet/prepare/label/<label-id>` | `prepare_label.py` | The printable identity label. |
 | `GET /fleet/pair/<pending-id>` | `lifecycle.py` | The page where an administrator picks the owner of a pending frame; it posts to `POST /fleet/pair/<pending-id>`. |
 | `GET /fleet/reset` | `reset.py` | The Reset a frame page (a quiet link under Fleet's primary button), driven by the same script. |

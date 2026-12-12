@@ -332,6 +332,7 @@ def test_the_frames_and_failed_chips_list_the_history_rows(rig):
 _PREPARE_ACTIONS = (
     ("frame.prepare", "Frame prepared", "Cadre préparé"),
     ("frame.reset", "Frame reset", "Cadre réinitialisé"),
+    ("frame.selftest", "Frame self-test", "Autotest du cadre"),
 )
 
 
@@ -399,6 +400,86 @@ def test_a_refused_prepare_row_is_refused_in_french_too(rig):
     denied = [row for row in _rows(html) if "Refusé" in row]
     assert len(denied) == 1 and "Cadre préparé" in denied[0]
     assert any("Cadre réinitialisé" in row for row in _rows(html))
+
+
+def _record_selftest(state_dir, label_id, **words):
+    conn = fx.fleet_db.connect(state_dir)
+    try:
+        return fx.fleet_ops.record_selftest(
+            conn, fx.ACTOR, label_id, **{"wifi": "ok", "battery": "ok", "display": "ok", **words})
+    finally:
+        conn.close()
+
+
+def _prepared_label(state_dir):
+    conn = fx.fleet_db.connect(state_dir)
+    try:
+        done = fx.fleet_ops.prepare_commit(
+            conn, state_dir, "02:00:00:00:00:01", fx.hardware.LEGACY_KEY, _RUNNING,
+            "ab" * 32, fx.ACTOR)
+    finally:
+        conn.close()
+    return done.label_id
+
+
+def _detail_words(row):
+    """The (check name, word) pairs a row shows behind its chevron."""
+    return re.findall(
+        r'<div class="audit-event__item audit-event__item--check"><dt>([^<]*)</dt>'
+        r'<dd>([^<]*)</dd></div>', row)
+
+
+def test_selftest_rows_show_the_action_and_the_three_words_in_english(rig):
+    server, _seed, cookie = rig
+    label = _prepared_label(server.state_dir)
+    assert _record_selftest(server.state_dir, label, battery="confirmed", display="failed")
+    frames = _page(server, cookie, "?category=frames")[2]
+    row = [r for r in _rows(frames) if "Frame self-test" in r][0]
+    assert _detail_words(row) == [
+        ("Wi-Fi", "Passed"), ("Battery", "Confirmed"), ("Display", "Failed")]
+    assert "Failed" in row.split("audit-event__outcome")[1]
+    assert "Other action" not in frames and "frame.selftest" not in frames
+    every = _page(server, cookie)[2]
+    assert any("Frame self-test" in r for r in _rows(every))
+
+
+def test_selftest_rows_show_the_three_words_in_french(rig):
+    server, _seed, cookie = rig
+    label = _prepared_label(server.state_dir)
+    assert _record_selftest(server.state_dir, label, battery="confirmed", display="failed")
+    html = fx.get(server, cookie + "; sp_ui_lang=fr", "/audit?category=frames")[2]
+    row = [r for r in _rows(html) if "Autotest du cadre" in r][0]
+    assert _detail_words(row) == [
+        ("Wi-Fi", "Réussi"), ("Batterie", "Confirmé"), ("Écran", "Échec")]
+
+
+def test_selftest_a_row_with_anything_but_the_three_words_shows_no_value(rig):
+    server, _seed, cookie = rig
+    stored = [
+        {"wifi": "ok", "battery": "ok", "display": "ok", "ssid": "HomeNet-7731"},
+        {"wifi": "ok", "battery": "ok", "display": "ok", "mv": 3871},
+        {"wifi": "ok", "battery": "ok", "display": "ok", "extra": "ok"},
+        {"wifi": "ok", "battery": "HomeNet-7731", "display": "ok"},
+        {"wifi": "ok", "battery": "unknown", "display": "ok"},
+        {"wifi": "ok", "battery": "ok"},
+        ["ok", "ok", "ok"],
+    ]
+    conn = fx.fleet_db.connect(server.state_dir)
+    try:
+        with fx.fleet_db.transaction(conn):
+            for index, detail in enumerate(stored):
+                fx.fleet_db.audit_append(
+                    conn, fx.ACTOR, "frame.selftest", "pending", "p_00000001", "failed",
+                    detail, now=_FUTURE + index)
+    finally:
+        conn.close()
+    html = _page(server, cookie, "?category=frames")[2]
+    rows = [r for r in _rows(html) if "Frame self-test" in r]
+    assert len(rows) == len(stored)
+    for row in rows:
+        assert _detail_words(row) == []
+    for leaked in ("HomeNet", "7731", "3871", "unknown"):
+        assert leaked not in html
 
 
 def test_every_action_label_has_a_french_string():
