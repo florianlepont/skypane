@@ -466,3 +466,29 @@ def test_failures_in_words_and_try_again_starts_from_a_fresh_secret(start, how, 
     assert second != first and second in fp.random_log(page)
     rows = fp.pending_rows(rig.server.state_dir, fp.CHIP_MAC)
     assert len(rows) == 1 and rows[0]["secret_sha256"] == fp.sha256_hex(second.encode("ascii"))
+
+
+def test_the_phone_setup_hint_stays_hidden_for_a_release_that_cannot_open_the_setup_screen(start):
+    rig = start()
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert fp.click_prepare(rig) == "done"
+    assert not rig.page.locator("#prepare-phone-setup").is_visible()
+
+
+def test_the_phone_setup_hint_shows_when_the_commit_says_the_release_can(start):
+    rig = start()
+
+    def with_phone_setup(route):
+        response = route.fetch()
+        answer = response.json()
+        answer["phone_setup"] = True
+        route.fulfill(response=response, json=answer)
+
+    rig.page.route("**/fleet/prepare/commit", with_phone_setup)
+    fp.open_page(rig)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert fp.click_prepare(rig) == "done"
+    hint = rig.page.locator("#prepare-phone-setup")
+    assert hint.is_visible()
+    assert "its Wi-Fi is set from a phone" in hint.inner_text()

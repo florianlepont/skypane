@@ -382,6 +382,7 @@ function elements() {
     donePack: byId("prepare-done-pack"),
     labelLink: byId("prepare-label-link"),
     contact: byId("prepare-contact"),
+    phoneSetup: byId("prepare-phone-setup"),
     csrf: document.querySelector('input[name="csrf_token"]'),
   };
 }
@@ -908,6 +909,7 @@ function start() {
     if (words === null) return;
     ui.contact.textContent = words;
     ui.contact.dataset.contact = state;
+    if (state !== "waiting") ui.phoneSetup.hidden = true;
     if (state === "seen" || state === "paired") stopPolling();
   }
 
@@ -974,6 +976,7 @@ function start() {
     }
     ui.contact.textContent = contact.notYet;
     ui.contact.dataset.contact = "waiting";
+    ui.phoneSetup.hidden = !(answer && answer.phone_setup === true);
     ui.done.hidden = false;
     if (labelId) startPolling(labelId);
   }

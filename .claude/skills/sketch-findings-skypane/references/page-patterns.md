@@ -352,6 +352,9 @@ Pause, Stop promotion, the Critical and Paused chips and every button colour exa
   compact section: the owner with Reassign, the co-managers and one Add control (no helper
   sentences; the long wording lives in the confirmation dialogs). The personal side's access list
   (the Access group on Frame settings) is a separate surface.
+- **Prepare a frame, phone-setup hint**: the "Frame ready" panel can carry one caption-size line
+  under "First contact · Not yet" ("At its first wake, the frame shows a QR code: its Wi-Fi is set
+  from a phone."), only for a release that can open the setup screen, gone once the frame is seen.
 - **Change Wi-Fi** (`pages/wifi_change_card.py`): on Frame settings a "Wi-Fi" group after the Frame
   group with one icon row (`icon-radio`, chevron) that posts; once asked, a status row ("Change
   requested", the next check-in time, a "Pending" pill) and a centred "Cancel the request" row. A
