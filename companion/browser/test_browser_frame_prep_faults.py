@@ -85,6 +85,11 @@ def _assert_nothing_registered(rig, mac=fp.CHIP_MAC):
 def _assert_chip_released(page, restarts=1):
     assert fp.run_resets(page) == restarts, "the chip was restarted into its application"
     assert fp.closes(page) == restarts, "the port was closed"
+    if page.locator("#prepare-selftest-skip").is_visible():
+        # A registered frame is then listened to: the reader of step 4 holds
+        # the port until that step is left.
+        fp.settle_selftest(page)
+        page.wait_for_function("async () => (await navigator.serial.requestPort()).readable === null")
     assert fp.port_is_closed(page)
 
 
@@ -97,7 +102,7 @@ def test_transient_mismatch_is_retried_and_the_flow_commits_once(start, flips):
     page = _ready(rig)
     fp.flip_digest(page, fp.APP_ADDRESS, flips)
 
-    assert fp.click_prepare(rig) == "done"
+    assert fp.click_prepare_registered(rig) == "done"
 
     manifest_files = {entry["name"]: entry for entry in _published(rig)["files"]}
     for name, data in rig.files.items():
@@ -304,7 +309,9 @@ def _entry(manifest, name):
 
 def _succeed(rig):
     _ready(rig)
-    assert fp.click_prepare(rig) == "done"
+    # Step 4 is left open: the flow released the port once, and only the
+    # self-test's own reader opens it after that.
+    assert fp.click_prepare_registered(rig) == "done"
 
 
 def _fail_verify(rig):

@@ -328,6 +328,14 @@ _SETTLE_JS = """async () => {
 }"""
 
 
+def _script_fields(gap_ms=0, entries=(), lost_at_ms=None, back_at_ms=None,
+                   chunk_bytes=0, replace_port=False, repeat=None, open_delay_ms=0):
+    return {
+        "gapMs": gap_ms, "entries": list(entries), "lostAtMs": lost_at_ms,
+        "backAtMs": back_at_ms, "chunkBytes": chunk_bytes,
+        "replacePort": replace_port, "repeat": repeat, "openDelayMs": open_delay_ms}
+
+
 def play_console(page, gap_ms=0, entries=(), lost_at_ms=None, back_at_ms=None,
                  chunk_bytes=0, replace_port=False, repeat=None, open_delay_ms=0):
     """Arm the fake chip's console for its next restart into the application.
@@ -338,10 +346,29 @@ def play_console(page, gap_ms=0, entries=(), lost_at_ms=None, back_at_ms=None,
     a new object is listed once the device is back; `repeat` is {"fromMs",
     "everyMs", "text"} for a line that repeats without end; an open takes
     `open_delay_ms` to settle."""
-    page.evaluate("(script) => window.__fakeChip.playConsole(script)", {
-        "gapMs": gap_ms, "entries": list(entries), "lostAtMs": lost_at_ms,
-        "backAtMs": back_at_ms, "chunkBytes": chunk_bytes,
-        "replacePort": replace_port, "repeat": repeat, "openDelayMs": open_delay_ms})
+    page.evaluate("(script) => window.__fakeChip.playConsole(script)", _script_fields(
+        gap_ms=gap_ms, entries=entries, lost_at_ms=lost_at_ms, back_at_ms=back_at_ms,
+        chunk_bytes=chunk_bytes, replace_port=replace_port, repeat=repeat,
+        open_delay_ms=open_delay_ms))
+
+
+def queue_console(page, **script):
+    """Another console script, for the next restart into the application after
+    the one armed by play_console (same fields as play_console)."""
+    page.evaluate("(script) => window.__fakeChip.queueConsole(script)", _script_fields(**script))
+
+
+def swap_address(page, mac):
+    """Another board on the cable: the chip reports `mac` from now on, and the
+    flash, the port and every record stay as they are."""
+    page.evaluate("(mac) => window.__fakeChip.swapAddress(mac)", mac)
+
+
+def choose_from(page, mode):
+    """What the port chooser offers: "primary" (always the one port, the
+    default) or "listed" (what is plugged in now; a cancelled chooser when
+    nothing is)."""
+    page.evaluate("(mode) => window.__fakeChip.chooseFrom(mode)", mode)
 
 
 def add_lookalike_port(page):
@@ -496,10 +523,12 @@ def new_rig_factory(new_context, server, scratch, files=None):
     return make
 
 
-def wait_state(page, *states, timeout=60000):
+def wait_registered(page, *states, timeout=60000):
     """Wait for the page to reach one of `states` and return the one it
     reached. A timeout is reported with what the page was showing, so a slow
-    runner and a page that is stuck can be told apart."""
+    runner and a page that is stuck can be told apart. A frame that is
+    registered is then at step 4, listening to the frame: the finished panel
+    appears when that step ends."""
     try:
         page.wait_for_function(_STATE_JS, arg=list(states), timeout=timeout)
     except sync_api.TimeoutError as error:
@@ -511,6 +540,25 @@ def wait_state(page, *states, timeout=60000):
             "the page did not reach %s within %d ms; it shows %r" % (states, timeout, shown)
         ) from error
     return page.locator("#prepare").get_attribute("data-state")
+
+
+def settle_selftest(page, timeout=60000):
+    """Leave step 4 with Skip, when it is still open, so the finished panel is
+    shown. For a test that is not about the self-test: it needs the registered
+    frame, its label and the panel, whatever the frame prints."""
+    skip = page.locator("#prepare-selftest-skip")
+    if skip.is_visible():
+        skip.click()
+    page.locator("#prepare-done").wait_for(state="visible", timeout=timeout)
+
+
+def wait_state(page, *states, timeout=60000):
+    """Like wait_registered, and a registered frame ("done") has its step 4
+    skipped so that the finished panel is there to read."""
+    reached = wait_registered(page, *states, timeout=timeout)
+    if reached == "done":
+        settle_selftest(page, timeout)
+    return reached
 
 
 def press_continue(page):
@@ -543,6 +591,13 @@ def choose_port(rig, *states):
 def click_prepare(rig):
     rig.page.click("#prepare-go")
     return wait_state(rig.page, "done", "failed")
+
+
+def click_prepare_registered(rig):
+    """Press Prepare and wait until the frame is registered or the flow failed,
+    leaving step 4 as it is."""
+    rig.page.click("#prepare-go")
+    return wait_registered(rig.page, "done", "failed")
 
 
 def trace(page):

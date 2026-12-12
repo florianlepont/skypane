@@ -166,9 +166,13 @@ def test_steps_follow_the_flow(start):
     assert page.locator("#prepare-chip").inner_text().startswith("ESP32-S3")
 
     # A frame is done: the steps stay collapsed and the finished panel takes over.
-    assert fp.click_prepare(rig) == "done"
-    assert _active_steps(page) == []
-    assert _step_states(page) == ["done", "done", "done", "later"]
+    assert fp.click_prepare_registered(rig) == "done"
+    assert _active_steps(page) == ["selftest"]
+    assert _step_states(page) == ["done", "done", "done", "current"], "the self-test is listening"
+    assert page.locator("#prepare-done").is_hidden(), "the panel waits for the end of step 4"
+    page.click("#prepare-selftest-skip")
+    page.locator("#prepare-done").wait_for(state="visible")
+    assert _step_states(page) == ["done", "done", "done", "done"]
     assert [line.is_visible() for line in done_lines.all()][:3] == [True, True, True]
     assert _text(page, ".prepare-step[data-prepare-step=check] .prepare-step__done") == (
         "Installation \u00b7 version %s written and verified" % fp.RELEASE_TAG.removeprefix("fw-v"))

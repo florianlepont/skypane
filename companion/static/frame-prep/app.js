@@ -15,8 +15,11 @@
  * must equal the expected one before the server is asked, and nothing is
  * written until the administrator has typed the chip's address back.
  * Every way out of a preparation, success or not, resets the chip, closes the
- * port and drops the secret. Once the frame is registered the page shows its
- * label link and polls the first-contact status of its label id.
+ * port and drops the secret. Once the frame is registered the page listens to
+ * it in a fourth step, the self-test (selftest-step.js, over the host built in
+ * start()): the finished panel, with the frame's label link and the polling of
+ * its first-contact status, appears when that step ends, is skipped or is
+ * confirmed. A flow that failed before the registration never reaches that step.
  *
  * The page keeps one small model (state, whether Continue was pressed, failed
  * step, alert, status, address, busy) and `render()` derives everything
@@ -37,6 +40,7 @@ import {
   createProgress, describeEvent, rowOf, rowStates, stageKey, stageRows,
 } from "/static/frame-prep/progress.js";
 import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
+import { createSelfTestStep } from "/static/frame-prep/selftest-step.js";
 
 const MAX_LOG_LINES = 200;
 const MAX_CHIP_NAME = 80;
@@ -448,6 +452,20 @@ function start() {
     status: "", address: "", chipName: "", busy: false,
   };
   const view = createProgressView(ui, texts);
+  // What step 4 holds for the frame just registered: the commit's answer for
+  // the finished panel, the release's manifest for a re-run, the held outcome.
+  const selfTestHold = { commit: null, manifest: null, result: null };
+  const selfTest = createSelfTestStep({
+    texts,
+    host: {
+      now: () => Date.now(),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (handle) => clearTimeout(handle),
+      listen: (options) => flasher.listen(options),
+      rewriteNvs: () => Promise.resolve("write_failed"),
+      result: (report) => settleSelfTest(report),
+    },
+  });
   const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
   const contact = {
     generation: 0, timer: null, started: 0, active: false, inFlight: false,
@@ -629,6 +647,7 @@ function start() {
     session.manifest = null;
     session.files = null;
     dropRun();
+    dropSelfTest();
     view.clear();
     show({
       state: "loading", started: false, failStep: "", alert: "", address: "", chipName: "",
@@ -679,12 +698,36 @@ function start() {
     ui.log.textContent = "";
   }
 
+  /** Step 4 over for good: its reader stopped, its port released, nothing of
+   * the frame it was listening to kept. */
+  function dropSelfTest() {
+    selfTest.destroy();
+    flasher.forgetPort();
+    selfTestHold.commit = null;
+    selfTestHold.manifest = null;
+    selfTestHold.result = null;
+    delete ui.mount.dataset.selftestResult;
+  }
+
+  /** Step 4 ended (Done, Continue anyway or Skip): the outcome is held, in
+   * words only, and the finished panel of the registered frame appears. */
+  function settleSelfTest(report) {
+    selfTestHold.result = report;
+    ui.mount.dataset.selftestResult = JSON.stringify(report);
+    selfTestHold.manifest = null;
+    const answer = selfTestHold.commit;
+    selfTestHold.commit = null;
+    showDone(answer);
+    show({ status: texts.done });
+  }
+
   /** Back to step 2 for the next frame: a new run, the terminal, the
    * address, the alert and the finished panel cleared (and the address a reset
    * was opened for, which belonged to the frame just done). Only the hardware type
    * and the release (and the files loaded for them) stay. */
   function beginRun() {
     dropRun();
+    dropSelfTest();
     view.clear();
     // The address the page was opened for belonged to the frame just done.
     prefill.address = "";
@@ -700,6 +743,7 @@ function start() {
    * dropped, and the type and the release can be changed. */
   function backToType() {
     dropRun();
+    dropSelfTest();
     view.clear();
     prefill.address = "";
     clearLog();
@@ -722,6 +766,7 @@ function start() {
    * attempt, so the next write makes a new one. */
   async function chooseFrame() {
     dropRun();
+    dropSelfTest();
     view.clear();
     clearLog();
     show({ alert: "", address: "", chipName: "", failStep: "", busy: true });
@@ -897,8 +942,10 @@ function start() {
       fail(failure);
       return;
     }
-    showDone(committed);
-    show({ state: "done", failStep: "", status: texts.done, address: "", busy: false });
+    selfTestHold.commit = committed;
+    selfTestHold.manifest = session.manifest;
+    show({ state: "done", failStep: "", status: "", address: "", busy: false });
+    selfTest.begin(target.mac);
   }
 
   // ---- the frame is registered: label link, first contact -----------------
@@ -1069,6 +1116,7 @@ function start() {
   });
   window.addEventListener("pagehide", () => {
     dropRun();
+    dropSelfTest();
     stopPolling();
     flasher.finish();
   });
