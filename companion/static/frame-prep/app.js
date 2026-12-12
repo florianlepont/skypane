@@ -15,8 +15,11 @@
  * must equal the expected one before the server is asked, and nothing is
  * written until the administrator has typed the chip's address back.
  * Every way out of a preparation, success or not, resets the chip, closes the
- * port and drops the secret. Once the frame is registered the page shows its
- * label link and polls the first-contact status of its label id.
+ * port and drops the secret. Once the frame is registered the page listens to
+ * it in a fourth step, the self-test (selftest-step.js, over the host built in
+ * start()): the finished panel, with the frame's label link and the polling of
+ * its first-contact status, appears when that step ends, is skipped or is
+ * confirmed. A flow that failed before the registration never reaches that step.
  *
  * The page keeps one small model (state, whether Continue was pressed, failed
  * step, alert, status, address, busy) and `render()` derives everything
@@ -37,6 +40,7 @@ import {
   createProgress, describeEvent, rowOf, rowStates, stageKey, stageRows,
 } from "/static/frame-prep/progress.js";
 import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
+import { createSelfTestStep } from "/static/frame-prep/selftest-step.js";
 
 const MAX_LOG_LINES = 200;
 const MAX_CHIP_NAME = 80;
@@ -73,6 +77,11 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ERROR_ICON = "#icon-toast-error";
 const ICON_SIZE = 16;
 const BYTES_PER_KB = 1024;
+// Run the self-test again: the whole rewrite (finding a port, connecting, writing, restarting)
+// must end within this time, and so must each attempt to connect to one candidate port. All
+// the buttons of the step wait while it runs, so a hung port must never hold them for good.
+const REWRITE_LIMIT_MS = 120000;
+const CONNECT_LIMIT_MS = 15000;
 
 /** An address without its case, spaces, colons and hyphens, so that what is
  * typed and what the chip reports compare the same. */
@@ -96,6 +105,41 @@ class HttpError extends Error {
     super("request failed");
     this.status = status;
     this.wait = WAIT_SECONDS.test(retryAfter || "") ? String(parseInt(retryAfter, 10)) : "";
+  }
+}
+
+/** What `promise` gives, or `fallback` when `ms` pass first. */
+function within(promise, ms, fallback) {
+  let timer = null;
+  const limit = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+/** The granted port that replaced `kept` (same vendor and product ids), when
+ * exactly one other port could be it; with none or several the page does not
+ * guess and the administrator is asked. */
+async function grantedLike(kept) {
+  if (!kept) return null;
+  const { usbVendorId, usbProductId } = kept.getInfo();
+  if (usbVendorId === undefined || usbProductId === undefined) return null;
+  const granted = await navigator.serial.getPorts();
+  const same = granted.filter((port) => {
+    if (port === kept) return false;
+    const info = port.getInfo();
+    return info.usbVendorId === usbVendorId && info.usbProductId === usbProductId;
+  });
+  return same.length === 1 ? same[0] : null;
+}
+
+/** The port the administrator picks, or null when the chooser is cancelled or
+ * cannot be shown (it needs a click, so only a click can reach it). */
+async function chosenPort() {
+  try {
+    return await navigator.serial.requestPort();
+  } catch (_error) {
+    return null;
   }
 }
 
@@ -448,6 +492,20 @@ function start() {
     status: "", address: "", chipName: "", busy: false,
   };
   const view = createProgressView(ui, texts);
+  // What step 4 holds for the frame just registered: the commit's answer for
+  // the finished panel, the release's manifest for a re-run, the held outcome.
+  const selfTestHold = { commit: null, manifest: null, result: null };
+  const selfTest = createSelfTestStep({
+    texts,
+    host: {
+      now: () => Date.now(),
+      setTimer: (callback, ms) => setTimeout(callback, ms),
+      clearTimer: (handle) => clearTimeout(handle),
+      listen: (options) => flasher.listen(options),
+      rewriteNvs: (address, accept) => rewriteNvs(accept),
+      result: (report) => settleSelfTest(report),
+    },
+  });
   const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
   const contact = {
     generation: 0, timer: null, started: 0, active: false, inFlight: false,
@@ -629,6 +687,7 @@ function start() {
     session.manifest = null;
     session.files = null;
     dropRun();
+    dropSelfTest();
     view.clear();
     show({
       state: "loading", started: false, failStep: "", alert: "", address: "", chipName: "",
@@ -679,12 +738,96 @@ function start() {
     ui.log.textContent = "";
   }
 
+  /** Connect to the chip on `port`; null when it cannot be reached in time. The
+   * chip's own words never go to the details for support: nothing is shown of it. */
+  async function connectWithin(port) {
+    const chip = await within(flasher.connect(port).catch(() => null), CONNECT_LIMIT_MS, null);
+    if (chip === null) await flasher.finish();
+    return chip;
+  }
+
+  /** The port of the last session, then a granted port with the same ids,
+   * then the chooser: each tried only when the one before gave no chip. */
+  async function reachFrame(over) {
+    const kept = flasher.lastPort();
+    const candidates = [() => kept, () => grantedLike(kept), chosenPort];
+    for (const candidate of candidates) {
+      const port = await Promise.resolve().then(candidate).catch(() => null);
+      if (over.done) return null;
+      const chip = port ? await connectWithin(port) : null;
+      if (chip !== null) return over.done ? null : chip;
+    }
+    return null;
+  }
+
+  /** The re-run proper. The chip's address is checked with `accept` before the
+   * first byte is written, and only the settings area is written. */
+  async function rewriteWork(accept, over) {
+    const chip = await reachFrame(over);
+    if (chip === null) return "no_port";
+    if (!accept(chip.mac)) {
+      await flasher.finish();
+      return "wrong_frame";
+    }
+    const built = selfTestHold.manifest ? plan.nvsClearRegion(selfTestHold.manifest) : { ok: false };
+    if (!built.ok || over.done) {
+      await flasher.finish();
+      return "write_failed";
+    }
+    try {
+      await flasher.writeVerified([built.region], {});
+    } catch (_error) {
+      await flasher.finish();
+      return "write_failed";
+    }
+    await flasher.finish();
+    return "done";
+  }
+
+  /** Run the self-test again: clear the frame's settings area and restart it so
+   * its first start repeats. One of "done", "wrong_frame", "no_port" or
+   * "write_failed"; never throws, and never takes longer than REWRITE_LIMIT_MS. */
+  async function rewriteNvs(accept) {
+    const over = { done: false };
+    const answer = await within(rewriteWork(accept, over).catch(() => "write_failed"),
+      REWRITE_LIMIT_MS, "write_failed");
+    if (answer !== "done") {
+      over.done = true;
+      await flasher.finish();
+    }
+    return answer;
+  }
+
+  /** Step 4 over for good: its reader stopped, its port released, nothing of
+   * the frame it was listening to kept. */
+  function dropSelfTest() {
+    selfTest.destroy();
+    flasher.forgetPort();
+    selfTestHold.commit = null;
+    selfTestHold.manifest = null;
+    selfTestHold.result = null;
+    delete ui.mount.dataset.selftestResult;
+  }
+
+  /** Step 4 ended (Done, Continue anyway or Skip): the outcome is held, in
+   * words only, and the finished panel of the registered frame appears. */
+  function settleSelfTest(report) {
+    selfTestHold.result = report;
+    ui.mount.dataset.selftestResult = JSON.stringify(report);
+    selfTestHold.manifest = null;
+    const answer = selfTestHold.commit;
+    selfTestHold.commit = null;
+    showDone(answer);
+    show({ status: texts.done });
+  }
+
   /** Back to step 2 for the next frame: a new run, the terminal, the
    * address, the alert and the finished panel cleared (and the address a reset
    * was opened for, which belonged to the frame just done). Only the hardware type
    * and the release (and the files loaded for them) stay. */
   function beginRun() {
     dropRun();
+    dropSelfTest();
     view.clear();
     // The address the page was opened for belonged to the frame just done.
     prefill.address = "";
@@ -700,6 +843,7 @@ function start() {
    * dropped, and the type and the release can be changed. */
   function backToType() {
     dropRun();
+    dropSelfTest();
     view.clear();
     prefill.address = "";
     clearLog();
@@ -722,6 +866,7 @@ function start() {
    * attempt, so the next write makes a new one. */
   async function chooseFrame() {
     dropRun();
+    dropSelfTest();
     view.clear();
     clearLog();
     show({ alert: "", address: "", chipName: "", failStep: "", busy: true });
@@ -897,8 +1042,10 @@ function start() {
       fail(failure);
       return;
     }
-    showDone(committed);
-    show({ state: "done", failStep: "", status: texts.done, address: "", busy: false });
+    selfTestHold.commit = committed;
+    selfTestHold.manifest = session.manifest;
+    show({ state: "done", failStep: "", status: "", address: "", busy: false });
+    selfTest.begin(target.mac);
   }
 
   // ---- the frame is registered: label link, first contact -----------------
@@ -1069,6 +1216,7 @@ function start() {
   });
   window.addEventListener("pagehide", () => {
     dropRun();
+    dropSelfTest();
     stopPolling();
     flasher.finish();
   });

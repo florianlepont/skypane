@@ -8,6 +8,9 @@
  * fetched here: production passes the object returned by
  * navigator.serial.requestPort(), a test injects a fake with the same shape.
  * No flash byte is read back over the link; only a 16-byte digest crosses it.
+ * lastPort() returns the port of the last session, the same object the library
+ * and the console reader use; the page may pass it to connect() again but must
+ * never close it itself.
  *
  * Tracing and debug logging stay off on purpose. With either on, the library
  * hex-dumps every transferred byte to the console, and the written image
@@ -64,7 +67,8 @@ export const CONSOLE_BYTE_BUDGET = 65536;
 let session = null;
 // The port of the last session, kept after finish() releases it: the console
 // is read on the object the page was given, never on one the page fetched.
-let lastPort = null;
+// lastPort() hands the same object to the page for a re-run; forgetPort() drops it.
+let keptPort = null;
 let activeReader = null;
 
 /**
@@ -287,7 +291,7 @@ export async function finish() {
   const current = session;
   session = null;
   if (!current) return;
-  lastPort = current.port;
+  keptPort = current.port;
   try {
     await withTimeout(current.loader.after("hard_reset"), FINISH_STEP_TIMEOUT_MS);
   } catch (_ignored) {
@@ -420,7 +424,7 @@ class ConsoleReader {
     const other = await replacementFor(this.port);
     if (!other || this.over || !(await this.tryOpen(other))) return false;
     this.port = other;
-    lastPort = other;
+    keptPort = other;
     return true;
   }
 
@@ -536,8 +540,23 @@ class ConsoleReader {
  */
 export async function listen(options = {}) {
   await stopListening();
-  if (!lastPort) throw new Error("no port to listen on");
-  const reader = new ConsoleReader(lastPort, options);
+  if (!keptPort) throw new Error("no port to listen on");
+  const reader = new ConsoleReader(keptPort, options);
   activeReader = reader;
   return { stop: () => reader.stop(), get state() { return reader.state; } };
+}
+
+/**
+ * The port of the last session, or null when there is none (no session has
+ * ended, or forgetPort() was called). It is the very object the library used
+ * and the console reader reopens, so the page only passes it to connect() and
+ * never closes it: finish() and the reader own its lifetime.
+ */
+export function lastPort() {
+  return keptPort;
+}
+
+/** Drop the kept port: the next listen() has nothing to open until a session ends. */
+export function forgetPort() {
+  keptPort = null;
 }
