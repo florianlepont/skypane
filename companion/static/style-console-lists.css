@@ -224,12 +224,16 @@
 
   .dashboard-shell--console .airlines-subrow {
     position: relative;
-    background: var(--console-tint);
+  }
+
+  /* An open airline's panel (its label and its type rows) is one tinted block. */
+  .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) .airline-group > tr:is(.airlines-subrow, .airlines-subhead) {
+    background: var(--console-zebra);
   }
 
   .dashboard-shell--console .airlines-table:not(.airlines-table--gaps) .airline-group > .airlines-subhead {
     min-height: 0;
-    background: var(--console-tint);
+    background: var(--console-zebra);
     border-bottom: 0;
   }
 
