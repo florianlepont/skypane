@@ -56,6 +56,11 @@ const FRAME_ID = /^[A-Za-z0-9_]{1,64}$/;
 const WAIT_SECONDS = /^[0-9]{1,6}$/;
 const ADDRESS = /^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i;
 const RESETTABLE = new Set(["pending", "registered"]);
+// The self-test outcomes that carry a result for every check, and the words the audit
+// line accepts for each of the three checks.
+const AUDITED_OUTCOMES = new Set(["passed", "confirmed", "failed"]);
+const AUDITED_CHECKS = ["wifi", "battery", "display"];
+const AUDITED_WORDS = new Set(["ok", "failed", "confirmed"]);
 // The page states in which the bar is drawn: from the first byte written to the registration.
 const PROGRESS_STATES = new Set(["writing", "verifying", "registering"]);
 // The regions of a write plan the page has a name for; any other gets a generic word.
@@ -645,7 +650,7 @@ function start() {
     ui.log.textContent = lines.join("\n");
   };
 
-  async function post(url, fields) {
+  async function post(url, fields, options) {
     const body = new URLSearchParams(fields);
     body.set("csrf_token", ui.csrf ? ui.csrf.value : "");
     const response = await fetch(url, {
@@ -653,6 +658,7 @@ function start() {
       body,
       credentials: "same-origin",
       cache: "no-store",
+      ...options,
     });
     if (!response.ok) throw new HttpError(response.status, response.headers.get("Retry-After"));
     return response.json();
@@ -817,8 +823,30 @@ function start() {
     selfTestHold.manifest = null;
     const answer = selfTestHold.commit;
     selfTestHold.commit = null;
+    recordSelfTest(report, answer);
     showDone(answer);
     show({ status: texts.done });
+  }
+
+  /** One audit line for the self-test, when step 4 is left after a result: the
+   * label of the frame just registered and one word per check, as the step
+   * reported them, and nothing else. A run with no result (skipped before one,
+   * a release that does not report, a lost board) posts nothing. A refused or
+   * failed post is not shown and does not stop the flow. */
+  function recordSelfTest(report, answer) {
+    if (!config.selftestUrl || !answer || typeof answer.label_id !== "string") return;
+    if (!AUDITED_OUTCOMES.has(report.outcome)) return;
+    const fields = { label_id: answer.label_id };
+    for (const check of AUDITED_CHECKS) {
+      const word = report.checks && report.checks[check];
+      if (!AUDITED_WORDS.has(word)) return;
+      fields[check] = word;
+    }
+    try {
+      post(config.selftestUrl, fields, { keepalive: true }).catch(() => {});
+    } catch (error) {
+      // The line is a convenience; the flow does not depend on it.
+    }
   }
 
   /** Back to step 2 for the next frame: a new run, the terminal, the
