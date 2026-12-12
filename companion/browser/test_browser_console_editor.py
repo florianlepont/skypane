@@ -206,3 +206,20 @@ def test_the_phone_keeps_all_five_chips_and_no_menu(new_context, rig):
     with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
         found = page.evaluate(_TABS)
     assert len(found["tabs"]) == 5 and not found["menu"], found
+
+
+@pytest.mark.parametrize("theme", ("light", "dark"))
+def test_an_open_airline_is_one_tinted_block_of_label_and_type_rows(new_context, rig, theme):
+    with console_page(new_context, rig.server, EDITOR, WIDE, theme=theme) as page:
+        page.locator("tbody.airline-group .airlines-expand > summary").first.click()
+        page.locator("tbody.airline-group:has(details[open]) .airlines-subrow").first.wait_for(
+            state="visible")
+        fills = page.evaluate("""() => {
+          const group = document.querySelector('tbody.airline-group:has(details[open])');
+          const fill = row => getComputedStyle(row).backgroundColor;
+          return {head: fill(group.querySelector('.airlines-row')),
+                  label: fill(group.querySelector('.airlines-subhead')),
+                  types: [...group.querySelectorAll('.airlines-subrow')].map(fill)};
+        }""")
+    assert fills["label"] != "rgba(0, 0, 0, 0)" and fills["label"] != fills["head"], fills
+    assert fills["types"] and all(fill == fills["label"] for fill in fills["types"]), fills
