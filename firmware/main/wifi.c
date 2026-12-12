@@ -504,6 +504,67 @@ void fp_wifi_stop(void)
     }
 }
 
+/* Access-point records kept for one scan summary; more are counted but
+ * not read. Records are 80-odd bytes each, kept on the stack. */
+#define FP_WIFI_SCAN_RECORDS 24
+
+/* Zeroing that the compiler cannot drop as a dead store. */
+static void wipe_records(wifi_ap_record_t *r, size_t n)
+{
+    volatile uint8_t *p = (volatile uint8_t *)r;
+    for (size_t i = 0; i < n * sizeof(*r); i++) {
+        p[i] = 0;
+    }
+}
+
+esp_err_t fp_wifi_scan_summary(int *count, int *best_dbm)
+{
+    if (!count || !best_dbm) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    *count = 0;
+    *best_dbm = 0;
+
+    esp_err_t err = fp_wifi_platform_init();
+    if (err == ESP_OK) {
+        err = esp_wifi_set_mode(WIFI_MODE_STA);
+    }
+    if (err == ESP_OK) {
+        err = esp_wifi_start();
+    }
+    if (err == ESP_OK) {
+        s_wifi_started = true;
+        /* The default configuration: every channel, no filter, blocking. */
+        err = esp_wifi_scan_start(NULL, true);
+    }
+    uint16_t found = 0;
+    if (err == ESP_OK) {
+        err = esp_wifi_scan_get_ap_num(&found);
+    }
+    wifi_ap_record_t recs[FP_WIFI_SCAN_RECORDS];
+    uint16_t n = FP_WIFI_SCAN_RECORDS;
+    if (err == ESP_OK && found > 0) {
+        /* Copies up to n records and frees the driver's list. */
+        err = esp_wifi_scan_get_ap_records(&n, recs);
+    } else {
+        n = 0;
+        esp_wifi_clear_ap_list();
+    }
+    if (err == ESP_OK) {
+        int best = -127;
+        for (uint16_t i = 0; i < n; i++) {
+            if (recs[i].rssi > best) {
+                best = recs[i].rssi;
+            }
+        }
+        *count = found;
+        *best_dbm = n > 0 ? best : 0;
+    }
+    wipe_records(recs, FP_WIFI_SCAN_RECORDS);
+    fp_wifi_stop();
+    return err;
+}
+
 int fp_wifi_last_reason(void)
 {
     return s_last_reason;

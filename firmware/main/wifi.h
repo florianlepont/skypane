@@ -76,3 +76,13 @@ int fp_wifi_channel(void);
 /* Radio off before deep sleep — this is what makes the radio-off-
  * before-sleep guarantee true, and matters directly for battery life. */
 void fp_wifi_stop(void);
+
+/* One blocking scan for the first-start self-test: how many access points
+ * were seen and the strongest signal in dBm. The radio starts with no
+ * network configured, nothing is joined, and no network name or password is
+ * read, copied or kept: only the count and one signal strength leave the
+ * function, and the scan records are zeroed. The radio is stopped again
+ * with fp_wifi_stop(), so a connect later in the same wake starts from a
+ * clean state. On any error both outputs stay 0 and the error code is
+ * returned. */
+esp_err_t fp_wifi_scan_summary(int *count, int *best_dbm);

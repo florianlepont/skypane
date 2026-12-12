@@ -6,7 +6,7 @@
  * SkyPane; the changes are listed in firmware/VENDOR.md. */
 /* SkyPane NVS schema — trimmed from upstream's nvs_schema.h down to
  * everything a device remembers: the keys in the `skypane` namespace
- * on the default `nvs` partition, plus eight more in that namespace on
+ * on the default `nvs` partition, plus nine more in that namespace on
  * its own dedicated `secret` partition (see firmware/VENDOR.md for what
  * was removed and why). A later phase reintroducing provisioning must
  * migrate this namespace in place, never rename it — a factory reset
@@ -35,6 +35,15 @@
 /* Boot counter — diagnostic only, emitted in the "wake reason=... boot_count=..."
  * log line. */
 #define FP_NVS_BOOT_COUNT "boot_count"
+
+/* Unsigned 8-bit, set to 1 once the first-start self-test has run and its
+ * record was committed (selftest.c). Together with a boot counter of 1 and
+ * the request key in the secret partition below, it decides whether the
+ * self-test runs: a value present means it never runs again. Cleared by the
+ * erase every flash gives the default partition, so a re-prepared frame
+ * runs it once more. The name is fixed once released: shipped firmware
+ * reads it. */
+#define FP_NVS_SELFTEST_DONE "selftest_done"
 
 /* Abnormal resets (panic, watchdogs, brownout, power glitch, CPU lockup)
  * counted since provisioning, sent as X-Diag rc. Written only on a boot
@@ -107,6 +116,16 @@
 #define FP_NVS_STATIC_MASK "static_mask"
 #define FP_NVS_STATIC_GW "static_gw"
 #define FP_NVS_STATIC_DNS "static_dns"
+
+/* String key in the same `secret` partition, written there by the frame
+ * preparation page beside the enrolment secret: the exact value "1" asks
+ * the firmware to run the first-start self-test once (selftest.c). Read
+ * only, like every key of that partition. Absent on a frame prepared by an
+ * older flow or by provision.sh, which is the normal case and means no
+ * self-test. The name and the value are fixed once released: the page
+ * writes them into every prepared frame and shipped firmware reads them. */
+#define FP_NVS_SELFTEST_REQUEST "selftest_req"
+#define FP_NVS_SELFTEST_REQUEST_VALUE "1"
 
 /* String key, set to "1" once after a container validation failure.
  * Absent means the frame announces the container format in its display

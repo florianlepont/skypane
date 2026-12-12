@@ -18,3 +18,13 @@
  * parse_battery_mv() already rejects that sentinel, so an unknown value
  * can never arm the low-battery warning. */
 uint32_t fp_battery_mv(void);
+
+/* One uncached pack-voltage reading in millivolts, for the first-start
+ * self-test, which judges the spread of a series of readings and so cannot
+ * use the eight-sample mean above. Each call sets up the sense divider and
+ * the ADC, takes one calibrated sample, converts it with the same divider
+ * math and tears everything down again; it never reads or changes the
+ * cached per-wake value. Returns zero when the reading is unknown (the
+ * ADC is unavailable or the sample failed). Like fp_battery_mv(), call it
+ * before Wi-Fi starts. */
+uint32_t fp_battery_sample_mv(void);
