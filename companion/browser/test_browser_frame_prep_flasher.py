@@ -521,6 +521,64 @@ def test_write_plan_the_real_published_manifest_is_accepted(start):
         "bootloader", "partition_table", "ota_data", "app", "nvs", "secret"]
 
 
+# ---- the one region a self-test re-run writes ----------------------------------
+
+_NVS_JS = """async (manifest) => {
+  const plan = await import("/static/frame-prep/plan.js");
+  const result = plan.nvsClearRegion(manifest);
+  if (!result.ok) return result;
+  const data = result.region.data;
+  return {
+    ok: true, keys: Object.keys(result).sort(), name: result.region.name,
+    address: result.region.address, length: data.length,
+    allErased: data.every((byte) => byte === 0xff), isBytes: data instanceof Uint8Array,
+  };
+}"""
+
+
+def test_nvs_clear_region_is_the_main_nvs_region_alone_erased_from_the_manifest(modules):
+    manifest = _sample_manifest(_sample_files())
+
+    result = modules.evaluate(_NVS_JS, manifest)
+
+    assert result == {
+        "ok": True, "keys": ["ok", "region"], "name": "nvs", "address": 0x9000,
+        "length": 0x6000, "allErased": True, "isBytes": True}
+
+
+def test_nvs_clear_region_follows_the_manifest_and_matches_the_write_plan(modules):
+    files = _sample_files()
+    manifest = _sample_manifest(files)
+    manifest["regions"]["nvs"] = {"offset": 0xA000, "size": 0x3000}
+    image = fp.deterministic_bytes("secret-image", 0x3000)
+
+    region = modules.evaluate(_NVS_JS, manifest)
+    planned = {item["name"]: item for item in _plan(modules, manifest, files, image)["regions"]}
+
+    assert (region["address"], region["length"]) == (0xA000, 0x3000)
+    assert (planned["nvs"]["address"], planned["nvs"]["length"]) == (0xA000, 0x3000)
+    assert planned["nvs"]["sha256"] == hashlib.sha256(b"\xff" * 0x3000).hexdigest()
+
+
+@pytest.mark.parametrize("change, code", (
+    (_no_nvs_region, "missing_region"),
+    (_nvs_past_the_end, "out_of_flash"),
+))
+def test_nvs_clear_region_is_refused_like_the_write_plan(modules, change, code):
+    manifest, _files = _mutated(change)
+
+    result = modules.evaluate(_NVS_JS, manifest)
+
+    assert result == {"ok": False, "code": code, "name": "nvs"}
+
+
+def test_nvs_clear_region_holds_neither_the_secret_region_nor_a_file(modules):
+    result = modules.evaluate(_NVS_JS, _sample_manifest(_sample_files()))
+
+    assert result["name"] == "nvs" and result["address"] != 0x13000
+    assert result["length"] == 0x6000
+
+
 # ---- md5 --------------------------------------------------------------------
 
 _MD5_JS = """async ({ data, offset, lengths }) => {

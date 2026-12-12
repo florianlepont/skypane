@@ -136,14 +136,14 @@ def test_steps_follow_the_flow(start):
     page.select_option("#prepare-release", fp.RELEASE_TAG)
     fp.wait_state(page, "idle")
     assert _active_steps(page) == ["type"]
-    assert _step_states(page) == ["current", "later", "later"]
+    assert _step_states(page) == ["current", "later", "later", "later"]
     assert page.locator("#prepare-continue").is_enabled()
     assert page.locator("#prepare-connect").is_hidden()
 
     # Continue: step 2, with the first step collapsed to its one line and the port control enabled.
     fp.press_continue(page)
     assert _active_steps(page) == ["port"]
-    assert _step_states(page) == ["done", "current", "later"]
+    assert _step_states(page) == ["done", "current", "later", "later"]
     assert _text(page, "#prepare-summary-type") == "13.3 in frame (EE02), version %s" % (
         fp.RELEASE_TAG.removeprefix("fw-v"))
     assert page.locator("#prepare-connect").is_enabled()
@@ -152,12 +152,12 @@ def test_steps_follow_the_flow(start):
     # The chip and the verdict are in: step 3, the first two collapsed.
     assert fp.choose_port(rig, "ready") == "ready"
     assert _active_steps(page) == ["check"]
-    assert _step_states(page) == ["done", "done", "current"]
+    assert _step_states(page) == ["done", "done", "current", "later"]
     reached = page.locator(".prepare-step").evaluate_all(
         "nodes => nodes.map(node => node.dataset.reached)")
-    assert reached == ["true", "true", "true"]
+    assert reached == ["true", "true", "true", "false"]
     done_lines = page.locator(".prepare-step__done")
-    assert [line.is_visible() for line in done_lines.all()] == [True, True, False]
+    assert [line.is_visible() for line in done_lines.all()] == [True, True, False, False]
     assert _text(page, ".prepare-step[data-prepare-step=port] .prepare-step__done") == (
         "Connection \u00b7 plugged in over USB")
     assert page.locator(".prepare-step[data-prepare-step=check] .pair-step__title").is_visible()
@@ -168,8 +168,8 @@ def test_steps_follow_the_flow(start):
     # A frame is done: the steps stay collapsed and the finished panel takes over.
     assert fp.click_prepare(rig) == "done"
     assert _active_steps(page) == []
-    assert _step_states(page) == ["done", "done", "done"]
-    assert [line.is_visible() for line in done_lines.all()] == [True, True, True]
+    assert _step_states(page) == ["done", "done", "done", "later"]
+    assert [line.is_visible() for line in done_lines.all()][:3] == [True, True, True]
     assert _text(page, ".prepare-step[data-prepare-step=check] .prepare-step__done") == (
         "Installation \u00b7 version %s written and verified" % fp.RELEASE_TAG.removeprefix("fw-v"))
     assert page.locator("#prepare-done").is_visible()
@@ -186,17 +186,17 @@ def test_back_returns_to_the_previous_step_and_the_flow_runs_again(start):
     page = rig.page
     fp.open_page(rig)
     assert fp.choose_port(rig, "ready") == "ready"
-    assert _step_states(page) == ["done", "done", "current"]
+    assert _step_states(page) == ["done", "done", "current", "later"]
 
     # Step 3 back to step 2: the frame is read again from there.
     page.click("#prepare-back-port")
     fp.wait_state(page, "idle")
-    assert _step_states(page) == ["done", "current", "later"]
+    assert _step_states(page) == ["done", "current", "later", "later"]
     assert page.locator("#prepare-facts").is_hidden()
 
     # Step 2 back to step 1: the type and the release can be changed.
     page.click("#prepare-back-type")
-    assert _step_states(page) == ["current", "later", "later"]
+    assert _step_states(page) == ["current", "later", "later", "later"]
     assert page.locator("#prepare-release").is_visible()
     assert page.locator("#prepare-continue").is_enabled()
 

@@ -180,6 +180,70 @@ MESSAGES = {
     "admin_prepare.contact_seen_firmware": "Vu, logiciel %s",
     "admin_prepare.contact_paired": "Associé à son propriétaire",
     "admin_prepare.action_frame_prepare": "Cadre préparé",
+    "admin_prepare.step_selftest": "Autotest",
+    "admin_prepare.step_selftest_help":
+        "Au redémarrage, le cadre vérifie son Wi-Fi, sa batterie et son écran, "
+        "et cette page affiche le résultat.",
+    "admin_prepare.check_battery": "Batterie",
+    "admin_prepare.check_display": "Écran",
+    "admin_prepare.selftest_run_again": "Relancer l’autotest",
+    "admin_prepare.selftest_continue_anyway": "Continuer quand même",
+    "admin_prepare.selftest_skip": "Passer",
+    "admin_prepare.selftest_done": "Terminé",
+    "admin_prepare.selftest_confirm_help":
+        "Confirmez chaque contrôle échoué pour continuer.",
+    "admin_prepare.selftest_waiting":
+        "Attente du redémarrage du cadre et de son autotest…",
+    "admin_prepare.selftest_waiting_sub":
+        "Gardez le câble branché. Cela prend quelques secondes.",
+    "admin_prepare.selftest_running": "Autotest en cours…",
+    "admin_prepare.selftest_passed": "Autotest réussi",
+    "admin_prepare.selftest_failed": "Autotest échoué",
+    "admin_prepare.selftest_skipped": "Autotest passé",
+    "admin_prepare.selftest_failed_text":
+        "Un contrôle n’a pas réussi. Le cadre reste enregistré\u00a0; rien "
+        "n’a été annulé. Relancez l’autotest, ou continuez quand même si "
+        "c’est voulu (par exemple pas de batterie volontairement).",
+    "admin_prepare.selftest_not_reported":
+        "Aucun résultat d’autotest n’a été reçu. Le cadre a peut-être "
+        "redémarré, n’est peut-être pas entièrement connecté, ou sa version "
+        "ne rapporte peut-être pas d’autotest. Il a quand même été préparé et "
+        "enregistré.",
+    "admin_prepare.selftest_device_lost":
+        "Le cadre s’est tu avant la fin de l’autotest. Appuyez sur son bouton "
+        "Reset pour le relancer, ou passez cette étape.",
+    "admin_prepare.selftest_wrong_frame":
+        "Le cadre branché n’est pas celui qui vient d’être préparé\u00a0: "
+        "rien n’a été écrit. Rebranchez ce cadre, ou passez l’autotest.",
+    "admin_prepare.selftest_no_port":
+        "Le port USB du cadre n’a pas pu être ouvert. Vérifiez le câble, puis "
+        "relancez l’autotest ou passez-le.",
+    "admin_prepare.selftest_rewrite_failed":
+        "L’écriture sur le cadre a échoué\u00a0: l’autotest n’a pas pu être "
+        "relancé. Le cadre reste enregistré. Relancez l’autotest, ou "
+        "passez-le.",
+    "admin_prepare.res_network_ok": "%s réseaux, meilleur signal %s\u00a0dBm",
+    "admin_prepare.res_network_one": "1 réseau, meilleur signal %s\u00a0dBm",
+    "admin_prepare.res_network_fail": "Aucun réseau détecté",
+    "admin_prepare.res_battery_ok": "%s\u00a0mV \u00b7 %s",
+    "admin_prepare.verdict_voltage_plausible": "tension plausible",
+    "admin_prepare.res_battery_fail": "Pas de batterie ou lecture invalide",
+    "admin_prepare.res_display_ok": "Répond",
+    "admin_prepare.res_display_fail": "Ne répond pas",
+    "admin_prepare.res_display_init": "Ne répond pas (démarrage impossible)",
+    "admin_prepare.res_display_timeout":
+        "Ne répond pas (pas de réponse à temps)",
+    "admin_prepare.res_display_busy": "Ne répond pas (reste occupé)",
+    "admin_prepare.res_pending": "Vérification…",
+    "admin_prepare.res_waiting": "En attente…",
+    "admin_prepare.res_none": "Pas de résultat",
+    "admin_prepare.ck_ok": "Réussi",
+    "admin_prepare.ck_fail": "Échec",
+    "admin_prepare.ck_wait": "En attente",
+    "admin_prepare.ck_run": "Vérification",
+    "admin_prepare.ck_none": "Pas de résultat",
+    "admin_prepare.selftest_confirm_btn": "Confirmer\u00a0: %s",
+    "admin_prepare.selftest_confirmed": "Confirmé",
     "admin_prepare.reset_link": "Réinitialiser ce cadre…",
     "admin_prepare.action_frame_reset": "Cadre réinitialisé",
 }

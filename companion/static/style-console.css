@@ -1129,6 +1129,57 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-top-color: var(--console-line);
   }
 
+  /* The self-test step: the status line and the three checks as key-value rows on the zebra
+   * tint, each with an icon and a word; the note and the alert keep the Console radius. */
+  .dashboard-shell--console .prepare-selftest__status {
+    min-height: var(--console-control-h);
+    font-size: var(--console-text-size);
+  }
+
+  .dashboard-shell--console .prepare-checks {
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .prepare-check {
+    box-sizing: border-box;
+    min-height: var(--console-row-h);
+    padding: 4px 10px;
+    border-bottom: 0;
+    font-size: var(--console-text-size);
+  }
+
+  .dashboard-shell--console .prepare-check:nth-child(even) {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .prepare-check__detail {
+    font-size: var(--console-caption-size);
+  }
+
+  .dashboard-shell--console .prepare-check__state {
+    min-width: 8.5rem;
+    font-size: var(--console-caption-size);
+  }
+
+  .dashboard-shell--console .prepare-check__confirm {
+    padding-inline: 10px;
+  }
+
+  .dashboard-shell--console .prepare-selftest__note > p,
+  .dashboard-shell--console .prepare-selftest__alert .text-label {
+    font-size: var(--console-text-size);
+  }
+
+  .dashboard-shell--console .prepare-selftest__note {
+    background: var(--console-zebra);
+    border-color: var(--console-line-strong);
+  }
+
+  .dashboard-shell--console .prepare-step[data-selftest-state="lost"] .prepare-selftest__note {
+    border-color: color-mix(in srgb, var(--color-status-warn) 55%, transparent);
+    background: color-mix(in srgb, var(--color-status-warn) 12%, transparent);
+  }
+
   .dashboard-shell--console .pair-form__actions button,
   .dashboard-shell--console a.pair-form__cancel {
     min-height: var(--console-control-h);

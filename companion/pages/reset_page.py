@@ -2,12 +2,13 @@
 """The Factory reset page (a frame reset over USB): markup only.
 
 An administrator gives a frame that is already prepared or registered a new
-secret in three steps, one shown at a time: the hardware type and release,
-plugging the frame in and choosing its USB port, then checking the address
-read from the chip, typing it back and resetting. The page drives the same
+secret in four steps, one shown at a time: the hardware type and release,
+plugging the frame in and choosing its USB port, checking the address
+read from the chip, typing it back and resetting, then the frame's self-test. The page drives the same
 script as the Prepare a frame page (its mount carries `data-intent="reset"`),
-so the steps, the notices and the finished panel are the same markup; only the
-third step differs: it shows
+so the steps, the notices and the finished panel are the same markup (the
+self-test step is the preparation page's own, with two sentences reworded); only
+the third step differs: it shows
 the warning, the address the administrator came from when there is one, and the
 field in which the chip's address is typed back before anything is written.
 
@@ -102,6 +103,15 @@ _SCRIPT_OVERRIDES = {
         "The frame was written but its record could not be updated. Try "
         "again: it will get a new secret."),
     "failed_title": i18n.msg("admin_reset.failed_title", "Not reset"),
+    "selftest_not_reported": i18n.msg(
+        "admin_reset.selftest_not_reported",
+        "No self-test result was received. The frame may have restarted, may not be "
+        "fully connected, or its release may not report a self-test. It was reset "
+        "all the same."),
+    "selftest_wrong_frame": i18n.msg(
+        "admin_reset.selftest_wrong_frame",
+        "The frame on the cable is not the one that was just reset, so nothing was "
+        "written. Plug that frame in again, or skip the self-test."),
     "refused_new": i18n.msg(
         "admin_reset.refused_new",
         "This frame is not registered, so there is nothing to reset. Nothing "
@@ -176,18 +186,20 @@ def _card_html(view):
             collapsed_html=prepare_page.port_done_html()),
         prepare_page.step_html(
             prepare_page.STEP_CHECK, _check_step(view), False, _STEP_CHECK_TITLE,
-            collapsed_html=prepare_page.check_done_html())))
+            collapsed_html=prepare_page.check_done_html()),
+        prepare_page.selftest_step_html()))
     listed = (
         (prepare_page.step_title(prepare_page.STEP_TYPE), _TYPE_HELP),
         (prepare_page.step_title(prepare_page.STEP_PORT), _PORT_HELP),
-        (_STEP_CHECK_TITLE, _CHECK_HELP))
+        (_STEP_CHECK_TITLE, _CHECK_HELP),
+        (prepare_page.step_title(prepare_page.STEP_SELFTEST), prepare_page.SELFTEST_HELP))
     return prepare_page.shell_html(
         view, steps, prepare_page.done_html(_DONE_TITLE),
         prepare_page.script_config(view.urls, script_messages()), INTENT, _NOSCRIPT, listed)
 
 
 def render(view):
-    """The page body: the three steps. With no flashable release there is
+    """The page body: the four steps. With no flashable release there is
     nothing to step through, so the page says so."""
     if not any(view.releases.values()):
         return '<p class="text-label">%s</p>' % _t(prepare_page.NO_RELEASE_MESSAGE)

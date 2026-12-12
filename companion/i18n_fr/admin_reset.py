@@ -66,6 +66,14 @@ MESSAGES = {
     "admin_reset.failed_commit":
         "Le cadre a été écrit mais son enregistrement n’a pas pu être mis à "
         "jour. Réessayez : il recevra un nouveau secret.",
+    "admin_reset.selftest_not_reported":
+        "Aucun résultat d’autotest n’a été reçu. Le cadre a peut-être "
+        "redémarré, n’est peut-être pas entièrement connecté, ou sa version "
+        "ne rapporte peut-être pas d’autotest. Il a quand même été "
+        "réinitialisé.",
+    "admin_reset.selftest_wrong_frame":
+        "Le cadre branché n’est pas celui qui vient d’être réinitialisé\u00a0: "
+        "rien n’a été écrit. Rebranchez ce cadre, ou passez l’autotest.",
     "admin_reset.refused_new":
         "Ce cadre n’est pas enregistré, il n’y a donc rien à réinitialiser. "
         "Rien n’a été écrit. Pour installer un nouveau cadre, utilisez "
