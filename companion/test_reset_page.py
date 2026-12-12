@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The server-rendered half of the Reset a frame page: its three steps, what a
+"""The server-rendered half of the Reset a frame page: its four steps, what a
 person meets without JavaScript, the missing-device-address error, the warning
 and the field the chip's address is typed into, the entry from the Fleet page
 and the page's access, caching, policy and wording. Everything is asserted on
@@ -71,10 +71,11 @@ def test_reset_page_states_scripts_blocked_explain_the_need_and_keep_the_steps_a
     notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
     assert "needs JavaScript" in notice and "Web Serial" in notice and "Chrome or Edge" in notice
     steps = _steps(page)
-    assert [name for name, _attrs, _inner in steps] == ["type", "port", "check"]
+    assert [name for name, _attrs, _inner in steps] == ["type", "port", "check", "selftest"]
     headings = [re.search(r"<h2[^>]*>(.*?)</h2>", inner).group(1) for _n, _a, inner in steps]
     assert headings == [
-        "Hardware type and release", "Plug in the frame", "Check, type the address and reset"]
+        "Hardware type and release", "Plug in the frame", "Check, type the address and reset",
+        "Self-test"]
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     for control in ("prepare-connect", "prepare-go", "prepare-confirm"):
         assert re.search(r'id="%s"[^>]*disabled' % control, page), control
@@ -137,6 +138,11 @@ def test_reset_page_states_the_script_is_pointed_at_the_reset_routes_and_wording
     assert set(config["texts"]) - set(prepare_config["texts"]) == {
         "ready", "refused_new", "refused_type_mismatch", "refused_prefill_mismatch"}
     assert set(prepare_config["texts"]) <= set(config["texts"])
+    # Of the self-test's words only the two that say what was just done differ.
+    differing = {key for key in prepare_config["texts"]
+                 if key.startswith(("selftest_", "res_", "ck_", "check_", "verdict_"))
+                 and config["texts"][key] != prepare_config["texts"][key]}
+    assert differing == {"selftest_not_reported", "selftest_wrong_frame"}
     assert config["texts"]["done"] != prepare_config["texts"]["done"]
     assert "Frame reset" in config["texts"]["done"]
     assert "data-intent" not in _page(server, cookie, console_prepare.PREPARE_PATH)[2]
@@ -198,6 +204,67 @@ def test_warning_text_the_matching_address_line_starts_hidden_beside_the_help(ri
         r'<p class="text-label reset-match" id="prepare-confirm-match" hidden>.*?'
         r'This address matches the frame\.</p>', step, re.S)
 
+
+
+# ---- the self-test step ------------------------------------------------------
+
+
+def _selftest_markup(page):
+    return next(inner for name, _a, inner in _steps(page) if name == "selftest")
+
+
+def test_selftest_step_is_the_prepare_pages_own_markup_and_is_inert(rig):
+    server, cookie = rig
+    reset = _page(server, cookie)[2]
+    prepared = _page(server, cookie, console_prepare.PREPARE_PATH)[2]
+
+    steps = _steps(reset)
+    attrs = next(attrs for name, attrs, _inner in steps if name == "selftest")
+    assert attrs.strip() == 'data-reached="false" data-step-state="later"'
+    assert _selftest_markup(reset) == next(
+        inner for name, _a, inner in re.findall(
+            r'<li class="pair-step prepare-step" data-prepare-step="(\w+)"([^>]*)>(.*?)</li>',
+            prepared, re.S) if name == "selftest")
+    assert re.search(r'prepare-step__number">4<', _selftest_markup(reset))
+    assert "data-selftest-state" not in _selftest_markup(reset)
+    assert reset.index('data-prepare-step="selftest"') < reset.index('id="prepare-done"')
+
+
+def test_selftest_step_is_listed_in_the_no_script_notice_in_both_languages(rig):
+    server, cookie = rig
+    for lang, title in (("en", "Self-test"), ("fr", "Autotest")):
+        page = _page(server, cookie, lang=lang)[2]
+        notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
+        listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
+        assert len(listing) == 4 and listing[3][0] == title
+
+
+@pytest.mark.parametrize("lang, reset_words, prepared_words", [
+    ("en", ("reset all the same",), ("prepared and registered all the same",)),
+    ("fr", ("réinitialisé",), ("préparé et enregistré",)),
+])
+def test_selftest_step_the_two_sentences_about_what_was_done_say_reset_not_prepared(
+        rig, lang, reset_words, prepared_words):
+    server, cookie = rig
+    reset = _config(_page(server, cookie, lang=lang)[2])["texts"]
+    prepared = _config(_page(server, cookie, console_prepare.PREPARE_PATH, lang)[2])["texts"]
+
+    for word in reset_words:
+        assert word in reset["selftest_not_reported"]
+    for word in prepared_words:
+        assert word in prepared["selftest_not_reported"]
+        assert word not in reset["selftest_not_reported"]
+    assert "just reset" in reset["selftest_wrong_frame"] or "réinitialisé" in reset[
+        "selftest_wrong_frame"]
+    assert "just prepared" not in reset["selftest_wrong_frame"]
+    assert "préparé" not in reset["selftest_wrong_frame"]
+
+
+def test_selftest_step_the_page_never_says_wifi_as_an_identifier_or_asks_for_a_network(rig):
+    server, cookie = rig
+    lowered = _page(server, cookie)[2].lower()
+    for word in ("password", "ssid", "wifi", "passphrase"):
+        assert word not in lowered, word
 
 # ---- the entry from the Fleet page ------------------------------------------
 

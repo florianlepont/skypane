@@ -166,6 +166,7 @@ _SELFTEST_HELP = i18n.msg(
     "admin_prepare.step_selftest_help",
     "When the frame restarts it checks its Wi-Fi, battery and display, and this "
     "page shows the result.")
+SELFTEST_HELP = _SELFTEST_HELP
 _CHECK_NETWORK = i18n.msg("wifi_change.group", "Wi-Fi")
 _CHECK_BATTERY = i18n.msg("admin_prepare.check_battery", "Battery")
 _CHECK_DISPLAY = i18n.msg("admin_prepare.check_display", "Display")
