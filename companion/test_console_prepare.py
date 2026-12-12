@@ -20,7 +20,6 @@ from companion.console import prepare_label
 from companion_app_server import http_request
 from server import fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
-from server.firmware import versions
 
 LIVE = hardware.LEGACY_KEY
 TAG = "fw-v1.2.2"
@@ -277,9 +276,8 @@ def test_commit_registers_the_frame_and_answers_without_the_hash(rig):
     assert status == 200
     assert headers["Cache-Control"] == "no-store"
     answer = json.loads(body)
-    assert set(answer) == {"label_id", "state", "pack_mah", "phone_setup"}
+    assert set(answer) == {"label_id", "state", "pack_mah"}
     assert answer["state"] == "waiting"
-    assert answer["phone_setup"] is False
     assert SECRET_HASH not in body
     assert _pending_count(server.state_dir) == 1
     conn = fleet_db.connect_readonly(server.state_dir)
@@ -402,9 +400,3 @@ def test_a_plain_user_and_an_anonymous_caller_reach_none_of_it(rig):
     assert fx.post(server, user, console_prepare.CHECK_PATH, {"mac": MAC})[0] == 404
     assert fx.post(server, user, console_prepare.COMMIT_PATH, {"mac": MAC})[0] == 404
     assert _pending_count(server.state_dir) == 0
-
-
-@pytest.mark.parametrize("release,expected", [
-    ("fw-v1.2.2", False), (versions.CAPABILITIES["wifi_setup"], True), ("bench-20261201", False)])
-def test_phone_setup_follows_the_release_s_wifi_setup_capability(release, expected):
-    assert console_prepare.phone_setup(release) is expected

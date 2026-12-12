@@ -54,7 +54,6 @@ TYPE_NAME_ID = "prepare-type-name"
 DONE_ID = "prepare-done"
 LABEL_LINK_ID = "prepare-label-link"
 CONTACT_ID = "prepare-contact"
-PHONE_SETUP_ID = "prepare-phone-setup"
 ADDRESS_ERROR_ID = "prepare-address-error"
 PROGRESS_ID = "prepare-progress"
 PROGRESS_BLOCK_ID = "prepare-progress-block"
@@ -127,9 +126,6 @@ _DONE_PACK = i18n.msg("admin_prepare.done_pack", "Battery pack recorded")
 _LABEL_LINK = i18n.msg("admin_prepare.label_link", "Print the label")
 _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
 _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
-_PHONE_SETUP = i18n.msg(
-    "admin_prepare.phone_setup",
-    "At its first wake, the frame shows a QR code: its Wi-Fi is set from a phone.")
 
 # The wording the script shows, by key. The failure texts name the step that
 # failed; the verify text takes the name of the region that did not read back
@@ -542,9 +538,8 @@ def address_error_html():
 
 def done_html(title=_DONE_TITLE):
     """The panel the script reveals once a frame is registered: the title, the
-    recorded pack, the first-contact line, the phone-setup hint (shown by the
-    script only for a release that can open the setup screen, until the frame
-    is seen), then the label and next-frame buttons."""
+    recorded pack, the first-contact line, then the label and
+    next-frame buttons."""
     label = ui_components.button_html(
         i18n.t(_LABEL_LINK), "primary", href="#",
         attrs=' id="%s" target="_blank" rel="noopener" hidden' % LABEL_LINK_ID)
@@ -557,13 +552,12 @@ def done_html(title=_DONE_TITLE):
         '<p class="text-label"><span>%s</span> <span id="%s-pack"></span></p>'
         '<p class="prepare-contact"><span>%s</span> '
         '<span id="%s" data-contact="waiting">%s</span></p>'
-        '<p class="text-hint prepare-phone-setup" id="%s" hidden>%s</p>'
         '<div class="prepare-actions">%s%s%s</div></section>'
     ) % (
         DONE_ID, DONE_ID, _badge_html() % ("", icon_html("icon-check", 16)),
         DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID,
         _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET),
-        PHONE_SETUP_ID, _t(_PHONE_SETUP), label, another, to_fleet)
+        label, another, to_fleet)
 
 
 def shell_html(view, steps, done, config, intent="", noscript=_NOSCRIPT, noscript_steps=()):

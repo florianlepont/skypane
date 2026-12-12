@@ -286,10 +286,7 @@ def test_no_network_inputs_the_page_has_only_the_two_selects(start):
     kinds = page.locator("main input").evaluate_all(
         "nodes => nodes.map(node => node.type + ' ' + node.autocomplete)")
     assert not any("password" in kind for kind in kinds)
-    # The one mention of Wi-Fi is the hint that the network is set from a phone.
-    html = page.evaluate(
-        "() => { const c = document.documentElement.cloneNode(true);"
-        " c.querySelector('#prepare-phone-setup').remove(); return c.outerHTML; }").lower()
+    html = page.content().lower()
     for word in ("ssid", "wifi", "wi-fi", "passphrase"):
         assert word not in html, word
 

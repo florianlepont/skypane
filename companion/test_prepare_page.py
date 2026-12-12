@@ -442,28 +442,12 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
     assert 'id="prepare-done-pack"' in done and 'id="prepare-done-note"' not in done
 
 
-@pytest.mark.parametrize("lang,words", [
-    ("en", "At its first wake, the frame shows a QR code: its Wi-Fi is set from a phone."),
-    ("fr", "Au premier réveil, le cadre affiche un QR code\u00a0: son Wi-Fi se règle depuis "
-           "un téléphone."),
-])
-def test_the_phone_setup_hint_waits_hidden_under_the_first_contact_line(rig, lang, words):
-    server, cookie = rig
-    _status, _headers, page = _page(server, cookie, lang=lang)
-    done = re.search(r'<section class="prepare-done" id="prepare-done"[^>]*hidden>(.*?)</section>',
-                     page, re.S).group(1)
-    hint = '<p class="text-hint prepare-phone-setup" id="prepare-phone-setup" hidden>%s</p>' % words
-    assert hint in done
-    assert done.index('id="prepare-contact"') < done.index(hint)
-
-
 def test_regions_present_the_page_has_no_address_network_or_confirmation_input(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
 
     assert [re.search(r'name="(\w+)"', tag).group(1) for tag in _inputs(page)] == []
-    # The one mention of Wi-Fi is the hint that the network is set from a phone.
-    lowered = re.sub(r'<p class="text-hint prepare-phone-setup"[^>]*>[^<]*</p>', "", page).lower()
+    lowered = page.lower()
     for word in ("ssid", "password", "passphrase", "wifi", "wi-fi", "type the address",
                  "type it back", "confirm the address"):
         assert word not in lowered

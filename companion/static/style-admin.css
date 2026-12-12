@@ -2407,11 +2407,6 @@ a.pair-link--primary:hover {
   margin: 0;
 }
 
-/* The phone-setup hint sits close under the first-contact line it explains. */
-.prepare-phone-setup {
-  margin: 0;
-}
-
 .prepare-details > summary {
   display: flex;
   align-items: center;

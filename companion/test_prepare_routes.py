@@ -188,8 +188,7 @@ def test_commit_http_registers_the_frame_and_answers_label_state_and_pack(rig):
     status, headers, answer = _commit(server, cookie)
     assert status == 200
     assert headers["Cache-Control"] == "no-store"
-    assert set(answer) == {"label_id", "state", "pack_mah", "phone_setup"}
-    assert answer["phone_setup"] is False
+    assert set(answer) == {"label_id", "state", "pack_mah"}
     assert (answer["state"], answer["pack_mah"]) == ("waiting", 10000)
     assert SECRET_HASH not in json.dumps(answer)
     conn = fleet_db.connect_readonly(server.state_dir)

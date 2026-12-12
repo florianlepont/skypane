@@ -43,7 +43,6 @@ from companion.ui import base as ui_base
 from server import device_dirs, fleet_db, fleet_ops, hardware
 from server.firmware import frame_set
 from server.firmware import registry as firmware_registry
-from server.firmware import versions
 
 PREPARE_PATH = prepare_page.PREPARE_ROUTE
 MANIFEST_PATH = PREPARE_PATH + "/manifest"
@@ -361,14 +360,7 @@ def _commit_answer(h):
     done, record = in_fleet(h, commit)
     return Answer(200, {
         "label_id": done.label_id, "state": fleet_ops.CONTACT_WAITING,
-        "pack_mah": None if record is None else record.pack_nominal_mah,
-        "phone_setup": phone_setup(parsed.release)})
-
-
-def phone_setup(release):
-    """True when `release` lets the frame's network be set from a phone (its
-    first wake without a network opens the setup screen)."""
-    return versions.has_capability(release, "wifi_setup")
+        "pack_mah": None if record is None else record.pack_nominal_mah})
 
 
 def handle_check(h, m):

@@ -79,8 +79,7 @@ def _commit_answer(h):
     done, record = console_prepare.in_fleet(h, commit)
     return Answer(200, {
         "label_id": done.label_id, "state": fleet_ops.CONTACT_WAITING, "mode": done.mode,
-        "pack_mah": None if record is None else record.pack_nominal_mah,
-        "phone_setup": console_prepare.phone_setup(parsed.release)})
+        "pack_mah": None if record is None else record.pack_nominal_mah})
 
 
 def handle_page(h, m):
