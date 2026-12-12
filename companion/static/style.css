@@ -3125,7 +3125,8 @@ table.data-table--flights .cell-inline-sep {
 /* Reset of every base-button property that would box the glyph; the
  * 44px square is the hit target, the glyph inside it is 14px. (0,2,0)
  * outranks button, button[type="submit"] and the hover/active rules. */
-.filter-bar .filter-bar__clear {
+.filter-bar .filter-bar__clear,
+.audit-search .filter-bar__clear {
   position: absolute;
   right: 2px;
   top: 2px;

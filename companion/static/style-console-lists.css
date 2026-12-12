@@ -440,6 +440,10 @@
 
   /* The day heading, the target beside the action and the outcome only when it failed. */
   .dashboard-shell--console .audit-day {
+    position: sticky;
+    top: var(--console-table-row-h);
+    z-index: 1;
+    background: var(--console-page);
     display: block;
     list-style: none;
     padding: var(--space-md) var(--space-sm) var(--space-xs);
@@ -470,7 +474,7 @@
   .dashboard-shell--console .audit-toolbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-sm) var(--space-md);
   }
@@ -495,7 +499,12 @@
     font-size: var(--font-caption-size);
   }
 
+  /* The column titles and the current day stay in view while the list scrolls. */
   .dashboard-shell--console .audit-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--console-page);
     box-sizing: border-box;
     min-height: var(--console-table-row-h);
     align-items: center;
@@ -536,7 +545,8 @@
     padding-block: 0;
   }
 
-  .dashboard-shell--console .filter-bar .filter-bar__clear {
+  .dashboard-shell--console .filter-bar .filter-bar__clear,
+  .dashboard-shell--console .audit-search .filter-bar__clear {
     top: 1px;
     right: 1px;
     width: 26px;
@@ -827,7 +837,8 @@
   .dashboard-shell--console .audit-event__row,
   .dashboard-shell--console .filter-bar__chips .filter-chip,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip,
-  .dashboard-shell--console .filter-bar .filter-bar__clear {
+  .dashboard-shell--console .filter-bar .filter-bar__clear,
+  .dashboard-shell--console .audit-search .filter-bar__clear {
     position: relative;
   }
 
@@ -839,7 +850,8 @@
   .dashboard-shell--console .audit-event__row::after,
   .dashboard-shell--console .filter-bar__chips .filter-chip::after,
   .dashboard-shell--console .filter-bar--scroll-chips .filter-chip::after,
-  .dashboard-shell--console .filter-bar .filter-bar__clear::after {
+  .dashboard-shell--console .filter-bar .filter-bar__clear::after,
+  .dashboard-shell--console .audit-search .filter-bar__clear::after {
     content: "";
     position: absolute;
     inset: calc((100% - var(--console-hit)) / 2) min(0px, calc((100% - var(--console-hit)) / 2));
