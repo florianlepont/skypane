@@ -91,7 +91,7 @@ def test_steps_present_in_order_and_the_first_is_the_active_one(rig):
 
     steps = _steps(page)
     assert [name for name, _a, _i in steps] == ["type", "port", "check"]
-    assert _headings(page) == ["Hardware type and release", "Plug in the frame", "Check and prepare"]
+    assert _headings(page) == ["Setup", "Connection", "Installation"]
     assert '<ol class="pair-steps">' in page
     # Each step has a numbered badge; one attribute marks the step in progress and
     # the others are not yet reached and not shown.
@@ -111,10 +111,13 @@ def test_steps_present_a_finished_step_has_a_line_to_collapse_to(rig):
     _status, _headers, page = _page(server, cookie)
     first, second, third = (inner for _n, _a, inner in _steps(page))
 
-    assert re.search(r'<p class="prepare-step__done"><span id="prepare-summary-type"></span></p>',
-                     first)
-    assert '<p class="prepare-step__done">Frame connected</p>' in second
-    assert '<p class="prepare-step__done"></p>' in third
+    def line(name, detail):
+        return ('<p class="prepare-step__done"><span><strong class="prepare-step__name">%s'
+                '</strong><span class="prepare-step__detail"> \u00b7 %s</span></span></p>'
+                % (name, detail))
+    assert line("Setup", '<span id="prepare-summary-type"></span>') in first
+    assert line("Connection", "plugged in over USB") in second
+    assert line("Installation", '<span id="prepare-summary-check"></span>') in third
 
 
 def test_steps_present_step_one_ends_with_a_primary_continue_button(rig):
@@ -172,10 +175,10 @@ def test_steps_present_headings_and_help_are_in_french_on_request(rig):
     _status, _headers, page = _page(server, cookie, lang="fr")
 
     assert _headings(page) == [
-        "Type de mat\u00e9riel et version", "Branchez le cadre", "V\u00e9rifiez et pr\u00e9parez"]
+        "Configuration", "Branchement", "Installation"]
     assert "Pr\u00e9parer ce cadre" in page and "Connecter le cadre" in page
     assert "Continuer" in page and "R\u00e9essayer" in page and "Puce" in page
-    assert "Hardware type and release" not in page and "Prepare this frame" not in page
+    assert ">Setup<" not in page and "Prepare this frame" not in page
 
 
 def test_steps_present_the_page_carries_no_network_notice_and_no_ready_line(rig):
@@ -201,7 +204,7 @@ def test_noscript_state_explains_the_need_and_keeps_the_steps_as_text(rig):
     # The steps are also listed as text inside the notice, with what each asks.
     listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
     assert [title for title, _text in listing] == [
-        "Hardware type and release", "Plug in the frame", "Check and prepare"]
+        "Setup", "Connection", "Installation"]
     assert "press its Reset button" in listing[1][1] and "address is read" in listing[2][1]
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     assert re.search(r'id="prepare-connect"[^>]*disabled', page)
@@ -215,7 +218,7 @@ def test_noscript_state_is_in_french_on_request(rig):
     notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
     assert "JavaScript" in notice and "Web Serial" in notice
     assert "needs JavaScript" not in notice
-    assert "<strong>Branchez le cadre</strong>" in notice
+    assert "<strong>Branchement</strong>" in notice
 
 
 # ---- the device address ------------------------------------------------------
@@ -303,7 +306,8 @@ def test_pack_identity_each_type_states_the_pack_that_is_recorded(
 
     options = {
         key: (mah, text) for key, _name, mah, text in re.findall(
-            r'<option value="([^"]+)" data-name="([^"]*)" data-pack-mah="(\d*)">([^<]*)</option>',
+            r'<option value="([^"]+)" data-name="([^"]*)" data-short="[^"]*" '
+            r'data-pack-mah="(\d*)">([^<]*)</option>',
             page)}
     assert options[LIVE] == (
         str(hardware.REGISTRY[LIVE].pack.nominal_mah),
@@ -433,11 +437,16 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
                      r'target="_blank" rel="noopener" hidden>Print the label</a>', done)
     assert re.search(r'<button type="button" class="btn btn--secondary" id="prepare-another">'
                      r'Prepare the next frame</button>', done)
-    assert re.search(r'<a class="btn btn--secondary" href="/fleet">Back to the fleet</a>', done)
+    assert re.search(r'<a class="btn btn--secondary" href="/fleet" id="prepare-open-in-fleet">'
+                     r'Open in Fleet</a>', done)
     assert re.search(r'<h2 class="pair-step__title" id="prepare-done-title">Frame ready</h2>', done)
     assert re.search(r'<details class="prepare-details" id="prepare-details" hidden><summary>'
                      r'Details for support</summary>', page)
-    assert 'id="prepare-contact" data-contact="waiting">Not yet<' in done
+    assert 'id="prepare-contact" data-contact="waiting">Waiting<' in done
+    assert '<i class="dot dot--warn" id="prepare-contact-dot" aria-hidden="true"></i>' in done
+    assert re.search(r'<div class="prepare-facts__row" id="prepare-done-pack-row" hidden>'
+                     r'<dt>Battery</dt>', done)
+    assert "text-hint" not in done
     assert "no network yet" not in done and "prepare-contact-hint" not in done
     assert 'id="prepare-done-pack"' in done and 'id="prepare-done-note"' not in done
 
@@ -497,7 +506,9 @@ def test_label_and_status_prefixes_match_the_routes():
 # ---- strings and caching -----------------------------------------------------
 
 # Words of a frame write that are spelled the same in French.
-_SAME_IN_FRENCH = frozenset({"admin_prepare.region_app", "admin_prepare.region_secret"})
+_SAME_IN_FRENCH = frozenset({
+    "admin_prepare.region_app", "admin_prepare.region_secret", "admin_prepare.step_check",
+    "admin_prepare.summary_type"})
 
 
 def test_strings_every_string_of_the_page_has_a_french_value(rig):
@@ -510,7 +521,7 @@ def test_strings_every_string_of_the_page_has_a_french_value(rig):
         assert french.MESSAGES.get(key), key
         if key not in _SAME_IN_FRENCH:
             assert french.MESSAGES[key] != prepare_page.i18n.REGISTRY[key], key
-    assert "Plug in the frame" in english and "Branchez le cadre" in french_page
+    assert ">Connection<" in english and ">Branchement<" in french_page
     for text in ("First contact", "Print the label",
                  "Details for support", "Prepare the next frame"):
         assert text in english and text not in french_page, text

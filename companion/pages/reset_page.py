@@ -35,7 +35,7 @@ PURPOSE = i18n.msg(
     "Give a frame that is already prepared a new secret over USB, after "
     "typing its address back.")
 _STEP_CHECK_TITLE = i18n.msg(
-    "admin_reset.step_check", "Check, type the address and reset")
+    "admin_reset.step_check", "Reset")
 _TYPE_HELP = i18n.msg(
     "admin_reset.step_type_help",
     "Choose the hardware type of the frame to reset and the release to write to it.")
@@ -175,7 +175,8 @@ def _card_html(view):
             prepare_page.STEP_PORT, prepare_page.port_step_html(_PORT_HELP), False,
             collapsed_html=prepare_page.port_done_html()),
         prepare_page.step_html(
-            prepare_page.STEP_CHECK, _check_step(view), False, _STEP_CHECK_TITLE)))
+            prepare_page.STEP_CHECK, _check_step(view), False, _STEP_CHECK_TITLE,
+            collapsed_html=prepare_page.check_done_html())))
     listed = (
         (prepare_page.step_title(prepare_page.STEP_TYPE), _TYPE_HELP),
         (prepare_page.step_title(prepare_page.STEP_PORT), _PORT_HELP),

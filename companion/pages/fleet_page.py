@@ -115,7 +115,10 @@ class FleetRow(NamedTuple):
     and retired-from) or the pending id; `previous_owner` marks a retired
     frame's owner line. `last_seen` is epoch seconds or None; `retired_at`
     (a retired frame) and `code_issued_at` (a pending frame showing a code) are
-    epoch seconds or None when the database holds no such moment."""
+    epoch seconds or None when the database holds no such moment. A pending
+    frame also carries what its preparation recorded (`release`, `pack_mah`)
+    and its first contact (`contact` is waiting, enrolled or seen, with the
+    firmware it reported once seen)."""
     kind: str
     frame_id: str
     name: str
@@ -133,6 +136,10 @@ class FleetRow(NamedTuple):
     hardware_type: str = ""
     mac: str = ""
     label_id: str = ""
+    release: str = ""
+    pack_mah: int | None = None
+    contact: str = ""
+    fw_version: str = ""
 
 
 class FleetView(NamedTuple):

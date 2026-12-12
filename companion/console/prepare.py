@@ -342,6 +342,13 @@ def _check_answer(h):
         "api_base": device_api_base()}, verdict.verdict != fleet_ops.PREPARE_NEW)
 
 
+def frame_id_for(conn, mac):
+    """The id the Fleet page names the frame with address `mac` by: its device
+    id once paired, else its pending id; "" when neither row exists."""
+    row = fleet_db.get_device_by_mac(conn, mac) or fleet_db.get_pending_by_mac(conn, mac)
+    return "" if row is None else str(row["id"])
+
+
 def _commit_answer(h):
     parsed = parse_request(h, COMMIT_REQUIRED, COMMIT_FIELDS)
     if isinstance(parsed, Answer):
@@ -355,11 +362,11 @@ def _commit_answer(h):
         done = fleet_ops.prepare_commit(
             conn, h.args.state_dir, parsed.mac, parsed.hardware_type, parsed.release,
             secret, actor)
-        return done, fleet_ops.prepared_record(conn, done.label_id)
+        return done, fleet_ops.prepared_record(conn, done.label_id), frame_id_for(conn, parsed.mac)
 
-    done, record = in_fleet(h, commit)
+    done, record, frame_id = in_fleet(h, commit)
     return Answer(200, {
-        "label_id": done.label_id, "state": fleet_ops.CONTACT_WAITING,
+        "label_id": done.label_id, "state": fleet_ops.CONTACT_WAITING, "frame_id": frame_id,
         "pack_mah": None if record is None else record.pack_nominal_mah})
 
 

@@ -10,8 +10,7 @@ MESSAGES = {
     "admin_reset.purpose":
         "Donnez un nouveau secret à un cadre déjà préparé, par USB, après "
         "avoir saisi son adresse.",
-    "admin_reset.step_check":
-        "Vérifiez, saisissez l’adresse et réinitialisez",
+    "admin_reset.step_check": "Réinitialisation",
     "admin_reset.step_type_help":
         "Choisissez le type de matériel du cadre à réinitialiser et la "
         "version à y écrire.",

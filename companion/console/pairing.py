@@ -80,7 +80,12 @@ def _read_all(state_dir):
         labels = {
             str(row["mac"]): fleet_ops.existing_label_id(conn, str(row["mac"])) or ""
             for row in (*devices, *pending)}
-        return fleet_db.list_users(conn), devices, pending, labels
+        prepared = {
+            str(row["mac"]): (
+                fleet_ops.prepared_for_mac(conn, str(row["mac"])),
+                fleet_db.get_pending_contact(conn, str(row["mac"])))
+            for row in pending if row["status"] != fleet_db.PENDING_STATUS_RETIRED}
+        return fleet_db.list_users(conn), devices, pending, (labels, prepared)
     finally:
         conn.close()
 
@@ -154,10 +159,22 @@ def _code_issued_at(row):
     return None if expires is None else expires - pairing_code.CODE_TTL_S
 
 
-def _pending_rows(pending_rows, emails, labels):
+def _first_contact(contact):
+    """(state word, firmware) of a pending frame's first contact."""
+    if contact is None:
+        return fleet_ops.CONTACT_WAITING, ""
+    if contact.last_seen_at is not None:
+        return fleet_ops.CONTACT_SEEN, contact.fw_version or ""
+    return (fleet_ops.CONTACT_ENROLLED if contact.enrolled else fleet_ops.CONTACT_WAITING), ""
+
+
+def _pending_rows(pending_rows, emails, found):
+    labels, prepared = found
     rows = []
     for row in pending_rows:
         retired = row["status"] == fleet_db.PENDING_STATUS_RETIRED
+        record, contact = prepared.get(str(row["mac"]), (None, None))
+        contact_state, firmware = _first_contact(contact)
         owner_id = row["previous_owner_user_id"]
         rows.append(fleet_page.FleetRow(
             kind=fleet_page.KIND_RETIRED if retired else fleet_page.KIND_PENDING,
@@ -177,7 +194,10 @@ def _pending_rows(pending_rows, emails, labels):
             retired_at=_epoch(row["retired_at"]) if retired else None,
             code_issued_at=None if retired else _code_issued_at(row),
             label_id=labels.get(str(row["mac"]), ""),
-            mac=str(row["mac"])))
+            mac=str(row["mac"]), hardware_type=str(row["hardware_type"]),
+            release=record.release if record is not None else "",
+            pack_mah=record.pack_nominal_mah if record is not None else None,
+            contact="" if retired else contact_state, fw_version=firmware))
     return rows
 
 
@@ -223,11 +243,11 @@ def pairing_owners(state_dir, first_id):
 def build_view(state_dir, principal=None, **state):
     """The `FleetView` for the current database plus the form state of a
     refused submission (`state` overrides the form fields)."""
-    users, device_rows, pending_rows, labels = _read_all(state_dir)
+    users, device_rows, pending_rows, found = _read_all(state_dir)
     now = datetime.datetime.now(datetime.timezone.utc)
     emails = {row["id"]: row["email"] for row in users}
-    rows = _device_rows(state_dir, device_rows, now, labels)
-    rows += _pending_rows(pending_rows, emails, labels)
+    rows = _device_rows(state_dir, device_rows, now, found[0])
+    rows += _pending_rows(pending_rows, emails, found)
     owners = owner_options(users)
     return fleet_page.FleetView(
         rows=tuple(fleet_page.sort_rows(rows)), owners=owners,
