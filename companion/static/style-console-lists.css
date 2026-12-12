@@ -319,6 +319,43 @@
     height: 16px;
   }
 
+  /* The change control of a type that has its own picture is a text link at the right: its
+   * name (the control's tooltip text) is drawn as underlined words in place of the glyph, with
+   * no box. The 44px target is the hit area under it. */
+  .dashboard-shell--console .airlines-subrow label.airlines-act--icon {
+    width: auto;
+    min-width: 0;
+    padding: 0 var(--space-xs);
+    background: none;
+    border: 0;
+    border-radius: 0;
+    color: var(--color-accent);
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .airlines-subrow label.airlines-act--icon > svg {
+    display: none;
+  }
+
+  .dashboard-shell--console .airlines-subrow label.airlines-act--icon::after {
+    /* The empty alternative keeps the words out of the accessible name, which is the hidden text. */
+    content: attr(data-tip) / "";
+    position: static;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .dashboard-shell--console .airlines-subrow label.airlines-act--icon:hover::after {
+    text-decoration-thickness: 2px;
+  }
+
   /* A type with its own picture: the picture cell sits in the lead track. */
   .dashboard-shell--console .airlines-subrow:not(:has(.airlines-act-gate)) > .airlines-cell--art {
     grid-column: 2;
@@ -692,8 +729,43 @@
     padding: var(--space-xs) var(--space-sm);
   }
 
+  /* The unidentified prefixes are flat rows like the table's: no frame, a hairline between
+   * them, the prefix as plain mono text and "Name it" as a text link, underlined on hover. */
+  .dashboard-shell--console .airlines-table--gaps {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console table.airlines-table--gaps .airline-group--gap:not([hidden]) ~ .airline-group--gap:not([hidden]) {
+    border-top: 1px solid var(--console-line);
+  }
+
   .dashboard-shell--console .airlines-gap__prefix {
-    border-radius: var(--radius-chip);
+    min-width: 3.5rem;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    text-align: start;
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary {
+    align-self: center;
+    min-height: var(--console-control-h);
+    padding-inline: var(--space-xs);
+    --btn-border: 0px;
+    background: none;
+    border-width: 0;
+    box-shadow: none;
+    color: var(--color-accent);
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary:hover {
+    text-decoration: underline;
   }
 }
 
