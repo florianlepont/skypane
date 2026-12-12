@@ -192,7 +192,8 @@ def test_a_filter_chosen_from_the_menu_filters_the_list_and_names_the_toggle(new
             "() => document.querySelector('.filter-more__toggle').textContent.trim() === 'Not seen yet'",
             timeout=10000)
         chosen = page.evaluate(_TABS)
-        assert chosen["chosen"] and chosen["visibleGroups"] < before, (before, chosen)
+        # The folded airlines show with the chip: the list is no longer the short folded one.
+        assert chosen["chosen"] and chosen["visibleGroups"] != before, (before, chosen)
         assert page.locator(".filter-more__menu[open]").count() == 0
         page.locator(".filter-chip", has_text="All").first.click()
         page.wait_for_function(
@@ -206,3 +207,53 @@ def test_the_phone_keeps_all_five_chips_and_no_menu(new_context, rig):
     with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
         found = page.evaluate(_TABS)
     assert len(found["tabs"]) == 5 and not found["menu"], found
+
+
+_FOLD = """() => {
+  const groups = [...document.querySelectorAll('tbody.airline-group')];
+  const button = document.querySelector('[data-show-others]');
+  const shown = e => e && e.getClientRects().length > 0;
+  return {total: groups.length, visible: groups.filter(g => !g.hidden).length,
+          folded: groups.filter(g => g.hasAttribute('data-fold')).length,
+          foldedVisible: groups.filter(g => g.hasAttribute('data-fold') && !g.hidden).length,
+          button: shown(button) ? button.textContent.trim() : null};
+}"""
+
+
+def test_the_airlines_nobody_has_seen_are_folded_behind_a_show_the_others_button(
+        new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        page.wait_for_function("() => document.querySelector('[data-show-others]')")
+        start = page.evaluate(_FOLD)
+        assert start["folded"] >= 8 and start["foldedVisible"] == 0, start
+        assert start["visible"] == start["total"] - start["folded"], start
+        assert start["button"] == "Show the %d others" % start["folded"], start
+        page.locator("[data-show-others]").click()
+        page.wait_for_function("() => !document.querySelector('[data-show-others]').getClientRects().length")
+        done = page.evaluate(_FOLD)
+    assert done["visible"] == done["total"] and done["button"] is None, done
+
+
+def test_a_search_and_a_chip_show_the_folded_airlines_like_any_row(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        before = page.evaluate(_FOLD)
+        assert before["foldedVisible"] == 0, before
+        page.locator(".filter-bar__search input").fill("iberia")
+        page.wait_for_function("() => document.querySelectorAll('tbody.airline-group:not([hidden])').length === 1")
+        found = page.evaluate(_FOLD)
+        assert found["foldedVisible"] == 1 and found["button"] is None, found
+        page.locator(".filter-bar__search input").fill("")
+        page.wait_for_function(
+            "() => document.querySelector('[data-show-others]').getClientRects().length > 0")
+        assert page.evaluate(_FOLD)["foldedVisible"] == 0
+        page.locator(".filter-more__toggle").click()
+        page.locator("[data-chip-pick='unseen']").click()
+        page.wait_for_function(
+            "() => document.querySelectorAll('tbody.airline-group[data-fold]:not([hidden])').length > 0")
+        assert page.evaluate(_FOLD)["button"] is None
+
+
+def test_the_phone_lists_every_airline_and_has_no_show_the_others_button(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
+        found = page.evaluate(_FOLD)
+    assert found["visible"] == found["total"] and found["button"] is None, found
