@@ -130,8 +130,9 @@ def test_the_page_and_every_script_text_are_served_in_french_on_request(rig):
     assert "%s" in texts["failed_verify"]
     english = _script_config(fx.get(server, cookie, console_prepare.PREPARE_PATH)[2])["texts"]
     assert set(texts) == set(english)
-    # Two region names and the type-and-version line are the same in both languages.
-    same = {"region_app", "region_secret", "summary_type"}
+    # Two region names, the type-and-version line and the Wi-Fi check name are the same
+    # word in both languages.
+    same = {"region_app", "region_secret", "summary_type", "check_network"}
     assert all(texts[key] != english[key] for key in texts if key not in same)
 
 

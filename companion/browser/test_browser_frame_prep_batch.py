@@ -286,7 +286,17 @@ def test_no_network_inputs_the_page_has_only_the_two_selects(start):
     kinds = page.locator("main input").evaluate_all(
         "nodes => nodes.map(node => node.type + ' ' + node.autocomplete)")
     assert not any("password" in kind for kind in kinds)
-    html = page.content().lower()
+    # The self-test names the Wi-Fi it checks, in its step, in its line of the no-script
+    # notice and in the script's wording; nowhere else does the page speak of it.
+    html = page.evaluate("""() => {
+      const copy = document.documentElement.cloneNode(true);
+      const mount = copy.querySelector("#prepare");
+      mount.setAttribute("data-prepare", mount.getAttribute("data-prepare").replaceAll("Wi-Fi", ""));
+      for (const node of copy.querySelectorAll('[data-prepare-step="selftest"], noscript')) {
+        node.remove();
+      }
+      return copy.outerHTML;
+    }""").lower()
     for word in ("ssid", "wifi", "wi-fi", "passphrase"):
         assert word not in html, word
 
