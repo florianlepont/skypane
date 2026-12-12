@@ -74,3 +74,44 @@ def test_the_airline_rows_are_told_apart_by_a_hairline_and_not_by_a_tint(new_con
     assert len(rows) >= 4, rows
     assert {row["bg"] for row in rows} == {"rgba(0, 0, 0, 0)"}, rows
     assert {row["rule"] for row in rows} == {"1px"}, rows
+
+
+_TODO = """() => ({
+  groups: [...document.querySelectorAll('.airlines-table:not(.airlines-table--gaps) > tbody.airline-group')]
+    .filter(g => g.getClientRects().length > 0).map(g => ({
+      name: g.querySelector('.airlines-name').textContent.trim(),
+      badge: (g.querySelector('.airlines-todo') || {textContent: ''}).textContent.trim(),
+      ask: !!g.querySelector('.airlines-ask .airlines-act-gate')}))
+})"""
+
+
+def test_the_console_lists_every_airline_to_illustrate_in_one_list(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        found = page.evaluate(_TODO)
+        assert page.locator("#airlines-missing").count() == 0
+    by_name = {group["name"]: group for group in found["groups"]}
+    # An airline with no picture and no sighting is a row of the list with its one action.
+    assert by_name["Lufthansa"]["badge"] == "1 to illustrate" and by_name["Lufthansa"]["ask"], by_name
+    # An airline with pictures keeps its row and says how many types still need one.
+    assert by_name["Transavia France"]["badge"] == "1 to illustrate", by_name
+    assert not by_name["Transavia France"]["ask"], by_name
+    # An airline with all its pictures has no badge.
+    assert not by_name["Air France"]["badge"], by_name
+
+
+def test_the_to_illustrate_filter_keeps_only_those_rows(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        page.locator(".filter-chip", has_text="To illustrate").click()
+        page.wait_for_function(
+            "() => ![...document.querySelectorAll('tbody.airline-group')].some("
+            "g => !g.hidden && !g.querySelector('.airlines-todo'))", timeout=10000)
+        shown = page.evaluate(_TODO)["groups"]
+    assert shown and all(group["badge"] for group in shown), shown
+
+
+def test_the_phone_lists_the_same_rows_without_a_separate_section(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
+        found = page.evaluate(_TODO)
+        assert page.locator("#airlines-missing").count() == 0
+    asking = [group for group in found["groups"] if group["ask"]]
+    assert asking and all(group["badge"] for group in asking), found

@@ -64,8 +64,9 @@ def test_the_resolve_dialog_buttons_are_shared_buttons(
     try:
         _login(page, server.base_url())
         page.goto(server.url("/airlines/manage"))
-        row = page.locator(".airlines-missing__airline", has_text="Totally Novel Airline")
-        row.locator(".airlines-missing__add").click()
+        row = page.locator(
+            "table:not(.airlines-table--gaps) tbody.airline-group", has_text="Totally Novel Airline")
+        row.locator(".airlines-ask .airlines-act").click()
         page.locator("#panel-lookup-dialog[open]").wait_for(state="visible")
         page.wait_for_function(
             animation_settle.SETTLED, timeout=15000)

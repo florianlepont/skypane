@@ -237,6 +237,8 @@ _UNCHANGED_IN_FRENCH = frozenset({
     "display.redraw_period_unit_h",
     # "SkyPane build <id>" is the same in French: build is the word support asks for.
     "account.build_line",
+    # "Wi-Fi" is the French word too, for the Frame settings group heading.
+    "wifi_change.group",
     # "application" and "secret" are the French words too, in the stage names of a frame write.
     "admin_prepare.region_app", "admin_prepare.region_secret",
 })

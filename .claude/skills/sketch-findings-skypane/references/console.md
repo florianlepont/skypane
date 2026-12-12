@@ -239,7 +239,7 @@ airline with no picture shows a dashed empty frame.
 ### Dashed slot
 
 Where a type can take a picture, a dashed 44 by 26px slot on the tint holds the add-picture button
-(`.airlines-missing__slot` in the missing-pictures section). The dashed edge is `--console-line-strong`.
+(`.airlines-missing__slot` on the Components sample). The dashed edge is `--console-line-strong`.
 
 ### Toast
 
@@ -297,7 +297,7 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Question dialog.** The install confirmation the script builds is a compact dialog like the others (400px, 16px title,
   30px buttons at the right, Cancel then the action); the script attaches it inside the page shell so the Console
   styles reach it.
-- **Pending and retired frames.** An "Identity" key-value section (Pairing ID, copyable; or Former owner and Retired on)
+- **Pending and retired frames.** A frame that is not paired is named by its MAC address (list row, page title and dialogs). An "Identity" key-value section (the identifiers first, in the order of a live frame's: Pairing ID, MAC address and Label ID, copyable, the label saying "Not printed yet" until one exists; for a retired frame the former Frame ID, MAC address and Label ID, then Former owner and Retired on)
   sits above the one action, drawn as an explanation and a 30px button at the right on the same left edge; the action
   row's own title is not drawn because the heading and the button already say it.
 - **Release policy page.** The way back is the sidebar (the back link is hidden), the hardware-type strip is compact, a

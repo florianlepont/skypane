@@ -3122,6 +3122,24 @@ a.row-action {
   margin: 0;
 }
 
+/* Change Wi-Fi: each action row is a one-button form filling the row; the
+ * request's explanation wraps, and Cancel is centred. */
+.wifi-change .row > .wifi-change__form {
+  display: flex;
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.wifi-change__status .row__detail {
+  white-space: normal;
+}
+
+.group .wifi-change__cancel .row__main {
+  justify-content: center;
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+
 .group .co-manager__email {
   overflow-wrap: anywhere;
 }

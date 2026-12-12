@@ -21,7 +21,8 @@ or a hash link, so the page works with scripts blocked.
 from typing import NamedTuple
 
 from companion import i18n, layout
-from companion.pages import co_managers_card, frame_name_page, update_settings_page
+from companion.pages import (
+    co_managers_card, frame_name_page, update_settings_page, wifi_change_card)
 from companion.ui import components as ui_components, groups as ui_groups
 from companion.ui.base import escape_html, icon_html
 
@@ -149,9 +150,10 @@ def _back_link_html():
             escape_html(i18n.t(_BACK_TEXT))))
 
 
-def render(view, facts):
+def render(view, facts, wifi=None):
     """The page body for one frame's `view` and update `facts`
-    (`firmware_frames.frame_update_for`)."""
+    (`firmware_frames.frame_update_for`), with its Wi-Fi group when `wifi`
+    (`wifi_change_card.View`) is given."""
     title = i18n.t(TITLE_TEXT)
     title_html = _back_link_html() + '<h1 class="page-title">%s</h1>' % escape_html(title)
     path = update_settings_page.frame_path
@@ -164,6 +166,7 @@ def render(view, facts):
             facts, path(view.device_id, update_settings_page.ACCEPT_ROUTE),
             path(view.device_id, update_settings_page.CANCEL_ROUTE))
         + _frame_group(view)
+        + wifi_change_card.group_html(wifi)
         + _access_group(view)
         + update_settings_page.updates_group_html(
             facts, path(view.device_id, update_settings_page.MODE_ROUTE))

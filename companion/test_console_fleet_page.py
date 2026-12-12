@@ -98,8 +98,10 @@ def test_the_frame_list_holds_every_frame_and_the_pages_of_the_others(fleet):
     pending = rows[seed.pending_id]
     # Its code was issued 20 minutes ago (the expiry minus the fixed code lifetime).
     assert "Code shown 20m ago" in pending and "dot--hollow" in pending
-    assert fx.MAC_PENDING not in page
+    # A frame that is not paired is named by its MAC address, in its row and nowhere else.
+    assert fx.MAC_PENDING in pending and _text(pending).count(fx.MAC_PENDING) == 1
     retired = rows[seed.retired_id]
+    assert fx.MAC_RETIRED in retired
     assert re.search(
         r"%s \u00b7 Retired \d{1,2} \S+" % re.escape(fx.OWNER_EMAIL), _text(retired))
     assert "/devices/" not in retired
@@ -312,7 +314,7 @@ def test_french_rendering_uses_the_console_terms(fleet):
                  "Tous les cadres (4)", "En service", "Retirés", "Cadre",
                  "Laisser retiré", "Réinitialiser les paramètres",
                  "Supprimer l’historique", "Réglages d’usine…", "Renommer Kitchen",
-                 "Retiré le ", "Nouveau cadre"):
+                 "Retiré le ", fx.MAC_PENDING, fx.MAC_RETIRED):
         assert term in page, term
     assert "Pair frame" not in page and "Code shown" not in page
     assert "Other frames" not in page and "Autres cadres" not in page
@@ -331,13 +333,14 @@ def test_a_long_frame_name_is_escaped_into_the_row_and_dialog_titles(fleet):
     assert "<i>x</i>" not in page and "&lt;i&gt;x&lt;/i&gt;" in page
 
 
-def test_every_frame_page_has_the_four_frame_options_in_order(fleet):
+def test_every_frame_page_has_the_five_frame_options_in_order(fleet):
     server, seed, cookie = fleet
     for frame_id in (seed.owned_id, seed.live_id):
         _status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % frame_id)
         section = page.split('id="fleet-section-options"', 1)[1].split("</section>", 1)[0]
         keys = re.findall(r'<span class="row__label">([^<]*)</span>', section)
-        assert keys == ["Reset settings", "Delete history", "Label", "Factory reset"]
+        assert keys == [
+            "Change Wi-Fi", "Reset settings", "Delete history", "Label", "Factory reset"]
         # The label button posts to the entry point and opens the label in a new tab.
         form = re.search(r'<form method="post" action="([^"]*)" target="_blank"[^>]*>(.*?)</form>',
                          section, re.S)

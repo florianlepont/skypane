@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The setup hint screen (the one left after a setup window closed with no
+network saved) agrees between the server and the firmware, on both panels:
+
+- the committed `firmware/main/setup_hint_mask*.h` are byte-for-byte what
+  `firmware/tools/gen_fault_screen.py --screen setup-hint` writes now
+  (regenerate in the CI container, python:3.14 with libraqm, never by hand);
+- the flat canvas the mask is cut from holds two colours only;
+- the firmware render, compiled on the host, has white exactly where the
+  flat canvas has ink.
+"""
+import importlib.util
+import os
+import shutil
+import subprocess
+
+import pytest
+
+from server.plane.render import style
+from server.plane.render.giant import setup_screen
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(HERE)
+FW_MAIN = os.path.join(REPO_ROOT, "firmware", "main")
+GEN_SCRIPT_PATH = os.path.join(REPO_ROOT, "firmware", "tools", "gen_fault_screen.py")
+TEST_C = os.path.join(REPO_ROOT, "firmware", "tests", "test_setup_hint.c")
+
+PANELS = {"1200x1600": (1200, 1600), "800x480": (800, 480)}
+
+
+def _load_gen():
+    spec = importlib.util.spec_from_file_location("gen_fault_screen", GEN_SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("panel", sorted(PANELS))
+def test_hint_header_matches_generator_output(panel):
+    gen = _load_gen()
+    with open(gen._header_path("setup-hint", panel), encoding="utf-8") as f:
+        assert f.read() == gen.render_header_text("setup-hint", panel), (
+            "regenerate with firmware/tools/gen_fault_screen.py --screen setup-hint "
+            "--panel %s in the CI container" % panel)
+
+
+@pytest.mark.parametrize("panel", sorted(PANELS))
+def test_hint_flat_canvas_has_two_colours(panel):
+    canvas = setup_screen.build_setup_hint(PANELS[panel], flat=True)
+    used = {idx for _count, idx in canvas.getcolors()}
+    assert used == {style.DIMMED_FIELD_IDX, style.DIMMED_INK}
+
+
+@pytest.mark.parametrize("panel", sorted(PANELS))
+def test_firmware_render_inks_where_the_server_does(tmp_path, panel):
+    cc = shutil.which("cc") or shutil.which("gcc")
+    assert cc, "a host C compiler is required for the setup hint cross-check"
+    exe = tmp_path / ("tsh_" + panel)
+    defines = ["-DCONFIG_FP_PANEL_7IN3E=1"] if panel == "800x480" else []
+    subprocess.run(
+        [cc, "-Wall", "-Wextra", "-Werror", "-std=c11", *defines,
+         os.path.join(FW_MAIN, "setup_hint.c"), os.path.join(FW_MAIN, "hold_screen.c"),
+         os.path.join(FW_MAIN, "fault_screen.c"), TEST_C, "-o", str(exe)],
+        check=True)
+    out = tmp_path / ("hint_" + panel + ".bin")
+    subprocess.run([str(exe), "--dump", str(out)], check=True)
+    data = out.read_bytes()
+    w, h = PANELS[panel]
+    flat = setup_screen.build_setup_hint((w, h), flat=True)
+    px = flat.load()
+    row_bytes = w // 2
+    for y in range(0, h, 3):
+        for x in range(0, w, 3):
+            if px[x, y] == style.DIMMED_INK:
+                byte = data[y * row_bytes + x // 2]
+                nib = byte >> 4 if x % 2 == 0 else byte & 0x0F
+                assert nib == 0x1, (panel, x, y)

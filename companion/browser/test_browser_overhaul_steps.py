@@ -28,12 +28,12 @@ pytestmark = pytest.mark.browser
 MAP_READY = "() => document.documentElement.classList.contains('map-ready')"
 MAP_TILES = "() => document.querySelectorAll('#place-map .leaflet-tile-loaded').length >= 1"
 
-# Measured counts, asserted exactly. Targets are in the design record. A8 includes a scroll
-# past the missing-illustrations list, which sits above the airline table. U4c scrolls to the
+# Measured counts, asserted exactly. Targets are in the design record. A8 needs no scroll: the
+# airline rows start at the top of the page, U4c scrolls to the
 # refresh interval once more now that the frame page carries a fourth State tile (Flight data).
 MEASURED = {
     "U4a": 4, "U4b": 4, "U4c": 4, "L1": 4, "L1-pin": 5, "L2": 4, "L3": 5, "L4": 3,
-    "S1": 2, "S2": 2, "A7": 1, "A8": 6, "A9": 4, "V1-phone": 1, "V1-desktop": 1}
+    "S1": 2, "S2": 2, "A7": 1, "A8": 5, "A9": 4, "V1-phone": 1, "V1-desktop": 1}
 _OFFSCREEN = (
     "el => { const r = el.getBoundingClientRect();"
     " return r.top < 0 || r.bottom > window.innerHeight; }")

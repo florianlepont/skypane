@@ -127,6 +127,18 @@ menu "SkyPane"
             release notes in hardware/WAKE-ENERGY.md record when a board
             turns it on.
 
+    config SKYPANE_SETUP_KEY_HOLD_MS
+        int "How long a key is held to open Wi-Fi setup (milliseconds)"
+        range 2000 10000
+        default 5000
+        help
+            Any of the three keys (FP_PIN_KEY0..2, A, B and C on the
+            enclosure) held this long opens the Wi-Fi setup access point; a
+            shorter press is an ordinary early poll. Counted from the start
+            of the wake the key caused, so the boot time is part of it. The
+            keys wake the frame from deep sleep (EXT1, active low, RTC
+            pull-ups held during sleep), so they must be RTC GPIOs.
+
     choice SKYPANE_PANEL_WAIT
         prompt "How the processor waits while the panel draws"
         default SKYPANE_PANEL_WAIT_POLL

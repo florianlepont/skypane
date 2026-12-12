@@ -92,6 +92,7 @@ DEFAULT_PREVIEW_PATH = os.path.join(
 
 UPDATING_HEADER_PATH = os.path.join(HERE, "..", "main", "updating_screen_mask.h")
 SETUP_HEADER_PATH = os.path.join(HERE, "..", "main", "setup_screen_mask.h")
+SETUP_HINT_HEADER_PATH = os.path.join(HERE, "..", "main", "setup_hint_mask.h")
 SETUP_LAYOUT_HEADER_PATH = os.path.join(HERE, "..", "main", "setup_screen_layout.h")
 # Deliberately outside the repo tree (the system temp dir), unlike the
 # no-connection preview's historical path above - this screen's own
@@ -158,6 +159,18 @@ _SCREENS = {
         "regen_suffix": " --screen setup",
         "default_preview_path": os.path.join(
             tempfile.gettempdir(), "skypane-setup-preview.png"),
+    },
+    "setup-hint": {
+        "flat_canvas_fn": lambda size: setup_screen.build_setup_hint(size, flat=True),
+        "preview_canvas_fn": lambda size: setup_screen.build_setup_hint(size),
+        "header_path": SETUP_HINT_HEADER_PATH,
+        "include_guard": "FP_SETUP_HINT_SCREEN_MASK_H",
+        "macro_prefix": "FP_SETUP_HINT_MASK_",
+        "bits_symbol": "fp_setup_hint_mask_bits",
+        "source_comment": "server/plane/render/giant/setup_screen.py build_setup_hint(flat=True)",
+        "regen_suffix": " --screen setup-hint",
+        "default_preview_path": os.path.join(
+            tempfile.gettempdir(), "skypane-setup-hint-preview.png"),
     },
 }
 

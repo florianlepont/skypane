@@ -235,7 +235,7 @@ def test_the_factory_reset_row_of_a_frame_page_opens_the_reset_page_with_that_fr
     assert rig.page.goto(rig.server.url("/fleet")).ok
     assert rig.page.get_by_role("link", name="Reset a frame").count() == 0
     rig.page.goto(rig.server.url("/fleet?frame=%s" % frame_id))
-    rig.page.locator(".fleet-option__button").nth(3).click()
+    rig.page.locator(".fleet-option__button").nth(4).click()
     rig.page.get_by_role("link", name="Continue with the USB cable").click()
     rig.page.wait_for_selector('#prepare[data-intent="reset"]')
     fp.wait_state(rig.page, "idle")

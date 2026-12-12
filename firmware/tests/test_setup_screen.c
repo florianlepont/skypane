@@ -28,6 +28,36 @@
 #include "../main/setup_screen_mask.h"
 #endif
 
+static uint32_t s_seq;
+static uint32_t counting_rand(void)
+{
+    return s_seq++ * 0x9E3779B9u;
+}
+static uint32_t stuck_rand(void)
+{
+    return 0xFFFFFFFFu; /* every byte past the alphabet's last multiple */
+}
+
+static void pass_make_cases(void)
+{
+    char pass[9];
+    s_seq = 1;
+    for (int i = 0; i < 200; i++) {
+        assert(fp_setup_pass_make(pass, counting_rand));
+        assert(fp_setup_pass_valid(pass));
+    }
+    char a[9], b[9];
+    s_seq = 7;
+    assert(fp_setup_pass_make(a, counting_rand));
+    assert(fp_setup_pass_make(b, counting_rand));
+    assert(strcmp(a, b) != 0);
+    strcpy(pass, "XXXXXXXX");
+    assert(!fp_setup_pass_make(pass, stuck_rand));
+    assert(pass[0] == 0);
+    assert(!fp_setup_pass_make(pass, NULL));
+    assert(!fp_setup_pass_make(NULL, counting_rand));
+}
+
 static void validation_cases(void)
 {
     assert(fp_setup_ssid_suffix_valid("A1B2"));
@@ -136,6 +166,7 @@ int main(int argc, char **argv)
     uint8_t *setup = malloc(FP_FAULT_SCREEN_BYTES);
     assert(hold && setup);
     validation_cases();
+    pass_make_cases();
     payload_cases();
     render_cases(hold, setup);
     if (argc == 4 && strcmp(argv[1], "--dump") == 0) {

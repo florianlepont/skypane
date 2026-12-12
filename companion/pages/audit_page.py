@@ -105,6 +105,10 @@ ACTION_LABELS = {
         "admin_lifecycle.action_device_co_manager_add", "Co-manager added"),
     "device.co_manager_remove": i18n.msg(
         "admin_lifecycle.action_device_co_manager_remove", "Co-manager removed"),
+    "device.wifi_change_request": i18n.msg(
+        "admin_lifecycle.action_device_wifi_change_request", "Wi-Fi change requested"),
+    "device.wifi_change_cancel": i18n.msg(
+        "admin_lifecycle.action_device_wifi_change_cancel", "Wi-Fi change cancelled"),
     "device.history_archive": i18n.msg(
         "admin_lifecycle.action_device_history_archive", "History archived"),
     "device.history_export": i18n.msg(

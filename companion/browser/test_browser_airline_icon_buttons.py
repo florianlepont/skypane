@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the icon-only add and change picture buttons of the airline editor: a 44px
 square named for the airline and the family, a tooltip on hover and keyboard focus, the same button in
-the missing illustrations section, and a type card that is shorter on a phone than a text button made
+the airlines to illustrate, and a type card that is shorter on a phone than a text button made
 it, in English and French, light and dark."""
 from datetime import datetime, timedelta, timezone
 
@@ -148,13 +148,13 @@ def test_a_type_card_without_a_picture_is_shorter_than_a_text_button_made_it(new
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("viewport", (VIEWPORT_DESKTOP, VIEWPORT_PHONE), ids=("1280", "390"))
-def test_the_missing_illustrations_rows_use_the_same_icon_button(
+def test_the_choose_type_buttons_use_the_same_icon_button(
         new_context, server, viewport, lang):
     context, page = _open(new_context, server, viewport, lang)
     try:
-        section = page.locator("#airlines-missing")
-        section.scroll_into_view_if_needed()
-        buttons = section.locator("button.airlines-act--icon")
+        section = page.locator("table:not(.airlines-table--gaps) tbody.airline-group:has(.airlines-ask)")
+        section.first.scroll_into_view_if_needed()
+        buttons = section.locator(".airlines-ask button.airlines-act--icon:visible")
         assert buttons.count() > 0
         first = buttons.first
         floor = tap_floor(page, 44)
@@ -165,6 +165,6 @@ def test_the_missing_illustrations_rows_use_the_same_icon_button(
         if viewport is VIEWPORT_DESKTOP:
             first.hover()
             assert _tip(first) == ADD[lang]
-        assert "+ Illustration" not in section.inner_text()
+        assert "+ Illustration" not in section.first.inner_text()
     finally:
         context.close()

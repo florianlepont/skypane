@@ -2028,3 +2028,45 @@ diagnostics card reads. All header values are in
   `-dev-int_`, `-dev-brow`); the five names stay distinct.
 - The EE02 hardware type was not captured on the bench; the live frame's first
   check-ins after the release are its capture.
+
+## Self-test spike on both boards (2026-12-11)
+
+Board types: a 7.3-inch EE04 test frame and a second EE04 under assembly. The
+13.3-inch EE02 was not on the bench. The live frame was not connected to the
+cable at any time. A throwaway instrumented image, signed with a bench key,
+was flashed by cable to both EE04 boards; the sources and builds stay outside
+the repository.
+
+### Same-port read (EE04)
+
+| Case | Result |
+|------|--------|
+| Restart from the page, DTR and RTS deasserted | Same port object reopened in 3 to 4 ms; first byte 5 ms, board line 243 ms, first complete block 4291 ms |
+| Restart from the page, DTR and RTS untouched | Port reopened, zero bytes received (six runs of six) |
+| Reopen after a replug or deep sleep | Old object fails; a `getPorts()` entry matched by vendor and product opens; port back 20.4 s after loss |
+
+### Battery (EE04, spread of 20 readings)
+
+| Series | Spread (mV) | Mean (mV) |
+|--------|-------------|-----------|
+| Cell connected, USB, test frame | 14 to 18 (160 on the first boot) | 4101 to 4108 |
+| Cell connected, USB, second board | 14 to 26 (three boots at 70 to 254) | 4163 to 4188 |
+| No cell, USB, second board | 1176 to 1312 (3994 on the first boot) | 3868 to 3899 |
+
+### Display and Wi-Fi (EE04)
+
+| Check | Result |
+|-------|--------|
+| Panel flex connected | Init return 0 in 244 ms, busy line 1 before and after, on twelve boots |
+| Panel flex unplugged | Init never returned; the board restarted repeatedly at boot 1 (eight restarts in one session) |
+| Wi-Fi scan | 2491 to 2500 ms, 9 to 16 networks, strongest between -55 and -61 dBm |
+| Longest print call, page closed | 475 to 550 microseconds |
+
+### Not verified in this session
+
+- Every EE02 measurement: no EE02 was available.
+- USB behaviour with an updated, in-service frame.
+- A reader that opens late in an awake window; the longest print call with the page open.
+- A partly discharged cell; whether the unplugged-panel restart is a watchdog.
+- Deviation: the second EE04 stood in for the spare EE02 of the plan.
+

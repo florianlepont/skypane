@@ -71,6 +71,27 @@
      FP_WAKE_STAGE_WIFI_S + FP_WAKE_STAGE_OTA_S + \
      FP_WAKE_STAGE_DOWNLOAD_S + FP_WAKE_STAGE_BLIT_S)
 
+/* A setup wake (wifi_setup.h) re-arms the budget when its session opens,
+ * counted from that moment, so the failed join before it is not stacked
+ * here: the panel-guard spacing wait and the setup-screen blit, bringing
+ * the access point up (driver start and one scan), the window itself
+ * (setup_gate.h FP_SETUP_WINDOW_S, passed in as window_s), then the
+ * linger that lets the done page load and the stop, and, when nothing
+ * was saved, the blit of the hint screen that replaces the QR code (the
+ * refresh spacing has long passed by then). The network typed on
+ * the page is tested on the next wake, a normal one under the normal
+ * budget, so no join stage belongs here. */
+#define FP_WAKE_STAGE_AP_UP_S   15u
+#define FP_WAKE_STAGE_AP_DOWN_S 10u
+#define FP_WAKE_SETUP_WORST_CASE_S(guard_wait_s, window_s) \
+    ((guard_wait_s) + FP_WAKE_STAGE_BLIT_S + FP_WAKE_STAGE_AP_UP_S + \
+     (window_s) + FP_WAKE_STAGE_AP_DOWN_S + FP_WAKE_STAGE_BLIT_S)
+/* The budget a setup session re-arms: its worst case plus a margin. */
+#define FP_WAKE_SETUP_MARGIN_S 30u
+#define FP_WAKE_SETUP_BUDGET_S(guard_wait_s, window_s) \
+    (FP_WAKE_SETUP_WORST_CASE_S(guard_wait_s, window_s) + \
+     FP_WAKE_SETUP_MARGIN_S)
+
 /* True iff now_us is at or past start_us + budget_s worth of
  * microseconds - i.e. the whole-wake budget has expired. now_us before
  * start_us (a clock that has not advanced) is never expired. A zero

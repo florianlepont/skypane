@@ -102,7 +102,7 @@ if _SCRIPT_DIR not in sys.path:
 
 from server import (
     device_config, device_dirs, fleet_db, fleet_ops, hardware,
-    history_db, image_container, state_store, update_settings,
+    history_db, image_container, state_store, update_settings, wifi_setup_request,
 )
 from server.firmware import offer_policy
 from server.firmware import registry as firmware_registry
@@ -1129,7 +1129,7 @@ class Handler(BaseHTTPRequestHandler):
             offer = None
         image_path = "/img/%s/%s.bin" % (ctx.device_id, digest)
         _record_device_health(ctx.state_dir, self.headers, battery_mv)
-        return self.send_json(200, {
+        body = {
             "image_url": "%s://%s%s" % (
                 self.args.image_url_scheme, host, image_path),
             "image_hash": "sha256:" + digest,
@@ -1160,7 +1160,14 @@ class Handler(BaseHTTPRequestHandler):
             # The bring-up LED toggle, from the device's own
             # device_config.json (server/device_config.py).
             "led_enabled": read_led_enabled(ctx.state_dir),
-        })
+        }
+        # The site's "Change Wi-Fi" request, sent once and only to a
+        # firmware that can open its setup page; the key is absent
+        # otherwise, so older firmware sees the answer it always did.
+        if wifi_setup_request.take(
+                ctx.state_dir, parse_fw_version_header(self.headers.get("X-Fw-Version"))):
+            body["wifi_setup"] = True
+        return self.send_json(200, body)
 
     def _serve_firmware_image(self, sha256):
         """Stream firmware/<sha>.bin for a `sha256` that is both a

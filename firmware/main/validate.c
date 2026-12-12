@@ -123,6 +123,11 @@ bool fp_led_enabled_resolve(bool is_bool, bool value)
     return !is_bool || value;
 }
 
+bool fp_wifi_setup_resolve(bool is_bool, bool value)
+{
+    return is_bool && value;
+}
+
 fp_download_verdict_t fp_download_verdict(int http_status, uint32_t got,
                                           uint32_t expected_len, bool oversize,
                                           const char *computed_hash,

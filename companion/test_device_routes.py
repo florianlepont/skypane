@@ -65,6 +65,8 @@ EXPECTED_DEVICE_SCOPED = {
     ("POST", "/update-settings/mode"),
     ("POST", "/update-settings/accept"),
     ("POST", "/update-settings/cancel"),
+    ("POST", "/wifi-change"),
+    ("POST", "/wifi-change/cancel"),
 }
 
 # One concrete request path per expected entry.
@@ -87,7 +89,7 @@ def _spec_of(route):
 class TestPrefixMatching:
     def test_flagged_routes_equal_the_explicit_list(self):
         flagged = {(r.method, _spec_of(r)) for r in routes.ROUTES if r.device_scoped}
-        assert len(EXPECTED_DEVICE_SCOPED) == 49
+        assert len(EXPECTED_DEVICE_SCOPED) == 51
         assert flagged == EXPECTED_DEVICE_SCOPED
 
     @pytest.mark.parametrize("method,spec", sorted(EXPECTED_DEVICE_SCOPED, key=str))
