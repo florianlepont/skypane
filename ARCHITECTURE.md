@@ -92,7 +92,33 @@ time by `firmware/main/panel_driver.h`.
    whole-wake budget (`firmware/main/wake_deadline.c`) and the task watchdog,
    and reads the battery before Wi-Fi starts. A previous wake that ended in a
    panic, watchdog reset or brownout goes straight to a failure sleep without
-   starting the radio (step `reset`).
+   starting the radio (step `reset`). One call follows the battery read:
+   `fp_selftest_run_if_first_start()` (`firmware/main/selftest.c`), the
+   first-start self-test. Its first statement compares the boot counter with 1
+   and returns, so a normal wake, including one of a frame updated over the
+   air, pays one integer compare and does no flash read, ADC read, radio use or
+   panel call for it (`firmware/tests/check_selftest_normal_wake.sh` fails the
+   build if that ever stops being true). Only on boot 1, with the request key
+   `selftest_req` present in the `secret` partition (written there by the
+   frame preparation, read-only for the firmware) and the done key
+   `selftest_done` absent from the default `nvs` partition, does it run: a
+   series of battery readings before the radio starts, one Wi-Fi scan that
+   counts networks and reads no name, and one display check. The display check
+   is the same on both boards, with two outcomes (ok or failed): it makes
+   contact with the panel without drawing and reads the busy line. On the 7.3"
+   board the driver's init waits on the busy line itself; on the 13.3" board
+   the init writes its register sequence over a write-only bus and never waits
+   on the busy line, so a probe added to that driver (power on, wait, power off,
+   wait; called from the self-test only) is what shows the panel answered. The
+   run is recorded in `selftest_done`, then a fixed block of lines is printed
+   on the USB console every two seconds for about twelve seconds, and the wake
+   carries on. The frame only prints; it never listens on the port. A power
+   loss during the run leaves the boot counter past 1 and no result, so the
+   page offers to run it again. A frame without the request key prints nothing
+   and behaves as before. The constants of each board (battery range, spread
+   limit, sample count, display timeout) live in
+   `firmware/main/selftest_format.c`; the 13.3" ones are unmeasured defaults,
+   covered by host tests only.
 2. Connect Wi-Fi (`firmware/main/wifi.c`), 15-second timeout. Failure here is
    logged as `poll fail step=wifi` and the whole cycle counts as a failure.
    The join order comes from `fp_net_plan()` (`firmware/main/creds.h`): a
