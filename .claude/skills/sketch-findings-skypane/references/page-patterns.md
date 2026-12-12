@@ -408,7 +408,12 @@ dot that is never the only cue) and its muted line, an optional Details link and
 the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
 no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
 under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
-A pending frame's screen is the title, then one row: the Pair frame action with "Ready to pair" as its line. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
+A pending frame's screen follows a live frame's order: the title, Identity (Console only: Pairing ID, MAC
+address, Label ID with a quiet 30px "Print" button after the id, `.fleet-label-print`, when the frame has a
+label), State (Hardware by its short name, Software and Battery from the preparation record when the frame
+was prepared from the console, First contact with an 8px amber dot and Waiting / Enrolled, green once Seen),
+then the Pair frame action with "Ready to pair" as its line. The Prepare a frame finished panel shows the
+same Battery and First contact rows. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
 (`.system-list`, `pages/system_list.py`, one native `details` row per tile, in the tiles' order, with the app's
@@ -652,11 +657,11 @@ port." title and the explanation sentence under it, every control disabled and n
 panel is headed "Frame ready" with a check badge, then a `dl.prepare-facts` of two rows: Battery (the
 recorded pack, hidden when there is none, as on the Reset page) and First contact (an 8px amber dot and
 "Waiting", then Enrolled, Seen with the firmware version, Paired, the dot green once seen or paired) that the
-script polls every five seconds for about ten minutes; under them a `.text-hint` says the frame will appear in
-Fleet under "Waiting to be paired" at its first connection, then, 16px below, an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
+script polls every five seconds for about ten minutes, then, 16px below, an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
 "Prepare the next frame" button, which returns to step 2 for the next frame on the same cable (the
 hardware type and release stay chosen; the address, alert, status, terminal and finished panel are
-cleared). A secondary "Back to the fleet" link follows them (also on the Reset a frame page) so the page is never a dead end. A frame with no stored wake interval reads out the deployed cadence with the Default tag ("30 s" when it is under a minute) instead of a dash.
+cleared). A secondary "Open in Fleet" link follows them (also on the Reset a frame page): the script points it at
+the frame's own Fleet page (`/fleet?frame=<id>`, from the commit answer's `frame_id`), so the page is never a dead end. A frame with no stored wake interval reads out the deployed cadence with the Default tag ("30 s" when it is under a minute) instead of a dash.
 
 **Progress of a write.** From the first byte written to the registration, step 3 shows only the progress block
 (`#prepare-progress-block`, in the Prepare and Reset steps alike) and the rest of the step gives way to it: a stage

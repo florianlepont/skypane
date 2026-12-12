@@ -176,6 +176,9 @@ def test_steps_follow_the_flow(start):
     assert _text(page, "#prepare-done-title") == "Frame ready"
     assert page.locator("#prepare-label-link").is_visible()
     assert page.locator("#prepare-another").is_visible()
+    # Open in Fleet goes to the frame's own Fleet page.
+    assert re.fullmatch(r"/fleet\?frame=p_[0-9a-f]+",
+                        page.locator("#prepare-open-in-fleet").get_attribute("href"))
 
 
 def test_back_returns_to_the_previous_step_and_the_flow_runs_again(start):

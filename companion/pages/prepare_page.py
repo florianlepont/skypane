@@ -110,7 +110,8 @@ _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
 _BACK = i18n.msg("admin_prepare.back", "Back")
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare the next frame")
-_TO_FLEET = i18n.msg("admin_prepare.to_fleet", "Back to the fleet")
+_OPEN_IN_FLEET = i18n.msg("admin_prepare.open_in_fleet", "Open in Fleet")
+OPEN_IN_FLEET_ID = "prepare-open-in-fleet"
 _DETAILS = i18n.msg("admin_prepare.details", "Details for support")
 _NOSCRIPT = i18n.msg(
     "admin_prepare.noscript",
@@ -126,13 +127,11 @@ _ADDRESS_MISSING = i18n.msg(
     "(SKYPANE_DEVICE_BASE_URL) and restarts the companion.")
 _DONE_TITLE = i18n.msg("admin_prepare.done_title", "Frame ready")
 _DONE_PACK = i18n.msg("admin_prepare.done_pack", "Battery")
+DONE_PACK = _DONE_PACK
 _LABEL_LINK = i18n.msg("admin_prepare.label_link", "Print the label")
 _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
+CONTACT_LABEL = _CONTACT_LABEL
 _CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Waiting")
-_DONE_FLEET_HINT = i18n.msg(
-    "admin_prepare.done_fleet_hint",
-    "It will appear in Fleet, under \u201cWaiting to be paired\u201d, at its first "
-    "connection.")
 # A short name per hardware type for the line step 1 collapses to; a type
 # missing here is named by its hardware label.
 _TYPE_SHORT_NAMES = {
@@ -349,8 +348,39 @@ def _type_text(labels, packs, key):
 
 
 def _short_name(labels, key):
+    return type_short_name(key, labels[key])
+
+
+def type_short_name(key, label):
+    """The short name of hardware type `key` in the visitor's language, else
+    `label` (its hardware label)."""
     short = _TYPE_SHORT_NAMES.get(key)
-    return i18n.t(short) if short is not None else labels[key]
+    return i18n.t(short) if short is not None else label
+
+
+def version_text(release):
+    """A release tag as people read it: the tag without its `fw-v` prefix."""
+    return release[len("fw-v"):] if release.startswith("fw-v") else release
+
+
+def pack_text(mah):
+    """A pack capacity in the visitor's language, digits grouped: "10,000 mAh"."""
+    separator = "".join(c for c in i18n.t(_SCRIPT_TEXTS["number_sample"]) if not c.isdigit())
+    return i18n.t(_SCRIPT_TEXTS["pack_value"]) % "{:,}".format(mah).replace(",", separator)
+
+
+def contact_text(state, firmware=""):
+    """The words of a first-contact state (waiting, enrolled, seen, paired)."""
+    if state == "seen":
+        return (i18n.t(_SCRIPT_TEXTS["contact_seen_firmware"]) % firmware if firmware
+                else i18n.t(_SCRIPT_TEXTS["contact_seen"]))
+    key = {"enrolled": "contact_enrolled", "paired": "contact_paired"}.get(state)
+    return i18n.t(_SCRIPT_TEXTS[key]) if key else i18n.t(_CONTACT_NOT_YET)
+
+
+def contact_dot_class(state):
+    """The status dot of a first-contact state: green once seen or paired."""
+    return "dot--ok" if state in ("seen", "paired") else "dot--warn"
 
 
 def _type_options(flashable, labels, packs):
@@ -570,14 +600,15 @@ def address_error_html():
 def done_html(title=_DONE_TITLE):
     """The panel the script reveals once a frame is registered: the title, two
     rows (the recorded pack, hidden when there is none, and the first contact,
-    which the script updates), where the frame appears in Fleet, then the
-    label and next-frame buttons."""
+    which the script updates), then Print the label, Prepare the next frame
+    and Open in Fleet (the script points it at the frame's own page)."""
     label = ui_components.button_html(
         i18n.t(_LABEL_LINK), "primary", href="#",
         attrs=' id="%s" target="_blank" rel="noopener" hidden' % LABEL_LINK_ID)
     another = ui_components.button_html(
         i18n.t(_ANOTHER), "secondary", attrs=' id="%s"' % ANOTHER_ID)
-    to_fleet = ui_components.button_html(i18n.t(_TO_FLEET), "secondary", href="/fleet")
+    to_fleet = ui_components.button_html(
+        i18n.t(_OPEN_IN_FLEET), "secondary", href="/fleet", attrs=' id="%s"' % OPEN_IN_FLEET_ID)
     pack = _fact_row(_DONE_PACK, '<span id="%s-pack"></span>' % DONE_ID, DONE_ID + "-pack-row")
     contact = _fact_row(_CONTACT_LABEL, (
         '<i class="dot dot--warn" id="%s" aria-hidden="true"></i>'
@@ -587,11 +618,10 @@ def done_html(title=_DONE_TITLE):
         '<section class="prepare-done" id="%s" aria-labelledby="%s-title" hidden>'
         '<div class="prepare-done__head">%s<h2 class="pair-step__title" id="%s-title">%s</h2></div>'
         '<dl class="prepare-facts prepare-done__facts">%s%s</dl>'
-        '<p class="text-hint">%s</p>'
         '<div class="prepare-actions prepare-done__actions">%s%s%s</div></section>'
     ) % (
         DONE_ID, DONE_ID, _badge_html() % ("", icon_html("icon-check", 16)),
-        DONE_ID, _t(title), pack, contact, _t(_DONE_FLEET_HINT),
+        DONE_ID, _t(title), pack, contact,
         label, another, to_fleet)
 
 

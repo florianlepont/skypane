@@ -427,3 +427,47 @@ def test_a_retired_frames_header_says_who_it_belonged_to(fleet, lang, words):
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", state)).strip()
     assert words in text, text
     assert "Formerly" not in text and "Anciennement" not in text
+
+
+def _sections(main):
+    return re.findall(r'<h2 class="section-label" id="fleet-other-(\w+)"', main)
+
+
+def test_a_pending_frame_reads_identity_then_state_then_the_pairing_action(fleet):
+    server, seed, cookie = fleet
+    main = _main(fx.get(server, cookie, "/fleet?frame=%s" % seed.pending_id)[2])
+    assert _sections(main) == ["facts", "state", "action"]
+    state = main[main.index('id="fleet-other-state"'):main.index('id="fleet-other-action"')]
+    assert "Hardware" in state and "13.3 in frame (EE02)" in state
+    # Not prepared from the console: no release or pack on record.
+    assert "Software" not in state and "mAh" not in state
+    assert 'class="dot dot--warn fleet-contact__dot"' in state
+    assert '<span data-contact="waiting">Waiting</span>' in state
+    assert "fleet-label-print" not in main
+
+
+def test_a_prepared_pending_frame_states_its_release_pack_contact_and_prints_its_label(fleet):
+    from server import fleet_db, fleet_ops, hardware
+    server, _seed, cookie = fleet
+    mac = "aa:bb:cc:00:00:09"
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        done = fleet_ops.prepare_commit(
+            conn, server.state_dir, mac, hardware.LEGACY_KEY, "fw-v1.2.2", "a" * 64, fx.ACTOR)
+        pending_id = fleet_db.get_pending_by_mac(conn, mac)["id"]
+        conn.execute("UPDATE pending_devices SET last_seen_at = 1, fw_version = 'fw-v1.2.2' "
+                     "WHERE mac = ?", (mac,))
+        conn.commit()
+    finally:
+        conn.close()
+    page = fx.get(server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME,
+                  "/fleet?frame=%s" % pending_id)[2]
+    main = _main(page)
+    state = main[main.index('id="fleet-other-state"'):main.index('id="fleet-other-action"')]
+    assert "Logiciel" in state and ">1.2.2<" in state
+    assert "10 000 mAh" in state
+    assert 'class="dot dot--ok fleet-contact__dot"' in state
+    assert "Vu, logiciel fw-v1.2.2" in state
+    assert re.search(r'<a class="fleet-label-print" href="/fleet/prepare/label/%s" '
+                     r'target="_blank" rel="noopener" aria-label="Imprimer l’étiquette">'
+                     r'Imprimer</a>' % done.label_id, main)

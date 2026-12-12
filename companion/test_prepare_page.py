@@ -437,7 +437,8 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
                      r'target="_blank" rel="noopener" hidden>Print the label</a>', done)
     assert re.search(r'<button type="button" class="btn btn--secondary" id="prepare-another">'
                      r'Prepare the next frame</button>', done)
-    assert re.search(r'<a class="btn btn--secondary" href="/fleet">Back to the fleet</a>', done)
+    assert re.search(r'<a class="btn btn--secondary" href="/fleet" id="prepare-open-in-fleet">'
+                     r'Open in Fleet</a>', done)
     assert re.search(r'<h2 class="pair-step__title" id="prepare-done-title">Frame ready</h2>', done)
     assert re.search(r'<details class="prepare-details" id="prepare-details" hidden><summary>'
                      r'Details for support</summary>', page)
@@ -445,8 +446,7 @@ def test_regions_present_hidden_until_the_script_needs_them(rig):
     assert '<i class="dot dot--warn" id="prepare-contact-dot" aria-hidden="true"></i>' in done
     assert re.search(r'<div class="prepare-facts__row" id="prepare-done-pack-row" hidden>'
                      r'<dt>Battery</dt>', done)
-    assert ('<p class="text-hint">It will appear in Fleet, under \u201cWaiting to be paired'
-            '\u201d, at its first connection.</p>') in done
+    assert "text-hint" not in done
     assert "no network yet" not in done and "prepare-contact-hint" not in done
     assert 'id="prepare-done-pack"' in done and 'id="prepare-done-note"' not in done
 

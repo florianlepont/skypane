@@ -211,8 +211,9 @@ def test_reset_commit_http_over_a_pending_frame_replaces_its_row_and_keeps_its_l
     status, headers, answer = _commit(server, cookie, mac=mac)
 
     assert (status, headers["Cache-Control"]) == (200, "no-store")
-    assert set(answer) == {"label_id", "state", "mode", "pack_mah"}
+    assert set(answer) == {"label_id", "state", "mode", "pack_mah", "frame_id"}
     assert answer["label_id"] == label
+    assert answer["frame_id"] == _rows(server.state_dir, "pending_devices", mac)[0]["id"]
     assert (answer["state"], answer["mode"], answer["pack_mah"]) == (
         "waiting", "replace_pending", 10000)
     assert NEW_HASH not in json.dumps(answer)

@@ -47,6 +47,8 @@ const STEP_OF_FAILURE = { download: "type", signature: "type", connect: "port", 
 const POLL_INTERVAL_MS = 5000;
 const POLL_GIVE_UP_MS = 600000;
 const LABEL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A frame id as the Fleet page takes it: a device or pending id, nothing to escape. */
+const FRAME_ID = /^[A-Za-z0-9_]{1,64}$/;
 const WAIT_SECONDS = /^[0-9]{1,6}$/;
 const ADDRESS = /^[0-9a-f]{2}([:-]?[0-9a-f]{2}){5}$/i;
 const RESETTABLE = new Set(["pending", "registered"]);
@@ -383,6 +385,7 @@ function elements() {
     donePack: byId("prepare-done-pack"),
     donePackRow: byId("prepare-done-pack-row"),
     labelLink: byId("prepare-label-link"),
+    openInFleet: byId("prepare-open-in-fleet"),
     contact: byId("prepare-contact"),
     contactDot: byId("prepare-contact-dot"),
     csrf: document.querySelector('input[name="csrf_token"]'),
@@ -989,6 +992,8 @@ function start() {
     } else {
       ui.labelLink.hidden = true;
     }
+    const frameId = answer && FRAME_ID.test(answer.frame_id || "") ? answer.frame_id : "";
+    ui.openInFleet.href = frameId ? "/fleet?frame=" + frameId : "/fleet";
     ui.contact.textContent = contact.notYet;
     ui.contact.dataset.contact = "waiting";
     paintContactDot("waiting");

@@ -53,9 +53,7 @@ MESSAGES = {
     "admin_prepare.label_link": "Imprimer l’étiquette",
     "admin_prepare.contact_label": "Premier contact",
     "admin_prepare.contact_not_yet": "En attente",
-    "admin_prepare.done_fleet_hint":
-        "Il apparaîtra dans Flotte, sous «\u00a0En attente d’appairage\u00a0», dès sa "
-        "première connexion.",
+    "admin_prepare.open_in_fleet": "Ouvrir dans la flotte",
     "admin_prepare.type_short_ee02": "Cadre 13,3\u00a0pouces (EE02)",
     "admin_prepare.type_short_ee04": "Cadre 7,3\u00a0pouces (EE04)",
     "admin_prepare.loading": "Chargement des fichiers de la version…",
@@ -156,7 +154,6 @@ MESSAGES = {
     "admin_prepare.retry": "Réessayer",
     "admin_prepare.back": "Retour",
     "admin_prepare.another": "Préparer le cadre suivant",
-    "admin_prepare.to_fleet": "Retour à la flotte",
     "admin_prepare.failed_title": "Non préparé",
     "admin_prepare.unsupported_title":
         "Ce navigateur ne peut pas atteindre un port USB.",
