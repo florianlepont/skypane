@@ -16,7 +16,7 @@ Security invariants:
 - The page reads the frame's facts through `firmware_frames.frame_update_for`,
   which never returns a device address, token or another frame's data.
 """
-from companion import access, firmware_frames, i18n, layout, prefs, route_types
+from companion import access, firmware_frames, i18n, layout, prefs, route_types, wifi_change
 from companion.pages import account_page, frame_settings_page as page
 from companion.ui import shell as ui_shell
 
@@ -53,7 +53,8 @@ def handle_get(h, m):
     facts = firmware_frames.frame_update_for(ctx, m.device)
     shell = layout.page_shell(
         title=i18n.t(page.TITLE_TEXT), active=layout.nav_slug(page.ACCOUNT_ROUTE),
-        body=page.render(_view(h, m.device, principal), facts), ui_theme=ctx.ui_theme,
+        body=page.render(
+            _view(h, m.device, principal), facts, wifi_change.view_for(ctx, m.device, facts)), ui_theme=ctx.ui_theme,
         flash=flash.flash_toast_html(ctx.flash_key, ctx.flash, h.path),
         health_alert=ctx.health_severity, device_config=ctx.device_config)
     return h.send_html(200, shell)

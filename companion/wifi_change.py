@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""A frame's "Change Wi-Fi" request: its view for Frame settings and the
+Console, and the two POST actions that make and cancel it.
+
+A request asks the frame to open its setup screen at its next check-in (the
+device server hands it over once, see `server.wifi_setup_request`). No
+network name or password ever passes through here: they are typed on the
+frame's own page.
+
+Security invariants:
+- Both routes are device-scoped for the frame's owner, a co-manager of it or
+  an administrator; the frame comes from the matched path and nothing else
+  names a frame. Both POSTs need the anti-forgery token.
+- A request is stored only for a frame whose reported firmware can act on
+  it; the stored actor is the signed-in person's own address, never request
+  text.
+- The only request field read is `from`, compared with one literal, and only
+  an administrator is sent back to the Console.
+- Both actions are audited (who, which frame, outcome), nothing else; a
+  cancellation with nothing pending writes no row.
+"""
+import datetime
+
+from companion import access, audit, firmware_frames, fleet_moves, layout, prefs, route_types
+from companion.pages import co_managers_card, wifi_change_card as card
+from server import wake, wifi_setup_request
+from server.firmware import versions
+
+OWNER_DEVICE = route_types.OWNER_DEVICE
+
+AUDIT_REQUEST = "device.wifi_change_request"
+AUDIT_CANCEL = "device.wifi_change_cancel"
+
+
+def _clock(iso, now_iso):
+    parsed = layout.parse_iso(iso) if iso else None
+    if parsed is None:
+        return ""
+    now = layout.parse_iso(now_iso) if now_iso else None
+    return layout.local_clock_text(parsed, now) or ""
+
+
+def _next_clock(ctx):
+    """The local time of the frame's next check-in, "" when unknown or
+    already past (an overdue frame has no time to promise)."""
+    iso, _interval, _hold = wake.next_wake_status(
+        ctx.last_checkin_ts, ctx.device_config or {}, battery_critical=ctx.battery_critical)
+    if not iso or (ctx.now and iso <= ctx.now):
+        return ""
+    return _clock(iso, ctx.now)
+
+
+def view_for(ctx, device, facts):
+    """The `card.View` of `device`, from its page context `ctx` and its
+    update `facts` (`firmware_frames.frame_update_for`)."""
+    next_clock = _next_clock(ctx)
+    pending = wifi_setup_request.read(device.state_dir)
+    if pending is not None:
+        at = layout.parse_iso(
+            _iso_of(pending.requested_at)) if pending.requested_at else None
+        now = layout.parse_iso(ctx.now) if ctx.now else None
+        return card.View(
+            device.id, card.STATE_PENDING, next_clock, pending.requested_by,
+            (layout.local_clock_text(at, now) or "") if at is not None else "")
+    if versions.has_capability(facts.get("running_version"), wifi_setup_request.CAPABILITY):
+        return card.View(device.id, card.STATE_READY, next_clock)
+    return card.View(device.id, card.STATE_UNSUPPORTED, next_clock)
+
+
+def _iso_of(epoch_s):
+    return datetime.datetime.fromtimestamp(
+        epoch_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _back(h, device, form):
+    """Back to the Console's page of the frame for an administrator who came
+    from it, else to the frame's Frame settings."""
+    principal = h._safe_principal()
+    if (form.get(card.FROM_FIELD) == card.FROM_CONSOLE and principal is not None
+            and principal.role == access.ADMIN):
+        return h.redirect(fleet_moves.frame_url(device.id))
+    return h.redirect(co_managers_card.frame_settings_path(device.id))
+
+
+def _capable(h, device):
+    facts = firmware_frames.frame_update_for(
+        {"state_dir": h.args.state_dir, "root_state_dir": h.args.state_dir}, device)
+    return versions.has_capability(facts.get("running_version"), wifi_setup_request.CAPABILITY)
+
+
+def handle_request(h, m):
+    prefs.set_request_prefs(lang=h._lang_from_request())
+    form = h.read_form()
+    if not _capable(h, m.device):
+        audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "denied")
+        return _back(h, m.device, form)
+    try:
+        wifi_setup_request.request(m.device.state_dir, audit.actor_for(h).label)
+    except OSError:
+        audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "failed")
+        return _back(h, m.device, form)
+    audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "ok")
+    return _back(h, m.device, form)
+
+
+def handle_cancel(h, m):
+    prefs.set_request_prefs(lang=h._lang_from_request())
+    form = h.read_form()
+    try:
+        removed = wifi_setup_request.cancel(m.device.state_dir)
+    except OSError:
+        removed = None
+    if removed is not False:
+        audit.record_standalone(
+            h, AUDIT_CANCEL, "device", m.device.id, "ok" if removed else "failed")
+    return _back(h, m.device, form)
+
+
+ROUTES = (
+    route_types.Route(
+        "POST", route_types.Exact(card.ROUTE), handle_request, OWNER_DEVICE, csrf=True),
+    route_types.Route(
+        "POST", route_types.Exact(card.CANCEL_ROUTE), handle_cancel, OWNER_DEVICE, csrf=True),
+)

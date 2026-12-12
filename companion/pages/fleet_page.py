@@ -172,6 +172,10 @@ def _slug(prefix, frame_id):
 
 
 def _display_name(row):
+    """What names a frame in lists, titles and dialogs: its name, or, for a frame that is not
+    paired (waiting or retired), its MAC address, the one thing that tells such frames apart."""
+    if row.kind != KIND_LIVE and row.mac:
+        return row.mac
     if row.kind == KIND_PENDING:
         return i18n.t(_NEW_FRAME)
     return row.name or i18n.t(_UNNAMED_FRAME)

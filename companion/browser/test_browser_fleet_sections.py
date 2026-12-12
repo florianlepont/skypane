@@ -203,11 +203,11 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
         page.wait_for_function(_SETTLED, timeout=15000)
         page.wait_for_function(_OWNS_CENTRE, arg=COLUMN + " h2.section-label", timeout=10000)
         # Every other control of the page is inline: nothing but a confirmation is a dialog
-        # that can open from the Frame section.
+        # that can open from the Frame section (Change Wi-Fi, first, posts without one).
         assert page.locator("dialog[open]").count() == 0
         links = page.locator(".fleet-option__button")
-        assert links.count() == 4
-        links.nth(1).click()
+        assert links.count() == 5
+        links.nth(2).click()
         page.wait_for_function(
             "() => document.querySelectorAll('dialog[open]').length === 1", timeout=10000)
         dialog = page.locator("dialog[open]")
@@ -222,7 +222,7 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
 def test_the_served_frame_offers_the_same_frame_options(new_context, app_server_in_process):
     context, page, _seed = _open(new_context, app_server_in_process)
     try:
-        assert page.locator(".fleet-option__button").count() == 4
+        assert page.locator(".fleet-option__button").count() == 5
     finally:
         context.close()
 
@@ -235,7 +235,7 @@ def test_the_sections_work_without_scripts(new_context, app_server_in_process):
         assert page.locator("#wake-interval-m").is_visible()
         assert page.locator("details.update-all").count() in (0, 1)
         page.goto(server.base_url() + "/fleet?frame=" + seed.owned_id)
-        link = page.locator(".fleet-option__button").first
+        link = page.locator(".fleet-option__button").nth(1)
         link.click()
         assert page.locator("dialog.modal:target, dialog.modal[open]").first.is_visible()
     finally:

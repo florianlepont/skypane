@@ -95,16 +95,25 @@ time by `firmware/main/panel_driver.h`.
    starting the radio (step `reset`).
 2. Connect Wi-Fi (`firmware/main/wifi.c`), 15-second timeout. Failure here is
    logged as `poll fail step=wifi` and the whole cycle counts as a failure.
+   The join order comes from `fp_net_plan()` (`firmware/main/creds.h`): a
+   network just typed on the setup page (the candidate) is tried alone, with
+   the whole budget, on the wake that tests it; otherwise the last network a
+   check-in proved (known-good), then the network of the `secret` partition.
+   A candidate becomes known-good only once the server answered 200 on the
+   wake that joined it, and is erased after any failure on that wake, so a
+   wrong password typed on a working frame never loses its working network.
 3. If no bearer token is held yet (`fp_api_has_token()`), call
    `POST /device/v1/setup` with the per-device enrolment secret read from the
    dedicated `secret` NVS partition (`firmware/main/enrol_secret.c`). This
    happens once per device lifetime (or once per NVS erase), not on every
-   wake. Wi-Fi credentials and the server base URL come from the same
-   partition; the image carries no credential.
+   wake. The provisioned Wi-Fi network and the server base URL come from the
+   same partition; the image carries no credential.
 4. `GET /device/v1/display` (`firmware/main/api_client.c`). The response
    carries the current `image_hash`, the `sleep_s` the device should sleep for
    next (the server, not the device, decides the wake cadence), the LED
-   preference and an optional `firmware` offer. The request carries the
+   preference, an optional `firmware` offer and, once, `"wifi_setup": true`
+   when someone asked the frame to open its setup page and its firmware can
+   (`server/firmware/versions.py` `CAPABILITIES`). The request carries the
    battery reading, the previous wake's timing record (`X-Wake-Stats`), the
    hardware type, and any pending OTA outcome (`X-Ota-Result`). A second,
    separate health header, `X-Diag`, is meant to carry counters and codes only:
@@ -172,8 +181,25 @@ counter (`FP_NVS_BOOT_COUNT`), the OTA trial marker and pending OTA result
 dedicated `secret` partition (read-only from the application's side, written
 once over USB by `firmware/provision.sh`): the per-device enrolment secret,
 the Wi-Fi SSID and password, the API base URL and four optional static-IP
-keys. Nothing about a "view" is stored because the firmware has no view
-concept.
+keys. The firmware never writes the `secret` partition; the networks typed on
+the setup page live in the default `nvs` partition instead
+(`firmware/main/wifi_overlay.c`, the only writer: one candidate and one
+known-good network, each SSID and password in one blob so a power cut cannot
+pair a new name with an old password), next to the setup gate's counters
+(`FP_NVS_SETUP_AUTO`, written only when they change). Nothing about a "view"
+is stored because the firmware has no view concept.
+
+**Setup wake** (`firmware/main/wifi_setup.c`). The frame opens its own
+Wi-Fi setup page in three cases: a key (A, B or C) held 5 seconds, a
+`"wifi_setup": true` field in a display answer (the site's "Change Wi-Fi"
+request), or the setup gate after repeated failed joins (`setup_gate.h`: a
+10-minute window after 3 failed joins, at most one automatic window a day
+and three in all). It draws a QR code and a per-session WPA2 passphrase with
+the radio off, then runs a SoftAP `SkyPane-XXXX` with a captive page; the
+phone types the network there and it is staged as the candidate. The network
+and its password never reach the server, and no log line carries them. A
+window that ends with nothing saved leaves the hold screen "Maintenez A, B
+ou C pendant 5 secondes" instead of a stale QR code.
 
 **The observable interface — the Log Line Contract** (`firmware/VENDOR.md`),
 five fixed line shapes emitted with ESP log tag `skypane`, deliberately
@@ -1172,6 +1198,7 @@ these stores is the security audit (`66-AUDIT.md`) and is not repeated here.
 | `history.db` (SQLite, WAL, `user_version` 4) | `devices/<id>/` | poll process (runway events, poll cycles, meta; the route request counters of older releases are dropped by schema step 4 and live in `metrics.db`); device server (`device_health` battery readings, one row per display request, in the requesting frame's own file, with the diagnostic columns of a valid `X-Diag`; `device_events` rows for a crash and each failed wake; the `diag_dropped` meta counter of refused headers); the nightly maintenance job (`device_health_hourly` rows; deletes the raw rows it rolled up; clears the diagnostic columns and deletes `device_events` rows older than 90 days) | companion (Health, History, Home, export, the administrator battery read-out); poll process | yes, the root file and every per-frame file | tables `runway_events`, `device_health`, `device_health_hourly`, `device_events`, `meta`, `wake_epochs`, `poll_cycles` |
 | `metrics.db` (SQLite, WAL, mode 0600, `user_version` 2) | root | poll process, once per frame cycle after that frame's own history write (`server/metrics_store.py`: hourly counters of route-directory requests, of identification outcomes with source agreement, the last request and last answer per directory, the unresolved-prefix registry, and the poll heartbeat (per hashed frame: newest cycle, newest detection, whether the latest cycle saw every position source fail); additive upserts, so overlapping cycles lose nothing; a fault is logged and skipped, never failing a cycle); the same module's one-time carry-over of each frame's older rows (`server/metrics_backfill.py`, run at the start of a fleet run, a done marker per hashed frame id); no frame id, position or address is stored | Console System view (server-wide blocks) | yes: online copy through the sqlite3 backup API; a restore without it restarts the store empty, and the carry-over refills it from the frames' own databases | tables `route_requests`, `identifications`, `directory_state`, `unresolved_prefixes`, `heartbeat`, `meta`; counter buckets older than 35 days are deleted at most once a day |
 | `history-archive/` | root | `server/history_archive.py`, called by `server/fleet_ops.py` (re-activate) and `stub-server/fleet_cli.py` (`devices remove`) | nobody (kept for recovery) | yes | `<id>-<UTC time>-<reason>-<suffix>.sqlite.gz`, a gzip of a consistent copy of the frame's `history.db`; written before the history is wiped or orphaned (the action is refused when it cannot be written) and kept indefinitely |
+| `wifi_setup_request.json` | `devices/<id>/` | companion (the "Change Wi-Fi" request and its cancel, `server/wifi_setup_request.py`) | device server (removes it when it hands `"wifi_setup": true` to a capable firmware) | yes | when and by whom the request was made; no network detail |
 | `device_config.json`, `poll_state.json`, `battery_state.json` | `devices/<id>/` | companion (config, including the two update keys from the owner's Frame settings actions); poll process (poll state); device server (latest battery reading) | all three processes | yes, per frame | atomic writes (`server/atomic_io.py`); the config has its own lock; the battery file's name, path and readers live in `server/state_store.py`; `update_mode` (stored only as `ask`) and `update_accepted_version` are omitted while at their default, read fail-open by `server/update_settings.py` (an unrecognised mode reads as ask first), and dropped, fail-safe, when a previous release rewrites the file; `redraw_interval_s` (one of the offered periods from `server/redraw_policy.py`) is likewise omitted while off, and while a period is active `poll_state.json` also carries the last redraw time and a signature of the render inputs |
 | Fleet registries: `manual_resolutions.json`, `airline_name_overrides.json`, `airline_default_types.json`, `airline_suggestions.json`, `airline_default_types_set.json`, `airline_default_types_cleared.json`, `colour_rules.json`, `calendar_rules.json` with `calendar_url.secret` | fleet root (colour and calendar rules also per frame) | companion; poll process (`calendar_rules.json`, rewritten each cycle through `refresh_calendar_registry`) | poll process, companion | yes | read from the fleet root for every frame; the per-frame copies of the first three are no longer read or backed up, and `server/retire_legacy_state.py` moves any that remain into `retired-legacy/` |
 | Migration markers: `airline_default_types_migration.json`, `airline_default_types_set_migration.json`; older markers `airline_registry_migration.json`, `illustration_migration.json` | root | `server/plane/fleet_default_types.py` and `fleet_set_defaults.py` (run by `server/fleet_migrate.py`); nothing writes the two older markers any more | the same two modules; `server/retire_legacy_state.py` reads the two older markers | yes | idempotency markers: restore them together with the data they guard; the two older ones only matter while a per-frame copy still exists |

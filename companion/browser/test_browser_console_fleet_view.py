@@ -185,7 +185,7 @@ def test_a_retired_and_a_pending_frame_open_their_own_page_from_the_list(
         page.locator(
             ".fleet-list a[href='/fleet?frame=%s']" % seed.retired_id).click()
         page.wait_for_url("**/fleet?frame=%s" % seed.retired_id)
-        assert page.locator("main h1").inner_text().startswith("Attic")
+        assert page.locator("main h1").inner_text() == fx.MAC_RETIRED
         assert page.locator("section.fleet-block").count() == 0
         page.locator(".fleet-other a.fleet-action-button").click()
         page.locator("dialog[open] .btn--danger").wait_for(state="visible")
@@ -198,7 +198,7 @@ def test_a_retired_and_a_pending_frame_open_their_own_page_from_the_list(
             ".fleet-list a[href='/fleet?frame=%s']" % seed.owned_id).click()
         page.wait_for_url("**/fleet?frame=%s" % seed.owned_id)
         main = page.locator(".fleet-split__main").inner_text()
-        assert "Attic" not in main and "Retired" not in main
+        assert fx.MAC_RETIRED not in main and "Retired" not in main
     finally:
         context.close()
 

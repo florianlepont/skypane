@@ -88,7 +88,8 @@ def _slug(prefix, frame_id):
     return "%s-%s" % (prefix, frame_id.lower().replace("_", "-"))
 
 
-def _display_name(row):
+def display_name(row):
+    """The frame's name as the Fleet list shows it."""
     return fleet_page.display_name(row)
 
 
@@ -141,12 +142,12 @@ def _label_button_html(row, csrf):
         '<button class="fleet-option__button" aria-label="%s">%s</button>'
         '</form>' % (
             _esc(ACTION_PREFIX + row.frame_id + LABEL_SUFFIX), csrf,
-            _esc(i18n.t(_LABEL_ARIA) % _display_name(row)), _t(_LABEL_BUTTON)))
+            _esc(i18n.t(_LABEL_ARIA) % display_name(row)), _t(_LABEL_BUTTON)))
 
 
 def rows_html(row, csrf):
     """The rows of the Frame section for one frame."""
-    name = _display_name(row)
+    name = display_name(row)
     rows = [
         _row_html(_RESET_KEY, _RESET_DESC, _button(
             _slug("dlg-reset-settings", row.frame_id), _RESET_BUTTON,
@@ -164,7 +165,7 @@ def rows_html(row, csrf):
 
 def _action_dialog(row, slug_prefix, suffix, title, effects, confirm, destructive, csrf):
     return ui_modal.dialog_html(
-        _slug(slug_prefix, row.frame_id), i18n.t(title) % _display_name(row),
+        _slug(slug_prefix, row.frame_id), i18n.t(title) % display_name(row),
         ACTION_PREFIX + row.frame_id + suffix, csrf, _effects_html(*effects),
         i18n.t(confirm), i18n.t(_CANCEL), _dismiss_href(row),
         secondary_dismiss=True, destructive=destructive, confirm_only=destructive)
@@ -180,7 +181,7 @@ def dialogs_html(row, csrf):
         row, "dlg-delete-history", DELETE_HISTORY_SUFFIX, _DELETE_TITLE,
         ((_DELETE_WARN, False), (_DELETE_KEPT, True)), _DELETE_CONFIRM, True, csrf)
     factory = ui_modal.dialog_html(
-        _slug("dlg-factory-reset", row.frame_id), i18n.t(_FACTORY_TITLE) % _display_name(row),
+        _slug("dlg-factory-reset", row.frame_id), i18n.t(_FACTORY_TITLE) % display_name(row),
         RESET_PAGE, "", _effects_html((_FACTORY_WARN_ERASED, False), (_FACTORY_WARN_BLANK, False)),
         i18n.t(_FACTORY_CONFIRM), i18n.t(_CANCEL), _dismiss_href(row),
         secondary_dismiss=True, destructive=True, confirm_only=True,
