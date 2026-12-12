@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The "Change Wi-Fi" action of one frame, in two places: the Wi-Fi group of
+the companion's Frame settings (one row, no explanation until it is used;
+once requested, what happens and when, an "En attente" pill and a Cancel
+row) and the first row of the Console's Frame section (a key, one line and a
+button; once requested, who asked and when, and a Cancel button).
+
+A request only asks the frame to open its setup screen at its next check-in;
+the network and its password are typed on the frame's own page and never
+reach the site. A frame whose firmware cannot open that page shows the row
+without an action and says why.
+
+Markup only, over a `View`. Every value is escaped; the forms post to the
+frame's own address with the anti-forgery token, so the page works with
+scripts blocked.
+"""
+from typing import NamedTuple
+
+from companion import i18n
+from companion.ui import components as ui_components, groups as ui_groups
+from companion.ui.base import escape_html as _esc, icon_html
+
+ROUTE = "/wifi-change"
+CANCEL_ROUTE = "/wifi-change/cancel"
+FROM_FIELD = "from"
+FROM_CONSOLE = "console"
+
+STATE_READY = "ready"
+STATE_PENDING = "pending"
+STATE_UNSUPPORTED = "unsupported"
+
+_GROUP = i18n.msg("wifi_change.group", "Wi-Fi")
+_ROW = i18n.msg("wifi_change.row", "Change Wi-Fi")
+_PENDING_TITLE = i18n.msg("wifi_change.pending_title", "Change requested")
+_PENDING_AT = i18n.msg(
+    "wifi_change.pending_detail_at",
+    "The frame will show its setup screen at its next check-in, around %s. "
+    "Then follow the steps on the frame.")
+_PENDING = i18n.msg(
+    "wifi_change.pending_detail",
+    "The frame will show its setup screen at its next check-in. "
+    "Then follow the steps on the frame.")
+_PILL = i18n.msg("wifi_change.pill", "Pending")
+_CANCEL = i18n.msg("wifi_change.cancel", "Cancel the request")
+_UNSUPPORTED = i18n.msg(
+    "wifi_change.unsupported", "This frame needs a firmware update first.")
+
+_CONSOLE_DESC_AT = i18n.msg(
+    "wifi_change.console_detail_at",
+    "The frame opens its setup screen at its next check-in (around %s).")
+_CONSOLE_DESC = i18n.msg(
+    "wifi_change.console_detail", "The frame opens its setup screen at its next check-in.")
+_CONSOLE_PENDING_AT = i18n.msg(
+    "wifi_change.console_pending_at",
+    "Requested by %s at %s · setup screen around %s.")
+_CONSOLE_PENDING = i18n.msg(
+    "wifi_change.console_pending", "Requested by %s at %s · setup screen at the next check-in.")
+_CONSOLE_ARIA = i18n.msg("wifi_change.console_aria", "Change Wi-Fi: %s")
+_CONSOLE_CANCEL_ARIA = i18n.msg(
+    "wifi_change.console_cancel_aria", "Cancel the request to change Wi-Fi: %s")
+
+
+class View(NamedTuple):
+    """One frame's Change Wi-Fi state for the page: `state` is one of the
+    STATE_ values, `next_clock` the local time of the frame's next
+    check-in ("" when unknown), and for a pending request who asked
+    (`requested_by`, "" when unknown) and when (`requested_clock`)."""
+    device_id: str
+    state: str
+    next_clock: str = ""
+    requested_by: str = ""
+    requested_clock: str = ""
+
+
+def action_path(device_id, route):
+    """`route` under the frame's own address."""
+    return "/devices/%s%s" % (device_id, route)
+
+
+def _form(view, route, inner_html, css, from_console=False):
+    hidden = (
+        '<input type="hidden" name="%s" value="%s">' % (FROM_FIELD, FROM_CONSOLE)
+        if from_console else "")
+    return '<form method="post" action="%s" class="%s">%s%s%s</form>' % (
+        _esc(action_path(view.device_id, route)), css, ui_components.csrf_field(), hidden,
+        inner_html)
+
+
+def _ready_row(view):
+    inner = (
+        ui_groups.chip_html("icon-radio")
+        + '<span class="row__text"><span class="row__label">%s</span></span>' % _esc(
+            i18n.t(_ROW))
+        + icon_html(ui_groups.CHEVRON_ICON_ID, ui_groups.CHEVRON_ICON_SIZE, "row__chevron"))
+    button = '<button type="submit" class="row__main">%s</button>' % inner
+    return '<li class="row row--action wifi-change__ask">%s</li>' % _form(
+        view, ROUTE, button, "wifi-change__form")
+
+
+def _pending_rows(view):
+    detail = (
+        i18n.t(_PENDING_AT) % view.next_clock if view.next_clock else i18n.t(_PENDING))
+    status = ui_groups.row(
+        i18n.t(_PENDING_TITLE), detail=detail,
+        value_html=ui_components.pill_html(i18n.t(_PILL)), extra_class="wifi-change__status")
+    cancel = '<button type="submit" class="row__main">%s</button>' % _esc(i18n.t(_CANCEL))
+    return status + '<li class="row row--action wifi-change__cancel">%s</li>' % _form(
+        view, CANCEL_ROUTE, cancel, "wifi-change__form")
+
+
+def group_html(view):
+    """The Wi-Fi group of Frame settings; "" without a view."""
+    if view is None:
+        return ""
+    if view.state == STATE_PENDING:
+        rows = _pending_rows(view)
+    elif view.state == STATE_READY:
+        rows = _ready_row(view)
+    else:
+        rows = ui_groups.row(
+            i18n.t(_ROW), icon="icon-radio", detail=i18n.t(_UNSUPPORTED),
+            extra_class="wifi-change__unsupported")
+    return ui_groups.group(
+        rows, i18n.t(_GROUP), "frame-settings-wifi", extra_class="wifi-change")
+
+
+def _console_detail(view):
+    if view.state == STATE_PENDING:
+        who = view.requested_by or "—"
+        if view.next_clock:
+            return i18n.t(_CONSOLE_PENDING_AT) % (who, view.requested_clock, view.next_clock)
+        return i18n.t(_CONSOLE_PENDING) % (who, view.requested_clock)
+    if view.state == STATE_UNSUPPORTED:
+        return i18n.t(_UNSUPPORTED)
+    if view.next_clock:
+        return i18n.t(_CONSOLE_DESC_AT) % view.next_clock
+    return i18n.t(_CONSOLE_DESC)
+
+
+def console_row_html(view, frame_name):
+    """The first row of the Console's Frame section; "" without a view."""
+    if view is None:
+        return ""
+    aria = _esc(i18n.t(_CONSOLE_ARIA) % frame_name)
+    if view.state == STATE_PENDING:
+        control = _form(
+            view, CANCEL_ROUTE,
+            '<button class="fleet-option__button" aria-label="%s">%s</button>' % (
+                _esc(i18n.t(_CONSOLE_CANCEL_ARIA) % frame_name), _esc(i18n.t(_CANCEL))),
+            "fleet-option__form", from_console=True)
+    elif view.state == STATE_READY:
+        control = _form(
+            view, ROUTE,
+            '<button class="fleet-option__button" aria-label="%s">%s</button>' % (
+                aria, _esc(i18n.t(_ROW))),
+            "fleet-option__form", from_console=True)
+    else:
+        control = '<button class="fleet-option__button" disabled aria-label="%s">%s</button>' % (
+            aria, _esc(i18n.t(_ROW)))
+    return (
+        '<li class="row fleet-option wifi-change-option"><div class="row__main">'
+        '<span class="row__text"><span class="row__label">%s</span>'
+        '<span class="row__detail">%s</span></span></div>%s</li>' % (
+            _esc(i18n.t(_ROW)), _esc(_console_detail(view)), control))

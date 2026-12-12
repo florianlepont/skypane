@@ -236,6 +236,8 @@ _UNAUTH_POST_REQUESTS = (
     "/update-settings/mode",
     "/update-settings/accept",
     "/update-settings/cancel",
+    "/wifi-change",
+    "/wifi-change/cancel",
     _NOT_FOUND_PATH,
 )
 

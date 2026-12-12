@@ -205,16 +205,20 @@ def _access_block(device, access_views, view):
     return _block(_ACCESS_HEADING, rows, " fleet-block--access", "access") + dialogs
 
 
-def _options_block(device, view):
-    """The Frame section: reset the settings, delete the history, factory
-    reset, each with its confirmation dialog."""
-    from companion.pages import fleet_options
+def _options_block(ctx, device, view):
+    """The Frame section: change the Wi-Fi, reset the settings, delete the
+    history, factory reset, each but the first with its confirmation dialog."""
+    from companion import firmware_frames, wifi_change
+    from companion.pages import fleet_options, wifi_change_card
     from companion.ui import components as ui_components
     row = next((r for r in view.rows if r.frame_id == device.id), None)
     if row is None:
         return ""
+    wifi = wifi_change.view_for(ctx, device, firmware_frames.frame_update_for(ctx, device))
     return _block(
-        fleet_options.HEADING, fleet_options.rows_html(row, ui_components.csrf_field()),
+        fleet_options.HEADING,
+        wifi_change_card.console_row_html(wifi, fleet_options.display_name(row))
+        + fleet_options.rows_html(row, ui_components.csrf_field()),
         " fleet-block--options", "options"
     ) + fleet_options.dialogs_html(row, ui_components.csrf_field())
 
@@ -260,7 +264,7 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             + _tiles_block(
                 _SETTINGS_HEADING, settings_html, " fleet-block--settings", "settings")
             + _access_block(device, view.access, view)
-            + _options_block(device, view)
+            + _options_block(ctx, device, view)
             + _block(
                 _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
                 " fleet-block--diag", "diagnostics"))

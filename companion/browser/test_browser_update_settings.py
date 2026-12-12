@@ -260,8 +260,8 @@ def test_the_group_labels_share_the_account_pages_inset_and_vertical_rhythm(
         finally:
             context.close()
     account, settings = measured["account"], measured["settings"]
-    # Frame, Access, Updates and Your frame's data: the Access group is one of them.
-    assert len(settings) == 4 and len(account) >= 3
+    # Frame, Wi-Fi, Access, Updates and Your frame's data: the Access group is one of them.
+    assert len(settings) == 5 and len(account) >= 3
     # The reference: every Account label after the first sits one group gap under the group above.
     gap_above, gap_below = account[1]["above"], account[1]["below"]
     inset = account[1]["textLeft"] - account[1]["groupLeft"]

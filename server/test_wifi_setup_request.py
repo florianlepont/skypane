@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The pending "Change Wi-Fi" request file (server/wifi_setup_request.py)."""
+import json
+import os
+
+from server import wifi_setup_request as wsr
+from server.firmware import versions
+
+CAPABLE = versions.CAPABILITIES["wifi_setup"]
+
+
+def test_request_read_cancel(tmp_path):
+    state = str(tmp_path)
+    assert wsr.read(state) is None
+    made = wsr.request(state, "admin@example.test", now=1765494720)
+    assert made == wsr.Request(1765494720, "admin@example.test")
+    assert wsr.read(state) == made
+    assert wsr.cancel(state) is True
+    assert wsr.read(state) is None
+    assert wsr.cancel(state) is False
+
+
+def test_take_once_for_a_capable_firmware(tmp_path):
+    state = str(tmp_path)
+    wsr.request(state, "a@example.test", now=100)
+    assert wsr.take(state, CAPABLE) is True
+    assert wsr.take(state, CAPABLE) is False
+    assert not os.path.exists(os.path.join(state, wsr.FILE_NAME))
+
+
+def test_an_older_firmware_leaves_the_request_pending(tmp_path):
+    state = str(tmp_path)
+    wsr.request(state, "a@example.test", now=100)
+    for old in ("fw-v1.2.3", None, "garbage"):
+        assert wsr.take(state, old) is False
+    assert wsr.read(state) is not None
+
+
+def test_a_malformed_file_is_no_request(tmp_path):
+    path = tmp_path / wsr.FILE_NAME
+    for body in ("{", "[]", json.dumps({"requested_at": "x", "requested_by": "a"}),
+                 json.dumps({"requested_at": True, "requested_by": "a"}),
+                 json.dumps({"requested_at": 5, "requested_by": 7})):
+        path.write_text(body)
+        assert wsr.read(str(tmp_path)) is None
+        assert wsr.take(str(tmp_path), CAPABLE) is False
+
+
+def test_the_file_names_no_network(tmp_path):
+    wsr.request(str(tmp_path), "a@example.test", now=100)
+    data = json.loads((tmp_path / wsr.FILE_NAME).read_text())
+    assert set(data) == {"requested_at", "requested_by"}
