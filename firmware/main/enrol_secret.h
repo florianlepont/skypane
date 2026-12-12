@@ -5,6 +5,7 @@
  * device, so nothing here is ever compiled in. */
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "esp_err.h"
@@ -49,3 +50,13 @@ esp_err_t fp_secret_net_load(fp_device_creds_t *out, fp_secret_net_t *state);
  * least 128): ESP_OK when present and non-empty, FP_ERR_CONFIG otherwise.
  * The scheme policy stays with api_client.c. */
 esp_err_t fp_api_base_load(char *out, size_t cap);
+
+/* Reads the first-start self-test request key (nvs_schema.h
+ * FP_NVS_SELFTEST_REQUEST) from the secret partition and sets *requested
+ * true only when it holds exactly the value FP_NVS_SELFTEST_REQUEST_VALUE.
+ * A frame prepared by an older flow has no such key: that is the normal
+ * case, it reads as false and returns ESP_OK. A partition that will not
+ * initialise or any other read error also leaves *requested false and
+ * returns the error. Never writes or erases the partition and never logs
+ * the value. */
+esp_err_t fp_selftest_request_load(bool *requested);
