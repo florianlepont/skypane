@@ -2362,6 +2362,235 @@ a.pair-link--primary:hover {
   font-weight: var(--weight-semibold);
 }
 
+/* The self-test step: a status line, three check rows, a quiet note for a
+ * self-test with no verdict, an alert for a failed check and the buttons. A script
+ * sets `data-selftest-state` on the step and `data-verdict` on each row; every look
+ * below is chosen by those attributes alone. Each verdict and state carries an icon
+ * and a word, so none rests on colour. Only the icon that matches shows. */
+.prepare-selftest__status[hidden],
+.prepare-selftest__note[hidden],
+.prepare-checks[hidden],
+.prepare-check__confirm[hidden] {
+  display: none;
+}
+
+.prepare-mark {
+  display: none;
+  flex: none;
+}
+
+.prepare-selftest__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.prepare-selftest__headline {
+  min-width: 0;
+}
+
+.prepare-step[data-selftest-state="passed"] .prepare-selftest__status .prepare-mark--ok,
+.prepare-step[data-selftest-state="failed"] .prepare-selftest__status .prepare-mark--failed,
+.prepare-step[data-selftest-state="not_reported"] .prepare-selftest__status .prepare-mark--unknown,
+.prepare-step[data-selftest-state="lost"] .prepare-selftest__status .prepare-mark--lost,
+.prepare-check[data-verdict="pending"] .prepare-mark--pending,
+.prepare-check[data-verdict="ok"] .prepare-mark--ok,
+.prepare-check[data-verdict="failed"] .prepare-mark--failed,
+.prepare-check[data-verdict="unknown"] .prepare-mark--unknown,
+.prepare-step[data-selftest-state="not_reported"] .prepare-selftest__note .prepare-mark--unknown,
+.prepare-step[data-selftest-state="lost"] .prepare-selftest__note .prepare-mark--lost {
+  display: block;
+}
+
+.prepare-selftest__note .prepare-mark {
+  margin-top: 2px;
+}
+
+.prepare-mark--pending {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.prepare-step:is([data-selftest-state="waiting"], [data-selftest-state="running"])
+  .prepare-selftest__status .prepare-mark--pending {
+  display: block;
+  color: var(--color-accent);
+}
+
+.prepare-step[data-selftest-state="running"] .prepare-check[data-verdict="pending"]
+  .prepare-mark--pending {
+  color: var(--color-accent);
+}
+
+.prepare-mark--ok {
+  color: var(--color-status-ok);
+}
+
+.prepare-mark--failed {
+  color: var(--color-status-error);
+}
+
+.prepare-mark--unknown {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.prepare-mark--lost {
+  color: color-mix(in srgb, var(--color-status-warn) 62%, var(--color-text));
+}
+
+.prepare-checks {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--glass-hairline);
+}
+
+.prepare-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-10) 0;
+  border-bottom: 1px solid var(--glass-hairline);
+}
+
+.prepare-check__label {
+  display: grid;
+  flex: 1 1 10rem;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+}
+
+.prepare-check__detail {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  font-size: var(--font-label-size);
+  overflow-wrap: anywhere;
+}
+
+.prepare-check__state {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.prepare-check__word {
+  overflow-wrap: anywhere;
+}
+
+.prepare-check[data-verdict="ok"] .prepare-check__word {
+  color: var(--color-status-ok-text);
+}
+
+.prepare-check[data-verdict="failed"] .prepare-check__word {
+  color: var(--color-status-error);
+  font-weight: var(--weight-semibold);
+}
+
+.prepare-check[data-verdict="unknown"] .prepare-check__word,
+.prepare-check[data-verdict="pending"] .prepare-check__word {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+/* The place of a check's confirmation, under its row: a button naming the check and,
+ * once pressed, the word Confirmed with its check. */
+.prepare-check__confirm {
+  display: flex;
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 2px 0 var(--space-sm);
+}
+
+.prepare-check__confirm .prepare-confirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-status-ok-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* A self-test with no verdict (nothing came back, or the frame went quiet) is a quiet
+ * box, not an alert: grey for no result, an amber edge for a frame that went quiet. */
+.prepare-selftest__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-12);
+  margin: var(--space-10) 0;
+  padding: var(--space-12) var(--space-md);
+  border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.prepare-selftest__note > p {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.prepare-step[data-selftest-state="lost"] .prepare-selftest__note {
+  border-color: color-mix(in srgb, var(--color-status-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--color-status-warn) 12%, transparent);
+}
+
+.prepare-selftest__alert {
+  margin: var(--space-10) 0;
+}
+
+.prepare-selftest__alert .pair-alert__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A failed self-test tints the step's badge like a failed write; a collapsed one that
+ * is not a pass (skipped, no result, a frame that went quiet, a failure that was
+ * confirmed) keeps its number and no check, so it never reads as a pass. */
+.prepare-step[data-selftest-state="failed"][aria-current="step"] .prepare-step__badge {
+  background: color-mix(in srgb, var(--color-status-error) 16%, transparent);
+  color: color-mix(in srgb, var(--color-status-error) 55%, var(--color-text));
+}
+
+.prepare-step[data-step-state="done"][data-selftest-state]:not([data-selftest-state="passed"])
+  .prepare-step__badge {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  color: var(--color-text);
+}
+
+.prepare-step[data-step-state="done"][data-selftest-state]:not([data-selftest-state="passed"])
+  .prepare-step__number {
+  display: inline;
+}
+
+.prepare-step[data-step-state="done"][data-selftest-state]:not([data-selftest-state="passed"])
+  .prepare-step__badge .icon {
+  display: none;
+}
+
+/* With no result there are two ways on: Run the self-test again is the main one and Done
+ * the quieter, so it takes the look of a secondary button. */
+.prepare-step[data-selftest-state="not_reported"] #prepare-selftest-done {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  border-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+  box-shadow: none;
+  color: var(--color-text);
+}
+
+/* Skip is the quiet way out once there is a result to act on. */
+.prepare-step:is([data-selftest-state="failed"], [data-selftest-state="lost"])
+  #prepare-selftest-skip {
+  border-color: transparent;
+  background: transparent;
+}
+
 .prepare-noscript {
   margin: 0;
 }

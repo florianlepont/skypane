@@ -18,6 +18,7 @@ from companion.browser.test_browser_ux_helpers import (
     _in_both_themes, _login,
 )
 from server.plane import manual_resolutions
+from companion.browser.test_browser_airline_helpers import show_every_airline
 
 pytestmark = pytest.mark.browser
 
@@ -57,6 +58,8 @@ def _open(new_context, server, viewport, lang="en", path="/airlines/manage",
     page = context.new_page()
     _login(page, server.base_url())
     page.goto(server.url(path))
+    if context_args.get("java_script_enabled", True):
+        show_every_airline(page)
     _settle(page, ready, scripts=context_args.get("java_script_enabled", True))
     return context, page
 

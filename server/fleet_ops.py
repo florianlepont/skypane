@@ -58,6 +58,7 @@ _ID_ATTEMPTS = 8
 ACTION_REGISTER = "frame.register"
 ACTION_PREPARE = "frame.prepare"
 ACTION_RESET = "frame.reset"
+ACTION_SELFTEST = "frame.selftest"
 ACTION_CLAIM = "pairing.claim"
 ACTION_REASSIGN = "device.reassign"
 ACTION_RETIRE = "device.retire"
@@ -876,6 +877,51 @@ def label_target(conn: sqlite3.Connection, label_id: str) -> LabelTarget | None:
         return None
     kind = _frame_type(conn, mac)
     return None if kind is None else LabelTarget(label_id, kind)
+
+
+SELFTEST_CHECKS = ("wifi", "battery", "display")
+# One word per check: it passed, it failed, or it failed and the administrator
+# confirmed it by name before going on. Nothing measured is ever a word.
+SELFTEST_WORDS = ("ok", "failed", "confirmed")
+_SELFTEST_OK = SELFTEST_WORDS[0]
+
+
+def record_selftest(
+    conn: sqlite3.Connection,
+    actor: fleet_db.AuditActor,
+    label_id: str,
+    wifi: str,
+    battery: str,
+    display: str,
+) -> bool:
+    """Append one audit line for the self-test of the frame a printed label id
+    points to: the target is its pending id or device id, the outcome is ok
+    when every check is ok and failed otherwise, and the detail holds exactly
+    the three words and nothing else. Returns False, writing nothing, when the
+    label points to no frame. Raises ValueError for a malformed label id and
+    for any word outside SELFTEST_WORDS."""
+    words = {"wifi": wifi, "battery": battery, "display": display}
+    for word in words.values():
+        if not isinstance(word, str) or word not in SELFTEST_WORDS:
+            raise ValueError("invalid self-test word")
+    if not isinstance(label_id, str) or not _UUID4_RE.fullmatch(label_id):
+        raise ValueError("invalid label id")
+    outcome = "ok" if all(word == _SELFTEST_OK for word in words.values()) else "failed"
+    with fleet_db.transaction(conn):
+        record = prepared_record(conn, label_id)
+        if record is None:
+            return False
+        device = fleet_db.get_device_by_mac(conn, record.mac)
+        pending = None if device is not None else fleet_db.get_pending_by_mac(conn, record.mac)
+        if device is not None:
+            target_type, target_id = "device", str(device["id"])
+        elif pending is not None:
+            target_type, target_id = "pending", str(pending["id"])
+        else:
+            return False
+        fleet_db.audit_append(
+            conn, actor, ACTION_SELFTEST, target_type, target_id, outcome, words)
+    return True
 
 
 def existing_label_id(conn: sqlite3.Connection, mac: str) -> str | None:

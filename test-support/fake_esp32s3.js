@@ -438,6 +438,8 @@
 
     clearConsole() {
       this.script = null;
+      this.queued = [];
+      this.runCount = 0;
       this.run = null;
       this.consoleStream = null;
       this.consoleLog = { runResetAt: null, delivered: 0, events: [] };
@@ -445,7 +447,18 @@
 
     playConsole(script) {
       this.clearConsole();
-      this.script = {
+      this.script = this.buildScript(script);
+    }
+
+    // Another script for a later restart into the application: the first
+    // restart uses the script armed by playConsole, each next one the next
+    // queued script (a restart after the queue ran out keeps the last).
+    queueConsole(script) {
+      this.queued.push(this.buildScript(script));
+    }
+
+    buildScript(script) {
+      return {
         gapMs: script.gapMs || 0,
         openDelayMs: script.openDelayMs || 0,
         chunkBytes: script.chunkBytes || 0,
@@ -465,8 +478,18 @@
       };
     }
 
+    // The address of the board on the cable changes while the flash, the port
+    // and every record stay: another frame plugged in where the first was.
+    swapAddress(mac) {
+      this.mac = parseMac(mac);
+    }
+
     noteReset(kind) {
       this.consoleStream = null;
+      if (kind === "run" && this.runCount > 0 && this.queued.length) {
+        this.script = this.queued.shift();
+      }
+      if (kind === "run") this.runCount += 1;
       if (kind === "run" && this.script) {
         this.run = { startedAt: Date.now() };
         this.consoleLog.runResetAt = this.run.startedAt;
@@ -655,6 +678,8 @@
 
     async open() {
       const chip = this.chip;
+      // A first port object whose open never settles (the browser neither opens nor refuses it).
+      if (chip.stalled && this.id === 0) await new Promise(() => {});
       const failure = chip.openFailure(this);
       const delay = chip.run && !this.lookalike ? chip.script.openDelayMs : 0;
       if (delay) await new Promise((settle) => setTimeout(settle, delay));
@@ -723,6 +748,10 @@
     failVerifyCommand: (times = 1) => { chip.failVerify = times; },
     reconnect: () => chip.reconnect(),
     playConsole: (script) => chip.playConsole(script),
+    queueConsole: (script) => chip.queueConsole(script),
+    swapAddress: (mac) => chip.swapAddress(mac),
+    chooseFrom: (mode) => { chip.chooser = mode; },
+    stallOpen: (on) => { chip.stalled = on; },
     addLookalike: () => chip.addLookalike(),
     flipDigest: (address, times = 1) => { chip.flips.set(address, times); },
     pauseWrite: (address, afterBytes = 0) => {
@@ -738,7 +767,15 @@
   Object.defineProperty(navigator, "serial", {
     configurable: true,
     value: {
-      requestPort: async () => port,
+      requestPort: async () => {
+        // "listed": the chooser offers what is plugged in now, or is cancelled;
+        // "never": the dialog stays open and never answers.
+        if (chip.chooser === "never") return new Promise(() => {});
+        if (chip.chooser !== "listed") return port;
+        const listed = chip.listedPorts();
+        if (!listed.length) throw new DOMException("No port selected by the user.", "NotFoundError");
+        return listed[0];
+      },
       getPorts: async () => chip.listedPorts(),
     },
   });

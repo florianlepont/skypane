@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The Prepare a frame page: markup only.
 
-An administrator works through three steps, one at a time: the hardware type
-and release, plugging the frame in and choosing its USB port, then checking
-the address read from the chip and preparing the frame. Each step has a
+An administrator works through four steps, one at a time: the hardware type
+and release, plugging the frame in and choosing its USB port, checking
+the address read from the chip and preparing the frame, then the frame's
+self-test. Each step has a
 numbered badge. The step in progress is open and carries `aria-current="step"`;
 a finished step collapses to one line with a check badge and a later step is
 not shown (`data-step-state` is `current`, `done` or `later`). The page script
 moves the steps; with no script the first step is the one shown and a notice
-lists the steps as text. Nothing about the network is typed on this page and
+lists the steps as text. The fourth step is drawn once, here, for this page and
+the Factory reset page; it is inert until a script gives it a state (it has no
+state attribute before) and every value it shows is written later with
+`textContent`. Nothing about the network is typed on this page and
 the address every frame will call is server configuration that is never
 rendered: a missing or invalid one is shown as an error that disables the
 flow. The page has no typed field.
@@ -67,9 +71,36 @@ STAGES_ID = "prepare-stages"
 # The bar counts to this; the script scales the written share onto it.
 PROGRESS_MAX = 1000
 
-# The three steps, in order, with the attribute the script moves between them.
-STEP_TYPE, STEP_PORT, STEP_CHECK = "type", "port", "check"
-STEPS = (STEP_TYPE, STEP_PORT, STEP_CHECK)
+# The self-test step's elements, by id: the status line and its words, the note
+# of the grey states, the alert of a failed check, the check rows, the place of
+# the per-check confirmations and the buttons.
+SELFTEST_STATUS_ID = "prepare-selftest-status"
+SELFTEST_HEADLINE_ID = "prepare-selftest-headline"
+SELFTEST_SUB_ID = "prepare-selftest-sub"
+SELFTEST_NOTE_ID = "prepare-selftest-note"
+SELFTEST_NOTE_TEXT_ID = "prepare-selftest-note-text"
+SELFTEST_ALERT_ID = "prepare-selftest-alert"
+SELFTEST_ALERT_TITLE_ID = "prepare-selftest-alert-title"
+SELFTEST_ALERT_TEXT_ID = "prepare-selftest-alert-text"
+SELFTEST_CHECKS_ID = "prepare-selftest-checks"
+SELFTEST_CONFIRM_ID = "prepare-selftest-confirm"
+SELFTEST_SUMMARY_ID = "prepare-selftest-summary"
+SELFTEST_AGAIN_ID = "prepare-selftest-again"
+SELFTEST_ANYWAY_ID = "prepare-selftest-anyway"
+SELFTEST_SKIP_ID = "prepare-selftest-skip"
+SELFTEST_DONE_ID = "prepare-selftest-done"
+SELFTEST_CONTINUE_ID = "prepare-selftest-continue"
+SELFTEST_BACK_ID = "prepare-selftest-back"
+# The attribute a script sets on the step to say what the self-test shows:
+# waiting, running, passed, failed, not_reported, lost or skipped. Each check row
+# carries `data-verdict` (pending, ok, failed or unknown).
+SELFTEST_STATE_ATTRIBUTE = "data-selftest-state"
+SELFTEST_STATES = ("waiting", "running", "passed", "failed", "not_reported", "lost", "skipped")
+SELFTEST_VERDICTS = ("pending", "ok", "failed", "unknown")
+
+# The four steps, in order, with the attribute the script moves between them.
+STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST = "type", "port", "check", "selftest"
+STEPS = (STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST)
 STEP_ATTRIBUTE = "data-prepare-step"
 
 TITLE = i18n.msg("admin_prepare.title", "Prepare a frame")
@@ -80,6 +111,7 @@ _STEP_TITLES = {
     STEP_TYPE: i18n.msg("admin_prepare.step_type", "Setup"),
     STEP_PORT: i18n.msg("admin_prepare.step_port", "Connection"),
     STEP_CHECK: i18n.msg("admin_prepare.step_check", "Installation"),
+    STEP_SELFTEST: i18n.msg("admin_prepare.step_selftest", "Self-test"),
 }
 _TYPE_HELP = i18n.msg(
     "admin_prepare.step_type_help",
@@ -139,6 +171,97 @@ _TYPE_SHORT_NAMES = {
     hardware.EVALUATION_KEY: i18n.msg(
         "admin_prepare.type_short_ee04", "7.3 in frame (EE04)"),
 }
+
+# The self-test step. Its words name no board: the page does not know which board
+# a frame is, and each check is worded the same for all of them. The battery is
+# only ever "voltage plausible", never "detected" or "connected".
+_SELFTEST_HELP = i18n.msg(
+    "admin_prepare.step_selftest_help",
+    "When the frame restarts it checks its Wi-Fi, battery and display, and this "
+    "page shows the result.")
+SELFTEST_HELP = _SELFTEST_HELP
+_CHECK_NETWORK = i18n.msg("wifi_change.group", "Wi-Fi")
+_CHECK_BATTERY = i18n.msg("admin_prepare.check_battery", "Battery")
+_CHECK_DISPLAY = i18n.msg("admin_prepare.check_display", "Display")
+_SELFTEST_RUN_AGAIN = i18n.msg("admin_prepare.selftest_run_again", "Run the self-test again")
+_SELFTEST_CONTINUE_ANYWAY = i18n.msg(
+    "admin_prepare.selftest_continue_anyway", "Continue anyway")
+_SELFTEST_SKIP = i18n.msg("admin_prepare.selftest_skip", "Skip")
+_SELFTEST_DONE = i18n.msg("admin_prepare.selftest_done", "Done")
+_SELFTEST_CONFIRM_HELP = i18n.msg(
+    "admin_prepare.selftest_confirm_help", "Confirm each failed check to continue.")
+
+# What the script writes into the self-test step, by key. `%s` stands for a
+# number or a name the script fills in with textContent.
+_SELFTEST_TEXTS = {
+    "selftest_waiting": i18n.msg(
+        "admin_prepare.selftest_waiting",
+        "Waiting for the frame to restart and print its self-test\u2026"),
+    "selftest_waiting_sub": i18n.msg(
+        "admin_prepare.selftest_waiting_sub",
+        "Keep the cable plugged in. This takes a few seconds."),
+    "selftest_running": i18n.msg("admin_prepare.selftest_running", "Self-test running\u2026"),
+    "selftest_passed": i18n.msg("admin_prepare.selftest_passed", "Self-test passed"),
+    "selftest_failed": i18n.msg("admin_prepare.selftest_failed", "Self-test failed"),
+    "selftest_skipped": i18n.msg("admin_prepare.selftest_skipped", "Self-test skipped"),
+    "selftest_failed_text": i18n.msg(
+        "admin_prepare.selftest_failed_text",
+        "A check did not pass. The frame stays registered; nothing was undone. Run "
+        "the self-test again, or continue anyway if this is expected (for example "
+        "no battery on purpose)."),
+    "selftest_not_reported": i18n.msg(
+        "admin_prepare.selftest_not_reported",
+        "No self-test result was received. The frame may have restarted, may not be "
+        "fully connected, or its release may not report a self-test. It was "
+        "prepared and registered all the same."),
+    "selftest_device_lost": i18n.msg(
+        "admin_prepare.selftest_device_lost",
+        "The frame went quiet before the self-test ended. Press its Reset button to "
+        "run it again, or skip it."),
+    "selftest_wrong_frame": i18n.msg(
+        "admin_prepare.selftest_wrong_frame",
+        "The frame on the cable is not the one that was just prepared, so nothing "
+        "was written. Plug that frame in again, or skip the self-test."),
+    "selftest_no_port": i18n.msg(
+        "admin_prepare.selftest_no_port",
+        "The USB port of the frame could not be opened. Check the cable, then run "
+        "the self-test again or skip it."),
+    "selftest_rewrite_failed": i18n.msg(
+        "admin_prepare.selftest_rewrite_failed",
+        "Writing to the frame failed, so the self-test could not start again. The "
+        "frame stays registered. Run the self-test again, or skip it."),
+    "check_network": _CHECK_NETWORK,
+    "check_battery": _CHECK_BATTERY,
+    "check_display": _CHECK_DISPLAY,
+    "res_network_ok": i18n.msg(
+        "admin_prepare.res_network_ok", "%s networks, best %s dBm"),
+    "res_network_one": i18n.msg("admin_prepare.res_network_one", "1 network, best %s dBm"),
+    "res_network_fail": i18n.msg("admin_prepare.res_network_fail", "No network seen"),
+    "res_battery_ok": i18n.msg("admin_prepare.res_battery_ok", "%s mV \u00b7 %s"),
+    "verdict_voltage_plausible": i18n.msg(
+        "admin_prepare.verdict_voltage_plausible", "voltage plausible"),
+    "res_battery_fail": i18n.msg(
+        "admin_prepare.res_battery_fail", "No battery or invalid reading"),
+    "res_display_ok": i18n.msg("admin_prepare.res_display_ok", "Answers"),
+    "res_display_fail": i18n.msg("admin_prepare.res_display_fail", "Does not answer"),
+    "res_display_init": i18n.msg(
+        "admin_prepare.res_display_init", "Does not answer (it did not start)"),
+    "res_display_timeout": i18n.msg(
+        "admin_prepare.res_display_timeout", "Does not answer (no reply in time)"),
+    "res_display_busy": i18n.msg(
+        "admin_prepare.res_display_busy", "Does not answer (it stays busy)"),
+    "res_pending": i18n.msg("admin_prepare.res_pending", "Checking\u2026"),
+    "res_waiting": i18n.msg("admin_prepare.res_waiting", "Waiting\u2026"),
+    "res_none": i18n.msg("admin_prepare.res_none", "No result"),
+    "ck_ok": i18n.msg("admin_prepare.ck_ok", "Passed"),
+    "ck_fail": i18n.msg("admin_prepare.ck_fail", "Failed"),
+    "ck_wait": i18n.msg("admin_prepare.ck_wait", "Waiting"),
+    "ck_run": i18n.msg("admin_prepare.ck_run", "Checking"),
+    "ck_none": i18n.msg("admin_prepare.ck_none", "No result"),
+    "selftest_confirm_btn": i18n.msg("admin_prepare.selftest_confirm_btn", "Confirm: %s"),
+    "selftest_confirmed": i18n.msg("admin_prepare.selftest_confirmed", "Confirmed"),
+}
+SELFTEST_TEXTS = _SELFTEST_TEXTS
 
 # The wording the script shows, by key. The failure texts name the step that
 # failed; the verify text takes the name of the region that did not read back
@@ -295,6 +418,7 @@ _SCRIPT_TEXTS = {
     "contact_paired": i18n.msg("admin_prepare.contact_paired", "Paired with its owner"),
     "reset_link": i18n.msg("admin_prepare.reset_link", "Reset this frame\u2026"),
 }
+_SCRIPT_TEXTS.update(_SELFTEST_TEXTS)
 SCRIPT_TEXTS = _SCRIPT_TEXTS
 
 
@@ -646,19 +770,107 @@ def shell_html(view, steps, done, config, intent="", noscript=_NOSCRIPT, noscrip
         _t(_DETAILS), LOG_ID)
 
 
+def _mark_icons(pairs, size, base_class):
+    """One icon of the sprite for each (key, icon id) pair, each marked with its key
+    so the style shows exactly one of them."""
+    return "".join(
+        icon_html(icon, size, "%s %s--%s" % (base_class, base_class, key))
+        for key, icon in pairs)
+
+
+# The icon each verdict of a check, and each state of the whole self-test, can show;
+# the style shows the one that matches the attribute a script sets.
+_VERDICT_ICONS = (
+    ("pending", "icon-toast-pending"), ("ok", "icon-check"),
+    ("failed", "icon-toast-error"), ("unknown", "icon-info"))
+_STATE_ICONS = _VERDICT_ICONS + (("lost", "icon-warning"),)
+
+
+def _check_row(name, label):
+    """One check: its name with a line of detail under it, its verdict as an icon and
+    a word, and an empty place for its confirmation. It starts pending."""
+    return (
+        '<div class="prepare-check" id="prepare-selftest-%s" data-check="%s" '
+        'data-verdict="pending"><dt class="prepare-check__label">'
+        '<span class="prepare-check__name">%s</span>'
+        '<span class="prepare-check__detail"></span></dt>'
+        '<dd class="prepare-check__state">%s<span class="prepare-check__word"></span></dd>'
+        '<dd class="prepare-check__confirm" data-confirm-slot hidden></dd></div>'
+    ) % (name, name, _t(label), _mark_icons(_VERDICT_ICONS, 16, "prepare-mark"))
+
+
+def _selftest_alert_html():
+    return (
+        '<div class="pair-alert prepare-selftest__alert" id="%s" role="alert" hidden>%s'
+        '<div class="pair-alert__text"><p class="field-error pair-alert__title" id="%s"></p>'
+        '<p class="text-label" id="%s"></p></div></div>'
+    ) % (SELFTEST_ALERT_ID, icon_html("icon-toast-error", 20, "pair-alert__icon"),
+         SELFTEST_ALERT_TITLE_ID, SELFTEST_ALERT_TEXT_ID)
+
+
+def _selftest_note_html():
+    """The box of a self-test that has no verdict (nothing came back, or the frame
+    went quiet): quiet grey, an info or a warning icon, a status and never an alert."""
+    icons = _mark_icons((("unknown", "icon-info"), ("lost", "icon-warning")), 20, "prepare-mark")
+    return (
+        '<div class="prepare-selftest__note" id="%s" role="status" hidden>%s'
+        '<p class="text-label" id="%s"></p></div>'
+    ) % (SELFTEST_NOTE_ID, icons, SELFTEST_NOTE_TEXT_ID)
+
+
+def _selftest_buttons_html():
+    """Every button the step can offer; a script shows the ones a state needs. Only
+    Skip is shown at first."""
+    def button(label, variant, ident, attrs=" hidden"):
+        return ui_components.button_html(
+            i18n.t(label), variant, attrs=' id="%s"%s' % (ident, attrs))
+    return '<div class="prepare-actions">%s</div>' % "".join((
+        button(_SELFTEST_RUN_AGAIN, "primary", SELFTEST_AGAIN_ID),
+        button(_SELFTEST_CONTINUE_ANYWAY, "secondary", SELFTEST_ANYWAY_ID),
+        button(_SELFTEST_SKIP, "secondary", SELFTEST_SKIP_ID, ""),
+        button(_SELFTEST_DONE, "primary", SELFTEST_DONE_ID),
+        button(_CONTINUE, "primary", SELFTEST_CONTINUE_ID, " hidden disabled"),
+        button(_BACK, "ghost", SELFTEST_BACK_ID)))
+
+
+def selftest_step_html():
+    """The fourth step: the self-test of the frame that was just written. Three check
+    rows (Wi-Fi, battery, display), a status line, a quiet note, an alert, the
+    sentence that asks for a confirmation of each failed check, and the buttons. It
+    has no state of its own until a script sets `data-selftest-state` on it, shows it
+    (`data-step-state`) and writes its words; the Prepare and the Factory reset pages
+    carry the same one."""
+    rows = "".join(_check_row(name, label) for name, label in (
+        ("network", _CHECK_NETWORK), ("battery", _CHECK_BATTERY), ("display", _CHECK_DISPLAY)))
+    body = (
+        '<p class="prepare-selftest__status" id="%s" role="status">%s'
+        '<span class="prepare-selftest__headline" id="%s"></span></p>'
+        '<p class="text-label" id="%s" hidden></p>%s'
+        '<p class="text-label" id="%s" hidden>%s</p>'
+        '<dl class="prepare-checks" id="%s">%s</dl>%s%s'
+    ) % (SELFTEST_STATUS_ID, _mark_icons(_STATE_ICONS, 16, "prepare-mark"),
+         SELFTEST_HEADLINE_ID, SELFTEST_SUB_ID, _selftest_note_html(),
+         SELFTEST_CONFIRM_ID, _t(_SELFTEST_CONFIRM_HELP), SELFTEST_CHECKS_ID, rows,
+         _selftest_alert_html(), _selftest_buttons_html())
+    return step_html(
+        STEP_SELFTEST, body, False,
+        collapsed_html='<span id="%s"></span>' % SELFTEST_SUMMARY_ID)
+
+
 def _card_html(view):
     steps = "".join((
         step_html(STEP_TYPE, type_step_html(view), True, collapsed_html=type_done_html()),
         step_html(STEP_PORT, port_step_html(), False, collapsed_html=port_done_html()),
-        step_html(STEP_CHECK, _check_step(view), False, collapsed_html=check_done_html())))
+        step_html(STEP_CHECK, _check_step(view), False, collapsed_html=check_done_html()),
+        selftest_step_html()))
     listed = tuple((step_title(name), text) for name, text in zip(
-        STEPS, (_TYPE_HELP, _PORT_HELP, _CHECK_HELP)))
+        STEPS, (_TYPE_HELP, _PORT_HELP, _CHECK_HELP, _SELFTEST_HELP)))
     return shell_html(
         view, steps, done_html(), script_config(view.urls), noscript_steps=listed)
 
 
 def render(view):
-    """The page body: the three steps. With no flashable release there is
+    """The page body: the four steps. With no flashable release there is
     nothing to step through, so the page says so."""
     if not any(view.releases.values()):
         return '<p class="text-label">%s</p>' % _t(_NO_RELEASE)

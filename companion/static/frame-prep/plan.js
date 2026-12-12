@@ -9,7 +9,9 @@
  *                    key (the modulus pinned in signing-key.js);
  *   checkBoard       the chip that answered is the family and flash size of
  *                    the chosen hardware type;
- *   buildWritePlan   the regions to write, in order, from the manifest alone.
+ *   buildWritePlan   the regions to write, in order, from the manifest alone;
+ *   nvsClearRegion   the one region a self-test re-run writes: the main nvs
+ *                    region, erased, from the manifest alone.
  *
  * Each returns { ok: true, ... } or { ok: false, code, name? }: a code and,
  * where it helps, the name of the file or region, never a value. The
@@ -173,6 +175,10 @@ function boundsProblem(regions, flashBytes) {
   return null;
 }
 
+function erasedNvs(nvs) {
+  return { name: "nvs", address: nvs.offset, data: new Uint8Array(nvs.size).fill(0xff) };
+}
+
 /**
  * The regions to write, in order: the four files, an erase of the main nvs
  * region and the secret image, each at the manifest's offset with the
@@ -191,8 +197,25 @@ export function buildWritePlan(manifest, files, secretImage) {
   if (!(secretImage instanceof Uint8Array) || secretImage.length !== secret.size) {
     return refusal("bad_length", "secret");
   }
-  regions.push({ name: "nvs", address: nvs.offset, data: new Uint8Array(nvs.size).fill(0xff) });
+  regions.push(erasedNvs(nvs));
   regions.push({ name: "secret", address: secret.offset, data: secretImage });
   const problem = boundsProblem(regions, manifest.chip.flash_mb * MIB);
   return problem || { ok: true, regions };
+}
+
+/**
+ * The main nvs region alone, erased (every byte 0xff) at the manifest's offset
+ * and with its length, so a frame that has it erased repeats its first start.
+ * It holds neither the secret region nor any file. Refused like buildWritePlan
+ * when the region is missing or lies outside the declared flash. Returns
+ * { ok: true, region: {name, address, data} }.
+ */
+export function nvsClearRegion(manifest) {
+  const nvs = manifest && manifestRegion(manifest, "nvs");
+  if (!nvs) return refusal("missing_region", "nvs");
+  const flashMb = manifest.chip && manifest.chip.flash_mb;
+  if (!Number.isInteger(flashMb)) return refusal("out_of_flash", "nvs");
+  const region = erasedNvs(nvs);
+  const problem = boundsProblem([region], flashMb * MIB);
+  return problem || { ok: true, region };
 }

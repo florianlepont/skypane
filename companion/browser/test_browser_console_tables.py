@@ -11,7 +11,7 @@ import time
 import pytest
 
 import fleet_console_support as fx
-from companion.browser.test_browser_airline_helpers import seed_airline_editor
+from companion.browser.test_browser_airline_helpers import seed_airline_editor, show_every_airline
 from companion.browser.test_browser_console_helpers import (
     CAPTION_PX, CONTROL_PX, ROW_PX, TABLE_ROW_PX, assert_same_drawing, assert_touch_target,
     console_page, console_rig, drawn_rects, resolve_in_scope, set_console_sheets_enabled)
@@ -64,6 +64,7 @@ def _tint(page):
 
 
 def _open_group(page):
+    show_every_airline(page)
     page.locator(GROUP + " .airlines-expand > summary").click()
     page.locator(SUBROWS).first.wait_for(state="visible")
 

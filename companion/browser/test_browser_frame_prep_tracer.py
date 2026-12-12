@@ -110,7 +110,10 @@ def start(new_context, app_server_in_process, tmp_path):
 
 def _wait(page, *states, timeout=30000):
     page.wait_for_function(_STATE_JS, arg=list(states), timeout=timeout)
-    return page.locator("#prepare").get_attribute("data-state")
+    reached = page.locator("#prepare").get_attribute("data-state")
+    if reached == "done":
+        fp.settle_selftest(page, timeout)
+    return reached
 
 
 def _open(rig):
