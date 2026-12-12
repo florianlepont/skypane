@@ -667,8 +667,43 @@
     padding: var(--space-xs) var(--space-sm);
   }
 
+  /* The unidentified prefixes are flat rows like the table's: no frame, a hairline between
+   * them, the prefix as plain mono text and "Name it" as a text link, underlined on hover. */
+  .dashboard-shell--console .airlines-table--gaps {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console table.airlines-table--gaps .airline-group--gap:not([hidden]) ~ .airline-group--gap:not([hidden]) {
+    border-top: 1px solid var(--console-line);
+  }
+
   .dashboard-shell--console .airlines-gap__prefix {
-    border-radius: var(--radius-chip);
+    min-width: 3.5rem;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    text-align: start;
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary {
+    align-self: center;
+    min-height: var(--console-control-h);
+    padding-inline: var(--space-xs);
+    --btn-border: 0px;
+    background: none;
+    border-width: 0;
+    box-shadow: none;
+    color: var(--color-accent);
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary:hover {
+    text-decoration: underline;
   }
 }
 
