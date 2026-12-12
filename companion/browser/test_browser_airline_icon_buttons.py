@@ -82,7 +82,7 @@ def _box(locator):
 def _tip(locator):
     """The tooltip text drawn by the button's ::after, or "" when none shows."""
     return locator.evaluate(
-        "el => { const c = getComputedStyle(el, '::after').content;"
+        "el => { const c = getComputedStyle(el, '::after').content.replace(/ \\/ \"\"$/, '');"
         " return c === 'none' || c === 'normal' ? '' : c.slice(1, -1); }")
 
 
@@ -111,13 +111,14 @@ def test_the_add_and_change_buttons_are_44px_icons_named_for_airline_and_family(
 
 @pytest.mark.parametrize("theme", ("light", "dark"))
 @pytest.mark.parametrize("lang", ("en", "fr"))
-def test_the_buttons_have_a_tooltip_on_hover_and_keyboard_focus_on_a_desktop(
+def test_the_add_button_has_a_tooltip_and_the_change_control_shows_its_name_on_a_desktop(
         new_context, server, lang, theme):
     context, page = _open(new_context, server, VIEWPORT_DESKTOP, lang, theme)
     try:
         add = _row(page, "Airbus A330").locator("button.airlines-act--icon")
         change = _row(page, "Airbus A320").locator("label.airlines-act--icon")
-        assert _tip(add) == "" and _tip(change) == ""
+        # The Console draws the change control as a text link: its name is always shown.
+        assert _tip(add) == "" and _tip(change) == CHANGE[lang]
         add.hover()
         assert _tip(add) == ADD[lang]
         page.mouse.move(0, 0)
