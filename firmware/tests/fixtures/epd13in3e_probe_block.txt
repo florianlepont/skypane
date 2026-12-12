@@ -1,0 +1,26 @@
+
+/* Panel contact probe: powers the panel on (PON, no data), waits for the busy
+ * line to go idle, powers it off (POF with its one data byte) and waits
+ * again. It draws nothing: no refresh register is sent and no pixel is
+ * written. Only the first-start self-test calls it. It exists because
+ * epd_init sets up the pins and writes the register sequence over a
+ * write-only bus but never waits on the busy line, so a clean init alone does
+ * not show that the panel answered. Each wait is bounded by PROBE_TIMEOUT_MS,
+ * in milliseconds: the ceiling epd_blit uses for the same two steps, taken
+ * here as an unmeasured default. */
+#define PROBE_TIMEOUT_MS 3000
+esp_err_t epd_probe(void)
+{
+    if (!s_bus_ready) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t err = cmd_to(CS_BOTH, R_PON, NULL, 0);
+    if (err != ESP_OK || busy_wait("PON", PROBE_TIMEOUT_MS) != ESP_OK) {
+        return ESP_FAIL;
+    }
+    err = cmd_to(CS_BOTH, R_POF, V_POF, sizeof(V_POF));
+    if (err != ESP_OK || busy_wait("POF", PROBE_TIMEOUT_MS) != ESP_OK) {
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}

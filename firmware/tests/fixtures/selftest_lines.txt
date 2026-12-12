@@ -1,0 +1,223 @@
+# Golden self-test blocks, read by the firmware host test
+# (tests/test_selftest_format.c) and by the page parser tests.
+#
+# A case starts with "# case NAME", then "# in" (the raw readings and the
+# board set the verdicts use), then "# expect" (the verdict words a reader
+# of the lines must conclude), then the exact lines the firmware prints.
+# Any other line starting with "#" is a comment.
+#
+#   board=ee02|second
+#   wifi=N,BEST            networks seen, strongest signal in dBm
+#   battery=MV,SPREAD      mean and spread of the readings in millivolts
+#   display=ERR,IDLE,MS    contact error (0 none), busy line idle (1 yes),
+#                          elapsed milliseconds
+#
+# The display has two outcomes: "ok", or "fail:WHY" with WHY one of init,
+# timeout, busy.
+
+# case clean_pass_ee02
+# in board=ee02 wifi=12,-48 battery=4098,20 display=0,1,244
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=12 best=-48
+SKYPANE-SELFTEST v1 battery ok mv=4098
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case clean_pass_second
+# in board=second wifi=12,-48 battery=4098,20 display=0,1,244
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=12 best=-48
+SKYPANE-SELFTEST v1 battery ok mv=4098
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case no_network_seen
+# in board=second wifi=0,0 battery=4098,20 display=0,1,244
+# expect wifi=fail battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi fail n=0
+SKYPANE-SELFTEST v1 battery ok mv=4098
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_below_range
+# in board=ee02 wifi=3,-70 battery=3012,15 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=3 best=-70
+SKYPANE-SELFTEST v1 battery fail mv=3012
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_above_range
+# in board=second wifi=3,-70 battery=4400,15 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=3 best=-70
+SKYPANE-SELFTEST v1 battery fail mv=4400
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_spread_over_limit_second
+# in board=second wifi=9,-55 battery=3880,1200 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=9 best=-55
+SKYPANE-SELFTEST v1 battery fail mv=3880
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_spread_ignored_ee02
+# in board=ee02 wifi=9,-55 battery=3880,1200 display=0,1,244
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=9 best=-55
+SKYPANE-SELFTEST v1 battery ok mv=3880
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_unknown
+# in board=ee02 wifi=9,-55 battery=0,0 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=9 best=-55
+SKYPANE-SELFTEST v1 battery fail mv=0
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case display_init_error
+# in board=second wifi=9,-55 battery=4098,20 display=1,1,50
+# expect wifi=ok battery=ok display=fail:init
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=9 best=-55
+SKYPANE-SELFTEST v1 battery ok mv=4098
+SKYPANE-SELFTEST v1 display fail why=init
+SKYPANE-SELFTEST v1 end
+
+# case display_timeout
+# in board=ee02 wifi=9,-55 battery=4098,20 display=0,1,3000
+# expect wifi=ok battery=ok display=fail:timeout
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=9 best=-55
+SKYPANE-SELFTEST v1 battery ok mv=4098
+SKYPANE-SELFTEST v1 display fail why=timeout
+SKYPANE-SELFTEST v1 end
+
+# case display_busy_line_stuck
+# in board=second wifi=9,-55 battery=4098,20 display=0,0,244
+# expect wifi=ok battery=ok display=fail:busy
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=9 best=-55
+SKYPANE-SELFTEST v1 battery ok mv=4098
+SKYPANE-SELFTEST v1 display fail why=busy
+SKYPANE-SELFTEST v1 end
+
+# case every_check_fails
+# in board=second wifi=0,0 battery=0,0 display=1,0,9000
+# expect wifi=fail battery=fail display=fail:init
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi fail n=0
+SKYPANE-SELFTEST v1 battery fail mv=0
+SKYPANE-SELFTEST v1 display fail why=init
+SKYPANE-SELFTEST v1 end
+
+# case spread_800_passes_on_ee02
+# in board=ee02 wifi=5,-60 battery=4000,800 display=0,1,244
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery ok mv=4000
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case spread_800_fails_on_second
+# in board=second wifi=5,-60 battery=4000,800 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery fail mv=4000
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_low_edge_second
+# in board=second wifi=5,-60 battery=3300,20 display=0,1,244
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery ok mv=3300
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_below_low_edge_ee02
+# in board=ee02 wifi=5,-60 battery=3299,20 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery fail mv=3299
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_high_edge_ee02
+# in board=ee02 wifi=5,-60 battery=4350,20 display=0,1,244
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery ok mv=4350
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_above_high_edge_second
+# in board=second wifi=5,-60 battery=4351,20 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery fail mv=4351
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_spread_at_limit_second
+# in board=second wifi=5,-60 battery=4100,400 display=0,1,244
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery ok mv=4100
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case battery_spread_one_over_limit_second
+# in board=second wifi=5,-60 battery=4100,401 display=0,1,244
+# expect wifi=ok battery=fail display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery fail mv=4100
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case display_just_under_timeout
+# in board=second wifi=5,-60 battery=4100,20 display=0,1,2999
+# expect wifi=ok battery=ok display=ok
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery ok mv=4100
+SKYPANE-SELFTEST v1 display ok
+SKYPANE-SELFTEST v1 end
+
+# case display_error_beats_timeout_and_busy
+# in board=ee02 wifi=5,-60 battery=4100,20 display=1,0,5000
+# expect wifi=ok battery=ok display=fail:init
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery ok mv=4100
+SKYPANE-SELFTEST v1 display fail why=init
+SKYPANE-SELFTEST v1 end
+
+# case display_timeout_beats_busy
+# in board=ee02 wifi=5,-60 battery=4100,20 display=0,0,5000
+# expect wifi=ok battery=ok display=fail:timeout
+SKYPANE-SELFTEST v1 start
+SKYPANE-SELFTEST v1 wifi ok n=5 best=-60
+SKYPANE-SELFTEST v1 battery ok mv=4100
+SKYPANE-SELFTEST v1 display fail why=timeout
+SKYPANE-SELFTEST v1 end

@@ -53,8 +53,8 @@ changes it still needs, and re-run the host tests
 | `partitions.csv` | `partitions.csv` | no | Added one partition, `secret` (NVS type, offset `0x13000`, size `0x3000`), in the existing free gap between `nvs_keys` and `factory`. Every other partition is byte-identical to upstream. |
 | `sdkconfig.defaults` | `sdkconfig.defaults` | no | `CONFIG_FP_API_BASE` (upstream's compiled-in production URL) is removed outright, not merely repointed — `firmware/tests/check_production_config.sh` fails the build if this or any other orphan `CONFIG_FP_*` symbol reappears in this file. The API base is resolved at runtime from the device's provisioned `secret` NVS partition instead (`main/api_client.c`, `main/enrol_secret.c`). Bluetooth disabled (no BLE provisioning is compiled in; `firmware/provision.sh` writes credentials into that same partition instead). Hardening added: task-watchdog panic on a stuck main task, the PSRAM self-test removed from every wake, DHCP rejoin tuning, a two-root ISRG-only mbedtls certificate bundle (replacing the full default trust store), and best-effort TLS session tickets. OTA is on: `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`, `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y` and `CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y` (RSA-3072, no eFuse burned) — see `firmware/SIGNING.md` for the exact resolved Kconfig chain, the key-generation/backup/rotation procedure and why this is a bootloader rebuild, not something OTA can enable on its own. Everything else (ESP32-S3 target, OPI PSRAM settings, the 12 KiB `app_main` stack, the panel pin map) is untouched from upstream. |
 | `CMakeLists.txt` | `CMakeLists.txt` | no | `project(flightportrait)` renamed to `project(skypane)`. `PROJECT_VER` no longer hardcoded — `firmware/build.sh` resolves `git describe --tags --always --dirty` on the host and passes it in, so every image reports the exact commit it was built from. |
-| `main/epd13in3e.c` | `main/epd13in3e.c` | no | `epd_init`'s GPIO/SPI setup no longer calls `ESP_ERROR_CHECK`; each failure now returns `ESP_FAIL` through the function's own `esp_err_t` path, freeing the SPI bus first if it was already initialised. `epd_sleep` tracks which setup steps actually completed so it can never touch an uninitialised handle. `busy_wait()`'s poll loop and `send_half()`'s periodic yield feed the task watchdog. `epd_blit()` now checks its busy-wait timeout and returns `ESP_FAIL` instead of silently ignoring it. The 800 µs per-row pacing is unchanged — see "Operational notes" below for why. Two `esp_timer_get_time()` reads around the two `send_half()` calls, one static and an accessor `epd_spi_ms()` report the SPI transfer time; nothing else changed, enforced by `tests/check_panel_diff.sh`. |
-| `main/epd13in3e.h` | `main/epd13in3e.h` | no | Declares `epd_spi_ms()`. |
+| `main/epd13in3e.c` | `main/epd13in3e.c` | no | `epd_init`'s GPIO/SPI setup no longer calls `ESP_ERROR_CHECK`; each failure now returns `ESP_FAIL` through the function's own `esp_err_t` path, freeing the SPI bus first if it was already initialised. `epd_sleep` tracks which setup steps actually completed so it can never touch an uninitialised handle. `busy_wait()`'s poll loop and `send_half()`'s periodic yield feed the task watchdog. `epd_blit()` now checks its busy-wait timeout and returns `ESP_FAIL` instead of silently ignoring it. The 800 µs per-row pacing is unchanged — see "Operational notes" below for why. Two `esp_timer_get_time()` reads around the two `send_half()` calls, one static and an accessor `epd_spi_ms()` report the SPI transfer time; nothing else changed, enforced by `tests/check_panel_diff.sh`, with one exception: `epd_probe()`, a comment, one define (`PROBE_TIMEOUT_MS`) and one function appended at the end of the file. It powers the panel on, waits on the busy line, powers it off and waits again, with no refresh and no pixel written, so the first-start self-test can show that the panel answered (`epd_init` never waits on the busy line). The normal wake never calls it; the guard pins the block against `tests/fixtures/epd13in3e_probe_block.txt` and fails if any other file under `main/` but the self-test glue mentions it. |
+| `main/epd13in3e.h` | `main/epd13in3e.h` | no | Declares `epd_spi_ms()` and `epd_probe()` (the panel contact probe described in the row of `main/epd13in3e.c`); the guard allows exactly these two added lines. |
 | `main/panel.c` | `main/panel.c` | no | The refresh-spacing wait now light-sleeps (radio and panel both already down at this point) instead of busy-waiting the full duration. One added line, `#include "panel_driver.h"`, which selects the 7.3" driver at compile time (see "Second hardware driver" below); with the default configuration it defines nothing and the file compiles as before. `tests/check_panel_diff.sh` allows exactly that one include. |
 | `main/panel.h` | `main/panel.h` | yes | none |
 | `main/panel_guard.c` | `main/panel_guard.c` | yes | none |
@@ -318,7 +318,19 @@ Files in `firmware/` that are not vendored from upstream at all:
   deep sleep, never touches flash).
 - `tests/check_panel_diff.sh` — fails the host test run if the panel
   driver and `panel.c` differ from the pre-instrumentation commit by
-  anything but timer reads, the SPI time variable and its accessor.
+  anything but timer reads, the SPI time variable and its accessor, and the
+  one allowed addition, the `epd_probe` block (pinned against
+  `tests/fixtures/epd13in3e_probe_block.txt`, with its header declaration and
+  a rule on which files may mention it).
+- `main/selftest_format.h` / `main/selftest_format.c` — new files of this
+  project, not derived from upstream: the pure decisions of the first-start
+  self-test (the gate on the boot counter, the verdicts of the Wi-Fi,
+  battery and display checks, the per-board constants and the exact lines
+  printed on the USB console, built from integers and a closed vocabulary),
+  tested on the host for both board profiles
+  (`tests/test_selftest_format.c`) against a golden fixture shared with the
+  page parser (`tests/fixtures/selftest_lines.txt`). The EE02 numbers are
+  unmeasured defaults.
 - `main/nvs_util.h` / `main/nvs_util.c` — the one
   open→operate→commit(writes only)→close NVS helper set the whole
   project shares; none of its functions call `ESP_ERROR_CHECK` — an NVS
@@ -582,7 +594,17 @@ commit and checks both drivers:
   `panel_driver.h` include that selects the driver, and, in `epd13in3e.c`
   only, the `panel_wait.h` include and one call of `fp_panel_wait_step` in
   `busy_wait`'s loop (matched as a whole line and required exactly once).
-  Any removed line or other added line fails.
+  Any removed line or other added line fails. The one other allowed addition
+  is the panel contact probe: in `epd13in3e.c` the rule is applied with the
+  probe block removed, and the block (a blank line, a comment starting
+  `Panel contact probe`, the `PROBE_TIMEOUT_MS` define and `epd_probe`) must
+  be found exactly once and equal `tests/fixtures/epd13in3e_probe_block.txt`
+  line for line; `epd13in3e.h` may gain exactly the `epd_spi_ms` and
+  `epd_probe` declaration lines; and no file under `main/` except
+  `epd13in3e.c`, `epd13in3e.h` and the self-test glue (`selftest.c`) may
+  mention `epd_probe`, so `panel.c`, `panel_driver.h` and the normal wake
+  never call it. The probe's addition leaves `epd7in3e.c`, `panel.c` and
+  `panel_driver.h` as they were.
 - `main/epd7in3e.c` against the commit of the last published firmware
   release when the wait helper was added (the second base, overridable with
   `PANEL_DIFF_BASE_7IN3E` like `PANEL_DIFF_BASE`), with comments removed
@@ -596,7 +618,9 @@ both drivers therefore stay exactly as they were. `sh check_panel_diff.sh
 selftest` proves the check still bites: in a scratch worktree of `HEAD` that
 is always removed, it checks that the untouched tree passes, then that a
 changed register write and a removed code line each make the check fail in
-each driver. `run_host_tests.sh` runs both the check and the selftest.
+each driver, and so do a changed probe block, a duplicated one, a call of the
+probe inside `epd_blit`, a second declaration in the header and a mention of
+the probe in `app_main.c` (nine mutations in all). `run_host_tests.sh` runs both the check and the selftest.
 
 ## Second hardware driver
 
