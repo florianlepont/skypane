@@ -19,6 +19,7 @@ Claims proven here:
   but the one just registered;
 - the controller reports its outcome in a closed set of words and nothing else.
 """
+import json
 import re
 
 import pytest
@@ -79,13 +80,17 @@ _RIG_JS = """async (config) => {
       rig.writes.push(rig.rewrite.chip);
       return rig.rewrite.writeAnswer;
     },
-    result(report) { rig.results.push(JSON.parse(JSON.stringify(report))); },
+    result(report) {
+      rig.results.push(JSON.parse(JSON.stringify(report)));
+      if (rig.resultThrows) throw new Error("the host failed");
+    },
   };
   rig.step = createSelfTestStep({ texts, host, ...(config.options || {}) });
   rig.pending = () => timers.length;
   rig.advance = (ms) => {
     const end = clock.now + ms;
-    for (;;) {
+    for (let turns = 0; ; turns += 1) {
+      if (turns > 1000) throw new Error("a timer keeps firing without moving the deadline");
       const due = timers.filter((timer) => timer.at <= end).sort((a, b) => a.at - b.at)[0];
       if (!due) break;
       clock.now = Math.max(clock.now, due.at);
@@ -488,10 +493,11 @@ def test_markup_a_hostile_console_leaves_no_character_of_it_in_the_page(start):
                      "grown": 0, "attributes": False}
 
 
-def test_markup_a_hostile_run_shows_no_console_text_in_the_log_storage_or_requests(start):
+def test_markup_a_hostile_run_puts_no_console_text_in_the_log_storage_requests_or_console(start):
     page = _begun(start)
-    requests = []
+    requests, console = [], []
     page.on("request", lambda request: requests.append(request.url + (request.post_data or "")))
+    page.on("console", lambda message: console.append(message.text))
     _say(page, list(_HOSTILE) + _block(wifi="wifi ok n=3 best=-50"))
     page.wait_for_timeout(50)
 
@@ -501,6 +507,7 @@ def test_markup_a_hostile_run_shows_no_console_text_in_the_log_storage_or_reques
 
     assert "ZQX-HOSTILE-7731" not in stored and "SKYPANE-SELFTEST" not in stored
     assert not [item for item in requests if "ZQX" in item or "SELFTEST" in item]
+    assert not [item for item in console if "ZQX" in item or "SELFTEST" in item]
 
 
 # ---- both languages ------------------------------------------------------------
@@ -528,3 +535,795 @@ def test_lang_french_a_pass_shows_the_voltage_with_its_french_verdict_word(start
     assert texts["verdict_voltage_plausible"] == "tension plausible"
     assert view["rows"][1]["detail"] == "3840\u00a0mV \u00b7 tension plausible"
     assert view["headline"] == "Autotest réussi"
+
+
+# ---- the actions ---------------------------------------------------------------
+
+UNKNOWN = {"wifi": "unknown", "battery": "unknown", "display": "unknown"}
+OK_WORDS = {"wifi": "ok", "battery": "ok", "display": "ok"}
+OUTCOMES = {"passed", "confirmed", "failed", "skipped", "not_reported", "lost"}
+WORDS = {"ok", "failed", "confirmed", "unknown"}
+
+
+def _click(page, name):
+    page.click("#prepare-selftest-" + name)
+
+
+def _confirm(page, check):
+    page.click('[data-confirm="%s"]' % check)
+
+
+def _live_state(page):
+    return _view(page)["state"]
+
+
+def _only_battery_failed(start, **kwargs):
+    page = _begun(start, **kwargs)
+    _say(page, _block(battery="battery fail mv=0"))
+    return page
+
+
+def _lost(start, **kwargs):
+    page = _begun(start, **kwargs)
+    _say(page, [PREFIX + "start"])
+    _run(page, "rig.report('lost');")
+    return page
+
+
+def _not_reported(start, **kwargs):
+    page = _begun(start, **kwargs)
+    _run(page, "rig.advance(15000);")
+    return page
+
+
+def _stops(page):
+    return _run(page, "return rig.stops;")
+
+
+# skip
+
+
+@pytest.mark.parametrize("running", (False, True))
+def test_skip_stops_the_reader_clears_the_timer_and_reports_skipped_once(start, running):
+    page = _begun(start)
+    if running:
+        _say(page, [PREFIX + "start"])
+    assert _run(page, "return rig.pending();") == 1
+
+    _click(page, "skip")
+    view, texts = _view(page), _texts(page)
+
+    assert _stops(page) == [0]
+    assert _run(page, "return rig.pending();") == 0
+    assert _results(page) == [{"outcome": "skipped", "checks": UNKNOWN}]
+    assert view["state"] == "skipped" and view["stepState"] == "done"
+    assert view["summary"] == texts["selftest_skipped"]
+    assert _shown(view) == []
+    _run(page, "rig.step.skip(); rig.step.done(); rig.step.destroy(); rig.step.skip();")
+    assert _stops(page) == [0] and len(_results(page)) == 1
+
+
+def test_skip_drops_the_remembered_address_so_the_next_frame_cannot_reuse_it(start):
+    page = _begun(start)
+    _click(page, "skip")
+    _run(page, "rig.step.begin(); rig.report('open');")
+    _say(page, _block(battery="battery fail mv=0"))
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+
+    assert _run(page, "return rig.rewriteCalls[0].address;") == ""
+    assert _run(page, "return rig.writes;") == []
+
+
+def test_skip_leaves_at_once_so_the_next_frame_can_be_prepared(start):
+    page = _begun(start)
+    _click(page, "skip")
+    _run(page, "rig.step.destroy(); rig.step.begin('" + OTHER_ADDRESS + "');")
+    view = _view(page)
+
+    assert view["state"] == "waiting" and view["stepState"] == "current"
+    assert _run(page, "return rig.listens.length;") == 2
+
+
+# done
+
+
+def test_done_after_a_pass_finishes_with_the_same_cleanup_and_reports_passed(start):
+    page = _passed(start)
+    assert _stops(page) == [0]
+
+    _click(page, "done")
+    view, texts = _view(page), _texts(page)
+
+    assert _results(page) == [{"outcome": "passed", "checks": OK_WORDS}]
+    assert view["stepState"] == "done" and view["summary"] == texts["selftest_passed"]
+    assert _stops(page) == [0] and _run(page, "return rig.pending();") == 0
+    _run(page, "rig.step.done();")
+    assert len(_results(page)) == 1
+
+
+def test_done_with_no_result_reports_not_reported_and_no_word(start):
+    page = _not_reported(start)
+
+    _click(page, "done")
+
+    assert _results(page) == [{"outcome": "not_reported", "checks": UNKNOWN}]
+    assert _view(page)["stepState"] == "done"
+    assert _view(page)["summary"] == _texts(page)["res_none"]
+
+
+def test_done_after_skip_changes_nothing(start):
+    page = _begun(start)
+    _click(page, "skip")
+
+    _run(page, "rig.step.done();")
+
+    assert _results(page) == [{"outcome": "skipped", "checks": UNKNOWN}]
+
+
+# run again
+
+
+def test_run_again_ok_rewrites_the_settings_area_and_listens_again_from_scratch(start):
+    page = _only_battery_failed(start)
+    stops_before = _stops(page)
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.listens.length === 2")
+    view, texts = _view(page), _texts(page)
+
+    assert stops_before == [0]
+    calls = _run(page, "return rig.rewriteCalls;")
+    assert calls == [{"address": "aabbccddee01", "stopped": 1, "timers": 0}]
+    assert _run(page, "return rig.writes;") == [ADDRESS]
+    assert view["state"] == "waiting" and view["headline"] == texts["selftest_waiting"]
+    assert [row["verdict"] for row in view["rows"]] == ["pending"] * 3
+    assert view["alert"]["hidden"] and _shown(view) == ["skip"]
+    assert _results(page) == []
+    _run(page, "rig.report('open');")
+    _say(page, _block())
+    assert _live_state(page) == "passed"
+    assert _results(page) == []
+
+
+@pytest.mark.parametrize("kind", ("lost", "not_reported"))
+def test_run_again_is_offered_without_a_result_and_works_the_same(start, kind):
+    page = _lost(start) if kind == "lost" else _not_reported(start)
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.listens.length === 2")
+
+    assert _live_state(page) == "waiting"
+    assert _run(page, "return rig.writes;") == [ADDRESS]
+    assert _results(page) == []
+
+
+@pytest.mark.parametrize("chip", (ADDRESS, ADDRESS.lower(), ADDRESS.replace(":", "-"),
+                                  ADDRESS.replace(":", "")))
+def test_run_again_accepts_the_same_address_written_any_usual_way(start, chip):
+    page = _begun(start, chip=chip)
+    _say(page, _block(battery="battery fail mv=0"))
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.listens.length === 2")
+
+    assert len(_run(page, "return rig.writes;")) == 1
+
+
+def test_run_again_wrong_board_writes_nothing_and_keeps_the_failed_result(start):
+    page = _begun(start, chip=OTHER_ADDRESS)
+    _say(page, _block(battery="battery fail mv=0", display="display fail why=busy"))
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+    page.wait_for_function(
+        "() => !document.getElementById('prepare-selftest-again').disabled")
+    view, texts = _view(page), _texts(page)
+
+    assert _run(page, "return rig.writes;") == []
+    assert _run(page, "return rig.listens.length;") == 1
+    assert view["state"] == "failed"
+    assert [row["verdict"] for row in view["rows"]] == ["ok", "failed", "failed"]
+    assert view["alert"]["text"] == texts["selftest_wrong_frame"]
+    assert _shown(view) == ["again", "anyway", "skip"]
+    assert not any(view["buttons"][name]["disabled"] for name in _shown(view))
+    assert _results(page) == []
+    _click(page, "skip")
+    assert _results(page) == [{"outcome": "failed", "checks": {
+        "wifi": "ok", "battery": "failed", "display": "failed"}}]
+
+
+def test_run_again_wrong_board_without_a_remembered_address_writes_nothing(start):
+    page = _open(start)
+    _run(page, "rig.step.begin(); rig.report('open');")
+    _say(page, _block(battery="battery fail mv=0"))
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+
+    assert _run(page, "return rig.writes;") == []
+
+
+def test_run_again_wrong_board_on_a_lost_frame_says_so_in_the_note(start):
+    page = _begun(start, chip=OTHER_ADDRESS)
+    _say(page, [PREFIX + "start"])
+    _run(page, "rig.report('lost');")
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+    page.wait_for_function("() => !document.getElementById('prepare-selftest-again').disabled")
+    view = _view(page)
+
+    assert view["state"] == "lost"
+    assert view["note"]["text"] == _texts(page)["selftest_wrong_frame"]
+    assert _shown(view) == ["again", "skip"]
+
+
+def test_run_again_no_port_says_so_and_offers_run_again_and_skip_again(start):
+    page = _only_battery_failed(start)
+    _run(page, "rig.rewrite.noPort = true;")
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+    page.wait_for_function("() => !document.getElementById('prepare-selftest-again').disabled")
+    view, texts = _view(page), _texts(page)
+
+    assert view["state"] == "failed" and view["alert"]["text"] == texts["selftest_no_port"]
+    assert _shown(view) == ["again", "anyway", "skip"]
+    assert _run(page, "return rig.writes;") == []
+
+    _run(page, "rig.rewrite.noPort = false;")
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.listens.length === 2")
+    assert _live_state(page) == "waiting"
+    assert _view(page)["alert"]["hidden"]
+
+
+@pytest.mark.parametrize("how", ("answer", "throw"))
+def test_run_again_a_failed_write_says_so_and_can_be_tried_again(start, how):
+    page = _only_battery_failed(start)
+    _run(page, "if (arg === 'throw') rig.rewrite.throws = true; "
+         "else rig.rewrite.writeAnswer = 'write_failed';", how)
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+    page.wait_for_function("() => !document.getElementById('prepare-selftest-again').disabled")
+    view, texts = _view(page), _texts(page)
+
+    assert view["alert"]["text"] == texts["selftest_rewrite_failed"]
+    assert _shown(view) == ["again", "anyway", "skip"]
+    assert _run(page, "return rig.listens.length;") == 1
+
+
+def test_run_again_disables_every_button_while_it_works_and_a_late_answer_after_an_exit_is_ignored(
+        start):
+    page = _only_battery_failed(start)
+    _run(page, "rig.rewrite.hold = true;")
+
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+    view = _view(page)
+
+    assert all(view["buttons"][name]["disabled"] for name in _shown(view))
+    assert _shown(view) == ["again", "anyway", "skip"]
+    _run(page, "rig.step.destroy(); rig.release();")
+    page.wait_for_timeout(100)
+
+    assert _run(page, "return rig.listens.length;") == 1
+    assert _results(page) == []
+
+
+def test_run_again_a_skip_during_the_rewrite_leaves_and_the_late_answer_changes_nothing(start):
+    page = _only_battery_failed(start)
+    _run(page, "rig.rewrite.hold = true;")
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+
+    _run(page, "rig.step.skip(); rig.release();")
+    page.wait_for_timeout(100)
+
+    assert _results(page) == [{"outcome": "failed", "checks": {
+        "wifi": "ok", "battery": "failed", "display": "ok"}}]
+    assert _run(page, "return rig.listens.length;") == 1
+    assert _view(page)["stepState"] == "done"
+
+
+def test_run_again_twice_in_a_row_writes_once(start):
+    page = _only_battery_failed(start)
+    _run(page, "rig.rewrite.hold = true;")
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.rewriteCalls.length === 1")
+
+    page.evaluate("() => document.getElementById('prepare-selftest-again').click()")
+    _run(page, "rig.release();")
+    page.wait_for_function("() => window.__rig.listens.length === 2")
+
+    assert len(_run(page, "return rig.rewriteCalls;")) == 1
+
+
+# continue anyway
+
+
+def test_continue_anyway_asks_for_each_failed_check_by_name_and_enables_only_when_all_are_confirmed(
+        start):
+    page = _failed(start)
+    _click(page, "anyway")
+    view, texts = _view(page), _texts(page)
+
+    assert not view["confirm"]["hidden"] and view["confirm"]["text"]
+    assert view["status"]["hidden"] and view["alert"]["hidden"]
+    assert [row["slotHidden"] for row in view["rows"]] == [True, False, False]
+    assert [row["slot"] for row in view["rows"]][1:] == [
+        _fill(texts["selftest_confirm_btn"], texts["check_battery"]),
+        _fill(texts["selftest_confirm_btn"], texts["check_display"])]
+    assert _shown(view) == ["continue", "back"]
+    assert view["buttons"]["continue"]["disabled"]
+
+    _confirm(page, "battery")
+    view = _view(page)
+    assert page.locator("#prepare-selftest-continue").is_disabled()
+    assert view["rows"][1]["slot"] == texts["selftest_confirmed"]
+    assert view["rows"][1]["slotButtons"] == 0 and view["rows"][2]["slotButtons"] == 1
+    assert _results(page) == []
+
+    _confirm(page, "display")
+    assert page.locator("#prepare-selftest-continue").is_enabled()
+    _click(page, "continue")
+
+    assert _results(page) == [{"outcome": "confirmed", "checks": {
+        "wifi": "ok", "battery": "confirmed", "display": "confirmed"}}]
+    assert _stops(page) == [0] and _run(page, "return rig.pending();") == 0
+    assert _view(page)["stepState"] == "done"
+
+
+def test_continue_anyway_the_final_button_refuses_when_forced_with_a_check_unconfirmed(start):
+    page = _failed(start)
+    _click(page, "anyway")
+    _confirm(page, "battery")
+
+    page.evaluate("""() => {
+      const button = document.getElementById('prepare-selftest-continue');
+      button.disabled = false;
+      button.click();
+    }""")
+
+    assert _results(page) == []
+    assert _live_state(page) == "failed"
+
+
+def test_continue_anyway_confirmations_may_come_in_any_order(start):
+    page = _failed(start)
+    _click(page, "anyway")
+    _confirm(page, "display")
+    assert page.locator("#prepare-selftest-continue").is_disabled()
+    _confirm(page, "battery")
+    _click(page, "continue")
+
+    assert _results(page)[0]["outcome"] == "confirmed"
+
+
+def test_continue_anyway_with_one_failed_check_asks_for_one_confirmation(start):
+    page = _only_battery_failed(start)
+    _click(page, "anyway")
+    view = _view(page)
+
+    assert [row["slotButtons"] for row in view["rows"]] == [0, 1, 0]
+    _confirm(page, "battery")
+    _click(page, "continue")
+    assert _results(page) == [{"outcome": "confirmed", "checks": {
+        "wifi": "ok", "battery": "confirmed", "display": "ok"}}]
+
+
+def test_continue_anyway_moves_the_focus_to_the_next_thing_to_press(start):
+    page = _failed(start)
+    _click(page, "anyway")
+    first = page.evaluate("() => document.activeElement.dataset.confirm")
+    _confirm(page, "battery")
+    second = page.evaluate("() => document.activeElement.dataset.confirm")
+    _confirm(page, "display")
+    last = page.evaluate("() => document.activeElement.id")
+
+    assert (first, second, last) == ("battery", "display", "prepare-selftest-continue")
+
+
+def test_continue_anyway_names_each_check_in_french(start):
+    page = _failed(start, lang="fr")
+    _click(page, "anyway")
+    view = _view(page)
+
+    assert [row["slot"] for row in view["rows"]][1:] == [
+        "Confirmer : Batterie", "Confirmer : Écran"]
+
+
+# the words the controller holds and reports
+
+
+def test_verdicts_kept_continue_anyway_confirms_only_the_failed_check(start):
+    page = _only_battery_failed(start)
+    _click(page, "anyway")
+    _confirm(page, "battery")
+    _click(page, "continue")
+
+    assert _results(page) == [{"outcome": "confirmed", "checks": {
+        "wifi": "ok", "battery": "confirmed", "display": "ok"}}]
+
+
+def test_verdicts_kept_a_display_alone_failed_is_confirmed_and_the_rest_stay_ok(start):
+    page = _begun(start)
+    _say(page, _block(display="display fail why=init"))
+    _click(page, "anyway")
+    _confirm(page, "display")
+    _click(page, "continue")
+
+    assert _results(page)[0]["checks"] == {
+        "wifi": "ok", "battery": "ok", "display": "confirmed"}
+
+
+def test_verdicts_kept_skip_from_a_failed_result_passes_the_held_words_unchanged(start):
+    page = _failed(start)
+
+    _click(page, "skip")
+
+    assert _results(page) == [{"outcome": "failed", "checks": {
+        "wifi": "ok", "battery": "failed", "display": "failed"}}]
+
+
+def test_verdicts_kept_skip_while_confirming_does_not_turn_a_failure_into_confirmed(start):
+    page = _failed(start)
+    _click(page, "anyway")
+    _confirm(page, "battery")
+
+    _run(page, "rig.step.skip();")
+
+    assert _results(page)[0]["checks"] == {
+        "wifi": "ok", "battery": "failed", "display": "failed"}
+
+
+def test_confirm_reset_backing_out_and_coming_back_starts_with_nothing_confirmed(start):
+    page = _failed(start)
+    _click(page, "anyway")
+    _confirm(page, "battery")
+    _click(page, "back")
+    view = _view(page)
+
+    assert view["confirm"]["hidden"] and _shown(view) == ["again", "anyway", "skip"]
+    assert not view["alert"]["hidden"]
+    _click(page, "anyway")
+    view = _view(page)
+    assert [row["slotButtons"] for row in view["rows"]] == [0, 1, 1]
+    assert page.locator("#prepare-selftest-continue").is_disabled()
+
+
+def test_confirm_reset_a_new_run_starts_with_nothing_confirmed(start):
+    page = _failed(start)
+    _click(page, "anyway")
+    _confirm(page, "battery")
+    _click(page, "back")
+    _click(page, "again")
+    page.wait_for_function("() => window.__rig.listens.length === 2")
+    _run(page, "rig.report('open');")
+    _say(page, _block(battery="battery fail mv=0", display="display fail why=timeout"))
+
+    _click(page, "anyway")
+
+    assert [row["slotButtons"] for row in _view(page)["rows"]] == [0, 1, 1]
+    assert page.locator("#prepare-selftest-continue").is_disabled()
+
+
+# exits
+
+
+def _exit_by(page, how):
+    if how == "skip":
+        _click(page, "skip")
+    elif how == "done":
+        _click(page, "done")
+    elif how == "continue":
+        _click(page, "anyway")
+        _confirm(page, "battery")
+        _click(page, "continue")
+    elif how == "destroy":
+        _run(page, "rig.step.destroy();")
+    else:
+        _run(page, "window.dispatchEvent(new Event('pagehide'));")
+
+
+@pytest.mark.parametrize("how", ("skip", "done", "continue", "destroy", "pagehide"))
+def test_exits_each_stops_the_reader_and_clears_the_timers_and_a_second_exit_does_nothing(
+        start, how):
+    if how == "done":
+        page = _passed(start)
+    elif how == "continue":
+        page = _only_battery_failed(start)
+    else:
+        page = _begun(start)
+        _say(page, [PREFIX + "start"])
+
+    _exit_by(page, how)
+
+    assert _stops(page) == [0]
+    assert _run(page, "return rig.pending();") == 0
+    reported = len(_results(page))
+    assert reported == (0 if how in ("destroy", "pagehide") else 1)
+    thrown = page.evaluate("""() => {
+      const rig = window.__rig;
+      try { for (const name of ['skip', 'done', 'destroy']) rig.step[name](); }
+      catch (error) { return String(error); }
+      window.dispatchEvent(new Event('pagehide'));
+      return null;
+    }""")
+    assert thrown is None
+    assert _stops(page) == [0] and len(_results(page)) == reported
+
+
+def test_exits_a_reader_that_goes_on_talking_after_an_exit_changes_nothing(start):
+    page = _begun(start)
+    _click(page, "skip")
+    page.evaluate(_OBSERVE_JS)
+
+    _run(page, "rig.listens[0].onText(arg.join('\\n') + '\\n'); rig.listens[0].onState('lost');",
+         _block())
+
+    assert page.evaluate(_MUTATIONS_JS) == 0
+    assert len(_results(page)) == 1 and _view(page)["state"] == "skipped"
+
+
+def test_exits_destroy_puts_the_step_back_as_it_was_and_the_controller_begins_again(start):
+    page = _failed(start)
+    page.evaluate(_OBSERVE_JS)
+    inert = _view(_open(start))
+
+    _run(page, "rig.step.destroy();")
+    view = _view(page)
+
+    assert {key: view[key] for key in ("state", "stepState", "reached", "current")} == {
+        key: inert[key] for key in ("state", "stepState", "reached", "current")}
+    assert view["rows"] == inert["rows"] and view["buttons"] == inert["buttons"]
+    assert view["alert"] == inert["alert"] and view["headline"] == inert["headline"]
+    _run(page, "rig.step.begin(arg); rig.report('open');", OTHER_ADDRESS)
+    assert _live_state(page) == "waiting" and _run(page, "return rig.listens.length;") == 2
+
+
+def test_exits_a_reader_stopped_before_its_promise_resolves_is_stopped_when_it_does(start):
+    page = _open(start, listenAs="promise")
+    _run(page, "rig.step.begin(arg);", ADDRESS)
+    _click(page, "skip")
+    assert _stops(page) == []
+
+    _run(page, "rig.resolveListen();")
+    page.wait_for_function("() => window.__rig.stops.length === 1")
+
+    assert _stops(page) == [0]
+
+
+@pytest.mark.parametrize("shape", ("object", "promise"))
+def test_exits_the_reader_may_be_an_object_with_stop_or_a_promise_of_one(start, shape):
+    page = _open(start, listenAs=shape)
+    _run(page, "rig.step.begin(arg);", ADDRESS)
+    if shape == "promise":
+        _run(page, "rig.resolveListen();")
+        page.wait_for_timeout(50)
+
+    _click(page, "skip")
+    page.wait_for_function("() => window.__rig.stops.length === 1")
+
+    assert _stops(page) == [0]
+
+
+def test_exits_a_host_that_fails_to_take_the_report_does_not_stop_the_step_ending(start):
+    page = _passed(start)
+    _run(page, "rig.resultThrows = true;")
+
+    _click(page, "done")
+
+    assert _view(page)["stepState"] == "done" and len(_results(page)) == 1
+
+
+# what the reader reports
+
+
+def test_reader_a_port_that_never_comes_back_is_a_lost_frame_with_run_again_and_skip(start):
+    page = _begun(start)
+
+    _run(page, "rig.report('gone');")
+    view = _view(page)
+
+    assert view["state"] == "lost" and _shown(view) == ["again", "skip"]
+    assert _stops(page) == [0]
+    _click(page, "skip")
+    assert _results(page) == [{"outcome": "lost", "checks": UNKNOWN}]
+
+
+def test_reader_no_port_to_listen_on_is_a_lost_frame_never_a_hang(start):
+    page = _open(start)
+    _run(page, "rig.throwOnListen = true; rig.step.begin(arg);", ADDRESS)
+    view = _view(page)
+
+    assert view["state"] == "lost"
+    assert view["note"]["text"] == _texts(page)["selftest_device_lost"]
+    assert _shown(view) == ["again", "skip"]
+
+
+def test_reader_a_device_lost_before_any_start_marker_is_no_result_not_a_failure(start):
+    page = _begun(start)
+
+    _run(page, "rig.report('lost');")
+
+    assert _live_state(page) == "not_reported"
+    assert _stops(page) == [0]
+
+
+def test_reader_the_window_and_interval_are_passed_on_only_when_given(start):
+    given = _open(start, options={"listenWindowMs": 1234, "listenIntervalMs": 56})
+    _run(given, "rig.step.begin(arg);", ADDRESS)
+    plain = _open(start)
+    _run(plain, "rig.step.begin(arg);", ADDRESS)
+
+    def keys(page):
+        return _run(page, "const { windowMs, intervalMs } = rig.listens[0];"
+                    " return { windowMs, intervalMs, onText: typeof rig.listens[0].onText,"
+                    " onState: typeof rig.listens[0].onState };")
+
+    assert keys(given) == {"windowMs": 1234, "intervalMs": 56, "onText": "function",
+                           "onState": "function"}
+    assert keys(plain) == {"windowMs": None, "intervalMs": None, "onText": "function",
+                           "onState": "function"}
+
+
+# timers
+
+
+def test_timer_no_marker_is_called_at_the_deadline_from_the_moment_the_reader_opens(start):
+    page = _open(start)
+    _run(page, "rig.step.begin(arg);", ADDRESS)
+    assert _run(page, "return rig.pending();") == 0
+    _run(page, "rig.advance(4000); rig.report('open');")
+    assert _run(page, "return rig.pending();") == 1
+
+    _run(page, "rig.advance(arg - 1);", NO_MARKER_WAIT_MS)
+    assert _live_state(page) == "waiting"
+    _run(page, "rig.advance(1);")
+
+    assert _live_state(page) == "not_reported"
+    assert _run(page, "return rig.pending();") == 0
+    assert _stops(page) == [0]
+
+
+def test_timer_the_completion_wait_runs_from_the_first_start_marker(start):
+    page = _begun(start)
+    _run(page, "rig.advance(3000);")
+    _say(page, [PREFIX + "start"])
+    _run(page, "rig.advance(arg - 1);", COMPLETION_WAIT_MS)
+    assert _live_state(page) == "running"
+    _run(page, "rig.advance(1);")
+
+    view = _view(page)
+    assert view["state"] == "lost" and _shown(view) == ["again", "skip"]
+    assert _run(page, "return rig.pending();") == 0
+
+
+def test_timer_one_timer_follows_the_deadline_and_a_result_leaves_none(start):
+    page = _begun(start)
+    _say(page, [PREFIX + "start"])
+    assert _run(page, "return rig.pending();") == 1
+    _say(page, _block())
+
+    assert _run(page, "return rig.pending();") == 0
+    _run(page, "rig.advance(60000);")
+    assert _live_state(page) == "passed"
+
+
+def test_timer_a_chatty_frame_does_not_start_a_timer_for_every_chunk(start):
+    page = _begun(start)
+    _say(page, [PREFIX + "start"])
+    before = _run(page, "return rig.setTimers;")
+
+    for _ in range(10):
+        _say(page, [PREFIX + "start"])
+
+    assert _run(page, "return rig.setTimers;") == before
+
+
+# what is shown, state by state, and what is reported
+
+
+def _scenario(start, name):
+    page = {
+        "passed": lambda: _passed(start),
+        "failed": lambda: _failed(start),
+        "confirmed": lambda: _only_battery_failed(start),
+        "waiting": lambda: _begun(start),
+        "running": lambda: _begun(start),
+        "not_reported": lambda: _not_reported(start),
+        "lost": lambda: _lost(start),
+    }[name]()
+    if name == "running":
+        _say(page, [PREFIX + "start"])
+    return page
+
+
+_BUTTONS = (
+    ("waiting", ["skip"]), ("running", ["skip"]), ("passed", ["done"]),
+    ("failed", ["again", "anyway", "skip"]), ("not_reported", ["again", "done"]),
+    ("lost", ["again", "skip"]))
+
+
+@pytest.mark.parametrize("name, buttons", _BUTTONS)
+def test_labels_each_state_shows_only_the_buttons_the_mockup_shows(start, name, buttons):
+    page = _scenario(start, name)
+    view = _view(page)
+
+    assert _shown(view) == buttons
+    for button in buttons:
+        assert page.locator("#prepare-selftest-" + button).is_visible()
+
+
+def test_labels_confirming_shows_continue_and_back_only(start):
+    page = _failed(start)
+    _click(page, "anyway")
+
+    assert _shown(_view(page)) == ["continue", "back"]
+
+
+_RESULT_RULE = (
+    # (how the step is brought to its end, outcome, checks)
+    ("passed", "done", "passed", OK_WORDS),
+    ("failed", "skip", "failed", {"wifi": "ok", "battery": "failed", "display": "failed"}),
+    ("confirmed", "continue", "confirmed",
+     {"wifi": "ok", "battery": "confirmed", "display": "ok"}),
+    ("waiting", "skip", "skipped", UNKNOWN),
+    ("running", "skip", "skipped", UNKNOWN),
+    ("not_reported", "done", "not_reported", UNKNOWN),
+    ("lost", "skip", "lost", UNKNOWN),
+)
+
+
+@pytest.mark.parametrize("name, how, outcome, checks", _RESULT_RULE)
+def test_result_rule_a_complete_result_has_no_unknown_word_and_no_result_has_only_unknown(
+        start, name, how, outcome, checks):
+    page = _scenario(start, name)
+    if how == "continue":
+        _exit_by(page, "continue")
+    else:
+        _click(page, how)
+
+    report = _results(page)
+
+    assert report == [{"outcome": outcome, "checks": checks}]
+    words = set(report[0]["checks"].values())
+    if outcome in ("passed", "confirmed", "failed"):
+        assert "unknown" not in words
+    else:
+        assert words == {"unknown"}
+    if outcome != "confirmed":
+        assert "confirmed" not in words
+
+
+def test_result_words_every_value_of_every_report_is_in_the_closed_set_and_none_is_text(start):
+    page = _open(start)
+    scenarios = (
+        (_block(), "done"), (_block(battery="battery fail mv=3"), "skip"),
+        ([PREFIX + "start"], "skip"), (["SKYPANE-SELFTEST v2 start"], "done"),
+        (list(_HOSTILE), "skip"))
+    for lines, how in scenarios:
+        _run(page, "rig.step.begin(arg); rig.report('open');", ADDRESS)
+        _say(page, lines)
+        _run(page, "rig.step[arg]();", how)
+    _run(page, "rig.step.begin(arg); rig.report('open');", ADDRESS)
+    _say(page, _block(battery="battery fail mv=0"))
+    _click(page, "anyway")
+    _confirm(page, "battery")
+    _click(page, "continue")
+
+    reports = _results(page)
+
+    assert len(reports) == 6
+    for report in reports:
+        assert sorted(report) == ["checks", "outcome"]
+        assert report["outcome"] in OUTCOMES
+        assert sorted(report["checks"]) == ["battery", "display", "wifi"]
+        assert set(report["checks"].values()) <= WORDS
+    text = json.dumps(reports)
+    assert not re.search(r"[0-9]", text) and "ZQX" not in text and "SELFTEST" not in text
+    assert ADDRESS.lower().replace(":", "") not in text.lower()

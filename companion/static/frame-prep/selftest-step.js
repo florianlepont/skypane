@@ -481,6 +481,21 @@ export function createSelfTestStep(options) {
     win.removeEventListener("pagehide", mine.onHide);
   }
 
+  function finish(outcome) {
+    const mine = run;
+    if (!mine || mine.finished) return;
+    const snapshot = mine.model.snapshot();
+    const words = wordsOf(snapshot, mine, outcome);
+    release(mine);
+    view.show(describe(snapshot, mine, text, number), text("selftest_confirmed"), confirmLabel);
+    view.collapse(text(SUMMARY_TEXT[snapshot.state]));
+    try {
+      host.result({ outcome, checks: words });
+    } catch (error) {
+      // What the host does with the report is its own affair.
+    }
+  }
+
   function begin(address) {
     destroy();
     const mine = {
@@ -512,5 +527,110 @@ export function createSelfTestStep(options) {
     view.reset();
   }
 
-  return { begin, destroy };
+  function skip() {
+    const mine = run;
+    if (!mine || mine.finished) return;
+    const state = mine.model.snapshot().state;
+    if (state === "waiting" || state === "running") mine.model.skip();
+    finish(outcomeOf(mine.model.snapshot().state));
+  }
+
+  function done() {
+    const mine = run;
+    if (!mine || mine.finished) return;
+    const state = mine.model.snapshot().state;
+    if (state === "passed" || state === "not_reported") finish(state);
+  }
+
+  function proceed() {
+    const mine = run;
+    if (!mine || mine.finished || !mine.confirming) return;
+    const snapshot = mine.model.snapshot();
+    if (snapshot.state !== "failed") return;
+    if (!snapshot.failedChecks.every((item) => mine.confirmed.has(item.check))) return;
+    finish("confirmed");
+  }
+
+  function enterConfirming() {
+    const mine = run;
+    if (!mine || mine.finished || mine.busy || mine.model.snapshot().state !== "failed") return;
+    mine.confirming = true;
+    mine.confirmed.clear();
+    mine.notice = "";
+    render();
+    view.focus(view.firstConfirmButton());
+  }
+
+  function leaveConfirming() {
+    const mine = run;
+    if (!mine || mine.finished) return;
+    mine.confirming = false;
+    mine.confirmed.clear();
+    render();
+    view.focus(view.byId("anyway"));
+  }
+
+  function confirmCheck(name) {
+    const mine = run;
+    if (!mine || mine.finished || !mine.confirming || mine.busy) return;
+    if (!mine.model.snapshot().failedChecks.some((item) => item.check === name)) return;
+    mine.confirmed.add(name);
+    render();
+    const next = view.firstConfirmButton();
+    view.focus(next || view.byId("continue"));
+  }
+
+  async function runAgain() {
+    const mine = run;
+    if (!mine || mine.finished || mine.busy || !mine.model.snapshot().canRerun) return;
+    mine.busy = true;
+    mine.confirming = false;
+    mine.confirmed.clear();
+    mine.notice = "";
+    stopListener(mine.listener);
+    clearTimer(mine);
+    render();
+    let refused = false;
+    const accept = (chipAddress) => {
+      const same = mine.address !== "" && normalizeAddress(chipAddress) === mine.address;
+      if (!same) refused = true;
+      return same;
+    };
+    let answer;
+    try {
+      answer = await host.rewriteNvs(mine.address, accept);
+    } catch (error) {
+      answer = "write_failed";
+    }
+    if (!live(mine)) return;
+    mine.busy = false;
+    if (refused) answer = "wrong_frame";
+    if (answer === "done") {
+      settle(mine, () => mine.model.rerun(host.now()));
+      listenAgain(mine);
+      return;
+    }
+    mine.notice = NOTICE_TEXT[answer] ? answer : "write_failed";
+    render();
+  }
+
+  view.step.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!button || button.disabled) return;
+    if (button.dataset.confirm) {
+      confirmCheck(button.dataset.confirm);
+      return;
+    }
+    const actions = {
+      [ID_PREFIX + "again"]: runAgain,
+      [ID_PREFIX + "anyway"]: enterConfirming,
+      [ID_PREFIX + "skip"]: skip,
+      [ID_PREFIX + "done"]: done,
+      [ID_PREFIX + "continue"]: proceed,
+      [ID_PREFIX + "back"]: leaveConfirming,
+    };
+    if (actions[button.id]) actions[button.id]();
+  });
+
+  return { begin, skip, done, destroy };
 }
