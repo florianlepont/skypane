@@ -942,9 +942,13 @@ wrapper):
    failure, resets the chip, closes the port and drops the secret.
 
 No address is typed back for a new frame, and no network is written: the
-image holds the enrolment secret and the device address (`api_base`) only, in
-the `skypane` namespace the firmware reads at boot (`nvs-image.js` takes no
-other input). The enrolment secret, 32 random bytes shown as 64 hex
+image holds the enrolment secret, the device address (`api_base`) and, for a
+frame prepared or reset by the flow, the self-test request (`selftest_req`,
+the constant `1`), in this order, in the `skypane` namespace the firmware reads
+at boot (`nvs-image.js` takes no other input beyond the request flag). A
+release that does not know the last key ignores it, and
+`firmware/tests/check_selftest_key.sh` keeps the page and the firmware on the
+same key name and value. The enrolment secret, 32 random bytes shown as 64 hex
 characters, is made in the page and exists only there and on the chip: it is
 in function scope, never in the DOM, storage, an address or a log line. The
 server receives the SHA-256 of its hex text (`secret_sha256`) and stores that,

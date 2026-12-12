@@ -853,7 +853,7 @@ function start() {
     let committed = null;
     try {
       image = buildSecretImage(
-        { secret, apiBase: target.apiBase },
+        { secret, apiBase: target.apiBase, selfTest: true },
         session.manifest.regions.secret.size,
       );
       const secretHash = await sha256Hex(secret);

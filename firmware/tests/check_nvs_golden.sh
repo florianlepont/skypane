@@ -5,10 +5,13 @@
 # Golden vectors for the secret partition image the companion builds in the
 # browser (companion/static/frame-prep/nvs-image.js). Each case in
 # companion/testdata/frame_prep/nvs-cases.json is turned into the same
-# secret.csv firmware/provision.sh writes for these two keys and run through
-# the ESP-IDF NVS partition generator in the pinned container with the exact
+# secret.csv firmware/provision.sh writes for these keys and run through the
+# ESP-IDF NVS partition generator in the pinned container with the exact
 # command provision.sh uses; the 12288 bytes it produces must equal the
 # committed vector companion/testdata/frame_prep/nvs/<case>.bin.
+# A case holds exactly two items (enrol_secret then api_base) or exactly three
+# (the same two, then selftest_req, the first-start self-test request); any
+# other shape is refused.
 #
 # Usage:
 #   firmware/tests/check_nvs_golden.sh [--update] [--keep <dir>]
@@ -52,8 +55,8 @@ umask 077
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK}"' EXIT INT TERM
 
-# One directory per case holding the secret.csv that provision.sh would write
-# for its two items; prints the partition size and then the case names.
+# One directory per case holding the secret.csv for its items; prints the
+# partition size and then the case names.
 SIZE_AND_NAMES=$(python3 -I - "${CASES}" "${PARTITIONS}" "${WORK}" <<'PYEOF'
 import json
 import os
@@ -78,8 +81,10 @@ with open(partitions_path) as handle:
 print(size)
 for case in doc["cases"]:
     keys = [key for key, _value in case["items"]]
-    if keys != ["enrol_secret", "api_base"]:
-        sys.exit("case %s must hold exactly enrol_secret then api_base" % case["name"])
+    if keys not in (["enrol_secret", "api_base"], ["enrol_secret", "api_base", "selftest_req"]):
+        sys.exit(
+            "case %s must hold enrol_secret then api_base, then optionally selftest_req"
+            % case["name"])
     directory = os.path.join(work, case["name"])
     os.mkdir(directory)
     with open(os.path.join(directory, "secret.csv"), "w", newline="") as out:

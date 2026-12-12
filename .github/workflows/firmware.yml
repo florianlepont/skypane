@@ -17,6 +17,7 @@ on:
       - 'server/hardware.py'
       - 'server/fixtures/frame_set/**'
       - 'firmware/tests/check_shared_boot_files.sh'
+      - 'companion/static/frame-prep/nvs-image.js'
       - '.github/workflows/firmware.yml'
   pull_request:
     paths:
@@ -24,6 +25,7 @@ on:
       - 'server/hardware.py'
       - 'server/fixtures/frame_set/**'
       - 'firmware/tests/check_shared_boot_files.sh'
+      - 'companion/static/frame-prep/nvs-image.js'
       - '.github/workflows/firmware.yml'
 
 # Least privilege: read-only GITHUB_TOKEN (repo default already is; kept
@@ -69,6 +71,9 @@ jobs:
 
       - name: Check hardware key matches the server
         run: bash firmware/tests/check_hw_type_key.sh
+
+      - name: Check the self-test request key matches the Prepare page
+        run: sh firmware/tests/check_selftest_key.sh
 
       - name: Build firmware image
         # Same containerised invocation used locally; the container
