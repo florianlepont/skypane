@@ -27,6 +27,8 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX_PATTERN = "0123456789abcdef"
 ENROL_HEX = HEX_PATTERN * 4
 BASE = "https://frames.example.org"
+REQUEST_KEY = "selftest_req"
+REQUEST_VALUE = "1"
 REFUSAL_CODES = {"base_scheme", "base_length", "no_comma", "no_newline"}
 
 _BUILD_JS = """async ({ items, size }) => {
@@ -95,7 +97,10 @@ def page(new_context, server):
 
 def _case_args(case):
     values = dict(case["items"])
-    return {"secret": values["enrol_secret"], "apiBase": values["api_base"]}
+    args = {"secret": values["enrol_secret"], "apiBase": values["api_base"]}
+    if REQUEST_KEY in values:
+        args["selfTest"] = True
+    return args
 
 
 def test_golden_equality_with_the_real_generators_vectors(page):
@@ -108,7 +113,9 @@ def test_golden_equality_with_the_real_generators_vectors(page):
         name for name, produced in built.items() if bytes(produced) != _vector(name)]
     assert differing == []
     assert sorted(built) == sorted(c["name"] for c in doc["cases"])
-    assert len(doc["cases"]) >= 7
+    assert len(doc["cases"]) >= 12
+    requested = [c["name"] for c in doc["cases"] if REQUEST_KEY in dict(c["items"])]
+    assert sorted(requested) == ["len127_selftest", "shortest_selftest", "typical_selftest"]
 
 
 def test_golden_case_images_read_back_with_the_independent_reader(page):
@@ -183,9 +190,57 @@ def test_no_network_keys_any_other_key_is_refused(page, extra):
 
 def test_no_network_keys_the_image_holds_the_secret_then_the_address_only(page):
     built = page.evaluate(_BUILD_JS, {
-        "items": [{"name": "one", "args": {"secret": ENROL_HEX, "apiBase": BASE}}], "size": 12288})
-    items = nvs_decode.decode(bytes(built["one"]))
-    assert [(i.key, i.value) for i in items] == [("enrol_secret", ENROL_HEX), ("api_base", BASE)]
+        "items": [
+            {"name": "absent", "args": {"secret": ENROL_HEX, "apiBase": BASE}},
+            {"name": "false", "args": {"secret": ENROL_HEX, "apiBase": BASE, "selfTest": False}},
+        ],
+        "size": 12288})
+    for name in ("absent", "false"):
+        items = nvs_decode.decode(bytes(built[name]))
+        assert [(i.key, i.value) for i in items] == [
+            ("enrol_secret", ENROL_HEX), ("api_base", BASE)]
+    assert built["absent"] == built["false"]
+
+
+def test_a_requested_self_test_adds_the_third_item_after_the_two_first(page):
+    built = page.evaluate(_BUILD_JS, {
+        "items": [
+            {"name": "plain", "args": {"secret": ENROL_HEX, "apiBase": BASE}},
+            {"name": "asked", "args": {"secret": ENROL_HEX, "apiBase": BASE, "selfTest": True}},
+        ],
+        "size": 12288})
+    items = nvs_decode.decode(bytes(built["asked"]))
+    assert [(i.namespace, i.key, i.value) for i in items] == [
+        ("skypane", "enrol_secret", ENROL_HEX),
+        ("skypane", "api_base", BASE),
+        ("skypane", REQUEST_KEY, REQUEST_VALUE),
+    ]
+    assert len(built["asked"]) == len(built["plain"]) == 12288
+    assert built["asked"] != built["plain"]
+
+
+def test_an_older_reader_finds_the_same_secret_and_address_in_either_image(page):
+    built = page.evaluate(_BUILD_JS, {
+        "items": [
+            {"name": "plain", "args": {"secret": ENROL_HEX, "apiBase": BASE}},
+            {"name": "asked", "args": {"secret": ENROL_HEX, "apiBase": BASE, "selfTest": True}},
+        ],
+        "size": 12288})
+
+    def by_name(image):
+        return {i.key: i.value for i in nvs_decode.decode(bytes(image))}
+
+    older = ("enrol_secret", "api_base")
+    plain, asked = by_name(built["plain"]), by_name(built["asked"])
+    assert [asked[k] for k in older] == [plain[k] for k in older]
+    assert set(asked) - set(plain) == {REQUEST_KEY}
+
+
+@pytest.mark.parametrize("value", ["1", 1, "true", None, 0, {}, []])
+def test_a_self_test_that_is_not_a_boolean_is_refused_with_its_own_code(page, value):
+    args = {"secret": ENROL_HEX, "apiBase": BASE, "selfTest": value}
+    result = page.evaluate(_REFUSED_JS, {"args": args, "size": 12288})
+    assert result == {"threw": True, "message": "bad_self_test"}
 
 
 @pytest.mark.parametrize("args, code", [

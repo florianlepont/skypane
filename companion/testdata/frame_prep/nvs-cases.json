@@ -117,6 +117,57 @@
           "https://frames.example.org/a\"b"
         ]
       ]
+    },
+    {
+      "name": "typical_selftest",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://frames.example.org"
+        ],
+        [
+          "selftest_req",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "shortest_selftest",
+      "items": [
+        [
+          "enrol_secret",
+          "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        ],
+        [
+          "api_base",
+          "https://x"
+        ],
+        [
+          "selftest_req",
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "len127_selftest",
+      "items": [
+        [
+          "enrol_secret",
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        ],
+        [
+          "api_base",
+          "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        [
+          "selftest_req",
+          "1"
+        ]
+      ]
     }
   ]
 }
