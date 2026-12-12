@@ -222,9 +222,14 @@ _IDS_PAIRING = i18n.msg("admin_fleet.ids_pairing", "Pairing ID")
 _FORMER_OWNER = i18n.msg("admin_fleet.former_owner", "Former owner")
 _RETIRED_DAY = i18n.msg("admin_fleet.retired_day", "Retired on")
 _OTHER_FACTS = i18n.msg("admin_fleet.other_facts", "Identity")
+_STATE_HEADING = i18n.msg("admin_fleet.block_state", "State")
+_HARDWARE = i18n.msg("admin_fleet.pending_hardware", "Hardware")
+_SOFTWARE = i18n.msg("admin_fleet.tile_firmware", "Software")
+_PRINT_LABEL = i18n.msg("admin_fleet.print_label", "Print")
+_PRINT_LABEL_ARIA = i18n.msg("admin_fleet.print_label_aria", "Print the label")
 
 
-def _id_row_html(label_msg, value):
+def _id_row_html(label_msg, value, after=""):
     """One identifier as a row of the Identity section: its name on the left and
     its value on the right, which is the button that copies it.
     A value that does not exist yet says so and is a plain row."""
@@ -240,7 +245,7 @@ def _id_row_html(label_msg, value):
             _esc(value), _t(_IDS_COPIED), _esc(i18n.t(_IDS_COPY_ARIA) % name), _esc(value),
             console_only.wrap_html(
                 "span", "fleet-ids__copy", icon_html("icon-copy", console_only.ROW_ICON_SIZE))))
-    return ui_groups.row(name, trailing_html=trailing, extra_class="fleet-ids__row")
+    return ui_groups.row(name, trailing_html=trailing + after, extra_class="fleet-ids__row")
 
 
 def ids_rows_html(row):
@@ -335,8 +340,45 @@ def other_page_html(row, view):
         item = ui_groups.row(label, detail=i18n.t(_READY_TO_PAIR),
                              trailing_html=action)
         block = ui_groups.group(item, label=label, label_id="fleet-other-action")
-    return head_html(row, view) + '<div class="fleet-other">%s%s</div>' % (
-        _other_facts_html(row, view), block)
+    state = "" if row.kind == fleet_page.KIND_RETIRED else _pending_state_html(row)
+    return head_html(row, view) + '<div class="fleet-other">%s%s%s</div>' % (
+        _other_facts_html(row, view), state, block)
+
+
+def _value_row(label_msg, value_html):
+    return ui_groups.row(
+        i18n.t(label_msg), extra_class="fleet-ids__row",
+        trailing_html='<span class="fleet-ids__none">%s</span>' % value_html)
+
+
+def _pending_state_html(row):
+    """The State section of a pending frame, between its Identity and Pair
+    frame: the hardware, the release and pack its preparation recorded (rows
+    left out when it was not prepared from the console) and its first
+    contact with a status dot."""
+    rows = _value_row(_HARDWARE, _esc(prepare_page.type_short_name(row.hardware_type, row.hardware)))
+    if row.release:
+        rows += _value_row(_SOFTWARE, _esc(prepare_page.version_text(row.release)))
+    if row.pack_mah:
+        rows += _value_row(prepare_page.DONE_PACK, _esc(prepare_page.pack_text(row.pack_mah)))
+    rows += _value_row(prepare_page.CONTACT_LABEL, (
+        '<i class="dot %s fleet-contact__dot" aria-hidden="true"></i>'
+        '<span data-contact="%s">%s</span>') % (
+            prepare_page.contact_dot_class(row.contact), _esc(row.contact or "waiting"),
+            _esc(prepare_page.contact_text(row.contact, row.fw_version))))
+    return ui_groups.group(rows, label=i18n.t(_STATE_HEADING), label_id="fleet-other-state")
+
+
+def _label_row_html(row):
+    """The label row of a pending frame: its id, which copies, then Print."""
+    if not row.label_id:
+        return _id_row_html(_IDS_LABEL_ID, row.label_id)
+    link = (
+        '<a class="fleet-label-print" href="%s%s" target="_blank" rel="noopener" '
+        'aria-label="%s">%s</a>') % (
+            prepare_page.LABEL_ROUTE_PREFIX, _esc(row.label_id), _t(_PRINT_LABEL_ARIA),
+            _t(_PRINT_LABEL))
+    return _id_row_html(_IDS_LABEL_ID, row.label_id, link)
 
 
 def _other_facts_html(row, view):
@@ -358,7 +400,7 @@ def _other_facts_html(row, view):
                 trailing_html='<span class="fleet-ids__none">%s</span>' % _esc(day))
     else:
         rows = (_id_row_html(_IDS_PAIRING, row.frame_id) + _id_row_html(_IDS_ADDRESS, row.mac)
-                + _id_row_html(_IDS_LABEL_ID, row.label_id))
+                + _label_row_html(row))
     if not rows:
         return ""
     return console_only.wrap_html("div", "fleet-other__facts", ui_groups.group(

@@ -408,7 +408,12 @@ dot that is never the only cue) and its muted line, an optional Details link and
 the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
 no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
 under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
-A pending frame's screen is the title, then one row: the Pair frame action with "Ready to pair" as its line. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
+A pending frame's screen follows a live frame's order: the title, Identity (Console only: Pairing ID, MAC
+address, Label ID with a quiet 30px "Print" button after the id, `.fleet-label-print`, when the frame has a
+label), State (Hardware by its short name, Software and Battery from the preparation record when the frame
+was prepared from the console, First contact with an 8px amber dot and Waiting / Enrolled, green once Seen),
+then the Pair frame action with "Ready to pair" as its line. The Prepare a frame finished panel shows the
+same Battery and First contact rows. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
 (`.system-list`, `pages/system_list.py`, one native `details` row per tile, in the tiles' order, with the app's
@@ -616,15 +621,17 @@ numbered steps and a fourth, the self-test (see "Self-test step" below), in an `
 `data-prepare-step` name (type, port, check, selftest) and a `data-step-state`:
 - `current`: open, carries `aria-current="step"`, its round 28px badge is filled with the accent and shows
   the step number, and its title and body are shown;
-- `done`: collapsed to one line (`p.prepare-step__done`) next to a green check badge: step 1 reads
-  "13.3 inch . fw-v1.2.2" (the type's name and the release), step 2 reads "Frame connected" and then the
-  Chip / Type / Address rows once the chip is read;
+- `done`: collapsed to one line (`p.prepare-step__done`) next to a green check badge, the step's name in
+  semibold then " · " and what was done in secondary ink: "Setup · 13.3 in frame (EE02), version 1.2.2"
+  (a short name per type, `data-short`, falling back to the hardware label; the version without its
+  `fw-v`), "Connection · plugged in over USB", and once the frame is registered "Installation · version
+  1.2.2 written and verified" (all three steps stay collapsed above the finished panel);
 - `later`: not shown (`display: none`).
-Step 1 "Hardware type and release" holds a one-sentence help, the type picker, the release picker (with a
+Step 1 "Setup" (FR "Configuration") holds a one-sentence help, the type picker, the release picker (with a
 "Recommended" pill beside its label when the shown release is the registry's recommended one, from the
-policy data and never invented) and a full-width primary "Continue" button. Step 2 "Plug in the frame" holds
+policy data and never invented) and a full-width primary "Continue" button. Step 2 "Connection" (FR "Branchement") holds
 the plug-in instructions and a full-width primary "Connect the frame" button (it opens the browser's port
-chooser). Step 3 "Check and prepare" holds a `dl.prepare-facts` of three rows (Chip, Type, Address; the
+chooser). Step 3 "Installation" (the Reset page calls it "Reset") holds a `dl.prepare-facts` of three rows (Chip, Type, Address; the
 address is a read-only `output`, never an input), no typed field (the page has none; there is no battery pack
 note), the refusal or failure alert, and the actions row: "Prepare this frame",
 plus, hidden until a frame fails or is refused, a secondary "Try again" (the only way back: there is no
@@ -647,13 +654,14 @@ are in. A failure or refusal at step 3 titles its alert "Not prepared" (bold, th
 Try again; the badge of the step turns to the error tint. A write, verification or registration
 that fails shows the same alert. A browser with no Web Serial gets a bold "This browser cannot reach a USB
 port." title and the explanation sentence under it, every control disabled and nothing written. The finished
-panel is headed "Frame ready" with a check badge, states the recorded pack capacity, a "First
-contact" line (Not yet, Enrolled, Seen with the firmware version, Paired) that the script polls every five
-seconds for about ten minutes (its hint about the missing network shows only while the line reads Not yet),
-and an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
+panel is headed "Frame ready" with a check badge, then a `dl.prepare-facts` of two rows: Battery (the
+recorded pack, hidden when there is none, as on the Reset page) and First contact (an 8px amber dot and
+"Waiting", then Enrolled, Seen with the firmware version, Paired, the dot green once seen or paired) that the
+script polls every five seconds for about ten minutes, then, 16px below, an actions row: a primary "Print the label" link (opens the label page in a new tab) and a secondary
 "Prepare the next frame" button, which returns to step 2 for the next frame on the same cable (the
 hardware type and release stay chosen; the address, alert, status, terminal and finished panel are
-cleared). A secondary "Back to the fleet" link follows them (also on the Reset a frame page) so the page is never a dead end. A frame with no stored wake interval reads out the deployed cadence with the Default tag ("30 s" when it is under a minute) instead of a dash.
+cleared). A secondary "Open in Fleet" link follows them (also on the Reset a frame page): the script points it at
+the frame's own Fleet page (`/fleet?frame=<id>`, from the commit answer's `frame_id`), so the page is never a dead end. A frame with no stored wake interval reads out the deployed cadence with the Default tag ("30 s" when it is under a minute) instead of a dash.
 
 **Progress of a write.** From the first byte written to the registration, step 3 shows only the progress block
 (`#prepare-progress-block`, in the Prepare and Reset steps alike) and the rest of the step gives way to it: a stage

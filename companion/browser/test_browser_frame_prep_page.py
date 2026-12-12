@@ -119,7 +119,7 @@ def test_the_type_name_among_the_step_three_rows_follows_the_chosen_type(
     # Step 1 collapses to the chosen type and release; step 3 lists the type.
     fp.press_continue(page)
     assert page.locator("#prepare-summary-type").inner_text() == (
-        "%s · %s" % (hardware.REGISTRY[SECOND].label, fp.RELEASE_TAG))
+        "7.3 in frame (EE04), version %s" % fp.RELEASE_TAG.removeprefix("fw-v"))
     assert fp.choose_port(rig, "ready") == "ready"
     assert page.locator("#prepare-type-name").is_visible()
     assert page.locator("#prepare-type-name").inner_text() == hardware.REGISTRY[SECOND].label

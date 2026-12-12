@@ -521,7 +521,9 @@ def test_collapsed_a_skipped_step_is_one_line_and_the_finished_panel_follows(sta
     page = _page(start, "skipped")
 
     assert page.locator(STEP + " .prepare-step__done").is_visible()
-    assert page.locator(STEP + " .prepare-step__done").inner_text() == "Self-test skipped"
+    # The collapsed line is the step's name, then what the step says about itself.
+    assert page.locator(STEP + " .prepare-step__done").inner_text() == (
+        "Self-test \u00b7 Self-test skipped")
     assert page.locator(STEP + " .prepare-step__body").is_hidden()
     assert page.locator("#prepare-done").is_visible()
     assert page.evaluate(

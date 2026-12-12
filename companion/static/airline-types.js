@@ -59,6 +59,50 @@
     }
   }, true);
 
+  // The Console's "Expand all": opens every airline in view (the filter hides the others), or,
+  // when they all are open, folds them back; the button names what its next press does.
+  function inView() {
+    var found = [];
+    var groups = document.querySelectorAll("tbody.airline-group:not([hidden])");
+    for (var g = 0; g < groups.length; g++) {
+      var details = groups[g].querySelector("details.airlines-expand");
+      if (details) {
+        found.push(details);
+      }
+    }
+    return found;
+  }
+
+  function syncExpandAll() {
+    var button = document.querySelector("[data-expand-all]");
+    if (!button) {
+      return;
+    }
+    var all = inView();
+    var every = all.length > 0;
+    for (var d = 0; d < all.length; d++) {
+      every = every && all[d].open;
+    }
+    button.textContent = button.getAttribute(every ? "data-label-collapse" : "data-label-expand");
+  }
+
+  document.addEventListener("click", function (evt) {
+    var button = evt.target && evt.target.closest ? evt.target.closest("[data-expand-all]") : null;
+    if (!button) {
+      return;
+    }
+    var all = inView();
+    var open = false;
+    for (var a = 0; a < all.length; a++) {
+      open = open || !all[a].open;
+    }
+    for (var b = 0; b < all.length; b++) {
+      all[b].open = open;
+    }
+    syncExpandAll();
+  });
+  document.addEventListener("toggle", syncExpandAll, true);
+
   // In a card the designators are a two-line secondary line under the name; a
   // tap on the name shows them all, a second tap folds them back.
   document.addEventListener("click", function (evt) {

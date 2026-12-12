@@ -29,6 +29,7 @@ from companion.ui import components as ui_components
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
+from server import hardware
 
 PREPARE_ROUTE = "/fleet/prepare"
 # The label page's address prefix; pinned equal to it by a test (importing the
@@ -49,6 +50,8 @@ CONTINUE_ID = "prepare-continue"
 CHIP_ID = "prepare-chip"
 FACTS_ID = "prepare-facts"
 SUMMARY_ID = "prepare-summary-type"
+SUMMARY_CHECK_ID = "prepare-summary-check"
+CONTACT_DOT_ID = "prepare-contact-dot"
 RECOMMENDED_ID = "prepare-recommended"
 DETAILS_ID = "prepare-details"
 ALERT_ID = "prepare-alert"
@@ -105,15 +108,15 @@ PURPOSE = i18n.msg(
     "admin_prepare.purpose",
     "Write a published release to a new frame over USB, then register it.")
 _STEP_TITLES = {
-    STEP_TYPE: i18n.msg("admin_prepare.step_type", "Hardware type and release"),
-    STEP_PORT: i18n.msg("admin_prepare.step_port", "Plug in the frame"),
-    STEP_CHECK: i18n.msg("admin_prepare.step_check", "Check and prepare"),
+    STEP_TYPE: i18n.msg("admin_prepare.step_type", "Setup"),
+    STEP_PORT: i18n.msg("admin_prepare.step_port", "Connection"),
+    STEP_CHECK: i18n.msg("admin_prepare.step_check", "Installation"),
     STEP_SELFTEST: i18n.msg("admin_prepare.step_selftest", "Self-test"),
 }
 _TYPE_HELP = i18n.msg(
     "admin_prepare.step_type_help",
     "Choose the hardware type of the frame and the release to write to it.")
-_PORT_DONE = i18n.msg("admin_prepare.port_done", "Frame connected")
+_PORT_DONE = i18n.msg("admin_prepare.port_done", "plugged in over USB")
 _CONTINUE = i18n.msg("admin_prepare.continue", "Continue")
 _RECOMMENDED = i18n.msg("admin_prepare.recommended", "Recommended")
 _FACT_CHIP = i18n.msg("admin_prepare.fact_chip", "Chip")
@@ -139,7 +142,8 @@ _PREPARE = i18n.msg("admin_prepare.prepare", "Prepare this frame")
 _RETRY = i18n.msg("admin_prepare.retry", "Try again")
 _BACK = i18n.msg("admin_prepare.back", "Back")
 _ANOTHER = i18n.msg("admin_prepare.another", "Prepare the next frame")
-_TO_FLEET = i18n.msg("admin_prepare.to_fleet", "Back to the fleet")
+_OPEN_IN_FLEET = i18n.msg("admin_prepare.open_in_fleet", "Open in Fleet")
+OPEN_IN_FLEET_ID = "prepare-open-in-fleet"
 _DETAILS = i18n.msg("admin_prepare.details", "Details for support")
 _NOSCRIPT = i18n.msg(
     "admin_prepare.noscript",
@@ -154,10 +158,19 @@ _ADDRESS_MISSING = i18n.msg(
     "so no frame can be prepared yet. The person who runs the server sets it "
     "(SKYPANE_DEVICE_BASE_URL) and restarts the companion.")
 _DONE_TITLE = i18n.msg("admin_prepare.done_title", "Frame ready")
-_DONE_PACK = i18n.msg("admin_prepare.done_pack", "Battery pack recorded")
+_DONE_PACK = i18n.msg("admin_prepare.done_pack", "Battery")
+DONE_PACK = _DONE_PACK
 _LABEL_LINK = i18n.msg("admin_prepare.label_link", "Print the label")
 _CONTACT_LABEL = i18n.msg("admin_prepare.contact_label", "First contact")
-_CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Not yet")
+CONTACT_LABEL = _CONTACT_LABEL
+_CONTACT_NOT_YET = i18n.msg("admin_prepare.contact_not_yet", "Waiting")
+# A short name per hardware type for the line step 1 collapses to; a type
+# missing here is named by its hardware label.
+_TYPE_SHORT_NAMES = {
+    hardware.LEGACY_KEY: i18n.msg("admin_prepare.type_short_ee02", "13.3 in frame (EE02)"),
+    hardware.EVALUATION_KEY: i18n.msg(
+        "admin_prepare.type_short_ee04", "7.3 in frame (EE04)"),
+}
 
 # The self-test step. Its words name no board: the page does not know which board
 # a frame is, and each check is worded the same for all of them. The battery is
@@ -393,6 +406,9 @@ _SCRIPT_TEXTS = {
         "Wait a little before trying again."),
     "number_sample": i18n.msg("admin_prepare.number_sample", "10,000"),
     "pack_value": i18n.msg("admin_prepare.pack_value", "%s mAh"),
+    "summary_type": i18n.msg("admin_prepare.summary_type", "%s, version %s"),
+    "summary_check": i18n.msg(
+        "admin_prepare.summary_check", "version %s written and verified"),
     "contact_enrolled": i18n.msg(
         "admin_prepare.contact_enrolled",
         "Enrolled: the frame has introduced itself to the server"),
@@ -455,10 +471,47 @@ def _type_text(labels, packs, key):
     return i18n.t(_TYPE_OPTION) % (labels[key], mah_text(pack))
 
 
+def _short_name(labels, key):
+    return type_short_name(key, labels[key])
+
+
+def type_short_name(key, label):
+    """The short name of hardware type `key` in the visitor's language, else
+    `label` (its hardware label)."""
+    short = _TYPE_SHORT_NAMES.get(key)
+    return i18n.t(short) if short is not None else label
+
+
+def version_text(release):
+    """A release tag as people read it: the tag without its `fw-v` prefix."""
+    return release[len("fw-v"):] if release.startswith("fw-v") else release
+
+
+def pack_text(mah):
+    """A pack capacity in the visitor's language, digits grouped: "10,000 mAh"."""
+    separator = "".join(c for c in i18n.t(_SCRIPT_TEXTS["number_sample"]) if not c.isdigit())
+    return i18n.t(_SCRIPT_TEXTS["pack_value"]) % "{:,}".format(mah).replace(",", separator)
+
+
+def contact_text(state, firmware=""):
+    """The words of a first-contact state (waiting, enrolled, seen, paired)."""
+    if state == "seen":
+        return (i18n.t(_SCRIPT_TEXTS["contact_seen_firmware"]) % firmware if firmware
+                else i18n.t(_SCRIPT_TEXTS["contact_seen"]))
+    key = {"enrolled": "contact_enrolled", "paired": "contact_paired"}.get(state)
+    return i18n.t(_SCRIPT_TEXTS[key]) if key else i18n.t(_CONTACT_NOT_YET)
+
+
+def contact_dot_class(state):
+    """The status dot of a first-contact state: green once seen or paired."""
+    return "dot--ok" if state in ("seen", "paired") else "dot--warn"
+
+
 def _type_options(flashable, labels, packs):
     return "".join(
-        '<option value="%s" data-name="%s" data-pack-mah="%s">%s</option>' % (
-            _esc(key), _esc(labels[key]), _esc(str(packs.get(key, ""))),
+        '<option value="%s" data-name="%s" data-short="%s" data-pack-mah="%s">%s</option>' % (
+            _esc(key), _esc(labels[key]), _esc(_short_name(labels, key)),
+            _esc(str(packs.get(key, ""))),
             _esc(_type_text(labels, packs, key)))
         for key in flashable)
 
@@ -536,17 +589,19 @@ def step_html(name, body, current, title=None, collapsed_html=""):
     """One step: a numbered badge, a heading and its content. The step in
     progress carries `aria-current="step"` and is open; the others are marked
     not yet reached and not shown. `title` replaces the step's heading and
-    `collapsed_html` is the trusted markup of the one line the step collapses to
-    once it is finished."""
+    `collapsed_html` is the trusted markup of what the one line the step
+    collapses to once it is finished says after the step's name."""
     state = (' aria-current="step" data-reached="true" data-step-state="current"' if current
              else ' data-reached="false" data-step-state="later"')
     badge = _badge_html() % (STEPS.index(name) + 1, icon_html("icon-check", 16))
+    heading = _t(title or _STEP_TITLES[name])
     return (
         '<li class="pair-step prepare-step" %s="%s"%s>%s'
         '<div class="prepare-step__content"><h2 class="pair-step__title">%s</h2>'
-        '<p class="prepare-step__done">%s</p>'
+        '<p class="prepare-step__done"><span><strong class="prepare-step__name">%s</strong>'
+        '<span class="prepare-step__detail"> \u00b7 %s</span></span></p>'
         '<div class="prepare-step__body">%s</div></div></li>'
-    ) % (STEP_ATTRIBUTE, name, state, badge, _t(title or _STEP_TITLES[name]), collapsed_html, body)
+    ) % (STEP_ATTRIBUTE, name, state, badge, heading, heading, collapsed_html, body)
 
 
 def port_step_html(help_message=None):
@@ -568,6 +623,12 @@ def type_done_html():
     """The line step 1 collapses to; the script writes the chosen type and
     release into it."""
     return '<span id="%s"></span>' % SUMMARY_ID
+
+
+def check_done_html():
+    """The line step 3 collapses to once the frame is registered; the script
+    writes the release that was written into it."""
+    return '<span id="%s"></span>' % SUMMARY_CHECK_ID
 
 
 def _fact_row(label, value_html, row_id=""):
@@ -661,26 +722,30 @@ def address_error_html():
 
 
 def done_html(title=_DONE_TITLE):
-    """The panel the script reveals once a frame is registered: the title, the
-    recorded pack, the first-contact line, then the label and
-    next-frame buttons."""
+    """The panel the script reveals once a frame is registered: the title, two
+    rows (the recorded pack, hidden when there is none, and the first contact,
+    which the script updates), then Print the label, Prepare the next frame
+    and Open in Fleet (the script points it at the frame's own page)."""
     label = ui_components.button_html(
         i18n.t(_LABEL_LINK), "primary", href="#",
         attrs=' id="%s" target="_blank" rel="noopener" hidden' % LABEL_LINK_ID)
     another = ui_components.button_html(
         i18n.t(_ANOTHER), "secondary", attrs=' id="%s"' % ANOTHER_ID)
-    to_fleet = ui_components.button_html(i18n.t(_TO_FLEET), "secondary", href="/fleet")
+    to_fleet = ui_components.button_html(
+        i18n.t(_OPEN_IN_FLEET), "secondary", href="/fleet", attrs=' id="%s"' % OPEN_IN_FLEET_ID)
+    pack = _fact_row(_DONE_PACK, '<span id="%s-pack"></span>' % DONE_ID, DONE_ID + "-pack-row")
+    contact = _fact_row(_CONTACT_LABEL, (
+        '<i class="dot dot--warn" id="%s" aria-hidden="true"></i>'
+        '<span id="%s" data-contact="waiting">%s</span>'
+    ) % (CONTACT_DOT_ID, CONTACT_ID, _t(_CONTACT_NOT_YET)))
     return (
         '<section class="prepare-done" id="%s" aria-labelledby="%s-title" hidden>'
         '<div class="prepare-done__head">%s<h2 class="pair-step__title" id="%s-title">%s</h2></div>'
-        '<p class="text-label"><span>%s</span> <span id="%s-pack"></span></p>'
-        '<p class="prepare-contact"><span>%s</span> '
-        '<span id="%s" data-contact="waiting">%s</span></p>'
-        '<div class="prepare-actions">%s%s%s</div></section>'
+        '<dl class="prepare-facts prepare-done__facts">%s%s</dl>'
+        '<div class="prepare-actions prepare-done__actions">%s%s%s</div></section>'
     ) % (
         DONE_ID, DONE_ID, _badge_html() % ("", icon_html("icon-check", 16)),
-        DONE_ID, _t(title), _t(_DONE_PACK), DONE_ID,
-        _t(_CONTACT_LABEL), CONTACT_ID, _t(_CONTACT_NOT_YET),
+        DONE_ID, _t(title), pack, contact,
         label, another, to_fleet)
 
 
@@ -796,7 +861,7 @@ def _card_html(view):
     steps = "".join((
         step_html(STEP_TYPE, type_step_html(view), True, collapsed_html=type_done_html()),
         step_html(STEP_PORT, port_step_html(), False, collapsed_html=port_done_html()),
-        step_html(STEP_CHECK, _check_step(view), False),
+        step_html(STEP_CHECK, _check_step(view), False, collapsed_html=check_done_html()),
         selftest_step_html()))
     listed = tuple((step_title(name), text) for name, text in zip(
         STEPS, (_TYPE_HELP, _PORT_HELP, _CHECK_HELP, _SELFTEST_HELP)))

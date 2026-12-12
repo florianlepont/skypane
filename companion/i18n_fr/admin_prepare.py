@@ -22,12 +22,12 @@ MESSAGES = {
         "bureau compatible avec Web Serial, comme Chrome ou Edge. Les étapes "
         "sont listées ci-dessous, mais elles ne sont pas utilisables dans ce "
         "navigateur en l’état.",
-    "admin_prepare.step_type": "Type de matériel et version",
-    "admin_prepare.step_port": "Branchez le cadre",
-    "admin_prepare.step_check": "Vérifiez et préparez",
+    "admin_prepare.step_type": "Configuration",
+    "admin_prepare.step_port": "Branchement",
+    "admin_prepare.step_check": "Installation",
     "admin_prepare.step_type_help":
         "Choisissez le type de matériel du cadre et la version à y écrire.",
-    "admin_prepare.port_done": "Cadre connecté",
+    "admin_prepare.port_done": "branché en USB",
     "admin_prepare.continue": "Continuer",
     "admin_prepare.recommended": "Recommandée",
     "admin_prepare.fact_chip": "Puce",
@@ -49,10 +49,13 @@ MESSAGES = {
         "préparé. La personne qui gère le serveur la définit "
         "(SKYPANE_DEVICE_BASE_URL) et redémarre l’application.",
     "admin_prepare.done_title": "Cadre prêt",
-    "admin_prepare.done_pack": "Batterie enregistrée",
+    "admin_prepare.done_pack": "Batterie",
     "admin_prepare.label_link": "Imprimer l’étiquette",
     "admin_prepare.contact_label": "Premier contact",
-    "admin_prepare.contact_not_yet": "Pas encore",
+    "admin_prepare.contact_not_yet": "En attente",
+    "admin_prepare.open_in_fleet": "Ouvrir dans la flotte",
+    "admin_prepare.type_short_ee02": "Cadre 13,3\u00a0pouces (EE02)",
+    "admin_prepare.type_short_ee04": "Cadre 7,3\u00a0pouces (EE04)",
     "admin_prepare.loading": "Chargement des fichiers de la version…",
     "admin_prepare.ready_to_connect":
         "Branchez le cadre, appuyez sur son bouton Reset, puis choisissez le "
@@ -151,7 +154,6 @@ MESSAGES = {
     "admin_prepare.retry": "Réessayer",
     "admin_prepare.back": "Retour",
     "admin_prepare.another": "Préparer le cadre suivant",
-    "admin_prepare.to_fleet": "Retour à la flotte",
     "admin_prepare.failed_title": "Non préparé",
     "admin_prepare.unsupported_title":
         "Ce navigateur ne peut pas atteindre un port USB.",
@@ -170,6 +172,8 @@ MESSAGES = {
         "écrit. Attendez un peu avant de réessayer.",
     "admin_prepare.number_sample": "10\u202f000",
     "admin_prepare.pack_value": "%s\u00a0mAh",
+    "admin_prepare.summary_type": "%s, version %s",
+    "admin_prepare.summary_check": "version %s écrite et vérifiée",
     "admin_prepare.contact_enrolled":
         "Enregistré\u00a0: le cadre s’est présenté au serveur",
     "admin_prepare.contact_seen": "Vu",

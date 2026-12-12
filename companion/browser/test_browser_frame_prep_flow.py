@@ -144,8 +144,8 @@ def test_steps_follow_the_flow(start):
     fp.press_continue(page)
     assert _active_steps(page) == ["port"]
     assert _step_states(page) == ["done", "current", "later", "later"]
-    assert _text(page, "#prepare-summary-type") == "%s \u00b7 %s" % (
-        hardware.REGISTRY[LIVE].label, fp.RELEASE_TAG)
+    assert _text(page, "#prepare-summary-type") == "13.3 in frame (EE02), version %s" % (
+        fp.RELEASE_TAG.removeprefix("fw-v"))
     assert page.locator("#prepare-connect").is_enabled()
     assert page.locator("#prepare-go").is_disabled()
 
@@ -159,7 +159,7 @@ def test_steps_follow_the_flow(start):
     done_lines = page.locator(".prepare-step__done")
     assert [line.is_visible() for line in done_lines.all()] == [True, True, False, False]
     assert _text(page, ".prepare-step[data-prepare-step=port] .prepare-step__done") == (
-        "Frame connected")
+        "Connection \u00b7 plugged in over USB")
     assert page.locator(".prepare-step[data-prepare-step=check] .pair-step__title").is_visible()
     assert page.locator("#prepare-continue").is_hidden() and page.locator("#prepare-connect").is_hidden()
     assert page.locator("#prepare-facts dt").all_inner_texts() == ["Chip", "Type", "Address"]
@@ -168,11 +168,17 @@ def test_steps_follow_the_flow(start):
     # A frame is done: the steps stay collapsed and the finished panel takes over.
     assert fp.click_prepare(rig) == "done"
     assert _active_steps(page) == []
-    assert _step_states(page) == ["done", "done", "later", "later"]
+    assert _step_states(page) == ["done", "done", "done", "later"]
+    assert [line.is_visible() for line in done_lines.all()][:3] == [True, True, True]
+    assert _text(page, ".prepare-step[data-prepare-step=check] .prepare-step__done") == (
+        "Installation \u00b7 version %s written and verified" % fp.RELEASE_TAG.removeprefix("fw-v"))
     assert page.locator("#prepare-done").is_visible()
     assert _text(page, "#prepare-done-title") == "Frame ready"
     assert page.locator("#prepare-label-link").is_visible()
     assert page.locator("#prepare-another").is_visible()
+    # Open in Fleet goes to the frame's own Fleet page.
+    assert re.fullmatch(r"/fleet\?frame=p_[0-9a-f]+",
+                        page.locator("#prepare-open-in-fleet").get_attribute("href"))
 
 
 def test_back_returns_to_the_previous_step_and_the_flow_runs_again(start):

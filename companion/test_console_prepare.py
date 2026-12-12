@@ -130,8 +130,9 @@ def test_the_page_and_every_script_text_are_served_in_french_on_request(rig):
     assert "%s" in texts["failed_verify"]
     english = _script_config(fx.get(server, cookie, console_prepare.PREPARE_PATH)[2])["texts"]
     assert set(texts) == set(english)
-    # Two region names and the Wi-Fi check name are the same word in both languages.
-    same = {"region_app", "region_secret", "check_network"}
+    # Two region names, the type-and-version line and the Wi-Fi check name are the same
+    # word in both languages.
+    same = {"region_app", "region_secret", "summary_type", "check_network"}
     assert all(texts[key] != english[key] for key in texts if key not in same)
 
 
@@ -276,7 +277,7 @@ def test_commit_registers_the_frame_and_answers_without_the_hash(rig):
     assert status == 200
     assert headers["Cache-Control"] == "no-store"
     answer = json.loads(body)
-    assert set(answer) == {"label_id", "state", "pack_mah"}
+    assert set(answer) == {"label_id", "state", "pack_mah", "frame_id"}
     assert answer["state"] == "waiting"
     assert SECRET_HASH not in body
     assert _pending_count(server.state_dir) == 1
@@ -285,6 +286,7 @@ def test_commit_registers_the_frame_and_answers_without_the_hash(rig):
         stored = conn.execute(
             "SELECT secret_sha256, hardware_type FROM pending_devices WHERE mac = ?", (MAC,)
         ).fetchone()
+        assert answer["frame_id"] == fleet_db.get_pending_by_mac(conn, MAC)["id"]
         record = json.loads(fleet_db.meta_get(conn, "frame_prep:" + MAC))
     finally:
         conn.close()
