@@ -17,6 +17,7 @@ operation, and readers for what ended up on the chip and in fleet.db.
 """
 import base64
 import collections
+import datetime
 import hashlib
 import json
 import os
@@ -296,6 +297,104 @@ def flip_digest(page, address, times=1):
 
 def reconfigure_chip(page, **options):
     page.evaluate("(o) => window.__fakeChip.configure(o)", options)
+
+
+# ---- the console of a restarted chip ----------------------------------------
+
+# Where on the script's timeline (milliseconds after the restart) the page's
+# clock stands when a console test takes over: the reader starts here.
+CONSOLE_START_MS = 1000
+
+_LISTEN_JS = """async (options) => {
+  const view = { texts: [], states: [], failed: null, listener: null, startedAt: Date.now() };
+  window.__console = view;
+  const { throwingText, ...rest } = options;
+  try {
+    view.listener = await window.__flasher.listen({
+      ...rest,
+      onText: (text) => {
+        view.texts.push(text);
+        if (throwingText) throw new Error("the display handler failed");
+      },
+      onState: (state) => view.states.push([state, Date.now()]),
+    });
+  } catch (error) {
+    view.failed = String(error);
+  }
+}"""
+
+_SETTLE_JS = """async () => {
+  for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+}"""
+
+
+def play_console(page, gap_ms=0, entries=(), lost_at_ms=None, back_at_ms=None,
+                 chunk_bytes=0, replace_port=False, repeat=None):
+    """Arm the fake chip's console for its next restart into the application.
+    `entries` are {"atMs", "text"} or {"atMs", "bytes": [...]} in milliseconds
+    after that restart; during `gap_ms` the port cannot be opened; between
+    `lost_at_ms` and `back_at_ms` (None: never) the device is absent; with
+    `replace_port` the port object held before the loss never opens again and
+    a new object is listed once the device is back; `repeat` is {"fromMs",
+    "everyMs", "text"} for a line that repeats without end."""
+    page.evaluate("(script) => window.__fakeChip.playConsole(script)", {
+        "gapMs": gap_ms, "entries": list(entries), "lostAtMs": lost_at_ms,
+        "backAtMs": back_at_ms, "chunkBytes": chunk_bytes,
+        "replacePort": replace_port, "repeat": repeat})
+
+
+def add_lookalike_port(page):
+    """List a second granted port with the same vendor and product."""
+    page.evaluate("() => window.__fakeChip.addLookalike()")
+
+
+def console_snapshot(page):
+    """{"runResetAt", "delivered", "events"}: the events are the opens,
+    refusals, closes, signal changes and device losses since the restart, each
+    with the port's number and the milliseconds after the restart."""
+    return chip_snapshot(page)["console"]
+
+
+def console_events(page, kind=None):
+    events = console_snapshot(page)["events"]
+    return [event for event in events if kind is None or event["type"] == kind]
+
+
+def restart_to_console(page, offset_ms=CONSOLE_START_MS):
+    """Connect the real library, restart the chip into its application and
+    pause the page's clock `offset_ms` after that restart, so the console
+    script's timeline is exactly known. The caller armed the script first and
+    installed the fake clock before the page loaded."""
+    connect(page)
+    finish(page)
+    started = console_snapshot(page)["runResetAt"]
+    when = datetime.datetime.fromtimestamp(
+        (started + offset_ms) / 1000, tz=datetime.timezone.utc)
+    page.clock.pause_at(when)
+
+
+def start_listening(page, **options):
+    """Call the flasher's console reader; returns nothing, read the outcome
+    with console_view."""
+    page.evaluate(_LISTEN_JS, options)
+
+
+def advance(page, milliseconds):
+    """Move the page's clock and let what that woke up finish."""
+    page.clock.run_for(milliseconds)
+    page.evaluate(_SETTLE_JS)
+
+
+def console_view(page):
+    """{"texts", "states", "failed", "startedAt"} of the reader started last;
+    each state is [name, clock time in milliseconds]."""
+    return page.evaluate(
+        "() => { const v = window.__console; return { texts: v.texts, states: v.states,"
+        " failed: v.failed, startedAt: v.startedAt }; }")
+
+
+def stop_listening(page):
+    page.evaluate("() => window.__console.listener.stop()")
 
 
 # ---- the whole page ---------------------------------------------------------

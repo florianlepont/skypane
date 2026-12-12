@@ -7,7 +7,8 @@
  * resolves to a port backed by a model of the chip's ROM loader plus the
  * flasher stub, speaking the real SLIP-framed command protocol, so the real
  * esptool-js library runs unmodified against it. Only the wire is simulated;
- * timing, USB re-enumeration and silicon behaviour are not.
+ * timing and USB re-enumeration are simulated only by the opt-in playConsole
+ * script; silicon behaviour is not.
  *
  * Options come from window.__fakeChipOptions (set by the init script), and
  * window.__fakeChip exposes the recorded activity and the failure hooks.
@@ -156,6 +157,9 @@
       this.rxBuffer = [];
       this.queue = Promise.resolve();
       this.out = null;
+      this.clearConsole();
+      this.lookalikes = [];
+      this.replacement = null;
     }
 
     // ---- wire ----
@@ -420,6 +424,146 @@
       }
     }
 
+    // ---- the console of a restarted chip ----
+    //
+    // playConsole arms one script. It starts when the chip is next restarted
+    // into its application, and times are milliseconds after that restart on the
+    // page's clock. Nothing is scheduled until a port is opened, so lines that
+    // were due before the open are lost, as on the real device. Within the
+    // script the port cannot be opened for gapMs (the chip re-enumerating) and,
+    // between lostAtMs and backAtMs, the device is absent. With replacePort the
+    // port object held before the loss never opens again and a new object is
+    // listed once the device is back.
+
+    clearConsole() {
+      this.script = null;
+      this.run = null;
+      this.consoleStream = null;
+      this.consoleLog = { runResetAt: null, delivered: 0, events: [] };
+    }
+
+    playConsole(script) {
+      this.clearConsole();
+      this.script = {
+        gapMs: script.gapMs || 0,
+        chunkBytes: script.chunkBytes || 0,
+        lostAtMs: script.lostAtMs ?? null,
+        backAtMs: script.backAtMs ?? null,
+        replacePort: Boolean(script.replacePort),
+        entries: (script.entries || []).map((entry) => ({
+          atMs: entry.atMs,
+          bytes: entry.bytes !== undefined
+            ? Uint8Array.from(entry.bytes) : new TextEncoder().encode(entry.text),
+        })),
+        repeat: script.repeat ? {
+          fromMs: script.repeat.fromMs || 0,
+          everyMs: script.repeat.everyMs,
+          bytes: new TextEncoder().encode(script.repeat.text),
+        } : null,
+      };
+    }
+
+    noteReset(kind) {
+      this.consoleStream = null;
+      if (kind === "run" && this.script) {
+        this.run = { startedAt: Date.now() };
+        this.consoleLog.runResetAt = this.run.startedAt;
+      } else {
+        this.run = null;
+      }
+    }
+
+    sinceRun() {
+      return Date.now() - this.run.startedAt;
+    }
+
+    logConsole(type, port, detail) {
+      if (!this.run) return;
+      this.consoleLog.events.push({ type, port: port.id, at: this.sinceRun(), detail: detail ?? null });
+    }
+
+    deviceAbsent() {
+      const script = this.script;
+      if (!script || !this.run || script.lostAtMs === null) return false;
+      const t = this.sinceRun();
+      return t >= script.lostAtMs && (script.backAtMs === null || t < script.backAtMs);
+    }
+
+    openFailure(port) {
+      if (!this.run || port.lookalike) return null;
+      if (this.sinceRun() < this.script.gapMs) return "the chip is re-enumerating";
+      if (this.deviceAbsent()) return "the device is absent";
+      const retired = this.script.replacePort && this.script.lostAtMs !== null
+        && this.sinceRun() >= this.script.lostAtMs;
+      if (retired && port.id === 0) return "this port object is stale";
+      return null;
+    }
+
+    listedPorts() {
+      if (this.deviceAbsent()) return [];
+      const swapped = this.run && this.script.replacePort && this.script.lostAtMs !== null
+        && this.sinceRun() >= this.script.lostAtMs;
+      if (swapped && !this.replacement) this.replacement = new FakeSerialPort(this, 1, false);
+      return [swapped ? this.replacement : this.primary, ...this.lookalikes];
+    }
+
+    addLookalike() {
+      this.lookalikes.push(new FakeSerialPort(this, 2 + this.lookalikes.length, true));
+    }
+
+    // Called by a port that has just opened: schedule what is still to come.
+    consoleOpened(port, controller) {
+      if (!this.run || port.lookalike) return;
+      const stream = { port, controller };
+      this.consoleStream = stream;
+      const script = this.script;
+      const now = this.sinceRun();
+      for (const entry of script.entries) {
+        if (entry.atMs >= now) setTimeout(() => this.deliver(stream, entry.bytes), entry.atMs - now);
+      }
+      if (script.repeat) this.scheduleRepeat(stream, script.repeat, now);
+      if (script.lostAtMs !== null && script.lostAtMs > now) {
+        setTimeout(() => this.loseDevice(stream), script.lostAtMs - now);
+      }
+    }
+
+    scheduleRepeat(stream, repeat, now) {
+      const every = repeat.everyMs;
+      const first = now <= repeat.fromMs
+        ? repeat.fromMs : repeat.fromMs + Math.ceil((now - repeat.fromMs) / every) * every;
+      const fire = () => {
+        if (this.consoleStream !== stream) return;
+        this.deliver(stream, repeat.bytes);
+        setTimeout(fire, every);
+      };
+      setTimeout(fire, first - now);
+    }
+
+    // The bytes reach the page only while this is still the open stream, the
+    // device is present and the page has released DTR and RTS.
+    deliver(stream, bytes) {
+      if (this.consoleStream !== stream || this.deviceAbsent() || !stream.port.linesReleased()) return;
+      const size = this.script.chunkBytes || bytes.length;
+      for (let at = 0; at < bytes.length; at += size) {
+        try {
+          stream.controller.enqueue(Uint8Array.from(bytes.subarray(at, at + size)));
+        } catch (_ignored) {
+          return;
+        }
+      }
+      this.consoleLog.delivered += bytes.length;
+    }
+
+    loseDevice(stream) {
+      if (this.consoleStream !== stream) return;
+      this.logConsole("lost", stream.port);
+      try {
+        stream.controller.error(new DOMException("The device has been lost.", "NetworkError"));
+      } catch (_ignored) {
+        // The stream was already closed or errored.
+      }
+    }
+
     // The cable is plugged in again: a working link and a chip waiting in its
     // ROM loader, with the flash and every record exactly as they were.
     reconnect() {
@@ -438,6 +582,9 @@
       this.out = null;
       this.state = { dtr: false, rts: false };
       this.ioZeroArmed = false;
+      this.clearConsole();
+      this.lookalikes = [];
+      this.replacement = null;
       this.events.push({ type: "reconnected" });
     }
 
@@ -449,12 +596,15 @@
       if (this.state.dtr && !this.state.rts) this.ioZeroArmed = true;
       if (before.rts && !this.state.rts) {
         // EN released: the chip restarts, into the ROM loader when IO0 was held low.
-        this.resets.push({ kind: this.ioZeroArmed ? "download" : "run" });
+        const kind = this.ioZeroArmed ? "download" : "run";
+        this.resets.push({ kind });
+        this.noteReset(kind);
         this.ioZeroArmed = false;
       } else if (this.stub && change.requestToSend === false) {
         // The library's hard reset is a single RTS release while its stub runs:
         // the chip leaves the loader and starts the application it holds.
         this.resets.push({ kind: "run" });
+        this.noteReset("run");
         this.stub = false;
       }
     }
@@ -472,44 +622,88 @@
         readCommands: this.readCommands,
         md5Commands: this.md5Commands,
         flashPayloadBytes: this.flashPayloadBytes,
+        console: {
+          runResetAt: this.consoleLog.runResetAt,
+          delivered: this.consoleLog.delivered,
+          events: this.consoleLog.events.map((event) => ({ ...event })),
+        },
       };
     }
   }
 
   class FakeSerialPort {
-    constructor(chip) {
+    constructor(chip, id = 0, lookalike = false) {
       this.chip = chip;
+      this.id = id;
+      this.lookalike = lookalike;
       this.readable = null;
       this.writable = null;
+      this.dtrLow = false;
+      this.rtsLow = false;
     }
 
     getInfo() {
       return { usbVendorId: 0x303a, usbProductId: 0x1001 };
     }
 
+    // A port opened with DTR or RTS still asserted yields no console bytes.
+    linesReleased() {
+      return this.dtrLow && this.rtsLow;
+    }
+
     async open() {
       const chip = this.chip;
-      this.readable = new ReadableStream({ start(controller) { chip.out = controller; } });
+      const failure = chip.openFailure(this);
+      if (failure) {
+        chip.logConsole("reject", this, failure);
+        throw new DOMException("Failed to open serial port: " + failure + ".", "NetworkError");
+      }
+      if (this.readable) throw new DOMException("The port is already open.", "InvalidStateError");
+      this.dtrLow = false;
+      this.rtsLow = false;
+      let controller = null;
+      const own = !this.lookalike;
+      this.readable = new ReadableStream({
+        start(started) {
+          controller = started;
+          if (own) chip.out = started;
+        },
+      });
       this.writable = new WritableStream({
         write(chunk) {
           if (chip.dropped) throw new DOMException("The device has been lost.", "NetworkError");
           chip.onHost(chunk);
         },
       });
+      chip.logConsole("open", this);
+      chip.consoleOpened(this, controller);
     }
 
     async close() {
+      const stream = this.chip.consoleStream;
+      if (stream && stream.port === this) {
+        // A real port refuses to close while a reader still holds its stream.
+        if (this.readable && this.readable.locked) {
+          throw new DOMException("The port's readable stream is locked.", "InvalidStateError");
+        }
+        this.chip.consoleStream = null;
+      }
+      this.chip.logConsole("close", this);
       this.readable = null;
       this.writable = null;
     }
 
     async setSignals(change) {
+      if (change.dataTerminalReady !== undefined) this.dtrLow = !change.dataTerminalReady;
+      if (change.requestToSend !== undefined) this.rtsLow = !change.requestToSend;
+      this.chip.logConsole("signals", this, { ...change });
       this.chip.recordSignals(change);
     }
   }
 
   const chip = new FakeChip(window.__fakeChipOptions || {});
   const port = new FakeSerialPort(chip);
+  chip.primary = port;
 
   window.__fakeChip = {
     configure: (options) => chip.configure(options),
@@ -520,6 +714,8 @@
     dropLinkAtVerify: (count) => { chip.dropAtVerify = count; },
     failVerifyCommand: (times = 1) => { chip.failVerify = times; },
     reconnect: () => chip.reconnect(),
+    playConsole: (script) => chip.playConsole(script),
+    addLookalike: () => chip.addLookalike(),
     flipDigest: (address, times = 1) => { chip.flips.set(address, times); },
     pauseWrite: (address, afterBytes = 0) => {
       chip.pause = { address, bytes: afterBytes, seen: 0, fired: false };
@@ -535,7 +731,7 @@
     configurable: true,
     value: {
       requestPort: async () => port,
-      getPorts: async () => [port],
+      getPorts: async () => chip.listedPorts(),
     },
   });
 })();
