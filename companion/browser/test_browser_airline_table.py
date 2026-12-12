@@ -514,6 +514,17 @@ def _chip(page, label):
     return page.locator("label.filter-chip", has_text=label).first
 
 
+def _choose(page, label):
+    """Pick a chip: its own tab, or, on the Console desktop where the last two chips live in the
+    "More filters" menu, that menu's button."""
+    chip = _chip(page, label)
+    if chip.is_visible():
+        chip.click()
+        return
+    page.locator(".filter-more__toggle").click()
+    page.locator("[data-chip-pick]", has_text=re.compile("^%s( \\d+)?$" % label)).click()
+
+
 @pytest.mark.parametrize("name,viewport", VIEWPORTS, ids=[v[0] for v in VIEWPORTS])
 def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
         new_context, server, name, viewport):
@@ -537,10 +548,10 @@ def test_the_chips_filter_by_kind_and_clearing_restores_every_row(
         _chip(page, "Unidentified").click()
         _visible_group_count_is(page, 1)
         assert page.locator(GAP).is_visible()
-        _chip(page, "Seen").click()
+        _choose(page, "Seen")
         _visible_group_count_is(page, seen)
         assert page.locator(TRANSAVIA).is_visible() and page.locator(GAP).is_hidden()
-        _chip(page, "Not seen yet").click()
+        _choose(page, "Not seen yet")
         _visible_group_count_is(page, unseen)
         assert page.locator(TRANSAVIA).is_hidden()
         _chip(page, "To illustrate").click()
@@ -848,7 +859,8 @@ def test_the_filter_chips_scroll_sideways_on_one_line_on_a_phone(new_context, se
         context.close()
     context, page = _open(new_context, server, VIEWPORT_DESKTOP)
     try:
-        tops = page.locator("fieldset.filter-bar__chips--scroll label.filter-chip").evaluate_all(
+        # The two chips after the third live in the "More filters" menu here, not on the line.
+        tops = page.locator("fieldset.filter-bar__chips--scroll label.filter-chip:visible").evaluate_all(
             "els => els.map(e => Math.round(e.getBoundingClientRect().top))")
         search = page.locator(".filter-bar__search").bounding_box()
         chips = page.locator("fieldset.filter-bar__chips--scroll").bounding_box()

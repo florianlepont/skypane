@@ -11,10 +11,12 @@ without one) stays hidden behind the `.js-gate` rule.
 """
 import companion.i18n as i18n
 import companion.ui.segmented as ui_segmented
+from companion.ui import console_only
 from companion.ui.base import escape_html, icon_html
 
 FILTER_CLEAR_LABEL = i18n.msg("common.clear_search", "Clear search")
 FILTER_CLEAR_TEXT = i18n.msg("health.clear", "Clear")
+MORE_FILTERS_LABEL = i18n.msg("common.filter_more", "More filters")
 
 # What a list says when the server could not be reached for a search, a
 # filter, a sort or Load more: the page stays as it is.
@@ -36,7 +38,7 @@ COUNT_PLACEHOLDER = "#"
 FILTER_CHIP_GROUP_NAME = "filter_kind"
 
 
-def _chips_html(chips, legend, scroll=False, server=None):
+def _chips_html(chips, legend, scroll=False, server=None, more_from=None):
     """The segmented chip group: one visually-hidden radio per segment
     inside a whole-segment label and a short label. The
     first chip is checked and carries the empty kind (every row).
@@ -47,8 +49,12 @@ def _chips_html(chips, legend, scroll=False, server=None):
     With `server` (a `(name, current, attrs)` triple) the radios are fields of
     the page's GET form, named `name`, checked on `current` and carrying the
     extra attributes `attrs`; the group then works without a script (it is not
-    gated). Otherwise they are the script-driven chips of `list-filter.js`."""
+    gated). Otherwise they are the script-driven chips of `list-filter.js`.
+    With `more_from` (an index) the chips from there on are drawn as chips everywhere but on
+    the Console desktop, which shows them in a "More filters" menu instead (the same radios
+    stay the one source of the choice)."""
     parts = []
+    more = []
     for position, chip in enumerate(chips):
         kind, text = chip[0], chip[1]
         count = ('<span class="filter-chip__count">%s</span>' % escape_html(str(chip[2]))
@@ -61,16 +67,39 @@ def _chips_html(chips, legend, scroll=False, server=None):
             radio = 'name="%s" value="%s"%s %s' % (
                 name, escape_html(kind), " checked" if kind == current else "",
                 attrs.replace("{kind}", kind or "all"))
+        in_menu = more_from is not None and position >= more_from
+        if in_menu:
+            more.append((kind, text, chip[2] if len(chip) > 2 else None))
         parts.append(
-            '<label class="filter-chip"><input type="radio" class="visually-hidden" %s>'
+            '<label class="filter-chip%s"><input type="radio" class="visually-hidden" %s>'
             '<span class="filter-chip__box">'
             '<span class="filter-chip__text">%s</span>%s'
-            "</span></label>" % (radio, escape_html(text), count))
+            "</span></label>" % (
+                " filter-chip--more" if in_menu else "", radio, escape_html(text), count))
+    if more:
+        parts.append(_more_menu_html(more))
     return (
         '<fieldset class="filter-bar__chips%s%s">'
         '<legend class="visually-hidden">%s</legend>%s</fieldset>'
     ) % (" filter-bar__chips--scroll" if scroll else "",
          "" if server is not None else " js-gate", escape_html(legend), "".join(parts))
+
+
+def _more_menu_html(more):
+    """The Console's "More filters" menu: one button per chip that left the row, each choosing
+    the chip's own radio (`list-filter.js` clicks it); the toggle names the chip in force."""
+    label = escape_html(i18n.t(MORE_FILTERS_LABEL))
+    items = "".join(
+        '<button type="button" class="row-menu__item" data-chip-pick="%s">%s%s</button>' % (
+            escape_html(kind), escape_html(text),
+            ' <span class="filter-more__count">%s</span>' % escape_html(str(count))
+            if count is not None else "")
+        for kind, text, count in more)
+    menu = (
+        '<details class="row-menu filter-more__menu"><summary class="filter-more__toggle" '
+        'data-label="%s">%s</summary><div class="row-menu__panel filter-more__panel">%s</div>'
+        "</details>") % (label, label, items)
+    return console_only.wrap_html("div", "filter-more", menu)
 
 
 def chip_links_html(chips, aria_label, tabs=""):
@@ -234,7 +263,7 @@ def filter_empty_html(heading, body, action_html, attrs):
 def filter_bar_html(
         input_id, label, placeholder, count_template, count_total,
         shown, empty_heading, empty_body, chips=None, chips_legend="",
-        search_in_bar=True, chips_scroll=False):
+        search_in_bar=True, chips_scroll=False, chips_more_from=None):
     """The filter bar plus its empty state, as one markup string.
 
     `chips` (optional) adds the segmented group and switches the search
@@ -248,7 +277,8 @@ def filter_bar_html(
     Every argument is escaped here, never by the caller.
     """
     count_text = count_template % (shown, count_total)
-    chips_markup = _chips_html(chips, chips_legend, chips_scroll) if chips else ""
+    chips_markup = _chips_html(
+        chips, chips_legend, chips_scroll, more_from=chips_more_from) if chips else ""
     modifier = " filter-bar--chips" if chips else ""
     if chips and chips_scroll:
         modifier += " filter-bar--scroll-chips"
