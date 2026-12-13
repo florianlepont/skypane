@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Sketch 004: one Versions page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--page:#161A24;--tint:#1C2130;--zebra:#1A1F2B;--line:#2A3040;--strong:#3A4256;--text:#F2F3F7;--dim:#A6ADBD;--accent:#F4EFE6;--on-accent:#161A24;--ok:#4ADE80;--warn:#FBBF24;--err:#F87171;--sw-off:#6B7385}
+[data-theme=light]{--page:#FFFFFF;--tint:#F5F6F8;--zebra:#F8F9FB;--line:#E3E6EC;--strong:#C9CED8;--text:#14171F;--dim:#5B6272;--accent:#14171F;--on-accent:#FFFFFF;--ok:#15803D;--warn:#B45309;--err:#B91C1C;--sw-off:#9AA1B0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+.mono{font-family:ui-monospace,Menlo,monospace}
+.shell{display:grid;grid-template-columns:196px minmax(0,1fr)}
+aside{border-right:1px solid var(--line);padding:20px 12px;min-height:100vh}
+aside b{display:block;font-size:20px;margin:0 6px 24px}
+aside a{display:block;padding:7px 10px;border-radius:6px;color:var(--dim)}
+aside a.on{background:var(--tint);color:var(--text)}
+main{padding:36px 40px 80px;max-width:1040px}
+h1{font-size:19px;margin:0 0 20px}
+h2{font-size:13px;letter-spacing:.05em;text-transform:uppercase;margin:0 0 10px;padding:0 8px}
+section{margin-top:56px}
+.tabs{display:inline-flex;border:1px solid var(--strong);border-radius:6px;padding:2px;gap:2px;margin-bottom:28px}
+.tabs span{padding:3px 12px;border-radius:4px;color:var(--dim);font-weight:600;font-size:13px}
+.tabs .on{background:var(--accent);color:var(--on-accent)}
+.lead{border:1px solid var(--strong);border-radius:6px;background:var(--tint);padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 16px}
+.lead .v{font-weight:700}
+.bar{display:flex;gap:2px;height:4px;margin-top:8px;grid-column:1/-1}
+.bar i{display:block;border-radius:2px}
+.chips{grid-column:1/-1;display:flex;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:10px;padding:0 8px;height:20px;font-size:12px;font-weight:600;background:var(--zebra);border:1px solid var(--line)}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.btn{height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--strong);background:transparent;color:var(--text);font:600 14px system-ui;cursor:default}
+.btn.p{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.link{color:var(--accent);font-weight:600}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--dim);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:0 8px;height:36px;vertical-align:middle}
+tbody tr:nth-child(even) td{background:var(--zebra)}
+tr.open td{background:var(--tint)}
+td.r,th.r{text-align:right}
+.detail td{height:auto;padding:12px 16px 16px;background:var(--tint)!important}
+.kv{display:grid;grid-template-columns:11.5rem 1fr auto;gap:0 16px;align-items:center;min-height:36px}
+.kv small{color:var(--dim);font-size:13px}
+.sw{width:32px;height:18px;border-radius:6px;background:var(--sw-off);position:relative;display:inline-block}
+.sw::after{content:"";position:absolute;left:1px;top:1px;width:14px;height:14px;border-radius:50%;background:#fff}
+.note{color:var(--dim);font-size:13px;margin:6px 8px 0}
+.mini{width:64px;height:4px;background:var(--line);border-radius:2px;display:inline-block;vertical-align:middle;margin-right:8px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--ok)}
+.cmp{margin-top:72px;border-top:1px solid var(--strong);padding-top:24px;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.cmp h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px}
+.cmp li{margin:4px 0;color:var(--dim)}
+.cmp li b{color:var(--text)}
+.tog{position:fixed;right:16px;top:12px;z-index:5}
+</style>
+</head>
+<body>
+<button class="btn tog" onclick="var h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'">Light / Dark</button>
+<div class="shell">
+<aside><b>SkyPane</b><a>Fleet</a><a>Users</a><a>Activity</a><a>Editor</a><a class="on">Versions</a><a>System</a></aside>
+<main>
+<h1>Versions</h1>
+<div class="tabs"><span class="on">XIAO ePaper EE02 13.3in</span><span>Seeed EE04 7.3in <i class="dot" style="background:var(--warn)"></i></span></div>
+
+<div class="lead">
+  <div><span class="v mono">fw-v1.4.0</span> <span class="pill" style="margin-left:8px"><i class="dot" style="background:var(--warn)"></i>Critical</span><br><span style="color:var(--dim)">Promoted 12 Dec 18:02 · 0 of 3 frames updated</span></div>
+  <div style="display:flex;gap:8px;align-items:start"><button class="btn">Pause</button><button class="btn">Stop promotion</button></div>
+  <div class="bar"><i style="width:34%;background:var(--ok);opacity:.25"></i><i style="width:33%;background:var(--dim)"></i><i style="width:33%;background:var(--err)"></i></div>
+  <div class="chips"><span class="pill"><i class="dot" style="background:var(--ok)"></i>0 up to date</span><span class="pill"><i class="dot" style="background:var(--dim)"></i>2 waiting</span><span class="pill"><i class="dot" style="background:var(--err)"></i>1 in error</span></div>
+</div>
+
+<section>
+<h2>Releases</h2>
+<table>
+<thead><tr><th>Version</th><th>Released</th><th>State</th><th>Frames running it</th><th class="r"></th></tr></thead>
+<tbody>
+<tr class="open"><td class="mono"><b>fw-v1.5.0</b></td><td>13 Dec 20:49</td><td><span class="pill">Newest</span> <span class="pill"><i class="dot" style="background:var(--dim)"></i>Paused</span></td><td><span class="mini"><i style="width:0"></i></span>0 of 3</td><td class="r"><span class="link">Close</span></td></tr>
+<tr class="detail"><td colspan="5">
+  <div class="kv"><small>Owner note</small><span>Prepare and Reset ask for the self-test through a third secret-image item</span><span></span></div>
+  <div class="kv"><small>Critical release</small><span style="color:var(--dim)">Installs even on frames that ask first; never on low battery or during quiet hours.</span><span class="sw"></span></div>
+  <div class="kv"><small>Effect</small><span style="color:var(--dim)">1 frame installs by itself, 0 are asked first.</span><span><button class="btn p">Promote fw-v1.5.0</button></span></div>
+</td></tr>
+<tr><td class="mono"><b>fw-v1.4.0</b></td><td>12 Dec 17:40</td><td><span class="pill"><i class="dot" style="background:var(--ok)"></i>Promoted</span> <span class="pill"><i class="dot" style="background:var(--warn)"></i>Critical</span></td><td><span class="mini"><i style="width:0"></i></span>0 of 3</td><td class="r"><span class="link">Details</span></td></tr>
+<tr><td class="mono"><b>fw-v1.3.0</b></td><td>2 Dec 09:12</td><td><span class="pill">Previous</span></td><td><span class="mini"><i style="width:34%"></i></span>1 of 3</td><td class="r"><span class="link">Promote</span></td></tr>
+<tr><td class="mono"><b>fw-v1.2.4</b></td><td>20 Nov 10:00</td><td></td><td><span class="mini"><i style="width:0"></i></span>0 of 3</td><td class="r"><span class="link">Promote</span></td></tr>
+</tbody></table>
+<p class="note">One list for every release of the type. Promote, Pause and Stop live on the release they act on; nothing is promoted from a separate card.</p>
+</section>
+
+<section>
+<h2>Needs attention · 1</h2>
+<table><tbody>
+<tr><td style="width:12rem"><b>Kitchen</b></td><td class="mono" style="color:var(--dim)">fw-v1.3.0 · 3 of 3 attempts</td><td class="r"><button class="btn">Retry</button></td></tr>
+</tbody></table>
+</section>
+
+<section>
+<h2>History</h2>
+<table><thead><tr><th>Version</th><th>What happened</th><th>By</th><th class="r">When</th></tr></thead><tbody>
+<tr><td class="mono">fw-v1.4.0</td><td>Promoted as critical</td><td>owner</td><td class="r">12 Dec 18:02</td></tr>
+<tr><td class="mono">fw-v1.3.0</td><td>Replaced by fw-v1.4.0</td><td>owner</td><td class="r">12 Dec 18:02</td></tr>
+<tr><td class="mono">fw-v1.3.0</td><td>Promoted</td><td>owner</td><td class="r">2 Dec 09:30</td></tr>
+</tbody></table>
+</section>
+
+<div class="cmp">
+ <div><h3>Today (four places)</h3><ul>
+  <li><b>Release policy</b>: rollout, policy rows, paused, frames in error, history</li>
+  <li><b>Promote a release</b>: a separate card, only when nothing is promoted</li>
+  <li><b>Releases</b>: the list of releases of a type</li>
+  <li><b>A frame's Versions page</b>: what that frame runs</li></ul></div>
+ <div><h3>Proposed (one page per type)</h3><ul>
+  <li><b>Lead block</b>: the rollout in progress, Pause and Stop at its right; with nothing promoted, a framed notice in its place</li>
+  <li><b>Releases</b>: one flat list; a row opens as one tinted block holding the note, the critical switch, the effect sentence and Promote</li>
+  <li><b>Needs attention</b> and <b>History</b> below, as today</li>
+  <li><b>A frame's Versions page</b> stays, and links to this page</li></ul></div>
+</div>
+</main></div>
+</body></html>
