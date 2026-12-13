@@ -326,3 +326,22 @@ def test_the_rollout_is_a_tinted_lead_block_with_a_hairline_edge(new_context, ri
     assert drawn["widths"] == [1, 1, 1, 1], drawn
     assert drawn["fill"] != "rgba(0, 0, 0, 0)" and drawn["shadow"] == "none", drawn
     assert drawn["icon"] == "none", drawn
+
+
+_PROMOTE_PARTS = """() => {
+  const notice = document.querySelector('.release-policy > .toast--docked');
+  const box = document.querySelector('.promote-critical input[type="checkbox"]').getBoundingClientRect();
+  const s = getComputedStyle(notice);
+  return {border: s.borderTopWidth, radius: parseFloat(s.borderTopLeftRadius), fill: s.backgroundColor,
+          width: Math.round(box.width), height: Math.round(box.height)};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_nothing_promoted_is_a_framed_notice_and_the_critical_switch_is_compact(
+        new_context, rig, theme):
+    with _open(new_context, rig, "promote", theme=theme) as page:
+        found = page.evaluate(_PROMOTE_PARTS)
+    assert found["border"] == "1px" and 0 < found["radius"] <= 6, found
+    assert found["fill"] != "rgba(0, 0, 0, 0)", found
+    assert (found["width"], found["height"]) == (32, 18), found

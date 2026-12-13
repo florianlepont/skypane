@@ -350,8 +350,10 @@ The page does not sample these; each is shown by the page that uses it, describe
   rollout is the lead block (a 1px edge, the light row tint, the title at body size; its state is the bar and its
   counts) with Pause and Stop at its right while it is in progress, rows carry hairlines, the remaining actions sit at
   the right and every section is a section gap from the last (the page's flex gap is zero). With
-  nothing promoted the newest release is one line (its mark, its version, its facts), a sentence says how many frames
-  are behind it, and the critical row has no tile. The promotion history (Console only, last five promotions from the
+  nothing promoted the page opens with one framed notice (a 1px strong hairline, 6px radius, on the tint, "No promoted
+  release" in bold then its sentence), a section gap above the promote section; the newest release is one line (its mark, its
+  version, its facts), a sentence says how many frames are behind it, and the critical row has no tile and uses the
+  Console's 32 by 18px switch, never the 52 by 32px form switch. The promotion history (Console only, last five promotions from the
   audit log: version, critical mark, who, replaced, stopped or current, when) closes the page. The action that clears
   the promotion is "Stop promotion": it undoes no install.
 - **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections.
