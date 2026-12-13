@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser check that on a phone an opened airline row never paints a square fill outside the
 rounded corners of the airline card: for the first, a middle and the last airline, opened and
-closed, in both themes, a pixel just outside each corner arc is the page background."""
+closed, in both themes, a pixel just outside each corner arc is the page background (a pixel one
+step in from the corner is outside the arc of any radius from 4px up, the Console's 6px included)."""
 import io
 
 import animation_settle
@@ -43,7 +44,7 @@ def _scroll_to(page, doc_y):
 
 
 def _corner_pixels(page, hide_card):
-    """The colour just outside the arc at the four corners (read at the card's own edges, with the
+    """The colour just outside the arc at the four corners (read one pixel in from the card's own edges, with the
     corner scrolled into the middle of the screen)."""
     page.evaluate(
         "(hide) => { document.querySelector('%s').style.visibility = hide ? 'hidden' : ''; }" % TABLE,
@@ -55,8 +56,8 @@ def _corner_pixels(page, hide_card):
         _scroll_to(page, doc_y - 300)
         box = page.evaluate(_CORNERS)
         for side in ("left", "right"):
-            x = box[side] + 2 if side == "left" else box[side] - 3
-            y = box[edge] + 2 if edge == "top" else box[edge] - 3
+            x = box[side] + 1 if side == "left" else box[side] - 2
+            y = box[edge] + 1 if edge == "top" else box[edge] - 2
             out.append(_rgb(page, x, y))
     return out
 

@@ -28,7 +28,7 @@ _MEASURE = """() => {
   const heading = getComputedStyle(probe);
   const display = {size: heading.fontSize, family: heading.fontFamily};
   probe.remove();
-  return {ref, display, console: !!scope && matchMedia('screen and (min-width: 960px)').matches,
+  return {ref, display, console: !!scope,
           blocks: [...document.querySelectorAll('main .empty-state')].map(el => {
     const h = getComputedStyle(el.querySelector('.empty-state__heading'));
     const cs = getComputedStyle(el);

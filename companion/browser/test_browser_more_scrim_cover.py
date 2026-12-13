@@ -23,6 +23,7 @@ IPHONE = (
     "Object.defineProperty(Navigator.prototype, 'standalone',"
     " {get: () => false, configurable: true});")
 PAGES = ["/", "/flights", "/airlines", "/display", "/detection", "/account", "/fleet", "/users", "/audit"]
+CONSOLE_PAGES = ("/fleet", "/users", "/audit")
 PHONES = [{"width": 360, "height": 740}, {"width": 390, "height": 844}]
 
 # The fixed scrim's box, and the box and paint of the layers that dim the map above and below the
@@ -143,8 +144,9 @@ def test_the_open_sheet_dims_the_root_and_the_status_bar_tint_and_closing_restor
     try:
         before = page.evaluate(ROOT)
         # The root's ground is the sky gradient and the strip of its last colour that hangs below
-        # the box, everywhere but on Location, where it is the map's placeholder colour.
-        ground_layers = 0 if path == "/detection" else 2
+        # the box, everywhere but on Location, where it is the map's placeholder colour, and on a
+        # Console page, which is one flat colour.
+        ground_layers = 0 if path in ("/detection",) + CONSOLE_PAGES else 2
         assert len(before["tints"]) == 2 and before["image"].count("gradient") == ground_layers, before
         page.locator(".tab-bar__more > summary").click()
         page.locator(".tab-bar__more-panel").wait_for(state="visible")
@@ -153,8 +155,9 @@ def test_the_open_sheet_dims_the_root_and_the_status_bar_tint_and_closing_restor
             " !== %r" % before["tints"][0], timeout=5000)
         opened = page.evaluate(ROOT)
         # Each ground layer sits under its own dim (one on Location, which has a single layer).
+        flat = path in CONSOLE_PAGES
         assert opened["image"].count("gradient") == (1 if ground_layers == 0 else 2 * ground_layers), opened
-        assert opened["bodyImage"].count("gradient") == 1, opened
+        assert opened["bodyImage"].count("gradient") == (0 if flat else 1), opened
         ground = _rgb(opened["bg"])
         ink = _rgb(opened["text"])
         expected = [round(g * 0.45 + i * 0.55) for g, i in zip(ground, ink)]

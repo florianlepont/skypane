@@ -83,14 +83,11 @@ def test_the_settings_tiles_fit_and_the_interval_tile_has_more_room(
             "() => parseFloat(getComputedStyle("
             "document.querySelector('#fleet-section-state .fleet-tile')).paddingTop)")
         # The Console's one-line rows pad the interval row like a state row.
-        assert (pad >= state_pad) if viewport["width"] >= 960 else (pad > state_pad), (
-            pad, state_pad)
-        # The Console shows no preset strip (the stepper and the field are enough there).
+        assert pad >= state_pad, (pad, state_pad)
+        # The Console, a phone's too, shows no preset strip (the stepper and the field are
+        # enough there).
         controls = ["[data-minutes-step='-1']", "[data-minutes-step='1']", MINUTES]
-        if viewport["width"] < 960:
-            controls.append("[data-minutes-preset='60']")
-        else:
-            assert page.locator("[data-minutes-preset='60']").is_hidden()
+        assert page.locator("[data-minutes-preset='60']").is_hidden()
         for control in controls:
             box = page.locator(control).bounding_box()
             # A preset is a choice of a segmented track: 22px inside the 28px Console track.
@@ -151,17 +148,17 @@ def test_a_typed_number_of_minutes_saves_as_seconds(new_context, app_server_in_p
 def test_the_default_tag_follows_the_default_interval(
         new_context, app_server_in_process, monkeypatch):
     monkeypatch.setenv("SKYPANE_SLEEP_S", "900")
-    # The Console row shows the stepper alone (no value text, no Default tag, no cost sentence),
-    # so the tag is read where it is drawn: on the phone and personal pages.
+    # The Console row, on a phone too, shows the stepper alone (no value text, no Default tag, no
+    # cost sentence): the tag stays hidden whatever the minutes.
     context, page = _open(new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, "en")
     try:
         tag = page.locator(TILE + " [data-minutes-tag]")
         assert tag.is_hidden()
         page.locator(MINUTES).fill("15")
-        assert tag.is_visible() and tag.inner_text() == "Default"
+        assert tag.is_hidden()
         page.locator("[data-minutes-step='1']").click()
         assert tag.is_hidden()
-        assert "Default: 15 min." in page.locator(TILE).inner_text()
+        assert "Default: 15 min." not in page.locator(TILE).inner_text()
     finally:
         context.close()
 
@@ -213,13 +210,13 @@ def _login_no_script(page, server):
         scripted.close()
 
 
-def test_a_phone_choice_chip_sets_the_minutes_and_is_pressed(new_context, app_server_in_process):
+def test_a_phone_draws_no_choice_chips_and_the_stepper_sets_the_minutes(
+        new_context, app_server_in_process):
     context, page = _open(new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, "en")
     try:
         minutes, seconds = page.locator(MINUTES), page.locator(SECONDS)
-        page.locator("[data-minutes-preset='30']").click()
-        assert minutes.input_value() == "30" and seconds.input_value() == "1800"
-        assert page.locator("[data-minutes-preset='30']").get_attribute("aria-pressed") == "true"
-        assert page.locator("[data-minutes-preset='5']").get_attribute("aria-pressed") == "false"
+        assert page.locator("[data-minutes-preset='30']").is_hidden()
+        page.locator("[data-minutes-step='1']").click()
+        assert minutes.input_value() == "11" and seconds.input_value() == "660"
     finally:
         context.close()

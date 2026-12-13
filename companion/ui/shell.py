@@ -643,7 +643,7 @@ def page_shell(
     return PAGE_SHELL_TEMPLATE.format_map({
         "lang": escape_html(resolved_lang),
         "ui_theme": escape_html(resolved_theme),
-        "head_meta": head_meta_html(resolved_theme),
+        "head_meta": head_meta_html(resolved_theme, "--console" in _shell_modifier(active, bare)),
         "title": escape_html(_device_scoped_title(title, active)),
         "site_title": escaped_site_title,
         "favicon_link": FAVICON_LINK_HTML,

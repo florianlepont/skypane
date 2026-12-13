@@ -18,6 +18,7 @@ __test__ = False
 
 CONSOLE_SCOPE = ".dashboard-shell--console"
 CONSOLE_SHEET_PREFIX = "/static/style-console"
+PHONE_SHEET_PREFIX = "/static/style-console-phone"
 
 _MATCHES = "query => matchMedia(query).matches"
 COARSE_QUERIES = ("(any-pointer: coarse)", "(pointer: coarse)")
@@ -236,16 +237,21 @@ def capture_computed(page):
 
 _SET_SHEETS = """args => {
   const links = [...document.querySelectorAll('link[rel="stylesheet"]')]
-    .filter(l => (l.getAttribute('href') || '').startsWith(args.prefix));
+    .filter(l => (l.getAttribute('href') || '').startsWith(args.prefix)
+      && !(l.getAttribute('href') || '').startsWith(args.phone)
+      && (l.getAttribute('href') || '').includes(args.only));
   links.forEach(l => { l.disabled = !args.enabled; });
   return links.length;
 }"""
 
 
-def set_console_sheets_enabled(page, enabled):
-    """Turn every Console stylesheet link on or off; the number of links switched. A page
-    that links none returns 0, so a caller can tell a vacuous comparison."""
-    return page.evaluate(_SET_SHEETS, {"prefix": CONSOLE_SHEET_PREFIX, "enabled": enabled})
+def set_console_sheets_enabled(page, enabled, only=""):
+    """Turn every desktop Console stylesheet link on or off (the phone sheet is left as it is);
+    the number of links switched, or only those whose address contains `only`. A page that links
+    none returns 0, so a caller can tell a vacuous comparison."""
+    return page.evaluate(_SET_SHEETS, {
+        "prefix": CONSOLE_SHEET_PREFIX, "phone": PHONE_SHEET_PREFIX, "enabled": enabled,
+        "only": only})
 
 
 _BACKDROP_OFFENDERS = """root => [...document.querySelectorAll(root + ', ' + root + ' *')]
