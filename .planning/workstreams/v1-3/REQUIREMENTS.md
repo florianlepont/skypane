@@ -75,6 +75,7 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 - [ ] **CON-02**: The Console navigation is a 176px sidebar with 28px items, no space switch, a "My frames" link above Account and Sign out at the bottom, with one landmark named Primary navigation.
 - [x] **CON-03**: The Fleet frame page and the Console lists and tables use hairline-separated rows and key-value sections instead of tiles and cards; the Fleet list keeps its 320px column from 1200px.
 - [x] **CON-04**: Every Console control keeps a 44px hit area on touch and coarse-pointer devices, contrast stays at 4.5:1 in light and dark, and the skill references (including one dedicated Console reference), drift manifest and the Console components page match the new Console.
+- [ ] **CON-05**: Below 960px the administrator Console pages use the desktop Console's flat design system (one white page colour, flat rows with the zebra tint, text tabs, 6px controls, the desktop status and pill colours) with the current floating navigation pill and 44px hit areas kept, and the personal pages and the desktop Console render exactly as before.
 
 ### Per-frame screen calibration (owner request of 2026-12-10)
 
@@ -168,6 +169,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-02 | Phase 79 | Pending |
 | CON-03 | Phase 79 | Complete |
 | CON-04 | Phase 79 | Complete |
+| CON-05 | Phase 82 | Pending |
 | CAL-01 | Phase 74.2 | Pending |
 | UNI-01 | Phase 80 | Complete |
 | UNI-02 | Phase 80 | Complete |

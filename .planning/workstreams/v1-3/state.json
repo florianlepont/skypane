@@ -36,7 +36,7 @@
     {
       "number": "75",
       "name": "Firmware Release 1 (Frame Observability)",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "76",
@@ -72,7 +72,7 @@
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 5 of 13 · 46% · executing"
+    "reason": "Phase 5 of 14 · 46% · executing"
   },
-  "updated_at": "2026-12-11T14:49:54.467Z"
+  "updated_at": "2026-12-13T08:51:34.675Z"
 }
