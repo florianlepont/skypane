@@ -307,6 +307,21 @@ MESSAGES = {
     "components.console_family_editor_desc":
         "Une vignette de 44 sur 26\u00a0pixels, un cadre vide en pointillés, une image héritée "
         "atténuée et un emplacement d’ajout en pointillés.",
+    "components.console_caption_airlines": "Compagnies · 43",
+    "components.console_chip_all": "Tous",
+    "components.console_chip_seen": "Vus",
+    "components.console_chip_todo": "À illustrer",
+    "components.console_chip_unseen": "Pas encore vus",
+    "components.console_chip_unidentified": "Non identifiés",
+    "components.console_chips_legend": "Filtres d’exemple",
+    "components.console_family_filters": "Filtres et « Plus de filtres »",
+    "components.console_family_filters_desc":
+        "Des filtres avec un compteur ; ceux après le troisième quittent la rangée pour un menu "
+        "« Plus de filtres » dont le bouton prend le nom du filtre choisi.",
+    "components.console_family_text_actions": "Actions en lien texte",
+    "components.console_family_text_actions_desc":
+        "Du texte gras sans cadre, souligné au survol : « Tout déplier » à droite de la légende "
+        "d’un tableau et « Afficher les autres » en dessous.",
     "components.console_family_toast": "Notification",
     "components.console_family_toast_desc":
         "À plat\u00a0: sans ombre, avec un filet fin et un petit arrondi.",
