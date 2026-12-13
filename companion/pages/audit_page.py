@@ -22,6 +22,7 @@ import urllib.parse
 from typing import NamedTuple
 
 from companion import i18n
+from companion.pages import frame_calibration as calibration_page
 from companion.ui import console_only, filter as ui_filter, time as ui_time
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
@@ -88,11 +89,13 @@ _OUTCOMES = {"ok": _OUTCOME_OK, "denied": _OUTCOME_DENIED, "failed": _OUTCOME_FA
 
 _ACTION_OTHER = i18n.msg("admin_lifecycle.action_other", "Other action")
 SELFTEST_ACTION = "frame.selftest"
+CALIBRATION_ACTION = calibration_page.ACTION
 ACTION_LABELS = {
     "frame.register": i18n.msg("admin_lifecycle.action_frame_register", "Frame registered"),
     "frame.prepare": i18n.msg("admin_prepare.action_frame_prepare", "Frame prepared"),
     "frame.reset": i18n.msg("admin_prepare.action_frame_reset", "Frame reset"),
     SELFTEST_ACTION: i18n.msg("admin_prepare.action_frame_selftest", "Frame self-test"),
+    CALIBRATION_ACTION: calibration_page.ACTION_LABEL,
     "pairing.issue": i18n.msg("admin_lifecycle.action_pairing_issue", "Pairing code issued"),
     "pairing.claim": i18n.msg("admin_lifecycle.action_pairing_claim", "Pairing code claimed"),
     "device.reassign": i18n.msg("admin_lifecycle.action_device_reassign", "Frame reassigned"),
@@ -229,6 +232,7 @@ class AuditEvent(NamedTuple):
     source_ip: str | None
     note: CoManagerNote | None = None
     checks: tuple | None = None
+    margins: tuple | None = None
 
 
 class AuditView(NamedTuple):
@@ -273,6 +277,36 @@ def checks_from_detail(action, detail):
     if not all(isinstance(word, str) and word in _CHECK_WORDS for word in stored.values()):
         return None
     return tuple((name, stored[name]) for name in names)
+
+
+def margins_from_detail(action, detail):
+    """The (old, new) margins of a calibration row's stored detail, each None (the
+    type's window) or four integers, or None for any other row and for a detail that
+    is not exactly those two keys holding those values. Nothing else stored in a
+    detail is ever read."""
+    if action != CALIBRATION_ACTION:
+        return None
+    try:
+        stored = json.loads(detail or "")
+    except ValueError:
+        return None
+    if not isinstance(stored, dict) or set(stored) != {"old", "new"}:
+        return None
+    pair = tuple(_stored_margins(stored[key]) for key in ("old", "new"))
+    return None if any(value is False for value in pair) else pair
+
+
+def _stored_margins(value):
+    """The four integers of a stored value, None for null, False for anything else."""
+    if value is None:
+        return None
+    if not (isinstance(value, list) and len(value) == 4):
+        return False
+    for count in value:
+        if isinstance(count, bool) or not isinstance(count, int) or not (
+                0 <= count <= calibration_page.MAX_COUNT):
+            return False
+    return tuple(value)
 
 
 def action_text(action):
@@ -378,6 +412,24 @@ def _check_items(event):
         for check, word in event.checks]
 
 
+def _margins_text(margins):
+    if margins is None:
+        return i18n.t(calibration_page.AUDIT_TYPE_WINDOW)
+    return i18n.t(calibration_page.AUDIT_VALUES) % margins
+
+
+def _margins_items(event):
+    """The old and the new window of a calibration row, as plain numbers."""
+    if event.margins is None:
+        return []
+    old, new = event.margins
+    return [
+        _detail_item(calibration_page.AUDIT_BEFORE, _esc(_margins_text(old)),
+                     " audit-event__item--margins"),
+        _detail_item(calibration_page.AUDIT_AFTER, _esc(_margins_text(new)),
+                     " audit-event__item--margins")]
+
+
 def _detail_html(event):
     """The fields behind the chevron: target, source address, exact date,
     author and, for a co-manager row, the person and the reason."""
@@ -395,6 +447,7 @@ def _detail_html(event):
             _COL_PERSON, '<span class="co-manager__email">%s</span>' % _esc(texts[0])))
         items.append(_detail_item(_COL_REASON, _esc(texts[1])))
     items.extend(_check_items(event))
+    items.extend(_margins_items(event))
     return '<dl class="audit-event__detail">%s</dl>' % "".join(items)
 
 

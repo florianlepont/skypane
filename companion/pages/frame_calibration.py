@@ -18,7 +18,7 @@ from typing import NamedTuple
 from companion import i18n
 from companion.ui import modal as ui_modal
 from companion.ui.base import escape_html as _esc, escaped_message as _t
-from server import frame_window, hardware
+from server import frame_calibration as stored_window, frame_window, hardware
 
 WINDOW_LABEL = i18n.msg("frame_calibration.window", "Screen window")
 CALIBRATED = i18n.msg(
@@ -53,7 +53,16 @@ REFUSAL_TOO_SMALL = i18n.msg(
 REFUSAL_OUTSIDE = i18n.msg(
     "frame_calibration.refusal_outside", "The visible window would not fit on the screen.")
 
+ACTION = stored_window.ACTION_CALIBRATION
+ACTION_LABEL = i18n.msg("frame_calibration.action", "Frame calibration")
+AUDIT_BEFORE = i18n.msg("frame_calibration.audit_before", "Before")
+AUDIT_AFTER = i18n.msg("frame_calibration.audit_after", "After")
+AUDIT_TYPE_WINDOW = i18n.msg("frame_calibration.audit_type_window", "Type's window")
+AUDIT_VALUES = i18n.msg(
+    "frame_calibration.audit_values", "Left %d, top %d, right %d, bottom %d")
+
 SIDES = frame_window.Margins._fields
+MAX_COUNT = frame_window.MAX_MARGIN
 SAVE_SUFFIX = "/calibration-save"
 CLEAR_SUFFIX = "/calibration-clear"
 ACTION_PREFIX = "/fleet/frames/"

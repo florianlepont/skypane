@@ -420,7 +420,8 @@ def _event(conn, row):
         target_id=None if row["target_id"] is None else str(row["target_id"]),
         outcome=str(row["outcome"]), source_ip=row["source_ip"],
         note=_co_manager_note(conn, row),
-        checks=audit_page.checks_from_detail(str(row["action"]), row["detail"]))
+        checks=audit_page.checks_from_detail(str(row["action"]), row["detail"]),
+        margins=audit_page.margins_from_detail(str(row["action"]), row["detail"]))
 
 
 def _searched(conn, category, query, requested_page):

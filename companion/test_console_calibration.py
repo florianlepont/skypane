@@ -3,7 +3,9 @@
 refusing and clearing the four hidden-pixel counts over real HTTP against a real fleet.db,
 the audit line, and the gates (administrator only, anti-forgery token, closed field list).
 """
+import html
 import json
+import re
 import time
 
 import pytest
@@ -371,3 +373,22 @@ def test_an_unknown_or_malformed_frame_leads_to_the_not_found_flash(rig, action,
         assert "Frame not found" in fx.get(
             server, cookie + "; " + headers["Set-Cookie"].split(";")[0], "/fleet")[2]
     assert _fleet_fingerprint(server) == before
+
+
+# --- the audit page ---------------------------------------------------------
+
+
+def test_a_save_and_a_clear_show_on_the_audit_page_with_their_values(rig):
+    server, _fleet, cookie, wall = rig
+    _save(server, cookie, wall, **GOOD)
+    _clear(server, cookie, wall)
+    page = fx.get(server, cookie, "/audit?category=frames")[2]
+    rows = [row for row in re.findall(r'<li class="audit-event">.*?</li>', page, re.S)
+            if "Frame calibration" in row]
+    assert len(rows) == 2 and "Other action" not in page
+    items = [[(html.unescape(label), html.unescape(value)) for label, value in re.findall(
+        r'audit-event__item--margins"><dt>([^<]*)</dt><dd>([^<]*)</dd>', row)] for row in rows]
+    assert items == [
+        [("Before", "Left 40, top 20, right 44, bottom 6"), ("After", "Type's window")],
+        [("Before", "Type's window"), ("After", "Left 40, top 20, right 44, bottom 6")]]
+    assert "Wall frame" in rows[0]

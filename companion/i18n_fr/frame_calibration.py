@@ -43,4 +43,9 @@ MESSAGES = {
     "frame_calibration.refused_title": "Fenêtre d’affichage inchangée",
     "frame_calibration.refused_request":
         "La demande n’a pas été comprise. Rien n’a été modifié.",
+    "frame_calibration.action": "Calibrage du cadre",
+    "frame_calibration.audit_before": "Avant",
+    "frame_calibration.audit_after": "Après",
+    "frame_calibration.audit_type_window": "Fenêtre du type",
+    "frame_calibration.audit_values": "Gauche %d, haut %d, droite %d, bas %d",
 }
