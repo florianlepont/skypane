@@ -262,3 +262,21 @@ def test_the_dummy_key_never_reaches_the_page(new_context, make_app_server, fake
         assert fake.requests[0]["headers"]["x-api-key"] == DUMMY_KEY
     finally:
         context.close()
+
+
+def test_on_a_wide_screen_the_check_is_a_compact_square_not_a_round_44px_button(
+        new_context, make_app_server, fake):
+    server = make_app_server(
+        seed=_seed(("OCN",), cache={"OCN": "Oceanair"}), fake_providers=True, env_overrides=fake.env())
+    context, page = _open(new_context, server, VIEWPORT_WIDE)
+    try:
+        page.wait_for_function(
+            "() => !document.querySelector('[data-suggest-prefix]')", timeout=20000)
+        look = page.locator(_row("OCN") + " .airlines-check").evaluate(
+            "e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e);"
+            " return {w: Math.round(b.width), h: Math.round(b.height), edge: s.borderTopWidth,"
+            " radius: parseFloat(s.borderTopLeftRadius)}; }")
+        assert (look["w"], look["h"], look["edge"]) == (30, 30, "1px"), look
+        assert look["radius"] <= 6, look
+    finally:
+        context.close()
