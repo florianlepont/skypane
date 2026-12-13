@@ -555,7 +555,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   /* The buttons of the Frame section are the secondary button: 30px tall, one common width
    * wide enough for the longest label, the text centred. */
-  .dashboard-shell--console .fleet-frame .fleet-option__button {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button {
     height: var(--console-control-h);
     min-height: var(--console-control-h);
     min-width: 10rem;
@@ -1168,6 +1168,15 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     font-size: var(--console-caption-size);
   }
 
+  /* The calibration step keeps the Console's small radius. */
+  .dashboard-shell--console .prepare-step[data-prepare-step="calibration"] .calibration-stage,
+  .dashboard-shell--console .calibration-schematic__screen,
+  .dashboard-shell--console .calibration-schematic__window,
+  .dashboard-shell--console #prepare-calibration-status:not([hidden]),
+  .dashboard-shell--console [data-calibration-photo] {
+    border-radius: var(--console-radius);
+  }
+
   .dashboard-shell--console .prepare-check__state {
     min-width: 8.5rem;
     font-size: var(--console-caption-size);
@@ -1496,7 +1505,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
-  .dashboard-shell--console .fleet-frame .fleet-option__button,
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button,
   .dashboard-shell--console .fleet-frame .fleet-step,
   .dashboard-shell--console .fleet-frame .fleet-debug-back,
   .dashboard-shell--console .fleet-icon-button,
@@ -1515,7 +1524,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .fleet-prepare-button::after,
   .dashboard-shell--console .fleet-other a.fleet-action-button::after,
   .dashboard-shell--console .fleet-frame a.row-action::after,
-  .dashboard-shell--console .fleet-frame .fleet-option__button::after,
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button::after,
   .dashboard-shell--console .fleet-frame .fleet-step::after,
   .dashboard-shell--console .fleet-frame .fleet-debug-back::after,
   .dashboard-shell--console :is(.fleet-versions, .release-policy-page, .update-versions) :is(.btn, .switch, summary, a.row__main, a.personalisation-nav__link)::after {

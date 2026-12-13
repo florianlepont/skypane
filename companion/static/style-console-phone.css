@@ -187,7 +187,7 @@
     min-height: var(--console-hit);
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-option__button {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button {
     min-width: 0;
   }
 
@@ -234,7 +234,7 @@
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
-  .dashboard-shell--console .fleet-frame .fleet-option__button,
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button,
   .dashboard-shell--console .fleet-split__main .fleet-icon-button {
     min-height: var(--console-hit);
   }
@@ -397,6 +397,115 @@
   /* Expand all and the More filters tab keep the full 44px hit area. */
   .dashboard-shell--console .airlines-expand-all__button,
   .dashboard-shell--console .filter-more__toggle {
+    min-height: var(--console-hit);
+  }
+
+  /* The Editor's filters are text tabs with a More filters menu on a phone too, like from 960px. */
+  /* The Editor's filters are text tabs on one line: the selected tab has a 2px underline, the others
+   * are plain words, and the search field sits at the right. */
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips {
+    align-items: flex-end;
+    flex-wrap: nowrap;
+    gap: var(--space-lg);
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll {
+    order: -1;
+    flex: 1 1 auto;
+    box-shadow: none;
+    height: auto;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__search {
+    flex: 0 0 240px;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip {
+    min-height: var(--console-control-h);
+    padding: 0;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip__box {
+    min-height: var(--console-control-h);
+    padding: 2px var(--space-xs) 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box {
+    border-bottom-color: var(--color-text);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box :is(.filter-chip__text, .filter-chip__count) {
+    color: var(--color-text);
+  }
+
+  /* The chips after the third leave the row for a "More filters" menu: its toggle is a tab like the
+   * others (underlined while the chip in force is one of the menu's), its panel is the row menu's. */
+  .dashboard-shell--console:has(.airlines-table) .filter-bar__chips .filter-chip--more {
+    display: none;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-more {
+    display: block;
+    position: relative;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-more__toggle {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--console-control-h);
+    padding: 2px var(--space-xs) 0;
+    border-bottom: 2px solid transparent;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    font-size: var(--font-label-size);
+    font-weight: var(--weight-semibold);
+    list-style: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-more__toggle::-webkit-details-marker {
+    display: none;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-more__menu.is-chosen .filter-more__toggle {
+    border-bottom-color: var(--color-text);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-more__panel .filter-more__count {
+    margin-inline-start: var(--space-sm);
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-more__panel {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    min-width: 12rem;
+  }
+
+  /* What a phone draws differently from the copy above: the search leads on its own line, the
+   * tabs scroll under it, and every tab and menu toggle keeps a 44px hit area. */
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips {
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__search {
+    order: -2;
+    flex: 1 1 100%;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll {
+    flex: 1 1 100%;
+  }
+
+  .dashboard-shell--console:has(.airlines-table) .filter-more__toggle {
     min-height: var(--console-hit);
   }
 }

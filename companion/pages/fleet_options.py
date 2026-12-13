@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Frame section of a frame's Console page: the rows that act on the frame
+"""The Tools section of a frame's Console page: the rows that act on the frame
 as a whole (reset its settings, delete its history, factory reset over USB) and
 the confirmation dialogs they open.
 
@@ -183,6 +183,34 @@ def rows_html(row, csrf):
     return "".join(rows)
 
 
+def pending_rows_html(row):
+    """The rows of the Tools section of a frame waiting to be paired: its label,
+    when the frame has one (a link to the label page, which opens in a new tab),
+    and the USB factory reset. The frame has no settings or history to reset."""
+    from companion.pages import prepare_page
+    name = display_name(row)
+    rows = ""
+    if row.label_id:
+        link = (
+            '<a class="fleet-option__button" href="%s%s" target="_blank" rel="noopener" '
+            'aria-label="%s">%s</a>' % (
+                prepare_page.LABEL_ROUTE_PREFIX, _esc(row.label_id),
+                _esc(i18n.t(_LABEL_ARIA) % name), _t(_LABEL_BUTTON)))
+        rows += _row_html(_LABEL_KEY, _LABEL_DESC, link)
+    return rows + _row_html(_FACTORY_KEY, _FACTORY_DESC, _button(
+        _slug("dlg-factory-reset", row.frame_id), _FACTORY_BUTTON,
+        "%s: %s" % (i18n.t(_FACTORY_KEY), name), danger=True))
+
+
+def _factory_dialog(row):
+    return ui_modal.dialog_html(
+        _slug("dlg-factory-reset", row.frame_id), i18n.t(_FACTORY_TITLE) % display_name(row),
+        RESET_PAGE, "", _effects_html((_FACTORY_WARN_ERASED, False), (_FACTORY_WARN_BLANK, False)),
+        i18n.t(_FACTORY_CONFIRM), i18n.t(_CANCEL), _dismiss_href(row),
+        secondary_dismiss=True, destructive=True, confirm_only=True,
+        submit_href=factory_reset_href(row))
+
+
 def _action_dialog(row, slug_prefix, suffix, title, effects, confirm, destructive, csrf):
     return ui_modal.dialog_html(
         _slug(slug_prefix, row.frame_id), i18n.t(title) % display_name(row),
@@ -200,13 +228,13 @@ def dialogs_html(row, csrf):
     delete = _action_dialog(
         row, "dlg-delete-history", DELETE_HISTORY_SUFFIX, _DELETE_TITLE,
         ((_DELETE_WARN, False), (_DELETE_KEPT, True)), _DELETE_CONFIRM, True, csrf)
-    factory = ui_modal.dialog_html(
-        _slug("dlg-factory-reset", row.frame_id), i18n.t(_FACTORY_TITLE) % display_name(row),
-        RESET_PAGE, "", _effects_html((_FACTORY_WARN_ERASED, False), (_FACTORY_WARN_BLANK, False)),
-        i18n.t(_FACTORY_CONFIRM), i18n.t(_CANCEL), _dismiss_href(row),
-        secondary_dismiss=True, destructive=True, confirm_only=True,
-        submit_href=factory_reset_href(row))
+    factory = _factory_dialog(row)
     unpair = _action_dialog(
         row, "dlg-unpair", RETIRE_SUFFIX, _UNPAIR_TITLE,
         ((_UNPAIR_STOPS, False), (_UNPAIR_KEPT, True)), _UNPAIR_CONFIRM, True, csrf)
     return reset + delete + factory + unpair
+
+
+def pending_dialogs_html(row):
+    """The confirmation dialog of a pending frame's Tools section."""
+    return _factory_dialog(row)

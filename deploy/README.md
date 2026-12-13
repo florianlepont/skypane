@@ -722,6 +722,52 @@ deploy (started by hand)"), and when that happens is the owner's decision.
 The pages need that deploy, a published release with the boot files, and the
 setting above; without the setting they show an error and write nothing.
 
+### Per-frame screen calibration
+
+A frame can carry its own visible window: four counts of hidden pixels (left,
+top, right, bottom) read on a calibration screen, set during the Prepare step
+or from the frame's Console page. It is for administrators only and every
+change writes a "Frame calibration" audit line with the old and the new
+counts. A hardware type's window stays the default; "Back to the type's
+window" removes the frame's own. A type that draws on the whole screen (the
+13.3 inch frame) never takes one and shows no control.
+
+**Where it lives.** In the `meta` table of `fleet.db`, keyed by the frame's
+MAC address so it survives pairing, reassignment and a factory reset:
+`frame_window:<mac>` holds the four integers, and `frame_calibration_until:<mac>`
+exists only while the calibration screen is asked for or shown. There is no
+schema change and no migration (the schema stays at 5), and the backups keep
+their shape.
+
+**The calibration screen.** It is asked for from the Console, then drawn at the
+frame's next wake. It ends by itself 30 minutes after the frame first fetched it,
+a request that no frame fetched lapses after the longest wake interval plus
+30 minutes, and meanwhile the frame's sleep is capped at 60 seconds. A hold (display
+off, quiet hours, empty battery) keeps priority over it.
+
+**Before deploying, on the VPS** (nothing is assumed about the production state):
+
+1. The count of keys is zero before any use:
+   `python3 -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"SELECT COUNT(*) FROM meta WHERE key LIKE 'frame_window:%' OR key LIKE 'frame_calibration_until:%'\").fetchone()[0])" /opt/skypane/state/fleet.db`
+   prints `0`.
+2. Note the `fleet ok=` count of the last poll (`journalctl -u skypane-poll -n 20`).
+3. No Prepare or Reset is in progress on the Console.
+4. The 7.3 inch type is enabled as it is today: the calibration controls appear
+   only for a frame whose type takes a window.
+
+**After deploying:** the `fleet ok=` count is unchanged, the Console raises no
+frame-not-responding anomaly, and both frames show the screen they showed before.
+
+**The order that matters.** The release that draws the calibration screen and
+caps the sleep must be live before any control is used. The manual whole-repository
+deploy guarantees it. Nothing here starts a deploy; that stays the owner's decision.
+
+**Rolling back.** Finish any calibration screen first (Finish on the frame's page, or
+delete its `frame_calibration_until:<mac>` key) and wait one poll cycle: an older
+release ignores the record and would leave the rulers on the glass until the frame's
+next screen change. A frame's margins are plain data that an older release ignores;
+deleting its `frame_window:<mac>` key returns it to its type's window in any release.
+
 ## Ship the code
 
 From your laptop, from the repository root:
@@ -1983,6 +2029,9 @@ pgrep -af byos_server.py           # expect --bind 127.0.0.1 and no --secret
 ```
 
 ## Rolling back
+
+If a frame is being calibrated, read "Per-frame screen calibration" first: finish the
+calibration screen before rolling back.
 
 See "Ship the code" above: `activate.sh` already rolls a *failing* deploy
 back to the previous release automatically, and prints the manual command
