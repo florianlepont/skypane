@@ -171,3 +171,44 @@ def test_the_phone_activity_list_is_flat_with_44px_rows_and_day_headings(new_con
         assert seen["rows"] and all(h >= ROW_PX for h in seen["rows"]), seen
         assert seen["day"] == ["13px", "uppercase"], seen
         assert seen["ok"] == 0, seen
+
+
+_EDITOR = """() => {
+  const visible = %s, box = e => e.getBoundingClientRect();
+  const search = box(document.querySelector('.filter-bar__search'));
+  const tabs = box(document.querySelector('.filter-bar__chips--scroll'));
+  const group = getComputedStyle([...document.querySelectorAll('.airline-group:not(.airline-group--gap)')]
+    .find(visible));
+  const table = getComputedStyle(document.querySelector('table.airlines-table:not(.airlines-table--gaps)'));
+  const gaps = box(document.querySelector('.airlines-table--gaps'));
+  const expand = box(document.querySelector('.airlines-expand-all__button'));
+  const ask = [...document.querySelectorAll('.airlines-row .airlines-ask')].find(visible);
+  const row = ask && ask.closest('.airlines-row');
+  return {searchAboveTabs: search.bottom <= tabs.top + 1, searchWidth: search.width,
+    tableBorder: table.borderTopWidth, tableRadius: table.borderTopLeftRadius,
+    groupBorder: [group.borderLeftWidth, group.borderBottomWidth], groupRadius: group.borderTopLeftRadius,
+    expandClearOfGaps: expand.top >= gaps.bottom - 1,
+    askOnRowLine: !!row && box(ask).top >= box(row).top && box(ask).bottom <= box(row).bottom,
+    askAtRight: !!row && box(ask).left > box(row).left + box(row).width / 2,
+    rowHeight: row && box(row).height};
+}""" % _VISIBLE
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_phone_editor_is_a_search_over_text_tabs_and_a_flat_hairline_list(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, "/airlines/manage", PHONE, theme=theme) as page:
+        editor = page.evaluate(_EDITOR)
+    assert editor["searchAboveTabs"] and editor["searchWidth"] > 300
+    assert (editor["tableBorder"], editor["tableRadius"]) == ("0px", "0px")
+    assert editor["groupBorder"] == ["0px", "1px"] and editor["groupRadius"] == "0px"
+    assert editor["expandClearOfGaps"]
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_a_phone_airline_to_illustrate_has_its_picture_button_at_the_right_of_its_row(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, "/airlines/manage", PHONE, theme=theme) as page:
+        editor = page.evaluate(_EDITOR)
+    assert editor["askOnRowLine"] and editor["askAtRight"]
+    assert editor["rowHeight"] < 2 * ROW_PX

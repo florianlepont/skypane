@@ -155,10 +155,10 @@ def test_expand_all_leaves_out_the_airlines_a_filter_hides(new_context, rig):
     assert hidden_open == 0
 
 
-def test_the_phone_has_no_expand_all_link(new_context, rig):
+def test_the_phone_has_the_expand_all_link(new_context, rig):
     with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
         assert page.evaluate(
-            "() => [...document.querySelectorAll('[data-expand-all]')].every(b => b.getClientRects().length === 0)")
+            "() => [...document.querySelectorAll('[data-expand-all]')].some(b => b.getClientRects().length > 0)")
 
 
 _TABS = """() => {
@@ -203,10 +203,10 @@ def test_a_filter_chosen_from_the_menu_filters_the_list_and_names_the_toggle(new
     assert not after["chosen"] and after["visibleGroups"] == before, (before, after)
 
 
-def test_the_phone_keeps_all_five_chips_and_no_menu(new_context, rig):
+def test_the_phone_keeps_three_tabs_and_a_more_filters_menu_like_the_desktop(new_context, rig):
     with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
         found = page.evaluate(_TABS)
-    assert len(found["tabs"]) == 5 and not found["menu"], found
+    assert len(found["tabs"]) == 3 and found["menu"], found
 
 
 @pytest.mark.parametrize("theme", ("light", "dark"))

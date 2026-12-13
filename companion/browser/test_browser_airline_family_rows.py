@@ -304,7 +304,8 @@ def test_the_last_type_card_leaves_the_gap_between_cards_under_it(
             const rows = [...group.querySelectorAll('.airlines-subrow')].map(
               row => row.getBoundingClientRect());
             const edge = group.getBoundingClientRect();
-            return {under: edge.bottom - rows[rows.length - 1].bottom,
+            const rule = parseFloat(getComputedStyle(group).borderBottomWidth);
+            return {under: edge.bottom - rule - rows[rows.length - 1].bottom,
                     between: rows[1].top - rows[0].bottom, side: rows[0].left - edge.left}; }""")
         assert spaces["between"] > 0
         assert spaces["between"] > 0 and abs(spaces["under"] - spaces["between"]) < 0.5, spaces

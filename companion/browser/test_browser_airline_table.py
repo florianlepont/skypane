@@ -839,17 +839,18 @@ def test_the_filter_chips_scroll_sideways_on_one_line_on_a_phone(new_context, se
     context, page = _open(new_context, server, VIEWPORT_MIN_SUPPORTED)
     try:
         group = "fieldset.filter-bar__chips--scroll"
-        tops = page.locator(group + " label.filter-chip").evaluate_all(
+        # The two chips after the third live in the "More filters" menu, like on a wide screen.
+        tops = page.locator(group + " label.filter-chip:visible").evaluate_all(
             "els => els.map(e => Math.round(e.getBoundingClientRect().top))")
-        assert len(set(tops)) == 1, tops
+        assert len(tops) == 3 and len(set(tops)) == 1, tops
         metrics = page.locator(group).evaluate(
             "e => ({scroll: e.scrollWidth, client: e.clientWidth, bar: getComputedStyle(e).scrollbarWidth,"
             " overflow: getComputedStyle(e).overflowX, legend: e.querySelector('legend').textContent})")
         assert metrics["scroll"] > metrics["client"] and metrics["overflow"] == "auto", metrics
         assert metrics["bar"] == "none" and metrics["legend"], metrics
-        last = page.locator(group + " input").last
+        last = page.locator(group + " label.filter-chip:visible input").last
         page.locator(group + " input").first.focus()
-        for _ in range(4):
+        for _ in range(2):
             page.keyboard.press("ArrowRight")
         page.wait_for_function(
             "g => { const c = document.querySelector(g + ' input:checked').closest('label').getBoundingClientRect();"

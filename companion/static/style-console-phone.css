@@ -344,4 +344,59 @@
   .dashboard-shell--console .audit-outcome--ok {
     display: none;
   }
+
+  /* The Editor: the search field leads on its own line, the filters are text tabs under it that
+   * scroll sideways, and the airlines are one flat list of hairline rows. */
+  .dashboard-shell--console .filter-bar--scroll-chips {
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__search {
+    order: -2;
+    flex: 1 1 100%;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll {
+    flex: 1 1 100%;
+  }
+
+  .dashboard-shell--console table.airlines-table,
+  .dashboard-shell--console .airline-group {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .airlines-table .airline-group,
+  .dashboard-shell--console .airlines-table .airline-group > .airlines-row {
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console .airlines-table .airline-group {
+    border-bottom: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .airlines-row {
+    min-height: var(--console-hit);
+    padding-inline: var(--space-sm);
+  }
+
+  /* An airline with no sighting keeps its choose-the-type button at the right of its row. */
+  .dashboard-shell--console .airlines-row:has(.airlines-ask) {
+    grid-template-columns: minmax(0, 1fr) auto var(--console-hit);
+    grid-template-areas: "name art menu";
+  }
+
+  .dashboard-shell--console .airlines-row > .airlines-cell--art:has(.airlines-ask) {
+    padding: 0;
+  }
+
+  /* Expand all and the More filters tab keep the full 44px hit area. */
+  .dashboard-shell--console .airlines-expand-all__button,
+  .dashboard-shell--console .filter-more__toggle {
+    min-height: var(--console-hit);
+  }
 }
