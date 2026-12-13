@@ -2070,3 +2070,74 @@ the repository.
 - A partly discharged cell; whether the unplugged-panel restart is a watchdog.
 - Deviation: the second EE04 stood in for the spare EE02 of the plan.
 
+
+## Self-test on a prepared frame (2026-12-13)
+
+Board type: a new 7.3-inch EE04 (Seeed XIAO ePaper DIY Kit EE04). Release:
+`fw-v1.2.4`, signed and published by the owner, with the companion deployed by
+the owner before the session. The 13.3-inch EE02 was not on the bench and the
+live frame was never on a cable. Every address, host name, network name and
+serial number is left out of this log.
+
+### EE04 (7.3-inch)
+
+| Step | What was done | What was seen |
+|------|---------------|---------------|
+| 1 | Prepare with `fw-v1.2.4`, panel flex and cell connected | Step 4 passed. Wi-Fi: 7 networks, strongest -46 dBm. Battery: 4176 mV, "voltage plausible". Display: "Responds". The first attempt ran with nothing connected and ended in "no self-test result" (see the display paragraph) |
+| 2 | Restart with the reset button, console read on the host | Not observed on the port: the port disappears while the board sleeps and no bytes were captured. Evidence for a silent second boot rests on the structural guard and the host tests only |
+| 3 | Cell disconnected, USB and panel flex connected, Prepare | Step 4 blocked. Battery failed, reason "no battery or invalid reading"; Wi-Fi and display ok. Continue anyway with the battery confirmed by name. The audit page shows one self-test line marked failed. Cell reconnected, Run again: step 4 passed and the audit page shows a second line |
+| 4 | Prepare with `fw-v1.2.3` (before the self-test) | Step 4 ended neutral grey with the "no self-test result" text, no alert, preparation successful, no audit line |
+| 5 | Reset page with `fw-v1.2.4` | Step 4 passed (7 networks, strongest -46 dBm, 4176 mV, display "Responds"), one audit line |
+| 6 | Panel flex unplugged, cell connected, Prepare, 90 seconds | "No self-test result", with Run again and Done. No "display failed" and no reason word |
+| 7 | Audit page | Three self-test lines for the session: the confirmed battery run (shown as failed), the passing Run again, the passing Reset. None for the older release and none for the run without panel flex |
+
+### Display check without the panel flex
+
+With the flex unplugged the 7.3-inch init waits on the busy line, the task
+watchdog most likely restarts the board before anything is printed, and the
+page reports "no self-test result" rather than "display failed". This agrees
+with the earlier spike (the init never returned and the board restarted
+repeatedly). The plan expected a failed display with a reason word on a
+prepared frame; on this board the check cannot report that, only a missing
+result. The preparation is not blocked and no audit line is written. The busy
+level and a watchdog reset were not read on the console in this session.
+
+### Other observations
+
+- On this board step 4 waited for a press of the reset button each time after
+  the flash; whether the page listens before the board has gone back to sleep
+  was not measured.
+- After Continue anyway, the confirmed row keeps the red "Failed" status and a
+  green "Confirmed" appears under it in place of the button. The owner expected
+  the status itself to change to "Confirmed".
+- With the board unpowered by the panel flex or cell, the USB port was visible
+  for about half a second and disappeared; it came back once only the USB was
+  connected and the flex and cell were added one at a time.
+
+### Energy evidence
+
+The first part is the structural check `check_selftest_normal_wake.sh` and the
+host tests of every combination of the gate. The owner confirmed on 2026-12-13
+that nothing more is wanted: no extra measurement window, and the live frame's
+wake statistics are read after the update.
+
+### Live frame, over the air
+
+| Step | Result |
+|------|--------|
+| Update, wake statistics before and after | not run |
+
+### Not verified on a prepared frame
+
+- Any EE02 board: none was available, so the 13.3-inch probe and the EE02
+  constants are host-tested only.
+- That the display picture is right: the check reads only the panel's answer on
+  the busy line, and a change of wiring or pull resistors would change it.
+- A silent second boot on the console (the port was not capturable).
+- A reader opening late in an awake window.
+- Whether the board re-enrols by itself after Run again (the device token is
+  dropped): the Fleet page still showed "first contact: pending" a few minutes
+  after the last preparation, which says nothing either way because the board
+  only contacts the server at its next scheduled wake.
+- A display failure with a reason word on the EE04: the board restarts before
+  the check can report.

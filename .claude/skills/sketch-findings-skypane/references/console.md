@@ -59,7 +59,8 @@ Users, Editor, System, More) stays.
 - **Editor.** The search field leads on its own line with the text tabs under it (the row of filters scrolls sideways, the
   last two sit behind More filters); the Editor's text tabs and More filters menu are drawn on a phone by a copy in the phone sheet scoped to
   the Editor, because the lists sheet stays from 960px for the pages that share the filter bar (Activity). The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
-  the right of its row, and Expand all sits at the right of the Airlines heading, clear of the Unidentified rows.
+  the right of its row, and Expand all sits at the right of the Airlines heading, clear of the Unidentified rows. On every
+  width the Airlines heading is one section gap (56px) under the last Unidentified row, and Expand all is centred on its line.
 - Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
   Users, Activity and the Editor. The other pages follow in their own changes.
 
@@ -349,11 +350,15 @@ The page does not sample these; each is shown by the page that uses it, describe
   rollout is the lead block (a 1px edge, the light row tint, the title at body size; its state is the bar and its
   counts) with Pause and Stop at its right while it is in progress, rows carry hairlines, the remaining actions sit at
   the right and every section is a section gap from the last (the page's flex gap is zero). With
-  nothing promoted the newest release is one line (its mark, its version, its facts), a sentence says how many frames
-  are behind it, and the critical row has no tile. The promotion history (Console only, last five promotions from the
+  nothing promoted the page opens with one framed notice (a 1px strong hairline, 6px radius, on the tint, "No promoted
+  release" in bold then its sentence), a section gap above the promote section; the newest release is one line (its mark, its
+  version, its facts), a sentence says how many frames are behind it, and the critical row has no tile and uses the
+  Console's 32 by 18px switch, never the 52 by 32px form switch. The promotion history (Console only, last five promotions from the
   audit log: version, critical mark, who, replaced, stopped or current, when) closes the page. The action that clears
   the promotion is "Stop promotion": it undoes no install.
-- **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections.
+- **Suggestion check.** The button that accepts an unidentified prefix's suggested name is a 30px square with the strong
+  edge and a 16px check (a 44px target under a coarse pointer), not the 44px filled round button of the personal pages.
+- **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections. Its state line keeps a coloured dot beside the status word (green for an online frame); the Fleet list and the State rows still show a dot for a problem only.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice

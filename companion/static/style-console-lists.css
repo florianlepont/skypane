@@ -677,6 +677,29 @@
     height: 16px;
   }
 
+  /* The suggestion's accept button is a compact square with the strong edge, like the picture buttons. */
+  .dashboard-shell--console .airlines-check {
+    position: relative;
+    width: var(--console-control-h);
+    min-width: var(--console-control-h);
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    border: 1px solid var(--console-line-strong);
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .airlines-check:hover,
+  .dashboard-shell--console .airlines-check:focus-visible {
+    background: var(--color-control-wash);
+  }
+
+  .dashboard-shell--console .airlines-check > svg {
+    width: 16px;
+    height: 16px;
+  }
+
   .dashboard-shell--console .airlines-missing__slot {
     width: 44px;
     height: 26px;
@@ -888,6 +911,7 @@
   /* The picture buttons own their ::after for the hover label, so the target is the ::before.
    * The ask button of a row sits under its drawn control the same way. */
   .dashboard-shell--console .airlines-subrow .airlines-act--icon::before,
+  .dashboard-shell--console .airlines-check::before,
   .dashboard-shell--console .airlines-ask .airlines-act--icon::before {
     content: "";
     position: absolute;
@@ -1886,8 +1910,9 @@
   }
 
   /* A dot marks a problem only: a healthy, resting, waiting or retired frame says so in words, and
-   * its dot keeps its place so every name stays on one edge. */
-  .dashboard-shell--console .fleet-split :is(.dot--ok, .dot--off, .dot--hollow) {
+   * its dot keeps its place so every name stays on one edge. The frame page's own title block
+   * keeps its dot beside the status word, green for an online frame. */
+  .dashboard-shell--console .fleet-split :is(.dot--ok, .dot--off, .dot--hollow):not(.fleet-head__state *) {
     background: transparent;
     box-shadow: none;
   }
@@ -1988,13 +2013,15 @@
     margin-top: var(--console-section-gap);
   }
 
-  /* Nothing promoted: the docked note is a plain state line, and the promote card is a flat
-   * block with the newest release on one line: its mark and its version, then its facts. */
+  /* Nothing promoted: the docked note is a framed notice, one strong line on the tint with a
+   * hairline edge, so the state is the first thing read; the promote card is a flat block
+   * with the newest release on one line: its mark and its version, then its facts. */
   .dashboard-shell--console .release-policy > .toast--docked {
-    margin: 0 0 var(--space-xl, 32px);
-    padding: 0 var(--space-sm);
-    border-width: 0;
-    background: none;
+    margin: 0 0 var(--console-section-gap);
+    padding: var(--space-12) var(--space-md);
+    border: 1px solid var(--console-line-strong);
+    border-radius: var(--radius-card);
+    background: var(--console-tint);
     box-shadow: none;
   }
 
@@ -2044,7 +2071,28 @@
   }
 
   .dashboard-shell--console .promote-critical {
-    padding-inline: var(--space-sm);
+    min-height: var(--console-row-h);
+    padding: var(--space-sm);
+    gap: var(--space-md);
+  }
+
+  /* The critical switch is the Console's 32 by 18px track with a 14px thumb, like the others. */
+  .dashboard-shell--console .promote-critical input[type="checkbox"] {
+    width: 32px;
+    height: 18px;
+    border-radius: var(--radius-control);
+  }
+
+  .dashboard-shell--console .promote-critical input[type="checkbox"]::before {
+    top: 1px;
+    left: 1px;
+    width: 14px;
+    height: 14px;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .promote-critical input[type="checkbox"]:checked::before {
+    transform: translateX(14px);
   }
 
   .dashboard-shell--console .promote-critical__badge {
@@ -2061,7 +2109,8 @@
 
   .dashboard-shell--console .promote-form .promote-actions {
     justify-content: flex-end;
-    padding-inline: var(--space-sm);
+    padding: var(--space-md) var(--space-sm) 0;
+    border-top: 0;
   }
 
   .dashboard-shell--console .release-history-wrap {
@@ -2072,10 +2121,27 @@
 /* The Editor's own pieces, read by a phone as well as from 960px: the Expand all link and the unidentified
  * prefixes as flat rows. */
 @media screen {
+  /* The Airlines heading after the unidentified rows is one section gap under them, like any
+   * section; the heading hangs a line and its gap above the table, which the margin makes up.
+   * Expand all is centred on the heading's line. */
+  .dashboard-shell--console {
+    --editor-heading-lift: calc(var(--space-6) + 1.5 * var(--console-subheading-size));
+    --editor-heading-drop: calc(var(--console-section-gap) + var(--editor-heading-lift));
+  }
+
+  .dashboard-shell--console .airlines-table--gaps:has(.airline-group:not([hidden])) ~ table.airlines-table:not(.airlines-table--gaps) {
+    margin-top: var(--editor-heading-drop);
+  }
+
+  .dashboard-shell--console .airlines-table--gaps:has(.airline-group:not([hidden])) ~ .airlines-expand-all .airlines-expand-all__button {
+    inset-block-start: round(calc(var(--editor-heading-drop) - var(--space-md) - var(--editor-heading-lift) / 2), 1px);
+    transform: translateY(-50%);
+  }
+
   .dashboard-shell--console .airlines-expand-all {
     display: block;
     position: relative;
-    z-index: 1;
+    z-index: 3;
     height: 0;
   }
 
