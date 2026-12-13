@@ -289,4 +289,59 @@
   .dashboard-shell--console :is(.fleet-frame-owner, .fleet-frame-separator) {
     display: none;
   }
+
+  /* Users: the people are flat rows on the page, told apart by the zebra tint and not by a card.
+   * A row stays as tall as its three lines (name, status, role and frames). */
+  .dashboard-shell--console .users-section .users-table {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .users-table .users-row {
+    border-top: 0;
+    min-height: var(--console-hit);
+  }
+
+  .dashboard-shell--console .users-table .users-row:nth-child(even) {
+    background: var(--console-zebra);
+  }
+
+  /* Activity: one flat list of hairline rows under day headings, 44px at least. */
+  .dashboard-shell--console .audit-cards {
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .audit-event__row {
+    min-height: var(--console-hit);
+  }
+
+  .dashboard-shell--console .audit-event > details {
+    border-bottom: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .audit-event + .audit-event {
+    border-top-width: 0;
+  }
+
+  .dashboard-shell--console .audit-day {
+    display: block;
+    list-style: none;
+    padding: var(--space-md) var(--space-sm) var(--space-xs);
+    border-bottom: 1px solid var(--console-line-strong);
+    font-size: var(--font-caption-size);
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* A successful event says nothing about its outcome; only a failed one shows it. */
+  .dashboard-shell--console .audit-outcome--ok {
+    display: none;
+  }
 }

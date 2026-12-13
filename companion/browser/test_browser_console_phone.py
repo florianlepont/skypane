@@ -133,3 +133,41 @@ def test_a_phone_setting_keeps_the_full_width_for_its_text_and_puts_the_control_
             assert setting["briefWidth"] >= setting["boxWidth"] * 0.8, setting
             assert setting["uiTop"] >= setting["briefBottom"] - 1, setting
             assert abs(setting["uiLeft"] - setting["boxLeft"]) <= 40, setting
+
+
+_USERS_ROWS = """() => [...document.querySelectorAll('.users-table .users-row')].filter(%s).map(r => {
+  const s = getComputedStyle(r), t = getComputedStyle(r.closest('.users-table'));
+  return {h: r.getBoundingClientRect().height, fill: s.backgroundColor, top: s.borderTopWidth,
+          card: [t.backgroundColor, t.borderTopWidth, t.boxShadow, t.borderTopLeftRadius]};
+})""" % _VISIBLE
+
+_AUDIT = """() => { const list = document.querySelector('ul.audit-cards'), s = getComputedStyle(list);
+  const day = document.querySelector('.audit-day');
+  return {card: [s.backgroundColor, s.borderTopWidth, s.boxShadow, s.borderTopLeftRadius],
+          rows: [...document.querySelectorAll('.audit-event__row')].filter(%s)
+            .map(r => r.getBoundingClientRect().height),
+          day: day && [getComputedStyle(day).fontSize, getComputedStyle(day).textTransform],
+          ok: [...document.querySelectorAll('.audit-outcome--ok')].filter(%s).length}; }""" % (
+    _VISIBLE, _VISIBLE)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_phone_users_list_is_flat_rows_with_the_zebra_tint(new_context, rig, theme):
+    with console_page(new_context, rig.server, "/users", PHONE, theme=theme) as page:
+        zebra = _token(page, "--console-zebra")
+        rows = page.evaluate(_USERS_ROWS)
+        assert len(rows) >= 3, rows
+        for row in rows:
+            assert row["h"] >= ROW_PX and row["top"] == "0px", row
+            assert row["card"][1:] == ["0px", "none", "0px"] and row["card"][0] == "rgba(0, 0, 0, 0)", row
+        assert rows[0]["fill"] != zebra and rows[1]["fill"] == zebra, rows[:2]
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_phone_activity_list_is_flat_with_44px_rows_and_day_headings(new_context, rig, theme):
+    with console_page(new_context, rig.server, "/audit", PHONE, theme=theme) as page:
+        seen = page.evaluate(_AUDIT)
+        assert seen["card"] == ["rgba(0, 0, 0, 0)", "0px", "none", "0px"], seen
+        assert seen["rows"] and all(h >= ROW_PX for h in seen["rows"]), seen
+        assert seen["day"] == ["13px", "uppercase"], seen
+        assert seen["ok"] == 0, seen
