@@ -14,11 +14,14 @@ say nothing about real photos. The acceptance protocol on real photos is
 """
 import base64
 import io
+import json
+import random
 
 import pytest
 from PIL import Image
 
 import calibration_photo_fixtures as fixtures
+from server import calibration_screen
 
 pytestmark = pytest.mark.browser
 
@@ -125,3 +128,193 @@ def test_reading_makes_no_request_and_keeps_nothing(page, module_server):
     _read(page, module_server, STRAIGHT, scale=0.5)
     assert [url for url in requests if not url.startswith("data:")] == []
     assert page.evaluate("[localStorage.length, sessionStorage.length, document.cookie]") == before
+
+
+# ---- warped photos and bad conditions ---------------------------------------
+
+
+def _warp_cases():
+    rng = random.Random(742)
+    cases = []
+    for index in range(16):
+        black = index % 2 == 1
+        cases.append({
+            "margins": tuple(rng.randint(0, 60) for _ in SIDES),
+            "scale": round(rng.uniform(0.3 if black else 0.8, 1.0), 2),
+            "tilt_x": round(rng.uniform(-10, 10), 1),
+            "tilt_y": round(rng.uniform(-10, 10), 1),
+            "roll": round(rng.uniform(-5, 5), 1),
+            "mat": "black" if black else "white",
+            "seed": rng.randint(0, 999),
+        })
+    return cases
+
+
+def test_warped_photos_read_within_one_pixel(page, module_server):
+    # Black mats down to the smallest photo scale; white mats from 0.8, below
+    # which a white mat's edge is blurred into the paper and is flagged instead.
+    for case in _warp_cases():
+        margins = case.pop("margins")
+        result, _, _ = _read(page, module_server, margins, **case)
+        _assert_within(result, margins, 1)
+
+
+CONDITIONS = {
+    "glare": {"glare": 0.5},
+    "low_contrast": {"contrast": 0.4},
+    "blur": {"blur": 1.0},
+    "jpeg_q70": {"jpeg_quality": 70},
+    "black_mat": {"mat": "black"},
+}
+
+
+@pytest.mark.parametrize("name", sorted(CONDITIONS))
+def test_condition_reads_within_one_pixel(page, module_server, name):
+    margins = (40, 20, 44, 6)
+    options = dict(scale=1.0, tilt_x=4.0, tilt_y=-3.0, roll=2.0, seed=7)
+    options.update(CONDITIONS[name])
+    result, _, _ = _read(page, module_server, margins, **options)
+    _assert_within(result, margins, 1)
+
+
+def test_blurred_small_white_photo_is_flagged_where_it_is_off(page, module_server):
+    # A white mat in a small, tilted, blurred photo: the mat's edge melts into
+    # the paper. Every side that is off by more than a pixel is low confidence.
+    margins = (40, 20, 44, 6)
+    result, _, _ = _read(page, module_server, margins, scale=0.8, tilt_x=4.0, tilt_y=-3.0,
+                         roll=2.0, blur=1.0, seed=7)
+    assert result["ok"], result
+    for side, error in zip(SIDES, _errors(result, margins)):
+        assert abs(error) <= 3
+        if abs(error) > 1:
+            assert result["confidence"][side] < 0.6, (side, result)
+
+
+# ---- refusals -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("margins", [(10, 120, 10, 10), (10, 10, 10, 120)])
+def test_hidden_mark_is_refused(page, module_server, margins):
+    result, _, _ = _read(page, module_server, margins, scale=0.7)
+    assert result == {"ok": False, "reason": "marks_not_found"}
+
+
+@pytest.mark.parametrize("mat", ["white", "black"])
+def test_margin_of_one_hundred_is_still_read(page, module_server, mat):
+    margins = (10, 100, 10, 100)
+    result, _, _ = _read(page, module_server, margins, scale=0.7, mat=mat)
+    _assert_within(result, margins, 1)
+
+
+@pytest.mark.parametrize("top", [101, 105])
+def test_margin_just_over_the_limit_is_refused(page, module_server, top):
+    result, _, _ = _read(page, module_server, (10, top, 10, 10), scale=0.7)
+    assert result == {"ok": False, "reason": "margin_over_limit"}
+
+
+@pytest.mark.parametrize("axis", ["tilt_x", "tilt_y"])
+def test_too_tilted_photo_is_refused(page, module_server, axis):
+    result, _, _ = _read(page, module_server, (10, 20, 10, 10), scale=0.7, mat="black",
+                         **{axis: 25.0})
+    assert result["ok"] is False
+    assert result["reason"] in ("too_tilted", "residual_too_large"), result
+
+
+def test_side_washed_out_by_glare_is_flagged_or_refused(page, module_server):
+    margins = (30, 40, 30, 40)
+    flagged = 0
+    for seed, glare in enumerate((0.9, 0.95, 0.99)):
+        result, _, _ = _read(page, module_server, margins, scale=0.6, glare=glare,
+                             contrast=0.3, noise=6.0, seed=seed)
+        if not result["ok"]:
+            flagged += 1
+            continue
+        for side, error in zip(SIDES, _errors(result, margins)):
+            if result["confidence"][side] >= 0.6:
+                assert abs(error) <= 1, (side, result)
+            else:
+                flagged += 1
+    assert flagged, "a photo washed out by glare was read with full confidence on every side"
+
+
+# ---- the sweep: nothing confident and wrong ---------------------------------
+
+# Photos the reader gets wrong on some side: a white mat in a small, noisy,
+# low-contrast, tilted photo. Each is read low-confidence on the wrong side.
+HARD_CASES = [
+    ((15, 90, 51, 30), dict(scale=0.33, tilt_x=0.1, tilt_y=5.7, roll=5.5, seed=534, jpeg_quality=30)),
+    ((61, 87, 29, 22), dict(scale=0.37, tilt_x=6, tilt_y=-3.7, roll=1.6, seed=558,
+                            contrast=0.3, jpeg_quality=50)),
+    ((3, 7, 91, 75), dict(scale=0.42, tilt_x=-7.2, tilt_y=8, roll=-3.5, seed=132,
+                          contrast=0.3, jpeg_quality=50)),
+    ((38, 50, 4, 9), dict(scale=0.38, tilt_x=6.7, tilt_y=-1.1, roll=7.4, seed=42,
+                          contrast=0.3, jpeg_quality=50)),
+    ((18, 95, 53, 23), dict(scale=0.34, tilt_x=-0.7, tilt_y=3.7, roll=-0.4, seed=770,
+                            jpeg_quality=30)),
+    ((36, 56, 89, 74), dict(scale=0.32, tilt_x=11.2, tilt_y=4.8, roll=4.2, seed=173,
+                            contrast=0.3, jpeg_quality=50)),
+]
+SWEEP_CONDITIONS = [{}, {"glare": 0.5}, {"contrast": 0.4}, {"blur": 1.0}, {"jpeg_quality": 70},
+                    {"noise": 8.0}, {"glare": 0.7, "noise": 6.0}, {"contrast": 0.3, "jpeg_quality": 50}]
+SWEEP_SIZE = 60
+WRONG_BY = 3
+
+
+def _sweep_cases():
+    rng = random.Random(7420)
+    cases = list(HARD_CASES)
+    while len(cases) < SWEEP_SIZE:
+        margins = tuple(rng.randint(0, 100) for _ in SIDES)
+        options = dict(scale=round(rng.uniform(0.3, 1.0), 2), tilt_x=round(rng.uniform(-10, 10), 1),
+                       tilt_y=round(rng.uniform(-10, 10), 1), roll=round(rng.uniform(-5, 5), 1),
+                       mat=rng.choice(["white", "black"]), seed=rng.randint(0, 999))
+        options.update(rng.choice(SWEEP_CONDITIONS))
+        cases.append((margins, options))
+    return cases
+
+
+def test_confident_wrong_sweep(page, module_server):
+    confident = low = refused = wrong_but_flagged = 0
+    confident_wrong = []
+    threshold = None
+    for margins, options in _sweep_cases():
+        photo = fixtures.synthetic_photo(margins, **options)
+        url = "data:%s;base64,%s" % (photo.mime, base64.b64encode(photo.data).decode("ascii"))
+        out = page.evaluate(_READ, [module_server.url(READER_MODULE), url])
+        result, threshold = out["result"], out["threshold"]
+        if not result["ok"]:
+            refused += 1
+            continue
+        for side, error in zip(SIDES, _errors(result, margins)):
+            if result["confidence"][side] >= threshold:
+                confident += 1
+                if abs(error) > WRONG_BY:
+                    confident_wrong.append((margins, options, side, error))
+            else:
+                low += 1
+                wrong_but_flagged += abs(error) > WRONG_BY
+    print("sweep of %d photos, threshold %.2f: %d confident sides, %d low-confidence sides, "
+          "%d photos refused, %d wrong sides flagged" % (
+              SWEEP_SIZE, threshold, confident, low, refused, wrong_but_flagged))
+    assert not confident_wrong, confident_wrong
+    # The sweep is not vacuous: it holds sides the reader gets wrong, and it
+    # flags every one of them.
+    assert wrong_but_flagged >= 3
+    assert confident > 0 and low > 0
+
+
+# ---- layout and speed ---------------------------------------------------------
+
+
+def test_layout_equals_the_servers_screen_layout(page, module_server):
+    served = page.evaluate(
+        "async (url) => JSON.parse(JSON.stringify((await import(url)).LAYOUT))",
+        module_server.url(READER_MODULE))
+    assert served == json.loads(json.dumps(calibration_screen.layout()))
+
+
+def test_large_photo_is_read_in_under_five_seconds(page, module_server):
+    result, ms, photo = _read(page, module_server, STRAIGHT, scale=4.0, size=(4000, 3000))
+    assert photo.size == (4000, 3000)
+    assert result["ok"] and result["margins"] == dict(zip(SIDES, STRAIGHT)), result
+    assert ms < 5000, ms
