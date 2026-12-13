@@ -104,6 +104,12 @@ def _fleet_fingerprint(server):
         conn.close()
 
 
+def test_the_route_module_reads_the_anti_forgery_field_the_dispatcher_checks():
+    from companion import routes
+    from companion.console import calibration
+    assert calibration.CSRF_FIELD == routes.CSRF_FIELD
+
+
 # --- the row ----------------------------------------------------------------
 
 
