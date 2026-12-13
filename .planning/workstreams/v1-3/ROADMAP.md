@@ -248,10 +248,10 @@ Plans:
 
 **Requirements**: CAL-01
 **Depends on:** Phase 74 (the guided preparation page), Phase 80 (every frame is served the same way, the first frame included, so a frame's window is read from its own row; the hardware types stay what they are: the 13.3 inch frame and the 7.3 inch frame)
-**Plans:** 15 plans (15 waves)
+**Plans:** 1/15 plans executed (15 waves)
 
 Plans:
-- [ ] 74.2-01-PLAN.md — Tracer: a frame's own window stored by MAC in fleet.db meta, resolved and validated (range, half panel, inside panel, landscape only), with the calibration-screen record and its time limits (wave 1)
+- [x] 74.2-01-PLAN.md — Tracer: a frame's own window stored by MAC in fleet.db meta, resolved and validated (range, half panel, inside panel, landscape only), with the calibration-screen record and its time limits (wave 1)
 - [ ] 74.2-02-PLAN.md — The poll draws each frame in its own window in every state, holds included; a read failure drops no frame; the former live frame untouched (wave 2)
 - [ ] 74.2-03-PLAN.md — Companion previews and their cache follow the frame's window; uncalibrated names unchanged; no MAC leaves the server (wave 3)
 - [ ] 74.2-04-PLAN.md — The calibration screen (rulers on four edges, four checker marks) drawn by the server and shown by the poll to a registered frame; holds win; one repaint at the end (wave 4)
@@ -467,7 +467,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 17/17 | Complete    | 2026-12-11 |
 | 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 0/15 | Planned | - |
-| 74.2. Per-Frame Screen Calibration | v1.3 | 0/15 | Planned | - |
+| 74.2. Per-Frame Screen Calibration | v1.3 | 1/15 | In Progress | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
