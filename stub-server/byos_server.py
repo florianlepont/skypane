@@ -101,7 +101,7 @@ if _SCRIPT_DIR not in sys.path:
     sys.path.append(_SCRIPT_DIR)
 
 from server import (
-    device_config, device_dirs, fleet_db, fleet_ops, hardware,
+    device_config, device_dirs, fleet_db, fleet_ops, frame_window, hardware,
     history_db, image_container, state_store, update_settings, wifi_setup_request,
 )
 from server.firmware import offer_policy
@@ -124,6 +124,7 @@ from byos_identity import (  # noqa: F401
     _STATE_UNAVAILABLE, _unresolved_logged, _unresolved_logged_lock, claim_contradicts,
     resolve_hardware_type,
 )
+import byos_calibration
 from byos_sleep import (  # noqa: F401
     _HHMM_RE, BATTERY_CRITICAL_RECOVER_MV, BATTERY_CRITICAL_SLEEP_S, DISPLAY_OFF_SLEEP_S,
     QUIET_HOURS_TZ, WAKE_INTERVAL_MAX_S, WAKE_INTERVAL_MIN_S, base_sleep_s,
@@ -811,16 +812,17 @@ def _write_pairing_panel(directory, name, image):
     _atomic_write(os.path.join(directory, name), image, 0o600)
 
 
-def _issue_pairing_code(conn, directory, row, profile, now):
-    """Generate a code, render it into the pending frame's panel file, store
-    only its salted hash and audit the issue; return the panel bytes. The
-    plaintext code exists only here and in the pixels.
+def _issue_pairing_code(conn, directory, row, profile, name, now):
+    """Generate a code, render it into the pending frame's panel file `name`
+    (drawn with `profile`, the frame's own window included), store only its
+    salted hash and audit the issue; return the panel bytes. The plaintext
+    code exists only here and in the pixels.
     """
     pending_id = row["id"]
     code = pairing_code.generate_code()
     salt = pairing_code.new_salt()
     image = pairing_image.render_pairing_image(profile, code)
-    _write_pairing_panel(directory, PAIRING_PANEL, image)
+    _write_pairing_panel(directory, name, image)
     expires_at = now + pairing_code.CODE_TTL_S
     fleet_db.issue_pending_code(
         conn, pending_id, salt, pairing_code.hash_code(salt, code), expires_at)
@@ -831,13 +833,58 @@ def _issue_pairing_code(conn, directory, row, profile, now):
     return image
 
 
+def _retired_panel(directory, profile, margins):
+    """The retired screen drawn in the frame's own window, cached under a name
+    that carries the window; a changed window renders it again."""
+    name = byos_calibration.window_name(RETIRED_PANEL, margins)
+    image = _read_panel(os.path.join(directory, name), (profile.width // 2) * profile.height)
+    if image is None:
+        drawn = frame_window.resolve_profile(profile, margins)
+        image = pairing_image.render_retired_image(drawn)
+        _write_pairing_panel(directory, name, image)
+        byos_calibration.remove_other_windows(directory, RETIRED_PANEL, name)
+        _remove_quietly(os.path.join(directory, LEGACY_RETIRED_PANEL))
+    return image
+
+
+def _pairing_panel(conn, directory, current, profile, margins, now):
+    """The pairing screen drawn in the frame's own window. A live, unexpired
+    code is never re-issued while its screen for the current window exists;
+    when the window has changed the old picture cannot be redrawn (the code
+    is not kept), so a new code is issued in the new window.
+    """
+    name = byos_calibration.window_name(PAIRING_PANEL, margins)
+    expires_at = current["code_expires_at"]
+    image = None
+    if current["code_hash"] is not None and expires_at is not None and expires_at > now:
+        image = _read_panel(os.path.join(directory, name), (profile.width // 2) * profile.height)
+    if image is None:
+        drawn = frame_window.resolve_profile(profile, margins)
+        image = _issue_pairing_code(conn, directory, current, drawn, name, now)
+        byos_calibration.remove_other_windows(directory, PAIRING_PANEL, name)
+    return image
+
+
+def _calibration_panel(directory, profile):
+    """The calibration screen of a pending frame's type, cached in its
+    pairing directory under a name that carries the screen's design."""
+    name = byos_calibration.calibration_file_name()
+    image = _read_panel(os.path.join(directory, name), (profile.width // 2) * profile.height)
+    if image is None:
+        image = byos_calibration.calibration_panel(profile)
+        _write_pairing_panel(directory, name, image)
+    return image
+
+
 def _pending_panel(state_dir, row, profile, now, battery_mv, fw_version):
     """(panel bytes, sleep_s) for a pending or retired frame, or None when
-    the row was claimed or removed since it was read. A live, unexpired
-    code is never re-issued, so the image hash is stable until it expires.
+    the row was claimed or removed since it was read. A pending frame whose
+    calibration record is active is served the calibration screen (its first
+    fetch starts the 30 minutes) with a sleep of at most 60 s; a retired frame
+    never is. Otherwise a live, unexpired code is never re-issued, so the
+    image hash is stable until it expires.
     """
     directory = fleet_ops.pairing_dir(state_dir, row["id"])
-    expected = (profile.width // 2) * profile.height
     conn = fleet_db.connect(state_dir, create=False)
     try:
         with fleet_db.transaction(conn):
@@ -845,23 +892,16 @@ def _pending_panel(state_dir, row, profile, now, battery_mv, fw_version):
             if current is None:
                 return None
             fleet_db.touch_pending(conn, row["id"], now, battery_mv, fw_version)
+            state = byos_calibration.frame_state(conn, current["mac"], profile, now)
             if current["status"] == fleet_db.PENDING_STATUS_RETIRED:
-                image = _read_panel(
-                    os.path.join(directory, RETIRED_PANEL), expected)
-                if image is None:
-                    image = pairing_image.render_retired_image(profile)
-                    _write_pairing_panel(directory, RETIRED_PANEL, image)
-                    _remove_quietly(os.path.join(directory, LEGACY_RETIRED_PANEL))
-                return image, pairing_code.RETIRED_SLEEP_S
-            expires_at = current["code_expires_at"]
-            image = None
-            if current["code_hash"] is not None and expires_at is not None \
-                    and expires_at > now:
-                image = _read_panel(
-                    os.path.join(directory, PAIRING_PANEL), expected)
-            if image is None:
-                image = _issue_pairing_code(conn, directory, current, profile, now)
-            return image, pairing_code.PENDING_SLEEP_S
+                return _retired_panel(directory, profile, state.margins), \
+                    pairing_code.RETIRED_SLEEP_S
+            if state.mode.state != byos_calibration.MODE_OFF:
+                byos_calibration.mark_first_fetch(conn, current["mac"], now)
+                return _calibration_panel(directory, profile), \
+                    byos_calibration.capped_sleep_s(pairing_code.PENDING_SLEEP_S, state.mode)
+            return _pairing_panel(conn, directory, current, profile, state.margins, now), \
+                pairing_code.PENDING_SLEEP_S
     finally:
         conn.close()
 
