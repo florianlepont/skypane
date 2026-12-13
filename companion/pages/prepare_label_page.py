@@ -4,9 +4,11 @@
 The label is what an administrator prints and sticks on a frame. It carries
 the frame's random label id, its hardware type's name, a QR code to the
 pairing page and a short printed address of the page that discloses what a
-frame sends. It never carries a secret, a hash, a MAC address, a pairing
-code, a frame name or an owner: its inputs are the label id, the type name
-and two addresses built from configuration, nothing else.
+frame sends, and the frame's MAC address so the sticker tells frames apart
+before they are powered. It never carries a secret, a hash, a pairing code, a
+frame name or an owner: its inputs are the label id, the type name, the MAC
+address and two addresses built from configuration, nothing else. A dashed
+frame at the label's edge is the line to cut along.
 
 The QR is drawn from the encoder's module matrix, so the encoded address
 appears nowhere in the markup. The page uses no script and no form; printing
@@ -47,8 +49,9 @@ def address_text(origin):
     return urlsplit(origin).netloc + FRAME_DATA_ROUTE
 
 
-def label_html(label_id, type_name, pairing_url, origin):
-    """The label itself. `pairing_url` is the address the QR encodes and
+def label_html(label_id, type_name, mac, pairing_url, origin):
+    """The label itself. `mac` is the frame's address, printed upper-case with colons;
+    `pairing_url` is the address the QR encodes and
     `origin` the configured public origin the printed address is built from;
     every text value is escaped and the QR text appears nowhere."""
     return (
@@ -57,13 +60,14 @@ def label_html(label_id, type_name, pairing_url, origin):
         '<div class="prepare-label__text">'
         '<p class="prepare-label__brand">%s</p>'
         '<p class="prepare-label__type">%s</p>'
-        '<p class="prepare-label__scan">%s</p></div>'
+        '<p class="prepare-label__scan">%s</p>'
+        '<p class="prepare-label__mac mono">%s</p></div>'
         '<p class="prepare-label__address">%s</p>'
         '<p class="prepare-label__id mono">%s</p>'
         "</article>"
     ) % (
         _t(TITLE), _t(_QR_ALT), label_qr.qr_svg(pairing_url), _esc(SITE_TITLE),
-        _esc(type_name), _t(_SCAN), _esc(address_text(origin)), _esc(label_id))
+        _esc(type_name), _t(_SCAN), _esc(mac.upper()), _esc(address_text(origin)), _esc(label_id))
 
 
 def render_body(label_markup):
