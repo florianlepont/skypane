@@ -1579,7 +1579,7 @@
     display: none;
   }
 
-  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row) .row__label {
+  .dashboard-shell--console .fleet-other .group > .row:not(.fleet-ids__row, .fleet-option) .row__label {
     display: none;
   }
 
@@ -1845,11 +1845,11 @@
     padding-inline-start: calc(var(--space-sm) * 2 + 14px);
   }
 
-  .dashboard-shell--console .fleet-frame .group > .row.fleet-option {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row.fleet-option {
     padding-inline-start: 0;
   }
 
-  .dashboard-shell--console .fleet-frame .group > .row.fleet-option > .row__main {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row.fleet-option > .row__main {
     padding-inline-start: calc(var(--space-sm) * 2 + 14px);
   }
 
@@ -1858,7 +1858,7 @@
     min-inline-size: 2.25em;
   }
 
-  .dashboard-shell--console .fleet-frame .group > .row.fleet-option > .row__main > .row__text {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row.fleet-option > .row__main > .row__text {
     flex-direction: column;
     align-items: flex-start;
     flex-wrap: nowrap;

@@ -408,11 +408,11 @@ dot that is never the only cue) and its muted line, an optional Details link and
 the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
 no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
 under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
-A pending frame's screen follows a live frame's order: the title, Identity (Console only: Pairing ID, MAC
-address, Label ID with a quiet 30px "Print" button after the id, `.fleet-label-print`, when the frame has a
-label), State (Hardware by its short name, Software and Battery from the preparation record when the frame
-was prepared from the console, First contact with an 8px amber dot and Waiting / Enrolled, green once Seen),
-then the Pair frame action with "Ready to pair" as its line. The Prepare a frame finished panel shows the
+A pending frame's screen opens on its one action, Pair frame with "Ready to pair" as its line, then follows a live
+frame's order: the title, Identity (Console only: Pairing ID, MAC address, Label ID), State (Hardware by its short
+name, Software and Battery from the preparation record when the frame was prepared from the console, First contact
+with an 8px amber dot and Waiting / Enrolled, green once Seen) and Frame (the live frame's rows that apply: Label,
+with its Print… button, when the frame has a label, and Factory reset; no settings or history to reset). The Prepare a frame finished panel shows the
 same Battery and First contact rows. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
