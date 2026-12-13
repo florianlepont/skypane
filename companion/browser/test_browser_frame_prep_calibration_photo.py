@@ -21,6 +21,8 @@ Claims proven here, on both pages unless said otherwise:
 - the reader is attached once per frame and detached when the step ends: after the step the block
   is hidden, and for the next frame it starts clean and reads once per choice;
 - the step is in French on both pages, with its photo messages;
+- the step fits a phone and a desktop window: no horizontal overflow, 44 px targets below the
+  Console width, every field with a visible label.
 """
 import functools
 import urllib.parse
@@ -31,8 +33,9 @@ import calibration_photo_fixtures as fixtures
 import frame_prep_browser_support as fp
 import frame_prep_calibration_support as cal
 import skypane_frame_set as built
-from companion import auth, prefs
+from companion import auth, i18n, prefs
 from companion.i18n_fr import frame_calibration as french
+from companion.pages import prepare_calibration_step as step_words
 from server import frame_calibration, hardware
 
 pytestmark = pytest.mark.browser
@@ -346,3 +349,106 @@ def test_the_photo_messages_are_in_french_on_a_french_page(at_step, kind):
         timeout=cal.WAIT_MS)
     assert _plain(page.locator(STATUS).inner_text()) == _plain(
         words["frame_calibration.photo_proposed"])
+    assert _no_overflow(page)
+
+
+# ---- phone and desktop layout ------------------------------------------------------------------
+
+_MEASURE_JS = """(selector) => {
+  const step = document.querySelector(selector);
+  const visible = (element) => element.getClientRects().length > 0
+    && getComputedStyle(element).visibility !== "hidden";
+  const shown = Array.from(step.querySelectorAll("*")).filter(visible);
+  const boxes = shown.map((element) => element.getBoundingClientRect());
+  const buttons = Array.from(step.querySelectorAll("button")).filter(visible);
+  const fields = Array.from(step.querySelectorAll("input[type=number]")).filter(visible);
+  const label = (field) => {
+    const element = document.querySelector('label[for="' + field.id + '"]');
+    return element && visible(element) ? element.textContent.trim() : "";
+  };
+  return {
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    left: Math.min(...boxes.map((box) => box.left)),
+    right: Math.max(...boxes.map((box) => box.right)),
+    buttons: buttons.map((button) => ({
+      id: button.id, height: button.getBoundingClientRect().height,
+      width: button.getBoundingClientRect().width})),
+    fields: fields.map((field) => ({
+      id: field.id, height: field.getBoundingClientRect().height, label: label(field)})),
+    blocks: ["status", "photo", "fields"].map((name) => {
+      const element = name === "photo" ? step.querySelector("[data-calibration-photo]")
+        : document.getElementById("prepare-calibration-" + name);
+      return {name, shown: element ? visible(element) : false};
+    }),
+  };
+}"""
+NARROW_TARGET_PX = 44
+CONSOLE_FLOOR_PX = 960
+CONSOLE_CONTROL_PX = 30
+
+
+def _measure(page):
+    return page.evaluate(_MEASURE_JS, cal.STEP)
+
+
+def _no_overflow(page):
+    measured = _measure(page)
+    return (measured["scrollWidth"] <= measured["innerWidth"]
+            and measured["left"] >= -0.5 and measured["right"] <= measured["innerWidth"] + 0.5)
+
+
+@pytest.mark.parametrize("width", (390, 1440))
+@pytest.mark.parametrize("kind", PAGES)
+def test_the_step_fits_a_phone_and_a_desktop_window_with_big_enough_targets(
+        at_step, kind, width):
+    rig, _wire = at_step(kind, width=width)
+    page = rig.page
+    cal.wait_mode(rig, frame_calibration.MODE_REQUESTED)
+    cal.shown(rig.server)
+    cal.wait_calibration(page, "showing")
+
+    measured = _measure(page)
+
+    assert measured["scrollWidth"] <= measured["innerWidth"], measured
+    assert measured["left"] >= -0.5 and measured["right"] <= measured["innerWidth"] + 0.5
+    assert [block["name"] for block in measured["blocks"] if not block["shown"]] == []
+    floor = NARROW_TARGET_PX if width < CONSOLE_FLOOR_PX else CONSOLE_CONTROL_PX
+    ids = {button["id"] for button in measured["buttons"]}
+    assert {"prepare-calibration-save", "prepare-calibration-skip",
+            "prepare-calibration-photo-choose"} <= ids
+    for button in measured["buttons"]:
+        assert button["height"] >= floor, button
+    assert [field["id"] for field in measured["fields"]] == [
+        "prepare-calibration-" + side for side in cal.SIDES]
+    for field in measured["fields"]:
+        assert field["label"], field
+        assert field["height"] >= floor, field
+
+
+@pytest.mark.parametrize("kind", PAGES)
+def test_the_whole_step_and_its_collapsed_line_fit_a_phone_in_french(at_step, kind):
+    rig, _wire = at_step(kind, lang="fr", width=390)
+    page = rig.page
+    cal.wait_mode(rig, frame_calibration.MODE_REQUESTED)
+    cal.shown(rig.server)
+    cal.wait_calibration(page, "showing")
+    assert _no_overflow(page)
+    page.locator(PHOTO).set_input_files(FILES["marks"]())
+    _wait_status(page)
+    assert _no_overflow(page)
+    for side in cal.SIDES:
+        page.locator("#prepare-calibration-%s" % side).fill("500")
+    page.click("#prepare-calibration-save")
+    page.locator("#prepare-calibration-window-error, #prepare-calibration-left-error").first.wait_for(
+        state="visible", timeout=cal.WAIT_MS)
+    assert _no_overflow(page)
+    cal.fill(page, {side: 10 for side in cal.SIDES})
+    page.click("#prepare-calibration-save")
+    page.locator("#prepare-done").wait_for(state="visible", timeout=cal.WAIT_MS)
+
+    prefs.set_request_prefs(lang="fr")
+    saved = i18n.t(step_words.SCRIPT_TEXTS["calibration_saved"]) % (10, 10, 10, 10)
+    assert page.locator("#prepare-calibration-summary").inner_text() == saved
+    assert not saved.startswith("Calibrated")
+    assert _no_overflow(page)
