@@ -2072,10 +2072,27 @@
 /* The Editor's own pieces, read by a phone as well as from 960px: the Expand all link, the text tabs with the
  * More filters menu, and the unidentified prefixes as flat rows. */
 @media screen {
+  /* The Airlines heading after the unidentified rows is one section gap under them, like any
+   * section; the heading hangs a line and its gap above the table, which the margin makes up.
+   * Expand all is centred on the heading's line. */
+  .dashboard-shell--console {
+    --editor-heading-lift: calc(var(--space-6) + 1.5 * var(--console-subheading-size));
+    --editor-heading-drop: calc(var(--console-section-gap) + var(--editor-heading-lift));
+  }
+
+  .dashboard-shell--console .airlines-table--gaps:has(.airline-group:not([hidden])) ~ table.airlines-table:not(.airlines-table--gaps) {
+    margin-top: var(--editor-heading-drop);
+  }
+
+  .dashboard-shell--console .airlines-table--gaps:has(.airline-group:not([hidden])) ~ .airlines-expand-all .airlines-expand-all__button {
+    inset-block-start: round(calc(var(--editor-heading-drop) - var(--space-md) - var(--editor-heading-lift) / 2), 1px);
+    transform: translateY(-50%);
+  }
+
   .dashboard-shell--console .airlines-expand-all {
     display: block;
     position: relative;
-    z-index: 1;
+    z-index: 3;
     height: 0;
   }
 

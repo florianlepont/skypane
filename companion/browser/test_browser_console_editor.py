@@ -273,3 +273,28 @@ def test_the_phone_lists_every_airline_and_has_no_show_the_others_button(new_con
     with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
         found = page.evaluate(_FOLD)
     assert found["visible"] == found["total"] and found["button"] is None, found
+
+
+_SECTION_GAP = """() => {
+  const r = e => e.getBoundingClientRect();
+  const visible = e => e.getClientRects().length > 0;
+  const gaps = document.querySelector('.airlines-table--gaps');
+  const last = [...gaps.querySelectorAll('.airline-group')].filter(visible).pop();
+  const label = document.querySelector('table.airlines-table:not(.airlines-table--gaps) .airlines-label');
+  const button = document.querySelector('.airlines-expand-all__button');
+  const gap = parseFloat(getComputedStyle(document.querySelector('.dashboard-shell--console'))
+    .getPropertyValue('--console-section-gap'));
+  const mid = e => (r(e).top + r(e).bottom) / 2;
+  return {gapUnder: r(label).top - r(last).bottom, sectionGap: gap,
+          labelMid: mid(label), buttonMid: mid(button)};
+}"""
+
+
+@pytest.mark.parametrize("viewport", (WIDE, {"width": 390, "height": 844}), ids=("desktop", "phone"))
+def test_the_airlines_heading_is_one_section_gap_under_the_unidentified_rows(
+        new_context, rig, viewport):
+    with console_page(new_context, rig.server, EDITOR, viewport, lang="en") as page:
+        found = page.evaluate(_SECTION_GAP)
+    assert abs(found["gapUnder"] - found["sectionGap"]) <= 1.5, found
+    assert abs(found["labelMid"] - found["buttonMid"]) <= 6, found
+
