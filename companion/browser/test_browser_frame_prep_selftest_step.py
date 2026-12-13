@@ -863,7 +863,9 @@ def test_continue_anyway_asks_for_each_failed_check_by_name_and_enables_only_whe
     _confirm(page, "battery")
     view = _view(page)
     assert page.locator("#prepare-selftest-continue").is_disabled()
-    assert view["rows"][1]["slot"] == texts["selftest_confirmed"]
+    assert view["rows"][1]["slot"] == "" and view["rows"][1]["slotHidden"]
+    assert view["rows"][1]["verdict"] == "confirmed"
+    assert view["rows"][1]["word"] == texts["selftest_confirmed"]
     assert view["rows"][1]["slotButtons"] == 0 and view["rows"][2]["slotButtons"] == 1
     assert _results(page) == []
 
