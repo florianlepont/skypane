@@ -36,11 +36,13 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, cast
 
 import server.atomic_io as atomic_io
+import server.calibration_screen as calibration_screen
 import server.check_interval as check_interval
 import server.detection as detection
 import server.device_config as device_config
 import server.device_dirs as device_dirs
 import server.device_policy as device_policy
+import server.frame_window as frame_window
 import server.history_db as history_db
 import server.metrics_store as metrics_store
 import server.panel_format as panel_format
@@ -85,6 +87,9 @@ POLL_INTERVAL_S = 30
 
 # poll_state key set while the set-a-location screen is the frame image.
 NO_LOCATION_STATE_KEY = "no_location_active"
+
+# poll_state key set while the calibration screen is the frame image.
+CALIBRATION_STATE_KEY = "calibration_active"
 
 # --- Display pacing constants -----------------------------------------------
 #
@@ -815,6 +820,7 @@ def run_no_location_cycle(ctx: CycleContext) -> _Record:
     update_battery_low(ctx)
     ctx.source_fault = _last_source_fault(ctx.state_dir)
     ctx.now_iso = history_db.utc_now_iso()
+    poll_state.pop(CALIBRATION_STATE_KEY, None)
     poll_state[NO_LOCATION_STATE_KEY] = True
     canvas = render.build_canvas(
         None, "empty", theme_id=ctx.theme_id, runway_id=ctx.tracked_runway_id,
@@ -835,6 +841,48 @@ def run_no_location_cycle(ctx: CycleContext) -> _Record:
     return {
         "flight": None,
         "state": "empty",
+        "panel_changed": ctx.panel_changed,
+        "theme": ctx.theme_id,
+        "effective_theme": ctx.theme_id,
+        "tracked_runway": ctx.tracked_runway_id,
+        "source_fault": ctx.source_fault,
+        "event_recorded": False,
+    }
+
+
+def run_calibration_cycle(ctx: CycleContext, profile: hardware.HardwareProfile) -> _Record:
+    """Cycle of a frame whose calibration record is active: no ADS-B request
+    and no flight, only the calibration screen on the frame. Runs after the
+    hold decision, so a real hold still wins. The screen is written with
+    `write_panel_atomic` alone, so it is never archived to the gallery and an
+    unchanged cycle writes nothing; the heartbeat history write carries no
+    runway event. The marker it leaves is what makes the first cycle after the
+    record ends repaint the normal screen.
+    """
+    poll_state = ctx.poll_state
+    update_battery_low(ctx)
+    ctx.source_fault = _last_source_fault(ctx.state_dir)
+    ctx.now_iso = history_db.utc_now_iso()
+    poll_state[CALIBRATION_STATE_KEY] = True
+    # A hold that ended while the record is still active is over: clear its
+    # latch the way a hold exit does, so the next hold entry draws its screen.
+    if state_store.hold_state(poll_state) is not None:
+        poll_state["hold_state"] = None
+    poll_state.pop("quiet_hours_active", None)
+    ctx.panel_changed = write_panel_atomic(ctx.state_dir, calibration_screen.render_panel(profile))
+    _record_history(
+        ctx.state_dir, None, None, None, None, ctx.tracked_runway_id,
+        ctx.source_fault, False, ctx.now_iso,
+        wake_interval_s=ctx.effective_wake_interval_s,
+    )
+    state_store.persist_poll_state_if_changed(ctx.state_dir, poll_state, ctx.poll_state_baseline)
+    print(
+        "poll_loop: calibration panel_changed=%s battery_low=%s theme=%s tracked_runway=%s"
+        % (ctx.panel_changed, ctx.battery_low, ctx.theme_id, ctx.tracked_runway_id)
+    )
+    return {
+        "flight": None,
+        "state": "calibration",
         "panel_changed": ctx.panel_changed,
         "theme": ctx.theme_id,
         "effective_theme": ctx.theme_id,
@@ -946,6 +994,9 @@ def load_display_slots(ctx: CycleContext) -> None:
     # The set-a-location screen is not a hold kind, but leaving it needs the
     # same one repaint so a remembered flight does not keep it on the glass.
     if poll_state.pop(NO_LOCATION_STATE_KEY, None) is not None:
+        ctx.hold_exited = True
+    # The calibration screen is not a hold kind either, and ends the same way.
+    if poll_state.pop(CALIBRATION_STATE_KEY, None) is not None:
         ctx.hold_exited = True
     if ctx.hold_exited:
         poll_state["hold_state"] = None
@@ -1630,6 +1681,7 @@ def run_once(
     ledger_root: str | None = None,
     profile: hardware.HardwareProfile | None = None,
     location: tuple[float, float] | None = None,
+    calibration: bool = False,
 ) -> _Record:
     """One poll cycle: detect -> infer -> enrich -> render -> publish
     (atomic panel/gallery write) -> record (history.db), as a sequence of
@@ -1697,6 +1749,8 @@ def run_once(
             ctx.hold_kind = decide_hold(ctx.battery_critical, ctx.display_enabled, ctx.quiet_remaining)
             if ctx.hold_kind is not None:
                 return run_hold_cycle(ctx)
+            if calibration and ctx.profile is not None and frame_window.takes_window(ctx.profile):
+                return run_calibration_cycle(ctx, ctx.profile)
             if cast("detection.DetectionSpec", ctx.spec).no_location:
                 return run_no_location_cycle(ctx)
 

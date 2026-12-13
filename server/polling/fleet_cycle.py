@@ -71,6 +71,9 @@ class FleetDevice:
     # The frame's own margins (hidden pixels left, top, right, bottom), or
     # None when it has none and is drawn in its type's window.
     margins: frame_window.Margins | None = None
+    # True while the frame's calibration record is active and its type takes a
+    # window: the poll then gives it the calibration screen and no flight data.
+    calibrating: bool = False
 
 
 @dataclass
@@ -119,6 +122,7 @@ def _device_from_row(
         created_epoch=_created_epoch(row["created_at"]),
         location=(locations or {}).get(str(row["id"])),
         margins=_margins_of(row, windows),
+        calibrating=_calibrating_of(row, windows),
     )
 
 
@@ -127,6 +131,18 @@ def _margins_of(
 ) -> frame_window.Margins | None:
     frame = (windows or {}).get(str(row["mac"]))
     return None if frame is None else frame.margins
+
+
+def _calibrating_of(
+    row: sqlite3.Row, windows: Mapping[str, frame_calibration.FrameWindow] | None,
+) -> bool:
+    """Whether the frame's calibration record is active. A type that takes no
+    window never is: a stray record must not hold the portrait frame back."""
+    frame = (windows or {}).get(str(row["mac"]))
+    if frame is None or not frame.calibrating:
+        return False
+    profile = hardware.REGISTRY.get(str(row["hardware_type"]))
+    return profile is not None and frame_window.takes_window(profile)
 
 
 _FleetRows = tuple[
@@ -278,12 +294,13 @@ def plan_zones(
     so a zone made only of held devices costs no request. A device in
     position mode without a usable location also joins no zone and is
     served like a held device, so its set-a-location screen still renders.
-    A device whose zone cannot be resolved lands in `unzoned`.
+    A device whose calibration screen is on needs no flight data and is
+    served the same way. A device whose zone cannot be resolved lands in `unzoned`.
     """
     peek = hold_of if hold_of is not None else poll_cycle.peek_hold
     plan = ZonePlan()
     for device in devices:
-        if peek(device.state_dir) is not None:
+        if peek(device.state_dir) is not None or device.calibrating:
             plan.held.append(device)
             continue
         try:
@@ -377,6 +394,8 @@ class _FleetRun:
         extra = _cycle_profile_kwargs(device)
         if device.location is not None:
             extra["location"] = device.location
+        if device.calibrating:
+            extra["calibration"] = True
         try:
             self.runner(
                 state_dir=device.state_dir,
