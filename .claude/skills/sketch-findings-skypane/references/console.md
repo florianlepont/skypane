@@ -57,8 +57,8 @@ Users, Editor, System, More) stays.
   row menu at the right and every second row on `--console-zebra`. Activity is one flat list of hairline rows, 44px at least,
   under day headings (13px bold uppercase on a strong rule); a successful event does not repeat its outcome.
 - **Editor.** The search field leads on its own line with the text tabs under it (the row of filters scrolls sideways, the
-  last two sit behind More filters); the lists sheet's filter, menu and button rules from `@media screen` are read by a phone
-  too. The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
+  last two sit behind More filters); the Editor's text tabs and More filters menu are drawn on a phone by a copy in the phone sheet scoped to
+  the Editor, because the lists sheet stays from 960px for the pages that share the filter bar (Activity). The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
   the right of its row, and Expand all sits at the right of the Airlines heading, clear of the Unidentified rows. On every
   width the Airlines heading is one section gap (56px) under the last Unidentified row, and Expand all is centred on its line.
 - Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
