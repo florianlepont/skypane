@@ -390,6 +390,10 @@
    "location": "/login?next=%2Ffleet%2Fprepare",
    "status": 303
   },
+  "GET /fleet/prepare/calibration/00000000-0000-4000-8000-000000000000": {
+   "location": "/login",
+   "status": 303
+  },
   "GET /fleet/prepare/files/0000000000000000000000000000000000000000000000000000000000000000.bin": {
    "location": "/login",
    "status": 303
@@ -631,6 +635,10 @@
    "status": 303
   },
   "POST /fleet/pair/p_00000000": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /fleet/prepare/calibration": {
    "location": "/login?expired=1",
    "status": 303
   },
