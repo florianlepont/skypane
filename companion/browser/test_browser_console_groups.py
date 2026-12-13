@@ -160,7 +160,7 @@ def test_console_pages_fit_a_360px_phone(new_context, server, path, lang, scheme
 
 
 @pytest.mark.parametrize("scheme", THEMES)
-def test_the_audit_phone_list_is_one_flat_group(new_context, server, scheme):
+def test_the_audit_phone_list_is_one_flat_list(new_context, server, scheme):
     context, page = _open(
         new_context, server, "admin", "/audit", None, VIEWPORT_MIN_SUPPORTED, "en", scheme)
     try:
@@ -169,6 +169,6 @@ def test_the_audit_phone_list_is_one_flat_group(new_context, server, scheme):
         out = box.evaluate(
             "(e) => ({bg: getComputedStyle(e).backgroundColor, r: getComputedStyle(e).borderRadius,"
             " cards: [...e.children].every((c) => getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)')})")
-        assert out["bg"] != "rgba(0, 0, 0, 0)" and out["r"] == "6px" and out["cards"]
+        assert out["bg"] == "rgba(0, 0, 0, 0)" and out["r"] == "0px" and out["cards"]
     finally:
         context.close()

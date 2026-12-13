@@ -53,8 +53,11 @@ Users, Editor, System, More) stays.
 - **A frame's page** is its six sections stacked (Identity, State, Settings, Access, Frame, Diagnostics) with no anchor
   strip and no tabs; a section the server names after a save is scrolled to. The choice chips of the wake interval are
   not drawn, the stepper and its field are enough.
-- Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron) and a frame's
-  page. The other pages follow in their own changes.
+- **Users and Activity.** Users is flat three-line rows (name, status, role and frames) on the page, with the Active switch and the
+  row menu at the right and every second row on `--console-zebra`. Activity is one flat list of hairline rows, 44px at least,
+  under day headings (13px bold uppercase on a strong rule); a successful event does not repeat its outcome.
+- Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
+  Users and Activity. The other pages follow in their own changes.
 
 ## Rules that never bend
 

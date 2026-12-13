@@ -444,7 +444,7 @@ Plans:
 **Not in this phase**: the personal pages, the bottom tab bar and More sheet design, the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the desktop Console's computed styles (the Console sweep and the computed-style snapshots), the design-system drift test, the one Primary navigation landmark, the touch hit-area rule.
 **Research**: standard patterns, one pass over the Console sheets to split the shared rules from the 960px-only ones; the mockup is the visual reference.
-**Plans:** 0/7 plans executed (5 waves)
+**Plans:** 0/8 plans executed (6 waves)
 
 Plans:
 - [ ] 82-01-PLAN.md — Tracer: the phone sheet `style-console-phone.css` (Console pages only, below 960px), the flat page and the Fleet list; the below-960 guard is replaced (wave 1)
@@ -454,6 +454,7 @@ Plans:
 - [ ] 82-05-PLAN.md — System, Battery and the version pages (wave 3)
 - [ ] 82-06-PLAN.md — Prepare a frame, Factory reset and the label page (wave 4)
 - [ ] 82-07-PLAN.md — The navigation pill on the flat page, the phone instrument, the closing sweep and the skill, manifest and components references (wave 5)
+- [ ] 82-08-PLAN.md — Retire the old Console look (desktop and phone) from the shared sheets, with a guard against its return (wave 6)
 
 ## Progress
 
@@ -475,4 +476,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 79. Flat Console (Sidebar Layout) | v1.3 | 8/8 | In Progress | - |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
-| 82. Flat Console on Phone | v1.3 | 0/7 | Planned | - |
+| 82. Flat Console on Phone | v1.3 | 0/8 | Planned | - |
