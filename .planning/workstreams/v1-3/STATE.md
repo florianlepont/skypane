@@ -5,16 +5,16 @@ current_phase: "74.1"
 current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
 current_plan: N/A
 status: executing
-stopped_at: Completed 74.2-04-PLAN.md
-last_updated: "2026-12-13T10:37:33.373Z"
+stopped_at: Completed 74.2-05-PLAN.md
+last_updated: "2026-12-13T10:54:18.771Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
-state_head: c076df0827f361d2c8181908429f78dd82d10f85
+state_head: ca79b3731c8f83d179967c4c42b71e7e18691281
 progress:
   total_phases: 14
   completed_phases: 7
   total_plans: 116
-  completed_plans: 90
+  completed_plans: 91
 milestone_name: Ready to give
 ---
 
@@ -58,6 +58,7 @@ Progress: [█████░░░░░] 46%
 | Phase 74.2 P01 | 45min | 3 tasks | 6 files |
 | Phase 74.2 P03 | 40min | 2 tasks | 5 files |
 | Phase 74.2 P04 | 60min | 3 tasks | 7 files |
+| Phase 74.2 P05 | 45min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,7 @@ Progress: [█████░░░░░] 46%
 - [Phase 74.2]: 74.2-03: a derived profile reaches a preview cache path only if equal to its registry profile except an integer window
 - [Phase 74.2]: Top and bottom calibration rulers sit at columns 260, 400, 540 (not the quarters): 200 px rulers from adjacent edges would cross at the quarters
 - [Phase 74.2]: FleetDevice.calibrating is false for a type that takes no window, so a stray record never removes the portrait frame from its zone
+- [Phase 74.2]: Device server: pending frames served the calibration screen with a 60 s cap, 30 min counted from the first real fetch, registered first fetch recognised by the served bytes, pairing and retired screens cached by window with a new code when the window changes
 
 ### Pending Todos
 
@@ -104,6 +106,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-13T10:37:32.962Z
-Stopped at: Completed 74.2-04-PLAN.md
+Last session: 2026-12-13T10:54:18.449Z
+Stopped at: Completed 74.2-05-PLAN.md
 Resume file: None
