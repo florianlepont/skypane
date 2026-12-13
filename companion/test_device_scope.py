@@ -395,3 +395,10 @@ class TestMigratedFrameIsTheDefaultDevice:
 
     def test_no_fleet_rows_means_no_device(self, tmp_path):
         assert device_scope.load_devices_for(str(tmp_path), None) == []
+
+
+def test_profile_for_a_device_without_margins_returns_the_registered_profile(monkeypatch):
+    import types
+    monkeypatch.setenv(hardware.SIM_ENV_VAR, "1")
+    sim = hardware.REGISTRY[hardware.SIM_LANDSCAPE_KEY]
+    assert device_scope.profile_for(types.SimpleNamespace(hardware_type=sim.key)) is sim
