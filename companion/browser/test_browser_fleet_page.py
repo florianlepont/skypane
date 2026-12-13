@@ -209,10 +209,9 @@ def test_a_frame_that_never_woke_keeps_its_state_text_inside_the_card_and_its_bu
         # image refresh, LED) plus the administrator's Debug mode row, drawn hidden until a
         # debugging period is chosen; their text stays inside them, as does the Access group's.
         assert page.locator(".fleet-tile").count() == 8
-        # A card keeps 16px between its edge and its text; the flat Console rows from 960px have
-        # no card edge to inset from, so there the text only has to stay inside the block.
-        read = page.evaluate(
-            _TEXT_INSET, [".fleet-group, .fleet-tile", 0 if viewport["width"] >= 960 else 16])
+        # The Console rows (a phone's too) are flat and have no card edge to inset from, so the
+        # text only has to stay inside the block.
+        read = page.evaluate(_TEXT_INSET, [".fleet-group, .fleet-tile", 0])
         assert read["blocks"] >= 5 and not read["bad"], (where, read)
         head = page.evaluate(_HEAD)
         # The title, then the state line directly under it, both at the same left edge; the two

@@ -26,14 +26,14 @@ def _sheets(server, route):
     ("/", ["home"]),
     ("/flights", ["c-lists", "flights"]),
     ("/airlines", ["c-lists", "airlines"]),
-    ("/airlines/manage", ["c-lists", "airlines", "console", "console-lists"]),
+    ("/airlines/manage", ["c-lists", "airlines", "console", "console-lists", "console-phone"]),
     ("/display", ["c-console", "c-lists", "display"]),
     ("/display/special-looks", ["c-console", "c-lists", "display"]),
     ("/account", ["c-console", "c-lists", "admin"]),
-    ("/users", ["c-console", "c-lists", "admin", "console", "console-lists"]),
-    ("/fleet", ["c-console", "c-lists", "display", "admin", "console", "console-lists"]),
-    ("/audit", ["c-console", "c-lists", "admin", "console", "console-lists"]),
-    ("/console/versions", ["c-console", "c-lists", "admin", "console", "console-lists"]),
+    ("/users", ["c-console", "c-lists", "admin", "console", "console-lists", "console-phone"]),
+    ("/fleet", ["c-console", "c-lists", "display", "admin", "console", "console-lists", "console-phone"]),
+    ("/audit", ["c-console", "c-lists", "admin", "console", "console-lists", "console-phone"]),
+    ("/console/versions", ["c-console", "c-lists", "admin", "console", "console-lists", "console-phone"]),
 ])
 def test_a_page_links_the_core_sheet_its_component_sheets_and_its_own_area(server, route, sheets):
     assert _sheets(server, route) == ["/static/style.css"] + [
@@ -54,22 +54,24 @@ def test_a_served_personal_page_links_no_console_sheet(server, route):
 
 
 def test_a_retired_console_address_is_still_named_for_the_console_sheet():
-    assert page_styles.areas_for("/update")[-1] == "console"
+    assert page_styles.areas_for("/update")[-2:] == ("console", "console-phone")
 
 
 @pytest.mark.parametrize("route", ["/fleet/prepare", "/fleet/prepare/label/d_1234", "/device"])
 def test_a_console_page_with_no_named_route_links_the_console_sheet_last(route):
-    assert page_styles.areas_for(route)[-2:] == ("console", "console-lists")
+    assert page_styles.areas_for(route)[-3:] == ("console", "console-lists", "console-phone")
 
 
 def test_the_prepare_page_links_the_console_sheets_last(server):
-    assert _sheets(server, "/fleet/prepare")[-2:] == [
-        "/static/style-console.css", "/static/style-console-lists.css"]
+    assert _sheets(server, "/fleet/prepare")[-3:] == [
+        "/static/style-console.css", "/static/style-console-lists.css",
+        "/static/style-console-phone.css"]
 
 
 def test_the_console_sheets_are_the_last_area_sheets():
-    assert static_files.AREA_STYLE_NAMES[-2:] == ("console", "console-lists")
-    assert page_styles.areas_for("/components")[-2:] == ("console", "console-lists")
+    assert static_files.AREA_STYLE_NAMES[-3:] == ("console", "console-lists", "console-phone")
+    assert page_styles.areas_for("/components")[-3:] == (
+        "console", "console-lists", "console-phone")
 
 
 def test_the_home_page_links_no_component_sheet(server):

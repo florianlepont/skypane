@@ -259,7 +259,7 @@ def test_the_stepper_and_its_sentence_fit_inside_their_tile(
         card = page.locator(IMAGE_TILE).bounding_box()
         for target in (".fleet-stepper--choice", VALUE, "#redraw-period-hint",
                        "label[for='redraw-period']"):
-            if viewport["width"] >= 960 and page.locator(target).is_hidden():
+            if page.locator(target).is_hidden():
                 continue  # the Console row hides the cost sentence
             box = page.locator(target).bounding_box()
             assert box["x"] >= card["x"] - 0.5, (target, box, card)

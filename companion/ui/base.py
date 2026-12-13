@@ -42,13 +42,19 @@ VIEWPORT_META = (
 # in Light, the ink top stop in Dark (the --sky-top tokens in style.css).
 THEME_COLOR_LIGHT = "#E7EEF7"
 THEME_COLOR_DARK = "#12151D"
+# A Console page is one flat colour (`--console-page` in style-console.css), so its browser
+# chrome takes that colour and not the sky's.
+THEME_COLOR_CONSOLE_LIGHT = "#FFFFFF"
+THEME_COLOR_CONSOLE_DARK = "#161A24"
 
 
-def theme_color_meta(ui_theme):
+def theme_color_meta(ui_theme, console=False):
     """The two theme-color tags (light and dark scheme) of a page shell. An
     explicit Light/Dark setting overrides the system scheme, so both tags then
-    carry that theme's colour; Auto lets each scheme pick its own."""
-    light, dark = THEME_COLOR_LIGHT, THEME_COLOR_DARK
+    carry that theme's colour; Auto lets each scheme pick its own. A Console page
+    carries the Console page colours."""
+    light, dark = (THEME_COLOR_CONSOLE_LIGHT, THEME_COLOR_CONSOLE_DARK) if console else (
+        THEME_COLOR_LIGHT, THEME_COLOR_DARK)
     if ui_theme == "light":
         dark = light
     elif ui_theme == "dark":
@@ -1262,6 +1268,6 @@ def lazy_console_routes():
     return console_routes
 
 
-def head_meta_html(ui_theme):
+def head_meta_html(ui_theme, console=False):
     """The viewport and theme-color meta tags every page shell carries."""
-    return VIEWPORT_META + "\n" + theme_color_meta(ui_theme)
+    return VIEWPORT_META + "\n" + theme_color_meta(ui_theme, console)

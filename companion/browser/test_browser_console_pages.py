@@ -334,7 +334,9 @@ def test_the_printed_label_is_the_same_with_and_without_the_console_sheets(
     assert with_sheets == without
 
 
-# A phone is measured as the control: the Console sheets change nothing below 960px.
+# A phone is measured as the control: the Console lists sheet (rules only, every one from 960px)
+# changes nothing below 960px. The core Console sheet declares the tokens the phone sheet reads,
+# so it cannot be switched off without moving the page.
 PHONE_PAGES = (SYSTEM, BATTERY, PREPARE, "/fleet/prepare/label/%s")
 
 
@@ -351,7 +353,7 @@ def _freeze_relative_times(page):
 
 
 @pytest.mark.parametrize("path", PHONE_PAGES, ids=["system", "battery", "prepare", "label"])
-def test_a_phone_computes_the_same_with_and_without_the_console_sheets(new_context, rig, path):
+def test_a_phone_computes_the_same_with_and_without_the_console_lists_sheet(new_context, rig, path):
     path = path % (rig.seed.live_id if "frame=" in path else rig.label_id) if "%s" in path else path
     with console_page(new_context, rig.server, path, PHONE, theme="light") as page:
         if path == PREPARE:
@@ -359,7 +361,7 @@ def test_a_phone_computes_the_same_with_and_without_the_console_sheets(new_conte
             page.wait_for_function("() => document.getElementById('prepare').dataset.state === 'idle'")
         _freeze_relative_times(page)
         with_sheets = capture_computed(page)
-        assert set_console_sheets_enabled(page, False) >= 1
+        assert set_console_sheets_enabled(page, False, only="style-console-lists") == 1
         without = capture_computed(page)
     assert with_sheets == without
 

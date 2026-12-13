@@ -31,7 +31,7 @@ INDEX_HEADER = ("File", "Read when")
 COMPONENTS_HEADER = ("Component", "Class", "Drawn size", "Sample")
 CONTRAST_HEADER = ("Edge against", "Light", "Dark")
 SECTIONS = (
-    "Scope and breakpoints", "Rules that never bend", "Which component for which job", "Tokens",
+    "Scope and breakpoints", "Phone", "Rules that never bend", "Which component for which job", "Tokens",
     "Type scale", "Components", "Touch", "Contrast and focus", "Where it is checked")
 SECTIONS_WITH_SUBHEADINGS = ("Tokens", "Components", "Touch")
 CONTRAST_ROWS = {

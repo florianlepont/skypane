@@ -450,7 +450,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 /* The Fleet page from 960px: a flat list of frames, and the selected frame as sections of
  * hairline-separated key-value rows instead of tiles and cards. Nothing here draws a shadow,
  * a blur, a fill other than the page colour, or a radius above the Console radius. */
-@media screen and (min-width: 960px) {
+@media screen {
   /* The list: group labels carry the sub-heading voice (set above for every section label);
    * groups are told apart by the room above a label and not by a rule; rows are one
    * row-height line. */

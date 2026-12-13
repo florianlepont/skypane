@@ -361,13 +361,16 @@ def _first_difference(with_sheet, without_sheet):
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_below_960px_a_console_page_computes_the_same_with_and_without_its_sheet(
+def test_below_960px_a_console_page_computes_the_same_with_and_without_its_lists_sheet(
         new_context, rig, theme):
     for route, page in _pages(new_context, rig, theme, viewport=VIEWPORT_PHONE_WIDTH,
                               routes=PHONE_ROUTES):
         with_sheet = capture_computed(page)
-        linked = page.locator('link[rel="stylesheet"][href*="/static/style-console"]').count()
-        assert linked >= 1 and set_console_sheets_enabled(page, False) == linked, route
+        # The core Console sheet declares the tokens the phone sheet reads, so only the lists
+        # sheet (rules only, every one from 960px) can be switched off without moving the page.
+        linked = page.locator('link[rel="stylesheet"][href*="/static/style-console-lists"]').count()
+        assert linked == 1 and set_console_sheets_enabled(
+            page, False, only="style-console-lists") == linked, route
         # A transition the toggle starts must have ended before the second capture.
         page.wait_for_function(animation_settle.SETTLED, timeout=15000)
         without_sheet = capture_computed(page)
