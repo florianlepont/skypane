@@ -95,6 +95,12 @@ def validate(
     problems = _range_problems(margins)
     if problems:
         return problems
+    window = window_of(profile, margins)
+    candidate = dataclasses.replace(profile, visible_window=window)
+    if hardware.window_problems(candidate):
+        return [(FIELD_WINDOW, REASON_OUTSIDE_PANEL)]
+    if window.width * 2 < profile.width or window.height * 2 < profile.height:
+        return [(FIELD_WINDOW, REASON_WINDOW_TOO_SMALL)]
     return []
 
 
@@ -110,9 +116,10 @@ def resolve_profile(
     if margins is None:
         return profile
     try:
-        if validate(profile, margins):
+        checked = Margins(*margins)
+        if validate(profile, checked):
             return profile
-        return dataclasses.replace(profile, visible_window=window_of(profile, margins))
+        return dataclasses.replace(profile, visible_window=window_of(profile, checked))
     except (TypeError, ValueError):
         return profile
 

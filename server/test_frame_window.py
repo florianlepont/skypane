@@ -160,3 +160,146 @@ def test_a_pending_frame_takes_margins_and_is_audited_as_pending(conn):
     row = _audit_rows(conn)[0]
     assert (row["target_type"], row["target_id"]) == ("pending", pending_id)
 
+
+
+# ---- every range check --------------------------------------------------
+
+SIDES = ("left", "top", "right", "bottom")
+
+
+def _with(side, value):
+    values = {name: 0 for name in SIDES}
+    values[side] = value
+    return M(**values)
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("bad", [-1, 201, 1.5, "10", True, None])
+def test_a_margin_that_is_not_an_integer_from_0_to_200_is_refused_by_field(side, bad):
+    assert frame_window.validate(EE04, _with(side, bad)) == [(side, "range")]
+    assert frame_window.resolve_profile(EE04, _with(side, bad)) is EE04
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("good", [0, 200])
+def test_the_bounds_of_the_range_are_accepted(side, good):
+    assert frame_window.validate(EE04, _with(side, good)) == []
+
+
+def test_several_bad_fields_are_all_named():
+    assert frame_window.validate(EE04, M(-1, 0, 201, 0)) == [("left", "range"), ("right", "range")]
+
+
+def test_a_window_under_half_the_panel_height_is_refused():
+    assert frame_window.validate(EE04, M(0, 200, 0, 41)) == [("window", "window_too_small")]
+    assert frame_window.validate(EE04, M(0, 120, 0, 120)) == []
+
+
+def test_a_window_under_half_the_panel_width_is_refused_on_another_size():
+    wide = dataclasses.replace(SIM_LANDSCAPE, width=300, height=100, visible_window=None)
+
+    assert frame_window.validate(wide, M(100, 0, 51, 0)) == [("window", "window_too_small")]
+    assert frame_window.validate(wide, M(100, 0, 50, 0)) == []
+
+
+def test_a_window_outside_a_narrow_panel_is_refused_by_the_registry_check():
+    narrow = dataclasses.replace(SIM_LANDSCAPE, width=100, height=100, visible_window=None)
+
+    assert frame_window.validate(narrow, M(60, 0, 60, 0)) == [("window", "outside_panel")]
+    assert frame_window.resolve_profile(narrow, M(60, 0, 60, 0)) is narrow
+
+
+def test_the_portrait_type_never_takes_margins_all_zero_included():
+    for margins in (M(0, 0, 0, 0), M(10, 10, 10, 10)):
+        assert frame_window.validate(PORTRAIT, margins) == [("window", "not_landscape")]
+        assert frame_window.resolve_profile(PORTRAIT, margins) is PORTRAIT
+    assert not frame_window.takes_window(PORTRAIT)
+    assert frame_window.takes_window(EE04)
+
+
+def test_all_zero_is_a_window_of_the_whole_panel_and_is_not_no_calibration():
+    zero = frame_window.resolve_profile(EE04, M(0, 0, 0, 0))
+
+    assert zero.visible_window == hardware.VisibleWindow(0, 0, 800, 480)
+    assert zero.visible_window != EE04.visible_window
+    assert frame_window.resolve_profile(EE04, None).visible_window == EE04.visible_window
+
+
+def test_all_zero_is_stored_and_read_back_distinct_from_absent(conn, device_mac):
+    assert frame_calibration.margins_for(conn, device_mac) is None
+
+    frame_calibration.save_margins(conn, ACTOR, device_mac, M(0, 0, 0, 0))
+
+    assert frame_calibration.margins_for(conn, device_mac) == (0, 0, 0, 0)
+
+
+def test_the_type_own_window_is_valid_and_reproduced_exactly():
+    default = frame_window.default_margins(EE04)
+
+    assert default == (48, 30, 50, 2)
+    assert frame_window.validate(EE04, default) == []
+    assert frame_window.window_of(EE04, default) == hardware.VisibleWindow(48, 30, 702, 448)
+    assert frame_window.resolve_profile(EE04, default) == EE04
+    assert frame_window.default_margins(PORTRAIT) is None
+    assert frame_window.default_margins(SIM_LANDSCAPE) is None
+
+
+@pytest.mark.parametrize("text", [
+    "not json", "", "[1,2,3,4]", '{"l":1,"t":2,"r":3}', '{"l":1,"t":2,"r":3,"b":4,"x":5}',
+    '{"l":1.5,"t":2,"r":3,"b":4}', '{"l":"1","t":2,"r":3,"b":4}',
+    '{"l":true,"t":2,"r":3,"b":4}', '{"l":-1,"t":2,"r":3,"b":4}',
+    '{"l":1,"t":2,"r":3,"b":201}', '{"l":null,"t":2,"r":3,"b":4}', "null", "7",
+])
+def test_a_malformed_stored_value_reads_as_not_calibrated(text):
+    assert frame_window.parse_stored(text) is None
+
+
+def test_a_non_text_stored_value_reads_as_not_calibrated():
+    assert frame_window.parse_stored(None) is None
+    assert frame_window.parse_stored(b'{"l":1,"t":2,"r":3,"b":4}') is None
+
+
+def test_a_stored_form_round_trips():
+    margins = M(48, 30, 50, 2)
+
+    assert frame_window.parse_stored(frame_window.dump_margins(margins)) == margins
+    assert json.loads(frame_window.dump_margins(margins)) == {"l": 48, "t": 30, "r": 50, "b": 2}
+
+
+def test_resolving_values_that_fail_validation_returns_the_type_profile_without_raising():
+    for margins in (M(1, 2, 3, "4"), M(300, 0, 0, 0), (1, 2), M(0, 200, 0, 200)):
+        assert frame_window.resolve_profile(EE04, margins) is EE04
+
+
+def test_a_hand_edited_stored_value_is_ignored_by_the_batched_read(conn, device_mac):
+    fleet_db.meta_set(conn, "frame_window:" + device_mac, '{"l":999,"t":2,"r":3,"b":4}')
+
+    assert frame_calibration.fleet_windows(conn, now=0) == {}
+
+
+def test_the_registry_is_intact_and_validate_uses_its_inside_the_panel_check():
+    assert hardware.registry_problems() == []
+    assert hardware.window_problems(EE04) == []
+    bad = dataclasses.replace(EE04, visible_window=hardware.VisibleWindow(0, 0, 801, 480))
+    assert hardware.window_problems(bad)
+    assert hardware._window_problems(bad) == hardware.window_problems(bad)
+
+
+def test_margins_refused_on_save_write_nothing(conn, device_mac):
+    with pytest.raises(frame_calibration.MarginsRefused) as refused:
+        frame_calibration.save_margins(conn, ACTOR, device_mac, M(201, 0, 0, 0))
+
+    assert refused.value.problems == [("left", "range")]
+    assert frame_calibration.margins_for(conn, device_mac) is None
+    assert _audit_rows(conn) == []
+
+
+def test_a_frame_of_the_portrait_type_refuses_margins_on_save(conn):
+    owner = fleet_db.add_user(conn, "admin@example.test", "admin")
+    fleet_db.add_device(conn, MAC, SECRET, hardware.LEGACY_KEY, owner, state_path="auto")
+
+    with pytest.raises(frame_calibration.MarginsRefused) as refused:
+        frame_calibration.save_margins(conn, ACTOR, MAC, M(0, 0, 0, 0))
+
+    assert refused.value.problems == [("window", "not_landscape")]
+    assert frame_calibration.margins_for(conn, MAC) is None
