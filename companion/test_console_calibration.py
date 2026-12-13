@@ -10,7 +10,7 @@ import pytest
 
 import fleet_console_support as fx
 import provisioned_fleet as pf
-from companion import device_scope, prefs
+from companion import auth, device_scope, prefs
 from companion_app_server import http_request
 from companion_markup import parse_html
 from server import device_dirs, fleet_db, frame_calibration, frame_window, hardware
@@ -57,7 +57,7 @@ def _clear(server, cookie, frame_id, **form):
 def _frame_page(server, cookie, frame_id, lang="en"):
     status, _headers, body = http_request(
         server.url("/fleet?frame=%s" % frame_id),
-        cookie="%s; sp_lang=%s" % (cookie, lang) if lang != "en" else cookie)
+        cookie="%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang))
     assert status == 200
     return body.decode("utf-8")
 
@@ -66,6 +66,12 @@ def _flash_page(server, cookie, headers, frame_id):
     cookies = [value.split(";")[0] for key, value in headers.items()
                if key.lower() == "set-cookie" and value.startswith("sp_flash=")]
     return fx.get(server, cookie + "; " + cookies[0], "/fleet?frame=%s" % frame_id)[2]
+
+
+def _window_dialog(page, frame_id):
+    found = parse_html(page).find_all(
+        tag="dialog", attrs={"id": "dlg-frame-window-" + frame_id.replace("_", "-")})
+    return found[0] if found else None
 
 
 def _row(page):
@@ -147,8 +153,7 @@ def test_the_dialog_is_prefilled_with_the_saved_numbers_and_offers_the_way_back(
     _save(server, cookie, wall, **GOOD)
     page = _frame_page(server, cookie, wall)
     assert {name: node.attrs["value"] for name, node in _fields(page).items()} == GOOD
-    assert "Back to the type's window" in page or "Back to the type&#x27;s window" in page \
-        or "Back to the type’s window" in page
+    assert "Back to the type" in _window_dialog(page, wall).text()
 
 
 def test_a_second_save_replaces_the_first_and_audits_old_and_new(rig):
@@ -172,10 +177,197 @@ def test_only_an_administrator_with_the_token_can_save_or_clear(rig, action):
     before = _fleet_fingerprint(server)
     user = fx.user_cookie(server.state_dir, pf.USER_A_EMAIL)
     assert fx.post(server, user, path, GOOD)[0] == 404
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        fleet_db.add_co_manager(conn, wall, fleet.b_id, fleet.admin_id)
+    finally:
+        conn.close()
+    co_manager = fx.user_cookie(server.state_dir, pf.USER_B_EMAIL)
+    assert fx.post(server, co_manager, path, GOOD)[0] == 404
     status, headers, _ = http_request(server.url(path), "POST", data=b"")
     assert status in (302, 303) and "/" in headers["Location"]
     status, _h, _b = http_request(server.url(path), "POST", data=b"", cookie=cookie)
     assert status == 403
     wrong = ("csrf_token=wrong&" + "&".join("%s=%s" % kv for kv in GOOD.items())).encode()
     assert http_request(server.url(path), "POST", data=wrong, cookie=cookie)[0] == 403
+    assert _fleet_fingerprint(server) == before
+
+
+# --- refusals ---------------------------------------------------------------
+
+
+def _dialog(page):
+    return parse_html(page).select_one("dialog[open]")
+
+
+def _error_texts(dialog):
+    return {node.attrs["id"].rsplit("-", 2)[-2]: node.text() for node in dialog.select("p.field-error")}
+
+
+def test_a_refused_field_comes_back_with_its_message_and_every_typed_value(rig):
+    server, _fleet, cookie, wall = rig
+    before = _fleet_fingerprint(server)
+    status, _headers, page = _save(
+        server, cookie, wall, left="201", top="abc", right="-1", bottom="1.5")
+    assert status == 400
+    dialog = _dialog(page)
+    assert dialog is not None
+    fields = {name: dialog.select_one('input[name="%s"]' % name) for name in GOOD}
+    assert {name: node.attrs["value"] for name, node in fields.items()} == {
+        "left": "201", "top": "abc", "right": "-1", "bottom": "1.5"}
+    assert _error_texts(dialog) == {
+        "left": "Left: type a whole number from 0 to 200.",
+        "top": "Top: type a whole number from 0 to 200.",
+        "right": "Right: type a whole number from 0 to 200.",
+        "bottom": "Bottom: type a whole number from 0 to 200."}
+    assert all(node.attrs.get("aria-invalid") == "true" for node in fields.values())
+    assert _fleet_fingerprint(server) == before and _stored(server) is None
+
+
+def test_only_the_refused_field_is_named(rig):
+    server, _fleet, cookie, wall = rig
+    status, _headers, page = _save(server, cookie, wall, **dict(GOOD, right="300"))
+    assert status == 400
+    dialog = _dialog(page)
+    assert _error_texts(dialog) == {"right": "Right: type a whole number from 0 to 200."}
+    assert dialog.select_one('input[name="left"]').attrs["value"] == "40"
+    assert "aria-invalid" not in dialog.select_one('input[name="left"]').attrs
+
+
+def test_a_missing_field_is_refused_by_name(rig):
+    server, _fleet, cookie, wall = rig
+    status, _headers, page = _save(server, cookie, wall, left="40", top="20", right="44")
+    assert status == 400
+    assert list(_error_texts(_dialog(page))) == ["bottom"]
+    assert _stored(server) is None
+
+
+@pytest.mark.parametrize("values", [
+    dict(GOOD, top="200", bottom="41"),
+    dict(GOOD, top="140", bottom="101"),
+])
+def test_a_window_under_half_the_screen_is_refused_as_a_whole(rig, values):
+    server, _fleet, cookie, wall = rig
+    before = _fleet_fingerprint(server)
+    status, _headers, page = _save(server, cookie, wall, **values)
+    assert status == 400
+    dialog = _dialog(page)
+    assert _error_texts(dialog) == {
+        "window": "The visible window would be smaller than half the screen: "
+                  "hide fewer pixels."}
+    assert dialog.select_one('input[name="top"]').attrs["value"] == values["top"]
+    assert _fleet_fingerprint(server) == before
+
+
+def test_the_refusals_read_in_french_with_the_french_interface(rig):
+    server, _fleet, cookie, wall = rig
+    french = "%s; %s=fr" % (cookie, auth.UI_LANG_COOKIE_NAME)
+    status, _headers, page = _save_as(server, french, wall, dict(GOOD, top="abc"))
+    assert status == 400
+    assert _error_texts(_dialog(page)) == {
+        "top": "Haut : saisissez un nombre entier de 0 à 200."}
+    status, _headers, page = _save_as(server, french, wall, dict(GOOD, top="200", bottom="41"))
+    assert "plus petite que la moitié de l’écran" in _dialog(page).text()
+    assert "Enregistrer" in _dialog(page).text()
+
+
+def _save_as(server, cookie, frame_id, form):
+    return fx.post(server, cookie, "/fleet/frames/%s/calibration-save" % frame_id, form)
+
+
+def test_the_row_and_dialog_read_in_french(rig):
+    server, _fleet, cookie, wall = rig
+    _save(server, cookie, wall, **GOOD)
+    page = _frame_page(server, cookie, wall, lang="fr")
+    text = _row(page).text()
+    assert "Fenêtre d’affichage" in text
+    assert "Calibrée : pixels cachés à gauche 40, en haut 20, à droite 44, en bas 6." in text
+    assert "Modifier…" in text
+    assert "Revenir à la fenêtre du type" in _window_dialog(page, wall).text()
+
+
+@pytest.mark.parametrize("action", ["calibration-save", "calibration-clear"])
+@pytest.mark.parametrize("extra", [{"owner": "1"}, {"hardware_type": "x"}, {"left_": "1"}])
+def test_a_field_outside_the_closed_list_refuses_the_whole_request(rig, action, extra):
+    server, _fleet, cookie, wall = rig
+    _save(server, cookie, wall, **GOOD)
+    before = _fleet_fingerprint(server)
+    status, headers, _ = fx.post(
+        server, cookie, "/fleet/frames/%s/%s" % (wall, action), dict(GOOD, **extra))
+    assert status == 303
+    assert "Screen window not changed" in _flash_page(server, cookie, headers, wall)
+    assert _fleet_fingerprint(server) == before
+    assert _stored(server) == M(40, 20, 44, 6)
+
+
+def test_a_repeated_field_refuses_the_whole_request(rig):
+    server, _fleet, cookie, wall = rig
+    body = fx.with_csrf(cookie, GOOD) + b"&left=1"
+    status, _h, _b = http_request(
+        server.url("/fleet/frames/%s/calibration-save" % wall), "POST", data=body, cookie=cookie)
+    assert status == 303 and _stored(server) is None
+
+
+# --- back to the type's window ----------------------------------------------
+
+
+def test_back_to_the_type_window_removes_the_margins_and_audits_old_and_new(rig):
+    server, _fleet, cookie, wall = rig
+    _save(server, cookie, wall, **GOOD)
+    status, headers, _ = _clear(server, cookie, wall, **GOOD)
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    flashed = _flash_page(server, cookie, headers, wall)
+    assert "Wall frame uses the window of its type again." in flashed
+    assert _stored(server) is None
+    rows = fx.audit_rows(server.state_dir, "frame.calibration")
+    assert [json.loads(r["detail"]) for r in rows] == [
+        {"old": None, "new": [40, 20, 44, 6]}, {"old": [40, 20, 44, 6], "new": None}]
+    row = _row(flashed)
+    assert row.attrs["data-frame-window"] == "type"
+    assert "Not calibrated" in row.text()
+
+
+def test_back_to_the_type_window_on_an_uncalibrated_frame_writes_nothing(rig):
+    server, _fleet, cookie, wall = rig
+    before = _fleet_fingerprint(server)
+    status, _headers, _ = _clear(server, cookie, wall)
+    assert status == 303 and _fleet_fingerprint(server) == before
+
+
+# --- the 13.3 inch type -----------------------------------------------------
+
+
+def test_the_portrait_type_shows_why_and_offers_nothing(rig):
+    server, fleet, cookie, _wall = rig
+    page = _frame_page(server, cookie, fleet.a1)
+    row = _row(page)
+    assert row.attrs["data-frame-window"] == "whole"
+    assert ("This frame type draws on the whole screen: there is no window to calibrate."
+            in row.text())
+    assert "Change…" not in row.text()
+    assert _window_dialog(page, fleet.a1) is None
+
+
+@pytest.mark.parametrize("action", ["calibration-save", "calibration-clear"])
+def test_the_portrait_type_is_refused_and_nothing_is_written(rig, action):
+    server, fleet, cookie, _wall = rig
+    before = _fleet_fingerprint(server)
+    status, headers, _ = fx.post(
+        server, cookie, "/fleet/frames/%s/%s" % (fleet.a1, action), GOOD)
+    assert status == 303
+    assert "Nothing to calibrate" in _flash_page(server, cookie, headers, fleet.a1)
+    assert _fleet_fingerprint(server) == before
+
+
+@pytest.mark.parametrize("action", ["calibration-save", "calibration-clear"])
+@pytest.mark.parametrize("frame_id", ["d_ffffffff", "p_00000001", "x", ".."])
+def test_an_unknown_or_malformed_frame_leads_to_the_not_found_flash(rig, action, frame_id):
+    server, _fleet, cookie, _wall = rig
+    before = _fleet_fingerprint(server)
+    status, headers, _ = fx.post(
+        server, cookie, "/fleet/frames/%s/%s" % (frame_id, action), GOOD)
+    assert status in (303, 404)
+    if status == 303:
+        assert "Frame not found" in fx.get(
+            server, cookie + "; " + headers["Set-Cookie"].split(";")[0], "/fleet")[2]
     assert _fleet_fingerprint(server) == before
