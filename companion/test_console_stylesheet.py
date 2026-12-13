@@ -22,7 +22,7 @@ _SCOPE_FORM = re.compile(
     r"^" + THEME_PREFIX + r"\." + SCOPE + r"(?![\w-])"
     r"|^\.dashboard-shell\." + SCOPE + r"(?![\w-])"
     r"|^html(?:\[data-ui-theme=\"dark\"\]|:not\(\[data-ui-theme=\"light\"\]\))?"
-    r":has\(\.dashboard-shell\." + SCOPE + r"\)(?: |$)")
+    r":has\(\.dashboard-shell\." + SCOPE + r"\)(?: |$|:has\()")
 _MIN_WIDTH = re.compile(r"\(min-width:\s*([\d.]+)(px|rem)\)")
 FLOOR_PX = 960
 
@@ -38,17 +38,59 @@ def _sheet(server, route):
     return body.decode("utf-8")
 
 
+PHONE_ROUTE = "/static/style-console-phone.css"
+
+
 def _console_routes():
+    """The two desktop Console sheets."""
     return [route for route in static_files.AREA_STYLE_ROUTES
-            if route.startswith("/static/style-console")]
+            if route.startswith("/static/style-console") and route != PHONE_ROUTE]
+
+
+def _all_console_routes():
+    return _console_routes() + [PHONE_ROUTE]
+
+
+_MAX_WIDTH = re.compile(r"\(max-width:\s*([\d.]+)(px|rem)\)")
+PHONE_CEILING_PX = 959.98
+
+
+def _query_is_screen_phone(query):
+    """True when one comma-separated media query names `screen` and a max-width below 960px."""
+    if "screen" not in query.split():
+        return False
+    widths = [float(n) * (16 if unit == "rem" else 1) for n, unit in _MAX_WIDTH.findall(query)]
+    return bool(widths) and max(widths) <= PHONE_CEILING_PX
+
+
+def _is_screen_phone(at_rule):
+    if not at_rule.startswith("@media"):
+        return False
+    queries = [q.strip() for q in at_rule[len("@media"):].split(",")]
+    return all(_query_is_screen_phone(q) for q in queries)
+
+
+def phone_scope_offenders(css_text):
+    """The selectors outside the scope and the painting rules outside a screen query that ends
+    below 960px: the phone sheet must never reach a desktop width."""
+    unscoped, wrong_media = [], []
+    for rule in css_rules(css_text):
+        unscoped += [s for s in rule.selectors if not _SCOPE_FORM.match(s)]
+        paints = any(not prop.startswith("--") for prop, _value in rule.declarations)
+        if paints and not any(_is_screen_phone(a) for a in rule.at_rules):
+            wrong_media.append((rule.selectors, rule.at_rules))
+    return unscoped, wrong_media
 
 
 def _query_is_screen_desktop(query):
-    """True when one comma-separated media query names `screen` and a min-width of 960px+."""
+    """True when one comma-separated media query names `screen` and either a min-width of 960px+
+    or no width at all (a rule shared by the desktop and the phone Console)."""
     if "screen" not in query.split():
         return False
     widths = [float(n) * (16 if unit == "rem" else 1) for n, unit in _MIN_WIDTH.findall(query)]
-    return bool(widths) and max(widths) >= FLOOR_PX
+    if widths:
+        return max(widths) >= FLOOR_PX
+    return not _MAX_WIDTH.search(query)
 
 
 def _is_screen_desktop(at_rule):
@@ -67,6 +109,29 @@ def scope_offenders(css_text):
         if paints and not any(_is_screen_desktop(a) for a in rule.at_rules):
             wrong_media.append((rule.selectors, rule.at_rules))
     return unscoped, wrong_media
+
+
+def test_the_phone_sheet_is_registered_and_served(_module_server):
+    assert static_files.AREA_STYLE_NAMES[-1] == "console-phone"
+    assert css_rules(_sheet(_module_server, PHONE_ROUTE))
+
+
+def test_every_phone_rule_is_scoped_and_ends_below_960px(_module_server):
+    unscoped, wrong_media = phone_scope_offenders(_sheet(_module_server, PHONE_ROUTE))
+    assert not unscoped, "selectors outside the scope: %r" % (unscoped,)
+    assert not wrong_media, "painting rules outside a screen query below 960px: %r" % (
+        wrong_media,)
+
+
+def test_the_phone_guard_reports_a_rule_that_reaches_a_desktop_width():
+    bad = (" @media screen and (max-width: 959.98px) { .dashboard-shell--console .a { top: 0; } }"
+           " @media screen and (max-width: 1200px) { .dashboard-shell--console .b { top: 0; } }"
+           " @media screen and (min-width: 960px) { .dashboard-shell--console .c { top: 0; } }"
+           " .dashboard-shell--console .d { top: 0; }")
+    _unscoped, wrong_media = phone_scope_offenders(bad)
+    assert [list(selectors) for selectors, _at in wrong_media] == [
+        [".dashboard-shell--console .b"], [".dashboard-shell--console .c"],
+        [".dashboard-shell--console .d"]]
 
 
 def test_the_console_sheet_is_registered_and_served(_module_server):
@@ -96,7 +161,7 @@ def test_the_scope_guard_reports_an_unscoped_rule_and_a_rule_outside_the_media()
 
 def test_no_other_sheet_names_the_console_scope(_module_server):
     other = ["/static/style.css"] + [
-        route for route in static_files.AREA_STYLE_ROUTES if route not in _console_routes()]
+        route for route in static_files.AREA_STYLE_ROUTES if route not in _all_console_routes()]
     offenders = []
     for route in other:
         for rule in css_rules(_sheet(_module_server, route)):

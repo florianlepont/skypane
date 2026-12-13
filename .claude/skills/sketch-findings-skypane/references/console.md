@@ -35,6 +35,27 @@ is the one place its rules are written; the page that shows every variant in the
   user-agent `hidden` rule), so a phone and a personal page render as if it were absent and the phone comparison
   leaves it out. The builders are in `companion/ui/console_only.py`. Shared markup is restyled, not changed.
 
+## Phone
+
+Below 960px a Console page takes the flat look of the desktop Console. The one sheet that draws it is
+`companion/static/style-console-phone.css`, linked after the two desktop Console sheets on Console pages only. Every rule is
+scoped to `dashboard-shell--console` and sits in a `screen` media query that ends at 959.98px, so the desktop sheets and
+every personal page are untouched by construction; the tokens are the desktop's. The floating navigation pill (Fleet,
+Users, Editor, System, More) stays.
+
+- **One page colour, no card, no shadow, no blur**, and the same type scale as the desktop (title 19px, text 14px, caption 13px).
+- **Rows are 44px**, so the row is the touch target; every second row of a list or section is on `--console-zebra`.
+- **Section and group headings** use the sub-heading voice (13px bold uppercase, 0.05em tracking).
+- **Shared with the desktop.** The rules of the Fleet page and a frame's page that do not depend on the width (flat groups,
+  tiles drawn as rows, one-line settings) are in a plain `screen` query in `companion/static/style-console.css`, so a phone reads them too;
+  the phone sheet only changes what a phone needs differently: 44px rows and controls, the key column at 8rem, a setting
+  stacked (key and short description, then the stepper under it), the last-contact readings one under the other.
+- **A frame's page** is its six sections stacked (Identity, State, Settings, Access, Frame, Diagnostics) with no anchor
+  strip and no tabs; a section the server names after a save is scrolled to. The choice chips of the wake interval are
+  not drawn, the stepper and its field are enough.
+- Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron) and a frame's
+  page. The other pages follow in their own changes.
+
 ## Rules that never bend
 
 - No shadow and no blur anywhere in the scope, a dialog backdrop included, and one flat page colour.

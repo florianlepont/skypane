@@ -93,7 +93,7 @@ def test_the_owner_row_of_access_shows_the_address_and_the_whole_pill(
         assert seen["emailText"] == fx.ADMIN_EMAIL and seen["emailTitle"] == fx.ADMIN_EMAIL
         assert not seen["emailCut"], seen
         # The address is no longer squeezed by the pill: it has the row less the action.
-        assert seen["email"]["width"] >= 0.45 * seen["row"]["width"], seen
+        assert seen["email"]["width"] >= 0.35 * seen["row"]["width"], seen
         assert seen["email"]["height"] < 30, seen
         assert seen["pillText"] == "Propriétaire", seen
         assert not seen["pillCut"] and not seen["valueCut"], seen

@@ -433,10 +433,15 @@ def test_the_wake_tile_meets_its_floors_at_360px_in_both_themes(new_context, ser
                 "    getComputedStyle(document.querySelector(s)).getPropertyValue(p).trim();"
                 "  return {caption: read(sels.caption, 'color'),"
                 "          surface: read(sels.tile, 'background-color'),"
-                "          canvas: getComputedStyle(document.body).backgroundColor};"
+                "          canvas: [document.body, document.documentElement].map("
+                "            e => getComputedStyle(e).backgroundColor)"
+                "            .find(c => c !== 'rgba(0, 0, 0, 0)') || 'rgba(0, 0, 0, 0)'};"
                 "}", {"caption": WAKE_CAPTION_SEL, "tile": ".fleet-tile--control"})
         light, dark = paints["light"], paints["dark"]
-        for key in ("caption", "surface"):
+        # The Console's row is flat (no surface of its own, on a phone too): the ground it sits on
+        # is what has to invert then.
+        flat = light["surface"] == dark["surface"] == "rgba(0, 0, 0, 0)"
+        for key in ("caption", "canvas" if flat else "surface"):
             if light[key] == dark[key]:
                 raise AssertionError(
                     "the tile's %s paints identically in both themes (%r) — a token that does "

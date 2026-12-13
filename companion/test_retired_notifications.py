@@ -57,7 +57,8 @@ def test_device_page_has_no_push_alert_card(app_server_in_process, lang, send_te
     assert "Push topic URL" not in rendered
     assert send_test_text not in rendered
     assert led_caption in rendered
-    assert "phone" not in rendered
+    # The stylesheet name console-phone is not push wording.
+    assert "phone" not in rendered.replace("console-phone", "")
     assert config_page.QUICK_LED_STATE_ID in rendered
 
 
