@@ -5,6 +5,7 @@ directories seeded through the shared two-device fixture.
 """
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -14,8 +15,10 @@ import pytest
 from skypane_test_support import REPO_ROOT, child_env
 from skypane_two_device_fleet import seed_two_device_fleet, sim_hardware_env
 
-from companion import device_scope, routes
-from server import device_dirs, fleet_db, hardware, history_db, poll_cycle
+from companion import access, device_scope, routes
+from server import (
+    device_dirs, fleet_db, frame_calibration, frame_window, hardware, history_db,
+    poll_cycle)
 
 
 @pytest.fixture
@@ -280,6 +283,100 @@ def test_profile_for_reads_the_row_hardware_type_and_falls_back(fleet):
         assert device_scope.profile_for(device).key in (
             device.hardware_type, hardware.LEGACY_KEY)
     assert device_scope.profile_for(None).key == hardware.LEGACY_KEY
+
+
+def _write_window(state_dir, mac, margins=None, raw=None):
+    conn = fleet_db.connect(state_dir)
+    try:
+        if raw is not None:
+            fleet_db.meta_set(conn, frame_calibration.WINDOW_META_PREFIX + mac, raw)
+        else:
+            frame_calibration.save_margins(
+                conn, fleet_db.AuditActor(None, "test", "127.0.0.1"), mac,
+                frame_window.Margins(*margins))
+    finally:
+        conn.close()
+
+
+class TestMargins:
+    MARGINS = (40, 20, 44, 6)
+
+    def test_a_calibrated_frame_carries_four_integers_and_no_mac(self, fleet):
+        state_dir, seeded = fleet
+        _write_window(state_dir, seeded.landscape.mac, self.MARGINS)
+        with sim_hardware_env():
+            device = device_scope.find_device(state_dir, seeded.landscape.id)
+            listed = {d.id: d for d in device_scope.load_devices(state_dir)}
+        assert device.margins == self.MARGINS
+        assert listed[seeded.landscape.id].margins == self.MARGINS
+        assert listed[seeded.dev_a.id].margins is None
+        assert device_scope.Device._fields == (
+            "id", "name", "hardware_type", "state_path", "state_dir", "owner_user_id",
+            "margins")
+        for frame in listed.values():
+            for value in frame:
+                assert value != seeded.landscape.mac
+                assert not isinstance(value, str) or seeded.landscape.mac not in value
+
+    def test_every_loader_carries_the_margins(self, fleet):
+        state_dir, seeded = fleet
+        _write_window(state_dir, seeded.landscape.mac, self.MARGINS)
+        owner = device_scope.find_device(state_dir, seeded.landscape.id).owner_user_id
+        principal = access.Principal("user", owner, "owner@example.com", access.USER)
+        with sim_hardware_env():
+            visible = device_scope.load_devices_for(state_dir, principal)
+            personal = device_scope.personal_frames_for(state_dir, principal)
+        for frames in (visible, personal):
+            assert [d.margins for d in frames if d.id == seeded.landscape.id] == [self.MARGINS]
+            assert all(d.margins is None for d in frames if d.id != seeded.landscape.id)
+
+    def test_profile_for_resolves_the_frames_window(self, fleet):
+        state_dir, seeded = fleet
+        _write_window(state_dir, seeded.landscape.mac, self.MARGINS)
+        with sim_hardware_env():
+            device = device_scope.find_device(state_dir, seeded.landscape.id)
+            profile = device_scope.profile_for(device)
+            plain = device_scope.profile_for(
+                device_scope.find_device(state_dir, seeded.dev_a.id))
+        registry = hardware.REGISTRY[hardware.SIM_LANDSCAPE_KEY]
+        window = profile.visible_window
+        assert (window.x, window.y, window.width, window.height) == (40, 20, 716, 454)
+        assert profile.key == registry.key and registry.visible_window is None
+        assert plain is hardware.REGISTRY[hardware.SIM_CLONE_KEY]
+
+    def test_a_garbled_value_reads_as_no_margins_and_the_type_profile(self, fleet):
+        state_dir, seeded = fleet
+        for raw in ("garbage", "{}", '{"left":-1,"top":0,"right":0,"bottom":0}',
+                    '{"left":9999,"top":0,"right":0,"bottom":0}', "[1,2,3,4]"):
+            _write_window(state_dir, seeded.landscape.mac, raw=raw)
+            with sim_hardware_env():
+                device = device_scope.find_device(state_dir, seeded.landscape.id)
+                profile = device_scope.profile_for(device)
+            assert device.margins is None, raw
+            assert profile is hardware.REGISTRY[hardware.SIM_LANDSCAPE_KEY]
+
+    def test_margins_a_type_cannot_take_leave_its_profile_alone(self, fleet):
+        state_dir, seeded = fleet
+        with sim_hardware_env():
+            device = device_scope.find_device(state_dir, seeded.dev_a.id)
+            stray = device._replace(margins=frame_window.Margins(1, 2, 3, 4))
+            assert device_scope.profile_for(stray) is device_scope.profile_for(device)
+        assert device_scope.profile_for(
+            device._replace(margins="not margins")) is hardware.REGISTRY[hardware.LEGACY_KEY]
+
+    def test_a_failed_margins_read_keeps_every_frame(self, fleet, monkeypatch):
+        state_dir, seeded = fleet
+        _write_window(state_dir, seeded.landscape.mac, self.MARGINS)
+
+        def fail(conn, now):
+            raise sqlite3.OperationalError("no such table")
+
+        monkeypatch.setattr(frame_calibration, "fleet_windows", fail)
+        with sim_hardware_env():
+            devices = device_scope.load_devices(state_dir)
+        assert {d.id for d in devices} == {
+            seeded.live.id, seeded.dev_a.id, seeded.dev_b.id, seeded.landscape.id}
+        assert all(d.margins is None for d in devices)
 
 
 class TestMigratedFrameIsTheDefaultDevice:

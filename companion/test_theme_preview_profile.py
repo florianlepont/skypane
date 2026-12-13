@@ -351,3 +351,23 @@ def test_gallery_route_serves_a_frame_with_a_mat_window_cut_to_the_window(
         server.url("/gallery/2026-11-27T07-00-00Z.png"), cookie=session)
     assert status == 200
     assert _size(body) == (window.width, window.height)
+
+
+def test_gallery_images_are_cut_with_the_frames_current_window(make_app_server):
+    """an image archived under older margins is cut with the margins now stored"""
+    app = _fleet_app(make_app_server)
+    device = app.fleet.landscape
+    gallery = os.path.join(device.state_dir, "gallery")
+    os.makedirs(gallery, exist_ok=True)
+    name = "2026-11-27T07-00-00Z.png"
+    with open(os.path.join(gallery, name), "wb") as fh:
+        fh.write(_panel_png((800, 480)))
+    path = "/devices/%s/gallery/%s" % (device.id, name)
+    status, body = _png(app, path)
+    assert status == 200 and _size(body) == (800, 480)
+    _save_margins(app, device, (40, 20, 44, 6))
+    status, body = _png(app, path)
+    assert status == 200 and _size(body) == (716, 454)
+    _save_margins(app, device, (10, 10, 10, 10))
+    status, body = _png(app, path)
+    assert status == 200 and _size(body) == (780, 460)
