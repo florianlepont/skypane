@@ -74,6 +74,13 @@ MESSAGES = {
     "frame_calibration.started_title": "Écran de calibrage demandé",
     "frame_calibration.started":
         "{frame} affiche l’écran de calibrage à son prochain réveil.",
+    "frame_calibration.refused_screen_title": "Écran de calibrage non affiché",
+    "frame_calibration.refused_off":
+        "Le cadre est éteint\u00a0: allumez-le pour afficher l’écran de calibrage.",
+    "frame_calibration.refused_quiet":
+        "Le cadre est en heures calmes\u00a0: réessayez après.",
+    "frame_calibration.refused_battery":
+        "La batterie du cadre est vide\u00a0: rechargez-la d’abord.",
     "frame_calibration.finished_title": "Écran de calibrage terminé",
     "frame_calibration.finished":
         "{frame} revient à son écran normal en moins d’une minute.",

@@ -5,6 +5,7 @@ the audit line, and the gates (administrator only, anti-forgery token, closed fi
 """
 import html
 import json
+import os
 import re
 import time
 
@@ -15,7 +16,7 @@ import provisioned_fleet as pf
 from companion import auth, device_scope, prefs
 from companion_app_server import http_request
 from companion_markup import parse_html
-from server import device_dirs, fleet_db, frame_calibration, frame_window, hardware
+from server import device_config, device_dirs, fleet_db, frame_calibration, frame_window, hardware, poll_cycle
 
 SECOND_ON = {hardware.SECOND_ENV_VAR: "1"}
 WALL_MAC = "aa:bb:cc:00:00:11"
@@ -412,7 +413,8 @@ def _finish(server, cookie, frame_id, **form):
 
 
 def _screen_row(page):
-    return parse_html(page).select_one("li[data-frame-calibration]")
+    found = parse_html(page).select("li[data-frame-calibration]")
+    return found[0] if found else None
 
 
 def _screen_dialog(page, frame_id):
@@ -549,4 +551,86 @@ def test_a_field_on_the_start_or_finish_request_refuses_it(rig, action):
         server, cookie, "/fleet/frames/%s/%s" % (wall, action), {"left": "1"})
     assert status == 303
     assert "Screen window not changed" in _flash_page(server, cookie, headers, wall)
+    assert _fleet_fingerprint(server) == before
+
+
+# --- a frame the poll holds, the portrait type, an unknown frame ------------
+
+_NOON_UTC = 1_790_510_400.0
+HOLD_SENTENCES = {
+    "display_off": (
+        "The frame is switched off: switch it on to show the calibration screen.",
+        "Le cadre est éteint\u00a0: allumez-le pour afficher l’écran de calibrage."),
+    "quiet_hours": (
+        "The frame is in quiet hours: try again after them.",
+        "Le cadre est en heures calmes\u00a0: réessayez après."),
+    "battery_empty": (
+        "The frame's battery is empty: charge it first.",
+        "La batterie du cadre est vide\u00a0: rechargez-la d’abord."),
+}
+
+
+def _hold(server, frame_id, kind, monkeypatch):
+    monkeypatch.setattr(poll_cycle, "now_s", lambda: _NOON_UTC)
+    state_dir = device_dirs.resolve_state_dir(server.state_dir, "devices/" + frame_id)
+    if kind == "battery_empty":
+        with open(os.path.join(state_dir, "battery_state.json"), "w", encoding="utf-8") as fh:
+            json.dump({"battery_mv": 3000}, fh)
+    elif kind == "display_off":
+        device_config.save_device_config(state_dir, display_enabled=False)
+    else:
+        device_config.save_device_config(
+            state_dir, quiet_hours_enabled=True, quiet_hours_start="00:00",
+            quiet_hours_end="23:59")
+    assert poll_cycle.peek_hold(state_dir, _NOON_UTC) == kind
+
+
+@pytest.mark.parametrize("kind", sorted(HOLD_SENTENCES))
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_a_held_frame_is_refused_with_the_reason_and_nothing_is_stored(
+        rig, monkeypatch, kind, lang):
+    server, _fleet, cookie, wall = rig
+    _hold(server, wall, kind, monkeypatch)
+    before = _fleet_fingerprint(server)
+    french = "%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang)
+    status, headers, _ = _start(server, french, wall)
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    cookies = [value.split(";")[0] for key, value in headers.items()
+               if key.lower() == "set-cookie" and value.startswith("sp_flash=")]
+    page = fx.get(server, french + "; " + cookies[0], "/fleet?frame=%s" % wall)[2]
+    assert html.unescape(HOLD_SENTENCES[kind][lang == "fr"]) in html.unescape(page)
+    assert _mode(server).state == frame_calibration.MODE_OFF
+    assert _fleet_fingerprint(server) == before
+
+
+def test_a_frame_that_is_not_held_is_asked_for_the_screen(rig, monkeypatch):
+    server, _fleet, cookie, wall = rig
+    monkeypatch.setattr(poll_cycle, "now_s", lambda: _NOON_UTC)
+    assert _start(server, cookie, wall)[0] == 303
+    assert _mode(server).state == frame_calibration.MODE_REQUESTED
+
+
+def test_the_portrait_type_has_no_calibration_screen_row_and_is_refused(rig):
+    server, fleet, cookie, _wall = rig
+    page = _frame_page(server, cookie, fleet.a1)
+    assert _screen_row(page) is None and _screen_dialog(page, fleet.a1) is None
+    before = _fleet_fingerprint(server)
+    for action in (_start, _finish):
+        status, headers, _ = action(server, cookie, fleet.a1)
+        assert status == 303
+        assert "Nothing to calibrate" in _flash_page(server, cookie, headers, fleet.a1)
+    assert _fleet_fingerprint(server) == before
+
+
+@pytest.mark.parametrize("action", ["calibration-start", "calibration-finish"])
+@pytest.mark.parametrize("frame_id", ["d_ffffffff", "p_00000001", "x", ".."])
+def test_an_unknown_or_malformed_frame_is_not_asked_for_the_screen(rig, action, frame_id):
+    server, _fleet, cookie, _wall = rig
+    before = _fleet_fingerprint(server)
+    status, headers, _ = fx.post(
+        server, cookie, "/fleet/frames/%s/%s" % (frame_id, action), {})
+    assert status in (303, 404)
+    if status == 303:
+        assert "Frame not found" in fx.get(
+            server, cookie + "; " + headers["Set-Cookie"].split(";")[0], "/fleet")[2]
     assert _fleet_fingerprint(server) == before

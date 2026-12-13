@@ -10,6 +10,8 @@ Security invariants:
 - A request carries exactly the four count fields (the start and finish routes none) and
   the anti-forgery field; any other or repeated field refuses the whole request and
   nothing is written.
+- The calibration screen is never asked for on a frame the poll holds (display off, quiet
+  hours, empty battery): it would not be woken for it, so nothing is stored.
 - Each count is read as a plain decimal integer and the four are validated together
   by the one resolver before anything is stored; the stored change and its audit line
   are written in one transaction.
@@ -20,7 +22,7 @@ from companion import audit, i18n, route_types
 from companion.console import flash as console_flash
 from companion.console import lifecycle as console_lifecycle
 from companion.pages import frame_calibration as page
-from server import device_dirs, fleet_db, frame_calibration, frame_window
+from server import device_dirs, fleet_db, frame_calibration, frame_window, poll_cycle
 
 FLEET_PATH = "/fleet"
 FLASH_SAVED = "calibration.saved"
@@ -29,6 +31,12 @@ FLASH_WHOLE_SCREEN = "calibration.whole_screen"
 FLASH_REFUSED = "calibration.refused"
 FLASH_STARTED = "calibration.started"
 FLASH_FINISHED = "calibration.finished"
+# The hold the poll would put the frame in (poll_cycle.peek_hold) and the refusal it earns.
+_HOLD_REFUSALS = {
+    "display_off": "calibration.refused_off",
+    "quiet_hours": "calibration.refused_quiet",
+    "battery_empty": "calibration.refused_battery",
+}
 
 # The fields a request may carry, besides the anti-forgery token (the name of the field
 # `companion.routes` reads; this module cannot import that one).
@@ -68,6 +76,21 @@ console_flash.register_flash(
     i18n.msg(
         "frame_calibration.finished",
         "{frame} goes back to its normal screen within a minute."))
+_REFUSED_SCREEN_TITLE = i18n.msg(
+    "frame_calibration.refused_screen_title", "Calibration screen not shown")
+console_flash.register_flash(
+    "calibration.refused_off", "error", _REFUSED_SCREEN_TITLE,
+    i18n.msg(
+        "frame_calibration.refused_off",
+        "The frame is switched off: switch it on to show the calibration screen."))
+console_flash.register_flash(
+    "calibration.refused_quiet", "error", _REFUSED_SCREEN_TITLE,
+    i18n.msg(
+        "frame_calibration.refused_quiet", "The frame is in quiet hours: try again after them."))
+console_flash.register_flash(
+    "calibration.refused_battery", "error", _REFUSED_SCREEN_TITLE,
+    i18n.msg(
+        "frame_calibration.refused_battery", "The frame's battery is empty: charge it first."))
 
 
 def _frame_path(device_id):
@@ -181,6 +204,17 @@ def handle_clear(h, m):
     return _flash(h, FLASH_CLEARED, device_id, label)
 
 
+def _hold_refusal(root, row):
+    """The flash key that refuses the screen for a frame the poll holds right now, or
+    None when it would be woken for it. A frame whose directory cannot be resolved gets
+    the plain refusal: nothing is stored for it."""
+    try:
+        state_dir = device_dirs.resolve_state_dir(root, str(row["state_path"]))
+    except ValueError:
+        return FLASH_REFUSED
+    return _HOLD_REFUSALS.get(poll_cycle.peek_hold(state_dir))
+
+
 def handle_start(h, m):
     device_id = m.captured
     if not _request_is_closed(h, ()):
@@ -193,6 +227,9 @@ def handle_start(h, m):
             return _not_found(h)
         if not page.type_takes_window(row["hardware_type"]):
             return _flash(h, FLASH_WHOLE_SCREEN, device_id)
+        refusal = _hold_refusal(h.args.state_dir, row)
+        if refusal is not None:
+            return _flash(h, refusal, device_id)
         started = frame_calibration.start_calibration(conn, str(row["mac"]), int(time.time()))
         label = console_lifecycle._frame_label(row)
     finally:
