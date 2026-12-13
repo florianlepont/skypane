@@ -393,4 +393,10 @@
   .dashboard-shell--console .airlines-row > .airlines-cell--art:has(.airlines-ask) {
     padding: 0;
   }
+
+  /* Expand all and the More filters tab keep the full 44px hit area. */
+  .dashboard-shell--console .airlines-expand-all__button,
+  .dashboard-shell--console .filter-more__toggle {
+    min-height: var(--console-hit);
+  }
 }
