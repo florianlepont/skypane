@@ -38,8 +38,9 @@ EXPECTED = {side: str(count) for side, count in zip(SIDES, PHOTO_MARGINS)}
 FLAGGED_TOP = dict(scale=0.7, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
 # A photo the reader cannot read any ruler of.
 UNREADABLE = dict(scale=0.5, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
-# A photo whose reading comes back with a side that is not a number.
-NOT_A_NUMBER = dict(scale=0.5, seed=2, tilt_y=-2.0, roll=1.0, noise=3.0)
+# A small, noisy white-mat photo: whether the reader refuses it or reads it differs by
+# platform, so a test over it asserts what holds either way.
+NOISY_SMALL = dict(scale=0.5, seed=2, tilt_y=-2.0, roll=1.0, noise=3.0)
 MAX_BODY_BYTES = 400
 CHECK_ID = "%s-%s-photo-check"
 
@@ -47,6 +48,31 @@ CHECK_ID = "%s-%s-photo-check"
 def _photo_file(photo, name=None):
     suffix = "jpg" if photo.mime == fixtures.JPEG_MIME else "png"
     return {"name": name or "frame." + suffix, "mimeType": photo.mime, "buffer": photo.data}
+
+
+# A reader module that reports a reading with one side that is not a number, to check the form's
+# own guard without depending on what a real photo makes the reader compute.
+NOT_A_NUMBER_READER = """
+export const CONFIDENCE_THRESHOLD = 0.6;
+export function readCalibration() {
+  return {
+    ok: true, residual: 0.1,
+    margins: {left: 10, top: NaN, right: 10, bottom: 10},
+    confidence: {left: 0.9, top: NaN, right: 0.9, bottom: 0.9},
+  };
+}
+"""
+READER_ROUTE = "**/static/frame-prep/calibration-photo.js"
+
+
+def stubbed_new_context(new_context):
+    """`new_context` whose every context serves NOT_A_NUMBER_READER as the photo reader."""
+    def make(**options):
+        context = new_context(**options)
+        context.route(READER_ROUTE, lambda route: route.fulfill(
+            status=200, content_type="text/javascript", body=NOT_A_NUMBER_READER))
+        return context
+    return make
 
 
 def _good_photo():
@@ -171,14 +197,12 @@ def _photo_cases():
     over_limit = fixtures.synthetic_photo((10, 105, 10, 10), scale=0.7)
     tilted = fixtures.synthetic_photo((10, 20, 10, 10), scale=0.7, mat="black", tilt_x=25.0)
     unreadable = fixtures.synthetic_photo(PHOTO_MARGINS, **UNREADABLE)
-    not_a_number = fixtures.synthetic_photo(PHOTO_MARGINS, **NOT_A_NUMBER)
     good = _good_photo()
     return [
         ("marks", _photo_file(marks), "marks"),
         ("over-limit", _photo_file(over_limit), "marks"),
         ("tilted", _photo_file(tilted), "tilted"),
         ("unreadable", _photo_file(unreadable), "unreadable"),
-        ("not-a-number", _photo_file(not_a_number), "unreadable"),
         ("heic", {"name": "photo.heic", "mimeType": "image/heic", "buffer": good.data}, "format"),
         ("gif", {"name": "photo.gif", "mimeType": "image/gif", "buffer": good.data}, "format"),
         ("truncated", {"name": "photo.jpg", "mimeType": "image/jpeg",
@@ -221,6 +245,44 @@ def test_every_refusal_is_in_french_with_the_french_interface(new_context, rig, 
         _wait_for_status(page, wall)
         assert _text(page, wall) == _french(FRENCH_KEY[key])
         assert _values(page, wall) == TYPE_WINDOW
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_a_reading_with_a_side_that_is_not_a_number_is_refused_by_the_form(
+        new_context, rig, lang):
+    wall = rig.seed.wall_id
+    expected = ENGLISH["unreadable"] if lang == "en" else _french(FRENCH_KEY["unreadable"])
+    with console_page(
+            stubbed_new_context(new_context), rig.server, _frame_path(wall), WIDE,
+            lang=lang) as page:
+        _open_dialog(page, wall)
+        _fill(page, wall, {"left": "11", "top": "22", "right": "33", "bottom": "44"})
+        wire = Wire(page)
+        _choose(page, wall, _photo_file(_good_photo()))
+        text = _wait_for_status(page, wall)
+        assert expected in " ".join(text.replace("\u00a0", " ").split()), text
+        assert _values(page, wall) == {
+            "left": "11", "top": "22", "right": "33", "bottom": "44"}
+        assert page.locator("#%s [id$=-photo-check]" % _dialog_id(wall)).count() == 0
+        assert [r for r in wire.requests if r[0] != "GET"] == []
+    assert _stored(rig.server) is None
+
+
+def test_a_noisy_small_photo_is_refused_or_read_into_counts_the_fields_accept(
+        new_context, rig):
+    wall = rig.seed.wall_id
+    photo = fixtures.synthetic_photo(PHOTO_MARGINS, **NOISY_SMALL)
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(photo))
+        text = _wait_for_status(page, wall)
+        if ENGLISH["unreadable"] in text:
+            assert _values(page, wall) == TYPE_WINDOW
+        else:
+            for side in SIDES:
+                field = page.locator("#%s-%s" % (_dialog_id(wall), side))
+                value = int(field.input_value())
+                assert int(field.get_attribute("min")) <= value <= int(field.get_attribute("max"))
 
 
 def test_a_format_that_cannot_be_read_is_not_decoded(new_context, rig):
