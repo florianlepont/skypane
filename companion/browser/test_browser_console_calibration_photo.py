@@ -7,14 +7,17 @@ tests watch every request the page makes.
 
 The photos are synthetic (`calibration_photo_fixtures`): the repository holds no real photo.
 """
+import urllib.parse
+
 import pytest
 
 import calibration_photo_fixtures as fixtures
 from companion.browser.test_browser_console_calibration_helpers import (
-    SIDES, TYPE_WINDOW, WIDE, calibration_rig, dialog_id as _dialog_id,
-    frame_path as _frame_path, open_dialog as _open_dialog, stored as _stored,
+    LANGS, SIDES, TYPE_WINDOW, WIDE, calibration_rig, dialog_id as _dialog_id,
+    fill as _fill, frame_path as _frame_path, open_dialog as _open_dialog, stored as _stored,
     field_values as _values)
 from companion.browser.test_browser_console_helpers import console_page
+from companion.i18n_fr import frame_calibration as french
 from server import frame_window
 
 pytestmark = pytest.mark.browser
@@ -27,7 +30,16 @@ def rig(app_server_in_process):
 
 
 PHOTO_MARGINS = (40, 20, 44, 6)
-TYPED = {"left": "12", "top": "34", "right": "56", "bottom": "7"}
+EXPECTED = {side: str(count) for side, count in zip(SIDES, PHOTO_MARGINS)}
+# A white mat in a small, slightly blurred photo: the reader gets every number right but is
+# unsure of the top one.
+FLAGGED_TOP = dict(scale=0.7, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
+# A photo the reader cannot read any ruler of.
+UNREADABLE = dict(scale=0.5, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
+# A photo whose reading comes back with a side that is not a number.
+NOT_A_NUMBER = dict(scale=0.5, seed=2, tilt_y=-2.0, roll=1.0, noise=3.0)
+MAX_BODY_BYTES = 400
+CHECK_ID = "%s-%s-photo-check"
 
 
 def _photo_file(photo, name=None):
@@ -55,6 +67,14 @@ class Wire:
 
     def since(self, mark):
         return self.requests[mark:]
+
+
+def _french(key):
+    return french.MESSAGES[key].replace("\u00a0", " ")
+
+
+def _text(page, frame_id):
+    return " ".join(_status(page, frame_id).inner_text().replace("\u00a0", " ").split())
 
 
 def _photo_input(page, frame_id):
@@ -123,3 +143,219 @@ def test_the_page_makes_no_request_between_choosing_the_photo_and_saving(new_con
         page.wait_for_timeout(300)
         assert wire.since(before) == []
         assert _photo_input(page, wall).input_value() == ""
+
+
+# --- what the page says, and what it leaves alone -------------------------------------------
+
+ENGLISH = {
+    "marks": "The four square marks were not found",
+    "tilted": "The photo is too slanted",
+    "unreadable": "The rulers could not be read",
+    "format": "This photo format cannot be read here: choose a JPEG or PNG photo",
+    "failed": "The photo could not be opened",
+}
+FRENCH_KEY = {
+    "marks": "frame_calibration.photo_marks",
+    "tilted": "frame_calibration.photo_tilted",
+    "unreadable": "frame_calibration.photo_unreadable",
+    "format": "frame_calibration.photo_format",
+    "failed": "frame_calibration.photo_failed",
+}
+
+
+def _photo_cases():
+    """(id, file, message key) for every kind of photo that is refused or cannot be opened."""
+    marks = fixtures.synthetic_photo((10, 120, 10, 10), scale=0.7)
+    over_limit = fixtures.synthetic_photo((10, 105, 10, 10), scale=0.7)
+    tilted = fixtures.synthetic_photo((10, 20, 10, 10), scale=0.7, mat="black", tilt_x=25.0)
+    unreadable = fixtures.synthetic_photo(PHOTO_MARGINS, **UNREADABLE)
+    not_a_number = fixtures.synthetic_photo(PHOTO_MARGINS, **NOT_A_NUMBER)
+    good = _good_photo()
+    return [
+        ("marks", _photo_file(marks), "marks"),
+        ("over-limit", _photo_file(over_limit), "marks"),
+        ("tilted", _photo_file(tilted), "tilted"),
+        ("unreadable", _photo_file(unreadable), "unreadable"),
+        ("not-a-number", _photo_file(not_a_number), "unreadable"),
+        ("heic", {"name": "photo.heic", "mimeType": "image/heic", "buffer": good.data}, "format"),
+        ("gif", {"name": "photo.gif", "mimeType": "image/gif", "buffer": good.data}, "format"),
+        ("truncated", {"name": "photo.jpg", "mimeType": "image/jpeg",
+                       "buffer": good.data[:120]}, "failed"),
+        ("not-an-image", {"name": "photo.png", "mimeType": "image/png",
+                          "buffer": b"this is not a picture"}, "failed"),
+    ]
+
+
+CASES = _photo_cases()
+CASE_IDS = [case[0] for case in CASES]
+
+
+@pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
+def test_a_photo_that_cannot_be_read_says_why_and_leaves_the_fields_as_they_were(
+        new_context, rig, case):
+    _, file, key = case
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _fill(page, wall, {"left": "11", "top": "22", "right": "33", "bottom": "44"})
+        wire = Wire(page)
+        _choose(page, wall, file)
+        text = _wait_for_status(page, wall)
+        assert ENGLISH[key] in text, text
+        assert _values(page, wall) == {
+            "left": "11", "top": "22", "right": "33", "bottom": "44"}
+        assert page.locator("#%s [id$=-photo-check]" % _dialog_id(wall)).count() == 0
+        assert [r for r in wire.requests if r[0] != "GET"] == []
+    assert _stored(rig.server) is None
+
+
+@pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
+def test_every_refusal_is_in_french_with_the_french_interface(new_context, rig, case):
+    _, file, key = case
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, lang="fr") as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, file)
+        _wait_for_status(page, wall)
+        assert _text(page, wall) == _french(FRENCH_KEY[key])
+        assert _values(page, wall) == TYPE_WINDOW
+
+
+def test_a_format_that_cannot_be_read_is_not_decoded(new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        page.evaluate(
+            "() => { window.decodeCalls = 0; const real = window.createImageBitmap;"
+            " window.createImageBitmap = (...args) => { window.decodeCalls += 1;"
+            " return real(...args); }; }")
+        _choose(page, wall, {
+            "name": "photo.heic", "mimeType": "image/heic", "buffer": _good_photo().data})
+        _wait_for_status(page, wall)
+        assert page.evaluate("() => window.decodeCalls") == 0
+        _choose(page, wall, _photo_file(_good_photo()))
+        _wait_for_status(page, wall, "rulers")
+        assert page.evaluate("() => window.decodeCalls") == 1
+
+
+def test_a_side_the_reader_was_unsure_of_is_marked_to_check_and_linked_to_its_message(
+        new_context, rig):
+    wall = rig.seed.wall_id
+    dialog = _dialog_id(wall)
+    photo = fixtures.synthetic_photo(PHOTO_MARGINS, **FLAGGED_TOP)
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(photo))
+        _wait_for_status(page, wall, "rulers")
+        assert _values(page, wall) == EXPECTED
+        for side in SIDES:
+            field = page.locator("#%s-%s" % (dialog, side))
+            note = page.locator("#" + CHECK_ID % (dialog, side))
+            if side == "top":
+                assert note.inner_text().startswith("Check this one on the rulers")
+                assert field.get_attribute("aria-describedby") == CHECK_ID % (dialog, side)
+            else:
+                assert note.count() == 0
+                assert field.get_attribute("aria-describedby") is None
+        # A later photo read with confidence on every side clears the mark.
+        _choose(page, wall, _photo_file(_good_photo()))
+        page.wait_for_function(
+            "id => !document.getElementById(id)", arg=CHECK_ID % (dialog, "top"))
+        assert page.locator("#%s [id$=-photo-check]" % dialog).count() == 0
+        assert page.locator("#%s-top" % dialog).get_attribute("aria-describedby") is None
+
+
+def test_a_flagged_side_is_said_in_french(new_context, rig):
+    wall = rig.seed.wall_id
+    dialog = _dialog_id(wall)
+    photo = fixtures.synthetic_photo(PHOTO_MARGINS, **FLAGGED_TOP)
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, lang="fr") as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(photo))
+        _wait_for_status(page, wall)
+        assert _text(page, wall) == _french("frame_calibration.photo_proposed")
+        note = page.locator("#" + CHECK_ID % (dialog, "top")).inner_text()
+        assert note.replace("\u00a0", " ") == _french("frame_calibration.photo_check_side")
+
+
+def test_the_photo_is_read_upright_whatever_orientation_tag_it_carries(new_context, rig):
+    wall = rig.seed.wall_id
+    turned = fixtures.synthetic_photo(
+        PHOTO_MARGINS, scale=0.8, mat="black", orientation_tag=True, seed=3)
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(turned))
+        _wait_for_status(page, wall, "rulers")
+        assert _values(page, wall) == EXPECTED
+
+
+def test_a_png_is_read_like_a_jpeg(new_context, rig):
+    wall = rig.seed.wall_id
+    png = fixtures.synthetic_photo(PHOTO_MARGINS, scale=0.8, mat="black", seed=3)
+    assert png.mime == fixtures.PNG_MIME
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(png))
+        _wait_for_status(page, wall, "rulers")
+        assert _values(page, wall) == EXPECTED
+
+
+def _post_fields(request):
+    return urllib.parse.parse_qs(request[2], keep_blank_values=True)
+
+
+def test_save_after_a_photo_posts_the_four_numbers_and_the_token_and_nothing_else(
+        new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        wire = Wire(page)
+        _open_dialog(page, wall)
+        token = page.locator("#%s input[type=hidden]" % _dialog_id(wall)).first.get_attribute(
+            "name")
+        _choose(page, wall, _photo_file(_good_photo()))
+        _wait_for_status(page, wall, "rulers")
+        _save(page, wall)
+        posts = [r for r in wire.requests if r[0] != "GET"]
+        assert len(posts) == 1, posts
+        assert set(_post_fields(posts[0])) == {"left", "top", "right", "bottom", token}
+        assert [r for r in wire.requests if len(r[2]) > MAX_BODY_BYTES] == []
+        assert all(r[0] in ("GET", "POST") for r in wire.requests)
+    assert _stored(rig.server) == frame_window.Margins(*PHOTO_MARGINS)
+
+
+def test_the_file_input_carries_no_name_and_no_form_can_hold_the_photo(new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        found = _photo_input(page, wall).evaluate(
+            "e => ({name: e.getAttribute('name'), accept: e.accept, type: e.type,"
+            " inForm: new FormData(e.form).has('')"
+            " || [...new FormData(e.form).values()].some(v => v instanceof File)})")
+        assert found == {"name": None, "accept": "image/jpeg,image/png", "type": "file",
+                         "inForm": False}
+
+
+def test_a_proposed_number_that_is_edited_before_saving_is_stored_as_edited(new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(_good_photo()))
+        _wait_for_status(page, wall, "rulers")
+        _fill(page, wall, {"left": "37", "top": "20", "right": "44", "bottom": "6"})
+        _save(page, wall)
+    assert _stored(rig.server) == frame_window.Margins(37, 20, 44, 6)
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_proposed_label_says_aid_and_check_on_the_rulers_in_both_languages(
+        new_context, rig, lang):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, lang=lang) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(_good_photo()))
+        _wait_for_status(page, wall)
+        expected = {
+            "en": "Proposed reading from the photo, an aid only: check each number against the "
+                  "rulers before saving.",
+            "fr": _french("frame_calibration.photo_proposed")}[lang]
+        assert _text(page, wall) == expected

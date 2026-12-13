@@ -34,7 +34,7 @@ const ACCEPTED_NAMES = /\.(jpe?g|png)$/i;
 const MAX_DECODED_SIDE = 4096;
 const MESSAGE_BY_REASON = {
   marks_not_found: "marks",
-  residual_too_large: "marks",
+  residual_too_large: "tilted",
   margin_over_limit: "marks",
   too_tilted: "tilted",
   unreadable_side: "unreadable",
@@ -103,6 +103,17 @@ function markToCheck(block, field) {
   field.setAttribute("aria-describedby", described.join(" "));
 }
 
+// True when the reading holds a whole count the field accepts for every side.
+function usable(fields, reading) {
+  return SIDES.every((side) => {
+    const count = reading.margins && reading.margins[side];
+    const field = fields[side];
+    const low = field.min === "" ? 0 : Number(field.min);
+    const high = field.max === "" ? Infinity : Number(field.max);
+    return Number.isInteger(count) && count >= low && count <= high;
+  });
+}
+
 function fill(block, fields, reading) {
   clearChecks(fields);
   for (const side of SIDES) {
@@ -110,7 +121,9 @@ function fill(block, fields, reading) {
     field.value = String(reading.margins[side]);
     field.dispatchEvent(new Event("input", {bubbles: true}));
     field.dispatchEvent(new Event("change", {bubbles: true}));
-    if (reading.confidence[side] < CONFIDENCE_THRESHOLD) markToCheck(block, field);
+    // Anything that is not a confident number (a missing or not-a-number confidence
+    // included) is shown as one to check.
+    if (!(reading.confidence[side] >= CONFIDENCE_THRESHOLD)) markToCheck(block, field);
   }
 }
 
@@ -129,14 +142,16 @@ async function handle(block, fields, file, status, isCurrent) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (!isCurrent()) return;
     const reading = readCalibration(pixels);
-    if (reading.ok) {
+    if (reading.ok && !usable(fields, reading)) {
+      sayInStatus(status, message(block, "unreadable"));
+    } else if (reading.ok) {
       fill(block, fields, reading);
       sayInStatus(status, message(block, "proposed"));
     } else {
       sayInStatus(status, message(block, MESSAGE_BY_REASON[reading.reason] || "failed"));
     }
   } catch (error) {
-    sayInStatus(status, message(block, "failed"));
+    if (isCurrent()) sayInStatus(status, message(block, "failed"));
   }
 }
 
