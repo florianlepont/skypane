@@ -694,7 +694,7 @@ this step shows it. It sits in the step list above the finished panel, so a fail
 panel appears when the step ends, is skipped or is confirmed. The markup is inert: the step starts `later` with no state
 attribute, and a script shows it (`data-step-state`, `aria-current`) and sets `data-selftest-state` on it:
 `waiting`, `running`, `passed`, `failed`, `not_reported`, `lost` or `skipped`. Each of the three check rows (Wi-Fi, Battery, Display,
-`div.prepare-check[data-check]` in a `dl.prepare-checks`) carries `data-verdict` (`pending`, `ok`, `failed` or `unknown`), a name with a
+`div.prepare-check[data-check]` in a `dl.prepare-checks`) carries `data-verdict` (`pending`, `ok`, `failed`, `confirmed` or `unknown`), a name with a
 line of detail under it (the network count and strongest signal, never a name; the voltage; the display's word and, when it failed,
 its reason) and, at the right, an icon and a word. Colour is never the only carrier: pending is a clock, ok a check, failed a cross,
 unknown an info circle, and every one has its word. The battery verdict reads "voltage plausible", never "detected" or "connected";
@@ -706,8 +706,8 @@ What each state shows (the script unhides these; the style chooses every look fr
 - `failed`: status line and rows with the failed ones in the error colour and a cross, the alert (`role="alert"`, the error
   tint), Run the self-test again (primary), Continue anyway and Skip (Skip is drawn quiet). A failed self-test is blocking; the frame
   stays registered. Continue anyway asks for each failed check by name: the sentence "Confirm each failed check to continue.", a
-  "Confirm: Battery" button in the place under each failed row (`dd[data-confirm-slot]`; once pressed it reads "Confirmed" with a
-  check), and Continue (disabled until every failed check is confirmed) with Back. A check that passed asks for nothing.
+  "Confirm: Battery" button in the place under each failed row (`dd[data-confirm-slot]`; once pressed the place empties and the row's
+  own status becomes `confirmed`: the word "Confirmed" with a check in the success colour, replacing "Failed"), and Continue (disabled until every failed check is confirmed) with Back. A check that passed asks for nothing.
 - `not_reported` (nothing came back): a grey note with an info icon, no rows, no verdict, never an alert and never the error colour.
   It is a status, not an alert: the sentence is true whatever the cause (the frame may have restarted, may not be fully connected,
   or its release may not report a self-test) and says the frame was prepared (or reset) all the same. Run the self-test again
