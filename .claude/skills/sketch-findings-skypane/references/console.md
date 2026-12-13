@@ -353,6 +353,8 @@ The page does not sample these; each is shown by the page that uses it, describe
   are behind it, and the critical row has no tile. The promotion history (Console only, last five promotions from the
   audit log: version, critical mark, who, replaced, stopped or current, when) closes the page. The action that clears
   the promotion is "Stop promotion": it undoes no install.
+- **Suggestion check.** The button that accepts an unidentified prefix's suggested name is a 30px square with the strong
+  edge and a 16px check (a 44px target under a coarse pointer), not the 44px filled round button of the personal pages.
 - **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).

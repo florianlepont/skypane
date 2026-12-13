@@ -677,6 +677,29 @@
     height: 16px;
   }
 
+  /* The suggestion's accept button is a compact square with the strong edge, like the picture buttons. */
+  .dashboard-shell--console .airlines-check {
+    position: relative;
+    width: var(--console-control-h);
+    min-width: var(--console-control-h);
+    height: var(--console-control-h);
+    min-height: var(--console-control-h);
+    border: 1px solid var(--console-line-strong);
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .airlines-check:hover,
+  .dashboard-shell--console .airlines-check:focus-visible {
+    background: var(--color-control-wash);
+  }
+
+  .dashboard-shell--console .airlines-check > svg {
+    width: 16px;
+    height: 16px;
+  }
+
   .dashboard-shell--console .airlines-missing__slot {
     width: 44px;
     height: 26px;
@@ -888,6 +911,7 @@
   /* The picture buttons own their ::after for the hover label, so the target is the ::before.
    * The ask button of a row sits under its drawn control the same way. */
   .dashboard-shell--console .airlines-subrow .airlines-act--icon::before,
+  .dashboard-shell--console .airlines-check::before,
   .dashboard-shell--console .airlines-ask .airlines-act--icon::before {
     content: "";
     position: absolute;
