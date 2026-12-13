@@ -5,16 +5,16 @@ current_phase: "74.1"
 current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
 current_plan: N/A
 status: executing
-stopped_at: Completed 74.2-08-PLAN.md
-last_updated: "2026-12-13T13:09:28.291Z"
+stopped_at: Completed 74.2-09-PLAN.md
+last_updated: "2026-12-13T13:53:42.817Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
-state_head: 6c8da2a50b88b8666005bc1d824b9dd23eaebdf8
+state_head: 7b2e11c53fcc0359125a64bc4b01cabb2dfc49e0
 progress:
   total_phases: 14
   completed_phases: 7
   total_plans: 116
-  completed_plans: 94
+  completed_plans: 95
 milestone_name: Ready to give
 ---
 
@@ -62,6 +62,7 @@ Progress: [█████░░░░░] 46%
 | Phase 74.2 P06 | 70min | 3 tasks | 16 files |
 | Phase 74.2 P07 | 75min | 3 tasks | 4 files |
 | Phase 74.2 P08 | 75min | 3 tasks | 17 files |
+| Phase 74.2 P09 | n/a | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,7 @@ Progress: [█████░░░░░] 46%
 - [Phase 74.2]: 74.2-06: a refused Console save re-renders the frame page (400) with the dialog open through FleetView.calibration; Back to the type's window is a second submit with formaction
 - [Phase 74.2]: Plan 07: the Screen window dialog's button row wraps (one Console rule) so the French Back to the type's window button stays inside the 400 px dialog; frame page with dialog not added to SWEPT_CONSOLE_ROUTES (generated frame id)
 - [Phase 74.2]: 74.2-08: the sample screen reuses the device-scoped frame preview route (no new route); the time left reads 'ends in N' via relative_future_text
+- [Phase 74.2]: Photo reader fits a step per ruler (two-strip unmixing), averages agreeing rulers, rounds ceil(edge-0.6), adds a fifth refusal reason margin_over_limit; confidence threshold 0.6; accuracy measured on synthetic photos only
 
 ### Pending Todos
 
@@ -112,6 +114,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-13T13:09:27.974Z
-Stopped at: Completed 74.2-08-PLAN.md
+Last session: 2026-12-13T13:53:42.507Z
+Stopped at: Completed 74.2-09-PLAN.md
 Resume file: None
