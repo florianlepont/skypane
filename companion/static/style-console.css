@@ -562,6 +562,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     padding: 0 var(--space-12);
   }
 
+  /* The Screen window dialog has up to three buttons, and the French "Back to the type's window" is
+   * wider than the room beside the other two: the row wraps instead of running out of the dialog. */
+  .dashboard-shell--console dialog.modal[id^="dlg-frame-window"] .modal__actions {
+    flex-wrap: wrap;
+  }
+
   /* The frame page. The title is the page title, its state line a caption, its two icon
    * buttons compact boxes. */
   .dashboard-shell--console .fleet-split__main .fleet-head__state {
