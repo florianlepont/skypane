@@ -954,10 +954,10 @@ def test_searching_filters_the_rows_from_the_form(new_context, rig):
         assert "No event matches" in page.locator("main").inner_text()
 
 
-def test_below_the_console_width_the_search_and_headings_stay_hidden(new_context, rig):
+def test_below_the_console_width_the_search_stays_hidden_and_the_day_headings_show(new_context, rig):
     with console_page(new_context, rig.server, "/audit", {"width": 700, "height": 900}, lang="en") as page:
         assert page.locator("#audit-search").is_hidden()
-        assert page.locator(".audit-day").first.is_hidden()
+        assert page.locator(".audit-day").first.is_visible()
 
 
 def test_the_selected_activity_chip_is_centred_in_its_track(new_context, rig):
