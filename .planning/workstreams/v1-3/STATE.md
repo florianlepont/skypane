@@ -5,16 +5,16 @@ current_phase: "74.1"
 current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
 current_plan: N/A
 status: executing
-stopped_at: Completed 74.2-13-PLAN.md
-last_updated: "2026-12-13T15:23:27.214Z"
+stopped_at: Completed 74.2-14-PLAN.md
+last_updated: "2026-12-13T15:56:55.898Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
-state_head: a9b733a746f4f8815d7bf1524ad40b1246ec47ff
+state_head: fc1e023618edbbcc0017d31d74afcc164dee9fd8
 progress:
   total_phases: 14
   completed_phases: 7
   total_plans: 116
-  completed_plans: 99
+  completed_plans: 100
 milestone_name: Ready to give
 ---
 
@@ -67,6 +67,7 @@ Progress: [█████░░░░░] 46%
 | Phase 74.2 P11 | 1h | 3 tasks | 8 files |
 | Phase 74.2 P12 | 75min | 3 tasks | 8 files |
 | Phase 74.2 P13 | 2h | 2 tasks | 12 files |
+| Phase 74.2 P14 | n/a | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -101,6 +102,7 @@ Progress: [█████░░░░░] 46%
 - [Phase 74.2]: 74.2-11: a save writes one frame.calibration audit line per call and ends the screen; the step controller posts save once, on leaving the step; the hold refusal applies to start only
 - [Phase 74.2]: Plan 12: Save is leaving the calibration step (one save post); Skip posts finish after any start in flight; the step model has no clock, the server's state route ends a screen
 - [Phase 74.2]: 74.2-13: the calibration step begins from settleSelfTest and its result callback shows the finished panel; no step markup or no label id shows the panel at once
+- [Phase 74.2]: 74.2-14: the photo reader attaches to the calibration step through a dynamic import and returns a detach function; the identity scan is scoped to the calibration routes and the step's element because the check and commit requests carry the address by design
 
 ### Pending Todos
 
@@ -122,6 +124,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-13T15:23:26.843Z
-Stopped at: Completed 74.2-13-PLAN.md
+Last session: 2026-12-13T15:56:55.574Z
+Stopped at: Completed 74.2-14-PLAN.md
 Resume file: None
