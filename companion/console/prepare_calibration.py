@@ -22,7 +22,8 @@ import uuid
 
 from companion import audit, route_types
 from companion.console import prepare
-from server import fleet_db, fleet_ops, frame_calibration, frame_window, hardware
+from server import (
+    device_dirs, fleet_db, fleet_ops, frame_calibration, frame_window, hardware, poll_cycle)
 
 CALIBRATION_PATH = prepare.PREPARE_PATH + "/calibration"
 CALIBRATION_PREFIX = CALIBRATION_PATH + "/"
@@ -40,6 +41,15 @@ THROTTLE = prepare.RefusalThrottle(
     prepare.GLOBAL_LIMIT, prepare.GLOBAL_LOCKOUT_S)
 
 _UNKNOWN_FRAME = {"error": "unknown_frame"}
+_UNAVAILABLE = {"error": "unavailable"}
+_WHOLE_SCREEN = {"error": "whole_screen"}
+# The hold the poll would put the frame in (poll_cycle.peek_hold) and the code it earns.
+_HOLD_CODES = {
+    "display_off": "held_off",
+    "quiet_hours": "held_quiet",
+    "battery_empty": "held_battery",
+}
+_MAX_DIGITS = 6
 
 
 class _Frame:
@@ -121,8 +131,26 @@ def _read_form(h):
     return label, action, form
 
 
-def _start(conn, frame, now):
-    frame_calibration.start_calibration(conn, frame.mac, now)
+def _hold_code(h, frame):
+    """The code that refuses the screen for a registered frame the poll holds right now,
+    or None. A pending frame has no state directory and is never held."""
+    if frame.state_path is None:
+        return None
+    state_dir = device_dirs.resolve_state_dir(h.args.state_dir, frame.state_path)
+    return _HOLD_CODES.get(poll_cycle.peek_hold(state_dir))
+
+
+def _start(conn, h, frame, now):
+    if not frame.takes_window():
+        return prepare.Answer(409, _WHOLE_SCREEN, True)
+    try:
+        held = _hold_code(h, frame)
+    except ValueError:
+        return prepare.Answer(503, _UNAVAILABLE)
+    if held is not None:
+        return prepare.Answer(409, {"error": held}, True)
+    if not frame_calibration.start_calibration(conn, frame.mac, now):
+        return prepare.Answer(409, _WHOLE_SCREEN, True)
     return prepare.Answer(200, _mode_payload(conn, frame, now))
 
 
@@ -131,11 +159,33 @@ def _finish(conn, frame, now):
     return prepare.Answer(200, _mode_payload(conn, frame, now))
 
 
-def _save(conn, h, frame, form, now):
-    margins = frame_window.Margins(*(int(form[side]) for side in SIDES))
-    with fleet_db.transaction(conn):
-        frame_calibration.save_margins(conn, audit.actor_for(h), frame.mac, margins)
-        frame_calibration.finish_calibration(conn, frame.mac)
+def _count(text):
+    """The integer `text` writes as plain decimal digits, or None."""
+    text = text.strip()
+    if not (text.isascii() and text.isdigit()) or len(text) > _MAX_DIGITS:
+        return None
+    return int(text)
+
+
+def _fields_refused(problems):
+    return prepare.Answer(
+        400, {"error": "invalid_fields", "fields": dict(problems)}, True)
+
+
+def _save(conn, h, frame, form):
+    if not frame.takes_window():
+        return prepare.Answer(409, _WHOLE_SCREEN, True)
+    counts = {side: _count(form.get(side, "")) for side in SIDES}
+    unread = [(side, frame_window.REASON_RANGE) for side, n in counts.items() if n is None]
+    if unread:
+        return _fields_refused(unread)
+    margins = frame_window.Margins(*(counts[side] for side in SIDES))
+    try:
+        with fleet_db.transaction(conn):
+            frame_calibration.save_margins(conn, audit.actor_for(h), frame.mac, margins)
+            frame_calibration.finish_calibration(conn, frame.mac)
+    except frame_calibration.MarginsRefused as refused:
+        return _fields_refused(refused.problems)
     return prepare.Answer(200, {
         "margins": _as_list(frame_calibration.margins_for(conn, frame.mac)),
         "mode": frame_calibration.MODE_OFF})
@@ -153,10 +203,10 @@ def _action_answer(h):
         if frame is None:
             return prepare.Answer(404, _UNKNOWN_FRAME, True)
         if action == ACTION_START:
-            return _start(conn, frame, now)
+            return _start(conn, h, frame, now)
         if action == ACTION_FINISH:
             return _finish(conn, frame, now)
-        return _save(conn, h, frame, form, now)
+        return _save(conn, h, frame, form)
 
     return prepare.in_fleet(h, act)
 
