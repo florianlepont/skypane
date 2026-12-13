@@ -159,15 +159,18 @@ async function handle(block, fields, file, status, isCurrent) {
 /**
  * Shows the photo block and wires its file input to the four fields.
  * `fields` maps "left", "top", "right" and "bottom" to the number inputs.
+ * Returns a function that undoes it (the block hidden again, the listeners gone, a reading
+ * still under way dropped, the status and the per-side notes cleared), or null when the
+ * block or the fields are not all there.
  */
 export function attachPhotoReader(block, fields) {
   const input = block.querySelector("[data-photo-input]");
   const choose = block.querySelector("[data-photo-choose]");
   const status = block.querySelector("[data-photo-status]");
-  if (!input || !status || SIDES.some((side) => !fields[side])) return;
+  if (!input || !status || SIDES.some((side) => !fields[side])) return null;
   let latest = 0;
-  if (choose) choose.addEventListener("click", () => input.click());
-  input.addEventListener("change", () => {
+  const open = () => input.click();
+  const onChange = () => {
     const file = input.files && input.files[0];
     input.value = "";
     if (!file) return;
@@ -178,8 +181,20 @@ export function attachPhotoReader(block, fields) {
     handle(block, fields, file, status, () => mine === latest).finally(() => {
       if (mine === latest) block.removeAttribute("aria-busy");
     });
-  });
+  };
+  if (choose) choose.addEventListener("click", open);
+  input.addEventListener("change", onChange);
   block.hidden = false;
+  return () => {
+    latest += 1;
+    if (choose) choose.removeEventListener("click", open);
+    input.removeEventListener("change", onChange);
+    input.value = "";
+    block.removeAttribute("aria-busy");
+    clearChecks(fields);
+    sayInStatus(status, "");
+    block.hidden = true;
+  };
 }
 
 /** Attaches every photo block under `root` to the fields its attribute names. */

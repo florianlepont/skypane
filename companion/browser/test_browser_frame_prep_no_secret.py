@@ -18,9 +18,12 @@ import pytest
 
 import fleet_console_support as fx
 import frame_prep_browser_support as fp
+import frame_prep_calibration_support as cal
 import frame_prep_leak_scan as scan
 import nvs_decode
+import skypane_frame_set as built
 from companion.console import prepare as console_prepare
+from server import frame_calibration, hardware
 
 pytestmark = pytest.mark.browser
 
@@ -240,4 +243,93 @@ def test_console_text_reaches_no_request_storage_log_or_page_text_including_a_re
     page.locator("#prepare-done").wait_for(state="visible")
     run.canary(run.written_secret())
 
+    run.finish()
+
+
+# ---- the calibration step: no address, secret, pending id or photo ----------------------------
+
+PHOTO_CANARY = "PHOTO-CANARY-9c41e07d5a2b8f36d0"
+CALIBRATION_ROUTES = ("/fleet/prepare/calibration", "/fleet/prepare/status")
+PHOTO_SELECTOR = "#prepare-calibration-photo"
+
+
+@pytest.fixture
+def calibrating_server(new_context, make_app_server, tmp_path, monkeypatch):
+    """(start, server): like `prepared_server`, with the second hardware type switched on and
+    one release published for it, so a 7.3 inch frame can be prepared."""
+    monkeypatch.setenv(hardware.SECOND_ENV_VAR, "1")
+    files = {}
+
+    def seed(state_dir):
+        files.update(fp.seed_state(state_dir, tmp_path))
+        built.publish_with_frame_set(state_dir, cal.TAG, cal.SECOND, tmp_path / "second")
+
+    server = make_app_server(seed=seed, env_overrides={
+        console_prepare.DEVICE_BASE_URL_ENV: fp.API_BASE, hardware.SECOND_ENV_VAR: "1"})
+    return fp.new_rig_factory(new_context, server, tmp_path, files=files), server
+
+
+def _spellings(mac):
+    """Every way a hardware address is written: with colons, in capitals, with hyphens, bare."""
+    return {
+        "colons": mac, "capitals": mac.upper(), "hyphens": mac.replace(":", "-"),
+        "bare": mac.replace(":", "")}
+
+
+def test_a_seven_inch_flow_through_the_calibration_step_leaves_no_identity_secret_or_photo_anywhere(
+        calibrating_server):
+    start, server = calibrating_server
+    rig = start(cal.MAC, flashMb=cal.flash_mb(server))
+    run = Run(rig, server)
+    page = run.page
+    # The routes the step talks to are watched apart: they are the only requests that must
+    # not carry the frame's address, which the check and the commit legitimately do.
+    step_scan = scan.LeakScanner(min_chars=10)
+    step_scan.watch(page, only=lambda address: any(route in address for route in CALIBRATION_ROUTES))
+    for name, spelling in _spellings(cal.MAC).items():
+        step_scan.add_canary("address-" + name, spelling)
+    run.scanner.add_canary("photo", PHOTO_CANARY)
+
+    fp.open_page(rig, proceed=False)
+    page.select_option("#prepare-type", cal.SECOND)
+    fp.wait_registered(page, "idle")
+    fp.press_continue(page)
+    assert fp.choose_port(rig, "ready") == "ready"
+    assert fp.click_prepare_registered(rig) == "done"
+    secret = run.written_secret()
+    run.canary(secret)
+    for number, value in enumerate((secret, _hash_of(secret)), 1):
+        step_scan.add_canary("secret-%d" % number, value)
+    (pending,) = fp.pending_rows(server.state_dir, cal.MAC)
+    step_scan.add_canary("pending-id", pending["id"])
+    # The pending id is a short value: its own scanner watches the rest of the run for it. The
+    # finished panel's link to the frame's page is the one place the page names it.
+    whole = scan.LeakScanner(min_chars=10)
+    whole.watch(page)
+    whole.add_canary("pending-id", pending["id"], allow=(scan.DOM_ATTRIBUTE,))
+
+    cal.to_calibration(page)
+    cal.wait_mode(rig, frame_calibration.MODE_REQUESTED)
+    cal.shown(server)
+    cal.wait_calibration(page, "showing")
+    page.locator(PHOTO_SELECTOR).set_input_files({
+        "name": "frame.jpg", "mimeType": "image/jpeg",
+        "buffer": cal.with_comment(cal.good_photo(), PHOTO_CANARY)})
+    page.wait_for_function(
+        "() => document.getElementById('prepare-calibration-left').value === '40'",
+        timeout=cal.WAIT_MS)
+    step_scan.scan_page(page, root=cal.STEP)
+    page.click("#prepare-calibration-save")
+    page.locator("#prepare-done").wait_for(state="visible", timeout=cal.WAIT_MS)
+    assert cal.stored(server) == cal.STORED
+
+    assert step_scan.scan_page(page, root=cal.STEP) == [], step_scan.report()
+    step_scan.assert_clean()
+    # The step's own requests were recorded: the screen was asked for, shown and saved.
+    assert len([r for r in step_scan._requests if r.method == "POST"]) >= 2
+    (line,) = cal.audit(server)
+    for spelling in _spellings(cal.MAC).values():
+        assert spelling not in str(dict(line))
+    whole.scan_page(page)
+    whole.assert_clean()
     run.finish()

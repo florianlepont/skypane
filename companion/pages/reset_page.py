@@ -19,7 +19,7 @@ network is typed on this page, the address every frame calls is server
 configuration that is never rendered, and every dynamic value is escaped here.
 """
 from companion import i18n
-from companion.pages import prepare_page
+from companion.pages import prepare_calibration_step, prepare_page
 from companion.ui import components as ui_components
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html
@@ -130,7 +130,9 @@ _SCRIPT_OVERRIDES = {
 def script_messages():
     """The wording the script shows on this page: the preparation page's,
     with this flow's texts in place of the ones that differ."""
-    return {**prepare_page.SCRIPT_TEXTS, **_SCRIPT_OVERRIDES}
+    return {
+        **prepare_page.SCRIPT_TEXTS, **prepare_calibration_step.SCRIPT_TEXTS,
+        **_SCRIPT_OVERRIDES}
 
 
 def _notice_html():
@@ -187,12 +189,14 @@ def _card_html(view):
         prepare_page.step_html(
             prepare_page.STEP_CHECK, _check_step(view), False, _STEP_CHECK_TITLE,
             collapsed_html=prepare_page.check_done_html()),
-        prepare_page.selftest_step_html()))
+        prepare_page.selftest_step_html(),
+        prepare_calibration_step.calibration_step_html()))
     listed = (
         (prepare_page.step_title(prepare_page.STEP_TYPE), _TYPE_HELP),
         (prepare_page.step_title(prepare_page.STEP_PORT), _PORT_HELP),
         (_STEP_CHECK_TITLE, _CHECK_HELP),
-        (prepare_page.step_title(prepare_page.STEP_SELFTEST), prepare_page.SELFTEST_HELP))
+        (prepare_page.step_title(prepare_page.STEP_SELFTEST), prepare_page.SELFTEST_HELP),
+        prepare_calibration_step.noscript_item())
     return prepare_page.shell_html(
         view, steps, prepare_page.done_html(_DONE_TITLE),
         prepare_page.script_config(view.urls, script_messages()), INTENT, _NOSCRIPT, listed)
