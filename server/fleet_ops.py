@@ -847,10 +847,11 @@ def prepared_record(conn: sqlite3.Connection, label_id: str) -> PreparedRecord |
 
 
 class LabelTarget(NamedTuple):
-    """What the identity label of a frame needs: its label id and type."""
+    """What the identity label of a frame needs: its label id, type and MAC address."""
 
     label_id: str
     hardware_type: str
+    mac: str
 
 
 def _frame_type(conn: sqlite3.Connection, mac: str) -> str | None:
@@ -867,7 +868,7 @@ def label_target(conn: sqlite3.Connection, label_id: str) -> LabelTarget | None:
     """
     prepared = prepared_record(conn, label_id)
     if prepared is not None:
-        return LabelTarget(prepared.label_id, prepared.hardware_type)
+        return LabelTarget(prepared.label_id, prepared.hardware_type, prepared.mac)
     if not isinstance(label_id, str) or not _UUID4_RE.fullmatch(label_id):
         return None
     mac = fleet_db.meta_get(conn, LABEL_META_PREFIX + label_id)
@@ -876,7 +877,7 @@ def label_target(conn: sqlite3.Connection, label_id: str) -> LabelTarget | None:
     if fleet_db.meta_get(conn, LABEL_OF_META_PREFIX + mac) != label_id:
         return None
     kind = _frame_type(conn, mac)
-    return None if kind is None else LabelTarget(label_id, kind)
+    return None if kind is None else LabelTarget(label_id, kind, mac)
 
 
 SELFTEST_CHECKS = ("wifi", "battery", "display")

@@ -39,8 +39,8 @@ def _english():
 
 
 def _label(**fields):
-    args = {"label_id": LABEL_ID, "type_name": SAMPLE_TYPE, "pairing_url": PAIRING_URL,
-            "origin": ORIGIN}
+    args = {"label_id": LABEL_ID, "type_name": SAMPLE_TYPE, "mac": MAC,
+            "pairing_url": PAIRING_URL, "origin": ORIGIN}
     args.update(fields)
     return label_page.label_html(**args)
 
@@ -123,11 +123,14 @@ def test_label_content_shows_the_id_the_type_name_and_one_svg():
     assert _svg_of(markup).startswith("<svg")
 
 
-def test_label_content_carries_no_secret_hash_mac_name_or_owner():
+def test_label_content_carries_its_mac_upper_case_with_colons_in_mono():
+    markup = _label(mac=MAC.lower())
+    assert '<p class="prepare-label__mac mono">%s</p>' % MAC.upper() in markup
+
+
+def test_label_content_carries_no_secret_hash_name_or_owner():
     markup = _label()
     assert not HEX64.search(markup)
-    for form in _mac_forms(MAC):
-        assert form not in markup
     assert "csrf" not in markup.lower()
     assert "<script" not in markup
     assert "<form" not in markup
@@ -271,7 +274,7 @@ def test_route_content_the_label_page_plays_no_opening_splash(rig):
     assert 'class="splash' not in page and "data-splash>" not in page
 
 
-def test_route_content_the_label_holds_no_mac_hash_code_or_other_frame(rig):
+def test_route_content_the_label_holds_its_own_mac_but_no_hash_code_or_other_frame(rig):
     server, seed = rig
     label_id = _prepare(server.state_dir)
     fx.issue_code(server.state_dir, seed.pending_id)
@@ -288,7 +291,8 @@ def test_route_content_the_label_holds_no_mac_hash_code_or_other_frame(rig):
         assert not HEX64.search(_label_region(page))
         assert fx.FAKE_CODE not in page
         assert fx.SECRET_HASH not in page and SECRET_HASH not in page
-        for form in _mac_forms(MAC) | _mac_forms(fx.MAC_PENDING) | _mac_forms(fx.MAC_LIVE):
+        assert MAC.upper() in _label_region(page)
+        for form in _mac_forms(fx.MAC_PENDING) | _mac_forms(fx.MAC_LIVE):
             assert form not in page
         assert "Orly frame" not in page and "Kitchen" not in page
         region = _label_region(page)

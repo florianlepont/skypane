@@ -753,12 +753,13 @@ is sent with the same `Permissions-Policy: geolocation=(), serial=(self)` as Pre
 
 An administrator-only console page the person prints and sticks on a prepared frame. On screen: the
 title "Frame label", one purpose line, one hint sentence (use the browser's print command; no secret and
-no pairing code is on it) and the label at its real size on a sheet. No script, no form, no download.
+no pairing code is on it; the frame's MAC address is) and the label at its real size on a sheet. No script, no form, no download.
 The label is a 62 mm by 29 mm box with a 2 mm margin (`--label-width`, `--label-height`,
 `--label-margin`, `--label-qr` on `.prepare-label`, the one place the size is set; the `@page
 prepare-label` size repeats it because `@page` cannot read a variable and a browser test compares the
 printed page with the variables). Left: the QR (19 mm, to the Add a frame page). Right: the SkyPane name,
-the hardware type's name and a short "Scan to add this frame" line. Under the QR: the short printed
+the hardware type's name, a short "Scan to add this frame" line and the frame's MAC address (upper-case, colons, mono
+5.5 pt). A 0.2 mm dashed black frame at the label's edge is the line to cut along (it prints; it is part of the 62 mm by 29 mm box). Under the QR: the short printed
 address of the frame-data page (the public origin without its scheme plus `/frame-data`, 6 pt, one line,
 sized for hosts of about 35 characters), then the random label id in mono 5.5 pt. It is black on white in
 every theme (that is what is printed), type sizes in pt. In print only the label stays (navigation, header,

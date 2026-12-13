@@ -668,7 +668,7 @@ html:has(.prepare-label-sheet) {
   overflow: hidden;
   background: var(--label-paper);
   color: var(--label-ink);
-  outline: 1px solid var(--color-border);
+  border: 0.2mm dashed var(--label-ink);
   font-size: 6pt;
   line-height: 1.2;
 }
@@ -709,6 +709,11 @@ html:has(.prepare-label-sheet) {
 
 .prepare-label__type {
   font-size: 6.5pt;
+}
+
+.prepare-label__mac {
+  font-size: 5.5pt;
+  white-space: nowrap;
 }
 
 .prepare-label__address {
@@ -769,7 +774,6 @@ html:has(.prepare-label-sheet) {
   }
 
   .prepare-label {
-    outline: none;
     break-inside: avoid;
   }
 }
