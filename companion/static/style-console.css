@@ -1168,6 +1168,15 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     font-size: var(--console-caption-size);
   }
 
+  /* The calibration step keeps the Console's small radius. */
+  .dashboard-shell--console .prepare-step[data-prepare-step="calibration"] .calibration-stage,
+  .dashboard-shell--console .calibration-schematic__screen,
+  .dashboard-shell--console .calibration-schematic__window,
+  .dashboard-shell--console #prepare-calibration-status:not([hidden]),
+  .dashboard-shell--console [data-calibration-photo] {
+    border-radius: var(--console-radius);
+  }
+
   .dashboard-shell--console .prepare-check__state {
     min-width: 8.5rem;
     font-size: var(--console-caption-size);
