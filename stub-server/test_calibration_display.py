@@ -419,3 +419,183 @@ def _get_with_headers(url, headers):
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
+
+
+# --- the cached files, the code rule and the limits on the pending path ----
+
+OTHER_MARGINS = frame_window.Margins(30, 10, 30, 4)
+
+
+def _directory(bench, frame):
+    return fleet_ops.pairing_dir(bench.state_dir, frame.id)
+
+
+def _issues(bench, frame):
+    return [a for a in bench.audit_actions() if a == ("pairing.issue", "frame:" + frame.id, "ok")]
+
+
+def _serve(bench, frame, now, code=FAKE_CODE):
+    """The pending path called directly, with the clock and the code chosen
+    here; returns (panel bytes, sleep_s)."""
+    profile = hardware.get_profile(frame.hardware_type, os.environ)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(pairing_code, "generate_code", lambda: code)
+        return byos_server._pending_panel(
+            bench.state_dir, bench.pending_row(frame), profile, now, 3900, "1.0.0")
+
+
+def _stored_hash(bench, frame):
+    return bench.pending_row(frame)["code_hash"]
+
+
+def test_an_uncalibrated_frame_keeps_the_plain_file_name_and_a_calibrated_one_carries_its_margins(
+        local):
+    plain = local.pending()
+    other = local.pending(SECOND_MAC)
+    local.save_margins(other.mac, MARGINS)
+    now = int(time.time())
+    _serve(local, plain, now)
+    _serve(local, other, now)
+    assert sorted(
+        n for n in os.listdir(_directory(local, plain)) if n.endswith(".bin")) == ["panel.bin"]
+    assert sorted(
+        n for n in os.listdir(_directory(local, other)) if n.endswith(".bin")) == [
+            "panel-w40-20-44-6.bin"]
+
+
+def test_the_code_and_the_picture_stay_until_expiry_without_a_window_change(local):
+    frame = local.pending()
+    now = int(time.time())
+    first, _ = _serve(local, frame, now, code="AAAA2222")
+    stored = _stored_hash(local, frame)
+    again, _ = _serve(local, frame, now + 60, code="BBBB3333")
+    assert again == first
+    assert _stored_hash(local, frame) == stored
+    assert len(_issues(local, frame)) == 1
+
+
+def test_a_changed_window_issues_a_new_code_drawn_in_the_new_window(local):
+    frame = local.pending()
+    now = int(time.time())
+    first, _ = _serve(local, frame, now, code="AAAA2222")
+    first_hash = _stored_hash(local, frame)
+    local.save_margins(frame.mac, MARGINS)
+    second, _ = _serve(local, frame, now + 10, code="BBBB3333")
+    drawn = frame_window.resolve_profile(LANDSCAPE, MARGINS)
+    assert second == pairing_image.render_pairing_image(drawn, "BBBB3333")
+    assert second != first
+    assert _stored_hash(local, frame) != first_hash
+    assert len(_issues(local, frame)) == 2
+    names = [n for n in os.listdir(_directory(local, frame)) if n.endswith(".bin")]
+    assert names == ["panel-w40-20-44-6.bin"]
+    local.save_margins(frame.mac, OTHER_MARGINS)
+    third, _ = _serve(local, frame, now + 20, code="CCCC4444")
+    assert third == pairing_image.render_pairing_image(
+        frame_window.resolve_profile(LANDSCAPE, OTHER_MARGINS), "CCCC4444")
+    assert len(_issues(local, frame)) == 3
+    local.save_margins(frame.mac, None)
+    fourth, _ = _serve(local, frame, now + 30, code="DDDD5555")
+    assert fourth == pairing_image.render_pairing_image(LANDSCAPE, "DDDD5555")
+    names = [n for n in os.listdir(_directory(local, frame)) if n.endswith(".bin")]
+    assert names == ["panel.bin"]
+
+
+def test_the_plain_code_is_not_kept_when_a_new_one_is_issued(local):
+    frame = local.pending()
+    now = int(time.time())
+    _serve(local, frame, now, code="AAAA2222")
+    local.save_margins(frame.mac, MARGINS)
+    _serve(local, frame, now + 10, code="BBBB3333")
+    blob = b""
+    for name in os.listdir(local.state_dir):
+        if name.startswith("fleet.db"):
+            with open(os.path.join(local.state_dir, name), "rb") as fh:
+                blob += fh.read()
+    for code in ("AAAA2222", "BBBB3333"):
+        assert code.encode() not in blob
+    details = local.with_db(lambda c: [
+        r["detail"] for r in c.execute(
+            "SELECT detail FROM audit_log WHERE action = 'pairing.issue'")])
+    assert not any(code in detail for detail in details for code in ("AAAA2222", "BBBB3333"))
+
+
+def test_a_record_marked_shown_is_served_for_1799_seconds_and_not_for_1800(local):
+    frame = local.pending()
+    start = int(time.time())
+    local.start(frame.mac, start)
+    first, sleep_s = _serve(local, frame, start)
+    assert first == calibration_screen.render_panel(LANDSCAPE)
+    assert sleep_s == frame_calibration.SLEEP_CAP_S
+    last, _ = _serve(local, frame, start + frame_calibration.CALIBRATION_LIMIT_S - 1)
+    assert last == calibration_screen.render_panel(LANDSCAPE)
+    after, sleep_s = _serve(local, frame, start + frame_calibration.CALIBRATION_LIMIT_S)
+    assert after != calibration_screen.render_panel(LANDSCAPE)
+    assert sleep_s == pairing_code.PENDING_SLEEP_S
+
+
+def test_a_request_never_served_stops_at_the_request_limit(local):
+    frame = local.pending()
+    start = int(time.time())
+    local.start(frame.mac, start)
+    served = _serve(local, frame, start + frame_calibration.REQUEST_LIMIT_S)
+    assert served[0] != calibration_screen.render_panel(LANDSCAPE)
+    assert served[1] == pairing_code.PENDING_SLEEP_S
+    assert local.mode(frame.mac, start + 1).state == frame_calibration.MODE_REQUESTED
+
+
+def test_the_first_fetch_starts_the_clock_inside_the_pending_transaction(local):
+    frame = local.pending()
+    start = int(time.time())
+    local.start(frame.mac, start)
+    late = start + 500
+    _serve(local, frame, late)
+    mode = local.mode(frame.mac, late)
+    assert mode == frame_calibration.CalibrationMode(
+        frame_calibration.MODE_SHOWING, late + frame_calibration.CALIBRATION_LIMIT_S)
+
+
+def test_a_portrait_pending_frame_ignores_a_stray_record_and_stray_margins(local):
+    frame = local.pending(hardware_type=hardware.LEGACY_KEY)
+    profile = hardware.get_profile(hardware.LEGACY_KEY, os.environ)
+    now = int(time.time())
+    stray_record = frame_calibration._dump_record(now + 3600, False)
+    local.with_db(lambda c: fleet_db.meta_set(
+        c, frame_calibration.CALIBRATION_META_PREFIX + frame.mac, stray_record))
+    local.with_db(lambda c: fleet_db.meta_set(
+        c, frame_calibration.WINDOW_META_PREFIX + frame.mac,
+        frame_window.dump_margins(MARGINS)))
+    image, sleep_s = _serve(local, frame, now)
+    assert image == pairing_image.render_pairing_image(profile, FAKE_CODE)
+    assert sleep_s == pairing_code.PENDING_SLEEP_S
+    assert sorted(n for n in os.listdir(_directory(local, frame)) if n.endswith(".bin")) == [
+        "panel.bin"]
+    stored = local.with_db(lambda c: fleet_db.meta_get(
+        c, frame_calibration.CALIBRATION_META_PREFIX + frame.mac))
+    assert stored == stray_record
+
+
+def test_a_retired_frame_is_never_served_the_calibration_screen(bench):
+    frame = bench.pending()
+    bench.with_db(lambda c: c.execute(
+        "UPDATE pending_devices SET status = 'retired', retired_at = 5 WHERE id = ?",
+        (frame.id,)))
+    bench.start(frame.mac)
+    status, doc = bench.display(frame)
+    assert status == 200
+    assert doc["sleep_s"] == pairing_code.RETIRED_SLEEP_S
+    assert bench.image(doc) != calibration_screen.render_panel(LANDSCAPE)
+    assert bench.mode(frame.mac).state == frame_calibration.MODE_REQUESTED
+
+
+def test_a_pending_database_error_in_the_calibration_read_serves_the_pairing_screen(
+        local, monkeypatch):
+    frame = local.pending()
+    local.start(frame.mac)
+
+    def broken(conn, mac, now):
+        raise sqlite3.OperationalError("meta unreadable")
+
+    monkeypatch.setattr(frame_calibration, "calibration_mode", broken)
+    image, sleep_s = _serve(local, frame, int(time.time()))
+    assert image == pairing_image.render_pairing_image(LANDSCAPE, FAKE_CODE)
+    assert sleep_s == pairing_code.PENDING_SLEEP_S
