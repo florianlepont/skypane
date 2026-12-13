@@ -15,6 +15,7 @@ say nothing about real photos. The acceptance protocol on real photos is
 import base64
 import io
 import json
+import math
 import random
 
 import pytest
@@ -66,6 +67,24 @@ def _read(page, module_server, margins, **options):
     url = "data:%s;base64,%s" % (photo.mime, base64.b64encode(photo.data).decode("ascii"))
     out = page.evaluate(_READ, [module_server.url(READER_MODULE), url])
     return out["result"], out["ms"], photo
+
+
+def _call(page, module_server, name, *args):
+    """The result of calling an export of the served module with `args`."""
+    return page.evaluate(
+        "async ([url, name, args]) => (await import(url))[name](...args)",
+        [module_server.url(READER_MODULE), name, list(args)])
+
+
+def _assert_well_formed(result):
+    """An ok reading holds a whole number of pixels and a finite confidence on every side."""
+    if not result["ok"]:
+        return
+    for side in SIDES:
+        margin, confidence = result["margins"][side], result["confidence"][side]
+        assert isinstance(margin, int) and margin >= 0, (side, result)
+        assert isinstance(confidence, (int, float)) and math.isfinite(confidence), (side, result)
+    assert math.isfinite(result["residual"]), result
 
 
 def _errors(result, margins):
@@ -237,6 +256,103 @@ def test_side_washed_out_by_glare_is_flagged_or_refused(page, module_server):
     assert flagged, "a photo washed out by glare was read with full confidence on every side"
 
 
+# ---- a reading is never a number that is not one -------------------------------
+
+REFUSED = {"ok": False, "reason": "unreadable_side"}
+GOOD_MARGINS = {"left": 40, "top": 20, "right": 44, "bottom": 6}
+GOOD_CONFIDENCE = {"left": 0.8, "top": 0.7, "right": 0.9, "bottom": 0.6}
+NAN = float("nan")
+INF = float("inf")
+
+
+def _ruler(edge, quality):
+    return {"edge": edge, "quality": quality, "shift": 0}
+
+
+def test_two_rulers_too_far_apart_to_agree_leave_the_side_unreadable(page, module_server):
+    # Neither is within the agreement limit of the middle between them: nothing
+    # is left to average, and an average of nothing is not a number.
+    rulers = [_ruler(10.0, 0.9), _ruler(20.0, 0.9)]
+    assert _call(page, module_server, "combineSide", rulers) is None
+
+
+@pytest.mark.parametrize("rulers", [
+    [],
+    [_ruler(None, 0), _ruler(None, 0)],
+    [_ruler(10.0, 0.1), _ruler(11.0, 0.19)],
+    [_ruler(NAN, 0.9), _ruler(-5.0, 0.9), _ruler(500.0, 0.9)],
+], ids=["none", "no-edge", "too-faint", "out-of-range"])
+def test_side_without_a_usable_ruler_is_unreadable(page, module_server, rulers):
+    assert _call(page, module_server, "combineSide", rulers) is None
+
+
+@pytest.mark.parametrize("rulers", [
+    [_ruler(10.0, 0.9)],
+    [_ruler(10.0, 0.9), _ruler(11.0, 0.5)],
+    [_ruler(10.0, 0.9), _ruler(11.0, 0.5), _ruler(30.0, 0.9)],
+    [_ruler(10.0, 0.9), _ruler(12.9, 0.9)],
+], ids=["one", "two", "outlier", "just-agreeing"])
+def test_a_side_that_can_be_combined_is_a_finite_edge_and_confidence(page, module_server, rulers):
+    combined = _call(page, module_server, "combineSide", rulers)
+    assert combined is not None
+    assert math.isfinite(combined["edge"]) and 0 <= combined["edge"] <= 12.9
+    assert math.isfinite(combined["confidence"]) and 0 <= combined["confidence"] <= 1
+
+
+def test_a_finished_reading_keeps_what_it_was_given(page, module_server):
+    result = _call(page, module_server, "finishReading", GOOD_MARGINS, GOOD_CONFIDENCE, 0.4)
+    assert result == {"ok": True, "margins": GOOD_MARGINS, "confidence": GOOD_CONFIDENCE,
+                      "residual": 0.4}
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("margin", [NAN, INF, -INF, 12.5, None, "12"],
+                         ids=["nan", "inf", "-inf", "fraction", "null", "string"])
+def test_a_margin_that_is_not_a_whole_number_is_refused(page, module_server, side, margin):
+    margins = dict(GOOD_MARGINS, **{side: margin})
+    assert _call(page, module_server, "finishReading", margins, GOOD_CONFIDENCE, 0.4) == REFUSED
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("value", [NAN, INF, None], ids=["nan", "inf", "null"])
+def test_a_confidence_that_is_not_finite_is_refused(page, module_server, side, value):
+    confidence = dict(GOOD_CONFIDENCE, **{side: value})
+    assert _call(page, module_server, "finishReading", GOOD_MARGINS, confidence, 0.4) == REFUSED
+
+
+@pytest.mark.parametrize("residual", [NAN, INF, None], ids=["nan", "inf", "null"])
+def test_a_residual_that_is_not_finite_is_refused(page, module_server, residual):
+    assert _call(page, module_server, "finishReading", GOOD_MARGINS, GOOD_CONFIDENCE,
+                 residual) == REFUSED
+
+
+def test_a_margin_over_the_limit_is_still_its_own_refusal(page, module_server):
+    margins = dict(GOOD_MARGINS, top=101)
+    assert _call(page, module_server, "finishReading", margins, GOOD_CONFIDENCE, 0.4) == {
+        "ok": False, "reason": "margin_over_limit"}
+
+
+# Photos on which two rulers of a side used to disagree so much that the side
+# came back as `NaN` with a reading that was nevertheless `ok`: whether a given
+# photo does that depends on the platform's floating point, so what is asserted
+# is the outcome on any platform, a refusal or a reading made of real numbers.
+NOISY_WHITE_MATS = [
+    {"scale": 0.5, "seed": 2, "tilt_y": -2.0, "roll": 1.0, "noise": 3.0},
+    {"scale": 0.5, "seed": 2, "noise": 3.0},
+    {"scale": 0.5, "seed": 1, "noise": 3.0},
+    {"scale": 0.5, "seed": 3, "tilt_y": -2.0, "roll": 1.0, "noise": 3.0},
+]
+
+
+@pytest.mark.parametrize("margins", [STRAIGHT, (10, 10, 10, 10)])
+def test_noisy_small_white_mat_is_read_or_refused_never_half_read(page, module_server, margins):
+    for options in NOISY_WHITE_MATS:
+        result, _, _ = _read(page, module_server, margins, **options)
+        _assert_well_formed(result)
+        if not result["ok"]:
+            assert result["reason"] == "unreadable_side", (options, result)
+
+
 # ---- the sweep: nothing confident and wrong ---------------------------------
 
 # Photos the reader gets wrong on some side: a white mat in a small, noisy,
@@ -282,6 +398,7 @@ def test_confident_wrong_sweep(page, module_server):
         url = "data:%s;base64,%s" % (photo.mime, base64.b64encode(photo.data).decode("ascii"))
         out = page.evaluate(_READ, [module_server.url(READER_MODULE), url])
         result, threshold = out["result"], out["threshold"]
+        _assert_well_formed(result)
         if not result["ok"]:
             refused += 1
             continue

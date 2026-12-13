@@ -820,14 +820,17 @@ function tiltProblem(points) {
   return Math.abs(Math.log(aspect)) > 0.06 || keystone > 0.12 || Math.abs(roll) > 0.35;
 }
 
-function combineSide(rulers) {
+export function combineSide(rulers) {
   // The side's edge and how far to trust it, from its rulers that could be
   // read: the readings that agree with the middle one, averaged by quality.
+  // Null when no ruler can be read or none agrees with the middle one (two
+  // rulers further apart than the agreement limit on either side of it).
   const usable = rulers.filter((r) => r.edge !== null && r.edge > -1.5 && r.edge < EDGE_PLAUSIBLE
     && r.quality >= RULER_MIN_QUALITY);
   if (usable.length === 0) return null;
   const middle = median(usable.map((r) => r.edge));
   const agreeing = usable.filter((r) => Math.abs(r.edge - middle) <= AGREEMENT_LIMIT);
+  if (agreeing.length === 0) return null;
   const weight = agreeing.reduce((total, r) => total + r.quality, 0);
   const edge = agreeing.reduce((total, r) => total + r.quality * r.edge, 0) / weight;
   const edges = agreeing.map((r) => r.edge);
@@ -840,6 +843,25 @@ function combineSide(rulers) {
 
 function refusal(reason) {
   return { ok: false, reason };
+}
+
+/**
+ * The reading as it is handed out: a refusal ("unreadable_side") unless every
+ * margin is a whole, non-negative number of pixels and every confidence is a finite number.
+ */
+export function finishReading(margins, confidence, residual) {
+  const whole = SIDES.every((side) => Number.isInteger(margins[side]) && margins[side] >= 0);
+  const finite = SIDES.every((side) => Number.isFinite(confidence[side])) && Number.isFinite(residual);
+  if (!whole || !finite) return refusal("unreadable_side");
+  if (margins.top > MARGIN_LIMIT || margins.bottom > MARGIN_LIMIT) return refusal("margin_over_limit");
+  return {
+    ok: true,
+    margins: { left: margins.left, top: margins.top, right: margins.right, bottom: margins.bottom },
+    confidence: {
+      left: confidence.left, top: confidence.top, right: confidence.right, bottom: confidence.bottom,
+    },
+    residual,
+  };
 }
 
 /**
@@ -875,13 +897,5 @@ export function readCalibration(image) {
   }
   const residual = shifts.length ? Math.round(median(shifts) * 100) / 100 : 0;
   if (residual > 2) return refusal("residual_too_large");
-  if (margins.top > MARGIN_LIMIT || margins.bottom > MARGIN_LIMIT) return refusal("margin_over_limit");
-  return {
-    ok: true,
-    margins: { left: margins.left, top: margins.top, right: margins.right, bottom: margins.bottom },
-    confidence: {
-      left: confidence.left, top: confidence.top, right: confidence.right, bottom: confidence.bottom,
-    },
-    residual,
-  };
+  return finishReading(margins, confidence, residual);
 }
