@@ -237,9 +237,14 @@ n_contact=$(grep -c 'display_contact(' "${WORK}/selftest.c" || true)
 if [ "${n_contact}" != 2 ]; then
     bad "display_contact must be defined once and called once (found ${n_contact} mentions)"
 else
+    task=$(body "${WORK}/selftest.c" "display_contact_task")
+    printf '%s\n' "${task}" | grep -q 'display_contact(' ||
+        bad "display_contact must be called from display_contact_task"
     chk=$(body "${WORK}/selftest.c" "display_check")
-    printf '%s\n' "${chk}" | grep -q 'display_contact(' ||
-        bad "display_contact must be called from display_check"
+    printf '%s\n' "${chk}" | grep -q 'xTaskCreate(display_contact_task' ||
+        bad "display_check must start display_contact_task, the only way the contact is reached"
+    [ "$(grep -c 'display_contact_task' "${WORK}/selftest.c" || true)" = 2 ] ||
+        bad "display_contact_task must be defined once and started once, from display_check"
     n_check=$(grep -c 'display_check(' "${WORK}/selftest.c" || true)
     [ "${n_check}" = 2 ] ||
         bad "display_check must be defined once and called once (found ${n_check} mentions)"
