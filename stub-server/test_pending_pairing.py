@@ -327,3 +327,12 @@ def test_response_carries_no_secret_or_token(world):
     _, doc = world.poll()
     text = json.dumps(doc)
     assert PENDING_SECRET_SHA not in text and world.token not in text
+
+
+def test_an_uncalibrated_frame_keeps_the_plain_pairing_file(world):
+    world.enrol()
+    world.poll()
+    directory = fleet_ops.pairing_dir(world.state_dir, world.pending_id)
+    names = os.listdir(directory)
+    assert byos_server.PAIRING_PANEL in names
+    assert not [n for n in names if "-w" in n]

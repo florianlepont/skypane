@@ -692,6 +692,23 @@ battery) keeps priority over it, and a frame of a type that takes no window
 never gets it. When the record ends, the next cycle repaints the frame's
 normal screen once.
 
+The device server (`stub-server/byos_calibration.py`) plays its part on both
+paths. While a frame's record is
+active it caps the frame's sleep at 60 seconds on the base interval only, so
+the frame comes back within a minute both to show the screen and to leave it,
+and display off, battery empty and quiet hours keep their own sleep. A pending
+frame (just prepared or reset, not yet claimed) has no poll, so the device
+server serves it the calibration screen itself; a retired frame and a type
+that takes no window never get it. The 30 minutes start at the frame's
+first fetch of the screen: for a pending frame when the device server serves
+it, for a registered frame when the panel it serves is the calibration screen,
+so a display call made before the poll drew it does not start them. The pairing and
+retired screens follow the frame's window and are cached under a name that
+carries it; a pending frame whose margins change while its pairing code is
+live is issued a new code drawn in the new window (the code itself is never
+kept, so the old picture cannot be redrawn), and a frame without margins is
+served the same cached file as before.
+
 **Encoding.** `server/panel_format.py` is the single source of truth for
 the wire format both `server/plane/render/` and the device agree on: a
 1200×1600 canvas packed to exactly 960,000 bytes, two 4-bit pixels per
