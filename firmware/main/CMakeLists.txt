@@ -6,4 +6,5 @@ idf_component_register(
               "mbedtls" "json" "esp_app_format" "esp_hw_support" "esp_adc"
               "tcp_transport" "esp_https_ota" "app_update" "esp_partition" "esp_pm"
               "esp_http_server" "bootloader_support"
+              "esp_driver_usb_serial_jtag"
 )

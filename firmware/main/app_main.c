@@ -25,10 +25,14 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "driver/usb_serial_jtag.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
 #include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 
@@ -52,6 +56,7 @@
 #include "setup_key.h"
 #include "sleep_decision.h"
 #include "state_machine.h"
+#include "usb_hold.h"
 #include "wake_guard.h"
 #include "wake_record.h"
 #include "wifi.h"
@@ -135,6 +140,47 @@ static uint32_t nvs_increment_boot_count(nvs_handle_t nvs)
     return boot_count;
 }
 
+/* How often the stay-awake wait checks the USB host and feeds the task
+ * watchdog (60 s timeout). */
+#define USB_HOLD_CHECK_MS 1000
+
+/* Waits awake while a computer is attached over USB, so the serial port
+ * stays up for flashing and reading (usb_hold.h). Radio and panel are
+ * already down. The LED stays lit as the sign the port is available.
+ * Only the task watchdog is fed: the wake-budget timer only sets a flag
+ * that nothing here reads. Returns the deep sleep that ends the wait:
+ * `seconds` itself when no host is attached on the first check. */
+static uint32_t hold_awake_while_usb_host(uint32_t seconds)
+{
+#if CONFIG_SKYPANE_USB_HOLD_AWAKE
+    int64_t start_us = esp_timer_get_time();
+    bool announced = false;
+    for (;;) {
+        uint32_t waited_s =
+            (uint32_t)((esp_timer_get_time() - start_us) / 1000000);
+        fp_usb_hold_step_t step = fp_usb_hold_step(
+            usb_serial_jtag_is_connected(), seconds, waited_s);
+        if (!step.keep_waiting) {
+            if (announced) {
+                ESP_LOGI("fp_boot", "usb hold end waited_s=%" PRIu32,
+                         waited_s);
+            }
+            return step.sleep_s;
+        }
+        if (!announced) {
+            ESP_LOGI("fp_boot", "usb host attached, staying awake for up to %" PRIu32 " s",
+                     seconds);
+            fp_led_on();
+            announced = true;
+        }
+        fp_wake_feed();
+        vTaskDelay(pdMS_TO_TICKS(USB_HOLD_CHECK_MS));
+    }
+#else
+    return seconds;
+#endif
+}
+
 /* The single exit from app_main. Radio off before sleep always (even on
  * a path where state_machine.c already stopped it - fp_wifi_stop() is
  * idempotent), then arm the timer and go. */
@@ -156,6 +202,7 @@ static void __attribute__((noreturn)) enter_deep_sleep(uint32_t seconds)
     fp_wifi_stop();
     fp_panel_before_sleep(seconds);
     fp_setup_key_arm();
+    seconds = hold_awake_while_usb_host(seconds);
     esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
     ESP_LOGI(TAG, "sleep enter sleep_s=%" PRIu32, seconds);
     /* This function is the single, noreturn exit from app_main() - every

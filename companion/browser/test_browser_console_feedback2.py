@@ -967,3 +967,11 @@ def test_the_selected_activity_chip_is_centred_in_its_track(new_context, rig):
         above = chip["y"] - track["y"]
         below = track["y"] + track["height"] - (chip["y"] + chip["height"])
         assert abs(above - below) <= 1, (above, below)
+
+
+def test_the_frame_page_keeps_a_coloured_dot_beside_its_status_word(new_context, rig):
+    with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
+        dot = page.evaluate("""() => { const e = document.querySelector('.fleet-head__state .dot');
+          const s = getComputedStyle(e);
+          return [e.className.replace('dot ', ''), s.backgroundColor, Math.round(e.getBoundingClientRect().width)]; }""")
+    assert dot[0] == "dot--ok" and dot[2] == 8 and dot[1] != "rgba(0, 0, 0, 0)", dot
