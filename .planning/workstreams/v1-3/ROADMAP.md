@@ -426,7 +426,7 @@ Plans:
   3. The current floating pill navigation is kept as it is (one landmark named Primary navigation, five entries, the More sheet), restyled only where the flat page colour needs it; every control keeps a 44px hit area and contrast stays at 4.5:1 in light and dark.
   4. The skill's Console reference gains the phone section, the drift manifest and the Console components page show the phone rules, in the same pull requests that change the CSS.
 
-**Open decisions** (settled at discuss-phase): whether the phone shows frame sections as stacked sections (as on the desktop) or keeps the State, Settings, Access and Diagnostics tabs; the row heights on a phone (36px with a 44px hit area, or 44px rows); how the Fleet frame pager and the System details rows adapt; whether the Console components page samples a phone width.
+**Decisions** (owner, 2026-12-13): a frame's sections are stacked on the phone as on the desktop (no State, Settings, Access, Diagnostics tabs); rows are 44px tall on the phone (the row is the hit area); the Console components page describes the phone rules but shows no 390px sample. Still open for planning: how the Fleet frame pager and the System details rows adapt.
 **Not in this phase**: the personal pages, the bottom tab bar and More sheet design, the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the desktop Console's computed styles (the Console sweep and the computed-style snapshots), the design-system drift test, the one Primary navigation landmark, the touch hit-area rule.
 **Research**: standard patterns, one pass over the Console sheets to split the shared rules from the 960px-only ones; the mockup is the visual reference.
