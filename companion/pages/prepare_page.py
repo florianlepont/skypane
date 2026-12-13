@@ -98,9 +98,12 @@ SELFTEST_STATE_ATTRIBUTE = "data-selftest-state"
 SELFTEST_STATES = ("waiting", "running", "passed", "failed", "not_reported", "lost", "skipped")
 SELFTEST_VERDICTS = ("pending", "ok", "failed", "unknown")
 
-# The four steps, in order, with the attribute the script moves between them.
+# The steps, in order, with the attribute the script moves between them. The step bar
+# numbers a step by its place here. The calibration step is built by
+# prepare_calibration_step, which imports this module, so it is not imported here.
 STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST = "type", "port", "check", "selftest"
-STEPS = (STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST)
+STEP_CALIBRATION = "calibration"
+STEPS = (STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST, STEP_CALIBRATION)
 STEP_ATTRIBUTE = "data-prepare-step"
 
 TITLE = i18n.msg("admin_prepare.title", "Prepare a frame")
@@ -112,6 +115,7 @@ _STEP_TITLES = {
     STEP_PORT: i18n.msg("admin_prepare.step_port", "Connection"),
     STEP_CHECK: i18n.msg("admin_prepare.step_check", "Installation"),
     STEP_SELFTEST: i18n.msg("admin_prepare.step_selftest", "Self-test"),
+    STEP_CALIBRATION: i18n.msg("prepare_calibration.step", "Screen calibration"),
 }
 _TYPE_HELP = i18n.msg(
     "admin_prepare.step_type_help",
@@ -858,19 +862,24 @@ def selftest_step_html():
 
 
 def _card_html(view):
+    # The step module imports this one, so it is imported only once a page is built.
+    from companion.pages import prepare_calibration_step
     steps = "".join((
         step_html(STEP_TYPE, type_step_html(view), True, collapsed_html=type_done_html()),
         step_html(STEP_PORT, port_step_html(), False, collapsed_html=port_done_html()),
         step_html(STEP_CHECK, _check_step(view), False, collapsed_html=check_done_html()),
-        selftest_step_html()))
-    listed = tuple((step_title(name), text) for name, text in zip(
-        STEPS, (_TYPE_HELP, _PORT_HELP, _CHECK_HELP, _SELFTEST_HELP)))
+        selftest_step_html(),
+        prepare_calibration_step.calibration_step_html()))
+    listed = tuple((step_title(name), text) for name, text in (
+        (STEP_TYPE, _TYPE_HELP), (STEP_PORT, _PORT_HELP), (STEP_CHECK, _CHECK_HELP),
+        (STEP_SELFTEST, _SELFTEST_HELP))) + (prepare_calibration_step.noscript_item(),)
+    messages = {**_SCRIPT_TEXTS, **prepare_calibration_step.SCRIPT_TEXTS}
     return shell_html(
-        view, steps, done_html(), script_config(view.urls), noscript_steps=listed)
+        view, steps, done_html(), script_config(view.urls, messages), noscript_steps=listed)
 
 
 def render(view):
-    """The page body: the four steps. With no flashable release there is
+    """The page body: the five steps. With no flashable release there is
     nothing to step through, so the page says so."""
     if not any(view.releases.values()):
         return '<p class="text-label">%s</p>' % _t(_NO_RELEASE)

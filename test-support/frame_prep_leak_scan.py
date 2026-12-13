@@ -4,12 +4,14 @@ page touches, does a value that must stay secret occur?
 
 API (other tests rely on it; keep it stable)
 --------------------------------------------
-    scanner = LeakScanner()
+    scanner = LeakScanner()                  # LeakScanner(min_chars=16) for a short value
     scanner.watch(page)                      # before the first request
     ... drive the page ...
     scanner.add_canary("secret-1", value)    # a long value; any time before scanning
     scanner.add_canary("hash-1", sha256_hex, allow=ALLOW_HASH)
     scanner.scan_page(page)                  # the in-page channels, now
+    scanner.scan_page(page, root=selector)   # the same, the page's text, attributes and
+                                             # field values taken from that element only
     scanner.scan_state(server)               # server output, audit, meta, database
     scanner.fork()                           # same recording, no canaries yet
     scanner.assert_clean()                   # fails naming channels and canaries
@@ -22,11 +24,16 @@ that channel (the request's method and path, with any canary blanked out) or
 an empty string. A finding never contains a canary value, so a failing
 report can be printed and uploaded.
 
+`watch(page, only=predicate)` records only the requests (and their responses) whose address
+satisfies `predicate`, for asking whether one group of routes carries a value that other
+routes legitimately carry.
+
 Canaries are named; a canary is searched for in its plain form and in its
 percent-encoded, base64 (standard and URL-safe, at all three alignments inside
 a longer string), and hex forms, and in the percent-decoded form of every
-haystack. A canary must be at least `MIN_CANARY_CHARS` long, so no encoded
-fragment of it can occur by chance in random data.
+haystack. A canary must be at least `min_chars` long (`MIN_CANARY_CHARS` unless the
+scanner was made with a smaller floor, for a value such as a hardware address that is
+shorter than a secret), so no encoded fragment of it can occur by chance in random data.
 
 `allow` on `add_canary` lists where a canary may legitimately occur: a channel
 name (anywhere in that channel) or a `(channel, where)` pair. Anything else is
@@ -94,15 +101,17 @@ Finding = collections.namedtuple("Finding", "channel canary where")
 # Everything inside the page a script can read, in one call. Text nodes, all
 # attribute values, form control values, both storages, the history entry and
 # the window name; nothing is rendered or filtered.
-_PAGE_STATE_JS = """() => {
+_PAGE_STATE_JS = """(selector) => {
+  const root = selector ? document.querySelector(selector) : document.documentElement;
+  if (!root) throw new Error("no element matches " + selector);
   const attributes = [];
-  for (const element of document.querySelectorAll("*")) {
+  for (const element of [root, ...root.querySelectorAll("*")]) {
     for (const attribute of element.attributes) {
       attributes.push(attribute.name + "=" + attribute.value);
     }
   }
   const values = [];
-  for (const control of document.querySelectorAll("input, textarea, select")) {
+  for (const control of root.querySelectorAll("input, textarea, select")) {
     values.push(String(control.value));
     for (const option of control.options || []) values.push(String(option.value));
   }
@@ -117,7 +126,7 @@ _PAGE_STATE_JS = """() => {
   let history_state = "";
   try { history_state = JSON.stringify(history.state); } catch (error) { history_state = ""; }
   return {
-    text: document.documentElement.textContent,
+    text: root.textContent,
     attributes,
     values,
     local: dump(localStorage),
@@ -162,7 +171,8 @@ def _as_bytes(data):
 class LeakScanner:
     """See the module docstring. One scanner per run."""
 
-    def __init__(self):
+    def __init__(self, min_chars=MIN_CANARY_CHARS):
+        self.min_chars = min_chars
         self.findings = []
         self._canaries = {}
         self._needles = {}
@@ -176,7 +186,7 @@ class LeakScanner:
         """A scanner with no canaries that shares everything this one has
         recorded from the browser, for asking the same run a different
         question (for instance, with no allowed places)."""
-        other = LeakScanner()
+        other = LeakScanner(self.min_chars)
         other._requests = self._requests
         other._responses = self._responses
         other._console = self._console
@@ -187,8 +197,8 @@ class LeakScanner:
 
     def add_canary(self, name, value, allow=()):
         """Register the canary `name`. `allow` is where it may occur."""
-        if len(value) < MIN_CANARY_CHARS:
-            raise ValueError("a canary must be at least %d characters" % MIN_CANARY_CHARS)
+        if len(value) < self.min_chars:
+            raise ValueError("a canary must be at least %d characters" % self.min_chars)
         self._canaries[name] = value
         self._needles[name] = _forms(value)
         self._allow[name] = tuple(allow)
@@ -224,11 +234,15 @@ class LeakScanner:
 
     # ---- the browser -------------------------------------------------------
 
-    def watch(self, page):
+    def watch(self, page, only=None):
         """Record every request, response, console message and page error of
-        `page` from now on."""
-        page.on("request", lambda request: self._requests.append(request))
-        page.on("response", lambda response: self._keep_response(response))
+        `page` from now on; with `only`, a request and its response are
+        recorded when `only(address)` is true for the request's address."""
+        def wanted(address):
+            return only is None or only(address)
+
+        page.on("request", lambda request: wanted(request.url) and self._requests.append(request))
+        page.on("response", lambda response: wanted(response.url) and self._keep_response(response))
         page.on("console", lambda message: self._console.append(message.text))
         page.on("pageerror", lambda error: self._errors.append(
             "%s %s" % (error, getattr(error, "stack", "") or "")))
@@ -268,12 +282,15 @@ class LeakScanner:
             found += self._search(RESPONSE_BODY, body, where)
         return found
 
-    def scan_page(self, page):
-        """Search everything recorded so far and the page's present state."""
+    def scan_page(self, page, root=None):
+        """Search everything recorded so far and the page's present state;
+        with `root`, a selector, the page's text, attributes and field values
+        are those of that element only (storage, cookies, history and window
+        name are the whole page's)."""
         found = self._scan_requests() + self._scan_responses()
         found += self._search(CONSOLE, "\n".join(self._console))
         found += self._search(PAGE_ERROR, "\n".join(self._errors))
-        state = page.evaluate(_PAGE_STATE_JS)
+        state = page.evaluate(_PAGE_STATE_JS, root)
         found += self._search(DOM_TEXT, state["text"])
         found += self._search(DOM_ATTRIBUTE, "\n".join(state["attributes"]))
         found += self._search(INPUT_VALUE, "\n".join(state["values"]))

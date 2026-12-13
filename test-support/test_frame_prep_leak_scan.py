@@ -383,6 +383,56 @@ def test_negative_controls_a_short_canary_is_refused():
         scan.LeakScanner().add_canary("short", "abc123")
 
 
+def test_negative_controls_a_shorter_floor_admits_a_short_value_and_only_that_scanner():
+    short = "02:" + secrets.token_hex(7)
+    scanner = scan.LeakScanner(min_chars=16)
+    scanner.add_canary("address", short)
+    scanner.scan_server_output("opened " + short.replace(":", ""))
+    assert _hits(scanner) == set()
+    scanner.scan_server_output("opened " + short)
+
+    assert _hits(scanner) == {(scan.SERVER_OUTPUT, "address")}
+    with pytest.raises(ValueError):
+        scan.LeakScanner(min_chars=16).add_canary("short", "abc123")
+    with pytest.raises(ValueError):
+        scan.LeakScanner().add_canary("address", short)
+    assert scanner.fork().min_chars == 16
+
+
+def test_negative_controls_watching_only_some_routes_records_only_those(page, stand_in):
+    value = secrets.token_hex(32)
+    scanner = scan.LeakScanner()
+    scanner.watch(page, only=lambda address: "/watched" in address)
+    page.goto(stand_in.url("/"))
+    scanner.add_canary("leak", value)
+
+    _fetch(page, "/other?q=" + value)
+    scanner.scan_page(page)
+    assert scanner.findings == []
+
+    _fetch(page, "/watched?q=" + value)
+    scanner.scan_page(page)
+    assert _hits(scanner) == {(scan.REQUEST_URL, "leak")}
+
+
+def test_negative_controls_a_scan_of_one_element_finds_only_what_it_holds(control):
+    value = secrets.token_hex(32)
+    control.add_canary("leak", value)
+    page = control.page
+    page.evaluate(
+        "v => { const p = document.createElement('p'); p.id = 'inside'; p.textContent = 'x';"
+        " document.getElementById('t').after(p); document.getElementById('i').value = v; }", value)
+
+    control.scan_page(page, root="#inside")
+    assert control.findings == []
+
+    page.evaluate("v => { document.getElementById('inside').textContent = v; }", value)
+    control.scan_page(page, root="#inside")
+    assert _hits(control) == {(scan.DOM_TEXT, "leak")}
+    with pytest.raises(Exception, match="no element matches"):
+        control.scan_page(page, root="#nothing-here")
+
+
 def test_negative_controls_assert_clean_fails_on_a_finding():
     scanner = scan.LeakScanner()
     value = secrets.token_hex(32)

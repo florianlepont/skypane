@@ -391,6 +391,27 @@ def test_reset_pending_flow_replaces_the_hash_and_keeps_the_label(start, app_ser
     assert rig.watch.page_errors == []
 
 
+def test_reset_of_a_whole_screen_frame_settles_the_calibration_step_and_asks_for_no_screen(
+        start, app_server_in_process):
+    server = app_server_in_process
+    rig = start(fp.CHIP_MAC)
+    _prepared_pending(server.state_dir)
+    page = rig.page
+    _open_reset(rig, fp.CHIP_MAC)
+    assert fp.choose_port(rig, "ready") == "ready"
+    _type_back(rig, fp.CHIP_MAC)
+
+    assert _click_reset(rig) == "done"
+
+    step = page.locator("[data-prepare-step=calibration]")
+    assert step.get_attribute("data-calibration-state") == "not_needed"
+    assert page.locator("#prepare-calibration-summary").inner_text() == (
+        "Not needed: this frame type draws on the whole screen")
+    assert fp.count_in_trace(page, "fetch POST /fleet/prepare/calibration") == 0
+    assert page.locator("#prepare-done").is_visible()
+    assert "Frame reset" in page.locator("#prepare-done").inner_text()
+
+
 def test_reset_registered_flow_takes_the_frame_off_its_owner_and_keeps_its_label(
         start, app_server_in_process):
     server = app_server_in_process

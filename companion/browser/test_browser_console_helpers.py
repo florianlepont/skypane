@@ -66,8 +66,14 @@ _SHEETS_APPLIED = """() => [...document.querySelectorAll('link[rel=stylesheet]')
 SHEET_LOAD_ATTEMPTS = 3
 
 
-def _open(page, url):
-    """Load `url` until every stylesheet is readable (a reload when one was reset)."""
+def _open(page, url, scripts=True):
+    """Load `url` until every stylesheet is readable (a reload when one was reset). With
+    `scripts=False` (a context with JavaScript off, where nothing can be evaluated) the page is
+    loaded once and the wait ends when its main area shows."""
+    if not scripts:
+        page.goto(url)
+        page.locator("main").wait_for(state="visible")
+        return
     for _attempt in range(SHEET_LOAD_ATTEMPTS):
         page.goto(url)
         page.locator("main").wait_for(state="visible")
@@ -88,7 +94,8 @@ def console_page(new_context, server, path, viewport, theme=None, lang="en", coa
     (`has_touch=True`): Chromium then reports `(any-pointer: coarse)` and `(pointer: coarse)`
     even at a desktop width, which is what a touch laptop or a tablet does. No script emulation
     of the media query is needed, and the page asserts both queries match before it is
-    yielded, so a touch check can never pass on a mouse-only context.
+    yielded, so a touch check can never pass on a mouse-only context. A context created with
+    `java_script_enabled=False` is loaded without any evaluation (no theme or touch check).
     """
     options = dict(context_kwargs)
     options.setdefault("reduced_motion", "reduce")
@@ -105,10 +112,11 @@ def console_page(new_context, server, path, viewport, theme=None, lang="en", coa
             cookies.append({"name": auth.UI_THEME_COOKIE_NAME, "value": theme, "url": base})
         context.add_cookies(cookies)
         page = context.new_page()
-        _open(page, base + path)
-        if theme is not None:
+        scripts = options.get("java_script_enabled", True)
+        _open(page, base + path, scripts)
+        if theme is not None and scripts:
             assert page.evaluate("() => document.documentElement.dataset.uiTheme") == theme
-        if coarse:
+        if coarse and scripts:
             for query in COARSE_QUERIES:
                 assert page.evaluate(_MATCHES, query), query
         yield page

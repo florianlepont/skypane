@@ -5,16 +5,16 @@ current_phase: "74.1"
 current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
 current_plan: N/A
 status: executing
-stopped_at: Completed 74.2-08-PLAN.md
-last_updated: "2026-12-13T13:09:28.291Z"
+stopped_at: Completed 74.2-14-PLAN.md
+last_updated: "2026-12-13T15:56:55.898Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
-state_head: 6c8da2a50b88b8666005bc1d824b9dd23eaebdf8
+state_head: fc1e023618edbbcc0017d31d74afcc164dee9fd8
 progress:
   total_phases: 14
   completed_phases: 7
   total_plans: 116
-  completed_plans: 94
+  completed_plans: 100
 milestone_name: Ready to give
 ---
 
@@ -62,6 +62,12 @@ Progress: [█████░░░░░] 46%
 | Phase 74.2 P06 | 70min | 3 tasks | 16 files |
 | Phase 74.2 P07 | 75min | 3 tasks | 4 files |
 | Phase 74.2 P08 | 75min | 3 tasks | 17 files |
+| Phase 74.2 P09 | n/a | 3 tasks | 6 files |
+| Phase 74.2 P10 | 1h | 3 tasks | 16 files |
+| Phase 74.2 P11 | 1h | 3 tasks | 8 files |
+| Phase 74.2 P12 | 75min | 3 tasks | 8 files |
+| Phase 74.2 P13 | 2h | 2 tasks | 12 files |
+| Phase 74.2 P14 | n/a | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -91,6 +97,12 @@ Progress: [█████░░░░░] 46%
 - [Phase 74.2]: 74.2-06: a refused Console save re-renders the frame page (400) with the dialog open through FleetView.calibration; Back to the type's window is a second submit with formaction
 - [Phase 74.2]: Plan 07: the Screen window dialog's button row wraps (one Console rule) so the French Back to the type's window button stays inside the 400 px dialog; frame page with dialog not added to SWEPT_CONSOLE_ROUTES (generated frame id)
 - [Phase 74.2]: 74.2-08: the sample screen reuses the device-scoped frame preview route (no new route); the time left reads 'ends in N' via relative_future_text
+- [Phase 74.2]: Photo reader fits a step per ruler (two-strip unmixing), averages agreeing rulers, rounds ceil(edge-0.6), adds a fifth refusal reason margin_over_limit; confidence threshold 0.6; accuracy measured on synthetic photos only
+- [Phase 74.2]: 74.2-10: photo block below the four fields; reader refusals map to marks/slanted/rulers sentences; a reading with a non-integer side fills nothing; no stylesheet rule added
+- [Phase 74.2]: 74.2-11: a save writes one frame.calibration audit line per call and ends the screen; the step controller posts save once, on leaving the step; the hold refusal applies to start only
+- [Phase 74.2]: Plan 12: Save is leaving the calibration step (one save post); Skip posts finish after any start in flight; the step model has no clock, the server's state route ends a screen
+- [Phase 74.2]: 74.2-13: the calibration step begins from settleSelfTest and its result callback shows the finished panel; no step markup or no label id shows the panel at once
+- [Phase 74.2]: 74.2-14: the photo reader attaches to the calibration step through a dynamic import and returns a detach function; the identity scan is scoped to the calibration routes and the step's element because the check and commit requests carry the address by design
 
 ### Pending Todos
 
@@ -112,6 +124,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-13T13:09:27.974Z
-Stopped at: Completed 74.2-08-PLAN.md
+Last session: 2026-12-13T15:56:55.574Z
+Stopped at: Completed 74.2-14-PLAN.md
 Resume file: None

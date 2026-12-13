@@ -8,79 +8,24 @@ import time
 import pytest
 
 import fleet_console_support as fx
+from companion.browser.test_browser_console_calibration_helpers import (
+    DIALOG_BOXES, LANGS, REFUSED, SCREEN_ROW, SIDES, TYPE_WINDOW, TYPED, VIEWPORTS, WALL_MAC, WIDE,
+    WINDOW_ROW, calibration_rig, dialog_id as _dialog_id, fill as _fill,
+    frame_path as _frame_path, open_dialog as _open_dialog, stored as _stored,
+    field_values as _values)
 from companion.browser.test_browser_console_helpers import (
-    CONTROL_PX, ConsoleRig, assert_touch_target, console_page, resolve_in_scope, seed_console)
+    CONTROL_PX, assert_touch_target, console_page, resolve_in_scope)
 from companion.browser.test_browser_ux_helpers import _assert_no_page_overflow
-from console_release_support import SECOND_HARDWARE_ENV
-from server import device_dirs, fleet_db, frame_calibration, frame_window, hardware
+from server import fleet_db, frame_calibration, frame_window
 
 pytestmark = pytest.mark.browser
-
-WIDE = {"width": 1440, "height": 900}
-MID = {"width": 1000, "height": 800}
-VIEWPORTS = (pytest.param(WIDE, id="1440"), pytest.param(MID, id="1000"))
-LANGS = ("en", "fr")
-WALL_MAC = "aa:bb:cc:00:00:21"
-SIDES = frame_window.Margins._fields
-TYPED = {"left": "40", "top": "20", "right": "44", "bottom": "6"}
-REFUSED = {"left": "40", "top": "200", "right": "44", "bottom": "41"}
-TYPE_WINDOW = {"left": "48", "top": "30", "right": "50", "bottom": "2"}
 
 
 @pytest.fixture
 def rig(app_server_in_process):
-    """The Console fleet plus one 7.3 inch frame that takes a window, on a fresh server per
-    test (a save changes the frame). The ids are on `rig.seed`."""
-    server = app_server_in_process
-    server.apply_env(SECOND_HARDWARE_ENV)
-    seed = seed_console(server.state_dir)
-    conn = fleet_db.connect(server.state_dir)
-    try:
-        seed.wall_id = fleet_db.add_device(
-            conn, WALL_MAC, fx.SECRET_HASH, hardware.EVALUATION_KEY, seed.admin_id,
-            name="Wall frame", state_path="auto", environ=SECOND_HARDWARE_ENV)
-    finally:
-        conn.close()
-    device_dirs.provision_device_dir(server.state_dir, seed.wall_id, 800, 480)
-    return ConsoleRig(server, seed)
+    """A fresh server per test: the Console fleet plus one 7.3 inch frame that takes a window."""
+    return calibration_rig(app_server_in_process)
 
-
-WINDOW_ROW = "li[data-frame-window]"
-SCREEN_ROW = "li[data-frame-calibration]"
-
-
-def _frame_path(frame_id):
-    return "/fleet?frame=" + frame_id
-
-
-def _dialog_id(frame_id):
-    return "dlg-frame-window-" + frame_id.lower().replace("_", "-")
-
-
-def _stored(server):
-    conn = fleet_db.connect(server.state_dir)
-    try:
-        return frame_calibration.margins_for(conn, WALL_MAC)
-    finally:
-        conn.close()
-
-
-def _open_dialog(page, frame_id):
-    page.locator('li[data-frame-window] a[data-modal-open]').click()
-    dialog = page.locator("#" + _dialog_id(frame_id))
-    dialog.wait_for(state="visible")
-    return dialog
-
-
-def _fill(page, frame_id, values):
-    for side in SIDES:
-        page.locator("#%s-%s" % (_dialog_id(frame_id), side)).fill(values[side])
-
-
-def _values(page, frame_id):
-    return {
-        side: page.locator("#%s-%s" % (_dialog_id(frame_id), side)).input_value()
-        for side in SIDES}
 
 
 def test_saving_four_numbers_in_the_dialog_updates_the_row_and_the_stored_window(
@@ -139,30 +84,6 @@ _ROW_BOXES = """selector => {
           squeezed: squeezed.map(e => e.className)};
 }"""
 
-_DIALOG_BOXES = """id => {
-  const dialog = document.getElementById(id);
-  const edge = dialog.getBoundingClientRect();
-  // A dialog taller than the window scrolls inside itself (overflow-y auto): what it holds is
-  // reached by scrolling, so vertically it is measured against the dialog's whole scroll extent.
-  const scrolls = ['auto', 'scroll'].includes(getComputedStyle(dialog).overflowY);
-  const top = edge.top - dialog.scrollTop;
-  // scrollHeight is a rounded integer: one pixel of slack for the fractional edge.
-  const bottom = scrolls ? top + dialog.scrollHeight + 1 : edge.bottom;
-  const stray = [...dialog.querySelectorAll('*')].filter(e => {
-    if (!e.getClientRects().length) { return false; }
-    const r = e.getBoundingClientRect();
-    return r.left < edge.left - 0.5 || r.right > edge.right + 0.5
-      || r.top < top - 0.5 || r.bottom > bottom + 0.5 || e.scrollWidth > e.clientWidth + 1;
-  }).map(e => e.tagName.toLowerCase() + '#' + e.id + '.' + e.className);
-  const fields = [...dialog.querySelectorAll('input[type=number]')].map(e => {
-    const s = getComputedStyle(e), r = e.getBoundingClientRect();
-    return {id: e.id, height: r.height, border: s.borderTopColor, borderWidth: s.borderTopWidth,
-            label: e.labels[0].textContent.trim(), shadow: s.boxShadow, radius: s.borderTopLeftRadius};
-  });
-  return {stray, fields, scrollWidth: dialog.scrollWidth, clientWidth: dialog.clientWidth,
-          width: edge.width, scrolls, tall: dialog.scrollHeight > dialog.clientHeight + 1};
-}"""
-
 
 def _calibrate(server, margins):
     conn = fleet_db.connect(server.state_dir)
@@ -213,7 +134,7 @@ def test_the_dialog_fields_are_control_height_with_the_strong_edge_and_nothing_o
         _calibrate(rig.server, frame_window.Margins(40, 20, 44, 6))
     with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
         _open_dialog(page, wall)
-        boxes = page.evaluate(_DIALOG_BOXES, _dialog_id(wall))
+        boxes = page.evaluate(DIALOG_BOXES, _dialog_id(wall))
         edge = _strong_edge(page)
         back = page.locator("#%s button[formaction]" % _dialog_id(wall)).count()
     where = (viewport["width"], lang, calibrated, boxes)
@@ -237,7 +158,7 @@ def test_a_refusal_in_french_fits_the_dialog(new_context, rig):
         _fill(page, wall, REFUSED)
         page.locator("#%s button[type=submit]" % _dialog_id(wall)).first.click()
         page.locator("#%s-window-error" % _dialog_id(wall)).wait_for(state="visible")
-        boxes = page.evaluate(_DIALOG_BOXES, _dialog_id(wall))
+        boxes = page.evaluate(DIALOG_BOXES, _dialog_id(wall))
         assert page.locator("#%s-window-error" % _dialog_id(wall)).inner_text().strip()
     assert not boxes["stray"], boxes
     assert boxes["scrolls"] or not boxes["tall"], boxes
@@ -339,7 +260,7 @@ def test_the_show_dialog_fits_and_asking_for_the_screen_turns_the_row_into_finis
     with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
         page.locator("%s a[data-modal-open]" % SCREEN_ROW).click()
         page.locator("#" + dialog_id).wait_for(state="visible")
-        boxes = page.evaluate(_DIALOG_BOXES, dialog_id)
+        boxes = page.evaluate(DIALOG_BOXES, dialog_id)
         lines = page.locator("#%s .modal__effect" % dialog_id).count()
         page.locator("#%s button[type=submit]" % dialog_id).first.click()
         page.wait_for_url("**/fleet?frame=" + wall + "*")

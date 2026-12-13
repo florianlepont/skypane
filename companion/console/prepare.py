@@ -209,6 +209,8 @@ def flow_view(h, check_url, commit_url):
     calls and whether the device address is usable. It is read now, so an
     edit of the setting followed by a restart of the companion is all it
     takes."""
+    # The calibration routes module imports this one, so it is imported on use.
+    from companion.console import prepare_calibration
     releases = frame_set.available_releases(h.args.state_dir)
     return prepare_page.PrepareView(
         releases=releases, labels=_labels(releases), packs=_packs(releases),
@@ -217,7 +219,9 @@ def flow_view(h, check_url, commit_url):
             "filesSuffix": FILES_SUFFIX, "checkUrl": check_url,
             "commitUrl": commit_url, "statusPrefix": prepare_page.STATUS_ROUTE_PREFIX,
             "labelPrefix": prepare_page.LABEL_ROUTE_PREFIX,
-            "resetUrl": reset_page.RESET_ROUTE, "selftestUrl": SELFTEST_PATH},
+            "resetUrl": reset_page.RESET_ROUTE, "selftestUrl": SELFTEST_PATH,
+            "calibrationPrefix": prepare_calibration.CALIBRATION_PREFIX,
+            "calibrationUrl": prepare_calibration.CALIBRATION_PATH},
         address_set=device_api_base() is not None,
         recommended=_recommended(h.args.state_dir, releases))
 

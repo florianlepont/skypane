@@ -78,7 +78,9 @@ def test_the_verdict_normalises_the_mac(conn, root):
         fleet_ops.prepare_verdict(conn, root, "not-a-mac", HW)
 
 
-def test_an_unknown_or_simulated_type_has_no_verdict_but_unknown_type(conn, root):
+def test_an_unknown_or_simulated_type_has_no_verdict_but_unknown_type(conn, root, monkeypatch):
+    monkeypatch.delenv(hardware.SECOND_ENV_VAR, raising=False)
+    monkeypatch.delenv(hardware.SIM_ENV_VAR, raising=False)
     assert fleet_ops.prepare_verdict(conn, root, MAC, "nope").verdict == "unknown_type"
     assert fleet_ops.prepare_verdict(conn, root, MAC, hardware.SIM_CLONE_KEY).verdict == "unknown_type"
     # A gated type is unknown until its gate is on.

@@ -16,6 +16,7 @@ import fleet_console_support as fx
 import skypane_frame_set as built
 from companion import auth, page_policy, prefs
 from companion.console import prepare as console_prepare
+from companion.console import prepare_calibration as console_prepare_calibration
 from companion.console import prepare_label
 from companion_app_server import http_request
 from server import fleet_db, fleet_ops, hardware
@@ -91,7 +92,14 @@ def test_the_page_offers_the_release_and_two_buttons_and_no_typed_field(rig):
     assert "/static/frame-prep-boot.js" in page
     # Nothing is typed: no text, password, search, email or address input and
     # no textarea.
-    typed = [kind for kind in re.findall(r'<input[^>]+type="([a-z]+)"', page) if kind != "hidden"]
+    # The calibration step holds four number fields of its own (counts of pixels) and the photo
+    # chooser that fills them in the browser: nothing else.
+    calibration = re.search(
+        r'<li class="pair-step prepare-step" data-prepare-step="calibration".*?</li>', page, re.S)
+    assert re.findall(r'<input[^>]+type="([a-z]+)"', calibration.group(0)) == (
+        ["number"] * 4 + ["file"])
+    flow = page.replace(calibration.group(0), "")
+    typed = [kind for kind in re.findall(r'<input[^>]+type="([a-z]+)"', flow) if kind != "hidden"]
     assert typed == []
     assert 'name="note"' not in page and "<textarea" not in page
     # The configured device address is never rendered.
@@ -145,7 +153,9 @@ def test_the_script_config_names_only_routes_and_wording(rig):
         "commitUrl": console_prepare.COMMIT_PATH,
         "statusPrefix": console_prepare.STATUS_PREFIX,
         "labelPrefix": prepare_label.LABEL_PREFIX, "resetUrl": "/fleet/reset",
-        "selftestUrl": console_prepare.SELFTEST_PATH}
+        "selftestUrl": console_prepare.SELFTEST_PATH,
+        "calibrationPrefix": console_prepare_calibration.CALIBRATION_PREFIX,
+        "calibrationUrl": console_prepare_calibration.CALIBRATION_PATH}
 
 
 # ---- the manifest and the files --------------------------------------------
