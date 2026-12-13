@@ -225,8 +225,6 @@ _OTHER_FACTS = i18n.msg("admin_fleet.other_facts", "Identity")
 _STATE_HEADING = i18n.msg("admin_fleet.block_state", "State")
 _HARDWARE = i18n.msg("admin_fleet.pending_hardware", "Hardware")
 _SOFTWARE = i18n.msg("admin_fleet.tile_firmware", "Software")
-_PRINT_LABEL = i18n.msg("admin_fleet.print_label", "Print")
-_PRINT_LABEL_ARIA = i18n.msg("admin_fleet.print_label_aria", "Print the label")
 
 
 def _id_row_html(label_msg, value, after=""):
@@ -341,8 +339,11 @@ def other_page_html(row, view):
                              trailing_html=action)
         block = ui_groups.group(item, label=label, label_id="fleet-other-action")
     state = "" if row.kind == fleet_page.KIND_RETIRED else _pending_state_html(row)
-    return head_html(row, view) + '<div class="fleet-other">%s%s%s</div>' % (
-        _other_facts_html(row, view), state, block)
+    sections = [_other_facts_html(row, view), state, _pending_options_html(row)]
+    # A pending frame opens on its one action; a retired frame keeps it last.
+    sections = [block] + sections if row.kind == fleet_page.KIND_PENDING else sections + [block]
+    return head_html(row, view) + '<div class="fleet-other">%s</div>%s' % (
+        "".join(sections), _pending_dialogs_html(row))
 
 
 def _value_row(label_msg, value_html):
@@ -369,16 +370,23 @@ def _pending_state_html(row):
     return ui_groups.group(rows, label=i18n.t(_STATE_HEADING), label_id="fleet-other-state")
 
 
-def _label_row_html(row):
-    """The label row of a pending frame: its id, which copies, then Print."""
-    if not row.label_id:
-        return _id_row_html(_IDS_LABEL_ID, row.label_id)
-    link = (
-        '<a class="fleet-label-print" href="%s%s" target="_blank" rel="noopener" '
-        'aria-label="%s">%s</a>') % (
-            prepare_page.LABEL_ROUTE_PREFIX, _esc(row.label_id), _t(_PRINT_LABEL_ARIA),
-            _t(_PRINT_LABEL))
-    return _id_row_html(_IDS_LABEL_ID, row.label_id, link)
+def _pending_options_html(row):
+    """The Frame section of a pending frame, between its State and Pair frame: the
+    label and the USB factory reset, like a live frame's Frame section."""
+    if row.kind != fleet_page.KIND_PENDING:
+        return ""
+    from companion.pages import fleet_options
+    return ui_groups.group(
+        fleet_options.pending_rows_html(row), label=i18n.t(fleet_options.HEADING),
+        label_id="fleet-other-options")
+
+
+def _pending_dialogs_html(row):
+    """The dialog of the pending Frame section, after the page so the page reads on."""
+    if row.kind != fleet_page.KIND_PENDING:
+        return ""
+    from companion.pages import fleet_options
+    return fleet_options.pending_dialogs_html(row)
 
 
 def _other_facts_html(row, view):
@@ -400,7 +408,7 @@ def _other_facts_html(row, view):
                 trailing_html='<span class="fleet-ids__none">%s</span>' % _esc(day))
     else:
         rows = (_id_row_html(_IDS_PAIRING, row.frame_id) + _id_row_html(_IDS_ADDRESS, row.mac)
-                + _label_row_html(row))
+                + _id_row_html(_IDS_LABEL_ID, row.label_id))
     if not rows:
         return ""
     return console_only.wrap_html("div", "fleet-other__facts", ui_groups.group(
