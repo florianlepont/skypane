@@ -6,11 +6,16 @@ claimed) is served the screen and comes back to its pairing screen, and its
 pairing screen is drawn inside the frame's own window.
 """
 import hashlib
+import http.server
+import json
 import os
+import sqlite3
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -21,20 +26,25 @@ for _p in (REPO_ROOT, HERE, os.path.join(REPO_ROOT, "test-support")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import byos_calibration  # noqa: E402
 import byos_server  # noqa: E402
 import skypane_two_device_fleet as two_fleet  # noqa: E402
 from skypane_frame_server import FrameServer  # noqa: E402
 
 from server import (  # noqa: E402
     calibration_screen,
+    device_config,
+    device_policy,
     fleet_db,
     fleet_ops,
     frame_calibration,
     frame_window,
     hardware,
+    poll_cycle,
 )
 from server.pairing import code as pairing_code  # noqa: E402
 from server.pairing import image as pairing_image  # noqa: E402
+from server.polling import fleet_cycle, zone_fetch  # noqa: E402
 
 SIM_ENV = {hardware.SIM_ENV_VAR: "1"}
 LANDSCAPE = hardware.REGISTRY[hardware.SIM_LANDSCAPE_KEY]
@@ -216,3 +226,196 @@ def test_a_frame_without_a_record_or_margins_is_served_as_before(bench):
     issues = [a for a in bench.audit_actions() if a == (
         "pairing.issue", "frame:" + frame.id, "ok")]
     assert len(issues) == 1
+
+
+# --- a registered frame ---------------------------------------------------
+
+GEOFENCE = os.path.join(REPO_ROOT, "server", "data", "runway3.json")
+INTERVAL_S = 600
+
+
+class _Ledger:
+    def zone_last_served(self):
+        return {}
+
+    def mark_zone_served(self, key, when):
+        return None
+
+
+def _answered(ledger, lat, lon, radius_nm, **kwargs):
+    return zone_fetch.ZoneFetch((("adsbfi", []), ("adsblol", [])), ("adsbfi", "adsblol"), ())
+
+
+def _poll_registered(bench, monkeypatch, now):
+    """One real fleet cycle for the landscape frame alone."""
+    frame = bench.fleet.landscape
+    real_load = fleet_cycle.load_fleet
+    monkeypatch.setattr(
+        fleet_cycle, "load_fleet",
+        lambda root, now=None: [d for d in real_load(root, now) if d.id == frame.id])
+    fleet_cycle.run_fleet(
+        bench.state_dir, GEOFENCE, ledger=_Ledger(), runner=poll_cycle.run_once,
+        fetcher=_answered, route_transport="transport", environ=SIM_ENV, clock=lambda: now)
+
+
+def _registered_display(bench, frame=None):
+    frame = frame or bench.fleet.landscape
+    headers = dict(two_fleet.device_headers(frame))
+    headers.pop("Authorization")
+    return bench.server.display(frame.token, headers)
+
+
+def _panel(frame):
+    with open(os.path.join(frame.frame_dir, "panel.bin"), "rb") as fh:
+        return fh.read()
+
+
+def _set_interval(frame, seconds):
+    device_config.save_device_config(frame.state_dir, wake_interval_s=seconds)
+
+
+def _paris_window_around_now():
+    """A quiet-hours window that holds the present moment for about five hours."""
+    now = datetime.now(device_policy.timezone_for(None))
+    start = now - timedelta(hours=1)
+    end = now + timedelta(hours=5)
+    return start.strftime("%H:%M"), end.strftime("%H:%M")
+
+
+def test_a_registered_frame_wakes_within_a_minute_while_the_record_is_active(bench):
+    frame = bench.fleet.landscape
+    _set_interval(frame, INTERVAL_S)
+    assert _registered_display(bench)[1]["sleep_s"] == INTERVAL_S
+    bench.start(frame.mac)
+    assert _registered_display(bench)[1]["sleep_s"] == frame_calibration.SLEEP_CAP_S
+    bench.finish(frame.mac)
+    assert _registered_display(bench)[1]["sleep_s"] == INTERVAL_S
+
+
+def test_a_short_interval_is_never_stretched_by_the_cap(bench):
+    frame = bench.fleet.landscape
+    _set_interval(frame, 60)
+    bench.start(frame.mac)
+    assert _registered_display(bench)[1]["sleep_s"] == 60
+
+
+def test_the_holds_keep_their_own_sleep_while_the_record_is_active(bench):
+    frame = bench.fleet.landscape
+    _set_interval(frame, INTERVAL_S)
+    bench.start(frame.mac)
+    state_dir = frame.state_dir
+    device_config.save_device_config(state_dir, display_enabled=False)
+    assert _registered_display(bench)[1]["sleep_s"] == device_config.DISPLAY_OFF_SLEEP_S
+    device_config.save_device_config(state_dir, display_enabled=True)
+    with open(os.path.join(state_dir, "poll_state.json"), "w") as fh:
+        json.dump({"battery_critical_active": True}, fh)
+    status, parked = bench.server.display(frame.token, {
+        **HEADERS, "X-Battery-Mv": "3290"})
+    assert (status, parked["sleep_s"]) == (200, device_policy.BATTERY_CRITICAL_SLEEP_S)
+    os.remove(os.path.join(state_dir, "poll_state.json"))
+    start, end = _paris_window_around_now()
+    device_config.save_device_config(
+        state_dir, quiet_hours_enabled=True, quiet_hours_start=start, quiet_hours_end=end)
+    quiet = _registered_display(bench)[1]["sleep_s"]
+    bench.finish(frame.mac)
+    assert abs(quiet - _registered_display(bench)[1]["sleep_s"]) <= CLOCK_TOLERANCE_S
+    assert quiet > 3 * 3600
+
+
+def test_the_clock_starts_when_the_screen_the_poll_drew_is_fetched(bench, monkeypatch):
+    frame = bench.fleet.landscape
+    bench.start(frame.mac)
+    _registered_display(bench)
+    assert bench.mode(frame.mac).state == frame_calibration.MODE_REQUESTED
+    _poll_registered(bench, monkeypatch, time.time())
+    assert _panel(frame) == calibration_screen.render_panel(LANDSCAPE)
+    before = int(time.time())
+    status, doc = _registered_display(bench)
+    after = int(time.time())
+    assert status == 200
+    assert bench.image(doc) == calibration_screen.render_panel(LANDSCAPE)
+    mode = bench.mode(frame.mac)
+    assert mode.state == frame_calibration.MODE_SHOWING
+    assert before + frame_calibration.CALIBRATION_LIMIT_S - CLOCK_TOLERANCE_S <= mode.until
+    assert mode.until <= after + frame_calibration.CALIBRATION_LIMIT_S + CLOCK_TOLERANCE_S
+
+
+def test_a_later_fetch_keeps_the_clock_where_the_first_one_set_it(bench, monkeypatch):
+    frame = bench.fleet.landscape
+    bench.start(frame.mac)
+    _poll_registered(bench, monkeypatch, time.time())
+    _registered_display(bench)
+    until = bench.mode(frame.mac).until
+    _registered_display(bench)
+    assert bench.mode(frame.mac).until == until
+
+
+def test_a_portrait_frame_with_a_stray_record_is_left_alone(bench):
+    live = bench.fleet.live
+    assert live.hardware_type == hardware.LEGACY_KEY
+    plain = _registered_display(bench, live)[1]["sleep_s"]
+    assert plain > frame_calibration.SLEEP_CAP_S
+    bench.with_db(lambda c: fleet_db.meta_set(
+        c, frame_calibration.CALIBRATION_META_PREFIX + live.mac,
+        frame_calibration._dump_record(int(time.time()) + 3600, False)))
+    status, doc = _registered_display(bench, live)
+    assert (status, doc["sleep_s"]) == (200, plain)
+    stored = bench.with_db(lambda c: fleet_db.meta_get(
+        c, frame_calibration.CALIBRATION_META_PREFIX + live.mac))
+    assert json.loads(stored)["shown"] is False
+
+
+def test_a_calibration_read_error_leaves_the_normal_answer(bench, monkeypatch):
+    frame = bench.fleet.landscape
+    _set_interval(frame, INTERVAL_S)
+    bench.start(frame.mac)
+
+    def broken(conn, mac, now):
+        raise sqlite3.OperationalError("meta unreadable")
+
+    monkeypatch.setattr(frame_calibration, "calibration_mode", broken)
+    mode = byos_calibration.mode_for(bench.state_dir, frame.mac, int(time.time()))
+    assert mode.state == frame_calibration.MODE_OFF
+    assert byos_calibration.capped_sleep_s(INTERVAL_S, mode) == INTERVAL_S
+    assert byos_calibration.note_registered_fetch(
+        bench.state_dir, frame.mac, mode, calibration_screen.render_panel(LANDSCAPE),
+        hardware.SIM_LANDSCAPE_KEY, int(time.time())) is False
+
+
+def test_a_display_poll_in_a_failing_server_is_still_a_200(tmp_path, monkeypatch):
+    """The handler itself, with the calibration read raising: the poll answers
+    200 with the frame's own sleep."""
+    monkeypatch.setenv(hardware.SIM_ENV_VAR, "1")
+    local = Bench(str(tmp_path), serve=False)
+    frame = local.fleet.landscape
+    _set_interval(frame, INTERVAL_S)
+    local.start(frame.mac)
+
+    def broken(conn, mac, now):
+        raise sqlite3.OperationalError("meta unreadable")
+
+    monkeypatch.setattr(frame_calibration, "calibration_mode", broken)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), byos_server.Handler)
+    monkeypatch.setattr(byos_server.Handler, "args", SimpleNamespace(
+        state_dir=local.state_dir, sleep=30, image_url_scheme="http",
+        secret="", image=None), raising=False)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        status, body = _get_with_headers(
+            "http://127.0.0.1:%d/device/v1/display" % server.server_address[1],
+            {**dict(two_fleet.device_headers(frame))})
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert status == 200
+    assert json.loads(body)["sleep_s"] == INTERVAL_S
+
+
+def _get_with_headers(url, headers):
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()

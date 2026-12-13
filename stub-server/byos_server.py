@@ -944,6 +944,27 @@ def _pending_response(args, headers, row):
     }
 
 
+def _composed_sleep_s(ctx, default_s, battery_mv, mode):
+    """sleep_s for a registered frame's display answer. It composes, in
+    order: the saved wake_interval_s (falling back to the --sleep default;
+    the check-interval experiment's value while it is active), capped at 60 s
+    while the calibration record is active, then the flat off-state cadence
+    while display_enabled is false, the flat parked cadence while
+    poll_cycle's battery-empty hold is active (unless this poll's own
+    battery_mv already reports recovery), and the quiet-hours extension.
+    Composition order is load-bearing: the cap shortens the base interval
+    only, so the three holds keep their own sleep - see each function's own
+    docstring above; do not reorder.
+    """
+    base_s = byos_calibration.capped_sleep_s(
+        base_sleep_s(ctx.state_dir, default_s, battery_mv), mode)
+    return quiet_hours_sleep_s(
+        battery_critical_sleep_s(
+            display_off_sleep_s(base_s, ctx.state_dir),
+            ctx.state_dir, battery_mv, ctx.recover_mv),
+        ctx.state_dir)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "flightportrait-byos-example"
     args: Any = None
@@ -1136,6 +1157,7 @@ class Handler(BaseHTTPRequestHandler):
                 save_battery_state(ctx.state_dir, battery_mv)
             except OSError:
                 pass
+        mode = byos_calibration.mode_for(self.args.state_dir, ctx.mac, int(time.time()))
         try:
             with open(ctx.image_path, "rb") as fh:
                 image = fh.read()
@@ -1155,6 +1177,8 @@ class Handler(BaseHTTPRequestHandler):
             _publish_image(ctx.state_dir, digest, served)
         except OSError:
             return self.send_json(503, {"detail": "image unavailable"})
+        byos_calibration.note_registered_fetch(
+            self.args.state_dir, ctx.mac, mode, image, resolved, int(time.time()))
         host = self.headers.get("Host", "localhost")
         try:
             offer = _record_device_report_and_offer(
@@ -1173,21 +1197,8 @@ class Handler(BaseHTTPRequestHandler):
             "image_url": "%s://%s%s" % (
                 self.args.image_url_scheme, host, image_path),
             "image_hash": "sha256:" + digest,
-            # sleep_s composes, in order: the saved wake_interval_s
-            # (falling back to --sleep; the check-interval experiment's
-            # value while it is active), the flat off-state cadence while
-            # display_enabled is false, the flat parked cadence while
-            # poll_cycle's battery-empty hold is active (unless this
-            # poll's own battery_mv already reports recovery), and the
-            # quiet-hours extension. Composition order is load-bearing -
-            # see each function's own docstring above; do not reorder.
-            "sleep_s": quiet_hours_sleep_s(
-                battery_critical_sleep_s(
-                    display_off_sleep_s(
-                        base_sleep_s(ctx.state_dir, self.args.sleep, battery_mv),
-                        ctx.state_dir),
-                    ctx.state_dir, battery_mv, ctx.recover_mv),
-                ctx.state_dir),
+            "sleep_s": _composed_sleep_s(
+                ctx, self.args.sleep, battery_mv, mode),
             # The offered release, decided by
             # server/firmware/offer_policy.py's decide_offer(): the
             # operator's scheduled release (which reaches the frame at its
