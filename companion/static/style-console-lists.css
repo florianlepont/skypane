@@ -2069,8 +2069,8 @@
   }
 }
 
-/* The Editor's own pieces, read by a phone as well as from 960px: the Expand all link, the text tabs with the
- * More filters menu, and the unidentified prefixes as flat rows. */
+/* The Editor's own pieces, read by a phone as well as from 960px: the Expand all link and the unidentified
+ * prefixes as flat rows. */
 @media screen {
   .dashboard-shell--console .airlines-expand-all {
     display: block;
@@ -2098,6 +2098,48 @@
     text-decoration: underline;
   }
 
+  /* The unidentified prefixes are flat rows like the table's: no frame, a hairline between
+   * them, the prefix as plain mono text and "Name it" as a text link, underlined on hover. */
+  .dashboard-shell--console .airlines-table--gaps {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console table.airlines-table--gaps .airline-group--gap:not([hidden]) ~ .airline-group--gap:not([hidden]) {
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .airlines-gap__prefix {
+    min-width: 3.5rem;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    text-align: start;
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary {
+    align-self: center;
+    min-height: var(--console-control-h);
+    padding-inline: var(--space-xs);
+    --btn-border: 0px;
+    background: none;
+    border-width: 0;
+    box-shadow: none;
+    color: var(--color-accent);
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary:hover {
+    text-decoration: underline;
+  }
+}
+
+/* The filter bars' text tabs and the More filters menu, from 960px: the Editor and Activity share them. */
+@media screen and (min-width: 960px) {
   /* The Editor's filters are text tabs on one line: the selected tab has a 2px underline, the others
    * are plain words, and the search field sits at the right. */
   .dashboard-shell--console .filter-bar--scroll-chips {
@@ -2184,44 +2226,5 @@
     inset-inline-start: 0;
     inset-inline-end: auto;
     min-width: 12rem;
-  }
-
-  /* The unidentified prefixes are flat rows like the table's: no frame, a hairline between
-   * them, the prefix as plain mono text and "Name it" as a text link, underlined on hover. */
-  .dashboard-shell--console .airlines-table--gaps {
-    background: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .dashboard-shell--console table.airlines-table--gaps .airline-group--gap:not([hidden]) ~ .airline-group--gap:not([hidden]) {
-    border-top: 1px solid var(--console-line);
-  }
-
-  .dashboard-shell--console .airlines-gap__prefix {
-    min-width: 3.5rem;
-    min-height: 0;
-    height: auto;
-    padding: 0;
-    background: none;
-    border-radius: 0;
-    text-align: start;
-  }
-
-  .dashboard-shell--console .airlines-gap > .btn.btn--secondary {
-    align-self: center;
-    min-height: var(--console-control-h);
-    padding-inline: var(--space-xs);
-    --btn-border: 0px;
-    background: none;
-    border-width: 0;
-    box-shadow: none;
-    color: var(--color-accent);
-    font-weight: var(--weight-semibold);
-  }
-
-  .dashboard-shell--console .airlines-gap > .btn.btn--secondary:hover {
-    text-decoration: underline;
   }
 }
