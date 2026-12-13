@@ -881,3 +881,115 @@ def test_run_fleet_reconcile_error_never_breaks_polling(monkeypatch, tmp_path, c
     assert len(rec.runs) == 1
     err = capsys.readouterr().err
     assert "RuntimeError" in err and "secret-detail" not in err
+
+
+# --- a frame's own window -------------------------------------------------------
+
+from server import frame_calibration, frame_window, panel_format  # noqa: E402
+
+MARGINS = frame_window.Margins(40, 20, 44, 6)
+SIM_LANDSCAPE = hardware.get_profile(hardware.SIM_LANDSCAPE_KEY, {hardware.SIM_ENV_VAR: "1"})
+
+
+@pytest.fixture
+def landscape_fleet(tmp_path):
+    with two_fleet.sim_hardware_env():
+        seeded = two_fleet.seed_two_device_fleet(str(tmp_path), with_landscape=True)
+        yield seeded
+
+
+def _save_margins(root, mac, margins):
+    conn = fleet_db.connect(root)
+    try:
+        frame_calibration.save_margins(conn, fleet_db.AuditActor(None, "test", "127.0.0.1"), mac, margins)
+    finally:
+        conn.close()
+
+
+def _by_id(devices):
+    return {d.id: d for d in devices}
+
+
+def test_load_fleet_gives_each_frame_its_own_margins(landscape_fleet, tmp_path):
+    seeded = landscape_fleet
+    _save_margins(str(tmp_path), seeded.landscape.mac, MARGINS)
+    devices = _by_id(fleet_cycle.load_fleet(str(tmp_path), NOW))
+    assert devices[seeded.landscape.id].margins == MARGINS
+    assert devices[seeded.dev_a.id].margins is None
+    assert devices[seeded.live.id].margins is None
+
+
+def test_the_cycle_profile_carries_the_frames_window(landscape_fleet, tmp_path):
+    seeded = landscape_fleet
+    _save_margins(str(tmp_path), seeded.landscape.mac, MARGINS)
+    devices = _by_id(fleet_cycle.load_fleet(str(tmp_path), NOW))
+    calibrated = fleet_cycle._cycle_profile_kwargs(devices[seeded.landscape.id])["profile"]
+    assert calibrated.visible_window == hardware.VisibleWindow(x=40, y=20, width=716, height=454)
+    plain = fleet_cycle._cycle_profile_kwargs(devices[seeded.dev_a.id])["profile"]
+    assert plain is hardware.REGISTRY[hardware.SIM_CLONE_KEY]
+
+
+def test_a_failing_margins_read_keeps_every_frame_on_its_types_window(
+        landscape_fleet, tmp_path, monkeypatch):
+    seeded = landscape_fleet
+    _save_margins(str(tmp_path), seeded.landscape.mac, MARGINS)
+
+    def broken(conn, now):
+        raise sqlite3.OperationalError("meta unreadable")
+
+    monkeypatch.setattr(frame_calibration, "fleet_windows", broken)
+    devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
+    assert {d.id for d in devices} == {
+        seeded.live.id, seeded.dev_a.id, seeded.dev_b.id, seeded.landscape.id}
+    assert all(d.margins is None for d in devices)
+    profile = fleet_cycle._cycle_profile_kwargs(_by_id(devices)[seeded.landscape.id])["profile"]
+    assert profile is hardware.REGISTRY[hardware.SIM_LANDSCAPE_KEY]
+
+
+def test_a_garbled_stored_margin_leaves_that_frame_on_its_types_window(
+        landscape_fleet, tmp_path):
+    seeded = landscape_fleet
+    conn = fleet_db.connect(str(tmp_path))
+    try:
+        fleet_db.meta_set(conn, frame_calibration.WINDOW_META_PREFIX + seeded.landscape.mac, "{bad")
+    finally:
+        conn.close()
+    devices = _by_id(fleet_cycle.load_fleet(str(tmp_path), NOW))
+    assert len(devices) == 4
+    assert devices[seeded.landscape.id].margins is None
+
+
+def test_a_polled_frame_with_margins_is_drawn_inside_its_window(
+        landscape_fleet, tmp_path, monkeypatch):
+    seeded = landscape_fleet
+    root = str(tmp_path)
+    monkeypatch.setenv(hardware.SIM_ENV_VAR, "1")
+    _save_margins(root, seeded.landscape.mac, MARGINS)
+    real_load = fleet_cycle.load_fleet
+    monkeypatch.setattr(
+        fleet_cycle, "load_fleet",
+        lambda root_, now=None: [
+            d for d in real_load(root_, now) if d.id == seeded.landscape.id])
+    drawn = []
+    real_build = poll_cycle.render.build_canvas
+
+    def spy(*args, **kwargs):
+        drawn.append((args, kwargs))
+        return real_build(*args, **kwargs)
+
+    monkeypatch.setattr(poll_cycle.render, "build_canvas", spy)
+    rec = Recorder()
+    result = fleet_cycle.run_fleet(
+        root, GEOFENCE, ledger=FakeLedger(), runner=poll_cycle.run_once,
+        fetcher=rec.fetcher, route_transport="transport", environ=_env())
+    assert [o.status for o in result.outcomes] == ["ok"]
+    args, kwargs = drawn[-1]
+    assert args[1] == "empty"
+    own = frame_window.resolve_profile(SIM_LANDSCAPE, MARGINS)
+    assert kwargs["profile"] == own
+    with open(os.path.join(seeded.landscape.state_dir, "panel.bin"), "rb") as fh:
+        written = fh.read()
+    inside = panel_format.pack_panel(real_build(*args, **{**kwargs, "profile": own}))
+    outside = panel_format.pack_panel(real_build(*args, **{**kwargs, "profile": SIM_LANDSCAPE}))
+    assert written == inside
+    assert written != outside
