@@ -105,7 +105,9 @@ export function createCalibrationModel() {
     if (terminal !== null) return terminal;
     if (mode === "showing") return "showing";
     if (mode === "requested") return contact ? "requested" : "waiting";
-    return asked ? "ended" : "waiting";
+    if (asked) return "ended";
+    // Nothing asked yet (or Run again just pressed): a frame in contact is about to be asked.
+    return contact ? "requested" : "waiting";
   }
 
   const settle = (word) => {
@@ -158,8 +160,9 @@ export function createCalibrationModel() {
       asked = false;
     },
     saved(counts) {
+      if (terminal !== null) return;
       margins = counts;
-      settle("saved");
+      terminal = "saved";
     },
     skip() {
       settle("skipped");
@@ -530,7 +533,7 @@ export function createCalibrationStep(options) {
     const mine = run;
     if (!mine || mine.finished) return;
     mine.model.skip();
-    const ended = endScreen(mine, { keepalive: true });
+    const ended = endScreen(mine, null);
     conclude(mine, "skipped", text(SUMMARY_TEXT.skipped), { outcome: "skipped" });
     return ended;
   }
