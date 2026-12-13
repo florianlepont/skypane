@@ -84,6 +84,7 @@ FRAME_PREP_MD5_ROUTE = "/static/frame-prep/md5.js"
 FRAME_PREP_PROGRESS_ROUTE = "/static/frame-prep/progress.js"
 FRAME_PREP_SELFTEST_ROUTE = "/static/frame-prep/selftest.js"
 FRAME_PREP_SELFTEST_STEP_ROUTE = "/static/frame-prep/selftest-step.js"
+FRAME_PREP_CALIBRATION_STEP_ROUTE = "/static/frame-prep/calibration-step.js"
 FRAME_PREP_CALIBRATION_PHOTO_ROUTE = "/static/frame-prep/calibration-photo.js"
 FRAME_PREP_CALIBRATION_PHOTO_FORM_ROUTE = "/static/frame-prep/calibration-photo-form.js"
 # The classic script of a frame's Console page that loads the photo form module.
@@ -150,6 +151,7 @@ _FRAME_PREP_MD5_PATH = os.path.join(_FRAME_PREP_DIR, "md5.js")
 _FRAME_PREP_PROGRESS_PATH = os.path.join(_FRAME_PREP_DIR, "progress.js")
 _FRAME_PREP_SELFTEST_PATH = os.path.join(_FRAME_PREP_DIR, "selftest.js")
 _FRAME_PREP_SELFTEST_STEP_PATH = os.path.join(_FRAME_PREP_DIR, "selftest-step.js")
+_FRAME_PREP_CALIBRATION_STEP_PATH = os.path.join(_FRAME_PREP_DIR, "calibration-step.js")
 _FRAME_PREP_CALIBRATION_PHOTO_PATH = os.path.join(_FRAME_PREP_DIR, "calibration-photo.js")
 _FRAME_PREP_CALIBRATION_PHOTO_FORM_PATH = os.path.join(
     _FRAME_PREP_DIR, "calibration-photo-form.js")
@@ -250,6 +252,8 @@ STATIC_ROUTES = {
         _FRAME_PREP_SELFTEST_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     FRAME_PREP_SELFTEST_STEP_ROUTE: StaticAsset(
         _FRAME_PREP_SELFTEST_STEP_PATH, "text/javascript", _PUBLIC_NO_CACHE),
+    FRAME_PREP_CALIBRATION_STEP_ROUTE: StaticAsset(
+        _FRAME_PREP_CALIBRATION_STEP_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     FRAME_PREP_CALIBRATION_PHOTO_ROUTE: StaticAsset(
         _FRAME_PREP_CALIBRATION_PHOTO_PATH, "text/javascript", _PUBLIC_NO_CACHE),
     FRAME_PREP_CALIBRATION_PHOTO_FORM_ROUTE: StaticAsset(
