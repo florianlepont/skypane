@@ -1010,6 +1010,7 @@ The routes, all administrator-only in the default-deny table
 | `POST /fleet/prepare/selftest` | `prepare.py` | Records one `frame.selftest` audit line when the administrator leaves the self-test step after a result: the label id and one word per check (`ok`, `failed` or `confirmed`) and nothing from the frame (no network name, count, signal, voltage, secret or pairing code). A run with no result records nothing. Both flow pages post to it; it has a refusal throttle of its own. |
 | `GET /fleet/prepare/label/<label-id>` | `prepare_label.py` | The printable identity label. |
 | `GET /fleet/pair/<pending-id>` | `lifecycle.py` | The page where an administrator picks the owner of a pending frame; it posts to `POST /fleet/pair/<pending-id>`. |
+| `POST /fleet/frames/<id>/calibration-save`, `POST /fleet/frames/<id>/calibration-clear` | `calibration.py` | Save or clear the four hidden-pixel counts of a frame that takes a window, from the Screen window dialog on its page: administrator only, with CSRF, a closed list of fields, and each save or clear writes one `frame.calibration` audit line with the old and new margins in the same transaction (a refused save writes nothing and shows the dialog again). |
 | `GET /fleet/reset` | `reset.py` | The Reset a frame page (a quiet link under Fleet's primary button), driven by the same script. |
 | `POST /fleet/reset/check`, `POST /fleet/reset/commit` | `reset.py` | The reset verdict and the reset commit, with throttles of their own. |
 
