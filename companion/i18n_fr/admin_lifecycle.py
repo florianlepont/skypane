@@ -17,6 +17,10 @@ MESSAGES = {
     "admin_lifecycle.flash_history_deleted_detail":
         "Les vols vus, les mesures de batterie et la collection de compagnies "
         "de {frame} sont effacés.",
+    "admin_lifecycle.flash_retired": "Cadre désappairé",
+    "admin_lifecycle.flash_retired_detail":
+        "{frame} affichera un écran « retiré » à sa prochaine mise à jour. "
+        "Ses données sont conservées.",
     "admin_lifecycle.flash_reactivated": "Cadre réactivé",
     "admin_lifecycle.flash_reactivated_detail":
         "Sur le cadre, appuyez sur Reset pour afficher tout de suite son code "

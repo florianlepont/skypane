@@ -356,14 +356,15 @@ Pause, Stop promotion, the Critical and Paused chips and every button colour exa
   group with one icon row (`icon-radio`, chevron) that posts; once asked, a status row ("Change
   requested", the next check-in time, a "Pending" pill) and a centred "Cancel the request" row. A
   firmware that cannot open its setup page shows the row with its reason and no action. In the
-  Console it is the first row of the Frame section, a secondary button with no dialog.
-- **Frame section** (`pages/fleet_options.py`, after Access, one group of rows, every frame): key,
+  Console it is the first row of the Tools section, a secondary button with no dialog.
+- **Tools section** (named Frame before; `pages/fleet_options.py`, after Access, one group of rows, every frame): key,
   one short description and a secondary button per row (30px in the Console, 76px wide at least,
-  text centred; the danger variant is outlined red): Reset settings ("Reset…", puts the wake
-  interval, the image refresh and the LED back to their defaults; a primary confirm), Delete
-  history ("Delete…", erases the flights seen, the battery and the collection for good, no archive
-  copy; a red confirm), Factory reset ("Factory reset…", a warning dialog whose red button
-  "Continue with the USB cable" is a link to `/fleet/reset#type=…&address=…`). Each dialog is the
+  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Change Wi-Fi, Screen
+  window, Label (Print…), Reset settings ("Reset…", puts the wake interval, the image refresh and the LED back to
+  their defaults; a primary confirm), Unpair ("Unpair…", parks the frame as a retired row that keeps its data and
+  can be re-activated from its Retired page; a red confirm), Delete history ("Delete…", erases the flights seen,
+  the battery and the collection for good, no archive copy; a red confirm), Factory reset ("Factory reset…", a
+  warning dialog whose red button "Continue with the USB cable" is a link to `/fleet/reset#type=…&address=…`). Each dialog is the
   compact Reassign pattern: the title is the question, no sentence, a bordered effects box (a
   warning mark for what is lost, a tick for what is kept), 30px right-aligned buttons, the safe
   button first in focus when the confirm is red. Every row is a link to its dialog (a hash), so
@@ -411,7 +412,7 @@ under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager,
 A pending frame's screen opens on its one action, Pair frame with "Ready to pair" as its line, then follows a live
 frame's order: the title, Identity (Console only: Pairing ID, MAC address, Label ID), State (Hardware by its short
 name, Software and Battery from the preparation record when the frame was prepared from the console, First contact
-with an 8px amber dot and Waiting / Enrolled, green once Seen) and Frame (the live frame's rows that apply: Label,
+with an 8px amber dot and Waiting / Enrolled, green once Seen) and Tools (the live frame's rows that apply: Label,
 with its Print… button, when the frame has a label, and Factory reset; no settings or history to reset). The Prepare a frame finished panel shows the
 same Battery and First contact rows. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
@@ -731,7 +732,7 @@ text. These rules live in the Console sheet only, so the page for a phone is as 
 ## Factory reset (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)
 
 An administrator-only console page for giving an already prepared or registered frame a new secret. It is
-reached from the Factory reset row of a frame's Frame section (its red "Continue with the USB cable"
+reached from the Factory reset row of a frame's Tools section (its red "Continue with the USB cable"
 button carries the frame's type and address in the URL fragment, so the frame is chosen and the typed-address
 confirmation stays) and from the "Reset this frame..." link in the
 Prepare page's refusal alert (shown only for a waiting frame, or a registered frame of the chosen type). It

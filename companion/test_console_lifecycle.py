@@ -499,6 +499,7 @@ def test_the_paths_match_the_console_route_constants():
     assert console_lifecycle.REASSIGN_SUFFIX == console_routes.FRAME_REASSIGN_SUFFIX
     assert console_lifecycle.RESET_SETTINGS_SUFFIX == console_routes.FRAME_RESET_SETTINGS_SUFFIX
     assert console_lifecycle.DELETE_HISTORY_SUFFIX == console_routes.FRAME_DELETE_HISTORY_SUFFIX
+    assert console_lifecycle.RETIRE_SUFFIX == console_routes.FRAME_RETIRE_SUFFIX
     assert console_lifecycle.FLEET_PATH == console_routes.FLEET_ROUTE
     assert console_lifecycle.AUDIT_PATH == console_routes.AUDIT_ROUTE
 
@@ -550,6 +551,17 @@ def test_reset_settings_restores_the_defaults_and_keeps_owner_and_history(rig):
     assert _flight_count(directory) == 2
     assert [r["outcome"] for r in fx.audit_rows(
         server.state_dir, "device.reset_settings")] == ["ok"]
+
+
+def test_unpairing_a_frame_retires_it_and_keeps_its_data(rig):
+    server, fleet, cookie = rig
+    directory = _seed_flights(server.state_dir, fleet.a1)
+    status, headers, _ = _frame_post(server, cookie, fleet.a1, "retire")
+    assert status == 303 and headers["Location"] == "/fleet"
+    assert "Frame unpaired" in _flash_page(server, cookie, headers)
+    assert _device_row(server.state_dir, fleet.a1) is None
+    assert _flight_count(directory) == 2
+    assert [r["outcome"] for r in fx.audit_rows(server.state_dir, "device.retire")] == ["ok"]
 
 
 def test_delete_history_erases_flights_for_good_and_keeps_the_settings(rig):

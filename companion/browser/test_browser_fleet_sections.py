@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the Fleet page from 960px: one column of sections (State, Settings,
-Access, Frame, Diagnostics), each present once and in that order at 1280 and 1440px, every fact shown once, every
+Access, Tools, Diagnostics), each present once and in that order at 1280 and 1440px, every fact shown once, every
 setting edited inline (no dialog) and saved through the page's unsaved-changes bar, the version
 history on the Versions page as a flat list, and the frame options each with one confirmation
 dialog. A phone stacks the same sections under its four anchors.
 
 State is always waited for (settled page, an open dialog), never read right after an input."""
+import re
+
 import animation_settle
 import pytest
 
@@ -24,10 +26,10 @@ DESKTOP_1280 = {"width": 1280, "height": 900}
 DESKTOP_1440 = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 HEADINGS = {
-    "en": ["Identity", "State", "Settings", "Access", "Frame", "Diagnostics"],
-    "fr": ["Identité", "État", "Réglages", "Accès", "Cadre", "Diagnostic"]}
+    "en": ["Identity", "State", "Settings", "Access", "Tools", "Diagnostics"],
+    "fr": ["Identité", "État", "Réglages", "Accès", "Outils", "Diagnostic"]}
 # The anchors of a phone name every section but the Identity and Frame ones.
-ANCHORS = {lang: [h for h in names if h not in ("Identity", "Identité", "Frame", "Cadre")]
+ANCHORS = {lang: [h for h in names if h not in ("Identity", "Identité", "Tools", "Outils")]
            for lang, names in HEADINGS.items()}
 MODEL = "XIAO ePaper EE02 13.3in Spectra 6"
 COLUMN = ".fleet-frame"
@@ -203,11 +205,11 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
         page.wait_for_function(_SETTLED, timeout=15000)
         page.wait_for_function(_OWNS_CENTRE, arg=COLUMN + " h2.section-label", timeout=10000)
         # Every other control of the page is inline: nothing but a confirmation is a dialog
-        # that can open from the Frame section (Change Wi-Fi, first, posts without one).
+        # that can open from the Tools section (Change Wi-Fi, first, posts without one).
         assert page.locator("dialog[open]").count() == 0
         links = page.locator(".fleet-option__button")
-        assert links.count() == 5
-        links.nth(2).click()
+        assert links.count() == 6
+        links.filter(has_text="Delete").click()
         page.wait_for_function(
             "() => document.querySelectorAll('dialog[open]').length === 1", timeout=10000)
         dialog = page.locator("dialog[open]")
@@ -222,7 +224,7 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
 def test_the_served_frame_offers_the_same_frame_options(new_context, app_server_in_process):
     context, page, _seed = _open(new_context, app_server_in_process)
     try:
-        assert page.locator(".fleet-option__button").count() == 5
+        assert page.locator(".fleet-option__button").count() == 6
     finally:
         context.close()
 
@@ -235,7 +237,7 @@ def test_the_sections_work_without_scripts(new_context, app_server_in_process):
         assert page.locator("#wake-interval-m").is_visible()
         assert page.locator("details.update-all").count() in (0, 1)
         page.goto(server.base_url() + "/fleet?frame=" + seed.owned_id)
-        link = page.locator(".fleet-option__button").nth(1)
+        link = page.locator(".fleet-option__button", has_text=re.compile("^Reset"))
         link.click()
         assert page.locator("dialog.modal:target, dialog.modal[open]").first.is_visible()
     finally:

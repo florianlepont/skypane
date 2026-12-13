@@ -371,8 +371,8 @@ def _pending_state_html(row):
 
 
 def _pending_options_html(row):
-    """The Frame section of a pending frame, between its State and Pair frame: the
-    label and the USB factory reset, like a live frame's Frame section."""
+    """The Tools section of a pending frame, after its State: the
+    label and the USB factory reset, like a live frame's Tools section."""
     if row.kind != fleet_page.KIND_PENDING:
         return ""
     from companion.pages import fleet_options
@@ -382,7 +382,7 @@ def _pending_options_html(row):
 
 
 def _pending_dialogs_html(row):
-    """The dialog of the pending Frame section, after the page so the page reads on."""
+    """The dialog of the pending Tools section, after the page so the page reads on."""
     if row.kind != fleet_page.KIND_PENDING:
         return ""
     from companion.pages import fleet_options
