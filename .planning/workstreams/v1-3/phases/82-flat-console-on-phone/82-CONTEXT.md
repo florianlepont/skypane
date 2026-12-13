@@ -18,9 +18,11 @@ Below 960px the administrator Console pages (Fleet, a frame and its pages, Users
 - D-08 (design): the 44px hit-area rule (`position: relative` + `::after`, `isolation: isolate`) is satisfied by 44px rows and 44px controls on the phone; any smaller trigger keeps the coarse-pointer `::after` recipe.
 </decisions>
 
-<open>
-- Fleet frame pager (the chips row of frames above a frame) and the System details rows on a phone: decided in plans 82-02 and 82-05 from what reads best on a 390px capture.
-</open>
+<settled>
+- D-09 (owner, 2026-12-13): the frame pager stays a scrolling row on the phone, drawn as text tabs like the Editor's (the current frame underlined); no behaviour change.
+- D-10 (owner, 2026-12-13): a System block opens below its row on the phone, as on the desktop; no separate page.
+- D-11 (owner, 2026-12-13): plan 82-01 starts now, on its own branch; each later PR merges main and regenerates the render baseline when another PR lands first.
+</settled>
 
 <canonical_refs>
 - Mockup: owner-reviewed phone mockup (ten views), regenerated from `.planning/` if needed; real desktop captures from `test-support/console_screenshots.py`.
