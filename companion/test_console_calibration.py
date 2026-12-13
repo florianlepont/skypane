@@ -7,9 +7,11 @@ import html
 import json
 import os
 import re
+import io
 import time
 
 import pytest
+from PIL import Image
 
 import fleet_console_support as fx
 import provisioned_fleet as pf
@@ -634,3 +636,60 @@ def test_an_unknown_or_malformed_frame_is_not_asked_for_the_screen(rig, action, 
         assert "Frame not found" in fx.get(
             server, cookie + "; " + headers["Set-Cookie"].split(";")[0], "/fleet")[2]
     assert _fleet_fingerprint(server) == before
+
+
+# --- the preview of the window -----------------------------------------------
+
+
+def _preview(server, cookie, page, frame_id):
+    """(caption, image address, (status, content type, PNG size)) of the dialog's picture."""
+    dialog = _window_dialog(page, frame_id)
+    image = dialog.select_one("img")
+    caption = [p.text() for p in dialog.select("p.text-label")
+               if p.text().startswith("A sample screen")]
+    status, headers, body = http_request(server.url(image.attrs["src"]), cookie=cookie)
+    size = Image.open(io.BytesIO(body)).size if status == 200 else None
+    return caption, image, (status, headers.get("Content-Type"), size)
+
+
+def test_the_dialog_shows_a_sample_screen_in_the_type_window_of_an_uncalibrated_frame(rig):
+    server, _fleet, cookie, wall = rig
+    caption, image, (status, kind, size) = _preview(
+        server, cookie, _frame_page(server, cookie, wall), wall)
+    assert caption == ["A sample screen in this window (702 × 448 pixels)"]
+    assert image.attrs["src"].startswith("/devices/%s/frame-preview/" % wall)
+    assert (status, kind) == (200, "image/png")
+    assert size == (351, 224)
+    shown = (int(image.attrs["width"]), int(image.attrs["height"]))
+    assert shown[0] <= 240 and abs(shown[0] / shown[1] - 702 / 448) < 0.01
+
+
+def test_the_sample_screen_follows_the_saved_window(rig):
+    server, _fleet, cookie, wall = rig
+    before = _preview(server, cookie, _frame_page(server, cookie, wall), wall)
+    _save(server, cookie, wall, **GOOD)
+    caption, image, (status, kind, size) = _preview(
+        server, cookie, _frame_page(server, cookie, wall), wall)
+    assert caption == ["A sample screen in this window (716 × 454 pixels)"]
+    assert (status, kind) == (200, "image/png")
+    assert image.attrs["src"] != before[1].attrs["src"]
+    assert size == (358, 227) and abs(size[0] / size[1] - 716 / 454) < 0.01
+    _save(server, cookie, wall, left="100", top="60", right="100", bottom="60")
+    again = _preview(server, cookie, _frame_page(server, cookie, wall), wall)
+    assert again[0] == ["A sample screen in this window (600 × 360 pixels)"]
+    assert again[1].attrs["src"] != image.attrs["src"]
+    assert again[2][2] == (300, 180)
+
+
+def test_the_sample_screen_caption_reads_in_french(rig):
+    server, _fleet, cookie, wall = rig
+    page = _frame_page(server, cookie, wall, lang="fr")
+    assert "Un écran d’exemple dans cette fenêtre (702 × 448 pixels)" in (
+        _window_dialog(page, wall).text())
+
+
+def test_the_sample_screen_of_another_frame_is_not_reached_by_a_user(rig):
+    server, _fleet, cookie, wall = rig
+    image = _window_dialog(_frame_page(server, cookie, wall), wall).select_one("img")
+    user = fx.user_cookie(server.state_dir, pf.USER_A_EMAIL)
+    assert http_request(server.url(image.attrs["src"]), cookie=user)[0] == 404
