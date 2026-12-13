@@ -379,32 +379,6 @@
  * a wide table) under a plain header, and compact filter chips, search fields, menus and pager
  * buttons with the strong control edge. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console .airlines-expand-all {
-    display: block;
-    position: relative;
-    z-index: 1;
-    height: 0;
-  }
-
-  .dashboard-shell--console .airlines-expand-all__button {
-    position: absolute;
-    inset-block-start: calc(var(--space-md) * -1);
-    inset-inline-end: 0;
-    min-height: var(--console-control-h);
-    padding: 0 var(--space-xs);
-    background: none;
-    border: 0;
-    color: var(--color-accent);
-    font: inherit;
-    font-size: var(--console-text-size);
-    font-weight: var(--weight-semibold);
-    cursor: pointer;
-  }
-
-  .dashboard-shell--console .airlines-expand-all__button:hover {
-    text-decoration: underline;
-  }
-
   .dashboard-shell--console .airlines-label {
     left: 0;
     font-size: var(--console-subheading-size);
@@ -669,94 +643,6 @@
     min-height: calc(var(--console-control-h) - 8px);
   }
 
-  /* The Editor's filters are text tabs on one line: the selected tab has a 2px underline, the others
-   * are plain words, and the search field sits at the right. */
-  .dashboard-shell--console .filter-bar--scroll-chips {
-    align-items: flex-end;
-    flex-wrap: nowrap;
-    gap: var(--space-lg);
-  }
-
-  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll {
-    order: -1;
-    flex: 1 1 auto;
-    box-shadow: none;
-    height: auto;
-  }
-
-  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__search {
-    flex: 0 0 240px;
-  }
-
-  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip {
-    min-height: var(--console-control-h);
-    padding: 0;
-  }
-
-  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip__box {
-    min-height: var(--console-control-h);
-    padding: 2px var(--space-xs) 0;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box {
-    border-bottom-color: var(--color-text);
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box :is(.filter-chip__text, .filter-chip__count) {
-    color: var(--color-text);
-  }
-
-  /* The chips after the third leave the row for a "More filters" menu: its toggle is a tab like the
-   * others (underlined while the chip in force is one of the menu's), its panel is the row menu's. */
-  .dashboard-shell--console .filter-bar__chips .filter-chip--more {
-    display: none;
-  }
-
-  .dashboard-shell--console .filter-more {
-    display: block;
-    position: relative;
-  }
-
-  .dashboard-shell--console .filter-more__toggle {
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-height: var(--console-control-h);
-    padding: 2px var(--space-xs) 0;
-    border-bottom: 2px solid transparent;
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-    font-size: var(--font-label-size);
-    font-weight: var(--weight-semibold);
-    list-style: none;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .dashboard-shell--console .filter-more__toggle::-webkit-details-marker {
-    display: none;
-  }
-
-  .dashboard-shell--console .filter-more__menu.is-chosen .filter-more__toggle {
-    border-bottom-color: var(--color-text);
-    color: var(--color-text);
-  }
-
-  .dashboard-shell--console .filter-more__panel .filter-more__count {
-    margin-inline-start: var(--space-sm);
-  }
-
-  .dashboard-shell--console .filter-more__panel {
-    inset-inline-start: 0;
-    inset-inline-end: auto;
-    min-width: 12rem;
-  }
-
   /* A row menu: a compact icon button, a flat panel on a hairline, and compact items. The
    * danger item keeps its colour and its word. */
   .dashboard-shell--console .row-menu__toggle {
@@ -804,44 +690,6 @@
     padding: var(--space-xs) var(--space-sm);
   }
 
-  /* The unidentified prefixes are flat rows like the table's: no frame, a hairline between
-   * them, the prefix as plain mono text and "Name it" as a text link, underlined on hover. */
-  .dashboard-shell--console .airlines-table--gaps {
-    background: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .dashboard-shell--console table.airlines-table--gaps .airline-group--gap:not([hidden]) ~ .airline-group--gap:not([hidden]) {
-    border-top: 1px solid var(--console-line);
-  }
-
-  .dashboard-shell--console .airlines-gap__prefix {
-    min-width: 3.5rem;
-    min-height: 0;
-    height: auto;
-    padding: 0;
-    background: none;
-    border-radius: 0;
-    text-align: start;
-  }
-
-  .dashboard-shell--console .airlines-gap > .btn.btn--secondary {
-    align-self: center;
-    min-height: var(--console-control-h);
-    padding-inline: var(--space-xs);
-    --btn-border: 0px;
-    background: none;
-    border-width: 0;
-    box-shadow: none;
-    color: var(--color-accent);
-    font-weight: var(--weight-semibold);
-  }
-
-  .dashboard-shell--console .airlines-gap > .btn.btn--secondary:hover {
-    text-decoration: underline;
-  }
 }
 
 /* The Users table form (from 79.5rem): table-row-height rows under a plain header, one line per person. */
@@ -2218,5 +2066,162 @@
 
   .dashboard-shell--console .release-history-wrap {
     display: block;
+  }
+}
+
+/* The Editor's own pieces, read by a phone as well as from 960px: the Expand all link, the text tabs with the
+ * More filters menu, and the unidentified prefixes as flat rows. */
+@media screen {
+  .dashboard-shell--console .airlines-expand-all {
+    display: block;
+    position: relative;
+    z-index: 1;
+    height: 0;
+  }
+
+  .dashboard-shell--console .airlines-expand-all__button {
+    position: absolute;
+    inset-block-start: calc(var(--space-md) * -1);
+    inset-inline-end: 0;
+    min-height: var(--console-control-h);
+    padding: 0 var(--space-xs);
+    background: none;
+    border: 0;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: var(--console-text-size);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console .airlines-expand-all__button:hover {
+    text-decoration: underline;
+  }
+
+  /* The Editor's filters are text tabs on one line: the selected tab has a 2px underline, the others
+   * are plain words, and the search field sits at the right. */
+  .dashboard-shell--console .filter-bar--scroll-chips {
+    align-items: flex-end;
+    flex-wrap: nowrap;
+    gap: var(--space-lg);
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll {
+    order: -1;
+    flex: 1 1 auto;
+    box-shadow: none;
+    height: auto;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__search {
+    flex: 0 0 240px;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip {
+    min-height: var(--console-control-h);
+    padding: 0;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip__box {
+    min-height: var(--console-control-h);
+    padding: 2px var(--space-xs) 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box {
+    border-bottom-color: var(--color-text);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip input:checked + .filter-chip__box :is(.filter-chip__text, .filter-chip__count) {
+    color: var(--color-text);
+  }
+
+  /* The chips after the third leave the row for a "More filters" menu: its toggle is a tab like the
+   * others (underlined while the chip in force is one of the menu's), its panel is the row menu's. */
+  .dashboard-shell--console .filter-bar__chips .filter-chip--more {
+    display: none;
+  }
+
+  .dashboard-shell--console .filter-more {
+    display: block;
+    position: relative;
+  }
+
+  .dashboard-shell--console .filter-more__toggle {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--console-control-h);
+    padding: 2px var(--space-xs) 0;
+    border-bottom: 2px solid transparent;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    font-size: var(--font-label-size);
+    font-weight: var(--weight-semibold);
+    list-style: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell--console .filter-more__toggle::-webkit-details-marker {
+    display: none;
+  }
+
+  .dashboard-shell--console .filter-more__menu.is-chosen .filter-more__toggle {
+    border-bottom-color: var(--color-text);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .filter-more__panel .filter-more__count {
+    margin-inline-start: var(--space-sm);
+  }
+
+  .dashboard-shell--console .filter-more__panel {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    min-width: 12rem;
+  }
+
+  /* The unidentified prefixes are flat rows like the table's: no frame, a hairline between
+   * them, the prefix as plain mono text and "Name it" as a text link, underlined on hover. */
+  .dashboard-shell--console .airlines-table--gaps {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console table.airlines-table--gaps .airline-group--gap:not([hidden]) ~ .airline-group--gap:not([hidden]) {
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .airlines-gap__prefix {
+    min-width: 3.5rem;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    text-align: start;
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary {
+    align-self: center;
+    min-height: var(--console-control-h);
+    padding-inline: var(--space-xs);
+    --btn-border: 0px;
+    background: none;
+    border-width: 0;
+    box-shadow: none;
+    color: var(--color-accent);
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .airlines-gap > .btn.btn--secondary:hover {
+    text-decoration: underline;
   }
 }

@@ -56,8 +56,12 @@ Users, Editor, System, More) stays.
 - **Users and Activity.** Users is flat three-line rows (name, status, role and frames) on the page, with the Active switch and the
   row menu at the right and every second row on `--console-zebra`. Activity is one flat list of hairline rows, 44px at least,
   under day headings (13px bold uppercase on a strong rule); a successful event does not repeat its outcome.
+- **Editor.** The search field leads on its own line with the text tabs under it (the row of filters scrolls sideways, the
+  last two sit behind More filters); the lists sheet's filter, menu and button rules from `@media screen` are read by a phone
+  too. The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
+  the right of its row, and Expand all sits at the right of the Airlines heading, clear of the Unidentified rows.
 - Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
-  Users and Activity. The other pages follow in their own changes.
+  Users, Activity and the Editor. The other pages follow in their own changes.
 
 ## Rules that never bend
 
