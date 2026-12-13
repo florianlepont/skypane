@@ -276,6 +276,40 @@ def test_calibration_step_is_the_prepare_pages_own_markup_and_is_inert(rig):
         'data-prepare-step="calibration"') < reset.index('id="prepare-done"')
 
 
+def test_calibration_step_has_the_four_empty_fields_and_a_photo_chooser_that_is_never_posted(rig):
+    server, cookie = rig
+    inner = _calibration_markup(_page(server, cookie)[2])
+
+    numbers = re.findall(r'<input[^>]*type="number"[^>]*>', inner)
+    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in numbers] == [
+        "left", "top", "right", "bottom"]
+    assert all('value=""' in tag for tag in numbers)
+    (chooser,) = re.findall(r'<input[^>]*type="file"[^>]*>', inner)
+    assert "name=" not in chooser and 'accept="image/jpeg,image/png"' in chooser
+    assert 'id="prepare-calibration-photo"' in chooser
+    block = re.search(r'<div data-calibration-photo="prepare-calibration"[^>]*>', inner).group(0)
+    assert " hidden" in block and "data-msg-proposed=" in block
+    assert "<form" not in inner
+    assert not re.search(r"(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}", inner, re.I)
+
+
+def test_calibration_step_the_photo_block_comes_below_the_fields_and_speaks_both_languages(rig):
+    server, cookie = rig
+    steps = {}
+    for lang in ("en", "fr"):
+        steps[lang] = html.unescape(_calibration_markup(_page(server, cookie, lang=lang)[2]))
+        inner = steps[lang]
+        assert inner.index('id="prepare-calibration-fields"') < inner.index(
+            "data-calibration-photo") < inner.index('id="prepare-calibration-save"')
+    assert "Read from a photo" in steps["en"] and "never sent" in steps["en"]
+    assert "Lire depuis une photo" in steps["fr"]
+    assert "Read from a photo" not in steps["fr"]
+    formats = {lang: re.search(r'data-msg-format="([^"]*)"', inner).group(1)
+               for lang, inner in steps.items()}
+    assert formats["en"] and formats["fr"] and formats["en"] != formats["fr"]
+    assert "JPEG" in formats["en"] and "JPEG" in formats["fr"]
+
+
 def test_calibration_step_is_listed_in_the_no_script_notice_in_both_languages(rig):
     server, cookie = rig
     for lang, title in (("en", "Screen calibration"), ("fr", "Calibrage de l\u2019\u00e9cran")):

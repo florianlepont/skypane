@@ -23,6 +23,12 @@
  * for the screen once more after it ended. Every refusal is shown in plain
  * words and Skip always remains possible.
  *
+ * The photo. On a frame that takes a window the step also attaches the photo reader
+ * (calibration-photo-form.js) to the photo block in the step and to its four fields, so
+ * a photo of the rulers can propose the four counts; the reader is detached when the
+ * step ends or is torn down. The photo is read in the browser and goes nowhere: this
+ * module never sees it, and Save posts the four numbers only.
+ *
  * What it writes. Only fixed words from the page's configuration and the
  * four numbers the server answered, always through textContent, hidden,
  * disabled and attribute writes. What changed since the last render is the only
@@ -48,6 +54,8 @@
  */
 
 const STEP_SELECTOR = '[data-prepare-step="calibration"]';
+const PHOTO_BLOCK = "[data-calibration-photo]";
+const PHOTO_MODULE = "/static/frame-prep/calibration-photo-form.js";
 const ID_PREFIX = "prepare-calibration-";
 const SIDES = ["left", "top", "right", "bottom"];
 const REFUSAL_KEYS = [...SIDES, "window"];
@@ -74,6 +82,15 @@ const SUMMARY_TEXT = {
 };
 // The answers after which asking again at the next poll can succeed.
 const RETRYABLE = [0, 429, 503];
+
+/**
+ * Attach the photo reader to `block` and the four `fields`; a promise of the function that
+ * detaches it (or null). The module is loaded the first time it is needed, so a page whose
+ * frame takes no window never fetches the reader.
+ */
+function attachPhotoReader(block, fields) {
+  return import(PHOTO_MODULE).then((module) => module.attachPhotoReader(block, fields));
+}
 
 /** `template` with each %s or %d replaced, in order, by the next value. */
 function fill(template, values) {
@@ -261,6 +278,12 @@ function createView(doc) {
     values() {
       return Object.fromEntries(SIDES.map((side) => [side, field(side).value]));
     },
+    /** The photo block of the step and the four fields it fills; null when the page has none. */
+    photo() {
+      const block = step.querySelector(PHOTO_BLOCK);
+      if (!block) return null;
+      return { block, fields: Object.fromEntries(SIDES.map((side) => [side, field(side)])) };
+    },
     /** Put `counts` in the four fields when nothing was typed in any of them. */
     prefill(counts) {
       if (!Array.isArray(counts) || counts.length !== SIDES.length) return;
@@ -325,6 +348,7 @@ export function createCalibrationStep(options) {
   const urls = options.urls || {};
   const doc = options.root || document;
   const pollMs = Number.isFinite(options.pollMs) ? options.pollMs : POLL_INTERVAL_MS;
+  const attachPhoto = typeof options.attachPhoto === "function" ? options.attachPhoto : attachPhotoReader;
   const view = createView(doc);
   const text = (key) => (typeof texts[key] === "string" ? texts[key] : "");
   let run = null;
@@ -347,6 +371,25 @@ export function createCalibrationStep(options) {
     mine.finished = true;
     clearTimer(mine);
     mine.busy = false;
+    if (mine.detachPhoto) {
+      const detach = mine.detachPhoto;
+      mine.detachPhoto = null;
+      detach();
+    }
+  }
+
+  /** Attach the photo reader to the step's block, once per run, unless the run is over by then. */
+  function openPhoto(mine) {
+    const photo = view.photo();
+    if (mine.photoOpened || !photo) return;
+    mine.photoOpened = true;
+    Promise.resolve().then(() => attachPhoto(photo.block, photo.fields)).then((detach) => {
+      if (typeof detach !== "function") return;
+      if (mine.finished) detach();
+      else mine.detachPhoto = detach;
+    }).catch(() => {
+      // Without the reader the four fields are typed, as they always can be.
+    });
   }
 
   /** Ask the host for `send()`; null when the run is over, a status 0 reply when the network failed. */
@@ -407,6 +450,7 @@ export function createCalibrationStep(options) {
       return false;
     }
     view.prefill(snapshot.margins || snapshot.typeMargins);
+    openPhoto(mine);
     return true;
   }
 
@@ -546,6 +590,7 @@ export function createCalibrationStep(options) {
       model: createCalibrationModel(),
       timer: null, polling: false, busy: false, finished: false,
       starting: null, finishSent: false, epoch: 0, notice: "", refusals: {},
+      detachPhoto: null, photoOpened: false,
     };
     run = mine;
     view.reach();

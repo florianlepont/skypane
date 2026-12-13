@@ -129,8 +129,9 @@ def _buttons_html():
 
 def calibration_step_html():
     """The calibration step: what it does in one sentence, the status line, the sentence
-    that says Skip is always possible, the four number fields, the places of the
-    refusals and the buttons. It starts hidden from the step bar (`later`) and carries
+    that says Skip is always possible, the four number fields, the photo block that
+    can fill them (hidden until the script attaches it), the places of the refusals
+    and the buttons. It starts hidden from the step bar (`later`) and carries
     no state until the script gives it one; the collapsed line it leaves is written by
     the script."""
     body = (
@@ -138,10 +139,11 @@ def calibration_step_html():
         '<p class="text-label" id="%s" role="status" aria-live="polite" hidden></p>'
         '<p class="text-label" id="%s" hidden>%s</p>'
         '<p class="field-error" id="%s" role="alert" hidden></p>'
-        '<div id="%s">%s</div>%s%s'
+        '<div id="%s">%s</div>%s%s%s'
     ) % (
         _t(HELP), STATUS_ID, LATER_ID, _t(_LATER), NOTICE_ID, FIELDS_ID,
-        frame_calibration.fields_html(PREFIX, {}, {}), _refusals_html(), _buttons_html())
+        frame_calibration.fields_html(PREFIX, {}, {}), frame_calibration.photo_html(PREFIX),
+        _refusals_html(), _buttons_html())
     return prepare_page.step_html(
         prepare_page.STEP_CALIBRATION, body, False,
         collapsed_html='<span id="%s"></span>' % _esc(SUMMARY_ID))

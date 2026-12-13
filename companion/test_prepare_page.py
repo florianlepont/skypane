@@ -490,12 +490,17 @@ def test_calibration_step_has_four_empty_number_fields_and_no_frame_address(rig)
     _status, _headers, page = _page(server, cookie)
 
     _attrs, inner = _calibration(page)
-    fields = re.findall(r"<input[^>]*>", inner)
+    fields = re.findall(r'<input[^>]*type="number"[^>]*>', inner)
     assert [re.search(r'name="(\w+)"', tag).group(1) for tag in fields] == [
         "left", "top", "right", "bottom"]
     for tag in fields:
-        assert 'type="number"' in tag and 'value=""' in tag
+        assert 'value=""' in tag
         assert 'min="0"' in tag and 'max="200"' in tag
+    # The only other input is the photo chooser: it has no name, so no form can post a photo.
+    (chooser,) = re.findall(r'<input[^>]*type="file"[^>]*>', inner)
+    assert "name=" not in chooser and 'accept="image/jpeg,image/png"' in chooser
+    assert len(re.findall(r"<input[^>]*>", inner)) == 5
+    assert inner.index('id="prepare-calibration-fields"') < inner.index("data-calibration-photo")
     assert not re.search(r"(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}", page, re.I)
 
 
