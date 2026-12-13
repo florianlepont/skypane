@@ -267,16 +267,16 @@ def test_the_location_card_is_opaque_and_its_runway_cards_and_mode_switch_are_ti
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("viewport,name", PHONES)
-def test_the_fleet_anchors_fill_their_row_and_every_tab_bar_label_fits_its_pill(
+def test_no_anchor_strip_is_drawn_and_every_tab_bar_label_fits_its_pill(
         new_context, app_server_in_process, viewport, name, lang):
     seed = fx.seed_fleet(app_server_in_process.state_dir)
     context, page = _page(
         new_context, app_server_in_process, "/fleet?frame=" + seed.owned_id, viewport, lang)
     try:
-        _settle_on(page, ".fleet-anchors .fleet-anchor")
+        _settle_on(page, ".tab-bar__label")
         probe = page.evaluate(
             """() => { const anchors = [...document.querySelectorAll('.fleet-anchors .fleet-anchor')]
-                .map((a) => a.getBoundingClientRect().width);
+                .filter((a) => a.getClientRects().length).map((a) => a.getBoundingClientRect().width);
               const labels = [...document.querySelectorAll('.tab-bar__label')].map((label) => ({
                 fits: label.scrollWidth <= label.clientWidth,
                 room: label.closest('.tab-bar__pill').getBoundingClientRect().width
@@ -284,14 +284,10 @@ def test_the_fleet_anchors_fill_their_row_and_every_tab_bar_label_fits_its_pill(
               const barStyle = getComputedStyle(document.querySelector('.tab-bar'));
               const bar = {backgroundColor: barStyle.backgroundColor};
               const named = barStyle.viewTransitionName;
-              const nav = document.querySelector('.fleet-anchors');
-              const navStyle = getComputedStyle(nav);
-              const room = nav.getBoundingClientRect().width - parseFloat(navStyle.paddingLeft)
-                - parseFloat(navStyle.paddingRight) - 3 * parseFloat(navStyle.columnGap);
-              return {anchors: anchors, room: room, labels: labels,
+              return {anchors: anchors, labels: labels,
                       fill: bar.backgroundColor, named: named}; }""")
-        # Four anchors share the row and fill it (a pill is never narrower than its own word).
-        assert len(probe["anchors"]) == 4 and abs(sum(probe["anchors"]) - probe["room"]) < 1, probe
+        # The Console phone page has no anchor strip.
+        assert probe["anchors"] == [], probe
         assert len(probe["labels"]) == 5, probe
         assert all(label["fits"] and label["room"] >= 4 for label in probe["labels"]), probe
         assert probe["fill"].startswith("rgb(") and "rgba" not in probe["fill"], probe

@@ -262,8 +262,8 @@ def test_the_blocks_of_a_page_enter_one_step_after_another(new_context, server, 
 
 
 def test_the_sections_of_a_frame_enter_in_order_on_a_phone(new_context, server):
-    """A phone stacks Identity, State, Settings, Access, Frame and Diagnostics under the frame's header row and the anchors:
-    all of them enter one step apart, in page order."""
+    """A phone stacks Identity, State, Settings, Access, Frame and Diagnostics under the frame's
+    header row: they enter in page order, at most one slot (the hidden anchor strip's) apart."""
     context = _admin_context(new_context, server, VIEWPORT_MIN_SUPPORTED,
                              reduced_motion="no-preference")
     context.add_init_script(_BLOCKS_AT_OPEN)
@@ -274,8 +274,9 @@ def test_the_sections_of_a_frame_enter_in_order_on_a_phone(new_context, server):
         blocks = [b for b in page.evaluate("() => window.__blocks") if b["height"]]
         delays = [b["delay"] for b in blocks]
         assert len(delays) >= 5, blocks
-        assert delays == [min(k, 5) * 60 for k in range(len(delays))], (
-            [(b["cls"][:50], b["delay"]) for b in blocks])
+        steps = [b - a for a, b in zip(delays, delays[1:])]
+        assert delays[0] == 0 and delays == sorted(delays) and max(steps) <= 120 and (
+            max(delays) <= 300), [(b["cls"][:50], b["delay"]) for b in blocks]
     finally:
         context.close()
 
@@ -285,7 +286,7 @@ def test_the_sections_of_a_frame_enter_in_order_on_a_phone(new_context, server):
 _TAKING_PART = (
     ("/display", VIEWPORT_MIN_SUPPORTED, (".layout-card", ".personalisation-nav"), ()),
     ("/display", VIEWPORT_DESKTOP, (".layout-card", ".personalisation-nav"), ()),
-    (FRAME_PAGE, VIEWPORT_MIN_SUPPORTED, (".fleet-head", ".fleet-anchors"), ()),
+    (FRAME_PAGE, VIEWPORT_MIN_SUPPORTED, (".fleet-head",), ()),
     ("/audit", VIEWPORT_MIN_SUPPORTED, (), (".filter-bar__count", ".audit-cards")),
     ("/audit", VIEWPORT_DESKTOP, (), (".filter-bar__count", ".audit-cards")),
     ("/airlines", VIEWPORT_MIN_SUPPORTED, (), ("#collection-grid",)),

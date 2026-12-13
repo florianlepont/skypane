@@ -1,7 +1,7 @@
 /*
  * SkyPane companion service — fleet-anchors.js.
  *
- * A frame's page is State, Settings, Access and Diagnostics stacked; a phone shows
+ * A frame's page is its sections stacked. Where an anchor strip is drawn, it shows
  * four anchor links above them (they stay at the top while the page scrolls). The
  * links work without this file: each is a plain in-page link. This file marks
  * the section in view as the current anchor (an anchor just tapped stays current
@@ -44,8 +44,21 @@
   }
   showSelectedRow();
 
+  // The stacked sections have no anchor strip on a phone either; a section the server named is
+  // still brought to the top of the screen there, and nothing moves on a wide screen where the
+  // whole column is on screen.
+  function bringNamedSectionToTop() {
+    var holder = document.querySelector("[" + FOCUS_ATTR + "]");
+    var wanted = holder ? document.getElementById(SECTION_PREFIX + holder.getAttribute(FOCUS_ATTR)) : null;
+    if (wanted && !window.location.hash && window.matchMedia("(max-width: 959.98px)").matches) {
+      // A little above the section, so the rise of the page's opening never cuts its heading.
+      window.scrollTo(0, Math.max(0, wanted.getBoundingClientRect().top + window.pageYOffset - 24));
+    }
+  }
+
   var nav = document.querySelector("[" + NAV_ATTR + "]");
   if (!nav || !nav.getClientRects().length) {
+    bringNamedSectionToTop();
     return;
   }
   var links = nav.querySelectorAll("a[href^='#" + SECTION_PREFIX + "']");

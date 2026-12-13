@@ -14,6 +14,7 @@
   /* The type scale, the flat radius and shadow scale, and the one flat fill and hairline: the
    * desktop remap, so every shared component flattens without a rule of its own. */
   .dashboard-shell--console {
+    --console-key-w: 8rem;
     --font-page-title-size: var(--console-title-size);
     --font-heading-size: var(--console-text-size);
     --font-card-title-size: var(--console-text-size);
@@ -173,5 +174,119 @@
   .dashboard-shell.dashboard-shell--console select {
     min-height: var(--console-hit);
     font-size: var(--console-field-touch-size);
+  }
+
+  /* The frame page is stacked sections: the section anchors are gone (the page is read top to
+   * bottom) and every row is 44px tall, the hit area itself. */
+  .dashboard-shell--console .fleet-anchors {
+    display: none;
+  }
+
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy) .group > .row,
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy) .group .row .row__main {
+    min-height: var(--console-hit);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-option__button {
+    min-width: 0;
+  }
+
+  /* A row of the frame page keeps its key in a column a phone can afford and the value takes
+   * the rest. A setting is stacked: its key and short description, then the control under it,
+   * left-aligned, so the description keeps the full width. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__text {
+    grid-template-columns: var(--console-key-w) minmax(0, 1fr);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-xs);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__text > .fleet-tile__head,
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__text > .fleet-tile__brief {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__ui {
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--switch {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile {
+    min-height: var(--console-hit);
+  }
+
+  /* A control is a whole 44px target on a phone, not the compact desktop button. */
+  .dashboard-shell--console .btn,
+  .dashboard-shell--console a.page-header__action,
+  .dashboard-shell--console .fleet-prepare-button,
+  .dashboard-shell--console .fleet-other a.fleet-action-button,
+  .dashboard-shell--console .fleet-frame a.row-action,
+  .dashboard-shell--console .fleet-frame .fleet-option__button,
+  .dashboard-shell--console .fleet-split__main .fleet-icon-button {
+    min-height: var(--console-hit);
+  }
+
+  .dashboard-shell--console .fleet-split__main .fleet-icon-button {
+    width: var(--console-hit);
+    height: var(--console-hit);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-step {
+    width: var(--console-hit);
+    height: var(--console-hit);
+    min-width: var(--console-hit);
+  }
+
+  /* The last-contact row has room for its two readings only one under the other. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile > .fleet-tile__meta:has(.fleet-stats) {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stats {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .dashboard-shell--console .fleet-tile__meta .fleet-stat + .fleet-stat::before {
+    content: none;
+  }
+
+  /* The row's text shrinks before its Details link is pushed past the screen edge. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__text {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__more {
+    flex: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__head {
+    flex: 0 1 var(--console-key-w);
+    min-width: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile {
+    gap: var(--space-sm);
+  }
+
+  /* The list says which frame and when it was seen; the owner is the Access section's. */
+  .dashboard-shell--console :is(.fleet-frame-owner, .fleet-frame-separator) {
+    display: none;
   }
 }

@@ -82,3 +82,54 @@ def test_the_phone_fleet_groups_use_the_sub_heading_voice(new_context, rig, them
         for heading in headings:
             assert (heading["size"], heading["weight"], heading["transform"]) == (
                 "13px", "700", "uppercase"), heading
+
+
+_FRAME_ROWS = """() => {
+  const visible = %s;
+  return [...document.querySelectorAll('.fleet-frame .group > .row, .fleet-frame .fleet-tiles--rows > li')]
+    .filter(visible).map(e => ({h: e.getBoundingClientRect().height, text: e.textContent.trim().slice(0, 30)}));
+}""" % _VISIBLE
+
+_ANCHORS = "() => [...document.querySelectorAll('.fleet-anchors')].filter(%s).length" % _VISIBLE
+
+_SETTING_LAYOUT = """() => [...document.querySelectorAll('.fleet-tile--control')].filter(%s).map(t => {
+  const brief = t.querySelector('.fleet-tile__brief, .fleet-tile__text').getBoundingClientRect();
+  const ui = t.querySelector('.fleet-tile__ui').getBoundingClientRect();
+  return {briefWidth: brief.width, uiTop: ui.top, briefBottom: brief.bottom, uiLeft: ui.left,
+          boxLeft: t.getBoundingClientRect().left, boxWidth: t.getBoundingClientRect().width};
+})""" % _VISIBLE
+
+
+def _frame_path(rig):
+    return "/fleet?frame=%s" % rig.seed.live_id
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_phone_frame_page_is_stacked_sections_with_no_anchor_strip(new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig), PHONE, theme=theme) as page:
+        assert page.evaluate(_ANCHORS) == 0
+        headings = page.evaluate(_HEADINGS.replace(".fleet-list-group > .section-label", ".fleet-frame .section-label"))
+        assert len(headings) >= 4, headings
+        for heading in headings:
+            assert heading["size"] == "13px" and heading["weight"] == "700", heading
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_every_phone_frame_row_is_at_least_44px_tall(new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig), PHONE, theme=theme) as page:
+        rows = page.evaluate(_FRAME_ROWS)
+        assert len(rows) >= 8, rows
+        for row in rows:
+            assert row["h"] >= ROW_PX - 1, row
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_a_phone_setting_keeps_the_full_width_for_its_text_and_puts_the_control_under_it(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, _frame_path(rig), PHONE, theme=theme) as page:
+        settings = page.evaluate(_SETTING_LAYOUT)
+        assert len(settings) >= 2, settings
+        for setting in settings:
+            assert setting["briefWidth"] >= setting["boxWidth"] * 0.8, setting
+            assert setting["uiTop"] >= setting["briefBottom"] - 1, setting
+            assert abs(setting["uiLeft"] - setting["boxLeft"]) <= 40, setting

@@ -243,13 +243,12 @@ def test_the_sections_work_without_scripts(new_context, app_server_in_process):
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_a_phone_stacks_the_sections_under_its_four_anchors(
+def test_a_phone_stacks_the_sections_with_no_anchor_strip(
         new_context, app_server_in_process, lang):
     context, page, _seed = _open(
         new_context, app_server_in_process, PHONE, lang)
     try:
-        assert page.locator("nav.fleet-anchors").is_visible()
-        assert page.locator("nav.fleet-anchors a").all_inner_texts() == ANCHORS[lang]
+        assert not page.locator("nav.fleet-anchors").is_visible()
         shown = page.evaluate(_SECTIONS)
         assert [s["title"] for s in shown] == HEADINGS[lang]
         assert all(abs(s["x"] - shown[0]["x"]) < 1 and abs(s["w"] - shown[0]["w"]) < 1 for s in shown)

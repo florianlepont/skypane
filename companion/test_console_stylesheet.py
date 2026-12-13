@@ -83,11 +83,14 @@ def phone_scope_offenders(css_text):
 
 
 def _query_is_screen_desktop(query):
-    """True when one comma-separated media query names `screen` and a min-width of 960px+."""
+    """True when one comma-separated media query names `screen` and either a min-width of 960px+
+    or no width at all (a rule shared by the desktop and the phone Console)."""
     if "screen" not in query.split():
         return False
     widths = [float(n) * (16 if unit == "rem" else 1) for n, unit in _MIN_WIDTH.findall(query)]
-    return bool(widths) and max(widths) >= FLOOR_PX
+    if widths:
+        return max(widths) >= FLOOR_PX
+    return not _MAX_WIDTH.search(query)
 
 
 def _is_screen_desktop(at_rule):
