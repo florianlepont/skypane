@@ -18,7 +18,7 @@ import pytest
 
 from companion import auth
 from companion.browser.test_browser_ux_helpers import _login
-from companion.browser.test_browser_console_helpers import on_console_desktop, tap_floor
+from companion.browser.test_browser_console_helpers import tap_floor
 from server import atomic_io, fleet_db
 from server.firmware import registry as fr
 from skypane_default_frame import frame_id
@@ -149,8 +149,9 @@ def test_the_card_names_the_state_the_version_and_the_hardware(
             style = version.evaluate(
                 "el => { const s = getComputedStyle(el);"
                 " return [parseFloat(s.fontSize), s.fontFamily]; }")
-            # The Console type scale from 960px sets the version at the 13px body size.
-            minimum = 13 if on_console_desktop(page) else 17
+            # The Console type scale (from 960px, and on a Console phone page too) sets the
+            # version at the 13px size.
+            minimum = 13 if page.locator(".dashboard-shell--console").count() else 17
             assert style[0] >= minimum, "version too small at %s: %r" % (where, style)
             assert "mono" in style[1].lower(), "version not monospace at %s" % where
             assert labels[3] not in block.inner_text(), where

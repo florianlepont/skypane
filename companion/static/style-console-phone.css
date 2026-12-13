@@ -1,0 +1,177 @@
+/* The administrator Console below 960px: the desktop Console's flat look on a phone.
+ *
+ * This sheet is linked after the two Console sheets, only by Console pages. Every rule is
+ * written under the `dashboard-shell--console` class that page_shell() puts on the shell element
+ * of a Console page, so no personal page can match one, and every rule sits inside a `screen`
+ * media query that ends at 959.98px, so the desktop Console (the two sheets before it) is never
+ * touched. The tokens are the ones those sheets declare on the scope. A colour literal appears
+ * only in a custom-property definition, like in every other sheet.
+ *
+ * Rows are 44px tall so the row itself is the touch target. The floating navigation pill stays.
+ */
+
+@media screen and (max-width: 959.98px) {
+  /* The type scale, the flat radius and shadow scale, and the one flat fill and hairline: the
+   * desktop remap, so every shared component flattens without a rule of its own. */
+  .dashboard-shell--console {
+    --font-page-title-size: var(--console-title-size);
+    --font-heading-size: var(--console-text-size);
+    --font-card-title-size: var(--console-text-size);
+    --font-body-size: var(--console-text-size);
+    --font-label-size: var(--console-text-size);
+    --font-caption-size: var(--console-caption-size);
+    --tracking-title: -0.01em;
+    --radius-control: 6px;
+    --radius-card: 6px;
+    --radius-sheet: 6px;
+    --radius-8: 6px;
+    --radius-10: 6px;
+    --radius-12: 6px;
+    --radius-chip: 4px;
+    --shadow-glass: none;
+    --shadow-control: none;
+    --shadow-control-hover: none;
+    --shadow-card: none;
+    --shadow-card-hover: none;
+    --shadow-pop: none;
+    --glass-bg: var(--console-page);
+    --glass-solid: var(--console-page);
+    --color-dominant: var(--console-page);
+    --glass-border: var(--console-line);
+    --glass-hairline: var(--console-line);
+    --color-border: var(--console-line);
+    --color-secondary: var(--console-tint);
+    --glass-highlight: transparent;
+    font-size: var(--font-body-size);
+  }
+
+  /* The page behind a Console page is one flat colour, not the sky gradient. */
+  html:has(.dashboard-shell.dashboard-shell--console) {
+    background: var(--console-page);
+  }
+
+  /* No surface blurs what is behind it. The floating pill keeps its place and shape. */
+  .dashboard-shell.dashboard-shell--console,
+  .dashboard-shell.dashboard-shell--console * {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Section headings and list group labels: small, bold, uppercase, in the main text colour. */
+  .dashboard-shell--console .section-label,
+  .dashboard-shell--console .update-hist__title,
+  .dashboard-shell--console .nav-group__label {
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .row__detail,
+  .dashboard-shell--console .text-hint {
+    font-size: var(--font-caption-size);
+  }
+
+  /* The release list's head is as tall as its chip whether or not a row has one, so the
+   * version and the count under it sit at the same offset in every row at the smaller type. */
+  .dashboard-shell--console .update-item__head {
+    min-height: 24px;
+  }
+
+  /* The Fleet list: groups are told apart by the room above a label, rows are flat 44px lines
+   * with every second one on the zebra tint, and no group is a card. */
+  .dashboard-shell--console .fleet-list-group {
+    margin: var(--space-lg) 0 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .dashboard-shell--console .fleet-list-group:first-of-type {
+    margin-top: var(--space-md);
+  }
+
+  .dashboard-shell--console .fleet-list-group > .section-label {
+    margin: 0 0 var(--space-sm);
+    padding: 0 var(--space-md);
+  }
+
+  .dashboard-shell--console .fleet-list .group {
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .fleet-list .group > .row.fleet-frame-row {
+    min-height: var(--console-hit);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .fleet-list .group > .row.fleet-frame-row:nth-child(even) {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .group > .row.fleet-frame-row > .row__main {
+    min-height: var(--console-hit);
+    padding: 0 var(--space-md);
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__text {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-6);
+    overflow: hidden;
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__label {
+    display: block;
+    flex: 0 1 auto;
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console .fleet-frame-row .row__detail {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The phone More sheet dims the page with the same fixed scrim. The Console page is one flat
+   * colour, so the root's own paint (the zones an iPhone draws under the status bar and the
+   * bottom toolbar) is that colour under one dim, and the body paints no sky behind it. */
+  html:has(.dashboard-shell.dashboard-shell--console):has(.tab-bar__more[open]) {
+    background-color: var(--console-page);
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--color-text) 55%, transparent),
+      color-mix(in srgb, var(--color-text) 55%, transparent));
+    background-size: 100% 100%;
+    background-position: 0 0;
+  }
+
+  html:has(.dashboard-shell.dashboard-shell--console) body:has(.tab-bar__more[open]) {
+    background-image: none;
+  }
+
+  /* The phone anchors and the strip that fills the gap above them are the flat page colour, not
+   * a slice of the sky. */
+  .dashboard-shell--console .fleet-anchors,
+  .dashboard-shell--console .fleet-anchors::before {
+    background-color: var(--console-page);
+    background-image: none;
+  }
+
+  /* A field is 44px tall with 16px text: smaller text makes a phone browser zoom the page when
+   * the field takes focus. */
+  .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]),
+  .dashboard-shell.dashboard-shell--console select {
+    min-height: var(--console-hit);
+    font-size: var(--console-field-touch-size);
+  }
+}
