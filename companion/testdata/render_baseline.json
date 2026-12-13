@@ -630,6 +630,10 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /fleet/frames/d_00000000/retire": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /fleet/frames/p_00000000/reactivate": {
    "location": "/login?expired=1",
    "status": 303
