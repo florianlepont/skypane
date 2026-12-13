@@ -147,13 +147,15 @@ class FleetView(NamedTuple):
     `register_errors` holds the messages of a refused scripted registration.
     `access` is a tuple of (frame id, co_managers_card.CardView) for the
     frames whose Access section is offered; `open_access` is the frame
-    id whose Access section is selected."""
+    id whose Access section is selected; `calibration` is the refused save
+    of a frame's screen window to show again (a frame_calibration.Form)."""
     rows: tuple
     owners: tuple
     now: datetime.datetime
     register_errors: tuple = ()
     access: tuple = ()
     open_access: str = ""
+    calibration: object = None
 
 
 def _problem_rank(row):

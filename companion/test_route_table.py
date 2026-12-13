@@ -34,6 +34,8 @@ _SAMPLE_MIDDLE = {
     routes.PrefixSuffix("/fleet/frames/", "/reactivate"): "p_00000000",
     routes.PrefixSuffix("/fleet/frames/", "/reassign"): "d_00000000",
     routes.PrefixSuffix("/fleet/frames/", "/label"): "d_00000000",
+    routes.PrefixSuffix("/fleet/frames/", "/calibration-save"): "d_00000000",
+    routes.PrefixSuffix("/fleet/frames/", "/calibration-clear"): "d_00000000",
     routes.PrefixSuffix("/fleet/pair/", ""): "p_00000000",
     routes.PrefixSuffix("/fleet/prepare/files/", ".bin"): "0" * 64,
     routes.PrefixSuffix("/fleet/prepare/status/", ""): "00000000-0000-4000-8000-000000000000",

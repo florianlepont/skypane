@@ -13,7 +13,7 @@ Navigation links are derived from the live route table, so a link exists
 only while its GET page does.
 """
 from companion import i18n
-from companion.console import components as console_components, export as console_export, lifecycle as console_lifecycle, pairing as console_pairing, prepare as console_prepare, prepare_label as console_prepare_label, reset as console_reset, users as console_users
+from companion.console import calibration as console_calibration, components as console_components, export as console_export, lifecycle as console_lifecycle, pairing as console_pairing, prepare as console_prepare, prepare_label as console_prepare_label, reset as console_reset, users as console_users
 from companion.ui.base import (
     AIRLINE_EDITOR_LABEL, AIRLINE_EDITOR_ROUTE)
 
@@ -46,6 +46,7 @@ RELEASE_POLICY_ROUTE = "/console/versions"
 ROUTES = (
     console_pairing.ROUTES
     + console_lifecycle.ROUTES
+    + console_calibration.ROUTES
     + console_users.ROUTES
     + console_components.ROUTES
     + console_export.ROUTES

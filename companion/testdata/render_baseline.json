@@ -594,6 +594,14 @@
    "location": "/login?next=%2Fdetection&expired=1",
    "status": 303
   },
+  "POST /fleet/frames/d_00000000/calibration-clear": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /fleet/frames/d_00000000/calibration-save": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /fleet/frames/d_00000000/delete-history": {
    "location": "/login?expired=1",
    "status": 303

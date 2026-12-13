@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The read-only Audit log page and the release audit events, over real HTTP."""
 import hashlib
+import html
 import re
 import time
 
@@ -480,6 +481,67 @@ def test_selftest_a_row_with_anything_but_the_three_words_shows_no_value(rig):
         assert _detail_words(row) == []
     for leaked in ("HomeNet", "7731", "3871", "unknown"):
         assert leaked not in html
+
+
+def _append_calibration(state_dir, detail, start=_FUTURE):
+    conn = fx.fleet_db.connect(state_dir)
+    try:
+        with fx.fleet_db.transaction(conn):
+            fx.fleet_db.audit_append(
+                conn, fx.ACTOR, "frame.calibration", "device", "d_00000001", "ok",
+                detail, now=start)
+    finally:
+        conn.close()
+
+
+def _margin_items(row):
+    """The (label, value) pairs a calibration row shows behind its chevron."""
+    return [(html.unescape(label), html.unescape(value)) for label, value in re.findall(
+        r'<div class="audit-event__item audit-event__item--margins"><dt>([^<]*)</dt>'
+        r'<dd>([^<]*)</dd></div>', row)]
+
+
+def test_a_calibration_row_is_named_in_both_languages_and_never_other_action(rig):
+    server, _seed, cookie = rig
+    _append_calibration(server.state_dir, {"old": None, "new": [40, 20, 44, 6]})
+    for query in ("", "?category=frames"):
+        html = _page(server, cookie, query)[2]
+        assert any("Frame calibration" in row for row in _rows(html)), query
+        assert "Other action" not in html and "frame.calibration" not in html
+    french = fx.get(server, cookie + "; sp_ui_lang=fr", "/audit?category=frames")[2]
+    assert any("Calibrage du cadre" in row for row in _rows(french))
+    assert "Autre action" not in french
+
+
+def test_a_calibration_row_shows_the_old_and_new_values_in_the_page_language(rig):
+    server, _seed, cookie = rig
+    _append_calibration(server.state_dir, {"old": [48, 30, 50, 2], "new": None})
+    row = _rows(_page(server, cookie, "?category=frames")[2])[0]
+    assert _margin_items(row) == [
+        ("Before", "Left 48, top 30, right 50, bottom 2"), ("After", "Type's window")]
+    french = fx.get(server, cookie + "; sp_ui_lang=fr", "/audit?category=frames")[2]
+    assert _margin_items(_rows(french)[0]) == [
+        ("Avant", "Gauche 48, haut 30, droite 50, bas 2"), ("Après", "Fenêtre du type")]
+
+
+@pytest.mark.parametrize("detail", [
+    {"old": None, "new": [1, 2, 3, 4], "mac": "aa:bb:cc:00:00:01"},
+    {"old": None},
+    {"old": [1, 2, 3], "new": None},
+    {"old": [1, 2, 3, "4"], "new": None},
+    {"old": [1, 2, 3, 4.0], "new": None},
+    {"old": [1, 2, 3, True], "new": None},
+    {"old": [1, 2, 3, 201], "new": None},
+    {"old": [1, 2, 3, -1], "new": None},
+    {"old": {"left": 1}, "new": None},
+    {"old": "1,2,3,4", "new": None},
+])
+def test_a_calibration_detail_that_is_not_exactly_two_margin_values_shows_nothing(rig, detail):
+    server, _seed, cookie = rig
+    _append_calibration(server.state_dir, detail)
+    row = _rows(_page(server, cookie, "?category=frames")[2])[0]
+    assert "Frame calibration" in row and _margin_items(row) == []
+    assert "aa:bb:cc:00:00:01" not in row
 
 
 def test_every_action_label_has_a_french_string():
