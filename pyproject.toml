@@ -156,6 +156,7 @@ files = [
     "server/hardware.py",
     "server/frame_window.py",
     "server/frame_calibration.py",
+    "server/calibration_screen.py",
     "server/firmware/image.py",
     "server/firmware/versions.py",
     "server/firmware/offer_policy.py",

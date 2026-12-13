@@ -58,24 +58,24 @@ SIDES = (SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT)
 # bottom edges, rows for the left and right ones. They keep clear of the
 # rulers of the neighbouring edges, which run 200 pixels in from the corner.
 RULER_POSITIONS: dict[str, tuple[int, ...]] = {
-    SIDE_TOP: (400,),
-    SIDE_BOTTOM: (400,),
-    SIDE_LEFT: (240,),
-    SIDE_RIGHT: (240,),
+    SIDE_TOP: (260, 400, 540),
+    SIDE_BOTTOM: (260, 400, 540),
+    SIDE_LEFT: (120, 240, 360),
+    SIDE_RIGHT: (120, 240, 360),
 }
 # +1: the ticks and numbers of the ruler are on the increasing-coordinate side
 # of its line; -1: on the other side.
 RULER_TICK_SIGNS: dict[str, tuple[int, ...]] = {
-    SIDE_TOP: (1,),
-    SIDE_BOTTOM: (1,),
-    SIDE_LEFT: (1,),
-    SIDE_RIGHT: (1,),
+    SIDE_TOP: (1, 1, -1),
+    SIDE_BOTTOM: (1, 1, -1),
+    SIDE_LEFT: (1, 1, 1),
+    SIDE_RIGHT: (1, 1, 1),
 }
 
 # Centres of the four marks (x, y) and their outer size; a mark is a black
 # border of MARK_BORDER pixels around MARK_CELLS x MARK_CELLS alternating
 # cells, the top-left one black.
-MARK_CENTRES: tuple[tuple[int, int], ...] = ()
+MARK_CENTRES = ((235, 130), (565, 130), (235, 350), (565, 350))
 MARK_SIZE = 36
 MARK_BORDER = 2
 MARK_CELLS = 4
@@ -85,7 +85,7 @@ Box = tuple[int, int, int, int]
 
 class _Ruler(NamedTuple):
     side: str
-    index: int
+    slot: int
     line: int
     sign: int
 
@@ -150,7 +150,7 @@ def _number_anchor(ruler: _Ruler, distance: int) -> tuple[tuple[int, int], str]:
 def _number_box(ruler: _Ruler, distance: int) -> Box:
     (x, y), anchor = _number_anchor(ruler, distance)
     left, top, right, bottom = _font().getbbox(str(distance), anchor=anchor, mode="1")
-    return (x + left, y + top, x + right, y + bottom)
+    return (x + int(left), y + int(top), x + int(right), y + int(bottom))
 
 
 def number_boxes(side: str, index: int) -> dict[int, Box]:
