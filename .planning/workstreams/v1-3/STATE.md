@@ -5,16 +5,16 @@ current_phase: "74.1"
 current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
 current_plan: N/A
 status: executing
-stopped_at: Completed 74.2-07-PLAN.md
-last_updated: "2026-12-13T12:45:23.281Z"
+stopped_at: Completed 74.2-08-PLAN.md
+last_updated: "2026-12-13T13:09:28.291Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
-state_head: e180ec7d8cd6ff75c0ec5957ff530db99b2a7c0e
+state_head: 6c8da2a50b88b8666005bc1d824b9dd23eaebdf8
 progress:
   total_phases: 14
   completed_phases: 7
   total_plans: 116
-  completed_plans: 93
+  completed_plans: 94
 milestone_name: Ready to give
 ---
 
@@ -61,6 +61,7 @@ Progress: [█████░░░░░] 46%
 | Phase 74.2 P05 | 45min | 3 tasks | 6 files |
 | Phase 74.2 P06 | 70min | 3 tasks | 16 files |
 | Phase 74.2 P07 | 75min | 3 tasks | 4 files |
+| Phase 74.2 P08 | 75min | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,7 @@ Progress: [█████░░░░░] 46%
 - [Phase 74.2]: Device server: pending frames served the calibration screen with a 60 s cap, 30 min counted from the first real fetch, registered first fetch recognised by the served bytes, pairing and retired screens cached by window with a new code when the window changes
 - [Phase 74.2]: 74.2-06: a refused Console save re-renders the frame page (400) with the dialog open through FleetView.calibration; Back to the type's window is a second submit with formaction
 - [Phase 74.2]: Plan 07: the Screen window dialog's button row wraps (one Console rule) so the French Back to the type's window button stays inside the 400 px dialog; frame page with dialog not added to SWEPT_CONSOLE_ROUTES (generated frame id)
+- [Phase 74.2]: 74.2-08: the sample screen reuses the device-scoped frame preview route (no new route); the time left reads 'ends in N' via relative_future_text
 
 ### Pending Todos
 
@@ -110,6 +112,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-13T12:45:22.959Z
-Stopped at: Completed 74.2-07-PLAN.md
+Last session: 2026-12-13T13:09:27.974Z
+Stopped at: Completed 74.2-08-PLAN.md
 Resume file: None
