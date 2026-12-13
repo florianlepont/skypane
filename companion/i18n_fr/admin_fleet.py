@@ -98,8 +98,6 @@ MESSAGES = {
     "admin_fleet.tile_details": "Détails",
     "admin_fleet.tile_firmware": "Logiciel",
     "admin_fleet.pending_hardware": "Matériel",
-    "admin_fleet.print_label": "Imprimer",
-    "admin_fleet.print_label_aria": "Imprimer l’étiquette",
     "admin_fleet.back_to_frame": "Retour à %s",
     "admin_fleet.block_settings": "Réglages",
     "admin_fleet.block_access": "Accès",

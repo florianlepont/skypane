@@ -187,7 +187,7 @@
     min-height: var(--console-hit);
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-option__button {
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button {
     min-width: 0;
   }
 
@@ -234,7 +234,7 @@
   .dashboard-shell--console .fleet-prepare-button,
   .dashboard-shell--console .fleet-other a.fleet-action-button,
   .dashboard-shell--console .fleet-frame a.row-action,
-  .dashboard-shell--console .fleet-frame .fleet-option__button,
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .fleet-option__button,
   .dashboard-shell--console .fleet-split__main .fleet-icon-button {
     min-height: var(--console-hit);
   }
