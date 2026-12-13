@@ -92,10 +92,12 @@ def test_the_page_offers_the_release_and_two_buttons_and_no_typed_field(rig):
     assert "/static/frame-prep-boot.js" in page
     # Nothing is typed: no text, password, search, email or address input and
     # no textarea.
-    # The calibration step holds four number fields of its own: counts of pixels, nothing else.
+    # The calibration step holds four number fields of its own (counts of pixels) and the photo
+    # chooser that fills them in the browser: nothing else.
     calibration = re.search(
         r'<li class="pair-step prepare-step" data-prepare-step="calibration".*?</li>', page, re.S)
-    assert re.findall(r'<input[^>]+type="([a-z]+)"', calibration.group(0)) == ["number"] * 4
+    assert re.findall(r'<input[^>]+type="([a-z]+)"', calibration.group(0)) == (
+        ["number"] * 4 + ["file"])
     flow = page.replace(calibration.group(0), "")
     typed = [kind for kind in re.findall(r'<input[^>]+type="([a-z]+)"', flow) if kind != "hidden"]
     assert typed == []
