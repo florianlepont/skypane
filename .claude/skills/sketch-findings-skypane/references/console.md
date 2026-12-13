@@ -47,7 +47,7 @@ Users, Editor, System, More) stays.
 - **Rows are 44px**, so the row is the touch target; every second row of a list or section is on `--console-zebra`.
 - **Section and group headings** use the sub-heading voice (13px bold uppercase, 0.05em tracking).
 - **Shared with the desktop.** The rules of the Fleet page and a frame's page that do not depend on the width (flat groups,
-  tiles drawn as rows, one-line settings) are in a plain `screen` query in `style-console.css`, so a phone reads them too;
+  tiles drawn as rows, one-line settings) are in a plain `screen` query in `companion/static/style-console.css`, so a phone reads them too;
   the phone sheet only changes what a phone needs differently: 44px rows and controls, the key column at 8rem, a setting
   stacked (key and short description, then the stepper under it), the last-contact readings one under the other.
 - **A frame's page** is its six sections stacked (Identity, State, Settings, Access, Frame, Diagnostics) with no anchor
