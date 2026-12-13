@@ -51,8 +51,14 @@ def _steps(page):
         page, re.S)
 
 
+_CALIBRATION_STEP = re.compile(
+    r'<li class="pair-step prepare-step" data-prepare-step="calibration".*?</li>', re.S)
+
+
 def _inputs(page):
-    main = page[page.index("<main"):]
+    """The `<input>` elements of the main column that are not hidden and not in the calibration
+    step (its four numbers and its photo chooser are checked on their own)."""
+    main = _CALIBRATION_STEP.sub("", page[page.index("<main"):])
     return [tag for tag in re.findall(r"<input[^>]*>", main) if 'type="hidden"' not in tag]
 
 
@@ -71,10 +77,11 @@ def test_reset_page_states_scripts_blocked_explain_the_need_and_keep_the_steps_a
     notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
     assert "needs JavaScript" in notice and "Web Serial" in notice and "Chrome or Edge" in notice
     steps = _steps(page)
-    assert [name for name, _attrs, _inner in steps] == ["type", "port", "check", "selftest"]
+    assert [name for name, _attrs, _inner in steps] == [
+        "type", "port", "check", "selftest", "calibration"]
     headings = [re.search(r"<h2[^>]*>(.*?)</h2>", inner).group(1) for _n, _a, inner in steps]
     assert headings == [
-        "Setup", "Connection", "Reset", "Self-test"]
+        "Setup", "Connection", "Reset", "Self-test", "Screen calibration"]
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     for control in ("prepare-connect", "prepare-go", "prepare-confirm"):
         assert re.search(r'id="%s"[^>]*disabled' % control, page), control
@@ -136,10 +143,13 @@ def test_reset_page_states_the_script_is_pointed_at_the_reset_routes_and_wording
         assert config[shared] == prepare_config[shared]
     assert set(config["texts"]) - set(prepare_config["texts"]) == {
         "ready", "refused_new", "refused_type_mismatch", "refused_prefill_mismatch"}
-    # The calibration step is not on this page yet, so its words are not either.
-    assert {key for key in prepare_config["texts"] if not key.startswith("calibration_")} <= set(
-        config["texts"])
-    assert not {key for key in config["texts"] if key.startswith("calibration_")}
+    assert set(prepare_config["texts"]) <= set(config["texts"])
+    own = {key for key in prepare_config["texts"] if key.startswith("calibration_")}
+    assert {"calibration_waiting", "calibration_saved", "calibration_skipped"} <= own
+    assert {key: config["texts"][key] for key in own} == {
+        key: prepare_config["texts"][key] for key in own}
+    assert config["calibrationPrefix"] == prepare_config["calibrationPrefix"]
+    assert config["calibrationUrl"] == prepare_config["calibrationUrl"]
     # Of the self-test's words only the two that say what was just done differ.
     differing = {key for key in prepare_config["texts"]
                  if key.startswith(("selftest_", "res_", "ck_", "check_", "verdict_"))
@@ -238,7 +248,41 @@ def test_selftest_step_is_listed_in_the_no_script_notice_in_both_languages(rig):
         page = _page(server, cookie, lang=lang)[2]
         notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
         listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
-        assert len(listing) == 4 and listing[3][0] == title
+        assert len(listing) == 5 and listing[3][0] == title
+
+
+# ---- the calibration step ------------------------------------------------------
+
+
+def _calibration_markup(page):
+    return next(inner for name, _a, inner in _steps(page) if name == "calibration")
+
+
+def test_calibration_step_is_the_prepare_pages_own_markup_and_is_inert(rig):
+    server, cookie = rig
+    reset = _page(server, cookie)[2]
+    prepared = _page(server, cookie, console_prepare.PREPARE_PATH)[2]
+
+    attrs = next(attrs for name, attrs, _inner in _steps(reset) if name == "calibration")
+    assert attrs.strip() == 'data-reached="false" data-step-state="later"'
+    prepared_step = next(
+        inner for name, _a, inner in re.findall(
+            r'<li class="pair-step prepare-step" data-prepare-step="(\w+)"([^>]*)>(.*?)</li>',
+            prepared, re.S) if name == "calibration")
+    assert _calibration_markup(reset) == prepared_step
+    assert re.search(r'prepare-step__number">5<', _calibration_markup(reset))
+    assert "data-calibration-state" not in reset
+    assert reset.index('data-prepare-step="selftest"') < reset.index(
+        'data-prepare-step="calibration"') < reset.index('id="prepare-done"')
+
+
+def test_calibration_step_is_listed_in_the_no_script_notice_in_both_languages(rig):
+    server, cookie = rig
+    for lang, title in (("en", "Screen calibration"), ("fr", "Calibrage de l\u2019\u00e9cran")):
+        notice = re.search(
+            r"<noscript>(.*?)</noscript>", _page(server, cookie, lang=lang)[2], re.S).group(1)
+        listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
+        assert listing[4][0] == title and listing[4][1].strip()
 
 
 @pytest.mark.parametrize("lang, reset_words, prepared_words", [

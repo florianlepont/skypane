@@ -269,6 +269,7 @@ function createView(doc) {
     },
     /** Put every property this view wrote back to what it was before. */
     reset() {
+      SIDES.forEach((side) => { field(side).value = ""; });
       first.forEach((props, element) => {
         props.forEach(([kind, name, value]) => kinds[kind][1](element, value, name));
       });
