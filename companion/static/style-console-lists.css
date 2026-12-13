@@ -1886,8 +1886,9 @@
   }
 
   /* A dot marks a problem only: a healthy, resting, waiting or retired frame says so in words, and
-   * its dot keeps its place so every name stays on one edge. */
-  .dashboard-shell--console .fleet-split :is(.dot--ok, .dot--off, .dot--hollow) {
+   * its dot keeps its place so every name stays on one edge. The frame page's own title block
+   * keeps its dot beside the status word, green for an online frame. */
+  .dashboard-shell--console .fleet-split :is(.dot--ok, .dot--off, .dot--hollow):not(.fleet-head__state *) {
     background: transparent;
     box-shadow: none;
   }
