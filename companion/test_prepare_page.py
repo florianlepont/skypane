@@ -65,9 +65,14 @@ def _headings(page):
     return [re.search(r"<h2[^>]*>(.*?)</h2>", inner).group(1) for _n, _a, inner in _steps(page)]
 
 
+_CALIBRATION_STEP = re.compile(
+    r'<li class="pair-step prepare-step" data-prepare-step="calibration".*?</li>', re.S)
+
+
 def _inputs(page):
-    """The `<input>` elements of the page's main column that are not hidden."""
-    main = page[page.index('<main'):]
+    """The `<input>` elements of the page's main column that are not hidden and not the
+    four number fields of the calibration step (see `_calibration`)."""
+    main = _CALIBRATION_STEP.sub("", page[page.index('<main'):])
     return [tag for tag in re.findall(r"<input[^>]*>", main) if 'type="hidden"' not in tag]
 
 
@@ -85,6 +90,12 @@ def _without_selftest_words(page):
 def _selftest(page):
     """The markup inside the self-test step, and the attributes of the step."""
     return next((attrs, inner) for name, attrs, inner in _steps(page) if name == "selftest")
+
+
+def _calibration(page):
+    """The markup inside the calibration step, and the attributes of the step."""
+    return next(
+        (attrs, inner) for name, attrs, inner in _steps(page) if name == "calibration")
 
 
 def _texts(page):
@@ -112,28 +123,30 @@ def test_steps_present_in_order_and_the_first_is_the_active_one(rig):
     _status, _headers, page = _page(server, cookie)
 
     steps = _steps(page)
-    assert [name for name, _a, _i in steps] == ["type", "port", "check", "selftest"]
-    assert _headings(page) == ["Setup", "Connection", "Installation", "Self-test"]
+    assert [name for name, _a, _i in steps] == [
+        "type", "port", "check", "selftest", "calibration"]
+    assert _headings(page) == [
+        "Setup", "Connection", "Installation", "Self-test", "Screen calibration"]
     assert '<ol class="pair-steps">' in page
     # Each step has a numbered badge; one attribute marks the step in progress and
     # the others are not yet reached and not shown.
     assert [re.search(r'prepare-step__number">(\d)<', inner).group(1)
-            for _n, _a, inner in steps] == ["1", "2", "3", "4"]
+            for _n, _a, inner in steps] == ["1", "2", "3", "4", "5"]
     assert page.count('aria-current="step"') == 1
     reached = {name: ('aria-current="step"' in attrs, 'data-reached="true"' in attrs)
                for name, attrs, _inner in steps}
     assert reached == {
         "type": (True, True), "port": (False, False), "check": (False, False),
-        "selftest": (False, False)}
+        "selftest": (False, False), "calibration": (False, False)}
     assert [re.search(r'data-step-state="(\w+)"', attrs).group(1)
-            for _n, attrs, _i in steps] == ["current", "later", "later", "later"]
+            for _n, attrs, _i in steps] == ["current", "later", "later", "later", "later"]
     assert 'data-reached="false"' in steps[1][1] and 'data-reached="false"' in steps[2][1]
 
 
 def test_steps_present_a_finished_step_has_a_line_to_collapse_to(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    first, second, third, fourth = (inner for _n, _a, inner in _steps(page))
+    first, second, third, fourth, _fifth = (inner for _n, _a, inner in _steps(page))
 
     def line(name, detail):
         return ('<p class="prepare-step__done"><span><strong class="prepare-step__name">%s'
@@ -148,7 +161,7 @@ def test_steps_present_a_finished_step_has_a_line_to_collapse_to(rig):
 def test_steps_present_step_one_ends_with_a_primary_continue_button(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    first, second, third, _fourth = (inner for _n, _a, inner in _steps(page))
+    first, second, third, _fourth, _fifth = (inner for _n, _a, inner in _steps(page))
 
     assert re.search(r'<button type="button" class="btn btn--primary" id="prepare-continue" '
                      r'disabled>Continue</button>', first)
@@ -176,7 +189,7 @@ def test_steps_present_the_release_pill_is_only_marked_for_a_recommended_release
 def test_steps_present_each_step_holds_its_own_controls(rig):
     server, cookie = rig
     _status, _headers, page = _page(server, cookie)
-    first, second, third, _fourth = (inner for _n, _a, inner in _steps(page))
+    first, second, third, _fourth, _fifth = (inner for _n, _a, inner in _steps(page))
 
     assert 'id="prepare-type"' in first and 'id="prepare-release"' in first
     assert 'id="prepare-connect"' in second and 'id="prepare-go"' not in second
@@ -200,7 +213,7 @@ def test_steps_present_headings_and_help_are_in_french_on_request(rig):
     _status, _headers, page = _page(server, cookie, lang="fr")
 
     assert _headings(page) == [
-        "Configuration", "Branchement", "Installation", "Autotest"]
+        "Configuration", "Branchement", "Installation", "Autotest", "Calibrage de l\u2019\u00e9cran"]
     assert "Pr\u00e9parer ce cadre" in page and "Connecter le cadre" in page
     assert "Continuer" in page and "R\u00e9essayer" in page and "Puce" in page
     assert ">Setup<" not in page and "Prepare this frame" not in page
@@ -224,12 +237,12 @@ def test_noscript_state_explains_the_need_and_keeps_the_steps_as_text(rig):
     notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
     assert "needs JavaScript" in notice and "Web Serial" in notice
     assert "Chrome or Edge" in notice
-    # The picker and the four steps are in the markup, the controls are off.
-    assert len(_steps(page)) == 4
+    # The picker and the five steps are in the markup, the controls are off.
+    assert len(_steps(page)) == 5
     # The steps are also listed as text inside the notice, with what each asks.
     listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
     assert [title for title, _text in listing] == [
-        "Setup", "Connection", "Installation", "Self-test"]
+        "Setup", "Connection", "Installation", "Self-test", "Screen calibration"]
     assert "press its Reset button" in listing[1][1] and "address is read" in listing[2][1]
     assert 'id="prepare-type"' in page and 'id="prepare-release"' in page
     assert re.search(r'id="prepare-connect"[^>]*disabled', page)
@@ -272,12 +285,10 @@ def test_selftest_step_is_the_fourth_step_above_the_finished_panel_and_not_yet_r
     assert "aria-current" not in attrs
     assert re.search(r'prepare-step__number">4<', inner)
     assert re.search(r'<h2 class="pair-step__title">Self-test</h2>', inner)
-    # The step is the last of the list and the finished panel follows the list, so the panel
-    # is below the self-test result.
-    assert page.index('data-prepare-step="selftest"') < page.index('id="prepare-done"')
-    last_step = page.rindex('<li class="pair-step prepare-step"')
-    assert page.index('data-prepare-step="selftest"') == last_step + len(
-        '<li class="pair-step prepare-step" ')
+    # The calibration step follows the self-test and the finished panel follows the list,
+    # so the panel is below both.
+    assert page.index('data-prepare-step="selftest"') < page.index(
+        'data-prepare-step="calibration"') < page.index('id="prepare-done"')
 
 
 def test_selftest_step_has_no_state_before_a_script_gives_it_one(rig):
@@ -432,7 +443,7 @@ def test_selftest_step_is_listed_in_the_no_script_notice_in_both_languages(rig):
         page = _page(server, cookie, lang=lang)[2]
         notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
         listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
-        assert len(listing) == 4 and listing[3][0] == title
+        assert len(listing) == 5 and listing[3][0] == title
         assert listing[3][1].strip()
 
 
@@ -454,6 +465,64 @@ def test_selftest_step_the_markup_is_static_nothing_from_the_frame_is_in_it(rig)
     assert "SKYPANE-SELFTEST" not in page
     assert not re.search(r"\d+ ?mV|dBm", inner), "no number is in the markup"
     assert "<script" not in inner and not re.search(r"\son\w+=", inner)
+
+# ---- the calibration step ----------------------------------------------------
+
+_CALIBRATION_IDS = ("save", "again", "skip", "status", "later", "notice", "summary", "fields")
+
+
+def test_calibration_step_is_the_fifth_step_above_the_finished_panel_and_not_yet_reached(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+
+    attrs, inner = _calibration(page)
+    assert page.count('data-prepare-step="calibration"') == 1
+    assert attrs.strip() == 'data-reached="false" data-step-state="later"'
+    assert "data-calibration-state" not in page
+    assert re.search(r'prepare-step__number">5<', inner)
+    for name in _CALIBRATION_IDS:
+        assert 'id="prepare-calibration-%s"' % name in inner, name
+    assert "<form" not in inner
+
+
+def test_calibration_step_has_four_empty_number_fields_and_no_frame_address(rig):
+    server, cookie = rig
+    _status, _headers, page = _page(server, cookie)
+
+    _attrs, inner = _calibration(page)
+    fields = re.findall(r"<input[^>]*>", inner)
+    assert [re.search(r'name="(\w+)"', tag).group(1) for tag in fields] == [
+        "left", "top", "right", "bottom"]
+    for tag in fields:
+        assert 'type="number"' in tag and 'value=""' in tag
+        assert 'min="0"' in tag and 'max="200"' in tag
+    assert not re.search(r"(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}", page, re.I)
+
+
+def test_calibration_step_is_listed_in_the_no_script_notice_in_both_languages(rig):
+    server, cookie = rig
+    for lang, title in (("en", "Screen calibration"), ("fr", "Calibrage de l\u2019\u00e9cran")):
+        page = _page(server, cookie, lang=lang)[2]
+        notice = re.search(r"<noscript>(.*?)</noscript>", page, re.S).group(1)
+        listing = re.findall(r"<li><strong>(.*?)</strong> (.*?)</li>", notice)
+        assert [name for name, _text in listing][3:] == [
+            "Self-test" if lang == "en" else "Autotest", title]
+        assert listing[4][1].strip()
+
+
+def test_calibration_step_the_script_gets_its_words_and_routes_in_both_languages(rig):
+    server, cookie = rig
+    english = _texts(_page(server, cookie)[2])
+    french = _texts(_page(server, cookie, lang="fr")[2])
+
+    own = {key for key in english if key.startswith("calibration_")}
+    assert {"calibration_waiting", "calibration_saved", "calibration_skipped",
+            "calibration_not_needed", "calibration_unavailable", "calibration_left"} <= own
+    assert own == {key for key in french if key.startswith("calibration_")}
+    for key in own:
+        assert english[key].strip() and french[key].strip(), key
+    assert english["calibration_skipped"] != french["calibration_skipped"]
+
 
 # ---- the device address ------------------------------------------------------
 
@@ -610,7 +679,7 @@ def test_no_list_the_page_shows_no_prepared_frames_in_either_language(rig):
             assert text not in page, (lang, text)
         assert label_id not in page
         assert 'href="%s' % prepare_label.LABEL_PREFIX not in page
-        assert len(_steps(page)) == 4
+        assert len(_steps(page)) == 5
 
 
 def test_no_list_the_empty_fleet_page_has_no_empty_state_either(rig):

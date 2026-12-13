@@ -17,9 +17,11 @@
  * Every way out of a preparation, success or not, resets the chip, closes the
  * port and drops the secret. Once the frame is registered the page listens to
  * it in a fourth step, the self-test (selftest-step.js, over the host built in
- * start()): the finished panel, with the frame's label link and the polling of
- * its first-contact status, appears when that step ends, is skipped or is
- * confirmed. A flow that failed before the registration never reaches that step.
+ * start()), then, on a page that carries it, in a fifth, the calibration of the
+ * frame's screen window (calibration-step.js): the finished panel, with the frame's
+ * label link and the polling of its first-contact status, appears when the last of
+ * them ends, is skipped or is confirmed. A flow that failed before the registration
+ * never reaches either step.
  *
  * The page keeps one small model (state, whether Continue was pressed, failed
  * step, alert, status, address, busy) and `render()` derives everything
@@ -40,6 +42,7 @@ import {
   createProgress, describeEvent, rowOf, rowStates, stageKey, stageRows,
 } from "/static/frame-prep/progress.js";
 import { buildSecretImage, newSecretHex, sha256Hex } from "/static/frame-prep/nvs-image.js";
+import { createCalibrationStep } from "/static/frame-prep/calibration-step.js";
 import { createSelfTestStep } from "/static/frame-prep/selftest-step.js";
 
 const MAX_LOG_LINES = 200;
@@ -511,6 +514,23 @@ function start() {
       result: (report) => settleSelfTest(report),
     },
   });
+  // What the calibration step holds for the frame just registered: the commit's answer,
+  // for the finished panel that follows the step.
+  const calibrationHold = { answer: null };
+  const calibration = document.querySelector('[data-prepare-step="calibration"]')
+    ? createCalibrationStep({
+      texts,
+      urls: config,
+      host: {
+        now: () => Date.now(),
+        setTimer: (callback, ms) => setTimeout(callback, ms),
+        clearTimer: (handle) => clearTimeout(handle),
+        get: (url) => answerOf(() => fetch(url, { credentials: "same-origin", cache: "no-store" })),
+        post: (url, fields, options) => answerOf(() => postRaw(url, fields, options)),
+        result: (report) => settleCalibration(report),
+      },
+    })
+    : null;
   const alertHome = { parent: ui.alert.parentNode, next: ui.alert.nextSibling };
   const contact = {
     generation: 0, timer: null, started: 0, active: false, inFlight: false,
@@ -650,16 +670,35 @@ function start() {
     ui.log.textContent = lines.join("\n");
   };
 
-  async function post(url, fields, options) {
+  /** The request of a POST with the anti-forgery token; it starts at once, so a
+   * keepalive request is on its way before the page can go. */
+  function postRaw(url, fields, options) {
     const body = new URLSearchParams(fields);
     body.set("csrf_token", ui.csrf ? ui.csrf.value : "");
-    const response = await fetch(url, {
+    return fetch(url, {
       method: "POST",
       body,
       credentials: "same-origin",
       cache: "no-store",
       ...options,
     });
+  }
+
+  /** What a request answered as { status, body }, whatever the status: body is the
+   * parsed JSON answer or null. Rejects only when the network fails. */
+  async function answerOf(send) {
+    const response = await send();
+    let body = null;
+    try {
+      body = await response.json();
+    } catch (_error) {
+      body = null;
+    }
+    return { status: response.status, body };
+  }
+
+  async function post(url, fields, options) {
+    const response = await postRaw(url, fields, options);
     if (!response.ok) throw new HttpError(response.status, response.headers.get("Retry-After"));
     return response.json();
   }
@@ -804,19 +843,27 @@ function start() {
     return answer;
   }
 
-  /** Step 4 over for good: its reader stopped, its port released, nothing of
-   * the frame it was listening to kept. */
+  /** The steps after the write over for good: their readers stopped, the port
+   * released, nothing of the frame they were listening to kept. The calibration
+   * screen is ended on the server first, so a frame is never left showing rulers. */
   function dropSelfTest() {
+    if (calibration) {
+      calibration.finish({ keepalive: true }).catch(() => {});
+      calibration.destroy();
+    }
     selfTest.destroy();
     flasher.forgetPort();
     selfTestHold.commit = null;
     selfTestHold.manifest = null;
     selfTestHold.result = null;
+    calibrationHold.answer = null;
     delete ui.mount.dataset.selftestResult;
+    delete ui.mount.dataset.calibrationResult;
   }
 
   /** Step 4 ended (Done, Continue anyway or Skip): the outcome is held, in
-   * words only, and the finished panel of the registered frame appears. */
+   * words only, and the calibration step follows, or the finished panel of the
+   * registered frame when the page has no such step or the frame has no label. */
   function settleSelfTest(report) {
     selfTestHold.result = report;
     ui.mount.dataset.selftestResult = JSON.stringify(report);
@@ -824,6 +871,23 @@ function start() {
     const answer = selfTestHold.commit;
     selfTestHold.commit = null;
     recordSelfTest(report, answer);
+    if (calibration && answer && LABEL_ID.test(answer.label_id || "")) {
+      calibrationHold.answer = answer;
+      calibration.begin(answer.label_id);
+      return;
+    }
+    finishPreparation(answer);
+  }
+
+  /** The calibration step ended (saved, skipped or not needed): the finished panel. */
+  function settleCalibration(report) {
+    ui.mount.dataset.calibrationResult = JSON.stringify(report);
+    const answer = calibrationHold.answer;
+    calibrationHold.answer = null;
+    finishPreparation(answer);
+  }
+
+  function finishPreparation(answer) {
     showDone(answer);
     show({ status: texts.done });
   }

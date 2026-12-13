@@ -248,7 +248,7 @@ Plans:
 
 **Requirements**: CAL-01
 **Depends on:** Phase 74 (the guided preparation page), Phase 80 (every frame is served the same way, the first frame included, so a frame's window is read from its own row; the hardware types stay what they are: the 13.3 inch frame and the 7.3 inch frame)
-**Plans:** 12/15 plans executed (15 waves)
+**Plans:** 13/15 plans executed (15 waves)
 
 Plans:
 - [x] 74.2-01-PLAN.md — Tracer: a frame's own window stored by MAC in fleet.db meta, resolved and validated (range, half panel, inside panel, landscape only), with the calibration-screen record and its time limits (wave 1)
@@ -263,7 +263,7 @@ Plans:
 - [x] 74.2-10-PLAN.md — Photo input in the Screen window dialog; the photo never leaves the browser; HEIC message; nothing changes without scripts (wave 10)
 - [x] 74.2-11-PLAN.md — Preparation routes by label id to read, start, finish and save a frame's calibration; admin only, CSRF, throttle, no MAC (wave 11)
 - [x] 74.2-12-PLAN.md — The calibration step's markup, controller and words in English and French, proven in a browser against the real routes, not yet on any page (wave 12)
-- [ ] 74.2-13-PLAN.md — The step wired into the Prepare page after the self-test: Save, Skip, the whole-screen type, teardown when the page is left, existing flows kept green (wave 13)
+- [x] 74.2-13-PLAN.md — The step wired into the Prepare page after the self-test: Save, Skip, the whole-screen type, teardown when the page is left, existing flows kept green (wave 13)
 - [ ] 74.2-14-PLAN.md — The step on the Factory reset page, the photo reader inside the step, leak scan, phone and desktop layout (wave 14)
 - [ ] 74.2-15-PLAN.md — Deploy guide with checks, order and rollback; the owner deploys and calibrates the second 7.3-inch frame, measures the photo reader on 10+ real photos, results recorded (wave 15, checkpoint)
 
@@ -468,7 +468,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 17/17 | Complete    | 2026-12-11 |
 | 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 0/15 | Planned | - |
-| 74.2. Per-Frame Screen Calibration | v1.3 | 12/15 | In Progress | - |
+| 74.2. Per-Frame Screen Calibration | v1.3 | 13/15 | In Progress | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |

@@ -274,7 +274,8 @@ def test_no_write_before_prepare_click_and_no_address_is_typed(start):
     # Before any chip is read the button cannot be pressed, and nothing is
     # typed: no address and no other field.
     assert page.locator("#prepare-go").is_disabled()
-    typed = page.locator("input:not([type=hidden]), textarea")
+    typed = page.locator(
+        "input:not([type=hidden]):not([id^=prepare-calibration-]), textarea")
     assert typed.evaluate_all("nodes => nodes.map(node => node.id)") == []
 
     assert _choose_port(rig, "ready") == "ready"

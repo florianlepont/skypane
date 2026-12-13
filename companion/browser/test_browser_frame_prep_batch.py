@@ -279,7 +279,8 @@ def test_no_network_inputs_the_page_has_only_the_two_selects(start):
     fp.open_page(rig)
     editable = "input:not([type=hidden]), textarea, select, [contenteditable]"
     assert page.locator(editable).evaluate_all("nodes => nodes.map(node => node.id)") == [
-        "prepare-type", "prepare-release"]
+        "prepare-type", "prepare-release", "prepare-calibration-left",
+        "prepare-calibration-top", "prepare-calibration-right", "prepare-calibration-bottom"]
     hidden = page.locator("input[type=hidden]").evaluate_all(
         "nodes => nodes.map(node => node.name)")
     assert set(hidden) == {"csrf_token"}
