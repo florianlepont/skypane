@@ -34,6 +34,7 @@ from server import device_dirs, fleet_db, fleet_ops, frame_options, hardware
 FRAME_ACTION_PREFIX = "/fleet/frames/"
 REACTIVATE_SUFFIX = "/reactivate"
 REASSIGN_SUFFIX = "/reassign"
+RETIRE_SUFFIX = "/retire"
 RESET_SETTINGS_SUFFIX = "/reset-settings"
 DELETE_HISTORY_SUFFIX = "/delete-history"
 LABEL_SUFFIX = "/label"
@@ -46,6 +47,7 @@ OWNER_FIELD = "owner_user_id"
 
 FLASH_REASSIGNED = "lifecycle.reassigned"
 FLASH_REACTIVATED = "lifecycle.reactivated"
+FLASH_RETIRED = "lifecycle.retired"
 FLASH_SETTINGS_RESET = "lifecycle.settings_reset"
 FLASH_HISTORY_DELETED = "lifecycle.history_deleted"
 FLASH_BUSY = "lifecycle.busy"
@@ -59,6 +61,12 @@ console_flash.register_flash(
     FLASH_REASSIGNED, "success",
     i18n.msg("admin_lifecycle.flash_reassigned", "Frame reassigned"),
     i18n.msg("admin_lifecycle.flash_reassigned_detail", "{frame} now belongs to {email}."))
+console_flash.register_flash(
+    FLASH_RETIRED, "success",
+    i18n.msg("admin_lifecycle.flash_retired", "Frame unpaired"),
+    i18n.msg(
+        "admin_lifecycle.flash_retired_detail",
+        "{frame} shows a retired screen at its next update. Its data is kept."))
 console_flash.register_flash(
     FLASH_REACTIVATED, "success",
     i18n.msg("admin_lifecycle.flash_reactivated", "Frame re-activated"),
@@ -198,6 +206,28 @@ def _frame_option(h, m, operation, action, flash_key):
     return h.redirect(
         "%s?frame=%s" % (FLEET_PATH, device_id),
         set_cookie=_back(flash_key, frame=label))
+
+
+def handle_retire(h, m):
+    """Unpair a frame: park it as a retired row that keeps its data and token."""
+    device_id = m.captured
+    if not device_dirs.DEVICE_ID_RE.match(device_id):
+        return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        device = fleet_db.get_device(conn, device_id)
+        if device is None:
+            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+        label = _frame_label(device)
+        try:
+            fleet_ops.retire_frame(conn, h.args.state_dir, device_id, audit.actor_for(h))
+        except fleet_ops.NotFound:
+            return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_NOT_FOUND))
+        except _OPERATION_ERRORS as exc:
+            return _failed(conn, h, fleet_ops.ACTION_RETIRE, "device", device_id, exc)
+    finally:
+        conn.close()
+    return h.redirect(FLEET_PATH, set_cookie=_back(FLASH_RETIRED, frame=label))
 
 
 def handle_reset_settings(h, m):
@@ -477,6 +507,9 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, REASSIGN_SUFFIX),
         handle_reassign, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, RETIRE_SUFFIX),
+        handle_retire, route_types.ADMIN_ONLY, csrf=True),
     route_types.Route(
         "POST", route_types.PrefixSuffix(FRAME_ACTION_PREFIX, RESET_SETTINGS_SUFFIX),
         handle_reset_settings, route_types.ADMIN_ONLY, csrf=True),

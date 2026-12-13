@@ -151,7 +151,7 @@ def test_each_frame_state_offers_only_its_useful_action(fleet):
     assert "/health" not in owned and '/device"' not in owned
     assert "dlg-access" not in page
     assert 'href="#dlg-reassign-%s" class="row-action"' % _slug(seed.owned_id) in page
-    for dialog in ("reset-settings", "delete-history", "factory-reset"):
+    for dialog in ("reset-settings", "delete-history", "factory-reset", "unpair"):
         assert 'href="#dlg-%s-%s"' % (dialog, _slug(seed.owned_id)) in page
     assert "dlg-retire" not in page and "fleet-retire" not in page
     assert 'action="%s%s%s"' % (
@@ -187,7 +187,9 @@ def test_dialogs_post_to_the_unchanged_routes_with_csrf(fleet):
         (frame_page, "dlg-reset-settings-" + _slug(seed.owned_id),
          prefix + seed.owned_id + console_routes.FRAME_RESET_SETTINGS_SUFFIX, frame_dismiss),
         (frame_page, "dlg-delete-history-" + _slug(seed.owned_id),
-         prefix + seed.owned_id + console_routes.FRAME_DELETE_HISTORY_SUFFIX, frame_dismiss))
+         prefix + seed.owned_id + console_routes.FRAME_DELETE_HISTORY_SUFFIX, frame_dismiss),
+        (frame_page, "dlg-unpair-" + _slug(seed.owned_id),
+         prefix + seed.owned_id + console_routes.FRAME_RETIRE_SUFFIX, frame_dismiss))
     for source, dialog_id, action, dismiss in cases:
         dialog = _dialog(source, dialog_id)
         assert dialog is not None, dialog_id
@@ -201,6 +203,9 @@ def test_dialogs_post_to_the_unchanged_routes_with_csrf(fleet):
     assert "Reset the settings of \u201cKitchen\u201d?" in reset and "btn--danger" not in reset
     factory = _dialog(frame_page, "dlg-factory-reset-" + _slug(seed.owned_id))
     assert "Factory reset \u201cKitchen\u201d?" in factory and "btn--danger" in factory
+    unpair = _dialog(frame_page, "dlg-unpair-" + _slug(seed.owned_id))
+    assert "Unpair \u201cKitchen\u201d?" in unpair and "btn--danger" in unpair
+    assert "retired" in unpair and "data is kept" in unpair
     # Reassign is a button beside the owner that opens one confirmation dialog.
     reassign = _dialog(frame_page, "dlg-reassign-" + _slug(seed.owned_id))
     assert reassign is not None
@@ -311,9 +316,9 @@ def test_french_rendering_uses_the_console_terms(fleet):
         headers={"Accept-Language": "fr"})
     for term in ("Flotte", "Préparer un cadre", "Retiré",
                  "Code affich\u00e9 il y a 20\u00a0min",
-                 "Tous les cadres (4)", "En service", "Retirés", "Cadre",
+                 "Tous les cadres (4)", "En service", "Retirés", "Outils",
                  "Laisser retiré", "Réinitialiser les paramètres",
-                 "Supprimer l’historique", "Réglages d’usine…", "Renommer Kitchen",
+                 "Supprimer l’historique", "Réglages d’usine…", "Désappairer…", "Renommer Kitchen",
                  "Retiré le ", fx.MAC_PENDING, fx.MAC_RETIRED):
         assert term in page, term
     assert "Pair frame" not in page and "Code shown" not in page
@@ -340,8 +345,8 @@ def test_every_frame_page_has_its_frame_options_in_order(fleet):
         section = page.split('id="fleet-section-options"', 1)[1].split("</section>", 1)[0]
         keys = re.findall(r'<span class="row__label">([^<]*)</span>', section)
         assert keys == [
-            "Change Wi-Fi", "Screen window", "Reset settings", "Delete history", "Label",
-            "Factory reset"]
+            "Change Wi-Fi", "Screen window", "Label", "Reset settings", "Unpair",
+            "Delete history", "Factory reset"]
         # The label button posts to the entry point and opens the label in a new tab.
         form = re.search(r'<form method="post" action="([^"]*)" target="_blank"[^>]*>(.*?)</form>',
                          section, re.S)
