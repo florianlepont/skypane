@@ -129,6 +129,7 @@ function fill(block, fields, reading) {
 
 function sayInStatus(status, text) {
   status.textContent = text;
+  status.hidden = text === "";
 }
 
 async function handle(block, fields, file, status, isCurrent) {

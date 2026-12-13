@@ -13,11 +13,13 @@ import pytest
 
 import calibration_photo_fixtures as fixtures
 from companion.browser.test_browser_console_calibration_helpers import (
-    LANGS, SIDES, TYPE_WINDOW, WIDE, calibration_rig, dialog_id as _dialog_id,
+    DIALOG_BOXES, LANGS, MID, SIDES, TYPE_WINDOW, VIEWPORTS, WIDE, calibration_rig, dialog_id as _dialog_id,
     fill as _fill, frame_path as _frame_path, open_dialog as _open_dialog, stored as _stored,
     field_values as _values)
-from companion.browser.test_browser_console_helpers import console_page
+from companion.browser.test_browser_console_helpers import (
+    CONTROL_PX, assert_touch_target, console_page)
 from companion.i18n_fr import frame_calibration as french
+from companion_markup import parse_html
 from server import frame_window
 
 pytestmark = pytest.mark.browser
@@ -359,3 +361,124 @@ def test_the_proposed_label_says_aid_and_check_on_the_rulers_in_both_languages(
                   "rulers before saving.",
             "fr": _french("frame_calibration.photo_proposed")}[lang]
         assert _text(page, wall) == expected
+
+
+# --- the served block, scripts off, and the Console look ------------------------------------
+
+PHOTO_BLOCK = "[data-calibration-photo]"
+MESSAGE_ATTRIBUTES = (
+    "data-msg-proposed", "data-msg-check-side", "data-msg-marks", "data-msg-tilted",
+    "data-msg-unreadable", "data-msg-format", "data-msg-failed")
+FORM_MODULE = "calibration-photo-form.js"
+
+
+def _served(page, path):
+    return page.request.get(page.url.split("/fleet")[0] + path).text()
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_served_page_holds_a_hidden_photo_block_with_every_message_in_the_page_language(
+        new_context, rig, lang):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, lang=lang) as page:
+        document = parse_html(_served(page, _frame_path(wall)))
+    [block] = document.select(PHOTO_BLOCK)
+    assert "hidden" in block.attrs
+    for attribute in MESSAGE_ATTRIBUTES:
+        assert block.attrs[attribute].strip(), attribute
+    assert block.attrs["data-msg-marks"].replace("\u00a0", " ") == {
+        "en": "The four square marks were not found: show the calibration screen and "
+              "photograph the whole screen.",
+        "fr": _french("frame_calibration.photo_marks")}[lang]
+    [chooser] = block.select('input[type="file"]')
+    assert "name" not in chooser.attrs
+    assert chooser.attrs["accept"] == "image/jpeg,image/png"
+    assert "hidden" in chooser.attrs
+    assert block.select('button[type="button"]')
+    assert not block.select('input[type="hidden"]')
+
+
+def test_the_portrait_frame_has_no_photo_block_and_loads_no_photo_module(new_context, rig):
+    portrait = rig.seed.owned_id
+    with console_page(new_context, rig.server, _frame_path(portrait), WIDE) as page:
+        document = parse_html(_served(page, _frame_path(portrait)))
+        loaded = page.evaluate(
+            "() => performance.getEntriesByType('resource').map(e => e.name)")
+    assert document.select(PHOTO_BLOCK) == []
+    assert [name for name in loaded if FORM_MODULE in name] == []
+
+
+def test_the_window_frame_loads_the_photo_module_and_shows_the_block(new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        loaded = page.evaluate(
+            "() => performance.getEntriesByType('resource').map(e => e.name)")
+        assert [name for name in loaded if FORM_MODULE in name]
+        _open_dialog(page, wall)
+        assert page.locator("#%s %s" % (_dialog_id(wall), PHOTO_BLOCK)).is_visible()
+
+
+def test_without_script_the_photo_block_is_not_shown_and_typed_entry_saves(new_context, rig):
+    wall = rig.seed.wall_id
+    dialog = _dialog_id(wall)
+    with console_page(
+            new_context, rig.server, _frame_path(wall) + "#" + dialog, WIDE,
+            java_script_enabled=False) as page:
+        assert page.locator("#" + dialog).is_visible()
+        assert not page.locator("#%s %s" % (dialog, PHOTO_BLOCK)).is_visible()
+        assert page.locator("#%s [data-photo-choose]" % dialog).is_visible() is False
+        _fill(page, wall, {"left": "40", "top": "20", "right": "44", "bottom": "6"})
+        _save(page, wall)
+        assert page.locator("li[data-frame-window]").get_attribute(
+            "data-frame-window") == "calibrated"
+    assert _stored(rig.server) == frame_window.Margins(40, 20, 44, 6)
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_photo_block_sits_below_the_four_fields_inside_the_dialog(
+        new_context, rig, viewport, lang):
+    wall = rig.seed.wall_id
+    dialog = _dialog_id(wall)
+    with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
+        _open_dialog(page, wall)
+        boxes = page.evaluate(DIALOG_BOXES, dialog)
+        found = page.evaluate(
+            """id => {
+              const dialog = document.getElementById(id);
+              const rect = e => e.getBoundingClientRect();
+              const block = dialog.querySelector('[data-calibration-photo]');
+              const choose = block.querySelector('[data-photo-choose]');
+              const lastField = dialog.querySelector('input[name=bottom]');
+              return {block: rect(block).toJSON(), choose: rect(choose).toJSON(),
+                      field: rect(lastField).toJSON(), dialog: rect(dialog).toJSON(),
+                      chooseText: choose.textContent.trim()};
+            }""", dialog)
+    where = (viewport["width"], lang, boxes, found)
+    assert not boxes["stray"], where
+    assert boxes["scrollWidth"] <= boxes["clientWidth"] + 1, where
+    assert boxes["scrolls"] or not boxes["tall"], where
+    assert found["block"]["top"] >= found["field"]["bottom"], where
+    assert found["block"]["left"] >= found["dialog"]["left"], where
+    assert found["block"]["right"] <= found["dialog"]["right"], where
+    assert abs(found["choose"]["height"] - CONTROL_PX) <= 0.5, where
+    assert found["chooseText"] == {"en": "Choose a photo…", "fr": "Choisir une photo…"}[lang]
+
+
+def test_the_choose_control_stays_reachable_by_scrolling_in_a_short_window(new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), MID, lang="fr") as page:
+        _open_dialog(page, wall)
+        choose = page.locator("#%s [data-photo-choose]" % _dialog_id(wall))
+        choose.scroll_into_view_if_needed()
+        box = choose.bounding_box()
+        assert box is not None and 0 <= box["y"] and box["y"] + box["height"] <= MID["height"], box
+
+
+def test_touch_keeps_a_44px_hit_area_on_the_choose_control(new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, coarse=True) as page:
+        _open_dialog(page, wall)
+        choose = page.locator("#%s [data-photo-choose]" % _dialog_id(wall))
+        choose.scroll_into_view_if_needed()
+        assert_touch_target(page, choose, stacked=True)

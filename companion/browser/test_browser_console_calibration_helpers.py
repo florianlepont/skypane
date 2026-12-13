@@ -74,3 +74,29 @@ def field_values(page, frame_id):
     return {
         side: page.locator("#%s-%s" % (dialog_id(frame_id), side)).input_value()
         for side in SIDES}
+
+
+# The drawn boxes of a dialog and of its fields, to check that nothing strays out of it.
+DIALOG_BOXES = """id => {
+  const dialog = document.getElementById(id);
+  const edge = dialog.getBoundingClientRect();
+  // A dialog taller than the window scrolls inside itself (overflow-y auto): what it holds is
+  // reached by scrolling, so vertically it is measured against the dialog's whole scroll extent.
+  const scrolls = ['auto', 'scroll'].includes(getComputedStyle(dialog).overflowY);
+  const top = edge.top - dialog.scrollTop;
+  // scrollHeight is a rounded integer: one pixel of slack for the fractional edge.
+  const bottom = scrolls ? top + dialog.scrollHeight + 1 : edge.bottom;
+  const stray = [...dialog.querySelectorAll('*')].filter(e => {
+    if (!e.getClientRects().length) { return false; }
+    const r = e.getBoundingClientRect();
+    return r.left < edge.left - 0.5 || r.right > edge.right + 0.5
+      || r.top < top - 0.5 || r.bottom > bottom + 0.5 || e.scrollWidth > e.clientWidth + 1;
+  }).map(e => e.tagName.toLowerCase() + '#' + e.id + '.' + e.className);
+  const fields = [...dialog.querySelectorAll('input[type=number]')].map(e => {
+    const s = getComputedStyle(e), r = e.getBoundingClientRect();
+    return {id: e.id, height: r.height, border: s.borderTopColor, borderWidth: s.borderTopWidth,
+            label: e.labels[0].textContent.trim(), shadow: s.boxShadow, radius: s.borderTopLeftRadius};
+  });
+  return {stray, fields, scrollWidth: dialog.scrollWidth, clientWidth: dialog.clientWidth,
+          width: edge.width, scrolls, tall: dialog.scrollHeight > dialog.clientHeight + 1};
+}"""

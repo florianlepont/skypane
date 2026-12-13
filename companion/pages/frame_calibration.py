@@ -247,16 +247,18 @@ def photo_html(dialog):
     messages = "".join(
         ' %s="%s"' % (attribute, _esc(i18n.t(message))) for attribute, message in PHOTO_MESSAGES)
     input_id = "%s-photo" % dialog
+    choose_id = "%s-photo-choose" % dialog
     return (
-        '<div %s="%s"%s hidden>'
-        '<p class="modal__note"><strong>%s</strong></p>'
+        '<div %s="%s"%s hidden><div class="modal__field">'
+        '<label for="%s">%s</label>'
         '<p class="text-label">%s</p>'
         '<input type="file" id="%s" accept="%s" hidden data-photo-input>'
-        '<button type="button" class="btn btn--secondary" aria-controls="%s" '
+        '<button type="button" class="btn btn--secondary" id="%s" aria-controls="%s" '
         'data-photo-choose>%s</button>'
-        '<p class="text-label" role="status" data-photo-status></p></div>' % (
-            PHOTO_BLOCK_ATTR, _esc(dialog), messages, _t(PHOTO_LABEL), _t(PHOTO_HINT),
-            _esc(input_id), PHOTO_ACCEPT, _esc(input_id), _t(PHOTO_CHOOSE)))
+        '<p class="text-label" role="status" data-photo-status hidden></p></div></div>' % (
+            PHOTO_BLOCK_ATTR, _esc(dialog), messages, _esc(choose_id), _t(PHOTO_LABEL),
+            _t(PHOTO_HINT), _esc(input_id), PHOTO_ACCEPT, _esc(choose_id), _esc(input_id),
+            _t(PHOTO_CHOOSE)))
 
 
 def _shown_size(width, height):
