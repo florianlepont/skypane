@@ -259,7 +259,8 @@ def profile_for(device):
     render."""
     try:
         return frame_window.resolve_profile(
-            hardware.get_profile(device.hardware_type, os.environ), device.margins)
+            hardware.get_profile(device.hardware_type, os.environ),
+            getattr(device, "margins", None))
     except Exception:
         return hardware.REGISTRY[hardware.LEGACY_KEY]
 
