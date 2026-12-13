@@ -7,12 +7,16 @@ Every fixture is `tmp_path`; no companion app server is started - these
 are pure-function tests against the two cache modules directly, not an
 HTTP round trip.
 """
+import dataclasses
 import os
+import re
 import threading
 
+import pytest
 from PIL import Image, ImageChops
 
 from companion import illustration_normalize, theme_preview
+from server import frame_window, hardware
 from server.plane import illustrations
 
 
@@ -226,3 +230,104 @@ def test_replacing_the_artwork_regenerates_a_cached_chip_preview(tmp_path):
     new = theme_preview.cached_preview_bytes(state_dir, "grey", layout="b")
     assert new != old
     assert theme_preview.cache_path(state_dir, "grey", layout="b") != old_path
+
+
+# --- names of registry profiles and the profiles a cache path accepts -------------
+
+EE04 = hardware.REGISTRY[hardware.EVALUATION_KEY]
+SIM_LANDSCAPE = hardware.REGISTRY[hardware.SIM_LANDSCAPE_KEY]
+NAME_SEGMENT = re.compile(r"^[a-z0-9-]+$")
+
+
+def test_registry_profiles_keep_their_cache_names():
+    """the 13.3 inch type has no segment; the 7.3 inch type's name is its key
+    and its own window, exactly as before"""
+    assert theme_preview._profile_segment(hardware.REGISTRY[hardware.LEGACY_KEY]) is None
+    assert theme_preview._profile_segment(EE04) == "seeed-ee04-7in3-spectra6-v48-30-702-448"
+    assert theme_preview.frame_cache_path("/s", "white", "departing", "small", profile=EE04) == (
+        "/s/frame_previews/white-departing-small-classic-"
+        "seeed-ee04-7in3-spectra6-v48-30-702-448-3d65c7850977.png")
+    assert theme_preview.cache_path("/s", "white", profile=EE04) == (
+        "/s/theme_previews/white-sample-classic-"
+        "seeed-ee04-7in3-spectra6-v48-30-702-448-851f42d21f88.png")
+    assert theme_preview.frame_cache_path(
+        "/s", "white", "departing", "small", profile=SIM_LANDSCAPE) == (
+        "/s/frame_previews/white-departing-small-classic-sim-landscape-800x480-9da39eede438.png")
+
+
+@pytest.mark.parametrize("change", [
+    {"palette": (0, 0, 0, 255, 255, 255)},
+    {"label": "another label"},
+    {"width": 1024},
+    {"inks": frozenset({0, 1})},
+    {"layout_family": "other"},
+    {"image_format": "other"},
+    {"simulated": True},
+])
+def test_a_profile_that_differs_beyond_its_window_is_refused(tmp_path, change):
+    foreign = dataclasses.replace(EE04, **change)
+    assert foreign != EE04
+    state_dir = str(tmp_path)
+    assert theme_preview.frame_cache_path(
+        state_dir, "white", "departing", "small", profile=foreign) is None
+    assert theme_preview.cache_path(state_dir, "white", profile=foreign) is None
+    assert theme_preview.frame_preview_version(
+        "white", "departing", "small", profile=foreign, state_dir=state_dir) is None
+
+
+def test_a_foreign_profile_with_a_window_is_refused_too(tmp_path):
+    foreign = dataclasses.replace(
+        EE04, width=1024, visible_window=hardware.VisibleWindow(x=1, y=2, width=3, height=4))
+    assert theme_preview.frame_cache_path(
+        str(tmp_path), "white", "departing", "small", profile=foreign) is None
+
+
+def test_a_window_that_is_not_four_integers_is_refused(tmp_path):
+    for window in (
+            hardware.VisibleWindow(x="../..", y=0, width=10, height=10),
+            hardware.VisibleWindow(x=1.5, y=0, width=10, height=10),
+            hardware.VisibleWindow(x=-1, y=0, width=10, height=10),
+            hardware.VisibleWindow(x=True, y=0, width=10, height=10)):
+        crafted = dataclasses.replace(EE04, visible_window=window)
+        assert theme_preview.frame_cache_path(
+            str(tmp_path), "white", "departing", "small", profile=crafted) is None
+
+
+def test_an_object_that_only_looks_like_a_registry_profile_is_refused(tmp_path):
+    class Lookalike:
+        key = hardware.EVALUATION_KEY
+        width, height = EE04.width, EE04.height
+        visible_window = EE04.visible_window
+
+    assert theme_preview.cache_path(str(tmp_path), "white", profile=Lookalike()) is None
+    assert theme_preview.frame_cache_path(
+        str(tmp_path), "white", "departing", "small", profile=Lookalike()) is None
+
+
+@pytest.mark.parametrize("margins", [
+    (0, 0, 0, 0), (40, 20, 44, 6), (48, 30, 50, 2), (200, 120, 200, 120), (47, 31, 49, 3)])
+@pytest.mark.parametrize("base", [EE04, SIM_LANDSCAPE])
+def test_a_resolved_profile_is_named_by_its_registry_key_and_four_integers(
+        tmp_path, base, margins):
+    resolved = frame_window.resolve_profile(base, frame_window.Margins(*margins))
+    window = resolved.visible_window
+    assert window is not None
+    path = theme_preview.frame_cache_path(
+        str(tmp_path), "white", "departing", "small", profile=resolved)
+    chip = theme_preview.cache_path(str(tmp_path), "white", profile=resolved)
+    for found in (path, chip):
+        assert found is not None
+        name = os.path.basename(found)[:-len(".png")]
+        assert NAME_SEGMENT.match(name), name
+        assert "%s-v%d-%d-%d-%d-" % (base.key, window.x, window.y, window.width, window.height) in name
+    assert theme_preview.frame_preview_version(
+        "white", "departing", "small", profile=resolved, state_dir=str(tmp_path))
+
+
+def test_each_window_of_a_frame_has_its_own_cache_name(tmp_path):
+    names = {
+        os.path.basename(theme_preview.frame_cache_path(
+            str(tmp_path), "white", "departing", "small",
+            profile=frame_window.resolve_profile(SIM_LANDSCAPE, frame_window.Margins(*m))))
+        for m in ((0, 0, 0, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))}
+    assert len(names) == 5
