@@ -11,6 +11,7 @@ import pytest
 import update_settings_support as uss
 from companion.pages import frame_data_page, frame_settings_page
 from companion_markup import parse_html
+from server import device_dirs, fleet_db, frame_calibration, frame_window, hardware
 
 MAC_PATTERN = re.compile(r"(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b")
 
@@ -225,3 +226,86 @@ def test_home_carries_no_way_to_the_settings_or_the_dialogs(rig):
     assert not [
         d for d in parse_html(body).select("dialog")
         if d.attrs["id"].startswith(("dlg-rename-", "dlg-access-", "dlg-leave-", "dlg-remove-frame-"))]
+
+
+# --- the Screen window row, read-only ---------------------------------------------------------
+
+DEN_MAC = "aa:bb:cc:00:00:31"
+
+
+def _den(rig, monkeypatch, margins=None):
+    """A 7.3 inch frame ("Den", takes a window) owned by the owner and managed by the
+    co-manager, calibrated with `margins` when given; its device id."""
+    monkeypatch.setenv(hardware.SECOND_ENV_VAR, "1")
+    conn = fleet_db.connect(rig.state_dir)
+    try:
+        den = fleet_db.add_device(
+            conn, DEN_MAC, uss.fx.SECRET_HASH, hardware.EVALUATION_KEY, rig.seed.owner_id,
+            name="Den", state_path="auto", environ={hardware.SECOND_ENV_VAR: "1"})
+        fleet_db.add_co_manager(
+            conn, den, fleet_db.get_user_by_email(conn, uss.CO_EMAIL)["id"], None)
+        if margins is not None:
+            frame_calibration.save_margins(conn, uss.fx.ACTOR, DEN_MAC, margins)
+    finally:
+        conn.close()
+    device_dirs.provision_device_dir(rig.state_dir, den, 800, 480)
+    return den
+
+
+def _controls(node):
+    return [c for tag in ("a", "button", "form", "input", "select") for c in node.select(tag)]
+
+
+def _window_row(tree):
+    found = tree.select("li[data-frame-window]")
+    return found[0] if found else None
+
+
+@pytest.mark.parametrize("who", ["co", "owner", "admin"])
+def test_a_calibrated_frame_shows_one_read_only_screen_window_row(rig, monkeypatch, who):
+    den = _den(rig, monkeypatch, frame_window.Margins(40, 20, 44, 6))
+    _body, tree = _page(rig, who, device_id=den)
+    row = _window_row(tree)
+    assert row.attrs["data-frame-window"] == "calibrated"
+    assert row.select_one(".row__label").text().strip() == "Screen window"
+    assert row.select_one(".row__detail").text().strip() == "Calibrated for this frame"
+    assert not _controls(row)
+    assert "row--action" not in row.attrs["class"]
+    assert len(tree.select("li[data-frame-window]")) == 1
+    order = [
+        r.select_one(".row__label").text().strip() for r in tree.select("li.row")
+        if r.select(".row__label")]
+    assert order.index("Screen window") == order.index("Name") + 1
+
+
+@pytest.mark.parametrize("who", ["co", "owner"])
+def test_an_uncalibrated_frame_says_it_uses_the_window_of_its_type(rig, monkeypatch, who):
+    den = _den(rig, monkeypatch)
+    _body, tree = _page(rig, who, device_id=den)
+    row = _window_row(tree)
+    assert row.attrs["data-frame-window"] == "type"
+    assert row.select_one(".row__detail").text().strip() == "Uses the window of its frame type"
+    assert not _controls(row)
+
+
+def test_the_screen_window_row_reads_in_french(rig, monkeypatch):
+    den = _den(rig, monkeypatch, frame_window.Margins(40, 20, 44, 6))
+    _body, tree = _page(rig, "co", lang="fr", device_id=den)
+    row = _window_row(tree)
+    assert row.select_one(".row__label").text().strip() == "Fenêtre d’affichage"
+    assert row.select_one(".row__detail").text().strip() == "Calibrée pour ce cadre"
+
+
+def test_the_portrait_frame_has_no_screen_window_row(rig):
+    for who in ("co", "owner", "admin"):
+        body, tree = _page(rig, who)
+        assert _window_row(tree) is None and "Screen window" not in body
+
+
+def test_the_row_adds_no_form_or_route_to_the_page(rig, monkeypatch):
+    den = _den(rig, monkeypatch, frame_window.Margins(40, 20, 44, 6))
+    _body, with_row = _page(rig, "co", device_id=den)
+    _body, without = _page(rig, "co")
+    assert ([f.attrs.get("action") for f in with_row.select("form")]
+            == [f.attrs.get("action").replace(rig.device_id, den) for f in without.select("form")])
+    assert not [a for a in with_row.select("a") if "calibration" in a.attrs.get("href", "")]

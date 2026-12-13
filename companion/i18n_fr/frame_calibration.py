@@ -3,7 +3,8 @@
 """French strings for the screen window of a frame in the Console: the row, the dialog,
 its refusals and the audit line. The source-side Message for each id is declared in
 companion/pages/frame_calibration.py, companion/console/calibration.py and
-companion/pages/audit_page.py.
+companion/pages/audit_page.py; the read-only Screen window row of the personal Frame
+settings page (`frame_settings.*`) is declared in companion/pages/frame_settings_page.py.
 """
 
 MESSAGES = {
@@ -84,6 +85,9 @@ MESSAGES = {
     "frame_calibration.preview":
         "Un écran d’exemple dans cette fenêtre (%d × %d pixels)",
     "frame_calibration.preview_alt": "Un écran d’exemple dessiné dans la fenêtre",
+    "frame_settings.window": "Fenêtre d’affichage",
+    "frame_settings.window_calibrated": "Calibrée pour ce cadre",
+    "frame_settings.window_type": "Utilise la fenêtre de son type de cadre",
     "frame_calibration.finished_title": "Écran de calibrage terminé",
     "frame_calibration.finished":
         "{frame} revient à son écran normal en moins d’une minute.",
