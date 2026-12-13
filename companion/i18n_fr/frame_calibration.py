@@ -48,4 +48,33 @@ MESSAGES = {
     "frame_calibration.audit_after": "Après",
     "frame_calibration.audit_type_window": "Fenêtre du type",
     "frame_calibration.audit_values": "Gauche %d, haut %d, droite %d, bas %d",
+    "frame_calibration.screen": "Écran de calibrage",
+    "frame_calibration.screen_off":
+        "Non affiché. Il montre des règles pour lire les pixels cachés de chaque côté.",
+    "frame_calibration.screen_requested":
+        "Demandé : le cadre l’affiche à son prochain réveil.",
+    "frame_calibration.screen_showing": "Sur le cadre, se termine %s.",
+    "frame_calibration.active_note":
+        "Terminer remet l’écran normal : le cadre l’affiche en moins d’une minute.",
+    "frame_calibration.held_note":
+        "Un cadre éteint, en heures calmes ou à la batterie vide n’obtient jamais "
+        "l’écran de calibrage.",
+    "frame_calibration.show": "Afficher…",
+    "frame_calibration.show_aria": "Afficher l’écran de calibrage sur %s",
+    "frame_calibration.show_confirm": "Afficher",
+    "frame_calibration.finish": "Terminer",
+    "frame_calibration.finish_aria": "Terminer l’écran de calibrage sur %s",
+    "frame_calibration.show_title": "Afficher l’écran de calibrage sur « %s » ?",
+    "frame_calibration.cost":
+        "Le cadre se redessine une fois pour l’afficher et une fois pour revenir à son écran.",
+    "frame_calibration.kept":
+        "Ses réglages, son historique, son logiciel et son enregistrement ne changent pas.",
+    "frame_calibration.limit":
+        "Il s’arrête de lui-même 30 minutes après son affichage.",
+    "frame_calibration.started_title": "Écran de calibrage demandé",
+    "frame_calibration.started":
+        "{frame} affiche l’écran de calibrage à son prochain réveil.",
+    "frame_calibration.finished_title": "Écran de calibrage terminé",
+    "frame_calibration.finished":
+        "{frame} revient à son écran normal en moins d’une minute.",
 }

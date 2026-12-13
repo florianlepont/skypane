@@ -23,7 +23,7 @@ from companion import audit, co_managers, device_scope, frame_state, i18n, route
 from companion.console import fleet_view as console_fleet_view, flash as console_flash
 from companion.pages import co_managers_card, fleet_page
 from server import (
-    device_config, fleet_db, fleet_ops, hardware, state_store)
+    device_config, fleet_db, fleet_ops, frame_calibration, hardware, state_store)
 from server.pairing import code as pairing_code
 
 # Same literals as companion/console/routes.py and the Add a frame page (both
@@ -120,9 +120,30 @@ def frame_signals(device, now_iso):
     return state, cfg.get("display_enabled") is False, critical
 
 
+def _calibration_modes(state_dir, now, macs):
+    """{mac: CalibrationMode} of the frames among `macs` with a calibration-screen record
+    still running; empty when the database cannot be read."""
+    try:
+        conn = fleet_db.connect_readonly(state_dir)
+    except (sqlite3.Error, fleet_db.FleetDbError, OSError):
+        return {}
+    try:
+        found = {
+            mac: frame_calibration.calibration_mode(conn, mac, int(now.timestamp()))
+            for mac in macs}
+        return {
+            mac: mode for mac, mode in found.items()
+            if mode.state != frame_calibration.MODE_OFF}
+    except (sqlite3.Error, fleet_db.FleetDbError, OSError):
+        return {}
+    finally:
+        conn.close()
+
+
 def _device_rows(state_dir, device_rows, now, labels):
     # Imported on use: page_context loads modules that import this one.
     from companion import page_context
+    modes = _calibration_modes(state_dir, now, [str(row["mac"]) for row in device_rows])
     by_id = {str(row["id"]): row for row in device_rows}
     rows = []
     for device in device_scope.load_devices(state_dir):
@@ -143,8 +164,16 @@ def _device_rows(state_dir, device_rows, now, labels):
             offline=status == device_scope.STATUS_OFFLINE,
             state=state, screen_off=screen_off,
             hardware_type=device.hardware_type, mac=str(row["mac"]),
-            label_id=labels.get(str(row["mac"]), "")))
+            label_id=labels.get(str(row["mac"]), ""),
+            **_calibration_fields(modes.get(str(row["mac"])))))
     return rows
+
+
+def _calibration_fields(mode):
+    """The FleetRow keywords for a frame's calibration-screen mode (None: no record)."""
+    if mode is None:
+        return {}
+    return {"calibration": mode.state, "calibration_until": mode.until}
 
 
 def _epoch(value):

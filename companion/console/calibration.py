@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Admin console routes that change a frame's screen window: save the four hidden-pixel
-counts, or go back to the window of the frame's type.
+counts, or go back to the window of the frame's type; and the two that ask for the
+calibration screen on a frame and end it.
 
 Security invariants:
 - Both routes are admin-only and carry a CSRF token.
 - The frame id in the path is shape-checked before any lookup, and only a registered
   frame of a type that takes a window is ever changed.
-- A request carries exactly the four count fields and the anti-forgery field; any other
-  or repeated field refuses the whole request and nothing is written.
+- A request carries exactly the four count fields (the start and finish routes none) and
+  the anti-forgery field; any other or repeated field refuses the whole request and
+  nothing is written.
 - Each count is read as a plain decimal integer and the four are validated together
   by the one resolver before anything is stored; the stored change and its audit line
   are written in one transaction.
 """
+import time
+
 from companion import audit, i18n, route_types
 from companion.console import flash as console_flash
 from companion.console import lifecycle as console_lifecycle
@@ -23,6 +27,8 @@ FLASH_SAVED = "calibration.saved"
 FLASH_CLEARED = "calibration.cleared"
 FLASH_WHOLE_SCREEN = "calibration.whole_screen"
 FLASH_REFUSED = "calibration.refused"
+FLASH_STARTED = "calibration.started"
+FLASH_FINISHED = "calibration.finished"
 
 # The fields a request may carry, besides the anti-forgery token (the name of the field
 # `companion.routes` reads; this module cannot import that one).
@@ -50,6 +56,18 @@ console_flash.register_flash(
     i18n.msg(
         "frame_calibration.refused_request",
         "The request was not understood. Nothing was changed."))
+console_flash.register_flash(
+    FLASH_STARTED, "success",
+    i18n.msg("frame_calibration.started_title", "Calibration screen asked for"),
+    i18n.msg(
+        "frame_calibration.started",
+        "{frame} shows the calibration screen at its next wake."))
+console_flash.register_flash(
+    FLASH_FINISHED, "success",
+    i18n.msg("frame_calibration.finished_title", "Calibration screen finished"),
+    i18n.msg(
+        "frame_calibration.finished",
+        "{frame} goes back to its normal screen within a minute."))
 
 
 def _frame_path(device_id):
@@ -163,6 +181,46 @@ def handle_clear(h, m):
     return _flash(h, FLASH_CLEARED, device_id, label)
 
 
+def handle_start(h, m):
+    device_id = m.captured
+    if not _request_is_closed(h, ()):
+        return h.redirect(
+            FLEET_PATH, set_cookie=console_flash.queue_flash(FLASH_REFUSED))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        row = _registered_frame(conn, device_id)
+        if row is None:
+            return _not_found(h)
+        if not page.type_takes_window(row["hardware_type"]):
+            return _flash(h, FLASH_WHOLE_SCREEN, device_id)
+        started = frame_calibration.start_calibration(conn, str(row["mac"]), int(time.time()))
+        label = console_lifecycle._frame_label(row)
+    finally:
+        conn.close()
+    if not started:
+        return _flash(h, FLASH_WHOLE_SCREEN, device_id)
+    return _flash(h, FLASH_STARTED, device_id, label)
+
+
+def handle_finish(h, m):
+    device_id = m.captured
+    if not _request_is_closed(h, ()):
+        return h.redirect(
+            FLEET_PATH, set_cookie=console_flash.queue_flash(FLASH_REFUSED))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        row = _registered_frame(conn, device_id)
+        if row is None:
+            return _not_found(h)
+        if not page.type_takes_window(row["hardware_type"]):
+            return _flash(h, FLASH_WHOLE_SCREEN, device_id)
+        frame_calibration.finish_calibration(conn, str(row["mac"]))
+        label = console_lifecycle._frame_label(row)
+    finally:
+        conn.close()
+    return _flash(h, FLASH_FINISHED, device_id, label)
+
+
 ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(page.ACTION_PREFIX, page.SAVE_SUFFIX),
@@ -170,4 +228,10 @@ ROUTES = (
     route_types.Route(
         "POST", route_types.PrefixSuffix(page.ACTION_PREFIX, page.CLEAR_SUFFIX),
         handle_clear, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(page.ACTION_PREFIX, page.START_SUFFIX),
+        handle_start, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(page.ACTION_PREFIX, page.FINISH_SUFFIX),
+        handle_finish, route_types.ADMIN_ONLY, csrf=True),
 )

@@ -221,6 +221,8 @@ _UNAUTH_POST_REQUESTS = (
     "/fleet/frames/d_00000000/label",
     "/fleet/frames/d_00000000/calibration-save",
     "/fleet/frames/d_00000000/calibration-clear",
+    "/fleet/frames/d_00000000/calibration-start",
+    "/fleet/frames/d_00000000/calibration-finish",
     "/fleet/pair/p_00000000",
     "/users/invite",
     "/users/1/role",

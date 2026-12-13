@@ -598,7 +598,15 @@
    "location": "/login?expired=1",
    "status": 303
   },
+  "POST /fleet/frames/d_00000000/calibration-finish": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
   "POST /fleet/frames/d_00000000/calibration-save": {
+   "location": "/login?expired=1",
+   "status": 303
+  },
+  "POST /fleet/frames/d_00000000/calibration-start": {
    "location": "/login?expired=1",
    "status": 303
   },
