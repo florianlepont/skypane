@@ -2012,13 +2012,15 @@
     margin-top: var(--console-section-gap);
   }
 
-  /* Nothing promoted: the docked note is a plain state line, and the promote card is a flat
-   * block with the newest release on one line: its mark and its version, then its facts. */
+  /* Nothing promoted: the docked note is a framed notice, one strong line on the tint with a
+   * hairline edge, so the state is the first thing read; the promote card is a flat block
+   * with the newest release on one line: its mark and its version, then its facts. */
   .dashboard-shell--console .release-policy > .toast--docked {
-    margin: 0 0 var(--space-xl, 32px);
-    padding: 0 var(--space-sm);
-    border-width: 0;
-    background: none;
+    margin: 0 0 var(--console-section-gap);
+    padding: var(--space-12) var(--space-md);
+    border: 1px solid var(--console-line-strong);
+    border-radius: var(--radius-card);
+    background: var(--console-tint);
     box-shadow: none;
   }
 
@@ -2068,7 +2070,28 @@
   }
 
   .dashboard-shell--console .promote-critical {
-    padding-inline: var(--space-sm);
+    min-height: var(--console-row-h);
+    padding: var(--space-sm);
+    gap: var(--space-md);
+  }
+
+  /* The critical switch is the Console's 32 by 18px track with a 14px thumb, like the others. */
+  .dashboard-shell--console .promote-critical input[type="checkbox"] {
+    width: 32px;
+    height: 18px;
+    border-radius: var(--radius-control);
+  }
+
+  .dashboard-shell--console .promote-critical input[type="checkbox"]::before {
+    top: 1px;
+    left: 1px;
+    width: 14px;
+    height: 14px;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .promote-critical input[type="checkbox"]:checked::before {
+    transform: translateX(14px);
   }
 
   .dashboard-shell--console .promote-critical__badge {
@@ -2085,7 +2108,8 @@
 
   .dashboard-shell--console .promote-form .promote-actions {
     justify-content: flex-end;
-    padding-inline: var(--space-sm);
+    padding: var(--space-md) var(--space-sm) 0;
+    border-top: 0;
   }
 
   .dashboard-shell--console .release-history-wrap {
@@ -2096,10 +2120,27 @@
 /* The Editor's own pieces, read by a phone as well as from 960px: the Expand all link, the text tabs with the
  * More filters menu, and the unidentified prefixes as flat rows. */
 @media screen {
+  /* The Airlines heading after the unidentified rows is one section gap under them, like any
+   * section; the heading hangs a line and its gap above the table, which the margin makes up.
+   * Expand all is centred on the heading's line. */
+  .dashboard-shell--console {
+    --editor-heading-lift: calc(var(--space-6) + 1.5 * var(--console-subheading-size));
+    --editor-heading-drop: calc(var(--console-section-gap) + var(--editor-heading-lift));
+  }
+
+  .dashboard-shell--console .airlines-table--gaps:has(.airline-group:not([hidden])) ~ table.airlines-table:not(.airlines-table--gaps) {
+    margin-top: var(--editor-heading-drop);
+  }
+
+  .dashboard-shell--console .airlines-table--gaps:has(.airline-group:not([hidden])) ~ .airlines-expand-all .airlines-expand-all__button {
+    inset-block-start: round(calc(var(--editor-heading-drop) - var(--space-md) - var(--editor-heading-lift) / 2), 1px);
+    transform: translateY(-50%);
+  }
+
   .dashboard-shell--console .airlines-expand-all {
     display: block;
     position: relative;
-    z-index: 1;
+    z-index: 3;
     height: 0;
   }
 
