@@ -358,7 +358,7 @@ The page does not sample these; each is shown by the page that uses it, describe
   the promotion is "Stop promotion": it undoes no install.
 - **Suggestion check.** The button that accepts an unidentified prefix's suggested name is a 30px square with the strong
   edge and a 16px check (a 44px target under a coarse pointer), not the 44px filled round button of the personal pages.
-- **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections.
+- **Frame page title.** The title block is followed by its first section with the section gap, the same room that separates two sections. Its state line keeps a coloured dot beside the status word (green for an online frame); the Fleet list and the State rows still show a dot for a problem only.
 - **Unsaved-changes bar.** Docked, filling the content column beside the sidebar (and beside the Fleet list from
   1200px).
 - **Plain steps.** Prepare a frame and Factory reset lose their card: a hairline above each step, the sub-heading voice
