@@ -11,8 +11,10 @@ Security invariants:
   public origin (`oidc.public_origin`), never from the request's Host or a
   forwarded-host header. With no origin configured the answer is 503 and no
   QR is drawn.
-- The page is built from the label id, the hardware type's name and that
-  origin only: no secret, hash, MAC address, frame name or owner.
+- The page is built from the label id, the hardware type's name, the frame's
+  MAC address (printed on the sticker so the frame can be told apart before it
+  is powered; the page is administrator-only) and that origin only: no secret,
+  hash, frame name or owner.
 """
 import sqlite3
 import uuid
@@ -65,7 +67,7 @@ def handle_label(h, m):
         return _page(h, prepare_label_page.unavailable_html, 503)
     # Built once the request language is known, so the text follows it.
     return _page(h, lambda: prepare_label_page.render_body(prepare_label_page.label_html(
-        record.label_id, _type_name(record.hardware_type),
+        record.label_id, _type_name(record.hardware_type), record.mac,
         origin + pairing.PAIR_FRAME_PATH, origin)))
 
 
