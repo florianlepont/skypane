@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Admin console routes that change a frame's screen window: save the four hidden-pixel
+counts, or go back to the window of the frame's type.
+
+Security invariants:
+- Both routes are admin-only and carry a CSRF token.
+- The frame id in the path is shape-checked before any lookup, and only a registered
+  frame of a type that takes a window is ever changed.
+- A request carries exactly the four count fields and the anti-forgery field; any other
+  or repeated field refuses the whole request and nothing is written.
+- Each count is read as a plain decimal integer and the four are validated together
+  by the one resolver before anything is stored; the stored change and its audit line
+  are written in one transaction.
+"""
+from companion import audit, i18n, route_types
+from companion.console import flash as console_flash
+from companion.console import lifecycle as console_lifecycle
+from companion.pages import frame_calibration as page
+from server import device_dirs, fleet_db, frame_calibration, frame_window
+
+FLEET_PATH = "/fleet"
+FLASH_SAVED = "calibration.saved"
+FLASH_CLEARED = "calibration.cleared"
+FLASH_WHOLE_SCREEN = "calibration.whole_screen"
+FLASH_REFUSED = "calibration.refused"
+
+# The fields a request may carry, besides the anti-forgery token (the name of the field
+# `companion.routes` reads; this module cannot import that one).
+_FIELDS = frozenset(page.SIDES)
+CSRF_FIELD = "csrf_token"
+_MAX_DIGITS = 6
+
+console_flash.register_flash(
+    FLASH_SAVED, "success",
+    i18n.msg("frame_calibration.saved_title", "Screen window saved"),
+    i18n.msg(
+        "frame_calibration.saved",
+        "Screen window of {frame} saved. The frame uses it from its next screen."))
+console_flash.register_flash(
+    FLASH_CLEARED, "success",
+    i18n.msg("frame_calibration.cleared_title", "Back to the type's window"),
+    i18n.msg("frame_calibration.cleared", "{frame} uses the window of its type again."))
+console_flash.register_flash(
+    FLASH_WHOLE_SCREEN, "error",
+    i18n.msg("frame_calibration.whole_screen_title", "Nothing to calibrate"),
+    page.WHOLE_SCREEN)
+console_flash.register_flash(
+    FLASH_REFUSED, "error",
+    i18n.msg("frame_calibration.refused_title", "Screen window not changed"),
+    i18n.msg(
+        "frame_calibration.refused_request",
+        "The request was not understood. Nothing was changed."))
+
+
+def _frame_path(device_id):
+    return "%s?frame=%s" % (FLEET_PATH, device_id)
+
+
+def _not_found(h):
+    return h.redirect(
+        FLEET_PATH, set_cookie=console_lifecycle._back(console_lifecycle.FLASH_NOT_FOUND))
+
+
+def _request_is_closed(h, allowed):
+    """True when the form holds only `allowed` fields (and the token) and no field twice."""
+    form = h.read_form()
+    return (
+        not h.form_has_repeated_names()
+        and set(form) <= set(allowed) | {CSRF_FIELD})
+
+
+def _parse_count(text):
+    """The integer `text` writes as plain decimal digits (a leading minus allowed), or
+    None for anything else."""
+    text = text.strip()
+    digits = text[1:] if text.startswith("-") else text
+    if not (digits.isascii() and digits.isdigit()) or len(digits) > _MAX_DIGITS:
+        return None
+    return int(text)
+
+
+def _read_counts(form):
+    """(values as typed, margins or None, {field: message}) for the four fields: a field
+    that is missing, not a whole number or outside 0 to 200 is refused by name."""
+    values = {side: str(form.get(side, "")) for side in page.SIDES}
+    problems = []
+    numbers = []
+    for side in page.SIDES:
+        number = _parse_count(values[side])
+        if number is None or not 0 <= number <= frame_window.MAX_MARGIN:
+            problems.append((side, frame_window.REASON_RANGE))
+        numbers.append(number)
+    if problems:
+        return values, None, page.refusal_texts(problems)
+    return values, frame_window.Margins(*numbers), {}
+
+
+def _registered_frame(conn, device_id):
+    """The fleet row of a well-formed id that names a registered frame, else None."""
+    if not device_dirs.DEVICE_ID_RE.match(device_id):
+        return None
+    return fleet_db.get_device(conn, device_id)
+
+
+def _refused_page(h, device_id, values, errors):
+    from companion.console import pairing as console_pairing
+    return console_pairing._render(
+        h, status=400, query={"frame": [device_id]},
+        calibration=page.Form(device_id, values, errors))
+
+
+def _flash(h, key, device_id, label=None):
+    params = {} if label is None else {"frame": label}
+    return h.redirect(
+        _frame_path(device_id), set_cookie=console_flash.queue_flash(key, **params))
+
+
+def handle_save(h, m):
+    device_id = m.captured
+    if not _request_is_closed(h, _FIELDS):
+        return h.redirect(
+            FLEET_PATH, set_cookie=console_flash.queue_flash(FLASH_REFUSED))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        row = _registered_frame(conn, device_id)
+        if row is None:
+            return _not_found(h)
+        if not page.type_takes_window(row["hardware_type"]):
+            return _flash(h, FLASH_WHOLE_SCREEN, device_id)
+        values, margins, errors = _read_counts(h.read_form())
+        if margins is not None:
+            try:
+                frame_calibration.save_margins(
+                    conn, audit.actor_for(h), str(row["mac"]), margins)
+            except frame_calibration.MarginsRefused as refused:
+                errors = page.refusal_texts(refused.problems)
+        label = console_lifecycle._frame_label(row)
+    finally:
+        conn.close()
+    if errors:
+        return _refused_page(h, device_id, values, errors)
+    return _flash(h, FLASH_SAVED, device_id, label)
+
+
+def handle_clear(h, m):
+    device_id = m.captured
+    if not _request_is_closed(h, _FIELDS):
+        return h.redirect(
+            FLEET_PATH, set_cookie=console_flash.queue_flash(FLASH_REFUSED))
+    conn = fleet_db.connect(h.args.state_dir)
+    try:
+        row = _registered_frame(conn, device_id)
+        if row is None:
+            return _not_found(h)
+        if not page.type_takes_window(row["hardware_type"]):
+            return _flash(h, FLASH_WHOLE_SCREEN, device_id)
+        mac = str(row["mac"])
+        if frame_calibration.margins_for(conn, mac) is not None:
+            frame_calibration.save_margins(conn, audit.actor_for(h), mac, None)
+        label = console_lifecycle._frame_label(row)
+    finally:
+        conn.close()
+    return _flash(h, FLASH_CLEARED, device_id, label)
+
+
+ROUTES = (
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(page.ACTION_PREFIX, page.SAVE_SUFFIX),
+        handle_save, route_types.ADMIN_ONLY, csrf=True),
+    route_types.Route(
+        "POST", route_types.PrefixSuffix(page.ACTION_PREFIX, page.CLEAR_SUFFIX),
+        handle_clear, route_types.ADMIN_ONLY, csrf=True),
+)

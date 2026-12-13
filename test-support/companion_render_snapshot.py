@@ -219,6 +219,8 @@ _UNAUTH_POST_REQUESTS = (
     "/fleet/frames/p_00000000/reactivate",
     "/fleet/frames/d_00000000/reassign",
     "/fleet/frames/d_00000000/label",
+    "/fleet/frames/d_00000000/calibration-save",
+    "/fleet/frames/d_00000000/calibration-clear",
     "/fleet/pair/p_00000000",
     "/users/invite",
     "/users/1/role",
