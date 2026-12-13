@@ -92,6 +92,51 @@ KEPT = i18n.msg(
 LIMIT = i18n.msg(
     "frame_calibration.limit", "It ends by itself 30 minutes after the frame shows it.")
 
+PHOTO_LABEL = i18n.msg("frame_calibration.photo", "Read from a photo")
+PHOTO_HINT = i18n.msg(
+    "frame_calibration.photo_hint",
+    "Take the photo square on with the whole screen in view. It stays on this device and is "
+    "never sent.")
+PHOTO_CHOOSE = i18n.msg("frame_calibration.photo_choose", "Choose a photo…")
+PHOTO_PROPOSED = i18n.msg(
+    "frame_calibration.photo_proposed",
+    "Proposed reading from the photo, an aid only: check each number against the rulers "
+    "before saving.")
+PHOTO_CHECK_SIDE = i18n.msg(
+    "frame_calibration.photo_check_side",
+    "Check this one on the rulers: the photo was hard to read on this side.")
+PHOTO_MARKS = i18n.msg(
+    "frame_calibration.photo_marks",
+    "The four square marks were not found: show the calibration screen and photograph the "
+    "whole screen.")
+PHOTO_TILTED = i18n.msg(
+    "frame_calibration.photo_tilted", "The photo is too slanted: take it square on.")
+PHOTO_UNREADABLE = i18n.msg(
+    "frame_calibration.photo_unreadable",
+    "The rulers could not be read: type the numbers you see on them.")
+PHOTO_FORMAT = i18n.msg(
+    "frame_calibration.photo_format",
+    "This photo format cannot be read here: choose a JPEG or PNG photo, or set the camera to "
+    "JPEG.")
+PHOTO_FAILED = i18n.msg(
+    "frame_calibration.photo_failed",
+    "The photo could not be opened: try another one, or type the numbers.")
+# The attribute that marks a photo block and names the dialog whose fields it fills.
+PHOTO_BLOCK_ATTR = "data-calibration-photo"
+# Each message the photo reader shows, as the data attribute of the block that carries it
+# in the page's language: the script holds no sentence of its own.
+PHOTO_MESSAGES = (
+    ("data-msg-proposed", PHOTO_PROPOSED),
+    ("data-msg-check-side", PHOTO_CHECK_SIDE),
+    ("data-msg-marks", PHOTO_MARKS),
+    ("data-msg-tilted", PHOTO_TILTED),
+    ("data-msg-unreadable", PHOTO_UNREADABLE),
+    ("data-msg-format", PHOTO_FORMAT),
+    ("data-msg-failed", PHOTO_FAILED),
+)
+# The kinds of photo the file chooser offers; the reader decodes only these.
+PHOTO_ACCEPT = "image/jpeg,image/png"
+
 PREVIEW_CAPTION = i18n.msg(
     "frame_calibration.preview", "A sample screen in this window (%d × %d pixels)")
 PREVIEW_ALT = i18n.msg("frame_calibration.preview_alt", "A sample screen drawn in the window")
@@ -194,6 +239,28 @@ def fields_html(dialog, values, errors):
     return "".join(parts) + helper + window_error
 
 
+def photo_html(dialog):
+    """The photo block that fills the four fields of `dialog` from a picture the administrator
+    chooses. It is `hidden` until the script that reads photos starts, so without script the
+    four typed fields are all there is. The file input has no name, so no form can carry the
+    photo; the messages the reader shows are data attributes in the page's language."""
+    messages = "".join(
+        ' %s="%s"' % (attribute, _esc(i18n.t(message))) for attribute, message in PHOTO_MESSAGES)
+    input_id = "%s-photo" % dialog
+    choose_id = "%s-photo-choose" % dialog
+    return (
+        '<div %s="%s"%s hidden><div class="modal__field">'
+        '<label for="%s">%s</label>'
+        '<p class="text-label">%s</p>'
+        '<input type="file" id="%s" accept="%s" hidden data-photo-input>'
+        '<button type="button" class="btn btn--secondary" id="%s" aria-controls="%s" '
+        'data-photo-choose>%s</button>'
+        '<p class="text-label" role="status" data-photo-status hidden></p></div></div>' % (
+            PHOTO_BLOCK_ATTR, _esc(dialog), messages, _esc(choose_id), _t(PHOTO_LABEL),
+            _t(PHOTO_HINT), _esc(input_id), PHOTO_ACCEPT, _esc(choose_id), _esc(input_id),
+            _t(PHOTO_CHOOSE)))
+
+
 def _shown_size(width, height):
     """The size the picture is drawn at in the dialog: at most PREVIEW_MAX_WIDTH wide, in
     the picture's own proportions, so the four fields below it stay on screen."""
@@ -294,7 +361,8 @@ def dialog_html(device, name, csrf, form=None):
     dialog = dialog_id(device.id)
     return ui_modal.dialog_html(
         dialog, i18n.t(TITLE) % name, ACTION_PREFIX + device.id + SAVE_SUFFIX, csrf,
-        preview_html(device) + fields_html(dialog, values, errors), i18n.t(SAVE), i18n.t(CANCEL),
+        preview_html(device) + fields_html(dialog, values, errors) + photo_html(dialog),
+        i18n.t(SAVE), i18n.t(CANCEL),
         "/fleet?frame=%s" % device.id, open_=shown is not None, variant="compact",
         extra_action_html=_back_to_type_html(device))
 

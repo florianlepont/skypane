@@ -98,9 +98,12 @@ SELFTEST_STATE_ATTRIBUTE = "data-selftest-state"
 SELFTEST_STATES = ("waiting", "running", "passed", "failed", "not_reported", "lost", "skipped")
 SELFTEST_VERDICTS = ("pending", "ok", "failed", "unknown")
 
-# The four steps, in order, with the attribute the script moves between them.
+# The steps, in order, with the attribute the script moves between them. The step bar
+# numbers a step by its place here. The calibration step is built by
+# prepare_calibration_step, which imports this module, so it is not imported here.
 STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST = "type", "port", "check", "selftest"
-STEPS = (STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST)
+STEP_CALIBRATION = "calibration"
+STEPS = (STEP_TYPE, STEP_PORT, STEP_CHECK, STEP_SELFTEST, STEP_CALIBRATION)
 STEP_ATTRIBUTE = "data-prepare-step"
 
 TITLE = i18n.msg("admin_prepare.title", "Prepare a frame")
@@ -112,6 +115,7 @@ _STEP_TITLES = {
     STEP_PORT: i18n.msg("admin_prepare.step_port", "Connection"),
     STEP_CHECK: i18n.msg("admin_prepare.step_check", "Installation"),
     STEP_SELFTEST: i18n.msg("admin_prepare.step_selftest", "Self-test"),
+    STEP_CALIBRATION: i18n.msg("prepare_calibration.step", "Screen calibration"),
 }
 _TYPE_HELP = i18n.msg(
     "admin_prepare.step_type_help",

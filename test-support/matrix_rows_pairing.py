@@ -15,6 +15,8 @@ ROWS = {
     ("POST", "/fleet/prepare/commit"): "admin-only",
     ("GET", "/fleet/prepare/status/{}"): "admin-only",
     ("POST", "/fleet/prepare/selftest"): "admin-only",
+    ("GET", "/fleet/prepare/calibration/{}"): "admin-only",
+    ("POST", "/fleet/prepare/calibration"): "admin-only",
     ("GET", "/fleet/reset"): "admin-only",
     ("POST", "/fleet/reset/check"): "admin-only",
     ("POST", "/fleet/reset/commit"): "admin-only",
@@ -25,4 +27,5 @@ ROWS = {
 SAMPLES = {
     "/fleet/prepare/files/{}.bin": "0" * 64,
     "/fleet/prepare/status/{}": "00000000-0000-4000-8000-000000000000",
+    "/fleet/prepare/calibration/{}": "00000000-0000-4000-8000-000000000000",
 }
