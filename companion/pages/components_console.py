@@ -7,8 +7,8 @@ is built from the real helpers under it; a sample holder (`sample`) adds spacing
 else. The samples are fixed strings with no user data.
 """
 from companion import i18n
-from companion.pages import health_page, system_cards, system_list
-from companion.ui import components as ui_components, console_only, groups as ui_groups
+from companion.pages import airline_table, health_page, system_cards, system_list
+from companion.ui import components as ui_components, console_only, filter as ui_filter, groups as ui_groups
 from companion.ui.base import escape_html, icon_html
 
 COMPONENTS_CONSOLE_ROUTE = "/components/console"
@@ -87,6 +87,23 @@ _FAMILY_EDITOR = i18n.msg("components.console_family_editor", "Editor pictures")
 _FAMILY_EDITOR_DESC = i18n.msg(
     "components.console_family_editor_desc",
     "A 44 by 26 pixel thumbnail, a dashed empty frame, a dimmed inherited picture and a dashed add slot.")
+_CAPTION_AIRLINES = i18n.msg("components.console_caption_airlines", "Airlines · 43")
+_CHIP_ALL = i18n.msg("components.console_chip_all", "All")
+_CHIP_SEEN = i18n.msg("components.console_chip_seen", "Seen")
+_CHIP_TODO = i18n.msg("components.console_chip_todo", "To illustrate")
+_CHIP_UNSEEN = i18n.msg("components.console_chip_unseen", "Not seen yet")
+_CHIP_UNIDENTIFIED = i18n.msg("components.console_chip_unidentified", "Unidentified")
+_CHIPS_LEGEND = i18n.msg("components.console_chips_legend", "Sample filters")
+_FAMILY_FILTERS = i18n.msg("components.console_family_filters", "Filter chips and More filters")
+_FAMILY_FILTERS_DESC = i18n.msg(
+    "components.console_family_filters_desc",
+    "Chips with a count; the chips after the third leave the row for a More filters menu whose "
+    "toggle takes the name of the filter in force.")
+_FAMILY_TEXT_ACTIONS = i18n.msg("components.console_family_text_actions", "Text link actions")
+_FAMILY_TEXT_ACTIONS_DESC = i18n.msg(
+    "components.console_family_text_actions_desc",
+    "Plain bold text with an underline on hover, no frame: Expand all at the right of a table's "
+    "caption and Show the others under it.")
 _FAMILY_TOAST = i18n.msg("components.console_family_toast", "Toast")
 _FAMILY_TOAST_DESC = i18n.msg(
     "components.console_family_toast_desc", "Flat: no shadow, a hairline edge, a small radius.")
@@ -215,6 +232,21 @@ def _editor_sample():
     return sample(ui_groups.group(rows))
 
 
+def _filters_sample():
+    chips = [("", i18n.t(_CHIP_ALL), 12), ("seen", i18n.t(_CHIP_SEEN), 7),
+             ("todo", i18n.t(_CHIP_TODO), 3), ("unseen", i18n.t(_CHIP_UNSEEN), 5),
+             ("unidentified", i18n.t(_CHIP_UNIDENTIFIED), 1)]
+    return sample('<div class="filter-bar filter-bar--chips filter-bar--scroll-chips">%s</div>' % (
+        ui_filter.chips_row_html(chips, i18n.t(_CHIPS_LEGEND), more_from=3)))
+
+
+def _text_actions_sample():
+    caption = ui_groups.section_label(
+        i18n.t(_CAPTION_AIRLINES), _FAMILY_ID % "text-actions-caption")
+    return sample(caption + airline_table.expand_all_html().replace(" hidden", "", 1)
+                  + airline_table.show_others_html(35).replace(" hidden", "", 1))
+
+
 def _toast_sample():
     return sample(ui_components.toast_html(
         i18n.t(_TOAST_TITLE), i18n.t(_TOAST_DETAIL), role="", docked=True))
@@ -239,6 +271,9 @@ def render():
         ("details-rows", _FAMILY_DETAILS, _FAMILY_DETAILS_DESC, _details_sample()),
         ("back-link", _FAMILY_BACK, _FAMILY_BACK_DESC, sample(back_link_sample())),
         ("editor-pictures", _FAMILY_EDITOR, _FAMILY_EDITOR_DESC, _editor_sample()),
+        ("filters", _FAMILY_FILTERS, _FAMILY_FILTERS_DESC, _filters_sample()),
+        ("text-actions", _FAMILY_TEXT_ACTIONS, _FAMILY_TEXT_ACTIONS_DESC,
+         _text_actions_sample()),
         ("toast", _FAMILY_TOAST, _FAMILY_TOAST_DESC, _toast_sample()),
     )
     return '<div id="%s">%s</div>' % (

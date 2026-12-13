@@ -198,10 +198,10 @@ def named_search_html(input_id, label, placeholder, name, value, max_length):
     return _search_html(input_id, label, placeholder, named=(name, value, max_length))
 
 
-def chips_row_html(chips, legend, server=None):
+def chips_row_html(chips, legend, server=None, more_from=None):
     """The chips of the shared filter controls: always the scrolling pill row,
-    with a count after each label. `server` is as in `_chips_html`."""
-    return _chips_html(chips, legend, scroll=True, server=server)
+    with a count after each label. `server` and `more_from` are as in `_chips_html`."""
+    return _chips_html(chips, legend, scroll=True, server=server, more_from=more_from)
 
 
 def info_menu_html(label, body_html):

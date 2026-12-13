@@ -757,7 +757,7 @@ def show_types_link_html(data):
          escape_html(i18n.t(SHOW_TYPES_TEXT)))
 
 
-def _expand_all_html():
+def expand_all_html():
     """The Console's "Expand all" link, just before the table and drawn at the right of its
     caption: it opens every airline in view and then folds them back (`airline-types.js`)."""
     return console_only.wrap_html(
@@ -768,7 +768,7 @@ def _expand_all_html():
             escape_html(i18n.t(EXPAND_ALL))))
 
 
-def _show_others_html(count):
+def show_others_html(count):
     """The Console's "Show the N others" button under the table: the airlines folded away
     (`data-fold`) come back when it is pressed (`list-filter.js`)."""
     return console_only.wrap_html(
@@ -818,8 +818,8 @@ def table_and_chips(data):
          gaps, _known_names_html()) if gaps else ""
     table = (
         '%s<table class="airlines-table"><caption class="airlines-label">%s</caption>%s%s</table>%s'
-    ) % (_expand_all_html(), escape_html("%s · %d" % (i18n.t(CAPTION_TEXT), len(groups))),
-         _head_html(), "".join(groups), _show_others_html(folded) if fold else "")
+    ) % (expand_all_html(), escape_html("%s · %d" % (i18n.t(CAPTION_TEXT), len(groups))),
+         _head_html(), "".join(groups), show_others_html(folded) if fold else "")
     return gap_table + table, airline_rows.chips(counts, len(data.gap_rows) + len(groups))
 
 

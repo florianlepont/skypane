@@ -154,7 +154,8 @@ Mono is for identifiers only. Secondary ink is the text colour at 70%, as everyw
 | Segmented track | none | 30px track, 24 or 26px choices | none |
 | Switch | none | 32 by 18px track, 14px thumb, in a 30px button | none |
 | Add chip | none | 30px square, 16px icon | none |
-| Filter bar and chips | none | 30px | none |
+| Filter bar and chips | `.filter-chip`, `.filter-more__toggle` | 30px | [sample](/components/console#components-console-filters) |
+| Text link action | `.airlines-expand-all__button`, `.airlines-show-others__button` | bold text, 44px hit area | [sample](/components/console#components-console-text-actions) |
 | Row menu | none | 30px trigger and items | none |
 | Zebra rows | `.row` | every second row on `--console-zebra`, no rule | [sample](/components/console#components-console-key-value-rows) |
 | Dialog action row | none | 30px buttons | none |
@@ -270,7 +271,12 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Add chip.** The plus chip of an add row (Add a co-manager) is a 30px square with a 16px icon; the row is the control and
   keeps the 44px hit area under touch.
 - **Filter bar and chips.** A 30px search field and 30px chips with the strong edge; the scrolling strip keeps its edge
-  and its checked colour.
+  and its checked colour. In the Editor the chips are plain text tabs (semi-bold, the count in a quieter weight, the
+  current one underlined); the chips after the third are replaced by a "More filters" menu whose toggle is a tab that
+  takes the name of the chip in force. Both are shown on the Console components page.
+- **Text link action.** A bold accent-coloured text with no frame and an underline on hover, for an action that
+  belongs to a whole table: "Expand all" at the right of its caption and "Show the N others" under it. It is Console-only
+  markup with a 44px invisible hit area under a coarse pointer. Shown on the Console components page.
 - **Row menu.** A 30px icon trigger, a flat panel on a hairline, 30px items, the danger entry kept.
 - **Compact dialog.** The rename, invite and reassign dialogs (and the other compact ones): a 16px semi-bold title, a
   13px muted label over a 30px field, an optional muted 13px helper line under it (`.modal__helper`, Console-only markup:
