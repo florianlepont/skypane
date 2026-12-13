@@ -231,3 +231,26 @@ def test_print_layout_prints_one_page_of_label_size(new_context, rig):
     assert box is not None
     assert abs(float(box.group(1)) - LABEL_MM[0] * PT_PER_MM) <= 1.0
     assert abs(float(box.group(2)) - LABEL_MM[1] * PT_PER_MM) <= 1.0
+
+
+_CUT_FRAME_JS = """() => {
+  const label = document.querySelector(".prepare-label");
+  const style = getComputedStyle(label);
+  const mac = label.querySelector(".prepare-label__mac");
+  const text = label.querySelector(".prepare-label__text").getBoundingClientRect();
+  const macBox = mac.getBoundingClientRect();
+  return {style: style.borderTopStyle, color: style.borderTopColor,
+          width: parseFloat(style.borderTopWidth), mac: mac.textContent.trim(),
+          macInsideText: macBox.bottom <= text.bottom + 1 && macBox.right <= text.right + 1};
+}"""
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_print_layout_has_a_dashed_cut_frame_and_the_mac_address(new_context, rig, lang):
+    server, label_id = rig
+    page = _open(new_context, server, label_id, lang=lang)
+    page.emulate_media(media="print")
+    found = page.evaluate(_CUT_FRAME_JS)
+    assert found["style"] == "dashed" and found["color"] == "rgb(0, 0, 0)", found
+    assert 0.15 * CSS_PX_PER_MM <= found["width"] <= 0.4 * CSS_PX_PER_MM, found
+    assert found["mac"] == MAC.upper() and found["macInsideText"], found
