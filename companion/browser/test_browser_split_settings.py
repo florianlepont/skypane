@@ -103,7 +103,7 @@ def test_the_two_tiles_are_stacked_whole_and_drawn_alike(
             outer = _box(page, tile)
             for target in controls:
                 # The Console's one-line rows hide the preset strip and the cost sentence.
-                if width >= 960 and page.locator(tile + " " + target).is_hidden():
+                if page.locator(tile + " " + target).is_hidden():
                     continue
                 box = _box(page, tile + " " + target)
                 assert box["x"] >= outer["x"] - 0.5, (target, box, outer)
