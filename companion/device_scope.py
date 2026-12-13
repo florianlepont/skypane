@@ -25,12 +25,16 @@ import urllib.parse
 
 from companion import access, prefs
 from server import (
-    device_config, device_dirs, fleet_db, hardware, history_db, state_store)
+    device_config, device_dirs, fleet_db, frame_calibration, frame_window,
+    hardware, history_db, state_store)
 
 # Never carries a MAC, token or secret: the type is safe to hand to templates.
+# `margins` is the frame's four hidden-pixel counts (a frame_window.Margins) or
+# None when the frame uses its type's window.
 Device = collections.namedtuple(
-    "Device", "id name hardware_type state_path state_dir owner_user_id",
-    defaults=(None,))
+    "Device",
+    "id name hardware_type state_path state_dir owner_user_id margins",
+    defaults=(None, None))
 
 # Mirrors the byos `--sleep` default: the interval assumed for a device whose
 # own wake interval was never set.
@@ -58,24 +62,40 @@ def default_device(root):
     return devices[0] if devices else None
 
 
+def _window_margins(conn):
+    """{mac: Margins} of the frames that have margins; empty on any problem,
+    so a failed read leaves every frame on its type's window and keeps the
+    rows. The MACs are keys of this mapping only and never reach a Device."""
+    try:
+        windows = frame_calibration.fleet_windows(conn, int(time.time()))
+    except (sqlite3.Error, ValueError, TypeError, OverflowError):
+        return {}
+    return {
+        mac: window.margins for mac, window in windows.items()
+        if window.margins is not None}
+
+
 def _fleet_rows(root):
-    """Device rows of a migrated, readable fleet.db; [] on any problem."""
+    """(rows, margins) of a migrated, readable fleet.db: the device rows and
+    {mac: Margins} for the frames that have margins, read on one connection;
+    ([], {}) on any problem."""
     try:
         conn = fleet_db.connect_readonly(root)
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return []
+        return [], {}
     try:
         if fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is None:
-            return []
-        return fleet_db.list_devices(conn)
+            return [], {}
+        return fleet_db.list_devices(conn), _window_margins(conn)
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return []
+        return [], {}
     finally:
         conn.close()
 
 
-def _device_from_row(root, row, real_devices=None):
-    """A Device for the row, or None when its state_path is unusable."""
+def _device_from_row(root, row, real_devices=None, margins=None):
+    """A Device for the row, or None when its state_path is unusable.
+    `margins` maps a MAC to its margins; the MAC is only a lookup key here."""
     state_path = str(row["state_path"])
     device_id = str(row["id"])
     if state_path != device_dirs.state_path_for(device_id):
@@ -90,21 +110,31 @@ def _device_from_row(root, row, real_devices=None):
         hardware_type=str(row["hardware_type"]),
         state_path=state_path,
         state_dir=state_dir,
-        owner_user_id=_owner_of(row))
+        owner_user_id=_owner_of(row),
+        margins=_row_margins(row, margins))
+
+
+def _row_margins(row, margins):
+    """The margins `margins` (by MAC) holds for `row`, or None."""
+    try:
+        return (margins or {}).get(str(row["mac"]))
+    except (IndexError, KeyError):
+        return None
 
 
 def load_devices(root):
     """Every frame by name then id. Never raises."""
-    return _devices_from_rows(root, _fleet_rows(root))
+    rows, margins = _fleet_rows(root)
+    return _devices_from_rows(root, rows, margins)
 
 
-def _devices_from_rows(root, rows):
+def _devices_from_rows(root, rows, margins=None):
     """Devices for `rows`, by name then id; a row whose directory is unusable
     is left out."""
     real_devices = device_dirs.real_devices_dir(root)
     devices = [
         device for device in (
-            _device_from_row(root, row, real_devices) for row in rows)
+            _device_from_row(root, row, real_devices, margins) for row in rows)
         if device is not None]
     devices.sort(key=lambda d: (d.name, d.id))
     return devices
@@ -141,11 +171,12 @@ def load_devices_for(root, principal):
     if principal is None or principal.role != access.USER:
         return load_devices(root)
     shared = _co_managed_ids(root, principal.user_id)
+    rows, margins = _fleet_rows(root)
     visible = [
-        row for row in _fleet_rows(root)
+        row for row in rows
         if principal.user_id is not None and (
             _owner_of(row) == principal.user_id or str(row["id"]) in shared)]
-    return _devices_from_rows(root, visible)
+    return _devices_from_rows(root, visible, margins)
 
 
 def personal_frames_for(root, principal):
@@ -154,10 +185,11 @@ def personal_frames_for(root, principal):
     if principal is None or principal.user_id is None:
         return []
     shared = _co_managed_ids(root, principal.user_id)
+    rows, margins = _fleet_rows(root)
     mine = [
-        row for row in _fleet_rows(root)
+        row for row in rows
         if _owner_of(row) == principal.user_id or str(row["id"]) in shared]
-    return _devices_from_rows(root, mine)
+    return _devices_from_rows(root, mine, margins)
 
 
 def default_frame_for(root, principal):
@@ -175,9 +207,10 @@ def find_device(root, device_id):
     a row whose stored state_path fails validation."""
     if not isinstance(device_id, str) or not device_dirs.is_valid_device_id(device_id):
         return None
-    for row in _fleet_rows(root):
+    rows, margins = _fleet_rows(root)
+    for row in rows:
         if str(row["id"]) == device_id:
-            return _device_from_row(root, row)
+            return _device_from_row(root, row, None, margins)
     return None
 
 
@@ -220,11 +253,13 @@ def current_frame_shape_attr():
     return frame_shape_attr(profile_for(current_device()))
 
 def profile_for(device):
-    """The hardware profile of `device`. Never raises: an unknown or
-    gated-off hardware type, None or a malformed value reads as the
-    legacy profile, so a page can always render."""
+    """The hardware profile of `device`, with the frame's own window when it
+    has margins. Never raises: an unknown or gated-off hardware type, None or
+    a malformed value reads as the legacy profile, so a page can always
+    render."""
     try:
-        return hardware.get_profile(device.hardware_type, os.environ)
+        return frame_window.resolve_profile(
+            hardware.get_profile(device.hardware_type, os.environ), device.margins)
     except Exception:
         return hardware.REGISTRY[hardware.LEGACY_KEY]
 
