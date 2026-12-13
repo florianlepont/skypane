@@ -136,7 +136,10 @@ def test_reset_page_states_the_script_is_pointed_at_the_reset_routes_and_wording
         assert config[shared] == prepare_config[shared]
     assert set(config["texts"]) - set(prepare_config["texts"]) == {
         "ready", "refused_new", "refused_type_mismatch", "refused_prefill_mismatch"}
-    assert set(prepare_config["texts"]) <= set(config["texts"])
+    # The calibration step is not on this page yet, so its words are not either.
+    assert {key for key in prepare_config["texts"] if not key.startswith("calibration_")} <= set(
+        config["texts"])
+    assert not {key for key in config["texts"] if key.startswith("calibration_")}
     # Of the self-test's words only the two that say what was just done differ.
     differing = {key for key in prepare_config["texts"]
                  if key.startswith(("selftest_", "res_", "ck_", "check_", "verdict_"))

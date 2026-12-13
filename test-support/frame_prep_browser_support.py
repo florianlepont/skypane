@@ -24,7 +24,7 @@ import os
 import re
 
 from playwright import sync_api
-from server import hardware
+from server import frame_window, hardware
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE_CHIP_PATH = os.path.join(HERE, "fake_esp32s3.js")
@@ -548,19 +548,33 @@ def wait_registered(page, *states, timeout=60000):
     return page.locator("#prepare").get_attribute("data-state")
 
 
-def settle_selftest(page, timeout=60000):
-    """Leave step 4 with Skip, when it is still open, so the finished panel is
-    shown. For a test that is not about the self-test: it needs the registered
-    frame, its label and the panel, whatever the frame prints."""
-    skip = page.locator("#prepare-selftest-skip")
-    if skip.is_visible():
+def settle_calibration(page, timeout=60000):
+    """Leave the calibration step with Skip, when the frame's type takes a window, so the
+    finished panel is shown. A type that draws on the whole screen settles the step by
+    itself, so for it the panel is simply waited for."""
+    chosen = page.evaluate("() => document.getElementById('prepare-type').value")
+    profile = hardware.REGISTRY.get(chosen)
+    if profile is not None and frame_window.takes_window(profile):
+        skip = page.locator("#prepare-calibration-skip")
+        skip.wait_for(state="visible", timeout=timeout)
         skip.click()
     page.locator("#prepare-done").wait_for(state="visible", timeout=timeout)
 
 
+def settle_selftest(page, timeout=60000):
+    """Leave step 4 with Skip, when it is still open, then the calibration step after it,
+    so the finished panel is shown. For a test that is not about the self-test or the
+    calibration: it needs the registered frame, its label and the panel, whatever the
+    frame prints."""
+    skip = page.locator("#prepare-selftest-skip")
+    if skip.is_visible():
+        skip.click()
+    settle_calibration(page, timeout)
+
+
 def wait_state(page, *states, timeout=60000):
-    """Like wait_registered, and a registered frame ("done") has its step 4
-    skipped so that the finished panel is there to read."""
+    """Like wait_registered, and a registered frame ("done") has its step 4 and its
+    calibration step skipped so that the finished panel is there to read."""
     reached = wait_registered(page, *states, timeout=timeout)
     if reached == "done":
         settle_selftest(page, timeout)
