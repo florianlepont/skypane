@@ -275,6 +275,8 @@ ACCOUNT_BUILD_SCRIPT_SRC = "/static/account-build.js"
 PROMOTE_LABEL_SCRIPT_SRC = "/static/promote-label.js"
 # Starts the Prepare a frame page: a classic script that loads the flasher modules.
 FRAME_PREP_BOOT_SCRIPT_SRC = "/static/frame-prep-boot.js"
+# Starts the photo input of the Screen window dialog: a classic script that loads the form module.
+CALIBRATION_PHOTO_SCRIPT_SRC = "/static/calibration-photo-boot.js"
 LEAFLET_STYLE_HREF = "/static/vendor/leaflet/leaflet.css"
 
 # The registration seam value-controls.js reads, defined here so a page

@@ -61,7 +61,8 @@ def page_scripts(system=False):
     if not system:
         return (
             ui_base.UPDATE_QUESTION_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
-            ui_base.FLEET_ANCHORS_SCRIPT_SRC, ui_base.COPY_BUTTON_SCRIPT_SRC) + base
+            ui_base.FLEET_ANCHORS_SCRIPT_SRC, ui_base.COPY_BUTTON_SCRIPT_SRC,
+            ui_base.CALIBRATION_PHOTO_SCRIPT_SRC) + base
     return (
         ui_base.COPY_BUTTON_SCRIPT_SRC, ui_base.LIST_FILTER_SCRIPT_SRC,
         ui_base.PANEL_LOOKUP_SCRIPT_SRC) + base

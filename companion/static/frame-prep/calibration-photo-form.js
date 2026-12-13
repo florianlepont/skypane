@@ -1,0 +1,177 @@
+/*
+ * SkyPane companion - frame-prep/calibration-photo-form.js.
+ *
+ * The photo input of the four hidden-pixel counts: the administrator chooses a
+ * JPEG or PNG photo of the frame showing the calibration screen, the browser
+ * decodes it, calibration-photo.js reads it, and the four fields receive the
+ * proposed counts, still editable and never saved from here.
+ *
+ * The photo stays in the browser. It is decoded with createImageBitmap (not
+ * loaded from an address, so the page policy's image sources do not apply),
+ * its pixels are read on a canvas, and the bitmap, the canvas and the pixels
+ * are released once the reading is done; the file input is emptied so no form
+ * can carry it. The module makes no request, writes nothing to storage, and
+ * shows no picture of the photo.
+ *
+ * The module holds no sentence of its own: the block carries each message in
+ * the page's language as a data attribute (data-msg-proposed, -check-side,
+ * -marks, -tilted, -unreadable, -format, -failed). The block is hidden until
+ * this module attaches to it, so without script only the typed fields exist.
+ *
+ * The block holds: [data-photo-input] (the file input, no name),
+ * [data-photo-choose] (the button that opens it) and [data-photo-status] (the
+ * line that says what happened). Its data-calibration-photo attribute is the id
+ * of the dialog or step whose fields it fills: the fields are the elements
+ * with the ids <that id>-left, -top, -right and -bottom.
+ */
+import {CONFIDENCE_THRESHOLD, readCalibration} from "/static/frame-prep/calibration-photo.js";
+
+const SIDES = ["left", "top", "right", "bottom"];
+const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
+const ACCEPTED_NAMES = /\.(jpe?g|png)$/i;
+// The longest side of the pixels handed to the reader: a larger photo is reduced on
+// the canvas, so a 48 megapixel photo does not need 200 MB of pixels.
+const MAX_DECODED_SIDE = 4096;
+const MESSAGE_BY_REASON = {
+  marks_not_found: "marks",
+  residual_too_large: "marks",
+  margin_over_limit: "marks",
+  too_tilted: "tilted",
+  unreadable_side: "unreadable",
+};
+const CHECK_SUFFIX = "-photo-check";
+
+function message(block, name) {
+  return block.getAttribute("data-msg-" + name) || "";
+}
+
+function acceptedFile(file) {
+  if (ACCEPTED_TYPES.includes(file.type)) return true;
+  return file.type === "" && ACCEPTED_NAMES.test(file.name || "");
+}
+
+// Reads the pixels of a decoded bitmap, reduced to MAX_DECODED_SIDE on its long side.
+function pixelsOf(bitmap) {
+  const factor = Math.min(1, MAX_DECODED_SIDE / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * factor));
+  const height = Math.max(1, Math.round(bitmap.height * factor));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    const context = canvas.getContext("2d", {willReadFrequently: true});
+    context.drawImage(bitmap, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+// A photo as upright RGBA pixels: createImageBitmap turns it by its orientation tag.
+async function decode(file) {
+  const bitmap = await createImageBitmap(file, {imageOrientation: "from-image"});
+  try {
+    return pixelsOf(bitmap);
+  } finally {
+    bitmap.close();
+  }
+}
+
+function clearChecks(fields) {
+  for (const side of SIDES) {
+    const field = fields[side];
+    const note = document.getElementById(field.id + CHECK_SUFFIX);
+    if (note) {
+      const rest = (field.getAttribute("aria-describedby") || "")
+        .split(/\s+/).filter((id) => id && id !== note.id);
+      if (rest.length) field.setAttribute("aria-describedby", rest.join(" "));
+      else field.removeAttribute("aria-describedby");
+      note.remove();
+    }
+  }
+}
+
+function markToCheck(block, field) {
+  const note = document.createElement("p");
+  note.className = "text-label";
+  note.id = field.id + CHECK_SUFFIX;
+  note.textContent = message(block, "check-side");
+  field.insertAdjacentElement("afterend", note);
+  const described = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+  described.push(note.id);
+  field.setAttribute("aria-describedby", described.join(" "));
+}
+
+function fill(block, fields, reading) {
+  clearChecks(fields);
+  for (const side of SIDES) {
+    const field = fields[side];
+    field.value = String(reading.margins[side]);
+    field.dispatchEvent(new Event("input", {bubbles: true}));
+    field.dispatchEvent(new Event("change", {bubbles: true}));
+    if (reading.confidence[side] < CONFIDENCE_THRESHOLD) markToCheck(block, field);
+  }
+}
+
+function sayInStatus(status, text) {
+  status.textContent = text;
+}
+
+async function handle(block, fields, file, status, isCurrent) {
+  if (!acceptedFile(file)) {
+    sayInStatus(status, message(block, "format"));
+    return;
+  }
+  try {
+    const pixels = await decode(file);
+    // Let the page paint before the reading, which takes a fraction of a second.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (!isCurrent()) return;
+    const reading = readCalibration(pixels);
+    if (reading.ok) {
+      fill(block, fields, reading);
+      sayInStatus(status, message(block, "proposed"));
+    } else {
+      sayInStatus(status, message(block, MESSAGE_BY_REASON[reading.reason] || "failed"));
+    }
+  } catch (error) {
+    sayInStatus(status, message(block, "failed"));
+  }
+}
+
+/**
+ * Shows the photo block and wires its file input to the four fields.
+ * `fields` maps "left", "top", "right" and "bottom" to the number inputs.
+ */
+export function attachPhotoReader(block, fields) {
+  const input = block.querySelector("[data-photo-input]");
+  const choose = block.querySelector("[data-photo-choose]");
+  const status = block.querySelector("[data-photo-status]");
+  if (!input || !status || SIDES.some((side) => !fields[side])) return;
+  let latest = 0;
+  if (choose) choose.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    latest += 1;
+    const mine = latest;
+    sayInStatus(status, "");
+    block.setAttribute("aria-busy", "true");
+    handle(block, fields, file, status, () => mine === latest).finally(() => {
+      if (mine === latest) block.removeAttribute("aria-busy");
+    });
+  });
+  block.hidden = false;
+}
+
+/** Attaches every photo block under `root` to the fields its attribute names. */
+export function attachAll(root) {
+  for (const block of root.querySelectorAll("[data-calibration-photo]")) {
+    const prefix = block.getAttribute("data-calibration-photo");
+    const fields = {};
+    for (const side of SIDES) fields[side] = document.getElementById(prefix + "-" + side);
+    attachPhotoReader(block, fields);
+  }
+}

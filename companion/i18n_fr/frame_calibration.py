@@ -91,4 +91,27 @@ MESSAGES = {
     "frame_calibration.finished_title": "Écran de calibrage terminé",
     "frame_calibration.finished":
         "{frame} revient à son écran normal en moins d’une minute.",
+    "frame_calibration.photo": "Lire depuis une photo",
+    "frame_calibration.photo_hint":
+        "Prenez la photo bien de face, tout l’écran visible. Elle reste sur cet appareil et "
+        "n’est jamais envoyée.",
+    "frame_calibration.photo_choose": "Choisir une photo…",
+    "frame_calibration.photo_proposed":
+        "Lecture proposée d’après la photo, une aide seulement\u00a0: vérifiez chaque nombre sur "
+        "les règles avant d’enregistrer.",
+    "frame_calibration.photo_check_side":
+        "Vérifiez celui-ci sur les règles\u00a0: la photo était difficile à lire de ce côté.",
+    "frame_calibration.photo_marks":
+        "Les quatre repères carrés n’ont pas été trouvés\u00a0: affichez l’écran de calibrage "
+        "et photographiez tout l’écran.",
+    "frame_calibration.photo_tilted":
+        "La photo est trop de biais\u00a0: prenez-la bien de face.",
+    "frame_calibration.photo_unreadable":
+        "Les règles n’ont pas pu être lues\u00a0: saisissez les nombres que vous y voyez.",
+    "frame_calibration.photo_format":
+        "Ce format de photo ne peut pas être lu ici\u00a0: choisissez une photo JPEG ou PNG, ou "
+        "réglez l’appareil photo en JPEG.",
+    "frame_calibration.photo_failed":
+        "La photo n’a pas pu être ouverte\u00a0: essayez-en une autre, ou saisissez les "
+        "nombres.",
 }
