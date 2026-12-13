@@ -697,6 +697,11 @@
   .rollout--live .update-cta__title .icon {
     animation: rollout-breathe var(--motion-slow) ease-in-out infinite;
   }
+
+  .prepare-step[data-calibration-state="waiting"] #prepare-calibration-status::before,
+  .prepare-step[data-calibration-state="requested"] #prepare-calibration-status::before {
+    animation: calibration-wait var(--motion-slow) ease-in-out infinite;
+  }
 }
 
 @keyframes rollout-stripes {
@@ -4967,4 +4972,133 @@ a.fleet-action-button {
   align-items: center;
   justify-content: center;
   gap: var(--space-xs);
+}
+
+/* The calibration step: the four counts sit in a framed stage under a picture of the frame, the
+ * status line is a pill with a waiting dot, the photo block is a dashed card and the buttons
+ * are side by side. Scoped to the step, so the frame page's dialog keeps its stacked fields. */
+.prepare-step[data-prepare-step="calibration"] .calibration-stage {
+  margin-block: var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 3%, transparent);
+}
+
+.calibration-schematic__screen {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 20rem;
+  height: 9rem;
+  margin: 0 auto var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+
+.calibration-schematic__window {
+  position: absolute;
+  inset: 1.4rem 1.7rem 1.3rem 1.5rem;
+  border: 2px dashed var(--color-accent);
+  border-radius: var(--radius-8);
+}
+
+.calibration-schematic__tag {
+  position: absolute;
+  font-size: var(--font-caption-size);
+  font-weight: var(--weight-title);
+}
+
+.calibration-schematic__tag--left { left: 0.3rem; top: 50%; transform: translateY(-50%) rotate(-90deg); transform-origin: left center; margin-left: 0.9rem; }
+.calibration-schematic__tag--right { right: 0.3rem; top: 50%; transform: translateY(-50%) rotate(90deg); transform-origin: right center; margin-right: 0.9rem; }
+.calibration-schematic__tag--top { top: 0.2rem; left: 50%; transform: translateX(-50%); }
+.calibration-schematic__tag--bottom { bottom: 0.05rem; left: 50%; transform: translateX(-50%); font-size: 0.7rem; }
+
+.prepare-step[data-prepare-step="calibration"] #prepare-calibration-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm) var(--space-12);
+}
+
+.prepare-step[data-prepare-step="calibration"] #prepare-calibration-fields > :not(.modal__field) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.prepare-step[data-prepare-step="calibration"] #prepare-calibration-fields .modal__field {
+  margin: 0;
+}
+
+#prepare-calibration-status:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+
+.prepare-step[data-calibration-state="waiting"] #prepare-calibration-status::before,
+.prepare-step[data-calibration-state="requested"] #prepare-calibration-status::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-status-warn);
+}
+
+@keyframes calibration-wait {
+  50% { opacity: 0.35; }
+}
+
+.prepare-step[data-prepare-step="calibration"] [data-calibration-photo] {
+  margin-top: var(--space-md);
+  padding: var(--space-12) var(--space-md);
+  border: 1.5px dashed var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.prepare-step[data-prepare-step="calibration"] [data-calibration-photo] .modal__field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.prepare-step[data-prepare-step="calibration"] [data-calibration-photo] label,
+.prepare-step[data-prepare-step="calibration"] [data-calibration-photo] .text-label {
+  grid-column: 1;
+}
+
+.prepare-step[data-prepare-step="calibration"] [data-calibration-photo] [data-photo-choose] {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.prepare-step[data-prepare-step="calibration"] .prepare-actions {
+  margin-top: var(--space-md);
+}
+
+.prepare-step[data-prepare-step="calibration"] .prepare-actions .btn--primary {
+  flex-basis: 12rem;
+  flex-grow: 2;
+  order: -1;
+}
+
+@media (max-width: 30rem) {
+  .prepare-step[data-prepare-step="calibration"] [data-calibration-photo] .modal__field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prepare-step[data-prepare-step="calibration"] [data-calibration-photo] [data-photo-choose] {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+.prepare-step[data-prepare-step="calibration"] #prepare-calibration-later:not([hidden]) {
+  margin-top: var(--space-12);
+  text-align: center;
 }
