@@ -568,6 +568,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     flex-wrap: wrap;
   }
 
+  /* The sample screen in that dialog shrinks with the dialog and keeps its proportions. */
+  .dashboard-shell--console dialog.modal[id^="dlg-frame-window"] img {
+    max-width: 100%;
+    height: auto;
+  }
+
   /* The frame page. The title is the page title, its state line a caption, its two icon
    * buttons compact boxes. */
   .dashboard-shell--console .fleet-split__main .fleet-head__state {

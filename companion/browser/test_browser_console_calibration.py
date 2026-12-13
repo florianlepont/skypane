@@ -3,6 +3,8 @@
 administrator types the four hidden-pixel counts and saves, a refused save reopens the dialog
 with what was typed and each message by its field, and the row and dialog keep the flat
 Console look at desktop widths, in French, and under a coarse pointer."""
+import time
+
 import pytest
 
 import fleet_console_support as fx
@@ -41,6 +43,10 @@ def rig(app_server_in_process):
         conn.close()
     device_dirs.provision_device_dir(server.state_dir, seed.wall_id, 800, 480)
     return ConsoleRig(server, seed)
+
+
+WINDOW_ROW = "li[data-frame-window]"
+SCREEN_ROW = "li[data-frame-calibration]"
 
 
 def _frame_path(frame_id):
@@ -117,12 +123,12 @@ def test_a_refused_save_reopens_the_dialog_with_the_typed_values_and_the_message
 
 # --- the Console look -----------------------------------------------------------------------
 
-_ROW_BOXES = """() => {
+_ROW_BOXES = """selector => {
   const box = e => { if (!e) { return null; } const r = e.getBoundingClientRect();
     return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width,
             height: r.height}; };
-  const row = document.querySelector('li[data-frame-window]');
-  const button = row.querySelector('a[data-modal-open]');
+  const row = document.querySelector(selector);
+  const button = row.querySelector('a[data-modal-open], form button');
   const label = row.querySelector('.row__label'), detail = row.querySelector('.row__detail');
   const squeezed = [...row.querySelectorAll('*')].filter(e => e.scrollWidth > e.clientWidth + 1);
   return {row: box(row), label: box(label), detail: box(detail), button: box(button),
@@ -136,11 +142,17 @@ _ROW_BOXES = """() => {
 _DIALOG_BOXES = """id => {
   const dialog = document.getElementById(id);
   const edge = dialog.getBoundingClientRect();
+  // A dialog taller than the window scrolls inside itself (overflow-y auto): what it holds is
+  // reached by scrolling, so vertically it is measured against the dialog's whole scroll extent.
+  const scrolls = ['auto', 'scroll'].includes(getComputedStyle(dialog).overflowY);
+  const top = edge.top - dialog.scrollTop;
+  // scrollHeight is a rounded integer: one pixel of slack for the fractional edge.
+  const bottom = scrolls ? top + dialog.scrollHeight + 1 : edge.bottom;
   const stray = [...dialog.querySelectorAll('*')].filter(e => {
     if (!e.getClientRects().length) { return false; }
     const r = e.getBoundingClientRect();
     return r.left < edge.left - 0.5 || r.right > edge.right + 0.5
-      || r.top < edge.top - 0.5 || r.bottom > edge.bottom + 0.5 || e.scrollWidth > e.clientWidth + 1;
+      || r.top < top - 0.5 || r.bottom > bottom + 0.5 || e.scrollWidth > e.clientWidth + 1;
   }).map(e => e.tagName.toLowerCase() + '#' + e.id + '.' + e.className);
   const fields = [...dialog.querySelectorAll('input[type=number]')].map(e => {
     const s = getComputedStyle(e), r = e.getBoundingClientRect();
@@ -148,7 +160,7 @@ _DIALOG_BOXES = """id => {
             label: e.labels[0].textContent.trim(), shadow: s.boxShadow, radius: s.borderTopLeftRadius};
   });
   return {stray, fields, scrollWidth: dialog.scrollWidth, clientWidth: dialog.clientWidth,
-          width: edge.width};
+          width: edge.width, scrolls, tall: dialog.scrollHeight > dialog.clientHeight + 1};
 }"""
 
 
@@ -166,15 +178,9 @@ def _strong_edge(page):
     return found["actual"]
 
 
-@pytest.mark.parametrize("lang", LANGS)
-@pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_row_is_a_label_over_its_sentence_with_a_10rem_button_at_the_right(
-        new_context, rig, viewport, lang):
-    wall = rig.seed.wall_id
-    with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
-        boxes = page.evaluate(_ROW_BOXES)
-        assert not _assert_no_page_overflow(page, "frame-window/%s" % lang, viewport["width"])
-    where = (viewport["width"], lang, boxes)
+def _assert_row_look(boxes, where):
+    """A Frame section row: a label over its sentence, a 10rem control-height button at the
+    right inside the row, nothing squeezed."""
     assert abs(boxes["label"]["left"] - boxes["detail"]["left"]) <= 1, where
     assert boxes["detail"]["top"] >= boxes["label"]["bottom"] - 1, where
     button = boxes["button"]
@@ -184,6 +190,17 @@ def test_the_row_is_a_label_over_its_sentence_with_a_10rem_button_at_the_right(
     assert boxes["row"]["right"] - button["right"] <= 24, where
     assert button["top"] >= boxes["row"]["top"] - 1 and button["bottom"] <= boxes["row"]["bottom"] + 1
     assert not boxes["squeezed"], where
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_row_is_a_label_over_its_sentence_with_a_10rem_button_at_the_right(
+        new_context, rig, viewport, lang):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
+        boxes = page.evaluate(_ROW_BOXES, WINDOW_ROW)
+        assert not _assert_no_page_overflow(page, "frame-window/%s" % lang, viewport["width"])
+    _assert_row_look(boxes, (viewport["width"], lang, boxes))
 
 
 @pytest.mark.parametrize("calibrated", (False, True), ids=("type-window", "calibrated"))
@@ -209,6 +226,7 @@ def test_the_dialog_fields_are_control_height_with_the_strong_edge_and_nothing_o
         assert field["shadow"] == "none", (field, where)
     assert boxes["scrollWidth"] <= boxes["clientWidth"] + 1, where
     assert not boxes["stray"], where
+    assert boxes["scrolls"] or not boxes["tall"], where
     assert back == (1 if calibrated else 0), where
 
 
@@ -222,6 +240,7 @@ def test_a_refusal_in_french_fits_the_dialog(new_context, rig):
         boxes = page.evaluate(_DIALOG_BOXES, _dialog_id(wall))
         assert page.locator("#%s-window-error" % _dialog_id(wall)).inner_text().strip()
     assert not boxes["stray"], boxes
+    assert boxes["scrolls"] or not boxes["tall"], boxes
     assert boxes["scrollWidth"] <= boxes["clientWidth"] + 1, boxes
 
 
@@ -258,3 +277,157 @@ def test_touch_keeps_a_44px_hit_area_on_every_control_of_the_row_and_dialog(
         if calibrated:
             assert_touch_target(
                 page, page.locator("#%s button[formaction]" % dialog_id), stacked=True)
+
+
+# --- the calibration screen row and dialog ----------------------------------------------------
+
+PHONE = {"width": 390, "height": 844}
+SHORT = {"width": 1000, "height": 800}
+STANDARD_DIALOG_STRAY = {"form#.", "header#.modal__head"}
+SCREEN_STATES = ("off", "requested", "showing")
+
+
+def _screen_dialog_id(frame_id):
+    return "dlg-frame-calibration-screen-" + frame_id.lower().replace("_", "-")
+
+
+def _screen_state(server, state):
+    """Put the frame's calibration-screen record in `state`, as the Console and the device
+    server would."""
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        now = int(time.time())
+        if state != "off":
+            frame_calibration.start_calibration(conn, WALL_MAC, now)
+        if state == "showing":
+            frame_calibration.mark_shown(conn, WALL_MAC, now)
+    finally:
+        conn.close()
+
+
+def _mode(server):
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        return frame_calibration.calibration_mode(conn, WALL_MAC, int(time.time())).state
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("state", SCREEN_STATES)
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_calibration_screen_row_keeps_the_row_look_in_every_state(
+        new_context, rig, viewport, lang, state):
+    wall = rig.seed.wall_id
+    _screen_state(rig.server, state)
+    with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
+        assert page.locator(SCREEN_ROW).get_attribute("data-frame-calibration") == state
+        boxes = page.evaluate(_ROW_BOXES, SCREEN_ROW)
+        assert not _assert_no_page_overflow(page, "frame-calibration/%s" % lang, viewport["width"])
+    _assert_row_look(boxes, (viewport["width"], lang, state, boxes))
+    assert boxes["buttonText"] == {
+        "off": {"en": "Show…", "fr": "Afficher…"}, "requested": {"en": "Finish", "fr": "Terminer"},
+        "showing": {"en": "Finish", "fr": "Terminer"}}[state][lang]
+
+
+@pytest.mark.parametrize("lang", LANGS)
+@pytest.mark.parametrize("viewport", VIEWPORTS)
+def test_the_show_dialog_fits_and_asking_for_the_screen_turns_the_row_into_finish(
+        new_context, rig, viewport, lang):
+    wall = rig.seed.wall_id
+    dialog_id = _screen_dialog_id(wall)
+    with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
+        page.locator("%s a[data-modal-open]" % SCREEN_ROW).click()
+        page.locator("#" + dialog_id).wait_for(state="visible")
+        boxes = page.evaluate(_DIALOG_BOXES, dialog_id)
+        lines = page.locator("#%s .modal__effect" % dialog_id).count()
+        page.locator("#%s button[type=submit]" % dialog_id).first.click()
+        page.wait_for_url("**/fleet?frame=" + wall + "*")
+        assert page.locator(SCREEN_ROW).get_attribute("data-frame-calibration") == "requested"
+        page.locator("%s form button" % SCREEN_ROW).click()
+        page.wait_for_url("**/fleet?frame=" + wall + "*")
+        assert page.locator(SCREEN_ROW).get_attribute("data-frame-calibration") == "off"
+    # The standard confirmation dialog's form and header are 8px wider inside than their box,
+    # as on the reset dialog next to it; none of this dialog's own content may stray.
+    assert set(boxes["stray"]) <= STANDARD_DIALOG_STRAY, boxes
+    assert boxes["scrollWidth"] <= boxes["clientWidth"] + 1, boxes
+    assert boxes["scrolls"] or not boxes["tall"], boxes
+    assert lines == 4
+    assert _mode(rig.server) == "off"
+
+
+def test_the_screen_buttons_keep_a_44px_hit_area_under_touch(new_context, rig):
+    wall = rig.seed.wall_id
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, coarse=True) as page:
+        assert_touch_target(page, page.locator("%s a[data-modal-open]" % SCREEN_ROW), stacked=True)
+        page.locator("%s a[data-modal-open]" % SCREEN_ROW).click()
+        dialog_id = _screen_dialog_id(wall)
+        page.locator("#" + dialog_id).wait_for(state="visible")
+        assert_touch_target(
+            page, page.locator("#%s button[type=submit]" % dialog_id), stacked=True)
+    _screen_state(rig.server, "requested")
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, coarse=True) as page:
+        assert_touch_target(page, page.locator("%s form button" % SCREEN_ROW), stacked=True)
+
+
+@pytest.mark.parametrize("viewport", (WIDE, SHORT, PHONE), ids=("1440", "1000x800", "390"))
+def test_the_sample_screen_is_drawn_inside_the_window_dialog(new_context, rig, viewport):
+    wall = rig.seed.wall_id
+    _calibrate(rig.server, frame_window.Margins(40, 20, 44, 6))
+    with console_page(new_context, rig.server, _frame_path(wall), viewport) as page:
+        _open_dialog(page, wall)
+        image = page.locator("#%s img" % _dialog_id(wall))
+        image.wait_for(state="visible")
+        page.wait_for_function(
+            "id => document.querySelector('#' + id + ' img').complete", arg=_dialog_id(wall))
+        found = page.evaluate(
+            """id => { const d = document.getElementById(id), i = d.querySelector('img');
+              const a = d.getBoundingClientRect(), b = i.getBoundingClientRect();
+              return {natural: i.naturalWidth, left: b.left - a.left, right: a.right - b.right,
+                      width: b.width, height: b.height}; }""", _dialog_id(wall))
+    assert found["natural"] > 0, found
+    assert found["left"] >= 0 and found["right"] >= 0, found
+    assert abs(found["width"] / found["height"] - 716 / 454) < 0.02, found
+
+
+def test_every_control_of_the_window_dialog_is_reachable_in_a_short_window(new_context, rig):
+    wall = rig.seed.wall_id
+    _calibrate(rig.server, frame_window.Margins(40, 20, 44, 6))
+    with console_page(new_context, rig.server, _frame_path(wall), SHORT, lang="fr") as page:
+        _open_dialog(page, wall)
+        for selector in ("button[type=submit]:not([formaction])", "button[formaction]",
+                         "a.modal__dismiss, button.modal__dismiss"):
+            control = page.locator("#%s %s" % (_dialog_id(wall), selector)).first
+            control.scroll_into_view_if_needed()
+            box = control.bounding_box()
+            assert box is not None and 0 <= box["y"] and box["y"] + box["height"] <= SHORT["height"], (
+                selector, box)
+
+
+# --- the read-only row on the personal Frame settings page ------------------------------------
+
+
+@pytest.mark.parametrize("viewport", ({"width": 360, "height": 844}, {"width": 1280, "height": 900}),
+                         ids=("360", "1280"))
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_personal_frame_settings_page_shows_the_window_row_with_nothing_to_press(
+        new_context, rig, viewport, lang):
+    wall = rig.seed.wall_id
+    _calibrate(rig.server, frame_window.Margins(40, 20, 44, 6))
+    with console_page(
+            new_context, rig.server, "/devices/%s/frame-settings" % wall, viewport,
+            lang=lang) as page:
+        row = page.locator("li[data-frame-window]")
+        assert row.count() == 1
+        found = row.evaluate(
+            """e => { const r = e.getBoundingClientRect(), g = e.closest('section').getBoundingClientRect();
+              return {left: r.left - g.left, right: g.right - r.right, height: r.height,
+                      controls: e.querySelectorAll('a, button, input, select, form').length,
+                      clipped: [...e.querySelectorAll('*')].filter(
+                          x => x.scrollWidth > x.clientWidth + 1).length,
+                      text: e.innerText}; }""")
+        assert not _assert_no_page_overflow(page, "frame-settings/%s" % lang, viewport["width"])
+    assert found["left"] >= 0 and found["right"] >= 0 and not found["controls"], found
+    assert not found["clipped"], found
+    expected = {"en": "Calibrated for this frame", "fr": "Calibrée pour ce cadre"}[lang]
+    assert expected in found["text"], found

@@ -118,7 +118,9 @@ class FleetRow(NamedTuple):
     epoch seconds or None when the database holds no such moment. A pending
     frame also carries what its preparation recorded (`release`, `pack_mah`)
     and its first contact (`contact` is waiting, enrolled or seen, with the
-    firmware it reported once seen)."""
+    firmware it reported once seen). A live frame's `calibration` is the state of
+    its calibration screen (off, requested or showing; "" when unknown) and
+    `calibration_until` the epoch second it ends."""
     kind: str
     frame_id: str
     name: str
@@ -140,6 +142,8 @@ class FleetRow(NamedTuple):
     pack_mah: int | None = None
     contact: str = ""
     fw_version: str = ""
+    calibration: str = ""
+    calibration_until: int | None = None
 
 
 class FleetView(NamedTuple):

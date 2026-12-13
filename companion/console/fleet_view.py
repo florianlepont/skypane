@@ -206,8 +206,9 @@ def _access_block(device, access_views, view):
 
 
 def _options_block(ctx, device, view):
-    """The Frame section: change the Wi-Fi, the screen window, reset the settings,
-    delete the history, factory reset, each but the first with its dialog."""
+    """The Frame section: change the Wi-Fi, the screen window, show the calibration
+    screen, reset the settings, delete the history, factory reset, each but the
+    first with its dialog."""
     from companion import firmware_frames, wifi_change
     from companion.pages import fleet_options, frame_calibration, wifi_change_card
     from companion.ui import components as ui_components
@@ -221,10 +222,14 @@ def _options_block(ctx, device, view):
         fleet_options.HEADING,
         wifi_change_card.console_row_html(wifi, name)
         + frame_calibration.row_html(device, name)
+        + frame_calibration.screen_row_html(
+            device, name, frame_calibration.mode_of(row), csrf)
         + fleet_options.rows_html(row, csrf),
         " fleet-block--options", "options"
     ) + frame_calibration.dialog_html(
-        device, name, csrf, view.calibration) + fleet_options.dialogs_html(row, csrf)
+        device, name, csrf, view.calibration
+    ) + frame_calibration.screen_dialog_html(
+        device, name, csrf) + fleet_options.dialogs_html(row, csrf)
 
 
 def _ids_block(device, view):

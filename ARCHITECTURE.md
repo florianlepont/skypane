@@ -1011,6 +1011,7 @@ The routes, all administrator-only in the default-deny table
 | `GET /fleet/prepare/label/<label-id>` | `prepare_label.py` | The printable identity label. |
 | `GET /fleet/pair/<pending-id>` | `lifecycle.py` | The page where an administrator picks the owner of a pending frame; it posts to `POST /fleet/pair/<pending-id>`. |
 | `POST /fleet/frames/<id>/calibration-save`, `POST /fleet/frames/<id>/calibration-clear` | `calibration.py` | Save or clear the four hidden-pixel counts of a frame that takes a window, from the Screen window dialog on its page: administrator only, with CSRF, a closed list of fields, and each save or clear writes one `frame.calibration` audit line with the old and new margins in the same transaction (a refused save writes nothing and shows the dialog again). |
+| `POST /fleet/frames/<id>/calibration-start`, `POST /fleet/frames/<id>/calibration-finish` | `calibration.py` | Ask for the calibration screen on a frame that takes a window, or end it: administrator only, with CSRF, no field but the token, no audit line. A start is refused, storing nothing, for a frame the poll holds (display off, quiet hours, empty battery: `poll_cycle.peek_hold`) and for the portrait type; the Frame section's row says not shown, asked for, or on the frame with the time left. |
 | `GET /fleet/reset` | `reset.py` | The Reset a frame page (a quiet link under Fleet's primary button), driven by the same script. |
 | `POST /fleet/reset/check`, `POST /fleet/reset/commit` | `reset.py` | The reset verdict and the reset commit, with throttles of their own. |
 

@@ -5,17 +5,20 @@ the audit line, and the gates (administrator only, anti-forgery token, closed fi
 """
 import html
 import json
+import os
 import re
+import io
 import time
 
 import pytest
+from PIL import Image
 
 import fleet_console_support as fx
 import provisioned_fleet as pf
 from companion import auth, device_scope, prefs
 from companion_app_server import http_request
 from companion_markup import parse_html
-from server import device_dirs, fleet_db, frame_calibration, frame_window, hardware
+from server import device_config, device_dirs, fleet_db, frame_calibration, frame_window, hardware, poll_cycle
 
 SECOND_ON = {hardware.SECOND_ENV_VAR: "1"}
 WALL_MAC = "aa:bb:cc:00:00:11"
@@ -398,3 +401,295 @@ def test_a_save_and_a_clear_show_on_the_audit_page_with_their_values(rig):
         [("Before", "Left 40, top 20, right 44, bottom 6"), ("After", "Type's window")],
         [("Before", "Type's window"), ("After", "Left 40, top 20, right 44, bottom 6")]]
     assert "Wall frame" in rows[0]
+
+
+# --- the calibration screen: show and finish --------------------------------
+
+
+def _start(server, cookie, frame_id, **form):
+    return fx.post(server, cookie, "/fleet/frames/%s/calibration-start" % frame_id, form)
+
+
+def _finish(server, cookie, frame_id, **form):
+    return fx.post(server, cookie, "/fleet/frames/%s/calibration-finish" % frame_id, form)
+
+
+def _screen_row(page):
+    found = parse_html(page).select("li[data-frame-calibration]")
+    return found[0] if found else None
+
+
+def _screen_dialog(page, frame_id):
+    found = parse_html(page).find_all(
+        tag="dialog",
+        attrs={"id": "dlg-frame-calibration-screen-" + frame_id.replace("_", "-")})
+    return found[0] if found else None
+
+
+def _mode(server, mac=WALL_MAC):
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        return frame_calibration.calibration_mode(conn, mac, int(time.time()))
+    finally:
+        conn.close()
+
+
+def _mark_shown(server, mac=WALL_MAC):
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        return frame_calibration.mark_shown(conn, mac, int(time.time()))
+    finally:
+        conn.close()
+
+
+def test_a_frame_that_is_not_shown_offers_show_and_its_dialog_says_what_it_costs(rig):
+    server, _fleet, cookie, wall = rig
+    page = _frame_page(server, cookie, wall)
+    row = _screen_row(page)
+    assert row.attrs["data-frame-calibration"] == "off"
+    text = row.text()
+    assert "Calibration screen" in text
+    assert "Not shown. It shows rulers to read the hidden pixels on each side." in text
+    assert "Show…" in text and "Finish" not in text
+    dialog = _screen_dialog(page, wall).text()
+    assert "Show the calibration screen on “Wall frame”?" in dialog
+    assert "The frame redraws once to show it and once to come back to its screen." in dialog
+    assert "Its settings, history, software and registration do not change." in dialog
+    assert "It ends by itself 30 minutes after the frame shows it." in dialog
+    assert "never gets the calibration screen" in dialog
+    assert (_screen_dialog(page, wall).select_one("form").attrs["action"]
+            == "/fleet/frames/%s/calibration-start" % wall)
+
+
+def test_show_asks_for_the_screen_and_the_row_says_so_with_what_finish_does(rig):
+    server, _fleet, cookie, wall = rig
+    status, headers, _ = _start(server, cookie, wall)
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    flashed = _flash_page(server, cookie, headers, wall)
+    assert "Calibration screen asked for" in flashed
+    assert "Wall frame shows the calibration screen at its next wake." in flashed
+    assert _mode(server).state == frame_calibration.MODE_REQUESTED
+    row = _screen_row(flashed)
+    assert row.attrs["data-frame-calibration"] == "requested"
+    text = row.text()
+    assert "Asked for: the frame shows it at its next wake." in text
+    assert "within a minute" in text
+    assert "switched off, in quiet hours or with an empty battery never gets" in text
+    assert "Finish" in text and "Show…" not in text
+    form = row.select_one("form")
+    assert form.attrs["action"] == "/fleet/frames/%s/calibration-finish" % wall
+    assert form.select_one('input[name="csrf_token"]') is not None
+
+
+def test_a_frame_that_fetched_the_screen_shows_the_time_left(rig):
+    server, _fleet, cookie, wall = rig
+    _start(server, cookie, wall)
+    assert _mark_shown(server)
+    row = _screen_row(_frame_page(server, cookie, wall))
+    assert row.attrs["data-frame-calibration"] == "showing"
+    assert "On the frame, ends in 29m." in row.text() or "On the frame, ends in 30m." in row.text()
+    assert "Finish" in row.text()
+    french = _screen_row(_frame_page(server, cookie, wall, lang="fr")).text()
+    assert "Sur le cadre, se termine dans" in french and "Terminer" in french
+    assert "en moins d’une minute" in french
+
+
+def test_finish_ends_the_record_and_leaves_the_margins_and_the_audit_alone(rig):
+    server, _fleet, cookie, wall = rig
+    _save(server, cookie, wall, **GOOD)
+    audited = len(fx.audit_rows(server.state_dir, "frame.calibration"))
+    total = _fleet_fingerprint(server)[1]
+    _start(server, cookie, wall)
+    _mark_shown(server)
+    status, headers, _ = _finish(server, cookie, wall)
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    flashed = _flash_page(server, cookie, headers, wall)
+    assert "Wall frame goes back to its normal screen within a minute." in flashed
+    assert _mode(server).state == frame_calibration.MODE_OFF
+    assert _screen_row(flashed).attrs["data-frame-calibration"] == "off"
+    assert _stored(server) == M(40, 20, 44, 6)
+    assert len(fx.audit_rows(server.state_dir, "frame.calibration")) == audited
+    assert _fleet_fingerprint(server)[1] == total
+
+
+def test_the_calibration_screen_french_row_and_dialog(rig):
+    server, _fleet, cookie, wall = rig
+    page = _frame_page(server, cookie, wall, lang="fr")
+    assert "Écran de calibrage" in _screen_row(page).text()
+    assert "Afficher…" in _screen_row(page).text()
+    dialog = _screen_dialog(page, wall).text().replace("\u00a0", " ")
+    assert "Afficher l’écran de calibrage sur « Wall frame » ?" in dialog
+    assert "Le cadre se redessine une fois pour l’afficher" in dialog
+
+
+@pytest.mark.parametrize("action", ["calibration-start", "calibration-finish"])
+def test_only_an_administrator_with_the_token_can_show_or_finish(rig, action):
+    server, fleet, cookie, wall = rig
+    path = "/fleet/frames/%s/%s" % (wall, action)
+    before = _fleet_fingerprint(server)
+    user = fx.user_cookie(server.state_dir, pf.USER_A_EMAIL)
+    assert fx.post(server, user, path, {})[0] == 404
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        fleet_db.add_co_manager(conn, wall, fleet.b_id, fleet.admin_id)
+    finally:
+        conn.close()
+    co_manager = fx.user_cookie(server.state_dir, pf.USER_B_EMAIL)
+    assert fx.post(server, co_manager, path, {})[0] == 404
+    status, headers, _ = http_request(server.url(path), "POST", data=b"")
+    assert status in (302, 303) and "/" in headers["Location"]
+    assert http_request(server.url(path), "POST", data=b"", cookie=cookie)[0] == 403
+    assert http_request(
+        server.url(path), "POST", data=b"csrf_token=wrong", cookie=cookie)[0] == 403
+    assert _fleet_fingerprint(server) == before
+
+
+@pytest.mark.parametrize("action", ["calibration-start", "calibration-finish"])
+def test_a_field_on_the_start_or_finish_request_refuses_it(rig, action):
+    server, _fleet, cookie, wall = rig
+    _start(server, cookie, wall)
+    before = _fleet_fingerprint(server)
+    status, headers, _ = fx.post(
+        server, cookie, "/fleet/frames/%s/%s" % (wall, action), {"left": "1"})
+    assert status == 303
+    assert "Screen window not changed" in _flash_page(server, cookie, headers, wall)
+    assert _fleet_fingerprint(server) == before
+
+
+# --- a frame the poll holds, the portrait type, an unknown frame ------------
+
+_NOON_UTC = 1_790_510_400.0
+HOLD_SENTENCES = {
+    "display_off": (
+        "The frame is switched off: switch it on to show the calibration screen.",
+        "Le cadre est éteint\u00a0: allumez-le pour afficher l’écran de calibrage."),
+    "quiet_hours": (
+        "The frame is in quiet hours: try again after them.",
+        "Le cadre est en heures calmes\u00a0: réessayez après."),
+    "battery_empty": (
+        "The frame's battery is empty: charge it first.",
+        "La batterie du cadre est vide\u00a0: rechargez-la d’abord."),
+}
+
+
+def _hold(server, frame_id, kind, monkeypatch):
+    monkeypatch.setattr(poll_cycle, "now_s", lambda: _NOON_UTC)
+    state_dir = device_dirs.resolve_state_dir(server.state_dir, "devices/" + frame_id)
+    if kind == "battery_empty":
+        with open(os.path.join(state_dir, "battery_state.json"), "w", encoding="utf-8") as fh:
+            json.dump({"battery_mv": 3000}, fh)
+    elif kind == "display_off":
+        device_config.save_device_config(state_dir, display_enabled=False)
+    else:
+        device_config.save_device_config(
+            state_dir, quiet_hours_enabled=True, quiet_hours_start="00:00",
+            quiet_hours_end="23:59")
+    assert poll_cycle.peek_hold(state_dir, _NOON_UTC) == kind
+
+
+@pytest.mark.parametrize("kind", sorted(HOLD_SENTENCES))
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_a_held_frame_is_refused_with_the_reason_and_nothing_is_stored(
+        rig, monkeypatch, kind, lang):
+    server, _fleet, cookie, wall = rig
+    _hold(server, wall, kind, monkeypatch)
+    before = _fleet_fingerprint(server)
+    french = "%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang)
+    status, headers, _ = _start(server, french, wall)
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    cookies = [value.split(";")[0] for key, value in headers.items()
+               if key.lower() == "set-cookie" and value.startswith("sp_flash=")]
+    page = fx.get(server, french + "; " + cookies[0], "/fleet?frame=%s" % wall)[2]
+    assert html.unescape(HOLD_SENTENCES[kind][lang == "fr"]) in html.unescape(page)
+    assert _mode(server).state == frame_calibration.MODE_OFF
+    assert _fleet_fingerprint(server) == before
+
+
+def test_a_frame_that_is_not_held_is_asked_for_the_screen(rig, monkeypatch):
+    server, _fleet, cookie, wall = rig
+    monkeypatch.setattr(poll_cycle, "now_s", lambda: _NOON_UTC)
+    assert _start(server, cookie, wall)[0] == 303
+    assert _mode(server).state == frame_calibration.MODE_REQUESTED
+
+
+def test_the_portrait_type_has_no_calibration_screen_row_and_is_refused(rig):
+    server, fleet, cookie, _wall = rig
+    page = _frame_page(server, cookie, fleet.a1)
+    assert _screen_row(page) is None and _screen_dialog(page, fleet.a1) is None
+    before = _fleet_fingerprint(server)
+    for action in (_start, _finish):
+        status, headers, _ = action(server, cookie, fleet.a1)
+        assert status == 303
+        assert "Nothing to calibrate" in _flash_page(server, cookie, headers, fleet.a1)
+    assert _fleet_fingerprint(server) == before
+
+
+@pytest.mark.parametrize("action", ["calibration-start", "calibration-finish"])
+@pytest.mark.parametrize("frame_id", ["d_ffffffff", "p_00000001", "x", ".."])
+def test_an_unknown_or_malformed_frame_is_not_asked_for_the_screen(rig, action, frame_id):
+    server, _fleet, cookie, _wall = rig
+    before = _fleet_fingerprint(server)
+    status, headers, _ = fx.post(
+        server, cookie, "/fleet/frames/%s/%s" % (frame_id, action), {})
+    assert status in (303, 404)
+    if status == 303:
+        assert "Frame not found" in fx.get(
+            server, cookie + "; " + headers["Set-Cookie"].split(";")[0], "/fleet")[2]
+    assert _fleet_fingerprint(server) == before
+
+
+# --- the preview of the window -----------------------------------------------
+
+
+def _preview(server, cookie, page, frame_id):
+    """(caption, image address, (status, content type, PNG size)) of the dialog's picture."""
+    dialog = _window_dialog(page, frame_id)
+    image = dialog.select_one("img")
+    caption = [p.text() for p in dialog.select("p.text-label")
+               if p.text().startswith("A sample screen")]
+    status, headers, body = http_request(server.url(image.attrs["src"]), cookie=cookie)
+    size = Image.open(io.BytesIO(body)).size if status == 200 else None
+    return caption, image, (status, headers.get("Content-Type"), size)
+
+
+def test_the_dialog_shows_a_sample_screen_in_the_type_window_of_an_uncalibrated_frame(rig):
+    server, _fleet, cookie, wall = rig
+    caption, image, (status, kind, size) = _preview(
+        server, cookie, _frame_page(server, cookie, wall), wall)
+    assert caption == ["A sample screen in this window (702 × 448 pixels)"]
+    assert image.attrs["src"].startswith("/devices/%s/frame-preview/" % wall)
+    assert (status, kind) == (200, "image/png")
+    assert size == (351, 224)
+    shown = (int(image.attrs["width"]), int(image.attrs["height"]))
+    assert shown[0] <= 240 and abs(shown[0] / shown[1] - 702 / 448) < 0.01
+
+
+def test_the_sample_screen_follows_the_saved_window(rig):
+    server, _fleet, cookie, wall = rig
+    before = _preview(server, cookie, _frame_page(server, cookie, wall), wall)
+    _save(server, cookie, wall, **GOOD)
+    caption, image, (status, kind, size) = _preview(
+        server, cookie, _frame_page(server, cookie, wall), wall)
+    assert caption == ["A sample screen in this window (716 × 454 pixels)"]
+    assert (status, kind) == (200, "image/png")
+    assert image.attrs["src"] != before[1].attrs["src"]
+    assert size == (358, 227) and abs(size[0] / size[1] - 716 / 454) < 0.01
+    _save(server, cookie, wall, left="100", top="60", right="100", bottom="60")
+    again = _preview(server, cookie, _frame_page(server, cookie, wall), wall)
+    assert again[0] == ["A sample screen in this window (600 × 360 pixels)"]
+    assert again[1].attrs["src"] != image.attrs["src"]
+    assert again[2][2] == (300, 180)
+
+
+def test_the_sample_screen_caption_reads_in_french(rig):
+    server, _fleet, cookie, wall = rig
+    page = _frame_page(server, cookie, wall, lang="fr")
+    assert "Un écran d’exemple dans cette fenêtre (702 × 448 pixels)" in (
+        _window_dialog(page, wall).text())
+
+
+def test_the_sample_screen_of_another_frame_is_not_reached_by_a_user(rig):
+    server, _fleet, cookie, wall = rig
+    image = _window_dialog(_frame_page(server, cookie, wall), wall).select_one("img")
+    user = fx.user_cookie(server.state_dir, pf.USER_A_EMAIL)
+    assert http_request(server.url(image.attrs["src"]), cookie=user)[0] == 404
