@@ -62,6 +62,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
 - [ ] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged.
+- [ ] **Phase 83: One Versions Page** - The fleet release policy, the Promote a release card and the Releases list become one Versions page per hardware type: the rollout in progress as the lead block, one flat list of releases where a row opens to promote, pause or stop, then Needs attention and History.
 
 ## Phase Details
 
@@ -456,6 +457,27 @@ Plans:
 - [ ] 82-07-PLAN.md — The navigation pill on the flat page, the phone instrument, the closing sweep and the skill, manifest and components references (wave 5)
 - [ ] 82-08-PLAN.md — Retire the old Console look (desktop and phone) from the shared sheets, with a guard against its return (wave 6)
 
+### Phase 83: One Versions Page
+
+**Goal**: An administrator manages the firmware of a hardware type on ONE Console page, `Versions`, per type, instead of the release policy page, the separate "Promote a release" card and the Releases list. The page leads with the rollout in progress (or a framed notice when nothing is promoted), then one flat list of the type's releases (version, release day, state, frames running it); a row opens as one tinted block holding the owner note, the critical switch, the effect sentence and Promote (or Pause and Stop on the promoted one); "Needs attention" (frames in error, with Retry) and "History" follow. A frame's own Versions page stays and links here.
+**Depends on**: Phase 79 (the desktop Console design system). Phase 82 for the phone form. The reviewed mockup is `.planning/sketches/004-version-management/index.html` (owner-approved 2026-12-13).
+**Requirements**: CON-05
+**Success Criteria** (what must be TRUE):
+
+  1. One page per hardware type shows the rollout, every release and what needs attention; no release can only be promoted from a separate card, and the old release policy and Releases addresses answer with a redirect to the new page (the type is kept).
+  2. Promote, Pause, Stop promotion, Resume and Retry keep their confirmations, their audit entries and their server behaviour; only where they are drawn changes.
+  3. With nothing promoted the lead block is the framed notice and the newest release's row is open; a paused release shows its state in the list, not in a section of its own.
+  4. Desktop and phone (the Phase 82 rules) draw the page from the Console tokens; the skill's Console reference, the manifest and the Console components page describe it in the same pull requests.
+
+**Not in this phase**: changes to the update policy, the rollout rules, the circuit breaker, the owner-facing update pages or the firmware.
+**Must not break**: every existing release-policy browser and HTTP test (adapted only where the page moved), the audit log entries, the install confirmation pages, the personal pages' served CSS.
+**Plans:** 0/3 plans executed (3 waves)
+
+Plans:
+- [ ] 83-01-PLAN.md — Tracer: the Versions page with the lead block and the one releases list (a row opens to promote), the old addresses redirect (wave 1)
+- [ ] 83-02-PLAN.md — Pause, Stop, Resume and Retry on the list, Needs attention and History on the page (wave 2)
+- [ ] 83-03-PLAN.md — Retire the separate cards, the phone form, the skill, manifest and components page (wave 3)
+
 ## Progress
 
 **Execution Order:**
@@ -477,3 +499,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 0/8 | Planned | - |
+| 83. One Versions Page | v1.3 | 0/3 | Planned | - |
