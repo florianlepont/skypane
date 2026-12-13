@@ -993,3 +993,46 @@ def test_a_polled_frame_with_margins_is_drawn_inside_its_window(
     outside = panel_format.pack_panel(real_build(*args, **{**kwargs, "profile": SIM_LANDSCAPE}))
     assert written == inside
     assert written != outside
+
+
+def test_a_frame_without_margins_gets_the_registry_profile_object_itself(
+        landscape_fleet, tmp_path):
+    seeded = landscape_fleet
+    devices = fleet_cycle.load_fleet(str(tmp_path), NOW)
+    assert len(devices) == 4
+    for device in devices:
+        assert device.margins is None
+        profile = fleet_cycle._cycle_profile_kwargs(device)["profile"]
+        assert profile is hardware.REGISTRY[device.hardware_type]
+    assert hardware.REGISTRY[hardware.LEGACY_KEY] is fleet_cycle._cycle_profile_kwargs(
+        _by_id(devices)[seeded.live.id])["profile"]
+
+
+def test_the_portrait_frame_ignores_a_stray_window_key(landscape_fleet, tmp_path):
+    seeded = landscape_fleet
+    root = str(tmp_path)
+    conn = fleet_db.connect(root)
+    try:
+        fleet_db.meta_set(
+            conn, frame_calibration.WINDOW_META_PREFIX + seeded.live.mac,
+            frame_window.dump_margins(MARGINS))
+    finally:
+        conn.close()
+    live = _by_id(fleet_cycle.load_fleet(root, NOW))[seeded.live.id]
+    assert live.margins == MARGINS
+    profile = fleet_cycle._cycle_profile_kwargs(live)["profile"]
+    assert profile is hardware.REGISTRY[hardware.LEGACY_KEY]
+
+    fixture = os.path.join(os.path.dirname(GEOFENCE), "..", "fixtures", "geofence_empty.json")
+    with open(fixture) as fh:
+        snapshot = json.load(fh)
+    panels = []
+    for name, used in (("stray", profile), ("plain", hardware.REGISTRY[hardware.LEGACY_KEY])):
+        state_dir = str(tmp_path / name)
+        os.makedirs(state_dir)
+        poll_cycle.run_once(
+            snapshot=snapshot, state_dir=state_dir, geofence=GEOFENCE, profile=used)
+        with open(os.path.join(state_dir, "panel.bin"), "rb") as fh:
+            panels.append(fh.read())
+    assert len(panels[0]) == 960000
+    assert panels[0] == panels[1]

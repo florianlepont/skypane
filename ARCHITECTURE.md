@@ -671,6 +671,15 @@ A profile with a `visible_window` (the 7.3" frame behind a mat) draws the
 whole screen at the window's size and pastes it into the panel-sized canvas,
 so nothing is drawn behind the mat.
 
+A frame can carry its own window: four margins (the pixels its own mat hides
+at the left, top, right and bottom), stored in `fleet.db`'s `meta` table under
+`frame_window:<mac>` and so kept across claim, Reset and retirement.
+`server/frame_window.py` resolves them over the type's profile; the poll reads
+every frame's margins with one query per cycle and draws each frame with the
+resolved profile, so the active screen and the four hold screens follow the
+window with no code of their own. A frame without margins keeps the type's
+window, and the portrait type never takes one.
+
 **Encoding.** `server/panel_format.py` is the single source of truth for
 the wire format both `server/plane/render/` and the device agree on: a
 1200×1600 canvas packed to exactly 960,000 bytes, two 4-bit pixels per
