@@ -39,6 +39,18 @@ menu "SkyPane"
             default guard wait). Separate from the 60 s task watchdog,
             which only detects hangs.
 
+    config SKYPANE_USB_HOLD_AWAKE
+        bool "Stay awake while a computer is attached over USB"
+        default y
+        help
+            Deep sleep powers down the USB serial port, so a frame that
+            sleeps right after RESET cannot be flashed or read. With this
+            on, a frame whose USB port sees a computer (start-of-frame
+            packets every millisecond) waits awake with its LED lit
+            instead of deep-sleeping, still waking on its schedule. A
+            charger or power bank sends no such packets, so a frame on
+            battery or on a charger sleeps exactly as before.
+
     config SKYPANE_OTA_FLOOR_VERSION
         string "Oldest release tag this device accepts over OTA"
         default "fw-v1.0.0"
