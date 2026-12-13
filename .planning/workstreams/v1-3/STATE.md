@@ -5,16 +5,16 @@ current_phase: "74.1"
 current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
 current_plan: N/A
 status: executing
-stopped_at: Completed 74.2-11-PLAN.md
-last_updated: "2026-12-13T14:27:03.699Z"
+stopped_at: Completed 74.2-12-PLAN.md
+last_updated: "2026-12-13T14:54:48.681Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
-state_head: 6dde7483d2b004f290df886240bb8c95a9b06c31
+state_head: e6f209cb00e4e375465470d031c90c623295cbfb
 progress:
   total_phases: 14
   completed_phases: 7
   total_plans: 116
-  completed_plans: 97
+  completed_plans: 98
 milestone_name: Ready to give
 ---
 
@@ -65,6 +65,7 @@ Progress: [█████░░░░░] 46%
 | Phase 74.2 P09 | n/a | 3 tasks | 6 files |
 | Phase 74.2 P10 | 1h | 3 tasks | 16 files |
 | Phase 74.2 P11 | 1h | 3 tasks | 8 files |
+| Phase 74.2 P12 | 75min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -97,6 +98,7 @@ Progress: [█████░░░░░] 46%
 - [Phase 74.2]: Photo reader fits a step per ruler (two-strip unmixing), averages agreeing rulers, rounds ceil(edge-0.6), adds a fifth refusal reason margin_over_limit; confidence threshold 0.6; accuracy measured on synthetic photos only
 - [Phase 74.2]: 74.2-10: photo block below the four fields; reader refusals map to marks/slanted/rulers sentences; a reading with a non-integer side fills nothing; no stylesheet rule added
 - [Phase 74.2]: 74.2-11: a save writes one frame.calibration audit line per call and ends the screen; the step controller posts save once, on leaving the step; the hold refusal applies to start only
+- [Phase 74.2]: Plan 12: Save is leaving the calibration step (one save post); Skip posts finish after any start in flight; the step model has no clock, the server's state route ends a screen
 
 ### Pending Todos
 
@@ -118,6 +120,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-13T14:27:03.389Z
-Stopped at: Completed 74.2-11-PLAN.md
+Last session: 2026-12-13T14:54:48.020Z
+Stopped at: Completed 74.2-12-PLAN.md
 Resume file: None
