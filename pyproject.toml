@@ -154,6 +154,8 @@ files = [
     "server/wake.py",
     "server/panel_format.py",
     "server/hardware.py",
+    "server/frame_window.py",
+    "server/frame_calibration.py",
     "server/firmware/image.py",
     "server/firmware/versions.py",
     "server/firmware/offer_policy.py",

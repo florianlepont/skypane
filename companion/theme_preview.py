@@ -11,6 +11,7 @@ instead render a live `runway_events` row when the caller passes
 `live_event`; its cache key folds in the event's row id so a newer
 flight is a cache miss, never a stale hit.
 """
+import dataclasses
 import hashlib
 import io
 import math
@@ -106,14 +107,39 @@ def _canvas_profile(profile):
     return None if _is_legacy_profile(profile) else profile
 
 
+def _window_is_integers(window):
+    """True for no window, or a window of four non-negative integers."""
+    if window is None:
+        return True
+    values = (window.x, window.y, window.width, window.height)
+    return isinstance(window, hardware.VisibleWindow) and all(
+        type(value) is int and value >= 0 for value in values)
+
+
+def _is_registry_profile_but_window(profile):
+    """True when `profile` is a hardware profile equal to its registry
+    profile in every field except the visible window, which holds integers."""
+    try:
+        registry = hardware.REGISTRY.get(profile.key)
+        if registry is None or not isinstance(profile, hardware.HardwareProfile):
+            return False
+        if not _window_is_integers(profile.visible_window):
+            return False
+        return dataclasses.replace(profile, visible_window=registry.visible_window) == registry
+    except Exception:
+        return False
+
+
 def _profile_segment(profile):
     """The text a non-legacy profile adds to cache keys and file names,
-    or `None` for the legacy profile (whose names never changed) and for
-    anything that is not a registry profile. Only a registry key, which
-    is `[a-z0-9-]`, can reach a path."""
+    or `None` for the legacy profile (whose names never changed) and `False`
+    for anything that is not a registry profile or a registry profile with
+    another window. Only a registry key, which is `[a-z0-9-]`, and the four
+    integers of the window can reach a path."""
     if _is_legacy_profile(profile):
         return None
-    if hardware.REGISTRY.get(profile.key) is not profile:
+    if hardware.REGISTRY.get(profile.key) is not profile and not (
+            _is_registry_profile_but_window(profile)):
         return False
     window = profile.visible_window
     if window is None:

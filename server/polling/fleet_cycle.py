@@ -28,6 +28,8 @@ from server import (
     device_config,
     device_dirs,
     fleet_db,
+    frame_calibration,
+    frame_window,
     hardware,
     history_db,
     metrics_backfill,
@@ -66,6 +68,9 @@ class FleetDevice:
     created_epoch: float | None
     # The device's own assigned location, or None when it has none.
     location: tuple[float, float] | None = None
+    # The frame's own margins (hidden pixels left, top, right, bottom), or
+    # None when it has none and is drawn in its type's window.
+    margins: frame_window.Margins | None = None
 
 
 @dataclass
@@ -100,6 +105,7 @@ def _device_from_row(
     root: str,
     row: sqlite3.Row,
     locations: Mapping[str, tuple[float, float]] | None = None,
+    windows: Mapping[str, frame_calibration.FrameWindow] | None = None,
 ) -> FleetDevice:
     """A FleetDevice for the row; ValueError when its state_path is unusable."""
     state_path = str(row["state_path"])
@@ -112,28 +118,49 @@ def _device_from_row(
         hardware_type=str(row["hardware_type"]),
         created_epoch=_created_epoch(row["created_at"]),
         location=(locations or {}).get(str(row["id"])),
+        margins=_margins_of(row, windows),
     )
 
 
-def _fleet_rows(root: str) -> tuple[list[sqlite3.Row], dict[str, tuple[float, float]]]:
-    """Device rows of a migrated, readable fleet.db and each device's own
-    location coordinates; ([], {}) on any problem. An unreadable location
-    table leaves the devices without a location, never without a row."""
+def _margins_of(
+    row: sqlite3.Row, windows: Mapping[str, frame_calibration.FrameWindow] | None,
+) -> frame_window.Margins | None:
+    frame = (windows or {}).get(str(row["mac"]))
+    return None if frame is None else frame.margins
+
+
+_FleetRows = tuple[
+    list[sqlite3.Row],
+    dict[str, tuple[float, float]],
+    dict[str, frame_calibration.FrameWindow],
+]
+
+
+def _fleet_rows(root: str, now: float) -> _FleetRows:
+    """Device rows of a migrated, readable fleet.db, each device's own
+    location coordinates and each frame's own window, read on one read-only
+    connection; ([], {}, {}) on any problem. An unreadable location or window
+    table leaves the devices without a location or window, never without a
+    row."""
     try:
         conn = fleet_db.connect_readonly(root)
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return [], {}
+        return [], {}, {}
     try:
         if fleet_db.meta_get(conn, fleet_db.META_MIGRATED) is None:
-            return [], {}
+            return [], {}, {}
         rows = fleet_db.list_devices(conn)
         try:
             locations = fleet_db.device_coordinates(conn)
         except (sqlite3.Error, ValueError, TypeError):
             locations = {}
-        return rows, locations
+        try:
+            windows = frame_calibration.fleet_windows(conn, int(now))
+        except (sqlite3.Error, ValueError, TypeError, OverflowError):
+            windows = {}
+        return rows, locations, windows
     except (fleet_db.FleetDbError, sqlite3.Error, OSError):
-        return [], {}
+        return [], {}, {}
     finally:
         conn.close()
 
@@ -145,10 +172,10 @@ def load_fleet(root: str, now: float | None = None) -> list[FleetDevice]:
     logged and skipped without affecting the others.
     """
     devices: list[FleetDevice] = []
-    rows, locations = _fleet_rows(root)
+    rows, locations, windows = _fleet_rows(root, time.time() if now is None else now)
     for row in rows:
         try:
-            device = _device_from_row(root, row, locations)
+            device = _device_from_row(root, row, locations, windows)
         except (ValueError, KeyError, IndexError, TypeError):
             print("fleet: skipping a device row with an unusable state_path", file=sys.stderr)
             continue
@@ -185,11 +212,13 @@ def _renders_here(device: FleetDevice, environ: Mapping[str, str] | None) -> boo
 
 
 def _cycle_profile_kwargs(device: FleetDevice) -> dict[str, Any]:
-    """`profile` keyword for a device's cycle: its own hardware profile."""
+    """`profile` keyword for a device's cycle: its hardware profile, with the
+    frame's own window when it has one (the registry object itself when not)."""
     try:
-        return {"profile": hardware.get_profile(device.hardware_type, os.environ)}
+        profile = hardware.get_profile(device.hardware_type, os.environ)
     except hardware.UnknownHardwareType:
         return {}
+    return {"profile": frame_window.resolve_profile(profile, device.margins)}
 
 
 def runnable_devices(

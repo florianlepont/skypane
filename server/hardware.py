@@ -408,7 +408,9 @@ def _pack_problems(profile: HardwareProfile) -> list[str]:
     return problems
 
 
-def _window_problems(profile: HardwareProfile) -> list[str]:
+def window_problems(profile: HardwareProfile) -> list[str]:
+    """Why the profile's visible window is not inside its panel; empty when
+    there is no window or it fits."""
     window = profile.visible_window
     if window is None:
         return []
@@ -417,6 +419,9 @@ def _window_problems(profile: HardwareProfile) -> list[str]:
             or window.y + window.height > profile.height):
         return [f"{profile.key}: the visible window must lie inside the panel"]
     return []
+
+
+_window_problems = window_problems
 
 
 def registry_problems() -> list[str]:
@@ -428,7 +433,7 @@ def registry_problems() -> list[str]:
             problems.extend(_pack_problems(profile))
         if profile.inks != ALL_SPECTRA6_INKS:
             problems.append(f"{profile.key}: profiles must carry all six inks")
-        problems.extend(_window_problems(profile))
+        problems.extend(window_problems(profile))
         if profile.layout_family not in LAYOUT_FAMILIES:
             problems.append(f"{profile.key}: unknown layout family {profile.layout_family!r}")
         elif (profile.layout_family == LAYOUT_PORTRAIT

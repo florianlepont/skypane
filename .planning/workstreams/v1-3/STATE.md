@@ -5,17 +5,16 @@ current_phase: "74.1"
 current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
 current_plan: N/A
 status: executing
-stopped_at: Phase 74 complete, ready to execute Phase 74.1
-last_updated: "2026-12-11T14:49:54.455Z"
+stopped_at: Completed 74.2-03-PLAN.md
+last_updated: "2026-12-13T10:24:58.073Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
-state_head: be709683439ee2de471dcca6534def3ed2a60a17
+state_head: e07c41b9b0361ed30bb1529eafcaae1990235307
 progress:
-  total_phases: 13
+  total_phases: 14
   completed_phases: 7
-  total_plans: 87
-  completed_plans: 69
-  percent: 46
+  total_plans: 116
+  completed_plans: 89
 milestone_name: Ready to give
 ---
 
@@ -56,6 +55,8 @@ Progress: [█████░░░░░] 46%
 | Phase 79 P06 | long | 3 tasks | 21 files |
 | Phase 79 P07 | one session | 2 tasks | 12 files |
 | Phase 79 P08 | one session | 3 tasks | 9 files |
+| Phase 74.2 P01 | 45min | 3 tasks | 6 files |
+| Phase 74.2 P03 | 40min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,8 @@ Progress: [█████░░░░░] 46%
 - [Phase 79]: 79-08: the Console design system has one reference (references/console.md, order B, rules first); the other references keep a heading and a pointer, and its token, contrast, link, path, class and anchor claims are checked by companion/test_console_reference.py
 - [Phase 75]: complete 2026-12-11. `fw-v1.2.3` (observability plus the energy bundle) runs on both frames and is the recommended release for both types after a pause drill. The owner shortened the soak to a few hours and closed the energy bound without measurement, because the bundle in the same release makes the comparison meaningless. See 75-VERIFICATION.md.
 - [Phase 81]: added 2026-12-10 on the owner's decision: a server-level metrics store (`metrics.db` at the state root, written by the poll, read only by the Console System view) so System describes the server and not one frame; delivered 2026-12-10/11 in #909, #913, #915, #914 and the follow-up #918 (heartbeat moved into the store, per-frame `route_lookups` dropped); the owner chose back-fill for old data, and all of it is deployed (last deploy `9100774`)
+- [Phase 74.2]: Per-frame margins and the calibration record live in fleet.db meta keyed by MAC (no schema change); validate refusals are (field, code) pairs, window_too_small, outside_panel and not_landscape on field window
+- [Phase 74.2]: 74.2-03: a derived profile reaches a preview cache path only if equal to its registry profile except an integer window
 
 ### Pending Todos
 
@@ -98,6 +101,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-09T05:50:35.257Z
-Stopped at: Phase 74 complete, ready to execute Phase 74.1
+Last session: 2026-12-13T10:24:57.738Z
+Stopped at: Completed 74.2-03-PLAN.md
 Resume file: None

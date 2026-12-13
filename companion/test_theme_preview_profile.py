@@ -3,16 +3,19 @@
 exactly as before on the legacy profile."""
 import hashlib
 import io
+import os
+import re
 
 import pytest
 from PIL import Image
 
 from companion import theme_preview
-from server import hardware
+from server import fleet_db, frame_calibration, frame_window, hardware
 from server.plane import render
 
 LEGACY = hardware.REGISTRY[hardware.LEGACY_KEY]
 LANDSCAPE = hardware.REGISTRY[hardware.EVALUATION_KEY]
+LANDSCAPE_SIM = hardware.REGISTRY[hardware.SIM_LANDSCAPE_KEY]
 
 # sha256 of the legacy output, captured from the code before the profile
 # parameter existed.
@@ -207,6 +210,78 @@ def test_preview_routes_follow_the_stored_frame_type(make_app_server):
     assert _sha(chip_portrait) == LEGACY_GOLDEN["chip"]
 
 
+def _save_margins(app, device, margins):
+    conn = fleet_db.connect(app.server.state_dir)
+    try:
+        frame_calibration.save_margins(
+            conn, fleet_db.AuditActor(None, "test", "127.0.0.1"), device.mac,
+            None if margins is None else frame_window.Margins(*margins))
+    finally:
+        conn.close()
+
+
+def _preview_names(device):
+    directory = os.path.join(device.state_dir, theme_preview.FRAME_PREVIEW_CACHE_DIRNAME)
+    return sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+
+
+def _page_version(app, device):
+    """The `v` of the first frame picture on the frame's Look page."""
+    from companion.test_device_helpers import get
+    _status, _headers, body = get(app, "/devices/%s/display" % device.id)
+    found = re.search(r'frame-preview/[^"]*?[?&;]v=([0-9a-f]+)', body)
+    assert found, body[:400]
+    return found.group(1)
+
+
+def test_a_calibrated_frames_previews_follow_its_window_and_refresh(make_app_server):
+    """margins change the picture, its name and the version in the page's URL"""
+    app = _fleet_app(make_app_server)
+    device = app.fleet.landscape
+    base = "/devices/%s/frame-preview/white.png?state=departing&size=" % device.id
+    plain = {}
+    for size in theme_preview.FRAME_PREVIEW_SIZES:
+        status, plain[size] = _png(app, base + size)
+        assert status == 200
+    plain_version = _page_version(app, device)
+
+    _save_margins(app, device, (40, 20, 44, 6))
+    resolved = frame_window.resolve_profile(LANDSCAPE_SIM, frame_window.Margins(40, 20, 44, 6))
+    assert (resolved.visible_window.width, resolved.visible_window.height) == (716, 454)
+    for size in theme_preview.FRAME_PREVIEW_SIZES:
+        status, body = _png(app, base + size)
+        assert status == 200
+        assert _size(body) == theme_preview.frame_preview_pixel_size(resolved, size)
+        assert body != plain[size]
+    names = _preview_names(device)
+    assert any("%s-v40-20-716-454-" % hardware.SIM_LANDSCAPE_KEY in name for name in names), names
+    calibrated_version = _page_version(app, device)
+    assert calibrated_version != plain_version
+
+    _save_margins(app, device, (10, 10, 10, 10))
+    status, body = _png(app, base + "large")
+    assert status == 200
+    assert any("-v10-10-780-460-" in name for name in _preview_names(device))
+    assert _page_version(app, device) != calibrated_version
+
+    _save_margins(app, device, None)
+    status, body = _png(app, base + "large")
+    assert status == 200 and body == plain["large"]
+    assert _page_version(app, device) == plain_version
+
+
+def test_a_frame_without_margins_keeps_its_names_and_bytes(make_app_server):
+    app = _fleet_app(make_app_server)
+    device = app.fleet.landscape
+    other = app.fleet.dev_a
+    _save_margins(app, device, (40, 20, 44, 6))
+    path = "/frame-preview/white.png?state=departing&size=large"
+    status, body = _png(app, "/devices/%s%s" % (other.id, path))
+    assert status == 200
+    assert _size(body) == theme_preview.FRAME_PREVIEW_PIXEL_SIZES["large"]
+    assert not any(re.search(r"-v\d+-\d+-\d+-\d+-", name) for name in _preview_names(other))
+
+
 def _frame_images(body):
     import re
     import urllib.parse
@@ -276,3 +351,23 @@ def test_gallery_route_serves_a_frame_with_a_mat_window_cut_to_the_window(
         server.url("/gallery/2026-11-27T07-00-00Z.png"), cookie=session)
     assert status == 200
     assert _size(body) == (window.width, window.height)
+
+
+def test_gallery_images_are_cut_with_the_frames_current_window(make_app_server):
+    """an image archived under older margins is cut with the margins now stored"""
+    app = _fleet_app(make_app_server)
+    device = app.fleet.landscape
+    gallery = os.path.join(device.state_dir, "gallery")
+    os.makedirs(gallery, exist_ok=True)
+    name = "2026-11-27T07-00-00Z.png"
+    with open(os.path.join(gallery, name), "wb") as fh:
+        fh.write(_panel_png((800, 480)))
+    path = "/devices/%s/gallery/%s" % (device.id, name)
+    status, body = _png(app, path)
+    assert status == 200 and _size(body) == (800, 480)
+    _save_margins(app, device, (40, 20, 44, 6))
+    status, body = _png(app, path)
+    assert status == 200 and _size(body) == (716, 454)
+    _save_margins(app, device, (10, 10, 10, 10))
+    status, body = _png(app, path)
+    assert status == 200 and _size(body) == (780, 460)
