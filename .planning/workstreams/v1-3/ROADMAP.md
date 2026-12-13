@@ -61,6 +61,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [ ] **Phase 79: Flat Console (Sidebar Layout)** - The administrator Console is flatter and denser on desktop (sidebar, rows and key-value sections instead of tiles, 13px text), while the personal pages and the phone layout stay exactly as they are.
 - [x] **Phase 80: One Kind of Frame (Live Frame Unification)** - The historical live frame becomes a normal frame (state in `devices/<id>/`, retirable, removable, polled and rendered like every other), and reassigning any frame keeps its data; every special case that becomes dead is deleted.
 - [x] **Phase 81: Server-Level Metrics Store (System View Describes the Server)** - The poll writes server-level counters (route-directory requests, identification outcomes, source comparison, unresolved prefixes) into one database at the state root, and the Console System view reads only that, so it no longer depends on one frame's database.
+- [ ] **Phase 82: Flat Console on Phone** - Below 960px the administrator Console takes the flat look of the desktop Console (white page, flat rows, text tabs, 6px controls) while keeping the current floating navigation pill; the personal pages and the desktop Console stay unchanged.
 
 ## Phase Details
 
@@ -413,6 +414,27 @@ Plans:
 - [x] 81-03-PLAN.md — the read switch: System view blocks read the store only, uniform tests replace the single-frame ones, unavailable states, French and English strings checked (PR 3; after 81-01 and 81-02 are deployed and the store holds data)
 - [x] 81-04-PLAN.md — wording: the Flight data "off" text says the poll has not run yet, in English and French (PR 4; independent, tiny; merge before 81-03 because both touch `companion/pages/health_page.py`)
 
+### Phase 82: Flat Console on Phone
+
+**Goal**: Below 960px, the administrator Console pages (Fleet, a frame and its pages, Users, Activity, Editor, System, Battery, Prepare a frame, Release policy) use the desktop Console's flat design system: the one white page colour, flat key-value rows and list rows with the zebra tint, 13px bold uppercase section headings, text tabs, 6px controls, the desktop status dots and pills. The floating navigation pill (Fleet, Users, Editor, System, More) and 44px touch hit areas stay.
+**Depends on**: Phase 79 (the desktop Console design system and its tokens). Keeps clear of Phase 74.1 (`companion/console/prepare*.py` and the frame-preparation static files) and rebases onto its merged work often.
+**Requirements**: CON-05
+**Success Criteria** (what must be TRUE):
+
+  1. The Console scope applies to the phone widths the Console serves (the sheets' `min-width: 960px` gates are split into shared rules and desktop-only rules), so the tokens, the flat rows and the controls of the Console are the ones a phone draws; the personal pages, a plain user's pages and the desktop Console compute exactly what they did.
+  2. The ten reviewed views (Fleet, frame State and Settings, Users, Activity, Editor, System, Battery, Prepare a frame, Release policy) match the owner-reviewed phone mockup: key-value rows with a caption under the label, a stepper under its description, secondary buttons at the right of a row, a three-line user row, text tabs, and the Editor's More filters menu, Expand all and Show the others.
+  3. The current floating pill navigation is kept as it is (one landmark named Primary navigation, five entries, the More sheet), restyled only where the flat page colour needs it; every control keeps a 44px hit area and contrast stays at 4.5:1 in light and dark.
+  4. The skill's Console reference gains the phone section, the drift manifest and the Console components page show the phone rules, in the same pull requests that change the CSS.
+
+**Open decisions** (settled at discuss-phase): whether the phone shows frame sections as stacked sections (as on the desktop) or keeps the State, Settings, Access and Diagnostics tabs; the row heights on a phone (36px with a 44px hit area, or 44px rows); how the Fleet frame pager and the System details rows adapt; whether the Console components page samples a phone width.
+**Not in this phase**: the personal pages, the bottom tab bar and More sheet design, the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
+**Must not break**: the personal pages' served CSS, the desktop Console's computed styles (the Console sweep and the computed-style snapshots), the design-system drift test, the one Primary navigation landmark, the touch hit-area rule.
+**Research**: standard patterns, one pass over the Console sheets to split the shared rules from the 960px-only ones; the mockup is the visual reference.
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 82 to break down)
+
 ## Progress
 
 **Execution Order:**
@@ -433,3 +455,4 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 79. Flat Console (Sidebar Layout) | v1.3 | 8/8 | In Progress | - |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
+| 82. Flat Console on Phone | v1.3 | 0/TBD | Not started | - |
