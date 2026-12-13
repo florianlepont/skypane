@@ -680,6 +680,18 @@ resolved profile, so the active screen and the four hold screens follow the
 window with no code of their own. A frame without margins keeps the type's
 window, and the portrait type never takes one.
 
+The calibration screen (`server/calibration_screen.py`) is how the margins are
+read: rulers with a tick every 5 pixels on the four edges and four checker
+marks, drawn over the whole panel and never through a window. Asking for it is
+a temporary state of a frame, stored in `fleet.db`'s `meta` table under
+`frame_calibration_until:<mac>`, never a change of its configuration. While
+the record is active the poll writes the screen to a registered frame's
+`panel.bin` with no gallery archive, no runway event and no flight data, and a
+repeated cycle writes nothing; a hold (display off, quiet hours, empty
+battery) keeps priority over it, and a frame of a type that takes no window
+never gets it. When the record ends, the next cycle repaints the frame's
+normal screen once.
+
 **Encoding.** `server/panel_format.py` is the single source of truth for
 the wire format both `server/plane/render/` and the device agree on: a
 1200×1600 canvas packed to exactly 960,000 bytes, two 4-bit pixels per
