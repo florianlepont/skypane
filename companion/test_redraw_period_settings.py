@@ -37,6 +37,12 @@ def _render_device(cfg, lang="en", errors=None, submitted=None):
         prefs.set_request_prefs(lang="en")
 
 
+def _redraw_list(markup):
+    """The markup of the image refresh list alone."""
+    start = markup.index('<select id="%s"' % SELECT)
+    return markup[start:markup.index("</select>", start)]
+
+
 def _plain(text):
     """`text` with each no-break space written as a plain space, the way
     the markup parser reports text."""
@@ -97,7 +103,8 @@ def test_the_control_sits_in_its_own_image_refresh_tile_and_has_a_label():
     doc, select, _options = _control(_render_device({}))
     wake_card, image_card = doc.find_all("div", cls="fleet-tile--control")[:2]
     assert select in image_card.find_all("select")
-    assert not wake_card.find_all("select")
+    # The wake tile's only list is the phone's list of intervals, which posts nothing.
+    assert [s.attrs.get("class") for s in wake_card.find_all("select")] == ["fleet-minutes-menu"]
     label = doc.find("label", attrs={"for": SELECT})
     assert label in image_card.find_all("label")
     assert label.text() == "Image refresh"
@@ -315,7 +322,8 @@ def test_no_english_text_leaks_on_the_french_page(seconds):
     for text in ("Image refresh", "Choose how long a picture", "A new plane", "settings change"):
         assert text in english
         assert text not in french
-    assert ">15 min<" in english and ">15 min<" not in french
+    # The image refresh list writes its French units with a no-break space.
+    assert ">15 min<" in _redraw_list(english) and ">15 min<" not in _redraw_list(french)
     assert "Actualisation" in french and "Rafraîchissement" not in french
     assert "%s" not in french and "%d" not in french
 

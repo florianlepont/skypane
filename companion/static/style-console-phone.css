@@ -449,14 +449,6 @@
     max-width: 45%;
   }
 
-  .js .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-stepper {
-    display: none;
-  }
-
-  .js .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select) {
-    display: block;
-  }
-
   .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select) {
     box-sizing: border-box;
     min-width: 0;
@@ -1097,5 +1089,17 @@
 
   .dashboard-shell--console :is(.prepare-stages__item, .prepare-check):nth-child(even) {
     background: var(--console-zebra);
+  }
+}
+
+/* With a script, a phone's setting shows its native list in place of the stepper: the wake
+ * interval's list copies a choice into the minutes field, the image refresh's list posts. */
+@media screen and (max-width: 959.98px) and (scripting: enabled) {
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-stepper {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select) {
+    display: block;
   }
 }
