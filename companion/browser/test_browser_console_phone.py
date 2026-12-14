@@ -220,8 +220,11 @@ _WIFI_EDGES = """() => {
   const wifi = document.querySelector('.fleet-wifi-list .row__label');
   const brief = document.querySelector('.fleet-tile--control .fleet-tile__brief');
   const detail = document.querySelector('.fleet-wifi-list .row__detail');
+  const ledIcon = document.querySelector('.fleet-tile--switch .fleet-tile__icon');
+  const wifiIcon = document.querySelector('.fleet-wifi-list .console-row-icon');
   return {inSettings: !!document.querySelector('#fleet-section-settings .fleet-wifi-list'),
-          label: left(wifi) - left(led), detail: left(detail) - left(brief)};
+          label: left(wifi) - left(led), detail: left(detail) - left(brief),
+          icon: wifiIcon ? left(wifiIcon) - left(ledIcon) : null};
 }"""
 
 
@@ -233,5 +236,6 @@ def test_change_wifi_is_a_row_of_the_settings_section_lined_up_with_its_rows(
         found = page.evaluate(_WIFI_EDGES)
     assert found["inSettings"], found
     assert abs(found["label"]) <= 1, found
+    assert found["icon"] is not None and abs(found["icon"]) <= 1, found
     if viewport is not PHONE:
         assert abs(found["detail"]) <= 1, found

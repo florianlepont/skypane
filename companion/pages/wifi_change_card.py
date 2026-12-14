@@ -17,7 +17,7 @@ scripts blocked.
 from typing import NamedTuple
 
 from companion import i18n
-from companion.ui import components as ui_components, groups as ui_groups
+from companion.ui import components as ui_components, console_only, groups as ui_groups
 from companion.ui.base import escape_html as _esc, icon_html
 
 ROUTE = "/wifi-change"
@@ -158,7 +158,8 @@ def console_row_html(view, frame_name):
         control = '<button class="fleet-option__button" disabled aria-label="%s">%s</button>' % (
             aria, _esc(i18n.t(_ROW)))
     return (
-        '<li class="row fleet-option wifi-change-option"><div class="row__main">'
+        '<li class="row fleet-option wifi-change-option">%s<div class="row__main">'
         '<span class="row__text"><span class="row__label">%s</span>'
         '<span class="row__detail">%s</span></span></div>%s</li>' % (
-            _esc(i18n.t(_ROW)), _esc(_console_detail(view)), control))
+            console_only.row_icon_html("icon-radio"), _esc(i18n.t(_ROW)),
+            _esc(_console_detail(view)), control))

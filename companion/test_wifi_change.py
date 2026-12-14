@@ -119,6 +119,7 @@ def test_the_console_row_closes_the_settings_section_and_returns_there(rig):
     row = body.index("wifi-change-option")
     assert body.index("fleet-block--settings") < row < body.index("fleet-block--access")
     assert body.index("fleet-block--options") > row
+    assert "console-row-icon" in body[row:row + 400]
     status, headers, _body = rig.post("admin", rig.path(ASK), {"from": "console"})
     assert (status, headers["Location"]) == (303, fleet)
     _status, _headers, body = rig.get("admin", fleet, lang="fr")
