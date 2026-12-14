@@ -191,6 +191,11 @@
     min-width: 0;
   }
 
+  /* The Change Wi-Fi row's text starts under the Settings rows' names, past their icon. */
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list .row__text {
+    margin-inline-start: 6px;
+  }
+
   /* A row of the frame page keeps its key in a column a phone can afford and the value takes
    * the rest. A setting is stacked: its key and short description, then the control under it,
    * left-aligned, so the description keeps the full width. */
