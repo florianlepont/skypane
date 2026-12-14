@@ -214,6 +214,33 @@ def test_a_phone_airline_to_illustrate_has_its_picture_button_at_the_right_of_it
     assert editor["rowHeight"] < 2 * ROW_PX
 
 
+_WIFI_EDGES = """() => {
+  const left = (el) => el.getBoundingClientRect().left;
+  const led = [...document.querySelectorAll('.fleet-tile--switch .fleet-tile__label')][0];
+  const wifi = document.querySelector('.fleet-wifi-list .row__label');
+  const brief = document.querySelector('.fleet-tile--control .fleet-tile__brief');
+  const detail = document.querySelector('.fleet-wifi-list .row__detail');
+  const ledIcon = document.querySelector('.fleet-tile--switch .fleet-tile__icon');
+  const wifiIcon = document.querySelector('.fleet-wifi-list .console-row-icon');
+  return {inSettings: !!document.querySelector('#fleet-section-settings .fleet-wifi-list'),
+          label: left(wifi) - left(led), detail: left(detail) - left(brief),
+          icon: wifiIcon ? left(wifiIcon) - left(ledIcon) : null};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [PHONE, {"width": 1280, "height": 900}])
+def test_change_wifi_is_a_row_of_the_settings_section_lined_up_with_its_rows(
+        new_context, rig, theme, viewport):
+    with console_page(new_context, rig.server, _frame_path(rig), viewport, theme=theme) as page:
+        found = page.evaluate(_WIFI_EDGES)
+    assert found["inSettings"], found
+    assert abs(found["label"]) <= 1, found
+    assert found["icon"] is not None and abs(found["icon"]) <= 1, found
+    if viewport is not PHONE:
+        assert abs(found["detail"]) <= 1, found
+
+
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [PHONE, {"width": 1280, "height": 900}])
 def test_a_setting_is_named_in_full_ink_and_explained_in_muted_ink(

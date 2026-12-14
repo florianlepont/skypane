@@ -191,6 +191,17 @@
     min-width: 0;
   }
 
+  /* The Change Wi-Fi row has its icon in the Settings rows' icon column and its text under
+   * their names. */
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option {
+    padding-inline-start: var(--space-sm);
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main {
+    padding-inline-start: 0;
+  }
+
   /* A row of the frame page keeps its key in a column a phone can afford and the value takes
    * the rest. A setting is stacked: its key and short description, then the control under it,
    * left-aligned, so the description keeps the full width. */
