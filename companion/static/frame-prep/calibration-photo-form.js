@@ -81,6 +81,7 @@ async function decode(file) {
 function clearChecks(fields) {
   for (const side of SIDES) {
     const field = fields[side];
+    field.removeAttribute("data-autofilled");
     const note = document.getElementById(field.id + CHECK_SUFFIX);
     if (note) {
       const rest = (field.getAttribute("aria-describedby") || "")
@@ -121,20 +122,39 @@ function fill(block, fields, reading) {
     field.value = String(reading.margins[side]);
     field.dispatchEvent(new Event("input", {bubbles: true}));
     field.dispatchEvent(new Event("change", {bubbles: true}));
+    // Tinted until the administrator types in it: the number came from the photo.
+    field.setAttribute("data-autofilled", "");
+    field.addEventListener("input", (event) => {
+      if (event.isTrusted) field.removeAttribute("data-autofilled");
+    }, {once: false});
     // Anything that is not a confident number (a missing or not-a-number confidence
     // included) is shown as one to check.
     if (!(reading.confidence[side] >= CONFIDENCE_THRESHOLD)) markToCheck(block, field);
   }
 }
 
-function sayInStatus(status, text) {
-  status.textContent = text;
+// The result panel: a bold title and one short sentence, so a reading or a refusal is seen
+// at once; the numbers themselves are in the tinted fields.
+function sayInStatus(status, text, block, tone) {
+  status.textContent = "";
   status.hidden = text === "";
+  status.removeAttribute("data-tone");
+  if (text === "") return;
+  status.setAttribute("data-tone", tone || "info");
+  if (tone) {
+    const title = document.createElement("strong");
+    title.className = "photo-result__title";
+    title.textContent = message(block, tone === "ok" ? "title-read" : "title-refused");
+    status.append(title);
+  }
+  const sentence = document.createElement("span");
+  sentence.textContent = text;
+  status.append(sentence);
 }
 
 async function handle(block, fields, file, status, isCurrent) {
   if (!acceptedFile(file)) {
-    sayInStatus(status, message(block, "format"));
+    sayInStatus(status, message(block, "format"), block, "warn");
     return;
   }
   try {
@@ -144,15 +164,16 @@ async function handle(block, fields, file, status, isCurrent) {
     if (!isCurrent()) return;
     const reading = readCalibration(pixels);
     if (reading.ok && !usable(fields, reading)) {
-      sayInStatus(status, message(block, "unreadable"));
+      sayInStatus(status, message(block, "unreadable"), block, "warn");
     } else if (reading.ok) {
       fill(block, fields, reading);
-      sayInStatus(status, message(block, "proposed"));
+      sayInStatus(status, message(block, "proposed"), block, "ok");
     } else {
-      sayInStatus(status, message(block, MESSAGE_BY_REASON[reading.reason] || "failed"));
+      sayInStatus(
+        status, message(block, MESSAGE_BY_REASON[reading.reason] || "failed"), block, "warn");
     }
   } catch (error) {
-    if (isCurrent()) sayInStatus(status, message(block, "failed"));
+    if (isCurrent()) sayInStatus(status, message(block, "failed"), block, "warn");
   }
 }
 
@@ -176,7 +197,8 @@ export function attachPhotoReader(block, fields) {
     if (!file) return;
     latest += 1;
     const mine = latest;
-    sayInStatus(status, "");
+    sayInStatus(status, "", block);
+    clearChecks(fields);
     block.setAttribute("aria-busy", "true");
     handle(block, fields, file, status, () => mine === latest).finally(() => {
       if (mine === latest) block.removeAttribute("aria-busy");
@@ -192,7 +214,7 @@ export function attachPhotoReader(block, fields) {
     input.value = "";
     block.removeAttribute("aria-busy");
     clearChecks(fields);
-    sayInStatus(status, "");
+    sayInStatus(status, "", block);
     block.hidden = true;
   };
 }

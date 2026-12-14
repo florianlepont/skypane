@@ -80,11 +80,11 @@ MESSAGES = {
         "Prenez la photo bien de face, tout l’écran visible. Elle reste sur cet appareil et "
         "n’est jamais envoyée.",
     "frame_calibration.photo_choose": "Choisir une photo…",
+    "frame_calibration.photo_title_read": "Rempli d’après la photo",
+    "frame_calibration.photo_title_refused": "Photo non lue",
     "frame_calibration.photo_proposed":
-        "Lecture proposée d’après la photo, une aide seulement\u00a0: vérifiez chaque nombre sur "
-        "les règles avant d’enregistrer.",
-    "frame_calibration.photo_check_side":
-        "Vérifiez celui-ci sur les règles\u00a0: la photo était difficile à lire de ce côté.",
+        "Vérifiez chaque nombre sur les règles avant d’enregistrer.",
+    "frame_calibration.photo_check_side": "À vérifier",
     "frame_calibration.photo_marks":
         "Les quatre repères carrés n’ont pas été trouvés\u00a0: affichez l’écran de calibrage "
         "et photographiez tout l’écran.",
