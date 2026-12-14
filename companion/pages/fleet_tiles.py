@@ -108,11 +108,14 @@ def tiles_section_html(frame_id, tiles, firmware):
     from companion import health_rows
     battery = view_href(frame_id, VIEW_BATTERY)
     versions = view_href(frame_id, VIEW_VERSIONS)
+    headline = escape_html(i18n.t(firmware.headline))
+    version = '<span class="mono">%s</span>' % escape_html(firmware.version)
+    firmware_cell = _tile(
+        versions, _TONE_STATES.get(firmware.tone, "off"), "icon-nav-update",
+        i18n.t(_FIRMWARE), version if firmware.version else headline,
+        headline if firmware.version else "", wide=True)
     if tiles is None:
-        # A frame that never checked in has nothing to show but that fact: its battery, flight
-        # data and software tiles would be empty.
-        return _state_section_html(_tile(
-            None, "off", "icon-info", i18n.t(_LABEL_CONNECTION), escape_html(i18n.t(_NEVER)), ""))
+        return _state_section_html(_never_checked_in_cells(firmware_cell, firmware))
     conn, batt, flight = tiles.connection, tiles.battery, tiles.pipeline
     cells = (
         _tile(None, conn.state, health_rows.STATE_ICON_IDS[
@@ -124,13 +127,18 @@ def tiles_section_html(frame_id, tiles, firmware):
               _spark_html(tiles.battery_curve)),
         _tile(None, flight.state, "icon-server", i18n.t(_LABEL_FLIGHT_DATA),
               escape_html(flight.verdict), flight.age_html, wide=True))
-    headline = escape_html(i18n.t(firmware.headline))
-    version = '<span class="mono">%s</span>' % escape_html(firmware.version)
-    firmware_cell = _tile(
-        versions, _TONE_STATES.get(firmware.tone, "off"), "icon-nav-update",
-        i18n.t(_FIRMWARE), version if firmware.version else headline,
-        headline if firmware.version else "", wide=True)
     return _state_section_html("".join(cells) + firmware_cell)
+
+
+def _never_checked_in_cells(firmware_cell, firmware):
+    """The State tiles of a frame that never checked in: Last contact says Never, and the
+    battery and flight data tiles, which would be empty, are left out; the software tile
+    stays unless all it would say is that no version was reported."""
+    from companion.pages import update_page
+    silent = not firmware.version and firmware.headline == update_page.NO_VERSION_REPORTED_TEXT
+    return _tile(
+        None, "off", "icon-info", i18n.t(_LABEL_CONNECTION), escape_html(i18n.t(_NEVER)), ""
+    ) + ("" if silent else firmware_cell)
 
 
 def _state_section_html(cells_html):

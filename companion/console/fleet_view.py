@@ -260,16 +260,19 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             ctx, device.hardware_type, device=device)
         settings_html = config_page.render(
             ctx, scope=config_page.SCOPE_DEVICE, embedded=True)
+        # A frame that never checked in nor reported a version has no network to change and no
+        # history to delete.
+        contacted = tiles is not None or bool(firmware.version)
         # Support information (Identity, Diagnostics) comes last, in the markup too, so the
         # keyboard order is the order on screen.
         blocks = (
             fleet_tiles.tiles_section_html(device.id, tiles, firmware)
             + _tiles_block(
                 _SETTINGS_HEADING,
-                settings_html + _wifi_row_html(ctx, device, view, tiles is not None),
+                settings_html + _wifi_row_html(ctx, device, view, contacted),
                 " fleet-block--settings", "settings")
             + _access_block(device, view.access, view)
-            + _options_block(ctx, device, view, tiles is not None)
+            + _options_block(ctx, device, view, contacted)
             + _ids_block(device, view)
             + _block(
                 _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
