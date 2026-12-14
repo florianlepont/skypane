@@ -2132,14 +2132,25 @@ wake statistics are read after the update.
 
 ### Live frame, over the air
 
+The wall frame is an EE02 13.3-inch board. The owner promoted `fw-v1.2.6` on
+2026-12-14 and the frame updated itself at its next wake.
+
 | Step | Result |
 |------|--------|
-| Update, wake statistics before and after | not run |
+| Update over the air | done: the first wake on `fw-v1.2.6` follows the last one on `fw-v1.2.3` with no gap in the wake count; its boot reason is "other", then every wake is back to the normal deep-sleep boot |
+| Diagnostic page after the update | no restart, no failed wake, no Wi-Fi disconnection, no display fault |
+| Battery voltage after the update | 3854 to 3862 mV over the first readings, no drift |
+| Two redraws after the update | 36.8 s and 35.8 s, outcome ok |
+| Mean awake time, `fw-v1.2.2` against `fw-v1.2.3` | short wake 1472 ms and 1471 ms, redraw wake 37.8 s and 37.1 s |
+| Mean awake time on `fw-v1.2.6` | not concluded: two redraw wakes, no short wake read yet |
 
 ### Not verified on a prepared frame
 
-- Any EE02 board: none was available, so the 13.3-inch probe and the EE02
-  constants are host-tested only.
+- The self-test result on the EE02 wall frame: it only prints on the serial
+  console, which was not attached when the frame updated. The 13.3-inch probe
+  and the EE02 constants are host-tested only.
+- The awake time of the short wake on `fw-v1.2.6`, to compare with about
+  1471 ms once enough wakes exist.
 - That the display picture is right: the check reads only the panel's answer on
   the busy line, and a change of wiring or pull resistors would change it.
 - A silent second boot on the console (the port was not capturable).
