@@ -214,7 +214,7 @@ GUARDED = ("delete-history", "reactivate", "leave", "remove-frame", "delete-user
 SENTENCE_BREAK = re.compile(r"[.!?…]\s+\S")
 # The frame options' dialogs have no sentence and no disclosure: the title is the question and
 # a bordered box lists what is erased and what is kept.
-COMPACT = ("delete-history",)
+COMPACT = ("delete-history", "reassign")
 
 
 @pytest.fixture

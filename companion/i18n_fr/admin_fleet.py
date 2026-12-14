@@ -47,7 +47,6 @@ MESSAGES = {
     "admin_fleet.new_owner": "Nouveau propriétaire",
     "admin_fleet.reassign_frame_title": "Réattribuer «\u00a0%s\u00a0»\u00a0?",
     "admin_fleet.cancel": "Annuler",
-    "admin_fleet.reassign_choose_owner_hint": "Choisissez un propriétaire pour continuer.",
     "admin_fleet.reassign_co_managers_lose_access":
         "Les cogestionnaires perdent l’accès à ce cadre.",
     "admin_fleet.reassign_aria": "Réattribuer %s à un autre propriétaire",
@@ -55,7 +54,6 @@ MESSAGES = {
         "Ses réglages et son historique sont effacés.",
     "admin_fleet.reactivate_it_returns_to_pairing":
         "Il repasse en association et affiche un nouveau code.",
-    "admin_fleet.reassign_only_the_owner_changes": "Seul le propriétaire change.",
     "admin_fleet.reassign_settings_history_and_gallery_are_kept":
         "Les réglages, l’historique et la galerie sont conservés.",
     "admin_fleet.pair_owner": "Propriétaire",

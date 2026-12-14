@@ -308,17 +308,15 @@ def test_the_reassign_confirm_waits_for_an_owner_and_lists_two_effects(
         dialog = page.locator("#dlg-reassign-%s" % _slug(seed.owned_id))
         page.wait_for_function("d => d.open", arg=dialog.element_handle(), timeout=10000)
         submit = dialog.locator("button[type=submit]")
-        hint = dialog.locator("[data-gate-hint]")
-        assert submit.is_disabled() and hint.is_visible()
+        assert submit.is_disabled()
         assert submit.get_attribute("aria-disabled") == "true"
-        # Two effects in the disclosure; the Console's boxed copy of the same two (hidden here)
-        # makes four in the markup.
-        assert dialog.locator(".modal__effects li").count() == 4
-        assert dialog.locator(".modal__effects:visible li").count() in (0, 2)
+        # No sentence, no hint and no disclosure: the two effects are listed at once.
+        assert dialog.locator(".modal__intro, .modal__more, [data-gate-hint]").count() == 0
+        assert dialog.locator(".modal__effects li:visible").count() == 2
         dialog.locator("select").select_option(index=1)
-        assert submit.is_enabled() and not hint.is_visible()
+        assert submit.is_enabled()
         dialog.locator("select").select_option(index=0)
-        assert submit.is_disabled() and hint.is_visible()
+        assert submit.is_disabled()
         dialog.locator("a.modal__dismiss").click()
         assert _device(server, seed.owned_id)["owner_user_id"] == seed.owner_id
     finally:

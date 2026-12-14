@@ -915,19 +915,16 @@ def _attempts_row(facts):
 
 
 def frame_facts_html(facts):
-    """What one frame's own Versions view says about that frame: its installed
-    version, how its last installation ended and the attempts it used on the
-    release it is due for. `facts` is `firmware_frames.frame_update_for`; a
-    frame with nothing to report (no version, no result, no attempts) gets
-    nothing."""
-    running = facts.get("running_version")
-    if not (running or facts.get("last_result") or facts.get("attempts_used")):
+    """What one frame's own Versions view adds about that frame: only when its last installation
+    failed or was rolled back, or it has used attempts on the release it is due for, how that
+    went. The installed version and a successful installation are already the page's first card
+    and its Versions list, so a frame whose updates went well gets nothing. `facts` is
+    `firmware_frames.frame_update_for`."""
+    result = facts.get("last_result")
+    went_wrong = bool(result) and result["kind"] in _RESULT_SENTENCES
+    if not (went_wrong or facts.get("attempts_used")):
         return ""
-    installed = (
-        '<span class="mono">%s</span>' % escape_html(running) if running
-        else escaped_message(_NOT_REPORTED))
-    rows = ui_groups.row(i18n.t(_ROW_INSTALLED), value_html=installed)
-    rows += _last_result_row(facts) + _attempts_row(facts)
+    rows = (_last_result_row(facts) if result else "") + _attempts_row(facts)
     return ui_groups.group(rows, i18n.t(_THIS_FRAME), "frame-facts-label", "frame-facts")
 
 

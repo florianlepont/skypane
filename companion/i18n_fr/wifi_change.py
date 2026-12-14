@@ -29,6 +29,10 @@ MESSAGES = {
         "Demandé par %s à %s · écran de configuration vers %s.",
     "wifi_change.console_pending":
         "Demandé par %s à %s · écran de configuration à la prochaine connexion.",
+    "wifi_change.setup_title": "En attente du cadre",
+    "wifi_change.setup_detail":
+        "L’écran de configuration est ouvert sur le cadre. En attente de sa reconnexion.",
+    "wifi_change.back_detail": "Reconnecté à un réseau à %s.",
     "wifi_change.console_aria": "Changer de Wi-Fi\u00a0: %s",
     "wifi_change.console_cancel_aria": "Annuler la demande de changement de Wi-Fi\u00a0: %s",
 }

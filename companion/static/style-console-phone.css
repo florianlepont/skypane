@@ -1095,6 +1095,38 @@
   .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select) {
     display: block;
   }
+
+  /* The whole row opens the list: the list lies over the row, out of sight, and its choice is
+   * drawn as text before the chevron. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug) {
+    position: relative;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug) .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select) {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    opacity: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug) .fleet-tile__shown {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: var(--console-field-touch-size);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:has(.fleet-tile__ui > select:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
 }
 
 /* Battery on a phone: the big figure and its bar, then one line "state · voltage · age"; the
@@ -1386,6 +1418,12 @@
     text-overflow: ellipsis;
   }
 
+  .dashboard-shell--console .console-compact-head__back > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .dashboard-shell--console .console-compact-head__back::before {
     content: "";
     flex: none;
@@ -1432,5 +1470,31 @@
   .dashboard-shell--console .console-compact-head,
   .dashboard-shell--console .console-compact-head.is-shown {
     transition: none;
+  }
+}
+
+/* Change Wi-Fi while it waits for the frame: the turning ring at the right of the row, and
+ * Cancel the request as a line of its own under the text, in the error colour. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console .fleet-frame .wifi-change-option[data-wifi-wait] {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-shell--console .fleet-frame .wifi-change-option[data-wifi-wait] > .fleet-option__form {
+    flex: 1 1 100%;
+    margin: 0;
+    padding-inline-start: calc(14px + var(--space-md));
+  }
+
+  .dashboard-shell--console .fleet-frame .wifi-change-option .fleet-option__button--cancel {
+    width: auto;
+    min-height: var(--console-hit);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-status-error);
+    font-size: var(--console-text-size);
+    font-weight: var(--weight-semibold);
+    text-align: start;
   }
 }

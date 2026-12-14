@@ -35,6 +35,11 @@ FLASH_REQUESTED_TEXT = i18n.msg(
 STATE_READY = "ready"
 STATE_PENDING = "pending"
 STATE_UNSUPPORTED = "unsupported"
+STATE_SETUP = "setup"
+
+# Marks a row that waits for the frame; `fleet-anchors.js` refreshes such a row until
+# the wait is over.
+WAIT_ATTR = "data-wifi-wait"
 
 _GROUP = i18n.msg("wifi_change.group", "Wi-Fi")
 _ROW = i18n.msg("wifi_change.row", "Change Wi-Fi")
@@ -62,6 +67,11 @@ _CONSOLE_PENDING_AT = i18n.msg(
     "Requested by %s at %s · setup screen around %s.")
 _CONSOLE_PENDING = i18n.msg(
     "wifi_change.console_pending", "Requested by %s at %s · setup screen at the next check-in.")
+_SETUP_TITLE = i18n.msg("wifi_change.setup_title", "Waiting for the frame")
+_SETUP = i18n.msg(
+    "wifi_change.setup_detail",
+    "The setup screen is open on the frame. Waiting for it to come back on a network.")
+_BACK = i18n.msg("wifi_change.back_detail", "Back on a network at %s.")
 _CONSOLE_ARIA = i18n.msg("wifi_change.console_aria", "Change Wi-Fi: %s")
 _CONSOLE_CANCEL_ARIA = i18n.msg(
     "wifi_change.console_cancel_aria", "Cancel the request to change Wi-Fi: %s")
@@ -71,12 +81,15 @@ class View(NamedTuple):
     """One frame's Change Wi-Fi state for the page: `state` is one of the
     STATE_ values, `next_clock` the local time of the frame's next
     check-in ("" when unknown), and for a pending request who asked
-    (`requested_by`, "" when unknown) and when (`requested_clock`)."""
+    (`requested_by`, "" when unknown) and when (`requested_clock`). `back_clock` is
+    the local time a frame came back on a network after its last setup screen, ""
+    when that is not recent."""
     device_id: str
     state: str
     next_clock: str = ""
     requested_by: str = ""
     requested_clock: str = ""
+    back_clock: str = ""
 
 
 def action_path(device_id, route):
@@ -104,6 +117,16 @@ def _ready_row(view):
         view, ROUTE, button, "wifi-change__form")
 
 
+def _wait_mark():
+    return '<span class="wifi-wait" aria-hidden="true"></span>'
+
+
+def _setup_row():
+    return ui_groups.row(
+        i18n.t(_SETUP_TITLE), detail=i18n.t(_SETUP), value_html=_wait_mark(),
+        extra_class="wifi-change__status", attrs=WAIT_ATTR)
+
+
 def _pending_rows(view):
     detail = (
         i18n.t(_PENDING_AT) % view.next_clock if view.next_clock else i18n.t(_PENDING))
@@ -121,6 +144,8 @@ def group_html(view):
         return ""
     if view.state == STATE_PENDING:
         rows = _pending_rows(view)
+    elif view.state == STATE_SETUP:
+        rows = _setup_row()
     elif view.state == STATE_READY:
         rows = _ready_row(view)
     else:
@@ -139,6 +164,10 @@ def _console_detail(view):
         return i18n.t(_CONSOLE_PENDING) % (who, view.requested_clock)
     if view.state == STATE_UNSUPPORTED:
         return i18n.t(_UNSUPPORTED)
+    if view.state == STATE_SETUP:
+        return i18n.t(_SETUP)
+    if view.back_clock:
+        return i18n.t(_BACK) % view.back_clock
     if view.next_clock:
         return i18n.t(_CONSOLE_DESC_AT) % view.next_clock
     return i18n.t(_CONSOLE_DESC)
@@ -149,7 +178,10 @@ def console_row_html(view, frame_name):
     if view is None:
         return ""
     aria = _esc(i18n.t(_CONSOLE_ARIA) % frame_name)
-    if view.state == STATE_PENDING:
+    waiting = view.state in (STATE_PENDING, STATE_SETUP)
+    if view.state == STATE_SETUP:
+        control = ""
+    elif view.state == STATE_PENDING:
         control = _form(
             view, CANCEL_ROUTE,
             '<button class="fleet-option__button fleet-option__button--cancel" aria-label="%s">'
@@ -166,8 +198,9 @@ def console_row_html(view, frame_name):
         control = '<button class="fleet-option__button" disabled aria-label="%s">%s</button>' % (
             aria, _esc(i18n.t(_ROW)))
     return (
-        '<li class="row fleet-option wifi-change-option">%s<div class="row__main">'
+        '<li class="row fleet-option wifi-change-option"%s>%s<div class="row__main">'
         '<span class="row__text"><span class="row__label">%s</span>'
-        '<span class="row__detail">%s</span></span></div>%s</li>' % (
+        '<span class="row__detail">%s</span></span></div>%s%s</li>' % (
+            " " + WAIT_ATTR if waiting else "",
             console_only.row_icon_html("icon-radio"), _esc(i18n.t(_ROW)),
-            _esc(_console_detail(view)), control))
+            _esc(_console_detail(view)), _wait_mark() if waiting else "", control))

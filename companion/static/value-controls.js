@@ -927,6 +927,7 @@
   // sends after its own write finds the value already correct.
   function repaintAll() {
     syncAll();
+    syncShownValues();
     var wrappers = document.querySelectorAll("[" + WRAPPER_ATTR + "]");
     for (var i = 0; i < wrappers.length; i++) {
       var bounds = boundsFor(wrappers[i]);
@@ -998,6 +999,21 @@
     }
   }
   hideNormalisedTimeTwinsIfUnambiguously24Hour();
+
+  // A phone draws each setting list's choice as plain text ([data-shown-value]) beside the
+  // list, which lies invisibly over its whole row; this copies the list's current choice there.
+  // Registered last, so it runs after the handlers above have moved the lists.
+  function syncShownValues() {
+    var shown = document.querySelectorAll("[data-shown-value]");
+    for (var i = 0; i < shown.length; i++) {
+      var list = shown[i].parentNode.querySelector("select");
+      if (list && list.selectedIndex >= 0) {
+        shown[i].textContent = list.options[list.selectedIndex].text;
+      }
+    }
+  }
+  document.addEventListener("change", syncShownValues);
+  document.addEventListener("input", syncShownValues);
 
   // Exposes repaintAll() as a callable entry point: dirty-state.js's
   // Cancel handler calls it after a native reset event has restored
