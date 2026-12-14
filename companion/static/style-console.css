@@ -946,8 +946,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__text > :is(.fleet-tile__value, .fleet-tile__meta),
   .dashboard-shell--console .fleet-frame .fleet-tile--switch .fleet-tile__text > .fleet-tile__meta,
-  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__hint,
-  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-presets {
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__hint {
     display: none;
   }
 

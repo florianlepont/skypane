@@ -301,12 +301,6 @@ button.row-menu__item:hover {
   background: var(--color-control-wash);
   box-shadow: none;
 }
-@media (min-width: 70rem) {
-
-  .airlines-table tbody {
-    display: table-row-group;
-  }
-}
 
 
 /* The glass rule above outranks the cards' own hover shadow: give it back. */

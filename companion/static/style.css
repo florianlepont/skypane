@@ -2182,11 +2182,6 @@ select.visually-hidden {
   transform: rotate(45deg);
 }
 
-.fleet-block {
-  min-width: 0;
-  margin-bottom: 0;
-}
-
 .fleet-group .page-section,
 .fleet-group .theme-status,
 .fleet-group .data-card,
@@ -2988,11 +2983,6 @@ table.data-table--readings {
 .data-table td {
   padding: 13px var(--space-md);
   border-bottom: 1px solid var(--glass-hairline);
-}
-
-/* The users phone cards: the solid glass base outside @supports. */
-.users-row {
-  background: var(--glass-solid);
 }
 
 /* The audit log: one glass group of compact event rows (when, who, action,
@@ -7005,13 +6995,6 @@ button.row-menu__item {
   display: block;
 }
 
-.airline-group {
-  margin-bottom: var(--space-md);
-  background: var(--glass-solid);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-}
-
 .row-menu__sep {
   margin: var(--space-xs) 0;
   border: 0;
@@ -7029,12 +7012,6 @@ button.row-menu__item {
     border-radius: var(--radius-card);
   }
 
-  .airline-group {
-    margin: 0;
-    background: none;
-    border: 0;
-    border-radius: 0;
-  }
 }
 
 @media (min-width: 960px) {
@@ -7102,7 +7079,6 @@ button.row-menu__item {
 .dashboard-main[data-page-open] .fleet-frame > .fleet-head,
 .dashboard-main[data-page-open] .fleet-split__main > .fleet-head,
 .dashboard-main[data-page-open] .fleet-split__main > .fleet-empty,
-.dashboard-main[data-page-open] .fleet-frame > .fleet-anchors,
 .dashboard-main[data-page-open] .fleet-tiles--system:not(.components-state__sample .fleet-tiles--system) {
   animation:
     skypane-reveal var(--motion-enter) steps(12, end) backwards,
@@ -7469,13 +7445,11 @@ button.row-menu__item {
   .page-section,
   .battery-trend-section,
   .health-rows,
-  .airline-group,
   .stat-tile,
   .airline-card,
   .collection-card,
   .place-card,
   .users-table,
-  .users-row,
   .audit-cards,
   .toast--docked,
   .dashboard-main > .data-table-wrap,
@@ -7535,13 +7509,6 @@ button.row-menu__item {
   }
 
   /* The airline editor's table is a table only on a wide screen. */
-  @media (min-width: 70rem) {
-    .airlines-table {
-      background: var(--glass-bg);
-      border-color: var(--glass-border);
-      box-shadow: var(--shadow-glass);
-    }
-  }
 }
 @media (max-width: 959.98px) {
   .group {

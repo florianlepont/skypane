@@ -226,7 +226,7 @@ def test_overlays_tables_and_empty_states_take_the_glass_inside_the_support_bloc
     rules = css_rules(served_css)
     glass = {sel for rule in rules if dict(rule.declarations).get("background") == "var(--glass-bg)"
              for sel in rule.selectors}
-    for selector in (".airlines-table", ".dashboard-main > .empty-state"):
+    for selector in (".dashboard-main > .data-table-wrap", ".dashboard-main > .empty-state"):
         assert selector in glass, selector
     # The save bar floats over anything (the Location map included): opaque, never glass.
     assert ".dirty-bar" not in glass

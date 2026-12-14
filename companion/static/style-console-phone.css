@@ -171,14 +171,6 @@
     background-image: none;
   }
 
-  /* The phone anchors and the strip that fills the gap above them are the flat page colour, not
-   * a slice of the sky. */
-  .dashboard-shell--console .fleet-anchors,
-  .dashboard-shell--console .fleet-anchors::before {
-    background-color: var(--console-page);
-    background-image: none;
-  }
-
   /* A field is 44px tall with 16px text: smaller text makes a phone browser zoom the page when
    * the field takes focus. */
   .dashboard-shell.dashboard-shell--console input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]):not([type="file"], [type="color"], [type="submit"], [type="button"], [type="image"]),
@@ -187,12 +179,8 @@
     font-size: var(--console-field-touch-size);
   }
 
-  /* The frame page is stacked sections: the section anchors are gone (the page is read top to
-   * bottom) and every row is 44px tall, the hit area itself. */
-  .dashboard-shell--console .fleet-anchors {
-    display: none;
-  }
-
+  /* The frame page is stacked sections, read top to bottom; every row is 44px tall, the hit area
+   * itself. */
   .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy) .group > .row,
   .dashboard-shell--console :is(.fleet-frame, .fleet-other, .fleet-versions, .release-policy) .group .row .row__main {
     min-height: var(--console-hit);

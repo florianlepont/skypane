@@ -1244,17 +1244,14 @@ def test_the_error_block_attaches_to_the_minutes_input():
 
 
 def test_the_wake_controls_that_need_a_script_sit_inside_the_gate():
-    """the step buttons and the shortcut row only work with a script, so they carry the
-    script gate; the number field, the hidden seconds field, the readout and the hint do not;
-    nothing on the tile is a live region, and the shortcut matching the value is pressed"""
+    """the step buttons only work with a script, so they carry the script gate; the number
+    field, the hidden seconds field, the readout and the hint do not; nothing on the tile is a
+    live region, and there is no row of preset shortcuts"""
     markup = config_page.wake_interval_group(900, default_interval_s=900)
     gate = layout.JS_GATE_CLASS
     for tag_match in re.finditer(r'<button[^>]*data-minutes-step[^>]*>', markup):
         assert gate in tag_match.group(0), tag_match.group(0)
-    shortcuts = re.search(r'<span class="[^"]*fleet-presets[^"]*"[^>]*>', markup).group(0)
-    assert gate in shortcuts
-    assert 'data-minutes-preset="15" aria-pressed="true"' in markup
-    assert 'data-minutes-preset="5" aria-pressed="false"' in markup
+    assert "fleet-presets" not in markup and "data-minutes-preset" not in markup
     assert re.search(r'<input type="number"[^>]*>', markup).group(0).count(gate) == 0
     for banned in ("aria-live", 'role="status"'):
         assert banned not in markup, "the wake-interval tile carries %r" % banned

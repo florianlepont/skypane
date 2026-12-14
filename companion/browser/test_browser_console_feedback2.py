@@ -203,7 +203,7 @@ _SETTINGS = """() => [...document.querySelectorAll('#fleet-section-settings .fle
           brief: box(tile.querySelector('.fleet-tile__brief')),
           controls, ui: box(ui), tile: {left: t.left, right: t.right, height: t.height},
           readout: box(tile.querySelector('[data-minutes-readout]')),
-          presets: box(tile.querySelector('.fleet-presets')), hint: box(tile.querySelector('.fleet-tile__hint'))};
+          hint: box(tile.querySelector('.fleet-tile__hint'))};
 })"""
 
 
@@ -237,8 +237,7 @@ def test_each_setting_is_one_line_with_its_description_in_the_middle(
 
 def test_the_wake_interval_stays_reachable_without_the_preset_strip(new_context, rig):
     with console_page(new_context, rig.server, _frame(rig), WIDE) as page:
-        row = page.evaluate(_SETTINGS)[0]
-        assert row["presets"] is None, row
+        assert page.locator("[data-minutes-preset]").count() == 0
         field = page.locator("#wake-interval-m")
         assert field.get_attribute("min") == "1" and field.get_attribute("max") == "60"
         for minutes in ("15", "30", "60"):

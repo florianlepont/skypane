@@ -98,11 +98,11 @@ def test_the_two_tiles_are_stacked_whole_and_drawn_alike(
         # The image refresh is the next block under the wake interval and does not overlap it.
         assert image["y"] >= wake["y"] + wake["height"] - 0.5, (wake, image)
         assert abs(image["x"] - wake["x"]) <= 0.5 and abs(image["width"] - wake["width"]) <= 0.5
-        for tile, controls in ((WAKE_TILE, ("#wake-interval-m", ".fleet-presets")),
+        for tile, controls in ((WAKE_TILE, ("#wake-interval-m",)),
                                (IMAGE_TILE, (SELECT, "#redraw-period-hint"))):
             outer = _box(page, tile)
             for target in controls:
-                # The Console's one-line rows hide the preset strip and the cost sentence.
+                # The Console's one-line rows hide the cost sentence.
                 if page.locator(tile + " " + target).is_hidden():
                     continue
                 box = _box(page, tile + " " + target)
@@ -129,9 +129,9 @@ def test_the_wake_tile_no_longer_holds_the_image_refresh_controls(
     try:
         assert page.locator(WAKE_TILE + " label[for='redraw-period']").count() == 0
         assert page.locator(WAKE_TILE + " select").count() == 0
-        # The wake tile keeps its stepper, its shortcuts and its range sentence.
+        # The wake tile keeps its stepper and its range sentence, with no preset shortcuts.
         assert page.locator(WAKE_TILE + " .fleet-stepper").count() == 1
-        assert page.locator(WAKE_TILE + " .fleet-presets").count() == 1
+        assert page.locator(WAKE_TILE + " .fleet-presets").count() == 0
         assert _plain(page.locator(WAKE_TILE + " #wake-interval-hint").inner_text()).startswith(
             "1 to 60 min")
     finally:

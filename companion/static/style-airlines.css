@@ -394,13 +394,6 @@ table.airlines-table {
     z-index: 2;
   }
 
-  table.airlines-table {
-    background: var(--glass-solid);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-card);
-  }
-
   /* The last card's bottom margin collapses out of the block-level group; a
    * flow root keeps it inside, so the space under the last card is the gap
    * between cards. */
@@ -423,14 +416,6 @@ table.airlines-table {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
   text-align: left;
   white-space: nowrap;
-}
-
-.airlines-table .airline-group {
-  margin: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
 }
 
 .airlines-table .airline-group:not([hidden]) ~ .airline-group:not([hidden]) {
@@ -775,16 +760,6 @@ table.airlines-table {
 .airlines-cell--art .airlines-thumb {
   width: 84px;
   vertical-align: middle;
-}
-
-.airlines-expand {
-  flex: none;
-  width: 44px;
-}
-
-.airlines-expand--none {
-  display: block;
-  height: 44px;
 }
 
 .airlines-expand > summary {
@@ -1145,8 +1120,6 @@ dialog.modal .airlines-remove {
 /* A filter that hid every row hides the section with its title;
 
 /* A header with a menu keeps it beside the name; the state goes under both. */
-@media (max-width: 40rem) {
-}
 
 @media (max-width: 29rem) {
 
@@ -1206,10 +1179,6 @@ dialog.modal .airlines-remove {
   font-size: var(--font-label-size);
 }
 
-.airlines-menu__form {
-  margin: 0;
-}
-
 /* The outcome sentence above a menu item that deletes something. */
 .airlines-menu__note {
   margin: 0;
@@ -1217,37 +1186,13 @@ dialog.modal .airlines-remove {
 }
 @media (min-width: 70rem) {
 
-  .airlines-table thead {
-    display: table-header-group;
-  }
-
   .airlines-table--gaps,
   .airlines-table--gaps tbody {
     display: block;
   }
 
-  .airlines-row {
-    display: table-row;
-    min-height: 0;
-    padding: 0;
-  }
-
-  .airlines-row--gap {
-    display: block;
-  }
-
-  .airlines-row > .airlines-cell--prefixes,
-  .airlines-row > .airlines-cell--views,
-  .airlines-row > .airlines-cell--seen {
-    display: table-cell;
-  }
-
   .airlines-meta {
     display: none;
-  }
-
-  .airlines-row > .airlines-cell--art {
-    display: table-cell;
   }
 
   .airlines-subrow {
@@ -1271,25 +1216,6 @@ dialog.modal .airlines-remove {
     display: table-cell;
     padding: var(--space-sm) var(--space-md) var(--space-xs) calc(44px + var(--space-md));
     background: var(--color-secondary);
-  }
-
-  .airlines-cell {
-    display: table-cell;
-    vertical-align: middle;
-    height: 56px;
-    padding: var(--space-sm) var(--space-md);
-    border-bottom: 1px solid var(--glass-hairline);
-  }
-
-  .airlines-cell--resolve {
-    display: block;
-    height: auto;
-    padding: 0;
-    border: 0;
-  }
-
-  .airline-group:last-of-type > .airlines-row:last-child > .airlines-cell {
-    border-bottom: 0;
   }
 
   /* The row's own chevron is the narrow first column's; the summary is the
@@ -1323,14 +1249,6 @@ dialog.modal .airlines-remove {
     z-index: auto;
   }
 
-  .airlines-cell--prefixes {
-    font-size: var(--font-caption-size);
-  }
-
-  .airlines-deftype {
-    font-size: var(--font-caption-size);
-  }
-
   .airlines-namebox {
     flex-wrap: nowrap;
   }
@@ -1338,13 +1256,6 @@ dialog.modal .airlines-remove {
   .airlines-name--fixed {
     flex: 1 1 auto;
     padding-inline: var(--space-sm);
-  }
-
-  /* A type row keeps its empty prefixes and action cells: dropping either
-   * would pull the following cells one column to the left. */
-  .airlines-act {
-    padding: 0 var(--space-12);
-    font-size: var(--font-caption-size);
   }
 
   .airlines-cell--act:empty,
@@ -1455,30 +1366,6 @@ dialog.modal .airlines-remove {
     white-space: nowrap;
   }
 
-  .airlines-col {
-    display: table-cell;
-    vertical-align: middle;
-    padding: var(--space-sm) var(--space-md);
-    border-bottom: 1px solid var(--glass-hairline);
-    background: var(--color-secondary);
-    font-size: var(--font-caption-size);
-    font-weight: var(--weight-semibold);
-    text-transform: none;
-    text-align: left;
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  /* The table's caption and the "..." menus sit outside the table's box, so the
-   * card's corners are cut on the corner cells instead of by an overflow clip:
-   * the tinted header and the last row follow the card's rounded corners. */
-  .airlines-table thead .airlines-col:first-child {
-    border-top-left-radius: calc(var(--radius-card) - 1px);
-  }
-
-  .airlines-table thead .airlines-col:last-child {
-    border-top-right-radius: calc(var(--radius-card) - 1px);
-  }
-
   .airlines-table .airline-group:last-of-type:not(:has(details.airlines-expand[open]))
       > .airlines-row > :is(td, th):first-child,
   .airlines-table .airline-group:last-of-type:has(details.airlines-expand[open])
@@ -1493,12 +1380,6 @@ dialog.modal .airlines-remove {
     border-bottom-right-radius: calc(var(--radius-card) - 1px);
   }
 
-  .airlines-col--name { width: 34%; }
-  .airlines-col--prefixes { width: 8%; }
-  .airlines-col--art { width: 17%; }
-  .airlines-col--views { width: 10%; }
-  .airlines-col--seen { width: 23%; }
-  .airlines-col--menu { width: 72px; }
 }
 
 /* Airline card unlock: a card the script plays once gets a glint layer and
@@ -1542,12 +1423,6 @@ dialog.modal .airlines-remove {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
-}
-
-.upload-type-row__label {
-  margin: 0;
-  font-size: var(--font-label-size);
-  font-weight: var(--weight-semibold);
 }
 
 .upload-type-row .upload-type:not([hidden]) {
@@ -1610,11 +1485,6 @@ dialog.modal .airlines-remove {
   padding: 0;
   color: var(--color-text);
   border-color: color-mix(in srgb, var(--color-text) 22%, transparent);
-}
-
-.airlines-act--icon > svg {
-  width: 20px;
-  height: 20px;
 }
 
 .airlines-act--icon:hover {

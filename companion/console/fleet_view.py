@@ -130,22 +130,6 @@ def section_focus(query):
     return SECTION_ACCESS if query.get("access") else ""
 
 
-def anchors_html():
-    """The State / Settings / Access / Diagnostics anchors (a phone only, by the
-    stylesheet): in-page links to the four sections, the first marked current; a
-    script marks the section in view as the page scrolls."""
-    labels = (
-        (SECTION_STATE, _STATE_HEADING), (SECTION_SETTINGS, _SETTINGS_HEADING),
-        (SECTION_ACCESS, _ACCESS_HEADING), (SECTION_DIAGNOSTICS, _DIAG_HEADING))
-    links = "".join(
-        '<a class="fleet-anchor" href="#%s%s"%s>%s</a>' % (
-            fleet_tiles.SECTION_ID_PREFIX, key,
-            ' aria-current="true"' if key == SECTION_STATE else "", _t(label))
-        for key, label in labels)
-    return '<nav class="fleet-anchors" aria-label="%s" data-fleet-anchors>%s</nav>' % (
-        _t(_SECTIONS_LABEL), links)
-
-
 def _block(heading_msg, items_html, extra_class="", slug="", heading=""):
     """One block of the selected frame as a grouped list: the section label
     above one glass group. `items_html` is a run of `<li>` items (value rows
@@ -286,7 +270,7 @@ def frame_html(ctx, device, view, header_html="", focus=""):
                 _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
                 " fleet-block--diag", "diagnostics"))
     return (
-        '<div class="fleet-frame">' + header_html + anchors_html()
+        '<div class="fleet-frame">' + header_html
         + '<div class="fleet-blocks"%s>%s</div></div>' % (
             ' data-fleet-focus="%s"' % focus if focus else "", blocks)
         + config_page.docked_dirty_bar_html())

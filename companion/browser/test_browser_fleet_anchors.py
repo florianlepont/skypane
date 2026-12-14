@@ -17,29 +17,13 @@ from companion.browser.test_browser_ux_helpers import (
 pytestmark = pytest.mark.browser
 
 PHONE = {"width": 390, "height": 844}
-LABELS = {
-    "en": ["State", "Settings", "Access", "Diagnostics"],
-    "fr": ["État", "Réglages", "Accès", "Diagnostic"]}
-# The Frame section has no anchor: four anchors, six stacked sections.
+# Six stacked sections, read top to bottom.
 SECTIONS = ("ids", "state", "settings", "access", "options", "diagnostics")
 _SETTLED = animation_settle.SETTLED
 _PROBE = """() => {
-  const nav = document.querySelector('nav.fleet-anchors');
   const shown = (el) => el.getClientRects().length > 0;
   return {
-    nav: shown(nav),
-    overflow: nav.scrollWidth - nav.clientWidth,
-    links: [...nav.querySelectorAll('a')].map((a) => {
-      const r = a.getBoundingClientRect();
-      const style = getComputedStyle(a);
-      const range = document.createRange();
-      range.selectNodeContents(a);
-      const inner = a.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return {text: a.textContent, h: r.height, clipped: a.scrollWidth > a.clientWidth + 0.5,
-              // The word sits inside the pill's padding, on one line.
-              roomy: range.getBoundingClientRect().width <= inner + 0.5 && range.getClientRects().length === 1,
-              current: a.getAttribute('aria-current')};
-    }),
+    nav: document.querySelectorAll('nav.fleet-anchors').length > 0,
     sections: [...document.querySelectorAll('.fleet-blocks > .fleet-block')].filter(shown).map(
       (b) => ({id: b.id.replace('fleet-section-', ''), top: b.getBoundingClientRect().top + scrollY})),
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
