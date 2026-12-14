@@ -7,6 +7,7 @@ tests watch every request the page makes.
 
 The photos are synthetic (`calibration_photo_fixtures`): the repository holds no real photo.
 """
+import base64
 import urllib.parse
 
 import pytest
@@ -129,6 +130,35 @@ def _wait_for_status(page, frame_id, text=None):
 def _save(page, frame_id):
     page.locator("#%s button[type=submit]:not([formaction])" % _dialog_id(frame_id)).first.click()
     page.wait_for_url("**/fleet?frame=" + frame_id + "*")
+
+
+_DROP = """([selector, name, mime, base64]) => {
+  const block = document.querySelector(selector);
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([bytes], name, {type: mime}));
+  const fire = (type) => block.dispatchEvent(
+    new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer: transfer}));
+  fire("dragenter");
+  fire("dragover");
+  const highlighted = block.hasAttribute("data-dragging");
+  fire("drop");
+  return [highlighted, block.hasAttribute("data-dragging")];
+}"""
+
+
+def test_a_photo_dropped_on_the_block_is_read_like_a_chosen_one(new_context, rig):
+    wall = rig.seed.wall_id
+    photo = _good_photo()
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        highlighted, after = page.evaluate(_DROP, [
+            "#%s [data-calibration-photo]" % _dialog_id(wall), "frame.png", photo.mime,
+            base64.b64encode(photo.data).decode("ascii")])
+        assert highlighted is True and after is False
+        text = _wait_for_status(page, wall)
+        assert text.startswith("Filled in from the photo"), text
+        assert _values(page, wall) == EXPECTED
 
 
 def test_a_photo_chosen_in_the_dialog_fills_the_four_fields_and_labels_them_an_aid(
