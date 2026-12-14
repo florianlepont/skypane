@@ -2102,6 +2102,15 @@ prepared frame; on this board the check cannot report that, only a missing
 result. The preparation is not blocked and no audit line is written. The busy
 level and a watchdog reset were not read on the console in this session.
 
+### Display check without the panel flex, after the fix (2026-12-14)
+
+The check now runs the panel contact in its own task and reports a display
+timeout after 3 seconds. On the same EE04 with release `fw-v1.2.6`, the owner
+reported that the test works: with the flex unplugged the page reports the
+display as failed instead of "no self-test result". The reason word shown, the
+delay and the flex-plugged case were reported only as "works", not read value
+by value.
+
 ### Other observations
 
 - On this board step 4 waited for a press of the reset button each time after
@@ -2123,14 +2132,25 @@ wake statistics are read after the update.
 
 ### Live frame, over the air
 
+The wall frame is an EE02 13.3-inch board. The owner promoted `fw-v1.2.6` on
+2026-12-14 and the frame updated itself at its next wake.
+
 | Step | Result |
 |------|--------|
-| Update, wake statistics before and after | not run |
+| Update over the air | done: the first wake on `fw-v1.2.6` follows the last one on `fw-v1.2.3` with no gap in the wake count; its boot reason is "other", then every wake is back to the normal deep-sleep boot |
+| Diagnostic page after the update | no restart, no failed wake, no Wi-Fi disconnection, no display fault |
+| Battery voltage after the update | 3854 to 3862 mV over the first readings, no drift |
+| Two redraws after the update | 36.8 s and 35.8 s, outcome ok |
+| Mean awake time, `fw-v1.2.2` against `fw-v1.2.3` | short wake 1472 ms and 1471 ms, redraw wake 37.8 s and 37.1 s |
+| Mean awake time on `fw-v1.2.6` | not concluded: two redraw wakes, no short wake read yet |
 
 ### Not verified on a prepared frame
 
-- Any EE02 board: none was available, so the 13.3-inch probe and the EE02
-  constants are host-tested only.
+- The self-test result on the EE02 wall frame: it only prints on the serial
+  console, which was not attached when the frame updated. The 13.3-inch probe
+  and the EE02 constants are host-tested only.
+- The awake time of the short wake on `fw-v1.2.6`, to compare with about
+  1471 ms once enough wakes exist.
 - That the display picture is right: the check reads only the panel's answer on
   the busy line, and a change of wiring or pull resistors would change it.
 - A silent second boot on the console (the port was not capturable).
@@ -2139,5 +2159,5 @@ wake statistics are read after the update.
   dropped): the Fleet page still showed "first contact: pending" a few minutes
   after the last preparation, which says nothing either way because the board
   only contacts the server at its next scheduled wake.
-- A display failure with a reason word on the EE04: the board restarts before
-  the check can report.
+- The exact reason word and delay of the display failure on the EE04 (the
+  owner reported only that it works).
