@@ -4724,6 +4724,12 @@ dialog.modal[id^="dlg-frame-window-"] .modal__actions > .calibration-extra {
   border-radius: var(--radius-control);
 }
 
+.calibration-view [data-calibration-photo][data-dragging] {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
 .calibration-view [data-calibration-photo] .modal__field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

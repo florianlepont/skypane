@@ -77,8 +77,8 @@ MESSAGES = {
         "{frame} revient à son écran normal en moins d’une minute.",
     "frame_calibration.photo": "Lire depuis une photo",
     "frame_calibration.photo_hint":
-        "Prenez la photo bien de face, tout l’écran visible. Elle reste sur cet appareil et "
-        "n’est jamais envoyée.",
+        "Prenez la photo bien de face, tout l’écran visible, puis choisissez-la ou déposez-la "
+        "ici. Elle reste sur cet appareil et n’est jamais envoyée.",
     "frame_calibration.photo_choose": "Choisir une photo…",
     "frame_calibration.photo_title_read": "Rempli d’après la photo",
     "frame_calibration.photo_title_refused": "Photo non lue",
