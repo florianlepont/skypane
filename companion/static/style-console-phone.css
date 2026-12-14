@@ -726,3 +726,47 @@
     background: var(--console-zebra);
   }
 }
+
+/* Prepare a frame and Factory reset on a phone: no card around the steps; each step is a section
+ * under a hairline, the open one titled in the sub-heading voice, the stage and check rows of a
+ * write on the zebra tint. Only the drawing changes: the markup and the script are the page's. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console .pair-card {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .pair-card__main {
+    padding: 0;
+  }
+
+  .dashboard-shell--console #prepare .pair-steps {
+    gap: 0;
+  }
+
+  .dashboard-shell--console .prepare-step {
+    padding-block: var(--space-sm);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .prepare-step__content > .pair-step__title {
+    font-family: inherit;
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .prepare-progress progress {
+    height: 6px;
+    border-radius: 3px;
+  }
+
+  .dashboard-shell--console :is(.prepare-stages__item, .prepare-check):nth-child(even) {
+    background: var(--console-zebra);
+  }
+}

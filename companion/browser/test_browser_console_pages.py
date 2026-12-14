@@ -392,6 +392,33 @@ def test_prepare_a_frame_is_flat_with_compact_controls(new_context, rig, viewpor
         assert voice and set(map(tuple, voice)) == {(px(SUBHEADING_PX), "700", "uppercase")}, voice
 
 
+_STEPS_PHONE = """() => {
+  const card = getComputedStyle(document.querySelector('.pair-card'));
+  const steps = [...document.querySelectorAll('.prepare-step')].filter(e => e.getClientRects().length);
+  return {card: [card.borderTopWidth, card.backgroundColor, card.boxShadow],
+          rules: steps.map(e => getComputedStyle(e).borderTopWidth),
+          titles: steps.map(e => e.querySelector('.prepare-step__content > .pair-step__title'))
+            .filter(t => t && t.getClientRects().length).map(t => { const c = getComputedStyle(t);
+              return [c.fontSize, c.fontWeight, c.textTransform]; })};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("path", [PREPARE, "/fleet/reset"], ids=["prepare", "reset"])
+def test_a_phone_draws_the_frame_steps_as_flat_sections(new_context, rig, path, theme):
+    with console_page(new_context, rig.server, path, PHONE, theme=theme) as page:
+        page.wait_for_function(
+            "() => document.getElementById('prepare').dataset.state === 'idle'")
+        probe = page.evaluate(_STEPS_PHONE)
+        # No card: the steps are sections between hairlines, the open one titled in the
+        # sub-heading voice.
+        assert probe["card"] == ["0px", "rgba(0, 0, 0, 0)", "none"], probe
+        assert probe["rules"] and set(probe["rules"]) == {"1px"}, probe
+        assert probe["titles"] and set(map(tuple, probe["titles"])) == {
+            (px(SUBHEADING_PX), "700", "uppercase")}, probe
+        _assert_flat(page)
+
+
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
 def test_the_label_page_is_flat_on_screen(new_context, rig, viewport, theme):

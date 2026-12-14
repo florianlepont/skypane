@@ -647,12 +647,13 @@ def test_width_the_failed_state_holds_without_horizontal_scroll(start, width, la
     assert rig.page.locator("#prepare-alert").is_visible()
 
 
-def test_width_the_console_look_starts_at_960_and_not_below(start):
+def test_width_the_console_bar_is_the_same_just_below_and_from_960(start):
+    # The phone Console draws the progress bar as the desktop does: one flat 6px bar.
     below = _rig(start, width=959)
     _fail_in_the_application(below)
     at_floor = _rig(start, width=960)
     _fail_in_the_application(at_floor)
 
-    assert below.page.evaluate(_WIDTH_JS)["barRadius"] != at_floor.page.evaluate(
-        _WIDTH_JS)["barRadius"]
-    assert at_floor.page.evaluate(_WIDTH_JS)["bar"]["height"] == 6
+    narrow, wide = below.page.evaluate(_WIDTH_JS), at_floor.page.evaluate(_WIDTH_JS)
+    assert narrow["barRadius"] == wide["barRadius"]
+    assert narrow["bar"]["height"] == wide["bar"]["height"] == 6

@@ -76,8 +76,12 @@ Users, Editor, System, More) stays.
   180px and the reading rows (time and voltage) are 44px.
 - **Release policy.** The rollout block leads with its title (no icon), a 6px bar, and Pause and Stop promotion side by side
   as two 44px buttons; every second policy row is on `--console-zebra`. The type strip stays the desktop's segmented track.
+- **Prepare a frame and Factory reset.** No card around the steps: each step is a section under a hairline, the open
+  one titled in the sub-heading voice, a finished one collapsed to its line with the green check; the write's 6px bar and
+  its stage and check rows on the zebra tint as from 960px, with 44px fields and buttons. The label page is unchanged.
 - Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
-  Users, Activity, the Editor, System, Battery, the Versions page and the release policy. The other pages follow in their own changes.
+  Users, Activity, the Editor, System, Battery, the Versions page, the release policy, Prepare a frame and Factory reset.
+  The navigation pill follows.
 
 ## Rules that never bend
 
