@@ -188,12 +188,14 @@
     }
     syncDayHeaders();
     // A control that belongs to the list after it (the Editor's Expand all) is marked alone
-    // while that list shows no row, so the stylesheet hides it with the list.
+    // while that list shows no row it acts on (the attribute's value, a selector inside a
+    // row, when it acts on some rows only), so the stylesheet hides it with the list.
     var followers = document.querySelectorAll("[data-filter-with-next]");
     for (var fi = 0; fi < followers.length; fi++) {
       var next = followers[fi].nextElementSibling;
-      followers[fi].classList.toggle(
-        "is-alone", !!next && !next.querySelector("[data-filter-text]:not([hidden])"));
+      var within = followers[fi].getAttribute("data-filter-with-next");
+      var rowSelector = "[data-filter-text]:not([hidden])" + (within ? " " + within : "");
+      followers[fi].classList.toggle("is-alone", !!next && !next.querySelector(rowSelector));
     }
     // Looked up fresh: an in-place swap of the list renders the card again.
     var emptyEl = document.querySelector("[data-filter-empty]");

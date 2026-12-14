@@ -303,9 +303,11 @@ table.data-table--flights .flight-pic-cell {
   font-weight: var(--weight-semibold);
 }
 
+/* The colour is already muted: no second dimming by the shared opacity. */
 .data-table--flights .cell-secondary {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
   font-size: var(--font-caption-size);
+  opacity: 1;
 }
 
 .data-table--flights .history-card__route {

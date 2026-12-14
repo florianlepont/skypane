@@ -174,6 +174,22 @@ def test_audit_co_manager_row_shows_person_and_reason(
         context.close()
 
 
+@pytest.mark.parametrize("viewport", [VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED])
+def test_the_pair_form_names_its_fields_at_every_width(
+        new_context, app_server_in_process, viewport):
+    server = app_server_in_process
+    seed = fx.seed_fleet(server.state_dir)
+    context, page = _admin_page(new_context, server, "/fleet", viewport, seed=False)
+    try:
+        open_pair_page(page, seed.pending_id)
+        labels = page.locator("form.pair-console .row__label")
+        assert labels.count() >= 2
+        for index in range(labels.count()):
+            assert labels.nth(index).is_visible(), index
+    finally:
+        context.close()
+
+
 # --- Test 2: touch targets -----------------------------------------------
 
 def test_forms_and_confirm_controls_meet_the_touch_target(

@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Old page addresses that still arrive from bookmarks, and the page each one
-moved to. Every target is a literal route path; a signed-in person is sent to it
-under their own default frame, never to an administrator page. An administrator
-reaching an old address is already moved to the same page of the served frame by
-the route itself."""
+moved to. Every target is a literal route path; a signed-in person, administrator
+included, is sent to it under their own default frame, never to another
+person's frame or an administrator page."""
 from urllib.parse import parse_qs
 
 from companion import layout
@@ -11,18 +10,22 @@ from companion import layout
 # Un-prefixed live pages of a frame: a user or an administrator is moved to the
 # same page under their default frame.
 LIVE_FRAME_PAGES = frozenset((
-    layout.HOME_ROUTE, "/display", "/flights", "/airlines", "/detection"))
+    layout.HOME_ROUTE, layout.DISPLAY_ROUTE, "/flights", "/airlines", "/detection",
+    layout.DISPLAY_ARRIVALS_ROUTE, layout.DISPLAY_SPECIAL_LOOKS_ROUTE,
+    layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE,
+    layout.DISPLAY_CALENDAR_ROUTE, layout.DISPLAY_CALENDAR_CONNECT_ROUTE,
+    layout.DISPLAY_CALENDAR_LOOK_ROUTE))
 
-# Old address -> the page that replaced it; moved for a non-administrator.
+# Old address -> the page that replaced it.
 LEGACY_TARGETS = {"/settings": layout.DISPLAY_ROUTE}
 
 
-def frame_page_target(path, is_admin):
-    """The page `path` is served as under a frame for this kind of caller, or
-    None when the path is not moved."""
+def frame_page_target(path):
+    """The page `path` is served as under a frame, or None when the path is not
+    moved."""
     if path in LIVE_FRAME_PAGES:
         return path
-    return None if is_admin else LEGACY_TARGETS.get(path)
+    return LEGACY_TARGETS.get(path)
 
 
 # The administrator pages that now live on the Fleet page, and the page a

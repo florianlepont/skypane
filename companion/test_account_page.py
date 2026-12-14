@@ -131,7 +131,9 @@ def _admin_post_paths():
 
 FRAME_PAGES_FOR_FRAMELESS = (
     "/", "/display", "/flights", "/airlines", "/detection",
-    "/settings", "/update")
+    "/display/arrivals", "/display/special-looks", "/display/special-looks/new",
+    "/display/special-looks/edit", "/display/calendar", "/display/calendar/connect",
+    "/display/calendar-look", "/settings", "/update")
 
 
 def test_every_admin_get_is_the_same_404_as_an_unknown_path(server, user_cookie):

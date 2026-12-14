@@ -243,6 +243,18 @@ def test_expand_all_goes_with_its_table_on_the_desktop_too(new_context, rig):
         assert not page.evaluate(_PICK)["expandShown"]
 
 
+def test_expand_all_shows_only_while_an_airline_in_view_can_open(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        page.locator(".filter-bar__chips label.filter-chip", has_text="To illustrate").click()
+        page.wait_for_function(
+            "() => document.querySelector('.filter-bar__chips input:checked').value !== ''")
+        state = page.evaluate("""() => ({
+          openable: document.querySelectorAll(
+            'tbody.airline-group:not([hidden]) details.airlines-expand').length,
+          shown: document.querySelector('[data-expand-all]').checkVisibility()})""")
+    assert state["shown"] == (state["openable"] > 0), state
+
+
 @pytest.mark.parametrize("theme", ("light", "dark"))
 def test_an_open_airline_is_one_tinted_block_of_label_and_type_rows(new_context, rig, theme):
     with console_page(new_context, rig.server, EDITOR, WIDE, theme=theme) as page:

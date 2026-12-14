@@ -54,7 +54,7 @@ MESSAGES = {
     "frame_options.unpair_button": "Désappairer…",
     "frame_options.unpair_title": "Désappairer « %s » ?",
     "frame_options.unpair_stops":
-        "Il cesse de se mettre à jour et affiche un écran « retiré ».",
+        "Il cesse de se mettre à jour et affiche un écran « retiré ».",
     "frame_options.unpair_kept":
         "Ses données sont conservées et vous pourrez le réactiver plus tard.",
     "frame_options.unpair_confirm": "Désappairer le cadre",

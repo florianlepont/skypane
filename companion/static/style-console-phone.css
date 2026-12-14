@@ -536,8 +536,15 @@
     color: var(--color-status-error);
   }
 
+  /* The link covers the whole row, its chevron included, as the other action rows do. */
   .dashboard-shell--console .fleet-frame .access-add > .row__main {
     flex: 1 1 0;
+    position: static;
+  }
+  .dashboard-shell--console .fleet-frame .access-add > .row__main::before {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
 
   /* Diagnostics: the value goes under its name and line, under the text and not under the icon. */
@@ -1009,14 +1016,21 @@
     gap: var(--space-sm);
   }
 
+  /* Side by side; a long label wraps inside its button, a long value in its row. */
   .dashboard-shell--console .release-policy .update-actions--rollout > form {
     flex: 1 1 0;
     min-width: 0;
   }
 
+  .dashboard-shell--console .release-policy .group > .row .row__value {
+    max-width: 60%;
+    white-space: normal;
+  }
+
   .dashboard-shell--console .release-policy .update-actions--rollout .btn {
     width: 100%;
     padding-inline: var(--space-sm);
+    white-space: normal;
   }
 
   .dashboard-shell--console .release-policy .rollout-bar {
@@ -1373,7 +1387,7 @@
     inset: 0 0 auto;
     z-index: 40;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(5.5rem, 1fr) minmax(0, auto) minmax(5.5rem, 1fr);
     align-items: center;
     gap: var(--space-sm);
     height: calc(48px + var(--safe-top));
@@ -1427,7 +1441,6 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    max-width: 60vw;
     font-size: 16px;
     font-weight: var(--weight-semibold);
     color: var(--color-text);

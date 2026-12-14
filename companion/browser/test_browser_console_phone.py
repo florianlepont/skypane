@@ -368,6 +368,25 @@ def test_a_phone_repeats_the_title_and_the_way_back_once_the_title_scrolls_away(
         assert _scrolled_head(page, shown=False)["shown"] is False
 
 
+@pytest.mark.parametrize("width", (360, 390))
+def test_a_long_frame_name_never_cuts_the_way_back_of_the_compact_bar(new_context, rig, width):
+    path = "/fleet?frame=" + rig.seed.live_id
+    with console_page(new_context, rig.server, path, {"width": width, "height": 700},
+                      lang="fr") as page:
+        _scrolled_head(page)
+        cut = page.evaluate("""() => {
+          const bar = document.querySelector('.console-compact-head');
+          bar.querySelector('.console-compact-head__name').textContent =
+            'Le cadre du salon au-dessus de la cheminée du deuxième étage';
+          const back = bar.querySelector('.console-compact-head__back > span');
+          const name = bar.querySelector('.console-compact-head__name');
+          return {back: back.scrollWidth - back.clientWidth,
+                  name: name.scrollWidth > name.clientWidth,
+                  right: name.getBoundingClientRect().right <= innerWidth};
+        }""")
+    assert cut == {"back": 0, "name": True, "right": True}, cut
+
+
 def test_the_activity_day_heading_sticks_under_the_compact_bar(new_context, rig):
     with console_page(new_context, rig.server, "/audit", {"width": 390, "height": 400}) as page:
         day = page.locator(".audit-day").first

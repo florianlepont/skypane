@@ -296,6 +296,19 @@ def test_hostile_stored_text_is_escaped(rig):
     assert 'id="dlg-airline-img-src-x-onerror-alert-1"' in body
 
 
+def test_a_very_long_airline_name_keeps_the_page_and_distinct_dialogs(rig):
+    long_a = "Compagnie aerienne nationale de transport regional et international " * 2
+    rig.event(long_a + "alpha", 1, callsign="AAA1")
+    rig.event(long_a + "beta", 2, callsign="BBB2")
+    body = rig.page()
+    ids = re.findall(r'<dialog[^>]* id="(dlg-airline-[a-z0-9-]+)"', body)
+    long_ids = [i for i in ids if i.startswith("dlg-airline-compagnie")]
+    assert len(long_ids) == 2 and len(set(long_ids)) == 2, ids
+    assert all(len(i) <= 64 for i in long_ids), long_ids
+    for dialog_id in long_ids:
+        assert 'href="#%s"' % dialog_id in body
+
+
 def test_the_page_is_french_with_french_strings(rig):
     rig.seed_history()
     body = rig.page(lang="fr")

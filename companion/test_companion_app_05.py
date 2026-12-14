@@ -830,7 +830,8 @@ def test_calendar_sync_failure_never_leaks_the_url(app_server_in_process):
         assert needle.encode() not in redirect_body, "leak in the redirect response body: %r" % (needle,)
     status2, _h2, list_body = http_request(server.base_url() + location, cookie=session)
     status3, _h3, page_body = http_request(
-        server.base_url() + layout.DISPLAY_CALENDAR_CONNECT_ROUTE, cookie=session)
+        server.base_url() + "/devices/%s%s" % (
+            server.frame_id, layout.DISPLAY_CALENDAR_CONNECT_ROUTE), cookie=session)
     assert status2 == status3 == 200
     assert layout.escape_html("%s…" % hostname).encode() in page_body, (
         "expected the masked host + ellipsis fragment to be served once connected (D-14/R-10)")

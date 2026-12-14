@@ -14,9 +14,15 @@ ROWS = {}
 SAMPLES = {}
 
 FRAME_PAGE_REDIRECTS = (
-    "/", "/display", "/flights", "/airlines", "/detection")
-# Old bookmarks a non-administrator is moved from to the page that replaced
-# them (an administrator's request is answered by the route itself).
-LEGACY_PAGE_TARGETS = {"/settings": "/display", "/update": "/"}
+    "/", "/display", "/flights", "/airlines", "/detection",
+    "/display/arrivals", "/display/special-looks", "/display/special-looks/new",
+    "/display/special-looks/edit", "/display/calendar", "/display/calendar/connect",
+    "/display/calendar-look")
+# Old bookmarks a signed-in person is moved from to the page that replaced them,
+# under their own default frame.
+FRAME_LEGACY_TARGETS = {"/settings": "/display"}
+# Retired administrator pages: a non-administrator is moved to their replacement;
+# an administrator's request is answered by the route itself.
+LEGACY_PAGE_TARGETS = dict(FRAME_LEGACY_TARGETS, **{"/update": "/"})
 ADMIN_FRAMELESS_TARGET = "/account"
 SIGNED_IN_LOGIN_ROLES = ("admin", "owner", "other", "co-manager")
