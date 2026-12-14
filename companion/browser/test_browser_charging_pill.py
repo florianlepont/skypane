@@ -145,8 +145,8 @@ def test_health_pill_is_visible_and_fits_in_both_themes(
 
 def test_the_pill_costs_the_controls_around_it_nothing(new_context, charging_server):
     """Home's Screen switch and Quiet hours pill keep their 44px targets (with the pill inside the
-    battery pill) and the Battery row head on Health keeps its 44px height, with the
-    pill present, at the narrowest supported width"""
+    battery pill) and the Battery row head on the Console fits the screen, with the pill
+    present, at the narrowest supported width"""
     context, page = _open(
         new_context, charging_server, layout.HOME_ROUTE, "fr", VIEWPORT_MIN_SUPPORTED)
     try:
@@ -159,7 +159,8 @@ def test_the_pill_costs_the_controls_around_it_nothing(new_context, charging_ser
         page.goto(charging_server.url(_health_route(charging_server)))
         summary = page.locator("#health-row-battery > .health-row__summary")
         summary.wait_for(state="visible")
-        assert summary.bounding_box()["height"] >= 44
+        # On the Console the row's head holds only the pill, which is no control: it needs
+        # to fit, not to be a 44px target.
         assert summary.bounding_box()["width"] <= VIEWPORT_MIN_SUPPORTED["width"]
         _assert_health_rows_flat(page)
         page.locator(HEALTH_PILL).wait_for(state="visible")

@@ -238,26 +238,17 @@ def test_fleet_state_rows_never_overlap(new_context, fleet_server, width, lang, 
         new_context, fleet_server, "/fleet?frame=%s&view=battery" % fleet_server.fleet_frame_id,
         {"width": width, "height": 900}, lang, scheme)
     try:
-        # From 960px the Console draws the Battery page as one summary line and hides the row's
-        # own head, so the row is waited for, not its head.
+        # The Console draws the Battery page as one summary (one line from 960px, wrapped on a
+        # phone) and hides the row's own head, so the row is waited for, not its head.
         page.locator(".fleet-block .health-row__summary").first.wait_for(state="attached")
-        rows = page.evaluate(_STATE_ROWS)
-        if width >= 960:
-            # The Console replaces the row's head with one summary line (level, reading time);
-            # its two parts must sit side by side without overlapping.
-            assert not rows, (width, lang, rows)
-            level = page.locator("#health-row-battery .battery-gauge__value").bounding_box()
-            last = page.locator("#health-row-battery .battery-last").bounding_box()
-            assert level["x"] + level["width"] <= last["x"] + 0.5, (width, lang, level, last)
-            assert not _assert_no_page_overflow(page, "fleet/%d" % width, width)
-            return
-        assert rows, "the Health page shows no health row"
-        for row in rows:
-            assert not row["overlap"], (width, lang, row)
-            # The Battery row states its verdict in its body (a status pill), not in its head.
-            assert row["battery"] or row["verdictW"] >= 100, (width, lang, row)
-            if row["beside"]:
-                assert row["valueW"] <= row["rowW"] * 0.5 + 1, (width, lang, row)
+        assert not page.evaluate(_STATE_ROWS), (width, lang)
+        # The level and the reading time sit side by side or one under the other, never on
+        # top of each other.
+        level = page.locator("#health-row-battery .battery-gauge__value").bounding_box()
+        last = page.locator("#health-row-battery .battery-last").bounding_box()
+        beside = level["x"] + level["width"] <= last["x"] + 0.5
+        below = level["y"] + level["height"] <= last["y"] + 0.5
+        assert beside if width >= 960 else below, (width, lang, level, last)
         assert not _assert_no_page_overflow(page, "fleet/%d" % width, width)
     finally:
         context.close()

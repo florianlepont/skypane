@@ -65,8 +65,16 @@ Users, Editor, System, More) stays.
   band with no border or corner (from 960px it spans the section like a row, in line with the running version under it), the
   release list is a hairline list with no card, and a release's Install is a bordered 44px button. One note reads "Notes", a
   count only says more than one; the Install automatically row keeps its sentence under its label.
+- **System.** The desktop's list of expandable rows, in place of the tiles and the topic groups: its rules sit in a plain
+  `screen` query in the lists sheet. On a phone a row's summary is two lines, 56px at least (the icon and the name over the
+  state word with its dot and the headline, the chevron at the right), every second row is on `--console-zebra`, and a row
+  opens in place; a card in the detail puts its value under its name.
+- **Battery.** The desktop's flat Battery page, its rules in a plain `screen` query in the lists sheet: no box, no ring, the
+  history download as the header button (44px on a phone). On a phone the figure and its bar take the first line, the
+  voltage, the state and the last reading wrap under it, the unit switch sits at the right of the chart heading, the chart is
+  180px and the reading rows (time and voltage) are 44px.
 - Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
-  Users, Activity and the Editor. The other pages follow in their own changes.
+  Users, Activity, the Editor, System and Battery. The other pages follow in their own changes.
 
 ## Rules that never bend
 
@@ -254,7 +262,7 @@ The summary is one 36px line: a 14px decorative icon, the name (semi-bold, in th
 a 6px dot, the headline and a chevron that turns when the row opens. A block that needs attention (warning or error)
 is open on first view. The body is the block's own card drawn as plain rows (its head is left out when the summary
 already says it), without the card's `id`, so the page keeps one element per id. The list is Console-only markup and
-replaces the tiles and the topic groups, which a phone keeps. A row with no card is a summary-only line with no marker.
+replaces the tiles and the topic groups at every width (a phone draws its summary on two lines). A row with no card is a summary-only line with no marker.
 
 ### Back link
 

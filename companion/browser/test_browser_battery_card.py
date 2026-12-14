@@ -103,8 +103,9 @@ def test_the_card_overflows_nowhere_and_keeps_its_targets_at_44px(
                          ".battery-status", ".sparkline__canvas:visible"):
             box = page.locator(ROW + " " + selector).first.bounding_box()
             if box is None:
-                # The Console lays the hero's children out in the card's own line.
-                assert selector == ".battery-hero" and viewport["width"] >= 960, (where, selector)
+                # The Console lays the hero's children out in the card's own line, on a phone
+                # as from 960px.
+                assert selector == ".battery-hero", (where, selector)
                 continue
             assert box["x"] >= card["x"] - 0.5 and box["x"] + box["width"] <= card["x"] + card["width"] + 0.5, (
                 where, selector, box, card)
@@ -213,7 +214,7 @@ def test_too_little_data_says_so_and_keeps_every_other_datum(
 
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
-def test_the_readings_table_fits_the_narrowest_phone_with_its_level_column(
+def test_the_readings_table_fits_the_narrowest_phone_with_time_and_voltage(
         new_context, normal, lang):
     context, page = _open(new_context, normal, {"width": 360, "height": 740}, lang)
     try:
@@ -221,10 +222,13 @@ def test_the_readings_table_fits_the_narrowest_phone_with_its_level_column(
         wrap.wait_for(state="visible")
         sizes = wrap.evaluate("el => [el.clientWidth, el.scrollWidth]")
         assert sizes[1] <= sizes[0] + 1, "the readings table scrolls sideways: %r" % (sizes,)
-        level = page.locator(ROW + " .battery-readings th").nth(2)
-        box, card = level.bounding_box(), page.locator(ROW).bounding_box()
+        # The Console's readings are the time and the voltage; the level is the chart's.
+        heads = page.locator(ROW + " .battery-readings th").evaluate_all(
+            "ths => ths.filter(t => t.getClientRects().length > 0).map(t => t.textContent.trim())")
+        assert heads == {"en": ["Time", "Voltage"], "fr": ["Heure", "Tension"]}[lang], heads
+        voltage = page.locator(ROW + " .battery-readings th").nth(1)
+        box, card = voltage.bounding_box(), page.locator(ROW).bounding_box()
         assert box["x"] + box["width"] <= card["x"] + card["width"] + 0.5, (box, card)
-        assert level.inner_text().strip() == {"en": "Level", "fr": "Niveau"}[lang]
     finally:
         context.close()
 

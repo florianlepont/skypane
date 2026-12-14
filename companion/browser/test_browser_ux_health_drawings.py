@@ -16,7 +16,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from companion import auth
-from companion.browser.test_browser_console_helpers import on_console_desktop
+from companion.browser.test_browser_console_helpers import (
+    on_console_desktop, set_console_sheets_enabled)
 from skypane_contrast_check import (
     contrast_ratio,
 )
@@ -145,6 +146,9 @@ def test_the_gauges_viewbox_contains_its_own_stroked_geometry(new_context, serve
         page = context.new_page()
         _login(page, server.base_url())
         page.goto(server.base_url() + _route(server, route))
+        # The Console draws the level as a figure and a bar, never the ring, at every width:
+        # the ring is measured as the shared markup draws it, without the Console lists sheet.
+        assert set_console_sheets_enabled(page, False, only="style-console-lists") == 1
         box = page.evaluate(_RING_INK_PROBE, {"selector": RING_FIGURE})
         if box is None:
             raise AssertionError(
@@ -350,7 +354,8 @@ _BOXES_PROBE = (
     "  const q = s => document.querySelector(view + s);"
     "  const legend = q('.sparkline-legend');"
     "  return {"
-    "    card: r(document.querySelector('#health-row-battery .health-row__body')),"
+    "    card: r(document.querySelector('#health-row-battery')),"
+    "    main: r(document.querySelector('main')),"
     "    canvas: r(q('.sparkline__canvas')),"
     "    mark: r(q('.sparkline-mark')),"
     "    texts: [...document.querySelectorAll(view + '.sparkline-text, ' + view + '.sparkline-text--strong')]"
@@ -366,7 +371,7 @@ def test_the_chart_costs_no_width_at_360_in_either_language_and_needs_no_script(
     """At the 360px floor the battery chart costs nothing it must not: the page body does
     not scroll sideways in either language, every chart label is at least 13px and inside
     the chart's own box, the caption for an off-range threshold (default seed) stays inside
-    its card with a dashed 20px swatch, the newest point's marker stays inside the card, and
+    its card as plain text (the Console draws no swatch), the newest point's marker stays inside the page, and
     the area, mark and threshold (or its caption) all still render, and still paint dark-mode
     tokens, with scripts blocked.
     """
@@ -402,11 +407,11 @@ def test_the_chart_costs_no_width_at_360_in_either_language_and_needs_no_script(
                         "in %s at 360px the chart label %r %r leaves its canvas %r"
                         % (lang, label["text"], box, canvas))
             if which == "server":
+                # The Console writes the off-range caption as plain text, with no swatch.
                 legend = boxes["legend"]
-                if legend is None or round(legend["swatch"]["w"], 2) != 20.0 \
-                        or legend["swatchBorder"] != "dashed":
+                if legend is None or legend["swatch"]["w"] != 0:
                     raise AssertionError(
-                        "in %s the off-range caption's swatch is not a 20px dashed line: %r"
+                        "in %s the off-range caption is missing or draws a swatch: %r"
                         % (lang, legend))
                 if legend["box"]["r"] > boxes["card"]["r"] or legend["box"]["l"] < boxes["card"]["l"]:
                     raise AssertionError(
@@ -415,12 +420,13 @@ def test_the_chart_costs_no_width_at_360_in_either_language_and_needs_no_script(
             else:
                 assert boxes["legend"] is None, "a threshold drawn on the chart needs no caption"
             # The mark is drawn at the canvas's own edge (cx=100%), so its radius hangs
-            # outside the plot area; the card's padding is what must absorb it.
+            # outside the plot area; the Console's flat page has no card padding, so the page
+            # gutter is what must absorb it.
             mark = boxes["mark"]
-            if mark["r"] > boxes["card"]["r"] or mark["t"] < boxes["card"]["t"]:
+            if mark["r"] > boxes["main"]["r"] or mark["t"] < boxes["card"]["t"]:
                 raise AssertionError(
-                    "in %s at 360px the mark's ink %r escapes the card %r"
-                    % (lang, mark, boxes["card"]))
+                    "in %s at 360px the mark's ink %r escapes the page %r"
+                    % (lang, mark, boxes["main"]))
         finally:
             context.close()
 
