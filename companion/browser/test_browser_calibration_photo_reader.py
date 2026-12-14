@@ -80,15 +80,23 @@ def _assert_well_formed(result):
     """An ok reading holds a whole number of pixels and a finite confidence on every side."""
     if not result["ok"]:
         return
+    unread = [side for side in SIDES if result["margins"][side] is None]
+    assert len(unread) < len(SIDES), result
     for side in SIDES:
         margin, confidence = result["margins"][side], result["confidence"][side]
-        assert isinstance(margin, int) and margin >= 0, (side, result)
+        if margin is None:
+            assert confidence == 0, (side, result)
+        else:
+            assert isinstance(margin, int) and margin >= 0, (side, result)
         assert isinstance(confidence, (int, float)) and math.isfinite(confidence), (side, result)
     assert math.isfinite(result["residual"]), result
 
 
 def _errors(result, margins):
-    return [result["margins"][side] - truth for side, truth in zip(SIDES, margins)]
+    """Each side's error in pixels; a side the reader left unread (null) is an error of 0, since
+    it is not a number the administrator could take for a reading."""
+    return [0 if result["margins"][side] is None else result["margins"][side] - truth
+            for side, truth in zip(SIDES, margins)]
 
 
 def _assert_within(result, margins, limit):
@@ -333,10 +341,38 @@ def test_a_finished_reading_keeps_what_it_was_given(page, module_server):
 
 
 @pytest.mark.parametrize("side", SIDES)
-@pytest.mark.parametrize("margin", [NAN, INF, -INF, 12.5, None, "12"],
-                         ids=["nan", "inf", "-inf", "fraction", "null", "string"])
+@pytest.mark.parametrize("margin", [NAN, INF, -INF, 12.5, "12"],
+                         ids=["nan", "inf", "-inf", "fraction", "string"])
 def test_a_margin_that_is_not_a_whole_number_is_refused(page, module_server, side, margin):
     margins = dict(GOOD_MARGINS, **{side: margin})
+    assert _call(page, module_server, "finishReading", margins, GOOD_CONFIDENCE, 0.4) == REFUSED
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_one_side_that_could_not_be_read_is_handed_out_empty(page, module_server, side):
+    margins = dict(GOOD_MARGINS, **{side: None})
+    confidence = dict(GOOD_CONFIDENCE, **{side: 0})
+    result = _call(page, module_server, "finishReading", margins, confidence, 0.4)
+    assert result == {"ok": True, "margins": margins, "confidence": confidence, "residual": 0.4}
+
+
+@pytest.mark.parametrize("sides", [("left", "top"), ("top", "bottom"), ("left", "top", "right")])
+def test_any_sides_that_could_not_be_read_are_handed_out_empty_and_the_rest_kept(
+        page, module_server, sides):
+    margins = dict(GOOD_MARGINS, **{side: None for side in sides})
+    confidence = dict(GOOD_CONFIDENCE, **{side: 0 for side in sides})
+    result = _call(page, module_server, "finishReading", margins, confidence, 0.4)
+    assert result == {"ok": True, "margins": margins, "confidence": confidence, "residual": 0.4}
+
+
+def test_a_photo_with_no_side_read_is_refused(page, module_server):
+    margins = {side: None for side in SIDES}
+    confidence = {side: 0 for side in SIDES}
+    assert _call(page, module_server, "finishReading", margins, confidence, 0.4) == REFUSED
+
+
+def test_a_missing_side_must_carry_a_confidence_of_zero(page, module_server):
+    margins = dict(GOOD_MARGINS, bottom=None)
     assert _call(page, module_server, "finishReading", margins, GOOD_CONFIDENCE, 0.4) == REFUSED
 
 
@@ -417,7 +453,7 @@ def _sweep_cases():
 
 
 def test_confident_wrong_sweep(page, module_server):
-    confident = low = refused = wrong_but_flagged = 0
+    confident = low = refused = wrong_but_flagged = unread = 0
     confident_wrong = []
     threshold = None
     for margins, options in _sweep_cases():
@@ -430,7 +466,9 @@ def test_confident_wrong_sweep(page, module_server):
             refused += 1
             continue
         for side, error in zip(SIDES, _errors(result, margins)):
-            if result["confidence"][side] >= threshold:
+            if result["margins"][side] is None:
+                unread += 1
+            elif result["confidence"][side] >= threshold:
                 confident += 1
                 if abs(error) > WRONG_BY:
                     confident_wrong.append((margins, options, side, error))
@@ -438,8 +476,8 @@ def test_confident_wrong_sweep(page, module_server):
                 low += 1
                 wrong_but_flagged += abs(error) > WRONG_BY
     print("sweep of %d photos, threshold %.2f: %d confident sides, %d low-confidence sides, "
-          "%d photos refused, %d wrong sides flagged" % (
-              SWEEP_SIZE, threshold, confident, low, refused, wrong_but_flagged))
+          "%d photos refused, %d wrong sides flagged, %d sides left unread" % (
+              SWEEP_SIZE, threshold, confident, low, refused, wrong_but_flagged, unread))
     assert not confident_wrong, confident_wrong
     # The sweep is not vacuous: it holds sides the reader gets wrong, and it
     # flags every one of them.

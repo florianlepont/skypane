@@ -38,7 +38,6 @@ EXPECTED = {side: str(count) for side, count in zip(SIDES, PHOTO_MARGINS)}
 # unsure of the top one.
 FLAGGED_TOP = dict(scale=0.7, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
 # A photo the reader cannot read any ruler of.
-UNREADABLE = dict(scale=0.5, blur=0.6, seed=1, tilt_y=-2.0, roll=1.0, noise=3.0)
 # A small, noisy white-mat photo: whether the reader refuses it or reads it differs by
 # platform, so a test over it asserts what holds either way.
 NOISY_SMALL = dict(scale=0.5, seed=2, tilt_y=-2.0, roll=1.0, noise=3.0)
@@ -63,15 +62,19 @@ export function readCalibration() {
   };
 }
 """
+# A reader module that read three sides and could not read the bottom one.
+BOTTOM_UNREAD_READER = NOT_A_NUMBER_READER.replace(
+    "top: NaN", "top: 31").replace("bottom: 10}", "bottom: null}").replace(
+    "top: NaN, right: 0.9, bottom: 0.9", "top: 0.9, right: 0.9, bottom: 0")
 READER_ROUTE = "**/static/frame-prep/calibration-photo.js"
 
 
-def stubbed_new_context(new_context):
-    """`new_context` whose every context serves NOT_A_NUMBER_READER as the photo reader."""
+def stubbed_new_context(new_context, body=NOT_A_NUMBER_READER):
+    """`new_context` whose every context serves `body` as the photo reader."""
     def make(**options):
         context = new_context(**options)
         context.route(READER_ROUTE, lambda route: route.fulfill(
-            status=200, content_type="text/javascript", body=NOT_A_NUMBER_READER))
+            status=200, content_type="text/javascript", body=body))
         return context
     return make
 
@@ -227,13 +230,11 @@ def _photo_cases():
     marks = fixtures.synthetic_photo((10, 120, 10, 10), scale=0.7)
     over_limit = fixtures.synthetic_photo((10, 105, 10, 10), scale=0.7)
     tilted = fixtures.synthetic_photo((10, 20, 10, 10), scale=0.7, mat="black", tilt_x=25.0)
-    unreadable = fixtures.synthetic_photo(PHOTO_MARGINS, **UNREADABLE)
     good = _good_photo()
     return [
         ("marks", _photo_file(marks), "marks"),
         ("over-limit", _photo_file(over_limit), "marks"),
         ("tilted", _photo_file(tilted), "tilted"),
-        ("unreadable", _photo_file(unreadable), "unreadable"),
         ("heic", {"name": "photo.heic", "mimeType": "image/heic", "buffer": good.data}, "format"),
         ("gif", {"name": "photo.gif", "mimeType": "image/gif", "buffer": good.data}, "format"),
         ("truncated", {"name": "photo.jpg", "mimeType": "image/jpeg",
@@ -300,6 +301,27 @@ def test_a_reading_with_a_side_that_is_not_a_number_is_refused_by_the_form(
     assert _stored(rig.server) is None
 
 
+def test_a_side_the_reader_could_not_read_is_left_empty_and_marked_to_check(new_context, rig):
+    wall = rig.seed.wall_id
+    dialog = _dialog_id(wall)
+    with console_page(
+            stubbed_new_context(new_context, BOTTOM_UNREAD_READER), rig.server,
+            _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _choose(page, wall, _photo_file(_good_photo()))
+        text = _wait_for_status(page, wall)
+        assert text.startswith("Filled in from the photo"), text
+        assert "Some sides could not be read" in text, text
+        assert _values(page, wall) == {"left": "10", "top": "31", "right": "10", "bottom": ""}
+        assert page.locator("#%s-bottom" % dialog).get_attribute("data-autofilled") is None
+        assert page.locator("#%s-left" % dialog).get_attribute("data-autofilled") is not None
+        assert page.locator("#" + CHECK_ID % (dialog, "bottom")).inner_text() == "To check"
+        assert page.locator("#" + CHECK_ID % (dialog, "left")).count() == 0
+        page.locator("#%s-bottom" % dialog).fill("2")
+        _save(page, wall)
+    assert _stored(rig.server) == frame_window.Margins(10, 31, 10, 2)
+
+
 def test_a_noisy_small_photo_is_refused_or_read_into_counts_the_fields_accept(
         new_context, rig):
     wall = rig.seed.wall_id
@@ -313,6 +335,8 @@ def test_a_noisy_small_photo_is_refused_or_read_into_counts_the_fields_accept(
         else:
             for side in SIDES:
                 field = page.locator("#%s-%s" % (_dialog_id(wall), side))
+                if field.input_value() == "":
+                    continue
                 value = int(field.input_value())
                 assert int(field.get_attribute("min")) <= value <= int(field.get_attribute("max"))
 

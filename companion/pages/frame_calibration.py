@@ -89,6 +89,9 @@ PHOTO_TITLE_REFUSED = i18n.msg("frame_calibration.photo_title_refused", "Photo n
 PHOTO_PROPOSED = i18n.msg(
     "frame_calibration.photo_proposed",
     "Check each number against the rulers before saving.")
+PHOTO_PARTIAL = i18n.msg(
+    "frame_calibration.photo_partial",
+    "Some sides could not be read: type them from the rulers, and check the other numbers.")
 PHOTO_CHECK_SIDE = i18n.msg(
     "frame_calibration.photo_check_side",
     "To check")
@@ -114,6 +117,7 @@ PHOTO_BLOCK_ATTR = "data-calibration-photo"
 # in the page's language: the script holds no sentence of its own.
 PHOTO_MESSAGES = (
     ("data-msg-proposed", PHOTO_PROPOSED),
+    ("data-msg-partial", PHOTO_PARTIAL),
     ("data-msg-check-side", PHOTO_CHECK_SIDE),
     ("data-msg-marks", PHOTO_MARKS),
     ("data-msg-tilted", PHOTO_TILTED),
