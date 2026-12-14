@@ -456,6 +456,22 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     display: none;
   }
 
+  .dashboard-shell--console .fleet-wifi-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dashboard-shell--console .fleet-wifi-list > .row {
+    display: flex;
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-wifi-list .row__main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   /* The list: group labels carry the sub-heading voice (set above for every section label);
    * groups are told apart by the room above a label and not by a rule; rows are one
    * row-height line. */
