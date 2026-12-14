@@ -1233,6 +1233,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   .dashboard-shell--console .calibration-schematic__screen,
   .dashboard-shell--console .calibration-schematic__window,
   .dashboard-shell--console .calibration-status:not([hidden]),
+  .dashboard-shell--console .calibration-banner,
   .dashboard-shell--console [data-calibration-photo] {
     border-radius: var(--console-radius);
   }
