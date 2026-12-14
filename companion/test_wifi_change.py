@@ -18,6 +18,7 @@ PAGE = "/frame-settings"
 ASK = "/wifi-change"
 CANCEL = "/wifi-change/cancel"
 CAPABLE = "fw-v1.3.0"
+SENT = "?flash=wifi_change_requested"
 
 
 @pytest.fixture
@@ -65,7 +66,7 @@ def test_frame_settings_speaks_french(rig):
 @pytest.mark.parametrize("who", ["owner", "co", "admin"])
 def test_everyone_who_can_reach_the_frame_can_ask_and_cancel(rig, who):
     status, headers, _body = rig.post(who, rig.path(ASK), {})
-    assert (status, headers["Location"]) == (303, rig.path(PAGE))
+    assert (status, headers["Location"]) == (303, rig.path(PAGE) + SENT)
     assert _pending(rig) is not None
     _status, _headers, body = rig.get(who, rig.path(PAGE))
     assert "Change requested" in body
@@ -132,7 +133,32 @@ def test_the_console_row_closes_the_settings_section_and_returns_there(rig):
 
 def test_only_an_administrator_is_sent_back_to_the_console(rig):
     status, headers, _body = rig.post("owner", rig.path(ASK), {"from": "console"})
-    assert (status, headers["Location"]) == (303, rig.path(PAGE))
+    assert (status, headers["Location"]) == (303, rig.path(PAGE) + SENT)
+
+
+def test_a_sent_request_is_confirmed_with_a_success_toast(rig):
+    _status, headers, _body = rig.post("owner", rig.path(ASK), {})
+    _status, _headers, body = rig.get("owner", headers["Location"])
+    assert "toast--success" in body
+    assert "Reconfiguration request sent" in body
+    _status, _headers, body = rig.get("owner", headers["Location"], lang="fr")
+    assert "Demande de reconfiguration envoyée" in body
+    assert "Le cadre affichera son écran Wi-Fi à sa prochaine connexion." in body
+
+
+def test_a_cancel_shows_no_request_toast(rig):
+    rig.post("owner", rig.path(ASK), {})
+    _status, headers, _body = rig.post("owner", rig.path(CANCEL), {})
+    assert "flash=" not in headers["Location"]
+
+
+def test_the_console_confirms_a_sent_request_with_its_toast(rig):
+    fleet = "/fleet?frame=%s" % rig.device_id
+    _status, headers, _body = rig.post("admin", rig.path(ASK), {"from": "console"})
+    assert headers["Location"] == fleet
+    cookie = headers["Set-Cookie"].split(";", 1)[0]
+    _status, _headers, body = fx.get(rig.server, rig.cookies["admin"] + "; " + cookie, fleet)
+    assert "Reconfiguration request sent" in body
 
 
 def test_the_request_file_holds_no_network_detail(rig):

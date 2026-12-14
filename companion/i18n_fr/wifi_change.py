@@ -16,6 +16,9 @@ MESSAGES = {
         "Le cadre affichera son écran de configuration à sa prochaine connexion. "
         "Suivez alors les instructions sur le cadre.",
     "wifi_change.pill": "En attente",
+    "wifi_change.flash_requested":
+        "Demande de reconfiguration envoyée — "
+        "Le cadre affichera son écran Wi-Fi à sa prochaine connexion.",
     "wifi_change.cancel": "Annuler la demande",
     "wifi_change.unsupported": "Ce cadre doit d’abord être mis à jour.",
     "wifi_change.console_detail_at":

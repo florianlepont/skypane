@@ -25,6 +25,13 @@ CANCEL_ROUTE = "/wifi-change/cancel"
 FROM_FIELD = "from"
 FROM_CONSOLE = "console"
 
+# The one-shot confirmation after a request is stored.
+FLASH_REQUESTED = "wifi_change_requested"
+FLASH_REQUESTED_TEXT = i18n.msg(
+    "wifi_change.flash_requested",
+    "Reconfiguration request sent — "
+    "The frame will show its Wi-Fi screen at its next check-in.")
+
 STATE_READY = "ready"
 STATE_PENDING = "pending"
 STATE_UNSUPPORTED = "unsupported"

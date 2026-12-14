@@ -22,6 +22,7 @@ Security invariants:
 import datetime
 
 from companion import access, audit, firmware_frames, fleet_moves, layout, prefs, route_types
+from companion.console import flash as console_flash
 from companion.pages import co_managers_card, wifi_change_card as card
 from server import wake, wifi_setup_request
 from server.firmware import versions
@@ -30,6 +31,8 @@ OWNER_DEVICE = route_types.OWNER_DEVICE
 
 AUDIT_REQUEST = "device.wifi_change_request"
 AUDIT_CANCEL = "device.wifi_change_cancel"
+
+console_flash.register_flash(card.FLASH_REQUESTED, "success", card.FLASH_REQUESTED_TEXT)
 
 
 def _clock(iso, now_iso):
@@ -72,14 +75,23 @@ def _iso_of(epoch_s):
         epoch_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _back(h, device, form):
+def _back(h, device, form, confirm=False):
     """Back to the Console's page of the frame for an administrator who came
-    from it, else to the frame's Frame settings."""
+    from it, else to the frame's Frame settings. `confirm` adds the one-shot
+    "request sent" toast: the Console's cookie, or the `flash` query the
+    personal pages read."""
     principal = h._safe_principal()
     if (form.get(card.FROM_FIELD) == card.FROM_CONSOLE and principal is not None
             and principal.role == access.ADMIN):
+        if confirm:
+            return h.redirect(
+                fleet_moves.frame_url(device.id),
+                set_cookie=console_flash.queue_flash(card.FLASH_REQUESTED))
         return h.redirect(fleet_moves.frame_url(device.id))
-    return h.redirect(co_managers_card.frame_settings_path(device.id))
+    target = co_managers_card.frame_settings_path(device.id)
+    if confirm:
+        target = fleet_moves.with_flash(target, card.FLASH_REQUESTED)
+    return h.redirect(target)
 
 
 def _capable(h, device):
@@ -100,7 +112,7 @@ def handle_request(h, m):
         audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "failed")
         return _back(h, m.device, form)
     audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "ok")
-    return _back(h, m.device, form)
+    return _back(h, m.device, form, confirm=True)
 
 
 def handle_cancel(h, m):
