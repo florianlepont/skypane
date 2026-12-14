@@ -9,8 +9,9 @@
  * text via textContent, never an HTML-writing sink.
  *
  * Also switches the chart between its server-rendered Percentage and
- * Voltage views: both are already in the DOM, the script only shows one
- * and hides the other, and never converts a unit itself.
+ * Voltage views, and on the Console phone between its period charts: all
+ * are already in the DOM, the script only shows one and hides the others,
+ * and never converts a unit itself.
  */
 (function () {
   "use strict";
@@ -174,43 +175,13 @@
     })(allPoints[i]);
   }
 
-  // Percentage / Voltage control: one radio group of native buttons
-  // (role="radio", the selected one aria-checked and the only Tab stop;
-  // the arrow keys move and select). The control ships `hidden` and is
-  // revealed here, so without this script only the default view is offered.
-  // The readout line ships hidden too: it only ever shows what this script
-  // writes into it.
-  var unitGroup = document.querySelector(".battery-unit");
-  if (unitGroup && views.length > 0) {
-    var buttons = unitGroup.querySelectorAll(".battery-unit__option");
-
-    var selectUnit = function (unit) {
-      for (var b = 0; b < buttons.length; b++) {
-        var on = buttons[b].getAttribute("data-unit") === unit;
-        buttons[b].setAttribute("aria-checked", on ? "true" : "false");
-        buttons[b].setAttribute("tabindex", on ? "0" : "-1");
-      }
-      for (var w = 0; w < views.length; w++) {
-        if (views[w].getAttribute("data-unit") === unit) {
-          views[w].removeAttribute("hidden");
-          points = viewPoints(views[w]);
-        } else {
-          views[w].setAttribute("hidden", "");
-        }
-      }
-      // Carry a revealed reading across: the same position in the new view.
-      for (var t = 0; t < points.length; t++) {
-        _toggleActive(points[t], false);
-      }
-      if (activeIndex >= 0 && activeIndex < points.length) {
-        reveal(points[activeIndex]);
-      }
-    };
-
+  // A radio group of native buttons (role="radio", the selected one aria-checked and the only
+  // Tab stop; the arrow keys move and select): `select` gets the chosen button's `attr` value.
+  function wireRadios(buttons, attr, select) {
     for (var k = 0; k < buttons.length; k++) {
       (function (button, index) {
         button.addEventListener("click", function () {
-          selectUnit(button.getAttribute("data-unit"));
+          select(button.getAttribute(attr));
         });
         button.addEventListener("keydown", function (evt) {
           var step = 0;
@@ -224,12 +195,86 @@
           }
           evt.preventDefault();
           var next = buttons[(index + step + buttons.length) % buttons.length];
-          selectUnit(next.getAttribute("data-unit"));
+          select(next.getAttribute(attr));
           next.focus();
         });
       })(buttons[k], k);
     }
+  }
+
+  function checkRadios(buttons, attr, value) {
+    for (var b = 0; b < buttons.length; b++) {
+      var on = buttons[b].getAttribute(attr) === value;
+      buttons[b].setAttribute("aria-checked", on ? "true" : "false");
+      buttons[b].setAttribute("tabindex", on ? "0" : "-1");
+    }
+  }
+
+  // Carry a revealed reading across a switch: the same position in the new view.
+  function carryReading() {
+    for (var t = 0; t < allPoints.length; t++) {
+      _toggleActive(allPoints[t], false);
+    }
+    if (activeIndex >= 0 && activeIndex < points.length) {
+      reveal(points[activeIndex]);
+    }
+  }
+
+  // Percentage / Voltage control. It ships `hidden` and is revealed here, so without this
+  // script only the default view is offered. The readout line ships hidden too: it only ever
+  // shows what this script writes into it.
+  var unitButtons = [];
+  var showUnit = function (unit) {
+    for (var w = 0; w < views.length; w++) {
+      if (views[w].getAttribute("data-unit") === unit) {
+        views[w].removeAttribute("hidden");
+        points = viewPoints(views[w]);
+      } else {
+        views[w].setAttribute("hidden", "");
+      }
+    }
+  };
+  var unitGroup = document.querySelector(".battery-unit");
+  if (unitGroup && views.length > 0) {
+    unitButtons = unitGroup.querySelectorAll(".battery-unit__option");
+    wireRadios(unitButtons, "data-unit", function (unit) {
+      checkRadios(unitButtons, "data-unit", unit);
+      showUnit(unit);
+      carryReading();
+    });
     unitGroup.removeAttribute("hidden");
+  }
+
+  // The Console phone's period tabs: a shorter period shows its own percentage chart (marked
+  // data-shown, which the stylesheet displays) in place of the views; "all" brings back the
+  // percentage view. The stylesheet alone decides where the tabs are shown.
+  var periodGroup = document.querySelector(".battery-period");
+  var periodViews = document.querySelectorAll(".battery-chart__period");
+  if (periodGroup && views.length > 0) {
+    var periodButtons = periodGroup.querySelectorAll(".battery-period__option");
+    wireRadios(periodButtons, "data-period", function (period) {
+      checkRadios(periodButtons, "data-period", period);
+      var shown = null;
+      for (var p = 0; p < periodViews.length; p++) {
+        if (periodViews[p].getAttribute("data-period") === period) {
+          periodViews[p].setAttribute("data-shown", "");
+          shown = periodViews[p];
+        } else {
+          periodViews[p].removeAttribute("data-shown");
+        }
+      }
+      if (shown) {
+        for (var w = 0; w < views.length; w++) {
+          views[w].setAttribute("hidden", "");
+        }
+        points = viewPoints(shown);
+      } else {
+        checkRadios(unitButtons, "data-unit", "percent");
+        showUnit("percent");
+      }
+      activeIndex = -1;
+      carryReading();
+    });
   }
   readout.removeAttribute("hidden");
 

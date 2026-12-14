@@ -1096,3 +1096,251 @@
     display: block;
   }
 }
+
+/* Battery on a phone: the big figure and its bar, then one line "state · voltage · age"; the
+ * chart under its period tabs, without the off-range low-battery caption; the readings as zebra
+ * rows of level and voltage; the history download as the last row of the page. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console #health-row-battery .battery-gauge__value b {
+    font-size: 44px;
+    letter-spacing: -0.02em;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value span {
+    font-size: 22px;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-bar::after {
+    content: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts {
+    display: block;
+    flex: 0 0 100%;
+    order: 1;
+    font-size: 15px;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts > :is(.battery-volt, .battery-status, .battery-last) {
+    display: inline;
+    font-size: 15px;
+    font-weight: var(--weight-regular);
+    color: inherit;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts > .battery-status {
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts > .battery-status > svg,
+  .dashboard-shell--console #health-row-battery .battery-facts > .battery-status::before {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts > :is(.battery-volt, .battery-last)::before {
+    content: " \00B7  ";
+    font-size: 15px;
+    white-space: pre;
+  }
+
+  /* The last reading keeps only its age: the full date is the first reading row's. */
+  .dashboard-shell--console #health-row-battery .battery-facts > .battery-last {
+    font-size: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-facts > .battery-last > time {
+    font-size: 15px;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-unit {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .sparkline__legend {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart__top {
+    align-items: flex-end;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-period {
+    flex: none;
+    gap: 14px;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-period__option {
+    min-height: var(--console-hit);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 14px;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-period__option[aria-checked="true"] {
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
+    box-shadow: inset 0 -2px 0 currentColor;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-period__option:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .dashboard-shell--console #health-row-battery :is(.battery-readings, .battery-readings .data-table-wrap) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings thead,
+  .dashboard-shell--console #health-row-battery .battery-latest {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings,
+  .dashboard-shell--console #health-row-battery .data-table--readings tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings tbody tr,
+  .dashboard-shell--console #health-row-battery .battery-readings:has(:checked) tbody tr:nth-child(n + 8) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    min-height: 48px;
+    padding: 8px;
+    box-sizing: border-box;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings tbody tr:nth-child(n + 8) {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings tbody tr:nth-child(even) {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-family: inherit;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings td:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: var(--weight-regular);
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings td:nth-child(2) {
+    flex: none;
+    order: 3;
+    width: 5.5em;
+    font-weight: var(--weight-regular);
+    text-align: end;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings td:last-child {
+    display: block;
+    flex: none;
+    order: 2;
+    width: 3.5em;
+    font-weight: var(--weight-semibold);
+    text-align: end;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more {
+    padding: 0;
+    border-top: 0;
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more label,
+  .dashboard-shell--console .fleet-system-footer:has(a[href*="battery-history"]) .text-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 8px;
+    box-sizing: border-box;
+    font-size: 15px;
+    font-weight: var(--weight-semibold);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-more label::after,
+  .dashboard-shell--console .fleet-system-footer:has(a[href*="battery-history"]) .text-link::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-inline: 4px 6px;
+    border-top: 2px solid var(--frame-muted, color-mix(in srgb, var(--color-text) 70%, transparent));
+    border-right: 2px solid var(--frame-muted, color-mix(in srgb, var(--color-text) 70%, transparent));
+    transform: rotate(45deg);
+  }
+
+  .dashboard-shell--console .fleet-head__action:has(a[href*="battery-history"]) {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-system-footer:has(a[href*="battery-history"]) {
+    display: block;
+    margin: 32px 0 0;
+  }
+}
+
+@media screen and (max-width: 959.98px) and (scripting: enabled) {
+  .dashboard-shell--console #health-row-battery .battery-period {
+    display: flex;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart__period[data-shown] {
+    display: block;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart__top:has(.battery-period) {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart__top:has(.battery-period) .battery-chart__caption {
+    display: none;
+  }
+
+  /* The heading and the tabs share the first line; a tapped reading's line goes under them. */
+  .dashboard-shell--console #health-row-battery .battery-chart__top:has(.battery-period) .battery-chart__title {
+    flex: 0 0 100%;
+    order: 1;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart__top:has(.battery-period) .battery-chart__title:has(.battery-readout__value:empty) {
+    display: none;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-period-title {
+    display: block;
+    flex: 1 1 auto;
+    align-self: center;
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+}
