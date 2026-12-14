@@ -2186,10 +2186,12 @@ frame; numbers and observations only, no photo is kept in the repository.
 | Audit page | the owner confirmed each save and each return appears as a Frame calibration line |
 | Factory reset step on the frame | the owner had already observed it and did not repeat it; what it showed was not read out |
 | Preparation step on a new frame | the owner did it on a new frame as well and reported it done; what it showed was not read out |
+| After the factory reset step | the owner reports the calibration went back to the type's default values; the reference the owner had last saved equals the type's default, so this does not tell whether the saved window was kept or cleared |
+| Photo reader with the improved version, on a fresh series | the owner confirms the series was done; no numbers were passed on, so the written pass rule is not re-applied |
 
 ### Not verified
 
-- The battery-empty status screen on glass (browser tests stand for it).
+- The battery-empty status screen on glass (browser tests stand for it); the owner cannot produce it and accepts it as not verified.
 - The preparation step on hardware (browser tests stand for it).
 - The final count of frames in service after the last deploy.
 - The alteration of 10 px is the owner's report; the pixel size of the shift was not measured.
