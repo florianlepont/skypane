@@ -368,7 +368,7 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Release policy page.** The way back is the sidebar (the back link is hidden), the hardware-type strip is compact, a
   rollout is the lead block (a 1px edge, the light row tint, the title at body size; its state is the bar and its
   counts) with Pause and Stop at its right while it is in progress, rows carry hairlines, the remaining actions sit at
-  the right and every section is a section gap from the last (the page's flex gap is zero). With
+  the right and every section is a section gap from the last (the page's flex gap is zero). The promote card (headed Version to roll out) is the frame page's key and value rows at every width: Release (the version, bold, with its Newest mark), Released, Frames running it, Owner note, then the Choose another version disclosure (its text starts in the value column), the critical switch (its sentence in the value column) and Effect, every second row tinted, and one primary button under them; the key column is muted and the value column full ink, and the effect sentence is counted (Install on their own, asked first) so it needs no plural agreement. With
   nothing promoted the page opens with one framed notice (a 1px strong hairline, 6px radius, on the tint, "No promoted
   release" in bold then its sentence), a section gap above the promote section; the newest release is one line (its mark, its
   version, its facts), a sentence says how many frames are behind it, and the critical row has no tile and uses the
