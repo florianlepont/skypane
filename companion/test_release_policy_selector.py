@@ -188,43 +188,26 @@ def test_the_selector_works_as_plain_links_and_needs_no_script(rig):
     assert all(a.attrs["href"].startswith(card.PAGE_ROUTE + "?type=") for a in nav.find_all("a"))
 
 
-def test_a_type_with_nothing_promoted_carries_a_hint_and_one_that_is_promoted_does_not(rig):
+@pytest.mark.parametrize("pause_by", (None, "admin", "breaker"))
+def test_a_segment_names_its_type_alone_whatever_the_state_of_its_release(rig, pause_by):
     server, admin = rig
     _promote(server.state_dir, SIM)
+    if pause_by:
+        extra = {"by": "breaker", "reason": "early_failures", "frames": 2} if pause_by == "breaker" else {}
+        assert firmware_registry.pause_release(
+            server.state_dir, NEW, now=rps.NOW, hardware_type=SIM, **extra) == "paused"
     root, _body = _page(server, admin)
-    segments = _segments(root)
-    assert "No promoted release" in segments[LEGACY].text()
-    assert segments[LEGACY].select(".release-type-nav__dot")
-    assert "No promoted release" not in segments[SIM].text()
-    assert segments[SIM].select(".release-type-nav__dot") == []
+    for segment in _segments(root).values():
+        assert segment.select(".dot") == [] and segment.select(".visually-hidden") == []
+        assert "title" not in segment.attrs
+    text = root.select_one("nav.release-type-nav").text()
+    for hint in ("No promoted release", "Rollout paused", "Rollout stopped"):
+        assert hint not in text, hint
 
 
-def test_a_paused_promoted_release_is_hinted_on_its_type(rig):
-    server, admin = rig
-    _promote(server.state_dir, SIM)
-    assert firmware_registry.pause_release(
-        server.state_dir, NEW, now=rps.NOW, hardware_type=SIM) == "paused"
-    root, _body = _page(server, admin)
-    assert "Rollout paused" in _segments(root)[SIM].text()
-
-
-def test_a_release_the_breaker_stopped_is_hinted_as_stopped(rig):
-    server, admin = rig
-    _promote(server.state_dir, SIM)
-    assert firmware_registry.pause_release(
-        server.state_dir, NEW, now=rps.NOW, hardware_type=SIM, by="breaker",
-        reason="early_failures", frames=2) == "paused"
-    root, _body = _page(server, admin)
-    link = _segments(root)[SIM]
-    assert "Rollout stopped" in link.text()
-    assert link.select_one(".release-type-nav__dot").attrs["class"].split() == [
-        "dot", "dot--error", "release-type-nav__dot"]
-
-
-def test_the_hints_read_in_french(rig):
+def test_the_selector_reads_in_french(rig):
     server, admin = rig
     root, _body = _page(server, admin, lang="fr")
-    assert "Aucune version promue" in _segments(root)[LEGACY].text()
     assert root.select_one("nav.release-type-nav").attrs["aria-label"] == "Type de matériel"
 
 

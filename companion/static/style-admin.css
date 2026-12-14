@@ -572,11 +572,6 @@
   margin: 0;
 }
 
-/* A status dot after a type's name: it follows the label, never the edge. */
-.release-type-nav__dot {
-  margin: 0 0 0 var(--space-sm);
-}
-
 .release-policy .group-block,
 .release-policy .update-actions,
 .release-policy .toast {
@@ -777,153 +772,62 @@
   white-space: nowrap;
 }
 
-/* The disclosure is the secondary control: secondary ink, no fill. */
-.promote-more {
-  border-top: 1px solid var(--glass-hairline);
+/* The Version row with releases to choose from: the native list lies over the whole row,
+ * invisible, so a tap anywhere on the row opens the system's own list; the chevron at the
+ * right says the row opens. */
+.promote-row--choice {
+  position: relative;
+  cursor: pointer;
 }
 
-.promote-more__summary {
+.promote-row--choice .promote-row__value {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 44px;
-  padding: 0 var(--space-md);
-  font-size: var(--font-label-size);
-  font-weight: var(--weight-semibold);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  list-style: none;
-  cursor: pointer;
+  gap: 6px;
 }
 
-.promote-more__summary::before,
-.promote-more__summary::marker {
-  content: none;
-}
-
-.promote-more__summary::-webkit-details-marker {
-  display: none;
-}
-
-.promote-more__summary:hover {
-  color: var(--color-text);
-}
-
-.promote-more__summary:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
-}
-
-.promote-more__chevron {
-  flex: none;
-  transform: rotate(90deg);
-  transition: transform var(--motion-fast) ease;
-}
-
-.promote-more[open] .promote-more__chevron {
-  transform: rotate(-90deg);
-}
-
-/* A long history scrolls inside the card instead of pushing the button away. */
-.promote-list {
-  max-height: 22rem;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-  border-top: 1px solid var(--glass-hairline);
-}
-
-.promote-list > li + li {
-  border-top: 1px solid var(--glass-hairline);
-}
-
-/* A release of the list: the whole row is the radio's label, so the target is
- * the row, 44px at least. The checked row is tinted, never by colour alone: its
- * radio is filled. */
-.promote-opt {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: var(--space-sm) var(--space-md);
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.promote-opt:hover {
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-}
-
-.promote-opt:has(input:checked) {
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-}
-
-.promote-opt:has(input:focus-visible) {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
-}
-
-.promote-opt .promote-opt__radio {
-  flex: none;
-  width: 20px;
-  min-width: 0;
-  height: 20px;
+/* As specific as the Console's own select sizing, which it must override. */
+.promote-row.promote-row--choice select.promote-row__select {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  height: 100%;
   min-height: 0;
-  margin: 1px 0 0;
-  padding: 0;
-  accent-color: var(--color-accent);
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
-.promote-opt .promote-opt__radio:focus-visible {
-  outline: none;
+.promote-row--choice:has(.promote-row__select:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
-.promote-opt__text {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.promote-row__chevron {
+  flex: none;
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
 }
 
-.promote-opt__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
+.promote-row .banner__pill {
+  min-height: 0;
+  padding: 1px 8px;
+  font-size: 12px;
 }
 
-.promote-opt__version {
-  font-size: var(--font-body-size);
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-.promote-opt__meta time {
-  white-space: nowrap;
-}
-
-.promote-opt__note {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Without a script the button names the newest release while that one is checked and
+/* Without a script the button names the newest release while that one is selected and
  * "the selected version" once another is; without :has() support it keeps the second, true
- * wording. promote-label.js replaces both with the exact checked version. */
+ * wording. promote-label.js replaces both with the exact selected version. */
 .promote-btn__named {
   display: none;
 }
 
-.promote-form:has(.promote-opt__radio--newest:checked) .promote-btn__named {
+.promote-form:has(.promote-opt--newest:checked) .promote-btn__named {
   display: inline;
 }
 
-.promote-form:has(.promote-opt__radio--newest:checked) .promote-btn__other {
+.promote-form:has(.promote-opt--newest:checked) .promote-btn__other {
   display: none;
 }
 

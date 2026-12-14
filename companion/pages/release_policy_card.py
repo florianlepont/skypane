@@ -47,8 +47,6 @@ _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 # Named like its navigation entry (companion/console/routes.RELEASE_POLICY_LABEL).
 PAGE_TITLE = i18n.msg("nav.release_policy", "Release policy")
-_FLEET_LABEL = i18n.msg("nav.fleet", "Fleet")
-FLEET_ROUTE = "/fleet"
 
 _NO_RELEASES_HEADING = update_page.EMPTY_RELEASES_HEADING_TEXT
 _NO_RELEASES_BODY = update_page.EMPTY_RELEASES_BODY_TEXT
@@ -109,7 +107,6 @@ _PROMOTE_NAMED = i18n.msg("release_policy.promote_named", "Promote %s")
 # Stands for the version in the button's wording template ("%s" would read as a
 # catalogue mistake in the served page).
 _VERSION_TOKEN = "#"
-_CHOOSE_OTHER = i18n.msg("release_policy.choose_other", "Choose another version")
 _PROMOTE_SELECTED = i18n.msg("release_policy.promote_selected", "Promote the selected version")
 _NEWEST = i18n.msg("release_policy.newest", "Newest")
 _FRAMES_RUNNING = i18n.msg("release_policy.frames_running", "Frames running it: %d of %d")
@@ -118,8 +115,6 @@ _NO_CANDIDATES = i18n.msg(
 _EFFECT = i18n.msg(
     "release_policy.effect",
     "Frames behind the newest release. Install on their own: %d \u00b7 asked first: %d.")
-_EFFECT_NONE = i18n.msg(
-    "release_policy.effect_none", "No frame of this type is behind the newest release.")
 _KEY_RELEASE = i18n.msg("release_policy.key_release", "Release")
 _KEY_RELEASED = i18n.msg("release_policy.key_released", "Released")
 _KEY_RUNNING = i18n.msg("release_policy.key_running", "Frames running it")
@@ -569,20 +564,50 @@ def _pair_html(key, value_html, tint="", extra_class=""):
             extra_class, tint, escaped_message(key), value_html))
 
 
+def _version_choice_html(section):
+    """The Version row's native list of every release that can be promoted, newest first and
+    selected. It lies over the whole row, so a tap anywhere on the row opens the system's own
+    list; the browser submits the selected release with or without a script."""
+    options = "".join(
+        '<option value="%s"%s>%s</option>' % (
+            escape_html(candidate.version),
+            ' class="promote-opt--newest" selected' if index == 0 else "",
+            escape_html(candidate.version + (" \u00b7 " + i18n.t(_NEWEST) if index == 0 else "")))
+        for index, candidate in enumerate(section.candidates))
+    return '<select class="promote-row__select" name="%s" aria-label="%s">%s</select>%s' % (
+        VERSION_FIELD, escaped_message(_KEY_RELEASE), options,
+        icon_html("icon-chevron-right", 16, "promote-row__chevron"))
+
+
+def _version_value_html(section, candidate):
+    """The Version row's value: the release, its Newest mark and, with more than one release
+    to choose from, the list that changes it (else the field the form submits)."""
+    shown = (
+        '<span class="promote-row__version mono" data-promote-version>%s</span>'
+        '<span data-promote-newest>%s</span>' % (escape_html(candidate.version), _newest_pill()))
+    if len(section.candidates) > 1:
+        return shown + _version_choice_html(section)
+    return shown + _hidden(VERSION_FIELD, candidate.version)
+
+
 def _console_rows_html(section, candidate):
     """The release as key and value rows, the way the Console reads it: the version with
-    its Newest mark, when it came out, how many frames run it and its owner note. Returns
-    the markup (a Console-only block) and the number of rows."""
-    rows = [(_KEY_RELEASE, '<span class="promote-row__version mono">%s</span> %s' % (
-        escape_html(candidate.version), _newest_pill()))]
+    its Newest mark (and the list of the other releases), when it came out, how many frames
+    run it and its owner note under its title. Returns the markup (a Console-only block)
+    and the number of rows."""
+    choice = " promote-row--choice" if len(section.candidates) > 1 else ""
+    rows = [(_KEY_RELEASE, _version_value_html(section, candidate), choice)]
     if candidate.released_at:
-        rows.append((_KEY_RELEASED, _when_html(candidate, section.now)))
+        rows.append((_KEY_RELEASED, _when_html(candidate, section.now), ""))
     if section.rows:
         running = sum(1 for row in section.rows if row.get("running_version") == candidate.version)
-        rows.append((_KEY_RUNNING, escape_html(i18n.t(_VALUE_RUNNING) % (running, len(section.rows)))))
+        rows.append((
+            _KEY_RUNNING, escape_html(i18n.t(_VALUE_RUNNING) % (running, len(section.rows))), ""))
     if candidate.note:
-        rows.append((_OWNER_NOTE, escape_html(candidate.note)))
-    html = "".join(_pair_html(key, value, _tint(index)) for index, (key, value) in enumerate(rows))
+        rows.append((_OWNER_NOTE, escape_html(candidate.note), " promote-row--stacked"))
+    html = "".join(
+        _pair_html(key, value, _tint(index), extra)
+        for index, (key, value, extra) in enumerate(rows))
     return console_only.wrap_html("div", "promote-rows", html), len(rows)
 
 
@@ -605,47 +630,11 @@ def _hero_html(section, candidate):
          _frames_running_html(section, candidate), note)
 
 
-def _choice_html(section, index, candidate):
-    """One release of the list: a radio row of the form's `version` field with
-    its version, its Newest mark, its date and age and its owner note. The
-    newest is the one checked until another is chosen."""
-    first = index == 0
-    when = (
-        '<span class="text-hint promote-opt__meta">%s</span>' % _when_html(candidate, section.now)
-        if candidate.released_at else "")
-    note = (
-        '<span class="text-hint promote-opt__note">%s</span>' % escape_html(candidate.note)
-        if candidate.note else "")
-    return (
-        '<li><label class="promote-opt">'
-        '<input type="radio" class="promote-opt__radio%s" name="%s" value="%s"%s>'
-        '<span class="promote-opt__text"><span class="promote-opt__head">'
-        '<span class="promote-opt__version mono">%s</span>%s</span>%s%s</span></label></li>'
-    ) % (
-        " promote-opt__radio--newest" if first else "", VERSION_FIELD,
-        escape_html(candidate.version), " checked" if first else "",
-        escape_html(candidate.version), _newest_pill() if first else "", when, note)
-
-
-def _choices_html(section, tint=""):
-    """The secondary control: a closed disclosure holding every release that can
-    be promoted, newest first, as radio rows of the same form. The browser
-    submits the checked one, with or without a script."""
-    items = "".join(
-        _choice_html(section, index, candidate)
-        for index, candidate in enumerate(section.candidates))
-    return (
-        '<details class="promote-more%s"><summary class="promote-more__summary">'
-        '<span>%s</span>%s</summary><ul class="promote-list">%s</ul></details>'
-    ) % (tint, escaped_message(_CHOOSE_OTHER),
-         icon_html("icon-chevron-right", 16, "promote-more__chevron"), items)
-
-
 def _promote_button_html(candidates):
     """The one primary button. With a choice, it names the newest release while
-    that one is checked and reads "the selected version" once another is (a
-    style rule on the checked radio swaps the two, with no script). With
-    promote-label.js running, it names the exact checked release from its
+    that one is selected and reads "the selected version" once another is (a
+    style rule on the selected option swaps the two, with no script). With
+    promote-label.js running, it names the exact selected release from its
     `data-promote-template`."""
     newest = i18n.t(_PROMOTE_NAMED) % candidates[0].version
     if len(candidates) < 2:
@@ -678,9 +667,11 @@ def _critical_row_html(field_id, tint=""):
 
 def _effect_html(section, newest, tint=""):
     """What promoting the newest release does to the type's frames, as a row (Console
-    only)."""
+    only); "" when no frame of the type is behind it."""
     auto, ask = install_counts(section.rows, newest.version)
-    text = i18n.t(_EFFECT) % (auto, ask) if auto or ask else i18n.t(_EFFECT_NONE)
+    if not auto and not ask:
+        return ""
+    text = i18n.t(_EFFECT) % (auto, ask)
     return console_only.wrap_html(
         "div", "promote-effect promote-row" + tint,
         '<span class="promote-row__key">%s</span><span class="promote-row__value">%s</span>' % (
@@ -688,18 +679,14 @@ def _effect_html(section, newest, tint=""):
 
 
 def _promote_form_html(section):
-    """The promote card's form: the newest release with its facts, the other
-    releases behind a disclosure of radio rows, the critical switch and the one
-    primary button. The note owners see is the release's own message, shown on
-    the confirmation page, never typed here."""
+    """The promote card's form: the newest release with its facts (its Version row
+    opens the list of the other releases), the critical switch, what promoting does when
+    frames lag and the one primary button. The note owners see is the release's own
+    message, shown on the confirmation page, never typed here."""
     newest = section.candidates[0]
-    many = len(section.candidates) > 1
     rows, count = _console_rows_html(section, newest)
-    count += many
     body = (
         rows + _hero_html(section, newest)
-        + (_choices_html(section, _tint(count - 1)) if many
-           else _hidden(VERSION_FIELD, newest.version))
         + _critical_row_html("promote-%s-critical" % section.hardware_type, _tint(count))
         + _effect_html(section, newest, _tint(count + 1))
         + '<div class="update-actions promote-actions">%s</div>' % _promote_button_html(
@@ -820,36 +807,13 @@ def selected_type(sections, requested):
                 types[0] if types else None)
 
 
-def _type_hint(section):
-    """(words, dot class) for a type that needs the administrator's eye, or
-    None: nothing is promoted, or the promoted release is paused (by an
-    administrator or by the breaker)."""
-    if section.recommended is None:
-        return _EMPTY_TITLE, "dot--warn"
-    pause = _pause_of(section, section.recommended["version"])
-    if pause is None:
-        return None
-    if pause.get("by") == "breaker":
-        return _ROLLOUT_STOPPED, "dot--error"
-    return _ROLLOUT_PAUSED, "dot--warn"
-
-
 def _type_link(section, selected):
-    """One segment of the selector: the type's label, a status dot with its
-    words (read out, not only coloured) when the type needs attention."""
-    hint = _type_hint(section)
-    inner = escape_html(section.label)
-    title = section.label
-    if hint is not None:
-        words, dot = hint
-        inner += (
-            '<i class="dot %s release-type-nav__dot" aria-hidden="true"></i>'
-            '<span class="visually-hidden">, %s</span>') % (dot, escaped_message(words))
-        title = "%s: %s" % (section.label, i18n.t(words))
+    """One segment of the selector: the type's label alone (its state is told by the
+    block it opens)."""
     return (
-        escape_html(page_route(section.hardware_type)), "<span>%s</span>" % inner,
-        section.hardware_type == selected,
-        ' data-type="%s" title="%s"' % (escape_html(section.hardware_type), escape_html(title)))
+        escape_html(page_route(section.hardware_type)),
+        "<span>%s</span>" % escape_html(section.label), section.hardware_type == selected,
+        ' data-type="%s"' % escape_html(section.hardware_type))
 
 
 def type_selector_html(sections, selected):
@@ -863,19 +827,16 @@ def type_selector_html(sections, selected):
 
 
 def page_html(sections, requested=None):
-    """The fleet Versions page body under the page title: the way back to the
-    Fleet page, then the block of one hardware type with, above it, the
-    switch between types when there are several. `requested` is the raw `type`
-    of the address."""
-    back = '<a class="fleet-back fleet-back--policy" href="%s">%s<span>%s</span></a>' % (
-        FLEET_ROUTE, icon_html("icon-chevron-left", 20), escaped_message(_FLEET_LABEL))
+    """The fleet Versions page body under the page title, a page of its own (no way back
+    to the Fleet page): the block of one hardware type with, above it, the switch between
+    types when there are several. `requested` is the raw `type` of the address."""
     if not sections:
-        return back + ui_components.empty_state(
+        return ui_components.empty_state(
             i18n.t(_NO_RELEASES_HEADING), i18n.t(_NO_RELEASES_BODY), compact=True)
     selected = selected_type(sections, requested)
     shown = next(section for section in sections if section.hardware_type == selected)
     selector = type_selector_html(sections, selected) if len(sections) > 1 else ""
-    return back + '<div class="release-policy-page">%s%s</div>' % (selector, section_html(shown))
+    return '<div class="release-policy-page">%s%s</div>' % (selector, section_html(shown))
 
 
 # result kind -> (word, pill tone, status dot)
