@@ -15,7 +15,7 @@ import companion.console.routes as console_routes
 import companion.device_scope as device_scope
 import companion.i18n as i18n
 import companion.prefs as prefs
-from companion.ui import groups as ui_groups, segmented as ui_segmented
+from companion.ui import segmented as ui_segmented
 from companion.ui.components import csrf_field, link_card_html
 from companion.auth import UI_THEME_COOKIE_NAME
 from companion.ui.base import (
@@ -99,7 +99,6 @@ _BACK_TO_PERSONAL_ICON_ID = "icon-chevron-left"
 # Marks the link as a way out of the space, like the Console link: its destination is
 # resolved by the server (the administrator's own frame), not scoped to the frame in view.
 _BACK_TO_PERSONAL_CLASS = "sidebar-link--to-personal"
-_SETTINGS_TEXT = i18n.msg("nav.settings", "Settings")
 _CONSOLE_SUBTITLE = i18n.msg("nav.console_subtitle", "Fleet, users, audit")
 _SWITCH_TO_PERSONAL_TEXT = i18n.msg(
     "nav.switch_to_personal", "Switch to your own frame pages")
@@ -643,19 +642,11 @@ def _sheet_page_link(entry):
             icon_html("icon-chevron-right", 20, "tab-bar__account-chevron")))
 
 
-def _sheet_preference_row(label, icon_id, form_html):
-    """One Settings row: a small glyph and the label at the start, the
-    segmented control at the end."""
-    lead = '<span class="tab-bar__row-icon">%s</span>' % icon_html(icon_id, 20)
-    return ui_groups.row(
-        i18n.t(label), lead_html=lead, trailing_html=form_html, extra_class="tab-bar__pref")
-
-
-def _more_panel_html(active, sheet, ui_theme, space, consulting=False):
+def _more_panel_html(active, sheet, space, consulting=False):
     """The More sheet, top to bottom: for an administrator, the row that
     switches to the other space (above Account when it leads to the Console,
-    below it when it leads back); the Account row; theme and
-    language (one tap each, plain POST forms); Sign out.
+    below it when it leads back); the Account row; Sign out. The theme and the
+    language are on the Account page.
     The Account page already carries all of its own controls, so there the
     sheet holds the links alone and a second Sign out never appears."""
     switch = "" if consulting else _switch_row_html(space)
@@ -669,16 +660,11 @@ def _more_panel_html(active, sheet, ui_theme, space, consulting=False):
     grab = '<span class="tab-bar__grab" aria-hidden="true"></span>'
     if active == ACCOUNT_NAV_SLUG:
         return grab + links_html
-    settings = ui_groups.group(
-        _sheet_preference_row(_THEME_TEXT, "icon-sun", _theme_form_html(ui_theme))
-        + _sheet_preference_row(
-            _LANGUAGE_TEXT, "icon-globe", _lang_form_html(prefs.current_lang())),
-        i18n.t(_SETTINGS_TEXT), "tab-bar-settings-label", "tab-bar__prefs", label_tag="p")
     return (
-        '%s<div class="tab-bar__settings">%s%s'
+        '%s<div class="tab-bar__settings">%s'
         '<form method="post" action="/logout" class="logout-form tab-bar__sign-out">%s'
         '<button type="submit">%s%s</button></form></div>' % (
-            grab, links_html, settings, csrf_field(),
+            grab, links_html, csrf_field(),
             icon_html("icon-sign-out", 18), escape_html(i18n.t(_SIGN_OUT_TEXT))))
 
 
@@ -741,7 +727,7 @@ def _tab_bar_html(
         % (alone, summary_class,
            _tab_bar_cell_body(
                TAB_BAR_MORE_ICON_ID, escape_html(i18n.t(TAB_BAR_MORE_LABEL))),
-           _more_panel_html(active, sheet, ui_theme, space, consulting)))
+           _more_panel_html(active, sheet, space, consulting)))
     return _tab_bar_nav_html(cells)
 
 

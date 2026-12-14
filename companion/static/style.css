@@ -5687,63 +5687,6 @@ a.btn[aria-disabled="true"] {
     display: none;
   }
 
-  /* Settings: one bordered group; each row has a small glyph and its label at
-   * the start and the segmented control at the end. */
-  .tab-bar__prefs {
-    margin: 0;
-  }
-
-  .tab-bar__prefs .section-label {
-    margin: 0 0 var(--space-xs);
-    padding: 0 var(--space-xs);
-    font-size: var(--font-caption-size);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .tab-bar__prefs .group {
-    box-shadow: none;
-    background: none;
-    border-radius: var(--radius-card);
-  }
-
-  .tab-bar__prefs .group > .row.tab-bar__pref {
-    min-height: 56px;
-    padding-inline: var(--space-md) var(--space-sm);
-    gap: var(--space-sm);
-  }
-
-  /* One label width for both rows, so the two segmented controls start at
-   * the same edge whatever the language's label lengths. */
-  .tab-bar__prefs .group .row .row__main {
-    flex: 0 0 6.5rem;
-    min-height: 0;
-    padding: 0;
-  }
-
-  .tab-bar__prefs .row__label {
-    font-size: var(--font-label-size);
-    font-weight: var(--weight-semibold);
-  }
-
-  .tab-bar__row-icon {
-    display: inline-flex;
-    flex: none;
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .tab-bar__pref .theme-form {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: 220px;
-    margin-left: auto;
-  }
-
-  .tab-bar__pref .theme-form .theme-option {
-    flex: 1 1 auto;
-    font-size: var(--font-label-size);
-  }
-
   .tab-bar__links {
     display: flex;
     flex-direction: column;
@@ -5902,24 +5845,6 @@ a.btn[aria-disabled="true"] {
       var(--space-md) + var(--tab-bar-h) + var(--tab-bar-gap) + var(--safe-bottom));
   }
 }
-
-/* On the narrowest phones the sheet's rows, label column and segments give up
- * some padding, so the three theme segments keep their whole words
- * (French "Auto", "Clair", "Sombre") instead of being cut to an ellipsis. */
-@media (max-width: 359.98px) {
-  .tab-bar__prefs .group > .row.tab-bar__pref {
-    padding-inline: var(--space-sm);
-  }
-
-  .tab-bar__prefs .group .row .row__main {
-    flex-basis: 6.25rem;
-  }
-
-  .tab-bar__pref .theme-form .theme-option {
-    padding-inline: 2px;
-  }
-}
-
 
 .look-frame__picture {
   position: relative;

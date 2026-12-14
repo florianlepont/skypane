@@ -20,7 +20,7 @@
   dialog "Leave without saving?" / "Quitter sans enregistrer ?"; the editor's "To illustrate"
   / "À illustrer" and "Name it" / "Rename" / "Reset to the original name"; Fleet
   groups "Live / Waiting to be paired / Retired" / "En service / En attente d’appairage / Retirés".
-- Language is a cookie-backed preference (Account page and the More panel's Settings group);
+- Language is a cookie-backed preference (Account page);
   it never changes the route.
 - The personal Manage access dialog is gone: a frame's access is an inline group on Frame settings (see
   `page-patterns.md`), so no dialog needs an inner scroll for it. In French at 360px the Access group's
