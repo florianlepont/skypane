@@ -42,7 +42,7 @@ def _post(server, cookie, form, headers=None):
 
 
 def _invite(server, cookie, email=NEW_EMAIL, **form):
-    status, headers, body = _post(server, cookie, dict(form, email=email))
+    status, headers, body = _post(server, cookie, dict(form, invitee=email))
     return status, headers, body.decode("utf-8")
 
 
@@ -187,7 +187,7 @@ def test_the_french_dialog_uses_the_catalogue(rig):
     server, _seed, cookie, _fake = rig
     status, _headers, body = http_request(
         server.url("/users/invite"), "POST",
-        data=with_csrf(cookie, {"email": NEW_EMAIL}),
+        data=with_csrf(cookie, {"invitee": NEW_EMAIL}),
         cookie="%s; %s=fr" % (cookie, auth.UI_LANG_COOKIE_NAME))[:3]
     body = body.decode("utf-8")
     assert status == 200
@@ -273,7 +273,7 @@ def test_a_failure_keeps_the_local_invite_and_offers_to_try_again(rig):
         r"autofocus><svg[^>]*>.*?</svg><span>Try again</span>", dialog, re.S)
     retry = re.search(r'<form method="post" action="/users/invite">(.*?)</form>', dialog, re.S)
     assert retry and 'name="csrf_token"' in retry.group(1)
-    assert 'name="email" value="%s"' % NEW_EMAIL in retry.group(1)
+    assert 'name="invitee" value="%s"' % NEW_EMAIL in retry.group(1)
     assert _sql(server.state_dir, "SELECT iss, sub, disabled FROM users WHERE email = ?",
                 (NEW_EMAIL,)) == [(None, None, 0)]
     assert len(_audit(server.state_dir, "user.invite")) == 1
@@ -375,7 +375,7 @@ def test_a_link_that_is_not_on_the_auth0_domain_is_never_shown(rig, ticket):
 def test_an_unusable_return_address_says_to_check_the_host_header(rig):
     server, _seed, cookie, fake = rig
     status, _headers, body = _post(
-        server, cookie, {"email": NEW_EMAIL}, {"Host": "a b"})[:3]
+        server, cookie, {"invitee": NEW_EMAIL}, {"Host": "a b"})[:3]
     dialog = _failed_dialog(body.decode("utf-8"))
     assert status == 200 and "Host header" in dialog and "bad_result_url" not in dialog
     (outcome,) = _audit(server.state_dir, "user.invitation")
@@ -395,7 +395,7 @@ def test_a_hostile_host_header_never_reaches_auth0_or_the_page(rig):
     server, _seed, cookie, fake = rig
     for host in ("evil.example.test/x@y", "evil.example.test:99999999", "a b"):
         status, _headers, body = _post(
-            server, cookie, {"email": "host.%d@example.test" % len(host)}, {"Host": host})[:3]
+            server, cookie, {"invitee": "host.%d@example.test" % len(host)}, {"Host": host})[:3]
         text = body.decode("utf-8")
         assert status == 200 and "evil.example.test" not in text
         assert not LINK_RE.search(text)

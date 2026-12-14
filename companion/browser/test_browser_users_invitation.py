@@ -64,7 +64,7 @@ def _open_users(context, server, scheme="light"):
 def _invite(page, email="new.person@example.test", admin=False):
     page.locator("a.page-header__action").click()
     page.locator(INVITE + ".is-modal[open]").wait_for(state="visible")
-    page.fill("#invite-email", email)
+    page.fill("#invite-person", email)
     if admin:
         page.check("#invite-role")
     page.locator(INVITE + " button[type=submit]").click()
@@ -105,11 +105,11 @@ def test_the_invite_field_stays_above_the_on_screen_keyboard(
         keyboard = round(height * 0.6)
         page.evaluate("h => { visualViewport.height = h; visualViewport.dispatch('resize'); }",
                       keyboard)
-        page.focus("#invite-email")
+        page.focus("#invite-person")
         page.wait_for_function(
             "k => document.querySelector('%s').getBoundingClientRect().bottom <= k + 1" % INVITE,
             arg=keyboard)
-        field = page.evaluate(_BOXES, "#invite-email")
+        field = page.evaluate(_BOXES, "#invite-person")
         sheet = page.evaluate(_BOXES, INVITE)
         assert field["t"] >= 0 and field["b"] <= keyboard, (field, keyboard)
         assert sheet["t"] >= 0 and sheet["b"] <= keyboard + 1, (sheet, keyboard)
@@ -135,7 +135,7 @@ def test_a_short_viewport_keeps_the_whole_sheet_reachable(new_context, app_serve
         _settled(page, INVITE)
         sheet = page.evaluate(_BOXES, INVITE)
         assert sheet["t"] >= 0 and sheet["b"] <= 468 + 1
-        assert_hit_target(page, INVITE + " #invite-email", "short viewport")
+        assert_hit_target(page, INVITE + " #invite-person", "short viewport")
         assert_hit_target(page, INVITE + " button[type=submit]", "short viewport")
     finally:
         context.close()
@@ -161,18 +161,18 @@ def test_the_invite_dialog_is_short_and_evenly_spaced(
         assert "Auth0" not in text and "SkyPane does not" not in text
         assert not page.is_checked("#invite-role")
         assert page.locator(INVITE + " a.modal__close, " + INVITE + " select").count() == 0
-        head, label = INVITE + " .modal__head", "%s label[for=invite-email]" % INVITE
+        head, label = INVITE + " .modal__head", "%s label[for=invite-person]" % INVITE
         check, actions = INVITE + " .modal__check", INVITE + " .modal__actions"
         # The Console's compact dialog spaces its parts 20px apart, the phone 14px.
         gap = 20 if viewport["width"] >= 960 else 14
         assert _gap(page, head, label) == gap
         # From 960px a helper line sits under the field, and the 20px gap follows the helper.
-        above_check = INVITE + " .modal__helper" if viewport["width"] >= 960 else "#invite-email"
+        above_check = INVITE + " .modal__helper" if viewport["width"] >= 960 else "#invite-person"
         assert _gap(page, above_check, check) == gap
         # From 960px the last part sits 40px above the buttons, the one gap of every Console dialog.
         assert _gap(page, check, actions) == (40 if viewport["width"] >= 960 else gap)
         assert page.locator(INVITE).evaluate("d => d.scrollWidth <= d.clientWidth")
-        for control in ("#invite-email", "#invite-role", "button[type=submit]", "a.modal__dismiss"):
+        for control in ("#invite-person", "#invite-role", "button[type=submit]", "a.modal__dismiss"):
             assert_hit_target(page, "%s %s" % (INVITE, control), "invite")
         buttons = [page.evaluate(_BOXES, INVITE + " " + s)
                    for s in ("a.modal__dismiss", "button[type=submit]")]
@@ -374,7 +374,7 @@ def test_without_script_the_link_dialog_is_a_card_and_done_goes_home(
     with _no_js_page(new_context, server.base_url(), "/users",
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
         page.click("a.page-header__action")
-        page.fill("#invite-email", "nojs@example.test")
+        page.fill("#invite-person", "nojs@example.test")
         page.locator(INVITE + " button[type=submit]").click()
         page.locator(READY).wait_for(state="visible")
         assert page.locator(READY + " code").inner_text().startswith("http://127.0.0.1")

@@ -476,7 +476,7 @@ def test_the_version_list_marks_the_running_one_green_and_sizes_pills_and_button
 RENAME_HELPER = {"en": "This name appears in your list of frames.",
                  "fr": "Ce nom apparaît dans votre liste de cadres."}
 INVITE_HELPER = {"en": "You get a link to send them. It is shown only once.",
-                 "fr": "Vous obtenez un lien à lui envoyer. Il n’est affiché qu’une fois."}
+                 "fr": "Vous recevrez un lien à lui transmettre, affiché une seule fois."}
 
 _DIALOG = """(sel) => {
   const dlg = document.querySelector(sel);

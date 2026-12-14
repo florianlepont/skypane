@@ -270,7 +270,7 @@ def test_a_sheet_closed_by_drag_leaves_the_forms_unsent(new_context, app_server_
         page.locator(INVITE_LINK).click()
         page.locator(INVITE + ".is-modal[open]").wait_for(state="visible")
         page.wait_for_function(_SETTLED, timeout=10000)
-        page.fill("#invite-email", "nobody@example.test")
+        page.fill("#invite-person", "nobody@example.test")
         title = page.locator(INVITE + " .modal__title").bounding_box()
         _drag(page, (title["x"] + 6, title["y"] + title["height"] / 2), 200)
         page.wait_for_function(

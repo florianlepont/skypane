@@ -13,6 +13,8 @@ MESSAGES = {
     "admin_users.role": "Rôle",
     "admin_users.role_user": "Utilisateur",
     "admin_users.role_administrator": "Administrateur",
+    "admin_users.invite_admin_note":
+        "Accède à la Console et gère tous les cadres.",
     "admin_users.status_disabled": "Désactivé",
     "admin_users.status_invited": "Invité, pas encore connecté",
     "admin_users.status_invited_short": "Invité",
