@@ -150,8 +150,7 @@ They are listed under Known exceptions.
 **Tracking and case in use.** Headings (`h1`-`h3`, `.text-heading`, card and group titles) carry
 -0.01em; display numerals carry -0.02em to -0.04em (`.home-flight__call`, `.home-stats__big`,
 `.battery-gauge__value b`); the splash caption +0.02em. Uppercase with tracking
-appears three times: the More sheet's preference label (`.tab-bar__prefs .section-label`, 0.06em),
-the pairing-code field (`.pair-card input.mono`, 26px, 0.18em, an identifier read off the frame) and
+appears twice: the pairing-code field (`.pair-card input.mono`, 26px, 0.18em, an identifier read off the frame) and
 the Console's sub-headings (13px, bold, 0.05em, from 960px; see the Console section).
 
 The generic `.title-action__text` is `--title-size` 28px, 48px from 700px and 24px below 380px;

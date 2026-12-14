@@ -58,13 +58,11 @@ Native `<details>`, so it works with scripts blocked. Content, top to bottom:
 4. Administrators only: the space card (`link_card_html`): in the personal space "Console"
    (subtitle "Fleet, users, audit"); inside the Console the same slot is the "My frames" card
    leading back.
-5. "Settings" group: Theme and Language rows with a segmented control each (plain POST forms,
-   one tap).
-6. Sign out (soft-error button, POST form with CSRF).
+5. Sign out (soft-error button, POST form with CSRF). The sheet holds no Theme or Language
+   control: they live on the Account page, one row away.
 
-At 320px the rows use 8px side padding, the label column is 6.25rem and the theme segments 2px
-side padding, so French "Auto / Clair / Sombre" and English "Language" show whole. On the Account
-page the panel holds the links only (that page already carries Language, Theme and Sign out).
+On the Account page the panel holds the links only (that page already carries Language, Theme and
+Sign out).
 While open: the page behind is dimmed and blurred by a fixed scrim
 (`body:has(.tab-bar__more[open])::after`, on every page, including the Location map), the bar is
 raised above the scrim, `modal.js` rewrites the `theme-color` tags to the dimmed ground, and the
