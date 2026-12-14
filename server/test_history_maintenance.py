@@ -4,6 +4,7 @@
 lost at any batch size, atomic batches, a repeat run that changes nothing,
 stragglers merged, and rows that must stay raw.
 """
+import re
 import collections
 import io
 import os
@@ -468,8 +469,11 @@ def test_cli_run_prints_labels_and_counts_only(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "history maintenance sqlite=" in result.stdout
     assert "done files=" in result.stdout
-    # The seeded readings are 3987..3989; none may reach the journal.
-    for value in ("3987", "3988", "3989", "fleet.db", str(tmp_path)):
+    # The seeded readings are 3987..3989; none may reach the journal. A reading is matched as a
+    # whole number, since the free-space byte count of the disk can hold the same digits.
+    for value in ("3987", "3988", "3989"):
+        assert not re.search(r"(?<!\d)%s(?!\d)" % value, result.stdout), value
+    for value in ("fleet.db", str(tmp_path)):
         assert value not in result.stdout
     assert _hourly_hours(tmp_path / "devices" / DEV_A) != []
 

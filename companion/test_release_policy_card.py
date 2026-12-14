@@ -114,11 +114,11 @@ def test_with_nothing_promoted_the_page_says_so_and_offers_the_promote_form(rig)
     assert "Automatic frames get nothing until you promote one" in toast.text()
     assert root.select(".update-cta--rollout") == []
     form = _forms(root, card.RECOMMEND_ROUTE)[0]
-    options = [o.attrs["value"] for o in form.find_all("input", attrs={"type": "radio"})]
+    [select] = form.find_all("select")
+    options = [o.attrs["value"] for o in select.find_all("option")]
     assert options == [NEW, OLD]
     assert BENCH not in options
-    assert form.find_all("input", attrs={"type": "radio", "name": "version"}) != []
-    assert form.find_all("select") == []
+    assert select.attrs["name"] == "version"
     assert "Promote %s" % NEW in _button_texts(form)[0]
     assert form.find("input", attrs={"name": "csrf_token"})
     assert form.find("input", attrs={"name": "hardware_type", "value": SIM})

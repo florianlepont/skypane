@@ -117,12 +117,10 @@ def test_with_scripts_blocked_a_segment_is_a_link_and_an_action_stays_on_its_typ
         assert "Release paused" in page.locator(".toast").first.inner_text()
 
 
-def test_a_type_with_nothing_promoted_is_hinted_in_the_selector(new_context, two_type_app):
+def test_the_selector_carries_no_status_dot(new_context, two_type_app):
     context, page = _open(new_context, two_type_app, VIEWPORT_MIN_SUPPORTED)
     try:
-        hinted = page.locator(NAV + " a[data-type=%s]" % LEGACY)
-        assert hinted.locator(".release-type-nav__dot").count() == 1
-        assert "No promoted release" in hinted.text_content()
-        assert page.locator(NAV + " a[data-type=%s] .release-type-nav__dot" % SIM).count() == 0
+        assert page.locator(NAV + " .dot").count() == 0
+        assert "No promoted release" not in page.locator(NAV).text_content()
     finally:
         context.close()

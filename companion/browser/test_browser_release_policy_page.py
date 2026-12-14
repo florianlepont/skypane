@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the release policy page's flatter layout from 960px: the way back is in
-the sidebar, every section is a section gap from the last, rows have hairlines, a sentence says
-what promoting does, and the promotion history lists what the audit log recorded."""
+"""Real-browser checks of the release policy page's flatter layout: a page of its own with no way
+back to the Fleet page, every section is a section gap from the last, rows have hairlines, the
+promote card reads as key and value rows, and the promotion history lists what the audit log
+recorded."""
 import pytest
 
 from datetime import datetime, timezone
@@ -69,7 +70,7 @@ _LAYOUT = """() => {
   const gap = getComputedStyle(document.querySelector('.dashboard-shell--console'))
     .getPropertyValue('--console-section-gap');
   const rows = [...rp.querySelectorAll('.release-policy-rows .group > .row')].filter(shown);
-  return {back: shown(document.querySelector('.fleet-back')), sectionGap: parseFloat(gap),
+  return {back: Boolean(document.querySelector('.fleet-back')), sectionGap: parseFloat(gap),
           gaps, kinds: sections.map(e => e.className.split(' ')[0]),
           lines: rows.slice(0, -1).map(r => getComputedStyle(r).borderBottomWidth),
           last: rows.length ? getComputedStyle(rows[rows.length - 1]).borderBottomWidth : null,
@@ -84,7 +85,7 @@ def test_the_policy_page_drops_the_back_link_and_spaces_its_sections_evenly(
         new_context, rig, theme):
     with console_page(new_context, rig.server, POLICY, WIDE, theme=theme) as page:
         found = page.evaluate(_LAYOUT)
-    assert found["back"] is False, found
+    assert not found["back"], found
     assert found["lines"] and set(found["lines"]) == {"1px"} and found["last"] == "0px", found
     # Every section after the rollout, and the actions' end, is a section gap from the last.
     sections = [(kind, gap) for kind, gap in zip(found["kinds"][1:], found["gaps"])
@@ -96,14 +97,13 @@ def test_the_policy_page_drops_the_back_link_and_spaces_its_sections_evenly(
 
 _PROMOTE_EDGES = """() => {
   const left = (sel) => document.querySelector(sel).getBoundingClientRect().left;
-  const textLeft = (sel) => {
-    const el = document.querySelector(sel);
-    return el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft);
-  };
   return {
     keys: [...document.querySelectorAll('.promote-row__key')].map(e => Math.round(e.getBoundingClientRect().left)),
-    values: [...document.querySelectorAll('.promote-row__value')].map(e => Math.round(e.getBoundingClientRect().left)),
-    chooser: Math.round(textLeft('.promote-more__summary')),
+    values: [...document.querySelectorAll('.promote-row:not(.promote-row--stacked) .promote-row__value')].map(e => Math.round(e.getBoundingClientRect().left)),
+    rights: [...document.querySelectorAll('.promote-row:not(.promote-row--stacked) .promote-row__value')].map(e => Math.round(e.getBoundingClientRect().right)),
+    keyWeight: getComputedStyle(document.querySelector('.promote-row__key')).fontWeight,
+    chevron: Math.round(document.querySelector('.promote-row__chevron').getBoundingClientRect().right),
+    rowRight: Math.round(document.querySelector('.promote-row--choice').getBoundingClientRect().right),
     hint: Math.round(left('.promote-critical__text .text-hint')),
     title: Math.round(left('.promote-critical__title')),
     rows: [...document.querySelectorAll('.promote-row')].map(e => Math.round(e.getBoundingClientRect().height)),
@@ -112,18 +112,28 @@ _PROMOTE_EDGES = """() => {
 }"""
 
 
-@pytest.mark.parametrize("viewport", [WIDE, {"width": 390, "height": 900}])
-def test_the_promote_card_is_key_and_value_rows_in_two_columns(new_context, rig, viewport):
-    with console_page(new_context, rig.server, NO_PROMOTION, viewport) as page:
+def test_the_promote_card_is_key_and_value_rows_in_two_columns(new_context, rig):
+    with console_page(new_context, rig.server, NO_PROMOTION, WIDE) as page:
         found = page.evaluate(_PROMOTE_EDGES)
     assert found["hero"] == "none", found
-    assert len(found["keys"]) >= 4 and len(set(found["keys"])) == 1, found
+    assert len(found["keys"]) >= 3 and len(set(found["keys"])) == 1, found
     assert len(set(found["values"])) == 1, found
-    assert found["chooser"] == found["values"][0], found
     assert found["title"] == found["keys"][0], found
-    if viewport is WIDE:
-        assert found["hint"] == found["values"][0], found
-    assert min(found["rows"]) >= (36 if viewport is WIDE else 44), found
+    assert found["hint"] == found["values"][0], found
+    assert found["rowRight"] - found["chevron"] <= 24, found
+    assert min(found["rows"]) >= 36, found
+
+
+def test_on_a_phone_the_promote_card_reads_as_the_frame_settings_rows(new_context, rig):
+    with console_page(new_context, rig.server, NO_PROMOTION, {"width": 390, "height": 900}) as page:
+        found = page.evaluate(_PROMOTE_EDGES)
+    assert found["hero"] == "none", found
+    assert len(set(found["keys"])) == 1 and found["title"] == found["keys"][0], found
+    assert int(found["keyWeight"]) >= 600, found
+    # The values end at the row's right edge; the Version row's ends at its chevron.
+    assert len(set(found["rights"][1:])) == 1, found
+    assert found["rowRight"] - found["chevron"] <= 24, found
+    assert min(found["rows"]) >= 44, found
 
 
 def test_the_history_lists_each_promotion_with_its_author_and_how_it_ended(new_context, rig):
@@ -142,10 +152,7 @@ def test_the_history_is_not_drawn_below_960px(new_context, rig):
         assert not page.locator(".release-history").is_visible()
 
 
-def test_a_type_without_a_promotion_says_what_promoting_would_do(new_context, rig):
+def test_a_type_with_no_frame_behind_says_nothing_about_the_effect(new_context, rig):
     with console_page(new_context, rig.server, NO_PROMOTION, WIDE) as page:
-        effect = page.locator(".promote-effect")
-        assert effect.is_visible()
-        assert "Frames behind the newest release" in effect.inner_text() or (
-            "No frame of this type is behind the newest release." in effect.inner_text())
+        assert page.locator(".promote-effect").count() == 0
         assert page.locator(".release-history").count() == 0

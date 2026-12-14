@@ -572,11 +572,6 @@
   margin: 0;
 }
 
-/* A status dot after a type's name: it follows the label, never the edge. */
-.release-type-nav__dot {
-  margin: 0 0 0 var(--space-sm);
-}
-
 .release-policy .group-block,
 .release-policy .update-actions,
 .release-policy .toast {
@@ -777,153 +772,62 @@
   white-space: nowrap;
 }
 
-/* The disclosure is the secondary control: secondary ink, no fill. */
-.promote-more {
-  border-top: 1px solid var(--glass-hairline);
+/* The Version row with releases to choose from: the native list lies over the whole row,
+ * invisible, so a tap anywhere on the row opens the system's own list; the chevron at the
+ * right says the row opens. */
+.promote-row--choice {
+  position: relative;
+  cursor: pointer;
 }
 
-.promote-more__summary {
+.promote-row--choice .promote-row__value {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: 44px;
-  padding: 0 var(--space-md);
-  font-size: var(--font-label-size);
-  font-weight: var(--weight-semibold);
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  list-style: none;
-  cursor: pointer;
+  gap: 6px;
 }
 
-.promote-more__summary::before,
-.promote-more__summary::marker {
-  content: none;
-}
-
-.promote-more__summary::-webkit-details-marker {
-  display: none;
-}
-
-.promote-more__summary:hover {
-  color: var(--color-text);
-}
-
-.promote-more__summary:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
-}
-
-.promote-more__chevron {
-  flex: none;
-  transform: rotate(90deg);
-  transition: transform var(--motion-fast) ease;
-}
-
-.promote-more[open] .promote-more__chevron {
-  transform: rotate(-90deg);
-}
-
-/* A long history scrolls inside the card instead of pushing the button away. */
-.promote-list {
-  max-height: 22rem;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-  border-top: 1px solid var(--glass-hairline);
-}
-
-.promote-list > li + li {
-  border-top: 1px solid var(--glass-hairline);
-}
-
-/* A release of the list: the whole row is the radio's label, so the target is
- * the row, 44px at least. The checked row is tinted, never by colour alone: its
- * radio is filled. */
-.promote-opt {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: var(--space-sm) var(--space-md);
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.promote-opt:hover {
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-}
-
-.promote-opt:has(input:checked) {
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-}
-
-.promote-opt:has(input:focus-visible) {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
-}
-
-.promote-opt .promote-opt__radio {
-  flex: none;
-  width: 20px;
-  min-width: 0;
-  height: 20px;
+/* As specific as the Console's own select sizing, which it must override. */
+.promote-row.promote-row--choice select.promote-row__select {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  height: 100%;
   min-height: 0;
-  margin: 1px 0 0;
-  padding: 0;
-  accent-color: var(--color-accent);
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
-.promote-opt .promote-opt__radio:focus-visible {
-  outline: none;
+.promote-row--choice:has(.promote-row__select:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
-.promote-opt__text {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.promote-row__chevron {
+  flex: none;
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
 }
 
-.promote-opt__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
+.promote-row .banner__pill {
+  min-height: 0;
+  padding: 1px 8px;
+  font-size: 12px;
 }
 
-.promote-opt__version {
-  font-size: var(--font-body-size);
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-.promote-opt__meta time {
-  white-space: nowrap;
-}
-
-.promote-opt__note {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Without a script the button names the newest release while that one is checked and
+/* Without a script the button names the newest release while that one is selected and
  * "the selected version" once another is; without :has() support it keeps the second, true
- * wording. promote-label.js replaces both with the exact checked version. */
+ * wording. promote-label.js replaces both with the exact selected version. */
 .promote-btn__named {
   display: none;
 }
 
-.promote-form:has(.promote-opt__radio--newest:checked) .promote-btn__named {
+.promote-form:has(.promote-opt--newest:checked) .promote-btn__named {
   display: inline;
 }
 
-.promote-form:has(.promote-opt__radio--newest:checked) .promote-btn__other {
+.promote-form:has(.promote-opt--newest:checked) .promote-btn__other {
   display: none;
 }
 
@@ -2734,8 +2638,8 @@ a.row-action {
  * for the wide table. */
 .users-table .users-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: "user active menu";
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "user menu";
   position: relative;
   align-items: center;
   gap: var(--space-sm);
@@ -2782,7 +2686,6 @@ a.row-action {
   display: none;
 }
 
-.users-cell--active { grid-area: active; justify-self: end; }
 .users-cell--menu { grid-area: menu; }
 
 .users-cell--frames {
@@ -2838,8 +2741,9 @@ a.row-action {
   white-space: nowrap;
 }
 
+/* The status pills belong to the wide table: a card says the status on its detail line. */
 .users-status {
-  display: flex;
+  display: none;
   min-width: 0;
 }
 
@@ -2850,7 +2754,7 @@ a.row-action {
 }
 
 .users-pills {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   grid-column: 2;
   grid-row: 2;
@@ -2874,12 +2778,26 @@ a.row-action {
   }
 }
 
-/* "Role . frames" under the status, the phone card's only detail line. */
+/* "Role . frames" under the address, the card's only detail line, led by the status dot
+ * (green active, amber invited, grey archived) and ended by the status word when the person
+ * is not active. The card shows no status pill; "(you)" follows the signed-in address. */
 .users-meta {
   grid-column: 1 / -1;
   min-width: 0;
   font-size: var(--font-label-size);
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.users-meta__dot {
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+}
+
+.users-you {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  font-weight: var(--weight-regular);
 }
 
 /* Status pills reuse the battery and charging pill recipes: the status colour
@@ -2903,8 +2821,7 @@ a.row-action {
   background: color-mix(in srgb, var(--color-status-error) 16%, var(--color-dominant));
 }
 
-.users-role-form,
-.users-active-form {
+.users-role-form {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -2950,22 +2867,11 @@ a.row-action {
   font-weight: var(--weight-regular);
 }
 
-/* The switch is labelled for assistive technology; the status mark beside
- * the address already says Active, Invited or Disabled. */
-.users-cell--active .users-active-label {
-  display: none;
-}
-
 .users-table button.users-role-save {
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--space-sm);
   font-size: var(--font-label-size);
-}
-
-.users-table button.switch:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .users-cell--menu .row-menu__item {
@@ -3026,7 +2932,6 @@ a.row-action {
   .users-col--role { width: 165px; }
   .users-col--frames { width: 132px; }
   .users-col--seen { width: 136px; }
-  .users-col--active { width: 60px; }
   .users-col--menu { width: 52px; }
 
   .users-frames__part {
@@ -3066,8 +2971,14 @@ a.row-action {
   }
 
   .users-meta,
+  .users-you,
   .users-menu__role {
     display: none;
+  }
+
+  .users-status,
+  .users-pills {
+    display: flex;
   }}
 
 @media (max-width: 599.98px) {

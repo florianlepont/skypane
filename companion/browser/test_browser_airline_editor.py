@@ -235,10 +235,13 @@ def test_airlines_to_illustrate_are_rows_with_a_choose_type_button_and_a_chip(
             assert button.evaluate(_CENTRED_TEXT) <= 2
         chip_text = "To illustrate" if lang == "en" else "À illustrer"
         todo = page.locator(TODO_ROW).count()
-        chips = page.locator(".filter-bar__chips")
-        assert chips.evaluate("el => getComputedStyle(el).flexWrap") == "nowrap" or viewport["width"] > 500
-        chip = page.locator(".filter-chip", has_text=chip_text)
-        chip.click()
+        pick = page.locator("[data-filter-pick]")
+        if pick.is_visible():
+            # A phone: the chips give way to the one Show row's native list.
+            pick.select_option(pick.evaluate(
+                "(s, t) => [...s.options].find(o => o.text.startsWith(t)).value", chip_text))
+        else:
+            page.locator(".filter-chip", has_text=chip_text).click()
         page.wait_for_function(
             "n => [...document.querySelectorAll(%r)].filter(g => !g.hidden).length === n" % TODO_ROW,
             arg=todo)

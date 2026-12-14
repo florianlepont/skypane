@@ -63,12 +63,12 @@ def test_the_foreign_frame_marker_is_on_the_page_in_english_and_french(rig):
     cookie = fx.admin_cookie(rig.state_dir)
     _status, _headers, html = fx.get(rig, cookie, "/components")
     assert "Foreign-frame marker" in html
-    assert "You are viewing <strong>camille.durand@example.test</strong>" in html
-    assert "Back to Fleet" in html
+    assert "You are viewing </span><strong>camille.durand@example.test</strong>" in html
+    assert 'aria-label="Back to Fleet"' in html
     _status, _headers, html = fx.get(rig, cookie + "; sp_ui_lang=fr", "/components")
     assert "Repère de cadre étranger" in html
-    assert "Vous consultez le cadre de <strong>camille.durand@example.test</strong>" in html
-    assert "Retour à la flotte" in html
+    assert "Vous consultez le cadre de </span><strong>camille.durand@example.test</strong>" in html
+    assert 'aria-label="Retour à la flotte"' in html
 
 
 def test_the_scrolling_chip_row_and_the_short_dialog_are_on_the_page_in_english_and_french(rig):

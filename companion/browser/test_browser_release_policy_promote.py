@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser checks of the promote card on the fleet Versions page, at 360 and 1280 px in both
-languages: the newest release leads in large type, the card and its list fit without sideways
-scrolling, every row and the primary button meet the target floor, and a keyboard (with scripts
-running or blocked) opens the list and picks an older release with the arrow keys. With scripts
-running the button names the exact chosen release; blocked, it reads "the selected version"
+languages: the card fits without sideways scrolling, every row and the primary button meet the
+target floor, the whole Version row opens the native list of releases, and a keyboard (with
+scripts running or blocked) picks an older release with the arrow keys. With scripts running the
+row and the button name the exact chosen release; blocked, the button reads "the selected version"
 instead of the newest, and either way the form submits to the confirmation page of the chosen
 release."""
 import json
@@ -93,9 +93,9 @@ def test_the_card_leads_with_the_newest_release_and_fits(new_context, promote_ap
         assert page.evaluate(
             "() => { const b = document.querySelector('.promote-actions button');"
             " return b.scrollWidth <= b.clientWidth; }"), (where, "the button label is clipped")
-        summary = page.locator(".promote-more__summary").bounding_box()
-        _inside(summary, width, where)
-        assert summary["height"] >= HIT_FLOOR - 0.5, (where, summary)
+        version_row = page.locator(".promote-row--choice").bounding_box()
+        _inside(version_row, width, where)
+        assert version_row["height"] >= tap_floor(page, HIT_FLOOR) - 0.5, (where, version_row)
         row = page.locator(".promote-critical").bounding_box()
         _inside(row, width, where)
         assert row["height"] >= HIT_FLOOR - 0.5, (where, row)
@@ -107,36 +107,39 @@ def test_the_card_leads_with_the_newest_release_and_fits(new_context, promote_ap
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS], ids=[v[0] for v in VIEWPORTS])
-def test_the_opened_list_fits_and_every_release_is_a_target(
+def test_the_whole_version_row_opens_the_native_list_of_every_release(
         new_context, promote_app, viewport, lang):
     context, page = _open_card(new_context, promote_app, viewport, lang)
     try:
         where = "promote list %d/%s" % (viewport["width"], lang)
-        page.locator(".promote-more__summary").click()
+        select = page.locator(".promote-row__select")
+        # Both boxes in one read, so a late reflow above the card cannot shift one of them.
+        box, row = page.evaluate(
+            "() => ['.promote-row__select', '.promote-row--choice'].map(s => {"
+            " const r = document.querySelector(s).getBoundingClientRect();"
+            " return {x: r.x, y: r.y, width: r.width, height: r.height}; })")
+        for edge in ("x", "y", "width", "height"):
+            assert abs(box[edge] - row[edge]) <= 1, (where, edge, box, row)
+        # A tap anywhere on the row, the chevron included, lands on the list.
+        chevron = page.locator(".promote-row__chevron").bounding_box()
+        hit = page.evaluate(
+            "([x, y]) => document.elementFromPoint(x, y).className",
+            [chevron["x"] + chevron["width"] / 2, chevron["y"] + chevron["height"] / 2])
+        assert "promote-row__select" in hit, (where, hit)
+        assert select.evaluate("s => [...s.options].map(o => o.value)") == [NEW, MID, OLD]
+        assert select.input_value() == NEW
         assert not _assert_no_page_overflow(page, where, viewport["width"])
-        options = page.locator(".promote-opt")
-        assert [options.nth(i).locator(".promote-opt__version").inner_text()
-                for i in range(options.count())] == [NEW, MID, OLD]
-        for index in range(options.count()):
-            box = options.nth(index).bounding_box()
-            _inside(box, viewport["width"], where)
-            assert box["height"] >= HIT_FLOOR - 0.5, (where, index, box)
-        assert options.nth(0).locator("input").is_checked()
-        assert page.locator(".promote-opt input:checked").count() == 1
     finally:
         context.close()
 
 
 def _choose_older_by_keyboard(page):
-    """From the closed disclosure to the second release of the list, only with keys."""
-    page.locator(".promote-more__summary").focus()
-    page.keyboard.press("Enter")
-    assert page.locator(".promote-more").evaluate("node => node.open")
-    page.keyboard.press("Tab")
+    """From the Version row's list to the second release, only with keys."""
+    page.locator(".promote-row__select").focus()
     assert page.evaluate("() => document.activeElement.value") == NEW
     page.keyboard.press("ArrowDown")
     assert page.evaluate("() => document.activeElement.value") == MID
-    assert page.locator('input[name="version"]:checked').get_attribute("value") == MID
+    assert page.locator('select[name="version"]').input_value() == MID
 
 
 def _visible_button_text(page):
@@ -158,10 +161,12 @@ def test_a_keyboard_chooses_an_older_release_and_the_button_names_it(
         assert _visible_button_text(page) == TITLES[lang][0] % NEW
         _choose_older_by_keyboard(page)
         assert _visible_button_text(page) == TITLES[lang][0] % MID
-        assert page.locator(".promote-hero__version").inner_text() == NEW
-        assert page.locator(".promote-opt:has(input:checked) .promote-opt__version").inner_text() == MID
+        assert page.locator("[data-promote-version]").inner_text() == MID
+        assert page.locator("[data-promote-newest]").is_hidden()
         page.keyboard.press("ArrowUp")
         assert _visible_button_text(page) == TITLES[lang][0] % NEW
+        assert page.locator("[data-promote-version]").inner_text() == NEW
+        assert page.locator("[data-promote-newest]").is_visible()
         assert not _assert_no_page_overflow(page, "promote older", 360)
     finally:
         context.close()
@@ -169,22 +174,21 @@ def test_a_keyboard_chooses_an_older_release_and_the_button_names_it(
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
 @pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS], ids=[v[0] for v in VIEWPORTS])
-def test_checking_a_release_makes_the_button_name_exactly_that_release(
+def test_choosing_a_release_makes_the_button_name_exactly_that_release(
         new_context, promote_app, viewport, lang):
     context, page = _open_card(new_context, promote_app, viewport, lang)
     try:
         where = "promote button %d/%s" % (viewport["width"], lang)
         assert _visible_button_text(page) == TITLES[lang][0] % NEW
-        page.locator(".promote-more__summary").click()
         for version in (OLD, MID, NEW):
-            page.locator(".promote-opt", has=page.locator('input[value="%s"]' % version)).click()
+            page.locator(".promote-row__select").select_option(version)
             assert _visible_button_text(page) == TITLES[lang][0] % version, (where, version)
             assert SELECTED[lang] not in page.locator(".promote-actions button").inner_text()
             assert not _assert_no_page_overflow(page, where, viewport["width"])
         button = page.locator(".promote-actions button")
         assert button.evaluate("b => b.scrollWidth <= b.clientWidth"), (where, "label clipped")
         with page.expect_navigation():
-            page.locator(".promote-opt", has=page.locator('input[value="%s"]' % OLD)).click()
+            page.locator(".promote-row__select").select_option(OLD)
             button.click()
         _assert_confirmation_of(page, lang, OLD)
     finally:

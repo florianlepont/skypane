@@ -203,10 +203,44 @@ def test_a_filter_chosen_from_the_menu_filters_the_list_and_names_the_toggle(new
     assert not after["chosen"] and after["visibleGroups"] == before, (before, after)
 
 
-def test_the_phone_keeps_three_tabs_and_a_more_filters_menu_like_the_desktop(new_context, rig):
+_PICK = """() => {
+  const pick = document.querySelector('[data-filter-pick]');
+  const row = document.querySelector('.filter-pick').getBoundingClientRect();
+  const r = pick.getBoundingClientRect();
+  const empty = document.querySelector('.airlines-expand-all');
+  return {options: [...pick.options].map(o => o.value), value: pick.value,
+          shown: document.querySelector('[data-filter-pick-value]').textContent,
+          covers: Math.abs(r.left - row.left) < 1 && Math.abs(r.right - row.right) < 1
+            && Math.abs(r.top - row.top) < 1 && Math.abs(r.bottom - row.bottom) < 1,
+          checked: document.querySelector('.filter-bar__chips input:checked').value,
+          expandShown: !!empty && empty.getClientRects().length > 0,
+          visibleGroups: [...document.querySelectorAll('tbody.airline-group:not(.airline-group--gap)')]
+            .filter(g => !g.hidden).length};
+}"""
+
+
+def test_the_phone_chooses_the_filter_from_one_native_show_row(new_context, rig):
     with console_page(new_context, rig.server, EDITOR, {"width": 390, "height": 844}, lang="en") as page:
-        found = page.evaluate(_TABS)
-    assert len(found["tabs"]) == 3 and found["menu"], found
+        start = page.evaluate(_PICK)
+        assert start["covers"] and start["value"] == "" and start["shown"].startswith("All"), start
+        assert page.evaluate(_TABS)["tabs"] == [], start
+        assert "unidentified" in start["options"], start
+        page.locator("[data-filter-pick]").select_option("unidentified")
+        page.wait_for_function(
+            "() => document.querySelector('.filter-bar__chips input:checked').value === 'unidentified'")
+        chosen = page.evaluate(_PICK)
+    assert chosen["checked"] == "unidentified" and chosen["shown"].startswith("Unidentified"), chosen
+    # The airline table is empty under this filter, and its Expand all goes with it.
+    assert chosen["visibleGroups"] == 0 and not chosen["expandShown"], chosen
+
+
+def test_expand_all_goes_with_its_table_on_the_desktop_too(new_context, rig):
+    with console_page(new_context, rig.server, EDITOR, WIDE, lang="en") as page:
+        assert page.evaluate(_PICK)["expandShown"]
+        page.locator(".filter-bar__chips label.filter-chip", has_text="Unidentified").click()
+        page.wait_for_function(
+            "() => document.querySelector('.filter-bar__chips input:checked').value === 'unidentified'")
+        assert not page.evaluate(_PICK)["expandShown"]
 
 
 @pytest.mark.parametrize("theme", ("light", "dark"))

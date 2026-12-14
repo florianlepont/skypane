@@ -759,13 +759,14 @@ def show_types_link_html(data):
 
 def expand_all_html():
     """The Console's "Expand all" link, just before the table and drawn at the right of its
-    caption: it opens every airline in view and then folds them back (`airline-types.js`)."""
+    caption: it opens every airline in view and then folds them back (`airline-types.js`). It
+    goes with the table when a filter leaves the table empty (`list-filter.js` marks it)."""
     return console_only.wrap_html(
         "span", "airlines-expand-all",
         '<button type="button" class="airlines-expand-all__button" data-expand-all '
         'data-label-expand="%s" data-label-collapse="%s">%s</button>' % (
             escape_html(i18n.t(EXPAND_ALL)), escape_html(i18n.t(COLLAPSE_ALL)),
-            escape_html(i18n.t(EXPAND_ALL))))
+            escape_html(i18n.t(EXPAND_ALL))), " data-filter-with-next")
 
 
 def show_others_html(count):

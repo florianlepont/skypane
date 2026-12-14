@@ -1964,14 +1964,10 @@
   }
 }
 
-/* The release policy page: the way back lives in the sidebar, the hardware types are a compact
+/* The release policy page: a page of its own, the hardware types are a compact
  * strip, the rollout is a tinted lead block, rows have
  * hairlines, the actions sit at the right and every section is a section gap from the last. */
 @media screen and (min-width: 960px) {
-  .dashboard-shell--console .fleet-back.fleet-back--policy {
-    display: none;
-  }
-
   .dashboard-shell--console .release-policy-page > .release-type-nav {
     display: inline-flex;
     width: fit-content;
@@ -2096,7 +2092,7 @@
 
   /* The release card reads as the frame page's key and value rows: the key in a column of
    * its own in muted ink, the value in full ink, every second row tinted. The sentence of the
-   * critical row is the value column; the other releases' disclosure starts in it too. */
+   * critical row is the value column. */
   .dashboard-shell--console .promote-rows {
     display: block;
   }
@@ -2121,23 +2117,16 @@
   }
 
   .dashboard-shell--console .promote-row__version {
-    margin-right: var(--space-sm);
-    font-size: 16px;
-    font-weight: 700;
+    font-size: var(--console-text-size);
+    font-weight: var(--weight-semibold);
   }
 
   .dashboard-shell--console .promote-tint {
     background: var(--console-zebra);
   }
 
-  .dashboard-shell--console .promote-more__summary {
-    padding-inline: calc(var(--space-sm) + var(--console-key-w) + var(--space-md)) var(--space-sm);
-    font-weight: var(--weight-regular, 400);
-    color: var(--color-text);
-  }
-
-  .dashboard-shell--console .promote-opt {
-    padding-inline: calc(var(--space-sm) + var(--console-key-w) + var(--space-md)) var(--space-sm);
+  .dashboard-shell--console .promote-row__chevron {
+    margin-left: auto;
   }
 
   .dashboard-shell--console .promote-critical__text {
@@ -2192,6 +2181,11 @@
     position: relative;
     z-index: 3;
     height: 0;
+  }
+
+  /* It goes with its table when a filter leaves the table empty. */
+  .dashboard-shell--console .airlines-expand-all.is-alone {
+    display: none;
   }
 
   .dashboard-shell--console .airlines-expand-all__button {
@@ -2301,6 +2295,11 @@
   /* The chips after the third leave the row for a "More filters" menu: its toggle is a tab like the
    * others (underlined while the chip in force is one of the menu's), its panel is the row menu's. */
   .dashboard-shell--console .filter-bar__chips .filter-chip--more {
+    display: none;
+  }
+
+  /* The phone's "Show" row has no place beside the tabs. */
+  .dashboard-shell--console .filter-pick {
     display: none;
   }
 

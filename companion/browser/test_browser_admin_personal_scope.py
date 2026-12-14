@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser flow of an administrator opening someone else's frame from
-Fleet: the detail header's icon buttons, Open personal view, the Viewing-owner strip, the personal
+Fleet: the detail header's icon buttons, Open personal view, the one-line Viewing-owner strip, the personal
 pages keeping the frame's address, and Back to Fleet. At 360 and 1280 px, in
 English and French, light and dark, with 44px hit areas and no sideways
 overflow."""
@@ -22,11 +22,11 @@ _WORDS = {
     "en": {
         "personal": "Open personal view",
         "viewing": "You are viewing %s’s frame" % fx.OWNER_EMAIL,
-        "back": "Back to Fleet"},
+        "back": "Back to Fleet", "fleet": "Fleet"},
     "fr": {
         "personal": "Ouvrir la vue personnelle",
         "viewing": "Vous consultez le cadre de %s" % fx.OWNER_EMAIL,
-        "back": "Retour à la flotte"},
+        "back": "Retour à la flotte", "fleet": "Flotte"},
 }
 
 # True once the control owns its own centre: a cross-document view transition
@@ -38,12 +38,15 @@ _OWNS_ITS_CENTRE = (
     " r.top + r.height / 2) === e; }")
 
 
+# Every colour as rgb(): a computed colour-mix() reads as color(srgb ...), so each one is painted
+# on a canvas and read back.
 _SLAB_COLOURS = (
     "() => { const e = document.querySelector('.frame-notice');"
-    " const b = e.querySelector('a');"
-    " const s = getComputedStyle(e), l = getComputedStyle(b);"
-    " return {bg: s.backgroundColor, fg: s.color, btnBg: l.backgroundColor, btnFg: l.color,"
-    " center: getComputedStyle(b).justifyContent, align: getComputedStyle(b).textAlign}; }")
+    " const c = document.createElement('canvas').getContext('2d');"
+    " const rgb = (css) => { c.clearRect(0, 0, 1, 1); c.fillStyle = css; c.fillRect(0, 0, 1, 1);"
+    "  const d = c.getImageData(0, 0, 1, 1).data; return 'rgb(' + d[0] + ',' + d[1] + ',' + d[2] + ')'; };"
+    " return {bg: rgb(getComputedStyle(e).backgroundColor), fg: rgb(getComputedStyle(e).color),"
+    " link: rgb(getComputedStyle(e.querySelector('a')).color)}; }")
 
 
 def _luminance(css):
@@ -60,8 +63,7 @@ def _ratio(a, b):
 def _assert_slab_contrast(page, where):
     colours = page.evaluate(_SLAB_COLOURS)
     assert _ratio(colours["bg"], colours["fg"]) >= 7, (where, colours)
-    assert _ratio(colours["btnBg"], colours["btnFg"]) >= 7, (where, colours)
-    assert colours["center"] == "center" and colours["align"] == "center", (where, colours)
+    assert _ratio(colours["bg"], colours["link"]) >= 7, (where, colours)
 
 
 _MARKER_BOXES = (
@@ -69,16 +71,20 @@ _MARKER_BOXES = (
     " const r = e.getBoundingClientRect(), b = e.querySelector('a').getBoundingClientRect();"
     " const t = e.querySelector('.frame-notice__text').getBoundingClientRect();"
     " return {left: r.left, right: r.right, top: r.top, w: innerWidth, btnH: b.height,"
-    " btnW: b.width, btnL: b.left, btnR: b.right, textClip: e.querySelector('.frame-notice__text').scrollWidth"
-    " > Math.ceil(t.width) + 1, strong: e.querySelector('strong').textContent}; }")
+    " btnW: b.width, btnL: b.left, btnR: b.right, textR: t.right, textL: t.left,"
+    " lines: Math.round(t.height / parseFloat(getComputedStyle(e).lineHeight)),"
+    " title: e.querySelector('.frame-notice__text').title,"
+    " strong: e.querySelector('strong').textContent}; }")
 
 
 def _assert_marker_whole(page, where):
     box = page.evaluate(_MARKER_BOXES)
     assert box["btnH"] >= MIN_TAP_PX - 0.5 and box["btnW"] >= MIN_TAP_PX, (where, box)
     assert box["btnL"] >= box["left"] and box["btnR"] <= box["right"] + 0.5, (where, box)
-    assert not box["textClip"], (where, box)
-    assert box["strong"] == fx.OWNER_EMAIL, (where, box)
+    # One line: the way back at the left, the address at the right inside the strip.
+    assert box["textL"] >= box["btnR"] and box["textR"] <= box["right"] + 0.5, (where, box)
+    assert box["lines"] == 1, (where, box)
+    assert box["strong"] == box["title"] == fx.OWNER_EMAIL, (where, box)
 
 
 def _open_fleet(new_context, server, viewport, lang, scheme):
@@ -123,9 +129,12 @@ def test_fleet_to_a_foreign_frame_and_back(
     try:
         _open_personal_view(page, server, seed, words, viewport)
         strip = page.locator(".frame-notice")
-        assert strip.inner_text().startswith(words["viewing"]), where
-        assert strip.bounding_box()["height"] >= MIN_TAP_PX
-        assert float(strip.evaluate("e => getComputedStyle(e).fontSize")[:-2]) >= 15, where
+        # The sentence is read out; the strip draws the way back and the address.
+        assert strip.locator(".frame-notice__text").text_content() == words["viewing"], where
+        assert strip.locator("a").inner_text().strip() == words["fleet"], where
+        assert strip.locator("a").get_attribute("aria-label") == words["back"], where
+        assert MIN_TAP_PX <= strip.bounding_box()["height"] <= 46, where
+        assert float(strip.evaluate("e => getComputedStyle(e).fontSize")[:-2]) >= 14, where
         assert strip.evaluate("e => getComputedStyle(e).position") == "sticky", where
         _assert_slab_contrast(page, where)
         _assert_marker_whole(page, where)
@@ -146,7 +155,7 @@ def test_fleet_to_a_foreign_frame_and_back(
         viewed_name = "Kitchen"
         page.wait_for_function(_OWNS_ITS_CENTRE, arg=".frame-notice a", timeout=10000)
         with page.expect_navigation():
-            page.locator(".frame-notice a", has_text=words["back"]).click()
+            page.get_by_role("link", name=words["back"]).click()
         page.wait_for_url(server.base_url() + "/fleet?frame=" + seed.owned_id)
         assert re.search(r"/fleet\?frame=%s$" % re.escape(seed.owned_id), page.url)
         page.locator(".fleet-head").wait_for(state="visible")
@@ -185,7 +194,7 @@ def test_the_marker_shows_on_every_personal_page_and_stays_while_scrolling(
             where = "scope/%s/%d/%s/%s" % (path, viewport["width"], lang, scheme)
             page.goto(server.base_url() + "/devices/%s%s" % (seed.owned_id, path))
             page.locator(".frame-notice").wait_for(state="visible")
-            assert page.locator(".frame-notice").inner_text().startswith(words["viewing"]), where
+            assert page.locator(".frame-notice__text").text_content() == words["viewing"], where
             assert not _assert_no_page_overflow(page, where, viewport["width"])
             _assert_slab_contrast(page, where)
             _assert_marker_whole(page, where)
@@ -252,7 +261,7 @@ def test_the_notice_is_flush_to_the_top_and_no_space_switch_is_offered(
         context.close()
 
 
-def test_a_long_owner_address_wraps_whole_and_keeps_the_button(
+def test_a_long_owner_address_ends_in_an_ellipsis_and_keeps_the_way_back(
         new_context, app_server_in_process):
     server = app_server_in_process
     context, page, seed = _open_fleet(
@@ -264,10 +273,14 @@ def test_a_long_owner_address_wraps_whole_and_keeps_the_button(
             "document.querySelector('.frame-notice strong').textContent ="
             " 'camille.durand.longue-adresse.pour-test@sous-domaine.exemple-entreprise.example.test'")
         box = page.evaluate(_MARKER_BOXES)
-        assert not box["textClip"] and box["btnH"] >= MIN_TAP_PX - 0.5, box
+        assert box["btnH"] >= MIN_TAP_PX - 0.5 and box["lines"] == 1, box
+        assert box["textL"] >= box["btnR"] and box["textR"] <= box["right"] + 0.5, box
         assert not _assert_no_page_overflow(page, "long", 360)
-        assert page.evaluate(
-            "getComputedStyle(document.querySelector('.frame-notice__text')).textOverflow") \
-            == "clip"
+        cut = page.evaluate(
+            "(() => { const a = document.querySelector('.frame-notice__text strong');"
+            " const t = a.parentElement.getBoundingClientRect(), r = a.getBoundingClientRect();"
+            " return {overflow: getComputedStyle(a).textOverflow, inside: r.right <= t.right + 0.5,"
+            " cut: a.scrollWidth > a.clientWidth}; })()")
+        assert cut == {"overflow": "ellipsis", "inside": True, "cut": True}, cut
     finally:
         context.close()

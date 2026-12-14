@@ -202,7 +202,8 @@ def test_segments_chips_and_buttons_keep_their_colours(new_context, rig, name, t
         with_sheets = page.evaluate(_EMPHASIS)
         assert set_console_sheets_enabled(page, False) > 0
         assert page.evaluate(_EMPHASIS) == with_sheets
-    assert len(with_sheets) >= 3, name
+    # The promote card holds the Newest pill and its button; the other pages hold more.
+    assert len(with_sheets) >= 2, name
 
 
 _ROLLOUT = """() => {

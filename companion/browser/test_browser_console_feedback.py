@@ -283,7 +283,7 @@ _SWITCH = """el => {
           checked: el.getAttribute('aria-checked'), off: h.left - t.left, on: t.right - h.right};
 }"""
 
-SWITCH_PAGES = (("frame", None, ".fleet-frame .switch"), ("users", "/users", ".users-table .switch"),
+SWITCH_PAGES = (("frame", None, ".fleet-frame .switch"),
                 ("versions", "/fleet?frame={live}&view=versions", ".fleet-versions .switch"))
 
 
@@ -333,11 +333,7 @@ def test_a_console_switch_keeps_a_44px_hit_area_under_touch_and_the_same_drawing
         fine_rects = drawn_rects(fine, selector + " .switch__track")
     with console_page(new_context, rig.server, path, WIDE, coarse=True) as coarse:
         assert drawn_rects(coarse, selector + " .switch__track") == fine_rects
-        # In the dense Users table a switch's hit area passes under the switch of the row below
-        # it, which is painted later; the last switch has nothing below it to cover its drawn box.
-        switches = coarse.locator(selector)
-        target = switches.last if name == "users" else switches.first
-        found = assert_touch_target(coarse, target, stacked=True)
+        found = assert_touch_target(coarse, coarse.locator(selector).first, stacked=True)
         assert found["area"]["height"] >= 44 - 0.5
 
 

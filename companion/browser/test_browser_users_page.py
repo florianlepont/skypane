@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real-browser flows of the Users table: invite in a few actions, a duplicate
 email refused with the dialog reopened, a role change that asks before it
-saves, the Active switch, unlink and Delete user in the "..." menu, the guard sentences,
+saves, Archive (and Reactivate) the account, unlink and Delete user in the "..." menu, the guard sentences,
 keyboard use of the menu, the no-script controls, and table and card geometry
 at 360 and 1280px in both languages and both themes."""
 import re
@@ -243,52 +243,51 @@ def test_closing_the_role_confirmation_returns_the_focus_to_where_the_role_was_c
         context.close()
 
 
-def test_the_active_switch_deactivates_then_reactivates_a_user(
-        new_context, app_server_in_process):
+def _menu_item(page, email, name):
+    row = _row(page, email)
+    row.locator("summary").click()
+    item = row.get_by_role("button", name=name)
+    item.wait_for(state="visible")
+    return item
+
+
+def test_the_menu_archives_then_reactivates_a_user(new_context, app_server_in_process):
     server = app_server_in_process
     context, page, seed = _open(new_context, server)
     try:
         _settled(page)
-        switch = "#user-%d button[role=switch]" % seed.owner_id
-        assert page.locator(switch).get_attribute("aria-checked") == "true"
-        page.locator(switch).click()
+        assert _row(page, fx.OWNER_EMAIL).locator("button[role=switch]").count() == 0
+        _menu_item(page, fx.OWNER_EMAIL, "Archive the account").click()
         _wait_db(page, server, seed.owner_id, 1, 1)
+        page.wait_for_url("**/users")
         _settled(page)
-        assert page.locator(switch).get_attribute("aria-checked") == "false"
-        assert _row(page, fx.OWNER_EMAIL).locator(
-            ".banner__pill", has_text="Disabled").count() == 1
-        page.locator(switch).click()
+        assert "Archived" in _row(page, fx.OWNER_EMAIL).locator(".users-meta").text_content()
+        _menu_item(page, fx.OWNER_EMAIL, "Reactivate the account").click()
         _wait_db(page, server, seed.owner_id, 1, 0)
+        page.wait_for_url("**/users")
         _settled(page)
-        assert page.locator(switch).get_attribute("aria-checked") == "true"
+        assert "Archived" not in _row(page, fx.OWNER_EMAIL).locator(".users-meta").text_content()
     finally:
         context.close()
 
 
-@pytest.mark.parametrize("lang,disabled,enabled", [
-    ("en", "User disabled", "User enabled"),
-    ("fr", "Utilisateur désactivé", "Utilisateur activé"),
+@pytest.mark.parametrize("lang,archive,reactivate,archived,reactivated", [
+    ("en", "Archive the account", "Reactivate the account", "Account archived",
+     "Account reactivated"),
+    ("fr", "Archiver le compte", "Réactiver le compte", "Compte archivé", "Compte réactivé"),
 ])
-def test_the_active_switch_confirms_each_change_with_a_toast(
-        new_context, app_server_in_process, lang, disabled, enabled):
+def test_archiving_and_reactivating_each_confirm_with_a_toast(
+        new_context, app_server_in_process, lang, archive, reactivate, archived, reactivated):
     server = app_server_in_process
     context, page, seed = _open(new_context, server, lang=lang)
     try:
         _settled(page)
-        switch = "#user-%d button[role=switch]" % seed.owner_id
-        toast = "[data-quick-toast] .toast"
-        page.locator(switch).click()
-        page.wait_for_function(
-            "([s, t]) => { const e = document.querySelector(s);"
-            " return !!e && e.textContent.indexOf(t) >= 0 && e.textContent.indexOf(%r) >= 0; }" %
-            fx.OWNER_EMAIL, arg=[toast, disabled], timeout=10000)
-        assert "toast--success" in page.locator(toast).get_attribute("class")
-        page.locator(switch).click()
-        page.wait_for_function(
-            "([s, t]) => { const e = document.querySelector(s);"
-            " return !!e && e.textContent.indexOf(t) >= 0; }",
-            arg=[toast, enabled], timeout=10000)
-        assert page.locator(toast).count() == 1
+        _menu_item(page, fx.OWNER_EMAIL, archive).click()
+        toast = page.locator(".toast", has_text=archived)
+        toast.wait_for(state="visible", timeout=10000)
+        assert fx.OWNER_EMAIL in toast.text_content()
+        _menu_item(page, fx.OWNER_EMAIL, reactivate).click()
+        page.locator(".toast", has_text=reactivated).wait_for(state="visible", timeout=10000)
         _wait_db(page, server, seed.owner_id, 1, 0)
     finally:
         context.close()
@@ -342,7 +341,7 @@ def test_the_overflow_menu_works_from_the_keyboard(new_context, app_server_in_pr
         context.close()
 
 
-def test_guard_sentences_replace_the_role_select_and_lock_the_switch(
+def test_guard_sentences_replace_the_role_select_and_leave_out_archiving(
         new_context, app_server_in_process):
     server = app_server_in_process
     context, page, seed = _open(new_context, server)
@@ -351,15 +350,14 @@ def test_guard_sentences_replace_the_role_select_and_lock_the_switch(
         own = _row(page, fx.ADMIN_EMAIL)
         assert "This is you." in own.inner_text()
         assert own.locator("select").count() == 0
-        assert own.locator("button[role=switch]").is_disabled()
+        assert own.locator('form[action$="/disable"]').count() == 0
         assert "The last active administrator" not in own.inner_text()
         _sql(server, "UPDATE users SET disabled = 1 WHERE id = ?", (seed.admin2_id,))
         page.reload()
         _settled(page)
         own = _row(page, fx.ADMIN_EMAIL)
         assert "The last active administrator cannot be changed." in own.inner_text()
-        assert _row(page, fx.SECOND_ADMIN_EMAIL).locator(
-            "button[role=switch]").get_attribute("aria-checked") == "false"
+        assert _row(page, fx.SECOND_ADMIN_EMAIL).locator('form[action$="/enable"]').count() == 1
     finally:
         context.close()
 
@@ -395,7 +393,9 @@ def test_invite_and_row_controls_work_without_script(
         confirm.locator("button[type=submit]").click()
         _wait_db(page, server, seed.owner_id, 0, "admin")
         page.wait_for_url("**/users")
-        _row(page, fx.OWNER_EMAIL).locator("button[role=switch]").click()
+        row = _row(page, fx.OWNER_EMAIL)
+        row.locator(".row-menu__toggle").click()
+        row.locator('form[action$="/disable"] button').click()
         _wait_db(page, server, seed.owner_id, 1, 1)
 
 
@@ -432,7 +432,7 @@ def test_table_and_cards_fit_and_every_control_is_44px(
         # The role is a select in the table and an item of the person's menu on a phone card.
         role = owner + (" select" if wide else " .users-menu__role .row-menu__item")
         for control in (
-                "a.page-header__action", owner + " button[role=switch]", owner + " summary"):
+                "a.page-header__action", owner + " summary"):
             assert_hit_target(page, control, where)
         if wide:
             assert_hit_target(page, role, where)

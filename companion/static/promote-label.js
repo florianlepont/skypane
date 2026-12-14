@@ -1,14 +1,14 @@
 /*
  * SkyPane companion service -- promote-label.js.
  *
- * On the Release policy page the Promote button names the release the form will
- * promote. Without this file the button names the newest release while that one
- * is checked and reads "the selected version" once another is (a style rule
- * swaps the two). With it, the button names the exact release that is checked:
- * its wording comes from the button's data-promote-template, the page language's
- * "Promote #" with # standing for the version. The form is unchanged either
- * way: the checked radio is what the browser submits. No build step, ES5-safe
- * subset. The label goes in through textContent: no HTML-writing sink.
+ * On the Release policy page the Version row opens the native list of the releases that can
+ * be promoted. Without this file the row keeps showing the newest release and the Promote
+ * button names it while that one is selected, reading "the selected version" once another is
+ * (a style rule swaps the two). With it, the row shows the selected release (its Newest mark
+ * only when that is the newest) and the button names it: its wording comes from the button's
+ * data-promote-template, the page language's "Promote #" with # standing for the version. The
+ * form is unchanged either way: the selected option is what the browser submits. No build
+ * step, ES5-safe subset. Text goes in through textContent: no HTML-writing sink.
  */
 (function () {
   "use strict";
@@ -18,9 +18,18 @@
 
   function name(button) {
     var form = button.form;
-    var radio = form && form.querySelector('input[type="radio"][name="version"]:checked');
-    if (radio) {
-      button.textContent = button.getAttribute("data-promote-template").split("#").join(radio.value);
+    var list = form && form.querySelector('select[name="version"]');
+    var shown = form && form.querySelector("[data-promote-version]");
+    var newest = form && form.querySelector("[data-promote-newest]");
+    if (!list || list.selectedIndex < 0) {
+      return;
+    }
+    button.textContent = button.getAttribute("data-promote-template").split("#").join(list.value);
+    if (shown) {
+      shown.textContent = list.value;
+    }
+    if (newest) {
+      newest.hidden = list.selectedIndex !== 0;
     }
   }
 
