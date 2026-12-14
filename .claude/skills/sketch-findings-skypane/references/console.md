@@ -41,7 +41,8 @@ Below 960px a Console page takes the flat look of the desktop Console. The one s
 `companion/static/style-console-phone.css`, linked after the two desktop Console sheets on Console pages only. Every rule is
 scoped to `dashboard-shell--console` and sits in a `screen` media query that ends at 959.98px, so the desktop sheets and
 every personal page are untouched by construction; the tokens are the desktop's. The floating navigation pill (Fleet,
-Users, Editor, System, More) stays.
+Users, Editor, System, More) stays, drawn on `--console-page` with a `--console-line` hairline in place of the personal
+pages' glass surface and edge (its shape, size, shadow and accent slider are the personal pages').
 
 - **One page colour, no card, no shadow, no blur**, and the same type scale as the desktop (title 19px, text 14px, caption 13px).
 - **Rows are 44px**, so the row is the touch target; every second row of a list or section is on `--console-zebra`.
@@ -79,9 +80,14 @@ Users, Editor, System, More) stays.
 - **Prepare a frame and Factory reset.** No card around the steps: each step is a section under a hairline, the open
   one titled in the sub-heading voice, a finished one collapsed to its line with the green check; the write's 6px bar and
   its stage and check rows on the zebra tint as from 960px, with 44px fields and buttons. The label page is unchanged.
-- Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
-  Users, Activity, the Editor, System, Battery, the Versions page, the release policy, Prepare a frame and Factory reset.
-  The navigation pill follows.
+- **Every page on a phone** (the closing sweep, `companion/browser/test_browser_console_phone_sweep.py`, over the desktop sweep's routes at
+  390px in both themes): every button, row link, chip, field, disclosure and tab of the bar keeps a 44px hit area, so the
+  Editor's text tabs are 44px tall; every line of text reads at 4.5:1 against what is painted behind it; a control reached
+  with the keyboard shows its 2px focus ring. There is no 390px sample on the Console components page: its samples are the
+  desktop's, and the phone draws the same components through the phone sheet.
+- Done: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
+  Users, Activity, the Editor, System, Battery, the Versions page, the release policy, Prepare a frame, Factory reset and
+  the navigation pill.
 
 ## Rules that never bend
 
