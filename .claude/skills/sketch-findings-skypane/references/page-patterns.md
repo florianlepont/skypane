@@ -356,10 +356,10 @@ Pause, Stop promotion, the Critical and Paused chips and every button colour exa
   group with one icon row (`icon-radio`, chevron) that posts; once asked, a status row ("Change
   requested", the next check-in time, a "Pending" pill) and a centred "Cancel the request" row. A
   firmware that cannot open its setup page shows the row with its reason and no action. In the
-  Console it is the first row of the Tools section, a secondary button with no dialog.
+  Console it is the last row of the Settings section (a list of its own under the settings form, which it cannot sit in): its name, its sentence in the description column and a secondary button with no dialog, on the zebra tint the next row would have.
 - **Tools section** (named Frame before; `pages/fleet_options.py`, after Access, one group of rows, every frame): key,
   one short description and a secondary button per row (30px in the Console, 76px wide at least,
-  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Change Wi-Fi, Screen
+  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Screen
   window, Label (Print…), Reset settings ("Reset…", puts the wake interval, the image refresh and the LED back to
   their defaults; a primary confirm), Unpair ("Unpair…", parks the frame as a retired row that keeps its data and
   can be re-activated from its Retired page; a red confirm), Delete history ("Delete…", erases the flights seen,

@@ -365,6 +365,13 @@ def test_below_960px_a_console_page_computes_the_same_with_and_without_its_lists
         new_context, rig, theme):
     for route, page in _pages(new_context, rig, theme, viewport=VIEWPORT_PHONE_WIDTH,
                               routes=PHONE_ROUTES):
+        # A relative time ("20s ago") is rewritten every second by relative-time.js, so its width
+        # changes between two captures whatever the sheets do: freeze each one at a fixed text and
+        # stop the script from touching it.
+        page.evaluate(
+            "() => document.querySelectorAll('[data-relative]').forEach((e) => {"
+            " e.removeAttribute('data-relative'); e.textContent = '1 min ago'; })")
+        page.wait_for_function(animation_settle.SETTLED, timeout=15000)
         with_sheet = capture_computed(page)
         # The core Console sheet declares the tokens the phone sheet reads, so only the lists
         # sheet (rules only, every one from 960px) can be switched off without moving the page.

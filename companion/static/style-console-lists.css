@@ -1854,6 +1854,40 @@
     padding-inline-start: calc(var(--space-sm) * 2 + 14px);
   }
 
+  /* The Change Wi-Fi row ends the Settings section, so it reads like the rows above it: the
+   * name, then its sentence in the description column, then the button, on the tint the next
+   * row of the list would have. */
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option {
+    padding-inline-start: var(--space-sm);
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main {
+    padding-inline-start: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main > .row__text {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    column-gap: 0;
+    row-gap: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list .row__label {
+    flex: 0 0 calc(var(--console-key-w) - 6px);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list .row__detail {
+    flex: 1 1 0;
+    min-width: 0;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
   /* A fixed-width unit lines the steppers of two rows up. */
   .dashboard-shell--console .fleet-frame .fleet-unit {
     min-inline-size: 2.25em;
