@@ -174,9 +174,13 @@ def test_the_battery_page_has_a_way_back_to_the_frame_and_escapes_its_name(fleet
     for view in ("battery", "versions"):
         page = _page(server, cookie, "/fleet?frame=%s&view=%s" % (seed.owned_id, view))
         assert "<img src=x" not in page
-        back = re.search(r'<a class="fleet-back" href="([^"]+)">.*?<span>(.*?)</span></a>', page, re.S)
+        back = re.search(
+            r'<a class="fleet-back" href="([^"]+)" data-compact-label="([^"]*)">.*?<span>(.*?)</span></a>',
+            page, re.S)
         assert back.group(1) == "/fleet?frame=%s" % seed.owned_id
-        assert html.unescape(back.group(2)) == "Back to " + hostile
+        # The phone's compact bar names the frame alone; both are escaped.
+        assert html.unescape(back.group(2)) == hostile
+        assert html.unescape(back.group(3)) == "Back to " + hostile
 
 
 @pytest.mark.parametrize("lang,back,title", [("en", "Back to Kitchen", "Battery"), ("fr", "Retour à Kitchen", "Batterie")])

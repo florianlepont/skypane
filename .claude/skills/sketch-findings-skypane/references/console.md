@@ -86,7 +86,7 @@ pages' glass surface and edge (its shape, size, shadow and accent slider are the
   Show all row and the history download as chevron rows, the download last on the page.
 - **Compact title bar.** On every Console page on a phone, once the page's `<h1>` scrolls away a 48px bar at the top of the
   screen repeats it centred (a frame's state dot before its name) beside the way back at the left ("Fleet" on a frame,
-  the frame's name on Battery, nothing on Team or Activity). The shell script (`nav-dropdown.js`) builds it from the page,
+  the frame's name on Battery, nothing on Team or Activity). The shell script (`companion/static/nav-dropdown.js`) builds it from the page,
   hidden from assistive technology and out of the tab order. On Activity the day heading sticks under it.
 - **Release policy.** The rollout block leads with its title (no icon), a 6px bar, and Pause and Stop promotion side by side
   as two 44px buttons; every second policy row is on `--console-zebra`. The type strip stays the desktop's segmented track.
