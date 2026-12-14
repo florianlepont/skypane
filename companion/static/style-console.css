@@ -902,6 +902,12 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     display: none;
   }
 
+  /* A setting is named in full ink and explained in muted ink; the State rows keep the key muted
+   * and the value in full ink. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__label {
+    color: var(--color-text);
+  }
+
   .dashboard-shell--console .fleet-frame .fleet-tile__brief {
     display: block;
     grid-row: 1 / span 2;

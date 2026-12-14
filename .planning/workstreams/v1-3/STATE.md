@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: "74.1"
-current_phase_name: Frame Preparation Self-Test and Live Flashing Detail
+current_phase: "74.2"
+current_phase_name: Per-Frame Screen Calibration
 current_plan: N/A
 status: executing
 stopped_at: Completed 74.2-14-PLAN.md
 last_updated: "2026-12-13T15:56:55.898Z"
-last_activity: 2026-12-11
-last_activity_desc: Phase 74 complete, transitioned to Phase 74.1
+last_activity: 2026-12-14
+last_activity_desc: Phase 74.1 complete, transitioned to Phase 74.2
 state_head: fc1e023618edbbcc0017d31d74afcc164dee9fd8
 progress:
   total_phases: 14
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 116
   completed_plans: 100
 milestone_name: Ready to give
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/R
 
 ## Current Position
 
-Phase: 74.1 — Frame Preparation Self-Test and Live Flashing Detail
-Plan: 2
+Phase: 74.2 — Per-Frame Screen Calibration
+Plan: 15
 Status: Ready to execute
-Last activity: 2026-12-11 — Phase 74 complete, transitioned to Phase 74.1
+Last activity: 2026-12-14 — Phase 74.1 complete, transitioned to Phase 74.2
 
 Progress: [█████░░░░░] 46%
 

@@ -141,20 +141,19 @@ def _schematic_html():
 
 
 def calibration_step_html():
-    """The calibration step: what it does in one sentence, the status line, the sentence
+    """The calibration step: the status line, the sentence
     that says Skip is always possible, the four number fields, the photo block that
     can fill them (hidden until the script attaches it), the places of the refusals
     and the buttons. It starts hidden from the step bar (`later`) and carries
     no state until the script gives it one; the collapsed line it leaves is written by
     the script."""
     body = (
-        '<p class="text-label">%s</p>'
         '<p class="text-label" id="%s" role="status" aria-live="polite" hidden></p>'
         '<p class="field-error" id="%s" role="alert" hidden></p>'
         '<div class="calibration-stage">%s<div id="%s">%s</div></div>%s%s%s'
         '<p class="text-label" id="%s" hidden>%s</p>'
     ) % (
-        _t(HELP), STATUS_ID, NOTICE_ID, _schematic_html(), FIELDS_ID,
+        STATUS_ID, NOTICE_ID, _schematic_html(), FIELDS_ID,
         frame_calibration.fields_html(PREFIX, {}, {}), frame_calibration.photo_html(PREFIX),
         _refusals_html(), _buttons_html(), LATER_ID, _t(_LATER))
     return prepare_page.step_html(

@@ -400,6 +400,40 @@
     min-height: var(--console-hit);
   }
 
+  /* The Versions page: sections are one section gap apart like the frame page's, the update on
+   * offer is a flat tinted band, and a release's Install is a button, not an underlined link. */
+  .dashboard-shell--console .fleet-versions {
+    gap: 0;
+  }
+
+  .dashboard-shell--console .fleet-versions > :is(.group-block, .update-versions) {
+    margin-block: 0;
+  }
+
+  .dashboard-shell--console .fleet-versions > * + :is(.group-block, .update-versions) {
+    margin-top: var(--console-section-gap);
+  }
+
+  .dashboard-shell--console .fleet-versions .update-cta:not(.update-cta--ok) {
+    border-width: 0;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  }
+
+  .dashboard-shell--console .update-item__action button.btn {
+    min-height: var(--console-hit);
+    padding-inline: var(--space-md);
+    border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+    border-radius: var(--radius-control);
+    text-decoration: none;
+  }
+
+  .dashboard-shell--console .fleet-versions .update-hist__list {
+    border-width: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
   /* The Editor's filters are text tabs with a More filters menu on a phone too, like from 960px. */
   /* The Editor's filters are text tabs on one line: the selected tab has a 2px underline, the others
    * are plain words, and the search field sits at the right. */
