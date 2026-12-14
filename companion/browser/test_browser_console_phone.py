@@ -212,3 +212,24 @@ def test_a_phone_airline_to_illustrate_has_its_picture_button_at_the_right_of_it
         editor = page.evaluate(_EDITOR)
     assert editor["askOnRowLine"] and editor["askAtRight"]
     assert editor["rowHeight"] < 2 * ROW_PX
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [PHONE, {"width": 1280, "height": 900}])
+def test_a_setting_is_named_in_full_ink_and_explained_in_muted_ink(
+        new_context, rig, theme, viewport):
+    with console_page(new_context, rig.server, _frame_path(rig), viewport, theme=theme) as page:
+        found = page.evaluate("""() => {
+          const ink = getComputedStyle(document.querySelector('.fleet-frame')).color;
+          const color = (el) => getComputedStyle(el).color;
+          return [...document.querySelectorAll('.fleet-tile--control, .fleet-tile--switch')]
+            .filter(tile => tile.getClientRects().length)
+            .map(tile => ({
+              ink, label: color(tile.querySelector('.fleet-tile__label')),
+              brief: tile.querySelector('.fleet-tile__brief')
+                ? color(tile.querySelector('.fleet-tile__brief')) : null}));
+        }""")
+    assert len(found) >= 2, found
+    for tile in found:
+        assert tile["label"] == tile["ink"], tile
+        assert tile["brief"] is None or tile["brief"] != tile["ink"], tile
