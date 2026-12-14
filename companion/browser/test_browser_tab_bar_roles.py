@@ -159,7 +159,7 @@ def test_an_administrators_plus_panel_holds_the_space_switch_beside_account(
         assert switch["space"] and switch["href"] == ("/fleet" if space == "personal" else "/"), panel
         assert switch["aria"], panel
         assert all(link["h"] >= MIN_TAP_PX and link["hit"] for link in panel["links"]), panel
-        assert "/ui-theme" in panel["forms"] and "/ui-lang" in panel["forms"], panel
+        assert "/ui-theme" not in panel["forms"] and "/ui-lang" not in panel["forms"], panel
         assert panel["signOut"], panel
         assert not any(link["href"].rstrip("/").endswith(("/airlines", "/detection"))
                        for link in panel["links"]), panel
