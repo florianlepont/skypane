@@ -79,9 +79,15 @@ pages' glass surface and edge (its shape, size, shadow and accent slider are the
   every second row is on `--console-zebra`, and a row
   opens in place; a card in the detail puts its value under its name.
 - **Battery.** The desktop's flat Battery page, its rules in a plain `screen` query in the lists sheet: no box, no ring, the
-  history download as the header button (44px on a phone). On a phone the figure and its bar take the first line, the
-  voltage, the state and the last reading wrap under it, the unit switch sits at the right of the chart heading, the chart is
-  180px and the reading rows (time and voltage) are 44px.
+  history download as the header button from 960px. On a phone the 44px figure and its bar lead, then one line "state ·
+  voltage · age"; the chart is headed Trend with discreet text tabs 7 d / 30 d / All at its right (over a daily series only;
+  each shorter period is its own server-drawn chart in hidden Console-only markup, the script shows one), no unit switch and
+  no off-range low-battery caption; the readings are 48px zebra rows of time, level and voltage with no column headings, the
+  Show all row and the history download as chevron rows, the download last on the page.
+- **Compact title bar.** On every Console page on a phone, once the page's `<h1>` scrolls away a 48px bar at the top of the
+  screen repeats it centred (a frame's state dot before its name) beside the way back at the left ("Fleet" on a frame,
+  the frame's name on Battery, nothing on Team or Activity). The shell script (`nav-dropdown.js`) builds it from the page,
+  hidden from assistive technology and out of the tab order. On Activity the day heading sticks under it.
 - **Release policy.** The rollout block leads with its title (no icon), a 6px bar, and Pause and Stop promotion side by side
   as two 44px buttons; every second policy row is on `--console-zebra`. The type strip stays the desktop's segmented track.
 - **Prepare a frame and Factory reset.** No card around the steps: each step is a section under a hairline, the open
