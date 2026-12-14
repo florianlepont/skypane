@@ -69,9 +69,6 @@ MESSAGES = {
         "Le cadre est en heures calmes\u00a0: réessayez après.",
     "frame_calibration.refused_battery":
         "La batterie du cadre est vide\u00a0: rechargez-la d’abord.",
-    "frame_calibration.preview":
-        "Un écran d’exemple dans cette fenêtre (%d × %d pixels)",
-    "frame_calibration.preview_alt": "Un écran d’exemple dessiné dans la fenêtre",
     "frame_settings.window": "Fenêtre d’affichage",
     "frame_settings.window_calibrated": "Calibrée pour ce cadre",
     "frame_settings.window_type": "Utilise la fenêtre de son type de cadre",

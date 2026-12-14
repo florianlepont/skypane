@@ -323,23 +323,21 @@ def test_the_buttons_keep_a_44px_hit_area_under_touch_in_every_state_of_the_rule
 
 
 @pytest.mark.parametrize("viewport", (WIDE, SHORT, PHONE), ids=("1440", "1000x800", "390"))
-def test_the_sample_screen_is_drawn_inside_the_window_dialog(new_context, rig, viewport):
+def test_the_frame_picture_is_drawn_inside_the_window_dialog(new_context, rig, viewport):
     wall = rig.seed.wall_id
     _calibrate(rig.server, frame_window.Margins(40, 20, 44, 6))
     with console_page(new_context, rig.server, _frame_path(wall), viewport) as page:
         _open_dialog(page, wall)
-        image = page.locator("#%s img" % _dialog_id(wall))
-        image.wait_for(state="visible")
-        page.wait_for_function(
-            "id => document.querySelector('#' + id + ' img').complete", arg=_dialog_id(wall))
+        assert page.locator("#%s img" % _dialog_id(wall)).count() == 0
+        picture = page.locator("#%s .calibration-schematic__screen" % _dialog_id(wall))
+        picture.wait_for(state="visible")
         found = page.evaluate(
-            """id => { const d = document.getElementById(id), i = d.querySelector('img');
-              const a = d.getBoundingClientRect(), b = i.getBoundingClientRect();
-              return {natural: i.naturalWidth, left: b.left - a.left, right: a.right - b.right,
-                      width: b.width, height: b.height}; }""", _dialog_id(wall))
-    assert found["natural"] > 0, found
-    assert found["left"] >= 0 and found["right"] >= 0, found
-    assert abs(found["width"] / found["height"] - 716 / 454) < 0.02, found
+            """id => { const d = document.getElementById(id);
+              const a = d.getBoundingClientRect();
+              const b = d.querySelector('.calibration-schematic__screen').getBoundingClientRect();
+              return {left: b.left - a.left, right: a.right - b.right, width: b.width}; }""",
+            _dialog_id(wall))
+    assert found["left"] >= 0 and found["right"] >= 0 and found["width"] > 0, found
 
 
 def test_every_control_of_the_window_dialog_is_reachable_in_a_short_window(new_context, rig):

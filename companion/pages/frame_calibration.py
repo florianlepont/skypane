@@ -20,10 +20,10 @@ Markup only. Security invariants:
 import time
 from typing import NamedTuple
 
-from companion import device_scope, i18n, theme_preview
+from companion import i18n
 from companion.ui import modal as ui_modal, time as ui_time
 from companion.ui.base import escape_html as _esc, escaped_message as _t
-from server import device_config, frame_calibration as stored_window, frame_window, hardware
+from server import frame_calibration as stored_window, frame_window, hardware
 
 WINDOW_LABEL = i18n.msg("frame_calibration.window", "Calibrate the screen")
 CALIBRATED = i18n.msg(
@@ -123,13 +123,6 @@ PHOTO_MESSAGES = (
 )
 # The kinds of photo the file chooser offers; the reader decodes only these.
 PHOTO_ACCEPT = "image/jpeg,image/png"
-
-PREVIEW_CAPTION = i18n.msg(
-    "frame_calibration.preview", "A sample screen in this window (%d × %d pixels)")
-PREVIEW_ALT = i18n.msg("frame_calibration.preview_alt", "A sample screen drawn in the window")
-
-# The widest the sample screen is drawn in the dialog, in CSS pixels.
-PREVIEW_MAX_WIDTH = 240
 
 SIDES = frame_window.Margins._fields
 MAX_COUNT = frame_window.MAX_MARGIN
@@ -270,44 +263,6 @@ def view_html(dialog, values, errors, fields_id=""):
             photo_html(dialog)))
 
 
-def _shown_size(width, height):
-    """The size the picture is drawn at in the dialog: at most PREVIEW_MAX_WIDTH wide, in
-    the picture's own proportions, so the four fields below it stay on screen."""
-    if width <= PREVIEW_MAX_WIDTH:
-        return width, height
-    return PREVIEW_MAX_WIDTH, max(1, round(height * PREVIEW_MAX_WIDTH / width))
-
-
-def preview_html(device):
-    """A sample screen drawn in the frame's current window, cut to the part its mat leaves
-    visible, with the window's size in pixels. The picture is the frame preview of the
-    frame itself (an administrator reaches every frame's); its address carries the
-    content signature, so it changes with the margins. "" when the frame has no window
-    or nothing can be drawn for it."""
-    try:
-        profile = device_scope.profile_for(device)
-        window = profile.visible_window
-        if window is None:
-            return ""
-        theme = device_config.load_device_config(device.state_dir)["theme"]
-        state = theme_preview.FRAME_PREVIEW_STATE_DEPARTING
-        size = theme_preview.FRAME_PREVIEW_SIZE_LARGE
-        version = theme_preview.frame_preview_version(
-            theme, state, size, profile=profile, state_dir=device.state_dir)
-        width, height = _shown_size(*theme_preview.frame_preview_pixel_size(profile, size))
-        path = "%s%s.png?state=%s&size=%s" % (
-            theme_preview.FRAME_PREVIEW_ROUTE_PREFIX, theme, state, size)
-        if version:
-            path += "&v=%s" % version
-        return (
-            '<p><img src="%s" alt="%s" width="%d" height="%d"></p>'
-            '<p class="text-label">%s</p>' % (
-                _esc(device_scope.target_path(path, device)), _t(PREVIEW_ALT), width, height,
-                _esc(i18n.t(PREVIEW_CAPTION) % (window.width, window.height))))
-    except (KeyError, AttributeError, OSError, ValueError, TypeError):
-        return ""
-
-
 def prefill(device):
     """{side: text} the dialog opens with: the frame's margins, or its type's window."""
     margins = getattr(device, "margins", None)
@@ -435,8 +390,7 @@ def dialog_html(device, name, csrf, form=None, mode=None, now=None):
     dialog = dialog_id(device.id)
     return ui_modal.dialog_html(
         dialog, i18n.t(TITLE) % name, ACTION_PREFIX + device.id + SAVE_SUFFIX, csrf,
-        _banner_html(device, mode, now) + view_html(dialog, values, errors)
-        + preview_html(device),
+        _banner_html(device, mode, now) + view_html(dialog, values, errors),
         i18n.t(SAVE), i18n.t(CANCEL), "/fleet?frame=%s" % device.id,
         open_=shown is not None, variant="compact",
         extra_action_html=_extra_actions_html(_back_to_type_html(device)))

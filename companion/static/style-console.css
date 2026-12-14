@@ -1184,15 +1184,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     border-radius: var(--console-radius);
   }
 
-  /* In the calibration dialog (a 400px compact modal) the photo block's words sit over its
-   * button, and the title keeps the bold camera line the step gives it. */
-  .dashboard-shell--console dialog.modal .calibration-view [data-calibration-photo] .modal__field {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: 0;
-    gap: var(--space-xs);
-  }
-
+  /* In the calibration dialog (a 400px compact modal) the photo block keeps the bold camera
+   * title the step gives it, and its button sits under the words at its own width. */
   .dashboard-shell--console dialog.modal .calibration-view [data-calibration-photo] .modal__field > label {
     font-size: inherit;
     font-weight: var(--weight-title);
@@ -1200,9 +1193,8 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console dialog.modal .calibration-view [data-calibration-photo] [data-photo-choose] {
-    grid-column: 1;
-    grid-row: auto;
-    justify-self: start;
+    width: auto;
+    align-self: flex-start;
   }
 
   .dashboard-shell--console .prepare-check__state {
