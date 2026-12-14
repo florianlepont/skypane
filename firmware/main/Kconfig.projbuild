@@ -142,10 +142,11 @@ menu "SkyPane"
     config SKYPANE_SETUP_KEY_HOLD_MS
         int "How long a key is held to open Wi-Fi setup (milliseconds)"
         range 2000 10000
-        default 5000
+        default 3000
         help
             Any of the three keys (FP_PIN_KEY0..2, A, B and C on the
-            enclosure) held this long opens the Wi-Fi setup access point; a
+            enclosure) held this long opens the Wi-Fi setup access point (the
+            LED blinks when the hold is recognised); a
             shorter press is an ordinary early poll. Counted from the start
             of the wake the key caused, so the boot time is part of it. The
             keys wake the frame from deep sleep (EXT1, active low, RTC

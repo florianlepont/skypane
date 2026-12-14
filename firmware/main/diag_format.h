@@ -44,6 +44,8 @@ typedef struct {
     long long wifi_channel;  /* primary channel of the joined AP */
     long long panel_busy;    /* panel busy-line timeouts counted */
     long long panel_driver;  /* last panel driver fault code, 0 = none */
+    long long wifi_refused;  /* wifi_err_reason_t of a refused setup network */
+    long long wifi_new;      /* 1 on the wake that joined a new setup network */
     int ring_len;
     const char *ring_step[FP_DIAG_RING_IN];
     long long ring_backoff[FP_DIAG_RING_IN];

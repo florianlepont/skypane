@@ -32,6 +32,7 @@ DIAG_VALUES = {
     "diag_crash_stage": "wifi", "diag_reset_reason": 3, "diag_reset_count": 7,
     "diag_heap_min": 120000, "diag_psram_min": 3000000, "diag_wifi_reason": 15,
     "diag_wifi_channel": 6, "diag_panel_busy": 2, "diag_panel_driver": 1,
+    "diag_wifi_refused": 15, "diag_wifi_new": 1,
 }
 
 

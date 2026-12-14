@@ -29,6 +29,7 @@ fp_diag_t fp_diag_unknown(void)
     d.crash_stage = NULL;
     d.reset_reason = d.reset_count = d.heap_min = d.psram_min = -1;
     d.wifi_reason = d.wifi_channel = d.panel_busy = d.panel_driver = -1;
+    d.wifi_refused = d.wifi_new = -1;
     d.ring_len = 0;
     return d;
 }
@@ -136,6 +137,8 @@ size_t fp_diag_format(char *out, size_t cap, const fp_diag_t *d)
     fp_diag_uint(&b, "ch", d->wifi_channel, 14ULL);
     fp_diag_uint(&b, "pb", d->panel_busy, 65535ULL);
     fp_diag_uint(&b, "pd", d->panel_driver, 65535ULL);
+    fp_diag_uint(&b, "wf", d->wifi_refused, 255ULL);
+    fp_diag_uint(&b, "wn", d->wifi_new, 1ULL);
     fp_diag_ring(&b, d);
     return b.len;
 }

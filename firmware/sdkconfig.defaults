@@ -54,6 +54,11 @@ CONFIG_SPIRAM_MEMTEST=n
 CONFIG_LWIP_DHCP_RESTORE_LAST_IP=y
 CONFIG_LWIP_DHCP_DOES_ARP_CHECK=n
 
+# The setup page's web server, its wildcard DNS and a phone that opens
+# many connections at once must fit the socket table together; the
+# default of 10 ran out with one iPhone (accept errno 23).
+CONFIG_LWIP_MAX_SOCKETS=16
+
 # Trust only the ISRG roots behind the VPS's Let's Encrypt certificate; if
 # Let's Encrypt ever moves to a root not in this directory, a certificate
 # change ships as an ordinary signed release over OTA -- there is no

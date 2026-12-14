@@ -52,9 +52,10 @@ static void a_zero_slice_max_means_unsliced(void)
 #ifndef CONFIG_FP_PANEL_7IN3E
 static void worst_case_macro_matches_the_stacked_stage_budgets(void)
 {
-    /* 15 + 10 + 15 + 20 + 30 + 70 = 160, plus the guard wait. */
-    assert(FP_WAKE_WORST_CASE_S(90) == 250);
-    assert(FP_WAKE_WORST_CASE_S(0) == 160);
+    /* 15 + 15 + 10 + 15 + 20 + 30 + 70 = 175, plus the guard wait; the
+     * second 15 is the fallback join after a refused setup network. */
+    assert(FP_WAKE_WORST_CASE_S(90) == 265);
+    assert(FP_WAKE_WORST_CASE_S(0) == 175);
     /* The configured deadline (300 s, see validate.c's FP_SLEEP_S_MAX
      * neighbourhood / app_main.c's deadline constant) must exceed the
      * default-guard worst case with margin. */
@@ -72,11 +73,12 @@ static void ota_worst_case_macro_matches_its_own_stacked_stage_budgets(void)
      * spacing owed before that second blit is at most
      * CONFIG_FP_MIN_REFRESH_SPACING_S and elapses during the OTA stage,
      * so it adds nothing to the stack.)
-     * 15 + 10 + 15 + 20 + 90 + 70 + 15 + 90 + 30 + 70 = 425. */
-    assert(FP_WAKE_OTA_WORST_CASE_S(90) == 425);
+     * 15 + 15 + 10 + 15 + 20 + 90 + 70 + 15 + 90 + 30 + 70 = 440 (the
+     * second 15 is the fallback join, which only the first join has). */
+    assert(FP_WAKE_OTA_WORST_CASE_S(90) == 440);
     /* The successful-restart path is a prefix of the failing one. */
     assert(FP_WAKE_OTA_WORST_CASE_S(90) ==
-           15 + 10 + 15 + 20 + 90 + 70 + 15 + 90 + FP_WAKE_STAGE_DOWNLOAD_S + FP_WAKE_STAGE_BLIT_S);
+           15 + 15 + 10 + 15 + 20 + 90 + 70 + 15 + 90 + FP_WAKE_STAGE_DOWNLOAD_S + FP_WAKE_STAGE_BLIT_S);
     /* The configured wake budget (460 s, CONFIG_SKYPANE_WAKE_BUDGET_S's
      * default) must exceed both worst cases - a healthy OTA wake and a
      * healthy normal wake must never trip their own device's deadline. */
@@ -93,9 +95,9 @@ static void second_profile_worst_cases_fit_its_budget(void)
     const unsigned second_budget_s = 700; /* sdkconfig.second.defaults */
 
     assert(FP_WAKE_STAGE_BLIT_S == 190);
-    /* normal = 180 + B, OTA = 285 + 2B, with the default guard wait 90. */
-    assert(FP_WAKE_WORST_CASE_S(90) == 180 + 190 + 0 + 0);
-    assert(FP_WAKE_OTA_WORST_CASE_S(90) == 285 + 2 * 190);
+    /* normal = 195 + B, OTA = 300 + 2B, with the default guard wait 90. */
+    assert(FP_WAKE_WORST_CASE_S(90) == 195 + 190 + 0 + 0);
+    assert(FP_WAKE_OTA_WORST_CASE_S(90) == 300 + 2 * 190);
     assert(FP_WAKE_WORST_CASE_S(90) < second_budget_s);
     assert(FP_WAKE_OTA_WORST_CASE_S(90) < second_budget_s);
     assert(second_budget_s <= 900);

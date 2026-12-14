@@ -56,6 +56,12 @@
  * erased after a check-in the server answered with 200. */
 #define FP_NVS_DIAG_CRASH "diag_crash"
 
+/* A network entered on the setup page that the frame could not join: a u8,
+ * the wifi_err_reason_t code of the refusal (never the network name).
+ * Written when the candidate is dropped, sent once as X-Diag wf= and
+ * erased after a check-in the server answered with 200. */
+#define FP_NVS_WIFI_REFUSED "wifi_refused"
+
 /* The failed-wake ring sent as X-Diag fw: a versioned, CRC-checked blob
  * (diag_ring.c), written on a failed wake and erased after a check-in the
  * server accepted. In NVS, not RTC memory, because it must outlive a power

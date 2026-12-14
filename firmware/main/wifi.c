@@ -21,8 +21,10 @@
 
 #include "api_client.h"
 #include "creds.h"
+#include "diag_state.h"
 #include "enrol_secret.h"
 #include "lever_arm.h"
+#include "wake_deadline.h"
 #include "wifi_hint.h"
 #include "wifi_overlay.h"
 
@@ -32,6 +34,11 @@ static EventGroupHandle_t s_events;
 #define FAILED_BIT    BIT1
 /* Reconnects after a failed association attempt, per network tried. */
 #define FP_WIFI_MAX_RETRIES 3
+/* The networks that worked before, after a refused candidate
+ * (wake_deadline.h FP_WAKE_STAGE_WIFI_FALLBACK_S). */
+#define FP_WIFI_FALLBACK_MS 15000
+_Static_assert(FP_WIFI_FALLBACK_MS == FP_WAKE_STAGE_WIFI_FALLBACK_S * 1000,
+               "the fallback join must match its wake-budget stage");
 static int s_retries;
 /* Association attempts of the last fp_wifi_connect(), over every network
  * it tried: each first attempt and each retry. */
@@ -341,9 +348,9 @@ static bool join_one(const fp_net_try_t *t, const fp_device_creds_t *secret,
 }
 
 /* Builds this wake's join order from the setup-page networks and the
- * secret partition (creds.h fp_net_plan). The candidate is tried alone on
- * the wake that tests it, with the whole budget: a new network must not
- * be judged on a slice of it, and a failure falls back on the next wake. */
+ * secret partition (creds.h fp_net_plan). The candidate is tried alone
+ * with the whole budget: a new network must not be judged on a slice of
+ * it. Once it is refused, fall_back() plans again without it. */
 static esp_err_t plan_tries(fp_wifi_overlay_t *ov, fp_device_creds_t *secret,
                             fp_net_try_t tries[FP_NET_MAX_TRIES], size_t *n)
 {
@@ -370,6 +377,62 @@ static esp_err_t plan_tries(fp_wifi_overlay_t *ov, fp_device_creds_t *secret,
     return ESP_OK;
 }
 
+/* Tries tries[0..n) in order inside timeout_ms, each network on an even
+ * share of what is left. True once one joined; *cand_refused when the
+ * candidate failed to associate (it is then erased). A driver error ends
+ * the loop through *err. */
+static bool try_networks(const fp_net_try_t *tries, size_t n,
+                         const fp_device_creds_t *secret, int timeout_ms,
+                         esp_err_t *err, bool *cand_refused)
+{
+    int64_t deadline_us = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
+    for (size_t i = 0; *err == ESP_OK && i < n; i++) {
+        int64_t left_ms = (deadline_us - esp_timer_get_time()) / 1000;
+        if (left_ms <= 0) {
+            break;
+        }
+        int wait_ms = (int)(left_ms / (int64_t)(n - i));
+        /* The channel hint belongs to the network it was learned on. */
+        uint8_t channel = (uint8_t)tries[i].source == s_hint_source
+                              ? hint_start_channel() : 0;
+        esp_err_t join_err = ESP_OK;
+        if (join_one(&tries[i], secret, channel, wait_ms, &join_err)) {
+            s_joined = true;
+            s_joined_source = tries[i].source;
+            return true;
+        }
+        if (join_err != ESP_FAIL) {
+            *err = join_err; /* a driver error, not a failed association */
+        } else {
+            abandon_join();
+            if (tries[i].source == FP_NET_SRC_CANDIDATE) {
+                fp_wifi_overlay_drop();
+                *cand_refused = true;
+            }
+        }
+    }
+    return false;
+}
+
+/* A refused candidate is erased and recorded (its Wi-Fi reason only, for
+ * the next report), then the networks that worked before get their own
+ * budget in the same wake, so the frame is back on its old network now
+ * instead of at the next wake. */
+static bool fall_back(fp_wifi_overlay_t *ov, fp_device_creds_t *secret,
+                      fp_net_try_t tries[FP_NET_MAX_TRIES], esp_err_t *err)
+{
+    fp_diag_note_wifi_refused(s_last_reason);
+    ESP_LOGW(TAG, "wifi candidate refused reason=%u; trying previous network",
+             (unsigned)s_last_reason);
+    fp_wifi_overlay_wipe(ov);
+    memset(secret, 0, sizeof(*secret));
+    size_t n = 0;
+    *err = plan_tries(ov, secret, tries, &n);
+    bool unused = false;
+    return *err == ESP_OK &&
+           try_networks(tries, n, secret, FP_WIFI_FALLBACK_MS, err, &unused);
+}
+
 esp_err_t fp_wifi_connect(int timeout_ms)
 {
     /* Nothing to join fails the wake here, before any radio activity:
@@ -388,31 +451,11 @@ esp_err_t fp_wifi_connect(int timeout_ms)
     if (err == ESP_OK) {
         err = fp_wifi_platform_init();
     }
-
-    int64_t deadline_us = esp_timer_get_time() + (int64_t)timeout_ms * 1000;
-    bool joined = false;
-    for (size_t i = 0; err == ESP_OK && i < n && !joined; i++) {
-        int64_t left_ms = (deadline_us - esp_timer_get_time()) / 1000;
-        if (left_ms <= 0) {
-            break;
-        }
-        int wait_ms = (int)(left_ms / (int64_t)(n - i));
-        /* The channel hint belongs to the network it was learned on. */
-        uint8_t channel = (uint8_t)tries[i].source == s_hint_source
-                              ? hint_start_channel() : 0;
-        esp_err_t join_err = ESP_OK;
-        joined = join_one(&tries[i], &secret, channel, wait_ms, &join_err);
-        if (joined) {
-            s_joined = true;
-            s_joined_source = tries[i].source;
-        } else if (join_err != ESP_FAIL) {
-            err = join_err; /* a driver error, not a failed association */
-        } else {
-            abandon_join();
-            if (tries[i].source == FP_NET_SRC_CANDIDATE) {
-                fp_wifi_overlay_drop();
-            }
-        }
+    bool cand_refused = false;
+    bool joined = err == ESP_OK &&
+                  try_networks(tries, n, &secret, timeout_ms, &err, &cand_refused);
+    if (!joined && cand_refused && err == ESP_OK) {
+        joined = fall_back(&ov, &secret, tries, &err);
     }
     fp_wifi_overlay_wipe(&ov);
     memset(&secret, 0, sizeof(secret));

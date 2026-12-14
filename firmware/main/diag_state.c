@@ -124,6 +124,31 @@ void fp_diag_note_panel_fault(esp_err_t err)
     s_panel_fault = err == ESP_FAIL ? 0xFFFF : (int32_t)((uint32_t)err & 0xFFFFu);
 }
 
+void fp_diag_note_wifi_refused(int reason)
+{
+    nvs_handle_t nvs;
+    if (nvs_open(FP_NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) {
+        return;
+    }
+    if (nvs_set_u8(nvs, FP_NVS_WIFI_REFUSED, (uint8_t)(reason & 0xFF)) == ESP_OK) {
+        (void)nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+}
+
+/* -1 when no refusal waits to be reported. */
+static int load_wifi_refused(void)
+{
+    uint8_t reason = 0;
+    nvs_handle_t nvs;
+    if (nvs_open(FP_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+        return -1;
+    }
+    esp_err_t err = nvs_get_u8(nvs, FP_NVS_WIFI_REFUSED, &reason);
+    nvs_close(nvs);
+    return err == ESP_OK ? reason : -1;
+}
+
 void fp_diag_snapshot(fp_diag_t *d)
 {
     static fp_diag_ring_t ring; /* the snapshot points into it */
@@ -144,6 +169,8 @@ void fp_diag_snapshot(fp_diag_t *d)
     d->wifi_channel = fp_wifi_channel() > 0 ? fp_wifi_channel() : -1;
     d->panel_busy = fp_panel_wait_timeouts();
     d->panel_driver = s_panel_fault;
+    d->wifi_refused = load_wifi_refused();
+    d->wifi_new = fp_wifi_joined_candidate() ? 1 : -1;
     ring_load(&ring);
     fp_diag_ring_to_snapshot(&ring, d);
 }
@@ -156,7 +183,8 @@ void fp_diag_delivered(void)
     fp_wifi_clear_last_reason();
     fp_panel_wait_timeouts_clear();
     s_panel_fault = 0;
-    if (ring.count == 0 && s_crash_stage < 0) {
+    bool refused = load_wifi_refused() >= 0;
+    if (ring.count == 0 && s_crash_stage < 0 && !refused) {
         return;
     }
     if (nvs_open(FP_NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) {
@@ -164,6 +192,9 @@ void fp_diag_delivered(void)
     }
     if (ring.count > 0) {
         (void)nvs_erase_key(nvs, FP_NVS_DIAG_RING);
+    }
+    if (refused) {
+        (void)nvs_erase_key(nvs, FP_NVS_WIFI_REFUSED);
     }
     if (s_crash_stage >= 0) {
         (void)nvs_erase_key(nvs, FP_NVS_DIAG_CRASH);
