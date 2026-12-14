@@ -116,7 +116,9 @@ def test_the_page_lists_every_user_as_a_table_row_with_role_frames_and_pills(rig
     assert _visible_status(_row_html(body, seed.owner_id)) == ["disabled"]
     assert _visible_status(_row_html(body, seed.admin2_id)) == ["active"]
     assert _visible_status(_row_html(body, seed.user_id)) == ["invited"]
-    assert "Never signed in" in _row_html(body, seed.user_id)
+    # The table says a status that is not active in the last sign-in column, as a dot and a word.
+    assert ('users-seen-state"><span class="dot dot--warn" aria-hidden="true"></span>Invited<'
+            in _row_html(body, seed.user_id))
     own = _row_html(body, seed.admin_id)
     assert ">You<" in own and _visible_status(own) == ["active"]
     assert ">(you)<" in own and ">(you)<" not in _row_html(body, seed.user_id)
@@ -298,7 +300,7 @@ def test_french_page_uses_the_catalogue(rig):
     for heading in ("Utilisateur", "Rôle", "Cadres", "Dernière connexion"):
         assert ">%s</th>" % heading in body
     assert "Archiver le compte" in body and "(vous)" in body
-    assert "0 cadre" in body and "Vous" in body and "Jamais connecté" in body
+    assert "0 cadre" in body and "Vous" in body and '</span>Invité</span>' in body
     assert "Le rôle s’enregistre dès qu’on le change." not in body
     assert i18n_fr.BY_ID["admin_users.invite_user"] == "Inviter"
 

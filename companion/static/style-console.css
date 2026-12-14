@@ -668,6 +668,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     margin-bottom: 0;
   }
 
+  /* A Diagnostics block with nothing to report is left out, on a phone and a computer. */
+  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics:has(.diag-row--none) {
+    display: none;
+  }
+
   /* A section of rows is a run of rows on the page colour: the group loses its frame and
    * radius, and its rows carry no rule of their own (a row is told apart by its height and its
    * hover tint). The one separator of a section is the rule above its heading, below. */

@@ -25,6 +25,7 @@ MESSAGES = {
     "admin_fleet.re_activate_frame_title": "Réactiver «\u00a0%s\u00a0»\u00a0?",
     "admin_fleet.prepare_a_frame": "Préparer un cadre",
     "admin_fleet.group_live": "En service",
+    "admin_fleet.tile_never": "Jamais",
     "admin_fleet.group_pending": "En attente d’association",
     "admin_fleet.group_retired": "Retirés",
     "admin_fleet.search_frames": "Rechercher parmi %d cadres",

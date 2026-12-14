@@ -337,6 +337,17 @@ def _initial(email):
     return _esc(email[:1].upper())
 
 
+def _seen_cell_html(row, now):
+    """The table's last sign-in column: for a person who is not active, the status dot and
+    word ("Invited", "Archived") stand in for the date."""
+    dot, word = _STATUS_DOTS[status_of(row)]
+    if word:
+        return (
+            '<span class="users-seen-state"><span class="dot %s" aria-hidden="true"></span>'
+            '%s</span>' % (dot, _t(word)))
+    return _last_sign_in_html(row, now)
+
+
 def _last_sign_in_html(row, now):
     if row.last_seen is None:
         return '<span class="users-never">%s</span>' % _t(_NEVER_SIGNED_IN)
@@ -571,7 +582,7 @@ def _row_html(row, view):
             _initial(row.email), _esc(row.email), _breakable(row.email), you_suffix,
             _status_pill(row), you, _meta_html(row), _guard_html(row),
             _role_cell(row), _frames_cell_html(row),
-            _last_sign_in_html(row, view.now), _menu_cell(row)))
+            _seen_cell_html(row, view.now), _menu_cell(row)))
 
 
 def _table_html(view):

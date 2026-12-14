@@ -160,10 +160,11 @@ def _label_button_html(row, csrf):
             _esc(i18n.t(_LABEL_ARIA) % display_name(row)), _t(_LABEL_BUTTON)))
 
 
-def rows_html(row, csrf):
+def rows_html(row, csrf, contacted=True):
     """The rows of the Tools section for one frame, from the harmless to the severe: print
     the label, reset the settings, unpair (the data is kept), delete the history (gone for
-    good), factory reset (everything)."""
+    good, and left out while the frame never `contacted` the server, as it has none),
+    factory reset (everything)."""
     name = display_name(row)
     rows = [
         _row_html(_LABEL_KEY, _LABEL_DESC, _label_button_html(row, csrf)),
@@ -175,7 +176,7 @@ def rows_html(row, csrf):
             "%s: %s" % (i18n.t(_UNPAIR_KEY), name), danger=True)),
         _row_html(_DELETE_KEY, _DELETE_DESC, _button(
             _slug("dlg-delete-history", row.frame_id), _DELETE_BUTTON,
-            "%s: %s" % (i18n.t(_DELETE_KEY), name), danger=True)),
+            "%s: %s" % (i18n.t(_DELETE_KEY), name), danger=True)) if contacted else "",
         _row_html(_FACTORY_KEY, _FACTORY_DESC, _button(
             _slug("dlg-factory-reset", row.frame_id), _FACTORY_BUTTON,
             "%s: %s" % (i18n.t(_FACTORY_KEY), name), danger=True)),
@@ -219,15 +220,17 @@ def _action_dialog(row, slug_prefix, suffix, title, effects, confirm, destructiv
         secondary_dismiss=True, destructive=destructive, confirm_only=destructive)
 
 
-def dialogs_html(row, csrf):
+def dialogs_html(row, csrf, contacted=True):
     """The confirmation dialogs of one frame. `csrf` is the page's
-    anti-forgery field."""
+    anti-forgery field; a frame that never `contacted` the server has no Delete
+    history row, so no dialog for it either."""
     reset = _action_dialog(
         row, "dlg-reset-settings", RESET_SETTINGS_SUFFIX, _RESET_TITLE,
         ((_RESET_WARN, False), (_RESET_KEPT, True)), _RESET_CONFIRM, False, csrf)
     delete = _action_dialog(
         row, "dlg-delete-history", DELETE_HISTORY_SUFFIX, _DELETE_TITLE,
-        ((_DELETE_WARN, False), (_DELETE_KEPT, True)), _DELETE_CONFIRM, True, csrf)
+        ((_DELETE_WARN, False), (_DELETE_KEPT, True)), _DELETE_CONFIRM, True, csrf
+    ) if contacted else ""
     factory = _factory_dialog(row)
     unpair = _action_dialog(
         row, "dlg-unpair", RETIRE_SUFFIX, _UNPAIR_TITLE,

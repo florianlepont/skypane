@@ -2,6 +2,7 @@
 """The admin Fleet page: the list of frames, the pages of a pending and a retired
 frame, dialogs by state, absence of secret material, the empty state, role
 gating and French rendering."""
+import datetime
 import re
 
 import pytest
@@ -25,6 +26,12 @@ def bare_server(tmp_path):
     server = InProcessAppServer(str(tmp_path / "state"), default_frame=False)
     yield server
     server.stop()
+
+
+def _check_in(server, device_id):
+    """Give `device_id` a check-in now: a frame that never checked in shows fewer rows."""
+    fx.make_live_online(server.state_dir, datetime.datetime.now(
+        datetime.timezone.utc).isoformat(timespec="seconds"), device_id)
 
 
 @pytest.fixture
@@ -151,7 +158,7 @@ def test_each_frame_state_offers_only_its_useful_action(fleet):
     assert "/health" not in owned and '/device"' not in owned
     assert "dlg-access" not in page
     assert 'href="#dlg-reassign-%s" class="row-action"' % _slug(seed.owned_id) in page
-    for dialog in ("reset-settings", "delete-history", "factory-reset", "unpair"):
+    for dialog in ("reset-settings", "factory-reset", "unpair"):
         assert 'href="#dlg-%s-%s"' % (dialog, _slug(seed.owned_id)) in page
     assert "dlg-retire" not in page and "fleet-retire" not in page
     assert 'action="%s%s%s"' % (
@@ -176,6 +183,7 @@ def test_each_frame_state_offers_only_its_useful_action(fleet):
 
 def test_dialogs_post_to_the_unchanged_routes_with_csrf(fleet):
     server, seed, cookie = fleet
+    _check_in(server, seed.owned_id)
     _status, _headers, page = fx.get(server, cookie, "/fleet")
     prefix = console_routes.FRAME_ACTION_PREFIX
     # A live frame's dialogs dismiss back to that frame's view.
@@ -311,6 +319,7 @@ def test_a_user_gets_the_unknown_path_404_and_anonymous_the_sign_in_redirect(fle
 
 def test_french_rendering_uses_the_console_terms(fleet):
     server, seed, cookie = fleet
+    _check_in(server, seed.owned_id)
     _status, _headers, page = fx.get(
         server, cookie, "/fleet?frame=%s" % seed.owned_id,
         headers={"Accept-Language": "fr"})
@@ -340,15 +349,17 @@ def test_a_long_frame_name_is_escaped_into_the_row_and_dialog_titles(fleet):
 
 def test_every_frame_page_has_its_frame_options_in_order(fleet):
     server, seed, cookie = fleet
-    for frame_id in (seed.owned_id, seed.live_id):
+    # The owned frame never checked in: it has no history to delete and no Wi-Fi to change.
+    _check_in(server, seed.live_id)
+    for frame_id, contacted in ((seed.owned_id, False), (seed.live_id, True)):
         _status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % frame_id)
         section = page.split('id="fleet-section-options"', 1)[1].split("</section>", 1)[0]
         keys = re.findall(r'<span class="row__label">([^<]*)</span>', section)
         assert keys == [
-            "Calibrate the screen", "Label", "Reset settings", "Unpair",
-            "Delete history", "Factory reset"]
+            "Calibrate the screen", "Label", "Reset settings", "Unpair"] + (
+            ["Delete history"] if contacted else []) + ["Factory reset"]
         settings = page.split('id="fleet-section-settings"', 1)[1].split("</section>", 1)[0]
-        assert "Change Wi-Fi" in settings and "wifi-change-option" in settings
+        assert ("Change Wi-Fi" in settings and "wifi-change-option" in settings) == contacted
         # The label button posts to the entry point and opens the label in a new tab.
         form = re.search(r'<form method="post" action="([^"]*)" target="_blank"[^>]*>(.*?)</form>',
                          section, re.S)

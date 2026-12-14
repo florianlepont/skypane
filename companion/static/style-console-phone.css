@@ -221,28 +221,6 @@
     --frame-name-size: 15px;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-blocks {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-ids {
-    order: 1;
-    margin-top: var(--console-section-gap);
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-state {
-    margin-top: 0;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-diagnostics {
-    order: 2;
-  }
-
-  /* A block that has nothing to report is left out. */
-  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics:has(.diag-row--none) {
-    display: none;
-  }
 
   .dashboard-shell--console :where(
     .fleet-frame .fleet-tiles--rows > li:nth-child(even),

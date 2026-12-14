@@ -190,20 +190,21 @@ def _access_block(device, access_views, view):
     return _block(_ACCESS_HEADING, rows, " fleet-block--access", "access") + dialogs
 
 
-def _wifi_row_html(ctx, device, view):
+def _wifi_row_html(ctx, device, view, contacted=True):
     """The Change Wi-Fi row that ends the Settings section: a list of its own, since it
-    posts its own form and cannot sit inside the settings form."""
+    posts its own form and cannot sit inside the settings form. Left out while the frame
+    never `contacted` the server: it has no network to change yet."""
     from companion import firmware_frames, wifi_change
     from companion.pages import fleet_options, wifi_change_card
     row = next((r for r in view.rows if r.frame_id == device.id), None)
-    if row is None:
+    if row is None or not contacted:
         return ""
     wifi = wifi_change.view_for(ctx, device, firmware_frames.frame_update_for(ctx, device))
     item = wifi_change_card.console_row_html(wifi, fleet_options.display_name(row))
     return '<ul class="fleet-wifi-list">%s</ul>' % item if item else ""
 
 
-def _options_block(ctx, device, view):
+def _options_block(ctx, device, view, contacted=True):
     """The Tools section: calibrate the screen, print the label, reset the settings,
     unpair, delete the history, factory reset, each but the label with its dialog."""
     from companion.pages import fleet_options, frame_calibration
@@ -217,14 +218,15 @@ def _options_block(ctx, device, view):
     return _block(
         fleet_options.HEADING,
         frame_calibration.row_html(device, name, mode)
-        + fleet_options.rows_html(row, csrf),
+        + fleet_options.rows_html(row, csrf, contacted),
         " fleet-block--options", "options"
     ) + frame_calibration.dialog_html(
-        device, name, csrf, view.calibration, mode) + fleet_options.dialogs_html(row, csrf)
+        device, name, csrf, view.calibration, mode) + fleet_options.dialogs_html(
+        row, csrf, contacted)
 
 
 def _ids_block(device, view):
-    """The Frame section that opens the page: the three numbers that name the
+    """The Identity section near the end of the page: the three numbers that name the
     frame, each copied by a click on its value."""
     from companion.pages import fleet_frames_list
     row = next((r for r in view.rows if r.frame_id == device.id), None)
@@ -258,14 +260,17 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             ctx, device.hardware_type, device=device)
         settings_html = config_page.render(
             ctx, scope=config_page.SCOPE_DEVICE, embedded=True)
+        # Support information (Identity, Diagnostics) comes last, in the markup too, so the
+        # keyboard order is the order on screen.
         blocks = (
-            _ids_block(device, view)
-            + fleet_tiles.tiles_section_html(device.id, tiles, firmware)
+            fleet_tiles.tiles_section_html(device.id, tiles, firmware)
             + _tiles_block(
-                _SETTINGS_HEADING, settings_html + _wifi_row_html(ctx, device, view),
+                _SETTINGS_HEADING,
+                settings_html + _wifi_row_html(ctx, device, view, tiles is not None),
                 " fleet-block--settings", "settings")
             + _access_block(device, view.access, view)
-            + _options_block(ctx, device, view)
+            + _options_block(ctx, device, view, tiles is not None)
+            + _ids_block(device, view)
             + _block(
                 _DIAG_HEADING, diag_card.frame_items_html(device.state_dir, ctx.now),
                 " fleet-block--diag", "diagnostics"))
