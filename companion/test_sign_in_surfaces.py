@@ -353,9 +353,10 @@ def test_unrecognised_principal_clears_to_default():
 # except the Update page's console navigation, which gained the Release policy entry, and its shell
 # element, which carries the Console scope class, and its sidebar, whose bottom group gained the
 # My frames link, named Mes cadres in French (the Console sidebar has no space switch), and its
-# theme-color tags, which carry the flat Console page colours.
+# theme-color tags, which carry the flat Console page colours, and the phone More sheet, which no
+# longer holds the Theme and Language group (the Account page has them).
 _SHELL_BASELINE_DIGEST = (
-    "9b4e53db2c31c77bc6b33ac78174ac41129aed8b4d83a766d93073c933f04be6")
+    "128adf89ead2f8aac3d3ae0207aa727339406cefebbb95b2c57048b9bc9a0f0e")
 
 
 def test_shell_without_a_principal_is_byte_identical_to_before():

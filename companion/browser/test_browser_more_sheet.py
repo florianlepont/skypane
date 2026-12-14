@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser flows of the phone More sheet and the tab bar around it: theme and language set
-with one tap inside the sheet (and kept after a reload), Sign out two taps from any page, the
+"""Real-browser flows of the phone More sheet and the tab bar around it: no theme or language
+control in the sheet (they are on the Account page), Sign out two taps from any page, the
 sheet's other rows, French tab labels that never touch at 360px, and the administrator's Account
 page carrying a single Sign out control and a neutral space switch."""
 import animation_settle
@@ -73,59 +73,20 @@ def _open_sheet(page):
 
 
 @pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE], ids=["360", "390"])
-def test_theme_is_one_tap_in_the_sheet_and_survives_a_reload(new_context, app, viewport):
-    context, page = _open(new_context, app, _home(app), viewport)
-    try:
-        for choice in ("dark", "light"):
-            _open_sheet(page)
-            page.locator(
-                ".tab-bar__more-panel button[name=ui_theme][value=%s]" % choice).click()
-            page.wait_for_function(
-                "t => document.documentElement.getAttribute('data-ui-theme') === t", arg=choice)
-            _settle(page)
-            page.reload()
-            _settle(page)
-            assert page.evaluate(
-                "() => document.documentElement.getAttribute('data-ui-theme')") == choice
-            _open_sheet(page)
-            pressed = page.locator(
-                ".tab-bar__more-panel button[name=ui_theme][aria-pressed=true]")
-            assert pressed.get_attribute("value") == choice
-    finally:
-        context.close()
-
-
-@pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE], ids=["360", "390"])
-def test_language_is_one_tap_in_the_sheet_and_survives_a_reload(new_context, app, viewport):
-    context, page = _open(new_context, app, _home(app), viewport, lang="en")
+def test_the_sheet_holds_no_theme_or_language_control_and_the_account_page_does(
+        new_context, app, viewport):
+    context, page = _open(new_context, app, "/fleet", viewport)
     try:
         _open_sheet(page)
-        page.locator(".tab-bar__more-panel button[name=ui_lang][value=fr]").click()
-        page.wait_for_function("() => document.documentElement.lang === 'fr'")
-        _settle(page)
-        assert page.locator(".tab-bar__more > summary .tab-bar__label").inner_text() == "Plus"
-        page.reload()
-        _settle(page)
-        assert page.evaluate("() => document.documentElement.lang") == "fr"
-        _open_sheet(page)
-        assert page.locator(
-            ".tab-bar__more-panel button[name=ui_lang][aria-pressed=true]"
-        ).get_attribute("value") == "fr"
-        assert page.locator(".tab-bar__pref .row__label").first.inner_text() == "Thème"
-        page.locator(".tab-bar__more-panel button[name=ui_lang][value=en]").click()
-        page.wait_for_function("() => document.documentElement.lang === 'en'")
+        assert page.locator(".tab-bar__more-panel .theme-form").count() == 0
+        assert page.locator(".tab-bar__more-panel .tab-bar__pref").count() == 0
+        assert page.locator(".tab-bar__more-panel .tab-bar__sign-out").count() == 1
     finally:
         context.close()
-
-
-def test_the_sheet_works_with_scripts_blocked(new_context, app):
-    context, page = _open(
-        new_context, app, _home(app), VIEWPORT_MIN_SUPPORTED, java_script_enabled=False)
+    context, page = _open(new_context, app, "/account", viewport)
     try:
-        page.locator(".tab-bar__more > summary").click()
-        page.locator(".tab-bar__more-panel button[name=ui_theme][value=dark]").click()
-        page.wait_for_selector("html[data-ui-theme=dark]")
-        assert page.locator("html").get_attribute("data-ui-theme") == "dark"
+        assert page.locator("button[name=ui_theme]").count() == 3
+        assert page.locator("button[name=ui_lang]").count() == 2
     finally:
         context.close()
 
@@ -161,8 +122,7 @@ def test_the_sheet_holds_the_other_rows_and_the_account_row_names_the_person(
             "els => els.map(e => (e.querySelector('.link-card__title, .tab-bar__account-name') || e).textContent.trim())") == [
             "Account", "Activity", "Release policy", "My frames"]
         assert page.locator(".tab-bar__account-email").inner_text() == OWNER_EMAIL
-        for selector in (".tab-bar__more-panel a", ".tab-bar__sign-out button",
-                         ".tab-bar__more-panel .theme-option"):
+        for selector in (".tab-bar__more-panel a", ".tab-bar__sign-out button"):
             for index in range(page.locator(selector).count()):
                 assert page.locator(selector).nth(index).bounding_box()["height"] >= 44
         panel = page.locator(".tab-bar__more-panel").bounding_box()
@@ -242,9 +202,7 @@ _ORDER = """() => {
     return el ? el.getBoundingClientRect().top : null; };
   const panel = document.querySelector('.tab-bar__more-panel');
   return {pages: top('.tab-bar__pages'), separator: top('.tab-bar__separator'),
-          theme: top('.tab-bar__pref'), account: top('.tab-bar__account'),
-          language: (document.querySelectorAll('.tab-bar__pref')[1]
-            || document.body).getBoundingClientRect().top,
+          account: top('.tab-bar__account'),
           signOut: top('.tab-bar__sign-out'),
           firstChild: panel.firstElementChild.className,
           secondChild: panel.children[1].className,
@@ -254,10 +212,10 @@ _ORDER = """() => {
 
 
 @pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE], ids=["360", "390"])
-def test_the_console_sheet_starts_with_account_then_theme_language_and_sign_out(
+def test_the_console_sheet_starts_with_account_then_sign_out(
         new_context, app, viewport):
     """every Console page is in the bar, so the sheet holds no page rows: Account first, then
-    Theme, Language and Sign out in the owner's order"""
+    Sign out (the theme and the language are on the Account page)"""
     context, page = _open(new_context, app, "/fleet", viewport)
     try:
         _open_sheet(page)
@@ -265,15 +223,14 @@ def test_the_console_sheet_starts_with_account_then_theme_language_and_sign_out(
         assert order["firstChild"] == "tab-bar__grab", order
         assert order["secondChild"] == "tab-bar__settings", order
         assert order["labels"] == [] and order["separator"] is None, order
-        assert (order["account"] < order["theme"] < order["language"]
-                < order["signOut"]), order
+        assert order["account"] < order["signOut"], order
     finally:
         context.close()
 
 
 def test_a_personal_page_sheet_starts_with_account_and_lists_no_page_rows(new_context, app):
     """Airlines and Place are bar tabs, so the sheet holds no page rows: the Console row and Account
-    come first, then Theme, Language and Sign out"""
+    come first, then Sign out"""
     context, page = _open(new_context, app, _home(app), VIEWPORT_PHONE)
     try:
         _open_sheet(page)
@@ -281,7 +238,7 @@ def test_a_personal_page_sheet_starts_with_account_and_lists_no_page_rows(new_co
         assert order["firstChild"] == "tab-bar__grab", order
         assert order["secondChild"] == "tab-bar__settings", order
         assert order["labels"] == [] and order["separator"] is None, order
-        assert order["account"] < order["theme"] < order["language"] < order["signOut"], order
+        assert order["account"] < order["signOut"], order
         assert page.eval_on_selector_all(
             ".tab-bar__more-panel a",
             "els => els.map(e => (e.querySelector('.link-card__title, .tab-bar__account-name') || e).textContent.trim())") == ["Console", "Account"]
@@ -437,30 +394,6 @@ def test_the_more_cell_is_one_glyph_like_every_other_cell(new_context, app, sche
         assert page.evaluate(glyphs) in ("none", "normal")
         _open_sheet(page)
         assert page.evaluate(glyphs) in ("none", "normal")
-    finally:
-        context.close()
-
-
-@pytest.mark.parametrize("lang", ["en", "fr"])
-@pytest.mark.parametrize(
-    "viewport", [{"width": 320, "height": 700}, VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE],
-    ids=["320", "360", "390"])
-def test_the_theme_and_language_controls_share_one_left_and_right_edge(
-        new_context, app, viewport, lang):
-    context, page = _open(new_context, app, _home(app), viewport, lang=lang)
-    try:
-        _open_sheet(page)
-        page.wait_for_function(_SETTLED)
-        edges = page.evaluate("""() => [...document.querySelectorAll(
-          '.tab-bar__pref .theme-form')].map((f) => {
-            const r = f.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })""")
-        assert len(edges) == 2 and edges[0] == edges[1], edges
-        fits = page.evaluate("""() => [...document.querySelectorAll(
-          '.tab-bar__pref .row__label, .tab-bar__pref .theme-option')].filter(
-            (e) => e.classList.contains('row__label')
-              ? e.getClientRects()[0].height > 24 : e.scrollWidth > e.clientWidth + 0.5)
-            .map((e) => e.textContent)""")
-        assert fits == [], fits
     finally:
         context.close()
 
