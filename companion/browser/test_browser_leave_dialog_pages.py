@@ -284,18 +284,23 @@ def test_save_and_continue_saves_then_lands_where_the_page_can(new_context, serv
 
 
 def test_a_post_of_another_form_asks_and_discard_lets_it_through(new_context, server):
-    """the language switch in the More sheet is a post, not a link: with an unsaved edit it asks
-    first, and Discard lets it through"""
+    """Sign out in the More sheet is a post, not a link: with an unsaved edit it asks first, and
+    Discard lets it through (this test signs in with a session of its own)"""
     context, page, prompts = _open(new_context, server, PAGES[0])
+    # The sign-in provider's own logout address is answered here, never fetched.
+    context.route(
+        "https://tenant.example.test/**",
+        lambda route: route.fulfill(status=200, content_type="text/html", body="<p>out</p>"))
     try:
         _press(page, "details.tab-bar__more > summary")
-        switch = 'form[action="/ui-lang"] button[value="fr"]'
+        switch = ".tab-bar__sign-out button"
         page.locator(switch).first.wait_for(state="visible", timeout=5000)
         _press(page, switch)
         _wait_dialog_open(page)
-        assert page.get_attribute("html", "lang") == "en"
+        assert page.locator(".tab-bar__sign-out").count() == 1
         page.click(SECONDARY)
-        page.wait_for_function("() => document.documentElement.lang === 'fr'", timeout=15000)
+        page.wait_for_function(
+            "() => location.hostname === 'tenant.example.test'", timeout=15000)
         assert prompts == []
     finally:
         context.close()
