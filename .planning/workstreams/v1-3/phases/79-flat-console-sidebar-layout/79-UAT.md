@@ -1,5 +1,5 @@
 ---
-status: partial
+status: complete
 phase: 79-flat-console-sidebar-layout
 source: [79-VERIFICATION.md]
 started: 2026-12-14T10:00:00Z
@@ -15,7 +15,7 @@ updated: 2026-12-14T12:00:00Z
 ### 1. Real touch device above 960px
 expected: On a touch laptop or iPad above 960px (light and dark, English and French), sidebar items, row actions, switches, steppers and fields take a tap at a 44px hit area; a field does not zoom the page on focus (16px text under a coarse pointer).
 result: skipped
-reason: no touch device available on 2026-12-14; to run when one is at hand
+reason: no touch device available on 2026-12-14; the owner decided on 2026-12-14 not to require this check (recorded as an override in 79-VERIFICATION.md)
 
 ### 2. Invite address field in the owner's browser
 expected: Focusing the invite address field offers no address suggestions (feedback round 2, point 13).

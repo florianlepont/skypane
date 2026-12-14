@@ -26,12 +26,12 @@
     {
       "number": "74.1",
       "name": "Frame Preparation Self-Test and Live Flashing Detail",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "74.2",
       "name": "Per-Frame Screen Calibration",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "75",
@@ -56,7 +56,7 @@
     {
       "number": "79",
       "name": "Flat Console (Sidebar Layout)",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "80",
@@ -67,12 +67,17 @@
       "number": "81",
       "name": "Server-Level Metrics Store (System View Describes the Server)",
       "status": "complete"
+    },
+    {
+      "number": "82",
+      "name": "Flat Console on Phone",
+      "status": "in_progress"
     }
   ],
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 5 of 14 · 46% · executing"
+    "reason": "Phase 6 of 14 · 64% · executing"
   },
-  "updated_at": "2026-12-13T08:51:34.675Z"
+  "updated_at": "2026-12-14T12:10:53.149Z"
 }
