@@ -144,6 +144,17 @@
     white-space: nowrap;
   }
 
+  /* The floating tab bar sits on the Console's flat page colour with the Console's hairline, not
+   * on the personal pages' glass surface and darker edge. */
+  html:has(.dashboard-shell.dashboard-shell--console) .tab-bar,
+  html:has(.dashboard-shell.dashboard-shell--console) .tab-bar::before {
+    background-color: var(--console-page);
+  }
+
+  html:has(.dashboard-shell.dashboard-shell--console) .tab-bar {
+    border-color: var(--console-line);
+  }
+
   /* The phone More sheet dims the page with the same fixed scrim. The Console page is one flat
    * colour, so the root's own paint (the zones an iPhone draws under the status bar and the
    * bottom toolbar) is that colour under one dim, and the body paints no sky behind it. */
@@ -446,8 +457,8 @@
   }
 
   /* The Editor's filters are text tabs with a More filters menu on a phone too, like from 960px. */
-  /* The Editor's filters are text tabs on one line: the selected tab has a 2px underline, the others
-   * are plain words, and the search field sits at the right. */
+  /* The Editor's filters are text tabs on one line, each 44px tall for a finger: the selected tab
+   * has a 2px underline, the others are plain words, and the search field sits at the right. */
   .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips {
     align-items: flex-end;
     flex-wrap: nowrap;
@@ -466,12 +477,12 @@
   }
 
   .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip {
-    min-height: var(--console-control-h);
+    min-height: var(--console-hit);
     padding: 0;
   }
 
   .dashboard-shell--console:has(.airlines-table) .filter-bar--scroll-chips .filter-bar__chips--scroll .filter-chip__box {
-    min-height: var(--console-control-h);
+    min-height: var(--console-hit);
     padding: 2px var(--space-xs) 0;
     border: 0;
     border-bottom: 2px solid transparent;
