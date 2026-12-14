@@ -2266,16 +2266,20 @@ body:has(> .frame-notice) .dashboard-shell {
   color: var(--color-status-warn);
 }
 
-/* Positioned, so it also clips the read-out words around the address. */
+/* Positioned, so it also clips the read-out words around the address; the address itself
+   is the one flex item and carries the ellipsis, so its box never runs past the line. */
 .frame-notice__text {
   position: relative;
+  display: flex;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .frame-notice__text strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--weight-regular);
 }
 

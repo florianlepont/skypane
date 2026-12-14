@@ -17,23 +17,12 @@ from companion import auth
 from companion.browser.test_browser_ux_helpers import (
     VIEWPORT_MIN_SUPPORTED, VIEWPORT_PHONE, _login, _set_ui_theme)
 from place_map_support import Hosts, seed as place_seed
-from server import fleet_db
 
 pytestmark = pytest.mark.browser
 
 _SETTLED = animation_settle.SETTLED
 
 THEMES = ["light", "dark"]
-
-
-def _seed_switches(state_dir):
-    seed = fx.seed_users(state_dir)
-    conn = fleet_db.connect(state_dir)
-    try:
-        conn.execute("UPDATE users SET disabled = 1 WHERE id = ?", (seed.user_id,))
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def _hex(pixel):
@@ -53,18 +42,19 @@ def _cookie_context(new_context, server, email, scheme, viewport):
 @pytest.mark.parametrize("scheme", THEMES)
 def test_switch_track_and_thumb_hold_three_to_one_in_both_states(
         new_context, module_app_server_factory, scheme):
-    server = module_app_server_factory(seed=_seed_switches)
+    server = module_app_server_factory(seed=fx.seed_users)
     context = _cookie_context(new_context, server, fx.ADMIN_EMAIL, scheme, VIEWPORT_MIN_SUPPORTED)
     try:
         page = context.new_page()
-        page.goto(server.base_url() + "/users")
+        # The Components page draws the quick switch in both states on its card.
+        page.goto(server.base_url() + "/components")
         page.locator("main").wait_for(state="visible")
         page.evaluate("t => document.documentElement.setAttribute('data-ui-theme', t)", scheme)
         page.wait_for_function(_SETTLED)
         seen = {}
         for state in ("false", "true"):
             switch = page.locator(
-                ".users-row button.switch[aria-checked=%s]:not([disabled])" % state).first
+                ".components-state button.switch[aria-checked=%s]:not([disabled])" % state).first
             switch.scroll_into_view_if_needed()
             page.wait_for_function(_SETTLED)
             page.wait_for_timeout(400)

@@ -276,8 +276,11 @@ def test_a_long_owner_address_ends_in_an_ellipsis_and_keeps_the_way_back(
         assert box["btnH"] >= MIN_TAP_PX - 0.5 and box["lines"] == 1, box
         assert box["textL"] >= box["btnR"] and box["textR"] <= box["right"] + 0.5, box
         assert not _assert_no_page_overflow(page, "long", 360)
-        assert page.evaluate(
-            "getComputedStyle(document.querySelector('.frame-notice__text')).textOverflow") \
-            == "ellipsis"
+        cut = page.evaluate(
+            "(() => { const a = document.querySelector('.frame-notice__text strong');"
+            " const t = a.parentElement.getBoundingClientRect(), r = a.getBoundingClientRect();"
+            " return {overflow: getComputedStyle(a).textOverflow, inside: r.right <= t.right + 0.5,"
+            " cut: a.scrollWidth > a.clientWidth}; })()")
+        assert cut == {"overflow": "ellipsis", "inside": True, "cut": True}, cut
     finally:
         context.close()
