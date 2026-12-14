@@ -1,7 +1,7 @@
 # The Console design system
 
 The Console is the administrator's set of pages, flatter and denser than the personal pages, from 960px up. Personal
-pages, a plain user's pages and every layout below 960px are untouched. This file describes the Console as built and
+pages and a plain user's pages are untouched. Below 960px the Console takes the same flat look through its phone sheet (see Phone below). This file describes the Console as built and
 is the one place its rules are written; the page that shows every variant in the real Console look is
 `/components/console`. Where the code and this file disagree, the code wins and this file gets fixed.
 

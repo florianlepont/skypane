@@ -88,6 +88,11 @@ The owner reviewed an interactive set of mockups of every Console view (light an
 
 </code_context>
 
+## Scale as shipped (owner feedback rounds 1 and 2, accepted 2026-12-14)
+
+The scale grew after the owner's reviews (`79-09-FEEDBACK-1.md`, `79-10-FEEDBACK-2.md`) and later polish: page title 19px, body 14px, captions 13px, controls 30px, sidebar 196px with 34px items, rows 36px, table rows 34px, Fleet list column 360px, hairlines between sections replaced by room and zebra rows. D-02, D-03, D-05 and D-07 above record the starting numbers; the manifest, `references/console.md` and the tests carry the shipped ones.
+
+
 <deferred>
 ## Deferred Ideas
 
