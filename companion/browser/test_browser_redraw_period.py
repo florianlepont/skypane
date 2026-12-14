@@ -222,6 +222,10 @@ _LOOK = """root => {
   const look = (el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect();
     return [s.fontSize, s.fontWeight, s.borderRadius, s.borderTopWidth, s.color,
             s.backgroundColor, Math.round(r.height)]; };
+  const shown = (el) => el.getClientRects().length > 0;
+  const list = root.querySelector('.fleet-tile__ui > select');
+  if (list && shown(list)) return {list: look(list), stepper: [...root.querySelectorAll(
+    '.fleet-step')].filter(shown).length};
   const buttons = [...root.querySelectorAll('.fleet-step')];
   const field = root.querySelector('input.fleet-minutes');
   return {step: buttons.map(look), field: look(field)};
@@ -232,6 +236,7 @@ _LOOK = """root => {
 @pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_DESKTOP], ids=["360", "1280"])
 def test_the_stepper_is_drawn_like_the_wake_interval_stepper(
         new_context, app_server_in_process, viewport, scheme):
+    """From 960px both steppers are drawn alike; on a phone both are the same native list."""
     # A mid-list choice, so both buttons are enabled like the wake interval's.
     context, page = _open(new_context, app_server_in_process, viewport, "en", redraw_s=3600)
     try:
@@ -240,8 +245,8 @@ def test_the_stepper_is_drawn_like_the_wake_interval_stepper(
         page.wait_for_function(_SETTLED, timeout=15000)
         wake = page.locator(TILE).evaluate(_LOOK)
         image = page.locator(IMAGE_TILE).evaluate(_LOOK)
-        assert image["step"] == wake["step"], (image, wake)
-        assert image["field"] == wake["field"], (image, wake)
+        assert image == wake, (image, wake)
+        assert ("list" in image) == (viewport["width"] < 960), image
     finally:
         context.close()
 
@@ -257,28 +262,50 @@ def test_the_stepper_and_its_sentence_fit_inside_their_tile(
             "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
         ) <= 0
         card = page.locator(IMAGE_TILE).bounding_box()
-        for target in (".fleet-stepper--choice", VALUE, "#redraw-period-hint",
+        for target in (".fleet-stepper--choice", VALUE, SELECT, "#redraw-period-hint",
                        "label[for='redraw-period']"):
             if page.locator(target).is_hidden():
                 continue  # the Console row hides the cost sentence
             box = page.locator(target).bounding_box()
             assert box["x"] >= card["x"] - 0.5, (target, box, card)
             assert box["x"] + box["width"] <= card["x"] + card["width"] + 0.5, (target, box, card)
-        field = page.locator(VALUE)
-        assert field.evaluate("el => el.scrollWidth <= el.clientWidth")
-        for button in page.locator("[data-choice-step]").all():
-            assert button.bounding_box()["height"] >= tap_floor(page, 44) - 0.5
+        if viewport["width"] < 960:
+            # A phone picks the period in its native list.
+            assert page.locator(SELECT).bounding_box()["height"] >= 44 - 0.5
+        else:
+            field = page.locator(VALUE)
+            assert field.evaluate("el => el.scrollWidth <= el.clientWidth")
+            for button in page.locator("[data-choice-step]").all():
+                assert button.bounding_box()["height"] >= tap_floor(page, 44) - 0.5
+    finally:
+        context.close()
+
+
+_WIDEST_OPTION = """el => { const c = document.createElement('canvas').getContext('2d');
+  const s = getComputedStyle(el); c.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily;
+  const room = el.getBoundingClientRect().width - parseFloat(s.paddingLeft)
+    - parseFloat(s.paddingRight);
+  return {room, widest: Math.max(...[...el.options].map((o) => c.measureText(o.text).width))}; }"""
+
+
+@pytest.mark.parametrize("lang", ["en", "fr"])
+def test_the_longest_name_fits_the_field(new_context, app_server_in_process, lang):
+    """The stepper's field from 960px shows every name whole."""
+    context, page = _open(new_context, app_server_in_process, VIEWPORT_DESKTOP, lang)
+    try:
+        for _ in range(7):
+            assert page.locator(VALUE).evaluate("el => el.scrollWidth <= el.clientWidth")
+            _press(page, 1) if page.locator("[data-choice-step='1']").is_enabled() else None
     finally:
         context.close()
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_longest_name_fits_the_field(new_context, app_server_in_process, lang):
+def test_the_longest_name_fits_the_phone_list(new_context, app_server_in_process, lang):
     context, page = _open(new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, lang)
     try:
-        for _ in range(7):
-            assert page.locator(VALUE).evaluate("el => el.scrollWidth <= el.clientWidth")
-            _press(page, 1) if page.locator("[data-choice-step='1']").is_enabled() else None
+        fit = page.locator(SELECT).evaluate(_WIDEST_OPTION)
+        assert fit["widest"] <= fit["room"] + 0.5, fit
     finally:
         context.close()
 
@@ -337,7 +364,7 @@ _UNIT_LOOK = """root => { const u = root.querySelector('.fleet-unit'); const s =
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-@pytest.mark.parametrize("viewport", [VIEWPORT_MIN_SUPPORTED, VIEWPORT_DESKTOP], ids=["360", "1280"])
+@pytest.mark.parametrize("viewport", [VIEWPORT_DESKTOP], ids=["1280"])
 def test_the_unit_and_the_field_are_drawn_like_the_wake_intervals(
         new_context, app_server_in_process, viewport, scheme):
     context, page = _open(new_context, app_server_in_process, viewport, "en", redraw_s=3600)

@@ -10,7 +10,7 @@ from skypane_default_frame import frame_dir
 import fleet_console_support as fx
 from companion import auth
 from companion.browser.test_browser_components_helpers import wait_until_measurable
-from companion.browser.test_browser_console_helpers import tap_floor
+from companion.browser.test_browser_console_helpers import tap_floor, wake_control
 from companion_app_server import session_cookie_for_state_dir
 from server import fleet_db
 
@@ -354,21 +354,25 @@ def test_the_rename_field_fills_its_dialog_and_the_dialog_has_a_visible_save(
         context.close()
 
 
-def test_the_wake_interval_field_is_wide_enough_for_its_widest_value(new_context, fleet_server):
+@pytest.mark.parametrize("width,widest", [(1280, "60"), (390, "60 min")], ids=["field", "phone-list"])
+def test_the_wake_interval_field_is_wide_enough_for_its_widest_value(
+        new_context, fleet_server, width, widest):
+    """The minutes field from 960px, and the phone's list of minutes, show their widest value
+    whole."""
     conn = fleet_db.connect(fleet_server.state_dir)
     try:
         owned = conn.execute("SELECT id FROM devices WHERE name = 'Kitchen'").fetchone()[0]
     finally:
         conn.close()
     context, page = _admin_page(
-        new_context, fleet_server, "/fleet?frame=%s&tab=settings" % owned)
+        new_context, fleet_server, "/fleet?frame=%s&tab=settings" % owned, width=width)
     try:
-        field = page.evaluate(
-            "() => { const i = document.querySelector('#wake-interval-m');"
-            " const c = document.createElement('canvas').getContext('2d');"
+        field = wake_control(page).evaluate(
+            "(i, widest) => { const c = document.createElement('canvas').getContext('2d');"
             " const s = getComputedStyle(i); c.font = s.fontSize + ' ' + s.fontFamily;"
             " const pad = parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);"
-            " return {width: i.getBoundingClientRect().width - pad, text: c.measureText('60').width}; }")
+            " return {width: i.getBoundingClientRect().width - pad,"
+            " text: c.measureText(widest).width}; }", widest)
         assert field["width"] >= field["text"], field
     finally:
         context.close()

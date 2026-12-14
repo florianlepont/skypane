@@ -84,8 +84,8 @@ def test_the_owner_row_of_access_shows_the_address_and_the_whole_pill(
         new_context, rig, viewport):
     """Fleet > a frame > Access, in French on a phone: the owner's address keeps most of the
     row and is whole at 360px and 390px (its title holds the full value too), the Owner pill
-    is whole under or beside it, the Reassign action keeps a 44px target
-    on the row's line, none of them covers another and the page does not scroll sideways."""
+    is whole under or beside it and apart from it, the whole row is the Reassign action, and
+    the page does not scroll sideways."""
     context, page = _french_admin(
         new_context, rig, viewport, "/fleet?tab=access&frame=" + rig.seed.live_id)
     try:
@@ -102,11 +102,12 @@ def test_the_owner_row_of_access_shows_the_address_and_the_whole_pill(
             assert seen[part]["right"] <= seen["row"]["right"] + 0.5, (part, seen)
         assert seen["pill"]["left"] >= seen["value"]["left"] - 0.5, seen
         assert seen["pill"]["right"] <= seen["value"]["right"] + 0.5, seen
-        assert seen["actionText"] == "Réattribuer" and not seen["actionCut"], seen
-        assert seen["action"]["height"] >= 44 and seen["action"]["width"] >= 44, seen
+        # On a phone the row is the Reassign action: its target is the whole row.
+        assert seen["actionText"] == "Réattribuer", seen
+        for edge in ("left", "right", "top", "bottom"):
+            assert abs(seen["action"][edge] - seen["row"][edge]) <= 0.5, (edge, seen)
+        assert seen["action"]["height"] >= 44, seen
         assert _apart(seen["email"], seen["pill"]), seen
-        assert _apart(seen["email"], seen["action"]), seen
-        assert _apart(seen["pill"], seen["action"]), seen
         assert not _assert_no_page_overflow(page, "Fleet access", viewport["width"])
     finally:
         context.close()
@@ -131,7 +132,7 @@ def test_a_long_address_in_access_gives_way_with_an_ellipsis_and_a_title(new_con
             "'.access-person .co-manager__email')).textOverflow")
         assert style == "ellipsis"
         assert not seen["pillCut"] and not seen["valueCut"], seen
-        assert _apart(seen["email"], seen["pill"]) and _apart(seen["pill"], seen["action"]), seen
+        assert _apart(seen["email"], seen["pill"]), seen
         assert not _assert_no_page_overflow(page, "Fleet access, long address", 360)
     finally:
         context.close()

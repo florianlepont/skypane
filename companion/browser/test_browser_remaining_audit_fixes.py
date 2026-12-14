@@ -41,7 +41,7 @@ def _open_access(new_context, server, viewport, lang):
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("width", [360, 390])
-def test_a_person_row_keeps_its_action_on_the_first_line_and_ellipsises_the_address(
+def test_a_person_row_is_its_action_and_ellipsises_the_address(
         new_context, app_server_in_process, width, lang):
     context, page = _open_access(
         new_context, app_server_in_process, {"width": width, "height": 844}, lang)
@@ -52,16 +52,18 @@ def test_a_person_row_keeps_its_action_on_the_first_line_and_ellipsises_the_addr
             top, bottom, _width = row["row"]
             assert bottom - top < 80, row
             assert row["action"] is not None, row
+            # On a phone the row is the action: Reassign is laid over the whole row.
             a_top, a_bottom, a_left, a_right = row["action"]
-            assert a_top >= top - 1 and a_bottom <= bottom + 1, row
-            assert row["email"][2] <= a_left + 1, row
+            assert abs(a_top - top) <= 1 and abs(a_bottom - bottom) <= 1, row
+            assert abs((a_right - a_left) - _width) <= 1, row
+            assert row["email"][2] <= a_right - 16, row
             assert row["ellipsis"] == "ellipsis" and row["wrap"] == "nowrap", row
             assert row["title"] == row["text"] and "@" in row["title"], row
     finally:
         context.close()
 
 
-def test_a_long_address_is_cut_with_an_ellipsis_instead_of_pushing_the_action_down(
+def test_a_long_address_is_cut_with_an_ellipsis_and_keeps_one_row(
         new_context, app_server_in_process):
     context, page = _open_access(
         new_context, app_server_in_process, {"width": 360, "height": 844}, "en")
@@ -72,7 +74,7 @@ def test_a_long_address_is_cut_with_an_ellipsis_instead_of_pushing_the_action_do
         for row in page.evaluate(_PERSON_ROWS):
             assert not row["fits"], row
             assert row["row"][1] - row["row"][0] < 80, row
-            assert row["email"][2] <= row["action"][2] + 1, row
+            assert row["email"][2] <= row["action"][3] - 16, row
     finally:
         context.close()
 

@@ -28,6 +28,9 @@ PHONE = {"width": 390, "height": 844}
 HEADINGS = {
     "en": ["Identity", "State", "Settings", "Access", "Tools", "Diagnostics"],
     "fr": ["Identité", "État", "Réglages", "Accès", "Outils", "Diagnostic"]}
+# A phone reads the state and settings first and the frame's identity last; a Diagnostics block
+# with nothing reported is not shown.
+PHONE_HEADINGS = {lang: names[1:5] + names[:1] for lang, names in HEADINGS.items()}
 # The anchors of a phone name every section but the Identity and Frame ones.
 ANCHORS = {lang: [h for h in names if h not in ("Identity", "Identité", "Tools", "Outils")]
            for lang, names in HEADINGS.items()}
@@ -55,7 +58,7 @@ def _frame_dir(server, device_id):
 
 
 def _open(new_context, server, viewport=DESKTOP_1280, lang="en", theme="light",
-          query="", releases=False, owns=COLUMN + " h2.section-label", **args):
+          query="", releases=False, owns=COLUMN + " #fleet-section-state > h2.section-label", **args):
     seed = fx.seed_fleet(server.state_dir)
     device_config.save_device_config(_frame_dir(server, seed.live_id), wake_interval_s=600)
     if releases:
@@ -251,8 +254,8 @@ def test_a_phone_stacks_the_sections_with_no_anchor_strip(
         new_context, app_server_in_process, PHONE, lang)
     try:
         assert not page.locator("nav.fleet-anchors").is_visible()
-        shown = page.evaluate(_SECTIONS)
-        assert [s["title"] for s in shown] == HEADINGS[lang]
+        shown = sorted(page.evaluate(_SECTIONS), key=lambda s: s["y"])
+        assert [s["title"] for s in shown] == PHONE_HEADINGS[lang]
         assert all(abs(s["x"] - shown[0]["x"]) < 1 and abs(s["w"] - shown[0]["w"]) < 1 for s in shown)
         assert not _assert_no_page_overflow(page, "phone-sections", PHONE["width"])
     finally:

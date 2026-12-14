@@ -536,13 +536,6 @@
     color: var(--color-status-error);
   }
 
-  .dashboard-shell--console .fleet-frame .access-person .row__label {
-    overflow: visible;
-    white-space: normal;
-    text-overflow: clip;
-    overflow-wrap: anywhere;
-  }
-
   .dashboard-shell--console .fleet-frame .access-add > .row__main {
     flex: 1 1 0;
   }
