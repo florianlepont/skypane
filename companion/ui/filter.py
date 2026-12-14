@@ -17,6 +17,7 @@ from companion.ui.base import escape_html, icon_html
 FILTER_CLEAR_LABEL = i18n.msg("common.clear_search", "Clear search")
 FILTER_CLEAR_TEXT = i18n.msg("health.clear", "Clear")
 MORE_FILTERS_LABEL = i18n.msg("common.filter_more", "More filters")
+SHOW_LABEL = i18n.msg("common.filter_show", "Show")
 
 # What a list says when the server could not be reached for a search, a
 # filter, a sort or Load more: the page stays as it is.
@@ -78,11 +79,33 @@ def _chips_html(chips, legend, scroll=False, server=None, more_from=None):
                 " filter-chip--more" if in_menu else "", radio, escape_html(text), count))
     if more:
         parts.append(_more_menu_html(more))
+    pick = _pick_html(chips) if more and server is None else ""
     return (
         '<fieldset class="filter-bar__chips%s%s">'
-        '<legend class="visually-hidden">%s</legend>%s</fieldset>'
+        '<legend class="visually-hidden">%s</legend>%s</fieldset>%s'
     ) % (" filter-bar__chips--scroll" if scroll else "",
-         "" if server is not None else " js-gate", escape_html(legend), "".join(parts))
+         "" if server is not None else " js-gate", escape_html(legend), "".join(parts), pick)
+
+
+def _pick_html(chips):
+    """The Console phone's one "Show <choice> ›" row in place of the tabs and the "More filters"
+    menu: the system's own list of every chip lies over the whole row, and `list-filter.js`
+    clicks the chip's radio when a choice is made (the radios stay the one source of the
+    choice)."""
+    def text(chip):
+        return chip[1] + (" %s" % chip[2] if len(chip) > 2 else "")
+    options = "".join(
+        '<option value="%s"%s>%s</option>' % (
+            escape_html(chip[0]), " selected" if index == 0 else "", escape_html(text(chip)))
+        for index, chip in enumerate(chips))
+    label = escape_html(i18n.t(SHOW_LABEL))
+    return console_only.wrap_html(
+        "div", "filter-pick js-gate",
+        '<span class="filter-pick__label" aria-hidden="true">%s</span>'
+        '<span class="filter-pick__value" aria-hidden="true" data-filter-pick-value>%s</span>'
+        '<select class="filter-pick__select" data-filter-pick aria-label="%s">%s</select>%s' % (
+            label, escape_html(text(chips[0])), label, options,
+            icon_html("icon-chevron-right", 16, "filter-pick__chevron")))
 
 
 def _more_menu_html(more):

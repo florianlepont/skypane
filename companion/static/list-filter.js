@@ -187,6 +187,14 @@
       foldButton.parentNode.classList.toggle("is-spent", !folding);
     }
     syncDayHeaders();
+    // A control that belongs to the list after it (the Editor's Expand all) is marked alone
+    // while that list shows no row, so the stylesheet hides it with the list.
+    var followers = document.querySelectorAll("[data-filter-with-next]");
+    for (var fi = 0; fi < followers.length; fi++) {
+      var next = followers[fi].nextElementSibling;
+      followers[fi].classList.toggle(
+        "is-alone", !!next && !next.querySelector("[data-filter-text]:not([hidden])"));
+    }
     // Looked up fresh: an in-place swap of the list renders the card again.
     var emptyEl = document.querySelector("[data-filter-empty]");
     if (emptyEl) {
@@ -228,6 +236,31 @@
       chipInputs[ki].addEventListener("change", showMoreChoice);
     }
     showMoreChoice();
+  }
+
+  // The Console phone's "Show" row: its native list chooses a chip's radio, and it names the
+  // chip in force whatever chose it.
+  var pick = document.querySelector("[data-filter-pick]");
+  var pickValue = document.querySelector("[data-filter-pick-value]");
+  function showPick() {
+    for (var si = 0; si < chipInputs.length; si++) {
+      if (chipInputs[si].checked) { pick.value = chipInputs[si].value; }
+    }
+    if (pickValue && pick.selectedIndex >= 0) {
+      pickValue.textContent = pick.options[pick.selectedIndex].text;
+    }
+  }
+  if (pick) {
+    pick.addEventListener("change", function () {
+      for (var pi2 = 0; pi2 < chipInputs.length; pi2++) {
+        if (chipInputs[pi2].value === pick.value) { chipInputs[pi2].click(); }
+      }
+      showPick();
+    });
+    for (var ki2 = 0; ki2 < chipInputs.length; ki2++) {
+      chipInputs[ki2].addEventListener("change", showPick);
+    }
+    showPick();
   }
 
   // A chip row that scrolls sideways (a phone) brings the chip that just took

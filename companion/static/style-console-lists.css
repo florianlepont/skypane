@@ -2183,6 +2183,11 @@
     height: 0;
   }
 
+  /* It goes with its table when a filter leaves the table empty. */
+  .dashboard-shell--console .airlines-expand-all.is-alone {
+    display: none;
+  }
+
   .dashboard-shell--console .airlines-expand-all__button {
     position: absolute;
     inset-block-start: calc(var(--space-md) * -1);
@@ -2290,6 +2295,11 @@
   /* The chips after the third leave the row for a "More filters" menu: its toggle is a tab like the
    * others (underlined while the chip in force is one of the menu's), its panel is the row menu's. */
   .dashboard-shell--console .filter-bar__chips .filter-chip--more {
+    display: none;
+  }
+
+  /* The phone's "Show" row has no place beside the tabs. */
+  .dashboard-shell--console .filter-pick {
     display: none;
   }
 

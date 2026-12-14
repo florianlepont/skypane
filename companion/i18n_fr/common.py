@@ -17,6 +17,7 @@ MESSAGES = {
     # --- The shared filter bar (companion/ui/filter.py) -------------------
     "common.clear_search": "Effacer la recherche",
     "common.filter_more": "Plus de filtres",
+    "common.filter_show": "Afficher",
 
     # --- Login page ------------------------------------------------
     "common.sign_in": "Se connecter",
