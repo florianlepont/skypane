@@ -107,7 +107,7 @@ How it is drawn (width, colours, items, the group label, touch, the docked bar a
 
 When an administrator opens a personal page of a frame they neither own nor co-manage, a strong
 marker sits at the top of the page (`ui.components.frame_notice_markup`, shown by
-`ui.shell.frame_notice_html`): see `components.md`. Its button returns to **the frame being
+`ui.shell.frame_notice_html`): see `components.md`. Its "‹ Fleet" link returns to **the frame being
 viewed** in Fleet (`/fleet?frame=<id>`), not to the first frame; a `frame` named in the request is
 ignored and with no frame in scope it is plain `/fleet`.
 

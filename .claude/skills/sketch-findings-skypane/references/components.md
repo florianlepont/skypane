@@ -78,11 +78,13 @@ controls and the touch rule for rows are in [Scope and breakpoints](console.md#s
 ## Foreign-frame marker
 
 `ui.components.frame_notice_markup(email, href)`, shown by `ui.shell.frame_notice_html` only to an
-administrator on a personal page of a frame they neither own nor co-manage. One strong slab,
-not a toast: graphite in Light and ivory in Dark, a 3px amber edge, an eye glyph, 16px text
-("You are viewing **owner@example.org**'s frame", the address in bold, wrapping whole and never
-ellipsised) and an inverse 44px "Back to Fleet" button with a back chevron, centred. It bleeds to
-the page padding and is sticky under the status bar. On desktop its button stays clear of the
+administrator on a personal page of a frame they neither own nor co-manage. One line, not a
+toast: a soft amber tint (`--color-status-warn` 26% over `--color-canvas`) in Light and Dark, the
+text in `--color-text`, a 1px warn-tinted bottom edge, 45px tall. "‹ Fleet" leads at the left (a
+44px link named "Back to Fleet"), the warn-coloured eye and the owner's address sit at the right,
+the address in 14px regular ink at 75% and ending in an ellipsis when long (its title holds it);
+the sentence "You are viewing ...'s frame" is read out, not drawn. It bleeds to the page padding
+and is sticky under the status bar. On desktop its button stays clear of the
 floating frame button (which turns opaque over the slab); on the full-bleed Location page it spans
 the width itself and starts below the floating app bar. The owner address is escaped; a user or
 co-manager never receives it. Test: `test_browser_admin_personal_scope.py`.
