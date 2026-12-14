@@ -81,8 +81,8 @@ FINISH = i18n.msg("frame_calibration.finish", "Finish")
 PHOTO_LABEL = i18n.msg("frame_calibration.photo", "Read from a photo")
 PHOTO_HINT = i18n.msg(
     "frame_calibration.photo_hint",
-    "Take the photo square on with the whole screen in view. It stays on this device and is "
-    "never sent.")
+    "Take the photo square on with the whole screen in view, then choose it or drop it here. "
+    "It stays on this device and is never sent.")
 PHOTO_CHOOSE = i18n.msg("frame_calibration.photo_choose", "Choose a photo…")
 PHOTO_TITLE_READ = i18n.msg("frame_calibration.photo_title_read", "Filled in from the photo")
 PHOTO_TITLE_REFUSED = i18n.msg("frame_calibration.photo_title_refused", "Photo not read")
