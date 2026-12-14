@@ -369,7 +369,7 @@ Plans:
 **Not in this phase**: any change to the personal space or the phone layout (bottom tab bar, More sheet, phone page layouts), the top-bar variant, new Console features, and any production deploy (the owner deploys manually).
 **Must not break**: the personal pages' served CSS, the phone layout, the design-system drift test, the one Primary navigation landmark.
 **Research**: standard patterns, one pass over the shared CSS to find what the Console and the personal pages share.
-**Plans:** 8/8 plans executed (8 waves)
+**Plans:** 11/11 plans complete (8 waves)
 
 Plans:
 - [x] 79-01-PLAN.md — Console scope, sheet, tokens and type scale, compact controls for every pointer with invisible 44px touch hit areas, scope and contrast guards, owner screenshot instrument; the stronger field edge needs owner sign-off before merge (wave 1)
@@ -473,7 +473,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
 | 78. Battery Reference and Validation per Hardware Type | v1.3 | 0/TBD | Not started | - |
-| 79. Flat Console (Sidebar Layout) | v1.3 | 8/8 | Complete | 2026-12-14 |
+| 79. Flat Console (Sidebar Layout) | v1.3 | 11/11 | Complete | 2026-12-14 |
 | 80. One Kind of Frame (Live Frame Unification) | v1.3 | 3/3 | Complete | 2026-12-11 |
 | 81. Server-Level Metrics Store (System View Describes the Server) | v1.3 | 4/4 | Complete | 2026-12-11 |
 | 82. Flat Console on Phone | v1.3 | 0/8 | Planned | - |

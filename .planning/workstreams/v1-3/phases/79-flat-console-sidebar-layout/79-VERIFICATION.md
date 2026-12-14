@@ -1,6 +1,6 @@
 ---
 phase: 79-flat-console-sidebar-layout
-status: human_needed
+status: passed
 verified: 2026-12-14T16:00:00Z
 score: 5/5 success criteria hold (shipped scale accepted by the owner on 2026-12-14)
 covered_files:
@@ -44,23 +44,23 @@ deferred:
   - truth: "The pending screen shows how far a frame's flashing has got"
     addressed_in: "Phase 74 (with or after)"
     evidence: "ROADMAP 'Deferred from Phase 79': flashing runs from the Prepare flow, no flash progress to read; Flash is a plain done step"
-human_verification:
-  - test: "Open the Console on a real touch laptop or iPad above 960px (light and dark, English and French); tap sidebar items, row actions, switches, steppers and fields"
-    expected: "Every control takes a tap at a 44px hit area without the drawn compact look changing; focus ring visible with a keyboard; a field does not zoom the page on focus (16px text under a coarse pointer)"
-    why_human: "Emulated coarse-pointer contexts pass in Chromium, but real Safari/iPad zoom-on-focus and hit-area feel cannot be asserted by a headless test. Skipped in UAT on 2026-12-14: no touch device at hand"
-  - test: "In Safari on the owner's Mac, focus the invite-address field in the invite dialog (feedback round 2, point 13)"
-    expected: "No saved addresses and no Hide My Email are offered. The UAT on 2026-12-14 found Safari offering both; #1042 renamed the field (name invitee, id invite-person) and kept autocomplete=off, inputmode=email, autocapitalize/autocorrect off and the password-manager ignore attributes"
-    why_human: "Autofill suggestions are browser-specific; the fix is not yet confirmed in Safari"
+human_verification: []
+overrides:
+  - must_have: "Every Console control takes a tap at a 44px hit area on a real touch device (iPad or touch laptop above 960px), with no zoom on field focus"
+    reason: "No touch device at hand; the emulated coarse-pointer tests, the 44px hit-area and contrast guards run on every pull request"
+    accepted_by: "owner"
+    accepted_at: "2026-12-14"
+
 ---
 
 # Phase 79: Flat Console (Sidebar Layout) Verification Report
 
 **Phase Goal:** From 960px up, the administrator Console is flatter and denser (thin sidebar, smaller type scale, flat rows and key-value sections, compact controls) with the personal pages and the whole phone layout rendering exactly as before.
 **Verified:** 2026-12-14T16:00:00Z
-**Status:** human_needed
+**Status:** passed (owner waived the real touch device check on 2026-12-14; the Safari invite-field check passed after the deploy of f992b2c)
 **Re-verification:** Yes. The first report (status human_needed) went stale: `phase.complete 79` refused because `style-console.css` and `style-console-phone.css` changed after it ran.
 
-The Console behaviour is built, wired and guarded, and the owner has accepted the grown scale. Two device or browser checks remain, so a plain `passed` is not honest yet.
+The Console behaviour is built, wired and guarded, and the owner has accepted the grown scale. The two human checks are closed: Safari no longer offers saved addresses on the invite field (confirmed after the deploy of f992b2c), and the owner chose not to require the real touch device check, which stays covered by the emulated guards.
 
 ## What changed since the previous verification (e8969fdb0)
 
