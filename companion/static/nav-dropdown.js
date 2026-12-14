@@ -35,7 +35,9 @@
     link.className = "console-compact-head__back";
     link.setAttribute("href", back.getAttribute("href"));
     link.setAttribute("tabindex", "-1");
-    link.textContent = back.getAttribute("data-compact-label") || back.textContent.trim();
+    var label = document.createElement("span");
+    label.textContent = back.getAttribute("data-compact-label") || back.textContent.trim();
+    link.appendChild(label);
     start.appendChild(link);
   }
   var name = document.createElement("span");

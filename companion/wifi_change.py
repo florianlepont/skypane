@@ -32,6 +32,8 @@ OWNER_DEVICE = route_types.OWNER_DEVICE
 AUDIT_REQUEST = "device.wifi_change_request"
 AUDIT_CANCEL = "device.wifi_change_cancel"
 
+_SETTINGS_SECTION = "settings"
+
 console_flash.register_flash(card.FLASH_REQUESTED, "success", card.FLASH_REQUESTED_TEXT)
 
 
@@ -53,6 +55,38 @@ def _next_clock(ctx):
     return _clock(iso, ctx.now)
 
 
+# The check-in that takes a request is recorded just before the handover, so only a
+# contact this long after it counts as the frame being back.
+_BACK_AFTER_S = 30
+# How long the row says when the frame came back.
+_BACK_SHOWN_S = 3600
+
+
+def _epoch(iso):
+    parsed = layout.parse_iso(iso) if iso else None
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+    return parsed.timestamp()
+
+
+def _after_handover(ctx, device):
+    """The state of a request already handed to the frame: (`card.STATE_SETUP`, "")
+    while the frame has not been back since, (`card.STATE_READY`, its local time of
+    return) within an hour of it coming back, else None."""
+    handed = wifi_setup_request.handed_at(device.state_dir)
+    if handed is None:
+        return None
+    back = _epoch(ctx.last_checkin_ts)
+    if back is None or back < handed + _BACK_AFTER_S:
+        return card.STATE_SETUP, ""
+    now = _epoch(ctx.now)
+    if now is not None and now - back > _BACK_SHOWN_S:
+        return None
+    return card.STATE_READY, _clock(ctx.last_checkin_ts, ctx.now)
+
+
 def view_for(ctx, device, facts):
     """The `card.View` of `device`, from its page context `ctx` and its
     update `facts` (`firmware_frames.frame_update_for`)."""
@@ -65,8 +99,12 @@ def view_for(ctx, device, facts):
         return card.View(
             device.id, card.STATE_PENDING, next_clock, pending.requested_by,
             (layout.local_clock_text(at, now) or "") if at is not None else "")
+    handed = _after_handover(ctx, device)
+    if handed is not None and handed[0] == card.STATE_SETUP:
+        return card.View(device.id, card.STATE_SETUP, next_clock)
     if versions.has_capability(facts.get("running_version"), wifi_setup_request.CAPABILITY):
-        return card.View(device.id, card.STATE_READY, next_clock)
+        return card.View(
+            device.id, card.STATE_READY, next_clock, back_clock=handed[1] if handed else "")
     return card.View(device.id, card.STATE_UNSUPPORTED, next_clock)
 
 
@@ -83,11 +121,11 @@ def _back(h, device, form, confirm=False):
     principal = h._safe_principal()
     if (form.get(card.FROM_FIELD) == card.FROM_CONSOLE and principal is not None
             and principal.role == access.ADMIN):
+        # Back to the Settings section, where the Change Wi-Fi row now shows its state.
+        url = fleet_moves.frame_url(device.id, tab=_SETTINGS_SECTION)
         if confirm:
-            return h.redirect(
-                fleet_moves.frame_url(device.id),
-                set_cookie=console_flash.queue_flash(card.FLASH_REQUESTED))
-        return h.redirect(fleet_moves.frame_url(device.id))
+            return h.redirect(url, set_cookie=console_flash.queue_flash(card.FLASH_REQUESTED))
+        return h.redirect(url)
     target = co_managers_card.frame_settings_path(device.id)
     if confirm:
         target = fleet_moves.with_flash(target, card.FLASH_REQUESTED)

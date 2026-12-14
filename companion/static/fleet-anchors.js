@@ -5,8 +5,11 @@
  * into view (a save or a dialog returning to Settings or Access), this file scrolls
  * a phone to it once the page has loaded. On a wide screen the list of frames
  * scrolls inside its own panel, so the selected frame's row is brought to the
- * middle of that panel when the page opens. No build step, ES5-safe subset. Served
- * by companion/static_files.py's FLEET_ANCHORS_SCRIPT_ROUTE. No HTML-writing sink.
+ * middle of that panel when the page opens. A Change Wi-Fi row that waits for the
+ * frame is refreshed from the same page until the wait is over. No build step, ES5-safe
+ * subset. Served by companion/static_files.py's FLEET_ANCHORS_SCRIPT_ROUTE. No
+ * HTML-writing sink: the fetched page is parsed into a detached document and only its
+ * row is imported.
  */
 (function () {
   "use strict";
@@ -46,4 +49,41 @@
   }
 
   bringNamedSectionToTop();
+
+  // A Change Wi-Fi row that waits for the frame ([data-wifi-wait]: the request not yet
+  // taken, or the frame on its setup screen) is fetched again from this same page every
+  // few seconds and put in place of the live row, until the fetched row no longer waits.
+  // The URL is this document's own, never one read from the page; an expired session's
+  // redirect resolves to a failed response and the row stays as it is.
+  var WAIT_SELECTOR = "li[data-wifi-wait]";
+  var WAIT_ROW_SELECTOR = "li.wifi-change-option";
+  var WAIT_EVERY_MS = 15000;
+
+  function refreshWaitingRow() {
+    var live = document.querySelector(WAIT_SELECTOR);
+    if (!live || !window.fetch || !window.DOMParser) {
+      return;
+    }
+    if (document.hidden) {
+      window.setTimeout(refreshWaitingRow, WAIT_EVERY_MS);
+      return;
+    }
+    window.fetch(window.location.href, { credentials: "same-origin", cache: "no-store", redirect: "manual" })
+      .then(function (response) {
+        return response.ok ? response.text() : null;
+      })
+      .then(function (text) {
+        var fetched = text === null ? null
+          : new window.DOMParser().parseFromString(text, "text/html").querySelector(WAIT_ROW_SELECTOR);
+        var current = document.querySelector(WAIT_SELECTOR);
+        if (fetched && current) {
+          current.parentNode.replaceChild(document.importNode(fetched, true), current);
+        }
+      }, function () {})
+      .then(function () {
+        window.setTimeout(refreshWaitingRow, WAIT_EVERY_MS);
+      });
+  }
+
+  window.setTimeout(refreshWaitingRow, WAIT_EVERY_MS);
 })();

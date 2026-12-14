@@ -224,8 +224,8 @@ _LOOK = """root => {
             s.backgroundColor, Math.round(r.height)]; };
   const shown = (el) => el.getClientRects().length > 0;
   const list = root.querySelector('.fleet-tile__ui > select');
-  if (list && shown(list)) return {list: look(list), stepper: [...root.querySelectorAll(
-    '.fleet-step')].filter(shown).length};
+  if (list && shown(list)) return {list: look(root.querySelector('[data-shown-value]')),
+    stepper: [...root.querySelectorAll('.fleet-step')].filter(shown).length};
   const buttons = [...root.querySelectorAll('.fleet-step')];
   const field = root.querySelector('input.fleet-minutes');
   return {step: buttons.map(look), field: look(field)};

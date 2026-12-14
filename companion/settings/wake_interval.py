@@ -394,8 +394,10 @@ def _wake_menu_html(minutes):
             value, " selected" if value == minutes else "",
             escape_html(template.replace(ui_base.VALUE_CONTROL_TEXT_TOKEN, str(value))))
         for value in choices)
-    return '<select class="fleet-minutes-menu" data-minutes-menu hidden aria-label="%s">%s</select>' % (
-        escape_html(i18n.t(WAKE_INTERVAL_SECTION_HEADING)), options)
+    shown = template.replace(ui_base.VALUE_CONTROL_TEXT_TOKEN, str(minutes)) if minutes else ""
+    return '<select class="fleet-minutes-menu" data-minutes-menu hidden aria-label="%s">%s</select>%s' % (
+        escape_html(i18n.t(WAKE_INTERVAL_SECTION_HEADING)), options,
+        console_only.shown_value_html(shown))
 
 
 def _redraw_hint(redraw_interval_s, wake_interval_s, submitted, view=redraw_period.NO_VIEW):

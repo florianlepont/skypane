@@ -212,7 +212,7 @@ def test_dialogs_post_to_the_unchanged_routes_with_csrf(fleet):
     assert 'action="%s"' % (
         prefix + seed.owned_id + console_routes.FRAME_REASSIGN_SUFFIX) in reassign
     assert 'name="csrf_token"' in reassign
-    assert "Only the owner changes." in reassign
+    assert "Only the owner changes." not in reassign and "modal__more" not in reassign
     assert "<select" in reassign and " required" in reassign
     assert "Reassign \u201cKitchen\u201d?" in reassign and "Cancel" in reassign
     assert "Keep current owner" not in reassign and "modal__subtitle" not in reassign
@@ -233,9 +233,9 @@ def test_the_reassign_dialog_has_one_variant_for_every_frame(fleet):
         warn = re.search(
             r'<li class="modal__effect modal__effect--warn">.*?</li>', dialog, re.S).group(0)
         assert "Co-managers lose their access to this frame." in warn
-        # The two effects, in the disclosure and again in the Console's box.
+        # The two effects, listed once in the box under the picker.
         lists = re.findall(r'<ul class="modal__effects">(.*?)</ul>', dialog, re.S)
-        assert [item.count("modal__effect--") for item in lists] == [2, 2]
+        assert [item.count("modal__effect--") for item in lists] == [2]
         for gone in ("erased", "restarts like a new one", "Nothing is erased", "btn--danger"):
             assert gone not in dialog, gone
 

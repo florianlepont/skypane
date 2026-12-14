@@ -98,9 +98,16 @@ _SETTING_LAYOUT = """() => [...document.querySelectorAll('.fleet-tile--control:n
   const box = t.getBoundingClientRect();
   const shown = e => !!e && e.getClientRects().length > 0;
   const r = shown(list) ? list.getBoundingClientRect() : null;
+  const value = t.querySelector('[data-shown-value]');
+  const v = shown(value) ? value.getBoundingClientRect() : null;
+  const hit = document.elementFromPoint(box.left + 8, box.top + box.height / 2);
   return {textWidth: text.width, textTop: text.top, textBottom: text.bottom, boxWidth: box.width,
-          boxRight: box.right, listShown: shown(list), stepperShown: shown(t.querySelector('.fleet-stepper')),
-          listLeft: r && r.left, listRight: r && r.right, listTop: r && r.top, listH: r && r.height};
+          boxLeft: box.left, boxRight: box.right, boxTop: box.top, boxH: box.height,
+          listShown: shown(list), stepperShown: shown(t.querySelector('.fleet-stepper')),
+          listLeft: r && r.left, listRight: r && r.right, listTop: r && r.top, listH: r && r.height,
+          listOpacity: list && getComputedStyle(list).opacity, tapOpensList: hit === list,
+          value: value && value.textContent, chosen: list && list.options[list.selectedIndex].text,
+          valueLeft: v && v.left, valueTop: v && v.top};
 })""" % _VISIBLE
 
 
@@ -128,16 +135,33 @@ def test_every_phone_frame_row_is_at_least_44px_tall(new_context, rig, theme):
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_a_phone_setting_is_one_row_with_its_native_list_at_the_right(new_context, rig, theme):
+def test_a_phone_setting_is_one_row_that_opens_its_native_list_from_anywhere(new_context, rig, theme):
     with console_page(new_context, rig.server, _frame_path(rig), PHONE, theme=theme) as page:
         settings = page.evaluate(_SETTING_LAYOUT)
         assert len(settings) >= 2, settings
         for setting in settings:
             assert setting["listShown"] and not setting["stepperShown"], setting
             assert setting["textWidth"] >= setting["boxWidth"] * 0.5, setting
-            assert setting["listLeft"] >= setting["boxWidth"] * 0.5, setting
-            assert setting["listTop"] < setting["textBottom"], setting
-            assert setting["listH"] >= ROW_PX - 1, setting
+            # The list lies, out of sight, over the whole row: a tap on the name opens it too.
+            assert setting["listOpacity"] == "0" and setting["tapOpensList"], setting
+            assert abs(setting["listLeft"] - setting["boxLeft"]) <= 1, setting
+            assert abs(setting["listRight"] - setting["boxRight"]) <= 1, setting
+            assert abs(setting["listH"] - setting["boxH"]) <= 1, setting
+            # Its choice is drawn as text at the right of the row.
+            assert setting["value"] == setting["chosen"], setting
+            assert setting["valueLeft"] >= setting["boxLeft"] + setting["boxWidth"] * 0.5, setting
+            assert setting["valueTop"] < setting["textBottom"], setting
+
+
+def test_a_phone_settings_row_shows_the_new_choice_once_picked(new_context, rig):
+    with console_page(new_context, rig.server, _frame_path(rig), PHONE) as page:
+        menu = page.locator(".fleet-minutes-menu")
+        shown = page.locator(".fleet-tile--control [data-shown-value]").first
+        other = menu.evaluate(
+            "m => [...m.options].find(o => !o.selected).value")
+        menu.select_option(other)
+        assert shown.text_content() == menu.evaluate("m => m.options[m.selectedIndex].text")
+        assert menu.evaluate("m => m.value") == other
 
 
 _USERS_ROWS = """() => [...document.querySelectorAll('.users-table .users-row')].filter(%s).map(r => {

@@ -47,6 +47,14 @@ def wrap_html(tag, css_class, inner_html, attrs=""):
         tag, escape(css_class), CONSOLE_ONLY_ATTRS, attrs, inner_html, tag)
 
 
+def shown_value_html(text):
+    """The chosen value of a setting's native list, drawn as text at the right of its row on a
+    phone, where the list itself is laid invisibly over the whole row so that any tap on the row
+    opens it. Hidden from assistive technology: the list already names its choice.
+    `value-controls.js` keeps it in step with the list."""
+    return wrap_html("span", "fleet-tile__shown", escape(text), ' aria-hidden="true" data-shown-value')
+
+
 def brief_html(message):
     """The short, one-line description of a setting, shown in the middle column of its row in
     place of the longer sentence (which a phone and a personal page keep)."""

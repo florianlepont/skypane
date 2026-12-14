@@ -264,7 +264,7 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None,
         '<span class="fleet-tile__meta">%s</span>%s</span>'
         '<span class="fleet-tile__ui">%s'
         '<select id="%s" class="fleet-choice-select" name="%s" data-choice-select%s>%s</select>'
-        '%s%s</span>'
+        '%s%s%s</span>'
         "</div>"
     ) % (
         DIRTY_SECTION_ATTR, escape_html(i18n.t(REDRAW_LABEL)),
@@ -274,4 +274,4 @@ def image_refresh_tile_html(current_period_s, hint, errors=None, submitted=None,
         console_only.brief_html(console_only.BRIEF_IMAGE_REFRESH),
         _stepper_html(selected, error_attrs, view),
         REDRAW_SELECT_ID, REDRAW_FIELD_NAME, error_attrs, _options_html(selected, view),
-        hint_html, _field_error_html(errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID))
+        console_only.shown_value_html(dict(_choices(view)).get(selected, "")), hint_html, _field_error_html(errors, REDRAW_FIELD_NAME, REDRAW_SELECT_ID))

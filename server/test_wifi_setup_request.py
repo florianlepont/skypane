@@ -50,3 +50,22 @@ def test_the_file_names_no_network(tmp_path):
     wsr.request(str(tmp_path), "a@example.test", now=100)
     data = json.loads((tmp_path / wsr.FILE_NAME).read_text())
     assert set(data) == {"requested_at", "requested_by"}
+
+
+def test_taking_a_request_records_when_it_was_handed_over(tmp_path):
+    state = str(tmp_path)
+    assert wsr.handed_at(state) is None
+    wsr.request(state, "a@example.test", now=100)
+    assert wsr.take(state, CAPABLE, now=160) is True
+    assert wsr.handed_at(state) == 160
+    data = json.loads((tmp_path / wsr.HANDED_NAME).read_text())
+    assert set(data) == {"handed_at"}
+    wsr.request(state, "a@example.test", now=200)
+    assert wsr.handed_at(state) is None
+
+
+def test_an_unreadable_handover_file_is_none(tmp_path):
+    path = tmp_path / wsr.HANDED_NAME
+    for body in ("{", "[]", json.dumps({"handed_at": "x"}), json.dumps({"handed_at": True})):
+        path.write_text(body)
+        assert wsr.handed_at(str(tmp_path)) is None

@@ -138,8 +138,12 @@ def test_the_frame_behind_is_offered_the_newer_release_and_the_frame_ahead_is_up
 # --- what the view says about this frame -------------------------------------------------
 
 
+def _facts_groups(body):
+    return [g for g in parse_html(body).select(".group-block") if "This frame" in g.text()]
+
+
 def _facts(body):
-    groups = [g for g in parse_html(body).select(".group-block") if "This frame" in g.text()]
+    groups = _facts_groups(body)
     assert len(groups) == 1
     return groups[0]
 
@@ -150,18 +154,12 @@ def _row_of(group, label):
     return rows[0]
 
 
-def test_the_view_names_the_installed_version_of_that_frame(rig):
+def test_a_frame_with_nothing_gone_wrong_has_no_section_about_itself(rig):
+    """The installed version is the page's first card and its Versions list already: a frame
+    that never installed, or whose installations went well, gets no This frame section."""
     server, admin, frame_a, frame_b = rig
-    row_a = _row_of(_facts(_frame_page(server, admin, frame_a, "versions")), "Installed version")
-    row_b = _row_of(_facts(_frame_page(server, admin, frame_b, "versions")), "Installed version")
-    assert row_a.select_one(".row__value").text() == NEW
-    assert row_b.select_one(".row__value").text() == OLD
-
-
-def test_a_frame_that_never_installed_says_none(rig):
-    server, admin, _frame_a, frame_b = rig
-    row = _row_of(_facts(_frame_page(server, admin, frame_b, "versions")), "Last installation")
-    assert row.select_one(".row__value").text() == "None"
+    for frame in (frame_a, frame_b):
+        assert _facts_groups(_frame_page(server, admin, frame, "versions")) == []
 
 
 def test_a_failure_is_worded_as_the_frame_staying_on_its_version(rig):
@@ -171,16 +169,16 @@ def test_a_failure_is_worded_as_the_frame_staying_on_its_version(rig):
     assert "Failed" in row.select_one(".row__value").text()
     detail = row.select_one(".row__detail").text()
     assert NEW in detail and "stays on %s" % OLD in detail
-    other = _row_of(_facts(_frame_page(server, admin, frame_a, "versions")), "Last installation")
-    assert other.select_one(".row__value").text() == "None"
+    assert _facts_groups(_frame_page(server, admin, frame_a, "versions")) == []
 
 
-@pytest.mark.parametrize("kind, word", [("installed", "Installed"), ("rollback", "Rolled back")])
-def test_an_installation_or_a_rollback_is_named_with_its_version(rig, kind, word):
+def test_a_successful_installation_adds_no_section_and_a_rollback_is_named(rig):
     server, admin, frame_a, _frame_b = rig
-    _stored_result(server.state_dir, frame_a.mac, kind, NEW)
+    _stored_result(server.state_dir, frame_a.mac, "installed", NEW)
+    assert _facts_groups(_frame_page(server, admin, frame_a, "versions")) == []
+    _stored_result(server.state_dir, frame_a.mac, "rollback", NEW)
     row = _row_of(_facts(_frame_page(server, admin, frame_a, "versions")), "Last installation")
-    assert word in row.select_one(".row__value").text()
+    assert "Rolled back" in row.select_one(".row__value").text()
     assert NEW in row.select_one(".row__detail").text()
 
 
@@ -190,8 +188,8 @@ def test_the_attempts_of_that_frame_only_are_shown(rig):
     row = _row_of(_facts(_frame_page(server, admin, frame_b, "versions")), "Attempts")
     assert row.select_one(".row__value").text() == "3/3"
     assert NEW in row.select_one(".row__detail").text()
-    other = _facts(_frame_page(server, admin, frame_a, "versions"))
-    assert "Attempts" not in other.text()
+    other = _facts_groups(_frame_page(server, admin, frame_a, "versions"))
+    assert all("Attempts" not in group.text() for group in other)
 
 
 def test_the_view_links_an_administrator_to_the_fleet_page_open_on_the_frames_type(rig):
@@ -221,6 +219,6 @@ def test_the_view_speaks_french(rig):
     cookie = "%s; %s=fr" % (admin, auth.UI_LANG_COOKIE_NAME)
     body = _frame_page(server, cookie, frame_b, "versions")
     text = parse_html(body).text()
-    for phrase in ("Ce cadre", "Version installée", "Dernière installation", "Échec",
+    for phrase in ("Ce cadre", "Dernière installation", "Échec",
                    "Ce cadre reste sur %s" % OLD, "Politique de version de la flotte"):
         assert phrase in text, phrase

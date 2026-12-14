@@ -4,15 +4,17 @@ settings and in the Console in English and French, who may make and cancel
 a request, where each person is sent back, that a frame whose firmware cannot
 open its setup page refuses the request, and the audit rows.
 """
+import datetime
 import json
 import os
+import time
 
 import pytest
 
 import fleet_console_support as fx
 import update_settings_support as uss
 
-from server import fleet_db, wifi_setup_request
+from server import fleet_db, history_db, wifi_setup_request
 
 PAGE = "/frame-settings"
 ASK = "/wifi-change"
@@ -116,18 +118,19 @@ def test_an_older_firmware_cannot_be_asked(rig):
 
 def test_the_console_row_closes_the_settings_section_and_returns_there(rig):
     fleet = "/fleet?frame=%s" % rig.device_id
+    back = fleet + "&tab=settings"
     _status, _headers, body = rig.get("admin", fleet)
     row = body.index("wifi-change-option")
     assert body.index("fleet-block--settings") < row < body.index("fleet-block--access")
     assert body.index("fleet-block--options") > row
     assert "console-row-icon" in body[row:row + 400]
     status, headers, _body = rig.post("admin", rig.path(ASK), {"from": "console"})
-    assert (status, headers["Location"]) == (303, fleet)
+    assert (status, headers["Location"]) == (303, back)
     _status, _headers, body = rig.get("admin", fleet, lang="fr")
     assert "Demandé par %s" % fx.ADMIN_EMAIL in body
     assert "Annuler la demande" in body
     status, headers, _body = rig.post("admin", rig.path(CANCEL), {"from": "console"})
-    assert (status, headers["Location"]) == (303, fleet)
+    assert (status, headers["Location"]) == (303, back)
     assert _pending(rig) is None
 
 
@@ -155,7 +158,7 @@ def test_a_cancel_shows_no_request_toast(rig):
 def test_the_console_confirms_a_sent_request_with_its_toast(rig):
     fleet = "/fleet?frame=%s" % rig.device_id
     _status, headers, _body = rig.post("admin", rig.path(ASK), {"from": "console"})
-    assert headers["Location"] == fleet
+    assert headers["Location"] == fleet + "&tab=settings"
     cookie = headers["Set-Cookie"].split(";", 1)[0]
     _status, _headers, body = fx.get(rig.server, rig.cookies["admin"] + "; " + cookie, fleet)
     assert "Reconfiguration request sent" in body
@@ -166,3 +169,55 @@ def test_the_request_file_holds_no_network_detail(rig):
     with open(os.path.join(rig.frame_dir, wifi_setup_request.FILE_NAME)) as fh:
         stored = json.load(fh)
     assert set(stored) == {"requested_at", "requested_by"}
+
+
+def _console_row(rig):
+    _status, _headers, body = rig.get("admin", "/fleet?frame=%s" % rig.device_id, lang="fr")
+    start = body.index('<li class="row fleet-option wifi-change-option"')
+    return body[start:body.index("</li>", start)]
+
+
+def _checked_in(rig, seconds_ago):
+    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=seconds_ago)
+    with history_db.open_db(rig.frame_dir) as conn:
+        history_db.record_device_health(
+            conn, moment.isoformat(), battery_mv=4000 + seconds_ago % 97, fw_version=CAPABLE)
+
+
+def test_a_pending_request_waits_with_a_turning_mark(rig):
+    assert "data-wifi-wait" not in _console_row(rig)
+    rig.post("admin", rig.path(ASK), {"from": "console"})
+    row = _console_row(rig)
+    assert "data-wifi-wait" in row and 'class="wifi-wait"' in row
+    assert "Annuler la demande" in row
+
+
+def test_a_handed_request_waits_until_the_frame_is_back_on_a_network(rig):
+    rig.post("admin", rig.path(ASK), {"from": "console"})
+    handed = time.time() - 120
+    assert wifi_setup_request.take(rig.frame_dir, CAPABLE, now=handed)
+    _checked_in(rig, 121)
+    row = _console_row(rig)
+    assert "data-wifi-wait" in row and 'class="wifi-wait"' in row
+    assert "En attente de sa reconnexion" in row
+    assert "<form" not in row
+    _checked_in(rig, 10)
+    row = _console_row(rig)
+    assert "data-wifi-wait" not in row
+    assert "Reconnecté à un réseau à" in row
+    assert 'action="%s"' % rig.path(ASK) in row
+
+
+def test_a_frame_back_long_ago_shows_the_plain_row(rig):
+    rig.post("admin", rig.path(ASK), {"from": "console"})
+    assert wifi_setup_request.take(rig.frame_dir, CAPABLE, now=time.time() - 3 * 3600)
+    _checked_in(rig, 2 * 3600)
+    row = _console_row(rig)
+    assert "data-wifi-wait" not in row and "Reconnecté" not in row
+
+
+def test_frame_settings_waits_for_a_frame_on_its_setup_screen(rig):
+    rig.post("owner", rig.path(ASK), {})
+    assert wifi_setup_request.take(rig.frame_dir, CAPABLE, now=time.time() - 60)
+    _status, _headers, body = rig.get("owner", rig.path(PAGE), lang="fr")
+    assert "En attente du cadre" in body and 'class="wifi-wait"' in body

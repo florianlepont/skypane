@@ -4397,6 +4397,20 @@ html:not(.map-ready) .place-details__close {
   animation: skypane-spin var(--motion-slow) linear 4;
 }
 
+/* A Change Wi-Fi row that waits for the frame: the same ring, turning until the row is
+ * replaced by one that no longer waits. Reduced motion zeroes the duration, leaving a
+ * still ring. */
+.wifi-wait {
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: skypane-spin var(--motion-spin) linear infinite;
+}
+
 @keyframes skypane-spin {
   to {
     transform: rotate(360deg);

@@ -13,7 +13,7 @@ import datetime
 from typing import NamedTuple
 
 from companion import frame_status, i18n
-from companion.ui import console_only, modal as ui_modal
+from companion.ui import modal as ui_modal
 from companion.ui.base import escape_html as _esc
 from companion.ui.base import escaped_message as _t
 from companion.ui.base import icon_html, validation_attrs
@@ -59,8 +59,6 @@ _TITLE_REACTIVATE = i18n.msg(
 _NEW_OWNER = i18n.msg("admin_fleet.new_owner", "New owner")
 _TITLE_REASSIGN = i18n.msg("admin_fleet.reassign_frame_title", "Reassign “%s”?")
 _CANCEL = i18n.msg("admin_fleet.cancel", "Cancel")
-_REASSIGN_CHOOSE_HINT = i18n.msg(
-    "admin_fleet.reassign_choose_owner_hint", "Choose an owner to continue.")
 _REASSIGN_CO_MANAGERS = i18n.msg(
     "admin_fleet.reassign_co_managers_lose_access",
     "Co-managers lose their access to this frame.")
@@ -71,8 +69,6 @@ _REACTIVATE_SENTENCE = i18n.msg(
 _REACTIVATE_DETAIL = i18n.msg(
     "admin_fleet.reactivate_it_returns_to_pairing",
     "It returns to pairing and shows a new code.")
-_REASSIGN_ONLY_OWNER = i18n.msg(
-    "admin_fleet.reassign_only_the_owner_changes", "Only the owner changes.")
 _REASSIGN_KEPT = i18n.msg(
     "admin_fleet.reassign_settings_history_and_gallery_are_kept",
     "Settings, history and gallery are kept.")
@@ -241,35 +237,26 @@ def reassign_action_html(row):
 
 
 def reassign_dialog_html(row, view):
-    """The Reassign confirmation of a live frame: the new owner's picker and
-    the sentence saying what the change does."""
+    """The Reassign confirmation of a live frame: the new owner's picker and, in a
+    box under it, what the change keeps (a tick) and what it drops (a warning mark).
+    The title is the question; the confirm button waits for an owner."""
     if row.kind != KIND_LIVE:
         return ""
-    sentence = i18n.t(_REASSIGN_ONLY_OWNER)
     field_id = _slug("fleet-reassign", row.frame_id) + "-owner"
     field = (
         '<div class="modal__field"><label for="%s">%s</label>'
-        '<select id="%s" name="%s" required data-gate-select%s>%s</select>'
-        '<p class="text-label" data-gate-hint hidden>%s</p></div>' % (
+        '<select id="%s" name="%s" required data-gate-select%s>%s</select></div>' % (
             field_id, _t(_NEW_OWNER), field_id, OWNER_FIELD,
-            validation_attrs("select"), _owner_options(view),
-            _t(_REASSIGN_CHOOSE_HINT)))
-    # The one sentence is shown; the two effects sit behind the disclosure: a tick
-    # when nothing is lost, a warning mark when something is. The Console draws the
-    # same list as a box, with no sentence and no disclosure.
-    effects = '<ul class="modal__effects">%s%s</ul>' % (
+            validation_attrs("select"), _owner_options(view)))
+    effects = '<div class="modal__effects-box"><ul class="modal__effects">%s%s</ul></div>' % (
         _check_item(i18n.t(_REASSIGN_KEPT), ok=True),
         _check_item(i18n.t(_REASSIGN_CO_MANAGERS), ok=False))
-    checks = ui_modal.more_html(effects) + console_only.wrap_html(
-        "div", "modal__effects-box", effects)
-    sentence_html = '<p class="text-body modal__intro">%s</p>' % _esc(sentence)
     return ui_modal.dialog_html(
         _slug("dlg-reassign", row.frame_id),
         i18n.t(_TITLE_REASSIGN) % _display_name(row),
         _routes().FRAME_ACTION_PREFIX + row.frame_id + _routes().FRAME_REASSIGN_SUFFIX,
-        _ui().csrf_field(), sentence_html + field + checks, i18n.t(_ACTION_REASSIGN), i18n.t(_CANCEL),
-        _routes().FLEET_ROUTE if row.kind != KIND_LIVE else "%s?frame=%s&tab=access" % (
-            _routes().FLEET_ROUTE, row.frame_id),
+        _ui().csrf_field(), field + effects, i18n.t(_ACTION_REASSIGN), i18n.t(_CANCEL),
+        "%s?frame=%s&tab=access" % (_routes().FLEET_ROUTE, row.frame_id),
         secondary_dismiss=True, submit_attrs=" data-needs-choice")
 
 
