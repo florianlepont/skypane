@@ -74,8 +74,10 @@ Users, Editor, System, More) stays.
   history download as the header button (44px on a phone). On a phone the figure and its bar take the first line, the
   voltage, the state and the last reading wrap under it, the unit switch sits at the right of the chart heading, the chart is
   180px and the reading rows (time and voltage) are 44px.
+- **Release policy.** The rollout block leads with its title (no icon), a 6px bar, and Pause and Stop promotion side by side
+  as two 44px buttons; every second policy row is on `--console-zebra`. The type strip stays the desktop's segmented track.
 - Done so far: the Fleet list (flat 44px rows, name and caption on one line, state dot, last seen, chevron), a frame's page,
-  Users, Activity, the Editor, System and Battery. The other pages follow in their own changes.
+  Users, Activity, the Editor, System, Battery, the Versions page and the release policy. The other pages follow in their own changes.
 
 ## Rules that never bend
 

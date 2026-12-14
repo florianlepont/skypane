@@ -430,3 +430,39 @@ def test_a_phone_install_action_is_a_button_not_an_underlined_link(new_context, 
     for install in installs:
         assert install["underline"] == "none" and install["border"] > 0
         assert install["height"] >= 44
+
+
+# The phone release policy: the rollout's two actions side by side, no icon before its title, a
+# thin progress bar, and every second policy row on the zebra tint.
+_POLICY_PHONE = """() => {
+  const box = e => { const b = e.getBoundingClientRect();
+                     return {left: b.left, top: b.top, right: b.right, height: b.height}; };
+  const visible = e => e.getClientRects().length > 0;
+  const zebra = getComputedStyle(document.querySelector('.dashboard-shell--console'))
+    .getPropertyValue('--console-zebra').trim();
+  const probe = document.createElement('span');
+  probe.style.color = zebra;
+  document.body.append(probe);
+  const tint = getComputedStyle(probe).color;
+  probe.remove();
+  return {
+    actions: [...document.querySelectorAll('.update-actions--rollout .btn')].filter(visible).map(box),
+    icon: [...document.querySelectorAll('.release-policy .update-cta__title > svg')].filter(visible).length,
+    bar: box(document.querySelector('.release-policy .rollout-bar')),
+    rows: [...document.querySelectorAll('.release-policy-rows .group > .row')]
+      .map(r => getComputedStyle(r).backgroundColor),
+    tint: tint,
+  };
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_phone_release_policy_puts_pause_and_stop_side_by_side(new_context, rig, theme):
+    with _open(new_context, rig, "policy", PHONE_VIEWPORT, theme=theme) as page:
+        probe = page.evaluate(_POLICY_PHONE)
+    pause, stop = probe["actions"]
+    assert abs(pause["top"] - stop["top"]) <= 1 and pause["right"] <= stop["left"], probe
+    assert stop["right"] <= PHONE_VIEWPORT["width"] and min(pause["height"], stop["height"]) >= 44
+    assert probe["icon"] == 0, probe
+    assert probe["bar"]["height"] <= 6, probe
+    assert len(probe["rows"]) >= 2 and probe["rows"][1] == probe["tint"], probe

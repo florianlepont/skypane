@@ -690,3 +690,39 @@
     height: var(--console-hit);
   }
 }
+
+/* The release policy on a phone: the rollout block leads with its title (no icon), a thin bar,
+ * and Pause and Stop promotion side by side; every second policy row is on the zebra tint. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console .release-policy .update-cta__title > svg {
+    display: none;
+  }
+
+  .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__row {
+    padding: var(--space-md);
+  }
+
+  .dashboard-shell--console .release-policy .update-actions--rollout {
+    display: flex;
+    flex-direction: row;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .release-policy .update-actions--rollout > form {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dashboard-shell--console .release-policy .update-actions--rollout .btn {
+    width: 100%;
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .release-policy .rollout-bar {
+    height: 6px;
+  }
+
+  .dashboard-shell--console .release-policy .group > .row:nth-child(even) {
+    background: var(--console-zebra);
+  }
+}
