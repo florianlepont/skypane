@@ -2102,6 +2102,15 @@ prepared frame; on this board the check cannot report that, only a missing
 result. The preparation is not blocked and no audit line is written. The busy
 level and a watchdog reset were not read on the console in this session.
 
+### Display check without the panel flex, after the fix (2026-12-14)
+
+The check now runs the panel contact in its own task and reports a display
+timeout after 3 seconds. On the same EE04 with release `fw-v1.2.6`, the owner
+reported that the test works: with the flex unplugged the page reports the
+display as failed instead of "no self-test result". The reason word shown, the
+delay and the flex-plugged case were reported only as "works", not read value
+by value.
+
 ### Other observations
 
 - On this board step 4 waited for a press of the reset button each time after
@@ -2139,5 +2148,5 @@ wake statistics are read after the update.
   dropped): the Fleet page still showed "first contact: pending" a few minutes
   after the last preparation, which says nothing either way because the board
   only contacts the server at its next scheduled wake.
-- A display failure with a reason word on the EE04: the board restarts before
-  the check can report.
+- The exact reason word and delay of the display failure on the EE04 (the
+  owner reported only that it works).
