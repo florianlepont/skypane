@@ -513,7 +513,7 @@ def test_a_frame_whose_rulers_are_off_says_so_and_still_has_every_field(rig):
     assert "Calibrate the screen of “Wall frame”" in dialog.text()
     banner = _banner(page, wall).text()
     assert "Rulers not shown." in banner
-    assert "redraws the frame twice" in banner and "after 30 minutes" in banner
+    assert "end by themselves after 30 min" in banner
     assert "Show the rulers" in banner and "Finish" not in banner
     assert set(_fields(page)) == set(GOOD) and all(_fields(page).values())
     assert dialog.select_one("[data-calibration-photo]") is not None

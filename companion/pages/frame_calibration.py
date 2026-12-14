@@ -74,8 +74,7 @@ SCREEN_REQUESTED = i18n.msg(
 SCREEN_SHOWING = i18n.msg("frame_calibration.screen_showing", "Rulers on the frame, ends %s.")
 SCREEN_OFF = i18n.msg(
     "frame_calibration.screen_off",
-    "Rulers not shown. Showing them redraws the frame twice and they end by themselves "
-    "after 30 minutes.")
+    "Rulers not shown. They end by themselves after 30 min.")
 SHOW_CONFIRM = i18n.msg("frame_calibration.show_confirm", "Show the rulers")
 FINISH = i18n.msg("frame_calibration.finish", "Finish")
 
