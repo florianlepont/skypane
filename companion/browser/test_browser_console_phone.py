@@ -239,3 +239,24 @@ def test_change_wifi_is_a_row_of_the_settings_section_lined_up_with_its_rows(
     assert found["icon"] is not None and abs(found["icon"]) <= 1, found
     if viewport is not PHONE:
         assert abs(found["detail"]) <= 1, found
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("viewport", [PHONE, {"width": 1280, "height": 900}])
+def test_a_setting_is_named_in_full_ink_and_explained_in_muted_ink(
+        new_context, rig, theme, viewport):
+    with console_page(new_context, rig.server, _frame_path(rig), viewport, theme=theme) as page:
+        found = page.evaluate("""() => {
+          const ink = getComputedStyle(document.querySelector('.fleet-frame')).color;
+          const color = (el) => getComputedStyle(el).color;
+          return [...document.querySelectorAll('.fleet-tile--control, .fleet-tile--switch')]
+            .filter(tile => tile.getClientRects().length)
+            .map(tile => ({
+              ink, label: color(tile.querySelector('.fleet-tile__label')),
+              brief: tile.querySelector('.fleet-tile__brief')
+                ? color(tile.querySelector('.fleet-tile__brief')) : null}));
+        }""")
+    assert len(found) >= 2, found
+    for tile in found:
+        assert tile["label"] == tile["ink"], tile
+        assert tile["brief"] is None or tile["brief"] != tile["ink"], tile
