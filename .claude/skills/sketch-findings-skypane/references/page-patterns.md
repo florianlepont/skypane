@@ -318,7 +318,8 @@ same tracks with the table's own tags and roles kept. A "To illustrate" badge st
     <date> · <age>", the frames that run it and its owner note as a read-only quote). Under it a closed
     "Choose another version" disclosure (44px summary, secondary ink) holds one radio row per release
     that can be promoted (version, Newest pill, date and age, one-line note) of the same form, newest
-    checked; it works with scripts blocked, and a long list scrolls inside the card. The critical release
+    checked; it works with scripts blocked, and a long list scrolls inside the card. In the Console the
+    hero is hidden and the same facts are key and value rows (a Console-only block, shown at every width). The critical release
     is a settings row (warning-tinted bolt badge, title, one-line `.text-hint`, the app's switch at the
     right, the whole 64px row is the label). The one primary button ends the card: "Promote <version>" for
     the newest, naming the exact checked version when `promote-label.js` runs ("Promote <version>", from the

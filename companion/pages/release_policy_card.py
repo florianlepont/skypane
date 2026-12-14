@@ -104,7 +104,7 @@ _PILL_ERROR = i18n.msg("release_policy.pill_error", "%d in error")
 _EMPTY_TITLE = i18n.msg("release_policy.empty_title", "No promoted release")
 _EMPTY_DETAIL = i18n.msg(
     "release_policy.empty_detail", "Automatic frames get nothing until you promote one.")
-_PROMOTE_LABEL = i18n.msg("release_policy.promote_label", "Promote a release")
+_PROMOTE_LABEL = i18n.msg("release_policy.promote_label", "Version to roll out")
 _PROMOTE_NAMED = i18n.msg("release_policy.promote_named", "Promote %s")
 # Stands for the version in the button's wording template ("%s" would read as a
 # catalogue mistake in the served page).
@@ -117,9 +117,14 @@ _NO_CANDIDATES = i18n.msg(
     "release_policy.no_candidates", "No release can be promoted yet.")
 _EFFECT = i18n.msg(
     "release_policy.effect",
-    "Frames behind the newest release: %d install it on their own, %d are asked first.")
+    "Frames behind the newest release. Install on their own: %d \u00b7 asked first: %d.")
 _EFFECT_NONE = i18n.msg(
     "release_policy.effect_none", "No frame of this type is behind the newest release.")
+_KEY_RELEASE = i18n.msg("release_policy.key_release", "Release")
+_KEY_RELEASED = i18n.msg("release_policy.key_released", "Released")
+_KEY_RUNNING = i18n.msg("release_policy.key_running", "Frames running it")
+_VALUE_RUNNING = i18n.msg("release_policy.value_running", "%d of %d")
+_KEY_EFFECT = i18n.msg("release_policy.key_effect", "Effect")
 _CRITICAL_LABEL = i18n.msg("release_policy.critical_label", "Critical release")
 _CRITICAL_DETAIL = i18n.msg(
     "release_policy.critical_detail",
@@ -552,6 +557,35 @@ def _newest_pill():
     return ui_components.pill_html(i18n.t(_NEWEST), tone="ok")
 
 
+def _tint(index):
+    """The zebra class of the row at `index` of the card's rows (every second one)."""
+    return " promote-tint" if index % 2 else ""
+
+
+def _pair_html(key, value_html, tint="", extra_class=""):
+    return (
+        '<div class="promote-row%s%s"><span class="promote-row__key">%s</span>'
+        '<span class="promote-row__value">%s</span></div>' % (
+            extra_class, tint, escaped_message(key), value_html))
+
+
+def _console_rows_html(section, candidate):
+    """The release as key and value rows, the way the Console reads it: the version with
+    its Newest mark, when it came out, how many frames run it and its owner note. Returns
+    the markup (a Console-only block) and the number of rows."""
+    rows = [(_KEY_RELEASE, '<span class="promote-row__version mono">%s</span> %s' % (
+        escape_html(candidate.version), _newest_pill()))]
+    if candidate.released_at:
+        rows.append((_KEY_RELEASED, _when_html(candidate, section.now)))
+    if section.rows:
+        running = sum(1 for row in section.rows if row.get("running_version") == candidate.version)
+        rows.append((_KEY_RUNNING, escape_html(i18n.t(_VALUE_RUNNING) % (running, len(section.rows)))))
+    if candidate.note:
+        rows.append((_OWNER_NOTE, escape_html(candidate.note)))
+    html = "".join(_pair_html(key, value, _tint(index)) for index, (key, value) in enumerate(rows))
+    return console_only.wrap_html("div", "promote-rows", html), len(rows)
+
+
 def _hero_html(section, candidate):
     """The newest release, which leads the card: its Newest mark, its version
     large, when it came out, the frames that run it and its owner note."""
@@ -593,7 +627,7 @@ def _choice_html(section, index, candidate):
         escape_html(candidate.version), _newest_pill() if first else "", when, note)
 
 
-def _choices_html(section):
+def _choices_html(section, tint=""):
     """The secondary control: a closed disclosure holding every release that can
     be promoted, newest first, as radio rows of the same form. The browser
     submits the checked one, with or without a script."""
@@ -601,9 +635,9 @@ def _choices_html(section):
         _choice_html(section, index, candidate)
         for index, candidate in enumerate(section.candidates))
     return (
-        '<details class="promote-more"><summary class="promote-more__summary">'
+        '<details class="promote-more%s"><summary class="promote-more__summary">'
         '<span>%s</span>%s</summary><ul class="promote-list">%s</ul></details>'
-    ) % (escaped_message(_CHOOSE_OTHER),
+    ) % (tint, escaped_message(_CHOOSE_OTHER),
          icon_html("icon-chevron-right", 16, "promote-more__chevron"), items)
 
 
@@ -623,12 +657,12 @@ def _promote_button_html(candidates):
         escape_html(i18n.t(_PROMOTE_NAMED) % _VERSION_TOKEN), label)
 
 
-def _critical_row_html(field_id):
+def _critical_row_html(field_id, tint=""):
     """The critical release as a settings row: a warning-tinted badge, the title,
     the one-line hint and the switch (a native checkbox drawn as the app's
     switch) at the right. The whole row is the switch's label."""
     return (
-        '<label class="settings-checkbox promote-critical" for="%(id)s">'
+        '<label class="settings-checkbox promote-critical%(tint)s" for="%(id)s">'
         '<span class="row__chip promote-critical__badge" aria-hidden="true">%(icon)s</span>'
         '<span class="promote-critical__text">'
         '<span class="promote-critical__title" id="%(id)s-title">%(title)s</span>'
@@ -636,17 +670,21 @@ def _critical_row_html(field_id):
         '<input type="checkbox" id="%(id)s" name="%(name)s" value="%(on)s" '
         'aria-labelledby="%(id)s-title" aria-describedby="%(id)s-hint"></label>'
     ) % {
-        "id": escape_html(field_id), "icon": icon_html("icon-bolt", 18), "name": CRITICAL_FIELD,
+        "id": escape_html(field_id), "tint": tint, "icon": icon_html("icon-bolt", 18),
+        "name": CRITICAL_FIELD,
         "on": CRITICAL_ON, "title": escaped_message(_CRITICAL_LABEL),
         "hint": escaped_message(_CRITICAL_DETAIL)}
 
 
-def _effect_html(section, newest):
-    """What promoting the newest release does to the type's frames, in a sentence
-    (Console only)."""
+def _effect_html(section, newest, tint=""):
+    """What promoting the newest release does to the type's frames, as a row (Console
+    only)."""
     auto, ask = install_counts(section.rows, newest.version)
     text = i18n.t(_EFFECT) % (auto, ask) if auto or ask else i18n.t(_EFFECT_NONE)
-    return console_only.wrap_html("div", "promote-effect", escape_html(text))
+    return console_only.wrap_html(
+        "div", "promote-effect promote-row" + tint,
+        '<span class="promote-row__key">%s</span><span class="promote-row__value">%s</span>' % (
+            escaped_message(_KEY_EFFECT), escape_html(text)))
 
 
 def _promote_form_html(section):
@@ -656,11 +694,14 @@ def _promote_form_html(section):
     the confirmation page, never typed here."""
     newest = section.candidates[0]
     many = len(section.candidates) > 1
+    rows, count = _console_rows_html(section, newest)
+    count += many
     body = (
-        _hero_html(section, newest)
-        + (_choices_html(section) if many else _hidden(VERSION_FIELD, newest.version))
-        + _critical_row_html("promote-%s-critical" % section.hardware_type)
-        + _effect_html(section, newest)
+        rows + _hero_html(section, newest)
+        + (_choices_html(section, _tint(count - 1)) if many
+           else _hidden(VERSION_FIELD, newest.version))
+        + _critical_row_html("promote-%s-critical" % section.hardware_type, _tint(count))
+        + _effect_html(section, newest, _tint(count + 1))
         + '<div class="update-actions promote-actions">%s</div>' % _promote_button_html(
             section.candidates))
     return _post_form(

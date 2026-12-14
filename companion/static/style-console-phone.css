@@ -553,4 +553,62 @@
   .dashboard-shell--console:has(.airlines-table) .filter-more__toggle {
     min-height: var(--console-hit);
   }
+
+  /* The release card is the frame page's key and value rows: the key in muted ink, the
+   * value in full ink, every second row tinted. */
+  .dashboard-shell--console .promote-rows {
+    display: block;
+  }
+
+  .dashboard-shell--console .promote-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-sm);
+    min-height: var(--console-hit);
+    padding: var(--space-sm);
+  }
+
+  .dashboard-shell--console .promote-effect {
+    display: flex;
+  }
+
+  .dashboard-shell--console .promote-row__key {
+    flex: 0 0 7rem;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .promote-row__value {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-shell--console .promote-row__version {
+    margin-right: var(--space-sm);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .dashboard-shell--console .promote-tint {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .promote-more__summary {
+    padding-inline: calc(var(--space-sm) * 2 + 7rem) var(--space-sm);
+    font-weight: var(--weight-regular, 400);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .promote-opt {
+    padding-inline: calc(var(--space-sm) * 2 + 7rem) var(--space-sm);
+  }
+
+  .dashboard-shell--console .promote-critical {
+    min-height: var(--console-hit);
+    padding: var(--space-sm);
+  }
+
+  .dashboard-shell--console .promote-critical__badge {
+    display: none;
+  }
 }

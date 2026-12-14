@@ -19,7 +19,7 @@ OLD = "fw-v1.3.0"
 NEW = "fw-v1.4.0"
 PAUSED = "fw-v1.5.0"
 FRAMELESS_TYPE = hardware.EVALUATION_KEY
-FRAMELESS_VERSIONS = ("fw-v0.9.0", "fw-v1.0.0")
+FRAMELESS_VERSIONS = ("fw-v0.9.0", "fw-v1.0.0", "fw-v1.1.0")
 SECOND_HARDWARE_ENV = {hardware.SECOND_ENV_VAR: "1"}
 POLICY_ROUTE = "/console/versions"
 RELEASES_ROUTE = "/update?type=%s" % FRAMELESS_TYPE
