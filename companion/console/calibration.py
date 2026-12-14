@@ -151,10 +151,15 @@ def _refused_page(h, device_id, values, errors):
         calibration=page.Form(device_id, values, errors))
 
 
-def _flash(h, key, device_id, label=None):
+def _flash(h, key, device_id, label=None, reopen=False):
+    """Back to the frame's page with the message queued. `reopen` names the calibration
+    dialog in the address so it opens again: the rulers cycle (show, read, finish) stays
+    inside it instead of closing it after each button."""
     params = {} if label is None else {"frame": label}
-    return h.redirect(
-        _frame_path(device_id), set_cookie=console_flash.queue_flash(key, **params))
+    target = _frame_path(device_id)
+    if reopen:
+        target += "#" + page.dialog_id(device_id)
+    return h.redirect(target, set_cookie=console_flash.queue_flash(key, **params))
 
 
 def handle_save(h, m):
@@ -230,14 +235,14 @@ def handle_start(h, m):
             return _flash(h, FLASH_WHOLE_SCREEN, device_id)
         refusal = _hold_refusal(h.args.state_dir, row)
         if refusal is not None:
-            return _flash(h, refusal, device_id)
+            return _flash(h, refusal, device_id, reopen=True)
         started = frame_calibration.start_calibration(conn, str(row["mac"]), int(time.time()))
         label = console_lifecycle._frame_label(row)
     finally:
         conn.close()
     if not started:
         return _flash(h, FLASH_WHOLE_SCREEN, device_id)
-    return _flash(h, FLASH_STARTED, device_id, label)
+    return _flash(h, FLASH_STARTED, device_id, label, reopen=True)
 
 
 def handle_finish(h, m):
@@ -256,7 +261,7 @@ def handle_finish(h, m):
         label = console_lifecycle._frame_label(row)
     finally:
         conn.close()
-    return _flash(h, FLASH_FINISHED, device_id, label)
+    return _flash(h, FLASH_FINISHED, device_id, label, reopen=True)
 
 
 ROUTES = (
