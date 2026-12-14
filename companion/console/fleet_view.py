@@ -216,7 +216,7 @@ def _wifi_row_html(ctx, device, view):
         return ""
     wifi = wifi_change.view_for(ctx, device, firmware_frames.frame_update_for(ctx, device))
     item = wifi_change_card.console_row_html(wifi, fleet_options.display_name(row))
-    return '<ul class="group fleet-wifi-list">%s</ul>' % item if item else ""
+    return '<ul class="fleet-wifi-list">%s</ul>' % item if item else ""
 
 
 def _options_block(ctx, device, view):

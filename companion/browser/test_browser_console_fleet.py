@@ -269,7 +269,7 @@ def test_every_key_value_row_has_a_14px_decorative_icon_before_its_label(new_con
 
 
 _ACTION_ICONS = """() => [
-  ['.fleet-option', '.fleet-option'],
+  ['.fleet-block--options .fleet-option', '.fleet-block--options .fleet-option'],
   ['a.row-action', 'a.row-action'], ['.fleet-option__button', '.fleet-option__button']].map(
   ([sel, scope]) => {
     const el = document.querySelector(sel);

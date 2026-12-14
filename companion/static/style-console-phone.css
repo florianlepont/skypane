@@ -193,12 +193,12 @@
 
   /* The Change Wi-Fi row has its icon in the Settings rows' icon column and its text under
    * their names. */
-  .dashboard-shell--console .fleet-frame .fleet-wifi-list.group > .row.fleet-option {
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option {
     padding-inline-start: var(--space-sm);
     gap: var(--space-sm);
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-wifi-list.group > .row.fleet-option > .row__main {
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main {
     padding-inline-start: 0;
   }
 

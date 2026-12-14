@@ -1860,16 +1860,16 @@
     background: var(--console-zebra);
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-wifi-list.group > .row.fleet-option {
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option {
     padding-inline-start: var(--space-sm);
     gap: var(--space-sm);
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-wifi-list.group > .row.fleet-option > .row__main {
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main {
     padding-inline-start: 0;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-wifi-list.group > .row.fleet-option > .row__main > .row__text {
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main > .row__text {
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: baseline;
