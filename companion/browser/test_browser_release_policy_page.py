@@ -96,27 +96,34 @@ def test_the_policy_page_drops_the_back_link_and_spaces_its_sections_evenly(
 
 _PROMOTE_EDGES = """() => {
   const left = (sel) => document.querySelector(sel).getBoundingClientRect().left;
-  const box = (sel) => document.querySelector(sel).getBoundingClientRect();
-  const critical = box(".promote-critical"), effect = box(".promote-effect");
-  const button = box(".promote-actions .btn");
+  const textLeft = (sel) => {
+    const el = document.querySelector(sel);
+    return el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft);
+  };
   return {
-    hero: left(".promote-hero__note-label"),
-    chooser: left(".promote-more__summary > span"),
-    critical: left(".promote-critical__title"),
-    effect: left(".promote-effect") + parseFloat(getComputedStyle(document.querySelector(".promote-effect")).paddingLeft),
-    effectGap: effect.top - critical.bottom,
-    buttonGap: button.top - effect.bottom,
+    keys: [...document.querySelectorAll('.promote-row__key')].map(e => Math.round(e.getBoundingClientRect().left)),
+    values: [...document.querySelectorAll('.promote-row__value')].map(e => Math.round(e.getBoundingClientRect().left)),
+    chooser: Math.round(textLeft('.promote-more__summary')),
+    hint: Math.round(left('.promote-critical__text .text-hint')),
+    title: Math.round(left('.promote-critical__title')),
+    rows: [...document.querySelectorAll('.promote-row')].map(e => Math.round(e.getBoundingClientRect().height)),
+    hero: getComputedStyle(document.querySelector('.promote-hero')).display,
   };
 }"""
 
 
-def test_the_promote_card_has_one_left_edge_and_keeps_its_actions_close(new_context, rig):
-    with console_page(new_context, rig.server, NO_PROMOTION, WIDE) as page:
+@pytest.mark.parametrize("viewport", [WIDE, {"width": 390, "height": 900}])
+def test_the_promote_card_is_key_and_value_rows_in_two_columns(new_context, rig, viewport):
+    with console_page(new_context, rig.server, NO_PROMOTION, viewport) as page:
         found = page.evaluate(_PROMOTE_EDGES)
-    edges = [found[key] for key in ("hero", "chooser", "critical", "effect")]
-    assert max(edges) - min(edges) <= 1, found
-    assert found["effectGap"] <= 12, ("effect", found["effectGap"])
-    assert found["buttonGap"] <= 16, ("button", found["buttonGap"])
+    assert found["hero"] == "none", found
+    assert len(found["keys"]) >= 4 and len(set(found["keys"])) == 1, found
+    assert len(set(found["values"])) == 1, found
+    assert found["chooser"] == found["values"][0], found
+    assert found["title"] == found["keys"][0], found
+    if viewport is WIDE:
+        assert found["hint"] == found["values"][0], found
+    assert min(found["rows"]) >= (36 if viewport is WIDE else 44), found
 
 
 def test_the_history_lists_each_promotion_with_its_author_and_how_it_ended(new_context, rig):

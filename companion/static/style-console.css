@@ -451,6 +451,11 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
  * hairline-separated key-value rows instead of tiles and cards. Nothing here draws a shadow,
  * a blur, a fill other than the page colour, or a radius above the Console radius. */
 @media screen {
+  /* The release card is drawn as key and value rows; its personal-page hero stays hidden. */
+  .dashboard-shell--console .promote-hero {
+    display: none;
+  }
+
   /* The list: group labels carry the sub-heading voice (set above for every section label);
    * groups are told apart by the room above a label and not by a rule; rows are one
    * row-height line. */

@@ -2025,53 +2025,13 @@
     box-shadow: none;
   }
 
-  .dashboard-shell--console .promote-hero {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--space-12);
-    row-gap: var(--space-xs);
-    padding: var(--space-sm);
-  }
-
-  .dashboard-shell--console .promote-hero::before {
-    content: "";
-    flex-basis: 100%;
-    order: 1;
-  }
-
-  .dashboard-shell--console .promote-hero__facts {
-    order: 2;
-  }
-
-  .dashboard-shell--console .promote-hero__facts + .promote-hero__facts::before {
-    content: "\00b7";
-    margin-right: var(--space-12);
-  }
-
-  .dashboard-shell--console .promote-hero__note {
-    order: 3;
-    flex-basis: 100%;
-  }
-
-  .dashboard-shell--console .promote-hero__version {
-    font-size: 16px;
-    letter-spacing: 0;
-  }
-
-  .dashboard-shell--console .promote-hero .release-note {
-    padding: 0;
-    border-left-width: 0;
-    background: none;
-  }
-
   .dashboard-shell--console .release-policy > .toast--docked .toast__icon {
     background: none;
     color: var(--color-status-warn-text, currentColor);
   }
 
   .dashboard-shell--console .promote-critical {
-    min-height: var(--console-row-h);
+    min-height: var(--console-hit);
     padding: var(--space-sm);
     gap: var(--space-md);
   }
@@ -2099,17 +2059,66 @@
     display: none;
   }
 
-  .dashboard-shell--console .promote-more__summary,
+  /* The release card reads as the frame page's key and value rows: the key in a column of
+   * its own in muted ink, the value in full ink, every second row tinted. The sentence of the
+   * critical row is the value column; the other releases' disclosure starts in it too. */
+  .dashboard-shell--console .promote-rows {
+    display: block;
+  }
+
+  .dashboard-shell--console .promote-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-md);
+    min-height: var(--console-row-h);
+    padding: var(--space-xs) var(--space-sm);
+  }
+
+  .dashboard-shell--console .promote-row__key {
+    flex: 0 0 var(--console-key-w);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .promote-row__value {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-shell--console .promote-row__version {
+    margin-right: var(--space-sm);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .dashboard-shell--console .promote-tint {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .promote-more__summary {
+    padding-inline: calc(var(--space-sm) + var(--console-key-w) + var(--space-md)) var(--space-sm);
+    font-weight: var(--weight-regular, 400);
+    color: var(--color-text);
+  }
+
   .dashboard-shell--console .promote-opt {
-    padding-inline: var(--space-sm);
+    padding-inline: calc(var(--space-sm) + var(--console-key-w) + var(--space-md)) var(--space-sm);
+  }
+
+  .dashboard-shell--console .promote-critical__text {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-md);
+  }
+
+  .dashboard-shell--console .promote-critical__title {
+    flex: 0 0 var(--console-key-w);
   }
 
   .dashboard-shell--console .promote-effect {
-    display: block;
-    margin: var(--space-xs) 0 0;
-    padding-inline: var(--space-sm);
-    font-size: var(--font-caption-size);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    display: flex;
   }
 
   .dashboard-shell--console .promote-form .promote-actions {
