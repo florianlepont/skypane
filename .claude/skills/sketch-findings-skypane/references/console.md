@@ -329,7 +329,6 @@ The page does not sample these; each is shown by the page that uses it, describe
 - **Compact dialog.** The rename, invite and reassign dialogs (and the other compact ones): a 16px semi-bold title, a
   13px muted label over a 30px field, an optional muted 13px helper line under it (`.modal__helper`, Console-only markup:
   "This name appears in your list of frames.", "You get a link to send them. It is shown only once."), 16px between
-  The invite dialog's Administrator choice is an 18px box, the role in full ink and a muted caption line under it (what the role grants). The invite field's name and id are neutral (`invitee`, `invite-person`): Safari ignores `autocomplete="off"` on a field it recognises as an e-mail address and offers saved addresses.
   blocks, and Cancel and the action at their natural width (at least 76px, text centred) at the right edge, Cancel
   first. The Reassign dialog has no sentence, no "More details" disclosure and no choose-an-owner hint; what the change
   does is a box (0.5px edge, 8px radius, a hairline between lines, 10px above and below each, 13px text, 16px icons) in
@@ -391,6 +390,7 @@ The page does not sample these; each is shown by the page that uses it, describe
   key-value row rules; the Releases type chooser and the policy type strip are 30px tracks, and the promote version
   keeps its large mono size. The rollout segments, chips, dots and buttons keep their base colours, and Pause, Cancel
   promotion and the Critical chip keep their words.
+  The invite dialog's Administrator choice is an 18px box, the role in full ink and a muted caption line under it (what the role grants). The invite field's name and id are neutral (`invitee`, `invite-person`): Safari ignores `autocomplete="off"` on a field it recognises as an e-mail address and offers saved addresses.
 
 ## Touch
 
