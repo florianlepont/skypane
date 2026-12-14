@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: AGPL-3.0-only
-"""French strings for the screen window of a frame in the Console: the row, the dialog,
+"""French strings for the calibration of a frame in the Console: the row, the dialog,
 its refusals and the audit line. The source-side Message for each id is declared in
 companion/pages/frame_calibration.py, companion/console/calibration.py and
 companion/pages/audit_page.py; the read-only Screen window row of the personal Frame
@@ -8,16 +8,18 @@ settings page (`frame_settings.*`) is declared in companion/pages/frame_settings
 """
 
 MESSAGES = {
-    "frame_calibration.window": "Fenêtre d’affichage",
+    "frame_calibration.window": "Calibrer l’écran",
     "frame_calibration.calibrated":
-        "Calibrée : pixels cachés à gauche %d, en haut %d, à droite %d, en bas %d.",
+        "Calibré\u00a0: gauche %d, haut %d, droite %d, bas %d",
     "frame_calibration.type_window":
-        "Non calibrée : utilise la fenêtre visible de son type de cadre.",
+        "Non calibré\u00a0: utilise la fenêtre de son type",
     "frame_calibration.whole_screen":
         "Ce type de cadre dessine sur tout l’écran : il n’y a pas de fenêtre à calibrer.",
-    "frame_calibration.change": "Modifier…",
-    "frame_calibration.change_aria": "Modifier la fenêtre d’affichage de %s",
-    "frame_calibration.title": "Fenêtre d’affichage de « %s »",
+    "frame_calibration.recalibrate": "Recalibrer…",
+    "frame_calibration.recalibrate_aria": "Recalibrer l’écran de %s",
+    "frame_calibration.calibrate": "Calibrer…",
+    "frame_calibration.calibrate_aria": "Calibrer l’écran de %s",
+    "frame_calibration.title": "Calibrer l’écran de « %s »",
     "frame_calibration.left": "Gauche",
     "frame_calibration.top": "Haut",
     "frame_calibration.right": "Droite",
@@ -49,29 +51,14 @@ MESSAGES = {
     "frame_calibration.audit_after": "Après",
     "frame_calibration.audit_type_window": "Fenêtre du type",
     "frame_calibration.audit_values": "Gauche %d, haut %d, droite %d, bas %d",
-    "frame_calibration.screen": "Écran de calibrage",
-    "frame_calibration.screen_off":
-        "Non affiché. Il montre des règles pour lire les pixels cachés de chaque côté.",
     "frame_calibration.screen_requested":
-        "Demandé : le cadre l’affiche à son prochain réveil.",
-    "frame_calibration.screen_showing": "Sur le cadre, se termine %s.",
-    "frame_calibration.active_note":
-        "Terminer remet l’écran normal : le cadre l’affiche en moins d’une minute.",
-    "frame_calibration.held_note":
-        "Un cadre éteint, en heures calmes ou à la batterie vide n’obtient jamais "
-        "l’écran de calibrage.",
-    "frame_calibration.show": "Afficher…",
-    "frame_calibration.show_aria": "Afficher l’écran de calibrage sur %s",
-    "frame_calibration.show_confirm": "Afficher",
+        "Règles demandées\u00a0: le cadre les affiche à son prochain réveil.",
+    "frame_calibration.screen_showing": "Règles sur le cadre, fin %s.",
+    "frame_calibration.screen_off":
+        "Règles non affichées. Les afficher redessine le cadre deux fois et elles "
+        "s’arrêtent d’elles-mêmes après 30 minutes.",
+    "frame_calibration.show_confirm": "Afficher les règles",
     "frame_calibration.finish": "Terminer",
-    "frame_calibration.finish_aria": "Terminer l’écran de calibrage sur %s",
-    "frame_calibration.show_title": "Afficher l’écran de calibrage sur « %s » ?",
-    "frame_calibration.cost":
-        "Le cadre se redessine une fois pour l’afficher et une fois pour revenir à son écran.",
-    "frame_calibration.kept":
-        "Ses réglages, son historique, son logiciel et son enregistrement ne changent pas.",
-    "frame_calibration.limit":
-        "Il s’arrête de lui-même 30 minutes après son affichage.",
     "frame_calibration.started_title": "Écran de calibrage demandé",
     "frame_calibration.started":
         "{frame} affiche l’écran de calibrage à son prochain réveil.",
@@ -82,9 +69,6 @@ MESSAGES = {
         "Le cadre est en heures calmes\u00a0: réessayez après.",
     "frame_calibration.refused_battery":
         "La batterie du cadre est vide\u00a0: rechargez-la d’abord.",
-    "frame_calibration.preview":
-        "Un écran d’exemple dans cette fenêtre (%d × %d pixels)",
-    "frame_calibration.preview_alt": "Un écran d’exemple dessiné dans la fenêtre",
     "frame_settings.window": "Fenêtre d’affichage",
     "frame_settings.window_calibrated": "Calibrée pour ce cadre",
     "frame_settings.window_type": "Utilise la fenêtre de son type de cadre",

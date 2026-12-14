@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Admin console routes that change a frame's screen window: save the four hidden-pixel
-counts, or go back to the window of the frame's type; and the two that ask for the
-calibration screen on a frame and end it.
+"""Admin console routes behind the calibration dialog of a frame: save the four
+hidden-pixel counts, or go back to the window of the frame's type; and the two that ask for
+the calibration screen on a frame and end it.
 
 Security invariants:
 - Both routes are admin-only and carry a CSRF token.
 - The frame id in the path is shape-checked before any lookup, and only a registered
   frame of a type that takes a window is ever changed.
-- A request carries exactly the four count fields (the start and finish routes none) and
-  the anti-forgery field; any other or repeated field refuses the whole request and
-  nothing is written.
+- A request carries only the four count fields and the anti-forgery field; any other or
+  repeated field refuses the whole request and nothing is written. Start and finish are
+  posted by the dialog's form, which holds the four fields, and ignore them: the numbers
+  are never stored by them.
 - The calibration screen is never asked for on a frame the poll holds (display off, quiet
   hours, empty battery): it would not be woken for it, so nothing is stored.
 - Each count is read as a plain decimal integer and the four are validated together
@@ -217,7 +218,7 @@ def _hold_refusal(root, row):
 
 def handle_start(h, m):
     device_id = m.captured
-    if not _request_is_closed(h, ()):
+    if not _request_is_closed(h, _FIELDS):
         return h.redirect(
             FLEET_PATH, set_cookie=console_flash.queue_flash(FLASH_REFUSED))
     conn = fleet_db.connect(h.args.state_dir)
@@ -241,7 +242,7 @@ def handle_start(h, m):
 
 def handle_finish(h, m):
     device_id = m.captured
-    if not _request_is_closed(h, ()):
+    if not _request_is_closed(h, _FIELDS):
         return h.redirect(
             FLEET_PATH, set_cookie=console_flash.queue_flash(FLASH_REFUSED))
     conn = fleet_db.connect(h.args.state_dir)

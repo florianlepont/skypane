@@ -345,7 +345,7 @@ def test_every_frame_page_has_its_frame_options_in_order(fleet):
         section = page.split('id="fleet-section-options"', 1)[1].split("</section>", 1)[0]
         keys = re.findall(r'<span class="row__label">([^<]*)</span>', section)
         assert keys == [
-            "Screen window", "Label", "Reset settings", "Unpair",
+            "Calibrate the screen", "Label", "Reset settings", "Unpair",
             "Delete history", "Factory reset"]
         settings = page.split('id="fleet-section-settings"', 1)[1].split("</section>", 1)[0]
         assert "Change Wi-Fi" in settings and "wifi-change-option" in settings
