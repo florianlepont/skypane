@@ -74,7 +74,7 @@ def _open(new_context, server, lang, theme=None, width=VIEWPORT_MIN_SUPPORTED, s
 def _copy(page, theme):
     page.locator("a.page-header__action").click()
     page.locator("#dlg-invite-user.is-modal[open]").wait_for(state="visible")
-    page.fill("#invite-email", "new.person@example.test")
+    page.fill("#invite-person", "new.person@example.test")
     page.locator("#dlg-invite-user button[type=submit]").click()
     page.locator(BUTTON).wait_for(state="visible")
     if theme:

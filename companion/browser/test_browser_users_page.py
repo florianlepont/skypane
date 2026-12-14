@@ -128,11 +128,11 @@ def test_a_duplicate_email_reopens_the_dialog_with_a_field_error(
         page.reload()
         _settled(page)
         page.locator("a.page-header__action").click()
-        page.fill("#invite-email", fx.USER_EMAIL)
+        page.fill("#invite-person", fx.USER_EMAIL)
         page.locator(INVITE + " button[type=submit]").click()
         page.locator(INVITE + ".is-modal[open]").wait_for(state="visible")
-        assert page.input_value("#invite-email") == fx.USER_EMAIL
-        assert page.locator("#invite-email").get_attribute("aria-invalid") == "true"
+        assert page.input_value("#invite-person") == fx.USER_EMAIL
+        assert page.locator("#invite-person").get_attribute("aria-invalid") == "true"
         assert "That email is already invited." in page.locator(INVITE).inner_text()
         assert page.evaluate(_ACTIVE_IN, page.locator(INVITE).element_handle())
     finally:
@@ -376,7 +376,7 @@ def test_invite_and_row_controls_work_without_script(
         assert not page.locator(INVITE).is_visible()
         page.locator("a.page-header__action").click()
         assert page.locator(INVITE).is_visible()
-        page.fill("#invite-email", "nojs@example.test")
+        page.fill("#invite-person", "nojs@example.test")
         page.locator(INVITE + " button[type=submit]").click()
         page.locator("#dlg-invitation-failed").wait_for(state="visible")
         assert _sql(server, "SELECT COUNT(*) FROM users WHERE email = 'nojs@example.test'") == [(1,)]
@@ -447,7 +447,7 @@ def test_table_and_cards_fit_and_every_control_is_44px(
         assert dialog.evaluate("d => d.open"), where
         fit = dialog.evaluate(_FIT)
         assert fit["sw"] <= fit["cw"], (where, fit)
-        for control in ("#invite-email", "#invite-role", "button[type=submit]",
+        for control in ("#invite-person", "#invite-role", "button[type=submit]",
                         "a.modal__dismiss"):
             assert_hit_target(page, "%s %s" % (INVITE, control), where)
         page.keyboard.press("Escape")

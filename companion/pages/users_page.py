@@ -25,7 +25,7 @@ from companion.ui.base import icon_html
 from companion.ui.base import lazy_console_routes as _routes
 from companion.ui.base import lazy_ui_components as _ui
 
-EMAIL_FIELD = "email"
+EMAIL_FIELD = "invitee"
 ROLE_FIELD = "role"
 # Posted by the confirmation dialog: a role change without it only asks.
 CONFIRMED_FIELD = "confirmed"
@@ -56,6 +56,8 @@ _COL_EMAIL = i18n.msg("admin_users.email", "Email address")
 _COL_ROLE = i18n.msg("admin_users.role", "Role")
 _ROLE_NAME_USER = i18n.msg("admin_users.role_user", "User")
 _ROLE_NAME_ADMIN = i18n.msg("admin_users.role_administrator", "Administrator")
+_ROLE_ADMIN_NOTE = i18n.msg(
+    "admin_users.invite_admin_note", "Opens the Console and manages every frame.")
 _STATUS_DISABLED = i18n.msg("admin_users.status_disabled", "Disabled")
 _STATUS_INVITED = i18n.msg("admin_users.status_invited", "Invited, not signed in yet")
 # The Console's short word for the same status (its help stays the full sentence).
@@ -582,8 +584,8 @@ def _invite_dialog(view):
     email_attrs, email_error = _field_error("email", view.email_error)
     role_attrs, role_error = _field_error("role", view.role_error)
     body = (
-        '<div class="modal__field"><label for="invite-email">%s</label>'
-        '<input type="text" inputmode="email" id="invite-email" name="%s" required '
+        '<div class="modal__field"><label for="invite-person">%s</label>'
+        '<input type="text" inputmode="email" id="invite-person" name="%s" required '
         'maxlength="254" pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]+" autocomplete="off" '
         'autocapitalize="off" autocorrect="off" '
         'data-1p-ignore data-lpignore="true" data-bwignore="true" '
@@ -591,13 +593,15 @@ def _invite_dialog(view):
         'value="%s"%s%s>%s%s</div>'
         '<div><label class="modal__check" for="invite-role">'
         '<input type="checkbox" id="invite-role" name="%s" value="%s"%s%s>'
-        '<span class="modal__check-box" aria-hidden="true"></span>%s</label>%s</div>' % (
+        '<span class="modal__check-box" aria-hidden="true"></span>'
+        '<span class="modal__check-text">%s<span class="modal__check-note">%s</span></span>'
+        '</label>%s</div>' % (
             _t(_COL_EMAIL), EMAIL_FIELD, _esc(view.email_value), email_attrs,
             ui_base.validation_attrs("email"),
             console_only.helper_html(console_only.HELPER_INVITE), email_error, ROLE_FIELD,
             ROLE_ADMIN,
             " checked" if view.role_selected == ROLE_ADMIN else "", role_attrs,
-            _t(_ROLE_NAME_ADMIN), role_error))
+            _t(_ROLE_NAME_ADMIN), _t(_ROLE_ADMIN_NOTE), role_error))
     return ui_modal.dialog_html(
         INVITE_DIALOG_ID, i18n.t(_INVITE_TITLE), _routes().USERS_INVITE_ROUTE,
         _ui().csrf_field(), body, i18n.t(_INVITE_SUBMIT), i18n.t(_CANCEL),

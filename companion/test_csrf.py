@@ -249,13 +249,13 @@ def test_the_invitation_post_needs_its_token_and_a_same_origin_post(
     """a tokenless or cross-origin invite creates no user and makes no call to Auth0"""
     server = app_server_in_process
     cookie = login(server)
-    fields = {"email": "csrf.person@example.test"}
+    fields = {"invitee": "csrf.person@example.test"}
 
     def users():
         conn = fleet_db.connect(server.state_dir)
         try:
             return conn.execute(
-                "SELECT COUNT(*) FROM users WHERE email = ?", (fields["email"],)).fetchone()[0]
+                "SELECT COUNT(*) FROM users WHERE email = ?", (fields["invitee"],)).fetchone()[0]
         finally:
             conn.close()
 

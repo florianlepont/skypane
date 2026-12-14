@@ -198,7 +198,7 @@ def test_forms_and_confirm_controls_meet_the_touch_target(
         page.keyboard.press("Escape")
         page.locator("a.page-header__action").click()
         for selector in (
-                "#invite-email", "#invite-role", '#dlg-invite-user button[type=submit]'):
+                "#invite-person", "#invite-role", '#dlg-invite-user button[type=submit]'):
             assert _height(page, selector) >= MIN_TAP_PX, selector
     finally:
         context.close()
@@ -243,7 +243,7 @@ def test_console_works_with_scripts_blocked(new_context, app_server_in_process):
 
         page.goto(server.url("/users"))
         page.click("a.page-header__action")
-        page.fill("#invite-email", "invited@example.test")
+        page.fill("#invite-person", "invited@example.test")
         page.click('#dlg-invite-user button[type=submit]')
         page.locator("#dlg-invitation-failed").wait_for(state="visible")
         assert "invited@example.test" in page.content()

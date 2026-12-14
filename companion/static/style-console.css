@@ -456,6 +456,39 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     display: none;
   }
 
+  /* The invite dialog's Administrator choice: a smaller box, the role named in full ink and what
+   * it grants in a muted line under it. */
+  .dashboard-shell--console #dlg-invite-user .modal__check {
+    align-items: flex-start;
+    gap: var(--space-sm);
+    padding-block: var(--space-sm);
+  }
+
+  .dashboard-shell--console #dlg-invite-user .modal__check-box {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    border-width: 1.5px;
+    border-radius: 5px;
+  }
+
+  .dashboard-shell--console #dlg-invite-user .modal__check input:checked + .modal__check-box::after {
+    width: 4px;
+    height: 9px;
+    margin-top: -2px;
+  }
+
+  .dashboard-shell--console #dlg-invite-user .modal__check-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .dashboard-shell--console #dlg-invite-user .modal__check-note {
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    font-size: var(--console-caption-size);
+  }
+
   .dashboard-shell--console .fleet-wifi-list {
     margin: 0;
     padding: 0;

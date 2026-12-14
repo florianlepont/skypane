@@ -396,6 +396,7 @@ The page does not sample these; each is shown by the page that uses it, describe
   key-value row rules; the Releases type chooser and the policy type strip are 30px tracks, and the promote version
   keeps its large mono size. The rollout segments, chips, dots and buttons keep their base colours, and Pause, Cancel
   promotion and the Critical chip keep their words.
+  The invite dialog's Administrator choice is an 18px box, the role in full ink and a muted caption line under it (what the role grants). The invite field's name and id are neutral (`invitee`, `invite-person`): Safari ignores `autocomplete="off"` on a field it recognises as an e-mail address and offers saved addresses.
 
 ## Touch
 

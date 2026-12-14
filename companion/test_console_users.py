@@ -163,7 +163,7 @@ def test_the_header_opens_a_short_invite_dialog_with_administrator_unticked(rig)
     assert re.search(
         r'<input type="checkbox" id="invite-role" name="role" value="admin"[^>]*>', html)
     assert " checked" not in re.search(r'<input type="checkbox"[^>]*>', html).group(0)
-    assert "<select" not in html and ">Administrator</label>" in html
+    assert "<select" not in html and "modal__check-text\">Administrator<span" in html
     assert ">Invite</button>" in html and "Send invitation" not in body
     assert "SkyPane does not send them a message" not in html
     assert ">Cancel</a>" in html and "Back to Users" not in html
@@ -258,7 +258,7 @@ def test_page_never_shows_identity_or_session_values(rig):
 def test_a_refused_invite_rerenders_the_page_with_the_dialog_open(rig):
     server, seed, cookie = rig
     status, _headers, body = fx.post(
-        server, cookie, "/users/invite", {"email": "not-an-email", "role": "admin"})
+        server, cookie, "/users/invite", {"invitee": "not-an-email", "role": "admin"})
     assert status == 400
     head = re.search(r'<dialog class="modal modal--compact modal--top" id="dlg-invite-user"[^>]*>', body).group(0)
     assert " open" in head
@@ -306,7 +306,7 @@ def test_the_paths_match_the_console_route_constants():
 def test_invite_creates_an_active_unlinked_user_and_one_audit_row(rig):
     server, seed, cookie = rig
     status, headers, body = fx.post(
-        server, cookie, "/users/invite", {"email": "New.Person@Example.test", "role": "admin"})
+        server, cookie, "/users/invite", {"invitee": "New.Person@Example.test", "role": "admin"})
     assert status == 200 and 'id="dlg-invitation-failed"' in body
     row = _sql(server.state_dir,
                "SELECT id, role, disabled, iss, sub FROM users WHERE email = ?",
@@ -323,7 +323,7 @@ def test_invite_with_an_invalid_email_is_a_field_error(rig, email):
     server, seed, cookie = rig
     before = _sql(server.state_dir, "SELECT COUNT(*) FROM users")
     status, _headers, body = fx.post(
-        server, cookie, "/users/invite", {"email": email, "role": "user"})
+        server, cookie, "/users/invite", {"invitee": email, "role": "user"})
     assert status == 400 and "Enter a valid email address." in body
     assert _sql(server.state_dir, "SELECT COUNT(*) FROM users") == before
     assert _audit(server.state_dir, "user.invite") == []
@@ -333,7 +333,7 @@ def test_invite_with_an_unknown_role_is_a_field_error(rig):
     server, seed, cookie = rig
     for role in ("owner", "ADMIN"):
         status, _headers, body = fx.post(
-            server, cookie, "/users/invite", {"email": "x@example.test", "role": role})
+            server, cookie, "/users/invite", {"invitee": "x@example.test", "role": role})
         assert status == 400 and "Choose a role." in body
     assert _sql(server.state_dir, "SELECT COUNT(*) FROM users WHERE email = 'x@example.test'") == [(0,)]
 
@@ -342,7 +342,7 @@ def test_invite_of_an_existing_email_is_refused_case_insensitively(rig):
     server, seed, cookie = rig
     _link(server.state_dir, seed.user_id)
     status, _headers, body = fx.post(
-        server, cookie, "/users/invite", {"email": fx.USER_EMAIL.upper(), "role": "admin"})
+        server, cookie, "/users/invite", {"invitee": fx.USER_EMAIL.upper(), "role": "admin"})
     assert status == 400 and "That email is already invited." in body
     assert _user(server.state_dir, seed.user_id)[0] == "user"
     assert _audit(server.state_dir, "user.invite") == []
@@ -352,7 +352,7 @@ def test_an_invited_email_can_sign_in_and_another_cannot(auth0_rig):
     rig = auth0_rig
     admin = fx.admin_cookie(rig.state_dir)
     status, _headers, _body = fx.post(
-        rig.server, admin, "/users/invite", {"email": "invited@example.test", "role": "user"})
+        rig.server, admin, "/users/invite", {"invitee": "invited@example.test", "role": "user"})
     assert status == 200
     ok = login_via_auth0(
         rig.server, rig.fake, sub="auth0|fake-invited", email="invited@example.test")
@@ -654,7 +654,7 @@ def test_invalid_or_unknown_ids_touch_nothing(rig, middle):
 
 
 _ROUTES = (
-    ("/users/invite", {"email": "z@example.test", "role": "user"}),
+    ("/users/invite", {"invitee": "z@example.test", "role": "user"}),
     ("/users/%d/role", {"role": "admin"}),
     ("/users/%d/disable", {}),
     ("/users/%d/enable", {}),
@@ -691,7 +691,7 @@ def test_a_duplicate_invite_is_refused_in_the_language_of_the_page(rig):
     server, seed, cookie = rig
     _link(server.state_dir, seed.user_id)
     status, _headers, body = fx.post(
-        server, _french(cookie), "/users/invite", {"email": fx.USER_EMAIL, "role": "user"})
+        server, _french(cookie), "/users/invite", {"invitee": fx.USER_EMAIL, "role": "user"})
     assert status == 400
     assert "Cet e-mail est déjà invité." in body
     assert "That email is already invited." not in body
@@ -714,7 +714,7 @@ def test_the_invite_and_rename_helper_lines_are_hidden_console_only_text_in_both
         "en": ("This name appears in your list of frames.",
                "You get a link to send them. It is shown only once."),
         "fr": ("Ce nom apparaît dans votre liste de cadres.",
-               "Vous obtenez un lien à lui envoyer. Il n’est affiché qu’une fois.")}
+               "Vous recevrez un lien à lui transmettre, affiché une seule fois.")}
     for lang, (rename_line, invite_line) in expected.items():
         prefs.set_request_prefs(lang=lang)
         try:

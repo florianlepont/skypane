@@ -17,7 +17,7 @@ MESSAGES = {
         "Désactivé\u00a0: la mise à jour reste proposée sur cette page.",
     "console.helper_rename": "Ce nom apparaît dans votre liste de cadres.",
     "console.helper_invite":
-        "Vous obtenez un lien à lui envoyer. Il n’est affiché qu’une fois.",
+        "Vous recevrez un lien à lui transmettre, affiché une seule fois.",
     "console.versions_state": "État",
     "console.versions_software": "Logiciel",
 }

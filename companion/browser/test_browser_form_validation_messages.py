@@ -17,7 +17,7 @@ _EDIT = (
     "([sel, value]) => { const el = document.querySelector(sel); el.value = value;"
     " el.dispatchEvent(new Event('input', {bubbles: true}));"
     " return [el.checkValidity(), el.validationMessage]; }")
-FIELD = "#invite-email"
+FIELD = "#invite-person"
 
 
 def _open(new_context, server, lang):

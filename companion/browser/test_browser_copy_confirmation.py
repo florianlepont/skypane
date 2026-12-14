@@ -98,7 +98,7 @@ def _open_users(new_context, server, lang, theme, **extra):
         _set_ui_theme(page, theme)
     page.locator("a.page-header__action").click()
     page.locator("#dlg-invite-user.is-modal[open]").wait_for(state="visible")
-    page.fill("#invite-email", "new.person@example.test")
+    page.fill("#invite-person", "new.person@example.test")
     page.locator("#dlg-invite-user button[type=submit]").click()
     page.locator(USERS["button"]).wait_for(state="visible")
     page.wait_for_function(
