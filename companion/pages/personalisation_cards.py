@@ -274,6 +274,10 @@ def _form_view(ctx, values, view, errors, scope_fields_html, submitted=None):
             errors = {"rule_key": flash.FLASH_MESSAGES[flash.FLASH_KEY_RULE_KEY_INVALID]}
             submitted = ctx.rule_draft
         markup, title, _submit = rules.rule_form_html(ctx, edit, errors, submitted)
+        if edit is None:
+            # A new look carries its own Next and Save buttons: the page has no floating bar.
+            return '<div class="form-view">%s%s%s</div>' % (
+                _back_html(parent), markup, look_sheet_html())
         form_id, pending = rules.RULE_FORM_ID, None
         extra = look_sheet_html()
     return (

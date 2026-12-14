@@ -94,8 +94,8 @@ def _pick_look(page):
     page.locator(".look-dot:has(input:not(:checked):not(:disabled)):visible").first.click()
 
 
-def _type_key(page):
-    page.locator("[name=rule_key]").fill("AFR")
+def _pick_other_card(page):
+    page.locator("label.look-pick__card:has(input:not(:checked)) >> visible=true").first.click()
 
 
 def _pick_mode(page):
@@ -112,8 +112,8 @@ def _change_wake(page):
 # whether this page's save accepts that address as its return target.
 PAGES = [
     ("style", layout.DISPLAY_ROUTE, ".look-dot", _pick_look, "/flights", True),
-    ("special-look-new", layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, "label.look-pick__card",
-     _type_key, "/flights", False),
+    ("special-look-edit", layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE + "?rule_kind=prefix&rule_key=TVF",
+     "label.look-pick__card", _pick_other_card, "/flights", False),
     ("location", "/detection", "#place-mode-area", _pick_mode, "/flights", False),
     ("fleet", _fleet_route, WAKE_CONTROL, _change_wake, "/users", True),
 ]

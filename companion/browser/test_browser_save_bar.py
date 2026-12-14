@@ -96,12 +96,8 @@ def _pick_mode(page):
     page.click("label:has(#place-mode-area)")
 
 
-def _type_key(page):
-    page.locator("[name=rule_key]").fill("AFR")
-
-
 def _pick_other_card(page):
-    page.locator("label.look-pick__card:has(input:not(:checked))").first.click()
+    page.locator("label.look-pick__card:has(input:not(:checked)) >> visible=true").first.click()
 
 
 def _change_wake(page):
@@ -126,8 +122,7 @@ def _fleet_route(server):
 PAGES = [
     ("departures", layout.DISPLAY_ROUTE, ".look-dot", _pick_look),
     ("arrivals", layout.DISPLAY_ARRIVALS_ROUTE, ".look-dot", _pick_arrivals_look),
-    ("special-look-new", layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, "label.look-pick__card", _type_key),
-    ("special-look-edit", layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE + "?rule_key=TVF",
+    ("special-look-edit", layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE + "?rule_kind=prefix&rule_key=TVF",
      "label.look-pick__card", _pick_other_card),
     ("location", "/detection", "#place-mode-area", _pick_mode),
     ("fleet", _fleet_route, WAKE_CONTROL, _change_wake),
@@ -239,7 +234,7 @@ new MutationObserver((records, observer) => {
 """
 # The pages whose bar appears only once something changed.
 _REVEALING = [page for page in PAGES if page[0] in (
-    "departures", "arrivals", "special-look-new", "fleet")]
+    "departures", "arrivals", "fleet")]
 
 
 @pytest.mark.parametrize("name,route,ready,edit", _REVEALING, ids=[p[0] for p in _REVEALING])

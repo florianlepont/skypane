@@ -264,10 +264,17 @@ def test_save_bar_persists_the_new_look_and_same_as_departures(new_context, make
         context.close()
 
 
+def _pick_special_look(page, theme_id):
+    """Choose `theme_id` on a special look page: its pattern in the pattern row, then its card."""
+    card = 'form#special-look-form label.look-pick__card:has(input[value="%s"])' % theme_id
+    page.select_option("[data-look-style-select]", page.get_attribute(card, "data-look-style"))
+    page.click(card)
+
+
 def test_add_a_special_look_is_a_page_that_posts_a_rule(new_context, make_app_server):
-    """"New special look" opens a page (no dialog) of large look cards with no separate
-    picture; a suggestion fills the key, a card picks the theme (and is the preview), and Save in
-    the floating bar adds the rule with that look; Cancel returns to the list"""
+    """"New special look" opens a page (no dialog) in two steps: who it applies to, then Next
+    to the look cards with no separate picture; the back link returns to the first step, a
+    suggestion fills the key, a card picks the theme, and Save in the card adds the rule"""
     server = make_app_server(seed=_seed)
     context, page = _open_display(
         new_context, server, VIEWPORT_DESKTOP, route=layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
@@ -276,29 +283,25 @@ def test_add_a_special_look_is_a_page_that_posts_a_rule(new_context, make_app_se
         with page.expect_navigation():
             page.click(".special-add__summary")
         assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE)
-        page.locator(cards).first.wait_for(state="visible")
+        page.locator("[data-special-next]").wait_for(state="visible")
+        assert page.locator(cards + ":visible").count() == 0
         assert page.locator(
             "[data-look-axes-host], .look-frame__image, .form-page__preview").count() == 0
-        assert page.locator("dialog[open]").count() == 0
-        # The Save bar waits for an edit; Cancel is in it once the key is typed.
-        assert page.locator(".dirty-bar").is_hidden()
-        page.fill("[name=rule_key]", "AFR")
-        page.locator(".dirty-bar a.dirty-bar__cancel").wait_for(state="visible")
-        page.once("dialog", lambda dialog: dialog.accept())
-        with page.expect_navigation():
-            page.click(".dirty-bar a.dirty-bar__cancel")
-        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
-        page.locator(".special-add__summary").wait_for(state="visible")
-        with page.expect_navigation():
-            page.click(".special-add__summary")
-        page.locator(cards).first.wait_for(state="visible")
+        assert page.locator("dialog[open], .dirty-bar").count() == 0
         page.click('label[for="rule-kind-prefix"]')
         page.click('.rule-suggestion-chip[data-kind="prefix"]')
         assert page.input_value("#rule-key") == "AFR"
-        page.click(cards + ':has(input[value="band_blue_light"])')
+        page.click("[data-special-next]")
+        page.locator(cards).first.wait_for(state="visible")
+        assert "AFR" in page.locator("a.form-back").inner_text()
+        page.click("a.form-back")
+        page.locator("[data-special-next]").wait_for(state="visible")
+        assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE)
+        page.click("[data-special-next]")
+        _pick_special_look(page, "band_blue_light")
         assert _checked(page, "rule_theme_id") == "band_blue_light"
         with page.expect_navigation():
-            page.click('.dirty-bar button[type="submit"]')
+            page.click('#special-look-form button[type="submit"]')
         assert urlsplit(page.url).path == _scoped(server, layout.DISPLAY_SPECIAL_LOOKS_ROUTE)
         rows = colour_rules.rule_rows(colour_rules.load_colour_rules(server.frame_dir))
         assert ("prefix", "AFR", "band_blue_light") in [row[:3] for row in rows]
@@ -324,7 +327,7 @@ def test_edit_a_special_look_is_a_page_that_replaces_the_rule(new_context, make_
         assert page.locator(
             ".form-page__preview, .form-page__caption, [data-look-axes-host], .look-frame__image"
         ).count() == 0
-        page.click('form#special-look-form label.look-pick__card:has(input[value="green_light"])')
+        _pick_special_look(page, "green_light")
         assert _checked(page, "rule_theme_id") == "green_light"
         with page.expect_navigation():
             page.click('.dirty-bar button[type="submit"]')
@@ -420,27 +423,26 @@ def test_desktop_layout_has_no_overflow_and_44px_targets(new_context, make_app_s
 
 @pytest.mark.parametrize("viewport", [VIEWPORT_PHONE, VIEWPORT_MIN_SUPPORTED], ids=["390", "360"])
 def test_the_new_special_look_page_fits_a_phone(new_context, make_app_server, viewport):
-    """on a phone the New special look page is one column of large look cards with no separate
-    picture, the Save button is in a bar floating above the tab bar and on screen without
-    scrolling, every card is at least 44px tall, and nothing overflows"""
+    """on a phone the New special look page's look step is a grid of look cards with no
+    separate picture, inside the card with its Save button, every card at least 44px tall,
+    and nothing overflows"""
     server = make_app_server(seed=_seed)
     context, page = _open_display(
         new_context, server, viewport, route=layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE)
     try:
-        page.locator("form#special-look-form label.look-pick__card").first.wait_for(state="visible")
+        page.locator("[data-special-next]").wait_for(state="visible")
         page.wait_for_function(
             animation_settle.SETTLED, timeout=10000)
+        page.fill("[name=rule_key]", "AFR")
+        page.click("[data-special-next]")
+        page.locator("form#special-look-form label.look-pick__card").first.wait_for(state="visible")
         assert page.locator(".form-page__preview, .form-page__caption").count() == 0
         card = page.locator(".form-page__card").bounding_box()
-        first = page.locator("form#special-look-form label.look-pick__card").first.bounding_box()
-        assert first["x"] >= card["x"] - 0.5 and first["x"] + first["width"] <= card["x"] + card["width"] + 0.5
-        assert first["height"] >= 44 - 0.5
-        page.fill("[name=rule_key]", "AFR")
-        page.locator(".dirty-bar").wait_for(state="visible")
-        bar = page.locator(".dirty-bar").bounding_box()
-        tab = page.locator(".tab-bar").bounding_box()
-        assert bar["y"] >= 0 and bar["y"] + bar["height"] <= tab["y"] + 0.5, (bar, tab)
-        add = page.locator('.dirty-bar button[type="submit"]').bounding_box()
+        for handle in page.locator("form#special-look-form label.look-pick__card:visible").all():
+            box = handle.bounding_box()
+            assert box["x"] >= card["x"] - 0.5 and box["x"] + box["width"] <= card["x"] + card["width"] + 0.5
+            assert box["height"] >= 44 - 0.5
+        add = page.locator('#special-look-form button[type="submit"]').bounding_box()
         assert add["height"] >= 44 - 0.5
         assert not _assert_no_page_overflow(page, "new special look page", viewport["width"])
     finally:
