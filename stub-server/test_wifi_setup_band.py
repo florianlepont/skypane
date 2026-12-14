@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""After a Wi-Fi setup the picture carries a band: red while a refused
+network is not acknowledged, green on one picture after a new network.
+Drives the real device server on loopback through test_ota_offer's harness.
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import test_ota_offer as ota  # noqa: E402
+
+from server import panel_format, wifi_setup_request, wifi_setup_result  # noqa: E402
+from server.firmware import versions  # noqa: E402
+
+CAPABLE = versions.CAPABILITIES["wifi_setup"]
+_RED_BYTE = panel_format.RED << 4 | panel_format.RED
+
+
+def _display(harness, diag=None):
+    headers = {**harness.auth_headers(), "X-Fw-Version": CAPABLE}
+    if diag:
+        headers["X-Diag"] = diag
+    status, _, body = ota.http_request(
+        harness.base_url() + "/device/v1/display", method="GET", headers=headers)
+    assert status == 200, status
+    return json.loads(body.decode())
+
+
+def _image(harness, answer):
+    path = answer["image_url"].split("://", 1)[1].split("/", 1)[1]
+    status, _, body = ota.http_request(harness.base_url() + "/" + path, method="GET")
+    assert status == 200, status
+    return body
+
+
+def _last_row(image):
+    return image[-panel_format.ROW_BYTES:]
+
+
+def test_a_refusal_puts_a_red_band_until_acknowledged(tmp_path):
+    harness = ota.Harness(str(tmp_path))
+    try:
+        harness.start()
+        plain = _display(harness)["image_hash"]
+        wifi_setup_request.request(harness.frame_dir, "owner@example.test", lang="en")
+        _display(harness)
+        refused = _display(harness, "v=1;wf=15")
+        assert refused["image_hash"] != plain
+        assert _RED_BYTE in _last_row(_image(harness, refused))
+        result = wifi_setup_result.read(harness.frame_dir)
+        assert result is not None and result.kind == "refused"
+        assert (result.reason, result.lang) == (15, "en")
+        assert _display(harness)["image_hash"] == refused["image_hash"]
+        wifi_setup_result.clear(harness.frame_dir)
+        assert _display(harness)["image_hash"] == plain
+    finally:
+        harness.stop()
+
+
+def test_a_new_network_gets_the_green_band_on_one_picture(tmp_path):
+    harness = ota.Harness(str(tmp_path))
+    try:
+        harness.start()
+        plain = _display(harness)["image_hash"]
+        joined = _display(harness, "v=1;wn=1")
+        assert joined["image_hash"] != plain
+        row = _last_row(_image(harness, joined))
+        assert panel_format.GREEN in {b >> 4 for b in row} | {b & 0xF for b in row}
+        assert _display(harness)["image_hash"] == plain
+        assert wifi_setup_result.site_state(wifi_setup_result.read(harness.frame_dir)) == "joined"
+    finally:
+        harness.stop()
+
+
+def test_a_report_without_setup_keys_changes_nothing(tmp_path):
+    harness = ota.Harness(str(tmp_path))
+    try:
+        harness.start()
+        plain = _display(harness)["image_hash"]
+        assert _display(harness, "v=1;wr=2;ch=6")["image_hash"] == plain
+        assert not os.path.exists(os.path.join(harness.frame_dir, wifi_setup_result.FILE_NAME))
+    finally:
+        harness.stop()

@@ -145,7 +145,8 @@ def handle_request(h, m):
         audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "denied")
         return _back(h, m.device, form)
     try:
-        wifi_setup_request.request(m.device.state_dir, audit.actor_for(h).label)
+        wifi_setup_request.request(
+            m.device.state_dir, audit.actor_for(h).label, lang=prefs.current_lang())
     except OSError:
         audit.record_standalone(h, AUDIT_REQUEST, "device", m.device.id, "failed")
         return _back(h, m.device, form)

@@ -49,7 +49,7 @@ def test_a_malformed_file_is_no_request(tmp_path):
 def test_the_file_names_no_network(tmp_path):
     wsr.request(str(tmp_path), "a@example.test", now=100)
     data = json.loads((tmp_path / wsr.FILE_NAME).read_text())
-    assert set(data) == {"requested_at", "requested_by"}
+    assert set(data) == {"requested_at", "requested_by", "lang"}
 
 
 def test_taking_a_request_records_when_it_was_handed_over(tmp_path):
@@ -59,7 +59,7 @@ def test_taking_a_request_records_when_it_was_handed_over(tmp_path):
     assert wsr.take(state, CAPABLE, now=160) is True
     assert wsr.handed_at(state) == 160
     data = json.loads((tmp_path / wsr.HANDED_NAME).read_text())
-    assert set(data) == {"handed_at"}
+    assert set(data) == {"handed_at", "lang"}
     wsr.request(state, "a@example.test", now=200)
     assert wsr.handed_at(state) is None
 
