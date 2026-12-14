@@ -31,7 +31,7 @@
     {
       "number": "74.2",
       "name": "Per-Frame Screen Calibration",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "75",
@@ -77,7 +77,7 @@
   "next": {
     "command": "/gsd-progress --next",
     "label": "Advance to the next step",
-    "reason": "Phase 6 of 14 · 64% · executing"
+    "reason": "Phase 8 of 14 · 71% · executing"
   },
-  "updated_at": "2026-12-14T12:10:53.149Z"
+  "updated_at": "2026-12-14T21:53:49.187Z"
 }

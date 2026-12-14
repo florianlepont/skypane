@@ -79,7 +79,7 @@ Runs in a workstream (`v1-3`) beside v1.1 (Phase 47.1 open) and v1.2 (Phase 67.1
 
 ### Per-frame screen calibration (owner request of 2026-12-10)
 
-- [ ] **CAL-01**: Each frame has its own visible window behind its mat: calibrated during preparation, adjustable from the Console, used by every screen; a frame without one keeps its hardware type's window.
+- [x] **CAL-01**: Each frame has its own visible window behind its mat: calibrated during preparation, adjustable from the Console, used by every screen; a frame without one keeps its hardware type's window.
 
 ### One kind of frame (owner decision of 2026-12-09)
 
@@ -170,7 +170,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CON-03 | Phase 79 | Complete |
 | CON-04 | Phase 79 | Complete |
 | CON-05 | Phase 82 | Pending |
-| CAL-01 | Phase 74.2 | Pending |
+| CAL-01 | Phase 74.2 | Complete |
 | UNI-01 | Phase 80 | Complete |
 | UNI-02 | Phase 80 | Complete |
 | UNI-03 | Phase 80 | Complete |

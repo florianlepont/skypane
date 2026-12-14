@@ -1,21 +1,21 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.3
-current_phase: "74.2"
-current_phase_name: Per-Frame Screen Calibration
+current_phase: 76
+current_phase_name: Firmware Release 2 (Wi-Fi Setup Without a Cable)
 current_plan: N/A
 status: executing
-stopped_at: Phase 79 complete, ready to execute Phase 74.2
-last_updated: "2026-12-14T12:10:53.138Z"
+stopped_at: Phase 74.2 complete, ready to execute Phase 76
+last_updated: "2026-12-14T21:53:49.176Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 79 complete, transitioned to Phase 74.2
-state_head: f992b2cdb7eb7e78b47d7f6aad4dd2ed52be1615
+last_activity_desc: Phase 74.2 complete, transitioned to Phase 76
+state_head: ff06dd2e0815d61116c296204a6260a699372675
 progress:
   total_phases: 14
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 117
-  completed_plans: 113
-  percent: 64
+  completed_plans: 115
+  percent: 71
 milestone_name: Ready to give
 ---
 
@@ -30,12 +30,12 @@ See: .planning/PROJECT.md (updated 2026-10-28) and `.planning/workstreams/v1-3/R
 
 ## Current Position
 
-Phase: 74.2 — Per-Frame Screen Calibration
-Plan: 15
+Phase: 76 — Firmware Release 2 (Wi-Fi Setup Without a Cable)
+Plan: 6
 Status: Ready to execute
-Last activity: 2026-12-14 — Phase 79 complete, transitioned to Phase 74.2
+Last activity: 2026-12-14 — Phase 74.2 complete, transitioned to Phase 76
 
-Progress: [██████░░░░] 64%
+Progress: [███████░░░] 71%
 
 ## Progress
 
@@ -126,5 +126,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-13T15:56:55.574Z
-Stopped at: Phase 79 complete, ready to execute Phase 74.2
+Stopped at: Phase 74.2 complete, ready to execute Phase 76
 Resume file: None
