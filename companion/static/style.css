@@ -2216,17 +2216,15 @@ select.visually-hidden {
   font-weight: var(--weight-semibold);
 }
 
-/* The foreign-frame marker: a full-width accent slab (graphite in light,
- * ivory in dark) with an amber edge, shown to an administrator on a personal
- * page of a frame that is not theirs. It is the first element of the page,
- * above the sidebar and the app bar, flush with the top and side edges of the
- * screen (its padding clears the status bar and the notch), and stays there
- * while the page scrolls. It wraps (a long address is never cut) rather than
- * overflows. Accent on its inverse is the contrast pair of every filled
- * control. --notice-h is its height when it holds one line: what the
- * desktop sidebar leaves clear above itself. */
+/* The foreign-frame marker: one soft amber line, shown to an administrator on a personal page of
+ * a frame that is not theirs, in light and dark. The way back to the Fleet leads at the left,
+ * the eye and the owner's address sit at the right and the address ends in an ellipsis when it
+ * is long (its title holds it whole). It is the first element of the page, above the sidebar
+ * and the app bar, flush with the top and side edges of the screen (its padding clears the
+ * status bar and the notch), and stays there while the page scrolls. --notice-h is its height:
+ * what the desktop sidebar leaves clear above itself. */
 body:has(> .frame-notice) {
-  --notice-h: calc(63px + var(--safe-top) + var(--app-bar-drop));
+  --notice-h: calc(45px + var(--safe-top) + var(--app-bar-drop));
 }
 
 /* The shell's own top edge, under the marker, is where an app bar laid over
@@ -2241,63 +2239,63 @@ body:has(> .frame-notice) .dashboard-shell {
   z-index: 40;
   box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm) var(--space-md);
-  min-height: 56px;
+  gap: var(--space-md);
+  min-height: 45px;
   margin: 0;
-  padding: calc(var(--space-sm) + var(--safe-top) + var(--app-bar-drop)) max(var(--space-lg), var(--safe-right)) var(--space-sm) max(var(--space-lg), var(--safe-left));
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  border-bottom: 3px solid var(--color-status-warn);
-  font-size: var(--font-body-size);
+  padding: calc(var(--safe-top) + var(--app-bar-drop)) max(var(--space-lg), var(--safe-right)) 0 max(var(--space-lg), var(--safe-left));
+  background: color-mix(in srgb, var(--color-status-warn) 26%, var(--color-canvas));
+  color: var(--color-text);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-status-warn) 45%, transparent);
+  font-size: var(--font-label-size);
   line-height: 1.3;
-  overflow-wrap: anywhere;
 }
 
 .frame-notice__msg {
-  flex: 1 1 220px;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-sm);
+  color: color-mix(in srgb, var(--color-text) 75%, transparent);
 }
 
 .frame-notice__msg > svg {
   flex: none;
+  color: var(--color-status-warn);
 }
 
 .frame-notice__text {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .frame-notice__text strong {
-  font-weight: var(--weight-title);
+  font-weight: var(--weight-regular);
 }
 
 .frame-notice__link {
   flex: none;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: var(--space-6);
   min-height: 44px;
-  padding: 0 var(--space-md);
-  background: var(--color-on-accent);
-  color: var(--color-accent);
-  border-radius: var(--radius-control);
-  font-size: var(--font-label-size);
+  padding: 0;
+  color: var(--color-text);
   font-weight: var(--weight-semibold);
-  text-align: center;
   text-decoration: none;
 }
 
 .frame-notice__link:hover {
-  color: var(--color-accent);
+  color: var(--color-text);
+  text-decoration: underline;
 }
 
 .frame-notice__link:focus-visible {
-  outline: 2px solid var(--color-on-accent);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 

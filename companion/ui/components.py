@@ -982,23 +982,31 @@ def data_table(headers, rows, mono_columns=(), raw_columns=(), desc_columns=(), 
 _FRAME_NOTICE_VIEWING_TEXT = i18n.msg(
     "nav.frame_notice_viewing", "You are viewing %s\u2019s frame")
 _FRAME_NOTICE_BACK_TEXT = i18n.msg("nav.frame_notice_back", "Back to Fleet")
+_FRAME_NOTICE_FLEET_TEXT = i18n.msg("nav.fleet", "Fleet")
 FRAME_NOTICE_CLASS = "frame-notice"
 
 
 def frame_notice_markup(email, href):
-    """The marker for the owner `email` with a Back to Fleet link to `href`.
-    The email and the href are escaped here. One <div> only: nothing nests
-    another block."""
-    text = escape_html(i18n.t(_FRAME_NOTICE_VIEWING_TEXT)) % (
-        "<strong>%s</strong>" % escape_html(email))
+    """The marker for the owner `email` on one line: the way back to the Fleet first, then an
+    eye and the address, cut with an ellipsis when long. The sentence around the address is
+    read out, not drawn. The email and the href are escaped here. One <div> only: nothing
+    nests another block."""
+    before, _mark, after = i18n.t(_FRAME_NOTICE_VIEWING_TEXT).partition("%s")
+    spoken = ''.join(
+        '<span class="visually-hidden">%s</span>' % escape_html(part) for part in (before,) if part)
+    tail = '<span class="visually-hidden">%s</span>' % escape_html(after) if after else ""
     return (
-        '<div class="%(cls)s"><span class="%(cls)s__msg">%(eye)s'
-        '<span class="%(cls)s__text">%(text)s</span></span>'
-        '<a class="%(cls)s__link" href="%(href)s">%(back)s%(back_text)s</a></div>\n') % {
+        '<div class="%(cls)s"><a class="%(cls)s__link" href="%(href)s" aria-label="%(back_aria)s">'
+        '%(back)s%(back_text)s</a><span class="%(cls)s__msg">%(eye)s'
+        '<span class="%(cls)s__text" title="%(email)s">%(spoken)s<strong>%(email)s</strong>%(tail)s'
+        '</span></span></div>\n') % {
             "cls": FRAME_NOTICE_CLASS,
-            "eye": icon_html("icon-eye", size=22),
-            "text": text,
+            "eye": icon_html("icon-eye", size=20),
+            "spoken": spoken,
+            "email": escape_html(email),
+            "tail": tail,
             "href": escape_html(href),
             "back": icon_html("icon-chevron-left", size=20),
-            "back_text": escape_html(i18n.t(_FRAME_NOTICE_BACK_TEXT)),
+            "back_text": escape_html(i18n.t(_FRAME_NOTICE_FLEET_TEXT)),
+            "back_aria": escape_html(i18n.t(_FRAME_NOTICE_BACK_TEXT)),
         }
