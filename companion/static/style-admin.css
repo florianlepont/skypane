@@ -4600,16 +4600,31 @@ a.fleet-action-button {
   background: var(--color-status-warn);
 }
 
-/* The line over the stage and the button that goes with it (Show the rulers, Finish). */
+/* The line over the stage and the button that goes with it (Show the rulers, Finish): one box,
+ * the sentence on the left and the button on the right of the same row. */
 .calibration-banner {
-  display: grid;
-  gap: var(--space-sm);
-  justify-items: start;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
 }
 
-.calibration-banner .calibration-status {
-  justify-self: stretch;
+.calibration-banner .calibration-status:not([hidden]) {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.calibration-banner button {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 /* The frame page's calibration dialog keeps its further action (Back to the type's window) in a

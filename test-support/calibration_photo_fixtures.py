@@ -218,6 +218,13 @@ def _encode(image: Image.Image, jpeg_quality: int | None, orientation_tag: bool)
     return out.getvalue(), PNG_MIME
 
 
+def photo_without_marks() -> Photo:
+    """A plain grey picture: no calibration marks anywhere in it."""
+    image = Image.new("RGB", (900, 1200), (128, 126, 122))
+    data, mime = _encode(image, None, False)
+    return Photo(data, mime, (0, 0, 0, 0), image.size, (1.0,) * 9)
+
+
 def synthetic_photo(margins: Margins | tuple[int, int, int, int], *, scale: float = 0.5,
                     mat: str = "white", tilt_x: float = 0.0, tilt_y: float = 0.0,
                     roll: float = 0.0, glare: float = 0.0, contrast: float = 1.0,
