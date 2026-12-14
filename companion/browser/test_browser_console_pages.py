@@ -344,30 +344,28 @@ _BOX = "el => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.r
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_phone_battery_page_is_flat_with_its_download_button_in_the_header(
+def test_the_phone_battery_page_is_flat_with_its_download_as_the_last_row(
         new_context, rig, theme):
     path = BATTERY % rig.seed.live_id
     with console_page(new_context, rig.server, path, PHONE, theme=theme) as page:
         links = page.get_by_role("link", name="Download the history").all()
         assert [link.is_visible() for link in links].count(True) == 1
-        header_button = page.locator(".fleet-head__action .btn")
-        assert header_button.is_visible() and header_button.bounding_box()["height"] >= ROW_PX_PHONE
-        assert not page.locator(".fleet-system-footer").filter(
-            has=page.locator("a[href*='battery-history']")).is_visible()
+        # The download is the page's last row, not a header button.
+        assert page.locator(".fleet-head__action").is_hidden()
+        last_row = page.locator(".fleet-system-footer a[href*='battery-history']")
+        assert last_row.is_visible() and last_row.bounding_box()["height"] >= ROW_PX_PHONE
         # No box around the battery.
         edges = page.locator(".fleet-group:has(#health-row-battery)").evaluate(
             "el => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderLeftWidth,"
             " s.boxShadow]; }")
         assert edges == ["0px", "0px", "none"], edges
-        # The figure takes the first line; voltage, state and last reading fit under it.
+        # The figure takes the first line; the state, the voltage and the age follow under it.
         gauge = page.locator("#health-row-battery .battery-gauge").evaluate(_BOX)
-        for fact in (".battery-volt", ".battery-status", ".battery-last"):
-            box = page.locator("#health-row-battery " + fact).evaluate(_BOX)
-            assert box[1] >= gauge[3] - 1 and box[2] <= PHONE["width"], (fact, box)
-        # The unit switch sits at the right of the chart heading, on its line.
-        caption = page.locator("#health-row-battery .battery-chart__caption").evaluate(_BOX)
-        switch = page.locator("#health-row-battery .battery-unit").evaluate(_BOX)
-        assert switch[0] >= caption[2] and switch[1] < caption[3], (caption, switch)
+        facts = page.locator("#health-row-battery .battery-facts").evaluate(_BOX)
+        assert facts[1] >= gauge[3] - 1 and facts[2] <= PHONE["width"], (gauge, facts)
+        assert facts[3] - facts[1] < 50, facts  # one line, two at most for a long age
+        # No unit switch on a phone.
+        assert page.locator("#health-row-battery .battery-unit").is_hidden()
         assert page.locator(".battery-chart svg:not(.icon)").first.bounding_box()["height"] == 180
         heights = page.locator("#health-row-battery .data-table--readings tbody tr").evaluate_all(
             "rows => rows.filter(r => r.getClientRects().length > 0)"
