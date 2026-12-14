@@ -281,7 +281,7 @@ def test_the_users_table_keeps_its_table_roles(new_context, rig):
         table = page.locator("table.users-table")
         counts = {role: table.get_by_role(role).count()
                   for role in ("row", "rowheader", "columnheader", "cell")}
-        assert counts["row"] == USER_ROWS + 1 and counts["rowheader"] == USER_ROWS and counts["columnheader"] == 5
+        assert counts["row"] == USER_ROWS + 1 and counts["rowheader"] == USER_ROWS and counts["columnheader"] == 4
         assert set_console_sheets_enabled(page, False) >= 1
         page.wait_for_timeout(100)
         # The Console hides one status word and shows another, so the text differs; the roles do not.

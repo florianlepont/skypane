@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The Users page body: every user as one table row (email, a role select that
-saves on change, frame count, last sign-in, an Active switch and a "..." menu
-of rare actions; a card on a phone) plus the invite dialog the header button
+saves on change, frame count, last sign-in and a "..." menu of rare actions, archiving
+the account among them; a card on a phone) plus the invite dialog the header button
 opens, the invitation dialog that shows a new link once and the confirmations
 of a role change and a deletion.
 
 Pure markup: it takes a `UsersView` and reads nothing else. A row carries
 display facts only; the issuer and subject of a linked identity, session
 tokens and hashes never reach this module (`has_identity` is a boolean).
-The guard states are sentences shown in place of the role select, with the
-Active switch locked, for the signed-in administrator and for the last active
-administrator.
+The guard states are sentences shown in place of the role select, with no Archive
+item, for the signed-in administrator and for the last active administrator.
 """
 import dataclasses
 import datetime
@@ -50,7 +49,7 @@ _YOU = i18n.msg("admin_users.you", "You")
 _STATUS_ACTIVE = i18n.msg("admin_users.status_active", "Active")
 _CO_MANAGER_SUFFIX = i18n.msg("admin_users.co_manager_suffix", "co-manager")
 _SELF_LOCK = i18n.msg(
-    "admin_users.self_lock", "You cannot disable or demote yourself.")
+    "admin_users.self_lock", "You cannot archive or demote yourself.")
 _COPIED = i18n.msg("admin_users.copied", "Copied")
 _COL_EMAIL = i18n.msg("admin_users.email", "Email address")
 _COL_ROLE = i18n.msg("admin_users.role", "Role")
@@ -58,7 +57,7 @@ _ROLE_NAME_USER = i18n.msg("admin_users.role_user", "User")
 _ROLE_NAME_ADMIN = i18n.msg("admin_users.role_administrator", "Administrator")
 _ROLE_ADMIN_NOTE = i18n.msg(
     "admin_users.invite_admin_note", "Opens the Console and manages every frame.")
-_STATUS_DISABLED = i18n.msg("admin_users.status_disabled", "Disabled")
+_STATUS_DISABLED = i18n.msg("admin_users.status_disabled", "Archived")
 _STATUS_INVITED = i18n.msg("admin_users.status_invited", "Invited, not signed in yet")
 # The Console's short word for the same status (its help stays the full sentence).
 _STATUS_INVITED_SHORT = i18n.msg("admin_users.status_invited_short", "Invited")
@@ -74,10 +73,11 @@ _LAST_ADMIN = i18n.msg(
 _COL_USER = i18n.msg("admin_users.col_user", "User")
 _COL_FRAMES = i18n.msg("admin_users.col_frames", "Frames")
 _COL_LAST_SIGN_IN = i18n.msg("admin_users.col_last_sign_in", "Last sign-in")
-_COL_ACTIVE = i18n.msg("admin_users.col_active", "Active")
 _NEVER_SIGNED_IN = i18n.msg("admin_users.never_signed_in", "Never signed in")
 _ROLE_OF_ARIA = i18n.msg("admin_users.role_of_aria", "Role of %s")
-_ACTIVE_ARIA = i18n.msg("admin_users.active_aria", "Active: %s")
+_YOU_SUFFIX = i18n.msg("admin_users.you_suffix", "(you)")
+_ARCHIVE_BUTTON = i18n.msg("admin_users.archive", "Archive the account")
+_REACTIVATE_BUTTON = i18n.msg("admin_users.reactivate", "Reactivate the account")
 _MORE_ARIA = i18n.msg("admin_users.more_actions_aria", "More actions for %s")
 _SAVE_ROLE = i18n.msg("admin_users.save_role", "Save role")
 _UNLINK_BUTTON = i18n.msg("admin_users.unlink_identity", "Reset sign-in")
@@ -274,31 +274,43 @@ _STATUS_LABELS = {
 
 
 def _status_pill(row):
-    """The row's status marks: Active (has signed in) or Invited (has not
-    yet) while the person is enabled, Disabled otherwise. Both are in the
-    markup, one of them hidden, so the Active switch can flip them in place
-    (the quick-switch script toggles the two `data-quick-state-*` marks)."""
-    enabled = status_of(row._replace(disabled=False))
-    off = row.disabled
+    """The row's status mark in the wide table: Active (has signed in), Invited (has not yet)
+    or Archived. The narrower card says the same with a dot on its detail line."""
+    status = status_of(row)
     help_attrs = ""
-    if enabled == STATUS_INVITED:
+    if status == STATUS_INVITED:
         spoken = "%s. %s" % (i18n.t(_STATUS_INVITED), i18n.t(_STATUS_INVITED_HELP))
         help_attrs = ' title="%s" aria-label="%s"' % (_esc(spoken), _esc(spoken))
-    on_pill = _pill(i18n.t(_STATUS_LABELS[enabled]), enabled,
-                    (" hidden" if off else "") + " data-quick-state-on" + help_attrs)
-    if enabled == STATUS_INVITED:
+    pill = _pill(i18n.t(_STATUS_LABELS[status]), status, help_attrs)
+    if status == STATUS_INVITED:
         # The Console draws the short word and not the sentence; the sentence stays the
         # accessible name (aria-label above) and the title.
         full = i18n.t(_STATUS_INVITED)
-        on_pill = on_pill.replace(
+        pill = pill.replace(
             ">%s<" % _esc(full),
             '><span class="users-pill__full">%s</span>%s<' % (
                 _esc(full), console_only.wrap_html(
                     "span", "users-pill__short", _esc(i18n.t(_STATUS_INVITED_SHORT)))), 1)
+    return pill
+
+
+# status -> (dot class, the word the card's detail line ends with, or None)
+_STATUS_DOTS = {
+    STATUS_ACTIVE: ("dot--ok", None),
+    STATUS_INVITED: ("dot--warn", _STATUS_INVITED_SHORT),
+    STATUS_DISABLED: ("dot--off", _STATUS_DISABLED),
+}
+
+
+def _meta_html(row):
+    """The card's detail line: a status dot, the role, the frames and, for a person who is
+    not active, the status word last ("Invited", "Archived")."""
+    dot, word = _STATUS_DOTS[status_of(row)]
+    tail = (' \u00b7 <span class="users-meta__state">%s</span>' % _t(word)) if word else ""
     return (
-        on_pill
-        + _pill(i18n.t(_STATUS_DISABLED), STATUS_DISABLED,
-                ("" if off else " hidden") + " data-quick-state-off"))
+        '<span class="users-meta"><span class="dot %s users-meta__dot" aria-hidden="true">'
+        '</span>%s \u00b7 %s%s</span>' % (
+            dot, _esc(role_name(row.role)), _frames_cell_html(row), tail))
 
 
 def _frames_text(count):
@@ -387,27 +399,6 @@ def _role_cell(row):
     return _post_form(row, _routes().USER_ROLE_SUFFIX, "users-role-form", controls)
 
 
-def _active_cell(row):
-    """The Active switch: on posts to disable, off posts to enable. It is
-    shown disabled where the server refuses the change anyway."""
-    active = not row.disabled
-    locked = active and (row.is_self or row.is_last_admin)
-    explained = (
-        ' aria-describedby="%s"' % " ".join(_guard_ids(row)) if locked else "")
-    button = _ui().switch_button_html(
-        active, ' aria-label="%s" data-quick-control%s%s' % (
-            _esc(i18n.t(_ACTIVE_ARIA) % row.email), explained, " disabled" if locked else ""))
-    label = '<span class="users-active-label text-label" aria-hidden="true">%s</span>' % (
-        _t(_COL_ACTIVE))
-    on_path = _esc(_action_path(row, _routes().USER_DISABLE_SUFFIX))
-    off_path = _esc(_action_path(row, _routes().USER_ENABLE_SUFFIX))
-    return (
-        '<form method="post" action="%s" class="users-active-form" data-quick-switch '
-        'data-quick-action-on="%s" data-quick-action-off="%s">%s%s</form>' % (
-            on_path if active else off_path, on_path, off_path,
-            _ui().csrf_field(), label + button))
-
-
 def delete_dialog_id(row):
     return "dlg-delete-user-%d" % row.user_id
 
@@ -465,6 +456,23 @@ _SEND_ICON = (
     'stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9l15-6.5-6.5 15-2-6.5z"/></svg>')
 
 
+def _menu_icon(paths):
+    return (
+        '<svg class="icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" '
+        'focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" '
+        'stroke-linecap="round" stroke-linejoin="round">%s</svg>' % paths)
+
+
+_SHIELD_ICON = _menu_icon(
+    '<path d="M10 2.5l6 2.5v4.5c0 4-2.7 6.7-6 8-3.3-1.3-6-4-6-8V5z"/>'
+    '<path d="M7.5 10l1.8 1.8 3.4-3.6"/>')
+_ARCHIVE_ICON = _menu_icon(
+    '<rect x="2.5" y="3.5" width="15" height="4" rx="1"/>'
+    '<path d="M4 7.5v8a1 1 0 001 1h10a1 1 0 001-1v-8"/><path d="M8 11h4"/>')
+_KEY_ICON = _menu_icon(
+    '<circle cx="6.5" cy="13.5" r="3"/><path d="M8.6 11.4L16 4M13.5 6.5l2 2M11.5 8.5l1.5 1.5"/>')
+
+
 def _renew_form(row):
     """The menu item that asks for a new invitation link: the invite form
     with this person's address (the same route, no new one)."""
@@ -487,23 +495,40 @@ def _role_menu_item(row):
     return _post_form(
         row, _routes().USER_ROLE_SUFFIX, "users-menu__form users-menu__role",
         '<input type="hidden" name="%s" value="%s">'
-        '<button type="submit" class="row-menu__item">%s</button>' % (
-            ROLE_FIELD, ROLE_ADMIN if promote else ROLE_USER,
+        '<button type="submit" class="row-menu__item">%s%s</button>' % (
+            ROLE_FIELD, ROLE_ADMIN if promote else ROLE_USER, _SHIELD_ICON,
             _t(_PROMOTE_SUBMIT if promote else _DEMOTE_SUBMIT)))
 
 
+def _archive_menu_item(row):
+    """Archive the account (it is signed out and cannot sign in) or, once archived,
+    reactivate it. None for the two rows the server refuses to archive."""
+    if row.disabled:
+        return _post_form(
+            row, _routes().USER_ENABLE_SUFFIX, "users-menu__form",
+            '<button type="submit" class="row-menu__item">%s%s</button>' % (
+                _ARCHIVE_ICON, _t(_REACTIVATE_BUTTON)))
+    if row.is_self or row.is_last_admin:
+        return ""
+    return _post_form(
+        row, _routes().USER_DISABLE_SUFFIX, "users-menu__form",
+        '<button type="submit" class="row-menu__item">%s%s</button>' % (
+            _ARCHIVE_ICON, _t(_ARCHIVE_BUTTON)))
+
+
 def _menu_cell(row):
-    """The "..." menu: Send a new invitation to a person who has not signed
-    in yet, the role change (phone cards only), Reset sign-in for one who has,
-    then Delete user, which opens its confirmation. The signed-in administrator's own row offers no Delete
+    """The "..." menu, an icon on every item: Send a new invitation to a person who has not
+    signed in yet, the role change (phone cards only), Archive (or Reactivate) the account,
+    Reset sign-in for one who has signed in, then Delete user, which opens its confirmation. The signed-in administrator's own row offers no Delete
     (the server refuses it), and no menu at all when nothing else is left."""
     items = _renew_form(row) if status_of(row) == STATUS_INVITED else ""
     items += _role_menu_item(row)
+    items += _archive_menu_item(row)
     if row.has_identity:
         items += _post_form(
             row, _routes().USER_UNLINK_SUFFIX, "users-menu__form",
             '<button type="submit" class="row-menu__item row-menu__item--destructive" '
-            'title="%s">%s</button>' % (_t(_UNLINK_HINT), _t(_UNLINK_BUTTON)))
+            'title="%s">%s%s</button>' % (_t(_UNLINK_HINT), _KEY_ICON, _t(_UNLINK_BUTTON)))
     if not row.is_self:
         items += ui_modal.trigger_html(
             delete_dialog_id(row),
@@ -527,24 +552,26 @@ def _breakable(email):
 
 def _row_html(row, view):
     you = _pill(i18n.t(_YOU), "you") if row.is_self else ""
+    you_suffix = (
+        ' <span class="users-you" aria-hidden="true">%s</span>' % _t(_YOU_SUFFIX)
+        if row.is_self else "")
     return (
-        '<tr class="users-row%s" id="user-%d" data-quick-region>'
+        '<tr class="users-row%s" id="user-%d">'
         '<th scope="row" class="users-cell users-cell--user">'
         '<span class="users-avatar" aria-hidden="true">%s</span>'
-        '<span class="users-who"><span class="users-email" title="%s">%s</span>'
+        '<span class="users-who"><span class="users-email" title="%s">%s%s</span>'
         '<span class="users-status">%s</span>'
         '<span class="users-pills">%s</span>'
-        '<span class="users-meta">%s \u00b7 %s</span>%s</span></th>'
+        '%s%s</span></th>'
         '<td class="users-cell users-cell--role">%s</td>'
         '<td class="users-cell users-cell--frames">%s</td>'
         '<td class="users-cell users-cell--seen">%s</td>'
-        '<td class="users-cell users-cell--active">%s</td>'
         '<td class="users-cell users-cell--menu">%s</td></tr>' % (
             " users-row--menu", row.user_id,
-            _initial(row.email), _esc(row.email), _breakable(row.email), _status_pill(row), you,
-            _esc(role_name(row.role)), _frames_cell_html(row), _guard_html(row),
+            _initial(row.email), _esc(row.email), _breakable(row.email), you_suffix,
+            _status_pill(row), you, _meta_html(row), _guard_html(row),
             _role_cell(row), _frames_cell_html(row),
-            _last_sign_in_html(row, view.now), _active_cell(row), _menu_cell(row)))
+            _last_sign_in_html(row, view.now), _menu_cell(row)))
 
 
 def _table_html(view):
@@ -552,7 +579,7 @@ def _table_html(view):
         '<th scope="col" class="users-col users-col--%s">%s</th>' % (name, _t(label))
         for name, label in (
             ("user", _COL_USER), ("role", _COL_ROLE), ("frames", _COL_FRAMES),
-            ("seen", _COL_LAST_SIGN_IN), ("active", _COL_ACTIVE)))
+            ("seen", _COL_LAST_SIGN_IN)))
     return (
         '%s<table class="users-table"><caption class="visually-hidden">%s</caption>'
         '<thead><tr>%s<td class="users-col users-col--menu"></td></tr></thead>'

@@ -244,7 +244,7 @@ def test_the_users_active_switch_answers_a_fetch_with_its_toast_and_a_form_post_
     assert headers["X-Quick-Switch-Result"] == "toast"
     assert "no-store" in headers["Cache-Control"]
     text = body.decode("utf-8")
-    assert "User disabled" in text and fx.USER_EMAIL in text and "<script" not in text
+    assert "Account archived" in text and fx.USER_EMAIL in text and "<script" not in text
     conn = fleet_db.connect(server.state_dir)
     try:
         assert conn.execute(
@@ -267,14 +267,16 @@ def test_a_refused_fetch_disable_never_answers_no_content(rig):
     assert status == 303
 
 
-def test_the_users_page_renders_the_switch_as_a_quick_switch_that_flips_both_routes(rig):
+def test_the_users_page_archives_from_the_row_menu_not_from_a_switch(rig):
     server, seed, cookies = rig
     body = fx.get(server, cookies["admin"], "/users")[2]
     row = re.search(r'<tr class="users-row[^>]*id="user-%d".*?</tr>' % seed.user_id, body, re.S).group(0)
-    assert "data-quick-switch" in row and "data-quick-region" in row
-    assert 'data-quick-action-on="/users/%d/disable"' % seed.user_id in row
-    assert 'data-quick-action-off="/users/%d/enable"' % seed.user_id in row
-    assert "/static/quick-switch.js" in body
+    assert "data-quick-switch" not in row and 'role="switch"' not in row
+    menu = re.search(r'<div class="row-menu__panel">.*?</div>', row, re.S).group(0)
+    assert re.search(
+        r'<form method="post" action="/users/%d/disable" class="users-menu__form">.*?'
+        r'<button type="submit" class="row-menu__item"><svg[^>]*>.*?</svg>Archive the account'
+        r'</button></form>' % seed.user_id, menu, re.S)
 
 
 def test_delete_user_is_not_offered_on_the_signed_in_administrators_own_row(rig):

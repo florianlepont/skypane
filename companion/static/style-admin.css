@@ -2638,8 +2638,8 @@ a.row-action {
  * for the wide table. */
 .users-table .users-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: "user active menu";
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "user menu";
   position: relative;
   align-items: center;
   gap: var(--space-sm);
@@ -2686,7 +2686,6 @@ a.row-action {
   display: none;
 }
 
-.users-cell--active { grid-area: active; justify-self: end; }
 .users-cell--menu { grid-area: menu; }
 
 .users-cell--frames {
@@ -2778,12 +2777,31 @@ a.row-action {
   }
 }
 
-/* "Role . frames" under the status, the phone card's only detail line. */
+/* "Role . frames" under the address, the card's only detail line, led by the status dot
+ * (green active, amber invited, grey archived) and ended by the status word when the person
+ * is not active. The card shows no status pill; "(you)" follows the signed-in address. */
 .users-meta {
   grid-column: 1 / -1;
   min-width: 0;
   font-size: var(--font-label-size);
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.users-meta__dot {
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+}
+
+.users-status,
+.users-pills {
+  display: none;
+}
+
+.users-you {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  font-weight: var(--weight-regular);
 }
 
 /* Status pills reuse the battery and charging pill recipes: the status colour
@@ -2807,8 +2825,7 @@ a.row-action {
   background: color-mix(in srgb, var(--color-status-error) 16%, var(--color-dominant));
 }
 
-.users-role-form,
-.users-active-form {
+.users-role-form {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -2854,22 +2871,11 @@ a.row-action {
   font-weight: var(--weight-regular);
 }
 
-/* The switch is labelled for assistive technology; the status mark beside
- * the address already says Active, Invited or Disabled. */
-.users-cell--active .users-active-label {
-  display: none;
-}
-
 .users-table button.users-role-save {
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--space-sm);
   font-size: var(--font-label-size);
-}
-
-.users-table button.switch:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .users-cell--menu .row-menu__item {
@@ -2930,7 +2936,6 @@ a.row-action {
   .users-col--role { width: 165px; }
   .users-col--frames { width: 132px; }
   .users-col--seen { width: 136px; }
-  .users-col--active { width: 60px; }
   .users-col--menu { width: 52px; }
 
   .users-frames__part {
@@ -2970,8 +2975,14 @@ a.row-action {
   }
 
   .users-meta,
+  .users-you,
   .users-menu__role {
     display: none;
+  }
+
+  .users-status,
+  .users-pills {
+    display: flex;
   }}
 
 @media (max-width: 599.98px) {

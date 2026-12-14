@@ -280,7 +280,7 @@ def test_the_users_phone_cards_are_unchanged(new_context, server, lang):
             "el => getComputedStyle(el).overflow") == "visible"
         heights = page.locator("tr.users-row").evaluate_all(
             "rows => rows.map(r => r.getBoundingClientRect().height)")
-        assert heights and all(h >= 76 for h in heights), heights
+        assert heights and all(h >= 56 for h in heights), heights
         rule = page.locator(USERS["last_cell"]).evaluate(
             "el => getComputedStyle(el).borderBottomWidth")
         assert rule == "0px", rule

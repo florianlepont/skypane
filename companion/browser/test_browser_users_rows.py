@@ -45,12 +45,15 @@ _ROWS = """() => [...document.querySelectorAll('.users-table .users-row')].map((
   const frames = row.querySelector('.users-cell--frames');
   const head = row.querySelector('th[scope=row]');
   const style = getComputedStyle(email);
+  // The address without the "(you)" mark that follows the signed-in administrator's on a card.
+  const address = [...email.childNodes].filter((n) => !(n.classList && n.classList.contains('users-you')))
+    .map((n) => n.textContent).join('').trim();
   return {height: Math.round(row.getBoundingClientRect().height * 2) / 2,
-          email: email.textContent, title: email.title, emailLines: lines(email),
+          email: address, title: email.title, emailLines: lines(email),
           emailCut: email.scrollWidth > email.clientWidth, ellipsis: style.textOverflow,
           emailInside: email.getBoundingClientRect().right
             <= head.getBoundingClientRect().right + 0.5,
-          named: head.textContent.includes(email.textContent),
+          named: head.textContent.includes(address),
           seen: seen.textContent.trim(), seenLines: lines(seen),
           seenCut: seen.scrollWidth > seen.clientWidth + 1,
           framesShown: frames.getClientRects().length > 0,
@@ -147,8 +150,10 @@ def test_the_last_sign_in_is_one_line_and_the_frames_never_break_inside_a_part(
                 assert 1 <= len(row["parts"]) <= 2, row
                 assert all(part["lines"] == 1 and not part["cut"] for part in row["parts"]), row
             else:
-                # "Role · frames" is the card's one detail line.
-                assert row["meta"].endswith(row["frames"]), row
+                # "Role · frames" is the card's one detail line, then the status of a person
+                # who is not active.
+                assert row["frames"] in row["meta"], row
+                assert row["meta"].endswith((row["frames"], "Invited", "Invité")), row
                 assert " \u00b7 " in row["meta"], row
                 assert 1 <= len(row["metaParts"]) <= 2, row
                 assert all(part["lines"] == 1 and not part["cut"]
@@ -186,7 +191,7 @@ _INK = """() => [...document.querySelectorAll('.users-table .users-row')].map((r
   const ink = (el) => { const range = document.createRange(); range.selectNodeContents(el);
     return flat(range.getBoundingClientRect()); };
   const box = (el) => flat(el.getBoundingClientRect());
-  // The Console draws no Active word (the switch says it), so a row may have no visible status.
+  // A card draws no status pill (its detail line has the dot), so a row may have none.
   const pill = [...row.querySelectorAll('.users-status .users-pill:not([hidden])')]
     .find(p => p.getClientRects().length > 0) || null;
   const card = row.getBoundingClientRect();
@@ -199,7 +204,7 @@ _INK = """() => [...document.querySelectorAll('.users-table .users-row')].map((r
   ] : [['meta', ink(row.querySelector('.users-meta'))]];
   const boxes = [
     ['address', box(row.querySelector('.users-email'))], ...(pill ? [['status', box(pill)]] : []),
-    ...detail, ['switch', box(row.querySelector('button[role=switch]'))]];
+    ...detail];
   return {boxes: boxes.map(([name, at]) => Object.assign({name: name}, at)),
           left: card.left, right: card.right, pill: pill ? pill.textContent : '',
           pillCut: pill ? pill.scrollWidth > pill.clientWidth : false};
@@ -210,7 +215,7 @@ _INK = """() => [...document.querySelectorAll('.users-table .users-row')].map((r
 def test_no_part_of_a_row_runs_into_another_or_out_of_the_row(
         new_context, rig, viewport, lang):
     """The address, the status, the role, the frames, the last sign-in (on a card: the one
-    "Role . frames" line) and the switch share no pixel and stay inside the row, and the
+    "Role . frames" line) share no pixel and stay inside the row, and the
     status pill is whole, on a phone card, a wide card and the table."""
     context, page = _users(new_context, rig, viewport, lang)
     try:
