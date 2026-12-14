@@ -2180,12 +2180,18 @@ frame; numbers and observations only, no photo is kept in the repository.
 | Photo reader, 10 photos taken that day | read 1, refused 9 at the first release (full table in the photo protocol); verdict: fail |
 | Photo reader after the fixes (turned picture, three or fewer readable sides shown, hidden-mark guard at 70%) | 11 images tried offline: 9 read; left, top and right within 5 px of the typed reference, bottom wrong on 3 of 5 reads and flagged To check each time |
 | Photo reader on the frame after the last deploy (`01f3b8d`, 2026-12-14 about 21:16 UTC) | the owner tested it and reported that everything is good ("tout est bon"); no numbers were given |
+| Production checks before and after the deploys | validated by the owner; the key count and the `ok=` counts were not read out |
+| Other screens in the window (current screen, display off) | looked at by the owner after switching the display off and on: nothing cut, reported good |
+| Recalibration | the owner changed one number by 10 and saved; at its next wake the frame followed, then Back to the type's window returned it, then the reference was saved again (first time a window different from the type's was seen drawn on the glass) |
+| Audit page | the owner confirmed each save and each return appears as a Frame calibration line |
+| Factory reset step on the frame | the owner had already observed it and did not repeat it; what it showed was not read out |
 
 ### Not verified
 
 - The battery-empty status screen on glass (browser tests stand for it).
 - The preparation step on hardware (browser tests stand for it).
 - The final count of frames in service after the last deploy.
+- The alteration of 10 px is the owner's report; the pixel size of the shift was not measured.
 - The reader on other frames, other lighting, or photos with the bottom margin
   larger than a few pixels: the bottom side is the weak one when almost nothing
   of the screen is hidden.
