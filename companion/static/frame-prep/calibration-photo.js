@@ -84,7 +84,7 @@ const PANEL_H = LAYOUT.panel[1];
 const SIDES = LAYOUT.sides;
 // A mark whose match with the pattern is below this share of the best mark's is
 // taken to be partly under the mat (marks in full view match within about 8%).
-const HIDDEN_MARK_RATIO = 0.88;
+const HIDDEN_MARK_RATIO = 0.70;
 // A measured edge lies within a few tenths of a pixel of the true one, on
 // either side; this much is allowed above a whole pixel before the count
 // is rounded up to the next one.
