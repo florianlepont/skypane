@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the System page's tiles: six equal tiles at least 44 px tall, nothing
-overflowing at 320, 390 and 1440 px in English and French and both themes, the warning tile's
-state spelled out, and a tile bringing its block into view."""
+"""Real-browser checks of the System page's blocks: the Console draws one list row per block in
+place of the tiles at every width, nothing overflows at 320, 390 and 1440 px in English and
+French and both themes, the warning block's state is spelled out, and a row opens its block."""
 import datetime
 
 import pytest
@@ -50,7 +50,7 @@ def _open(new_context, server, tmp_path, monkeypatch, viewport, lang, theme):
 @pytest.mark.parametrize("scheme", UI_THEMES_EXPLICIT)
 @pytest.mark.parametrize("lang", ["en", "fr"])
 @pytest.mark.parametrize("viewport", VIEWPORTS, ids=["320", "390", "1440"])
-def test_tiles_are_equal_reachable_and_fit(
+def test_a_row_per_block_is_reachable_and_fits(
         new_context, app_server_in_process, tmp_path, monkeypatch, viewport, lang, scheme):
     context, page = _open(
         new_context, app_server_in_process, tmp_path, monkeypatch, viewport, lang, scheme)
@@ -59,17 +59,14 @@ def test_tiles_are_equal_reachable_and_fit(
         assert not _assert_no_page_overflow(page, where, viewport["width"])
         tiles = page.locator("main .fleet-tiles--system a.fleet-tile")
         assert tiles.count() == 6, where
-        if viewport["width"] >= 960:
-            # The Console draws one list row per tile in place of the tiles.
-            assert not page.locator("main .fleet-tiles--system").is_visible(), where
-            assert page.locator("main .system-list__row").count() == 6, where
-        else:
-            boxes = [tiles.nth(i).bounding_box() for i in range(6)]
-            assert all(b["height"] >= 44 for b in boxes), where
-            assert len({round(b["width"]) for b in boxes}) == 1, where
-            assert len({round(b["height"]) for b in boxes}) == 1, where
-            for i in range(6):
-                assert boxes[i]["x"] >= 0 and boxes[i]["x"] + boxes[i]["width"] <= viewport["width"], where
+        # The Console draws one list row per tile in place of the tiles, on a phone too.
+        assert not page.locator("main .fleet-tiles--system").is_visible(), where
+        rows = page.locator("main .system-list__row > summary")
+        assert rows.count() == 6, where
+        for i in range(6):
+            box = rows.nth(i).bounding_box()
+            assert box["height"] >= (36 if viewport["width"] >= 960 else 44), where
+            assert box["x"] >= 0 and box["x"] + box["width"] <= viewport["width"], where
         warn = page.locator("main .fleet-tile[data-state='warn']")
         assert warn.count() == 1 and warn.locator(".fleet-tile__icon .visually-hidden").inner_text().strip(), where
     finally:
@@ -77,20 +74,15 @@ def test_tiles_are_equal_reachable_and_fit(
 
 
 @pytest.mark.parametrize("viewport", VIEWPORTS[1:], ids=["390", "1440"])
-def test_a_tile_brings_its_block_into_view(
+def test_a_row_opens_its_block_in_view(
         new_context, app_server_in_process, tmp_path, monkeypatch, viewport):
     context, page = _open(
         new_context, app_server_in_process, tmp_path, monkeypatch, viewport, "en", "light")
     try:
-        if viewport["width"] >= 960:
-            # The Console has a list row in place of the tile: its click opens the block.
-            row = page.locator("main .system-list__row[data-topic='backup']")
-            row.locator("summary").click()
-            box = row.locator(".system-list__body").bounding_box()
-        else:
-            page.locator("main .fleet-tile[href='#system-topic-backup']").click()
-            page.wait_for_timeout(600)
-            box = page.locator("#system-topic-backup").bounding_box()
+        # The Console has a list row in place of the tile: its click opens the block.
+        row = page.locator("main .system-list__row[data-topic='backup']")
+        row.locator("summary").click()
+        box = row.locator(".system-list__body").bounding_box()
         assert 0 <= box["y"] < viewport["height"]
     finally:
         context.close()
@@ -104,19 +96,14 @@ def test_detail_cards_show_their_labels_and_right_aligned_values(
     labels = page.locator(".system-topic > .section-label")
     # Flight data, sources, identification, the two route topics and the backup.
     assert labels.count() == 6
-    if viewport["width"] >= 960:
-        # The Console shows the topics as the rows of its list, whose details open first.
-        page.evaluate(
-            "() => document.querySelectorAll('.system-list__row').forEach(r => { r.open = true; })")
-        names = page.locator(".system-list__name")
-        assert names.count() == 6
-        for index in range(6):
-            assert names.nth(index).is_visible()
-        scope = ".system-list__body "
-    else:
-        for index in range(6):
-            assert labels.nth(index).is_visible()
-        scope = ""
+    # The Console shows the topics as the rows of its list, whose details open first.
+    page.evaluate(
+        "() => document.querySelectorAll('.system-list__row').forEach(r => { r.open = true; })")
+    names = page.locator(".system-list__name")
+    assert names.count() == 6
+    for index in range(6):
+        assert names.nth(index).is_visible()
+    scope = ".system-list__body "
     facts = page.locator(scope + ".sys-card__facts").first
     dt = facts.locator("dt").first.bounding_box()
     dd = facts.locator("dd").first.bounding_box()

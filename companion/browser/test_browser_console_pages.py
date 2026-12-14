@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the Console's System view from 960px: a compact list of expandable
-rows (one per block, its state in words, a block that needs attention open on first view,
-keyboard operable) in place of the tiles and the topic groups, which a phone keeps. Touch draws
-the same boxes as a mouse and adds only invisible 44px hit areas."""
+"""Real-browser checks of the Console's System view: a compact list of expandable rows (one per
+block, its state in words, a block that needs attention open on first view, keyboard operable) in
+place of the tiles and the topic groups, from 960px and, as two-line rows, on a phone. Battery,
+Prepare a frame and the label page are flat. Touch draws the same boxes as a mouse and adds only
+invisible 44px hit areas."""
 import datetime
 
 import pytest
@@ -15,7 +16,8 @@ import skypane_frame_set as built
 from companion import oidc
 from companion.browser.test_browser_console_helpers import (
     CONTROL_PX, ROW_PX, SUBHEADING_PX, ConsoleRig, assert_same_drawing, assert_touch_target,
-    capture_computed, console_page, drawn_rects, px, seed_console, set_console_sheets_enabled)
+    capture_computed, console_page, drawn_rects, px, resolve_in_scope, seed_console,
+    set_console_sheets_enabled)
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, seed_state_dir
 from companion.console import prepare as console_prepare
 import metrics_seed
@@ -26,6 +28,7 @@ pytestmark = pytest.mark.browser
 WIDE = VIEWPORT_DESKTOP
 MID = {"width": 1000, "height": 800}
 PHONE = {"width": 390, "height": 844}
+ROW_PX_PHONE = 44
 ORIGIN = "https://frames.example.test"
 THEMES = ("light", "dark")
 SYSTEM = "/fleet?view=system"
@@ -189,12 +192,57 @@ def test_keyboard_reaches_a_summary_and_enter_and_space_toggle_it(new_context, r
         assert (ring["outline"] != "none" and ring["width"] > 0) or ring["shadow"] != "none", ring
 
 
-def test_a_phone_keeps_the_tiles_and_the_groups_and_shows_no_list(new_context, rig):
+_TWO_LINES_PX = 56
+
+# Per visible row of the System list: its summary's height and the boxes of its parts.
+_PHONE_ROWS = """() => [...document.querySelectorAll('.system-list > .system-list__row')]
+  .filter(r => r.getClientRects().length > 0).map(r => {
+    const box = sel => { const b = r.querySelector(':scope > summary ' + sel).getBoundingClientRect();
+                         return {top: b.top, bottom: b.bottom, left: b.left, right: b.right,
+                                 width: b.width}; };
+    return {open: r.open, fill: getComputedStyle(r).backgroundColor,
+            height: r.querySelector(':scope > summary').getBoundingClientRect().height,
+            name: box('.system-list__name'), state: box('.system-list__state'),
+            value: box('.system-list__value')};
+  })"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_a_phone_draws_system_as_the_list_of_two_line_rows(new_context, rig, theme):
+    with console_page(new_context, rig.server, SYSTEM, PHONE, theme=theme) as page:
+        assert page.locator(LIST).is_visible()
+        assert not page.locator(".fleet-tiles--system").is_visible()
+        assert not page.locator(".system-topics").is_visible()
+        assert page.locator(ROW).count() == page.locator(
+            ".fleet-tiles--system .fleet-tile").count() >= 5
+        zebra = resolve_in_scope(
+            page, [{"kind": "color", "token": "--console-zebra", "expected": "#000000"}])[0]
+        rows = page.evaluate(_PHONE_ROWS)
+        for index, row in enumerate(rows):
+            assert row["height"] >= _TWO_LINES_PX, row
+            # The state word and the headline are one line under the name.
+            assert row["state"]["top"] >= row["name"]["bottom"] - 1, row
+            assert row["value"]["left"] >= row["state"]["right"], row
+            assert row["value"]["width"] > 0 and row["value"]["right"] <= PHONE["width"], row
+            if index % 2 and not row["open"]:
+                assert row["fill"] == zebra["actual"], row
+
+
+def test_a_phone_opens_a_system_row_in_place(new_context, rig):
     with console_page(new_context, rig.server, SYSTEM, PHONE, theme="light") as page:
-        assert not page.locator(LIST).is_visible()
-        assert page.locator(".fleet-tiles--system").is_visible()
-        assert page.locator(".system-topics").is_visible()
-        assert page.locator(LIST).evaluate("el => el.getClientRects().length") == 0
+        index = page.locator(ROW).evaluate_all("rows => rows.findIndex(r => !r.open)")
+        assert index >= 0
+        row = page.locator(ROW).nth(index)
+        summary = row.locator("> summary")
+        summary.click()
+        assert row.evaluate("el => el.open")
+        body = row.locator(".system-list__body")
+        assert body.is_visible()
+        assert body.bounding_box()["y"] >= summary.bounding_box()["y"] + _TWO_LINES_PX - 1
+        # The detail is the desktop's markup: no card in it is cut off at the screen edge.
+        for card in body.locator(".sys-card").all():
+            box = card.bounding_box()
+            assert box["x"] + box["width"] <= PHONE["width"], box
 
 
 # --- touch: the same drawing and invisible 44px hit areas -------------------------------------
@@ -292,6 +340,42 @@ def test_battery_is_flat_with_a_compact_back_link(new_context, rig, viewport, th
         assert round(page.locator(".battery-unit").bounding_box()["height"]) == CONTROL_PX
 
 
+_BOX = "el => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }"
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_phone_battery_page_is_flat_with_its_download_button_in_the_header(
+        new_context, rig, theme):
+    path = BATTERY % rig.seed.live_id
+    with console_page(new_context, rig.server, path, PHONE, theme=theme) as page:
+        links = page.get_by_role("link", name="Download the history").all()
+        assert [link.is_visible() for link in links].count(True) == 1
+        header_button = page.locator(".fleet-head__action .btn")
+        assert header_button.is_visible() and header_button.bounding_box()["height"] >= ROW_PX_PHONE
+        assert not page.locator(".fleet-system-footer").filter(
+            has=page.locator("a[href*='battery-history']")).is_visible()
+        # No box around the battery.
+        edges = page.locator(".fleet-group:has(#health-row-battery)").evaluate(
+            "el => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderLeftWidth,"
+            " s.boxShadow]; }")
+        assert edges == ["0px", "0px", "none"], edges
+        # The figure takes the first line; voltage, state and last reading fit under it.
+        gauge = page.locator("#health-row-battery .battery-gauge").evaluate(_BOX)
+        for fact in (".battery-volt", ".battery-status", ".battery-last"):
+            box = page.locator("#health-row-battery " + fact).evaluate(_BOX)
+            assert box[1] >= gauge[3] - 1 and box[2] <= PHONE["width"], (fact, box)
+        # The unit switch sits at the right of the chart heading, on its line.
+        caption = page.locator("#health-row-battery .battery-chart__caption").evaluate(_BOX)
+        switch = page.locator("#health-row-battery .battery-unit").evaluate(_BOX)
+        assert switch[0] >= caption[2] and switch[1] < caption[3], (caption, switch)
+        assert page.locator(".battery-chart svg:not(.icon)").first.bounding_box()["height"] == 180
+        heights = page.locator("#health-row-battery .data-table--readings tbody tr").evaluate_all(
+            "rows => rows.filter(r => r.getClientRects().length > 0)"
+            ".map(r => r.getBoundingClientRect().height)")
+        assert heights and min(heights) >= ROW_PX_PHONE, heights
+        _assert_flat(page)
+
+
 @pytest.mark.parametrize("theme", THEMES)
 @pytest.mark.parametrize("viewport", [WIDE, MID], ids=["1280", "1000"])
 def test_prepare_a_frame_is_flat_with_compact_controls(new_context, rig, viewport, theme):
@@ -306,6 +390,33 @@ def test_prepare_a_frame_is_flat_with_compact_controls(new_context, rig, viewpor
             "els => els.map(e => { const s = getComputedStyle(e); return [s.fontSize,"
             " s.fontWeight, s.textTransform]; })")
         assert voice and set(map(tuple, voice)) == {(px(SUBHEADING_PX), "700", "uppercase")}, voice
+
+
+_STEPS_PHONE = """() => {
+  const card = getComputedStyle(document.querySelector('.pair-card'));
+  const steps = [...document.querySelectorAll('.prepare-step')].filter(e => e.getClientRects().length);
+  return {card: [card.borderTopWidth, card.backgroundColor, card.boxShadow],
+          rules: steps.map(e => getComputedStyle(e).borderTopWidth),
+          titles: steps.map(e => e.querySelector('.prepare-step__content > .pair-step__title'))
+            .filter(t => t && t.getClientRects().length).map(t => { const c = getComputedStyle(t);
+              return [c.fontSize, c.fontWeight, c.textTransform]; })};
+}"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("path", [PREPARE, "/fleet/reset"], ids=["prepare", "reset"])
+def test_a_phone_draws_the_frame_steps_as_flat_sections(new_context, rig, path, theme):
+    with console_page(new_context, rig.server, path, PHONE, theme=theme) as page:
+        page.wait_for_function(
+            "() => document.getElementById('prepare').dataset.state === 'idle'")
+        probe = page.evaluate(_STEPS_PHONE)
+        # No card: the steps are sections between hairlines, the open one titled in the
+        # sub-heading voice.
+        assert probe["card"] == ["0px", "rgba(0, 0, 0, 0)", "none"], probe
+        assert probe["rules"] and set(probe["rules"]) == {"1px"}, probe
+        assert probe["titles"] and set(map(tuple, probe["titles"])) == {
+            (px(SUBHEADING_PX), "700", "uppercase")}, probe
+        _assert_flat(page)
 
 
 @pytest.mark.parametrize("theme", THEMES)
@@ -334,10 +445,11 @@ def test_the_printed_label_is_the_same_with_and_without_the_console_sheets(
     assert with_sheets == without
 
 
-# A phone is measured as the control: the Console lists sheet (rules only, every one from 960px)
-# changes nothing below 960px. The core Console sheet declares the tokens the phone sheet reads,
-# so it cannot be switched off without moving the page.
-PHONE_PAGES = (SYSTEM, BATTERY, PREPARE, "/fleet/prepare/label/%s")
+# Prepare a frame and the label page are measured as the control on a phone: the Console lists
+# sheet changes nothing there below 960px. System and Battery read its shared flat rules on a
+# phone too, and are held by their own phone checks above. The core Console sheet declares the
+# tokens the phone sheet reads, so it cannot be switched off without moving the page.
+PHONE_PAGES = (PREPARE, "/fleet/prepare/label/%s")
 
 
 _FREEZE_TIMES = """() => document.querySelectorAll('time[data-relative]').forEach(t => {
@@ -352,7 +464,7 @@ def _freeze_relative_times(page):
     page.evaluate(_FREEZE_TIMES)
 
 
-@pytest.mark.parametrize("path", PHONE_PAGES, ids=["system", "battery", "prepare", "label"])
+@pytest.mark.parametrize("path", PHONE_PAGES, ids=["prepare", "label"])
 def test_a_phone_computes_the_same_with_and_without_the_console_lists_sheet(new_context, rig, path):
     path = path % (rig.seed.live_id if "frame=" in path else rig.label_id) if "%s" in path else path
     with console_page(new_context, rig.server, path, PHONE, theme="light") as page:

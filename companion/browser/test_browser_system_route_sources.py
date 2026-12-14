@@ -48,13 +48,8 @@ def _seed(server, with_counters):
 
 
 def _route_cards(page, viewport):
-    """The two directory cards and the answered-by card. Below 960px they are the topic
-    groups; from 960px the Console shows them as the detail of its list rows, which are opened
-    first."""
-    if viewport["width"] < 960:
-        return (page.locator("#system-card-route-directory-vrs"),
-                page.locator("#system-card-route-directory-adsbdb"),
-                page.locator("#system-card-route-answers"))
+    """The two directory cards and the answered-by card: the Console shows them as the detail of
+    its list rows, which are opened first, on a phone as from 960px."""
     page.evaluate("() => document.querySelectorAll('.system-list__row').forEach(r => { r.open = true; })")
     directories = page.locator('.system-list__row[data-topic="route-directories"] .sys-card')
     answers = page.locator('.system-list__row[data-topic="route-answers"] .sys-card')

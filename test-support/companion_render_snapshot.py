@@ -10,8 +10,8 @@ unauthenticated (status, Location) response of every route
 file byte-for-byte — the "no rendered-output change" proof this
 behaviour-preserving refactor phase is verified against.
 
-Three real time sources leak into the companion app's rendered HTML, and
-all three are frozen by `frozen_clock()` for the whole capture:
+Four real time sources leak into the companion app's rendered HTML, and
+all four are frozen by `frozen_clock()` for the whole capture:
 
 - `server.history_db.utc_now_iso()` — the "now" every page-rendering call
   site threads through explicitly (layout.py's age/freshness helpers,
@@ -29,6 +29,11 @@ all three are frozen by `frozen_clock()` for the whole capture:
   `health_page.py` into `companion/health_sections.py` (a companion-level
   markup module, not a page module) to keep `health_page.py` under this
   app's own file-size ceiling; the frozen name follows the function.
+- `companion.console.pairing`'s `datetime.datetime.now(...)` — the frame
+  page's "Seen N days ago" age; that module imports the `datetime` module
+  itself, so its `datetime` name is swapped for a stand-in module whose
+  `datetime` attribute is the pinned subclass and whose other attributes
+  are the real module's.
 
 One value cannot be frozen by patching its source and is instead
 normalised by regex, exactly once, on every captured page body: the four
@@ -49,6 +54,7 @@ import os
 import re
 import tempfile
 import time
+import types
 import urllib.parse
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -59,6 +65,7 @@ import skypane_default_frame as default_frame
 import companion.app as companion_app
 from companion import auth, routes
 import companion.health_sections as health_sections
+import companion.console.pairing as pairing
 from companion.pages import airlines_page
 from server import device_config, history_db, metrics_store
 from server.plane import calendar_rules, colour_rules, manual_resolutions
@@ -295,15 +302,21 @@ def frozen_clock(now_iso=FROZEN_NOW):
     original_utc_now_iso = history_db.utc_now_iso
     original_time_time = time.time
     original_health_datetime = health_sections.datetime
+    original_pairing_datetime = pairing.datetime
+    frozen_module = types.ModuleType("datetime")
+    frozen_module.__dict__.update(vars(original_pairing_datetime))
+    frozen_module.datetime = _FrozenDatetime
     history_db.utc_now_iso = lambda: now_iso
     time.time = lambda: frozen_epoch
     health_sections.datetime = _FrozenDatetime
+    pairing.datetime = frozen_module
     try:
         yield frozen_dt
     finally:
         history_db.utc_now_iso = original_utc_now_iso
         time.time = original_time_time
         health_sections.datetime = original_health_datetime
+        pairing.datetime = original_pairing_datetime
 
 
 def seed_snapshot_state(state_dir, now_iso, frame_dir=None):

@@ -612,3 +612,219 @@
     display: none;
   }
 }
+
+/* System and Battery on a phone. Both pages read the shared flat rules of the lists sheet; what a
+ * phone draws differently is below. */
+@media screen and (max-width: 959.98px) {
+  /* System: a row's summary is two lines, 56px at least: the icon and the name over the state
+   * word and the headline, the chevron at the right. The detail opens in place under it. */
+  .dashboard-shell--console .system-list {
+    margin-top: var(--space-md);
+  }
+
+  .dashboard-shell--console .system-list__head {
+    display: grid;
+    grid-template-columns: 14px auto minmax(0, 1fr) auto;
+    grid-template-areas: "icon name name mark" ". state value mark";
+    align-items: center;
+    gap: 2px var(--space-sm);
+    height: auto;
+    min-height: 56px;
+    padding: var(--space-6) var(--space-md);
+    border-radius: 0;
+  }
+
+  .dashboard-shell--console .system-list__icon {
+    grid-area: icon;
+  }
+
+  .dashboard-shell--console .system-list__name {
+    grid-area: name;
+  }
+
+  .dashboard-shell--console summary.system-list__head::before {
+    grid-area: mark;
+  }
+
+  .dashboard-shell--console .system-list__state {
+    grid-area: state;
+    align-self: baseline;
+  }
+
+  /* The headline wraps rather than ending in an ellipsis: a phone has room for a second line. */
+  .dashboard-shell--console .system-list__value {
+    grid-area: value;
+    align-self: baseline;
+    overflow: visible;
+    white-space: normal;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  .dashboard-shell--console .system-list > .system-list__row:nth-child(even) {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .system-list__body {
+    padding: 0 var(--space-md) var(--space-sm) calc(var(--space-md) + var(--space-sm) + 14px);
+  }
+
+  /* A card in the detail puts its value under its name: two columns do not fit a phone. */
+  .dashboard-shell--console .system-list__body .sys-card__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding-block: var(--space-sm) 0;
+  }
+
+  .dashboard-shell--console .system-list__body .sys-card__value {
+    margin: 0;
+    text-align: start;
+    font-size: var(--font-caption-size);
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+
+  /* Battery: no box; the figure and its bar take the first line, the voltage, the state and the
+   * last reading wrap under it; the unit switch sits at the right of the chart heading. */
+  .dashboard-shell--console .fleet-blocks--detail .group.fleet-group:has(#health-row-battery) {
+    border-width: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .health-rows:has(#health-row-battery) {
+    padding-inline: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge {
+    flex: 0 0 100%;
+    min-width: 0;
+    margin-inline-end: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-gauge__value {
+    justify-content: flex-start;
+  }
+
+  .dashboard-shell--console #health-row-battery :is(.battery-volt, .battery-status, .battery-last) {
+    flex: 1 1 auto;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-last {
+    margin-inline-start: 0;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-chart__top {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .dashboard-shell--console :is(.battery-status, .battery-latest) {
+    border-radius: var(--radius-chip);
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-unit {
+    flex: none;
+    width: auto;
+    padding: 2px;
+  }
+
+  .dashboard-shell--console #health-row-battery .battery-unit__option {
+    flex: none;
+    padding-inline: var(--space-sm);
+    font-size: var(--font-caption-size);
+  }
+
+  .dashboard-shell--console #health-row-battery .data-table--readings :is(th, td) {
+    height: var(--console-hit);
+  }
+
+  .dashboard-shell--console .fleet-head {
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-head__action .btn {
+    height: var(--console-hit);
+  }
+}
+
+/* The release policy on a phone: the rollout block leads with its title (no icon), a thin bar,
+ * and Pause and Stop promotion side by side; every second policy row is on the zebra tint. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console .release-policy .update-cta__title > svg {
+    display: none;
+  }
+
+  .dashboard-shell--console .release-policy .update-cta--rollout .update-cta__row {
+    padding: var(--space-md);
+  }
+
+  .dashboard-shell--console .release-policy .update-actions--rollout {
+    display: flex;
+    flex-direction: row;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .release-policy .update-actions--rollout > form {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dashboard-shell--console .release-policy .update-actions--rollout .btn {
+    width: 100%;
+    padding-inline: var(--space-sm);
+  }
+
+  .dashboard-shell--console .release-policy .rollout-bar {
+    height: 6px;
+  }
+
+  .dashboard-shell--console .release-policy .group > .row:nth-child(even) {
+    background: var(--console-zebra);
+  }
+}
+
+/* Prepare a frame and Factory reset on a phone: no card around the steps; each step is a section
+ * under a hairline, the open one titled in the sub-heading voice, the stage and check rows of a
+ * write on the zebra tint. Only the drawing changes: the markup and the script are the page's. */
+@media screen and (max-width: 959.98px) {
+  .dashboard-shell--console .pair-card {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .dashboard-shell--console .pair-card__main {
+    padding: 0;
+  }
+
+  .dashboard-shell--console #prepare .pair-steps {
+    gap: 0;
+  }
+
+  .dashboard-shell--console .prepare-step {
+    padding-block: var(--space-sm);
+    border-top: 1px solid var(--console-line);
+  }
+
+  .dashboard-shell--console .prepare-step__content > .pair-step__title {
+    font-family: inherit;
+    font-size: var(--console-subheading-size);
+    font-weight: var(--weight-title);
+    letter-spacing: var(--console-subheading-tracking);
+    text-transform: uppercase;
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .prepare-progress progress {
+    height: 6px;
+    border-radius: 3px;
+  }
+
+  .dashboard-shell--console :is(.prepare-stages__item, .prepare-check):nth-child(even) {
+    background: var(--console-zebra);
+  }
+}

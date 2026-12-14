@@ -700,7 +700,8 @@ def test_layout_the_bar_and_the_list_hold_without_horizontal_scroll_on_a_phone(
     assert look["rightmost"] <= look["width"]
     assert look["barHeight"] >= 4
     assert look["fill"] != look["track"]
-    assert look["second"] == "rgba(0, 0, 0, 0)", "the zebra tint belongs to the Console"
+    # The Console draws its stage rows on the zebra tint on a phone as from 960px.
+    assert look["second"] != "rgba(0, 0, 0, 0)", "every second stage row is on the zebra tint"
 
 
 @pytest.mark.parametrize("scheme", ("light", "dark"))

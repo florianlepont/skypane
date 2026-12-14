@@ -946,12 +946,12 @@
   }
 }
 
-/* System from 960px: one compact list of expandable rows, one per block, in place of the tiles
- * and the topic groups (both stay in the page for a phone). A row's summary is one row-height line
- * with the block's icon, its name, its state in words and its headline; the detail opens
- * below it as plain rows. The state word is secondary ink with a status dot, so colour is
- * never the only cue. */
-@media screen and (min-width: 960px) {
+/* System, on a phone as from 960px: one compact list of expandable rows, one per block, in place
+ * of the tiles and the topic groups (both stay in the markup for the personal surfaces). A row's
+ * summary is one row-height line with the block's icon, its name, its state in words and its
+ * headline; the detail opens below it as plain rows. The state word is secondary ink with a
+ * status dot, so colour is never the only cue. The phone sheet stacks the summary on two lines. */
+@media screen {
   .dashboard-shell--console .fleet-tiles--system,
   .dashboard-shell--console .system-topics {
     display: none;
@@ -1150,11 +1150,12 @@
   }
 }
 
-/* The Battery page from 960px: one title, one summary line (level, voltage, states and, at the
- * right edge, the reading time), no box, flat parts 8px in, 36px reading rows (the age on the
- * newest only), a light chart fill, a quiet unit switch, a half-height chart, no ring gauge. The
- * download link is a header button. The markup is the shared one: rules hide, flatten, reorder. */
-@media screen and (min-width: 960px) {
+/* The Battery page, on a phone as from 960px: one title, one summary line (level, voltage,
+ * states and, at the right edge, the reading time), no box, flat parts 8px in, 36px reading rows
+ * (the age on the newest only), a light chart fill, a quiet unit switch, a half-height chart, no
+ * ring gauge. The download link is a header button. The markup is the shared one: rules hide,
+ * flatten, reorder. The phone sheet wraps the summary and makes the rows 44px. */
+@media screen {
   .dashboard-shell--console #health-row-battery.health-row {
     border: 0;
     border-radius: 0;
