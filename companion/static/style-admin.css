@@ -4755,6 +4755,36 @@ dialog.modal[id^="dlg-frame-window-"] .modal__actions > .calibration-extra {
   align-self: flex-start;
 }
 
+/* What the photo reader said: a panel with a coloured edge, a bold title and one short
+ * sentence. The numbers it filled in are tinted in the fields themselves. */
+.photo-result:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--color-border);
+  border-inline-start: 4px solid var(--color-text);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+  color: var(--color-text);
+}
+
+.photo-result[data-tone="ok"] {
+  border-inline-start-color: var(--color-status-ok);
+}
+
+.photo-result[data-tone="warn"] {
+  border-inline-start-color: var(--color-status-warn);
+}
+
+.photo-result__title {
+  font-weight: var(--weight-title);
+}
+
+.calibration-fields input[data-autofilled] {
+  border-color: var(--color-status-ok);
+  background: color-mix(in srgb, var(--color-status-ok) 12%, transparent);
+}
+
 .prepare-step[data-prepare-step="calibration"] .prepare-actions {
   margin-top: var(--space-md);
 }

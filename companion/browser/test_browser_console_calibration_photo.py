@@ -139,7 +139,8 @@ def test_a_photo_chosen_in_the_dialog_fills_the_four_fields_and_labels_them_an_a
         assert _values(page, wall) == TYPE_WINDOW
         _choose(page, wall, _photo_file(_good_photo()))
         text = _wait_for_status(page, wall)
-        assert "check each number against the rulers" in text, text
+        assert "Check each number against the rulers" in text, text
+        assert text.startswith("Filled in from the photo"), text
         assert _values(page, wall) == {
             side: str(count) for side, count in zip(SIDES, PHOTO_MARGINS)}
         for side in SIDES:
@@ -243,7 +244,8 @@ def test_every_refusal_is_in_french_with_the_french_interface(new_context, rig, 
         _open_dialog(page, wall)
         _choose(page, wall, file)
         _wait_for_status(page, wall)
-        assert _text(page, wall) == _french(FRENCH_KEY[key])
+        assert _text(page, wall) == "%s %s" % (
+            _french("frame_calibration.photo_title_refused"), _french(FRENCH_KEY[key]))
         assert _values(page, wall) == TYPE_WINDOW
 
 
@@ -316,7 +318,7 @@ def test_a_side_the_reader_was_unsure_of_is_marked_to_check_and_linked_to_its_me
             field = page.locator("#%s-%s" % (dialog, side))
             note = page.locator("#" + CHECK_ID % (dialog, side))
             if side == "top":
-                assert note.inner_text().startswith("Check this one on the rulers")
+                assert note.inner_text() == "To check"
                 assert field.get_attribute("aria-describedby") == CHECK_ID % (dialog, side)
             else:
                 assert note.count() == 0
@@ -337,7 +339,8 @@ def test_a_flagged_side_is_said_in_french(new_context, rig):
         _open_dialog(page, wall)
         _choose(page, wall, _photo_file(photo))
         _wait_for_status(page, wall)
-        assert _text(page, wall) == _french("frame_calibration.photo_proposed")
+        assert _text(page, wall) == "%s %s" % (
+            _french("frame_calibration.photo_title_read"), _french("frame_calibration.photo_proposed"))
         note = page.locator("#" + CHECK_ID % (dialog, "top")).inner_text()
         assert note.replace("\u00a0", " ") == _french("frame_calibration.photo_check_side")
 
@@ -419,9 +422,10 @@ def test_the_proposed_label_says_aid_and_check_on_the_rulers_in_both_languages(
         _choose(page, wall, _photo_file(_good_photo()))
         _wait_for_status(page, wall)
         expected = {
-            "en": "Proposed reading from the photo, an aid only: check each number against the "
+            "en": "Filled in from the photo Check each number against the "
                   "rulers before saving.",
-            "fr": _french("frame_calibration.photo_proposed")}[lang]
+            "fr": "%s %s" % (_french("frame_calibration.photo_title_read"),
+                             _french("frame_calibration.photo_proposed"))}[lang]
         assert _text(page, wall) == expected
 
 

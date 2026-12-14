@@ -66,7 +66,7 @@ PHOTO = "#prepare-calibration-photo"
 BLOCK = "[data-calibration-photo=prepare-calibration]"
 STATUS = BLOCK + " [data-photo-status]"
 ENGLISH = {
-    "proposed": "an aid only: check each number against the rulers",
+    "proposed": "Check each number against the rulers",
     "marks": "The four square marks were not found",
     "format": "This photo format cannot be read here: choose a JPEG or PNG photo",
     "failed": "The photo could not be opened",
@@ -338,7 +338,8 @@ def test_the_photo_messages_are_in_french_on_a_french_page(at_step, kind):
 
     page.locator(PHOTO).set_input_files(FILES["format"]())
     refusal = _plain(_wait_status(page))
-    assert refusal == _plain(words["frame_calibration.photo_format"])
+    assert refusal == _plain("%s %s" % (
+        words["frame_calibration.photo_title_refused"], words["frame_calibration.photo_format"]))
     assert refusal != ENGLISH["format"]
     assert page.locator("label[for=prepare-calibration-photo-choose]").inner_text() == (
         words["frame_calibration.photo"])
@@ -347,8 +348,8 @@ def test_the_photo_messages_are_in_french_on_a_french_page(at_step, kind):
     page.wait_for_function(
         "() => document.getElementById('prepare-calibration-left').value === '40'",
         timeout=cal.WAIT_MS)
-    assert _plain(page.locator(STATUS).inner_text()) == _plain(
-        words["frame_calibration.photo_proposed"])
+    assert _plain(page.locator(STATUS).inner_text()) == _plain("%s %s" % (
+        words["frame_calibration.photo_title_read"], words["frame_calibration.photo_proposed"]))
     assert _no_overflow(page)
 
 
