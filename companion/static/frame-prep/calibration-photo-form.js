@@ -150,6 +150,8 @@ function sayInStatus(status, text, block, tone) {
   const sentence = document.createElement("span");
   sentence.textContent = text;
   status.append(sentence);
+  // A result below the fold of a short dialog scrolls into view.
+  if (typeof status.scrollIntoView === "function") status.scrollIntoView({block: "nearest"});
 }
 
 async function handle(block, fields, file, status, isCurrent) {
