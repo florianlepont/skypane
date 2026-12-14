@@ -57,6 +57,17 @@ def _seed_one_reading(state_dir):
     _replace_readings(state_dir, [(timedelta(seconds=25), 3969)])
 
 
+def _seed_forty_days(state_dir):
+    seed_state_dir(state_dir)
+    _replace_readings(frame_dir(state_dir), [
+        (timedelta(days=day, minutes=2), 4150 - day * 4) for day in range(40, -1, -1)])
+
+
+@pytest.fixture(scope="module")
+def forty_days(module_app_server_factory):
+    return module_app_server_factory(seed=_seed_forty_days, fake_providers=True)
+
+
 @pytest.fixture(scope="module")
 def normal(module_app_server_factory):
     return module_app_server_factory(seed=seed_state_dir, fake_providers=True)
@@ -109,12 +120,18 @@ def test_the_card_overflows_nowhere_and_keeps_its_targets_at_44px(
                 continue
             assert box["x"] >= card["x"] - 0.5 and box["x"] + box["width"] <= card["x"] + card["width"] + 0.5, (
                 where, selector, box, card)
-        for unit in ("percent", "mv"):
-            box = page.locator('.battery-unit__option[data-unit="%s"]' % unit).bounding_box()
-            # The Console draws the switch as a 28px track of 24px choices and adds the 44px
-            # hit area only under a coarse pointer.
-            floor = 24 if on_console_desktop(page) else 44
-            assert box["height"] >= floor - 0.5 and box["width"] >= 44, (where, unit, box)
+        if on_console_desktop(page):
+            for unit in ("percent", "mv"):
+                box = page.locator('.battery-unit__option[data-unit="%s"]' % unit).bounding_box()
+                # The Console draws the switch as a 28px track of 24px choices and adds the 44px
+                # hit area only under a coarse pointer.
+                assert box["height"] >= 24 - 0.5 and box["width"] >= 44, (where, unit, box)
+        else:
+            # A phone has no unit switch (the voltage is in the summary line and the readings);
+            # its period tabs are 44px tall.
+            assert page.locator(".battery-unit").is_hidden(), where
+            for option in page.locator(".battery-period__option").all():
+                assert option.bounding_box()["height"] >= 44 - 0.5, where
         readings = page.locator(ROW + " .battery-readings").bounding_box()
         assert abs(readings["width"] - card["width"]) <= 2, "the readings run the card's full width"
         assert page.locator(ROW + " .battery-readings table").is_visible(), "no tap needed"
@@ -126,7 +143,7 @@ def test_the_card_overflows_nowhere_and_keeps_its_targets_at_44px(
 
 
 def test_percentage_is_the_default_unit_and_the_chart_follows_the_switch(new_context, normal):
-    context, page = _open(new_context, normal, VIEWPORTS[1][1])
+    context, page = _open(new_context, normal, VIEWPORTS[2][1])
     try:
         page.wait_for_selector(".battery-unit:not([hidden])")
         checked = page.locator('.battery-unit__option[aria-checked="true"]')
@@ -156,11 +173,16 @@ def test_the_readings_table_has_time_voltage_and_level_columns(new_context, norm
         context.close()
 
 
-def test_a_normal_level_reads_as_a_pill_with_an_icon_and_no_charging_pill(new_context, normal):
-    context, page = _open(new_context, normal, VIEWPORTS[1][1])
+@pytest.mark.parametrize("viewport", [v[1] for v in VIEWPORTS[1:]], ids=[v[0] for v in VIEWPORTS[1:]])
+def test_a_normal_level_reads_as_a_pill_with_an_icon_and_no_charging_pill(
+        new_context, normal, viewport):
+    """From 960px the state is a pill with its icon; a phone states it in words, first on the
+    line under the figure."""
+    context, page = _open(new_context, normal, viewport)
     try:
         pill = page.locator(ROW + " .battery-status")
-        assert pill.inner_text().strip() == "Level looks normal" and pill.locator("svg").is_visible()
+        assert pill.inner_text().strip() == "Level looks normal"
+        assert pill.locator("svg").is_visible() == (viewport["width"] >= 960)
         assert page.locator(ROW + " .charging-pill").count() == 0
         assert page.locator(ROW).get_attribute("data-state") == "ok"
     finally:
@@ -172,7 +194,9 @@ def test_a_low_level_is_a_warning_in_words_and_an_icon(new_context, low, lang, w
     context, page = _open(new_context, low, VIEWPORTS[0][1], lang)
     try:
         pill = page.locator(ROW + " .battery-status")
-        assert pill.inner_text().strip() == words and pill.locator("svg").is_visible()
+        # A phone states the level in words, first on the line under the figure.
+        assert pill.inner_text().strip() == words
+        assert page.locator(ROW + " .battery-facts").inner_text().startswith(words)
         assert page.locator(ROW).get_attribute("data-state") == "warn"
         assert not _assert_no_page_overflow(page, "low 320 " + lang, 320)
         assert page.locator(ROW + " .sparkline-threshold").count() >= 1, "the chart draws the mark"
@@ -214,7 +238,7 @@ def test_too_little_data_says_so_and_keeps_every_other_datum(
 
 
 @pytest.mark.parametrize("lang", ("en", "fr"))
-def test_the_readings_table_fits_the_narrowest_phone_with_time_and_voltage(
+def test_the_readings_fit_the_narrowest_phone_as_rows_of_time_level_and_voltage(
         new_context, normal, lang):
     context, page = _open(new_context, normal, {"width": 360, "height": 740}, lang)
     try:
@@ -222,13 +246,17 @@ def test_the_readings_table_fits_the_narrowest_phone_with_time_and_voltage(
         wrap.wait_for(state="visible")
         sizes = wrap.evaluate("el => [el.clientWidth, el.scrollWidth]")
         assert sizes[1] <= sizes[0] + 1, "the readings table scrolls sideways: %r" % (sizes,)
-        # The Console's readings are the time and the voltage; the level is the chart's.
-        heads = page.locator(ROW + " .battery-readings th").evaluate_all(
-            "ths => ths.filter(t => t.getClientRects().length > 0).map(t => t.textContent.trim())")
-        assert heads == {"en": ["Time", "Voltage"], "fr": ["Heure", "Tension"]}[lang], heads
-        voltage = page.locator(ROW + " .battery-readings th").nth(1)
-        box, card = voltage.bounding_box(), page.locator(ROW).bounding_box()
-        assert box["x"] + box["width"] <= card["x"] + card["width"] + 0.5, (box, card)
+        # A phone's reading is one row: the time, then the level and the voltage at the right,
+        # with no column headings.
+        assert page.locator(ROW + " .battery-readings thead").is_hidden()
+        cells = page.locator(ROW + " .battery-readings tbody tr").nth(1).locator("td")
+        boxes = [cells.nth(i).bounding_box() for i in range(3)]
+        time_box, voltage_box, level_box = boxes
+        assert time_box["x"] < level_box["x"] < voltage_box["x"], boxes
+        assert all(abs(b["y"] - time_box["y"]) < 12 for b in boxes), boxes
+        card = page.locator(ROW).bounding_box()
+        assert voltage_box["x"] + voltage_box["width"] <= card["x"] + card["width"] + 0.5, (
+            voltage_box, card)
     finally:
         context.close()
 
@@ -261,5 +289,41 @@ def test_a_phone_keeps_the_chart_compact(new_context, normal):
     try:
         chart = page.locator(ROW + " .sparkline__canvas:visible").first.bounding_box()
         assert chart["height"] <= 200, chart
+    finally:
+        context.close()
+
+
+_SHOWN_CHART = """() => {
+  const shown = [...document.querySelectorAll(
+    '#health-row-battery :is(.battery-chart__view, .battery-chart__period)')]
+    .filter((v) => v.getClientRects().length > 0);
+  return shown.map((v) => v.getAttribute('data-period') || v.getAttribute('data-unit'));
+}"""
+
+
+def test_a_phone_picks_the_charts_period_in_discreet_tabs(new_context, forty_days):
+    """A phone shows the 7 days, 30 days and All tabs over the daily chart, All first; a tab
+    shows that period's own chart, and All brings the whole window back. From 960px the tabs
+    are not drawn and the unit switch stays."""
+    context, page = _open(new_context, forty_days, VIEWPORTS[1][1], "fr")
+    try:
+        options = page.locator(ROW + " .battery-period__option")
+        assert options.all_inner_texts() == ["7 j", "30 j", "Tout"]
+        assert options.nth(2).get_attribute("aria-checked") == "true"
+        assert page.evaluate(_SHOWN_CHART) == ["percent"]
+        assert page.locator(ROW + " .battery-period-title").inner_text().strip().lower() == "évolution"
+        options.nth(0).click()
+        assert options.nth(0).get_attribute("aria-checked") == "true"
+        assert page.evaluate(_SHOWN_CHART) == ["7"]
+        hits = page.locator(ROW + ' .battery-chart__period[data-period="7"] .sparkline-hit').count()
+        assert 2 <= hits <= 8, hits
+        options.nth(2).click()
+        assert page.evaluate(_SHOWN_CHART) == ["percent"]
+    finally:
+        context.close()
+    context, page = _open(new_context, forty_days, VIEWPORT_DESKTOP, "fr")
+    try:
+        assert page.locator(ROW + " .battery-period").is_hidden()
+        assert page.locator(ROW + " .battery-unit").is_visible()
     finally:
         context.close()

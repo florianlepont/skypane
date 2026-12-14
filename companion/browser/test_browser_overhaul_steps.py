@@ -29,10 +29,10 @@ MAP_READY = "() => document.documentElement.classList.contains('map-ready')"
 MAP_TILES = "() => document.querySelectorAll('#place-map .leaflet-tile-loaded').length >= 1"
 
 # Measured counts, asserted exactly. Targets are in the design record. A8 needs no scroll: the
-# airline rows start at the top of the page, U4c scrolls to the
-# refresh interval once more now that the frame page carries a fourth State tile (Flight data).
+# airline rows start at the top of the page. U4c needs no scroll: on a phone the compact State
+# rows leave the refresh interval on the first screen.
 MEASURED = {
-    "U4a": 4, "U4b": 4, "U4c": 4, "L1": 4, "L1-pin": 5, "L2": 4, "L3": 5, "L4": 3,
+    "U4a": 4, "U4b": 4, "U4c": 3, "L1": 4, "L1-pin": 5, "L2": 4, "L3": 5, "L4": 3,
     "S1": 2, "S2": 2, "A7": 1, "A8": 5, "A9": 4, "V1-phone": 1, "V1-desktop": 1}
 _OFFSCREEN = (
     "el => { const r = el.getBoundingClientRect();"
@@ -604,9 +604,10 @@ def test_u4c_the_administrator_changes_the_refresh_interval(world, new_context):
         # in the Settings section of the same page.
         page.wait_for_function("() => document.readyState === 'complete'", timeout=10000)
         _select_frame(steps, page, "Kitchen")
-        field = page.locator("input[type=number][name=wake_interval_min]")
-        target = "25" if field.input_value() != "25" else "20"
-        steps.type_value(field, target, "refresh interval")
+        # The phone picks the minutes in its native list.
+        menu = page.locator("[data-minutes-menu]")
+        target = "30" if menu.input_value() != "30" else "15"
+        steps.choose(menu, target + " min", "refresh interval")
         with page.expect_navigation():
             steps.tap(page.locator("button.dirty-bar__save"), "Save")
         page.wait_for_function(

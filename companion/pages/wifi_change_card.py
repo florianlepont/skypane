@@ -152,7 +152,8 @@ def console_row_html(view, frame_name):
     if view.state == STATE_PENDING:
         control = _form(
             view, CANCEL_ROUTE,
-            '<button class="fleet-option__button" aria-label="%s">%s</button>' % (
+            '<button class="fleet-option__button fleet-option__button--cancel" aria-label="%s">'
+            '%s</button>' % (
                 _esc(i18n.t(_CONSOLE_CANCEL_ARIA) % frame_name), _esc(i18n.t(_CANCEL))),
             "fleet-option__form", from_console=True)
     elif view.state == STATE_READY:

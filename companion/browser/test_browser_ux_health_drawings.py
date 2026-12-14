@@ -370,8 +370,8 @@ def test_the_chart_costs_no_width_at_360_in_either_language_and_needs_no_script(
         new_context, server, near, which):
     """At the 360px floor the battery chart costs nothing it must not: the page body does
     not scroll sideways in either language, every chart label is at least 13px and inside
-    the chart's own box, the caption for an off-range threshold (default seed) stays inside
-    its card as plain text (the Console draws no swatch), the newest point's marker stays inside the page, and
+    the chart's own box, the caption for an off-range threshold (default seed) is served but
+    not shown on a Console phone, the newest point's marker stays inside the page, and
     the area, mark and threshold (or its caption) all still render, and still paint dark-mode
     tokens, with scripts blocked.
     """
@@ -407,16 +407,12 @@ def test_the_chart_costs_no_width_at_360_in_either_language_and_needs_no_script(
                         "in %s at 360px the chart label %r %r leaves its canvas %r"
                         % (lang, label["text"], box, canvas))
             if which == "server":
-                # The Console writes the off-range caption as plain text, with no swatch.
+                # The off-range caption is in the markup, but a Console phone does not show it.
                 legend = boxes["legend"]
-                if legend is None or legend["swatch"]["w"] != 0:
+                if legend is None or legend["box"]["w"] != 0 or legend["swatch"]["w"] != 0:
                     raise AssertionError(
-                        "in %s the off-range caption is missing or draws a swatch: %r"
+                        "in %s the off-range caption is missing or shown on a phone: %r"
                         % (lang, legend))
-                if legend["box"]["r"] > boxes["card"]["r"] or legend["box"]["l"] < boxes["card"]["l"]:
-                    raise AssertionError(
-                        "in %s at 360px the caption %r escapes its own card %r"
-                        % (lang, legend["box"], boxes["card"]))
             else:
                 assert boxes["legend"] is None, "a threshold drawn on the chart needs no caption"
             # The mark is drawn at the canvas's own edge (cx=100%), so its radius hangs
@@ -485,10 +481,11 @@ def test_the_battery_page_has_no_regularity_grid_and_never_scrolls_sideways(
 
 # --- Status: percentage / voltage switch, readable width, hierarchy ----------------------
 
+# The unit switch is the wide screen's: a Console phone shows the voltage in its summary line
+# and its readings, and picks the chart's period instead.
 UNIT_VIEWPORTS = (
     ("1280", VIEWPORT_DESKTOP),
-    ("390", {"width": 390, "height": 844}),
-    ("360", VIEWPORT_MIN_SUPPORTED),
+    ("960", {"width": 960, "height": 800}),
 )
 
 
@@ -599,8 +596,9 @@ def test_the_battery_unit_switch_changes_chart_and_readout_by_keyboard_and_point
 
 
 def test_the_battery_unit_switch_works_by_touch(new_context, server):
-    """A tap on the Voltage button switches the chart view, and back."""
-    context = new_context(viewport={"width": 390, "height": 844}, has_touch=True)
+    """A tap on the Voltage button switches the chart view, and back (a touch screen from 960px,
+    a tablet's)."""
+    context = new_context(viewport={"width": 1024, "height": 768}, has_touch=True)
     try:
         page = _open_status(context, server, "en")
         page.tap('.battery-unit__option[data-unit="mv"]')

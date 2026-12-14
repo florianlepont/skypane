@@ -12,7 +12,7 @@ import pytest
 
 from co_manager_browser_support import SUBPIXEL
 from companion import auth, layout
-from companion.browser.test_browser_console_helpers import CONTROL_PX
+from companion.browser.test_browser_console_helpers import CONTROL_PX, WAKE_CONTROL, set_wake_minutes
 from companion.browser.test_browser_ux_helpers import _login, seed_state_dir
 from companion_app_server import TEST_ADMIN_EMAIL, session_cookie_for_state_dir
 from place_map_support import Hosts
@@ -109,7 +109,7 @@ def _type_calendar_url(page):
 
 
 def _change_wake(page):
-    page.locator("#wake-interval-m").fill("15")
+    set_wake_minutes(page, 15)
 
 
 def _scoped(server, route):
@@ -136,7 +136,7 @@ PAGES = [
     ("calendar-connect", layout.DISPLAY_CALENDAR_CONNECT_ROUTE, "#calendar-connect-url",
      _type_calendar_url),
     ("location", "/detection", "#place-mode-area", _pick_mode),
-    ("fleet", _fleet_route, "#wake-interval-m", _change_wake),
+    ("fleet", _fleet_route, WAKE_CONTROL, _change_wake),
 ]
 
 

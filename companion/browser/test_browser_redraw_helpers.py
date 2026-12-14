@@ -40,7 +40,8 @@ def _open(new_context, server, viewport, lang, redraw_s=None, debug_until_s=None
     _login(page, server.base_url())
     page.goto(server.url("/fleet?tab=settings&frame=" + seed.live_id))
     page.wait_for_function(_SETTLED, timeout=15000)
-    page.locator(VALUE).wait_for(state="visible")
+    # The stepper from 960px, the native list on a phone.
+    page.locator(VALUE + ":visible, " + SELECT + ":visible").first.wait_for(state="visible")
     return context, page
 
 

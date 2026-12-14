@@ -71,10 +71,10 @@ def _code_text(name, code):
     return i18n.t(_CODE_ONLY) % code
 
 
-def _row(label, icon_id, value="", detail=""):
+def _row(label, icon_id, value="", detail="", extra_class=""):
     return ui_groups.row(
         i18n.t(label), value_html=escape_html(value), detail=detail,
-        lead_html=console_only.row_icon_html(icon_id))
+        lead_html=console_only.row_icon_html(icon_id), extra_class=extra_class)
 
 
 def _restart_row(diag):
@@ -172,9 +172,10 @@ def items_html(diag, now):
         return _refused_row(diag, now)
     if diag.state == diag_view.UNAVAILABLE:
         return _row(_ROW_DIAGNOSTICS, _ICON_DIAGNOSTICS, i18n.t(_UNAVAILABLE))
+    # Marked so a phone can leave out a block that has nothing to report.
     return _row(
         _ROW_DIAGNOSTICS, _ICON_DIAGNOSTICS, i18n.t(_NOT_REPORTED),
-        i18n.t(_NOT_REPORTED_HINT))
+        i18n.t(_NOT_REPORTED_HINT), extra_class="diag-row--none")
 
 
 def frame_items_html(state_dir, now):

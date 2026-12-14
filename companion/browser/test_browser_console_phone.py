@@ -92,11 +92,15 @@ _FRAME_ROWS = """() => {
 
 _ANCHORS = "() => [...document.querySelectorAll('.fleet-anchors')].filter(%s).length" % _VISIBLE
 
-_SETTING_LAYOUT = """() => [...document.querySelectorAll('.fleet-tile--control')].filter(%s).map(t => {
-  const brief = t.querySelector('.fleet-tile__brief, .fleet-tile__text').getBoundingClientRect();
-  const ui = t.querySelector('.fleet-tile__ui').getBoundingClientRect();
-  return {briefWidth: brief.width, uiTop: ui.top, briefBottom: brief.bottom, uiLeft: ui.left,
-          boxLeft: t.getBoundingClientRect().left, boxWidth: t.getBoundingClientRect().width};
+_SETTING_LAYOUT = """() => [...document.querySelectorAll('.fleet-tile--control:not(.fleet-tile--debug)')].filter(%s).map(t => {
+  const text = t.querySelector('.fleet-tile__text').getBoundingClientRect();
+  const list = t.querySelector('.fleet-tile__ui select');
+  const box = t.getBoundingClientRect();
+  const shown = e => !!e && e.getClientRects().length > 0;
+  const r = shown(list) ? list.getBoundingClientRect() : null;
+  return {textWidth: text.width, textTop: text.top, textBottom: text.bottom, boxWidth: box.width,
+          boxRight: box.right, listShown: shown(list), stepperShown: shown(t.querySelector('.fleet-stepper')),
+          listLeft: r && r.left, listRight: r && r.right, listTop: r && r.top, listH: r && r.height};
 })""" % _VISIBLE
 
 
@@ -124,15 +128,16 @@ def test_every_phone_frame_row_is_at_least_44px_tall(new_context, rig, theme):
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_a_phone_setting_keeps_the_full_width_for_its_text_and_puts_the_control_under_it(
-        new_context, rig, theme):
+def test_a_phone_setting_is_one_row_with_its_native_list_at_the_right(new_context, rig, theme):
     with console_page(new_context, rig.server, _frame_path(rig), PHONE, theme=theme) as page:
         settings = page.evaluate(_SETTING_LAYOUT)
         assert len(settings) >= 2, settings
         for setting in settings:
-            assert setting["briefWidth"] >= setting["boxWidth"] * 0.8, setting
-            assert setting["uiTop"] >= setting["briefBottom"] - 1, setting
-            assert abs(setting["uiLeft"] - setting["boxLeft"]) <= 40, setting
+            assert setting["listShown"] and not setting["stepperShown"], setting
+            assert setting["textWidth"] >= setting["boxWidth"] * 0.5, setting
+            assert setting["listLeft"] >= setting["boxWidth"] * 0.5, setting
+            assert setting["listTop"] < setting["textBottom"], setting
+            assert setting["listH"] >= ROW_PX - 1, setting
 
 
 _USERS_ROWS = """() => [...document.querySelectorAll('.users-table .users-row')].filter(%s).map(r => {
@@ -282,3 +287,60 @@ def test_a_personal_page_keeps_its_glass_tab_bar_on_a_phone(new_context, rig, th
     with console_page(new_context, rig.server, "/", PHONE, theme=theme) as page:
         bar = page.evaluate(_TAB_BAR)
         assert bar["fill"] == bar["glass"]
+
+
+_COMPACT_HEAD = """() => {
+  const bar = document.querySelector('.console-compact-head');
+  if (!bar) return null;
+  const r = bar.getBoundingClientRect();
+  const back = bar.querySelector('.console-compact-head__back');
+  const shown = bar.getClientRects().length > 0 && getComputedStyle(bar).visibility === 'visible';
+  return {shown, y: scrollY, cls: bar.className, top: r.top, bottom: r.bottom, ariaHidden: bar.getAttribute('aria-hidden'),
+          back: back && back.textContent, href: back && back.getAttribute('href'),
+          tab: back && back.getAttribute('tabindex'),
+          title: bar.querySelector('.console-compact-head__name').textContent,
+          dot: !!bar.querySelector('.dot')};
+}"""
+
+
+def _scrolled_head(page, y=100000, shown=True):
+    page.evaluate("(y) => window.scrollTo(0, y)", y)
+    try:
+        page.wait_for_function(
+            "(want) => { const b = document.querySelector('.console-compact-head');"
+            " return !!b && b.classList.contains('is-shown') === want; }", arg=shown, timeout=3000)
+    except Exception:
+        pass  # the assertion below reports what the bar shows
+    page.wait_for_timeout(300)
+    return page.evaluate(_COMPACT_HEAD)
+
+
+def test_a_phone_repeats_the_title_and_the_way_back_once_the_title_scrolls_away(new_context, rig):
+    """At the top of a frame's page nothing covers it; scrolled down, a compact bar at the top of
+    the screen repeats the frame's name with its state dot beside a way back to the fleet. The
+    bar copies what the page holds, so it is hidden from assistive technology and the tab order."""
+    path = "/fleet?frame=" + rig.seed.live_id
+    with console_page(new_context, rig.server, path, PHONE, lang="fr") as page:
+        name = page.locator("main h1").first.inner_text().strip()
+        assert page.evaluate(_COMPACT_HEAD)["shown"] is False
+        head = _scrolled_head(page)
+        assert head["shown"] and abs(head["top"]) < 1 and head["bottom"] <= 49, head
+        assert head["title"] == name and head["dot"], head
+        assert head["back"] == "Flotte" and head["href"] == "/fleet", head
+        assert head["ariaHidden"] == "true" and head["tab"] == "-1", head
+        assert _scrolled_head(page, 0, shown=False)["shown"] is False
+    # A short screen, so the Battery page scrolls whatever readings the frame has.
+    short = {"width": 390, "height": 320}
+    with console_page(new_context, rig.server, path + "&view=battery", short, lang="fr") as page:
+        head = _scrolled_head(page)
+        assert head["shown"] and head["title"] == "Batterie", head
+        assert head["back"] == name and head["href"] == path, head
+    with console_page(new_context, rig.server, path, {"width": 1280, "height": 900}) as page:
+        assert _scrolled_head(page, shown=False)["shown"] is False
+
+
+def test_the_activity_day_heading_sticks_under_the_compact_bar(new_context, rig):
+    with console_page(new_context, rig.server, "/audit", {"width": 390, "height": 400}) as page:
+        day = page.locator(".audit-day").first
+        assert day.evaluate("e => getComputedStyle(e).position") == "sticky"
+        assert day.evaluate("e => getComputedStyle(e).top") == "48px"

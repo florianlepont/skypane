@@ -23,6 +23,7 @@ import companion.battery as battery
 import companion.draw as draw
 import companion.i18n as i18n
 import companion.ui.time as ui_time
+from companion.ui import console_only
 from companion.ui.base import escape_html
 from server import history_db
 
@@ -174,6 +175,15 @@ BATTERY_THRESHOLD_OFF_RANGE_PERCENT_TEMPLATE = i18n.msg(
 BATTERY_UNIT_GROUP_LABEL = i18n.msg("health.battery_unit_group", "Battery chart unit")
 BATTERY_UNIT_PERCENT_LABEL = i18n.msg("health.battery_unit_percent", "Percentage")
 BATTERY_UNIT_MV_LABEL = i18n.msg("health.battery_unit_voltage", "Voltage")
+# The Console phone's period tabs over a daily series: the last 7 and 30 days, then the whole
+# window.
+PERIOD_DAYS = (7, 30)
+PERIOD_ALL = "all"
+BATTERY_PERIOD_GROUP_LABEL = i18n.msg("health.battery_period_group", "Battery chart period")
+BATTERY_PERIOD_DAYS_TEMPLATE = i18n.msg("health.battery_period_days", "%d d")
+BATTERY_PERIOD_ALL_LABEL = i18n.msg("health.battery_period_all", "All")
+# The chart's heading above the period tabs, in place of the caption naming one window.
+BATTERY_PERIOD_TITLE = i18n.msg("health.battery_period_title", "Trend")
 
 # The sentinel and helper live in companion/ui/time.py, since the
 # freshness line this page shares with Home and the Display scope needs
@@ -505,6 +515,57 @@ def _unit_button(unit, label, selected):
     ) % (unit, "true" if selected else "false", "0" if selected else "-1", escape_html(label))
 
 
+def _rows_since(rows, now, days):
+    """The rows of `rows` at most `days` days older than `now`."""
+    now_parsed = ui_time.parse_iso(now) if now else None
+    if now_parsed is None:
+        return list(rows)
+    kept = []
+    for row in rows:
+        parsed = ui_time.parse_iso(row.get("ts"))
+        if parsed is not None and (
+                _as_paris(now_parsed) - _as_paris(parsed)).total_seconds() <= days * 86400:
+            kept.append(row)
+    return kept
+
+
+def _period_button(period, label, selected):
+    return (
+        '<button type="button" role="radio" class="battery-period__option" data-period="%s" '
+        'aria-checked="%s" tabindex="%s">%s</button>'
+    ) % (period, "true" if selected else "false", "0" if selected else "-1", escape_html(label))
+
+
+def _period_parts(rows, now, daily, curve, latest_mv):
+    """`(control, views)`: the Console phone's heading and period tabs, and one percentage chart
+    per shorter period, all hidden Console-only markup. A period is offered only over a daily series, and
+    only when it leaves out some days yet still has a line to draw; ("", "") when none is."""
+    if not daily:
+        return "", ""
+    buttons, views = [], []
+    for days in PERIOD_DAYS:
+        kept = _rows_since(rows, now, days)
+        if len(kept) < CHART_MIN_POINTS or len(kept) == len(rows):
+            continue
+        chart = battery_sparkline_svg(
+            kept, now=now, daily=daily, unit=UNIT_PERCENT, curve=curve, latest_mv=latest_mv)
+        if not chart:
+            continue
+        buttons.append(_period_button(
+            str(days), i18n.t(BATTERY_PERIOD_DAYS_TEMPLATE) % days, False))
+        views.append(console_only.wrap_html(
+            "div", "battery-chart__period", chart, ' data-period="%d"' % days))
+    if not buttons:
+        return "", ""
+    buttons.append(_period_button(PERIOD_ALL, i18n.t(BATTERY_PERIOD_ALL_LABEL), True))
+    control = console_only.wrap_html(
+        "span", "battery-period-title", escape_html(i18n.t(BATTERY_PERIOD_TITLE))
+    ) + console_only.wrap_html(
+        "div", "battery-period", "".join(buttons),
+        ' role="radiogroup" aria-label="%s"' % escape_html(i18n.t(BATTERY_PERIOD_GROUP_LABEL)))
+    return control, "".join(views)
+
+
 def battery_unit_chart(
         rows, now=None, daily=False, curve=None, title_html="", latest_mv=None):
     """The chart block: a title row (`title_html`, already-safe markup, and
@@ -517,7 +578,8 @@ def battery_unit_chart(
     The control is `hidden` until `battery-trend.js` runs, since it only
     works with the script; without it the percentage chart simply stays
     visible. The script swaps which view is shown and never converts a
-    value itself.
+    value itself. The Console phone's period tabs and their charts ride
+    along as hidden Console-only markup (see `_period_parts()`).
     """
     percent_chart = battery_sparkline_svg(
         rows, now=now, daily=daily, unit=UNIT_PERCENT, curve=curve, latest_mv=latest_mv)
@@ -531,9 +593,11 @@ def battery_unit_chart(
         escape_html(i18n.t(BATTERY_UNIT_GROUP_LABEL)),
         _unit_button(UNIT_PERCENT, i18n.t(BATTERY_UNIT_PERCENT_LABEL), True),
         _unit_button(UNIT_MV, i18n.t(BATTERY_UNIT_MV_LABEL), False))
+    period_control, period_views = _period_parts(rows, now, daily, curve, latest_mv)
     return (
-        '<div class="battery-chart"><div class="battery-chart__top">%s%s</div>'
+        '<div class="battery-chart"><div class="battery-chart__top">%s%s%s</div>'
         '<div class="battery-chart__view" data-unit="%s">%s</div>'
-        '<div class="battery-chart__view" data-unit="%s" hidden>%s</div>'
+        '<div class="battery-chart__view" data-unit="%s" hidden>%s</div>%s'
         "</div>"
-    ) % (title_html, control, UNIT_PERCENT, percent_chart, UNIT_MV, mv_chart)
+    ) % (title_html, control, period_control, UNIT_PERCENT, percent_chart, UNIT_MV, mv_chart,
+         period_views)

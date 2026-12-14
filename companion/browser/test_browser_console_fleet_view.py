@@ -64,10 +64,10 @@ def test_the_blocks_lay_out_and_nothing_overflows(
     wide = viewport["width"] >= 960
     try:
         assert not _assert_no_page_overflow(page, where, viewport["width"])
-        blocks = page.evaluate(_BLOCKS)
-        # The six sections (Identity, State, Settings, Access, Frame, Diagnostics) are stacked on the page at
-        # every width.
-        assert len(blocks) == 6, where
+        blocks = sorted(page.evaluate(_BLOCKS), key=lambda block: block["y"])
+        # The six sections (Identity, State, Settings, Access, Tools, Diagnostics) are stacked on
+        # the page at every width; a phone leaves out Diagnostics when the frame reports none.
+        assert len(blocks) == (6 if wide else 5), where
         for upper, lower in zip(blocks, blocks[1:]):
             assert abs(lower["x"] - upper["x"]) < 2 and lower["y"] > upper["y"], (where, blocks)
         for block in blocks:

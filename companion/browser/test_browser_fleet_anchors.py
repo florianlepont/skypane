@@ -10,6 +10,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion import auth
+from companion.browser.test_browser_console_helpers import other_wake_minutes, set_wake_minutes
 from companion.browser.test_browser_ux_helpers import (
     UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _login, _set_ui_theme,
 )
@@ -19,6 +20,7 @@ pytestmark = pytest.mark.browser
 PHONE = {"width": 390, "height": 844}
 # Six stacked sections, read top to bottom.
 SECTIONS = ("ids", "state", "settings", "access", "options", "diagnostics")
+PHONE_SECTIONS = ("state", "settings", "access", "options", "ids")
 _SETTLED = animation_settle.SETTLED
 _PROBE = """() => {
   const shown = (el) => el.getClientRects().length > 0;
@@ -59,15 +61,17 @@ def _open(new_context, server, viewport, lang, query="", theme="light", live_id=
 @pytest.mark.parametrize("viewport", [
     {"width": 320, "height": 740}, VIEWPORT_MIN_SUPPORTED, PHONE, {"width": 430, "height": 932}],
     ids=["320", "360", "390", "430"])
-def test_a_phone_stacks_all_six_sections_in_order_with_no_anchor_strip(
+def test_a_phone_stacks_the_sections_in_reading_order_with_no_anchor_strip(
         new_context, app_server_in_process, viewport, lang):
+    """A phone reads the frame's state and settings first and its support information last;
+    a Diagnostics block with nothing reported is not shown."""
     context, page = _open(new_context, app_server_in_process, viewport, lang)
     try:
         probe = page.evaluate(_PROBE)
         assert probe["nav"] is False and probe["pageOverflow"] <= 0, probe
-        assert [s["id"] for s in probe["sections"]] == list(SECTIONS), probe
-        tops = [s["top"] for s in probe["sections"]]
-        assert tops == sorted(tops) and len(set(tops)) == 6
+        by_top = sorted(probe["sections"], key=lambda s: s["top"])
+        assert [s["id"] for s in by_top] == list(PHONE_SECTIONS), probe
+        assert len({s["top"] for s in by_top}) == len(PHONE_SECTIONS)
         assert page.locator("nav.fleet-tabs").count() == 0
     finally:
         context.close()
@@ -184,8 +188,7 @@ def test_the_unsaved_changes_bar_shows_in_the_settings_section(new_context, app_
     context, page = _open(new_context, app_server_in_process, PHONE, "en", "&tab=settings")
     try:
         # A value other than the stored one, so the form really changes.
-        current = page.locator("#wake-interval-m").input_value()
-        page.locator("#wake-interval-m").fill("30" if current == "15" else "15")
+        set_wake_minutes(page, other_wake_minutes(page))
         page.locator("[data-dirty-bar]").wait_for(state="visible")
     finally:
         context.close()

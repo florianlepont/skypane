@@ -227,6 +227,37 @@ def assert_hit_target(page, selector, where, minimum=MIN_HIT_TARGET_PX):
     return _assert_hit_target(page, selector, where, tap_floor(page, minimum))
 
 
+# --- the wake interval control ---------------------------------------------------------------
+
+# A frame's wake interval: a minutes field with its stepper from 960px or without script, the
+# native list of minutes on a phone with script.
+WAKE_FIELD = "#wake-interval-m"
+WAKE_MENU = "[data-minutes-menu]"
+WAKE_CONTROL = WAKE_FIELD + ":visible, " + WAKE_MENU + ":visible"
+
+
+def wake_control(page):
+    """The wake interval control the person sees at this width."""
+    return page.locator(WAKE_CONTROL).first
+
+
+def set_wake_minutes(page, minutes):
+    """Set the wake interval the way the person does: type it in the field, or pick it in the
+    phone's list (whose values are 1, 2, 5, 10, 15, 30 and 60 minutes)."""
+    control = wake_control(page)
+    control.wait_for(state="visible")
+    if control.evaluate("el => el.tagName") == "SELECT":
+        control.select_option(str(minutes))
+    else:
+        control.fill(str(minutes))
+
+
+def other_wake_minutes(page, first=15, second=30):
+    """`first`, or `second` when `first` is already the stored value."""
+    current = wake_control(page).input_value()
+    return second if current == str(first) else first
+
+
 # --- computed-style capture, sheet toggle, flatness and touch probes ----------------------
 
 SWEPT_CONSOLE_ROUTES = (

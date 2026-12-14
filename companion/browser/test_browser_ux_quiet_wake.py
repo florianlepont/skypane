@@ -16,7 +16,8 @@ from companion import auth
 from companion.pages import config_page
 from server import device_config
 from companion.browser.test_browser_ux_helpers import (
-    UI_THEMES_EXPLICIT, VIEWPORT_MIN_SUPPORTED, _assert_hit_target, _assert_js_gate,
+    UI_THEMES_EXPLICIT, VIEWPORT_DESKTOP, VIEWPORT_MIN_SUPPORTED, _assert_hit_target,
+    _assert_js_gate,
     _commit_field, _in_both_themes, _login, _no_js_page, _operate_with_keyboard, _persist_without_js,
     _save_via_bar, _set_ui_theme, _wait_for_bar, seed_state_dir,
 )
@@ -270,9 +271,10 @@ def test_the_wake_interval_still_saves_with_scripts_blocked_through_the_minutes_
             "the scripts-blocked saves left the interval at %r; it started at %r"
             % (_wake_interval_on_disk(server.frame_dir), before))
 
+    # The step buttons are the wide screen's; a phone with a script picks in its own list.
     _assert_js_gate(
         new_context, base_url, _settings(server), WAKE_STEP_SEL,
-        viewport=VIEWPORT_MIN_SUPPORTED)
+        viewport=VIEWPORT_DESKTOP)
 
     with _no_js_page(new_context, base_url, _settings(server),
                      viewport=VIEWPORT_MIN_SUPPORTED) as page:
@@ -334,7 +336,8 @@ def test_stepping_and_typing_the_wake_minutes_reach_disk(new_context, server):
     """
     base_url = server.base_url()
     before = _wake_interval_on_disk(server.frame_dir)
-    context = new_context(viewport=VIEWPORT_MIN_SUPPORTED)
+    # The stepper is the wide screen's; a phone picks in its native list.
+    context = new_context(viewport=VIEWPORT_DESKTOP)
     page = None
     try:
         page = context.new_page()
@@ -386,7 +389,7 @@ def test_stepping_and_typing_the_wake_minutes_reach_disk(new_context, server):
 
 
 def test_the_wake_tile_meets_its_floors_at_360px_in_both_themes(new_context, server):
-    """The wake-interval tile meets its floors at 360px: the step buttons clear the 44px
+    """The wake-interval tile meets its floors at 360px: its list of minutes clears the 44px
     target by real hit-testing in their own container, the whole tile fits inside the page
     (which does not scroll sideways), and the paint is a floor not a ceiling: the tile's
     caption and surface differ between the two themes and the caption is not painted in the
@@ -399,8 +402,8 @@ def test_the_wake_tile_meets_its_floors_at_360px_in_both_themes(new_context, ser
         page = context.new_page()
         _login(page, base_url)
         page.goto(base_url + _settings(server))
-        for selector in ("[data-minutes-step='-1']", "[data-minutes-step='1']"):
-            _assert_hit_target(page, selector, "the wake-interval step button on /fleet")
+        # A phone sets the interval in its native list of minutes.
+        _assert_hit_target(page, "[data-minutes-menu]", "the wake-interval list on /fleet")
         width_at_360 = page.evaluate(
             "() => [document.body.scrollWidth, document.body.clientWidth,"
             "       document.documentElement.scrollWidth,"
@@ -411,7 +414,7 @@ def test_the_wake_tile_meets_its_floors_at_360px_in_both_themes(new_context, ser
             "() => { const tile = document.querySelector('.fleet-tile--control')"
             ".getBoundingClientRect();"
             " return [...document.querySelectorAll('.fleet-tile--control input, "
-            ".fleet-tile--control button')].every(e => { const r = e.getBoundingClientRect();"
+            ".fleet-tile--control button, .fleet-tile--control select')].every(e => { const r = e.getBoundingClientRect();"
             " return r.width === 0 || (r.left >= tile.left - 0.5 && r.right <= tile.right + 0.5); }); }")
         if not inside:
             raise AssertionError("a control of the wake-interval tile sticks out of the tile")

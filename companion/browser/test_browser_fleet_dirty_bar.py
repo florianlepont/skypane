@@ -11,7 +11,7 @@ import fleet_console_support as fx
 from companion import auth
 from server import device_config, device_dirs
 from companion.browser.test_browser_ux_helpers import VIEWPORT_DESKTOP, _login
-from companion.browser.test_browser_console_helpers import tap_floor
+from companion.browser.test_browser_console_helpers import set_wake_minutes, tap_floor, wake_control
 
 pytestmark = pytest.mark.browser
 
@@ -55,12 +55,12 @@ def _open(new_context, server, viewport, lang):
 
 def _reveal(page):
     """The wake interval field: inline on the page, in the Settings tab on a phone."""
-    page.locator("#wake-interval-m").wait_for(state="visible")
+    wake_control(page).wait_for(state="visible")
 
 
 def _make_dirty(page):
     """Change the interval; the page's unsaved-changes bar takes over."""
-    page.locator("#wake-interval-m").fill("15")
+    set_wake_minutes(page, 15)
     page.locator(BAR).wait_for(state="visible")
     page.wait_for_function(_SETTLED, timeout=15000)
     for selector in (BAR + " .dirty-bar__save", BAR + " .dirty-bar__cancel"):

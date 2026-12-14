@@ -168,7 +168,13 @@ def test_the_audit_phone_list_is_one_flat_list(new_context, server, scheme):
         assert box.count() == 1
         out = box.evaluate(
             "(e) => ({bg: getComputedStyle(e).backgroundColor, r: getComputedStyle(e).borderRadius,"
-            " cards: [...e.children].every((c) => getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)')})")
+            " cards: [...e.children].filter((c) => !c.classList.contains('audit-day'))"
+            ".every((c) => getComputedStyle(c).backgroundColor === 'rgba(0, 0, 0, 0)'),"
+            " days: [...e.querySelectorAll(':scope > .audit-day')].map((d) => getComputedStyle(d).backgroundColor),"
+            " page: getComputedStyle(document.querySelector('.dashboard-shell--console'))"
+            ".getPropertyValue('--console-page').trim()})")
         assert out["bg"] == "rgba(0, 0, 0, 0)" and out["r"] == "0px" and out["cards"]
+        # A day heading sticks under the compact title bar, so it is painted the page colour.
+        assert out["days"] and len(set(out["days"])) == 1 and out["days"][0] != "rgba(0, 0, 0, 0)", out
     finally:
         context.close()

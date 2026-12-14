@@ -281,9 +281,9 @@ def detail_head_html(device, name):
     page's one `<h1>`."""
     from companion.ui import base as ui_base
     return (
-        '<a class="fleet-back" href="%s%s">%s<span>%s</span></a>' % (
-            FRAME_HREF_PREFIX, _esc(device.id), ui_base.icon_html("icon-chevron-left", 20),
-            _esc(i18n.t(_BACK_TO_FRAME) % name)))
+        '<a class="fleet-back" href="%s%s" data-compact-label="%s">%s<span>%s</span></a>' % (
+            FRAME_HREF_PREFIX, _esc(device.id), _esc(name),
+            ui_base.icon_html("icon-chevron-left", 20), _esc(i18n.t(_BACK_TO_FRAME) % name)))
 
 
 def battery_html(ctx, device):

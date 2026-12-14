@@ -276,14 +276,19 @@ def test_the_section_fits_and_meets_the_tap_targets(
             floor = tap_floor(page, MIN_TAP_PX)
             assert target.bounding_box()["height"] >= floor - SUBPIXEL, selector
             assert target.bounding_box()["width"] >= floor - SUBPIXEL, selector
-        # The owner's row and its Reassign button never overlap: the button stays beside the
-        # address on the row's one line, on a narrow screen and on a wide one.
+        # On a wide screen the Reassign button stays beside the owner's address on the row's
+        # line; on a phone the whole row is the action.
         owner_row = section.locator("li.access-person", has_text=LONG_OWNER).first
         main_box = owner_row.locator(".row__main").bounding_box()
         button_box = owner_row.locator("a.row-action").bounding_box()
-        assert button_box["x"] >= main_box["x"] + main_box["width"] - SUBPIXEL
-        assert abs(button_box["y"] + button_box["height"] / 2
-                   - (main_box["y"] + main_box["height"] / 2)) <= 8
+        if viewport["width"] < 960:
+            row_box = owner_row.bounding_box()
+            for key in ("x", "y", "width", "height"):
+                assert abs(button_box[key] - row_box[key]) <= SUBPIXEL, key
+        else:
+            assert button_box["x"] >= main_box["x"] + main_box["width"] - SUBPIXEL
+            assert abs(button_box["y"] + button_box["height"] / 2
+                       - (main_box["y"] + main_box["height"] / 2)) <= 8
         # The picker lives in the dialog, inside the viewport and with 44px controls.
         _open_add_dialog(page, frig)
         for selector in (frig.person, frig.dialog + " " + _ADD_BUTTON):

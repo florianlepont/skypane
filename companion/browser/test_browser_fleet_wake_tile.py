@@ -21,6 +21,7 @@ _SETTLED = animation_settle.SETTLED
 BAR = "[data-dirty-bar]"
 SECONDS = "input[name='wake_interval_s']"
 MINUTES = "#wake-interval-m"
+MENU = "[data-minutes-menu]"
 TILE = ".fleet-tile:has(#wake-interval-m)"
 
 
@@ -50,7 +51,7 @@ def _open(new_context, server, viewport, lang, stored_s=600):
     _login(page, server.base_url())
     page.goto(server.base_url() + "/fleet?tab=settings&frame=" + seed.live_id)
     page.wait_for_function(_SETTLED, timeout=15000)
-    page.locator(MINUTES).wait_for(state="visible")
+    page.locator(TILE).wait_for(state="visible")
     return context, page
 
 
@@ -84,8 +85,10 @@ def test_the_settings_tiles_fit_and_the_interval_tile_has_more_room(
             "document.querySelector('#fleet-section-state .fleet-tile')).paddingTop)")
         # The Console's one-line rows pad the interval row like a state row.
         assert pad >= state_pad, (pad, state_pad)
-        # The Console has no preset strip: the stepper and the field are enough.
-        controls = ["[data-minutes-step='-1']", "[data-minutes-step='1']", MINUTES]
+        # The Console has no preset strip: the stepper and the field are enough, and a phone
+        # shows the native list of intervals in their place.
+        controls = (["[data-minutes-step='-1']", "[data-minutes-step='1']", MINUTES]
+                    if viewport["width"] >= 960 else [MENU])
         assert page.locator("[data-minutes-preset]").count() == 0
         for control in controls:
             box = page.locator(control).bounding_box()
@@ -144,15 +147,15 @@ def test_a_typed_number_of_minutes_saves_as_seconds(new_context, app_server_in_p
 def test_the_default_tag_follows_the_default_interval(
         new_context, app_server_in_process, monkeypatch):
     monkeypatch.setenv("SKYPANE_SLEEP_S", "900")
-    # The Console row, on a phone too, shows the stepper alone (no value text, no Default tag, no
+    # The Console row, on a phone too, shows its control alone (no value text, no Default tag, no
     # cost sentence): the tag stays hidden whatever the minutes.
     context, page = _open(new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, "en")
     try:
         tag = page.locator(TILE + " [data-minutes-tag]")
         assert tag.is_hidden()
-        page.locator(MINUTES).fill("15")
+        page.locator(MENU).select_option("15")
         assert tag.is_hidden()
-        page.locator("[data-minutes-step='1']").click()
+        page.locator(MENU).select_option("30")
         assert tag.is_hidden()
         assert "Default: 15 min." not in page.locator(TILE).inner_text()
     finally:
@@ -206,13 +209,17 @@ def _login_no_script(page, server):
         scripted.close()
 
 
-def test_a_phone_draws_no_choice_chips_and_the_stepper_sets_the_minutes(
-        new_context, app_server_in_process):
+def test_a_phone_sets_the_minutes_from_its_native_list(new_context, app_server_in_process):
     context, page = _open(new_context, app_server_in_process, VIEWPORT_MIN_SUPPORTED, "en")
     try:
         minutes, seconds = page.locator(MINUTES), page.locator(SECONDS)
+        menu = page.locator(MENU)
         assert page.locator("[data-minutes-preset]").count() == 0
-        page.locator("[data-minutes-step='1']").click()
-        assert minutes.input_value() == "11" and seconds.input_value() == "660"
+        assert menu.is_visible() and page.locator(TILE + " .fleet-stepper").is_hidden()
+        assert menu.input_value() == "10"
+        assert [o.strip() for o in menu.locator("option").all_inner_texts()] == [
+            "1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "60 min"]
+        menu.select_option("15")
+        assert minutes.input_value() == "15" and seconds.input_value() == "900"
     finally:
         context.close()

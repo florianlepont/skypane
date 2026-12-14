@@ -300,6 +300,10 @@ def test_the_icons_add_nothing_to_the_accessibility_tree(new_context, rig, which
             for section in (".fleet-block--access", ".fleet-block--diag"):
                 snapshots[(name, section)] = page.locator(section).aria_snapshot()
     for section in (".fleet-block--access", ".fleet-block--diag"):
+        if section == ".fleet-block--diag" and snapshots[("phone", section)] == "":
+            # A phone leaves out a Diagnostics block that has nothing to report.
+            assert "Not reported by this firmware" in snapshots[("wide", section)]
+            continue
         assert snapshots[("wide", section)] == snapshots[("phone", section)], section
 
 

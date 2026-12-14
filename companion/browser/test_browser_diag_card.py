@@ -71,7 +71,8 @@ def _open(new_context, server, viewport, lang="en", theme="light"):
     page = context.new_page()
     _login(page, server.base_url())
     page.goto(server.url(ROUTE.format(frame=server.frame_id)))
-    page.locator(BLOCK).wait_for(state="visible")
+    page.locator(BLOCK).wait_for(state="attached")
+    page.locator(".fleet-blocks").wait_for(state="visible")
     _set_ui_theme(page, theme)
     return context, page
 
@@ -192,9 +193,13 @@ def test_a_frame_that_never_reported_says_so_in_a_row_that_fits(
     try:
         where = "not reported %d/%s" % (viewport["width"], lang)
         assert not _assert_no_page_overflow(page, where, viewport["width"])
-        _assert_rows_fit(page, where)
         assert page.locator(BLOCK + " li.row").count() == 1
-        assert sentence in page.locator(BLOCK).inner_text()
+        assert sentence in page.locator(BLOCK).text_content()
+        if viewport["width"] < 960:
+            # A phone leaves out a block that has nothing to report.
+            assert not page.locator(BLOCK).is_visible()
+        else:
+            _assert_rows_fit(page, where)
     finally:
         context.close()
 
@@ -205,9 +210,10 @@ def test_the_block_is_the_last_section_of_the_frame_page(new_context, reported):
         sections = page.evaluate(
             "() => [...document.querySelectorAll('.fleet-blocks > section.fleet-block')]"
             ".map(s => ({id: s.id.replace('fleet-section-', ''), top: s.getBoundingClientRect().top}))")
-        assert [s["id"] for s in sections][:2] == ["ids", "state"]
-        assert [s["id"] for s in sections][-1] == "diagnostics"
-        tops = [s["top"] for s in sections]
-        assert tops == sorted(tops) and len(set(tops)) == len(tops)
+        # On a phone the support sections, Identity then Diagnostics, come after the others.
+        ordered = [s["id"] for s in sorted(sections, key=lambda s: s["top"])]
+        assert ordered[0] == "state"
+        assert ordered[-2:] == ["ids", "diagnostics"]
+        assert len({s["top"] for s in sections}) == len(sections)
     finally:
         context.close()

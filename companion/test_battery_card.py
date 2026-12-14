@@ -275,3 +275,42 @@ def test_the_health_row_keeps_its_always_open_body_and_no_row_chevron(tmp_path, 
     assert len(row.select_one(".health-row__summary").find_all("svg")) == 1, "only the state icon: no chevron"
     assert state_text in row.text()
     assert health_page._battery_verdict("ok", (4000, "x"))[0] == "ok"
+
+
+def _daily_rows(days):
+    """Newest-first daily averages, one per day for the last `days` days before NOW."""
+    from datetime import datetime
+    now = datetime.fromisoformat(NOW)
+    return [{"ts": (now - timedelta(days=day)).isoformat(), "battery_mv": 4100 - day,
+             "reading_count": 3} for day in range(days)]
+
+
+def _chart_block(rows, daily=True):
+    return parse_html(battery_chart.battery_unit_chart(rows, now=NOW, daily=daily))
+
+
+def test_a_long_daily_series_offers_7_and_30_days_and_all_as_hidden_console_markup():
+    doc = _chart_block(_daily_rows(40))
+    group = doc.find_all("div", cls="battery-period")
+    assert len(group) == 1 and "hidden" in group[0].attrs and "data-console-only" in group[0].attrs
+    options = group[0].find_all("button", cls="battery-period__option")
+    assert [o.attrs["data-period"] for o in options] == ["7", "30", "all"]
+    assert [o.attrs["aria-checked"] for o in options] == ["false", "false", "true"]
+    views = doc.find_all("div", cls="battery-chart__period")
+    assert [v.attrs["data-period"] for v in views] == ["7", "30"]
+    assert all("hidden" in v.attrs and "data-console-only" in v.attrs for v in views)
+    points = [len(v.find_all("circle", cls=draw.DRAWING_CHART_HIT_CLASS)) for v in views]
+    assert points == [8, 31], points
+
+
+def test_a_period_is_offered_only_when_it_leaves_out_some_days():
+    doc = _chart_block(_daily_rows(20))
+    options = doc.find_all("button", cls="battery-period__option")
+    assert [o.attrs["data-period"] for o in options] == ["7", "all"]
+    assert _chart_block(_daily_rows(6)).find_all("div", cls="battery-period") == []
+
+
+def test_raw_readings_offer_no_period():
+    doc = _chart_block(_rows([3900 + i for i in range(20)]), daily=False)
+    assert doc.find_all("div", cls="battery-period") == []
+    assert doc.find_all("div", cls="battery-chart__period") == []

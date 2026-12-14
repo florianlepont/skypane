@@ -838,6 +838,22 @@ def test_style_css_carries_b9_b15_and_b7_geometry_rules(served_css):
 
 # --- the wake-interval field ------------------------------------------
 
+def test_the_phone_list_of_wake_intervals_posts_nothing_and_keeps_a_stored_value():
+    """the native list a phone shows in place of the stepper posts nothing, is hidden until a
+    phone sheet shows it, selects the stored minutes, and lists a stored value outside its
+    choices in order"""
+    def menu(rendered):
+        start = rendered.index("<select class=\"fleet-minutes-menu\"")
+        return rendered[start:rendered.index("</select>", start)]
+    common = menu(config_page.wake_interval_group(600))
+    assert " name=" not in common.split(">", 1)[0] and " hidden" in common.split(">", 1)[0]
+    assert re.findall(r'<option value="(\d+)"', common) == ["1", "2", "5", "10", "15", "30", "60"]
+    assert '<option value="10" selected>' in common
+    odd = menu(config_page.wake_interval_group(420))
+    assert re.findall(r'<option value="(\d+)"', odd) == ["1", "2", "5", "7", "10", "15", "30", "60"]
+    assert '<option value="7" selected>' in odd
+
+
 def test_the_wake_interval_field_is_a_labelled_minutes_input_with_its_unit(served_css):
     """the wake-interval minutes field has its own (visually hidden) label, a unit sibling and
     a compact fixed width, with no height declared so the 44px touch-target floor is untouched"""
