@@ -157,3 +157,28 @@ def test_delete_history_leaves_no_deleted_rows_in_the_file(conn, root, frame):
     frame_options.delete_history(conn, root, device_id, ACTOR)
     with open(os.path.join(directory, "history.db"), "rb") as fh:
         assert b"AFR1" not in fh.read()
+
+
+@pytest.mark.parametrize("operation", ["reset_settings", "delete_history"])
+def test_a_row_whose_state_path_names_another_frame_is_refused_and_changes_nothing(
+        conn, root, frame, operation):
+    device_id, _directory = frame
+    owner = fleet_db.add_user(conn, "second@example.test", "user")
+    other_id = fleet_db.add_device(
+        conn, "aa:bb:cc:dd:ee:02", SECRET, HW, owner, token="tok-2", state_path="auto")
+    other_dir = device_dirs.resolve_state_dir(root, device_dirs.state_path_for(other_id))
+    os.makedirs(other_dir, exist_ok=True)
+    _seed_history(other_dir)
+    conn.execute(
+        "UPDATE devices SET state_path = ? WHERE id = ?",
+        (device_dirs.state_path_for(other_id), device_id))
+    conn.commit()
+    before = (_audit(conn), sorted(os.listdir(other_dir)))
+    with pytest.raises(fleet_ops.OpsError):
+        getattr(frame_options, operation)(conn, root, device_id, ACTOR)
+    assert (_audit(conn), sorted(os.listdir(other_dir))) == before
+    h = history_db.connect(other_dir)
+    try:
+        assert h.execute("SELECT COUNT(*) FROM runway_events").fetchone()[0] == 3
+    finally:
+        h.close()

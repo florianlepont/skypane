@@ -9,7 +9,7 @@ import pytest
 
 import fleet_console_support as fx
 import provisioned_fleet as pf
-from companion_app_server import InProcessAppServer
+from companion_app_server import InProcessAppServer, http_request
 from companion import prefs
 from server import fleet_db
 
@@ -130,3 +130,25 @@ def test_submitting_the_page_associates_the_frame_with_the_chosen_person_and_aud
     rows = fx.audit_rows(server.state_dir, "pairing.claim")
     assert rows[-1]["target_id"] == device_id
     assert fx.get(server, cookie, PAIR + fleet.pending)[0] == 404
+
+
+def test_the_pair_post_needs_the_csrf_token_and_a_same_origin_post(rig):
+    server, fleet, cookie = rig
+    path = PAIR + fleet.pending
+    form = {"owner_user_id": str(fleet.admin_id)}
+    # No token: refused before the handler.
+    status, _headers, _body = http_request(
+        server.url(path), "POST", data=("owner_user_id=%s" % fleet.admin_id).encode(),
+        cookie=cookie)
+    assert status == 403
+    # A good token from another origin: refused too.
+    status, _headers, _body = http_request(
+        server.url(path), "POST", data=fx.with_csrf(cookie, form), cookie=cookie,
+        extra_headers={"Origin": "https://evil.example"})
+    assert status == 403
+    conn = fleet_db.connect(server.state_dir)
+    try:
+        assert fleet_db.get_pending(conn, fleet.pending) is not None
+    finally:
+        conn.close()
+    assert fx.audit_rows(server.state_dir, "pairing.claim") == []
