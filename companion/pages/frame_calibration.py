@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Screen window row of a frame's Console page and the dialog that changes it.
+"""The Calibrate the screen row of a frame's Console page and the one dialog behind it.
 
-The row says whether the frame is calibrated (with its four hidden-pixel counts) or
-draws in the visible window of its hardware type, and offers one Change button. The
-dialog holds four number fields (left, top, right, bottom) prefilled with the frame's
-margins, or with its type's window when it has none; saving posts to the routes of
-`companion.console.calibration`. A type that draws on the whole screen gets one
-sentence and no control.
+The row says whether the frame is calibrated (with its four hidden-pixel counts), draws
+in the visible window of its hardware type, or has the calibration screen asked for or
+on it, and offers one button. The dialog always holds the same stage as the calibration
+step of Prepare a frame (`view_html`): the frame schematic, four number fields (left, top,
+right, bottom) prefilled with the frame's margins or its type's window, and the photo
+reader. The rulers are an optional part of it, in the status line at the top: Show the
+rulers while they are not shown, Finish while they are asked for or on the frame. Save,
+Show, Finish and Back to the type's window post to the routes of
+`companion.console.calibration`. A type that draws on
+the whole screen gets one sentence and no control.
 
 Markup only. Security invariants:
 - Every value written into the markup is escaped; the typed values of a refused
@@ -18,22 +22,24 @@ from typing import NamedTuple
 
 from companion import device_scope, i18n, theme_preview
 from companion.ui import modal as ui_modal, time as ui_time
-from companion.ui.base import escape_html as _esc, escaped_message as _t, icon_html
+from companion.ui.base import escape_html as _esc, escaped_message as _t
 from server import device_config, frame_calibration as stored_window, frame_window, hardware
 
-WINDOW_LABEL = i18n.msg("frame_calibration.window", "Screen window")
+WINDOW_LABEL = i18n.msg("frame_calibration.window", "Calibrate the screen")
 CALIBRATED = i18n.msg(
     "frame_calibration.calibrated",
-    "Calibrated: hidden pixels left %d, top %d, right %d, bottom %d.")
+    "Calibrated: left %d, top %d, right %d, bottom %d")
 TYPE_WINDOW = i18n.msg(
-    "frame_calibration.type_window",
-    "Not calibrated: uses the visible window of its frame type.")
+    "frame_calibration.type_window", "Not calibrated: uses its type's window")
 WHOLE_SCREEN = i18n.msg(
     "frame_calibration.whole_screen",
     "This frame type draws on the whole screen: there is no window to calibrate.")
-CHANGE = i18n.msg("frame_calibration.change", "Change…")
-CHANGE_ARIA = i18n.msg("frame_calibration.change_aria", "Change the screen window of %s")
-TITLE = i18n.msg("frame_calibration.title", "Screen window of “%s”")
+RECALIBRATE = i18n.msg("frame_calibration.recalibrate", "Recalibrate…")
+RECALIBRATE_ARIA = i18n.msg(
+    "frame_calibration.recalibrate_aria", "Recalibrate the screen of %s")
+CALIBRATE = i18n.msg("frame_calibration.calibrate", "Calibrate…")
+CALIBRATE_ARIA = i18n.msg("frame_calibration.calibrate_aria", "Calibrate the screen of %s")
+TITLE = i18n.msg("frame_calibration.title", "Calibrate the screen of “%s”")
 SIDE_LABELS = {
     "left": i18n.msg("frame_calibration.left", "Left"),
     "top": i18n.msg("frame_calibration.top", "Top"),
@@ -62,35 +68,16 @@ AUDIT_TYPE_WINDOW = i18n.msg("frame_calibration.audit_type_window", "Type's wind
 AUDIT_VALUES = i18n.msg(
     "frame_calibration.audit_values", "Left %d, top %d, right %d, bottom %d")
 
-SCREEN_LABEL = i18n.msg("frame_calibration.screen", "Calibration screen")
-SCREEN_OFF = i18n.msg(
-    "frame_calibration.screen_off",
-    "Not shown. It shows rulers to read the hidden pixels on each side.")
 SCREEN_REQUESTED = i18n.msg(
     "frame_calibration.screen_requested",
-    "Asked for: the frame shows it at its next wake.")
-SCREEN_SHOWING = i18n.msg("frame_calibration.screen_showing", "On the frame, ends %s.")
-ACTIVE_NOTE = i18n.msg(
-    "frame_calibration.active_note",
-    "Finish puts the normal screen back: the frame shows it within a minute.")
-HELD_NOTE = i18n.msg(
-    "frame_calibration.held_note",
-    "A frame that is switched off, in quiet hours or with an empty battery never gets the "
-    "calibration screen.")
-SHOW = i18n.msg("frame_calibration.show", "Show…")
-SHOW_ARIA = i18n.msg("frame_calibration.show_aria", "Show the calibration screen on %s")
-SHOW_CONFIRM = i18n.msg("frame_calibration.show_confirm", "Show")
+    "Rulers asked for: the frame shows them at its next wake.")
+SCREEN_SHOWING = i18n.msg("frame_calibration.screen_showing", "Rulers on the frame, ends %s.")
+SCREEN_OFF = i18n.msg(
+    "frame_calibration.screen_off",
+    "Rulers not shown. Showing them redraws the frame twice and they end by themselves "
+    "after 30 minutes.")
+SHOW_CONFIRM = i18n.msg("frame_calibration.show_confirm", "Show the rulers")
 FINISH = i18n.msg("frame_calibration.finish", "Finish")
-FINISH_ARIA = i18n.msg("frame_calibration.finish_aria", "Finish the calibration screen on %s")
-SHOW_TITLE = i18n.msg("frame_calibration.show_title", "Show the calibration screen on “%s”?")
-COST = i18n.msg(
-    "frame_calibration.cost",
-    "The frame redraws once to show it and once to come back to its screen.")
-KEPT = i18n.msg(
-    "frame_calibration.kept",
-    "Its settings, history, software and registration do not change.")
-LIMIT = i18n.msg(
-    "frame_calibration.limit", "It ends by itself 30 minutes after the frame shows it.")
 
 PHOTO_LABEL = i18n.msg("frame_calibration.photo", "Read from a photo")
 PHOTO_HINT = i18n.msg(
@@ -172,10 +159,6 @@ class Form(NamedTuple):
 
 def slug(frame_id):
     return frame_id.lower().replace("_", "-")
-
-
-def screen_dialog_id(frame_id):
-    return "dlg-frame-calibration-screen-%s" % slug(frame_id)
 
 
 def dialog_id(frame_id):
@@ -261,6 +244,32 @@ def photo_html(dialog):
             _t(PHOTO_CHOOSE)))
 
 
+def schematic_html():
+    """A decorative picture of the frame: the visible window dashed inside the screen and the
+    four sides named at its edges. It carries no number and is hidden from assistive
+    technology; the labelled fields beside it say everything it shows."""
+    tags = "".join(
+        '<span class="calibration-schematic__tag calibration-schematic__tag--%s">%s</span>' % (
+            side, _t(SIDE_LABELS[side])) for side in SIDES)
+    return (
+        '<div class="calibration-schematic" aria-hidden="true">'
+        '<div class="calibration-schematic__screen"><span class="calibration-schematic__window">'
+        '</span>%s</div></div>' % tags)
+
+
+def view_html(dialog, values, errors, fields_id=""):
+    """What the calibration step of Prepare a frame and the Console dialog both show to
+    take the four counts: the frame schematic over the four number fields in a framed
+    stage, then the photo block that can fill them. One builder, so the two cannot
+    drift; `fields_id` (optional) names the element that holds the fields."""
+    id_attr = ' id="%s"' % _esc(fields_id) if fields_id else ""
+    return (
+        '<div class="calibration-view"><div class="calibration-stage">%s'
+        '<div class="calibration-fields"%s>%s</div></div>%s</div>' % (
+            schematic_html(), id_attr, fields_html(dialog, values, errors),
+            photo_html(dialog)))
+
+
 def _shown_size(width, height):
     """The size the picture is drawn at in the dialog: at most PREVIEW_MAX_WIDTH wide, in
     the picture's own proportions, so the four fields below it stay on screen."""
@@ -310,63 +319,6 @@ def prefill(device):
     return {side: str(value) for side, value in zip(SIDES, margins)}
 
 
-def _status(device):
-    """(state word, sentence) of the row: calibrated, type's window or whole screen."""
-    if not takes_window(device):
-        return "whole", i18n.t(WHOLE_SCREEN)
-    margins = getattr(device, "margins", None)
-    if margins is None:
-        return "type", i18n.t(TYPE_WINDOW)
-    return "calibrated", i18n.t(CALIBRATED) % tuple(margins)
-
-
-def row_html(device, name):
-    """The Screen window row of one frame: a label over its sentence and, for a type
-    that takes a window, the Change button that opens the dialog. "" for a type that
-    is not known."""
-    if profile_of(device) is None:
-        return ""
-    state, sentence = _status(device)
-    button = ""
-    if state != "whole":
-        button = ui_modal.trigger_html(
-            dialog_id(device.id), _t(CHANGE), "fleet-option__button",
-            i18n.t(CHANGE_ARIA) % name)
-    return (
-        '<li class="row fleet-option" data-frame-window="%s"><div class="row__main">'
-        '<span class="row__text"><span class="row__label">%s</span>'
-        '<span class="row__detail">%s</span></span></div>%s</li>' % (
-            state, _t(WINDOW_LABEL), _esc(sentence), button))
-
-
-def _back_to_type_html(device):
-    """The second submit of the dialog's form, which clears the margins; shown only
-    for a frame that has some. It skips the browser's field checks."""
-    if getattr(device, "margins", None) is None:
-        return ""
-    return (
-        '<button type="submit" class="btn btn--secondary" formnovalidate '
-        'formaction="%s">%s</button>' % (
-            _esc(ACTION_PREFIX + device.id + CLEAR_SUFFIX), _t(BACK_TO_TYPE)))
-
-
-def dialog_html(device, name, csrf, form=None):
-    """The Change dialog. `form` is the `Form` of a refused save for this frame: the
-    dialog then opens with the typed values and the messages."""
-    if profile_of(device) is None or not takes_window(device):
-        return ""
-    shown = form if form is not None and form.frame_id == device.id else None
-    values = shown.values if shown else prefill(device)
-    errors = shown.errors if shown else {}
-    dialog = dialog_id(device.id)
-    return ui_modal.dialog_html(
-        dialog, i18n.t(TITLE) % name, ACTION_PREFIX + device.id + SAVE_SUFFIX, csrf,
-        preview_html(device) + fields_html(dialog, values, errors) + photo_html(dialog),
-        i18n.t(SAVE), i18n.t(CANCEL),
-        "/fleet?frame=%s" % device.id, open_=shown is not None, variant="compact",
-        extra_action_html=_back_to_type_html(device))
-
-
 def mode_of(row):
     """The `stored_window.CalibrationMode` a Fleet row carries; off when it carries none."""
     state = getattr(row, "calibration", "") or stored_window.MODE_OFF
@@ -377,67 +329,114 @@ def mode_of(row):
         state, until if state != stored_window.MODE_OFF else None)
 
 
-def _effect_html(text, ok):
-    """One line of a dialog's box of effects: a tick for what is kept, a warning mark for
-    what costs something."""
-    return '<li class="modal__effect modal__effect--%s">%s<span>%s</span></li>' % (
-        "ok" if ok else "warn", icon_html("icon-check" if ok else "icon-warning", size=20),
-        _esc(text))
-
-
-def _screen_detail(mode, now):
-    """The sentences under the row's label: where the screen stands, and while it is
-    asked for or shown what Finish does and which frames never get it."""
-    if mode.state == stored_window.MODE_OFF:
-        return [i18n.t(SCREEN_OFF)]
+def _screen_sentence(mode, now):
+    """Where the calibration screen stands while it is asked for or on the frame; "" when
+    it is not."""
     if mode.state == stored_window.MODE_REQUESTED:
-        head = i18n.t(SCREEN_REQUESTED)
-    else:
+        return i18n.t(SCREEN_REQUESTED)
+    if mode.state == stored_window.MODE_SHOWING:
         remaining = max(0, int(mode.until or 0) - now)
-        head = i18n.t(SCREEN_SHOWING) % ui_time.relative_future_text(remaining)
-    return [head, i18n.t(ACTIVE_NOTE), i18n.t(HELD_NOTE)]
+        return i18n.t(SCREEN_SHOWING) % ui_time.relative_future_text(remaining)
+    return ""
 
 
-def _screen_button(device, name, csrf, active):
-    if not active:
-        return ui_modal.trigger_html(
-            screen_dialog_id(device.id), _t(SHOW), "fleet-option__button",
-            i18n.t(SHOW_ARIA) % name)
-    return (
-        '<form method="post" action="%s" class="fleet-option__form">%s'
-        '<button class="fleet-option__button" aria-label="%s">%s</button></form>' % (
-            _esc(ACTION_PREFIX + device.id + FINISH_SUFFIX), csrf,
-            _esc(i18n.t(FINISH_ARIA) % name), _t(FINISH)))
+def _status(device, mode, now):
+    """(state word, sentence) of the row. The word says calibrated, type's window or whole
+    screen; the sentence says where the calibration screen stands while it is active."""
+    if not takes_window(device):
+        return "whole", i18n.t(WHOLE_SCREEN)
+    margins = getattr(device, "margins", None)
+    word = "type" if margins is None else "calibrated"
+    sentence = _screen_sentence(mode, now)
+    if sentence:
+        return word, sentence
+    if margins is None:
+        return word, i18n.t(TYPE_WINDOW)
+    return word, i18n.t(CALIBRATED) % tuple(margins)
 
 
-def screen_row_html(device, name, mode, csrf, now=None):
-    """The Calibration screen row of one frame: not shown, asked for or on the frame,
-    with the Show button (a dialog) or the Finish button (a form). `mode` is the
-    frame's `stored_window.CalibrationMode`. "" for a type that takes no window."""
-    if profile_of(device) is None or not takes_window(device):
+def row_html(device, name, mode=None, now=None):
+    """The Calibrate the screen row of one frame: a label over its sentence and, for a type
+    that takes a window, the button that opens the dialog. `mode` is the frame's
+    `stored_window.CalibrationMode` (off when omitted). "" for a type that is not known."""
+    if profile_of(device) is None:
         return ""
+    mode = mode if mode is not None else stored_window.CalibrationMode(
+        stored_window.MODE_OFF, None)
     now = int(time.time()) if now is None else now
-    active = mode.state != stored_window.MODE_OFF
-    details = "".join(
-        '<span class="row__detail">%s</span>' % _esc(text) for text in _screen_detail(mode, now))
+    state, sentence = _status(device, mode, now)
+    button = ""
+    attrs = ' data-frame-window="%s"' % state
+    if state != "whole":
+        attrs += ' data-frame-calibration="%s"' % _esc(mode.state)
+        recalibrate = state == "calibrated" and mode.state == stored_window.MODE_OFF
+        button = ui_modal.trigger_html(
+            dialog_id(device.id), _t(RECALIBRATE if recalibrate else CALIBRATE), "fleet-option__button",
+            i18n.t(RECALIBRATE_ARIA if recalibrate else CALIBRATE_ARIA) % name)
     return (
-        '<li class="row fleet-option" data-frame-calibration="%s"><div class="row__main">'
-        '<span class="row__text"><span class="row__label">%s</span>%s</span></div>%s</li>' % (
-            _esc(mode.state), _t(SCREEN_LABEL), details,
-            _screen_button(device, name, csrf, active)))
+        '<li class="row fleet-option"%s><div class="row__main">'
+        '<span class="row__text"><span class="row__label">%s</span>'
+        '<span class="row__detail">%s</span></span></div>%s</li>' % (
+            attrs, _t(WINDOW_LABEL), _esc(sentence), button))
 
 
-def screen_dialog_html(device, name, csrf):
-    """The question that opens before the calibration screen is asked for: what it costs
-    the frame, what stays as it is and when it ends by itself."""
+def _secondary_submit(action, label):
+    """A further submit of the dialog's form that posts elsewhere and skips the browser's
+    field checks."""
+    return (
+        '<button type="submit" class="btn btn--secondary" formnovalidate '
+        'formaction="%s">%s</button>' % (_esc(action), _t(label)))
+
+
+def _extra_actions_html(*buttons):
+    """The dialog's further submits in a row of their own under the main pair; "" when
+    there are none."""
+    buttons = "".join(buttons)
+    return '<div class="calibration-extra">%s</div>' % buttons if buttons else ""
+
+
+def _back_to_type_html(device):
+    """The submit that clears the margins; "" for a frame that has none."""
+    if getattr(device, "margins", None) is None:
+        return ""
+    return _secondary_submit(ACTION_PREFIX + device.id + CLEAR_SUFFIX, BACK_TO_TYPE)
+
+
+def _banner_html(device, mode, now):
+    """The status line over the stage and the button that goes with it. Rulers not shown:
+    the line says what showing them costs and the button asks for them. Rulers asked for or
+    on the frame: the line says where they stand and the button ends them. Both buttons
+    post without the browser's field checks and do not save the numbers."""
+    if mode.state == stored_window.MODE_OFF:
+        sentence, waiting = i18n.t(SCREEN_OFF), ""
+        button = _secondary_submit(ACTION_PREFIX + device.id + START_SUFFIX, SHOW_CONFIRM)
+    else:
+        sentence = _screen_sentence(mode, now)
+        waiting = " data-waiting" if mode.state == stored_window.MODE_REQUESTED else ""
+        button = _secondary_submit(ACTION_PREFIX + device.id + FINISH_SUFFIX, FINISH)
+    return (
+        '<div class="calibration-banner"><p class="text-label calibration-status" '
+        'role="status"%s>%s</p>%s</div>' % (waiting, _esc(sentence), button))
+
+
+def dialog_html(device, name, csrf, form=None, mode=None, now=None):
+    """The one calibration dialog: the status line with the rulers button, the stage with
+    its four fields and the photo block, over a sample of the window. `mode` is the frame's
+    calibration mode (off when omitted). `form` is the `Form` of a refused save for this
+    frame: the dialog then opens with the typed values and the messages."""
     if profile_of(device) is None or not takes_window(device):
         return ""
-    dialog = screen_dialog_id(device.id)
-    effects = (
-        (COST, False), (HELD_NOTE, False), (KEPT, True), (LIMIT, True))
+    mode = mode if mode is not None else stored_window.CalibrationMode(
+        stored_window.MODE_OFF, None)
+    now = int(time.time()) if now is None else now
+    shown = form if form is not None and form.frame_id == device.id else None
+    values = shown.values if shown else prefill(device)
+    errors = shown.errors if shown else {}
+    dialog = dialog_id(device.id)
     return ui_modal.dialog_html(
-        dialog, i18n.t(SHOW_TITLE) % name, ACTION_PREFIX + device.id + START_SUFFIX, csrf,
-        '<ul class="modal__effects">%s</ul>' % "".join(
-            _effect_html(i18n.t(message), ok) for message, ok in effects),
-        i18n.t(SHOW_CONFIRM), i18n.t(CANCEL), "/fleet?frame=%s" % device.id,
-        secondary_dismiss=True)
+        dialog, i18n.t(TITLE) % name, ACTION_PREFIX + device.id + SAVE_SUFFIX, csrf,
+        _banner_html(device, mode, now) + view_html(dialog, values, errors)
+        + preview_html(device),
+        i18n.t(SAVE), i18n.t(CANCEL), "/fleet?frame=%s" % device.id,
+        open_=shown is not None, variant="compact",
+        extra_action_html=_extra_actions_html(_back_to_type_html(device)))

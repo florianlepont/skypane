@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Real-browser checks of the Screen window row and its dialog on a frame's Console page: an
-administrator types the four hidden-pixel counts and saves, a refused save reopens the dialog
-with what was typed and each message by its field, and the row and dialog keep the flat
+"""Real-browser checks of the Calibrate the screen row and its one dialog on a frame's Console
+page: an administrator types the four hidden-pixel counts and saves (with the rulers off or
+asked for), a refused save reopens the dialog with what was typed and each message by its
+field, Show the rulers and Finish turn the row's state, and the row and dialog keep the flat
 Console look at desktop widths, in French, and under a coarse pointer."""
 import time
 
@@ -9,7 +10,7 @@ import pytest
 
 import fleet_console_support as fx
 from companion.browser.test_browser_console_calibration_helpers import (
-    DIALOG_BOXES, LANGS, REFUSED, SCREEN_ROW, SIDES, TYPE_WINDOW, TYPED, VIEWPORTS, WALL_MAC, WIDE,
+    DIALOG_BOXES, LANGS, REFUSED, SIDES, TYPE_WINDOW, TYPED, VIEWPORTS, WALL_MAC, WIDE,
     WINDOW_ROW, calibration_rig, dialog_id as _dialog_id, fill as _fill,
     frame_path as _frame_path, open_dialog as _open_dialog, stored as _stored,
     field_values as _values)
@@ -37,7 +38,7 @@ def test_saving_four_numbers_in_the_dialog_updates_the_row_and_the_stored_window
         _open_dialog(page, wall)
         assert _values(page, wall) == TYPE_WINDOW
         _fill(page, wall, TYPED)
-        page.locator("#%s button[type=submit]" % _dialog_id(wall)).first.click()
+        page.locator("#%s button[type=submit]:not([formaction])" % _dialog_id(wall)).first.click()
         page.wait_for_url("**/fleet?frame=" + wall + "*")
         row = page.locator("li[data-frame-window]")
         assert row.get_attribute("data-frame-window") == "calibrated"
@@ -54,7 +55,7 @@ def test_a_refused_save_reopens_the_dialog_with_the_typed_values_and_the_message
     with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
         _open_dialog(page, wall)
         _fill(page, wall, REFUSED)
-        page.locator("#%s button[type=submit]" % dialog_id).first.click()
+        page.locator("#%s button[type=submit]:not([formaction])" % dialog_id).first.click()
         page.locator("#%s-window-error" % dialog_id).wait_for(state="visible")
         dialog = page.locator("#" + dialog_id)
         assert dialog.evaluate("d => d.open")
@@ -136,7 +137,7 @@ def test_the_dialog_fields_are_control_height_with_the_strong_edge_and_nothing_o
         _open_dialog(page, wall)
         boxes = page.evaluate(DIALOG_BOXES, _dialog_id(wall))
         edge = _strong_edge(page)
-        back = page.locator("#%s button[formaction]" % _dialog_id(wall)).count()
+        extra = page.locator("#%s button[formaction]" % _dialog_id(wall)).count()
     where = (viewport["width"], lang, calibrated, boxes)
     assert [f["label"] for f in boxes["fields"]] == [
         {"en": ["Left", "Top", "Right", "Bottom"],
@@ -148,7 +149,8 @@ def test_the_dialog_fields_are_control_height_with_the_strong_edge_and_nothing_o
     assert boxes["scrollWidth"] <= boxes["clientWidth"] + 1, where
     assert not boxes["stray"], where
     assert boxes["scrolls"] or not boxes["tall"], where
-    assert back == (1 if calibrated else 0), where
+    # Show the rulers always; Back to the type's window only for a calibrated frame.
+    assert extra == (2 if calibrated else 1), where
 
 
 def test_a_refusal_in_french_fits_the_dialog(new_context, rig):
@@ -156,7 +158,7 @@ def test_a_refusal_in_french_fits_the_dialog(new_context, rig):
     with console_page(new_context, rig.server, _frame_path(wall), WIDE, lang="fr") as page:
         _open_dialog(page, wall)
         _fill(page, wall, REFUSED)
-        page.locator("#%s button[type=submit]" % _dialog_id(wall)).first.click()
+        page.locator("#%s button[type=submit]:not([formaction])" % _dialog_id(wall)).first.click()
         page.locator("#%s-window-error" % _dialog_id(wall)).wait_for(state="visible")
         boxes = page.evaluate(DIALOG_BOXES, _dialog_id(wall))
         assert page.locator("#%s-window-error" % _dialog_id(wall)).inner_text().strip()
@@ -195,21 +197,16 @@ def test_touch_keeps_a_44px_hit_area_on_every_control_of_the_row_and_dialog(
         assert_touch_target(
             page, page.locator("#%s button[type=submit]:not([formaction])" % dialog_id),
             stacked=True)
-        if calibrated:
-            assert_touch_target(
-                page, page.locator("#%s button[formaction]" % dialog_id), stacked=True)
+        for button in page.locator("#%s button[formaction]" % dialog_id).all():
+            assert_touch_target(page, button, stacked=True)
 
 
-# --- the calibration screen row and dialog ----------------------------------------------------
+# --- the rulers: the row's states and the dialog's Show and Finish ----------------------------
 
 PHONE = {"width": 390, "height": 844}
 SHORT = {"width": 1000, "height": 800}
-STANDARD_DIALOG_STRAY = {"form#.", "header#.modal__head"}
 SCREEN_STATES = ("off", "requested", "showing")
-
-
-def _screen_dialog_id(frame_id):
-    return "dlg-frame-calibration-screen-" + frame_id.lower().replace("_", "-")
+ROW_BUTTON = {"en": "Calibrate…", "fr": "Calibrer…"}
 
 
 def _screen_state(server, state):
@@ -234,61 +231,95 @@ def _mode(server):
         conn.close()
 
 
+def _banner_button(page, dialog_id):
+    return page.locator("#%s .calibration-banner button" % dialog_id)
+
+
 @pytest.mark.parametrize("state", SCREEN_STATES)
 @pytest.mark.parametrize("lang", LANGS)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_calibration_screen_row_keeps_the_row_look_in_every_state(
+def test_the_row_keeps_the_row_look_in_every_state_of_the_rulers(
         new_context, rig, viewport, lang, state):
     wall = rig.seed.wall_id
     _screen_state(rig.server, state)
     with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
-        assert page.locator(SCREEN_ROW).get_attribute("data-frame-calibration") == state
-        boxes = page.evaluate(_ROW_BOXES, SCREEN_ROW)
+        assert page.locator(WINDOW_ROW).count() == 1
+        assert page.locator(WINDOW_ROW).get_attribute("data-frame-calibration") == state
+        boxes = page.evaluate(_ROW_BOXES, WINDOW_ROW)
         assert not _assert_no_page_overflow(page, "frame-calibration/%s" % lang, viewport["width"])
     _assert_row_look(boxes, (viewport["width"], lang, state, boxes))
-    assert boxes["buttonText"] == {
-        "off": {"en": "Show…", "fr": "Afficher…"}, "requested": {"en": "Finish", "fr": "Terminer"},
-        "showing": {"en": "Finish", "fr": "Terminer"}}[state][lang]
+    assert boxes["buttonText"] == ROW_BUTTON[lang]
 
 
 @pytest.mark.parametrize("lang", LANGS)
 @pytest.mark.parametrize("viewport", VIEWPORTS)
-def test_the_show_dialog_fits_and_asking_for_the_screen_turns_the_row_into_finish(
+def test_show_the_rulers_and_finish_turn_the_row_and_the_dialog_without_the_numbers(
         new_context, rig, viewport, lang):
     wall = rig.seed.wall_id
-    dialog_id = _screen_dialog_id(wall)
+    dialog_id = _dialog_id(wall)
+    show = {"en": "Show the rulers", "fr": "Afficher les règles"}[lang]
+    finish = {"en": "Finish", "fr": "Terminer"}[lang]
     with console_page(new_context, rig.server, _frame_path(wall), viewport, lang=lang) as page:
-        page.locator("%s a[data-modal-open]" % SCREEN_ROW).click()
-        page.locator("#" + dialog_id).wait_for(state="visible")
+        _open_dialog(page, wall)
+        assert _banner_button(page, dialog_id).inner_text().strip() == show
         boxes = page.evaluate(DIALOG_BOXES, dialog_id)
-        lines = page.locator("#%s .modal__effect" % dialog_id).count()
-        page.locator("#%s button[type=submit]" % dialog_id).first.click()
+        # Show does not need valid numbers and does not store them.
+        _fill(page, wall, {side: "" for side in SIDES})
+        _banner_button(page, dialog_id).click()
         page.wait_for_url("**/fleet?frame=" + wall + "*")
-        assert page.locator(SCREEN_ROW).get_attribute("data-frame-calibration") == "requested"
-        page.locator("%s form button" % SCREEN_ROW).click()
+        assert page.locator(WINDOW_ROW).get_attribute("data-frame-calibration") == "requested"
+        assert _mode(rig.server) == "requested"
+        _open_dialog(page, wall)
+        assert _banner_button(page, dialog_id).inner_text().strip() == finish
+        assert _values(page, wall) == TYPE_WINDOW
+        _banner_button(page, dialog_id).click()
         page.wait_for_url("**/fleet?frame=" + wall + "*")
-        assert page.locator(SCREEN_ROW).get_attribute("data-frame-calibration") == "off"
-    # The standard confirmation dialog's form and header are 8px wider inside than their box,
-    # as on the reset dialog next to it; none of this dialog's own content may stray.
-    assert set(boxes["stray"]) <= STANDARD_DIALOG_STRAY, boxes
+        assert page.locator(WINDOW_ROW).get_attribute("data-frame-calibration") == "off"
+    assert not boxes["stray"], boxes
     assert boxes["scrollWidth"] <= boxes["clientWidth"] + 1, boxes
     assert boxes["scrolls"] or not boxes["tall"], boxes
-    assert lines == 4
-    assert _mode(rig.server) == "off"
+    assert _mode(rig.server) == "off" and _stored(rig.server) is None
 
 
-def test_the_screen_buttons_keep_a_44px_hit_area_under_touch(new_context, rig):
+def test_saving_with_the_rulers_on_stores_the_numbers_and_ends_the_screen_row_state(
+        new_context, rig):
     wall = rig.seed.wall_id
-    with console_page(new_context, rig.server, _frame_path(wall), WIDE, coarse=True) as page:
-        assert_touch_target(page, page.locator("%s a[data-modal-open]" % SCREEN_ROW), stacked=True)
-        page.locator("%s a[data-modal-open]" % SCREEN_ROW).click()
-        dialog_id = _screen_dialog_id(wall)
-        page.locator("#" + dialog_id).wait_for(state="visible")
-        assert_touch_target(
-            page, page.locator("#%s button[type=submit]" % dialog_id), stacked=True)
     _screen_state(rig.server, "requested")
-    with console_page(new_context, rig.server, _frame_path(wall), WIDE, coarse=True) as page:
-        assert_touch_target(page, page.locator("%s form button" % SCREEN_ROW), stacked=True)
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        _open_dialog(page, wall)
+        _fill(page, wall, TYPED)
+        page.locator("#%s button[type=submit]:not([formaction])" % _dialog_id(wall)).first.click()
+        page.wait_for_url("**/fleet?frame=" + wall + "*")
+        assert page.locator(WINDOW_ROW).get_attribute("data-frame-window") == "calibrated"
+        assert page.locator(WINDOW_ROW + " a[data-modal-open]").first.inner_text().strip() == (
+            "Calibrate…")
+    assert _stored(rig.server) == frame_window.Margins(40, 20, 44, 6)
+
+
+def test_a_calibrated_frame_offers_recalibrate_and_opens_on_its_saved_values(new_context, rig):
+    wall = rig.seed.wall_id
+    _calibrate(rig.server, frame_window.Margins(40, 20, 44, 6))
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE) as page:
+        assert page.locator(WINDOW_ROW + " a[data-modal-open]").inner_text().strip() == (
+            "Recalibrate…")
+        _open_dialog(page, wall)
+        assert _values(page, wall) == TYPED
+    with console_page(new_context, rig.server, _frame_path(wall), WIDE, lang="fr") as page:
+        assert page.locator(WINDOW_ROW + " a[data-modal-open]").inner_text().strip() == (
+            "Recalibrer…")
+
+
+def test_the_buttons_keep_a_44px_hit_area_under_touch_in_every_state_of_the_rulers(
+        new_context, rig):
+    wall = rig.seed.wall_id
+    for state in ("off", "requested"):
+        _screen_state(rig.server, state)
+        with console_page(new_context, rig.server, _frame_path(wall), WIDE, coarse=True) as page:
+            assert_touch_target(
+                page, page.locator("%s a[data-modal-open]" % WINDOW_ROW), stacked=True)
+            _open_dialog(page, wall)
+            assert_touch_target(
+                page, _banner_button(page, _dialog_id(wall)), stacked=True)
 
 
 @pytest.mark.parametrize("viewport", (WIDE, SHORT, PHONE), ids=("1440", "1000x800", "390"))

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Shared pieces of the Screen window browser tests: the Console fleet plus one 7.3 inch frame
+"""Shared pieces of the calibration browser tests: the Console fleet plus one 7.3 inch frame
 that takes a window, and the small helpers that open the frame's page dialog, fill and read
 its four fields and read what is stored."""
 import pytest
@@ -39,7 +39,6 @@ def calibration_rig(server):
 
 
 WINDOW_ROW = "li[data-frame-window]"
-SCREEN_ROW = "li[data-frame-calibration]"
 
 
 def frame_path(frame_id):

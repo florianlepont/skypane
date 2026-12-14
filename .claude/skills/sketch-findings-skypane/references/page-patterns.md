@@ -359,13 +359,17 @@ Pause, Stop promotion, the Critical and Paused chips and every button colour exa
   Console it is the first row of the Tools section, a secondary button with no dialog.
 - **Tools section** (named Frame before; `pages/fleet_options.py`, after Access, one group of rows, every frame): key,
   one short description and a secondary button per row (30px in the Console, 76px wide at least,
-  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Change Wi-Fi, Screen
-  window, Label (Print…), Reset settings ("Reset…", puts the wake interval, the image refresh and the LED back to
+  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Change Wi-Fi, Calibrate
+  the screen (one row for the frame's screen window and its calibration screen: "Calibrate…", or "Recalibrate…" once the
+  frame has margins; its sentence says not calibrated, calibrated with the four counts, or where the rulers stand; the
+  one dialog always holds the Prepare a frame calibration view, the frame schematic, the four fields and the photo block
+  from `pages/frame_calibration.view_html`, under a status line with a secondary "Show the rulers" or "Finish" and over
+  a primary Save, with Back to the type's window as a row of its own), Label (Print…), Reset settings ("Reset…", puts the wake interval, the image refresh and the LED back to
   their defaults; a primary confirm), Unpair ("Unpair…", parks the frame as a retired row that keeps its data and
   can be re-activated from its Retired page; a red confirm), Delete history ("Delete…", erases the flights seen,
   the battery and the collection for good, no archive copy; a red confirm), Factory reset ("Factory reset…", a
-  warning dialog whose red button "Continue with the USB cable" is a link to `/fleet/reset#type=…&address=…`). Each dialog is the
-  compact Reassign pattern: the title is the question, no sentence, a bordered effects box (a
+  warning dialog whose red button "Continue with the USB cable" is a link to `/fleet/reset#type=…&address=…`). Each dialog but the
+  calibration one is the compact Reassign pattern: the title is the question, no sentence, a bordered effects box (a
   warning mark for what is lost, a tick for what is kept), 30px right-aligned buttons, the safe
   button first in focus when the confirm is red. Every row is a link to its dialog (a hash), so
   the page works without script.
