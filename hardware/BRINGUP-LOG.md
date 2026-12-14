@@ -2161,3 +2161,31 @@ The wall frame is an EE02 13.3-inch board. The owner promoted `fw-v1.2.6` on
   only contacts the server at its next scheduled wake.
 - The exact reason word and delay of the display failure on the EE04 (the
   owner reported only that it works).
+
+## Per-frame screen calibration (2026-12-14)
+
+Run on the second 7.3-inch EE04 frame behind its mat; the 13.3-inch wall frame
+was not calibrated and did not change. The owner did the steps in front of the
+frame; numbers and observations only, no photo is kept in the repository.
+
+| Step | Result |
+|------|--------|
+| Deploy | by the owner, workflow run on `f992b2cd` (success, about 11:37 UTC) |
+| Calibration screen on the frame | shown at the frame's next wake |
+| Reference reading typed from close up | left 48, top 30, right 50, bottom 2 (the type's own default) |
+| Four numbers saved | accepted; the row then stands for the type's window since the numbers match |
+| Rulers after Save | **deviation:** stayed on the frame; ended by Finish and gone from the screen at the next wake (fixed afterwards: Save now ends them) |
+| "Show the rulers" in the dialog | **deviation:** closed the dialog (fixed afterwards: it stays open) |
+| Back to the type's window | done; the 13.3-inch frame did not move |
+| Photo reader, 10 photos taken that day | read 1, refused 9 at the first release (full table in the photo protocol); verdict: fail |
+| Photo reader after the fixes (turned picture, three or fewer readable sides shown, hidden-mark guard at 70%) | 11 images tried offline: 9 read; left, top and right within 5 px of the typed reference, bottom wrong on 3 of 5 reads and flagged To check each time |
+| Photo reader on the frame after the last deploy (`01f3b8d`, 2026-12-14 about 21:16 UTC) | the owner tested it and reported that everything is good ("tout est bon"); no numbers were given |
+
+### Not verified
+
+- The battery-empty status screen on glass (browser tests stand for it).
+- The preparation step on hardware (browser tests stand for it).
+- The final count of frames in service after the last deploy.
+- The reader on other frames, other lighting, or photos with the bottom margin
+  larger than a few pixels: the bottom side is the weak one when almost nothing
+  of the screen is hidden.
