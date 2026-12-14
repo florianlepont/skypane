@@ -318,7 +318,7 @@ def test_french_rendering_uses_the_console_terms(fleet):
                  "Code affich\u00e9 il y a 20\u00a0min",
                  "Tous les cadres (4)", "En service", "Retirés", "Outils",
                  "Laisser retiré", "Réinitialiser les paramètres",
-                 "Supprimer l’historique", "Réglages d’usine…", "Désappairer…", "Renommer Kitchen",
+                 "Supprimer l’historique", "Réglages d’usine…", "Dissocier…", "Renommer Kitchen",
                  "Retiré le ", fx.MAC_PENDING, fx.MAC_RETIRED):
         assert term in page, term
     assert "Pair frame" not in page and "Code shown" not in page

@@ -166,8 +166,8 @@ def test_the_version_history_and_summary_are_in_french(new_context, app_server_i
         assert page.locator(".update-cta h2").text_content().strip() == "Mise à jour disponible"
         chips = page.locator(".update-item .banner__pill").all_inner_texts()
         # Both releases share one publication time: the one that sorts first is the newest.
-        assert "En cours" in [chip.strip() for chip in chips]
-        assert set(chip.strip() for chip in chips) <= {"En cours", "Plus récente"}
+        assert "Sur le cadre" in [chip.strip() for chip in chips]
+        assert set(chip.strip() for chip in chips) <= {"Sur le cadre", "Plus récente"}
         assert page.locator(".update-cta form button").inner_text() == "Installer fw-v1.1.0"
     finally:
         context.close()
