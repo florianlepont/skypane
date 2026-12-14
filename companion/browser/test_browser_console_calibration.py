@@ -292,8 +292,10 @@ def test_saving_with_the_rulers_on_stores_the_numbers_and_ends_the_screen_row_st
         page.wait_for_url("**/fleet?frame=" + wall + "*")
         assert page.locator(WINDOW_ROW).get_attribute("data-frame-window") == "calibrated"
         assert page.locator(WINDOW_ROW + " a[data-modal-open]").first.inner_text().strip() == (
-            "Calibrate…")
+            "Recalibrate…")
+        assert page.locator(WINDOW_ROW).get_attribute("data-frame-calibration") == "off"
     assert _stored(rig.server) == frame_window.Margins(40, 20, 44, 6)
+    assert _mode(rig.server) == "off"
 
 
 def test_a_calibrated_frame_offers_recalibrate_and_opens_on_its_saved_values(new_context, rig):
