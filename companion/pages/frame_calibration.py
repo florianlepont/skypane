@@ -85,13 +85,14 @@ PHOTO_HINT = i18n.msg(
     "Take the photo square on with the whole screen in view. It stays on this device and is "
     "never sent.")
 PHOTO_CHOOSE = i18n.msg("frame_calibration.photo_choose", "Choose a photo…")
+PHOTO_TITLE_READ = i18n.msg("frame_calibration.photo_title_read", "Filled in from the photo")
+PHOTO_TITLE_REFUSED = i18n.msg("frame_calibration.photo_title_refused", "Photo not read")
 PHOTO_PROPOSED = i18n.msg(
     "frame_calibration.photo_proposed",
-    "Proposed reading from the photo, an aid only: check each number against the rulers "
-    "before saving.")
+    "Check each number against the rulers before saving.")
 PHOTO_CHECK_SIDE = i18n.msg(
     "frame_calibration.photo_check_side",
-    "Check this one on the rulers: the photo was hard to read on this side.")
+    "To check")
 PHOTO_MARKS = i18n.msg(
     "frame_calibration.photo_marks",
     "The four square marks were not found: show the calibration screen and photograph the "
@@ -120,6 +121,8 @@ PHOTO_MESSAGES = (
     ("data-msg-unreadable", PHOTO_UNREADABLE),
     ("data-msg-format", PHOTO_FORMAT),
     ("data-msg-failed", PHOTO_FAILED),
+    ("data-msg-title-read", PHOTO_TITLE_READ),
+    ("data-msg-title-refused", PHOTO_TITLE_REFUSED),
 )
 # The kinds of photo the file chooser offers; the reader decodes only these.
 PHOTO_ACCEPT = "image/jpeg,image/png"
@@ -222,6 +225,8 @@ def photo_html(dialog):
     photo; the messages the reader shows are data attributes in the page's language."""
     messages = "".join(
         ' %s="%s"' % (attribute, _esc(i18n.t(message))) for attribute, message in PHOTO_MESSAGES)
+    messages += "".join(
+        ' data-side-%s="%s"' % (side, _esc(i18n.t(SIDE_LABELS[side]))) for side in SIDES)
     input_id = "%s-photo" % dialog
     choose_id = "%s-photo-choose" % dialog
     return (
@@ -231,7 +236,7 @@ def photo_html(dialog):
         '<input type="file" id="%s" accept="%s" hidden data-photo-input>'
         '<button type="button" class="btn btn--secondary" id="%s" aria-controls="%s" '
         'data-photo-choose>%s</button>'
-        '<p class="text-label" role="status" data-photo-status hidden></p></div></div>' % (
+        '<div class="photo-result" role="status" data-photo-status hidden></div></div></div>' % (
             PHOTO_BLOCK_ATTR, _esc(dialog), messages, _esc(choose_id), _t(PHOTO_LABEL),
             _t(PHOTO_HINT), _esc(input_id), PHOTO_ACCEPT, _esc(choose_id), _esc(input_id),
             _t(PHOTO_CHOOSE)))

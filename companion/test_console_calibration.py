@@ -529,7 +529,7 @@ def test_a_frame_whose_rulers_are_off_says_so_and_still_has_every_field(rig):
 def test_show_asks_for_the_screen_and_the_row_and_dialog_say_so(rig):
     server, _fleet, cookie, wall = rig
     status, headers, _ = _start(server, cookie, wall)
-    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s#dlg-frame-window-%s" % (wall, wall.replace("_", "-"))
     flashed = _flash_page(server, cookie, headers, wall)
     assert "Calibration screen asked for" in flashed
     assert "Wall frame shows the calibration screen at its next wake." in flashed
@@ -544,6 +544,16 @@ def test_show_asks_for_the_screen_and_the_row_and_dialog_say_so(rig):
     assert _submit_actions(_window_dialog(flashed, wall)) == {
         "Finish": "/fleet/frames/%s/calibration-finish" % wall}
     assert set(_fields(flashed)) == set(GOOD)
+
+
+def test_a_save_ends_the_rulers_and_a_refused_save_keeps_them(rig):
+    server, _fleet, cookie, wall = rig
+    _start(server, cookie, wall)
+    _save(server, cookie, wall, left="999", top="20", right="44", bottom="6")
+    assert _mode(server).state == frame_calibration.MODE_REQUESTED
+    _save(server, cookie, wall, **GOOD)
+    assert _stored(server) == M(40, 20, 44, 6)
+    assert _mode(server).state == frame_calibration.MODE_OFF
 
 
 def test_a_frame_that_fetched_the_screen_shows_the_time_left(rig):
@@ -569,7 +579,7 @@ def test_finish_ends_the_record_and_leaves_the_margins_and_the_audit_alone(rig):
     _start(server, cookie, wall)
     _mark_shown(server)
     status, headers, _ = _finish(server, cookie, wall)
-    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s#dlg-frame-window-%s" % (wall, wall.replace("_", "-"))
     flashed = _flash_page(server, cookie, headers, wall)
     assert "Wall frame goes back to its normal screen within a minute." in flashed
     assert _mode(server).state == frame_calibration.MODE_OFF
@@ -666,7 +676,7 @@ def test_a_held_frame_is_refused_with_the_reason_and_nothing_is_stored(
     before = _fleet_fingerprint(server)
     french = "%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang)
     status, headers, _ = _start(server, french, wall)
-    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s#dlg-frame-window-%s" % (wall, wall.replace("_", "-"))
     cookies = [value.split(";")[0] for key, value in headers.items()
                if key.lower() == "set-cookie" and value.startswith("sp_flash=")]
     page = fx.get(server, french + "; " + cookies[0], "/fleet?frame=%s" % wall)[2]

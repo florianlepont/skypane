@@ -269,11 +269,13 @@ def test_show_the_rulers_and_finish_turn_the_row_and_the_dialog_without_the_numb
         page.wait_for_url("**/fleet?frame=" + wall + "*")
         assert page.locator(WINDOW_ROW).get_attribute("data-frame-calibration") == "requested"
         assert _mode(rig.server) == "requested"
-        _open_dialog(page, wall)
+        # The dialog is still open: the cycle goes on without pressing Calibrate again.
+        assert page.locator("#" + dialog_id).evaluate("d => d.open")
         assert _banner_button(page, dialog_id).inner_text().strip() == finish
         assert _values(page, wall) == TYPE_WINDOW
         _banner_button(page, dialog_id).click()
         page.wait_for_url("**/fleet?frame=" + wall + "*")
+        assert page.locator("#" + dialog_id).evaluate("d => d.open")
         assert page.locator(WINDOW_ROW).get_attribute("data-frame-calibration") == "off"
     assert not boxes["stray"], boxes
     assert boxes["scrollWidth"] <= boxes["clientWidth"] + 1, boxes
@@ -292,8 +294,10 @@ def test_saving_with_the_rulers_on_stores_the_numbers_and_ends_the_screen_row_st
         page.wait_for_url("**/fleet?frame=" + wall + "*")
         assert page.locator(WINDOW_ROW).get_attribute("data-frame-window") == "calibrated"
         assert page.locator(WINDOW_ROW + " a[data-modal-open]").first.inner_text().strip() == (
-            "Calibrate…")
+            "Recalibrate…")
+        assert page.locator(WINDOW_ROW).get_attribute("data-frame-calibration") == "off"
     assert _stored(rig.server) == frame_window.Margins(40, 20, 44, 6)
+    assert _mode(rig.server) == "off"
 
 
 def test_a_calibrated_frame_offers_recalibrate_and_opens_on_its_saved_values(new_context, rig):
