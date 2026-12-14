@@ -378,6 +378,26 @@ def _wake_stepper_html(minutes_value, placeholder, error_attrs):
                 'class="fleet-step"', 'class="fleet-step js-gate"')))
 
 
+# The choices of the list a phone shows in place of the stepper; a stored value
+# outside them is added in its place so the list never misreports it.
+WAKE_INTERVAL_MENU_MINUTES = (1, 2, 5, 10, 15, 30, 60)
+
+
+def _wake_menu_html(minutes):
+    """The phone's native list of wake intervals, out of sight until a phone sheet
+    shows it. It posts nothing: `value-controls.js` copies a choice into the
+    minutes field, the one that posts."""
+    choices = sorted(set(WAKE_INTERVAL_MENU_MINUTES) | ({minutes} if minutes else set()))
+    template = i18n.t(WAKE_INTERVAL_MINUTES_TEXT)
+    options = "".join(
+        '<option value="%d"%s>%s</option>' % (
+            value, " selected" if value == minutes else "",
+            escape_html(template.replace(ui_base.VALUE_CONTROL_TEXT_TOKEN, str(value))))
+        for value in choices)
+    return '<select class="fleet-minutes-menu" data-minutes-menu hidden aria-label="%s">%s</select>' % (
+        escape_html(i18n.t(WAKE_INTERVAL_SECTION_HEADING)), options)
+
+
 def _redraw_hint(redraw_interval_s, wake_interval_s, submitted, view=redraw_period.NO_VIEW):
     """The sentence for the redraw list, written for the period the person
     would see selected (their own rejected submission included)."""
@@ -457,7 +477,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         '<span class="fleet-tile__value"><span data-minutes-readout>%s</span>'
         '<span class="banner__pill fleet-default"%s data-minutes-tag>%s</span></span>'
         '<span class="fleet-tile__meta" id="%s">%s</span>%s</span>'
-        '<span class="fleet-tile__ui">%s'
+        '<span class="fleet-tile__ui">%s%s'
         '<input type="hidden" name="%s" value="%s" data-minutes-seconds>'
         '<span class="fleet-tile__hint" id="wake-interval-hint">%s%s</span>%s</span>'
         "</div>"
@@ -471,7 +491,7 @@ def wake_interval_group(current_wake_interval_s, errors=None, submitted=None, ne
         escape_html(WAKE_INTERVAL_SECTION_CAPTION_ID),
         escape_html(i18n.t(WAKE_INTERVAL_SECTION_CAPTION)),
         console_only.brief_html(console_only.BRIEF_WAKE_INTERVAL),
-        _wake_stepper_html(minutes_value, field_hint, error_attrs),
+        _wake_stepper_html(minutes_value, field_hint, error_attrs), _wake_menu_html(minutes),
         escape_html(WAKE_INTERVAL_FIELD_NAME), escape_html(seconds_value),
         escape_html(i18n.t(WAKE_INTERVAL_HINT)), escape_html(default_hint), error_html,
     )

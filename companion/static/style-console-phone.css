@@ -190,54 +190,6 @@
     min-width: 0;
   }
 
-  /* The Change Wi-Fi row has its icon in the Settings rows' icon column and its text under
-   * their names. */
-  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option {
-    padding-inline-start: var(--space-sm);
-    gap: var(--space-sm);
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main {
-    padding-inline-start: 0;
-  }
-
-  /* A row of the frame page keeps its key in a column a phone can afford and the value takes
-   * the rest. A setting is stacked: its key and short description, then the control under it,
-   * left-aligned, so the description keeps the full width. */
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__text {
-    grid-template-columns: var(--console-key-w) minmax(0, 1fr);
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-xs);
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__text {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__text > .fleet-tile__head,
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__text > .fleet-tile__brief {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control .fleet-tile__ui {
-    justify-content: flex-start;
-    max-width: 100%;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--switch {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile {
-    min-height: var(--console-hit);
-  }
-
   /* A control is a whole 44px target on a phone, not the compact desktop button. */
   .dashboard-shell--console .btn,
   .dashboard-shell--console a.page-header__action,
@@ -260,39 +212,359 @@
     min-width: var(--console-hit);
   }
 
-  /* The last-contact row has room for its two readings only one under the other. */
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile > .fleet-tile__meta:has(.fleet-stats) {
-    flex: 1 1 0;
-    min-width: 0;
+  /* A frame's page reads like a phone's settings list: one row per item, every second row of a
+   * section on the zebra tint, a name in full ink over one muted line, and at the right edge a
+   * value, a switch or a chevron. The State rows lead with a status dot. Identity and
+   * Diagnostics, read for support only, come last. */
+  .dashboard-shell--console .fleet-frame {
+    --frame-muted: color-mix(in srgb, var(--color-text) 70%, transparent);
+    --frame-name-size: 15px;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-ids {
+    order: 1;
+    margin-top: var(--console-section-gap);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-state {
+    margin-top: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks > #fleet-section-diagnostics {
+    order: 2;
+  }
+
+  /* A block that has nothing to report is left out. */
+  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics:has(.diag-row--none) {
+    display: none;
+  }
+
+  .dashboard-shell--console :where(
+    .fleet-frame .fleet-tiles--rows > li:nth-child(even),
+    .fleet-frame .fleet-blocks .group > li:nth-child(even)) {
+    background: var(--console-zebra);
+  }
+
+  /* The Change Wi-Fi row closes the Settings list, so it carries on the list's tint. */
+  .dashboard-shell--console #fleet-section-settings:has(.fleet-tiles--rows > li:last-child:nth-child(odd)) .fleet-wifi-list > li:nth-child(odd),
+  .dashboard-shell--console #fleet-section-settings:has(.fleet-tiles--rows > li:last-child:nth-child(even)) .fleet-wifi-list > li:nth-child(even) {
+    background: var(--console-zebra);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows > li > .fleet-tile,
+  .dashboard-shell--console .fleet-frame :is(.fleet-blocks .group, .fleet-wifi-list) > li.row {
+    box-sizing: border-box;
+    min-height: 52px;
+    padding: 10px var(--space-sm);
+    border: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks .group > li.row > .row__main {
+    padding-inline: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-blocks .group > li.fleet-ids__row {
+    min-height: var(--console-hit);
+    padding-block: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame :is(.fleet-tile__label, .row__label) {
+    font-size: var(--frame-name-size);
+    color: var(--color-text);
+  }
+
+  .dashboard-shell--console .fleet-frame :is(.fleet-tiles--rows .fleet-tile__label, .fleet-option .row__label, .access-person .row__label, .access-add .row__label) {
+    font-weight: var(--weight-semibold);
+  }
+
+  .dashboard-shell--console .fleet-frame :is(.fleet-tile__meta, .fleet-tile__brief, .row__detail) {
+    font-size: var(--console-text-size);
+    color: var(--frame-muted);
     white-space: normal;
   }
 
-  .dashboard-shell--console .fleet-tile__meta .fleet-stats {
-    flex-direction: column;
-    align-items: flex-end;
+  /* A row's chevron: the same small mark wherever a whole row opens something. */
+  .dashboard-shell--console .fleet-frame :is(
+    .fleet-option:has(.fleet-option__button:not(:disabled, .fleet-option__button--cancel)),
+    .access-person:has(> a.row-action[href^="#dlg-reassign"]),
+    .access-add)::after,
+  .dashboard-shell--console .fleet-frame .fleet-tile--control:not(.fleet-tile--debug) .fleet-tile__ui::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-inline: var(--space-xs) var(--space-6);
+    border-top: 2px solid var(--frame-muted);
+    border-right: 2px solid var(--frame-muted);
+    transform: rotate(45deg);
+    pointer-events: none;
   }
 
-  .dashboard-shell--console .fleet-tile__meta .fleet-stat + .fleet-stat::before {
+  /* State: the dot, the name, then the status words in ink and the reading in muted ink under
+   * it; a row with a detail page is a link as a whole, marked by its chevron alone. */
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tiles--rows .fleet-tile {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-areas: "lead label more" "lead value more" "lead meta more";
+    column-gap: var(--space-md);
+    row-gap: 2px;
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state :is(.fleet-tile__text, .fleet-tile__body, .fleet-tile__head) {
+    display: contents;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__icon {
+    grid-area: lead;
+    display: flex;
+    justify-content: center;
+    width: auto;
+    height: auto;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__icon svg {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__icon::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-switch-off);
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile[data-state="ok"] .fleet-tile__icon::before {
+    background: var(--color-status-ok);
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile[data-state="warn"] .fleet-tile__icon::before {
+    background: var(--color-status-warn);
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile[data-state="error"] .fleet-tile__icon::before {
+    background: var(--color-status-error);
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__label {
+    grid-area: label;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile .fleet-tile__value,
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__value {
+    grid-area: value;
+    max-width: none;
+    font-size: var(--console-text-size);
+    color: var(--color-text);
+    text-align: start;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile .fleet-tile__meta,
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile:has(.fleet-tile__meta:not(:empty)):not(:has(.fleet-stats)) .fleet-tile__meta {
+    grid-area: meta;
+    max-width: none;
+    font-size: var(--console-text-size);
+    color: var(--frame-muted);
+    text-align: start;
+    white-space: normal;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta:empty {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile :is(.fleet-tile__value, .fleet-tile__meta)::before {
     content: none;
   }
 
-  /* The row's text shrinks before its Details link is pushed past the screen edge. */
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__text {
-    min-width: 0;
-    flex: 1 1 0;
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta .fleet-stats {
+    flex-flow: row wrap;
+    align-items: baseline;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__more {
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__meta :is(.fleet-stat__k, .fleet-stat__v, .time-value) {
+    font: inherit;
+    color: inherit;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile__more {
+    grid-area: more;
+    display: flex;
+    align-items: center;
+    font-size: 0;
+    color: var(--frame-muted);
+  }
+
+  /* Settings: a row per setting, its value at the right in the native list a phone opens in its
+   * own picker; the stepper, the long caption and the hint are the desktop's. */
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug),
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--switch {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__text {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    min-width: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__text > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__head {
+    gap: var(--space-md);
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__label {
+    margin: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__brief {
+    padding-inline-start: calc(14px + var(--space-md));
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug) :is(.fleet-tile__value, .fleet-tile__meta, .fleet-tile__hint),
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--switch :is(.fleet-tile__meta, .quick-action__state) {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug) .fleet-tile__ui {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    max-width: 45%;
+  }
+
+  .js .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-stepper {
+    display: none;
+  }
+
+  .js .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select) {
+    display: block;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select) {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: var(--console-hit);
+    padding: 0 var(--space-xs);
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    flex: none;
+    width: auto;
+    max-width: 100%;
+    font-size: var(--console-field-touch-size);
+    text-align: end;
+    text-align-last: end;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tile--control .fleet-tile__ui > :is(.fleet-minutes-menu, .fleet-choice-select):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--switch .fleet-tile__switch {
     flex: none;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__head {
-    flex: 0 1 var(--console-key-w);
+  /* Change Wi-Fi, the Tools and the owner's Reassign: the row is the action. Its button is laid
+   * over the whole row with its text kept for assistive technology; the chevron marks it. A
+   * danger action names itself in the error colour. A row whose action is unavailable keeps the
+   * line that says why, and the Cancel the request button stays a button. */
+  .dashboard-shell--console .fleet-frame :is(.fleet-option, .access-person, .access-add) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+  }
+
+  .dashboard-shell--console .fleet-frame :is(.fleet-option, .access-person) > .row__main {
+    flex: 1 1 0;
     min-width: 0;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile {
-    gap: var(--space-sm);
+  .dashboard-shell--console .fleet-frame .fleet-option:has(.fleet-option__button:not(:disabled, .fleet-option__button--cancel)) :is(.fleet-option__form, form) {
+    position: static;
+    margin: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-option .fleet-option__button:not(:disabled, .fleet-option__button--cancel),
+  .dashboard-shell--console .fleet-frame .access-person > a.row-action[href^="#dlg-reassign"] {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 0;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-option .fleet-option__button:not(:disabled, .fleet-option__button--cancel)::after {
+    content: none;
+  }
+
+  .dashboard-shell--console .fleet-frame :is(.fleet-option .fleet-option__button, .access-person > a.row-action):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-option .fleet-option__button:disabled {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-options .fleet-option:has(.fleet-option__button:not(:disabled)) .row__detail {
+    display: none;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-option:has(.fleet-option__button--danger) .row__label {
+    color: var(--color-status-error);
+  }
+
+  .dashboard-shell--console .fleet-frame .access-person .row__label {
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+
+  .dashboard-shell--console .fleet-frame .access-add > .row__main {
+    flex: 1 1 0;
+  }
+
+  /* Diagnostics: the value goes under its name and line, under the text and not under the icon. */
+  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics .row__main {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-shell--console .fleet-frame #fleet-section-diagnostics .row__value {
+    flex: 1 1 100%;
+    max-width: none;
+    padding-inline-start: calc(14px + var(--space-sm));
+    text-align: start;
   }
 
   /* The list says which frame and when it was seen; the owner is the Access section's. */

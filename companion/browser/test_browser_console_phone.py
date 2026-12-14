@@ -92,11 +92,15 @@ _FRAME_ROWS = """() => {
 
 _ANCHORS = "() => [...document.querySelectorAll('.fleet-anchors')].filter(%s).length" % _VISIBLE
 
-_SETTING_LAYOUT = """() => [...document.querySelectorAll('.fleet-tile--control')].filter(%s).map(t => {
-  const brief = t.querySelector('.fleet-tile__brief, .fleet-tile__text').getBoundingClientRect();
-  const ui = t.querySelector('.fleet-tile__ui').getBoundingClientRect();
-  return {briefWidth: brief.width, uiTop: ui.top, briefBottom: brief.bottom, uiLeft: ui.left,
-          boxLeft: t.getBoundingClientRect().left, boxWidth: t.getBoundingClientRect().width};
+_SETTING_LAYOUT = """() => [...document.querySelectorAll('.fleet-tile--control:not(.fleet-tile--debug)')].filter(%s).map(t => {
+  const text = t.querySelector('.fleet-tile__text').getBoundingClientRect();
+  const list = t.querySelector('.fleet-tile__ui select');
+  const box = t.getBoundingClientRect();
+  const shown = e => !!e && e.getClientRects().length > 0;
+  const r = shown(list) ? list.getBoundingClientRect() : null;
+  return {textWidth: text.width, textTop: text.top, textBottom: text.bottom, boxWidth: box.width,
+          boxRight: box.right, listShown: shown(list), stepperShown: shown(t.querySelector('.fleet-stepper')),
+          listLeft: r && r.left, listRight: r && r.right, listTop: r && r.top, listH: r && r.height};
 })""" % _VISIBLE
 
 
@@ -124,15 +128,16 @@ def test_every_phone_frame_row_is_at_least_44px_tall(new_context, rig, theme):
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_a_phone_setting_keeps_the_full_width_for_its_text_and_puts_the_control_under_it(
-        new_context, rig, theme):
+def test_a_phone_setting_is_one_row_with_its_native_list_at_the_right(new_context, rig, theme):
     with console_page(new_context, rig.server, _frame_path(rig), PHONE, theme=theme) as page:
         settings = page.evaluate(_SETTING_LAYOUT)
         assert len(settings) >= 2, settings
         for setting in settings:
-            assert setting["briefWidth"] >= setting["boxWidth"] * 0.8, setting
-            assert setting["uiTop"] >= setting["briefBottom"] - 1, setting
-            assert abs(setting["uiLeft"] - setting["boxLeft"]) <= 40, setting
+            assert setting["listShown"] and not setting["stepperShown"], setting
+            assert setting["textWidth"] >= setting["boxWidth"] * 0.5, setting
+            assert setting["listLeft"] >= setting["boxWidth"] * 0.5, setting
+            assert setting["listTop"] < setting["textBottom"], setting
+            assert setting["listH"] >= ROW_PX - 1, setting
 
 
 _USERS_ROWS = """() => [...document.querySelectorAll('.users-table .users-row')].filter(%s).map(r => {

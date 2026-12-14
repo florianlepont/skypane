@@ -705,6 +705,10 @@
     if (tag) {
       tag.hidden = minutes === null || String(minutes) !== tile.getAttribute("data-minutes-default");
     }
+    var menu = minutesPart(tile, "menu");
+    if (menu && minutes !== null && menu.value !== String(minutes)) {
+      writeValue(menu, String(minutes));
+    }
   }
 
   function syncMinutesTiles() {
@@ -738,6 +742,20 @@
       setMinutes(tile, (isFinite(base) ? base : MINUTES_MIN) + parseInt(button.getAttribute("data-minutes-step"), 10));
     }
   });
+
+  // A choice in the phone's list of intervals becomes the minutes field's value. Caught on the
+  // way down, before the listeners that repaint every tile from its minutes field would put the
+  // list back on the old value.
+  function takeMenuChoice(evt) {
+    var target = evt.target;
+    var tile = target && target.hasAttribute && target.hasAttribute("data-minutes-menu")
+      ? ancestorWith(target, MINUTES_ATTR) : null;
+    if (tile) {
+      setMinutes(tile, parseInt(target.value, 10));
+    }
+  }
+  document.addEventListener("input", takeMenuChoice, true);
+  document.addEventListener("change", takeMenuChoice, true);
 
   // A typed value outside 1 to 60 is brought back into range once the field
   // is left, never while it is being typed.

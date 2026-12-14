@@ -47,7 +47,7 @@ def _open(new_context, server, width, lang, redraw_s=None):
     _login(page, server.base_url())
     page.goto(server.url("/fleet?tab=settings&frame=" + seed.live_id))
     page.wait_for_function(_SETTLED, timeout=15000)
-    page.locator(SELECT).wait_for(state="visible")
+    page.locator(IMAGE_TILE).wait_for(state="visible")
     return context, page
 
 
@@ -72,8 +72,10 @@ def test_the_wake_interval_and_the_image_refresh_are_two_tiles(
             [WAKE_TILE, IMAGE_TILE])
         assert page.locator(WAKE_TILE + " .fleet-tile__label").inner_text().strip() == texts["wake"]
         assert page.locator(IMAGE_TILE + " .fleet-tile__label").inner_text().strip() == texts["image"]
-        # The select is named by the tile's own heading.
-        assert page.get_by_role("spinbutton", name=texts["image"]).count() == 1
+        # The control is named by the tile's own heading: the stepper's field, or on a phone the
+        # native list that stands in for the stepper.
+        role = "spinbutton" if width >= 960 else "combobox"
+        assert page.get_by_role(role, name=texts["image"]).count() == 1
         assert page.locator(IMAGE_TILE + " .fleet-tile__icon svg").count() == 1
         caption = page.locator(IMAGE_TILE + " .fleet-tile__meta").inner_text()
         assert _plain(caption) == texts["image_caption"]
@@ -128,11 +130,12 @@ def test_the_wake_tile_no_longer_holds_the_image_refresh_controls(
     context, page = _open(new_context, app_server_in_process, width, "en")
     try:
         assert page.locator(WAKE_TILE + " label[for='redraw-period']").count() == 0
-        assert page.locator(WAKE_TILE + " select").count() == 0
+        # The phone's own list of wake intervals is the only list in the wake tile.
+        assert page.locator(WAKE_TILE + " select:not([data-minutes-menu])").count() == 0
         # The wake tile keeps its stepper and its range sentence, with no preset shortcuts.
         assert page.locator(WAKE_TILE + " .fleet-stepper").count() == 1
         assert page.locator(WAKE_TILE + " .fleet-presets").count() == 0
-        assert _plain(page.locator(WAKE_TILE + " #wake-interval-hint").inner_text()).startswith(
+        assert _plain(page.locator(WAKE_TILE + " #wake-interval-hint").text_content()).startswith(
             "1 to 60 min")
     finally:
         context.close()

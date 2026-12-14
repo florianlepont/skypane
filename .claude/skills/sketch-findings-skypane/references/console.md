@@ -49,11 +49,18 @@ pages' glass surface and edge (its shape, size, shadow and accent slider are the
 - **Section and group headings** use the sub-heading voice (13px bold uppercase, 0.05em tracking).
 - **Shared with the desktop.** The rules of the Fleet page and a frame's page that do not depend on the width (flat groups,
   tiles drawn as rows, one-line settings) are in a plain `screen` query in `companion/static/style-console.css`, so a phone reads them too;
-  the phone sheet only changes what a phone needs differently: 44px rows and controls, the key column at 8rem, a setting
-  stacked (key and short description, then the stepper under it), the last-contact readings one under the other.
-- **A frame's page** is its six sections stacked (Identity, State, Settings, Access, Frame, Diagnostics) with no anchor
-  strip and no tabs; a section the server names after a save is scrolled to. The choice chips of the wake interval are
-  not drawn, the stepper and its field are enough.
+  the phone sheet only changes what a phone needs differently: 44px rows and controls, the key column at 8rem.
+- **A frame's page** reads like a phone's settings list, with no anchor strip and no tabs; a section the server names after
+  a save is scrolled to. The order is State, Settings, Access, Tools, then the support sections Identity and Diagnostics
+  (Diagnostics is left out when the frame reports none). Every row is 52px at least, every second row of a section on
+  `--console-zebra`, a name in full ink (15px, semibold) over one muted line. A State row leads with a status dot
+  (`--color-status-ok/warn/error`, `--color-switch-off` for none) and a row with a detail page is a link marked by a
+  chevron alone. A setting is one row with its value at the right in the native list (`select`) that the phone opens in
+  its own picker: the wake interval offers 1, 2, 5, 10, 15, 30 and 60 min (`[data-minutes-menu]`, a stored value outside
+  them is listed too) and copies the choice into the minutes field; the image refresh shows its own list. Change Wi-Fi,
+  the Tools rows and the owner's Reassign are rows with a chevron: the row's button is laid over the whole row with its
+  text kept for assistive technology, a danger action names itself in `--color-status-error`, an unavailable action
+  keeps the line that says why, and Cancel the request stays a button.
 - **Users and Activity.** Users is flat three-line rows (name, status, role and frames) on the page, with the Active switch and the
   row menu at the right and every second row on `--console-zebra`. Activity is one flat list of hairline rows, 44px at least,
   under day headings (13px bold uppercase on a strong rule); a successful event does not repeat its outcome.
