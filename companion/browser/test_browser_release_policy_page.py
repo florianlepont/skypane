@@ -94,6 +94,31 @@ def test_the_policy_page_drops_the_back_link_and_spaces_its_sections_evenly(
         assert abs(gap - found["sectionGap"]) <= 1, (kind, gap, found)
 
 
+_PROMOTE_EDGES = """() => {
+  const left = (sel) => document.querySelector(sel).getBoundingClientRect().left;
+  const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+  const critical = box(".promote-critical"), effect = box(".promote-effect");
+  const button = box(".promote-actions .btn");
+  return {
+    hero: left(".promote-hero__note-label"),
+    chooser: left(".promote-more__summary > span"),
+    critical: left(".promote-critical__title"),
+    effect: left(".promote-effect") + parseFloat(getComputedStyle(document.querySelector(".promote-effect")).paddingLeft),
+    effectGap: effect.top - critical.bottom,
+    buttonGap: button.top - effect.bottom,
+  };
+}"""
+
+
+def test_the_promote_card_has_one_left_edge_and_keeps_its_actions_close(new_context, rig):
+    with console_page(new_context, rig.server, NO_PROMOTION, WIDE) as page:
+        found = page.evaluate(_PROMOTE_EDGES)
+    edges = [found[key] for key in ("hero", "chooser", "critical", "effect")]
+    assert max(edges) - min(edges) <= 1, found
+    assert found["effectGap"] <= 12, ("effect", found["effectGap"])
+    assert found["buttonGap"] <= 16, ("button", found["buttonGap"])
+
+
 def test_the_history_lists_each_promotion_with_its_author_and_how_it_ended(new_context, rig):
     with console_page(new_context, rig.server, POLICY, WIDE) as page:
         found = page.evaluate(_LAYOUT)

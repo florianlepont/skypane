@@ -60,7 +60,7 @@ MESSAGES = {
     "release_policy.empty_title": "Aucune version promue",
     "release_policy.empty_detail":
         "Les cadres en mode automatique ne reçoivent rien tant que vous n’en promouvez pas une.",
-    "release_policy.promote_label": "Promouvoir une version",
+    "release_policy.promote_label": "Version à déployer",
     "release_policy.promote_named": "Promouvoir %s",
     "release_policy.choose_other": "Choisir une autre version",
     "release_policy.promote_selected": "Promouvoir la version choisie",
@@ -101,7 +101,7 @@ MESSAGES = {
     "release_policy.flash_recommended": "Version promue",
     "release_policy.flash_recommended_detail": "{version} est maintenant promue.",
     "release_policy.effect":
-        "Cadres en retard sur la dernière version\u00a0: %d l’installent d’eux-mêmes, %d sont d’abord sollicités.",
+        "Cadres en retard sur la dernière version. Installation automatique\u00a0: %d \u00b7 sollicités d’abord\u00a0: %d.",
     "release_policy.effect_none": "Aucun cadre de ce type n’est en retard sur la dernière version.",
     "release_policy.history_label": "Historique des promotions",
     "release_policy.history_by": "Promue par %s",

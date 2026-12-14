@@ -2099,9 +2099,14 @@
     display: none;
   }
 
+  .dashboard-shell--console .promote-more__summary,
+  .dashboard-shell--console .promote-opt {
+    padding-inline: var(--space-sm);
+  }
+
   .dashboard-shell--console .promote-effect {
     display: block;
-    margin: var(--space-md) 0 0;
+    margin: var(--space-xs) 0 0;
     padding-inline: var(--space-sm);
     font-size: var(--font-caption-size);
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
@@ -2109,7 +2114,7 @@
 
   .dashboard-shell--console .promote-form .promote-actions {
     justify-content: flex-end;
-    padding: var(--space-md) var(--space-sm) 0;
+    padding: var(--space-sm) var(--space-sm) 0;
     border-top: 0;
   }
 

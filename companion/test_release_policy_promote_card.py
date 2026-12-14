@@ -269,7 +269,7 @@ def test_only_the_release_policy_page_links_the_script_that_uses_it(rig):
 def test_the_card_reads_in_french(rig):
     root, _body = _root(rig, _query(), lang="fr")
     text = root.text()
-    for french in ("Promouvoir une version", "Choisir une autre version", "Dernière",
+    for french in ("Version à déployer", "Choisir une autre version", "Dernière",
                    "Note pour les propriétaires", "Version critique",
                    "Cadres qui l’utilisent : 0 sur 3", "Promouvoir %s" % NEW,
                    "Promouvoir la version choisie"):

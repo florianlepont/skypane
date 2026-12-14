@@ -104,7 +104,7 @@ _PILL_ERROR = i18n.msg("release_policy.pill_error", "%d in error")
 _EMPTY_TITLE = i18n.msg("release_policy.empty_title", "No promoted release")
 _EMPTY_DETAIL = i18n.msg(
     "release_policy.empty_detail", "Automatic frames get nothing until you promote one.")
-_PROMOTE_LABEL = i18n.msg("release_policy.promote_label", "Promote a release")
+_PROMOTE_LABEL = i18n.msg("release_policy.promote_label", "Version to roll out")
 _PROMOTE_NAMED = i18n.msg("release_policy.promote_named", "Promote %s")
 # Stands for the version in the button's wording template ("%s" would read as a
 # catalogue mistake in the served page).
@@ -117,7 +117,7 @@ _NO_CANDIDATES = i18n.msg(
     "release_policy.no_candidates", "No release can be promoted yet.")
 _EFFECT = i18n.msg(
     "release_policy.effect",
-    "Frames behind the newest release: %d install it on their own, %d are asked first.")
+    "Frames behind the newest release. Install on their own: %d \u00b7 asked first: %d.")
 _EFFECT_NONE = i18n.msg(
     "release_policy.effect_none", "No frame of this type is behind the newest release.")
 _CRITICAL_LABEL = i18n.msg("release_policy.critical_label", "Critical release")
