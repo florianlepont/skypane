@@ -2266,7 +2266,9 @@ body:has(> .frame-notice) .dashboard-shell {
   color: var(--color-status-warn);
 }
 
+/* Positioned, so it also clips the read-out words around the address. */
 .frame-notice__text {
+  position: relative;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -2741,8 +2741,9 @@ a.row-action {
   white-space: nowrap;
 }
 
+/* The status pills belong to the wide table: a card says the status on its detail line. */
 .users-status {
-  display: flex;
+  display: none;
   min-width: 0;
 }
 
@@ -2753,7 +2754,7 @@ a.row-action {
 }
 
 .users-pills {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   grid-column: 2;
   grid-row: 2;
@@ -2792,11 +2793,6 @@ a.row-action {
   height: 8px;
   margin-inline-end: 6px;
   vertical-align: 1px;
-}
-
-.users-status,
-.users-pills {
-  display: none;
 }
 
 .users-you {

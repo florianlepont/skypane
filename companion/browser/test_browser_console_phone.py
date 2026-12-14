@@ -205,7 +205,7 @@ def test_the_phone_activity_list_is_flat_with_44px_rows_and_day_headings(new_con
 _EDITOR = """() => {
   const visible = %s, box = e => e.getBoundingClientRect();
   const search = box(document.querySelector('.filter-bar__search'));
-  const tabs = box(document.querySelector('.filter-bar__chips--scroll'));
+  const pick = box(document.querySelector('.filter-pick'));
   const group = getComputedStyle([...document.querySelectorAll('.airline-group:not(.airline-group--gap)')]
     .find(visible));
   const table = getComputedStyle(document.querySelector('table.airlines-table:not(.airlines-table--gaps)'));
@@ -213,7 +213,10 @@ _EDITOR = """() => {
   const expand = box(document.querySelector('.airlines-expand-all__button'));
   const ask = [...document.querySelectorAll('.airlines-row .airlines-ask')].find(visible);
   const row = ask && ask.closest('.airlines-row');
-  return {searchAboveTabs: search.bottom <= tabs.top + 1, searchWidth: search.width,
+  return {searchAbovePick: search.bottom <= pick.top + 1, searchWidth: search.width,
+    pickWidth: pick.width, pickHeight: pick.height,
+    chipsShown: [...document.querySelectorAll('.filter-bar__chips, .filter-more')]
+      .some(e => e.getClientRects().length > 0),
     tableBorder: table.borderTopWidth, tableRadius: table.borderTopLeftRadius,
     groupBorder: [group.borderLeftWidth, group.borderBottomWidth], groupRadius: group.borderTopLeftRadius,
     expandClearOfGaps: expand.top >= gaps.bottom - 1,
@@ -224,11 +227,13 @@ _EDITOR = """() => {
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_the_phone_editor_is_a_search_over_text_tabs_and_a_flat_hairline_list(
+def test_the_phone_editor_is_a_search_over_one_show_row_and_a_flat_hairline_list(
         new_context, rig, theme):
     with console_page(new_context, rig.server, "/airlines/manage", PHONE, theme=theme) as page:
         editor = page.evaluate(_EDITOR)
-    assert editor["searchAboveTabs"] and editor["searchWidth"] > 300
+    assert editor["searchAbovePick"] and editor["searchWidth"] > 300
+    assert abs(editor["pickWidth"] - editor["searchWidth"]) <= 1 and editor["pickHeight"] >= 44
+    assert not editor["chipsShown"]
     assert (editor["tableBorder"], editor["tableRadius"]) == ("0px", "0px")
     assert editor["groupBorder"] == ["0px", "1px"] and editor["groupRadius"] == "0px"
     assert editor["expandClearOfGaps"]
