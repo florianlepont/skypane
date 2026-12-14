@@ -794,6 +794,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__head {
     flex: 0 0 var(--console-key-w);
+    align-items: center;
     gap: var(--space-sm);
   }
 
@@ -820,6 +821,7 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__label {
+    margin: 0;
     font-size: var(--font-label-size);
   }
 
