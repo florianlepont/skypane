@@ -191,10 +191,8 @@ export function attachPhotoReader(block, fields) {
   if (!input || !status || SIDES.some((side) => !fields[side])) return null;
   let latest = 0;
   const open = () => input.click();
-  const onChange = () => {
-    const file = input.files && input.files[0];
-    input.value = "";
-    if (!file) return;
+  // One reading, however the photo arrived: the file chooser or a drop on the block.
+  const read = (file) => {
     latest += 1;
     const mine = latest;
     sayInStatus(status, "", block);
@@ -204,13 +202,56 @@ export function attachPhotoReader(block, fields) {
       if (mine === latest) block.removeAttribute("aria-busy");
     });
   };
+  const onChange = () => {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (file) read(file);
+  };
+  const carriesFiles = (event) => {
+    const types = event.dataTransfer && event.dataTransfer.types;
+    return !!types && Array.from(types).includes("Files");
+  };
+  // Dropping a photo on the block reads it; the highlight shows the block takes it.
+  let entered = 0;
+  const onDragEnter = (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    entered += 1;
+    block.setAttribute("data-dragging", "");
+  };
+  const onDragOver = (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+  const onDragLeave = () => {
+    entered = Math.max(0, entered - 1);
+    if (entered === 0) block.removeAttribute("data-dragging");
+  };
+  const onDrop = (event) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    entered = 0;
+    block.removeAttribute("data-dragging");
+    const file = event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file) read(file);
+  };
   if (choose) choose.addEventListener("click", open);
   input.addEventListener("change", onChange);
+  block.addEventListener("dragenter", onDragEnter);
+  block.addEventListener("dragover", onDragOver);
+  block.addEventListener("dragleave", onDragLeave);
+  block.addEventListener("drop", onDrop);
   block.hidden = false;
   return () => {
     latest += 1;
     if (choose) choose.removeEventListener("click", open);
     input.removeEventListener("change", onChange);
+    block.removeEventListener("dragenter", onDragEnter);
+    block.removeEventListener("dragover", onDragOver);
+    block.removeEventListener("dragleave", onDragLeave);
+    block.removeEventListener("drop", onDrop);
+    block.removeAttribute("data-dragging");
     input.value = "";
     block.removeAttribute("aria-busy");
     clearChecks(fields);
