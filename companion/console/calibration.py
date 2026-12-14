@@ -179,6 +179,9 @@ def handle_save(h, m):
             try:
                 frame_calibration.save_margins(
                     conn, audit.actor_for(h), str(row["mac"]), margins)
+                # The numbers are read, so the rulers have done their job: the frame
+                # draws its usual screen at its next wake.
+                frame_calibration.finish_calibration(conn, str(row["mac"]))
             except frame_calibration.MarginsRefused as refused:
                 errors = page.refusal_texts(refused.problems)
         label = console_lifecycle._frame_label(row)

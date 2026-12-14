@@ -546,6 +546,16 @@ def test_show_asks_for_the_screen_and_the_row_and_dialog_say_so(rig):
     assert set(_fields(flashed)) == set(GOOD)
 
 
+def test_a_save_ends_the_rulers_and_a_refused_save_keeps_them(rig):
+    server, _fleet, cookie, wall = rig
+    _start(server, cookie, wall)
+    _save(server, cookie, wall, left="999", top="20", right="44", bottom="6")
+    assert _mode(server).state == frame_calibration.MODE_REQUESTED
+    _save(server, cookie, wall, **GOOD)
+    assert _stored(server) == M(40, 20, 44, 6)
+    assert _mode(server).state == frame_calibration.MODE_OFF
+
+
 def test_a_frame_that_fetched_the_screen_shows_the_time_left(rig):
     server, _fleet, cookie, wall = rig
     _start(server, cookie, wall)
