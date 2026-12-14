@@ -43,7 +43,6 @@ MESSAGES = {
     "nav.my_frames": "Mes cadres",
     "nav.back_to_my_frames": "Mes cadres",
     "nav.console": "Console",
-    "nav.settings": "Réglages",
     "nav.console_subtitle": "Flotte, utilisateurs, audit",
     "nav.console_link": "Navigation de la console",
     "nav.switch_to_personal": "Passer aux pages de votre cadre",
