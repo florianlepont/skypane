@@ -205,7 +205,7 @@ def test_the_frame_options_open_one_confirmation_each_and_ask_before_acting(
         page.wait_for_function(_SETTLED, timeout=15000)
         page.wait_for_function(_OWNS_CENTRE, arg=COLUMN + " h2.section-label", timeout=10000)
         # Every other control of the page is inline: nothing but a confirmation is a dialog
-        # that can open from the Tools section (Change Wi-Fi, first, posts without one).
+        # that can open from the Tools section (Change Wi-Fi, in Settings, posts without one).
         assert page.locator("dialog[open]").count() == 0
         links = page.locator(".fleet-option__button")
         assert links.count() == 6

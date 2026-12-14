@@ -113,11 +113,13 @@ def test_an_older_firmware_cannot_be_asked(rig):
     assert _audit_rows(rig)[-1][2] == "denied"
 
 
-def test_the_console_row_leads_the_frame_section_and_returns_there(rig):
+def test_the_console_row_closes_the_settings_section_and_returns_there(rig):
     fleet = "/fleet?frame=%s" % rig.device_id
     _status, _headers, body = rig.get("admin", fleet)
-    section = body[body.index("fleet-block--options"):]
-    assert section.index("wifi-change-option") < section.index("Reset settings")
+    row = body.index("wifi-change-option")
+    assert body.index("fleet-block--settings") < row < body.index("fleet-block--access")
+    assert body.index("fleet-block--options") > row
+    assert "console-row-icon" in body[row:row + 400]
     status, headers, _body = rig.post("admin", rig.path(ASK), {"from": "console"})
     assert (status, headers["Location"]) == (303, fleet)
     _status, _headers, body = rig.get("admin", fleet, lang="fr")
