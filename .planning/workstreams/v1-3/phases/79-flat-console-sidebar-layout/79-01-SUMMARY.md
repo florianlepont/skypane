@@ -90,7 +90,7 @@ All `/fleet*` keys, and `/settings/calendar/disconnect` (en and fr, light and da
 **3. [Rule 3 - Blocking] Centring rule.** The text-only `.btn` capital-centring padding hard-codes a 44px box; a Console `@supports` partner restores centring for 28px buttons.
 **4. [Rule 3 - Blocking] Flaky parallel runs.** A loopback reset under `-n auto` sometimes left a stylesheet unreadable; the console test helper reloads until every sheet and script has arrived. Several unrelated browser tests flake the same way on the base commit (checked on a base worktree).
 **5. Render baseline keys** include the calendar disconnect page (see above).
-**6. Plan's `server/.venv` interpreter** replaced by a separate venv (`/tmp/p79venv`); the base-commit comparison used a scratch worktree.
+**6. Plan's the server virtualenv interpreter** replaced by a separate venv (`/tmp/p79venv`); the base-commit comparison used a scratch worktree.
 
 ## Known gaps
 
@@ -104,7 +104,7 @@ All `/fleet*` keys, and `/settings/calendar/disconnect` (en and fr, light and da
 
 - ruff, mypy (90 files), function size (4630 functions, none over 80), comment history, SPDX: all clean.
 - Personal-page computed-style snapshot, base commit against this branch: `cmp` exit 0 (both 230,495,911 bytes).
-- Phase 73/74 file list: `git diff --quiet origin/main...HEAD` exit 0. `.github/workflows` untouched. Identifier check on added lines: 0 matches in code, CSS and skill.
+- Phase 73/74 file list: the git diff of origin/main...HEAD (quiet) exit 0. `.github/workflows` untouched. Identifier check on added lines: 0 matches in code, CSS and skill.
 - Full suite without coverage (`run-all-tests.sh`, interpreter in a separate venv): 205 failed, 20775 passed, 8 skipped. Every failure also fails on the base commit in this environment (192 known: server golden images, deploy scripts, app-server fixture, foundations titles, theme preview profile), except 13 that passed on rerun in isolation or are listed as flakes (place and flights pages, style tab previews), and one real miss, fixed afterwards (`test_browser_airline_suggest.py`, hit-area floor on a Console page at 1440px, now 13 of 13 passing).
 - Not run: coverage floor (the instrumented suite took over an hour on this machine), the production deploy, anything in CI.
 

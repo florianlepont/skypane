@@ -59,7 +59,7 @@ A frame's Versions page, the fleet release policy page (rollout bar and promote 
 
 ## Precondition (Phase 73 has landed)
 
-- `git cat-file -e origin/main:.planning/workstreams/v1-3/phases/73-fleet-aware-update-policy-and-release-safety/73-12-SUMMARY.md` succeeds. The Phase 73 close-out commit on origin/main is `cb17b9cf` (2026-12-06, #796); the release card commits (`1bc6e578` fleet entry, `b4e737e0` type selector, `448ecd44`, `12f2e3ee`, `68a23efe`) are all on main.
+- The Phase 73 close-out summary (73-12) is present on origin/main. The Phase 73 close-out commit on origin/main is `cb17b9cf` (2026-12-06, #796); the release card commits (`1bc6e578` fleet entry, `b4e737e0` type selector, `448ecd44`, `12f2e3ee`, `68a23efe`) are all on main.
 - `gh pr list --state open` shows one pull request, #861 (an owner command endpoint under `deploy/` and `scripts/`); it changes none of `release_policy_card.py`, `update_page.py`, `update_settings_page.py` or `release_policy.py`.
 - origin/main was `af8b7fe7` when the branch was rebased.
 
@@ -109,7 +109,7 @@ No assertion was skipped or deleted. Every edit is at 960px or more on a Console
 
 **4. Promote form added to the covered pages.** It has no rollout, so it needs a type with releases and no promotion; the seed's second type gives that. Its option rows (a whole-row radio label) and the critical-release row keep their existing heights: the row is the control.
 
-**5. Interpreter.** `server/.venv/bin/python3` does not exist here; `/tmp/p79venv/bin/python` was used.
+**5. Interpreter.** The server virtualenv interpreter does not exist here; `/tmp/p79venv/bin/python` was used.
 
 **6. Tests first.** The release tests were written and seen failing against the unchanged sheet (32 of 62 failed: 28px, flat shadow, touch and track tests; the pages' radii and cards were already flat from the token remap) before the rules were written.
 

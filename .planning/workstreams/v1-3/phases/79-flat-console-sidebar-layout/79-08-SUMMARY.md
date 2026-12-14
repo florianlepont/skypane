@@ -46,7 +46,7 @@ requirements: [CON-04]
 
 # Phase 79 Plan 08: Console design system reference Summary
 
-`references/console.md` is now the single place that describes the Console design system as built: scope and breakpoints, the rules that never bend, which component for which job, the `--console-*` tokens, the type scale, the components, the touch rules, contrast and focus, and where each is checked. Its colour, length and contrast tables, every link, repository path, component class and sample anchor, and the absence of identifiers and addresses are checked by `companion/test_console_reference.py`. Only documentation, one test and one manifest note changed: no stylesheet, markup, string, Phase 73 or Phase 74 file.
+`.claude/skills/sketch-findings-skypane/references/console.md` is now the single place that describes the Console design system as built: scope and breakpoints, the rules that never bend, which component for which job, the `--console-*` tokens, the type scale, the components, the touch rules, contrast and focus, and where each is checked. Its colour, length and contrast tables, every link, repository path, component class and sample anchor, and the absence of identifiers and addresses are checked by `companion/test_console_reference.py`. Only documentation, one test and one manifest note changed: no stylesheet, markup, string, Phase 73 or Phase 74 file.
 
 ## Owner answers (recorded in the phase context before Task 1)
 
@@ -170,9 +170,9 @@ None. No endpoint, auth path, file access or schema change.
 
 ## Not run
 
-The full suite with coverage and the browser group were not run locally (no `server/.venv` in this worktree); CI runs them.
+The full suite with coverage and the browser group were not run locally (no the server virtualenv in this worktree); CI runs them.
 
 ## Self-Check: PASSED
 
-- `references/console.md`, `companion/test_console_reference.py` and this file exist.
+- `.claude/skills/sketch-findings-skypane/references/console.md`, `companion/test_console_reference.py` and this file exist.
 - Commits `af7b6fd8`, `20fd2e9e` and `cc61ee0a` are on the branch.
