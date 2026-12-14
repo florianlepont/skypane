@@ -182,7 +182,12 @@ function describe(snapshot, run, text, number) {
   rows.forEach((row) => {
     const asked = confirming && row.verdict === "failed";
     const done = asked && run.confirmed.has(row.check);
-    row.slot = !asked ? "" : done ? "done" : "button";
+    row.slot = asked && !done ? "button" : "";
+    if (done) {
+      // A confirmed check says so itself: its status reads Confirmed, not Failed.
+      row.verdict = "confirmed";
+      row.word = text("selftest_confirmed");
+    }
   });
   const noteKey = NOTE_TEXT[state];
   return {
@@ -257,19 +262,15 @@ function createView(doc) {
     slots.set(name, key);
     slot.textContent = "";
     if (kind === "") return;
-    const holder = doc.createElement(kind === "button" ? "button" : "span");
-    if (kind === "button") {
-      holder.type = "button";
-      holder.className = "btn btn--secondary";
-      holder.dataset.confirm = name;
-    } else {
-      holder.className = "prepare-confirmed";
-    }
+    const holder = doc.createElement("button");
+    holder.type = "button";
+    holder.className = "btn btn--secondary";
+    holder.dataset.confirm = name;
     holder.textContent = label;
     slot.appendChild(holder);
   }
 
-  function applyRows(rowsView, confirmedText, confirmLabel) {
+  function applyRows(rowsView, confirmLabel) {
     hide(byId("checks"), rowsView === null);
     if (rowsView === null) return;
     rowsView.forEach((item) => {
@@ -278,7 +279,7 @@ function createView(doc) {
       text(parts.word, item.word);
       text(parts.detail, item.detail);
       hide(parts.slot, item.slot === "");
-      fillSlot(item.check, item.slot, item.slot === "done" ? confirmedText : confirmLabel(item.check));
+      fillSlot(item.check, item.slot, confirmLabel(item.check));
     });
   }
 
@@ -286,7 +287,7 @@ function createView(doc) {
     step,
     byId,
     /** Draw `view` (see describe) for a step in `view.state`. */
-    show(view, confirmedText, confirmLabel) {
+    show(view, confirmLabel) {
       attr(step, "data-selftest-state", view.state);
       text(byId("headline"), view.status);
       hide(byId("status"), view.status === null);
@@ -298,7 +299,7 @@ function createView(doc) {
       text(byId("alert-text"), view.alert && view.alert.text);
       hide(byId("alert"), view.alert === null);
       hide(byId("confirm"), !view.confirm);
-      applyRows(view.rows, confirmedText, confirmLabel);
+      applyRows(view.rows, confirmLabel);
       view.buttons.forEach((button) => {
         hide(byId(button.id), button.hidden);
         put(byId(button.id), "disabled", button.disabled);
@@ -395,7 +396,7 @@ export function createSelfTestStep(options) {
   const live = (mine) => run === mine && !mine.finished;
 
   function render() {
-    view.show(describe(run.model.snapshot(), run, text, number), text("selftest_confirmed"), confirmLabel);
+    view.show(describe(run.model.snapshot(), run, text, number), confirmLabel);
   }
 
   function clearTimer(mine) {
@@ -487,7 +488,7 @@ export function createSelfTestStep(options) {
     const snapshot = mine.model.snapshot();
     const words = wordsOf(snapshot, mine, outcome);
     release(mine);
-    view.show(describe(snapshot, mine, text, number), text("selftest_confirmed"), confirmLabel);
+    view.show(describe(snapshot, mine, text, number), confirmLabel);
     view.collapse(text(SUMMARY_TEXT[snapshot.state]));
     try {
       host.result({ outcome, checks: words });

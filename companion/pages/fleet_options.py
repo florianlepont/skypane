@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The Frame section of a frame's Console page: the rows that act on the frame
+"""The Tools section of a frame's Console page: the rows that act on the frame
 as a whole (reset its settings, delete its history, factory reset over USB) and
 the confirmation dialogs they open.
 
@@ -24,7 +24,7 @@ from companion.ui.base import escape_html as _esc, escaped_message as _t, icon_h
 
 _MAC_RE = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}\Z")
 
-HEADING = i18n.msg("frame_options.heading", "Frame")
+HEADING = i18n.msg("frame_options.heading", "Tools")
 
 _RESET_KEY = i18n.msg("frame_options.reset_settings", "Reset settings")
 _RESET_DESC = i18n.msg(
@@ -69,6 +69,20 @@ _FACTORY_WARN_BLANK = i18n.msg(
     "The frame becomes blank. You will need to plug it in over USB and set it up again.")
 _FACTORY_CONFIRM = i18n.msg("frame_options.factory_reset_confirm", "Continue with the USB cable")
 
+_UNPAIR_KEY = i18n.msg("frame_options.unpair", "Unpair")
+_UNPAIR_DESC = i18n.msg(
+    "frame_options.unpair_description",
+    "The frame shows nothing more and frees its owner.")
+_UNPAIR_BUTTON = i18n.msg("frame_options.unpair_button", "Unpair…")
+_UNPAIR_TITLE = i18n.msg("frame_options.unpair_title", "Unpair “%s”?")
+_UNPAIR_STOPS = i18n.msg(
+    "frame_options.unpair_stops",
+    "It stops updating and shows a “retired” screen.")
+_UNPAIR_KEPT = i18n.msg(
+    "frame_options.unpair_kept",
+    "Its data is kept and you can re-activate it later.")
+_UNPAIR_CONFIRM = i18n.msg("frame_options.unpair_confirm", "Unpair frame")
+
 _LABEL_KEY = i18n.msg("frame_options.label", "Label")
 _LABEL_DESC = i18n.msg(
     "frame_options.label_description", "Prints the frame's identity label again.")
@@ -80,6 +94,7 @@ _CANCEL = i18n.msg("frame_options.cancel", "Cancel")
 LABEL_SUFFIX = "/label"
 RESET_SETTINGS_SUFFIX = "/reset-settings"
 DELETE_HISTORY_SUFFIX = "/delete-history"
+RETIRE_SUFFIX = "/retire"
 RESET_PAGE = "/fleet/reset"
 ACTION_PREFIX = "/fleet/frames/"
 
@@ -146,21 +161,54 @@ def _label_button_html(row, csrf):
 
 
 def rows_html(row, csrf):
-    """The rows of the Frame section for one frame."""
+    """The rows of the Tools section for one frame, from the harmless to the severe: print
+    the label, reset the settings, unpair (the data is kept), delete the history (gone for
+    good), factory reset (everything)."""
     name = display_name(row)
     rows = [
+        _row_html(_LABEL_KEY, _LABEL_DESC, _label_button_html(row, csrf)),
         _row_html(_RESET_KEY, _RESET_DESC, _button(
             _slug("dlg-reset-settings", row.frame_id), _RESET_BUTTON,
             "%s: %s" % (i18n.t(_RESET_KEY), name))),
+        _row_html(_UNPAIR_KEY, _UNPAIR_DESC, _button(
+            _slug("dlg-unpair", row.frame_id), _UNPAIR_BUTTON,
+            "%s: %s" % (i18n.t(_UNPAIR_KEY), name), danger=True)),
         _row_html(_DELETE_KEY, _DELETE_DESC, _button(
             _slug("dlg-delete-history", row.frame_id), _DELETE_BUTTON,
             "%s: %s" % (i18n.t(_DELETE_KEY), name), danger=True)),
-        _row_html(_LABEL_KEY, _LABEL_DESC, _label_button_html(row, csrf)),
         _row_html(_FACTORY_KEY, _FACTORY_DESC, _button(
             _slug("dlg-factory-reset", row.frame_id), _FACTORY_BUTTON,
             "%s: %s" % (i18n.t(_FACTORY_KEY), name), danger=True)),
     ]
     return "".join(rows)
+
+
+def pending_rows_html(row):
+    """The rows of the Tools section of a frame waiting to be paired: its label,
+    when the frame has one (a link to the label page, which opens in a new tab),
+    and the USB factory reset. The frame has no settings or history to reset."""
+    from companion.pages import prepare_page
+    name = display_name(row)
+    rows = ""
+    if row.label_id:
+        link = (
+            '<a class="fleet-option__button" href="%s%s" target="_blank" rel="noopener" '
+            'aria-label="%s">%s</a>' % (
+                prepare_page.LABEL_ROUTE_PREFIX, _esc(row.label_id),
+                _esc(i18n.t(_LABEL_ARIA) % name), _t(_LABEL_BUTTON)))
+        rows += _row_html(_LABEL_KEY, _LABEL_DESC, link)
+    return rows + _row_html(_FACTORY_KEY, _FACTORY_DESC, _button(
+        _slug("dlg-factory-reset", row.frame_id), _FACTORY_BUTTON,
+        "%s: %s" % (i18n.t(_FACTORY_KEY), name), danger=True))
+
+
+def _factory_dialog(row):
+    return ui_modal.dialog_html(
+        _slug("dlg-factory-reset", row.frame_id), i18n.t(_FACTORY_TITLE) % display_name(row),
+        RESET_PAGE, "", _effects_html((_FACTORY_WARN_ERASED, False), (_FACTORY_WARN_BLANK, False)),
+        i18n.t(_FACTORY_CONFIRM), i18n.t(_CANCEL), _dismiss_href(row),
+        secondary_dismiss=True, destructive=True, confirm_only=True,
+        submit_href=factory_reset_href(row))
 
 
 def _action_dialog(row, slug_prefix, suffix, title, effects, confirm, destructive, csrf):
@@ -172,7 +220,7 @@ def _action_dialog(row, slug_prefix, suffix, title, effects, confirm, destructiv
 
 
 def dialogs_html(row, csrf):
-    """The three confirmation dialogs of one frame. `csrf` is the page's
+    """The confirmation dialogs of one frame. `csrf` is the page's
     anti-forgery field."""
     reset = _action_dialog(
         row, "dlg-reset-settings", RESET_SETTINGS_SUFFIX, _RESET_TITLE,
@@ -180,10 +228,13 @@ def dialogs_html(row, csrf):
     delete = _action_dialog(
         row, "dlg-delete-history", DELETE_HISTORY_SUFFIX, _DELETE_TITLE,
         ((_DELETE_WARN, False), (_DELETE_KEPT, True)), _DELETE_CONFIRM, True, csrf)
-    factory = ui_modal.dialog_html(
-        _slug("dlg-factory-reset", row.frame_id), i18n.t(_FACTORY_TITLE) % display_name(row),
-        RESET_PAGE, "", _effects_html((_FACTORY_WARN_ERASED, False), (_FACTORY_WARN_BLANK, False)),
-        i18n.t(_FACTORY_CONFIRM), i18n.t(_CANCEL), _dismiss_href(row),
-        secondary_dismiss=True, destructive=True, confirm_only=True,
-        submit_href=factory_reset_href(row))
-    return reset + delete + factory
+    factory = _factory_dialog(row)
+    unpair = _action_dialog(
+        row, "dlg-unpair", RETIRE_SUFFIX, _UNPAIR_TITLE,
+        ((_UNPAIR_STOPS, False), (_UNPAIR_KEPT, True)), _UNPAIR_CONFIRM, True, csrf)
+    return reset + delete + factory + unpair
+
+
+def pending_dialogs_html(row):
+    """The confirmation dialog of a pending frame's Tools section."""
+    return _factory_dialog(row)

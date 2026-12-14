@@ -164,7 +164,7 @@ def test_the_selected_frame_shows_its_four_blocks_in_order(fleet):
     status, _headers, page = fx.get(server, cookie, "/fleet?frame=%s" % seed.owned_id)
     assert status == 200
     # One column of sections: Identity, State (the tiles), Settings, Access, Frame, Diagnostics.
-    assert _blocks(page) == ["Identity", "State", "Settings", "Access", "Frame", "Diagnostics"]
+    assert _blocks(page) == ["Identity", "State", "Settings", "Access", "Tools", "Diagnostics"]
     # The settings form posts to the frame's own route; the wake interval is there.
     assert 'action="/devices/%s/settings"' % seed.owned_id in page
     assert "name=\"wake_interval_s\"" in page
@@ -223,7 +223,7 @@ def test_french_block_headings(fleet):
     _status, _headers, page = fx.get(
         server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME,
         "/fleet?frame=%s" % seed.owned_id)
-    assert _blocks(page) == ["Identité", "État", "Réglages", "Accès", "Cadre", "Diagnostic"]
+    assert _blocks(page) == ["Identité", "État", "Réglages", "Accès", "Outils", "Diagnostic"]
 
 
 def test_the_fleet_page_refreshes_its_nav_dot_and_health_rows_in_place(fleet):
@@ -433,17 +433,20 @@ def _sections(main):
     return re.findall(r'<h2 class="section-label" id="fleet-other-(\w+)"', main)
 
 
-def test_a_pending_frame_reads_identity_then_state_then_the_pairing_action(fleet):
+def test_a_pending_frame_opens_on_the_pairing_action_then_identity_state_and_frame(fleet):
     server, seed, cookie = fleet
     main = _main(fx.get(server, cookie, "/fleet?frame=%s" % seed.pending_id)[2])
-    assert _sections(main) == ["facts", "state", "action"]
-    state = main[main.index('id="fleet-other-state"'):main.index('id="fleet-other-action"')]
+    assert _sections(main) == ["action", "facts", "state", "options"]
+    options = main[main.index('id="fleet-other-options"'):]
+    assert "Factory reset" in options and 'href="#dlg-factory-reset-' in options
+    assert "Reset settings" not in options and "Delete history" not in options
+    state = main[main.index('id="fleet-other-state"'):main.index('id="fleet-other-options"')]
     assert "Hardware" in state and "13.3 in frame (EE02)" in state
     # Not prepared from the console: no release or pack on record.
     assert "Software" not in state and "mAh" not in state
     assert 'class="dot dot--warn fleet-contact__dot"' in state
     assert '<span data-contact="waiting">Waiting</span>' in state
-    assert "fleet-label-print" not in main
+    assert "Label" not in options  # not prepared from the console: no label to print
 
 
 def test_a_prepared_pending_frame_states_its_release_pack_contact_and_prints_its_label(fleet):
@@ -463,11 +466,12 @@ def test_a_prepared_pending_frame_states_its_release_pack_contact_and_prints_its
     page = fx.get(server, cookie + "; %s=fr" % auth.UI_LANG_COOKIE_NAME,
                   "/fleet?frame=%s" % pending_id)[2]
     main = _main(page)
-    state = main[main.index('id="fleet-other-state"'):main.index('id="fleet-other-action"')]
+    state = main[main.index('id="fleet-other-state"'):main.index('id="fleet-other-options"')]
     assert "Logiciel" in state and ">1.2.2<" in state
     assert "10 000 mAh" in state
     assert 'class="dot dot--ok fleet-contact__dot"' in state
     assert "Vu, logiciel fw-v1.2.2" in state
-    assert re.search(r'<a class="fleet-label-print" href="/fleet/prepare/label/%s" '
-                     r'target="_blank" rel="noopener" aria-label="Imprimer l’étiquette">'
-                     r'Imprimer</a>' % done.label_id, main)
+    options = main[main.index('id="fleet-other-options"'):]
+    assert re.search(r'<a class="fleet-option__button" href="/fleet/prepare/label/%s" '
+                     r'target="_blank" rel="noopener"[^>]*>Imprimer…</a>' % done.label_id, options)
+    assert "Réglages d’usine" in options

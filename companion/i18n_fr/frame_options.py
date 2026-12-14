@@ -5,7 +5,7 @@ source-side Message for each id is declared in companion/pages/fleet_options.py.
 """
 
 MESSAGES = {
-    "frame_options.heading": "Cadre",
+    "frame_options.heading": "Outils",
     "frame_options.reset_settings": "Réinitialiser les paramètres",
     "frame_options.reset_settings_description":
         "Remet la fréquence de connexion, le rafraîchissement de l’image et la LED "
@@ -48,5 +48,15 @@ MESSAGES = {
         "Le cadre devient vierge. Il faudra le brancher en USB et le "
         "configurer à nouveau.",
     "frame_options.factory_reset_confirm": "Continuer avec le câble USB",
+    "frame_options.unpair": "Désappairer",
+    "frame_options.unpair_description":
+        "Le cadre n’affiche plus rien et libère son propriétaire.",
+    "frame_options.unpair_button": "Désappairer…",
+    "frame_options.unpair_title": "Désappairer « %s » ?",
+    "frame_options.unpair_stops":
+        "Il cesse de se mettre à jour et affiche un écran « retiré ».",
+    "frame_options.unpair_kept":
+        "Ses données sont conservées et vous pourrez le réactiver plus tard.",
+    "frame_options.unpair_confirm": "Désappairer le cadre",
     "frame_options.cancel": "Annuler",
 }

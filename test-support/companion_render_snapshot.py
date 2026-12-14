@@ -216,6 +216,7 @@ _UNAUTH_POST_REQUESTS = (
     "/fleet/reset/check",
     "/fleet/reset/commit",
     "/pair-frame",
+    "/fleet/frames/d_00000000/retire",
     "/fleet/frames/d_00000000/reset-settings",
     "/fleet/frames/d_00000000/delete-history",
     "/fleet/frames/p_00000000/reactivate",

@@ -112,13 +112,17 @@ _SHOW_JS = """(spec) => {
     row.querySelector(".prepare-check__detail").textContent = fill(detail);
     const slot = row.querySelector("[data-confirm-slot]");
     slot.textContent = "";
-    slot.hidden = !(spec.confirm && verdict === "failed");
+    const done = spec.confirm && verdict === "failed" && index === 1;
+    if (done) {
+      row.dataset.verdict = "confirmed";
+      row.querySelector(".prepare-check__word").textContent = texts.selftest_confirmed;
+    }
+    slot.hidden = !(spec.confirm && verdict === "failed") || done;
     if (!slot.hidden) {
       const name = row.querySelector(".prepare-check__name").textContent;
-      const done = index === 1;
-      const holder = document.createElement(done ? "span" : "button");
-      holder.className = done ? "prepare-confirmed" : "btn btn--secondary";
-      holder.textContent = done ? texts.selftest_confirmed : fill(["selftest_confirm_btn", name]);
+      const holder = document.createElement("button");
+      holder.className = "btn btn--secondary";
+      holder.textContent = fill(["selftest_confirm_btn", name]);
       slot.appendChild(holder);
     }
   });
@@ -382,8 +386,7 @@ def test_state_with_no_result_offers_run_again_as_the_main_button_and_done_quiet
 _WORDS = (
     "#prepare-selftest-headline", ".prepare-check__name", ".prepare-check__detail",
     ".prepare-check__word", "#prepare-selftest-alert-title", "#prepare-selftest-alert-text",
-    "#prepare-selftest-note-text", ".prepare-step__done", "#prepare-selftest-confirm",
-    ".prepare-confirmed")
+    "#prepare-selftest-note-text", ".prepare-step__done", "#prepare-selftest-confirm")
 _ICONS = (".prepare-selftest__status .prepare-mark", ".prepare-check .prepare-mark",
           ".prepare-selftest__note .prepare-mark", ".prepare-selftest__alert .pair-alert__icon")
 
@@ -411,7 +414,8 @@ def test_contrast_confirming_each_failed_check_reads_at_4_5_to_1(start, scheme):
     page = _page(start, "failed", scheme=scheme, spec=CONFIRMING)
 
     words = page.evaluate(_GROUND_JS, [
-        STEP + " #prepare-selftest-confirm", STEP + " .prepare-confirmed",
+        STEP + " #prepare-selftest-confirm",
+        STEP + ' .prepare-check[data-verdict="confirmed"] .prepare-check__word',
         STEP + " [data-confirm-slot] .btn"])
 
     assert len(words) == 3

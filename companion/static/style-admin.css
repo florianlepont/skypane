@@ -2403,6 +2403,7 @@ a.pair-link--primary:hover {
 .prepare-step[data-selftest-state="lost"] .prepare-selftest__status .prepare-mark--lost,
 .prepare-check[data-verdict="pending"] .prepare-mark--pending,
 .prepare-check[data-verdict="ok"] .prepare-mark--ok,
+.prepare-check[data-verdict="confirmed"] .prepare-mark--ok,
 .prepare-check[data-verdict="failed"] .prepare-mark--failed,
 .prepare-check[data-verdict="unknown"] .prepare-mark--unknown,
 .prepare-step[data-selftest-state="not_reported"] .prepare-selftest__note .prepare-mark--unknown,
@@ -2490,7 +2491,8 @@ a.pair-link--primary:hover {
   overflow-wrap: anywhere;
 }
 
-.prepare-check[data-verdict="ok"] .prepare-check__word {
+.prepare-check[data-verdict="ok"] .prepare-check__word,
+.prepare-check[data-verdict="confirmed"] .prepare-check__word {
   color: var(--color-status-ok-text);
 }
 
@@ -2504,21 +2506,13 @@ a.pair-link--primary:hover {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
-/* The place of a check's confirmation, under its row: a button naming the check and,
- * once pressed, the word Confirmed with its check. */
+/* The place of a check's confirmation, under its row: a button naming the check. Once it
+ * is pressed the row's own status reads Confirmed and the place is empty again. */
 .prepare-check__confirm {
   display: flex;
   flex: 1 0 100%;
   margin: 0;
   padding: 2px 0 var(--space-sm);
-}
-
-.prepare-check__confirm .prepare-confirmed {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-status-ok-text);
-  font-weight: var(--weight-semibold);
 }
 
 /* A self-test with no verdict (nothing came back, or the frame went quiet) is a quiet
@@ -4239,25 +4233,6 @@ a.fleet-action-button {
   position: static;
   transform: none;
   margin-left: 0;
-}
-
-/* A pending frame's label row ends with a quiet Print button after its id. */
-.fleet-label-print {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  min-height: 30px;
-  margin-left: var(--space-12);
-  padding: 0 var(--space-12);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-8);
-  color: var(--color-text);
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
-}
-
-.fleet-label-print:hover {
-  background: var(--color-control-wash);
 }
 
 .fleet-contact__dot {

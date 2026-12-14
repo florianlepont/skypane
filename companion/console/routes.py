@@ -22,6 +22,7 @@ FLEET_REGISTER_ROUTE = "/fleet/register"
 FRAME_ACTION_PREFIX = "/fleet/frames/"
 FRAME_REACTIVATE_SUFFIX = "/reactivate"
 FRAME_REASSIGN_SUFFIX = "/reassign"
+FRAME_RETIRE_SUFFIX = "/retire"
 FRAME_RESET_SETTINGS_SUFFIX = "/reset-settings"
 FRAME_DELETE_HISTORY_SUFFIX = "/delete-history"
 

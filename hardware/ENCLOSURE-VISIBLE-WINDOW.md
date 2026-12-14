@@ -34,6 +34,11 @@ safety on each side). It is a field of the EE04 hardware profile only; the
 each screen at the window size and pastes it into the 800 x 480 image; the
 strips the mat hides repeat the nearest edge of the screen.
 
+The registry value is each type's default. A frame may carry its own window, read
+on the server's calibration screen (rulers on the four edges, a tick every 5 px and
+a number every 25) and set from the Console or the preparation step; it overrides
+the type's window for that frame only.
+
 The owner confirmed these values on 2026-11-26 ("ces valeurs sont bonnes"), after seeing the readings and the window; that confirmed the values.
 
 ## Result on the assembled frame

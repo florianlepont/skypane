@@ -57,8 +57,8 @@ Users, Editor, System, More) stays.
   row menu at the right and every second row on `--console-zebra`. Activity is one flat list of hairline rows, 44px at least,
   under day headings (13px bold uppercase on a strong rule); a successful event does not repeat its outcome.
 - **Editor.** The search field leads on its own line with the text tabs under it (the row of filters scrolls sideways, the
-  last two sit behind More filters); the lists sheet's filter, menu and button rules from `@media screen` are read by a phone
-  too. The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
+  last two sit behind More filters); the Editor's text tabs and More filters menu are drawn on a phone by a copy in the phone sheet scoped to
+  the Editor, because the lists sheet stays from 960px for the pages that share the filter bar (Activity). The airlines are one flat list of hairline rows with no card, an airline still to illustrate keeps its picture button at
   the right of its row, and Expand all sits at the right of the Airlines heading, clear of the Unidentified rows. On every
   width the Airlines heading is one section gap (56px) under the last Unidentified row, and Expand all is centred on its line.
 - **Versions page.** The sections are one section gap (56px) apart, like a frame's page. The update on offer is a flat tinted
@@ -217,13 +217,13 @@ must. A label may lead with `.console-row-icon`, a 14px decorative icon (`aria-h
 accessible name) built by `row_icon_html` in `companion/ui/console_only.py` from an existing symbol: person rows
 `icon-person`, Diagnostics rows `icon-nav-history` (Last report), `icon-refresh` (Last restart), `icon-server`
 (Memory), `icon-radio` (Wi-Fi), `icon-warning` (Failed wakes) and `icon-device` (Screen). An action row (Add a
-co-manager, Reassign, the Frame section buttons, Pair frame, Re-activate) never has an icon, and the plus of Add a co-manager is a plain
+co-manager, Reassign, the Tools section buttons, Pair frame, Re-activate) never has an icon, and the plus of Add a co-manager is a plain
 14px icon in the icon column because the row is the control. On a frame, the State and Settings tiles are drawn as these rows: icon and
 label in the `--console-key-w` column, the value (its state in words with a 6px dot), an optional Details link, and the
 controls of a Settings row under the value. Every section of the frame page shares one left text edge: the 14px icon
 column and its gap (22px) are left empty where a row has no icon, so Identity, Frame and the add row line up with the
 rows that do. The three setting rows are 60px each whatever the wrapping of their name; the unit after a stepper's field
-keeps a fixed width, so the steppers line up. The Frame section's rows are a label over its sentence with one
+keeps a fixed width, so the steppers line up. The Tools section's rows are a label over its sentence with one
 10rem-wide button at the right; a copyable identifier shows a 14px copy icon on hover and focus.
 
 The frame's Battery and Versions pages leave the fleet list and take the column of every other Console page without it

@@ -356,14 +356,15 @@ Pause, Stop promotion, the Critical and Paused chips and every button colour exa
   group with one icon row (`icon-radio`, chevron) that posts; once asked, a status row ("Change
   requested", the next check-in time, a "Pending" pill) and a centred "Cancel the request" row. A
   firmware that cannot open its setup page shows the row with its reason and no action. In the
-  Console it is the first row of the Frame section, a secondary button with no dialog.
-- **Frame section** (`pages/fleet_options.py`, after Access, one group of rows, every frame): key,
+  Console it is the first row of the Tools section, a secondary button with no dialog.
+- **Tools section** (named Frame before; `pages/fleet_options.py`, after Access, one group of rows, every frame): key,
   one short description and a secondary button per row (30px in the Console, 76px wide at least,
-  text centred; the danger variant is outlined red): Reset settings ("Reset…", puts the wake
-  interval, the image refresh and the LED back to their defaults; a primary confirm), Delete
-  history ("Delete…", erases the flights seen, the battery and the collection for good, no archive
-  copy; a red confirm), Factory reset ("Factory reset…", a warning dialog whose red button
-  "Continue with the USB cable" is a link to `/fleet/reset#type=…&address=…`). Each dialog is the
+  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Change Wi-Fi, Screen
+  window, Label (Print…), Reset settings ("Reset…", puts the wake interval, the image refresh and the LED back to
+  their defaults; a primary confirm), Unpair ("Unpair…", parks the frame as a retired row that keeps its data and
+  can be re-activated from its Retired page; a red confirm), Delete history ("Delete…", erases the flights seen,
+  the battery and the collection for good, no archive copy; a red confirm), Factory reset ("Factory reset…", a
+  warning dialog whose red button "Continue with the USB cable" is a link to `/fleet/reset#type=…&address=…`). Each dialog is the
   compact Reassign pattern: the title is the question, no sentence, a bordered effects box (a
   warning mark for what is lost, a tick for what is kept), 30px right-aligned buttons, the safe
   button first in focus when the confirm is red. Every row is a link to its dialog (a hash), so
@@ -408,11 +409,11 @@ dot that is never the only cue) and its muted line, an optional Details link and
 the controls under the value. Access and Diagnostics are plain hairline-separated rows between two hairlines,
 no card, no fill; every person row and every Diagnostics row leads with a 14px icon (an existing symbol, listed
 under [Key-value row](console.md#key-value-row)); action rows (Add a co-manager, Reassign, Retire, Pair frame, Re-activate) carry no icon.
-A pending frame's screen follows a live frame's order: the title, Identity (Console only: Pairing ID, MAC
-address, Label ID with a quiet 30px "Print" button after the id, `.fleet-label-print`, when the frame has a
-label), State (Hardware by its short name, Software and Battery from the preparation record when the frame
-was prepared from the console, First contact with an 8px amber dot and Waiting / Enrolled, green once Seen),
-then the Pair frame action with "Ready to pair" as its line. The Prepare a frame finished panel shows the
+A pending frame's screen opens on its one action, Pair frame with "Ready to pair" as its line, then follows a live
+frame's order: the title, Identity (Console only: Pairing ID, MAC address, Label ID), State (Hardware by its short
+name, Software and Battery from the preparation record when the frame was prepared from the console, First contact
+with an 8px amber dot and Waiting / Enrolled, green once Seen) and Tools (the live frame's rows that apply: Label,
+with its Print… button, when the frame has a label, and Factory reset; no settings or history to reset). The Prepare a frame finished panel shows the
 same Battery and First contact rows. There is no step bar and no step count. Touch: see [console.md](console.md#touch).
 
 **Console from 960px:** System is a compact list of expandable rows in place of the tiles and the topic groups
@@ -694,7 +695,7 @@ this step shows it. It sits in the step list above the finished panel, so a fail
 panel appears when the step ends, is skipped or is confirmed. The markup is inert: the step starts `later` with no state
 attribute, and a script shows it (`data-step-state`, `aria-current`) and sets `data-selftest-state` on it:
 `waiting`, `running`, `passed`, `failed`, `not_reported`, `lost` or `skipped`. Each of the three check rows (Wi-Fi, Battery, Display,
-`div.prepare-check[data-check]` in a `dl.prepare-checks`) carries `data-verdict` (`pending`, `ok`, `failed` or `unknown`), a name with a
+`div.prepare-check[data-check]` in a `dl.prepare-checks`) carries `data-verdict` (`pending`, `ok`, `failed`, `confirmed` or `unknown`), a name with a
 line of detail under it (the network count and strongest signal, never a name; the voltage; the display's word and, when it failed,
 its reason) and, at the right, an icon and a word. Colour is never the only carrier: pending is a clock, ok a check, failed a cross,
 unknown an info circle, and every one has its word. The battery verdict reads "voltage plausible", never "detected" or "connected";
@@ -706,8 +707,8 @@ What each state shows (the script unhides these; the style chooses every look fr
 - `failed`: status line and rows with the failed ones in the error colour and a cross, the alert (`role="alert"`, the error
   tint), Run the self-test again (primary), Continue anyway and Skip (Skip is drawn quiet). A failed self-test is blocking; the frame
   stays registered. Continue anyway asks for each failed check by name: the sentence "Confirm each failed check to continue.", a
-  "Confirm: Battery" button in the place under each failed row (`dd[data-confirm-slot]`; once pressed it reads "Confirmed" with a
-  check), and Continue (disabled until every failed check is confirmed) with Back. A check that passed asks for nothing.
+  "Confirm: Battery" button in the place under each failed row (`dd[data-confirm-slot]`; once pressed the place empties and the row's
+  own status becomes `confirmed`: the word "Confirmed" with a check in the success colour, replacing "Failed"), and Continue (disabled until every failed check is confirmed) with Back. A check that passed asks for nothing.
 - `not_reported` (nothing came back): a grey note with an info icon, no rows, no verdict, never an alert and never the error colour.
   It is a status, not an alert: the sentence is true whatever the cause (the frame may have restarted, may not be fully connected,
   or its release may not report a self-test) and says the frame was prepared (or reset) all the same. Run the self-test again
@@ -731,7 +732,7 @@ text. These rules live in the Console sheet only, so the page for a phone is as 
 ## Factory reset (`pages/reset_page.py`, route `/fleet/reset`, `style-admin.css`)
 
 An administrator-only console page for giving an already prepared or registered frame a new secret. It is
-reached from the Factory reset row of a frame's Frame section (its red "Continue with the USB cable"
+reached from the Factory reset row of a frame's Tools section (its red "Continue with the USB cable"
 button carries the frame's type and address in the URL fragment, so the frame is chosen and the typed-address
 confirmation stays) and from the "Reset this frame..." link in the
 Prepare page's refusal alert (shown only for a waiting frame, or a registered frame of the chosen type). It

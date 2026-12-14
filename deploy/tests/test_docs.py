@@ -399,3 +399,18 @@ def test_architecture_describes_the_release_policy():
     ):
         assert needle in text, needle
     assert "An offer is not subject to quiet hours or display-off." not in text
+
+
+def test_readme_documents_per_frame_calibration():
+    text = _text()
+    assert "### Per-frame screen calibration" in text
+    for needle in ("frame_window:<mac>", "frame_calibration_until:<mac>", "no migration"):
+        assert needle in text, needle
+    assert "Finish any calibration screen first" in text
+    assert not _MAC_PATTERN.search(text)
+
+
+def test_rolling_back_points_to_the_calibration_section():
+    text = _text()
+    start = text.index("## Rolling back")
+    assert "Per-frame screen calibration" in text[start:start + 400]
