@@ -53,7 +53,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
 - [x] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused. (completed 2026-12-11)
 - [x] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
-- [ ] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat.
+- [x] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat. (completed 2026-12-14)
 - [x] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
 - [ ] **Phase 77: Getting-Started Wizard and Gift Frames** - A relative goes from the box to the first plane without the owner's help, and the owner can prepare a frame as a gift before shipping it.
@@ -248,7 +248,7 @@ Plans:
 
 **Requirements**: CAL-01
 **Depends on:** Phase 74 (the guided preparation page), Phase 80 (every frame is served the same way, the first frame included, so a frame's window is read from its own row; the hardware types stay what they are: the 13.3 inch frame and the 7.3 inch frame)
-**Plans:** 15/15 plans executed (15 waves)
+**Plans:** 15/15 plans complete (15 waves)
 
 Plans:
 - [x] 74.2-01-PLAN.md — Tracer: a frame's own window stored by MAC in fleet.db meta, resolved and validated (range, half panel, inside panel, landscape only), with the calibration-screen record and its time limits (wave 1)
@@ -468,7 +468,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 17/17 | Complete    | 2026-12-11 |
 | 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 15/15 | Complete | 2026-12-14 |
-| 74.2. Per-Frame Screen Calibration | v1.3 | 15/15 | In Progress | - |
+| 74.2. Per-Frame Screen Calibration | v1.3 | 15/15 | Complete    | 2026-12-14 |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
 | 77. Getting-Started Wizard and Gift Frames | v1.3 | 0/TBD | Not started | - |
