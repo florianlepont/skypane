@@ -356,10 +356,10 @@ Pause, Stop promotion, the Critical and Paused chips and every button colour exa
   group with one icon row (`icon-radio`, chevron) that posts; once asked, a status row ("Change
   requested", the next check-in time, a "Pending" pill) and a centred "Cancel the request" row. A
   firmware that cannot open its setup page shows the row with its reason and no action. In the
-  Console it is the first row of the Tools section, a secondary button with no dialog.
+  Console it is the last row of the Settings section (a list of its own under the settings form, which it cannot sit in): its name, its sentence in the description column and a secondary button with no dialog, on the zebra tint the next row would have.
 - **Tools section** (named Frame before; `pages/fleet_options.py`, after Access, one group of rows, every frame): key,
   one short description and a secondary button per row (30px in the Console, 76px wide at least,
-  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Change Wi-Fi, Calibrate
+  text centred; the danger variant is outlined red), sorted from the harmless to the severe: Calibrate
   the screen (one row for the frame's screen window and its calibration screen: "Calibrate…", or "Recalibrate…" once the
   frame has margins; its sentence says not calibrated, calibrated with the four counts, or where the rulers stand; the
   one dialog always holds the Prepare a frame calibration view, the frame schematic, the four fields and the photo block

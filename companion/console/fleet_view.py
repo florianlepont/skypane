@@ -206,23 +206,33 @@ def _access_block(device, access_views, view):
     return _block(_ACCESS_HEADING, rows, " fleet-block--access", "access") + dialogs
 
 
-def _options_block(ctx, device, view):
-    """The Frame section: change the Wi-Fi, calibrate the screen, reset the settings,
-    delete the history, factory reset, each but the first with its dialog."""
+def _wifi_row_html(ctx, device, view):
+    """The Change Wi-Fi row that ends the Settings section: a list of its own, since it
+    posts its own form and cannot sit inside the settings form."""
     from companion import firmware_frames, wifi_change
-    from companion.pages import fleet_options, frame_calibration, wifi_change_card
-    from companion.ui import components as ui_components
+    from companion.pages import fleet_options, wifi_change_card
     row = next((r for r in view.rows if r.frame_id == device.id), None)
     if row is None:
         return ""
     wifi = wifi_change.view_for(ctx, device, firmware_frames.frame_update_for(ctx, device))
+    item = wifi_change_card.console_row_html(wifi, fleet_options.display_name(row))
+    return '<ul class="fleet-wifi-list">%s</ul>' % item if item else ""
+
+
+def _options_block(ctx, device, view):
+    """The Tools section: calibrate the screen, print the label, reset the settings,
+    unpair, delete the history, factory reset, each but the label with its dialog."""
+    from companion.pages import fleet_options, frame_calibration
+    from companion.ui import components as ui_components
+    row = next((r for r in view.rows if r.frame_id == device.id), None)
+    if row is None:
+        return ""
     name = fleet_options.display_name(row)
     csrf = ui_components.csrf_field()
     mode = frame_calibration.mode_of(row)
     return _block(
         fleet_options.HEADING,
-        wifi_change_card.console_row_html(wifi, name)
-        + frame_calibration.row_html(device, name, mode)
+        frame_calibration.row_html(device, name, mode)
         + fleet_options.rows_html(row, csrf),
         " fleet-block--options", "options"
     ) + frame_calibration.dialog_html(
@@ -268,7 +278,8 @@ def frame_html(ctx, device, view, header_html="", focus=""):
             _ids_block(device, view)
             + fleet_tiles.tiles_section_html(device.id, tiles, firmware)
             + _tiles_block(
-                _SETTINGS_HEADING, settings_html, " fleet-block--settings", "settings")
+                _SETTINGS_HEADING, settings_html + _wifi_row_html(ctx, device, view),
+                " fleet-block--settings", "settings")
             + _access_block(device, view.access, view)
             + _options_block(ctx, device, view)
             + _block(

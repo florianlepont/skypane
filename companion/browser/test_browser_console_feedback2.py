@@ -725,7 +725,7 @@ _FRAME_SHAPE = """() => {
   const steppers = [...document.querySelectorAll('.fleet-frame .fleet-stepper')].map(e => Math.round(r(e).left));
   const settings = [...document.querySelectorAll('.fleet-frame .fleet-tile--control:not([hidden])')].map(e => Math.round(r(e).height));
   const options = [...document.querySelectorAll('.fleet-option__button')].map(e => [Math.round(r(e).width), Math.round(r(e).right)]);
-  const optionRows = [...document.querySelectorAll('.fleet-option .row__text')].map(e => getComputedStyle(e).flexDirection);
+  const optionRows = [...document.querySelectorAll('.fleet-block--options .fleet-option .row__text')].map(e => getComputedStyle(e).flexDirection);
   const chip = getComputedStyle(document.querySelector('.access-add .row__chip'));
   const dots = [...document.querySelectorAll('.fleet-split .dot')].map(e => Math.round(r(e).width)).filter(w => w > 0);
   const owners = [...document.querySelectorAll('.fleet-frame-owner')].map(e => getComputedStyle(e).display);
