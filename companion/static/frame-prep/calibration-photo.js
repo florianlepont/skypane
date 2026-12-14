@@ -845,15 +845,24 @@ function refusal(reason) {
   return { ok: false, reason };
 }
 
+/** The least number of sides a reading must hold; a side that could not be read is null. */
+const MIN_SIDES = 3;
+
 /**
- * The reading as it is handed out: a refusal ("unreadable_side") unless every
- * margin is a whole, non-negative number of pixels and every confidence is a finite number.
+ * The reading as it is handed out: a refusal ("unreadable_side") unless at least MIN_SIDES
+ * margins are whole, non-negative numbers of pixels (a side that could not be read is null,
+ * with a confidence of 0) and every confidence and the residual are finite numbers.
  */
 export function finishReading(margins, confidence, residual) {
-  const whole = SIDES.every((side) => Number.isInteger(margins[side]) && margins[side] >= 0);
+  const whole = (side) => Number.isInteger(margins[side]) && margins[side] >= 0;
+  const missing = (side) => margins[side] === null && confidence[side] === 0;
   const finite = SIDES.every((side) => Number.isFinite(confidence[side])) && Number.isFinite(residual);
-  if (!whole || !finite) return refusal("unreadable_side");
-  if (margins.top > MARGIN_LIMIT || margins.bottom > MARGIN_LIMIT) return refusal("margin_over_limit");
+  const readable = SIDES.filter(whole).length;
+  if (!finite || readable < MIN_SIDES || !SIDES.every((side) => whole(side) || missing(side))) {
+    return refusal("unreadable_side");
+  }
+  const over = (side) => whole(side) && margins[side] > MARGIN_LIMIT;
+  if (over("top") || over("bottom")) return refusal("margin_over_limit");
   return {
     ok: true,
     margins: { left: margins.left, top: margins.top, right: margins.right, bottom: margins.bottom },
@@ -885,9 +894,13 @@ function readUpright(image) {
     const rulers = LAYOUT.ruler_positions[side].map((_, i) => readRuler(grey, homography, side, i, reference));
     for (const r of rulers) if (r.edge !== null) shifts.push(Math.abs(r.shift));
     const combined = combineSide(rulers);
-    if (combined === null) return refusal("unreadable_side");
-    margins[side] = Math.max(0, Math.ceil(combined.edge - ROUND_SLACK));
-    confidence[side] = combined.confidence;
+    if (combined === null) {
+      margins[side] = null;
+      confidence[side] = 0;
+    } else {
+      margins[side] = Math.max(0, Math.ceil(combined.edge - ROUND_SLACK));
+      confidence[side] = combined.confidence;
+    }
   }
   const residual = shifts.length ? Math.round(median(shifts) * 100) / 100 : 0;
   if (residual > 2) return refusal("residual_too_large");
@@ -932,16 +945,27 @@ const TURNS_TO_TRY = [1, 3, 2];
  * Reads the photo, upright first and then turned a quarter turn each way and upside down
  * when its marks are not found, so a photo taken with the phone held upright is read too.
  * Returns {ok: true, margins: {left, top, right, bottom},
- * confidence: {left, top, right, bottom}, residual} (counts of hidden pixels,
+ * confidence: {left, top, right, bottom}, residual} (counts of hidden pixels, or null for
+ * one side the rulers did not show, with a confidence of 0; at least three sides are read;
  * confidence 0 to 1, residual in screen pixels), or {ok: false, reason} with
  * a reason from REFUSAL_REASONS.
  */
 export function readCalibration(image) {
   const upright = readUpright(image);
-  if (upright.ok || FINAL_REASONS.includes(upright.reason)) return upright;
+  if (FINAL_REASONS.includes(upright.reason)) return upright;
+  // A reading with every side wins at once; one with a side missing is kept in case a turn
+  // reads more sides, and handed out when none does.
+  let best = upright;
+  if (upright.ok && !missingSide(upright)) return upright;
   for (const turns of TURNS_TO_TRY) {
     const reading = readUpright(rotateQuarterTurns(image, turns));
-    if (reading.ok) return reading;
+    if (!reading.ok) continue;
+    if (!missingSide(reading)) return reading;
+    if (!best.ok) best = reading;
   }
-  return upright;
+  return best;
+}
+
+function missingSide(reading) {
+  return SIDES.some((side) => reading.margins[side] === null);
 }

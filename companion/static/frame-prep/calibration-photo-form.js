@@ -104,10 +104,12 @@ function markToCheck(block, field) {
   field.setAttribute("aria-describedby", described.join(" "));
 }
 
-// True when the reading holds a whole count the field accepts for every side.
+// True when every side the reading holds is a whole count the field accepts; a side the
+// reading could not read (null) is left for the administrator to type in.
 function usable(fields, reading) {
   return SIDES.every((side) => {
     const count = reading.margins && reading.margins[side];
+    if (count === null) return true;
     const field = fields[side];
     const low = field.min === "" ? 0 : Number(field.min);
     const high = field.max === "" ? Infinity : Number(field.max);
@@ -115,13 +117,22 @@ function usable(fields, reading) {
   });
 }
 
+// Fills the sides the photo gave and empties the ones it could not read, each marked to check.
+// Returns true when every side was read.
 function fill(block, fields, reading) {
   clearChecks(fields);
+  let complete = true;
   for (const side of SIDES) {
     const field = fields[side];
-    field.value = String(reading.margins[side]);
+    const unread = reading.margins[side] === null;
+    field.value = unread ? "" : String(reading.margins[side]);
     field.dispatchEvent(new Event("input", {bubbles: true}));
     field.dispatchEvent(new Event("change", {bubbles: true}));
+    if (unread) {
+      complete = false;
+      markToCheck(block, field);
+      continue;
+    }
     // Tinted until the administrator types in it: the number came from the photo.
     field.setAttribute("data-autofilled", "");
     field.addEventListener("input", (event) => {
@@ -131,6 +142,7 @@ function fill(block, fields, reading) {
     // included) is shown as one to check.
     if (!(reading.confidence[side] >= CONFIDENCE_THRESHOLD)) markToCheck(block, field);
   }
+  return complete;
 }
 
 // The result panel: a bold title and one short sentence, so a reading or a refusal is seen
@@ -166,8 +178,8 @@ async function handle(block, fields, file, status, isCurrent) {
     if (reading.ok && !usable(fields, reading)) {
       sayInStatus(status, message(block, "unreadable"), block, "warn");
     } else if (reading.ok) {
-      fill(block, fields, reading);
-      sayInStatus(status, message(block, "proposed"), block, "ok");
+      const complete = fill(block, fields, reading);
+      sayInStatus(status, message(block, complete ? "proposed" : "partial"), block, "ok");
     } else {
       sayInStatus(
         status, message(block, MESSAGE_BY_REASON[reading.reason] || "failed"), block, "warn");
