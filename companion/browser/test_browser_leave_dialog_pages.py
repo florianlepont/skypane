@@ -98,10 +98,6 @@ def _type_key(page):
     page.locator("[name=rule_key]").fill("AFR")
 
 
-def _type_calendar_url(page):
-    page.locator("#calendar-connect-url").fill("https://calendar.example/feed.ics")
-
-
 def _pick_mode(page):
     page.click("label:has(#place-mode-area)")
 
@@ -118,8 +114,6 @@ PAGES = [
     ("style", layout.DISPLAY_ROUTE, ".look-dot", _pick_look, "/flights", True),
     ("special-look-new", layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, "label.look-pick__card",
      _type_key, "/flights", False),
-    ("calendar-connect", layout.DISPLAY_CALENDAR_CONNECT_ROUTE, "#calendar-connect-url",
-     _type_calendar_url, "/flights", False),
     ("location", "/detection", "#place-mode-area", _pick_mode, "/flights", False),
     ("fleet", _fleet_route, WAKE_CONTROL, _change_wake, "/users", True),
 ]

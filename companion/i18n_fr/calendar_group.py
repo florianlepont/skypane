@@ -48,14 +48,8 @@ MESSAGES = {
     "calendar_group.private_link_never_shown_again":
         "Lien privé, jamais réaffiché",
     "calendar_group.https_or_webcal": "https:// ou webcal://…",
-    "calendar_group.the_private_ical_link_it_stays_on_the_server":
-        "Le lien iCal privé. Il reste sur le serveur et n’est jamais "
-        "réaffiché.",
     "calendar_group.the_old_link_stays_active_until_the_new_one":
         "L’ancien lien reste actif tant que le nouveau n’a pas répondu.",
-    "calendar_group.only_colours_a_flight_already_on_screen":
-        "Colore seulement un vol déjà à l’écran ; ne suit ni n’annonce "
-        "rien. Pris en compte au prochain réveil du cadre.",
     "calendar_group.that_isn_t_a_calendar_link":
         "Ce n’est pas un lien de calendrier : il doit commencer par "
         "https:// ou webcal://.",

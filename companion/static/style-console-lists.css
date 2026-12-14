@@ -1161,7 +1161,7 @@
  * selection, a hover or a warning tint on the same row keeps winning. */
 @media screen and (min-width: 960px) {
   .dashboard-shell--console :where(
-    .fleet-list .group > .row:nth-child(even),
+    .fleet-list .group > .row.fleet-frame-row--zebra,
     .fleet-frame .fleet-tiles--rows > li:nth-child(even),
     .fleet-frame .fleet-blocks .group > li:nth-child(even),
     .fleet-versions .update-hist__list > li:nth-child(even),

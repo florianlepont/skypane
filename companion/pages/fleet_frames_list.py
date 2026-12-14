@@ -121,15 +121,17 @@ def _row_detail_html(row, view):
         _esc(status.key), _esc(i18n.t(status.word)), separator, owner)
 
 
-def _row_item(row, view, selected_id):
+def _row_item(row, view, selected_id, zebra=False):
     """One frame as a list row: status dot, name, owner and status word, the
-    last-seen word and a chevron; the whole row is a link."""
+    last-seen word and a chevron; the whole row is a link. `zebra` marks every
+    second row of the whole list, across its groups, for the zebra tint."""
     name = fleet_page.display_name(row)
     current = row.frame_id == selected_id
     item = ui_groups.row(
         name, detail_html=_row_detail_html(row, view), value_html=_esc(_seen(row, view)),
         href=frame_href(row.frame_id), lead_html=frame_status.status_dot_html(row),
-        extra_class="fleet-frame-row" + (" is-selected" if current else ""),
+        extra_class="fleet-frame-row" + (" is-selected" if current else "") + (
+            " fleet-frame-row--zebra" if zebra else ""),
         attrs='data-filter-text="%s"' % _esc(
             ("%s %s %s" % (name, row.owner_email or "", _status_word(row))).lower()))
     if current:
@@ -137,11 +139,14 @@ def _row_item(row, view, selected_id):
     return item
 
 
-def _group(label_msg, rows, view, selected_id, slug):
+def _group(label_msg, rows, view, selected_id, slug, first=0):
+    """One group of the list; `first` is the list-wide position of its first row, so the
+    zebra tint runs on across groups."""
     if not rows:
         return ""
     return ui_groups.group(
-        "".join(_row_item(r, view, selected_id) for r in rows),
+        "".join(_row_item(r, view, selected_id, (first + i) % 2 == 1)
+                for i, r in enumerate(rows)),
         label="%s · %d" % (i18n.t(label_msg), len(rows)),
         label_id="fleet-list-" + slug, extra_class="fleet-list-group",
         attrs="data-filter-day-group")
@@ -179,10 +184,13 @@ def list_panel_html(view, selected_id="", landing=False):
             i18n.t(_NO_MATCH), "", "", "data-filter-empty hidden")
     kinds = {k: [r for r in rows if r.kind == k] for k in (
         fleet_page.KIND_LIVE, fleet_page.KIND_PENDING, fleet_page.KIND_RETIRED)}
+    live, pending = len(kinds[fleet_page.KIND_LIVE]), len(kinds[fleet_page.KIND_PENDING])
     body = (
         _group(_GROUP_LIVE, kinds[fleet_page.KIND_LIVE], view, selected_id, "live")
-        + _group(_GROUP_PENDING, kinds[fleet_page.KIND_PENDING], view, selected_id, "pending")
-        + _group(_GROUP_RETIRED, kinds[fleet_page.KIND_RETIRED], view, selected_id, "retired"))
+        + _group(_GROUP_PENDING, kinds[fleet_page.KIND_PENDING], view, selected_id, "pending",
+                 live)
+        + _group(_GROUP_RETIRED, kinds[fleet_page.KIND_RETIRED], view, selected_id, "retired",
+                 live + pending))
     return (
         '<div class="fleet-list"><div class="fleet-list__head">'
         '<div class="fleet-list__title">%s%s</div>%s'

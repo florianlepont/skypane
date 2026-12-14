@@ -391,14 +391,17 @@
     });
   }
 
-  // A form page (New special look, Calendar connect, the calendar look) shows
-  // its Cancel and Save bar as a fixture and has no dirty bar of its own.
-  // Leaving it with values that differ from the ones it loaded with still asks
-  // first, keyed on the form the bar's Save button submits; a submit disarms it.
+  // A form page (the special look pages, the calendar look) shows its Cancel
+  // and Save bar as a fixture and has no dirty bar of its own; a form page that
+  // carries its own button instead ([data-leave-guard], Calendar connect, New
+  // special look) has no bar at all. Leaving either with values that differ
+  // from the ones it loaded with still asks first, keyed on the form the Save
+  // button submits; a submit disarms it.
   function guardFormPage() {
     var save = document.querySelector(".dirty-bar[data-dirty-page] .dirty-bar__save[form]") ||
-      document.querySelector(".dirty-bar:not([data-dirty-bar]) .dirty-bar__save[form]");
-    var pageForm = save ? document.getElementById(save.getAttribute("form")) : null;
+      document.querySelector(".dirty-bar:not([data-dirty-bar]) .dirty-bar__save[form]") ||
+      document.querySelector("form[data-leave-guard] button[type=submit]");
+    var pageForm = save ? save.form : null;
     if (!pageForm || pageForm.hasAttribute("data-dirty-form")) {
       return;
     }

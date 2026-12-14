@@ -265,9 +265,8 @@ def _form_view(ctx, values, view, errors, scope_fields_html, submitted=None):
         }.get(ctx.calendar_sheet_error)
         markup, title, _submit = calendar_settings.connect_page_html(
             ctx.calendar_configured, ctx.calendar_drift, ctx.state_dir, error_message)
-        form_id = calendar_settings.CONNECT_FORM_ID
-        pending = i18n.t(calendar_settings.CALENDAR_CHECKING_TEXT)
-        extra = ""
+        # The connection form carries its own button: the page has no floating bar.
+        return '<div class="form-view">%s%s</div>' % (_back_html(parent), markup)
     else:
         edit = rules.edit_target(ctx) if view == VIEW_LOOK_EDIT else None
         if view == VIEW_LOOK_NEW and ctx.rule_draft is not None:

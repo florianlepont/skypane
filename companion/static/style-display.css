@@ -829,6 +829,12 @@ a.special-row__edit:hover {
   margin: 0;
 }
 
+/* A form page's own submit button: the full width of its card, under its field. */
+.form-page__submit {
+  width: 100%;
+  margin-top: var(--space-sm);
+}
+
 .form-page__section + .form-page__section {
   padding-top: var(--space-lg);
   border-top: 1px solid var(--color-border);

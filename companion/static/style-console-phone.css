@@ -112,7 +112,7 @@
     box-shadow: none;
   }
 
-  .dashboard-shell--console .fleet-list .group > .row.fleet-frame-row:nth-child(even) {
+  .dashboard-shell--console .fleet-list .group > .row.fleet-frame-row--zebra {
     background: var(--console-zebra);
   }
 

@@ -123,7 +123,6 @@ from companion.settings.calendar import (
     CALENDAR_DISCONNECT_CONFIRM_VALUE as CALENDAR_DISCONNECT_CONFIRM_VALUE,
     CALENDAR_DISCONNECT_FORM_ID as CALENDAR_DISCONNECT_FORM_ID,
     CALENDAR_DISCONNECT_ROUTE as CALENDAR_DISCONNECT_ROUTE,
-    CALENDAR_HOW_IT_WORKS_BODY as CALENDAR_HOW_IT_WORKS_BODY,
     CALENDAR_CHOOSE_TEXT as CALENDAR_CHOOSE_TEXT,
     CALENDAR_NONE_LEAD as CALENDAR_NONE_LEAD,
     CALENDAR_REPLACE_BUTTON_TEXT as CALENDAR_REPLACE_BUTTON_TEXT,
@@ -136,7 +135,6 @@ from companion.settings.calendar import (
     CALENDAR_STATUS_PENDING_DETAIL as CALENDAR_STATUS_PENDING_DETAIL,
     CALENDAR_STATUS_PERMISSION_UNSAFE as CALENDAR_STATUS_PERMISSION_UNSAFE,
     CALENDAR_STATUS_ZERO_TEMPLATE as CALENDAR_STATUS_ZERO_TEMPLATE,
-    CALENDAR_URL_HINT as CALENDAR_URL_HINT,
     CALENDAR_URL_MAX_LEN as CALENDAR_URL_MAX_LEN,
     _calendar_connection_html as _calendar_connection_html,
     _masked_calendar_url as _masked_calendar_url,
@@ -382,14 +380,11 @@ FLASH_RULE_DELETE_FAILED = "rule_delete_failed"
 CALENDAR_CONNECT_ROUTE = "/settings/calendar/connect"
 
 
-# The look card's copy floor exempts these two: DISPLAY_LOOK_INTRO
-# (a different card's own intro) and CALENDAR_URL_HINT (its wording is
-# never to be shortened). Kept here, beside the strings they exempt,
-# rather than in a second harness-side list that could drift from this
-# one.
+# The look card's copy floor exempts DISPLAY_LOOK_INTRO (a different card's
+# own intro). Kept here, beside the string it exempts, rather than in a
+# second harness-side list that could drift from this one.
 ASPECT_CAPTION_EXEMPTIONS = (
     DISPLAY_LOOK_INTRO,
-    CALENDAR_URL_HINT,
 )
 
 # The flash keys the save-triggered immediate sync can produce;

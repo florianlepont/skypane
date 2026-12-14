@@ -104,10 +104,6 @@ def _pick_other_card(page):
     page.locator("label.look-pick__card:has(input:not(:checked))").first.click()
 
 
-def _type_calendar_url(page):
-    page.locator("#calendar-connect-url").fill("https://calendar.example/feed.ics")
-
-
 def _change_wake(page):
     set_wake_minutes(page, 15)
 
@@ -133,8 +129,6 @@ PAGES = [
     ("special-look-new", layout.DISPLAY_SPECIAL_LOOK_NEW_ROUTE, "label.look-pick__card", _type_key),
     ("special-look-edit", layout.DISPLAY_SPECIAL_LOOK_EDIT_ROUTE + "?rule_key=TVF",
      "label.look-pick__card", _pick_other_card),
-    ("calendar-connect", layout.DISPLAY_CALENDAR_CONNECT_ROUTE, "#calendar-connect-url",
-     _type_calendar_url),
     ("location", "/detection", "#place-mode-area", _pick_mode),
     ("fleet", _fleet_route, WAKE_CONTROL, _change_wake),
 ]
@@ -189,7 +183,7 @@ def test_every_page_shows_the_same_save_bar(new_context, server, viewport, lang,
             assert m[button]["height"] >= floor - SUBPIXEL and m[button]["width"] >= floor, (
                 where, button)
         assert m["scrollW"] <= m["clientW"], where
-        if name == "location" or "special" not in name and name != "calendar-connect":
+        if name == "location" or "special" not in name:
             assert m["messageText"] == UNSAVED[lang], (where, m["messageText"])
         # The Location page on a phone draws the same bar as the actions of its compact card, at
         # the card's top right, not as a strip of its own.
@@ -245,7 +239,7 @@ new MutationObserver((records, observer) => {
 """
 # The pages whose bar appears only once something changed.
 _REVEALING = [page for page in PAGES if page[0] in (
-    "departures", "arrivals", "special-look-new", "calendar-connect", "fleet")]
+    "departures", "arrivals", "special-look-new", "fleet")]
 
 
 @pytest.mark.parametrize("name,route,ready,edit", _REVEALING, ids=[p[0] for p in _REVEALING])
