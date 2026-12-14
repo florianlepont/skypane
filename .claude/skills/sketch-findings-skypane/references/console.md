@@ -67,7 +67,8 @@ Users, Editor, System, More) stays.
   count only says more than one; the Install automatically row keeps its sentence under its label.
 - **System.** The desktop's list of expandable rows, in place of the tiles and the topic groups: its rules sit in a plain
   `screen` query in the lists sheet. On a phone a row's summary is two lines, 56px at least (the icon and the name over the
-  state word with its dot and the headline, the chevron at the right), every second row is on `--console-zebra`, and a row
+  state word with its dot and the headline, which wraps rather than ending in an ellipsis, the chevron at the right),
+  every second row is on `--console-zebra`, and a row
   opens in place; a card in the detail puts its value under its name.
 - **Battery.** The desktop's flat Battery page, its rules in a plain `screen` query in the lists sheet: no box, no ring, the
   history download as the header button (44px on a phone). On a phone the figure and its bar take the first line, the

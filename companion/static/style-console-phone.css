@@ -579,10 +579,15 @@
 
   .dashboard-shell--console .system-list__state {
     grid-area: state;
+    align-self: baseline;
   }
 
+  /* The headline wraps rather than ending in an ellipsis: a phone has room for a second line. */
   .dashboard-shell--console .system-list__value {
     grid-area: value;
+    align-self: baseline;
+    overflow: visible;
+    white-space: normal;
     font-size: var(--font-caption-size);
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
   }
