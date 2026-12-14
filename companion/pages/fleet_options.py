@@ -19,7 +19,7 @@ from urllib.parse import quote
 
 from companion import i18n
 from companion.pages import fleet_page
-from companion.ui import modal as ui_modal
+from companion.ui import console_only, modal as ui_modal
 from companion.ui.base import escape_html as _esc, escaped_message as _t, icon_html
 
 _MAC_RE = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}\Z")
@@ -116,10 +116,12 @@ def _button(dialog_id, label, aria, danger=False):
 
 
 def _row_html(key, description, button_html):
+    """A tool's row: its name, the "i" button that holds its description, its button."""
     return (
         '<li class="row fleet-option"><div class="row__main"><span class="row__text">'
-        '<span class="row__label">%s</span><span class="row__detail">%s</span></span></div>'
-        '%s</li>' % (_t(key), _t(description), button_html))
+        '<span class="row__label">%s</span>%s</span></div>'
+        '%s</li>' % (_t(key), console_only.info_tip_html(i18n.t(key), i18n.t(description)),
+                     button_html))
 
 
 def _effect(text, ok):

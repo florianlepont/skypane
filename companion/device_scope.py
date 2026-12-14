@@ -17,6 +17,7 @@ other mutation path and no process-wide "current device".
 """
 import collections
 import contextvars
+import datetime
 import os
 import sqlite3
 import threading
@@ -26,7 +27,7 @@ import urllib.parse
 from companion import access, prefs
 from server import (
     device_config, device_dirs, fleet_db, frame_calibration, frame_window,
-    hardware, history_db, state_store)
+    hardware, history_db, state_store, wake)
 
 # Never carries a MAC, token or secret: the type is safe to hand to templates.
 # `margins` is the frame's four hidden-pixel counts (a frame_window.Margins) or
@@ -296,15 +297,32 @@ def last_check_in_epoch(state_dir):
 def device_status(device, now_epoch):
     """"never_seen", "offline" or "online".
 
-    Offline means the last check-in is older than twice the device's own
-    wake interval."""
+    Offline means the frame missed its next wake by one more wake interval: the last check-in
+    is older than twice the device's own wake interval, or, when quiet hours hold the frame
+    asleep, the end of the quiet hours plus one interval has passed."""
     last = last_check_in_epoch(device.state_dir)
     if last is None:
         return STATUS_NEVER_SEEN
-    interval = device_config.load_device_config(device.state_dir)["wake_interval_s"]
+    cfg = device_config.load_device_config(device.state_dir)
+    interval = cfg["wake_interval_s"]
     if interval is None:
         interval = DEFAULT_WAKE_INTERVAL_S
-    return STATUS_OFFLINE if now_epoch - last > 2 * interval else STATUS_ONLINE
+    if now_epoch - last <= 2 * interval:
+        return STATUS_ONLINE
+    held_until = _quiet_hours_wake_epoch(last, cfg)
+    if held_until is not None and now_epoch <= held_until + interval:
+        return STATUS_ONLINE
+    return STATUS_OFFLINE
+
+
+def _quiet_hours_wake_epoch(last_epoch, cfg):
+    """When a frame that last checked in at `last_epoch` wakes after the quiet hours that hold
+    it asleep, in epoch seconds; None when no quiet hours hold it."""
+    stamp = datetime.datetime.fromtimestamp(last_epoch, datetime.timezone.utc).isoformat()
+    next_wake_iso, _interval_s, hold_reason = wake.next_wake_status(stamp, cfg)
+    if hold_reason != wake.HOLD_QUIET_HOURS or not next_wake_iso:
+        return None
+    return datetime.datetime.fromisoformat(next_wake_iso).timestamp()
 
 
 def now_epoch():

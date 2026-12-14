@@ -27,6 +27,12 @@ BRIEF_LED = i18n.msg("console.brief_led", "Lights at every check")
 BRIEF_UPDATES_OFF = i18n.msg(
     "console.brief_updates_off", "Off: the update stays offered on this page.")
 
+# The name an info button reads out: "About Wake interval".
+INFO_TIP_LABEL = i18n.msg("console.info_tip", "About %s")
+# Hidden everywhere like the elements above, but shown by the phone sheet too: a Console
+# setting or tool keeps its description behind this button at every width.
+INFO_TIP_ATTRS = "data-console-tip hidden"
+
 # The one line under the field of a short dialog.
 HELPER_RENAME = i18n.msg(
     "console.helper_rename", "This name appears in your list of frames.")
@@ -45,6 +51,17 @@ def wrap_html(tag, css_class, inner_html, attrs=""):
         raise ValueError("wrap_html builds a span or a div, not %r" % (tag,))
     return '<%s class="%s" %s%s>%s</%s>' % (
         tag, escape(css_class), CONSOLE_ONLY_ATTRS, attrs, inner_html, tag)
+
+
+def info_tip_html(label, text):
+    """A small "i" button after the name `label` of a Console setting or tool that opens its
+    one-line description `text` in a bubble under it. Both are plain, translated text. A
+    `<details>`, so it works without script; Escape and a tap elsewhere close it (modal.js)."""
+    return (
+        '<details class="console-tip" %s><summary class="console-tip__button" aria-label="%s">%s'
+        '</summary><span class="console-tip__text">%s</span></details>' % (
+            INFO_TIP_ATTRS, escape(i18n.t(INFO_TIP_LABEL) % label),
+            icon_html("icon-info", ROW_ICON_SIZE), escape(text)))
 
 
 def shown_value_html(text):

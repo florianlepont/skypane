@@ -1921,6 +1921,20 @@
     row-gap: 0;
   }
 
+  /* A tool whose description sits behind its "i" button: the button follows the name. */
+  .dashboard-shell--console :is(.fleet-frame, .fleet-other) .group > .row.fleet-option > .row__main > .row__text:has(> .console-tip) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list > .row.fleet-option > .row__main > .row__text:has(> .console-tip) {
+    align-items: center;
+  }
+
+  .dashboard-shell--console .fleet-frame .fleet-wifi-list .row__label:has(+ .console-tip) {
+    flex: 0 1 auto;
+  }
+
   /* The plus of the add row is a plain 14px icon in the icon column. */
   .dashboard-shell--console .fleet-frame .access-add .row__chip {
     flex: none;

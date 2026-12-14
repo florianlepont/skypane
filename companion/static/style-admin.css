@@ -2761,10 +2761,6 @@ a.row-action {
   gap: var(--space-xs);
 }
 
-.users-pills:empty {
-  display: none;
-}
-
 /* On a narrow card the status words may take two lines rather than run under
  * the switch. */
 @media (max-width: 79.49rem) {

@@ -810,6 +810,15 @@ html[data-ui-theme="dark"]:has(.dashboard-shell.dashboard-shell--console), html[
     height: 14px;
   }
 
+  /* A State tile that is fine says so with a green icon alone. */
+  .dashboard-shell--console .fleet-frame #fleet-section-state .fleet-tile[data-state="ok"] .fleet-tile__icon {
+    color: var(--color-status-ok);
+  }
+
+  .dashboard-shell--console .console-tip[hidden] {
+    display: inline-block;
+  }
+
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile__label {
     font-size: var(--font-label-size);
   }

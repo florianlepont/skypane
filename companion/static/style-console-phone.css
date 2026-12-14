@@ -410,8 +410,8 @@
     margin: 0;
   }
 
-  .dashboard-shell--console .fleet-frame .fleet-tiles--rows :is(.fleet-tile--control, .fleet-tile--switch) .fleet-tile__brief {
-    padding-inline-start: calc(14px + var(--space-md));
+  .dashboard-shell--console .console-tip[hidden] {
+    display: inline-block;
   }
 
   .dashboard-shell--console .fleet-frame .fleet-tiles--rows .fleet-tile--control:not(.fleet-tile--debug) :is(.fleet-tile__value, .fleet-tile__meta, .fleet-tile__hint),

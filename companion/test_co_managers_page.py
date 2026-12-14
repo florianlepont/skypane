@@ -591,7 +591,9 @@ def test_the_access_section_carries_the_people_and_the_actions_only(rig, lang):
     assert len(tree.select("section.fleet-block--access .row-action")) == 1
     # The owned frame never checked in, so it has no Delete history row.
     assert len(tree.select("section.fleet-block--options .fleet-option")) == 5
-    assert len(tree.select("section.fleet-block--options .fleet-option .row__detail")) == 5
+    # Calibrate states its mode in words; the four other tools keep their line behind an "i".
+    assert len(tree.select("section.fleet-block--options .fleet-option .row__detail")) == 1
+    assert len(tree.select("section.fleet-block--options .fleet-option details.console-tip")) == 4
     for removed in _REMOVED_ACCESS_TEXT[lang]:
         assert removed not in html.unescape(body.decode("utf-8")), removed
 
