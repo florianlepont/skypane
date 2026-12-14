@@ -247,10 +247,26 @@ def test_blurred_small_white_photo_is_flagged_where_it_is_off(page, module_serve
 # ---- refusals -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize("margins", [(10, 120, 10, 10), (10, 10, 10, 120)])
-def test_hidden_mark_is_refused(page, module_server, margins):
+@pytest.mark.parametrize("margins, hidden", [
+    ((10, 120, 10, 10), "top"), ((10, 10, 10, 120), "bottom")])
+def test_a_side_hidden_under_the_mat_is_left_unread_and_the_others_are_right(
+        page, module_server, margins, hidden):
+    # The marks nearest the covered side are under the mat: that side has nothing to read, and
+    # no number is made up for it.
     result, _, _ = _read(page, module_server, margins, scale=0.7)
-    assert result == {"ok": False, "reason": "marks_not_found"}
+    assert result["ok"], result
+    assert result["margins"][hidden] is None and result["confidence"][hidden] == 0
+    for side, truth in zip(SIDES, margins):
+        if side != hidden:
+            assert abs(result["margins"][side] - truth) <= 1, (side, result)
+
+
+def test_marks_covered_on_both_sides_leave_both_unread_and_keep_the_other_two(
+        page, module_server):
+    result, _, _ = _read(page, module_server, (10, 120, 10, 120), scale=0.7)
+    assert result["ok"], result
+    assert result["margins"]["top"] is None and result["margins"]["bottom"] is None
+    assert abs(result["margins"]["left"] - 10) <= 1 and abs(result["margins"]["right"] - 10) <= 1
 
 
 @pytest.mark.parametrize("mat", ["white", "black"])

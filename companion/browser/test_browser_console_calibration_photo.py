@@ -197,7 +197,7 @@ FRENCH_KEY = {
 
 def _photo_cases():
     """(id, file, message key) for every kind of photo that is refused or cannot be opened."""
-    marks = fixtures.synthetic_photo((10, 120, 10, 10), scale=0.7)
+    marks = fixtures.photo_without_marks()
     over_limit = fixtures.synthetic_photo((10, 105, 10, 10), scale=0.7)
     tilted = fixtures.synthetic_photo((10, 20, 10, 10), scale=0.7, mat="black", tilt_x=25.0)
     good = _good_photo()

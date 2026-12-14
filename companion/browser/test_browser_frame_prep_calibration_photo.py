@@ -79,8 +79,8 @@ def _good_photo():
 
 
 @functools.cache
-def _marks_hidden_photo():
-    return fixtures.synthetic_photo((10, 120, 10, 10), scale=0.7).data
+def _photo_without_marks():
+    return fixtures.photo_without_marks().data
 
 
 def _file(data, name="frame.jpg", mime="image/jpeg"):
@@ -88,7 +88,7 @@ def _file(data, name="frame.jpg", mime="image/jpeg"):
 
 
 FILES = {
-    "marks": lambda: _file(_marks_hidden_photo(), "frame.png", "image/png"),
+    "marks": lambda: _file(_photo_without_marks(), "frame.png", "image/png"),
     "format": lambda: _file(_good_photo(), "photo.heic", "image/heic"),
     "failed": lambda: _file(_good_photo()[:120], "photo.jpg"),
 }
