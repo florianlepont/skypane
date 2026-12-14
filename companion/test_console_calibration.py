@@ -529,7 +529,7 @@ def test_a_frame_whose_rulers_are_off_says_so_and_still_has_every_field(rig):
 def test_show_asks_for_the_screen_and_the_row_and_dialog_say_so(rig):
     server, _fleet, cookie, wall = rig
     status, headers, _ = _start(server, cookie, wall)
-    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s#dlg-frame-window-%s" % (wall, wall.replace("_", "-"))
     flashed = _flash_page(server, cookie, headers, wall)
     assert "Calibration screen asked for" in flashed
     assert "Wall frame shows the calibration screen at its next wake." in flashed
@@ -569,7 +569,7 @@ def test_finish_ends_the_record_and_leaves_the_margins_and_the_audit_alone(rig):
     _start(server, cookie, wall)
     _mark_shown(server)
     status, headers, _ = _finish(server, cookie, wall)
-    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s#dlg-frame-window-%s" % (wall, wall.replace("_", "-"))
     flashed = _flash_page(server, cookie, headers, wall)
     assert "Wall frame goes back to its normal screen within a minute." in flashed
     assert _mode(server).state == frame_calibration.MODE_OFF
@@ -666,7 +666,7 @@ def test_a_held_frame_is_refused_with_the_reason_and_nothing_is_stored(
     before = _fleet_fingerprint(server)
     french = "%s; %s=%s" % (cookie, auth.UI_LANG_COOKIE_NAME, lang)
     status, headers, _ = _start(server, french, wall)
-    assert status == 303 and headers["Location"] == "/fleet?frame=%s" % wall
+    assert status == 303 and headers["Location"] == "/fleet?frame=%s#dlg-frame-window-%s" % (wall, wall.replace("_", "-"))
     cookies = [value.split(";")[0] for key, value in headers.items()
                if key.lower() == "set-cookie" and value.startswith("sp_flash=")]
     page = fx.get(server, french + "; " + cookies[0], "/fleet?frame=%s" % wall)[2]
