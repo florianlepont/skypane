@@ -2185,6 +2185,7 @@ frame; numbers and observations only, no photo is kept in the repository.
 | Recalibration | the owner changed one number by 10 and saved; at its next wake the frame followed, then Back to the type's window returned it, then the reference was saved again (first time a window different from the type's was seen drawn on the glass) |
 | Audit page | the owner confirmed each save and each return appears as a Frame calibration line |
 | Factory reset step on the frame | the owner had already observed it and did not repeat it; what it showed was not read out |
+| Preparation step on a new frame | the owner did it on a new frame as well and reported it done; what it showed was not read out |
 
 ### Not verified
 
