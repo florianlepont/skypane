@@ -1,6 +1,6 @@
 # Phase 76 bench checklist (plan 76-06)
 
-Status: ready, not run. Written 2026-12-14 while the owner was away from the bench.
+Status: first run on 2026-12-14 evening with the owner (EE04 on fw-v1.2.6, production server, serial captured on the owner's Mac). Results below are recorded by the assistant from the session; boxes stay for the owner to tick. Fixes go to 76-08 and 76-09, released as fw-v1.2.7, then B1 to B9 run again.
 
 No box in this file may be ticked by an automated agent. Only the owner ticks a box after observing the result, or asks the assistant to tick it from the evidence he pasted, and the Result and Date fields say which.
 
@@ -16,6 +16,8 @@ No box in this file may be ticked by an automated agent. Only the owner ticks a 
 
 ### B1. Key, hold time, short press
 
+Observed: works only when the frame sleeps (on USB it stays awake and ignores the keys); about 1 min from the press to the screen (57 s refresh-spacing hold, then a 31 s refresh); the screen is cropped by the mat (the firmware ignores the calibrated margins).
+
 - [ ] Hold A for about 5 s on a sleeping frame. Repeat with B and with C.
   - Expected: `setup key held`, then the setup screen (QR, `SkyPane-XXXX`, passphrase, `http://192.168.4.1`), then `setup ap up ch=<n> nets=<n> err=ESP_OK`.
 - [ ] Press A briefly (under 1 s).
@@ -25,12 +27,16 @@ No box in this file may be ticked by an automated agent. Only the owner ticks a 
 
 ### B2. Phone joins and saves the same network
 
+Observed: iPhone (iOS 26) joins by QR; no captive sheet; the address failed with `connexion perdue` while the page's web server ran out of sockets (`httpd_accept_conn ... (23)`); with cellular data off and Safari opened, the page loaded, the network was saved (23:25:01) and committed after a 200 check-in.
+
 - [ ] Scan the QR with the iPhone, open the page (by itself or at `http://192.168.4.1`), choose the home network, type its password.
   - Expected: `setup network saved`, `setup end result=...`, `wifi candidate staged`, then on the next wake `wifi candidate committed` after a 200 check-in; the normal image replaces the setup screen.
   - Result:
   - Date:
 
 ### B3. Wrong password on a working frame
+
+Observed: candidate dropped after three association failures, no crash; the frame went back to the known-good network only at its next wake (23:31), not in the same wake. Nothing tells the owner the password was refused.
 
 - [ ] Open setup by key, enter the home network with a wrong password.
   - Expected: `wifi candidate dropped`, the frame stays on its known-good network and checks in normally on the same or the next wake.
@@ -59,6 +65,8 @@ No box in this file may be ticked by an automated agent. Only the owner ticks a 
   - Date:
 
 ### B7. Change Wi-Fi button
+
+Observed: the request was handed at the next check-in (23:23:33) and setup opened in that wake. Works with the frame on USB (Change Wi-Fi then RESET).
 
 - [ ] Press Change Wi-Fi on the EE04's page in the Console or the app.
   - Expected: setup opens after the frame's next check-in, once; the request is cleared afterwards and does not reopen setup on the following wakes.
