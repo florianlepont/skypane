@@ -107,6 +107,33 @@ def test_straight_white_mat_reads_exactly(page, module_server):
     assert all(result["confidence"][side] >= 0.6 for side in SIDES), result["confidence"]
 
 
+def _read_turned(page, module_server, margins, degrees, **options):
+    """The reading of a synthetic photo whose pixels were turned `degrees` anticlockwise, as
+    a photo taken with the phone held the other way up arrives."""
+    photo = fixtures.synthetic_photo(margins, **options)
+    image = Image.open(io.BytesIO(photo.data)).rotate(degrees, expand=True)
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    url = "data:image/png;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+    return page.evaluate(_READ, [module_server.url(READER_MODULE), url])["result"]
+
+
+@pytest.mark.parametrize("degrees", [90, 180, 270])
+def test_a_photo_turned_a_quarter_or_a_half_turn_reads_like_the_upright_one(
+        page, module_server, degrees):
+    result = _read_turned(page, module_server, STRAIGHT, degrees, scale=0.5)
+    _assert_well_formed(result)
+    _assert_within(result, STRAIGHT, 1)
+
+
+def test_a_turned_photo_with_no_marks_is_still_refused(page, module_server):
+    out = io.BytesIO()
+    Image.new("RGB", (400, 300), fixtures.BACKGROUND).rotate(90, expand=True).save(out, "PNG")
+    url = "data:image/png;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+    result = page.evaluate(_READ, [module_server.url(READER_MODULE), url])["result"]
+    assert result == {"ok": False, "reason": "marks_not_found"}
+
+
 def test_result_shape_of_a_reading(page, module_server):
     result, _, _ = _read(page, module_server, STRAIGHT, scale=0.5)
     assert set(result) == {"ok", "margins", "confidence", "residual"}

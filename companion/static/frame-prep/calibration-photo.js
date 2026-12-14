@@ -864,13 +864,7 @@ export function finishReading(margins, confidence, residual) {
   };
 }
 
-/**
- * Reads the photo. Returns {ok: true, margins: {left, top, right, bottom},
- * confidence: {left, top, right, bottom}, residual} (counts of hidden pixels,
- * confidence 0 to 1, residual in screen pixels), or {ok: false, reason} with
- * a reason from REFUSAL_REASONS.
- */
-export function readCalibration(image) {
+function readUpright(image) {
   if (!image || !(image.width > 8) || !(image.height > 8)) return refusal("marks_not_found");
   const grey = limitSize(greyscale(image));
   const marks = findMarks(grey);
@@ -898,4 +892,56 @@ export function readCalibration(image) {
   const residual = shifts.length ? Math.round(median(shifts) * 100) / 100 : 0;
   if (residual > 2) return refusal("residual_too_large");
   return finishReading(margins, confidence, residual);
+}
+
+/** The picture turned `turns` quarter turns clockwise, as an ImageData-shaped object. */
+export function rotateQuarterTurns(image, turns) {
+  const quarter = ((turns % 4) + 4) % 4;
+  if (quarter === 0) return image;
+  const { width, height, data } = image;
+  const swap = quarter % 2 === 1;
+  const outWidth = swap ? height : width;
+  const outHeight = swap ? width : height;
+  const out = new Uint8ClampedArray(outWidth * outHeight * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let ox = x;
+      let oy = y;
+      if (quarter === 1) { ox = height - 1 - y; oy = x; }
+      else if (quarter === 2) { ox = width - 1 - x; oy = height - 1 - y; }
+      else { ox = y; oy = width - 1 - x; }
+      const from = (y * width + x) * 4;
+      const to = (oy * outWidth + ox) * 4;
+      out[to] = data[from];
+      out[to + 1] = data[from + 1];
+      out[to + 2] = data[from + 2];
+      out[to + 3] = data[from + 3];
+    }
+  }
+  return { width: outWidth, height: outHeight, data: out };
+}
+
+// Every refusal but a margin over the limit can be an orientation's doing: turned, the
+// marks are not found, or found with the rulers read the wrong way (a residual too large).
+const FINAL_REASONS = ["margin_over_limit"];
+// The orders tried after the upright picture: a phone held upright in front of a landscape
+// frame gives a quarter turn either way, a phone held upside down a half turn.
+const TURNS_TO_TRY = [1, 3, 2];
+
+/**
+ * Reads the photo, upright first and then turned a quarter turn each way and upside down
+ * when its marks are not found, so a photo taken with the phone held upright is read too.
+ * Returns {ok: true, margins: {left, top, right, bottom},
+ * confidence: {left, top, right, bottom}, residual} (counts of hidden pixels,
+ * confidence 0 to 1, residual in screen pixels), or {ok: false, reason} with
+ * a reason from REFUSAL_REASONS.
+ */
+export function readCalibration(image) {
+  const upright = readUpright(image);
+  if (upright.ok || FINAL_REASONS.includes(upright.reason)) return upright;
+  for (const turns of TURNS_TO_TRY) {
+    const reading = readUpright(rotateQuarterTurns(image, turns));
+    if (reading.ok) return reading;
+  }
+  return upright;
 }
