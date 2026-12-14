@@ -105,11 +105,11 @@ No existing assertion was changed, skipped or deleted. Additive edits only:
 
 **2. [Rule 1 - Bug] Three Console rules fixed** (see above), found by the sweep.
 
-**3. Slug.** The page first used the Fleet slug, as Prepare does. On the owner's answer it now has its own slug (`components/console`), listed among the Console slugs and folded into System in `ui/nav.py` (`_SYSTEM_FOLDED_SLUGS`); the sidebar and the tab bar mark System, not Fleet, current. Fleet, the System view and Prepare keep their behaviour (pinned by a test).
+**3. Slug.** The page first used the Fleet slug, as Prepare does. On the owner's answer it now has its own slug (`components/console`), listed among the Console slugs and folded into System in `companion/ui/nav.py` (`_SYSTEM_FOLDED_SLUGS`); the sidebar and the tab bar mark System, not Fleet, current. Fleet, the System view and Prepare keep their behaviour (pinned by a test).
 
 **4. Back link rule.** The base back-link rule only showed the link between 960 and 1199px; its shape now applies from 960px and the sample (which has no `hidden` attribute) is shown at every width. Real back links keep `hidden` and the 960 to 1199px display rule.
 
-**5. Interpreter.** `server/.venv/bin/python3` does not exist here; `/tmp/p79venv/bin/python` was used.
+**5. Interpreter.** The server virtualenv interpreter does not exist here; `/tmp/p79venv/bin/python` was used.
 
 **6. Order.** The in-process page tests were written and seen failing first; the browser samples were drafted alongside the CSS and the browser tests written right after (their first run was green), so their value was checked by the sweep and by the failures the sweep produced, not by an initial red run.
 
