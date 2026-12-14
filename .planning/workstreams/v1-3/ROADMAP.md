@@ -52,7 +52,7 @@ Phase 47.1 measures the live frame's wake energy on the live VPS: an owner-gated
 - [x] **Phase 72: Diagnostics Server and Privacy Disclosure** - The server accepts and shows a frame's health report, and owners can read what a frame reports and who sees it, before any frame sends it.
 - [x] **Phase 73: Fleet-Aware Update Policy and Release Safety** - Frames update automatically, while an administrator keeps a recommended pointer, a pause, a critical override and a breaker, with several frames of one type handled correctly. (completed 2026-12-06)
 - [x] **Phase 74: Frame Preparation from the Admin Console** - An administrator flashes, provisions, registers and labels a new frame from the console in one guided flow, with no secret leaked and the live frame refused. (completed 2026-12-11)
-- [ ] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
+- [x] **Phase 74.1: Frame Preparation Self-Test and Live Flashing Detail** (INSERTED) - After a frame is written, the page shows a live progress bar with the name of each stage, then a fourth step reads a self-test the frame reports over USB.
 - [ ] **Phase 74.2: Per-Frame Screen Calibration** (INSERTED) - Each frame keeps its own visible window behind its mat, set from a calibration screen during preparation and adjustable from the console, so text is never cut by the mat.
 - [x] **Phase 75: Firmware Release 1 (Frame Observability)** - Each frame reports crash cause, memory, Wi-Fi failures, failed wakes and panel faults, at a measured energy cost, in the first release through the new policy.
 - [ ] **Phase 76: Firmware Release 2 (Wi-Fi Setup Without a Cable)** - Someone with only a phone puts a frame on their network, and a frame that loses its network neither drains its battery nor forgets the network that worked.
@@ -216,21 +216,21 @@ Plans:
 Two deliveries. Delivery 1 (plans 01 to 03) is companion only and can ship alone: the mockup sign-off, then the progress bar and stage line, then the failure and retry display. Delivery 2 (plans 04 to 15) starts after Phase 75 is released and promoted, because it edits the boot path that Phase 75 also edits (the probe in plan 05 touches no file Phase 75's remaining plans touch; the order keeps Phase 75's energy measurement clean). The waves are serial on purpose: executors share one working tree.
 
 Plans:
-- [ ] 74.1-01-PLAN.md — Mockup of the progress bar, the stage line and step 4 in every state, shown to the owner before any page code (wave 0, checkpoint)
-- [ ] 74.1-02-PLAN.md — Tracer: the bar rises for one write end to end; stage events, pause hook, stage line in English and French (wave 1)
-- [ ] 74.1-03-PLAN.md — A failed write names its region and stops the bar; retry keeps it; error colour, contrast and 320 px (wave 2)
-- [ ] 74.1-04-PLAN.md — Bench spike on both boards, the owner's EE04 and his spare EE02: console read on the same port, battery, the display contact (the 7.3-inch init, and the 13.3-inch probe tried in a scratch copy of its driver) with and without the panel flex, Wi-Fi scan and print timing, with constants per board; a display that cannot be told present from absent is a blocking finding for the owner; the owner confirms the battery wording (voltage plausible unless the bench proves otherwise) (wave 3, checkpoint)
-- [ ] 74.1-05-PLAN.md — Firmware pure logic: first-start gate, fixed lines, verdicts and the golden fixture, host-tested with each board's constants; the one additive probe in the 13.3-inch driver, with the panel guard extended to pin it (wave 4)
-- [ ] 74.1-06-PLAN.md — Firmware glue for both boards: request key read, scan summary, the gated call with per-board constants, the structural proof that a normal wake pays one compare, both builds checked; merges after Phase 75 (wave 5)
-- [ ] 74.1-07-PLAN.md — The page writes the request key into the secret image; golden vectors against the real generator; page and firmware key parity (wave 6)
-- [ ] 74.1-08-PLAN.md — Console reader: reopen the port after the restart, forward text, survive loss and flood (wave 7)
-- [ ] 74.1-09-PLAN.md — Allow-list parser and self-test state model on the shared golden fixture (wave 8)
-- [ ] 74.1-10-PLAN.md — Step 4 markup, words in both languages and look on the Prepare and Reset pages (wave 9)
-- [ ] 74.1-11-PLAN.md — Step 4 controller: Run again, Continue anyway with a confirmation per failed check, Skip (wave 10)
-- [ ] 74.1-12-PLAN.md — Wire step 4 after registration on both pages; failure paths never listen; no console text leaks (wave 11)
-- [ ] 74.1-13-PLAN.md — One audit line per self-test through a new admin-only route, written when the administrator leaves step 4 (the owner confirms) (wave 12, checkpoint)
-- [ ] 74.1-14-PLAN.md — Release and the hardware session on the owner's EE04 and on his spare EE02, never the live frame; the owner confirms the energy proof (wave 13, checkpoint)
-- [ ] 74.1-15-PLAN.md — The live frame (an EE02) over the air only, never on a cable, with its wake statistics before and after (wave 14, checkpoint)
+- [x] 74.1-01-PLAN.md — Mockup of the progress bar, the stage line and step 4 in every state, shown to the owner before any page code (wave 0, checkpoint)
+- [x] 74.1-02-PLAN.md — Tracer: the bar rises for one write end to end; stage events, pause hook, stage line in English and French (wave 1)
+- [x] 74.1-03-PLAN.md — A failed write names its region and stops the bar; retry keeps it; error colour, contrast and 320 px (wave 2)
+- [x] 74.1-04-PLAN.md — Bench spike on both boards, the owner's EE04 and his spare EE02: console read on the same port, battery, the display contact (the 7.3-inch init, and the 13.3-inch probe tried in a scratch copy of its driver) with and without the panel flex, Wi-Fi scan and print timing, with constants per board; a display that cannot be told present from absent is a blocking finding for the owner; the owner confirms the battery wording (voltage plausible unless the bench proves otherwise) (wave 3, checkpoint)
+- [x] 74.1-05-PLAN.md — Firmware pure logic: first-start gate, fixed lines, verdicts and the golden fixture, host-tested with each board's constants; the one additive probe in the 13.3-inch driver, with the panel guard extended to pin it (wave 4)
+- [x] 74.1-06-PLAN.md — Firmware glue for both boards: request key read, scan summary, the gated call with per-board constants, the structural proof that a normal wake pays one compare, both builds checked; merges after Phase 75 (wave 5)
+- [x] 74.1-07-PLAN.md — The page writes the request key into the secret image; golden vectors against the real generator; page and firmware key parity (wave 6)
+- [x] 74.1-08-PLAN.md — Console reader: reopen the port after the restart, forward text, survive loss and flood (wave 7)
+- [x] 74.1-09-PLAN.md — Allow-list parser and self-test state model on the shared golden fixture (wave 8)
+- [x] 74.1-10-PLAN.md — Step 4 markup, words in both languages and look on the Prepare and Reset pages (wave 9)
+- [x] 74.1-11-PLAN.md — Step 4 controller: Run again, Continue anyway with a confirmation per failed check, Skip (wave 10)
+- [x] 74.1-12-PLAN.md — Wire step 4 after registration on both pages; failure paths never listen; no console text leaks (wave 11)
+- [x] 74.1-13-PLAN.md — One audit line per self-test through a new admin-only route, written when the administrator leaves step 4 (the owner confirms) (wave 12, checkpoint)
+- [x] 74.1-14-PLAN.md — Release and the hardware session on the owner's EE04 and on his spare EE02, never the live frame; the owner confirms the energy proof (wave 13, checkpoint)
+- [x] 74.1-15-PLAN.md — The live frame (an EE02) over the air only, never on a cable, with its wake statistics before and after (wave 14, checkpoint)
 
 ### Phase 74.2: Per-Frame Screen Calibration (INSERTED)
 
