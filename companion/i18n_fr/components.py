@@ -246,7 +246,8 @@ MESSAGES = {
     "components.console_title": "Composants de la console",
     "components.console_purpose":
         "Les composants de la console d’administration dans son propre style, tels qu’ils "
-        "apparaissent à partir de 960\u00a0pixels de large. La page des composants "
+        "apparaissent à partir de 960\u00a0pixels de large\u00a0; sur un téléphone, les mêmes "
+        "composants prennent des lignes et des commandes de 44\u00a0pixels. La page des composants "
         "d’interface à côté garde le style partagé.",
     "components.console_link": "Composants de la console",
     "components.console_item_current": "Élément courant",

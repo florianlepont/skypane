@@ -260,3 +260,25 @@ def test_a_setting_is_named_in_full_ink_and_explained_in_muted_ink(
     for tile in found:
         assert tile["label"] == tile["ink"], tile
         assert tile["brief"] is None or tile["brief"] != tile["ink"], tile
+
+
+_TAB_BAR = """() => { const bar = document.querySelector('.tab-bar');
+  const s = getComputedStyle(bar), b = getComputedStyle(bar, '::before');
+  return {fill: s.backgroundColor, line: s.borderTopColor, width: s.borderTopWidth,
+          glass: b.backgroundColor}; }"""
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_phone_console_tab_bar_is_on_the_page_colour_with_a_hairline(
+        new_context, rig, theme):
+    with console_page(new_context, rig.server, "/fleet", PHONE, theme=theme) as page:
+        bar = page.evaluate(_TAB_BAR)
+        assert (bar["fill"], bar["line"], bar["width"]) == (
+            _token(page, "--console-page"), _token(page, "--console-line"), "1px")
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_a_personal_page_keeps_its_glass_tab_bar_on_a_phone(new_context, rig, theme):
+    with console_page(new_context, rig.server, "/", PHONE, theme=theme) as page:
+        bar = page.evaluate(_TAB_BAR)
+        assert bar["fill"] == bar["glass"]

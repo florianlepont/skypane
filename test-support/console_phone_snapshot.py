@@ -7,8 +7,11 @@ the live frame's Battery page, Prepare a frame, the label page of a prepared fra
 Activity and the Editor as the administrator, at 390px and 768px in both explicit UI
 themes, and serialises every element's resolved `getComputedStyle()` (plus its `::before` and
 `::after`) into one JSON document keyed "route|width|theme". Run on a base checkout and on a
-branch, the two captures prove the Console layouts below 960px compute exactly what they did:
-a byte-for-byte `cmp` of the two files is the check.
+branch, the two captures show what a change does to the Console below 960px: a byte-for-byte
+`cmp` of the two files proves a change that should not move the phone Console (a desktop-only
+rule, a refactor) leaves it as it was, and a diff of the two lists what a phone change moved.
+The phone Console has its own look on purpose (`style-console-phone.css`); the personal pages
+at the same widths are held by their own probe, which must still compare equal.
 
 The walk leaves out every element inside a `[data-console-only]` subtree. Those elements are
 hidden by their attribute below 960px (they have no box and no accessibility node), and a

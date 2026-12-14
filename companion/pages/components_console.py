@@ -19,7 +19,8 @@ TITLE = i18n.msg("components.console_title", "Console components")
 PURPOSE = i18n.msg(
     "components.console_purpose",
     "The components of the administrator Console in its own look, as they appear from 960 "
-    "pixels wide. The companion components page next to it keeps the shared look.")
+    "pixels wide; on a phone the same components take 44-pixel rows and controls. The "
+    "companion components page next to it keeps the shared look.")
 LINK_TEXT = i18n.msg("components.console_link", "Console components")
 
 
