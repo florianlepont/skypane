@@ -467,7 +467,7 @@ Phases 71, 72 and 74 may start together (71 and 72 order their `history.db` sche
 | 72. Diagnostics Server and Privacy Disclosure | v1.3 | 8/8 | Complete | 2026-12-02 |
 | 73. Fleet-Aware Update Policy and Release Safety | v1.3 | 13/13 | Complete    | 2026-12-06 |
 | 74. Frame Preparation from the Admin Console | v1.3 | 17/17 | Complete    | 2026-12-11 |
-| 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 0/15 | Planned | - |
+| 74.1. Frame Preparation Self-Test and Live Flashing Detail | v1.3 | 15/15 | Complete | 2026-12-14 |
 | 74.2. Per-Frame Screen Calibration | v1.3 | 14/15 | In Progress | - |
 | 75. Firmware Release 1 (Frame Observability) | v1.3 | 6/6 | Complete | 2026-12-11 |
 | 76. Firmware Release 2 (Wi-Fi Setup Without a Cable) | v1.3 | 0/TBD | Not started | - |
